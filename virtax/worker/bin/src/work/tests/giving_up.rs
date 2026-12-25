@@ -230,6 +230,8 @@ fn hand(shared: &Arc<Shared<Local, FakeProcesses>>) -> Hand<Local, FakeProcesses
         slowed: None,
         stalls: 0,
         fresh: 0,
+        why_ended: None,
+        ended: None,
     }
 }
 
@@ -451,6 +453,7 @@ async fn a_layer_a_coming_machine_needs_is_not_forgotten_while_its_regions_are_m
                     moving: None,
                     gently: None,
                     held_still_at_most: None,
+                    ended: None,
                     arriving: None,
                 },
             );

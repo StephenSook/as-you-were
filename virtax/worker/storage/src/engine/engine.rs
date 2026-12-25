@@ -15,7 +15,7 @@ use super::format::{
     BLOCK, BLOCK_U64, LayerState, MapHeader, PinnedOpen, Pushed, decode_extents, tag,
 };
 use super::layer::{
-    KEPT_FOR_FOLLOWER, Layer, Log, LogStats, Phase, keep_clean, newest_checkpoint, push,
+    KEPT_FOR_FOLLOWER, Layer, Log, LogStats, Phase, Replay, keep_clean, newest_checkpoint, push,
     referenced, replay,
 };
 use super::place::{Found, PoolPlace, Stream};
@@ -852,11 +852,39 @@ impl Engine {
             });
         }
         let mut chain = record.chain.clone();
+        // A freeze this storage server made that the cluster never heard of:
+        // the disk goes on in the layer the freeze made, which holds every
+        // write since, told frozen again as the record would have it.
+        let followed = match (&record.open, &record.chain.live) {
+            (Some(on), Some(live)) if *on == self.shared.pools.node && record.left.is_none() => {
+                let followed = self.made_by_freezes_here(live, &chain)?;
+                // Only of a layer this worker wrote last: one another worker
+                // took over and wrote since is followed by nothing of this
+                // worker's. The pool is read for it only when a link is here.
+                match followed.is_empty() || self.wrote_live_here(&record.chain, &segments)? {
+                    true => followed,
+                    false => Vec::new(),
+                }
+            }
+            _ => Vec::new(),
+        };
+        for next in &followed {
+            let top = chain.live.take();
+            tracing::warn!(%volume, frozen = ?top, live = %next, "this storage server froze the volume's live layer and the cluster did not hear of it: the disk goes on in the layer the freeze made, told frozen again");
+            self.shared.tell(Told::Frozen {
+                volume: volume.clone(),
+                live: next.clone(),
+                top: top.clone(),
+            });
+            chain.frozen.extend(top);
+            chain.live = Some(next.clone());
+        }
         // A live layer made here and now is new by construction: nothing of
         // it was ever in a store this server had, and a store new to it does
         // not refuse it.
         let mut made_here = false;
         if let Some(live) = &record.chain.live
+            && followed.is_empty()
             && self.froze_here(live, &segments)?
         {
             made_here = true;
@@ -865,9 +893,30 @@ impl Engine {
             self.shared.tell(Told::Frozen {
                 volume: volume.clone(),
                 live: fresh.clone(),
+                top: Some(live.clone()),
             });
             chain.frozen.push(live.clone());
             chain.live = Some(fresh);
+        }
+        // A disk this storage server had open goes on at the layer it was
+        // writing when it stopped. A capture, or a copy, accepted while it
+        // was away froze that layer in the record and named the next: each
+        // such step is taken here only as it is ordered, while the machine is
+        // held still, so what was written up to its hold is in the layer it
+        // freezes, and no layer the record names is left unmade.
+        let opened_here_before = record.open.as_ref() == Some(&self.shared.pools.node)
+            && record.left.is_none()
+            && !made_here;
+        if opened_here_before && let Some(at) = self.was_writing(&chain, &segments)? {
+            let named: Vec<LayerName> = chain.frozen[at + 1..]
+                .iter()
+                .chain(chain.live.iter())
+                .cloned()
+                .collect();
+            let writing = chain.frozen[at].clone();
+            tracing::warn!(%volume, layer = %writing, steps = ?named, "this storage server was writing a layer the cluster's record has frozen since: it goes on with it, and takes each step the record names as it is ordered");
+            chain.frozen.truncate(at);
+            chain.live = Some(writing);
         }
         let mut frozen = Vec::with_capacity(chain.frozen.len());
         for together in chain.frozen.chunks(READ_AHEAD) {
@@ -966,6 +1015,11 @@ impl Engine {
         if let Ok(mut layers) = self.layers.lock() {
             layers.insert(layer.name.clone(), Arc::clone(layer));
         }
+        // A frozen layer opened whole here that holds nothing is said so,
+        // for the record to take it out of its chains (rules 10).
+        if layer.phase() == Phase::Whole && layer.holds_nothing() {
+            self.shared.say_empty(&layer.name);
+        }
         // A layer opened here may already be whole in the pool, or pushed
         // in part, with its local copy here: the room keeper may let it go.
         self.shared.may_drop();
@@ -1058,7 +1112,13 @@ impl Engine {
     /// worker wrote the layer is never read; the layer is read from the pool.
     /// For a live layer, also nothing of the log in the pool from there on
     /// lies past this copy's last segment.
-    fn local_store_fits(&self, name: &LayerName, found: &Found, live: bool) -> Result<(), String> {
+    fn local_store_fits(
+        &self,
+        name: &LayerName,
+        found: &Found,
+        live: bool,
+        head: Option<&MapHeader>,
+    ) -> Result<(), String> {
         let dir = self.shared.layers_root.join(escaped(name.as_str()));
         let Some(state) = fs::read(dir.join("layer"))
             .ok()
@@ -1083,7 +1143,65 @@ impl Engine {
             ));
         }
         if !live {
-            return Ok(());
+            // What the copy wrote of the layer's own log is read without a
+            // checksum: only as it was made safe before the layer was told
+            // whole.
+            let safe = fs::read(dir.join(super::layer::SAFE))
+                .ok()
+                .and_then(|record| Pushed::decode(&record).ok())
+                .is_some_and(|marker| marker.tag == tag(name.as_str()));
+            if state.local_from == u64::MAX || safe {
+                return Ok(());
+            }
+            // A copy of this build that was never recorded safe (a power
+            // loss before, or a sync that failed) is not read at all.
+            if super::layer::recorded_frozen_at(&dir, name.as_str()).is_some() {
+                return Err(format!(
+                    "its copy of the layer's own log, from {}, was not recorded made safe before the layer was told whole",
+                    state.local_from
+                ));
+            }
+            // A copy an older build left is replayed, its batches' checksums
+            // read, from its newest checkpoint (which synced what lies before
+            // it): read whole to the end and the next batch the layer's map
+            // names, it is synced and recorded safe.
+            let newest = newest_checkpoint(
+                Some(&dir),
+                &found.checkpoint,
+                self.shared.segment,
+                tag(name.as_str()),
+            );
+            if let Some(head) = head {
+                match self.verify_older_copy(name, found, newest.as_ref(), head) {
+                    Ok(true) => {
+                        tracing::info!(layer = %name, end = head.log_end, "this worker's copy of a whole layer, which an older build left without recording it safe, reads back whole: it is synced and recorded safe");
+                        return Ok(());
+                    }
+                    Ok(false) => {}
+                    Err(error) => {
+                        tracing::warn!(layer = %name, %error, "this worker's copy of a whole layer, which an older build left, could not be read back");
+                    }
+                }
+            }
+            // One that does not read back whole keeps what the checkpoint
+            // made safe; the rest is read from the pool, as a chunk not here,
+            // when it is read.
+            let safe_below = newest.map_or(0, |checkpoint| checkpoint.at);
+            return match LayerStore::keep_only_safe(
+                &self.shared.layers_root,
+                name.as_str(),
+                self.shared.segment,
+                self.shared.chunk,
+                safe_below,
+            ) {
+                Ok(_) => {
+                    tracing::info!(layer = %name, local_from = state.local_from, safe_below, "this worker's copy of a whole layer, which an older build left without recording it safe, keeps what a checkpoint made safe; the rest is read from the pool");
+                    Ok(())
+                }
+                Err(error) => Err(format!(
+                    "its copy, which an older build left without recording it safe, could not be made to keep only what was made safe: {error}"
+                )),
+            };
         }
         let last_local = fs::read_dir(&dir).ok().and_then(|entries| {
             entries
@@ -1229,14 +1347,66 @@ impl Engine {
         name: &LayerName,
         found: &Found,
         live: bool,
+        head: Option<&MapHeader>,
     ) -> Result<bool, EngineError> {
         if !LayerStore::exists(&self.shared.layers_root, name.as_str()) {
             return Ok(false);
         }
-        let why = match self.local_store_fits(name, found, live) {
-            Ok(()) => return Ok(true),
-            Err(why) => why,
-        };
+        match self.local_store_fits(name, found, live, head) {
+            Ok(()) => Ok(true),
+            Err(why) => self.set_aside(name, &why).map(|()| false),
+        }
+    }
+
+    /// Replays this worker's copy of whole layer `name`, which an older
+    /// build left without recording it safe, from its `newest` checkpoint,
+    /// every batch's checksum read: when it reads back to the end and the
+    /// next batch the layer's map `head` names, it is synced and recorded
+    /// safe. Whether it was.
+    fn verify_older_copy(
+        &self,
+        name: &LayerName,
+        found: &Found,
+        newest: Option<&super::layer::Checkpoint>,
+        head: &MapHeader,
+    ) -> Result<bool, EngineError> {
+        let segment = self.shared.segment;
+        let store = LayerStore::open(
+            &self.shared.layers_root,
+            name.as_str(),
+            segment,
+            self.shared.chunk,
+            Opening::Recover,
+            self.shared.writer()?,
+        )?
+        .ok_or(EngineError::Stopped)?;
+        for (ordinal, place) in &found.log {
+            store.set_place(*ordinal, place.clone());
+        }
+        let mut reading = Replay::starting(tag(name.as_str()), segment, newest);
+        let read = reading.through_end(&store);
+        let whole = read.is_ok() && reading.at == head.log_end && reading.seq == head.next_seq;
+        let synced = whole
+            && (store.ordinal(store.local_from())..=store.ordinal(head.log_end.saturating_sub(1)))
+                .filter(|ordinal| store.has_ordinal(*ordinal))
+                .all(|ordinal| store.sync(ordinal).is_ok())
+            && !store.sync_failed();
+        let dir = store.dir().to_path_buf();
+        store.fetches_ended();
+        drop(store);
+        if synced {
+            super::layer::record_in(&dir, super::layer::SAFE, tag(name.as_str()), head.log_end)
+                .map_err(|source| EngineError::Io {
+                    what: format!("recording layer {name}'s copy safe"),
+                    source,
+                })?;
+        }
+        Ok(synced)
+    }
+
+    /// Moves this worker's copy of `name` away, to be deleted, as it may not
+    /// be read as the layer, which is read from the pool instead.
+    fn set_aside(&self, name: &LayerName, why: &str) -> Result<(), EngineError> {
         let dir = self.shared.layers_root.join(escaped(name.as_str()));
         let aside = self.shared.layers_root.join(super::room::DROPPED);
         static ASIDE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -1253,7 +1423,7 @@ impl Engine {
                 source,
             })?;
         super::room::deleted(&[away]);
-        Ok(false)
+        Ok(())
     }
 
     /// Runs `open` for layer `name` while no other opening of that layer
@@ -1442,6 +1612,27 @@ impl Engine {
             .unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(hook));
     }
 
+    /// Says room came back to this worker from outside a layer, as a
+    /// give-back told does: for a test.
+    #[cfg(feature = "testing")]
+    pub fn room_comes_back(&self) {
+        self.shared.room_came_back();
+    }
+
+    /// Waits as a push that failed for want of room does, ended early when
+    /// room comes back: whether the engine stopped, and whether room came
+    /// back. For a test.
+    #[cfg(feature = "testing")]
+    pub fn pause_for_room(&self, wait: Duration) -> (bool, bool) {
+        self.shared.pause_for_room(wait)
+    }
+
+    /// How many times a pause for room woke so far: for a test.
+    #[cfg(feature = "testing")]
+    pub fn room_pause_wakes(&self) -> u64 {
+        self.shared.room_pause_wakes()
+    }
+
     /// The last decisions about room of layer `name`, open here.
     #[cfg(feature = "testing")]
     pub fn traced(&self, name: &LayerName) -> Vec<String> {
@@ -1626,19 +1817,29 @@ impl Engine {
         }
         found.refuse_overwritten(&any)?;
         let mine = self.holds_all(&found);
-        if self.set_aside_unless_fits(name, &found, true)? {
-            let layer = self.recovered(name, &found, Phase::Sealed)?;
-            self.remember(&layer);
-            self.start_pushing(&layer);
-            return Ok(layer);
+        // Read before the copy may be set aside: where the freeze recorded
+        // the layer ends, which the layer must reach to be told whole.
+        let frozen_at = super::layer::recorded_frozen_at(
+            &self.shared.layers_root.join(escaped(name.as_str())),
+            name.as_str(),
+        );
+        let layer = if self.set_aside_unless_fits(name, &found, true, None)? {
+            self.recovered(name, &found, Phase::Sealed)?
+        } else if mine && !found.log.is_empty() {
+            self.replayed(name, &found, end, Phase::Sealed)?
+        } else {
+            return Err(EngineError::NotWhole(any));
+        };
+        let (_, reached) = layer.pushed_and_end();
+        if let Some(frozen_at) = frozen_at
+            && reached < frozen_at
+        {
+            tracing::error!(layer = %name, reached, frozen_at, "a frozen layer reaches less than where its freeze recorded it ends: it is never told whole");
+            layer.short_of_frozen();
         }
-        if mine && !found.log.is_empty() {
-            let layer = self.replayed(name, &found, end, Phase::Sealed)?;
-            self.remember(&layer);
-            self.start_pushing(&layer);
-            return Ok(layer);
-        }
-        Err(EngineError::NotWhole(any))
+        self.remember(&layer);
+        self.start_pushing(&layer);
+        Ok(layer)
     }
 
     /// Opens disk layer `name`, pinned here and not known here yet, from what
@@ -1670,7 +1871,16 @@ impl Engine {
                 // another layer's, were this worker's view behind. Nothing is
                 // set aside on the record's account.
                 let fits = match LayerStore::exists(&self.shared.layers_root, name.as_str()) {
-                    true => self.local_store_fits(name, &found, false),
+                    true => self.local_store_fits(
+                        name,
+                        &found,
+                        false,
+                        map.head
+                            .as_ref()
+                            .ok()
+                            .and_then(|head| MapHeader::decode(head).ok())
+                            .as_ref(),
+                    ),
                     false => Err("this worker keeps no copy of it".to_owned()),
                 };
                 match fits.map(|()| self.whole_layer(name, &found, end, map)) {
@@ -1802,7 +2012,8 @@ impl Engine {
         let temporary = path.with_extension("new");
         let written = fs::write(&temporary, kept.encode())
             .and_then(|()| fs::File::open(&temporary).and_then(|file| file.sync_all()))
-            .and_then(|()| fs::rename(&temporary, &path));
+            .and_then(|()| fs::rename(&temporary, &path))
+            .inspect(|()| crate::durable::synced(&path));
         match written {
             // Unpinned meanwhile: what was kept goes, as an unpin removes it.
             Ok(()) if !self.is_pinned(name) => {
@@ -2055,7 +2266,7 @@ impl Engine {
             }
             tracing::error!(layer = %name, overwritten = ?found.overwritten, "places sealed for the layer hold another layer; the layer's map reaches none of them, so they are passed over");
         }
-        self.set_aside_unless_fits(name, found, false)?;
+        self.set_aside_unless_fits(name, found, false, Some(&header))?;
         let store = LayerStore::open(
             &self.shared.layers_root,
             name.as_str(),
@@ -2123,7 +2334,30 @@ impl Engine {
             self.shared.segment,
             layer_tag,
         );
-        let replayed = replay(&store, layer_tag, newest.as_ref())?;
+        let mut reading = Replay::starting(layer_tag, self.shared.segment, newest.as_ref());
+        reading.through_end(&store)?;
+        // The copy is read back only as far as it was made safe, which its
+        // batches' checksums tell. Where the pool has the batch that comes
+        // next, it has every batch before it too (the push goes in order),
+        // and more of the layer than the copy: as after a power loss here.
+        // The layer is then read from the pool, and the copy set aside.
+        if reading.goes_on_in(&follow::Pooled::new(&found.log, self.shared.segment, None))? {
+            let at = reading.at;
+            drop(reading);
+            store.fetches_ended();
+            drop(store);
+            self.set_aside(
+                name,
+                &format!("the pool has more of its log than this copy, which ends at {at}"),
+            )?;
+            let end = found
+                .log
+                .keys()
+                .next_back()
+                .map_or(0, |last| (u64::from(*last) + 1) * self.shared.segment);
+            return self.replayed(name, found, end, phase);
+        }
+        let replayed = reading.replayed();
         let pooled = match store.local_from() {
             0 => BLOCK_U64,
             from => from + BLOCK_U64,
@@ -2135,6 +2369,11 @@ impl Engine {
             end = pooled;
         }
         let segment = self.shared.segment;
+        // Where the copy's log ends, nothing past it is left to be read on
+        // into once the layer carries on.
+        if phase == Phase::Live {
+            store.cut_past(end)?;
+        }
         if phase == Phase::Live && end % segment > BLOCK_U64 {
             let last = store.ordinal(end - 1);
             ends.insert(last, end);
@@ -2148,12 +2387,21 @@ impl Engine {
             .max(replayed.from)
             .min(end);
         tracing::info!(layer = %name, end, batches = replayed.seq, from = replayed.from, pushed, "a layer's log was read back from this worker's disk");
+        // What the copy holds may not be on its disk yet (read back from the
+        // kernel's cache after a crash of the program alone): it is synced
+        // with the rest before the layer is told whole or frozen.
+        let dirty = match store.local_from() {
+            u64::MAX => BTreeSet::new(),
+            from => (store.ordinal(from)..=store.ordinal(end.saturating_sub(1)))
+                .filter(|ordinal| store.has_ordinal(*ordinal))
+                .collect(),
+        };
         let log = Log {
             end,
             seq: replayed.seq,
             phase,
             ends,
-            dirty: BTreeSet::new(),
+            dirty,
             pushed,
             failure: None,
             dropped: false,
@@ -2329,7 +2577,7 @@ impl Engine {
             });
         }
         let fits = match recorded {
-            true => self.local_store_fits(name, &found, true),
+            true => self.local_store_fits(name, &found, true, None),
             false => Err("it has no record".to_owned()),
         };
         let held = match &fits {
@@ -2381,9 +2629,205 @@ impl Engine {
             }
             false => self.give_back_strays(name, &found),
         }
+        // Opened live here, the layer is written again from now: a layer a
+        // freeze of an older life of it made follows nothing any more.
+        super::layer::forget_followers(&self.shared.layers_root, name);
         self.remember(&layer);
         self.start_pushing(&layer);
         Ok(layer)
+    }
+
+    /// Whether layer `missing` of `record`'s chain was named and never made
+    /// by any storage server: the volume is open here, not left; neither it
+    /// nor any layer the chain names after it has anything here or any place
+    /// in the pool, granted, held or sealed. While the volume was open here
+    /// only this server could have begun one, and it would have made it here
+    /// for good (its dir is synced before its freeze is told). A layer that
+    /// is only not whole yet (a push under way, one another worker still
+    /// makes, a place granted whose header is not written) has a place, and
+    /// is not this.
+    fn never_made(
+        &self,
+        record: &super::cluster::Volume,
+        segments: &[Segment],
+        missing: &LayerName,
+    ) -> bool {
+        if record.open.as_ref() != Some(&self.shared.pools.node) || record.left.is_some() {
+            return false;
+        }
+        let chain: Vec<&LayerName> = record
+            .chain
+            .frozen
+            .iter()
+            .chain(record.chain.live.iter())
+            .collect();
+        let Some(at) = chain.iter().position(|layer| *layer == missing) else {
+            return false;
+        };
+        let root = &self.shared.layers_root;
+        chain[at..].iter().all(|layer| {
+            let any = AnyLayer::Disk((*layer).clone());
+            !LayerStore::exists(root, layer.as_str())
+                && !segments.iter().any(|segment| segment.layer() == Some(&any))
+        })
+    }
+
+    /// Lets `volume` go as it is, its chain naming `missing`, a layer no
+    /// storage server made (see [`Self::never_made`]): the layer below it
+    /// that this server wrote, if it has one (a log of its own here, or
+    /// places the pool holds for it by this worker), is made whole from what
+    /// it wrote, in its copy or in the pool; the layers below that are not
+    /// read; and the volume is told dropped.
+    fn drop_as_it_is(
+        &self,
+        volume: &VolumeName,
+        record: &super::cluster::Volume,
+        segments: &[Segment],
+        missing: &LayerName,
+    ) -> Result<(), EngineError> {
+        let root = &self.shared.layers_root;
+        let here = &self.shared.pools.node;
+        let below = record
+            .chain
+            .frozen
+            .iter()
+            .take_while(|layer| *layer != missing);
+        let mut own = None;
+        for layer in below.collect::<Vec<_>>().into_iter().rev() {
+            let any = AnyLayer::Disk(layer.clone());
+            let held_here = segments.iter().any(|segment| {
+                matches!(&segment.usage, Use::Held { by, layer: held } if by == here && *held == any)
+            });
+            let written_here = matches!(
+                LayerStore::own_log_from(root, layer.as_str()),
+                Some(Some(_))
+            );
+            let anything = LayerStore::exists(root, layer.as_str())
+                || segments.iter().any(|segment| segment.layer() == Some(&any));
+            if held_here || written_here {
+                own = Some(layer.clone());
+                break;
+            }
+            if anything {
+                break;
+            }
+        }
+        tracing::warn!(%volume, layer = %missing, own = ?own, "a volume whose chain names a layer no storage server made is let go as it is: what this server wrote of it is made whole, and the layer nobody made is not asked for; the disk opens nowhere until that layer is recorded empty: `virtax-control layers --not-whole` lists it, and `virtax-control empty` records it whole once no worker holds the disk");
+        if let Some(own) = own {
+            let layer = self.frozen_layer(&own, segments, None)?;
+            self.give_up_unused(&[layer])?;
+        }
+        self.tell_dropped(volume)?;
+        self.shared.may_drop();
+        Ok(())
+    }
+
+    /// Which of `chain`'s frozen layers this storage server was writing as
+    /// the volume's live layer when it stopped, when the record has frozen it
+    /// since: the last layer of the chain that this worker keeps a log of
+    /// its own of, if that one is a frozen layer of the record, was never
+    /// frozen here (no `frozen` record: this server never told Frozen of
+    /// it), is not whole in the pool, and every segment of its log from where
+    /// this worker began writing it was written here. A layer after it was
+    /// only named: nothing was ever written to it. Only this worker's own
+    /// disk says which, and the pool is asked only of a layer it wrote.
+    fn was_writing(
+        &self,
+        chain: &super::cluster::Chain,
+        segments: &[Segment],
+    ) -> Result<Option<usize>, EngineError> {
+        let root = &self.shared.layers_root;
+        if let Some(live) = &chain.live
+            && LayerStore::exists(root, live.as_str())
+        {
+            return Ok(None);
+        }
+        for (at, name) in chain.frozen.iter().enumerate().rev() {
+            let from = match LayerStore::own_log_from(root, name.as_str()) {
+                None => continue,
+                Some(None) => return Ok(None),
+                Some(Some(from)) => from,
+            };
+            let dir = LayerStore::dir_of(root, name.as_str());
+            if super::layer::recorded_frozen_at(&dir, name.as_str()).is_some() {
+                return Ok(None);
+            }
+            let any = AnyLayer::Disk(name.clone());
+            let found = self.shared.find_all(&any, segments)?;
+            // What lies before `from` is a take-over's source's; from there on
+            // a segment written by another worker means this copy is not the
+            // last of the layer (one that came back after a give-up, as a
+            // removal a power loss undid).
+            let here = self.shared.pools.node.as_str();
+            let first = u32::try_from(from / self.shared.segment).unwrap_or(u32::MAX);
+            let ours = found
+                .log_writers
+                .range(first..)
+                .all(|(_, by)| by.as_str() == here);
+            return Ok((found.map.is_empty() && ours).then_some(at));
+        }
+        Ok(None)
+    }
+
+    /// Whether this worker's disk has `chain`'s live layer as the one that
+    /// wrote it last: a log of its own, and every segment of the log from
+    /// where its own began written by this worker.
+    fn wrote_live_here(
+        &self,
+        chain: &super::cluster::Chain,
+        segments: &[Segment],
+    ) -> Result<bool, EngineError> {
+        let Some(live) = &chain.live else {
+            return Ok(false);
+        };
+        let Some(Some(from)) = LayerStore::own_log_from(&self.shared.layers_root, live.as_str())
+        else {
+            return Ok(false);
+        };
+        let found = self
+            .shared
+            .find_all(&AnyLayer::Disk(live.clone()), segments)?;
+        let here = self.shared.pools.node.as_str();
+        let first = u32::try_from(from / self.shared.segment).unwrap_or(u32::MAX);
+        Ok(found
+            .log_writers
+            .range(first..)
+            .all(|(_, by)| by.as_str() == here))
+    }
+
+    /// The layers a freeze here made of `live`, each of the one before, in
+    /// order, that the record does not name yet. Refused when two layers
+    /// here say they follow one: which a freeze made is not known.
+    fn made_by_freezes_here(
+        &self,
+        live: &LayerName,
+        chain: &super::cluster::Chain,
+    ) -> Result<Vec<LayerName>, EngineError> {
+        let root = &self.shared.layers_root;
+        let mut followed: Vec<LayerName> = Vec::new();
+        let mut at = live.clone();
+        loop {
+            let next = match super::layer::followed_by(root, &at).as_slice() {
+                [] => break,
+                [next] => next.clone(),
+                [first, second, ..] => {
+                    tracing::error!(layer = %at, %first, %second, "two layers on this worker's disk say they follow one layer: which a freeze here made is not known, and the disk is not opened");
+                    return Err(EngineError::Invalid(format!(
+                        "layers {first} and {second} on this worker's disk both say they follow layer {at}: which a freeze here made is not known, so the disk is not opened"
+                    )));
+                }
+            };
+            if next == *live
+                || chain.frozen.contains(&next)
+                || followed.contains(&next)
+                || !LayerStore::exists(root, next.as_str())
+            {
+                break;
+            }
+            followed.push(next.clone());
+            at = next;
+        }
+        Ok(followed)
     }
 
     /// Whether layer `name`, which the volume's record has live, is whole in
@@ -2436,6 +2880,127 @@ impl Engine {
         Ok(Layer::new(name.clone(), store, ExtentMap::default(), log))
     }
 
+    /// Takes `layers` out of `volume`'s chain here, as the record has: each
+    /// a frozen layer, whole in the pool and holding nothing, so that no read
+    /// of the volume changes. A layer the chain does not name (taken out
+    /// already, or never in it) is taken as done, so that an order given
+    /// again after a restart is answered the same. Refused, with nothing
+    /// changed, when one the chain names is its live layer, is not whole yet
+    /// or holds anything. A follow whose frozen layers name one is let go of,
+    /// to be made again from the record at the next follow, and a pinned
+    /// copy of one is let go of (unpinned), as nothing of it is to keep.
+    /// Answers the layers taken out now.
+    pub fn unchain(
+        &self,
+        volume: &VolumeName,
+        layers: &[LayerName],
+    ) -> Result<Vec<LayerName>, EngineError> {
+        let mut out = Vec::new();
+        // A pinned copy of a named layer is let go of too, once it is known
+        // to hold nothing where it is open here.
+        let pinned: Vec<LayerName> = layers
+            .iter()
+            .filter(|layer| self.is_pinned(layer))
+            .cloned()
+            .collect();
+        // One not open here (after a restart, its pin kept on this disk) is
+        // opened as its pin opens it, to be known; one that does not open
+        // is not known to hold nothing, and the unchain is refused, its pin
+        // kept: the worker names here every layer its view's chains do not.
+        for name in &pinned {
+            let layer = match self.known(name) {
+                Some(layer) => layer,
+                None => self.open_pinned(name).map_err(|why| {
+                    EngineError::Invalid(format!(
+                        "pinned layer {name} does not open here ({why}): it is not known to hold nothing, so it stays pinned and volume {volume}'s chain is left as it is"
+                    ))
+                })?,
+            };
+            if layer.phase() != Phase::Whole || !layer.holds_nothing() {
+                return Err(EngineError::Invalid(format!(
+                    "pinned layer {name} is not whole and empty here ({:?}, {} extents): it stays pinned and volume {volume}'s chain is left as it is",
+                    layer.phase(),
+                    layer.extents()
+                )));
+            }
+        }
+        if let Some(disk) = self.disk(volume) {
+            let chain = disk.chain();
+            if let Some(live) = &chain.live
+                && layers.contains(&live.name)
+            {
+                return Err(EngineError::Invalid(format!(
+                    "layer {} is volume {volume}'s live layer: it is not taken out of its chain",
+                    live.name
+                )));
+            }
+            for layer in chain
+                .frozen
+                .iter()
+                .filter(|layer| layers.contains(&layer.name))
+            {
+                if layer.phase() != Phase::Whole || !layer.holds_nothing() {
+                    return Err(EngineError::Invalid(format!(
+                        "layer {} of volume {volume} is not whole and empty here ({:?}, {} extents): it is not taken out of its chain",
+                        layer.name,
+                        layer.phase(),
+                        layer.extents()
+                    )));
+                }
+                out.push(layer.name.clone());
+            }
+            if !out.is_empty() {
+                let frozen: Vec<Arc<Layer>> = chain
+                    .frozen
+                    .iter()
+                    .filter(|layer| !layers.contains(&layer.name))
+                    .cloned()
+                    .collect();
+                disk.replace(Chain::new(chain.live.clone(), frozen));
+                tracing::info!(%volume, layers = ?out, "empty frozen layers are taken out of a volume's chain, as the record has");
+            }
+        }
+        if self.unfollow_chain(volume, layers) {
+            tracing::info!(%volume, ?layers, "a follow naming layers the record took out of the volume's chain is let go of, to be made again from the record");
+        }
+        if !pinned.is_empty() {
+            tracing::info!(%volume, layers = ?pinned, "pinned copies of empty layers the record took out of the volume's chain are let go of");
+            self.unpin(&pinned.into_iter().map(AnyLayer::Disk).collect::<Vec<_>>());
+        }
+        Ok(out)
+    }
+
+    /// Freezes `volume`'s live layer into `live` as [`Engine::freeze`] does,
+    /// but only if it was written since it was made (said by its own log,
+    /// so the same after a restart of this program or on the worker the
+    /// volume has just moved to). Else nothing is frozen: the live layer goes
+    /// on as it is, told so, and a capture or a hibernation names the
+    /// volume's layers as they are; for a volume with no frozen layer, none.
+    /// A live layer frozen into `live` already is told frozen again.
+    pub fn freeze_if_written(
+        &self,
+        volume: &VolumeName,
+        live: LayerName,
+    ) -> Result<(), EngineError> {
+        let disk = self
+            .disk(volume)
+            .ok_or_else(|| EngineError::NotWarm(volume.clone()))?;
+        let chain = disk.chain();
+        let Some(old) = chain.live.clone() else {
+            return Err(EngineError::NoLiveLayer(volume.clone()));
+        };
+        if old.is_released() || old.name == live || old.written() {
+            return self.freeze(volume, live);
+        }
+        tracing::info!(%volume, live = %old.name, "a volume's live layer was not written since it was made: it is not frozen, and goes on as it is");
+        self.shared.tell(Told::Unwritten {
+            volume: volume.clone(),
+            live: old.name.clone(),
+            top: chain.frozen.last().map(|layer| layer.name.clone()),
+        });
+        Ok(())
+    }
+
     pub fn freeze(&self, volume: &VolumeName, live: LayerName) -> Result<(), EngineError> {
         let _opening = self.forgetting.read().map_err(|_| EngineError::Stopped)?;
         let disk = self
@@ -2455,6 +3020,7 @@ impl Engine {
             self.shared.tell(Told::Frozen {
                 volume: volume.clone(),
                 live,
+                top: chain.frozen.last().map(|layer| layer.name.clone()),
             });
             return Ok(());
         }
@@ -2465,21 +3031,121 @@ impl Engine {
         }
         let fresh = self.fresh(&live)?;
         fresh.began_here();
+        // Which layer the new one follows, on its own disk, so that a restart
+        // goes on in it whatever the cluster heard of this freeze.
+        if let Err(error) = super::layer::follows(&fresh, &old.name) {
+            let _ = remove_layer_dir(&fresh);
+            return Err(EngineError::Io {
+                what: format!("recording which layer {live} follows"),
+                source: error,
+            });
+        }
         let started = Instant::now();
+        // Sealed first: the guest's writes wait while where the layer ends
+        // is made safe, before anything of the freeze is told.
+        let end = old.seal();
+        let (pushed, _) = old.pushed_and_end();
+        // With the push at the end already, the pool holds it: nothing more
+        // is made safe on the hold, and the record of where the layer ends
+        // is written after the freeze is told.
+        let behind = pushed < end;
+        let attempt = super::layer::freeze_begun(&old);
+        if let Err(why) = match behind {
+            true => self.make_end_safe(&old, end),
+            false => Ok(()),
+        } {
+            // A record a slow disk writes after the refusal is taken away
+            // once it is written: off the hold.
+            let refused = Arc::clone(&old);
+            self.shared
+                .spawn(format!("virtax-unfrozen-{}", old.name), move || {
+                    super::layer::not_frozen(&refused, attempt);
+                });
+            old.unseal();
+            // Its record of what it follows goes first: a dir that is left
+            // never says it follows the layer.
+            match fs::remove_file(fresh.store.dir().join(super::layer::FOLLOWS)) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => {
+                    tracing::error!(layer = %fresh.name, %error, "the record of what the new live layer of a refused freeze follows was not removed");
+                }
+            }
+            if let Err(error) = remove_layer_dir(&fresh) {
+                tracing::warn!(layer = %fresh.name, %error, "the new live layer of a refused freeze was not removed from this worker's disk");
+            }
+            tracing::error!(%volume, layer = %old.name, end, pushed, why, "a freeze is refused: where the live layer ends was made safe neither on this worker's disk nor in the pool; the layer takes writes on");
+            return Err(EngineError::Invalid(format!(
+                "the freeze of volume {volume} is refused: where its live layer {} ends was made safe neither on this worker's disk nor in the pool ({why}); it takes writes on",
+                old.name
+            )));
+        }
         let mut frozen = chain.frozen.clone();
         frozen.push(Arc::clone(&old));
         disk.replace(Chain::new(Some(Arc::clone(&fresh)), frozen));
-        let end = old.seal();
         let took = started.elapsed();
         self.remember(&fresh);
         self.start_pushing(&fresh);
-        tracing::info!(%volume, frozen = %old.name, live = %live, end, ?took, "a volume's live layer is frozen");
+        tracing::info!(%volume, frozen = %old.name, live = %live, end, pushed, ?took, "a volume's live layer is frozen");
         self.shared.tell(Told::Frozen {
             volume: volume.clone(),
             live,
+            top: Some(old.name.clone()),
         });
         old.sealed();
+        // The copy is made safe on the way to whole (`finish` waits for
+        // this): begun now, alongside the push of what is left of the log.
+        {
+            let syncing = Arc::clone(&old);
+            self.shared
+                .spawn(format!("virtax-sync-{}", old.name), move || {
+                    // Off the hold: the record still says the copy is this
+                    // build's, which the next open holds to `safe`.
+                    if !behind && let Err(error) = super::layer::frozen_at(&syncing, end) {
+                        tracing::warn!(layer = %syncing.name, %error, "where a frozen layer ends was not recorded on this worker's disk; the pool holds it");
+                    }
+                    if let Err(error) = syncing.sync() {
+                        tracing::warn!(layer = %syncing.name, %error, "a frozen layer's copy was not synced on this worker's disk; it is synced again before the layer is told whole");
+                    }
+                });
+        }
         Ok(())
+    }
+
+    /// Makes where sealed layer `old` ends, `end`, safe before its freeze
+    /// is told, so that a power loss never leaves it told whole short of it
+    /// (one that took what the push had not reached leaves it never whole):
+    /// recorded on this worker's disk, waited for at most FREEZE_RECORD_WAITS,
+    /// or else in the pool, the push waited for at most FREEZE_PUSH_WAITS.
+    /// Why neither was done, if not. The freeze is the machine's hold, so
+    /// both waits are bounded: a hung disk refuses the freeze.
+    fn make_end_safe(&self, old: &Arc<Layer>, end: u64) -> Result<(), String> {
+        let (done, recorded) = std::sync::mpsc::channel();
+        let recording = Arc::clone(old);
+        let spawned = self
+            .shared
+            .spawn(format!("virtax-end-{}", old.name), move || {
+                let _ = done.send(super::layer::frozen_at(&recording, end));
+            });
+        let why = match spawned {
+            false => "its record could not be begun".to_owned(),
+            true => match recorded.recv_timeout(FREEZE_RECORD_WAITS) {
+                Ok(Ok(())) => return Ok(()),
+                Ok(Err(error)) => error.to_string(),
+                Err(_) => format!(
+                    "its record was not on the disk within {} s",
+                    FREEZE_RECORD_WAITS.as_secs()
+                ),
+            },
+        };
+        tracing::warn!(layer = %old.name, end, why, "where a frozen layer ends was not recorded on this worker's disk; the freeze waits for the pool to have it");
+        match old.wait_pushed(end, FREEZE_PUSH_WAITS) {
+            true => Ok(()),
+            false => Err(format!(
+                "{why}, and the pool did not have it within {} s",
+                FREEZE_PUSH_WAITS.as_secs()
+            )),
+        }
     }
 
     /// Freezes `volume`'s live layer, written or not, for as long as the
@@ -2581,7 +3247,11 @@ impl Engine {
                 }
                 Err(Asking::Unanswered(why)) => return Err(EngineError::Unanswered(why)),
             };
+            // A layer a freeze here made of it, which the cluster did not hear
+            // of, holds writes: the disk is opened and let go as it is below.
             if let Some(live) = &record.chain.live
+                && (record.open.as_ref() != Some(&self.shared.pools.node)
+                    || self.made_by_freezes_here(live, &record.chain)?.is_empty())
                 && self.froze_here(live, &segments)?
             {
                 let fresh = fresh_live(volume);
@@ -2589,6 +3259,7 @@ impl Engine {
                 self.shared.tell(Told::Frozen {
                     volume: volume.clone(),
                     live: fresh,
+                    top: Some(live.clone()),
                 });
                 self.tell_dropped(volume)?;
                 return Ok(());
@@ -2652,7 +3323,21 @@ impl Engine {
                 self.tell_dropped(volume)?;
                 return Ok(());
             }
-            self.warm(volume)?;
+            match self.warm(volume) {
+                Ok(_) => {}
+                // A layer the record named that no storage server ever made
+                // keeps the disk from opening: it is let go as it is, with
+                // what this server wrote of it made whole, and the layer
+                // nobody made is not asked for (an operator may record it
+                // empty). Anything else that keeps it from opening is refused
+                // as before.
+                Err(EngineError::NotWhole(AnyLayer::Disk(missing)))
+                    if self.never_made(&record, &segments, &missing) =>
+                {
+                    return self.drop_as_it_is(volume, &record, &segments, &missing);
+                }
+                Err(error) => return Err(error),
+            }
         }
         if self
             .disk(volume)
@@ -3175,6 +3860,12 @@ pub struct Marks(Vec<(Arc<Layer>, u64)>);
 
 pub const STOP_WAITS_MOST: Duration = Duration::from_secs(10);
 
+/// How long a freeze waits for where its layer ends to be recorded on this
+/// worker's disk, and then for the pool to have it: the machine is held
+/// meanwhile.
+const FREEZE_RECORD_WAITS: Duration = Duration::from_secs(5);
+const FREEZE_PUSH_WAITS: Duration = Duration::from_secs(5);
+
 const WRITING: &str = ".new";
 /// Refuses, before the last try, a chain whose first frozen layer that is
 /// whole in the pool lacks a place its map reaches: a view behind names it
@@ -3296,8 +3987,15 @@ fn remove_layer_dir(layer: &Layer) -> Result<(), EngineError> {
 
 impl Drop for Engine {
     fn drop(&mut self) {
-        // A thread left running is said by `Shared::join`, by name.
-        let _ = self.stop();
+        // After a stop, what it left is joined if it has ended and never
+        // waited for again: that stop's wait was the one it is owed. A
+        // thread left running is said by `Shared::join`, by name.
+        let within = if self.shared.is_stopped() {
+            Duration::ZERO
+        } else {
+            STOP_WAITS_MOST
+        };
+        let _ = self.stop_within(within);
     }
 }
 

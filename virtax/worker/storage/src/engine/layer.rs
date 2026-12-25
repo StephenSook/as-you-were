@@ -157,6 +157,10 @@ pub struct Layer {
     /// When room for a waiting write may be asked again, and the wait after
     /// that while it is refused: doubled up to a second, reset by a grant.
     room_asked: Mutex<(Instant, Duration)>,
+    /// When room for a waiting write was last asked for: room coming back
+    /// from outside asks again no sooner than ROOM_ASKED_FIRST after it, so a
+    /// stream of small returns paces the asks, never storms.
+    room_last_asked: Mutex<Option<Instant>>,
     /// Segments lent to the layer at a short pool and not given back yet.
     owed: std::sync::atomic::AtomicU64,
     /// Segments ever lent to the layer here.
@@ -176,17 +180,97 @@ pub struct Layer {
     /// Every place the layer is made of once it is whole, when this storage
     /// server knows them all.
     whole_places: Mutex<Option<Vec<(PoolName, u64)>>>,
+    /// Held for as long as a sync of the copy runs: a sync that finds
+    /// nothing left to sync waits for one under way to end, so that what
+    /// either took up is on the disk once it answers.
+    syncing: Mutex<()>,
+    /// Set for a frozen layer whose end, as its freeze recorded it, neither
+    /// this worker's copy nor the pool reaches (a power loss took it before
+    /// it was safe): it is never told whole, so no point is ready without
+    /// the last of what was written to it.
+    short_of_frozen: std::sync::atomic::AtomicBool,
+    /// Whether this layer's record of the layer it follows (see
+    /// [`follows`]) is still to be made safe: done before its push writes
+    /// anything to the pool.
+    follows_unsafe: std::sync::atomic::AtomicBool,
+    /// Held while the record of where the layer ends is written or taken
+    /// away: a refused freeze's record, written late by a slow disk, is taken
+    /// away once written, and never after a later freeze wrote its own.
+    recording: Mutex<()>,
+    /// How many freezes of the layer were begun: a refused one's record is
+    /// taken away only while no later one was begun.
+    freezes: std::sync::atomic::AtomicU64,
 }
 
 /// A guest's writes that wait for the thread that holds the log to append
 /// them with its own, in one batch.
 struct Queued {
     writes: Vec<Owned>,
+    /// Taken from the queue by a holder of the log, to be appended in its
+    /// batch: from then on only that holder appends the writes, and their
+    /// owner waits for its answer.
+    taken: std::sync::atomic::AtomicBool,
     outcome: Mutex<Option<Outcome>>,
     ready: Condvar,
     /// What says the session the writes were asked for has ended (see
     /// `serving`): the batch they are appended in waits for room no more.
     ended: Option<Arc<std::sync::atomic::AtomicBool>>,
+}
+
+impl Queued {
+    /// Waits for the holder of the log that took these writes to answer
+    /// how their append went.
+    fn answer(&self) -> Result<(), AppendError> {
+        let outcome = self
+            .outcome
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut outcome = self
+            .ready
+            .wait_while(outcome, |outcome| outcome.is_none())
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        outcome
+            .take()
+            .map_or(Err(AppendError::Sealed), Outcome::result)
+    }
+}
+
+/// How an append of a guest's writes went: answered, or taken by another
+/// holder of the log, whose answer is waited for.
+enum Appending {
+    Answered(Result<(), AppendError>),
+    Taken(Arc<Queued>),
+}
+
+/// The writes a holder of the log took from the queue: each is answered
+/// once, by [`Drained::answer`] or, if the holder never comes to it (a
+/// panic), as failed when they are let go of, so no owner waits forever.
+struct Drained {
+    queued: Vec<Arc<Queued>>,
+    answered: bool,
+}
+
+impl Drained {
+    fn answer(&mut self, outcome: &Outcome) {
+        self.answered = true;
+        for queued in &self.queued {
+            *queued
+                .outcome
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(outcome.clone());
+            queued.ready.notify_all();
+        }
+    }
+}
+
+impl Drop for Drained {
+    fn drop(&mut self) {
+        if !self.answered {
+            self.answer(&Outcome::Failed(
+                "the writes appended together with others were not appended".to_owned(),
+            ));
+        }
+    }
 }
 
 enum Owned {
@@ -258,7 +342,7 @@ const QUEUED_MOST: usize = 256 << 10;
 /// itself.
 const QUEUED_WAIT: Duration = Duration::from_micros(50);
 /// The first wait before room refused a waiting write is asked again.
-const ROOM_ASKED_FIRST: Duration = Duration::from_millis(50);
+pub(super) const ROOM_ASKED_FIRST: Duration = Duration::from_millis(50);
 /// How often a write that waits for room in the pool is said in the log.
 const ROOM_SAID_EVERY: Duration = Duration::from_secs(10);
 
@@ -651,6 +735,11 @@ impl Layer {
             throttled: std::sync::atomic::AtomicBool::new(false),
             starved: std::sync::atomic::AtomicBool::new(false),
             removed: std::sync::atomic::AtomicBool::new(false),
+            syncing: Mutex::new(()),
+            short_of_frozen: std::sync::atomic::AtomicBool::new(false),
+            follows_unsafe: std::sync::atomic::AtomicBool::new(false),
+            recording: Mutex::new(()),
+            freezes: std::sync::atomic::AtomicU64::new(0),
             pushes: std::sync::atomic::AtomicUsize::new(0),
             short: std::sync::atomic::AtomicBool::new(false),
             pool_short: std::sync::atomic::AtomicBool::new(false),
@@ -674,6 +763,7 @@ impl Layer {
             room_taking: std::sync::atomic::AtomicBool::new(false),
             room_began_at: std::sync::atomic::AtomicU64::new(u64::MAX),
             room_asked: Mutex::new((Instant::now(), ROOM_ASKED_FIRST)),
+            room_last_asked: Mutex::new(None),
             owed: std::sync::atomic::AtomicU64::new(0),
             borrowed: std::sync::atomic::AtomicU64::new(0),
             borrowed_for_checkpoints: std::sync::atomic::AtomicU64::new(0),
@@ -831,12 +921,16 @@ impl Layer {
         // While the pool is short the guest's writes are appended only by
         // their own, which wait for room (Layer::wait_for_room).
         let short = self.is_short();
-        let drained = match self.throttled.load(std::sync::atomic::Ordering::Acquire) || short {
-            true => Vec::new(),
+        let mut drained = match self.throttled.load(std::sync::atomic::Ordering::Acquire) || short {
+            true => Drained {
+                queued: Vec::new(),
+                answered: false,
+            },
             false => self.drained(),
         };
         writes.extend(
             drained
+                .queued
                 .iter()
                 .flat_map(|queued| queued.writes.iter().map(Owned::write)),
         );
@@ -890,7 +984,7 @@ impl Layer {
                 .fetch_add(begun, std::sync::atomic::Ordering::AcqRel);
         }
         let appended = self.append_locked(&mut log, &writes);
-        Self::answer(&drained, &appended);
+        drained.answer(&Outcome::of(&appended));
         drop(log);
         self.changed.notify_all();
         if appended.is_ok() {
@@ -1590,6 +1684,14 @@ impl Layer {
         self.map.read().map(|map| map.len()).unwrap_or(0)
     }
 
+    /// Whether the layer's map has no extent at all: no sector written,
+    /// zeroed or discarded. A map whose lock was poisoned (a thread panicked
+    /// while it changed it) is not known to hold nothing, and is answered
+    /// as holding something.
+    pub fn holds_nothing(&self) -> bool {
+        self.map.read().is_ok_and(|map| map.len() == 0)
+    }
+
     /// Appends a guest's writes. When another thread holds the log, small
     /// writes wait to be appended by it, in the same batch as its own and
     /// every other that waits: one hold of the log and one write of the local
@@ -1607,6 +1709,13 @@ impl Layer {
     }
 
     fn append_once(&self, writes: &[Write<'_>]) -> Result<(), AppendError> {
+        match self.append_or_taken(writes) {
+            Appending::Answered(appended) => appended,
+            Appending::Taken(mine) => mine.answer(),
+        }
+    }
+
+    fn append_or_taken(&self, writes: &[Write<'_>]) -> Appending {
         let bytes: usize = writes
             .iter()
             .map(|write| match write {
@@ -1629,6 +1738,7 @@ impl Layer {
             let queued = mine.get_or_insert_with(|| {
                 let queued = Arc::new(Queued {
                     writes: writes.iter().map(Owned::of).collect(),
+                    taken: std::sync::atomic::AtomicBool::new(false),
                     outcome: Mutex::new(None),
                     ready: Condvar::new(),
                     ended: super::serving::current(),
@@ -1648,31 +1758,35 @@ impl Layer {
                 .wait_timeout_while(outcome, QUEUED_WAIT, |outcome| outcome.is_none())
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             if let Some(outcome) = outcome.take() {
-                return outcome.result();
+                return Appending::Answered(outcome.result());
+            }
+            drop(outcome);
+            // Taken by a holder of the log: its answer is the one to wait
+            // for, not the log.
+            if queued.taken.load(std::sync::atomic::Ordering::Acquire) {
+                return Appending::Taken(Arc::clone(queued));
             }
         }
     }
 
-    /// Takes every write that waits to be appended by whoever holds the log.
-    fn drained(&self) -> Vec<Arc<Queued>> {
-        std::mem::take(
+    /// Takes every write that waits to be appended by whoever holds the log,
+    /// with the log held: each is marked taken, so its owner never appends
+    /// it too, even while this holder lets go of the log to wait for room.
+    fn drained(&self) -> Drained {
+        let drained = std::mem::take(
             &mut *self
                 .queued
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner()),
-        )
-    }
-
-    /// Tells each write taken from the queue how its append went, while the
-    /// log is still held, so none of them can be appended again.
-    fn answer(drained: &[Arc<Queued>], appended: &Result<(), AppendError>) {
-        let outcome = Outcome::of(appended);
-        for queued in drained {
-            *queued
-                .outcome
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(outcome.clone());
-            queued.ready.notify_all();
+        );
+        for queued in &drained {
+            queued
+                .taken
+                .store(true, std::sync::atomic::Ordering::Release);
+        }
+        Drained {
+            queued: drained,
+            answered: false,
         }
     }
 
@@ -1681,7 +1795,7 @@ impl Layer {
         mut log: MutexGuard<'_, Log>,
         writes: &[Write<'_>],
         mine: Option<Arc<Queued>>,
-    ) -> Result<(), AppendError> {
+    ) -> Appending {
         let started = Instant::now();
         let mut waited = false;
         let mut stamp: Option<Stamp<'_>> = None;
@@ -1721,17 +1835,28 @@ impl Layer {
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
                 .take()
         {
-            return outcome.result();
+            return Appending::Answered(outcome.result());
         }
-        let drained = self.drained();
+        // Taken by another holder of the log, which let go of it to wait for
+        // room: that holder appends the write, and answers it.
+        if let Some(mine) = &mine
+            && mine.taken.load(std::sync::atomic::Ordering::Acquire)
+        {
+            drop(log);
+            return Appending::Taken(Arc::clone(mine));
+        }
+        let mut drained = self.drained();
         let mut all: Vec<Write<'_>> = Vec::new();
-        let queued_mine = mine
-            .as_ref()
-            .is_some_and(|mine| drained.iter().any(|queued| Arc::ptr_eq(queued, mine)));
+        let queued_mine = mine.as_ref().is_some_and(|mine| {
+            drained
+                .queued
+                .iter()
+                .any(|queued| Arc::ptr_eq(queued, mine))
+        });
         if !queued_mine {
             all.extend_from_slice(writes);
         }
-        for queued in &drained {
+        for queued in &drained.queued {
             all.extend(queued.writes.iter().map(Owned::write));
         }
         // The batch waits for room no more once the session of any write in
@@ -1739,7 +1864,12 @@ impl Layer {
         // again (see `append`).
         let ends: Vec<_> = super::serving::current()
             .into_iter()
-            .chain(drained.iter().filter_map(|queued| queued.ended.clone()))
+            .chain(
+                drained
+                    .queued
+                    .iter()
+                    .filter_map(|queued| queued.ended.clone()),
+            )
             .collect();
         let (mut log, saw_short, ended_for_room) = self.wait_for_room(log, &all, &ends);
         let ended = ended_behind_bound || ended_for_room;
@@ -1769,10 +1899,10 @@ impl Layer {
         } else {
             Err(AppendError::Sealed)
         };
-        Self::answer(&drained, &appended);
+        drained.answer(&Outcome::of(&appended));
         drop(log);
         self.changed.notify_all();
-        appended
+        Appending::Answered(appended)
     }
 
     fn append_locked(&self, log: &mut Log, writes: &[Write<'_>]) -> Result<(), AppendError> {
@@ -2202,6 +2332,10 @@ impl Layer {
     }
 
     pub fn sync(&self) -> Result<(), StoreError> {
+        let _syncing = self
+            .syncing
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let dirty = std::mem::take(&mut self.log().dirty);
         for ordinal in &dirty {
             if let Err(error) = self.store.sync(*ordinal) {
@@ -2210,6 +2344,61 @@ impl Layer {
             }
         }
         Ok(())
+    }
+
+    /// Waits, at most `within`, until the push has the log through `end` in
+    /// the pool: whether it has.
+    pub fn wait_pushed(&self, end: u64, within: Duration) -> bool {
+        let until = Instant::now() + within;
+        let mut log = self.log();
+        while log.pushed < end {
+            let now = Instant::now();
+            if now >= until || log.dropped {
+                return false;
+            }
+            log = match self.changed.wait_timeout(log, until - now) {
+                Ok((log, _)) => log,
+                Err(poisoned) => poisoned.into_inner().0,
+            };
+        }
+        true
+    }
+
+    /// Takes writes again after a seal whose freeze was refused.
+    pub fn unseal(&self) {
+        let mut log = self.log();
+        if log.phase == Phase::Sealing {
+            log.phase = Phase::Live;
+        }
+        drop(log);
+        self.changed.notify_all();
+    }
+
+    /// Room came back to the worker from outside this layer: a write that
+    /// waits for room asks for it again at once, no sooner than
+    /// ROOM_ASKED_FIRST after the last ask, and the push is woken to.
+    pub(super) fn room_back(&self) {
+        if self.room_wanted.load(std::sync::atomic::Ordering::Acquire) == 0 {
+            return;
+        }
+        let now = Instant::now();
+        let earliest = self
+            .room_last_asked
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .map_or(now, |asked| (asked + ROOM_ASKED_FIRST).max(now));
+        *self
+            .room_asked
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = (earliest, ROOM_ASKED_FIRST);
+        self.changed.notify_all();
+    }
+
+    /// This frozen layer reaches less than where its freeze recorded it
+    /// ends: it is never told whole.
+    pub fn short_of_frozen(&self) {
+        self.short_of_frozen
+            .store(true, std::sync::atomic::Ordering::Release);
     }
 
     pub fn seal(&self) -> u64 {
@@ -2725,6 +2914,26 @@ impl Replay {
         }
     }
 
+    /// Whether `log` has a batch that reads back whole where this replay
+    /// would read on: at its end, or first in the segment after, where a
+    /// segment's batches ended there.
+    pub fn goes_on_in(&self, log: &dyn LogBytes) -> Result<bool, StoreError> {
+        let mut probe = Self {
+            map: ExtentMap::default(),
+            at: self.at,
+            seq: self.seq,
+            ends: BTreeMap::new(),
+            from: self.at,
+            tag: self.tag,
+            segment: self.segment,
+        };
+        if matches!(probe.batch(log, None)?, Batch::Whole(_)) {
+            return Ok(true);
+        }
+        probe.at = (u64::from(probe.ordinal(probe.at)) + 1) * probe.segment + BLOCK_U64;
+        Ok(matches!(probe.batch(log, None)?, Batch::Whole(_)))
+    }
+
     pub fn replayed(self) -> Replayed {
         Replayed {
             map: self.map,
@@ -3149,14 +3358,20 @@ fn write_checkpoint(
             file.sync_data()
         })
         .and_then(|()| fs::rename(&temporary, &path));
-    if let Err(error) = local {
-        tracing::warn!(layer = %layer.name, %error, "a checkpoint was not kept on this worker's disk; the pool has it");
+    match local {
+        Ok(()) => crate::durable::synced(&path),
+        Err(error) => {
+            tracing::warn!(layer = %layer.name, %error, "a checkpoint was not kept on this worker's disk; the pool has it");
+        }
     }
     Ok(slot)
 }
 
 pub fn push(shared: &Arc<Shared>, layer: &Arc<Layer>) {
     let _ended = PushEnded(layer);
+    // What the layer follows is safe before anything of it is: a power loss
+    // never leaves its pushed writes with nothing that finds them.
+    layer.make_follows_safe();
     let segment = shared.segment;
     let mut told_at = Instant::now();
     let mut wait = Duration::from_millis(50);
@@ -3245,6 +3460,23 @@ pub fn push(shared: &Arc<Shared>, layer: &Arc<Layer>) {
                 let idle = match (held_back, left) {
                     (true, Some(left)) => idle.min(left.max(Duration::from_millis(1))),
                     _ => idle,
+                };
+                // A waiting write's next ask is made when it is due, not at
+                // the next idle look after it: room coming back from outside
+                // makes it due at once.
+                let idle = match layer.room_wanted.load(std::sync::atomic::Ordering::Acquire) {
+                    0 => idle,
+                    _ => {
+                        let next = layer
+                            .room_asked
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .0;
+                        idle.min(
+                            next.saturating_duration_since(Instant::now())
+                                .max(Duration::from_millis(1)),
+                        )
+                    }
                 };
                 // A segment pushed through by a jump is said before the
                 // loop idles, with the log let go of, not once it breaks.
@@ -3349,10 +3581,20 @@ pub fn push(shared: &Arc<Shared>, layer: &Arc<Layer>) {
                 tracing::warn!(layer = %layer.name, %error, "pushing a layer failed; trying again");
                 layer.log().failure = Some(error.to_string());
                 layer.judge();
-                if shared.pause(wait) {
+                // Room that comes back from outside ends the wait of a push
+                // that failed for want of a segment, which may go now; any
+                // other failure keeps its backoff.
+                let (stopped, room_back) = match error {
+                    EngineError::PoolFull(_) => shared.pause_for_room(wait),
+                    _ => (shared.pause(wait), false),
+                };
+                if stopped {
                     return;
                 }
-                wait = (wait * 2).min(Duration::from_secs(5));
+                wait = match room_back {
+                    true => Duration::from_millis(50),
+                    false => (wait * 2).min(Duration::from_secs(5)),
+                };
             }
         }
     }
@@ -3985,6 +4227,9 @@ fn log_place(
     let any = AnyLayer::Disk(layer.name.clone());
     let mut wait = Duration::from_millis(50);
     let segment = loop {
+        // Whether the pool refused for want of room, rather than left the
+        // ask unanswered: only that wait ends as room comes back.
+        let mut for_room = false;
         if layer.is_removed() {
             layer
                 .starved
@@ -3999,6 +4244,7 @@ fn log_place(
                 tracing::warn!(layer = %layer.name, why, "no answer to a segment asked for; asking again");
             }
             Err(super::cluster::Asking::No(_)) => {
+                for_room = true;
                 layer
                     .short
                     .store(true, std::sync::atomic::Ordering::Release);
@@ -4038,13 +4284,20 @@ fn log_place(
             .starved
             .store(true, std::sync::atomic::Ordering::Release);
         layer.judge();
-        if shared.pause(wait) {
+        let (stopped, room_back) = match for_room {
+            true => shared.pause_for_room(wait),
+            false => (shared.pause(wait), false),
+        };
+        if stopped {
             layer
                 .starved
                 .store(false, std::sync::atomic::Ordering::Release);
             return Err(EngineError::Stopped);
         }
-        wait = (wait * 2).min(Duration::from_secs(1));
+        wait = match room_back {
+            true => Duration::from_millis(50),
+            false => (wait * 2).min(Duration::from_secs(1)),
+        };
     };
     layer
         .starved
@@ -4333,7 +4586,7 @@ fn hand_back_kept(shared: &Shared, layer: &Layer) {
 /// Asks again, without waiting, for room a guest's write waits for at a
 /// short pool: a place for each segment it needs, from the one the log ends
 /// in. What the layer gave back meanwhile is among what the pool has.
-fn room_for_waiting(shared: &Shared, layer: &Layer) {
+fn room_for_waiting(shared: &Shared, layer: &Arc<Layer>) {
     let wanted = layer.room_wanted.load(std::sync::atomic::Ordering::Acquire);
     if wanted == 0 {
         return;
@@ -4366,6 +4619,11 @@ fn room_for_waiting(shared: &Shared, layer: &Layer) {
             continue;
         }
         layer.trace(|| format!("room for the waiting write asked for {ordinal}"));
+        *layer
+            .room_last_asked
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Instant::now());
+        let back = shared.room_back_count();
         let Ok(segment) = shared.segment(any.clone()) else {
             let mut asked = layer
                 .room_asked
@@ -4383,6 +4641,9 @@ fn room_for_waiting(shared: &Shared, layer: &Layer) {
                     std::thread::current().id()
                 )
             });
+            // After the backoff is set, so room that comes back from now on
+            // resets it.
+            shared.wait_for_room_back(layer, back);
             return;
         };
         layer.trace(|| {
@@ -4483,17 +4744,219 @@ fn made_of(layer: &Layer, map: &BTreeMap<u32, PoolPlace>) -> Vec<(PoolName, u64)
     places
 }
 
-fn finish(shared: &Arc<Shared>, layer: &Arc<Layer>) -> Result<(), EngineError> {
+/// The file in a layer's dir that says its copy was made safe on this
+/// worker's disk, through where, before the layer was told whole: a copy of
+/// a whole layer without it (of an older build, or left by a power loss) is
+/// not read past its fetched chunks.
+pub const SAFE: &str = "safe";
+
+/// The file in a frozen layer's dir that says where its freeze found it
+/// ends, written and made safe before the freeze is told.
+pub const FROZEN: &str = "frozen";
+
+/// The file in a live layer's dir, made by a freeze, that names the layer
+/// it follows: what a restart goes on in when the cluster never heard of
+/// the freeze.
+pub const FOLLOWS: &str = "follows";
+
+/// Records in new live layer `next`'s dir that it follows `frozen`: written
+/// in place on the freeze's hold, not synced there (see
+/// [`Layer::make_follows_safe`]). A link torn or left empty (the program
+/// ended between the file's making and its write, before the layer took any
+/// write) reads as no link: the layer it would name holds nothing.
+pub fn follows(next: &Layer, frozen: &LayerName) -> std::io::Result<()> {
+    fs::write(
+        next.store.dir().join(FOLLOWS),
+        format!("{frozen}\n{}\n", next.name),
+    )?;
+    next.follows_unsafe
+        .store(true, std::sync::atomic::Ordering::Release);
+    Ok(())
+}
+
+/// The layers whose dirs under `root` record that they follow `frozen`:
+/// the live layer a freeze here made of it, one at the most.
+pub fn followed_by(root: &Path, frozen: &LayerName) -> Vec<LayerName> {
+    let Ok(dirs) = fs::read_dir(root) else {
+        return Vec::new();
+    };
+    let mut followers: Vec<LayerName> = dirs
+        .filter_map(Result::ok)
+        .filter_map(|entry| fs::read_to_string(entry.path().join(FOLLOWS)).ok())
+        .filter_map(|record| {
+            let mut lines = record.lines();
+            match (lines.next(), lines.next()) {
+                (Some(follows), Some(name)) if follows == frozen.as_str() => {
+                    Some(LayerName::from(name))
+                }
+                _ => None,
+            }
+        })
+        .collect();
+    followers.sort();
+    followers.dedup();
+    followers
+}
+
+/// Takes away every record under `root` that a layer follows `live`,
+/// which is opened live and written again: a layer a freeze made of an
+/// older life of it is never gone on in.
+pub fn forget_followers(root: &Path, live: &LayerName) {
+    let Ok(dirs) = fs::read_dir(root) else {
+        return;
+    };
+    for entry in dirs.filter_map(Result::ok) {
+        let path = entry.path().join(FOLLOWS);
+        let Some(record) = fs::read_to_string(&path).ok() else {
+            continue;
+        };
+        let mut lines = record.lines();
+        if lines.next() != Some(live.as_str()) {
+            continue;
+        }
+        let follower = lines.next().unwrap_or("");
+        tracing::warn!(layer = %live, follower, "a layer this worker froze, and the cluster did not hear of, is written again here: the layer the freeze made is left on this worker's disk, never told and never served; what was written to it was lost when another worker went on with the layer");
+        if let Err(error) = fs::remove_file(&path) {
+            tracing::error!(layer = %live, follower, %error, "the record that a layer follows one opened live again was not taken away");
+        }
+    }
+}
+
+impl Layer {
+    /// Makes this layer's record of the layer it follows safe, if a freeze
+    /// wrote one not made safe yet.
+    pub fn make_follows_safe(&self) {
+        if !self
+            .follows_unsafe
+            .swap(false, std::sync::atomic::Ordering::AcqRel)
+        {
+            return;
+        }
+        let dir = self.store.dir();
+        let path = dir.join(FOLLOWS);
+        let made = fs::File::open(&path)
+            .and_then(|file| file.sync_all())
+            .and_then(|()| fs::File::open(dir)?.sync_all());
+        match made {
+            Ok(()) => crate::durable::synced(&path),
+            Err(error) => {
+                tracing::warn!(layer = %self.name, %error, "the record of the layer this one follows was not made safe");
+            }
+        }
+    }
+}
+
+/// Records, made safe itself, that `layer`'s copy is safe through `end`.
+fn made_safe(layer: &Layer, end: u64) -> Result<(), EngineError> {
+    record_safely(layer, SAFE, end)
+}
+
+/// Records, made safe itself, where frozen `layer` ends.
+pub fn frozen_at(layer: &Layer, end: u64) -> Result<(), EngineError> {
+    let _recording = layer
+        .recording
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    record_safely(layer, FROZEN, end)
+}
+
+/// Begins a freeze of `layer`: which one it is.
+pub fn freeze_begun(layer: &Layer) -> u64 {
+    layer
+        .freezes
+        .fetch_add(1, std::sync::atomic::Ordering::AcqRel)
+        + 1
+}
+
+/// Takes away the record of where `layer` ends, of freeze `refused`, which
+/// was refused: once any write of it under way has ended, and only while no
+/// later freeze was begun. "Frozen" stays what the record means: a freeze
+/// that was told.
+pub fn not_frozen(layer: &Layer, refused: u64) {
+    let _recording = layer
+        .recording
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if layer.freezes.load(std::sync::atomic::Ordering::Acquire) != refused {
+        return;
+    }
+    let dir = layer.store.dir();
+    match fs::remove_file(dir.join(FROZEN)) {
+        Ok(()) => {
+            if let Err(error) = fs::File::open(dir).and_then(|directory| directory.sync_all()) {
+                tracing::warn!(layer = %layer.name, %error, "the record of a refused freeze was taken away, and its directory not synced");
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            tracing::error!(layer = %layer.name, %error, "the record of a refused freeze was not taken away");
+        }
+    }
+}
+
+/// Where frozen layer `name`'s freeze recorded it ends, in its `dir`, if it
+/// did.
+pub fn recorded_frozen_at(dir: &Path, name: &str) -> Option<u64> {
+    fs::read(dir.join(FROZEN))
+        .ok()
+        .and_then(|record| Pushed::decode(&record).ok())
+        .filter(|marker| marker.tag == tag(name))
+        .map(|marker| marker.through)
+}
+
+fn record_safely(layer: &Layer, file: &str, end: u64) -> Result<(), EngineError> {
+    record_in(layer.store.dir(), file, layer.tag, end).map_err(|source| EngineError::Io {
+        what: format!("recording {file} for layer {}", layer.name),
+        source,
+    })
+}
+
+/// Writes record `file` (a layer's tag and an end) in layer dir `dir`, made
+/// safe: synced, renamed into place, its directory synced.
+pub fn record_in(dir: &Path, file: &str, layer_tag: u64, end: u64) -> std::io::Result<()> {
+    let path = dir.join(file);
+    let temporary = dir.join(format!("{file}.new"));
+    let marker = Pushed {
+        tag: layer_tag,
+        through: end,
+    };
+    fs::File::create(&temporary)
+        .and_then(|mut file| {
+            file.write_all(&marker.encode())?;
+            crate::durable::sync_waits(&path);
+            match crate::durable::sync_fails(&path) {
+                true => Err(std::io::Error::other(
+                    "the disk failed to write the record out",
+                )),
+                false => file.sync_all(),
+            }
+        })
+        .and_then(|()| fs::rename(&temporary, &path))
+        .and_then(|()| fs::File::open(dir)?.sync_all())?;
+    crate::durable::synced(&path);
+    Ok(())
+}
+
+/// Writes frozen `layer`'s map to the pool and flushes it: the places it
+/// is in, the log's end and how many extents it has.
+fn write_whole_map(
+    shared: &Arc<Shared>,
+    layer: &Arc<Layer>,
+) -> Result<(BTreeMap<u32, PoolPlace>, u64, usize), EngineError> {
     let mark = shared.pools.mark();
     let (end, seq) = {
         let log = layer.log();
         (log.end, log.seq)
     };
-    let extents = layer
-        .map
-        .read()
-        .map(|map| map.extents())
-        .unwrap_or_default();
+    // A map whose lock was poisoned is not known whole: the layer is not
+    // made whole from it (an empty map written for it would lose all it
+    // holds), and its push says why at each turn.
+    let extents = layer.map.read().map(|map| map.extents()).map_err(|_| {
+        EngineError::Invalid(format!(
+            "layer {}'s map was left half changed by a thread that panicked: it is not made whole",
+            layer.name
+        ))
+    })?;
     let stream = encode_map(layer.tag, end, seq, &extents);
     let layout = Stream {
         segment: shared.segment,
@@ -4520,7 +4983,41 @@ fn finish(shared: &Arc<Shared>, layer: &Arc<Layer>) -> Result<(), EngineError> {
     layout.write(&places, 0, &stream, SegmentKind::Map)?;
     let all: Vec<&PoolPlace> = places.values().collect();
     flush_all(&all, mark)?;
+    Ok((places, end, extents.len()))
+}
+
+fn finish(shared: &Arc<Shared>, layer: &Arc<Layer>) -> Result<(), EngineError> {
+    if layer
+        .short_of_frozen
+        .load(std::sync::atomic::Ordering::Acquire)
+    {
+        tracing::error!(layer = %layer.name, end = layer.log().end, "a frozen layer reaches less than where its freeze recorded it ends, in this worker's copy and in the pool: a power loss took the rest before it was safe. It is never told whole, and no point of it becomes ready");
+        return Ok(());
+    }
+    // This worker reads a whole layer's log from its own copy without a
+    // checksum: the copy is made safe before the layer is told whole, synced
+    // while the map is written to the pool.
+    let (synced, written) = std::thread::scope(|scope| {
+        let syncing = scope.spawn(|| layer.sync());
+        let written = write_whole_map(shared, layer);
+        (syncing.join(), written)
+    });
+    let (places, end, extents) = written?;
+    synced
+        .map_err(|_| EngineError::Invalid("syncing the layer's copy panicked".to_owned()))?
+        .map_err(|error| EngineError::Invalid(error.to_string()))?;
+    // A copy whose sync ever failed is never recorded safe: the layer is
+    // whole in the pool, and what the copy wrote of its own log is read from
+    // there from now on.
+    match layer.store.sync_failed() {
+        true => {
+            tracing::error!(layer = %layer.name, "a sync of this frozen layer's copy failed: the copy is never recorded safe, and the layer is read from the pool");
+            layer.store.distrust_own_log(end);
+        }
+        false => made_safe(layer, end)?,
+    }
     give_back_unreached(shared, layer);
+    let any = AnyLayer::Disk(layer.name.clone());
     let of = layer
         .knows_all
         .load(std::sync::atomic::Ordering::Acquire)
@@ -4532,9 +5029,14 @@ fn finish(shared: &Arc<Shared>, layer: &Arc<Layer>) -> Result<(), EngineError> {
     // let-go and a drop wait: past the bound, the layer is finished again at
     // its next look.
     shared.kept_gone_before(&any, "whole")?;
-    tracing::info!(layer = %layer.name, extents = extents.len(), end, places = of.as_ref().map(Vec::len), "a frozen layer is whole in the pool");
+    tracing::info!(layer = %layer.name, extents, end, places = of.as_ref().map(Vec::len), "a frozen layer is whole in the pool");
     shared.tell(Told::Whole { layer: any, of });
     layer.log().phase = Phase::Whole;
+    // Made whole holding nothing: said so, for the record to take it out of
+    // its chains (rules 10).
+    if extents == 0 {
+        shared.say_empty(&layer.name);
+    }
     layer.changed.notify_all();
     shared.may_drop();
     Ok(())

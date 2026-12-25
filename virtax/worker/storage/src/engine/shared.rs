@@ -46,6 +46,18 @@ pub(super) enum KeptWait {
 }
 
 pub struct Shared {
+    /// How many times room came back to this worker from outside a layer
+    /// (a layer's give-back told, a kept give-back let go once its put
+    /// landed): a push that waits to ask again goes on at once.
+    room_back: AtomicU64,
+    /// Told as room comes back or the engine halts: a pause for room sleeps
+    /// on it, woken by nothing else but its time.
+    room_woken: (Mutex<()>, std::sync::Condvar),
+    /// How many times a pause for room woke, for a test that counts them.
+    room_pause_wakes: AtomicU64,
+    /// The layers whose asks for room for a waiting write were refused,
+    /// each woken once as room comes back (see [`Shared::room_came_back`]).
+    waiting_for_room: Mutex<Vec<std::sync::Weak<super::layer::Layer>>>,
     pub layers_root: PathBuf,
     pub memory_root: PathBuf,
     pub pools: Pools,
@@ -64,7 +76,12 @@ pub struct Shared {
     pub pieces: Pieces,
     stopped: AtomicBool,
     threads: Mutex<Vec<JoinHandle<()>>>,
+    /// Held by a stop for as long as it waits for the threads: a second
+    /// stop at once waits its turn, and finds what the first left.
+    joining: Mutex<()>,
     whole: Mutex<std::collections::BTreeSet<super::cluster::LayerName>>,
+    /// Frozen disk layers said to hold nothing while this program runs.
+    empty_said: Mutex<std::collections::BTreeSet<super::cluster::LayerName>>,
     droppable: Droppable,
     /// Whether no live layer is cleaned, for a test that builds a log over
     /// its bound.
@@ -111,6 +128,10 @@ impl Shared {
         pieces: Pieces,
     ) -> Self {
         Self {
+            room_back: AtomicU64::new(0),
+            room_woken: (Mutex::new(()), std::sync::Condvar::new()),
+            room_pause_wakes: AtomicU64::new(0),
+            waiting_for_room: Mutex::new(Vec::new()),
             layers_root,
             memory_root,
             segment: pools.segment,
@@ -121,7 +142,9 @@ impl Shared {
             pieces,
             stopped: AtomicBool::new(false),
             threads: Mutex::new(Vec::new()),
+            joining: Mutex::new(()),
             whole: Mutex::new(std::collections::BTreeSet::new()),
+            empty_said: Mutex::new(std::collections::BTreeSet::new()),
             cleaning_held: AtomicBool::new(false),
             looks_held: AtomicBool::new(false),
             give_back_held: AtomicBool::new(false),
@@ -188,6 +211,7 @@ impl Shared {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.droppable.1.notify_all();
+        self.wake_room_pauses();
     }
 
     /// Waits for the engine's threads to end, each for what is left of
@@ -197,6 +221,10 @@ impl Shared {
     /// ended: none is left writing to the pool.
     #[must_use = "a thread left running may still write to the pool"]
     pub fn join(&self, within: Duration) -> bool {
+        let _joining = self
+            .joining
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let threads = self
             .threads
             .lock()
@@ -208,6 +236,9 @@ impl Shared {
         // returns.
         let current = thread::current().id();
         let mut left = Vec::new();
+        // What is not joined now stays to be joined by a later stop, which
+        // never says it ended while it works on.
+        let mut unjoined = Vec::new();
         for thread in threads {
             if thread.thread().id() == current {
                 continue;
@@ -217,11 +248,15 @@ impl Shared {
             }
             if !thread.is_finished() {
                 left.push(thread.thread().name().unwrap_or("unnamed").to_owned());
+                unjoined.push(thread);
                 continue;
             }
             if thread.join().is_err() {
                 tracing::error!("an engine thread panicked");
             }
+        }
+        if let Ok(mut threads) = self.threads.lock() {
+            threads.extend(unjoined);
         }
         if !left.is_empty() {
             tracing::warn!(
@@ -317,7 +352,104 @@ impl Shared {
                 layer: layer.clone(),
                 segments,
             });
+            self.room_came_back();
         }
+    }
+
+    /// How many times room came back so far: read before an ask, so room
+    /// that comes back while it is refused is not missed.
+    pub(super) fn room_back_count(&self) -> u64 {
+        self.room_back.load(Ordering::Acquire)
+    }
+
+    /// Notes `layer`, whose ask for room for a waiting write was refused, to
+    /// be woken when room comes back; woken now if room came back since
+    /// `back` was read, before the ask.
+    pub(super) fn wait_for_room_back(&self, layer: &Arc<super::layer::Layer>, back: u64) {
+        {
+            let mut waiting = self
+                .waiting_for_room
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            waiting.retain(|known| known.strong_count() > 0);
+            if !waiting
+                .iter()
+                .any(|known| std::ptr::eq(known.as_ptr(), Arc::as_ptr(layer)))
+            {
+                waiting.push(Arc::downgrade(layer));
+            }
+        }
+        if self.room_back_count() != back {
+            layer.room_back();
+        }
+    }
+
+    /// Room came back to this worker from outside a layer: each layer whose
+    /// waiting write was refused room asks again at once (no sooner than
+    /// ROOM_ASKED_FIRST after its last ask), and a push that waits to ask
+    /// again goes on.
+    pub(super) fn room_came_back(&self) {
+        self.room_back.fetch_add(1, Ordering::AcqRel);
+        self.wake_room_pauses();
+        let waiting = std::mem::take(
+            &mut *self
+                .waiting_for_room
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        for layer in waiting.iter().filter_map(std::sync::Weak::upgrade) {
+            layer.room_back();
+        }
+    }
+
+    /// Waits `wait`, as [`Shared::pause`] does, unless room comes back from
+    /// outside first: whether the engine stopped, and whether room came back.
+    pub fn pause_for_room(&self, wait: Duration) -> (bool, bool) {
+        let started = Instant::now();
+        // However often room comes back, a wait ends for it no sooner than
+        // ROOM_ASKED_FIRST: one ask of a layer in that long at the most.
+        let least = super::layer::ROOM_ASKED_FIRST.min(wait);
+        let (lock, woken) = &self.room_woken;
+        let mut held = lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let back = self.room_back.load(Ordering::Acquire);
+        loop {
+            if self.is_stopped() {
+                return (true, false);
+            }
+            let room_back = self.room_back.load(Ordering::Acquire) != back;
+            let until = match room_back {
+                true => least,
+                false => wait,
+            };
+            let Some(left) = until
+                .checked_sub(started.elapsed())
+                .filter(|left| !left.is_zero())
+            else {
+                return (false, room_back);
+            };
+            held = woken
+                .wait_timeout(held, left)
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .0;
+            self.room_pause_wakes.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    /// Wakes every pause for room, to look again.
+    fn wake_room_pauses(&self) {
+        let (lock, woken) = &self.room_woken;
+        let _held = lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        woken.notify_all();
+    }
+
+    /// How many times a pause for room woke so far.
+    #[cfg(feature = "testing")]
+    pub fn room_pause_wakes(&self) -> u64 {
+        self.room_pause_wakes.load(Ordering::Relaxed)
     }
 
     /// Lets each pool of `segments`, given back by `layer`, go of it: those
@@ -416,6 +548,9 @@ impl Shared {
         let handed = !done.is_empty();
         for (layer, segments) in done {
             self.cluster.tell(Told::GivenBack { layer, segments });
+        }
+        if handed {
+            self.room_came_back();
         }
         handed
     }
@@ -604,6 +739,20 @@ impl Shared {
 
     /// Whether this engine has told the cluster that the layer is whole in
     /// the pool.
+    /// Says, once while this program runs, that frozen disk layer `layer`,
+    /// whole in the pool, holds nothing (see [`Told::Empty`]).
+    pub(super) fn say_empty(&self, layer: &super::cluster::LayerName) {
+        let first = self
+            .empty_said
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(layer.clone());
+        if first {
+            tracing::info!(%layer, "a frozen layer whole in the pool holds nothing");
+            self.tell(Told::Empty(vec![layer.clone()]));
+        }
+    }
+
     pub fn told_whole(&self, layer: &super::cluster::LayerName) -> bool {
         self.whole.lock().is_ok_and(|whole| whole.contains(layer))
     }

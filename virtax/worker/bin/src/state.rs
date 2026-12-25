@@ -181,6 +181,12 @@ pub struct Taken {
     pub state: Saved,
     pub memory: Vec<Region>,
     pub disks: Vec<Disk>,
+    /// From the tenth rules, of a capture a worker held the machine still
+    /// for: the frozen layer that heads each of the point's disks, by the
+    /// disk's name. That is the layer the disk was frozen out of while it
+    /// was held, or the disk's top frozen layer for one left as it is.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tops: BTreeMap<BlockName, LayerName>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -242,6 +248,10 @@ pub struct Machine {
     /// under way, when the move asked for a span of its own.
     #[serde(default)]
     pub held_still_at_most: Option<std::time::Duration>,
+    /// How the machine's command ended when the machine stopped with it, as
+    /// the cluster's record has it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<Ended>,
     /// The worker the machine came from, while it is on its way between two
     /// workers: moved here, not yet run or paused on the worker it is on.
     #[serde(default)]
@@ -551,8 +561,23 @@ pub struct Switch {
     pub volumes: Vec<Released>,
 }
 
+/// How a machine's command ended: its exit code, or the signal that ended it
+/// by name, without SIG.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ended {
+    Code(i32),
+    Signal(String),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Change {
+    /// A machine's command ended and the machine goes off after it, as its
+    /// init says: the cluster keeps how, and wants the machine stopped.
+    Ended {
+        machine: MachineId,
+        how: Ended,
+    },
     Transition {
         machine: MachineId,
         to: Phase,
@@ -613,10 +638,19 @@ pub enum Change {
         layer: MemoryLayerName,
         on: NodeName,
     },
+    /// From the tenth rules: a whole frozen disk layer this worker's storage
+    /// server found holds nothing; the record takes it out of every chain.
+    HoldsNothing {
+        layer: LayerName,
+    },
     DiskReady {
         disk: VolumeName,
         size: u64,
         says: Option<virtax_machine::proto::ImageSays>,
+        /// The layer the disk was made into: from the tenth rules, the
+        /// record takes a disk made from an image as ready only over its
+        /// image's layer.
+        layer: Option<LayerName>,
     },
     DiskFailed {
         disk: VolumeName,
@@ -1423,6 +1457,15 @@ impl State {
     fn applied(&mut self, change: &Change) -> Result<(), Refused> {
         match change {
             Change::Transition { machine, to, on } => self.transition(machine, *to, on),
+            Change::Ended { machine, how } => {
+                let found = self
+                    .machines
+                    .get_mut(machine)
+                    .ok_or_else(|| Refused::NoSuchMachine(machine.clone()))?;
+                found.ended = Some(how.clone());
+                found.wanted = Phase::Stopped;
+                Ok(())
+            }
             Change::Taken { point, taken, .. } => self.taken(point, taken),
             Change::Kept { point, .. }
             | Change::Whole {
@@ -1561,6 +1604,26 @@ impl State {
             Change::Gone { layer, on } => {
                 if let Some(found) = self.memory.get_mut(layer) {
                     found.here.remove(on);
+                }
+                Ok(())
+            }
+            Change::HoldsNothing { layer } => {
+                // As the record has it: refused for a layer some volume has
+                // live, and a layer an image names stays in its chains.
+                if self
+                    .volumes
+                    .values()
+                    .any(|volume| volume.live.as_ref() == Some(layer))
+                {
+                    return Err(Refused::Wrong(String::from(
+                        "a layer that no volume has as its live layer",
+                    )));
+                }
+                if self.images.contains(layer) {
+                    return Ok(());
+                }
+                for volume in self.volumes.values_mut() {
+                    volume.frozen.retain(|frozen| frozen != layer);
                 }
                 Ok(())
             }
@@ -1789,6 +1852,18 @@ impl State {
             .clone();
         for (disk, frozen) in source.iter().zip(&taken.disks) {
             self.frozen_disk(&disk.volume, frozen.volume.clone())?;
+            // From the tenth rules a capture names each disk's top: the point's
+            // disk names the frozen layers up to it, and one that is not in the
+            // disk's chain is refused.
+            if let Some(top) = taken.tops.get(&frozen.name)
+                && let Some(made) = self.volumes.get_mut(&frozen.volume)
+            {
+                let Some(at) = made.frozen.iter().position(|layer| layer == top) else {
+                    self.volumes.remove(&frozen.volume);
+                    return Err(Refused::NoSuchLayer(top.clone()));
+                };
+                made.frozen.truncate(at + 1);
+            }
         }
         for region in &taken.memory {
             for layer in &region.layers {
@@ -2271,9 +2346,54 @@ mod tests {
             moving: None,
             gently: None,
             held_still_at_most: None,
+            ended: None,
             arriving: None,
             begin: None,
         }
+    }
+
+    /// A layer said to hold nothing leaves every chain as the record has it
+    /// (from the tenth rules), but not one some volume has live, which is
+    /// refused, nor one an image names, which stays in its chains.
+    #[test]
+    fn a_layer_said_to_hold_nothing_leaves_chains_but_not_a_live_one_nor_an_image_s() {
+        let mut state = State::new(64 * MIB, Vec::new());
+        let volume = |frozen: &[&str], live: &str| Volume {
+            size: 64 * MIB,
+            frozen: frozen.iter().map(|layer| LayerName::from(*layer)).collect(),
+            live: Some(live.into()),
+            open: None,
+            held: None,
+            left: None,
+        };
+        state
+            .volumes
+            .insert("a".into(), volume(&["empty", "image"], "a-live"));
+        state
+            .volumes
+            .insert("b".into(), volume(&["empty"], "b-live"));
+        state.images.insert("image".into());
+        let said = |layer: &str| Change::HoldsNothing {
+            layer: layer.into(),
+        };
+        state.apply(&said("empty")).unwrap();
+        assert_eq!(
+            state.volumes[&VolumeName::from("a")].frozen,
+            vec![LayerName::from("image")]
+        );
+        assert!(state.volumes[&VolumeName::from("b")].frozen.is_empty());
+        state.apply(&said("image")).unwrap();
+        assert_eq!(
+            state.volumes[&VolumeName::from("a")].frozen,
+            vec![LayerName::from("image")],
+            "a layer an image names stays"
+        );
+        let before = state.volumes.clone();
+        assert!(
+            state.apply(&said("a-live")).is_err(),
+            "a live layer is refused"
+        );
+        assert_eq!(state.volumes, before, "and nothing changes");
     }
 
     fn frozen_base(state: &mut State) {
@@ -2466,6 +2586,7 @@ mod tests {
                 name: "root".into(),
                 volume: "p.root".into(),
             }],
+            tops: std::collections::BTreeMap::new(),
         };
         state
             .apply(&Change::Taken {
@@ -2620,6 +2741,7 @@ mod tests {
                         name: "root".into(),
                         volume: "m.sleep.root".into(),
                     }],
+                    tops: std::collections::BTreeMap::new(),
                 },
             })
             .unwrap();
@@ -2781,6 +2903,71 @@ mod tests {
         assert!(
             !share.contains_key(&(on.clone(), 320 * MIB)),
             "another worker's share"
+        );
+    }
+
+    /// The storage server reads a volume through every layer of its chain
+    /// but a frozen one that is whole and has nothing in the pool: such a
+    /// layer holds nothing, and a storage server opens a frozen layer only
+    /// from the pool. A frozen layer not whole yet, or whole with something
+    /// in the pool, and the live layer are all named, in their order.
+    #[test]
+    fn a_volume_is_read_without_its_frozen_layers_that_are_whole_with_nothing_in_the_pool() {
+        let mut state = State::new(64 << 20, Vec::new());
+        let placed = Placed {
+            on: PoolVolumeName::from("p0"),
+            at: 0,
+            by: NodeName::from("worker-0"),
+        };
+        for (name, whole, segments) in [
+            ("v.empty", true, Vec::new()),
+            ("v.full", true, vec![placed.clone()]),
+            ("v.unsealed", false, Vec::new()),
+            ("v.unsealed-full", false, vec![placed]),
+        ] {
+            state.layers.insert(
+                LayerName::from(name),
+                Layer {
+                    is: LayerIs::Frozen { whole },
+                    segments,
+                },
+            );
+        }
+        state.layers.insert(
+            LayerName::from("v.live"),
+            Layer {
+                is: LayerIs::Live { pushed: 0 },
+                segments: Vec::new(),
+            },
+        );
+        state.volumes.insert(
+            VolumeName::from("v"),
+            Volume {
+                size: 64 << 20,
+                frozen: ["v.empty", "v.full", "v.unsealed", "v.unsealed-full"]
+                    .map(LayerName::from)
+                    .to_vec(),
+                live: Some(LayerName::from("v.live")),
+                open: None,
+                held: None,
+                left: None,
+            },
+        );
+        let (read, _) = state.volume(&VolumeName::from("v")).unwrap();
+        let chain: Vec<(&str, wire::layer::Is)> = read
+            .chain
+            .iter()
+            .map(|layer| (layer.layer.as_str(), layer.is()))
+            .collect();
+        assert_eq!(
+            chain,
+            [
+                ("v.full", wire::layer::Is::Frozen),
+                ("v.unsealed", wire::layer::Is::Frozen),
+                ("v.unsealed-full", wire::layer::Is::Frozen),
+                ("v.live", wire::layer::Is::Live),
+            ],
+            "only the whole frozen layer with nothing in the pool is left out"
         );
     }
 }

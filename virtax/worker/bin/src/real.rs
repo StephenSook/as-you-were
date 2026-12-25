@@ -3255,6 +3255,10 @@ fn machine_of(
         moving: placed.moving.as_deref().map(NodeName::from),
         gently: placed.gently.map(Duration::from_secs),
         held_still_at_most: placed.held_still_at_most.map(Duration::from_millis),
+        ended: placed.ended.clone().map(|ended| match ended {
+            cluster::placed::Ended::Code(code) => state::Ended::Code(code),
+            cluster::placed::Ended::Signal(signal) => state::Ended::Signal(signal),
+        }),
         arriving: placed
             .arriving
             .as_ref()
@@ -3293,6 +3297,12 @@ fn made_of(found: &cluster::Taken) -> Taken {
                 name: disk.name.as_str().into(),
                 volume: disk.volume.as_str().into(),
             })
+            .collect(),
+        tops: found
+            .disks
+            .iter()
+            .filter(|disk| !disk.top.is_empty())
+            .map(|disk| (disk.name.as_str().into(), disk.top.as_str().into()))
             .collect(),
     }
 }
@@ -4138,6 +4148,7 @@ mod tests {
                 })),
             }]),
             vec![cluster::Volume {
+                captures: Vec::new(),
                 name: "dsk_a".into(),
                 size: 64 << 20,
                 chain: vec![
@@ -4394,6 +4405,7 @@ mod tests {
 
     fn image_volume(name: &str, layer: &str) -> cluster::Volume {
         cluster::Volume {
+            captures: Vec::new(),
             name: name.into(),
             size: 0,
             chain: vec![
@@ -4909,6 +4921,7 @@ mod tests {
 
     fn only_live(name: &str) -> cluster::Volume {
         cluster::Volume {
+            captures: Vec::new(),
             name: name.into(),
             size: 0,
             chain: vec![ChainLayer {
