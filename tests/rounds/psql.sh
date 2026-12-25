@@ -39,7 +39,13 @@ start() { # start <n> <build>
     disk=$(vx disk from-image "$image" --json | jq -r .id)
     vx disk wait "$disk" > /dev/null
     net=$(vx network create --name postgres --json | jq -r .id)
-    machine=$(vx machine create "$disk" --name postgres --cpus 1 --memory 512M --net "eth0=$net" --env POSTGRES_HOST_AUTH_METHOD=trust --wait --json | jq -r .id)
+    machine=$(vx machine create "$disk" --name postgres --cpus 1 --memory 512M --net "eth0=$net" --env POSTGRES_HOST_AUTH_METHOD=trust --json | jq -r .id)
+    # Each wait here has an end.
+    for try in 1 2 3; do
+      timeout 60 vx machine wait "$machine" running > /dev/null && break
+      echo "$try times 60 s waited for the machine" >&2
+      [ "$try" -lt 3 ]
+    done
     vx port allocate ports tcp --to "$machine:eth0:5432" --json | jq -r "\"\(.address) \(.port)\"" > /root/postgres.port'
   say "it is there. In the terminal of your choice: tests/rounds/psql.sh open $1"
 }
