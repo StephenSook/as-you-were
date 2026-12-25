@@ -41,7 +41,7 @@ What the first seconds cost when only saves open the gate (`results/strict-minut
 | 2 | 11ed0a59c | 266 bytes | 1,598.4 ms | 1,003.5 ms <!-- fact: minute-waits-1-2-limit, minute-waits-1-2-longest, minute-waits-1-2-after-seven --> |
 | 3 | ee9d613b0 | 90 bytes | 2,934.5 ms | 1,010.0 ms <!-- fact: minute-waits-1-3-limit, minute-waits-1-3-longest, minute-waits-1-3-after-seven --> |
 
-The limit at the start differs between the first and the third, which have the same monitor, and it decides the longest wait; the monitor does not. After the seventh save no echo waited over a save in any of them: 539 of 539 came back with the first save that began a twentieth of a second or more after them. <!-- fact: minute-waits-1-1-with-its-save, minute-waits-1-2-with-its-save, minute-waits-1-3-with-its-save -->
+The limit at the start differs between the first and the third, which have the same monitor, and here it goes with the longest wait, and the monitor does not. After the seventh save no echo waited over a save in any of them: 539 of 539 came back with the first save that began a twentieth of a second or more after them. <!-- fact: minute-waits-1-1-with-its-save, minute-waits-1-2-with-its-save, minute-waits-1-3-with-its-save -->
 
 The driver lowers its limit again when the queue had room to spare for a while. So a burst after a quiet time would start slowly again, and not only the first minute of a machine. That is read from the driver's rules and not seen here: no round shows it.
 
