@@ -66,8 +66,8 @@ Points 2 and 10 are about the measurement. **Both say PASS for the five counted 
 
 **3. The old connections go on, with no number missing, doubled or wrong.**
 - Code: `raise/net/src/taps.rs::put`, `raise/net/src/nat.rs::carry`, `raise/net/src/flows.rs::find`
-- Red without it: `raise/net/src/flows.rs::a_callers_connection_is_kept_with_its_way_back`
-- Also: `results/net/callers-1`, without the tables `results/net/callers-nothing`, and in a cluster `results/net/cluster-both-1`
+- Red without it: the rounds without the tables `results/net/callers-nothing` and `results/net/callers-no-entered`, held by `tests/rounds/test_counted.py::test_a_round_that_lost_connections_did_not_go_on`
+- Also: `results/net/callers-1`, in a cluster `results/net/cluster-both-1`, and for the reading of an entry `raise/net/src/flows.rs::a_callers_connection_is_kept_with_its_way_back`
 
 **4. The guest speaks by itself after the crash.**
 - Code: `raise/state/src/state.rs::timer` gives a timer that had fired its interrupt.
@@ -90,13 +90,13 @@ Points 2 and 10 are about the measurement. **Both say PASS for the five counted 
 - Also: `results/state-4`: our reading against virtax's own save
 
 **8. Every confirmed write is on the disk.**
-- Code: `virtax/worker/storage/src/keep.rs::saved`, `virtax/worker/storage/src/vhost/inflight.rs::recover`, `virtax/worker/storage/src/engine/engine.rs::refuse_short`
-- Red without it: `virtax/worker/storage/src/vhost/ordering.rs::replay_cannot_overwrite_an_answered_b`, `virtax/worker/storage/tests/engine/kept.rs::a_disk_whose_log_ends_before_what_was_answered_is_refused`, `tests/rounds/disk.sh::written`
+- Code: `virtax/worker/storage/src/keep.rs::saved`, `virtax/worker/storage/src/vhost/inflight.rs::recover`, `virtax/worker/storage/src/engine/engine.rs::refuse_short`, `virtax/worker/storage/src/engine/store.rs::write_through`
+- Red without it: `virtax/worker/storage/src/vhost/ordering.rs::replay_cannot_overwrite_an_answered_b`, `virtax/worker/storage/tests/engine/kept.rs::a_disk_whose_log_ends_before_what_was_answered_is_refused`, `tests/rounds/disk.sh::written`, and `tests/ci/flushed.sh`, which reads from the kernel that each write into the log is on the drive before its answer
 - Also: `results/disk-list-thrown-away` and `results/disk-list-thrown-away-2`, without the list of open requests: in most of these rounds some stay unanswered
 
 **9. The guest's console goes on.**
 - Code: `virtax/worker/vmm/src/keep/access.rs::numbered`
-- Red without it: `virtax/worker/vmm/tests/kept.rs::a_byte_is_sent_once_where_kvm_would_send_it_again`, and for the judge `tests/rounds/test_rounds.py::test_stale_console`
+- Red without it: `virtax/worker/vmm/tests/kept.rs::a_byte_is_sent_once_where_kvm_would_send_it_again`, and for the judge `tests/rounds/test_rounds.py::test_one_stalled_device`
 - Also: `results/stops`
 
 **10. The server did not die by itself.**
@@ -136,8 +136,8 @@ If no machine goes on, the reason goes to the console and, once nothing of the d
 | A card writes on | Its bus is taken before anything uses kept memory, and the bit is read back. Only a card that a driver of the second Linux's own kernel has reset keeps its bus. If any other keeps it, or a card is not on the list and no such driver shows that it stopped, no machine goes on. | a pause, or the end | `raise/first/src/devices.rs::the_second_linux_stops_them_all`, `tests/rounds/still.sh::stuck` |
 | A second crash while machines come back, or after | No other Linux waits yet. The server restarts. | the end | `tests/rounds/still.sh::twice`, where a stand-in makes the place, without a machine. The network alone: `results/net/callers-twice-1` |
 | The kept region is full | A machine larger than the free part is not made. A running one that needs a page too many stands still until there is room again, and so do the others when they need one. | a pause, for as long as the region is full | `tests/qemu/short.sh`, and for an ordinary program, which ends: `virtax/worker/kernel/tests/memory/kept.rs::a_fault_on_a_full_region_fails_and_harms_no_other`, `results/module/suite.txt` |
-| `/keep` is full | The machine runs on and is called not protected. | nothing | `virtax/worker/vmm/tests/kept.rs::a_full_disk_costs_a_machine_its_protection_and_nothing_else` |
-| A crash while `/keep` is full | The first program deletes a file that waits there for that, and what brings the machines back writes into its room (`raise/first/src/spare.rs::give_back`). | a pause | `tests/qemu/full.sh`, and `raise/next/src/files.rs::a_full_disk_has_room_for_every_machine_when_the_spare_file_is_deleted` |
+| `/keep` is full | The machine runs on and is called not protected. | nothing | `tests/qemu/full.sh`, `results/full-kept-disk`, and for the monitor by itself: `virtax/worker/vmm/tests/kept.rs::a_full_disk_costs_a_machine_its_protection_and_nothing_else`, which no job runs: `results/tests-by-hand` |
+| A crash while `/keep` is full | The first program deletes a file that waits there for that, and what brings the machines back writes into its room (`raise/first/src/spare.rs::give_back`). | a pause | `tests/qemu/full.sh`, `results/full-kept-disk`, and `raise/next/src/files.rs::a_full_disk_has_room_for_every_machine_when_the_spare_file_is_deleted`, which no job runs: `results/tests-by-hand` |
 | Another build of the kernel or of the module | `raise arm` refuses to load it. The module asks again after the crash. | nothing; at a crash, the end | `raise/arm/src/load.rs::the_module_in_the_image_is_the_one_that_runs` |
 | Another build of our own programs | `raise arm` compares what runs, the drive and the image with the list of the release (`raise/arm/src/release.rs`). | nothing; at a crash, a pause or the end | `raise/arm/src/release.rs::another_build_is_named`, `raise/arm/src/release.rs::the_image_is_looked_into` |
 | The first start with kept memory does not come up | The start after it is as before the installation (`raise/install/menu.sh`). | the end | `tests/qemu/install.sh` |

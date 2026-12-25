@@ -169,6 +169,8 @@ These things need a word more:
   order to crash whether a second Linux is loaded (`kexec_crash_loaded`). If not, the round ends there and no crash is
   ordered. A server on which machines came back has none until it was restarted in the usual way. So one call with
   several rounds needs a restart between them, or a call for each.
+  Neither judge holds the image of the second Linux on the server's drive against the one that is loaded: `raise loaded`
+  does that when `next.sh`, or `tests/metal/raise.sh` for a real one, makes the server ready.
 - **A machine from before a restart of the worker.** With `--new-worker` `run.py` starts virtax's worker again before
   each order to crash. The machine runs on and the old connections are open by then, so what the crash meets is a
   machine that this worker did not start. The order goes out only after the new worker has said in its journal that it

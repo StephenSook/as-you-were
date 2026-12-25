@@ -49,6 +49,25 @@ def bound(n):
     return int(value) if value.is_integer() else value
 
 
+def objects_again(folder):
+    """Whether each network object of a round was there again. Where none was seen, none came back."""
+    said = (folder / 'counted.txt').read_text().strip()
+    return bool(re.match(r'([1-9]\d*) objects before, \1 after, 0 gone, 0 new$', said))
+
+
+def went_on(folder):
+    """Whether each connection of a round in results/net went on. One that did not has the text of its error in "held". Where
+    none was held, asked or heard, none went on."""
+    text = (folder / 'ends.txt').read_text(encoding='utf-8')
+    ends = json.JSONDecoder().raw_decode(text, text.index('{'))[0]
+    held, stream = list(ends['held'].values()), ends['stream']
+    kinds = [ends[key] if isinstance(ends[key], list) else [ends[key]] for key in ('opened_last', 'udp')]
+    if not (held and stream['numbers'] and all(stream['numbers']) and all(sum(row['asked'] for row in rows) for rows in kinds)):
+        return False
+    return all(one is True for one in held) and not stream['wrong'] and all(
+        not row['wrong'] and row['asked'] == row.get('went_on', row.get('answered')) for rows in kinds for row in rows)
+
+
 def counted(found):
     """The rows of the table "What N of N shows" in docs/DESIGN.md, counted from the raw files of their rounds."""
     def rate(name, n, source, cell=None):
@@ -83,18 +102,8 @@ def counted(found):
         tree(ROOT / 'crash-1/where.txt'), 'bash tests/rounds/cpu.sh check results/crash-1', folders)
 
     folders = [ROOT / f'net/network-{i}' for i in (1, 2, 3)]
-    good = sum(bool(re.match(r'(\d+) objects before, \1 after, 0 gone, 0 new$', (f / 'counted.txt').read_text().strip()))
-               for f in folders)
-    add('counted-network-objects', good, len(folders), 'of the rounds: every network object was there again',
-        'not recorded', 'bash tests/rounds/network.sh', folders)
-
-    def went_on(folder):
-        text = (folder / 'ends.txt').read_text(encoding='utf-8')
-        ends = json.JSONDecoder().raw_decode(text, text.index('{'))[0]
-        asked = [row for key in ('opened_last', 'udp')
-                 for row in (ends[key] if isinstance(ends[key], list) else [ends[key]])]
-        return (all(ends['held'].values()) and not ends['stream']['wrong']
-                and all(not row['wrong'] and row['asked'] == row.get('went_on', row.get('answered')) for row in asked))
+    add('counted-network-objects', sum(map(objects_again, folders)), len(folders),
+        'of the rounds: every network object was there again', 'not recorded', 'bash tests/rounds/network.sh', folders)
 
     folders = [ROOT / f'net/callers-{i}' for i in (1, 2, 3)]
     add('counted-callers', sum(map(went_on, folders)), len(folders), "of the rounds: callers' connections went on",

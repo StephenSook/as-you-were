@@ -1,0 +1,24 @@
+$ raise-next --ignored --exact bare::tests::a_monitor_takes_such_a_tap_and_one_that_is_up_stays_as_it_is
+
+running 1 test
+test bare::tests::a_monitor_takes_such_a_tap_and_one_that_is_up_stays_as_it_is ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 50 filtered out; finished in 0.02s
+
+exit 0
+$ raise-next --ignored --exact door::tests::this_server_hears_a_machine_at_a_tap_without_a_door_also_when_it_is_down
+
+running 1 test
+test door::tests::this_server_hears_a_machine_at_a_tap_without_a_door_also_when_it_is_down ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 50 filtered out; finished in 1.05s
+
+exit 0
+$ raise-next --ignored --exact files::tests::a_full_disk_has_room_for_every_machine_when_the_spare_file_is_deleted
+
+running 1 test
+test files::tests::a_full_disk_has_room_for_every_machine_when_the_spare_file_is_deleted ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 50 filtered out; finished in 0.22s
+
+exit 0
