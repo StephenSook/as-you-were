@@ -56,10 +56,10 @@ Anything else is a FAIL with the name of what was wrong. It does not matter whet
 
 ## What we expect
 
-This is not blind. Two practice rounds with an earlier form of the same programs went on all the way.
+This is not blind. Seven practice rounds went on all the way: five with our build and two with virtax alone. One of each was played with the programs as they are here, the other five with an earlier form of them. An eighth round broke off before its crash, because the program that watches could not open its port. None of them is counted.
 
 1. Each of the six rounds goes on.
-2. **The connection that the machine opened itself is not safe when A is restarted,** with our build and with virtax alone. virtax carries what a machine opened over the card of the server on which it was opened, also after a move. In the practice it was reset in one round, and in the other it was silent for 13 seconds and then went on. We do not know what decides that. So for a machine that needs such connections this way out is none, and the page of the results says beside the number how many of them ended.
+2. **The connection that the machine opened itself is not safe when A is restarted,** with our build and with virtax alone. virtax carries what a machine opened over the card of the server on which it was opened, also after a move. In the practice it was reset in two of the seven rounds, both with our build. In the other five it was silent for 6 to 14 seconds and then went on. So for a machine that needs such connections this way out is none, and the page of the results says beside the number how many of them ended.
 3. The longest silence on the connection from outside comes from the crash: from one second to four. At each move it is less than one second, with our build and with virtax alone. While A restarts it is less than 300 ms, because the machine is on B.
 4. No new connection fails from the order to move away until the machine is home.
 5. With our build `vx machine get` goes on saying "Waiting for: a planned restart of this server" after the move and also at home. That is a known fault of our text. `raise status` is right. It does not count as a fault of the round.

@@ -611,6 +611,10 @@ with `away_guest.py` in the machine). `away.py check <folder>` says from the fil
 
 `away_sum.py` counts the rounds of a folder, as `elsewhere_sum.py` does.
 
+Before anything was counted, the judge was tried on three practice rounds of an earlier form of `away.py`. Their files were
+put into the form of today for that. The number of monitors was put in by hand there: the earlier form had counted all
+processes of that name on a server, also those that virtax has ready without a machine, and not only the machine's own.
+
 ## A Postgres and a Redis at work
 
 `stock.py` starts the official container images of Postgres and Redis in two machines and opens psql, redis-cli and

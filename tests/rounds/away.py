@@ -22,8 +22,8 @@ It says PASS when the machine went on all the way: the one connection from outsi
 the machine and one run of its program, no page of its memory was wrong, each line that it had confirmed is on its disk, it was
 on one server at a time, and the server that crashed is ready for the next crash. It says FAIL with the name of each fault.
 Once the order to crash was given (with --plain the order to move) a round counts, whatever ends it. INCOMPLETE is a round
-that ended before, or whose caller had no answer in the second before that order. Exit code: 0, 1 or 2, and 3 when a server died of the computer
-under it.
+that ended before, or whose caller had no answer in the second before the crash was ordered. Exit code: 0, 1 or 2, and 3 when
+a server died of the computer under it.
 
 The machine opens a connection to the outside itself as well. That one still leaves by the server on which it was opened, so it
 can end when that server is restarted, with virtax alone as well. It is written down whether it did. Ending earlier is a fault.
