@@ -1,0 +1,13 @@
+server 2: starting
+server 2: it is up at 192.168.91.12, virtax: virtax-0.1.19
+ayw91-2
+error: unexpected argument '--version' found
+dsk_10ee802f0aea386798ef
+│ Waiting for the disk dsk_c4ed1ffa31e3e68eb629…
+06:37:53.847337651 order
+06:37:54.040288723 made mch_1af84f01a24ff53af208
+06:37:56.477097695 over: [    8.521804] ayw91-2 virtax-worker[915]: 2026-12-25T06:37:54.585610Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_1af84f01a24ff53af208 began="mch_1af84f01a24ff53af208" t
+read since the order: [80, 75735040, 515, 56852480] (reads, bytes, writes, bytes)
+RESULT s1-3-fast|limit 0|/started has 1 lines|init says it started the program 1 times|the worker gave up 0 tries|the machine is running
+[    0.727172] virtax-init: INFO the command runs pid=62 command=["sh", "-c", "cat /proc/sys/kernel/random/uuid >> /started; exec sleep 3000"]
+[    8.521804] ayw91-2 virtax-worker[915]: 2026-12-25T06:37:54.585610Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_1af84f01a24ff53af208 began="mch_1af84f01a24ff53af208" tries=1 took_ms=1479
