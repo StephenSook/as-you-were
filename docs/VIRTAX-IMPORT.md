@@ -1,6 +1,6 @@
 # Where virtax/ comes from
 
-The folder `virtax/` is the source of [virtax](https://github.com/boxd-sh/virtax), version v0.1.19, commit `bf8e61e60e770c839b10fc7e5bd153cf838e2e04`. It came in unchanged in one commit. What differs from that commit is ours.
+The folder `virtax/` is the source of [virtax](https://github.com/boxd-sh/virtax), version v0.1.19, commit `bf8e61e60e770c839b10fc7e5bd153cf838e2e04`. It came in unchanged in one commit. What differs from that commit is ours, but for one repair and its test in `virtax/cluster/src`, which are virtax's own and newer than v0.1.19: the line about `restore_rows` in [VIRTAX-CALLS.md](VIRTAX-CALLS.md) names where they come from.
 
 Import commit: `34a012b4f189629e1b08e8d0f232e2cc74b2e916`
 
