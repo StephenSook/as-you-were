@@ -124,6 +124,38 @@ def test_a_cut_is_judged_by_what_was_confirmed_before_it():
         'NOT SHOWN: life 1 confirmed nothing'
 
 
+def test_a_cut_on_a_drive_that_forgets_says_what_the_drive_forgot():
+    plan = ['server,worker,attach,pace:500', 'power,server,worker,attach,check:0:CONFIRMED:1']
+    first = 'DID server\nDID worker\nDID attach\nPACED\nCONFIRMED 90.\nCUT after 5 s\n'
+    second = 'DID power\nDID server\nDID worker\nDID attach\nCHECK blocks=90 lost={}\nDID check:0:90:1\nLIFE ended\n'
+    gone = 'DRIVE data unflushed=16 kept=0 kept-older=0\nDRIVE pool unflushed=0 kept=0 kept-older=0\n'
+    some = gone.replace('kept=0 kept-older=0', 'kept=3 kept-older=1 share=0.31')
+    for drive, said in ('forget-', gone), ('some-7-', some):
+        assert verdict(first + said, second.format(0), scenario=drive + 'cut-5-500', plan=plan) == 'nothing lost'
+        assert verdict(first + said, second.format(1), scenario=drive + 'cut-5-500', plan=plan) == 'LOST'
+        for less in '', said.split('\n')[0] + '\n':
+            assert verdict(first + less, second.format(0), scenario=drive + 'cut-5-500', plan=plan).startswith('NOT SHOWN: life 1')
+        told = [plan[0], 'own-end,' + plan[1]]
+        assert verdict(first + said, second.format(1), scenario=drive + 'cut-5-500-own-end', plan=told) == 'LOST'
+    assert disk_judge.is_control('forget-cut-5-500-plain') and not disk_judge.is_control('forget-cut-5-500')
+
+
+@pytest.mark.parametrize('scenario, flushed, newest, older, good', [
+    ('probe', 2048, 2048, 0, True), ('probe', 2048, 0, 0, False),
+    ('forget-probe', 2048, 0, 0, True), ('forget-probe', 2048, 1, 0, False), ('forget-probe', 2047, 0, 0, False),
+    ('keep-probe', 2048, 2048, 0, True), ('keep-probe', 2048, 2047, 0, False),
+    ('some-7-probe', 2048, 900, 800, True), ('some-7-probe', 2048, 2048, 0, False), ('some-7-probe', 2048, 0, 0, False),
+])
+def test_a_drive_is_what_it_is_said_to_be(scenario, flushed, newest, older, good):
+    first = 'PROBE wrote flushed=2048 unflushed=2048 cache=write back\nPACED\nCUT after 1 s\n'
+    if scenario != 'probe':
+        first += f'DRIVE data unflushed=2048 kept={newest} kept-older={older}\nDRIVE pool unflushed=0 kept=0 kept-older=0\n'
+    second = f'PROBE read flushed={flushed} unflushed={newest} older={older}\nLIFE ended\n'
+    said = verdict(first, second, scenario=scenario, plan=['probe:write', 'probe:read'])
+    assert (said in disk_judge.GOOD) == good
+    assert said.startswith('NOT SHOWN: life 2') != good
+
+
 def test_a_life_with_ordinary_memory_in_place_of_the_kept_disk_is_judged_like_the_others():
     plan = [PLAN[0], 'unprotected,plain-start,server,worker,attach,check:0:2000:1,panic']
     last = 'DID plain-start\nDID server\nDID worker\n'
@@ -171,6 +203,7 @@ def test_a_run_and_a_control(tmp_path, broken, last, holds):
     ('answer-once', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', True),
     ('unprotected-cached', 'ends after 3 and after 9 in the pool, and nothing tells which end is the true one', True),
     ('unprotected-cached', 'server w2 has it open', False),
+    ('unflushed', 'ends after 3 and after 9 in the pool, and nothing tells which end is the true one', True),
     # Another refusal does not come from what was broken.
     ('answer-once', 'server w2 has it open', False),
     ('cached-writes', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', False),
@@ -201,6 +234,8 @@ def test_a_run_of_nothing_shows_nothing(tmp_path):
 RECORDED = sorted(path.parent for path in (HERE.parents[1] / 'results').glob('disk-*/**/verdicts'))
 # One round of each gave no result: its test program had no answer in time, or asked too early.
 INCOMPLETE = ('not-kept-1-to-3', 'unchanged-1-to-2', 'disk-control-unprotected-cached')
+# What is broken there cannot be seen on a drive that loses nothing. That is what the run was for.
+BLIND = ('no-flush-old-drive',)
 
 
 def test_there_are_recorded_runs():
@@ -211,7 +246,7 @@ def test_there_are_recorded_runs():
 def test_a_recorded_run_is_judged_as_it_was(folder):
     lines, holds = disk_judge.run(folder)
     assert lines == (folder / 'verdicts').read_text().splitlines()
-    assert holds == (folder.name not in INCOMPLETE)
+    assert holds == (folder.name not in INCOMPLETE + BLIND)
 
 
 def test_the_power_cuts_are_counted_from_what_the_servers_wrote():
