@@ -1,0 +1,113 @@
+// One round as the pages read it. scripts/build-run.ts makes it from the raw files in results/.
+export type Kind = 'recorded' | 'planted crash'
+export type Step = 'panic' | 'second_linux' | 'virtax_runs' | 'machine_runs' | 'full_server' | 'protected' | 'kernel_changed'
+
+export type RunEvent = {
+  t_ms: number
+  // 0 is the caller, outside all servers.
+  server: number
+  // The machine that this event tells of, when it is one of several.
+  machine?: number
+  step: Step
+  count: number | null
+  text: string
+  file: string
+  line: number
+  kind: Kind
+}
+
+// A number that somebody counted, and the lines in the repository that hold it, at the commit that holds the file.
+export type Counted = { value: number; unit: string; path: string; line: number; to: number; kept: string }
+
+// Words of a page of the repository, and the line that holds them.
+export type Said = { text: string; path: string; line: number; kept: string }
+
+type Round = {
+  // Where the raw files lie in the repository, and the commit that holds them. Every `file` here is a path in this folder.
+  folder: string
+  kept: string
+  // What the server says about its virtax, and which processor its computer has.
+  version: string
+  cpu: string
+  date_utc: string
+  servers: number
+  real: boolean
+  // The machine whose caller is shown, among the machines of this round that were judged.
+  machine: { n: number; of: number }
+  // How many machines were on the server, when the judges looked at one of several.
+  on_server: { value: number; text: string; file: string; line: number } | null
+  events: RunEvent[]
+  // [t_ms, count] for each answer that the caller got, and for each of them the line of `answers` that holds it.
+  samples: [number, number][]
+  sample_lines: number[]
+  answers: string
+  // How that file has its times: in ms from the first question on, as they are here, or in ns.
+  times: 'ms' | 'ns'
+  // What the console of the machine's own server says from the panic on.
+  console: { server: number; file: string; lines: { line: number; text: string }[] }
+  // How often this was done. Of all machines in all of these rounds, so many went on. And of all writes that were confirmed before the crash, so
+  // many were on the disk after it.
+  rounds: Counted
+  went_on: Counted
+  of: Counted
+  writes: { kept: Counted; of: Counted } | null
+  // True for the made-up fixture. Such a page says so and is never published.
+  sample: boolean
+}
+
+// The same crash on virtax as its makers publish it. The machine must be lost there, or the run beside it proves nothing.
+export type Control = Round & {
+  role: 'control'
+  // How the caller's connection ended. Either it broke, or it stayed open and nobody answered on it any more, until another start
+  // of the machine answered on a new one. And what shows that the machine began anew.
+  lost: { t_ms: number; text: string; file: string; line: number; broke: boolean }
+  again: { text: string; file: string; line: number }
+}
+
+export type Run = Round & {
+  id: string
+  // Three servers share a storage on a fourth one, which does not crash. This is where the repository says so. Null for one server.
+  storage: Said | null
+  // Where the caller was, when the description of the series says it.
+  caller: Said | null
+  pause_ms: number
+  // [last answer before, first answer after] for each time in which the caller asked and got no answer.
+  silences: [number, number][]
+  // The longest silence of all machines in all rounds, in seconds, and the row that has it, in its own words.
+  longest: { text: string; holds: string } & Omit<Counted, 'value' | 'unit'>
+  plain: Control
+}
+
+// A series of which the pages show no film, only the count. Not all servers of its cluster crashed.
+type Count = Pick<Round, 'folder' | 'kept' | 'version' | 'servers' | 'real' | 'rounds' | 'went_on' | 'of' | 'writes' | 'sample'> & { among?: number }
+export type Tally = Count & Pick<Run, 'id'> & {
+  // Null: nobody measured it.
+  longest: Run['longest'] | null
+  // Null: nothing stands beside this series.
+  plain: (Count & Pick<Control, 'role' | 'again'>) | null
+  // Rounds that were jobs on public computers: whose computers, what the judge says of each lost one and when its last answer came
+  // (in seconds after the crash), and how many more ended without a verdict and why. Those are not in the count.
+  jobs?: { place: Said; lost: (Said & { after: string; alive: boolean })[]; cause: Said | null; unjudged: Counted & { why: (Said & { times: number })[] } }
+}
+
+// What psql was asked and what it printed while the server crashed: some lines of the file that has it, word for word. Each one
+// belongs to a moment, so that two sides can stand beside one another.
+export type Side = Pick<Round, 'folder' | 'kept' | 'version' | 'real' | 'went_on' | 'of' | 'sample'> & {
+  file: string
+  lines: { line: number; t: string; text: string; part: 'begin' | 'before' | 'panic' | 'after' | 'end' }[]
+  // The process and the transaction, as Postgres names them in each answer.
+  names: string[]
+}
+export type Session = Side & { id: string; plain: Side }
+
+export const isSession = (one: Run | Tally | Session): one is Session => 'lines' in one
+export const isRun = (one: Run | Tally | Session): one is Run => 'samples' in one
+
+export async function loadRun(id: string): Promise<Run> {
+  if (!/^[a-z0-9][a-z0-9-]*$/i.test(id)) throw new Error(`not a run id: ${id}`)
+  const answer = await fetch(`${import.meta.env.BASE_URL}data/${id}.json`)
+  if (!answer.ok) throw new Error(`run ${id}: ${answer.status}`)
+  const run = (await answer.json()) as Run | Tally | Session
+  if (!isRun(run)) throw new Error(`${id} has no film`)
+  return run
+}

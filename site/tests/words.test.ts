@@ -1,0 +1,106 @@
+// The words of the first screen that depend on what kind of run it shows.
+import { readFileSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import type { Counted, Run } from '../src/data/run.ts'
+import { plainHtml } from '../src/evidence/page.ts'
+import { alone, crashOf, headline, label, outcome, says, wordOf } from '../src/stage/render.ts'
+
+const run = (parts: Partial<Run>): Run => ({
+  date_utc: '2026-12-20', servers: 3, real: false, cpu: 'AMD EPYC Processor', machine: { n: 1, of: 8 }, sample: false,
+  events: [{ t_ms: 1, server: 1, step: 'panic', count: null, text: '', file: 'f', line: 1, kind: 'planted crash' }],
+  ...parts,
+} as Run)
+const one = { n: 1, of: 1 }
+const counted = (value: number) => ({ value }) as Counted
+
+test('a recorded run says when it was, on what, and that the crash was on purpose', () => {
+  expect(label(run({}))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD, real time. I crashed them on purpose. Shown: first run, machine 1.')
+  expect(label(run({ servers: 1, real: true, cpu: 'Intel(R) Xeon(R)', machine: one }))).toBe('Recorded run, 20 December 2026, 1 real server on Intel, real time. I crashed it on purpose. Shown: the first run.')
+  const caller = { text: 'in the same data centre', path: 'results/x/README.md', line: 9, kept: 'c' }
+  expect(label(run({ servers: 1, real: true, machine: one, caller }))).toBe('Recorded run, 20 December 2026, 1 real server on AMD, real time. I crashed it on purpose. The caller was another server in the same data centre. Shown: the first run.')
+  // A processor that does not say its maker is not given one.
+  expect(label(run({ cpu: 'QEMU Virtual CPU' }))).toContain('3 virtual servers, real time.')
+})
+
+test('for three servers it says that a fourth one stays up', () => {
+  const storage = { text: 'fourth server, with the pool, stays up', path: 'docs/CLUSTER-TEST.md', line: 9, kept: 'c' }
+  expect(label(run({ storage }))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD, real time. I crashed them on purpose. A fourth, with the shared storage, stays up. Shown: first run, machine 1.')
+  expect(label(run({ storage, sample: true }))).toBe('Made-up sample of 3 servers. Not a run.')
+})
+
+test('a crash that was not planted is not called one', () => {
+  const [event] = run({}).events
+  expect(label(run({ events: [{ ...event!, kind: 'recorded' }] }))).not.toMatch(/crashed|purpose/)
+})
+
+test('the made-up sample never calls itself recorded, real or crashed', () => {
+  for (const servers of [1, 3]) {
+    const text = label(run({ sample: true, servers, real: true }))
+    expect(text).toBe(`Made-up sample of ${servers} server${servers === 1 ? '' : 's'}. Not a run.`)
+    expect(text).not.toMatch(/recorded|real|crashed/i)
+  }
+})
+
+test('the headline speaks of machines only when there were several, and says "all" only for more than two servers', () => {
+  expect(headline({ servers: 1, machine: one, real: false })).toBe('A virtax server crashes, and its machine goes on.')
+  expect(headline({ servers: 1, machine: { n: 1, of: 2 }, real: false })).toBe('A virtax server crashes, and its machines go on.')
+  expect(headline({ servers: 1, machine: one, real: true })).toBe('A real server crashes, and its machine goes on.')
+  expect(headline({ servers: 2, machine: one, real: false })).toBe('Crash both servers. The work goes on.')
+  expect(headline({ servers: 3, machine: one, real: false })).toBe('Crash all three servers. The work goes on.')
+  expect([1, 3].map((servers) => crashOf({ servers, real: false }))).toEqual(['One virtual server crashes', 'Three virtual servers crash together'])
+  expect(crashOf({ servers: 1, real: true })).toBe('One real server crashes')
+  expect([1, 2].map((servers) => crashOf({ servers, among: 3, real: false }))).toEqual(['One of three virtual servers crashes', 'Two of three virtual servers crash together'])
+})
+
+test('the result is a count over all rounds, and never a time', () => {
+  const [good, lost] = [{ went_on: counted(24), of: counted(24) }, { went_on: counted(0), of: counted(24) }]
+  expect(outcome({ machine: { n: 1, of: 8 }, ...good })).toBe('24 of 24 machines went on.')
+  expect(outcome({ machine: one, went_on: counted(5), of: counted(5) })).toBe('It went on 5 of 5 times.')
+  // One that was lost is not hidden by the words.
+  expect(outcome({ machine: { n: 1, of: 8 }, ...good, went_on: counted(23) })).toBe('23 of 24 machines went on.')
+  expect(alone({ version: 'vx 0.1.19', ...lost })).toBe('Plain virtax v0.1.19: 0 of 24.')
+})
+
+test('a second Linux that is seen only after the machine runs did not wake just then', () => {
+  const event = (step: 'machine_runs' | 'second_linux', t_ms: number, server = 1) => ({ ...run({}).events[0]!, step, t_ms, server })
+  const [early, runs, late] = [event('second_linux', 5), event('machine_runs', 10), event('second_linux', 20)]
+  expect(says({ machine: one, events: [runs, late] }, late)).toBe('Second Linux seen')
+  expect(says({ machine: one, events: [early, runs] }, early)).toBe('Second Linux woke')
+  // The machine of another server says nothing about this one.
+  expect(says({ machine: one, events: [event('machine_runs', 10, 2), late] }, late)).toBe('Second Linux woke')
+  // When virtax was seen on a server is not when it began to run there.
+  expect(says({ machine: one, events: [{ ...late, step: 'virtax_runs' }] }, { ...late, step: 'virtax_runs' })).toBe('virtax seen running')
+  expect(wordOf({ machine: one }, 'machine_runs')).toBe('The machine runs again')
+  expect(wordOf({ machine: { n: 1, of: 2 } }, 'machine_runs')).toBe('Machines run again')
+})
+
+test('the limits are read as words, not as marks', () => {
+  const html = plainHtml('# Limits\n\nIn work.\n\n- See [its page](https://example.org/a#b) & `vx [x](https://e.org)`. <!-- not a result: a note -->\n- 1 < 2 <!-- never closed\n- **Strong words.** 2 ** 3')
+  expect(html.split('\n')).toEqual([
+    '<p>In work.</p>',
+    '<ul>',
+    '<li>See <a href="https://example.org/a#b">its page</a> &amp; <code>vx [x](https://e.org)</code>.</li>',
+    '<li>1 &lt; 2 &lt;!-- never closed</li>',
+    '<li><strong>Strong words.</strong> 2 ** 3</li>',
+    '</ul>',
+  ])
+  expect(plainHtml('[a](javascript:b)')).toBe('<p>[a](javascript:b)</p>')
+  // A link from docs/ to another file of the repository. On this page the same words would lead nowhere.
+  const at = (path: string) => `https://example.org/at/${path}`
+  expect(plainHtml('In [results/a](../results/a/README.md).', at)).toBe('<p>In <a href="https://example.org/at/../results/a/README.md">results/a</a>.</p>')
+  expect(plainHtml('See [`a.md`](a.md#b) and `**c**`.', at)).toBe('<p>See <a href="https://example.org/at/a.md#b"><code>a.md</code></a> and <code>**c**</code>.</p>')
+  // An item can go on in the next line, and have a list or a table of its own.
+  expect(plainHtml('Net:\n- One\n  more.\n  - Its `own`.\n\n- Two:\n\n  | A | B |\n  |---|---|\n  | 1 | 2 |\n\nEnd\nhere.\n- Three').split('\n')).toEqual([
+    '<p>Net:</p>', '<ul>', '<li>One more.', '<ul>', '<li>Its <code>own</code>.</li>', '</ul></li>',
+    '<li>Two:', '<table>', '<thead><tr><th scope="col">A</th><th scope="col">B</th></tr></thead>', '<tbody>', '<tr><th scope="row">1</th><td data-head="B">2</td></tr>', '</tbody>', '</table></li>', '</ul>',
+    '<p>End here.</p>', '<ul>', '<li>Three</li>', '</ul>',
+  ])
+
+  // The file of the repository has no form that this small reader does not know.
+  const limits = plainHtml(readFileSync(new URL('../../docs/LIMITS.md', import.meta.url), 'utf8'), at)
+  expect(limits).not.toMatch(/`|\]\(|&lt;!--|\*\*/)
+  expect(limits).not.toMatch(/\| |<(p|li|td)>[-*] | - \*\*|<\/p>[^\n]/)
+  expect(limits.match(/<li>/g)!.length).toBeGreaterThan(100)
+  // Each cell stands under the name of its column.
+  for (const [table] of limits.matchAll(/<table>[^]*?<\/table>/g)) expect(table).not.toContain('undefined')
+})

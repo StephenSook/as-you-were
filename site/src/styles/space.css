@@ -1,0 +1,396 @@
+/* The page in space: only with scripts, and only for someone who wants motion. tilt.ts sets the class "space".
+   Marks and sheet are two layers of one plane. They get the same move, and the light lies under both. */
+.space body {
+  position: relative;
+}
+
+.space .world {
+  --flat: 1;
+  --tipped: 0;
+  --late: 0;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  /* Not only hidden: a hidden part can still be scrolled to by a link with a # or by the focus, and the whole scene with it. */
+  overflow: clip;
+}
+
+.space main {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+  transform-origin: 50% var(--ground-y);
+}
+
+.marks {
+  position: absolute;
+  overflow: hidden;
+  transform-origin: 50% 0;
+}
+
+.tipped main,
+.tipped .stage,
+.tipped .view,
+.tipped .road,
+.tipped .steps {
+  transform-style: preserve-3d;
+}
+
+/* Page and room are one space now. */
+.tipped .view {
+  perspective: none;
+}
+
+/* What the servers say stands beside the road now, large enough to be read. */
+.tipped :is(.stage > :is(.name, .also, h1, .act, .label, .down), .word) {
+  opacity: var(--flat);
+}
+
+/* The line under the button goes over the whole width, and in space nothing else says that the arrow lies on it. */
+.tipped .down {
+  transform: translate3d(0, calc(var(--nudge, 0) * 10px), 1px);
+}
+
+/* What has faded cannot be pressed by a click on the road. */
+.away :is(.act, .also, .down) {
+  pointer-events: none;
+}
+
+/* The band does not tip with the page. From the first moment of the tilt a second one, of the same size, takes its place. */
+.space[data-sample] .world::before {
+  content: 'Sample data. Not a run.';
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  padding: 2px var(--s-16) 6px;
+  background: var(--amber-band);
+  color: var(--ink);
+  font: 900 clamp(32px, 5vw, 60px) / 1 var(--type-display);
+  font-stretch: 78%;
+  text-align: center;
+  visibility: hidden;
+}
+
+.tipped[data-sample] .world::before {
+  visibility: visible;
+}
+
+.tipped .sample-flag {
+  visibility: hidden;
+}
+
+@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
+  .space[data-sample] .world::before {
+    font-size: min(32px, 8.2vw);
+    line-height: 32px;
+  }
+}
+
+.marks > * {
+  display: block;
+  opacity: var(--tipped);
+}
+
+.answers path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+}
+
+/* All that lies on the ground is dark in the light and light in the dark. */
+.space :is(.marks, .road, .rail) {
+  color: var(--ink);
+}
+
+.space [data-ground='silent'] :is(.marks, .road, .rail) {
+  color: var(--frost);
+}
+
+.space .road {
+  /* tilt.ts sets these: how much smaller something is on the screen than on the ground at the place where it is read,
+     how much longer it must be drawn to look right from the side, and the width of the road and where it begins. */
+  --far: 1;
+  --long: 2;
+  --road: 800px;
+  --row: max(17px, var(--u) * 1.25);
+  --left: 0px;
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+  padding: 0;
+  background: none;
+  visibility: hidden;
+}
+
+.tipped .road {
+  visibility: visible;
+}
+
+.space .road > * {
+  max-width: none;
+  margin: 0;
+}
+
+.space .road h2,
+.space .step,
+.space .silence,
+.space .close {
+  position: absolute;
+  left: var(--left);
+  width: var(--road);
+  transform-origin: 50% 0;
+  transform: scaleY(var(--long));
+}
+
+.space .road h2 {
+  font-size: calc(var(--road) * 0.074);
+  font-weight: 900;
+  font-stretch: 72%;
+  line-height: 1;
+  text-align: center;
+}
+
+.space .step {
+  padding: 0;
+}
+
+.space .silence p {
+  padding: 0;
+  font-size: calc(var(--road) * 0.072);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Upright on the screen: way.ts says how much each of them must lean on the ground. */
+.space :is(.w, h3 .kind, .events > li, .close a) {
+  transform: skewX(var(--lean, 0deg));
+}
+
+.space .w,
+.space h3 .kind,
+.space .close a {
+  display: inline-block;
+}
+
+.space .events > li {
+  transform-origin: 50% 0;
+}
+
+/* All of it is read at once, between the feet of the servers and the lower edge of the screen. */
+.space .close {
+  padding-bottom: calc(4px * var(--far));
+  text-align: center;
+}
+
+.space .close p {
+  font-size: calc(var(--road) * 0.078);
+  font-stretch: 72%;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.space .close .alone {
+  font-size: calc(var(--road) * 0.046);
+}
+
+.space .dashes {
+  height: calc(9px * var(--far));
+  margin-block: calc(2px * var(--far)) calc(6px * var(--far));
+}
+
+.space .close .mark-of {
+  font: 600 calc(var(--row) * 1.05 * var(--far)) / 1.3 var(--type-text);
+  font-stretch: normal;
+}
+
+.space .step h3 {
+  padding: 0 0 0.3em calc(14px * var(--far));
+  font-size: calc(var(--road) * 0.072);
+  white-space: nowrap;
+}
+
+/* The rule with its dot lies at the time of its item. */
+.space .events > li {
+  margin-top: var(--later, 0px);
+  padding: calc(12px * var(--far)) calc(8px * var(--far)) 0 calc(14px * var(--far));
+}
+
+.space .events > li::before {
+  left: 0;
+  right: calc(14px * var(--far));
+  height: calc(2px * var(--far));
+}
+
+.space .events > li::after {
+  width: calc(11px * var(--far));
+  height: calc(11px * var(--far));
+  left: 0;
+  top: calc(-4.5px * var(--far));
+}
+
+.space .events .t {
+  font-size: calc(var(--row) * 1.75 * var(--far));
+}
+
+.space .step :is(.who, .kind, code, a) {
+  font-size: calc(var(--row) * var(--far));
+  color: inherit;
+}
+
+/* The steps of the run, in front of everything: where the reader is, and how to get to another step. */
+.space .rail {
+  position: absolute;
+  z-index: 3;
+  right: var(--s-24);
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: var(--late);
+  visibility: hidden;
+}
+
+/* It comes when the arrow has gone. Before that it is not seen, and must not lie over the arrow. */
+.away .rail {
+  visibility: visible;
+}
+
+.space .rail ol {
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+}
+
+.space .rail a {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--s-12);
+  align-items: center;
+  padding-block: 7px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.space .rail a::before {
+  content: '';
+  grid-row: span 2;
+  width: 12px;
+  height: 12px;
+  border: 2px solid;
+  border-radius: 50%;
+}
+
+.space .rail a[aria-current]::before {
+  background: currentColor;
+}
+
+.space .rail .t {
+  grid-column: 2;
+  color: inherit;
+  line-height: 18px;
+}
+
+.space .rail a:hover .step-name {
+  text-decoration: underline;
+}
+
+/* A phone has no room for lanes. The items of a step lie one after the other over the whole road. */
+@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
+  .space .road h2 {
+    font-size: calc(var(--road) * 0.094);
+  }
+
+  .space .close .mark-of {
+    font-size: calc(13px * var(--far));
+  }
+
+  .space .step h3 {
+    padding-inline: 0;
+    font-size: calc(var(--road) * 0.094);
+  }
+
+  .space .step h3 .kind {
+    display: block;
+    margin: 0;
+  }
+
+  /* Time, server and link in one row where they fit, and the line of the log under them. */
+  .space .events > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: calc(7px * var(--far));
+    margin-top: 0;
+    padding: calc(7px * var(--far)) 0 calc(8px * var(--far));
+  }
+
+  .space .events > li::before {
+    right: 0;
+  }
+
+  .space .events .t {
+    margin: 0;
+    font-size: calc(19px * var(--far));
+  }
+
+  .space .events code {
+    order: 1;
+    flex: 0 0 100%;
+    margin-top: 0.1em;
+  }
+
+  .space .events a {
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .space .step .events :is(.who, code, a) {
+    font-size: calc(16.5px * var(--far));
+    letter-spacing: -0.03em;
+  }
+
+  .space .rail {
+    inset: auto 0 0;
+    padding: 0 var(--s-4) env(safe-area-inset-bottom);
+    transform: none;
+    background: var(--teal);
+  }
+
+  .space [data-ground='silent'] .rail {
+    background: var(--deep);
+  }
+
+  .space .rail ol {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    align-items: stretch;
+  }
+
+  .space .rail a {
+    grid-template-columns: 1fr;
+    align-content: center;
+    justify-items: center;
+    row-gap: 4px;
+    height: 58px;
+    padding: 0 var(--s-4);
+    font-size: 13px;
+    line-height: 15px;
+    text-align: center;
+  }
+
+  .space .rail a::before {
+    grid-row: auto;
+    width: 10px;
+    height: 10px;
+  }
+
+  .space .rail .t {
+    display: none;
+  }
+}
+
+/* A tablet has the lanes, side by side. */
+@media (min-width: 761px) and (max-width: 900px) and (orientation: portrait) {
+  .space .events > li {
+    padding-right: calc(12px * var(--far));
+  }
+}

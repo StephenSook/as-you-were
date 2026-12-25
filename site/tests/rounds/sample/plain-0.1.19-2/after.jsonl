@@ -1,0 +1,2 @@
+{"sample":true,"ns":7009500000000,"end":"TimeoutError: timed out"}
+{"sample":true,"ns":7009600000000,"answer":{"q":1,"count":1,"boot":"sample-boot-2"}}
