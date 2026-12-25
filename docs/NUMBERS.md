@@ -9,7 +9,8 @@ The build of a release is made once. Rounds were played while we built, so the n
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
 | The real server | 35828c8be2ca | v0.1.19 | `results/rented-1`, `results/rented-controls-1` |
 | The table of virtual servers | 00354d0e3820 | v0.1.19 | `results/vx`, `results/plain-0.1.19-1` and those beside it |
-| The cluster, and one server of three | 00354d0e3820 | v0.1.19 | `results/cluster-ours`, `results/cluster-plain-old`, `results/one-of-three` |
+| The cluster, and one server of three | 59704e324c85, the release | v0.1.19 | `results/three-59704e324`, `results/cluster-plain-old` |
+| The same, in the runs before it | 00354d0e3820 | v0.1.19 | `results/cluster-ours`, `results/one-of-three` |
 | The power cuts | 9527884d4f04 | v0.1.19 | `results/disk-power` |
 | The crashes with our build on computers of GitHub | 9f075e0ac7ff | v0.1.19 in most of them | `results/github-ours` |
 | Ten jobs on computers of GitHub, and the boxd machine | - | v0.1.18 | `results/ten-github-2.txt`, `results/try-boxd-3` |
@@ -41,13 +42,23 @@ That line says silent where the old connection got neither an answer nor a reset
 
 ## The cluster: the writes, and the age of the machines
 
-| After the crash | Three runs with As You Were | Three runs of virtax v0.1.19 alone |
-| --- | ---: | ---: |
-| Those of them that were confirmed before the order to crash was given | 1,282 of 1,282 | 0 of 1,337 <!-- fact: cluster-ours-confirmed-before-order-on-disk, cluster-plain-old-confirmed-before-order-on-disk --> |
+| After the crash | Three runs with the release 59704e324c85 | Three runs with 00354d0e3820 | Three runs of virtax v0.1.19 alone |
+| --- | ---: | ---: | ---: |
+| Those of them that were confirmed before the order to crash was given | 1,282 of 1,282 | 1,282 of 1,282 | 0 of 1,337 <!-- fact: three-59704e324-all-confirmed-before-order-on-disk, cluster-ours-confirmed-before-order-on-disk, cluster-plain-old-confirmed-before-order-on-disk --> |
 
-From the first of these writes until the panic was seen on the console of the machine's server it was 2.7 s at the longest. <!-- fact: cluster-ours-wrote-s, cluster-plain-old-wrote-s -->
+From the first of these writes until the panic was seen on the console of the machine's server it was 3.5 s at the longest. <!-- fact: three-59704e324-all-wrote-s, cluster-ours-wrote-s, cluster-plain-old-wrote-s -->
 What virtax alone had written earlier was there: the marker that each machine wrote when it started was on 24 of 24 disks. <!-- fact: cluster-plain-old-marker-kept -->
 The machines were 141.9 s old by then. In another kind of run they were 21.5 s old, and it was on 0 of 24: `docs/CLUSTER-TEST.md` says why (middle values). <!-- fact: cluster-plain-old-machine-age-s, cluster-plain-young-machine-age-s, cluster-plain-young-marker-kept -->
+
+## The cluster: how long the callers waited
+
+| | With the release 59704e324c85 | With 00354d0e3820, before it |
+| --- | --- | --- |
+| The whole cluster crashes | 2.7 to 5.6 s, 3.3 in the middle | 1.4 to 2.3 s, 1.6 in the middle <!-- fact: three-59704e324-all-silent-s, cluster-ours-silent-s --> |
+| One server alone crashes | 3.3 to 5.2 s, 3.8 in the middle | 1.3 to 2.4 s, 2.2 in the middle <!-- fact: three-59704e324-one-silent-s, one-of-three-ours-silent-s --> |
+| The computer under the servers | AMD EPYC 4345P, 4 of its 8 cores | AMD EPYC 4245P, all 6 cores |
+
+The build and the computer both differ, so these runs do not say which of the two makes the difference. `docs/CLUSTER-TEST.md` says how a silence and the middle are taken.
 
 ## The ten jobs on computers of GitHub
 

@@ -52,9 +52,9 @@ MOST_S, STEP_S = 16, 2
 # The picture of all silences: the crashes of virtual servers in the tables of the front page, ours and those of virtax alone.
 # Each folder and archive holds the raw files of its crashes, with rounds.jsonl of both judges.
 COUNTED = [
-    ("one virtual server crashes", "vx/h-*", "witness-checks"),
-    ("three virtual servers crash at once", "cluster-ours/*.tar.xz", "cluster-plain-old/*.tar.xz"),
-    ("one virtual server of three crashes", "one-of-three/ours/*.tar.xz", "one-of-three/plain/*.tar.xz"),
+    ("one virtual server crashes", ["vx/h-*"], ["witness-checks"]),
+    ("three virtual servers crash at once", ["cluster-ours/*.tar.xz", "three-59704e324/all/*.tar.xz"], ["cluster-plain-old/*.tar.xz"]),
+    ("one virtual server of three crashes", ["one-of-three/ours/*.tar.xz", "three-59704e324/one/*.tar.xz"], ["one-of-three/plain/*.tar.xz"]),
 ]
 LONG_S = 16
 # Two sessions of psql, ours/ and plain/, each with psql.cast and console.cast, and about.json with the build.
@@ -490,9 +490,11 @@ def crashes_elsewhere(root):
 def silences_picture(r, p, root):
     """Each connection of the counted crashes as one line, as long as its silence, with its ending."""
     groups = [("a real server crashes", [r.series / name for name in r.crashes], [p.series / name for name in p.crashes])]
-    for words, ours, alone in COUNTED:
-        groups.append((words, *(sorted((root / "results").glob(places)) for places in (ours, alone))))
-        need(groups[-1][1] and groups[-1][2], f"results/{ours} or results/{alone} is not there")
+    for words, *both in COUNTED:
+        found = [[(place, sorted((root / "results").glob(place))) for place in places] for places in both]
+        for place, paths in sum(found, []):
+            need(paths, f"results/{place} is not there")
+        groups.append((words, *([path for _, paths in side for path in paths] for side in found)))
     groups = [(words, *(sorted((one for path in paths for one in silences(path)), key=lambda one: one.ms) for paths in (alone, ours)))
               for words, ours, alone in groups]
     alone, ours = ([one for group in groups for one in group[side]] for side in (1, 2))
@@ -500,9 +502,9 @@ def silences_picture(r, p, root):
          "a machine of ours did not go on, or one of virtax alone did: the picture has to be told anew")
     need({one.virtax for one in alone + ours} == {r.virtax} and all(one.cpu.startswith("AMD ") for one in alone + ours),
          "the crashes are not all with one release of virtax and on processors by AMD")
-    builds = [{one.build for one in side} for side in (groups[0][2], [one for group in groups[1:] for one in group[2]])]
-    need([len(names) for names in builds] == [1, 1], "the crashes of real or of virtual servers are from more than one build of ours")
-    (real,), (virtual,) = builds
+    builds = [sorted({one.build for one in side}) for side in (groups[0][2], [one for group in groups[1:] for one in group[2]])]
+    need([len(names) for names in builds] == [1, 2], "the crashes are not from one build of ours on real servers and two on virtual ones")
+    (real,), virtual = builds
 
     carried, lost, *_ = crashes_elsewhere(root)
 
@@ -518,8 +520,8 @@ def silences_picture(r, p, root):
 
     def ending(x, y, lived, size):
         if lived:
-            return f'<circle cx="{at(x)}" cy="{at(y)}" r="{size}" fill="{TEAL}" stroke="{INK}" stroke-width="{at(size / 3)}"/>'
-        return f'<path d="M{at(x - size)} {at(y - size)}l{2 * size} {2 * size}m0 {-2 * size}l{-2 * size} {2 * size}" stroke="{PANIC}" stroke-width="{at(size * 0.6)}"/>'
+            return f'<circle cx="{at(x)}" cy="{at(y)}" r="{at(size)}" fill="{TEAL}" stroke="{INK}" stroke-width="{at(size / 3)}"/>'
+        return f'<path d="M{at(x - size)} {at(y - size)}l{at(2 * size)} {at(2 * size)}m0 {at(-2 * size)}l{at(-2 * size)} {at(2 * size)}" stroke="{PANIC}" stroke-width="{at(size * 0.6)}"/>'
 
     def half(side, left, right, top, bottom, step, rooms):
         """One of the two charts, with what stands above it. Each group has as many lines of room as `rooms` says."""
@@ -535,12 +537,14 @@ def silences_picture(r, p, root):
             parts.append(text(x(second * 1000), bottom + 34, f"{second} s" if second == LONG_S else str(second), "tick",
                               text_anchor="end" if second == LONG_S else "middle" if second else "start"))
         y = top
+        # Many lines lie close together, and each one has to stay a line.
+        thick, dot = min(3, 0.45 * step), min(4.5, 0.8 * step)
         for (words, *sides), room in zip(groups, rooms, strict=True):
             parts.append(text(left + 14, y + 25, words, "small halo"))
             for i, one in enumerate(sides[side - 1]):
                 here = y + label + (i + 0.5) * step
                 if one.ms <= LONG_S * 1000:
-                    parts += [f'<path d="M{left} {at(here)}H{at(x(one.ms))}" stroke="{INK}" stroke-width="3"/>', ending(x(one.ms), here, one.lived, 4.5)]
+                    parts += [f'<path d="M{left} {at(here)}H{at(x(one.ms))}" stroke="{INK}" stroke-width="{at(thick)}"/>', ending(x(one.ms), here, one.lived, dot)]
                 else:
                     parts += [f'<path d="M{left} {at(here)}H{right - 14}" stroke="{INK}" stroke-width="3"/>',
                               f'<path d="M{right - 16} {at(here - 9)}l14 9l-14 9" fill="none" stroke="{INK}" stroke-width="4"/>',
@@ -553,7 +557,7 @@ def silences_picture(r, p, root):
         return parts
 
     ends = "With virtax alone a line ends when the caller's connection broke, or when a new one met a machine that had started again."
-    builds = f"Ordered panics, processors by AMD. As You Were: build {real} on the real server, {virtual} on virtual ones."
+    builds = f"Ordered panics, AMD processors. Our builds: {real} on the real server, {' and '.join(virtual)} on virtual ones."
     more = (f"Not drawn: {n(carried['n'])} judged crashes of our build {carried['commit'][:12]} on public computers. {n(carried['value'])} carried on, "
             f"{n(lost['value'])} {'was' if lost['value'] == 1 else 'were'} lost.")
     top, bottom, wide = 322, 840, 700
@@ -958,7 +962,7 @@ Also not in it, with As You Were:
 
 The picture does not show how long a silence a connection can stand.
 
-From {", ".join(f"`results/{places}`" for _, *both in COUNTED for places in both)}, and `judged/` in the folders of `results/{r.series.name}`{f" and `results/{p.series.name}`" if p.series != r.series else ""} whose kind in `order.txt` is `ours` or `plain`.
+From {", ".join(f"`results/{place}`" for _, *both in COUNTED for places in both for place in places)}, and `judged/` in the folders of `results/{r.series.name}`{f" and `results/{p.series.name}`" if p.series != r.series else ""} whose kind in `order.txt` is `ours` or `plain`.
 
 ## answers
 

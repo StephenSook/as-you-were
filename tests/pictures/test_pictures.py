@@ -209,10 +209,10 @@ def test_the_narrow_drawing_says_the_same(name):
 def test_each_silence_has_its_crash():
     """As many connections as the facts of the front page count machines, with the same ending."""
     facts = json.loads((ROOT / "results/facts.json").read_text(encoding="utf-8"))
-    went = [("vx-went-on-qemu-00354d0e-00354d0e", None), ("cluster-ours-went-on", "cluster-plain-old-went-on"),
-            ("one-of-three-ours-went-on", "one-of-three-plain-went-on")]
-    for (_, *places), ids in zip(draw.COUNTED, went, strict=True):
-        for place, fact in zip(places, ids, strict=True):
+    went = [("vx-went-on-qemu-00354d0e-00354d0e", None), ("cluster-ours-went-on", "three-59704e324-all-went-on", "cluster-plain-old-went-on"),
+            ("one-of-three-ours-went-on", "three-59704e324-one-went-on", "one-of-three-plain-went-on")]
+    for (_, ours, alone), ids in zip(draw.COUNTED, went, strict=True):
+        for place, fact in zip([*ours, *alone], ids, strict=True):
             found = [one for path in sorted((ROOT / "results").glob(place)) for one in draw.silences(path)]
             if fact is None:
                 assert len(found) == 3 and not any(one.lived for one in found)
