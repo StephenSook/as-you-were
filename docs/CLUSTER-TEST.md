@@ -13,7 +13,7 @@ With our build all machines went on, in each of six runs: three with the release
 | The whole cluster crashes: it has a leader again | after 8.9 to 14.1 s | after 4.4 to 5.0 s <!-- fact: three-59704e324-all-leader-s, cluster-ours-leader-s --> |
 | The computer under the servers | AMD EPYC 4345P with 8 cores, 4 of them for these runs | AMD EPYC 4245P with 6 cores, all of them for these runs |
 
-**The computer makes the difference, not the build.** Both builds were run again on the computer of the release, twice each, and there the older build waited as long. These four runs are uncounted, so they point there and do not prove it. The numbers are the middle of the eight silences when the whole cluster crashed:
+**It seems to be the computer and not the build.** Both builds were run again on the computer of the release, twice each, and there the older build waited as long. These four runs are uncounted, so they point there and do not prove it. The numbers are the middle of the eight silences when the whole cluster crashed:
 
 | On the computer of the release | 59704e324c85 | 00354d0e3820 |
 | --- | ---: | ---: |

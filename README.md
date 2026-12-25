@@ -87,7 +87,7 @@ The counted rounds were ordered before they were played, and programs judge them
 
 All but the first row are virtual servers. In the two rows of the cluster a fourth server with the shared storage stays up.
 
-**The cluster waited longer with the release than in the runs before it:** 3.3 s in the middle, not 1.6. The computer makes the difference, not the build: the older build waited as long on it, in [two uncounted runs of each](docs/CLUSTER-TEST.md). <!-- fact: three-59704e324-all-silent-s, cluster-ours-silent-s -->
+**The cluster waited longer with the release than in the runs before it:** 3.3 s in the middle, not 1.6. It seems to be the computer and not the build: the older build waited as long on it, in [two uncounted runs of each](docs/CLUSTER-TEST.md). <!-- fact: three-59704e324-all-silent-s, cluster-ours-silent-s -->
 
 **The round that was lost:** on one of GitHub's computers the machine went on, but its caller's old connection gave its last answer 19.7 s after the crash. We do not know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
 
