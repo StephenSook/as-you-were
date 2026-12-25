@@ -25,7 +25,7 @@ set -euo pipefail
 up=${AYW_UP_SECONDS:-300}
 why=                      # why a round broke off, where that is known
 ours=null                 # what our build was made from, in a round with it
-unanswered={}             # what is known of a crash of it after which no new connection was answered
+known={}                  # what else plain.py has to know of a round that ends early
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=/dev/null
 . "$here/../qemu/common.sh"
@@ -47,9 +47,9 @@ console() { # console <n> <from byte> <file>
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/; s/(operation=\"profile_load\".* name=)\"[^\"]*\"/\1\"(name)\"/" > "$3"
 }
 
-# A machine of our build did not go on. Its server is still there and knows more than the caller, so it is asked before it is
-# taken down. Nothing in here is judged. The server may be slow, or not answer at all, so each question has an end. The log of
-# the machine's monitor comes first: whoever asks the machine can change what stands in it.
+# A machine did not go on: one of our build after a crash, or any before one. Its server is still there and knows more than the
+# caller, so it is asked before it is taken down. Nothing in here is judged. The server may be slow, or not answer at all, so
+# each question has an end. The log of the machine's monitor comes first: whoever asks the machine can change what stands in it.
 # shellcheck disable=SC2016 # the server puts in what stands in these
 ask_once_more() { # ask_once_more <n> <folder> <machine> <address> <port>
   local each=$((up / 30 + 1))
@@ -83,6 +83,8 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
   # First of all the server, or a full disk would leave it running.
   [ -z "${caller:-}" ] || kill "$caller" ${looker:+"$looker"} 2> /dev/null || true  # ignored: they may have ended by themselves
   server down "$1" --hard || say "the server $1 could not be taken down, it still runs"
+  # It says within a second how its connection stood, and without that its file is not whole.
+  [ -z "${caller:-}" ] || wait "$caller" || true  # ignored: how it ended is in its file
   if server console "$1" --size > /dev/null 2>&1; then
     console "$1" "$3" "$2/console-1.txt" || true  # ignored: a round that broke off is kept as far as it goes, and check below judges what is there
     server faults "$1" --from "$3" > "$2/faults.txt" || true  # ignored: a round that broke off is kept as far as it goes, and check below judges what is there
@@ -90,16 +92,24 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
     : > "$2/console-1.txt"
     : > "$2/faults.txt"
   fi
-  jq -n -c --arg why "$why" --argjson ours "$ours" --argjson unanswered "$unanswered" \
-    '{broke_off: (if $why == "" then true else $why end)} + $unanswered + if $ours == null then {} else {ours: $ours} end' > "$2/meta.json"
+  jq -n -c --arg why "$why" --argjson ours "$ours" --argjson known "$known" \
+    '{broke_off: (if $why == "" then true else $why end)} + $known + if $ours == null then {} else {ours: $ours} end' > "$2/meta.json"
   (cd "$2" && shopt -s nullglob && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS)
   check "$2" || code=$?
   exit "$code"
 }
 
+# The caller has to get so many right answers (1) before anything is planted.
+before_the_crash() { # before_the_crash <n> <folder> <machine> <address> <port> <value> [<answers>]
+  python3 -I "$here/plain.py" wait "$2/caller.jsonl" "$6" "$up" "${7:-1}" && return
+  ask_once_more "$1" "$2" "$3" "$4" "$5" || true # ignored: it changes nothing about the round
+  exit 2
+}
+
 run() {
   [ -n "${AYW_SESSION:-}" ] || exec bash "$here/../qemu/server.sh" session "$1" bash "$here/plain.sh" run "$@"
-  local n=$1 out=$2 calm='' build='' address machine at port value before after asked from start planted said made seconds=$((3 * up + 200)) tree panic=null
+  local n=$1 out=$2 calm='' build='' address machine at port took virtax value before after asked from start planted said made
+  local mute='' seconds=$((3 * up + 200)) tree panic=null
   local limit=$((2 * up)) seen=0 second='' code=0 every looks=${AYW_LOOKS:-5 60 66}
   # So long it asks at most: it is told to stop below. Who explains something meanwhile has an hour for it.
   [ -z "${AYW_STEP:-}" ] || seconds=$((seconds + 3600))
@@ -144,11 +154,13 @@ run() {
     set -e -o pipefail
     program=$(cat)
     net=$(timeout 30 vx network create --name plain --json | jq -r .id)
+    read -r from _ < /proc/uptime
     machine=$(timeout "$up" vx machine create "$(cat /root/python.disk)" --name plain --cpus 2 --memory 512M --net "eth0=$net" --wait --json \
       -- python -I -c "$program" | jq -r .id) || { [ $? != 124 ] || exit 90; exit 1; }
+    read -r to _ < /proc/uptime
     at=$(timeout 30 vx port allocate ports tcp --to "$machine:eth0:8080" --json | jq -r "\"\(.address) \(.port)\"")
     every=$(timeout 30 vx port allocate ports tcp --to "$machine:eth0:8081" --json | jq -r .port)
-    echo "$machine $at $every"' \
+    echo "$machine $at $every $((10#${to/./} - 10#${from/./})) $(vx version | head -1)"' \
     < <(cat "$here/deaf_guest.py"; echo 'beside(8081)'; cat "$here/plain_guest.py")) || {
     case $? in
       90) why="the machine was not up after $up seconds" ;;
@@ -156,7 +168,7 @@ run() {
     esac
     exit 2
   }
-  read -r machine at port every <<< "$made"
+  read -r machine at port every took virtax <<< "$made"
   [ "$at" = "$address" ] || { echo 'the public port is at another address than the server' >&2; exit 2; }
 
   value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
@@ -168,15 +180,21 @@ run() {
   python3 -I "$here/plain.py" ask "$address" "$port" "$up" "$out/start.jsonl" "$value" --again
   why=
   next 'A caller outside opens one connection to the machine, and gives it a value that is kept in memory only'
+  # From here until the crash is ordered a machine that falls silent does so by itself, and plain.py has a word for that.
   why='the machine did not go on answering before the crash'
+  known=$(jq -n -c --arg value "$value" --arg virtax "$virtax" '{no_crash: true, value: $value, virtax: $virtax}')
   python3 -I "$here/plain.py" ask "$address" "$port" "$seconds" "$out/caller.jsonl" "$value" &
   caller=$! # not a local one: early() has to know it, and what is local is gone when a command that failed ends the round
-  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" "$up"
+  before_the_crash "$n" "$out" "$machine" "$address" "$port" "$value"
   say 'the caller is connected, and hands over a value that the machine keeps in memory only'
   # What does not go on before the crash is not the crash's. This takes 5 seconds.
-  python3 -I "$here/deaf.py" ask "$address" "$every" "$out/deaf.jsonl" 0 5
-  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" "$up" 40
-  why=
+  python3 -I "$here/deaf.py" ask "$address" "$every" "$out/deaf.jsonl" 0 5 || mute=yes
+  before_the_crash "$n" "$out" "$machine" "$address" "$port" "$value" 40
+  if [ -n "$mute" ]; then
+    why='the machine answered its caller, and at its other port it answered nothing before the crash'
+    exit 2
+  fi
+  why='' known='{}'
   if [ -n "$calm" ]; then
     planted=0 asked=$(nanoseconds) from=$(server console "$n" --size)
     sleep 5
@@ -197,8 +215,8 @@ run() {
     # With virtax alone this says nothing: its server may be slow to start. With our build it is what must not happen, and it
     # counts. Not when somebody stopped the caller before its time.
     [ -z "$build" ] || [ $((($(nanoseconds) - asked) / 1000000000)) -lt "$limit" ] ||
-      unanswered=$(jq -n -c --arg value "$value" --argjson crash "$asked" --argjson seconds "$limit" '{unanswered: $seconds, crash_ns: $crash, value: $value}')
-    [ "$unanswered" = '{}' ] || ask_once_more "$n" "$out" "$machine" "$address" "$port" || true # ignored: it changes nothing about the round
+      known=$(jq -n -c --arg value "$value" --argjson crash "$asked" --argjson seconds "$limit" '{unanswered: $seconds, crash_ns: $crash, value: $value}')
+    [ "$known" = '{}' ] || ask_once_more "$n" "$out" "$machine" "$address" "$port" || true # ignored: it changes nothing about the round
     exit 2
   }
   why=
@@ -235,8 +253,9 @@ run() {
     --arg processor \"\$(lscpu | sed -n 's/^Model name: *//p')\" --argjson machine \"\$(vx machine get $machine --json)\" \
     '{kernel: \$kernel, virtax: \$virtax, processor: \$processor, phase_after: \$machine.phase}'" |
     jq --arg value "$value" --argjson crash "$asked" --argjson panic "$panic" --argjson planted "$planted" --arg before "$before" --arg after "$after" \
-      --argjson ours "$ours" --argjson seen "$seen" --arg second "$second" --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" \
-      '. + {utc: $utc, tree: $tree, planted: $planted, crash_ns: $crash, value: $value, server_boot_before: $before, server_boot_after: $after, looks: "deaf.jsonl"}
+      --argjson took "$took" --argjson ours "$ours" --argjson seen "$seen" --arg second "$second" --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" \
+      '. + {utc: $utc, tree: $tree, planted: $planted, crash_ns: $crash, value: $value, server_boot_before: $before, server_boot_after: $after, looks: "deaf.jsonl",
+         up_seconds: ($took / 100)}
       + if $panic == null then {} else {panic_after_ns: $panic} end
       + if $ours == null then {} else {ours: $ours, second_boot: $second, second_boot_seen_ns: $seen} end' > "$out/meta.json"
   (cd "$out" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS)

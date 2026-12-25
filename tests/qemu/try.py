@@ -719,8 +719,16 @@ def awake():
         time.sleep(60)
 
 
-def half(memory, server, step=False, build=None):
-    """One round: the control on server 1, or the same with our build on server 2. Gives back its exit code and its folder."""
+def alone_took(folder):
+    """What the control needed for what the other half was not given time enough for: how long a computer needs is its own."""
+    ran, said = json.loads((folder / "meta.json").read_text())["up_seconds"], (folder / "start.jsonl").read_text().splitlines()
+    first, last = (json.loads(said[x])["ns"] for x in (0, -1))
+    return f"On this computer the machine of virtax alone ran after {ran:.0f} s, and its program answered {(last - first) / 1e9:.0f} s later."
+
+
+def half(memory, server, step=False, build=None, alone=None):
+    """One round: the control on server 1, or the same with our build on server 2, with the folder of the control if there was one.
+    Gives back its exit code and its folder."""
     times, screen = Times(STATE / "times.json"), Screen()
     steps, plan = Steps(step, screen), OURS if build else STEPS
     out = STATE / f"{'ours' if build else 'try'}-{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}"
@@ -795,6 +803,8 @@ def half(memory, server, step=False, build=None):
         screen.end("off")
         print(f"\nIt broke off. The last lines of {log}:\n")
         print("".join(f"  {x}\n" for x in log.read_text(errors="replace").splitlines()[-12:]), end="")
+        if alone and result and re.search(r"was not up after|gave no answer within", result[0]):
+            print(f"\n{alone_took(alone)}")
         print(f"\n{doctor.computer()}")
         server.say_where_it_is()
         print()
@@ -815,7 +825,7 @@ def rounds(memory, servers, step=False, build=None):
     worst, outs, took = 0, [], []
     for server in servers:
         began = time.monotonic()
-        code, out = half(memory, server, step, build if server.number == "2" else None)
+        code, out = half(memory, server, step, build if server.number == "2" else None, outs[0] if outs else None)
         worst = max(worst, code)
         if out and code in (0, 1):
             outs.append(out)

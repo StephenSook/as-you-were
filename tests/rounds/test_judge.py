@@ -92,6 +92,63 @@ def test_no_answer_at_all_is_a_loss(tmp_path):
     assert (code, word) == (1, "did not carry on") and "no new connection was answered for 303 s" in said, said
 
 
+PLAIN = HERE.parent.parent / "results/plain-0.1.19-1"
+
+
+def uncrashed(folder, of, silent, ended="TimeoutError: no answer", answers=30, again=False, console="", asked_anew="answered"):
+    """The round as it is kept when it ends before the order to crash: the last question had no answer for so many seconds."""
+    copy = folder / "round"
+    shutil.copytree(of, copy)
+    meta, old = json.loads((copy / "meta.json").read_text()), lines(copy, "caller.jsonl")
+    del old[2 * answers + 1:]
+    asked = old[-1]["ns"]
+    if again:
+        last, q = old[-2]["answer"], answers + 1
+        answer = {**last, "q": q, "count": last["count"] + 1, "proof": hashlib.sha256(f"{meta['value']} {q}".encode()).hexdigest()}
+        old += [{"ns": asked + silent * 10**9, "answer": answer}, {"ns": asked + silent * 10**9 + 1, "end": "time is over"}]
+    else:
+        old.append({"ns": asked + silent * 10**9, "end": ended, "unconfirmed": 0})
+    kept = {"broke_off": "the machine did not go on answering before the crash", "no_crash": True, "value": meta["value"], "virtax": meta["virtax"]}
+    (copy / "meta.json").write_text(json.dumps({**kept, **({"ours": meta["ours"]} if "ours" in meta else {})}))
+    (copy / "caller.jsonl").write_text("".join(json.dumps(x) + "\n" for x in old))
+    (copy / "after.jsonl").unlink()
+    (copy / "console-1.txt").write_text(console)
+    (copy / "lost-2-caller.jsonl").write_text(json.dumps({"ns": asked + 200 * 10**9, "end": asked_anew}) + "\n")
+    (copy / "SHA256SUMS").write_text("".join(f"{hashlib.sha256(x.read_bytes()).hexdigest()}  {x.name}\n" for x in copy.iterdir() if x.name != "SHA256SUMS"))
+    return copy
+
+
+@pytest.mark.parametrize("of,kind,name", [(OURS, "As You Were on virtax v", "with our build of commit 365fe78ab60e"), (PLAIN, "plain virtax v", "with virtax v0.1.19")])
+def test_a_machine_that_falls_silent_without_a_crash_is_a_fault_with_both(tmp_path, capsys, of, kind, name):
+    folder = uncrashed(tmp_path, of, 121, asked_anew="TimeoutError: timed out")
+    code, word, said, shown = plain.judge(folder, {})
+    assert (code, word, shown["planted"]) == (1, "silent without a planted crash", 0), said
+    assert said.startswith(f"SILENT WITHOUT A CRASH {kind}") and "30 answers came, and then none for 121 s; no crash was ordered" in said, said
+    assert "no new connection was answered either" in said and "INCOMPLETE" not in said, said
+    assert plain.check([folder]) == 1
+    count = capsys.readouterr().out.splitlines()[-2]
+    assert count.startswith("1 rounds ") and name in count and count.endswith(", 1 silent without a planted crash"), count
+
+
+@pytest.mark.parametrize("of", [OURS, PLAIN], ids=["ours", "alone"])
+@pytest.mark.parametrize("how,why", [
+    ({"silent": 119}, "30 answers came, the last question had none for 119 s, and the connection ended with TimeoutError: no answer"),
+    ({"silent": 500, "ended": "ConnectionResetError: Connection reset by peer"}, "ended with ConnectionResetError: Connection reset by peer")])
+def test_another_end_before_the_crash_is_no_verdict_and_says_what_was_there(tmp_path, of, how, why):
+    code, word, said, _ = plain.judge(uncrashed(tmp_path, of, **how), {})
+    assert (code, word) == (2, "incomplete") and why in said and "no crash was ordered" in said, said
+
+
+def test_a_silence_that_ended_is_one_too(tmp_path):
+    code, _, said, _ = plain.judge(uncrashed(tmp_path, OURS, 130, again=True), {})
+    assert code == 1 and said.startswith("SILENT WITHOUT A CRASH ") and "30 answers came, and then none for 130 s, until it went on; no crash" in said and "a new connection was answered" in said, said
+
+
+def test_a_panic_that_was_not_planted_is_named(tmp_path):
+    code, word, said, _ = plain.judge(uncrashed(tmp_path, OURS, 121, console="Kernel panic - not syncing: Fatal exception\n"), {})
+    assert (code, word) == (1, "silent without a planted crash") and said.startswith("SILENT AFTER A PANIC THAT WAS NOT PLANTED "), said
+
+
 def same_linux(meta, old, new):
     meta["second_boot"] = meta["server_boot_after"] = meta["server_boot_before"]
 

@@ -655,6 +655,30 @@ class Follow(unittest.TestCase):
         self.assertIn("It gave up: 'starting a virtax machine on it' was not through after", said.getvalue())
         self.assertIn(f"This computer: {doctor.kind()[0]}", said.getvalue())
 
+    def test_a_machine_that_did_not_come_up_in_time_is_told_with_what_the_other_half_needed(self):
+        script, state, alone = self.folder / "round.sh", self.folder / "state", self.folder / "alone"
+        for folder in (state, alone):
+            folder.mkdir()
+        (alone / "meta.json").write_text('{"up_seconds": 41.52}')
+        (alone / "start.jsonl").write_text('{"ns": 1000000000, "asked": {"q": 1}}\n{"ns": 8100000000, "end": "answered"}\n')
+        server = try_py.Server(NET)
+        for thing, name, value in ((try_py, "ROUND", script), (try_py, "STATE", None), (server, "folder", state / "a"),
+                                   (server, "there", lambda: (set(), "")), (server, "held", lambda *words: {"args": [*map(str, words)]})):
+            self.addCleanup(setattr, thing, name, getattr(thing, name))
+            setattr(thing, name, value)
+        server.sign = server.folder / "made-by-try"
+        needed = "On this computer the machine of virtax alone ran after 42 s, and its program answered 7 s later."
+        for why, told in (("the machine was not up after 900 seconds", True), ("the machine runs, but its program gave no answer within 900 seconds", True),
+                          ("virtax did not make the network, the machine or the port", False)):
+            script.write_text(f"echo 'INCOMPLETE ours-1: the round broke off: {why}'\nexit 2\n")
+            for of in (alone, None):
+                # A round is named by the second in which it begins, so each of these has a folder of its own.
+                try_py.STATE = pathlib.Path(tempfile.mkdtemp(dir=self.folder))
+                with self.subTest(why, of=of), contextlib.redirect_stdout(io.StringIO()) as said:
+                    self.assertEqual(try_py.half(1024, server, build="release", alone=of), (2, None))
+                    self.assertIn(why, said.getvalue())
+                    self.assertEqual(needed in said.getvalue(), told and bool(of), said.getvalue())
+
     def test_the_kind_of_a_computer(self):
         text = "processor\t: 0\nmodel name\t: AMD EPYC 7763 64-Core Processor\nflags\t\t: fpu {}svm\n"
         self.assertEqual(doctor.kind(text.format("hypervisor ")), ("AMD EPYC 7763 64-Core Processor", True))
