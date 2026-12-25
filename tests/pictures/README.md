@@ -1,0 +1,42 @@
+# The pictures
+
+`docs/pictures/` is made from the raw files of two crashes of a real server, one with As You Were and one with virtax alone. One picture, `silences`, has all counted crashes, those of virtual servers too. It is one command:
+
+```
+python3 tests/pictures/draw.py results/rented-1 --plain results/rented-controls-1
+```
+
+For a series that holds rounds of both kinds, such as `results/rented-2` is to be, it is shorter:
+
+```
+python3 tests/pictures/draw.py results/rented-2
+```
+
+It needs Python 3.12 and, for the PNG files, Chrome, Chromium or Edge (`$BROWSER` names another one, `--no-png` leaves them out).
+It writes the SVG and PNG files, their page `docs/pictures/README.md`, and the two places in the front page between the marks of `draw.py`.
+
+- **Which crash.** The topmost round of the kind `ours` in the series' `order.txt`, and the topmost of the kind `plain`, virtax alone, there or in the series of `--plain`. That file was written before the crashes, so the best one is not picked by hand. `--round` takes another of ours, and then the page says so. The charts name the silence of the others of each kind too, one by one or, when they are many, from the shortest to the longest.
+- **When it draws nothing.** When a file or a field is missing, when the longest gap between the raw answers is not the silence that the judges wrote down, when the caller had more than one connection, or when the machine did not go on. With virtax alone the machine has to have started again and the old connection has to have been reset, or the contrast must be told anew. Then it says why and ends with 1.
+- **Two halves, two times.** The two rounds stand side by side on axes of one size, each with its own panic. No line lies over the time of the other round. Who speaks next is set by the seed of a round, and it changes how many answers come in a second. Where it differs, the picture says so.
+- **All silences.** `silences` has one line for the open connection of each machine whose server crashed: the rounds of the series, and the folders and archives that `COUNTED` in `draw.py` names. The length is counted from the raw files as the judges count it, around the request that waited longest, and held against `rounds.jsonl`. When one of ours did not go on, or one of virtax alone did, there is no picture. When the crashes of virtual servers are played again, change `COUNTED`.
+- **What is not in it.** The crashes on public computers of GitHub are not drawn, and one of them was lost. The picture says so, with the numbers of `ELSEWHERE` in `draw.py` from `results/facts.json`, and the front page says it right beneath.
+- **Narrow screens.** `contrast` and `silences` are drawn a second time, with one chart below the other. The front page names both in a `<picture>`, and the browser takes the one that fits.
+- **The series has to be whole:** `order.txt`, `again.txt` with the word of both judges, and in the folder of the round `console.txt` (ours), `judged/rounds.jsonl` and `judged/<n>-panic/`.
+- **The front page names a fact** for the silence. So make `results/facts.json` before (`python3 tests/facts.py`), or `tests/claims.py` is red.
+- **The console** is word for word. Whole lines that are left out are counted, and `[...]` stands where a line is cut. The line of the second Linux' version has one unreadable sign of the serial port in front, which is not shown.
+- **The drawing of a comeback** has no number. The program looks for the code of each of its steps and ends with 1 when one is gone.
+
+The check makes the SVG files again and compares each byte, spoils copies of the raw files to see it turn red, and looks for addresses and keys with `tests/metal/clean.py`:
+
+```
+python3 -m pytest -q tests/pictures
+```
+
+With `$PRIVATE` it looks for the private words of `tests/metal/clean.py` too, in the letters of the fonts as well: as text they are 100,000 characters by chance, and a short word can stand in them. Then cut the font anew, with one sign more or one less. A PNG is not compared by its pixels, because each browser draws a little differently. It holds the hash of its SVG, so an old one is seen.
+
+The letters are those of the project's page: Anybody, Instrument Sans and Martian Mono, under the SIL Open Font License 1.1 (`fonts/`). They are inside each SVG, because GitHub loads nothing for a picture.
+Instrument Sans is cut to the signs from the space to the tilde. So a drawing has no other sign in it. This made the file, from the one of the project's page:
+
+```
+uvx --from fonttools==4.60.1 --with brotli==1.1.0 pyftsubset <file> --unicodes=U+0020-007E --layout-features='*' --flavor=woff2 --no-recalc-timestamp --notdef-outline --name-IDs='*' --name-languages='*'
+```

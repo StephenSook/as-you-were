@@ -5,7 +5,8 @@ counted from the raw files of rounds: by plain.py, or by the two judges whose wo
 arms.py show <folder>...     these rounds, all with one release of virtax. When none of them is with virtax alone, the recorded
                              ones in results/ stand beside them, and it says so
 arms.py readme [--check]     all recorded ones in results/, written between the two marks in README.md: a table of those with the
-                             release that tests/qemu/virtax.txt names, and a line for each earlier one. The crashes in results/vx
+                             release that tests/qemu/virtax.txt names. A line for each earlier release stands between the same
+                             marks in docs/NUMBERS.md. The crashes in results/vx
                              are the column with As You Were: those of the build that crashed last, and a line for each build
                              before it. Its row on writes needs a disk, and the rounds of plain.py have none: with virtax alone it
                              is counted from results/witness-checks, by the same two judges (results/facts.json).
@@ -149,8 +150,8 @@ def sessions(root, release):
 
 
 def of_sessions(x):
-    return (f"With our build {x['build']}, which is not the one in the table, the open sessions of psql, redis-cli and curl went on after {written(x['ours'])} "
-            f"crashes; with virtax alone, in turns with those, after {written(x['alone'])}. <!-- fact: {x['alone']['id']}, {x['ours']['id']} -->")
+    return (f"With our build {x['build']} the open sessions of psql, redis-cli and curl went on after {written(x['ours'])} crashes, and with virtax alone "
+            f"after {written(x['alone'])}. <!-- fact: {x['alone']['id']}, {x['ours']['id']} -->")
 
 
 def releases(rounds):
@@ -163,7 +164,7 @@ def releases(rounds):
 
 def earlier(release, rounds):
     is_, machine, value, _, seconds, count = column(rounds)
-    return (f"With virtax v{release}, which came before and is not counted above: connection {is_}, machine {machine}, value {value}; "
+    return (f"With virtax v{release}, which came before and is not counted in that table: connection {is_}, machine {machine}, value {value}; "
             f"seconds until it answers a new connection: {seconds}; rounds counted: {count}.")
 
 
@@ -201,15 +202,23 @@ def table(alone, ours, release, of="", judges=None, writes=None, stock=None, non
     return "\n".join([text[0], "|" + "|".join("-" * (w + 2) for w in wide) + "|", *text[1:]])
 
 
-def readme(check, path=ROOT / "README.md", results=ROOT / "results"):
-    alone = counted(sorted([*results.glob("plain-*"), *results.glob("try-*")]))
-    if not alone:
-        sys.exit("no recorded round was found, so there is nothing to say")
+def put(check, path, said):
+    """Writes these parts between the two marks of a page, or only looks whether they stand there."""
     text = path.read_text(encoding="utf-8")
     if [text.count(mark) for mark in MARKS] != [1, 1]:
         sys.exit(f"{path.name} does not have the two marks once each")
     top, rest = text.split(MARKS[0])
-    after = rest.split(MARKS[1])[1]
+    wanted = "\n\n".join([top + MARKS[0], *said, MARKS[1] + rest.split(MARKS[1])[1]])
+    if check and wanted != text:
+        sys.exit(f"{path.name} says something else than the raw files: python3 tests/rounds/arms.py readme")
+    if not check:
+        path.write_bytes(wanted.encode())
+
+
+def readme(check, path=ROOT / "README.md", numbers=ROOT / "docs/NUMBERS.md", results=ROOT / "results"):
+    alone = counted(sorted([*results.glob("plain-*"), *results.glob("try-*")]))
+    if not alone:
+        sys.exit("no recorded round was found, so there is nothing to say")
     release = re.search(r"(?m)^version (\S+)$", (ROOT / "tests/qemu/virtax.txt").read_text())[1]
     rounds = releases(alone)
     judges = judged(results / "vx", release) if (results / "vx").exists() else None
@@ -220,12 +229,9 @@ def readme(check, path=ROOT / "README.md", results=ROOT / "results"):
     in_it = bool(stock) and "qemu" in judges and judges["qemu"][0]["build"] == stock["build"]
     said = [table(rounds.pop(release, []), counted(sorted(results.glob("ours-*"))), release, judges=judges, writes=writes, stock=stock if in_it else None),
             *([of_sessions(stock)] if stock and not in_it else []),
-            *(before(rig, x) for rig, (_, *older) in (judges or {}).items() for x in older), *(earlier(*x) for x in rounds.items())]
-    wanted = "\n\n".join([top + MARKS[0], *said, MARKS[1] + after])
-    if check and wanted != text:
-        sys.exit(f"{path.name} says something else than the raw files: python3 tests/rounds/arms.py readme")
-    if not check:
-        path.write_bytes(wanted.encode())
+            *(before(rig, x) for rig, (_, *older) in (judges or {}).items() for x in older)]
+    put(check, path, said)
+    put(check, numbers, [earlier(*x) for x in rounds.items()])
 
 
 def check(folders, results=ROOT / "results"):

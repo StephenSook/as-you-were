@@ -105,6 +105,11 @@ With virtax alone Linux writes the hang into its log and stands still. Nothing s
 
 The test switched that alarm on in both (`kernel.nmi_watchdog=1`), because Linux leaves it off in a virtual server. On the real server where we looked, with Ubuntu 24.04 and before our installer ran, it was on, and `kernel.hardlockup_panic` was 0. Such a server notices the hang, writes it down and stands still. Our installer sets the second one to 1. <!-- not a result: settings that were read, not measured -->
 
+## What a power cut leaves on the disks
+
+On a server with the folder `/keep` that our installer sets up, what was confirmed to a machine is safer after a power cut too: a write is on the server's own drive before it is confirmed. In 60 cuts of a virtual server none of 58,182 confirmed blocks was lost. Without `/keep` our build lost some in all 11 cuts, and virtax alone in both of its two. <!-- fact: power-cuts-blocks-lost, power-cuts-blocks-confirmed, power-cuts-not-kept-that-lost, power-cuts-unchanged-that-lost -->
+We made each cut by killing the virtual server. What its Linux had given to the drive by then stayed, so this is milder than a pulled plug ([how it was tried](../results/disk-power/README.md)).
+
 ## When one of the three has no second Linux
 
 The crash was the same as at the top of this page, but on server 3 no second Linux was waiting. The two others went on, and with them 4 of 8 machines. Server 3 started in the usual way, and its four machines started again from their disks, the last of them after 29.8 s. <!-- fact: cluster-ours-one-normal-went-on, cluster-ours-one-normal-started-again-s -->

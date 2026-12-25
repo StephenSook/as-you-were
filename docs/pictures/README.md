@@ -1,0 +1,67 @@
+# Pictures
+
+Made by `python3 tests/pictures/draw.py results/rented-1 --plain results/rented-controls-1`, and not by hand. Each is there as SVG and, for posts, as PNG. `contrast` and `silences` are there a second time for narrow screens, with their two charts one below the other: [`contrast-narrow.svg`](contrast-narrow.svg) and [`silences-narrow.svg`](silences-narrow.svg). They say the same in shorter small print.
+
+## contrast
+
+![contrast, told in words below](contrast.svg)
+
+The answers of one machine to a caller on another server. With virtax alone they stop at 162 when the server's Linux panics, and the connection is reset. With As You Were they stop at 642 for 2,130 ms, go on with 643 and rise to 1,506. <!-- fact: rented-1-silence-r-1 -->
+
+On the left the caller waited 68,062 ms on the open connection. Then a new connection met another boot ID, so the machine had started again, and the old connection was reset. The judges' words for it are `guest_restarted`, `wrong_word`, `connection_reset`, `disk_lost_writes`, and the plan of the round expected `guest_restarted` before the crash. <!-- not a result: from judged/rounds.jsonl, one crash of virtax alone -->
+
+The new start found its file of numbers empty. That virtax alone loses writes there is its documented design, as the [front page](../../README.md) says.
+
+The left line is lower than the right one before the crash too. That comes from the test: the seed of a round says who speaks next, and in the lower one the machine spoke every second time of itself, after a wait that the caller asked for ([`tests/rounds/witness.py`](../../tests/rounds/witness.py), `talk`). So the heights say nothing about the speed of virtax or of ours.
+
+Each half has the time of its own round, and its panic stands where the console showed it in that round.
+
+From `results/rented-controls-1/c-makers/judged/1-panic` and `results/rented-1/r-1/judged/1-panic` (`caller.jsonl`, `guest.jsonl`, `tcp.jsonl`, `events.jsonl`, `meta.json`), with `judged/rounds.jsonl` of both rounds and `again.txt` of both series.
+
+## silences
+
+![silences, told in words below](silences.svg)
+
+How long nothing came over each open connection when its server's Linux panicked. With virtax alone 32 lines, 31 of 6,667 to 14,816 ms and one of 68,062 ms, each lost. With As You Were 44 lines of 1,253 to 3,405 ms, and each went on. <!-- not a result: counted from the raw files -->
+
+These are the crashes in the tables of the front page for which one program, the witness of [`tests/rounds`](../../tests/rounds/README.md), wrote down every question and answer. With As You Were a line goes from the last answer before the crash to the next one on the same connection. With virtax alone it ends when the caller's connection broke, or when a new connection met a machine that had started again. That moment comes from how the caller asks, so it is not the time that a start takes.
+
+What is not in it: the three rounds of virtax alone in the left column of the table of virtual servers, because another program with files of another form made them; the six with `psql`, `redis-cli` and `curl`, because no judge wrote down a silence there to hold the raw files against; the hung servers of `results/ways-to-die`, because there the old connection was not asked while the server hung; and the six other runs in which three servers with virtax alone crashed ([`docs/CLUSTER-TEST.md`](../CLUSTER-TEST.md)), because the table of the front page does not have them. No machine went on in those six. <!-- not a result: which crashes are not in the picture -->
+
+Also not in it, with As You Were:
+
+- 22 judged crashes of `./try` on public computers of GitHub, with our build 9f075e0ac7ff. `./try` writes files of another form, and most of these are only in the public runs. In 21 of 22 the machine and its caller's connection carried on, and 1 of 22 is lost: [`results/github-ours`](../../results/github-ours/README.md) lists them, and has the files of the lost one. In 20 of 21 that carried on we asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there. <!-- fact: ours-public-carried-on, ours-public-lost, ours-public-asked-shorter, ours-public-last-answer-shortest, ours-public-asked-shorter-longest -->
+- Rounds in which we planted a fault, took a card away or left a part of ours out, and the machine did not go on: `results/rented-controls-1`, `results/late-monitor`, server 3 of `results/cluster-ours-one-normal`, `results/card-taken-away`.
+- Trials with programs that were still being changed. [`results/vx/orders.txt`](../../results/vx/orders.txt) lists them, with those in which a machine did not go on.
+
+The picture does not show how long a silence a connection can stand.
+
+From `results/vx/h-*`, `results/witness-checks`, `results/cluster-ours/*.tar.xz`, `results/cluster-plain-old/*.tar.xz`, `results/one-of-three/ours/*.tar.xz`, `results/one-of-three/plain/*.tar.xz`, and `judged/` in the folders of `results/rented-1` and `results/rented-controls-1` whose kind in `order.txt` is `ours` or `plain`.
+
+## answers
+
+![answers, told in words below](answers.svg)
+
+A chart of the answers that one machine gave to a caller on another server, counted over one open connection. The count rises to 642, the server's Linux panics, no answer comes for 2,130 ms, and the count goes on with 643 and rises to 1,506. <!-- fact: rented-1-silence-r-1 -->
+
+The line of the panic stands where the server's console showed it, and the machine still answered for a moment after it. The line of the answers gets flatter along the round, before the crash too. One reason is known: the machine reads back its whole file of numbers before each answer ([`tests/rounds/README.md`](../../tests/rounds/README.md)). This round does not show whether the comeback adds to that.
+
+From `results/rented-1/r-1/judged/1-panic` (`caller.jsonl`, `guest.jsonl`, `tcp.jsonl`, `events.jsonl`, `meta.json`), `results/rented-1/r-1/judged/rounds.jsonl` and `results/rented-1/again.txt`.
+
+## console
+
+![console, told in words below](console.svg)
+
+Lines from the serial console of a real server, set as light text on a dark ground, in three parts. The server's Linux says "Kernel panic". A second Linux starts and says that all processors of the dead one stopped. It brings back the drives, the storage server and the network, and then: the machine goes on.
+
+From `results/rented-1/r-1/console.txt`.
+
+## how
+
+![how, told in words below](how.svg)
+
+A drawing in three columns: before, the panic, after. On top a caller has one connection to the server through all three, with a pause at the panic. In the middle the server's Linux runs virtax while a second Linux waits, then it panics and jumps, then the second Linux runs virtax. Below, one band of memory with the machines in it goes through all three.
+
+From [`docs/DESIGN.md`](../DESIGN.md). The program looks for the code of each step before it draws.
+
+A picture of the project's own page comes here when that page is public.
