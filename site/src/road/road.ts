@@ -10,6 +10,7 @@ import { alone, outcome, says, shown } from '../stage/render.ts'
 const name: Record<Step, string> = {
   panic: 'Crash',
   second_linux: 'Second Linux',
+  virtax_runs: 'virtax runs',
   machine_runs: 'Machines run',
   full_server: 'Full server',
   protected: 'Protected',

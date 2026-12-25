@@ -74,6 +74,8 @@ export const word: Record<Step | 'start', string> = {
   start: 'Running',
   panic: 'Crashed. Memory still on.',
   second_linux: 'Second Linux woke',
+  // Of a server that has no machine.
+  virtax_runs: 'virtax runs again',
   machine_runs: 'Machines run again',
   full_server: 'Full server again',
   protected: 'Protected again',
@@ -84,10 +86,11 @@ export const wordOf = ({ machine }: Pick<Run, 'machine'>, step: Step | 'start'):
   step === 'machine_runs' && machine.of === 1 ? 'The machine runs again' : word[step]
 
 // What an event says. The second Linux can be seen from outside only after the machines run on it: then it did not wake just now.
+// In the same way virtax runs on a server from some moment before the one at which it was seen.
 export const says = (run: Pick<Run, 'events' | 'machine'>, e: RunEvent): string =>
   e.step === 'second_linux' && run.events.some((other) => other.step === 'machine_runs' && other.t_ms < e.t_ms && [0, e.server].includes(other.server))
     ? 'Second Linux seen'
-    : wordOf(run, e.step)
+    : e.step === 'virtax_runs' ? 'virtax seen running' : wordOf(run, e.step)
 
 // The place of the first answer after the longest silence, among the answers.
 export const comeback = (run: Pick<Run, 'samples' | 'silences' | 'pause_ms'>): number => {

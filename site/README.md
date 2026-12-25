@@ -48,7 +48,7 @@ Only `scripts/rounds.ts` knows how the folders are laid out. For a page with a f
 
 | Form | Known by | What is read |
 |---|---|---|
-| Three servers | `crash.jsonl` | `verdict.json` (which machines, and on which server), `rounds.jsonl` (what the judges said), and for each machine `<n>-panic/` with `meta.json`, `caller.jsonl`, `guest.jsonl`, `events.jsonl`, `console-*.log` |
+| Three servers | `crash.jsonl` | `verdict.json` (which machines, and on which server), `times.json` (when virtax was seen on a server that has no machine), `rounds.jsonl` (what the judges said), and for each machine `<n>-panic/` with `meta.json`, `caller.jsonl`, `guest.jsonl`, `events.jsonl`, `console-*.log` |
 | One server | `judged/` | `rounds.jsonl` and the one folder `<n>-panic/` in it. With my change also `steps.txt`, or else `kept.txt` (how many machines were on the server) |
 | One server, virtax alone | `start.jsonl` | `meta.json`, `caller.jsonl` (questions and answers), `after.jsonl`, `console-1.txt` |
 
@@ -64,6 +64,7 @@ It refuses a session in which another process, transaction or start of Postgres 
 - `caller.jsonl` has one line for each question of the caller, `guest.jsonl` one for each answer. The first question is time 0 of the page.
 - A silence is a question that waits longer than 500 ms. A caller that rests before it asks is not one.
 - A machine runs again at the first answer after the longest silence.
+- A server without a machine has no such answer. There the last thing that is shown is virtax itself, at the time at which it was seen running from outside. It began to run before that.
 - The result of a machine is what both judges wrote into `rounds.jsonl`. The `verdict.json` in the folder of a machine was written before they judged, and the page does not use it.
 - The third form has its times in ns. The page counts them in ms from the first question on, and says so over the rows.
 - The third form has no judges. There the machine is lost when the connection ended with an error and the one that answers afterwards is another start of it.

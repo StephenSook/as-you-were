@@ -1,6 +1,6 @@
 // One round as the pages read it. scripts/build-run.ts makes it from the raw files in results/.
 export type Kind = 'recorded' | 'planted crash'
-export type Step = 'panic' | 'second_linux' | 'machine_runs' | 'full_server' | 'protected' | 'kernel_changed'
+export type Step = 'panic' | 'second_linux' | 'virtax_runs' | 'machine_runs' | 'full_server' | 'protected' | 'kernel_changed'
 
 export type RunEvent = {
   t_ms: number

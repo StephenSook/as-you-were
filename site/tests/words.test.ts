@@ -68,6 +68,8 @@ test('a second Linux that is seen only after the machine runs did not wake just 
   expect(says({ machine: one, events: [early, runs] }, early)).toBe('Second Linux woke')
   // The machine of another server says nothing about this one.
   expect(says({ machine: one, events: [event('machine_runs', 10, 2), late] }, late)).toBe('Second Linux woke')
+  // When virtax was seen on a server is not when it began to run there.
+  expect(says({ machine: one, events: [{ ...late, step: 'virtax_runs' }] }, { ...late, step: 'virtax_runs' })).toBe('virtax seen running')
   expect(wordOf({ machine: one }, 'machine_runs')).toBe('The machine runs again')
   expect(wordOf({ machine: { n: 1, of: 2 } }, 'machine_runs')).toBe('Machines run again')
 })

@@ -233,6 +233,16 @@ function cluster(at: Folder): Raw {
       const { answer } = comebackIn(n === first.n ? asked : talk(at, dir(n)))
       events.push(ran(at, `${dir(n)}/guest.jsonl`, answer, server, { machine: n, t_ms: Math.floor(answer.t + (start - first.start) / 1e6) }))
     }
+    // On a server without a machine nothing answers a caller. What came back there is virtax itself.
+    crashes.forEach((_, i) => {
+      const server = i + 1
+      if (firsts.some((one) => one.server === server)) return
+      const seen = (at.json('times.json').servers as Row[]).find((row) => row.server === server)
+      events.push({
+        t_ms: since(seen?.unit_ns, `time of virtax on server ${server}`), server, step: 'virtax_runs', count: null,
+        ...at.quote('times.json', new RegExp(`"server": ?${server}, ?"unit_ns": ?\\d+`)), kind: 'recorded',
+      })
+    })
   }
   const lost = lostIn(at, dir(first.n))
   const own = log(first.server)!

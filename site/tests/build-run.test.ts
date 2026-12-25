@@ -77,7 +77,10 @@ test('three servers that crash together become one run on the clock of the machi
     ['second_linux', 4612, 1], ['second_linux', 4636, 2], ['second_linux', 4660, 3],
     // Server 1 has no machine. The caller of the second machine began 24 ms later than the one that is shown.
     ['machine_runs', 5200, 2], ['machine_runs', 5224, 3],
+    // What came back on server 1 is virtax itself, and times.json says when that was seen.
+    ['virtax_runs', 6100, 1],
   ])
+  expect(run.events.at(-1)).toMatchObject({ text: '"server":1,"unit_ns":5006100000000', file: 'times.json', line: 1, kind: 'recorded' })
   expect(run.events.filter((e) => e.step === 'machine_runs').map((e) => e.machine)).toEqual([1, 2])
   expect(run.console.lines.map(({ text }) => text)).toEqual([
     '[   87.002000] Kernel panic - not syncing: sysrq triggered crash', '[    0.000000] Linux version 7.0.0-sample', '[    0.005554] Kernel command line: elfcorehdr=0x100000000',
@@ -313,6 +316,8 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
     ['more writes than answers', /confirmed/, (at) => edit(at, `${one}/rounds.jsonl`, (t) => t.replace(/"confirmed":\d+,"on_disk":\d+/, '"confirmed":99999,"on_disk":99999'))],
     ['a console without the panic', /does not hold the panic/, (at) => edit(at, `${three}/2-panic/console-62.log`, (t) => t.replace('Kernel panic', 'Kernel picnic'))],
     ['a console that ends with the panic', /Linux that came after/, (at) => edit(at, `${one}/1-panic/console-1.log`, (t) => t.split('\n').slice(0, 2).join('\n'))],
+    ['a server without a machine, and nobody says when it ran again', /no time of virtax on server 1/, (at) => edit(at, `${three}/times.json`, (t) => t.replace('"server":1', '"server":4'))],
+    ['a server without a machine, and its virtax was not seen again', /no time of virtax on server 1/, (at) => edit(at, `${three}/times.json`, (t) => t.replace(/("server":1,"unit_ns":)\d+/, '$1null'))],
     ['a server that comes twice', /not about server 2/, (at) => edit(at, `${three}/crash.jsonl`, (t) => t.replace('"server":2', '"server":3'))],
     ['no word on how many machines the server had', /steps\.txt/, (at) => rmSync(join(at, 'vx/h-1/steps.txt'))],
     ['two starts of one machine', /two starts/, (at) => edit(at, `${three}/1-panic/meta.json`, (t) => t.replace(/"start_ns": \d+/, '"start_ns": 5'))],

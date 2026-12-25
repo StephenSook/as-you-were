@@ -72,7 +72,7 @@ function value(moves: Move[], t: number, ahead: number, start: number): number {
 }
 
 // How far a server has come: a new kernel is there when the second Linux is, and the rest is in the order of the steps.
-const order: (Step | 'start')[] = ['start', 'panic', 'kernel_changed', 'second_linux', 'machine_runs', 'full_server', 'protected']
+const order: (Step | 'start')[] = ['start', 'panic', 'kernel_changed', 'second_linux', 'virtax_runs', 'machine_runs', 'full_server', 'protected']
 const rank = (step: Step | 'start'): number => order.indexOf(step)
 
 export function countAt(run: Run, t: number): number {

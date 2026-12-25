@@ -82,6 +82,8 @@ export function cluster(ours: boolean): Files {
     server, panic: panicAt(87 + server / 1000), planted: 'sysrq', panic_seen_ns: at(panic + 3 + (server - 1) * 8),
     back: ours ? 'second_linux' : 'reset', back_ns: at(panic + 612 + (server - 1) * 24),
   }))) + jsonl([{ panic_window_ns: 16_000_000 }])
+  // When each server was seen with virtax on it again. It is one line, as in the recorded rounds.
+  files['times.json'] = jsonl([{ note, servers: [1, 2, 3].map((server) => ({ login_ns: at(panic + 1900 + server * 40), server, unit_ns: at(panic + 2060 + server * 40) })) }])
   return files
 }
 

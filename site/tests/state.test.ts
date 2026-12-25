@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Run } from '../src/data/run.ts'
-import { span } from '../src/stage/render.ts'
+import { span, wordOf } from '../src/stage/render.ts'
 import { stateAt, type State } from '../src/stage/state.ts'
 
 const site = join(import.meta.dirname, '..')
@@ -96,6 +96,18 @@ test('a run that rests ends the moves that have begun, and starts none', () => {
   const end = stateAt(one, one.samples.at(-1)![0], Infinity)
   expect(end.servers.every((server) => server.full && server.protected && server.up === 1 && server.gone === 1 && server.next === 1)).toBe(true)
   expect(rest(run.samples.at(-1)![0]).servers.some((server) => server.full || server.protected)).toBe(false)
+})
+
+// Server 1 of the three has no machine. Without an event of its own it would say to the end that its second Linux woke.
+test('at the end of a run each server says what runs on it again, also the one without a machine', () => {
+  const end = stateAt(run, run.samples.at(-1)![0], Infinity)
+  expect(end.servers.map((server) => server.said)).toEqual(['virtax_runs', 'machine_runs', 'machine_runs'])
+  expect(end.servers.map((server) => wordOf(run, server.said))).toEqual(['virtax runs again', 'Machines run again', 'Machines run again'])
+  // It is not said before it was seen, and it does not bring the light back.
+  const t = at(run, 'virtax_runs', 1)
+  expect(stateAt(run, t - 1).servers[0]!.said).toBe('second_linux')
+  const alone = { ...run, events: run.events.filter((e) => e.step !== 'machine_runs') }
+  expect(stateAt(alone, t, Infinity).light).toBe(0)
 })
 
 test('a run with one server and a run with the caller as a source work the same', () => {
