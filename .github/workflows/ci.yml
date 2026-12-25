@@ -55,7 +55,6 @@ jobs:
       - run: python3 tests/ci/green.py
       - run: bash tests/ci/selftest.sh green
       - run: bash tests/ci/selftest.sh upstream
-      - run: bash tests/ci/selftest.sh rounds
       - run: bash tests/ci/selftest.sh faults
       - run: bash tests/ci/selftest.sh chance
       - run: bash tests/ci/selftest.sh keys

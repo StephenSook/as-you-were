@@ -320,3 +320,23 @@ def test_the_machines_beside_the_judged_one_went_on_as_the_readme_says():
                 gaps = [x for x in said if "silent_from" in x and x["kind"] == end["kind"]]
                 back = max(x["silent_from"] + x["seconds"] for x in gaps if x["seconds"] > 1)
                 assert end["ended"] is None and end["out_of_order"] == 0 and end["last"] > back + 3, folder
+
+
+def test_the_facts_of_the_rounds_on_public_computers_are_counted_from_their_list():
+    lines = (ROOT / "results/github-ours/all-rounds.txt").read_text().splitlines()
+    rounds = [x.split(" | ") for x in lines if re.match(r"\d+ \| ", x)]
+    said = {x["id"].removeprefix("ours-public-"): (x["value"], x["n"]) for x in (json.loads(x[5:]) for x in lines if x.startswith("FACT "))}
+    of = {word: [x for x in rounds if x[3].startswith(word)] for word in ("CARRIED ON: ", "LOST: ", "INCOMPLETE: ")}
+    on, lost, none = of.values()
+    slow = [x for x in rounds if x[2] == "AMD EPYC 7763"]
+    ends = sorted(float(x[4]) for x in on)
+    short = [x for x in ends if x < float(lost[0][4])]
+    assert len({(x[0], x[1]) for x in rounds}) == len(rounds) == len(on) + len(lost) + len(none) > 0
+    assert said == {"carried-on": (len(on), len(on + lost)), "lost": (len(lost), len(on + lost)), "not-judged": (len(none), len(rounds)),
+                    "7763-no-machine": (sum("no answer within 900 seconds" in x[3] for x in slow), len(slow)),
+                    "7763-silent-before": (sum("did not go on answering before the crash" in x[3] for x in slow), len(slow)),
+                    "last-answer-shortest": (ends[0], len(on)), "last-answer-longest": (ends[-1], len(on)),
+                    "lost-silent-after": (float(lost[0][4]), 1),
+                    "asked-shorter": (len(short), len(on)), "asked-shorter-longest": (short[-1], len(short))}
+    ours = {tuple(x.split(" | ")[:3]) for x in (ROOT / "results/silent-before/rounds.txt").read_text().splitlines() if " | our build | " in x}
+    assert ours == {tuple(x[:3]) for x in rounds}, "the two lists name the same rounds"
