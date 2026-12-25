@@ -20,7 +20,7 @@ The silences are those of the one connection from outside, which asks fifty time
 
 ## The connection that the machine opened itself
 
-None of the six was reset or closed before the test itself stopped the machine at the end. **That does not make it safe.** Of the seven practice rounds that went on all the way, which count for nothing here, it was reset in two, both with our build, when the first server was restarted. So a machine that needs such a connection has to be able to open it again. In the six rounds here it was silent for 13.1 to 13.6 s around that restart, and then went on with nothing missing. virtax carries what a machine opened over the card of the server on which it was opened, also after a move.
+None of the six was reset or closed before the test itself stopped the machine at the end. **That does not make it safe.** Of the seven practice rounds that went on all the way, which count for nothing here, it was reset in two, both with our build, when the first server was restarted. It is not our build that does it: with virtax v0.1.21 as its makers publish it, such a connection was reset in 3 of 3 restarts when the outside was the one that sends ([four trials](../outbound-reset/README.md), and [our report](https://github.com/boxd-sh/virtax/issues/2172)). In the rounds here the machine sends. So a machine that needs such a connection has to be able to open it again. In the six rounds here it was silent for 13.1 to 13.6 s around that restart, and then went on with nothing missing. virtax carries what a machine opened over the card of the server on which it was opened, also after a move.
 
 ## What was expected, and what came
 
