@@ -53,7 +53,7 @@ So 8 of 8 rounds with 0.2 seconds lost confirmed blocks, and 0 of 6 with 8 secon
 Four more rounds had a kill of the storage server of worker-2:
 
 - 141, 142 and 143 have no second plug. The disk is written, flushed and unplugged, and the storage server is killed 8 to 14 ms after the unplug was answered. About 400 MB were not in the pool then. The other server was refused for 3.5 to 5.3 seconds, and then all 256,000 blocks were there, 3 of 3 times. So an unplug alone does not lead to this, also with a kill. Our first text in issue 2062 said that it does, and we corrected it there.
-- 151 has the second plug into another machine after 0.2 seconds, and the kill right after the last unplug: 126,720 old blocks.
+- 151 went as the rounds 92, 96, 98 and 102 with v0.1.20, with the reading before the second write: the second plug into another machine after 0.2 seconds, and the kill right after the last unplug. 126,720 old blocks.
 
 ## To see it on another cluster
 
