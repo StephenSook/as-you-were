@@ -42,7 +42,7 @@ def outside(text):
         return False
     if at.version == 6 and at.packed[11:13] == b"\xff\xfe" and at.packed[8] & 2:  # Made from a hardware address, which has the bit the other way round.
         return True
-    return at.is_global and (at.version == 4 or text[0] in "23")
+    return at.is_global and (at.version == 4 or at.packed[0] >> 5 == 1)  # 2000::/3, the only ones given out
 
 
 def words():
@@ -140,7 +140,7 @@ def selftest():
                "a long address": "2606:4700" + "::1111", "an inner address made from a hardware address": "fe80::925a:8ff:" + "fe01:203", "a hardware address": "90:5a:08:" + "01:02:03",
                "what a firewall writes": ":".join(["00"] * 14), "a disk": "root=UUID=" + "0123abcd-" + "0000-1111-2222-333344445555",
                "a home": "/home/" + "somebody/x", "a serial number": "Serial Number: " + "S64ABC0123", "a word": "secret-host"}
-    fine = "10.64.0.1 192.0.2.7 127.0.0.1 7.0.0-56 0000:01:00.0 02:ff:00:00:01:02 fe80::1 fe80::ff:fe00:102 a::b 12:34:56 1.2.3 10.64.0.1.443"
+    fine = "10.64.0.1 192.0.2.7 127.0.0.1 7.0.0-56 0000:01:00.0 02:ff:00:00:01:02 fe80::1 fe80::ff:fe00:102 a::b 2::3 12:34:56 1.2.3 10.64.0.1.443"
     with tempfile.TemporaryDirectory() as d:
         room = Path(d)
         (room / "words").write_text("secret-host\tserver-a\n", encoding="utf-8")

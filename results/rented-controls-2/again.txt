@@ -1,0 +1,14 @@
+What both judges say of these crashes today: python3 tests/rounds/again.py results/rented-controls-2
+
+round  judge.py    recheck.go  went on  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons
+d-makers-1 FAIL        FAIL        no       672        0            -           -                         guest_restarted wrong_word connection_reset disk_lost_writes
+d-makers-2 FAIL        FAIL        no       235        0            -           -                         guest_restarted wrong_word connection_reset disk_lost_writes
+d-makers-3 FAIL        FAIL        no       164        0            -           -                         guest_restarted wrong_word connection_reset disk_lost_writes
+d-no-capture FAIL        FAIL        no       166        166          -           -                         guest_restarted wrong_word connection_reset machine_started_again
+d-no-disk FAIL        FAIL        no       638        0            -           -                         guest_restarted wrong_word connection_reset disk_lost_writes
+A run of before form 6 whose files were not put here is not seen by this.
+
+FACT {"id": "rented-controls-2-went-on-metal-59704e32-59704e32", "value": 0, "unit": "crashes of a real server after which the machine went on, as both judges say (vx 0.1.19+ayw.59704e324c85)", "n": 2, "worst": null, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "python3 tests/rounds/again.py results/rented-controls-2"}
+FACT {"id": "rented-controls-2-confirmed-before-on-disk-metal-59704e32-59704e32", "value": 158, "unit": "writes", "n": 790, "worst": null, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "python3 tests/rounds/again.py results/rented-controls-2"}
+FACT {"id": "rented-controls-2-went-on-metal-plain-59704e32", "value": 0, "unit": "crashes of a real server after which the machine went on, as both judges say (vx 0.1.19)", "n": 3, "worst": null, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "python3 tests/rounds/again.py results/rented-controls-2"}
+FACT {"id": "rented-controls-2-confirmed-before-on-disk-metal-plain-59704e32", "value": 0, "unit": "writes", "n": 1044, "worst": null, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "python3 tests/rounds/again.py results/rented-controls-2"}

@@ -1,0 +1,9 @@
+d-makers-3 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 3
+d-makers-3 live PASS no_crash_continuous silence_ms None resent 0 confirmed 7
+d-makers-3 panic FAIL guest_restarted,wrong_word,connection_reset,disk_lost_writes silence_ms 65461 resent 0 confirmed 164
+   longest step of the machine's own clock between two answers: 386.4 ms, after answer 3 of 164
+   second ruler, uncounted: 1912 pings answered, the longest silence 59128 ms, after number 813 at 1798222815.845
+test: 5 right
+d-makers-3 3-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+d-makers-3 3-panic {"clocks": "fit", "exchanges": 164, "room_ms": 4.6, "before_hole": [6164.0, 6170.0], "after_hole": [6163.7, 6168.4], "hole_ms": 386.4}
+d-makers-3 3-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
