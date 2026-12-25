@@ -1,5 +1,5 @@
-Four tests that docs/DESIGN.md names and that no run on GitHub plays, asked again on the build that is handed in. Written and
-committed before any of them was started.
+Tests that docs/DESIGN.md names and that no run on GitHub plays, and the 28 rounds of results/disk-kept, asked again on the
+build that is handed in. Written and committed before any of them was started.
 
 Why again: their results are of older trees. results/stops is of tree a64ffef5e2b3, results/disk-kept and
 results/disk-control-cached-writes are of tree 39995fde18ce, and results/module/suite.txt names the commits 7485ed8d9e73 and
@@ -14,15 +14,15 @@ program that was built on another computer (KEPT), and is otherwise the one of 5
 59704e324.
 
 What was looked at before, and is not played again:
-  results/release-gates    the two builds, install.sh, quiet.sh, refused.sh, still.sh and tests/raid/run.sh. None of the four
-                           tests is in it.
+  results/release-gates    the two builds, install.sh, quiet.sh, refused.sh, still.sh and tests/raid/run.sh. Nothing of
+                           what follows is in it.
   results/disk-forgets-2   60 power cuts of a server with this same virtax/, 0 of 328,119 confirmed blocks lost. It covers
                            what a drive forgets at a power cut. It does not cover a panic after which the disk is served from
                            what was kept, without a worker. That is what the scenario "written" of disk.sh asks.
   GitHub's run on 59704e324, part "vm": on_kvm_a_machine_s_counter_goes_on_over_the_pause_only_after_a_crash ran there, ok.
                            The five tests of stops.sh and a_full_disk_costs_... are "ignored" in the same log.
 
-The four, each with its rule. The numbers of rounds are those of the older results, where there are any.
+The parts, each with its rule. The numbers of rounds are those of the older results, where there are any.
 
   A  tests/rounds/stops.sh 20, all of it: 5 kinds of access, 2 places, 20 stops of each, and 3 of each of the two controls.
      It passes if each of the 200 stops made its access once, and each of the 60 stops of the controls gives the number that
@@ -36,9 +36,19 @@ The four, each with its rule. The numbers of rounds are those of the older resul
      kept region of 8 GiB: 3 rounds on the module as a server gets it, and 1 round on the module with its test hooks. It
      passes if it passes 4 of 4 times. It has no control here: no module with a fault planted for it was made.
      Where: the virtual server that this script makes by itself.
-  D  tests/rounds/disk.sh written written written, and as its control tests/rounds/disk.sh --broken cached-writes written written.
+  D1 tests/rounds/disk.sh written written written, and as its control tests/rounds/disk.sh --broken cached-writes written written.
      It passes if none of the 3 rounds loses one of its 20,000 blocks, and both rounds of the control go wrong.
-     Where: the virtual servers that this script makes by itself.
+  D2 The other 25 rounds of results/disk-kept, in their order: tests/rounds/disk.sh unsynced (3 times), grown (3), frozen (3),
+     back (3), elsewhere (3), storm (10). It passes if in 22 of them nothing is lost, unanswered or written twice, and the 3 of
+     elsewhere are refused, as they must be.
+     Its controls, as in the older results: --broken unsynced-recovery unsynced (1), --broken answer-once frozen (1),
+     --broken word-not-kept elsewhere (1): each has to go wrong. storm-used-index (10), where the list of open requests is
+     thrown away at the crash: at least one has to go wrong. In the older results it was 1 of 4 and 8 of 10, because chance
+     has a say. grown and back have no control of their own, there or here.
+     Each of these scenarios is in disk.sh of 59704e324. One that does not run on this tree is written down as not run, with
+     the reason.
+     Where D1 and D2 run: the virtual servers that this script makes by itself. A storm draws the moment of its crash anew, so
+     no round is a copy of the older one. disk.sh and disk_judge.py have changed since the older results too.
 
 Before A is counted, stops.sh runs once with 1 stop of each kind, to see that the programs start in the virtual server. Its
 counts are kept in rehearsal/ and are in no number. If a stop in it is made another number of times than it should be, that
@@ -48,6 +58,5 @@ Whatever comes out is kept. If one fails, it is not started again before it is u
 cannot have the same cause. A run that the computer under it broke off (its memory ran out, a virtual server died of it) is
 kept too, is named so, and says nothing for or against.
 
-What these four do not ask: no real server is in them, the processor is one by AMD, and A stops a monitor with a debugger and
-crashes no Linux. Of results/disk-kept only the scenario "written" is asked again, and not unsynced, grown, frozen, back,
-elsewhere and storm.
+What none of this asks: no real server is in it, the processor is one by AMD, and A stops a monitor with a debugger and
+crashes no Linux.
