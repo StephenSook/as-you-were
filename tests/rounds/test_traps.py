@@ -170,6 +170,13 @@ def test_what_a_pause_alone_does(tmp_path, words, code, says):
     assert (done.returncode, says in done.stdout) == (code, True), done.stdout + done.stderr
 
 
+def test_the_round_on_record_says_what_stands_beside_it():
+    folder = HERE.parents[1] / "results/traps-below/paused-2"
+    done = subprocess.run([sys.executable, "-I", HERE / "traps.py", "paused", folder / "traps.txt", folder / "ran.txt"],
+                          capture_output=True, text=True)
+    assert (done.returncode, done.stdout) == (0, (folder / "said.txt").read_text()), done.stdout + done.stderr
+
+
 @pytest.mark.parametrize("words, says", [
     ({"ended": False}, "processor 1 did not come to its end"),
     ({"stood": [(40, 1000.2, 1002.4)]}, "processor 1 does not say when it stood still"),
