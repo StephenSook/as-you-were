@@ -267,8 +267,11 @@ test('the words of the panic stay on their server and clear of the glow, on ever
   for (const path of ['/', '/?run=one'])
     for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 1024], [390, 844], [360, 740]] as const) {
       await page.setViewportSize({ width, height })
+      await page.clock.resume()
       await page.goto(path)
       await page.clock.runFor(5000)
+      // Else it goes on while the test looks, and on a slow computer the panic is over by then.
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
       await page.locator('.crash').click()
       await page.clock.runFor(900)
       const place = await page.locator('.panic').first().evaluate((el) => {
