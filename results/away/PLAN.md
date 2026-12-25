@@ -56,13 +56,13 @@ Anything else is a FAIL with the name of what was wrong. It does not matter whet
 
 ## What we expect
 
-This is not blind. A practice round with an earlier form of the same programs went on all the way.
+This is not blind. Two practice rounds with an earlier form of the same programs went on all the way.
 
 1. Each of the six rounds goes on.
-2. **The connection that the machine opened itself ends when A is restarted,** with our build and with virtax alone. virtax carries what a machine opened over the card of the server on which it was opened, also after a move. So a machine that has such connections loses them in step 3. For them this way out is none, and the page of the results says so beside the number.
+2. **The connection that the machine opened itself is not safe when A is restarted,** with our build and with virtax alone. virtax carries what a machine opened over the card of the server on which it was opened, also after a move. In the practice it was reset in one round, and in the other it was silent for 13 seconds and then went on. We do not know what decides that. So for a machine that needs such connections this way out is none, and the page of the results says beside the number how many of them ended.
 3. The longest silence on the connection from outside comes from the crash: from one second to four. At each move it is less than one second, with our build and with virtax alone. While A restarts it is less than 300 ms, because the machine is on B.
 4. No new connection fails from the order to move away until the machine is home.
-5. With our build `vx machine get` goes on saying "Waiting for: a planned restart of this server" after the move and also at home. That is a known fault of our text and in `docs/LIMITS.md`. `raise status` is right. It does not count as a fault of the round.
+5. With our build `vx machine get` goes on saying "Waiting for: a planned restart of this server" after the move and also at home. That is a known fault of our text. `raise status` is right. It does not count as a fault of the round.
 
 The times are written down for every round, and they are times of virtual servers on one computer. They are no measurement of virtax, and no promise for a real server.
 

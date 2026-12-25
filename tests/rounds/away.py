@@ -26,7 +26,7 @@ that ended before, or whose crash met no question of the caller. Exit code: 0, 1
 under it.
 
 The machine opens a connection to the outside itself as well. That one still leaves by the server on which it was opened, so it
-is expected to end when that server is restarted, with virtax alone as well. Ending earlier is a fault.
+can end when that server is restarted, with virtax alone as well. It is written down whether it did. Ending earlier is a fault.
 
 Only for the virtual servers of server.sh: the machine's port is open to everybody who can reach them."""
 import argparse
