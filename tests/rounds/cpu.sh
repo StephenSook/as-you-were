@@ -12,8 +12,9 @@
 # With -moved, the interrupts of the server's own network cards are moved away from the processor that crashes.
 # With -nmi, an interrupt from outside makes processor 0 panic wherever it is, and the machine's processor 0 is put there:
 # so a busy machine is most often hit while its own code runs. With -at-<name>, a processor of the machine is at one
-# instruction of KVM when the server crashes: cpu/places has them all. cpu/count.py says what has to go on, and measures
-# each processor by itself. Four controls have to go wrong, each for its own reason: CONTROL-timer, CONTROL-registers,
+# instruction of KVM when the server crashes: cpu/places has them all. With -late, a processor of the server that runs one
+# of the machine's gets no time until the machine is being written down, and the machine must not go on. cpu/count.py says
+# what has to go on, and measures each processor by itself. Four controls have to go wrong, each for its own reason: CONTROL-timer, CONTROL-registers,
 # CONTROL-clock and CONTROL-notes-at-gone. In them the second Linux changes one thing of what it has read (Plant in
 # cpu/src/main.rs). cpu/cpu_count_test.py tests the judge alone.
 #
@@ -63,14 +64,14 @@ build() { # build <folder>: everything the server gets, made from this tree
       { tail -5 "$to/module.txt" >&2; exit 2; }
     cp "$to/kernel/virtax_host.ko" "$to/"
   fi
-  if stands; then
+  for name in $(planted); do
     path=/lib/modules/$(uname -r)/build
-    cp -R "$here/cpu/stand" "$to/stand"
+    cp -R "$here/cpu/$name" "$to/$name"
     # shellcheck disable=SC2046 # the words are a list
-    make -C "$path" "M=$to/stand" $(sh "$repo/virtax/worker/kernel/compiler" "$path") modules > "$to/stand.txt" 2>&1 ||
-      { tail -5 "$to/stand.txt" >&2; exit 2; }
-    cp "$to/stand/stand.ko" "$to/"
-  fi
+    make -C "$path" "M=$to/$name" $(sh "$repo/virtax/worker/kernel/compiler" "$path") modules > "$to/$name.txt" 2>&1 ||
+      { tail -5 "$to/$name.txt" >&2; exit 2; }
+    cp "$to/$name/$name.ko" "$to/"
+  done
   if [ -n "${PROGRAMS:-}" ]; then
     cp "$PROGRAMS/virtax-vmm" "$PROGRAMS/virtax-worker" "$to/"
   else
@@ -115,6 +116,11 @@ stands() { # is there a kind in which a processor stands at one instruction?
   case " ${kinds[*]}" in *-at-*) ;; *) return 1 ;; esac
 }
 
+planted() { # the modules of this test that its kinds need
+  ! stands || echo stand
+  case "${kinds[*]} " in *'-late '*) echo late ;; esac
+}
+
 setup() { # a new server with our areas in force and virtax's own services switched off
   local boot module id
   # virtax writes nothing more to a disk with less than 20 GiB free. The file has holes and stays small.
@@ -122,9 +128,9 @@ setup() { # a new server with our areas in force and virtax's own services switc
   server down "$n"
   server up "$n" --fresh --virtax release --mem $((7168 + region * 1024)) --cpus 4 \
     --qemu "-drive file=$work/pool.img,if=none,id=pool,format=raw -device nvme,serial=1,drive=pool"
-  # shellcheck disable=SC2046 # a name, or none
+  # shellcheck disable=SC2046 # names, or none
   tar -C "$work" -c install server.sh virtax_host.ko virtax-vmm virtax-worker cpu-round raise raise-state guest second.img \
-    $(stands && echo stand.ko) |
+    $(planted | sed 's/$/.ko/') |
     on 'mkdir -p /root/cpu && tar -x -C /root/cpu && cp /usr/share/virtax/guest/bzImage /root/cpu/guest-kernel'
   on "bash /root/cpu/install/raise/install/install.sh --region $region --keep 1" > "$out/install.txt"
   # What this test starts has to be the only thing that uses the module and the kept memory.
@@ -148,6 +154,13 @@ stand() { # stand <name> <processor> <file>: this processor of the server panics
     offset=$offset after=$((1 + RANDOM % 200)) on=$2" > "$3" 2>&1 < /dev/null || true # ignored: the caller looks whether another Linux came
 }
 
+late() { # late <file>: processor 0 of the server panics while its processor 3 gets no time, for longer than Linux waits for it
+  local pid
+  pid=$(server show "$n" | sed -n 's/^pid=//p')
+  { on 'insmod /root/cpu/late.ko on=0 late=3' && python3 -I "$here/cpu/hold.py" "$pid" 3 3000; } > "$1" 2>&1 ||
+    true # ignored: the caller looks whether another Linux came, and count.py whether that processor was late
+}
+
 round() { # round <kind> <number>
   local kind=$1 to=$out/$1-$2 crash=$(($2 % 4)) processors=${1%%-*} busy=0 plant=- clock='' moved=true
   local boot from far faults=0 notifiers kept
@@ -163,6 +176,13 @@ round() { # round <kind> <number>
   # shellcheck disable=SC2016 # the server's shell reads this
   [ "$kind" = "${kind%-nmi}" ] || { crash=0; moved='for task in /proc/[0-9]*/task/*; do
     [ "$(cat "$task/comm" 2> /dev/null)" != virtax-cpu-0 ] || taskset -pc 0 "${task##*/}" > /dev/null; done'; }
+  # The machine's processor 1 is where late.ko looks. The server's processor 1 has none: its name is asked for before.
+  # shellcheck disable=SC2016 # the server's shell reads this
+  [ "$kind" = "${kind%-late}" ] || { crash=0; moved='for task in /proc/[0-9]*/task/*; do
+    case $(cat "$task/comm" 2> /dev/null) in
+      virtax-cpu-0) taskset -pc 2 "${task##*/}" ;;
+      virtax-cpu-1) taskset -pc 3 "${task##*/}" ;;
+    esac; done > /dev/null'; }
   # A machine and a disk of its own for each round.
   on "rm -rf /keep/machines /keep/disks /keep/cpu.json /root/cpu/start.txt && blkdiscard -f -z /dev/nvme0n1 2> /dev/null && mkfs.ext4 -q /dev/nvme0n1"
   on 'bash /root/cpu/server.sh module && /root/cpu/raise-state arm' > "$to/arm.txt"
@@ -188,6 +208,8 @@ round() { # round <kind> <number>
     stand "${kind##*-at-}" "$crash" "$to/stand.txt"
   elif [ "$kind" != "${kind%-nmi}" ]; then
     server crash "$n" --by nmi > /dev/null
+  elif [ "$kind" != "${kind%-late}" ]; then
+    late "$to/late.txt"
   else
     # The login never ends in order: its server is gone.
     timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "taskset -c $crash sh -c 'echo c > /proc/sysrq-trigger'" \
@@ -209,9 +231,9 @@ round() { # round <kind> <number>
 finish() { # what ran, and the hashes of everything that is kept
   { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1; grep -H . /sys/module/kvm_amd/parameters/avic'
     echo "tree $tree, a kept region of $region GiB"
-    # shellcheck disable=SC2046 # a name, or none
+    # shellcheck disable=SC2046 # names, or none
     (cd "$work" && sha256sum virtax_host.ko virtax-vmm virtax-worker cpu-round raise-first raise raise-state guest \
-      $(stands && echo stand.ko)); } > "$out/where.txt"
+      $(planted | sed 's/$/.ko/')); } > "$out/where.txt"
   server down "$n"
   (cd "$out" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$work/sums"
   mv "$work/sums" "$out/SHA256SUMS"

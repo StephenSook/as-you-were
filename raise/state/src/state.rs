@@ -1048,6 +1048,31 @@ mod tests {
             machine(&Record::any(&self.raw)?, 0).map_err(|why| why.to_string())
         }
 
+        /// The guest's registers were in the server's processor 1. That one stopped, and the copying began, when the
+        /// counter stood there.
+        fn on_a_host(stopped: u32, copied: u32) -> Self {
+            const SIZE: usize = size_of::<record::Host>();
+            let mut made = Self::new();
+            let hosts = made.raw.len();
+            made.raw.resize(hosts + 2 * SIZE, 0);
+            for (at, value) in [
+                (offset_of!(Head, state), record::WHOLE),
+                (offset_of!(Head, hosts), hosts as u32),
+                (offset_of!(Head, hosts_count), 2),
+                (offset_of!(Head, host_size), SIZE as u32),
+                (offset_of!(Head, counter), copied),
+                (hosts + SIZE + offset_of!(record::Host, written), 1),
+                (hosts + SIZE + offset_of!(record::Host, counter), stopped),
+            ] {
+                made.word(at, value);
+            }
+            made.entry(offset_of!(record::Processor, host), 1);
+            made.set(record::VMCB, VMCB_EXIT, NOT_RUN);
+            let loaded = made.names.at(FPSTATE_LOADED).at as usize + 4;
+            made.word(made.processor[record::FPSTATE] + loaded, (record::LOADED >> 32) as u32);
+            made
+        }
+
         fn word(&mut self, at: usize, value: u32) {
             self.raw[at..at + 4].copy_from_slice(&value.to_le_bytes());
         }
@@ -1399,6 +1424,19 @@ mod tests {
                 None => assert_eq!(said, None, "case {at}"),
             }
         }
+    }
+
+    #[test]
+    fn a_processor_that_stopped_only_during_the_copying_is_named() {
+        assert_eq!(Made::on_a_host(6_999, 7_000).whole().map(drop), Ok(()));
+        let said = Made::on_a_host(7_001, 7_000).whole().map(drop).expect_err("two moments are no state");
+        assert!(said.starts_with("processor 0: the server's processor 1 stopped only"), "{said}");
+        // Whatever ran there was not this machine's.
+        let mut other = Made::on_a_host(7_001, 7_000);
+        other.entry(offset_of!(record::Processor, host), NOBODY);
+        let loaded = other.names.at(FPSTATE_LOADED).at as usize + 4;
+        other.word(other.processor[record::FPSTATE] + loaded, 0);
+        assert_eq!(other.whole().map(drop), Ok(()));
     }
 
     #[test]
