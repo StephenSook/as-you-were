@@ -438,11 +438,10 @@ async fn a_disk_not_served_removed_alone_is_let_go() {
 /// The storage server found that the log of a machine's disk lacks writes the
 /// machine had been told of, as after a crash with a drive that lost them, and
 /// wrote that down. The machine is stopped and says how many are missing, a
-/// start says the same, a stop ends, and the disk stays held here. With the
-/// file there that the refusal names, the next start of the storage server has
-/// the disk served with what is left.
+/// start says the same, a stop ends, and the disk stays held here. The next
+/// start of the storage server does not have it served either.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_machine_whose_disk_lacks_confirmed_writes_says_so_until_a_person_takes_what_is_left() {
+async fn a_machine_whose_disk_lacks_confirmed_writes_says_so_and_does_not_start_again() {
     let mut staged = Staged::up(50).await;
     until("the new store is known", || !store_of(&staged).0).await;
     staged.machine("mch-lacks", SMALL).await;
@@ -480,7 +479,6 @@ async fn a_machine_whose_disk_lacks_confirmed_writes_says_so_until_a_person_take
     assert!(
         why.as_ref().is_some_and(|why| {
             why.contains("dsk-mch-lacks, as its log ends after 6 batches, and 8 were answered: 2 are missing")
-                && why.contains("own-end")
                 && why.contains("stays held here")
                 && !why.contains("new to it")
         }),
@@ -515,23 +513,24 @@ async fn a_machine_whose_disk_lacks_confirmed_writes_says_so_until_a_person_take
         "no other worker opens it"
     );
 
-    std::fs::File::create(layer.join("own-end")).expect("a person's word");
     staged.restart_storage(false).await;
     staged.propose(start()).await;
-    staged.until_phase("mch-lacks", model::Phase::Running).await;
-    assert!(!layer.join("own-end").exists(), "it counts once");
+    until("the start fails after a restart too", || {
+        worker_says("mch-lacks").is_some_and(|why| why.contains("its log ends after 6"))
+    })
+    .await;
     let kept = std::fs::read_to_string(local.join("store")).expect("the store");
-    assert!(!kept.contains(&live), "{kept}");
+    assert!(kept.contains(&live), "{kept}");
     staged.down().await;
 }
 
 /// Of a machine's two disks the second lacks confirmed writes. The machine is
 /// stopped and names that one alone, which stays held here, over a start that
-/// is refused and a stop. The other is let go as at any stop, or is still
-/// held. A person's word on the one starts the machine with both. Refused once
-/// more, the machine is removed: both are let go.
+/// is refused and a stop. The other is let go as at any stop. The machine is
+/// removed: both are let go.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_machine_with_one_of_two_disks_that_lacks_confirmed_writes_starts_with_both_or_not() {
+async fn a_machine_with_one_of_two_disks_that_lacks_confirmed_writes_does_not_start_with_the_other()
+{
     let mut staged = Staged::up(51).await;
     until("the new store is known", || !store_of(&staged).0).await;
     staged.machine("mch-two", SMALL).await;
@@ -620,22 +619,10 @@ async fn a_machine_with_one_of_two_disks_that_lacks_confirmed_writes_starts_with
         }))
         .await;
     staged.until_phase("mch-two", model::Phase::Stopped).await;
+    until("the sound disk is let go", || held(&staged)[0].is_none()).await;
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert_eq!(recorded(&staged, "dsk-more").held, here(), "after a stop");
 
-    let word = local.join("layers").join(&live).join("own-end");
-    std::fs::File::create(&word).expect("a person's word");
-    staged.restart_storage(false).await;
-    staged.propose(start()).await;
-    staged.until_phase("mch-two", model::Phase::Running).await;
-    until("both disks are served again", serves_both).await;
-    assert!(!word.exists(), "it counts once");
-
-    staged.stop_storage().await;
-    lacks(&staged);
-    staged.start_storage(false);
-    staged.until_phase("mch-two", model::Phase::Stopped).await;
-    assert_eq!(recorded(&staged, "dsk-more").held, here(), "stopped again");
     staged
         .propose(cluster::change::Change::RemoveMachine(
             cluster::RemoveMachine {
