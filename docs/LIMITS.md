@@ -232,7 +232,8 @@ Network after a crash:
   test server; a little later in one of the rounds before, `results/net`). If the server crashes before that, callers of
   such a port hear nothing, and are not refused, for at most 23.24 s longer than those of a port in the list (`tests/rounds/late.sh`, <!-- fact: network-late-port -->
   three rounds on a test server that had much other work). While something is missing in the list, `raise-net status` says `NOT PROTECTED` with its name. It looks <!-- not a result: the setting of that measurement -->
-  twice and tells what is missing both times.
+  again after a moment, and tells what is still missing then.
+- On a slow server the list is older. To keep it takes at most a fiftieth of one processor: after a look `raise-net follow` pauses for fifty times as long as that look took, and for 10 s at most. A port or a machine that came in the last 10 s before the crash can be missing there, and has to wait for virtax as above. <!-- not a result: the settings in raise/net/src/follow.rs -->
 - The same wait comes for every machine and public port whose entry in the dead Linux' memory is damaged, and for all of
   them if that memory cannot be read at all. `raise-net put` says so with the machine's address or the port.
 - If `raise-net put` ends before it has given the network cards their names back, for example because its list cannot be
@@ -247,8 +248,9 @@ Network after a crash:
   machine could have its address by the time that somebody answers in them.
 - If a row of virtax' table of servers cannot be read, a server that was added after the last list is missing in it, and
   machines may open connections to that one until virtax writes the table.
-- A setting of the kernel or of virtax that was changed less than 5 s before the crash comes back as it was before. <!-- not a result: how often it is read -->
+- A setting of the kernel or of virtax that was changed less than 5 s before the crash, or less than 15 s on a slow server, comes back as it was before. <!-- not a result: how often it is read -->
 - To keep the list takes 0.94 % of one processor while nothing changes. <!-- fact: network-list-idle -->
+  On a slower server it stays under 2 %, as long as one look takes less than 0.2 s. <!-- not a result: the settings in raise/net/src/follow.rs -->
 - Where virtax' maps are full, virtax itself drops the connections that were silent for the longest time, with or without
   a crash. If the second Linux runs a virtax whose maps are smaller, those that have no place are left out and counted
   (`no_room`), and which ones they are is chance.
