@@ -14,6 +14,8 @@ A frame that waits is not copied anywhere. It stays what the machine made it: a 
 - A ring that is full stops the machine's driver, and its programs wait. No frame is dropped because the gate is closed.
 - When a frame may leave, the monitor reads it once into its own memory, checks it there, writes it to the tap as vhost would, header first, marks it used and tells the machine.
 
+When the machine sets its card up anew (a reset of the device), the frames that waited in its old ring are gone with that ring, and their places are used up. An opening that was given for them, before the reset or after it, lets no frame of the new ring leave: such a frame is held by no save yet, and gets a place of its own. A queue whose thread only ends for a save, a pause or an instant keeps its opening.
+
 The machine is not trusted. A frame outside the machine's memory, one that has a part to be written to, one that is shorter than its header or larger than the card takes, and a ring that says more frames wait than it has places: each ends that queue until the machine sets the card up again. The monitor goes on. A machine that changes a frame while it waits changes what it sends itself, and nothing else.
 
 What a machine does while its gate is closed (seen in `results/hold-1`): it puts only a few frames into the ring and keeps the others in its own queues, so `Look` counts a few waiting frames, not all. After more than five seconds its driver prints that the transmit queue timed out, and goes on. When the gate opens, the frames leave in the order in which the machine made them.
@@ -74,7 +76,7 @@ So no frame leaves twice through a change of monitors. One can be missing: the f
 
 A place has 48 bits. A state that names a larger one is refused before anything changes.
 
-Tested in `held_tests.rs` on a ring in memory: the word is there when each frame leaves; the frame that may have left is marked and not sent, and the next one leaves under its own place; a ring set up again; a word one ahead of an empty ring; a frame published as the last one leaves, with event indexes and without, and one published behind a closed gate after the machine was told from where to say so. Each of these fails when its line is taken out. **Not tested: a real tap, and a monitor killed at the write to it.**
+Tested in `held_tests.rs` on a ring in memory: the word is there when each frame leaves; the frame that may have left is marked and not sent, and the next one leaves under its own place; a ring set up again; a word one ahead of an empty ring; a frame published as the last one leaves, with event indexes and without, and one published behind a closed gate after the machine was told from where to say so; a reset of the card with an opening still unused, the same opening arriving after it, and a last look at a ring that is being taken apart; a thread that ends for a save and keeps its opening. Each of these fails when its line is taken out. The lines in `net.rs` that tell the gate of a reset are under no test of this kind: `tests/strict/reset.sh` plays them with a machine. **Not tested: a real tap, and a monitor killed at the write to it.**
 
 ## One instant for a save
 

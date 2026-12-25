@@ -31,6 +31,9 @@ const LARGEST: usize = HEADER + 65_535 + 14;
 pub struct Held {
     pub stop: Stop,
     pub thread: JoinHandle<Queue>,
+    /// The queue at the gate: whoever stops the thread for a reset of the
+    /// card says so there first ([`Lane::resets`]).
+    pub lane: Arc<Lane>,
 }
 
 pub fn start(
@@ -41,11 +44,11 @@ pub fn start(
     sent: Option<Sent>,
 ) -> std::io::Result<Held> {
     let stop = Stop::new()?;
-    let watching = stop.clone();
+    let (watching, served) = (stop.clone(), lane.clone());
     let thread = std::thread::Builder::new()
         .name("virtax-net-held".into())
-        .spawn(move || serve(&memory, active, &watching, &lane, &*way, sent.as_ref()))?;
-    Ok(Held { stop, thread })
+        .spawn(move || serve(&memory, active, &watching, &served, &*way, sent.as_ref()))?;
+    Ok(Held { stop, thread, lane })
 }
 
 fn serve(
@@ -71,8 +74,7 @@ fn serve(
             continue;
         }
         if polled[1].revents != 0 {
-            // A last look, so that a state taken now says how far frames wait.
-            look(&mut active.queue, memory, lane);
+            last(&mut active.queue, memory, lane);
             return active.queue;
         }
         let _ = active.kick.read();
@@ -137,6 +139,22 @@ fn look(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane) -> Option<u16>
         .map_or(next, |available| available.0);
     lane.seen(available.wrapping_sub(next));
     Some(available)
+}
+
+/// The queue's thread ends: a last look, so that a state taken now says how
+/// far frames wait. When it ends for a reset of the card, the frames that
+/// wait go with their ring ([`Lane::ended`]).
+pub(super) fn last(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane) {
+    look(queue, memory, lane);
+    let gone = lane.ended();
+    if gone != 0 {
+        tracing::warn!(
+            net = lane.net(),
+            queue = lane.queue(),
+            gone,
+            "the machine set its card up anew while frames waited behind the gate: they went with their ring and do not leave"
+        );
+    }
 }
 
 /// Tells the machine to say when a frame comes to wait beyond `seen`, the

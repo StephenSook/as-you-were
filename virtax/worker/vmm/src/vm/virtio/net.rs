@@ -385,14 +385,34 @@ impl Backend for Net {
 
     fn reset(&mut self) -> Ending {
         let mut ending = Ending::default();
+        let mut served = Vec::new();
         for pair in std::mem::take(&mut self.pairs) {
             for index in 0..2 {
                 let _ = pair.vhost.set_backend(index, None);
             }
             self.idle.push(pair.vhost);
             if let Some(held) = pair.held {
+                // What waits in this ring goes with it: no opening that was given for it
+                // reaches a frame of the ring that the machine sets up next.
+                held.lane.resets();
+                served.push(held.lane.queue());
                 held.stop.set();
                 ending.join(held.thread);
+            }
+        }
+        // The same at once for a queue whose thread does not run, as after a state that could
+        // not be taken up again: its last look is the one it ended with.
+        if let Some((name, gate)) = &self.gate {
+            tracing::info!(
+                net = %name,
+                queues = served.len(),
+                "a strict machine's card is set up anew, or ends: what waits behind its gate goes with its ring"
+            );
+            for lane in gate.lanes() {
+                if lane.net() == name && !served.contains(&lane.queue()) {
+                    lane.resets();
+                    lane.ended();
+                }
             }
         }
         if let Some(control) = self.control.take() {

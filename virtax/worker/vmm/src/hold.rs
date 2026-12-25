@@ -60,6 +60,11 @@ pub struct Lane {
     began: AtomicU64,
     skipped: AtomicU64,
     refused: Arc<AtomicBool>,
+    /// The furthest that `waiting_to` ever was: the gate's owner was told of
+    /// no place beyond it, so it can have opened for none.
+    told_to: AtomicU64,
+    /// The card is being set up anew or ends: what waits goes with its ring.
+    reset: AtomicBool,
     wake: EventFd,
 }
 
@@ -172,6 +177,7 @@ impl Lane {
     pub fn seen(&self, waiting: u16) {
         let end = self.next() + u64::from(waiting);
         self.waiting_to.store(end, Ordering::Release);
+        self.told_to.fetch_max(end, Ordering::AcqRel);
         self.open_to.fetch_min(end, Ordering::AcqRel);
         self.looks.fetch_add(1, Ordering::AcqRel);
     }
@@ -206,6 +212,7 @@ impl Lane {
     pub fn not_before(&self, place: u64) {
         self.next.fetch_max(place, Ordering::AcqRel);
         self.waiting_to.fetch_max(place, Ordering::AcqRel);
+        self.told_to.fetch_max(place, Ordering::AcqRel);
     }
 
     /// The way did not take a frame.
@@ -248,7 +255,37 @@ impl Lane {
         self.skip.store(stood.skip, Ordering::Release);
         self.began.store(stood.began, Ordering::Release);
         self.waiting_to.store(stood.end, Ordering::Release);
+        self.told_to.store(stood.end, Ordering::Release);
         self.open_to.store(stood.next, Ordering::Release);
+    }
+
+    /// The machine sets this queue's card up anew, or the card ends: said
+    /// before the queue's thread is told to stop. What waits in the ring
+    /// goes with the ring then ([`Lane::ended`]).
+    pub fn resets(&self) {
+        self.reset.store(true, Ordering::Release);
+    }
+
+    /// The queue's thread has ended, after its last look at the ring. When
+    /// that was for a reset of the card, the frames that waited are gone
+    /// with their ring, and their places are used up: the first frame of the
+    /// ring to come has a place that no opening was given for, whether the
+    /// opening was asked before the reset or arrives after it. The frames of
+    /// the old ring were held by the save that the opening was for; a frame
+    /// of the new ring is held by none yet. The places used up reach as far
+    /// as the gate ever said that frames wait, and not only as far as the last
+    /// look saw: that one may have read a ring which the machine was already
+    /// taking apart. Answers how many places went so. A thread that ends for
+    /// a save or a pause changes nothing here.
+    pub fn ended(&self) -> u64 {
+        if !self.reset.swap(false, Ordering::AcqRel) {
+            return 0;
+        }
+        let end = self.told_to.load(Ordering::Acquire);
+        let next = self.next.fetch_max(end, Ordering::AcqRel);
+        self.waiting_to.store(end.max(next), Ordering::Release);
+        self.open_to.fetch_min(end, Ordering::AcqRel);
+        end.saturating_sub(next)
     }
 
     /// What wakes the queue's thread when the gate opens further.
@@ -524,6 +561,8 @@ impl Gate {
             skip: AtomicU64::new(0),
             began: AtomicU64::new(0),
             skipped: AtomicU64::new(0),
+            told_to: AtomicU64::new(0),
+            reset: AtomicBool::new(false),
             refused: self.refused.clone(),
             wake: EventFd::new(EFD_NONBLOCK)?,
         });

@@ -6,7 +6,7 @@ use virtio_queue::desc::split::Descriptor as Split;
 use virtio_queue::mock::MockSplitQueue;
 use vm_memory::{Address, Bytes, GuestAddress, GuestMemoryMmap};
 
-use super::{HEADER, begin, pass};
+use super::{HEADER, begin, last, pass};
 use crate::hold::{Gate, Way};
 use crate::keep::sent::{All, Sent};
 use crate::vm::virtio::ring::Stop;
@@ -1055,4 +1055,233 @@ fn a_ring_that_says_more_frames_wait_than_it_holds_while_the_notice_is_armed_end
         1,
         "a broken ring tells the gate of no frame"
     );
+}
+
+/// The ring that a machine sets up after a reset of its card, with one
+/// frame in it: in another place of its memory, and counted from 0 again.
+fn anew<'a>(memory: &'a GuestMemoryMmap, body: &[u8]) -> MockSplitQueue<'a, GuestMemoryMmap> {
+    let mock = MockSplitQueue::create(memory, GuestAddress(0x8_0000), SIZE);
+    mock.add_desc_chains(&[frame(memory, 9, body)], 0)
+        .expect("a frame");
+    mock
+}
+
+#[test]
+fn after_a_reset_of_the_card_no_opening_for_the_old_ring_reaches_a_frame_of_the_new_one() {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    mock.add_desc_chains(&[frame(&memory, 0, b"held by a save")], 0)
+        .expect("a frame");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
+    // The save that holds the first frame is agreed, and the gate is opened for it.
+    gate.open(1, "eth0", 0, 1).expect("opened to place 1");
+    // Before the queue's thread has taken the frame, the machine resets its card: the card
+    // says so at the gate and stops the thread, which ends with a last look (net.rs, `reset`).
+    lane.resets();
+    stop.set();
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
+    last(&mut queue, &memory, &lane);
+    assert_eq!(
+        way.places(),
+        Vec::<u64>::new(),
+        "a stopped thread takes no frame"
+    );
+
+    // The machine sets the card up anew, with a frame that no save holds. The card asks the
+    // gate for the queue of the same name, and gets the same one.
+    let mock = anew(&memory, b"held by no save");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let stop = Stop::new().expect("a stop");
+    let lane = gate.lane("eth0", 0).expect("the same lane");
+    begin(&mut queue, &memory, &lane, None);
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
+    assert_eq!(
+        way.places(),
+        Vec::<u64>::new(),
+        "the opening for the frame of the old ring lets no frame of the new one leave"
+    );
+
+    // The same opening once more, as from a saver that asked before the reset and opens late.
+    gate.open(1, "eth0", 0, 1).expect("opened to place 1 again");
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
+    assert_eq!(
+        way.places(),
+        Vec::<u64>::new(),
+        "nor does one that arrives after the reset"
+    );
+    assert_eq!(used(&mock), 0);
+
+    // An opening for the new frame's own place, which a save after the reset holds.
+    assert_eq!((lane.next(), lane.waiting_to()), (1, 2));
+    gate.open(1, "eth0", 0, 2).expect("opened to place 2");
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
+    assert_eq!(way.places(), vec![1], "it leaves under a place of its own");
+    let sent = way.0.lock().expect("unpoisoned");
+    assert_eq!(sent[0].3[HEADER..], *b"held by no save");
+}
+
+#[test]
+fn a_queue_whose_thread_ends_for_a_save_keeps_its_opening() {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    mock.add_desc_chains(&[frame(&memory, 0, b"held by a save")], 0)
+        .expect("a frame");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
+    gate.open(1, "eth0", 0, 1).expect("opened to place 1");
+    // The thread is stopped for a save, with no word of a reset, and ends with its last look.
+    stop.set();
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
+    last(&mut queue, &memory, &lane);
+    assert_eq!(way.places(), Vec::<u64>::new());
+
+    // The machine goes on: the same ring, the same queue, a new thread.
+    let stop = Stop::new().expect("a stop");
+    begin(&mut queue, &memory, &lane, None);
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
+
+    assert_eq!(
+        way.places(),
+        vec![0],
+        "the frame leaves on the opening it had"
+    );
+    assert_eq!(used(&mock), 1);
+}
+
+#[test]
+fn a_last_look_at_a_ring_that_is_being_taken_apart_opens_no_hole_after_a_reset() {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    let frames: Vec<RawDescriptor> = (0..2)
+        .map(|n| frame(&memory, n, b"held by a save"))
+        .collect();
+    mock.add_desc_chains(&frames, 0).expect("the frames");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
+    assert_eq!(lane.waiting_to(), 2, "a saver is told that two frames wait");
+    // The machine resets its card and has set the old ring's index to 0 before the thread's
+    // last look.
+    lane.resets();
+    stop.set();
+    mock.avail().idx().store(0);
+    last(&mut queue, &memory, &lane);
+    assert_eq!(
+        lane.next(),
+        2,
+        "both places are used up, whatever the last look read"
+    );
+
+    let mock = anew(&memory, b"held by no save");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let stop = Stop::new().expect("a stop");
+    begin(&mut queue, &memory, &lane, None);
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
+    // The saver that was told of two frames opens for them now.
+    gate.open(1, "eth0", 0, 2).expect("opened to place 2");
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
+
+    assert_eq!(
+        way.places(),
+        Vec::<u64>::new(),
+        "the frame of the new ring does not leave on it"
+    );
+    assert_eq!((lane.next(), lane.waiting_to()), (2, 3));
 }
