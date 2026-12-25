@@ -417,6 +417,7 @@ class Elsewhere(unittest.TestCase):
         self.assertRegex(run.stdout, r"(?m)^([6-9]|\d\d+) rounds with virtax v0\.1\.18: \d+ lost everything, 0 did not")
         self.assertRegex(run.stdout, r"(?m)^5 rounds with our build of commit 9f075e0ac7ff, .*: 5 carried on, 0 did not carry on$")
         self.assertRegex(run.stdout, r"(?m)^0 rounds show nothing: 0 incomplete, 0 invalid$")
+        self.assertRegex(run.stdout, r"(?m) 21 of 22 judged crashes carried on, 1 LOST, and 11 rounds have no verdict$")
         spoiled = self.folder / "spoiled"
         shutil.copytree(HERE.parent.parent / "results/plain-1", spoiled)
         with open(spoiled / "caller.jsonl", "a") as out:

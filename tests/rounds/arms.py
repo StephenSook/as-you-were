@@ -232,6 +232,7 @@ def check(folders, results=ROOT / "results"):
     """Counts these rounds again. The crashes that two judges decide need more than Python alone, and where that is missing it says
     that they were not counted."""
     release = re.search(r"(?m)^version (\S+)$", (ROOT / "tests/qemu/virtax.txt").read_text())[1]
+    named = bool(folders)
     folders = list(map(pathlib.Path, folders)) or sorted(x for kind in ("plain-*", "try-*", "ours-*", "github-ours/job-?", "vx") for x in results.glob(kind))
     # One round of such a folder is asked about together with the others: they are counted as one.
     kept = {(x if (x / "again.txt").exists() else x.parent).resolve() for x in folders if (x / "again.txt").exists() or (x / "judged").is_dir()}
@@ -253,7 +254,19 @@ def check(folders, results=ROOT / "results"):
                   f"silent for {span(x['silent'], '')} s\n  {root.name}: "
                   + (f"not counted again here, {why}. This is what again.txt says" if why else "both judges were asked again and say so"))
             worst = max(worst, x["went_on"] != x["crashes"])
+    if not named:
+        print(on_public_computers(results / "github-ours/all-rounds.txt"))
     return worst
+
+
+def on_public_computers(path):
+    """Most of these rounds have no files here, and one is lost: who counts only what is here has to read of it."""
+    said = [x.split(" | ")[3] for x in path.read_text(encoding="utf-8").splitlines() if re.match(r"\d+ \| ", x)]
+    on, lost, none = (sum(x.startswith(word) for x in said) for word in ("CARRIED ON: ", "LOST: ", "INCOMPLETE: "))
+    if on + lost + none != len(said):
+        sys.exit(f"{path}: a round has none of the three verdicts")
+    return (f"Not counted again here: results/github-ours/all-rounds.txt lists {len(said)} rounds with our build on public computers, those here "
+            f"among them. {on} of {on + lost} judged crashes carried on, {lost} LOST, and {none} rounds have no verdict")
 
 
 if __name__ == "__main__":

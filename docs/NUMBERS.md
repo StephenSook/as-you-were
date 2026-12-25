@@ -11,7 +11,7 @@ The build of a release is made once. Rounds were played while we built, so the n
 | The table of virtual servers | 00354d0e3820 | v0.1.19, one line on v0.1.18 | `results/vx`, `results/plain-0.1.19-1` and those beside it |
 | The cluster, and one server of three | 00354d0e3820 | v0.1.19 | `results/cluster-ours`, `results/cluster-plain-old`, `results/one-of-three` |
 | The power cuts | 9527884d4f04 | v0.1.19 | `results/disk-power` |
-| Six jobs on computers of GitHub | 9f075e0ac7ff | - | `results/github-ours` |
+| The crashes with our build on computers of GitHub | 9f075e0ac7ff | v0.1.19 in most of them | `results/github-ours` |
 | Ten jobs on computers of GitHub, and the boxd machine | - | v0.1.18 | `results/ten-github-2.txt`, `results/try-boxd-3` |
 
 ## What the table of virtual servers leaves out
@@ -38,6 +38,11 @@ The machines were 141.9 s old by then. In another kind of run they were 21.5 s o
 ## The ten jobs on computers of GitHub
 
 Each was `./try --yes` from nothing, with virtax v0.1.18 alone, and each ended with a whole round. <!-- fact: try-public-ended --> They recorded the packets and the console besides, to see why some old connections get no word after the crash. So they are not counted in the table of `README.md`.
+
+## The crashes with our build on computers of GitHub
+
+`results/github-ours/all-rounds.txt` lists all 33, in five runs and with one build. After 21 of 22 judged crashes the machine carried on, and one round is LOST. Eleven have no verdict. <!-- fact: ours-public-carried-on, ours-public-lost, ours-public-not-judged -->
+The files of the first five are in `results/github-ours`. Those of the later rounds, the lost one too, are only in the public runs, where GitHub keeps them until 7 January 2027.
 
 ## What `./try forget` leaves
 

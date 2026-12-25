@@ -1,0 +1,54 @@
+# Every round of ./try with our build that GitHub's public computers had played until 24 December 2026, 24:00 UTC.
+# The build is the same in each: commit 9f075e0ac, made in the first of the five runs. It is not the build of the release.
+# "The judge" is ./try. Where a round left its files, ./try check read them once more on 25 December and said the same.
+# The files of run 51659962909 are in this folder. Those of the others are only in the public run, where GitHub keeps them until
+# 7 January 2027, and 5, 6 and 12 of run 51684849275 left none but the log. A run is at
+# https://github.com/StephenSook/as-you-were/actions/runs/<run>
+# Run 51659962909 is of the branch look/ours, 51684849275 of look/after, the other three of look/border. After the first run ./try
+# waited up to 900 seconds for a machine's first answer, not 300.
+# The last column says how long after the crash the last answer came over the connection that was open at the crash. Where the
+# round carried on, the caller stopped asking then. In job 30 of run 51678261218 it waited 152 s more for the next one.
+# In jobs 10, 11, 15 and 16 of run 51684849275 the look opened a new connection every five seconds. The machine counts those too, so
+# the judge could not say that it had counted each question once. The old connection was answered to the end.
+# run | job | processor | what the judge says | last answer, s after the crash
+51659962909 | 1 | AMD EPYC 9V45 | CARRIED ON: connection kept, boot id same, value kept | 9.8
+51659962909 | 2 | AMD EPYC 9V45 | CARRIED ON: connection kept, boot id same, value kept | 8.9
+51659962909 | 3 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | 10.2
+51659962909 | 4 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | 11.1
+51659962909 | 6 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | 9.6
+51666976836 | 1 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | 10.5
+51666976836 | 4 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | 10.3
+51666976836 | 5 | AMD EPYC 7763 | CARRIED ON: connection kept, boot id same, value kept | 11.9
+51666976836 | 8 | AMD EPYC 9V74 | INCOMPLETE: no answer shortly before the crash | 10.7
+51666976836 | 10 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | 10.5
+51666976836 | 12 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | 9.8
+51666976836 | 14 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | 10.0
+51672218061 | 24 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | 9.7
+51672218061 | 26 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | 10.0
+51678261218 | 29 | AMD EPYC 9V45 | CARRIED ON: connection kept, boot id same, value kept | 13.3
+51678261218 | 30 | AMD EPYC 7763 | LOST: connection broken off, boot id same, value kept | 19.7
+51678261218 | 31 | AMD EPYC 7763 | CARRIED ON: connection kept, boot id same, value kept | 20.8
+51678261218 | 32 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | 11.6
+51678261218 | 35 | AMD EPYC 7763 | INCOMPLETE: the round broke off: the machine runs, but its program gave no answer within 900 seconds | -
+51678261218 | 37 | AMD EPYC 7763 | INCOMPLETE: the round broke off: the machine runs, but its program gave no answer within 900 seconds | -
+51678261218 | 39 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | 14.5
+51678261218 | 40 | AMD EPYC 7763 | CARRIED ON: connection kept, boot id same, value kept | 18.8
+51678261218 | 43 | AMD EPYC 9V45 | CARRIED ON: connection kept, boot id same, value kept | 10.1
+51678261218 | 44 | AMD EPYC 7763 | INCOMPLETE: the round broke off: the machine did not go on answering before the crash | -
+51678261218 | 45 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | 10.8
+51678261218 | 46 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | 14.6
+51684849275 | 5 | AMD EPYC 7763 | INCOMPLETE: the round broke off: the machine did not go on answering before the crash | -
+51684849275 | 6 | AMD EPYC 7763 | INCOMPLETE: the round broke off: the machine runs, but its program gave no answer within 900 seconds | -
+51684849275 | 10 | AMD EPYC 9V45 | INCOMPLETE: the machine did not count each question once | 365.2
+51684849275 | 11 | AMD EPYC 7763 | INCOMPLETE: the machine did not count each question once | 374.9
+51684849275 | 12 | AMD EPYC 9V74 | INCOMPLETE: the round broke off: the machine did not go on answering before the crash | -
+51684849275 | 15 | AMD EPYC 9V74 | INCOMPLETE: the machine did not count each question once | 369.6
+51684849275 | 16 | AMD EPYC 9V45 | INCOMPLETE: the machine did not count each question once | 365.4
+FACT {"id": "ours-public-carried-on", "value": 21, "unit": "crashes planted on public computers of GitHub and judged, after which the machine went on and its caller's connection was kept", "n": 22, "worst": 21, "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507", "run": "./try ours --yes, in the jobs of this list"}
+FACT {"id": "ours-public-lost", "value": 1, "unit": "crashes planted on public computers of GitHub and judged LOST", "n": 22, "worst": 1, "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507", "run": "./try ours --yes, in the jobs of this list"}
+FACT {"id": "ours-public-not-judged", "value": 11, "unit": "rounds on public computers of GitHub that ended without a verdict", "n": 33, "worst": 11, "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507", "run": "./try ours --yes, in the jobs of this list"}
+FACT {"id": "ours-public-7763-no-machine", "value": 3, "unit": "rounds on an AMD EPYC 7763 in which no machine answered within 900 seconds", "n": 10, "worst": 3, "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507", "run": "./try ours --yes, in the jobs of this list"}
+FACT {"id": "ours-public-7763-silent-before", "value": 2, "unit": "rounds on an AMD EPYC 7763 in which the machine fell silent before a crash was ordered", "n": 10, "worst": 2, "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507", "run": "./try ours --yes, in the jobs of this list"}
+FACT {"id": "ours-public-last-answer-shortest", "value": 8.9, "unit": "s from the crash to the last answer in a round that carried on", "n": 21, "worst": 8.9, "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507", "run": "./try ours --yes, in the jobs of this list"}
+FACT {"id": "ours-public-last-answer-longest", "value": 20.8, "unit": "s from the crash to the last answer in a round that carried on", "n": 21, "worst": 20.8, "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507", "run": "./try ours --yes, in the jobs of this list"}
+FACT {"id": "ours-public-lost-silent-after", "value": 19.7, "unit": "s from the crash to the last answer over the lost connection", "n": 1, "worst": 19.7, "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507", "run": "./try ours --yes, in the jobs of this list"}
