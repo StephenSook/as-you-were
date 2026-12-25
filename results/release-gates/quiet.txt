@@ -1,0 +1,182 @@
+15:16:22
+since then it was 12.9 s without a second Linux
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+15:17:43 server 2 is ready and keeps machines
+15:17:43
+ok    on a server where all is right and nothing has changed a look is a quiet one
+== what a look costs
+      each minute this server calls: /usr/lib/raise/raise watch
+ok    programs that a quiet look starts: 3, and at most 3 are right
+ok    KiB that it reads: 62, and at most 1024 are right
+  FACT {"id": "quiet-look-programs", "value": 3, "unit": "programs that a look of raise-watch starts when nothing has changed, middle", "n": 5, "worst": 3, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "bash tests/qemu/quiet.sh <server>"}
+  FACT {"id": "quiet-look-kib", "value": 62, "unit": "KiB that a look of raise-watch reads when nothing has changed, middle", "n": 5, "worst": 62, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "bash tests/qemu/quiet.sh <server>"}
+  FACT {"id": "quiet-look-ms", "value": 7, "unit": "ms that a look of raise-watch takes when nothing has changed, middle", "n": 5, "worst": 8, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "bash tests/qemu/quiet.sh <server>"}
+  FACT {"id": "whole-look-programs", "value": 74, "unit": "programs that a look at everything starts, middle", "n": 5, "worst": 74, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "bash tests/qemu/quiet.sh <server>"}
+  FACT {"id": "whole-look-kib", "value": 499259, "unit": "KiB that a look at everything reads, middle", "n": 5, "worst": 499260, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "bash tests/qemu/quiet.sh <server>"}
+  FACT {"id": "whole-look-ms", "value": 345, "unit": "ms that a look at everything takes, middle", "n": 5, "worst": 349, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "bash tests/qemu/quiet.sh <server>"}
+== what goes wrong is named by the next look
+ok    planted: after an error in the kernel this Linux would run on
+ok      the looks after it are quiet ones and fail too
+ok      and the next one after it was taken back is right again
+ok    planted: other parts of the kernel run first
+ok      the looks after it are quiet ones and fail too
+ok      and the next one after it was taken back is right again
+ok    planted: others get into /keep
+ok      the looks after it are quiet ones and fail too
+ok      and the next one after it was taken back is right again
+ok    planted: a file of ours is gone
+ok      the looks after it are quiet ones and fail too
+ok      and the next one after it was taken back is right again
+ok    planted: nobody looks after the list of the network
+ok      the looks after it are quiet ones and fail too
+ok      and the next one after it was taken back is right again
+ok    planted: a program of virtax with one other byte
+ok      the looks after it are quiet ones and fail too
+ok      and the next one after it was taken back is right again
+ok    no worker and no monitor runs
+ok    a look finds that another program lies in the place of ours
+ok    planted: somebody else says after that that all is right, before the look has ended
+ok      and the next look does not take that for the answer of the last one
+ok    planted: another virtax-vmm under its name, and none runs
+ok      the looks after it are quiet ones and fail too
+ok      and the next one after it was taken back is right again
+ok    planted: another virtax-worker under its name, and none runs
+ok      the looks after it are quiet ones and fail too
+ok      and the next one after it was taken back is right again
+ok    planted: another virtax-worker under its name, and the worker runs
+ok      the looks after it are quiet ones and fail too
+ok      and the next one after it was taken back is right again
+ok    planted: the record of the installed worker is empty
+ok      the looks after it are quiet ones and fail too
+ok      and the next one after it was taken back is right again
+ok    planted: something without a drive lies over a folder that the own system needs
+ok      the looks after it are quiet ones and fail too
+ok      and the next one after it was taken back is right again
+ok    planted: more machines than the second Linux has memory for
+ok      the looks after it are quiet ones and fail too
+ok      and the next one after it was taken back is right again
+ok    an image from another place is loaded, and a look at that is a quiet one
+ok    planted: another one takes its name, and the next look makes one of this server and loads that
+== what changes while a look is made
+ok    planted: a switch was off right before the look, and on when it was asked
+ok      and when it is off again the next look names it
+ok    planted: too many machines right before the look, and fewer when they were counted
+ok      and when they are back the next look names it
+== what the next look puts right by itself
+ok    planted: the second Linux was taken out
+ok    planted: KVM was loaded anew
+ok    planted: KVM has another setting
+ok    that look says why it was made
+ok    raise status says it of the last one
+== what comes and goes with each machine
+ok    one more machine is no reason to look at everything
+ok    and one less neither
+== what changes by itself
+ok    raise status says nothing of it as long as nothing does
+ok    planted: a file of ours is another one at each look, and each is a whole one
+ok    planted: a file of ours is another one at each look, and each is a whole one
+ok    planted: a file of ours is another one at each look, and each is a whole one
+ok    planted: a file of ours is another one at each look, and each is a whole one
+ok    planted: a file of ours is another one at each look, and each is a whole one
+ok    raise status says it then, and what it is
+== what is known of crashes is on the drive too
+ok    no crash is known here yet
+ok    planted: a copy of that with the right mode, and six looks are quiet ones
+== answers that are too old, and what an image was made from
+ok    planted: nobody has looked for longer than the worker waits, and then everything is looked at
+ok    the first look does not say from what the image was made
+ok      and an hour after it was made everything is looked at
+ok    three hours in which nothing changes: one look at everything, and one new image to compare
+ok    planted: other drives, and who makes the new image is ended. It does not count as made
+ok      so the next look makes it
+ok    planted: other drives, and no image can be written. The look says so
+ok      and that it was made is nowhere
+ok      the looks after it are quiet ones and say the same
+ok      and ten minutes after it, when there is room again, it is made
+ok    planted: a file of ours was written to, and that look is a whole one
+ok      and the look of each day comes no later because of it
+== what no mark shows
+      part 1: 534 ms, ended 0 0
+      part 2: 570 ms, ended 0 0
+      part 3: 494 ms, ended 0 0
+      part 4: 437 ms, ended 0 0
+      part 5: 456 ms, ended 0 0
+      part 6: 591 ms, ended 0 0
+      part 7: 414 ms, ended 0 0
+      part 8: 438 ms, ended 0 0
+      part 9: 1231 ms, ended 0 0
+      part 10: 969 ms, ended 0 0
+      part 11: 779 ms, ended 0 0
+      part 12: 406 ms, ended 0 0
+ok    the look of each day comes to its end in quiet looks
+ok    looks that it is spread over: 12, and at most 15 are right
+  FACT {"id": "daily-look-part-ms", "value": 1231, "unit": "ms that the longest part of the look of each day takes", "n": 1, "worst": 1231, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "bash tests/qemu/quiet.sh <server>"}
+ok    while somebody else makes an image the new one is not compared, and that part is asked again
+ok      and it is when he is done
+ok    planted: the image on the drive is another one, and its size, times and number are the same
+ok    when the look of each day finds it, and is ended before it has looked at everything, the worker is told all the same
+ok      and the next look is a whole one and makes a new image
+ok      which is the right one again
+ok      and the look of each day goes on where it was, and comes to its end
+ok    planted: the image on the drive is another one, and its size, times and number are the same
+ok    a quiet look does not see that
+      part 1: 73 ms, ended 0 0
+      part 2: 174 ms, ended 0 0
+      part 3: 134 ms, ended 0 0
+      part 4: 60 ms, ended 0 0
+      part 5: 66 ms, ended 0 0
+      part 6: 208 ms, ended 0 0
+      part 7: 52 ms, ended 0 0
+      part 8: 69 ms, ended 0 0
+      part 9: 910 ms, ended 0 0
+      part 10: 3352 ms, ended 0 1
+ok    the look of each day does, and a new one is made and loaded
+ok    raise status says how that was found
+ok    and the image is the right one again
+ok    planted: another program of the server that the image has too, and a quiet look does not see that
+ok      the look of each day does, and as long as no new image is loaded nobody is told that this server is not protected
+ok      when it is ended after its first answer, before the new image, the next look is a whole one and makes that
+      part 1: 588 ms, ended 0 0
+      part 2: 720 ms, ended 0 0
+      part 3: 620 ms, ended 0 0
+      part 4: 468 ms, ended 0 0
+      part 5: 447 ms, ended 0 0
+      part 6: 600 ms, ended 0 0
+      part 7: 495 ms, ended 0 0
+      part 8: 491 ms, ended 0 0
+      part 9: 1349 ms, ended 0 0
+      part 10: 1089 ms, ended 0 0
+      part 11: 823 ms, ended 0 0
+      part 12: 490 ms, ended 0 0
+      part 1: 517 ms, ended 0 0
+      part 2: 726 ms, ended 0 0
+      part 3: 548 ms, ended 0 0
+      part 4: 452 ms, ended 0 0
+      part 5: 552 ms, ended 0 0
+      part 6: 640 ms, ended 0 0
+      part 7: 500 ms, ended 0 0
+      part 8: 491 ms, ended 0 0
+      part 9: 1323 ms, ended 0 0
+      part 10: 1127 ms, ended 0 0
+      part 11: 3847 ms, ended 0 1
+ok    the look of each day does, and a new image is made and loaded, though the last one is not an hour old
+ok      the old one is back, and who makes the image for it is ended. Nobody knows from what it was made then
+ok      and the next look makes it
+== the timer alone for 10 minutes
+ok    no look was a whole one
+ok    and there was one in each minute or so
+ok    this server is protected
+186 looks were held against raise loaded
+0 failed
+rc 0
+15:33:53
+began 15:16:22 UTC
+read: 850 lines of the journal from 15:16:22 to now
+killed for want of memory: 0
+/proc could not be read: 0
+upgrades of Ubuntu: 0
+ssh or the journal stopped: 0
+ended by the guard of the drive: 0
+/proc is mounted so many times: 1

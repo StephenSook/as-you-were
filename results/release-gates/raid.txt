@@ -1,0 +1,115 @@
+== plain
+ok    plain: check 0: {"mounts":[{
+ok    plain: mount 0: nothing
+ok    plain: found e689ff9f714e6501
+ok    plain: read back right
+== raid1-1.0
+ok    raid1-1.0: check 0: {"mounts":[{
+ok    raid1-1.0: mount 0: nothing
+ok    raid1-1.0, not written yet: state clean, action frozen, without 0
+ok    raid1-1.0: found 6e0051354fcb48f5
+ok    raid1-1.0: read back right
+ok    raid1-1.0, still not made equal: action frozen, without 0
+ok    raid1-1.0, the whole way: next 0:
+ok    raid1-1.0, made equal after it: action resync, without 0
+== raid1-1.1
+ok    raid1-1.1: check 0: {"mounts":[{
+ok    raid1-1.1: mount 0: nothing
+ok    raid1-1.1, not written yet: state clean, action frozen, without 0
+ok    raid1-1.1: found 80a319b0704b6682
+ok    raid1-1.1: read back right
+ok    raid1-1.1, still not made equal: action frozen, without 0
+ok    raid1-1.1, the whole way: next 0:
+ok    raid1-1.1, made equal after it: action resync, without 0
+== raid1-1.2
+ok    raid1-1.2: check 0: {"mounts":[{
+ok    raid1-1.2: mount 0: nothing
+ok    raid1-1.2, not written yet: state clean, action frozen, without 0
+ok    raid1-1.2: found 0eee02d5016cf6be
+ok    raid1-1.2: read back right
+ok    raid1-1.2, still not made equal: action frozen, without 0
+ok    raid1-1.2, the whole way: next 0:
+ok    raid1-1.2, made equal after it: action resync, without 0
+== raid1-bitmap
+ok    raid1-bitmap: check 0: {"mounts":[{
+ok    raid1-bitmap: mount 0: nothing
+ok    raid1-bitmap, not written yet: state clean, action frozen, without 0
+ok    raid1-bitmap: found 72f6c79e069ddd9f
+ok    raid1-bitmap: read back right
+ok    raid1-bitmap, still not made equal: action frozen, without 0
+ok    raid1-bitmap, the whole way: next 0:
+ok    raid1-bitmap, made equal after it: action resync, without 0
+== raid1-bitmap-equal
+ok    raid1-bitmap-equal: action idle, without 0
+ok    raid1-bitmap-equal, not written yet: action frozen, without 0
+ok    raid1-bitmap-equal: found 65b0bad762e90b40
+ok    raid1-bitmap-equal: read back right
+ok    raid1-bitmap-equal, still not made equal: action frozen, without 0
+      1 blocks differ after the crash, with the one that was changed for this
+ok    raid1-bitmap-equal, the whole way: next 0:
+ok    raid1-bitmap-equal, made equal after it: action idle, without 0
+      went over 16 MiB of 689
+ok    raid1-bitmap-equal, went over 1 to 100 MiB: yes
+ok    raid1-bitmap-equal, blocks that differ at the end: 0.
+== raid1-1.2-equal
+ok    raid1-1.2-equal: action idle, without 0
+ok    raid1-1.2-equal, not written yet: action frozen, without 0
+ok    raid1-1.2-equal: found aac7f54042c151dd
+ok    raid1-1.2-equal: read back right
+ok    raid1-1.2-equal, still not made equal: action frozen, without 0
+      1 blocks differ after the crash, with the one that was changed for this
+ok    raid1-1.2-equal, the whole way: next 0:
+ok    raid1-1.2-equal, made equal after it: action idle, without 0
+      went over 689 MiB of 689
+ok    raid1-1.2-equal, went over 600 to 700 MiB: yes
+ok    raid1-1.2-equal, blocks that differ at the end: 0.
+== one-comes
+ok    only drive a comes: mount 0: raise-next: md0 RUNS WITHOUT 1 OF ITS 2 DRIVES
+ok    only drive a comes: found 19f97f2c71d7c0ca
+ok    only drive a comes: read back right
+ok    only drive b comes: mount 0: raise-next: md0 RUNS WITHOUT 1 OF ITS 2 DRIVES
+ok    only drive b comes: found 19f97f2c71d7c0ca
+ok    only drive b comes: read back right
+ok    one is older: mount 0: raise-next: md0 RUNS WITHOUT 1 OF ITS 2 DRIVES
+ok    one is older: has ab500af0fae9b984
+ok    one is older: found 19f97f2c71d7c0ca
+ok    one is older: read back right
+ok    one is empty: mount 0: raise-next: md0 RUNS WITHOUT 1 OF ITS 2 DRIVES
+ok    one is empty: found 19f97f2c71d7c0ca
+ok    one is empty: read back right
+ok    one is of another server: mount 0: raise-next: md0 RUNS WITHOUT 1 OF ITS 2 DRIVES .
+ok    one is of another server: found 19f97f2c71d7c0ca
+ok    one is of another server: read back right
+ok    none comes: mount 1: raise-next: none of the 2 drives of md0 came up
+== late-plain
+ok    plain, drives that come after 20 s: mount 0: nothing
+ok    plain, drives that come after 20 s: found f6f1f4e9c5b11ee7
+ok    plain, drives that come after 20 s: read back right
+== late-raid1-1.2
+ok    raid1-1.2, drives that come after 20 s: mount 0: nothing
+ok    raid1-1.2, drives that come after 20 s: found 22455c2000b14b5a
+ok    raid1-1.2, drives that come after 20 s: read back right
+== raid1-0.90
+ok    raid1-0.90: check 1: raise-next: md0 has its record in the form 0.90
+== raid0
+ok    raid0: check 1: raise-next: md0 is a raid0
+== raid10
+ok    raid10: check 1: raise-next: md0 is a raid10
+== raid5
+ok    raid5: check 1: raise-next: md0 is a raid5
+== alone
+ok    alone: check 1: raise-next: md0 runs on 1 of its 2 drives
+== lvm
+ok    lvm: check 1: raise-next: dm-0 is LVM
+== crypt
+ok    crypt: check 1: raise-next: dm-0 is CRYPT
+84 right, 0 wrong
+exit 0 at 16:17:52
+began 16:13:17 UTC
+read: 281 lines of the journal from 16:13:17 to now
+killed for want of memory: 0
+/proc could not be read: 0
+upgrades of Ubuntu: 0
+ssh or the journal stopped: 0
+ended by the guard of the drive: 0
+/proc is mounted so many times: 1

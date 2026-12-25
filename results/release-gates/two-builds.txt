@@ -1,0 +1,4 @@
+99679dba393a1b843ea358d81c1e84c4eaada3b5153a2476af2acc44575943f7  first/as-you-were-59704e324c85-x86_64.tar.xz
+99679dba393a1b843ea358d81c1e84c4eaada3b5153a2476af2acc44575943f7  second/as-you-were-59704e324c85-x86_64.tar.xz
+82 files are in both, 82 of them the same
+GREEN: 82 of 82 files and the archives are the same

@@ -1,0 +1,44 @@
+15:59:45 building
+16:00:28 a new server
+server 3: starting
+server 3: it is up at 192.168.94.13, virtax: virtax-0.1.19
+tar: server.sh: time stamp 2026-12-25 16:00:37 is 0.528058515 s in the future
+tar: loads.sh: time stamp 2026-12-25 16:00:37 is 0.528004203 s in the future
+machines can be kept on Linux 7.0.0-56-generic
+region: made with 64 pages
+grep: /keep/raise/wakes.jsonl: No such file or directory
+deaf-1: as it has to be: panics 1, faults 0, went on False, stand-ins for machines 0, reasons: processor 3 (APIC 3) did not answer the stop, times the kept disk was opened: 0, and it says that it leaves it alone, no reason on its own drive, counter measured [] kHz, handed on 3792854, used None
+machines can be kept on Linux 7.0.0-56-generic
+region: made with 64 pages
+whole-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 437 ms after the stop, the reason is on its own drive
+machines can be kept on Linux 7.0.0-56-generic
+region: made with 64 pages
+late-1: as it has to be: panics 1, faults 0, went on False, stand-ins for machines 0, reasons: processor 3 (APIC 3) did not answer the stop, times the kept disk was opened: 0, and it says that it leaves it alone, no reason on its own drive, counter measured [] kHz, handed on 3792854, used None
+machines can be kept on Linux 7.0.0-56-generic
+region: made with 64 pages
+less-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 477 ms after the stop, the reason is on its own drive
+machines can be kept on Linux 7.0.0-56-generic
+region: made with 64 pages
+stranger-1: as it has to be: panics 1, faults 0, went on False, stand-ins for machines 0, reasons: card 0000:00:05.0 (1234:11e8) may write into memory and is not on the list of the loader, times the kept disk was opened: 1, checked 832 ms after the stop, no reason on its own drive
+machines can be kept on Linux 7.0.0-56-generic
+region: made with 64 pages
+CONTROL-deaf-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, reasons: processor 3 (APIC 3) did not answer the stop, pages written by others 2 of 1302234, deaf one counted 191744198, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, no reason on its own drive
+machines can be kept on Linux 7.0.0-56-generic
+region: made with 64 pages
+deaf-2: as it has to be: panics 1, faults 0, went on False, stand-ins for machines 0, reasons: processor 1 (APIC 1) did not answer the stop, times the kept disk was opened: 0, and it says that it leaves it alone, no reason on its own drive, counter measured [] kHz, handed on 3792854, used None
+machines can be kept on Linux 7.0.0-56-generic
+region: made with 64 pages
+whole-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 420 ms after the stop, the reason is on its own drive
+machines can be kept on Linux 7.0.0-56-generic
+region: made with 64 pages
+late-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 2012 ms after the stop, the reason is on its own drive
+machines can be kept on Linux 7.0.0-56-generic
+region: made with 64 pages
+less-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 431 ms after the stop, the reason is on its own drive
+machines can be kept on Linux 7.0.0-56-generic
+region: made with 64 pages
+stranger-2: as it has to be: panics 1, faults 0, went on False, stand-ins for machines 0, reasons: card 0000:00:05.0 (1234:11e8) may write into memory and is not on the list of the loader, times the kept disk was opened: 1, checked 475 ms after the stop, no reason on its own drive
+machines can be kept on Linux 7.0.0-56-generic
+region: made with 64 pages
+CONTROL-deaf-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, reasons: processor 1 (APIC 1) did not answer the stop, pages written by others 2 of 1302234, deaf one counted 209110997, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, no reason on its own drive
+fatal: not a git repository (or any of the parent directories): .git
