@@ -1,5 +1,7 @@
 A hundred crashes under one machine, one start and two connections: what is fixed before the first of them.
-Written 2026-12-25 21:57 UTC. All times are in UTC, by the clock of the computer that plays.
+Written 2026-12-25 23:34 UTC. All times are in UTC, by the clock of the computer that plays.
+This is the second wording of the plan. The first is in commit 073bd6633 and named another build. The number, the seed, the
+hours and the rules are the same.
 
 THE NUMBER
   100 rounds, one after the other, in one series. The number is not changed afterwards. When the series ends earlier, for
@@ -14,8 +16,14 @@ WHEN
 WHAT IS PLAYED
   hundred.sh play <the release> hundred-1 --seed 1 --rounds 100 --last 05:30
   The programs are in tests/hundred, of commit 86e775bb6.
-  The build is 59704e324c8510093f8a6c4f6685b693088d2d46, the one that is handed in, from its release. release.txt of it has the
-  SHA-256 c9321bf508a691d228dbaf30a9de0d5a9b5d95899abf1d7bb66b9bbd5a7f35bd.
+  The build is 56b716047fa7d9220ab708bf66078172541d99a5, from its release files. Their release.txt has the
+  SHA-256 0ed8acc821fd81e3bdf874036caf0fe3c653f0a4cd58c2f535eea7f053249b39.
+  It is a second build, made on 25 December after readers found five cases that the first one, 59704e324, does not refuse and
+  should. One shows at the crash: a processor that stopped too late, whose machine then goes on with a state of two moments.
+  Four can be known before it, and raise status says yes there: a virtual function that the server uses itself, abilities of the
+  processor that changed since the load, an empty program in the image, and a missing generator of our units. Whether it is the
+  one that is handed in is decided on 26 December, and this result stands for it either way. So the series also asks whether one
+  of its five new refusals turns away a machine that is well. Such a refusal is a fault here like any other.
   Four virtual servers on one computer. A and B crash in turn. One has the control node and the way in from outside, one has the
   shared pool, and those two never crash. One machine with 2 processors and 512 MiB of memory.
   In a round the Linux of the server under the machine panics, by sysrq on one of its two processors. The second Linux in that
@@ -80,8 +88,8 @@ HOW IT IS SHOWN
   As it is, whether it breaks in round 1 or in round 99. A second try, if there is one, is a second row beside the first and never
   replaces it. The programs are not changed between the first round and the last.
   The waits are shown and not promised. Other programs are built and tested on the same computer meanwhile. The load at each crash
-  stands in the files, and the time of each step of each round. Of the time from a crash to the end of the move most is the loop's
-  own looking: it waits 3 s, waits for the next look of the machine at its memory, and asks the crashed server about itself.
+  stands in the files, and the time of each step of each round. Of the time from a crash to the end of the move about half is the
+  loop's own looking: it waits 3 s, waits for the next look of the machine at its memory, and asks the crashed server about itself.
 
 BEFORE THE SERIES
   In the same start of the servers come two controls and a trial. When one of them does not come out as it stands here, the series
@@ -129,3 +137,16 @@ WHAT WAS PLAYED BEFORE
 
   One thing was changed in the programs after the practice: the second counter has a name of its own for a crash after which no line
   came at all. It was a fault before and it is one now. Counted again with that, the practice comes out the same.
+
+  All of the above was played with the first build, 59704e324.
+
+  A short practice with the build of this plan, on 25 December from 23:18 to 23:29, with the programs of this plan and the seed 8:
+  both controls, the trial and 3 rounds. Ten minutes earlier raise status had said yes on both servers.
+                                 start of the machine   asks                      listens
+    without our second Linux     another one: lost      lost                      lost
+    without the kept network     the same: held         held, silent for 6.6 s    lost
+  The trial held. All 3 of 3 rounds held, by both counters: 6,074 lines on the one connection and 3,152 on the other, none missing
+  and none twice. The silences at the 3 crashes were 1,758, 3,548 and 1,755 ms at the caller that asks and 1,323, 3,530 and 1,340 ms
+  at the one that listens. No other was over 600 ms. The first of the 3 panics was on processor 1. At the longest silence
+  the second Linux needed 3.0 s by its own clock until the machine went on, and at the other two 1.0 and 1.1 s. Other programs were
+  at work on the same computer. None of the new refusals came.
