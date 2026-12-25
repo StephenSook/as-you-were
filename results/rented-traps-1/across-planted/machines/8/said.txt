@@ -1,0 +1,7 @@
+processor 0 stood still for 2.029 s in turn 165 of 10000
+processor 1 stood still for 2.044 s in turn 166 of 10000
+missed before the crash: 0 turns
+WRONG processor 0 missed 1 of 91 traps 47892 ms after the comeback in busy turn 4000
+WRONG processor 0 missed 1 of 22 traps 47894 ms after the comeback in quiet turn 4000
+WRONG processor 1 missed 1 of 91 traps 47952 ms after the comeback in busy turn 4000
+WRONG processor 1 missed 1 of 22 traps 47953 ms after the comeback in quiet turn 4000

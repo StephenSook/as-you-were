@@ -1,0 +1,8 @@
+2026-12-25T19:25:22Z across-planted of 59704e324c8510093f8a6c4f6685b693088d2d46, tool of b3edf10351a0f83aa793b9e5ff4f4532ba2f58f4, planted 4000
+2026-12-25T19:25:28Z start: 8 machines, 10000 turns
+2026-12-25T19:25:36Z protected after 8 s
+2026-12-25T19:25:37Z across-planted: the order to crash counts from here
+2026-12-25T19:25:44Z a login again after 4 s, in the second Linux
+2026-12-25T19:30:07Z traps-crash.sh end: exit 1 after 83 s: WRONG 1 of 8 machines missed something; machine 8, mch_72e50c1093b0e6b4da1f, in turn 4000
+2026-12-25T19:30:35Z systemctl reboot in the second Linux
+2026-12-25T19:32:42Z back after 127 s and it says yes
