@@ -38,8 +38,8 @@ use virtax_host_module::Control;
 use virtax_machine::Bytes;
 
 const USAGE: &str = "usage: raise-next check\n\
-                     Whether this server's own system could be brought back in the second Linux: nothing, or one line that \
-                     says why not.\n\
+                     Whether this server's own system could be brought back in the second Linux: one line with what \
+                     that has to know of its drives, or one that says why not.\n\
                      usage: raise-next image <folder>\n\
                      It puts this program and what it has to know of this server into a folder for the image of the \
                      second Linux\n(raise/image/build.sh --add <folder>), and prints the drivers that the image needs \
@@ -95,7 +95,7 @@ fn main() -> ExitCode {
         (Some("next"), []) => next(),
         (Some("next"), ["living"]) => living(),
         (Some("mount"), []) => mount(),
-        (_, ["check"]) => describe().map(|_| ()),
+        (_, ["check"]) => check(),
         (_, ["unprotected"]) => unprotected(),
         (_, ["region"]) => region(),
         (_, ["image", folder]) => image(Path::new(folder)),
@@ -180,6 +180,13 @@ fn mount() -> Result<(), String> {
 fn describe() -> Result<Setting, String> {
     let mounts = read("/proc/self/mountinfo")?;
     drive::describe(&mounts, &drive::NEEDED, Path::new("/sys"), Path::new("/dev"))
+}
+
+/// raise-watch asks for it each minute. With another answer the image has to be made anew.
+fn check() -> Result<(), String> {
+    let setting = serde_json::to_string(&describe()?).map_err(|error| error.to_string())?;
+    println!("{setting}");
+    Ok(())
 }
 
 /// On the running server.

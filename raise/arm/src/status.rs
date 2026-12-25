@@ -13,6 +13,7 @@ use raise_first::went::{self, Went};
 use serde::{Deserialize, Serialize};
 
 use crate::server::{Region, Silent, Without};
+use crate::watch::Looks;
 use crate::{gap, load, server};
 
 const WAKES: &str = "/keep/raise/wakes.jsonl";
@@ -57,6 +58,8 @@ pub struct Status {
     /// How often a second Linux woke up since the installation.
     crashes: usize,
     last_crash: Option<Crash>,
+    /// How often raise-watch looked at everything since the start. Null when it has not looked yet.
+    looks: Option<Looks>,
     notes: Vec<String>,
 }
 
@@ -124,6 +127,8 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
         region.as_ref().err().map(|why| format!("whether all machines fit the kept region is not known: {why}")),
     );
     let region = region.ok().flatten();
+    let looks = Looks::read();
+    notes.extend(looks.as_ref().and_then(|looks| looks.too_many(gap::now())));
     let without = gap::whole();
     notes.extend(without.as_ref().err().cloned());
     Ok(Status {
@@ -150,6 +155,7 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
         without_ms: without.ok(),
         crashes,
         last_crash,
+        looks,
         notes,
     })
 }
@@ -316,6 +322,9 @@ pub fn print(status: &Status) {
     println!("Linux {} started {}, {how}", status.kernel, date(status.server_started));
     if let Some(ms) = status.without_ms {
         println!("since then it was {}.{} s without a second Linux", ms / 1000, ms % 1000 / 100);
+    }
+    if let Some(looks) = &status.looks {
+        println!("whole looks of raise-watch since then: {}, the last one because {}", looks.whole, looks.because);
     }
     match &status.last_crash {
         Some(Crash { utc, text }) => {

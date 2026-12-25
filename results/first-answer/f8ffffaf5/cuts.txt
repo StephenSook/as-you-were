@@ -1,0 +1,294 @@
+starts-1 1 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-1 2 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-1 3 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-1 4 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-1 5 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-1 6 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-1 7 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-1 8 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-1 9 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-1 10 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-1 11 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-1 12 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-1 13 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-1 14 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 1, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-1 15 ours, AMD EPYC 9V45 96-Core Processor: SILENT FOR GOOD; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine stopped
+starts-1 16 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-2 1 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-2 2 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-2 3 alone, AMD EPYC 7763 64-Core Processor: SILENT FOR GOOD; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine stopped
+starts-2 4 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine running
+starts-2 5 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine running
+starts-2 6 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-2 7 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-2 8 ours, AMD EPYC 7763 64-Core Processor: NO MACHINE; given up 1, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine stopped, wanted running
+starts-2 9 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-2 10 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-2 11 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-2 12 ours, AMD EPYC 7763 64-Core Processor: NO MACHINE; given up 1, the last one before init's answer: no; cut by a ping 2; starts ?; in use: ?; machine stopped, wanted running
+starts-2 13 ours, AMD EPYC 7763 64-Core Processor: NO MACHINE; given up 2, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine stopped, wanted running
+starts-2 14 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-2 15 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-2 16 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine running
+starts-5 1 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-5 2 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-5 3 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-5 4 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-5 5 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-5 6 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-5 7 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-5 8 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-5 9 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-5 10 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-5 11 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-5 12 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-5 13 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-5 14 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-5 15 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-5 16 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 1 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 2 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 3 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 4 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 5 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 6 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 7 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 8 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 9 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 10 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 11 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 12 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 13 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 14 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 15 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-6 16 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-7 1 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-7 2 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-7 3 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-7 4 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-7 5 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-7 6 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-7 7 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-7 8 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-7 9 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-7 10 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-7 11 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-7 12 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-7 13 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-7 14 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-7 15 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-7 16 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-8 1 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-8 2 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-8 3 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-8 4 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-8 5 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-8 6 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-8 7 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-8 8 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-8 9 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-8 10 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-8 11 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-8 12 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-8 13 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-8 14 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-8 15 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-8 16 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-9 1 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-9 2 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-9 3 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-9 4 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-9 5 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-9 6 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-9 7 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-9 8 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-9 9 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-9 10 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-9 11 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-9 12 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-9 13 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-9 14 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-9 15 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-9 16 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-10 1 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine running
+starts-10 2 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-10 3 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-10 4 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-10 5 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-10 6 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-10 7 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-10 8 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-10 9 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-10 10 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-10 11 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-10 12 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-10 13 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-10 14 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-10 15 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-10 16 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-11 1 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-11 2 ours, AMD EPYC 9V74 80-Core Processor: SILENT FOR GOOD; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine stopped
+starts-11 3 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-11 4 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-11 5 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-11 6 ours, AMD EPYC 9V74 80-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine running
+starts-11 7 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-11 8 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-11 9 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-11 10 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-11 11 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-11 12 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-11 13 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-11 14 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-11 15 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-11 16 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-12 1 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-12 2 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-12 3 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-12 4 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-12 5 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-12 6 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-12 7 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-12 8 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-12 9 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-12 10 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-12 11 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-12 12 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-12 13 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-12 14 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-12 15 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-12 16 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-15 1 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-15 2 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-15 3 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-15 4 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-15 5 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-15 6 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-15 7 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-15 8 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-15 9 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-15 10 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-15 11 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine running
+starts-15 12 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-15 13 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-15 14 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-15 15 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-15 16 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-16 1 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine running
+starts-16 2 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-16 3 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-16 4 ours, AMD EPYC 7763 64-Core Processor: NO MACHINE; given up 1, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine stopped, wanted running
+starts-16 5 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-16 6 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-16 7 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-16 8 ours, AMD EPYC 7763 64-Core Processor: SILENT FOR GOOD; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine stopped
+starts-16 9 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-16 10 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-16 11 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-16 12 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 0, the last one before init's answer: no; cut by a ping 2; starts ?; in use: ?; machine running
+starts-16 13 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine running
+starts-16 14 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-16 15 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-16 16 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine running
+starts-17 1 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-17 2 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-17 3 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-17 4 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-17 5 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-17 6 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-17 7 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-17 8 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-17 9 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-17 10 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-17 11 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-17 12 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-17 13 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-17 14 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-17 15 ours, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-17 16 alone, AMD EPYC 9V45 96-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-18 1 ours, AMD EPYC 7763 64-Core Processor: NO MACHINE; given up 0, the last one before init's answer: no; cut by a ping 2; starts ?; in use: ?; machine stopped, wanted running
+starts-18 2 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-18 3 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-18 4 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-18 5 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine running
+starts-18 6 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-18 7 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-18 8 ours, AMD EPYC 7763 64-Core Processor: NO MACHINE; given up 0, the last one before init's answer: no; cut by a ping 2; starts ?; in use: ?; machine stopped, wanted running
+starts-18 9 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine running
+starts-18 10 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine running
+starts-18 11 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-18 12 ours, AMD EPYC 7763 64-Core Processor: NO MACHINE; given up 1, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine stopped, wanted running
+starts-18 13 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine running
+starts-18 14 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-18 15 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-18 16 ours, AMD EPYC 7763 64-Core Processor: NO MACHINE; given up 1, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine stopped, wanted running
+starts-19 1 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-19 2 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-19 3 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-19 4 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-19 5 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-19 6 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-19 7 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-19 8 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-19 9 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-19 10 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-19 11 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-19 12 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-19 13 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-19 14 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-19 15 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-19 16 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-20 1 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-20 2 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-20 3 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-20 4 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-20 5 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-20 6 alone, AMD EPYC 9V74 80-Core Processor: SILENT FOR GOOD; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine stopped
+starts-20 7 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-20 8 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-20 9 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-20 10 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-20 11 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-20 12 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-20 13 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-20 14 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-20 15 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-20 16 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-21 1 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-21 2 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-21 3 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-21 4 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-21 5 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-21 6 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-21 7 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-21 8 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-21 9 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-21 10 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+starts-21 11 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-21 12 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-21 13 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-21 14 ours, AMD EPYC 9V74 80-Core Processor: SILENT FOR GOOD; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine stopped
+starts-21 15 ours, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-21 16 alone, AMD EPYC 9V74 80-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-23 1 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-23 2 ours, AMD EPYC 7763 64-Core Processor: NO MACHINE; given up 1, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine stopped, wanted running
+starts-23 3 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 0, the last one before init's answer: no; cut by a ping 2; starts ?; in use: ?; machine running
+starts-23 4 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-23 5 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-23 6 ours, AMD EPYC 7763 64-Core Processor: NO MACHINE; given up 1, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine stopped, wanted running
+starts-23 7 ours, AMD EPYC 7763 64-Core Processor: NO MACHINE; given up 1, the last one before init's answer: no; cut by a ping 2; starts ?; in use: ?; machine stopped, wanted running
+starts-23 8 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-23 9 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 1, the last one before init's answer: yes; cut by a ping 0; starts ?; in use: ?; machine running
+starts-23 10 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine running
+starts-23 11 ours, AMD EPYC 7763 64-Core Processor: NO MACHINE; given up 1, the last one before init's answer: no; cut by a ping 2; starts ?; in use: ?; machine stopped, wanted running
+starts-23 12 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-23 13 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 0; starts ?; in use: ?; machine running
+starts-23 14 ours, AMD EPYC 7763 64-Core Processor: NO MACHINE; given up 1, the last one before init's answer: no; cut by a ping 2; starts ?; in use: ?; machine stopped, wanted running
+starts-23 15 ours, AMD EPYC 7763 64-Core Processor: NO FIRST ANSWER; given up 1, the last one before init's answer: yes; cut by a ping 1; starts ?; in use: ?; machine running
+starts-23 16 alone, AMD EPYC 7763 64-Core Processor: answered to the end; given up 0, the last one before init's answer: no; cut by a ping 1; starts ?; in use: ?; machine running
+AMD EPYC 7763 64-Core Processor, alone: starts 32, a try given up 12, the last try given up 12, a try cut by a ping 6, program started twice 0, not known whether twice 32, machine stopped 1, its program not begun in time 0, stopped without a second start that was seen 1, state not known 0
+AMD EPYC 7763 64-Core Processor, ours: starts 32, a try given up 27, the last try given up 16, a try cut by a ping 26, program started twice 0, not known whether twice 32, machine stopped 1, its program not begun in time 13, stopped without a second start that was seen 1, state not known 0
+AMD EPYC 9V45 96-Core Processor, alone: starts 32, a try given up 0, the last try given up 0, a try cut by a ping 0, program started twice 0, not known whether twice 32, machine stopped 0, its program not begun in time 0, stopped without a second start that was seen 0, state not known 0
+AMD EPYC 9V45 96-Core Processor, ours: starts 32, a try given up 4, the last try given up 3, a try cut by a ping 1, program started twice 0, not known whether twice 32, machine stopped 1, its program not begun in time 0, stopped without a second start that was seen 1, state not known 0
+AMD EPYC 9V74 80-Core Processor, alone: starts 80, a try given up 4, the last try given up 4, a try cut by a ping 0, program started twice 0, not known whether twice 80, machine stopped 1, its program not begun in time 0, stopped without a second start that was seen 1, state not known 0
+AMD EPYC 9V74 80-Core Processor, ours: starts 80, a try given up 22, the last try given up 21, a try cut by a ping 22, program started twice 0, not known whether twice 80, machine stopped 2, its program not begun in time 0, stopped without a second start that was seen 2, state not known 0

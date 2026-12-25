@@ -1,0 +1,22 @@
+Read with the raw lines of this folder. Looks at two older builds on 25 December 2026, on a virtual test server of a
+shared lab. They are controls of the rounds themselves and no counted rounds of any build that is handed in.
+
+monitor-of-1b3100692    tests/strict/minute.sh with a monitor built from the commit 1b3100692 of the branch
+                        wip/strict-look-3, which is in no build: its repair of a card's reset was wrong, and used up
+                        the places of waiting frames at every save, pause and instant. monitor.txt has its hash.
+                        The round says NOT: of 600 echoes none came back, although the gate's own `next` moved by
+                        340 places and 65 saves were taken. The step on "once and in order" said "ok" in this run,
+                        with nothing that came; the script says "nothing came back" there since.
+monitor-of-ee9d613b0    the same round with a monitor built from ee9d613b0 (monitor.txt): every echo came back.
+                        It ran with an earlier form of minute.sh, which started its stand-ins before the machine was
+                        made and had no first step of its own; its steps.txt has four lines for that reason.
+hold-with-the-monitor-of-1b3100692
+                        tests/strict/hold.sh with the first monitor, as that script stood in 1b3100692: all eight
+                        steps say ok. hold.sh takes no save and opens the gate itself, so it cannot see a monitor
+                        that lets nothing out around a save.
+
+An echo's wait in the second folder (516.2 ms in the middle, 1,401.5 ms at the longest) is the wait for the next of
+one save a second on a virtual server, and says nothing else.
+
+server.txt names virtax 0.1.19 in each: the server has virtax as its makers publish it and only the monitor from the
+build that is looked at.

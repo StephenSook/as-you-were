@@ -424,16 +424,19 @@ impl Pools {
     /// takes it over: a checkpoint slot a released build left with two
     /// places for one of its segments is settled
     /// ([`super::layer::settle_checkpoint_slots`]): the places that lose are
-    /// strays, given back once the layer is opened from the winner. Answers
+    /// strays, given back once the layer is opened from the winner. With
+    /// `all_read` it is settled only when each of them could be read. Answers
     /// what it settled, to be said.
     pub fn find_writing(
         &self,
         layer: &AnyLayer,
         segments: &[Segment],
+        all_read: bool,
     ) -> Result<(Found, Vec<super::layer::Settled>), EngineError> {
         let mut found = self.find_all(layer, segments)?;
         found.refuse_overwritten(layer)?;
-        let settled = super::layer::settle_checkpoint_slots(&mut found, self.segment, layer)?;
+        let settled =
+            super::layer::settle_checkpoint_slots(&mut found, self.segment, layer, all_read)?;
         Ok((found, settled))
     }
 

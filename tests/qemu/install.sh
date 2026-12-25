@@ -163,10 +163,12 @@ check 'a unit that we do not know and that reads the dead memory is named, and n
 check 'one that keeps away from a second Linux is not' 0 "$(grep -c planted-needed <<< "$out")"
 on 'rm /etc/systemd/system/planted-dumps.service; systemctl daemon-reload'
 check 'the refusals wrote nothing' "$before" "$(state)"
-on 'mkdir /var/lib/raise'
+on 'mkdir /var/lib/raise /var/lib/raise.removed; echo theirs > /var/lib/raise.removed/backup'
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
 check 'an installation that ended before it wrote anything down can be taken back, and the dump tool keeps its second Linux' '0 1' \
   "$rc $(on 'cat /sys/kernel/kexec_crash_loaded')"
+beside() { on 'cat /var/lib/raise.removed/backup; ls -d /var/lib/raise* | wc -l' | xargs; }
+check 'and a folder of somebody else beside it stays, and is the only one' 'theirs 1' "$(beside)"
 
 echo '== a kernel that comes or goes while the boot menu is made'
 grub=$(on 'sudo cat /boot/grub/grub.cfg' | sha256sum)
@@ -182,13 +184,13 @@ on 'rm /etc/grub.d/43_planted; rm -f /boot/vmlinuz-7.0.0-1-planted'
 out=$(on 'python3 -I -c "import fcntl, time; lock = open(\"/var/lib/dpkg/lock-frontend\", \"w\"); fcntl.lockf(lock, fcntl.LOCK_EX); time.sleep(30)" & sleep 1
   bash tree/raise/install/install.sh '"$sizes"' > /dev/null; echo "$?"; kill -0 $! 2> /dev/null && echo early || echo after')
 check 'while packages change the installer waits' '0 after' "$(xargs <<< "$out")"
-# A file that stays ends the removal while it cleans up.
-on 'chattr +i /var/lib/raise/before/cmdline'
+# A file of ours that stays ends the removal while it cleans up. One of somebody else does not matter to it.
+on 'chattr +i /var/lib/raise/before/cmdline /var/lib/raise.removed/backup'
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
-check 'that one is taken back too, up to a file that does not go away' '1 1' "$rc $(grep -c '^Removed\.' <<< "$out")"
+check 'that one is taken back too, up to a file that does not go away, and what is left is named' '1 1 1' \
+  "$rc $(grep -c '^Removed\.' <<< "$out") $(on "test -s $(sed -n 's/^Something of what .* needs it: //p' <<< "$out")/state/before/cmdline && echo 1")"
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
 check 'and a second call has nothing to do' '0 1' "$rc $(grep -c '^Nothing of ours is installed' <<< "$out")"
-on 'chattr -i /var/lib/raise.removed/before/cmdline'
 
 echo '== first call'
 cmdline=$(on 'cat /proc/cmdline')
@@ -197,8 +199,19 @@ out=$(install "$sizes"); rc=$?
 echo "$out"
 check 'install' 0 $rc
 check 'without the programs it says that nothing is loaded' 1 "$(grep -c '^The programs are not here' <<< "$out")"
+# A folder of the same drive, one of ours itself, and a drive.
+for mounted in '/usr/lib/raise/theirs --bind theirs' '/var/lib/raise --bind /var/lib/raise' '/var/lib/raise/theirs -t tmpfs none'; do
+  at=${mounted%% *}
+  on "mkdir -p $at theirs; mount ${mounted#* } $at; echo theirs > $at/file"
+  before=$(state)
+  out=$(remove); rc=$?
+  check "what somebody mounted at $at stays, and nothing is taken back" \
+    "1 Something is mounted at $at, and what is on it is not ours: umount it first. Nothing was changed. $before" "$rc $(tail -n 1 <<< "$out") $(state)"
+  on "rm -f $at/file; umount $at; [ $at = /var/lib/raise ] || rmdir $at"
+done
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
-check 'before the restart it can be taken back, with what the removal before it left' '0 0' "$rc $(on 'ls -d /var/lib/raise* 2> /dev/null | wc -l')"
+check 'before the restart it can be taken back, and neither what the removal before it left nor the folder of somebody else is touched' \
+  '0 theirs 2' "$rc $(beside)"
 # What is loaded is the dump tool's own again.
 check 'and the server is as it was' 'none 1' \
   "$(diff <(cat <<< "$usual") <(whole) || true; echo none) $(on 'cat /sys/kernel/kexec_crash_loaded')" # ignored: the check shows what differs.
@@ -980,6 +993,11 @@ check 'virtax runs all the same, with ordinary memory in the place of the kept d
 check 'and the disk is still untouched' "$bad" "$(sums)"
 check 'raise status says why, and the way out' '1 1' \
   "$(on 'raise status > said; echo $?; grep -c "^NOT PROTECTED: the kept disk /dev/pmem0 was refused because it is damaged: its start is gone.*/keep.sh new" said' | xargs)"
+one=$(state)
+out=$(remove); rc=$?
+check 'the removal refuses then: whether machines wait for a person is written on that disk' '1 1 1' \
+  "$rc $(grep -c '^Whether machines wait .* the kept disk is not mounted: the kept disk /dev/pmem0 was refused because .*its start is gone' <<< "$out") $(grep -c 'grub-reboot raise-without .* Nothing was changed\.$' <<< "$out")"
+check '  and all is as before' "$one" "$(state)"
 wake=$(on 'bash /usr/lib/raise/arm.sh now > /dev/null; echo $?; cat /sys/kernel/kexec_crash_loaded /proc/sys/kernel/random/boot_id' | xargs)
 check 'no second Linux can be loaded, so none finds what lies on that disk from before' '1 0' "${wake% *}"
 on '(sleep 1; echo c > /proc/sysrq-trigger) > /dev/null 2>&1 &'
@@ -1039,12 +1057,24 @@ check 'the start after these has the kept disk again' "/keep ext4 $disk 0" "$(on
 check 'and a second Linux waits' '0 1' "$(armed)"
 
 echo '== the way back'
+on 'mkdir /var/lib/raise/theirs; mount -t tmpfs none /var/lib/raise/theirs; echo theirs > /var/lib/raise/theirs/file; raise status | head -n 1 > was'
+before=$(units) files=$(state)
+out=$(remove); rc=$?
+check 'not while a drive of somebody is mounted there, and the second Linux stays loaded' "1 1 $before $files 0 1 none" \
+  "$rc $(grep -c '^Something is mounted at /var/lib/raise/theirs, .* Nothing was changed\.$' <<< "$out") $(units) $(state) $(armed) $(on 'raise status | head -n 1 | diff was - && echo none')"
+on 'umount /var/lib/raise/theirs; rmdir /var/lib/raise/theirs'
 one=$(state)
 # A worker that runs takes the file of a machine away that the cluster does not have.
 on 'systemctl stop virtax-worker && touch /keep/worker/m-1.json'
 out=$(remove); rc=$?
 check 'not while a machine waits for a person' '1 1' "$rc $(grep -c 'wait for a person: m-1 ' <<< "$out")"
 check 'and nothing is changed' "$one" "$(state)"
+# A folder that is there and does not read says nothing of who waits in it.
+# shellcheck disable=SC2016 # it runs over there
+out=$(on 'mkdir broken; printf "#!/bin/sh\\necho \"find: planted: Input/output error\" >&2; exit 1\\n" > broken/find; chmod 755 broken/find
+  PATH=$PWD/broken:$PATH bash tree/raise/install/remove.sh 2>&1; echo $?; rm -r broken')
+check 'not when that cannot be read' 'Whether machines wait for a person after a crash cannot be seen: find: planted: Input/output error. Nothing was changed. 1' "$(xargs <<< "$out")"
+check '  and nothing is changed' "$one" "$(state)"
 on 'rm /keep/worker/m-1.json && systemctl start virtax-worker; echo {} > /var/lib/virtax/raised/last.json; umount -R /boot'
 out=$(remove); rc=$?
 echo "$out"

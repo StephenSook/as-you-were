@@ -18,7 +18,13 @@ LIVES = ['DID server\nDID worker\nDID attach\nFLUSHED blocks=2000\nDID write:0:2
          'DID server\nDID attach\nCHECK blocks=2000 lost=0\nDID check:0:2000:1\nFLUSHED blocks=1000\n'
          'DID write:2000:3000:1\n' + PANIC,
          'DID server\nDID attach\nCHECK blocks=3000 lost=0\nDID check:0:3000:1\nLIFE ended\n']
-SHORT = 'REFUSED FailedPrecondition: layer l is not as a machine was told: its log ends after 1990 batches, and 2000 were answered\n'
+SHORT_BEFORE = 'REFUSED FailedPrecondition: layer l is not as a machine was told: its log ends after 1990 batches, and 2000 were answered\n'
+SHORT = SHORT_BEFORE[:-1] + (": 10 are missing. The pool has 0. Nothing was deleted: all that this server's drive has of it "
+                             "is in '/data/layers/l'. This build does not open the disk here again\n")
+NOTHING_LEFT = SHORT.replace("all that this server's drive has of it is in '/data/layers/l'",
+                             "this server's drive has nothing of it")
+SHORT_IN_THE_POOL = SHORT.replace('The pool has 0', 'That is what the pool has')
+SHORT_AND_NO_POOL = SHORT.replace('The pool has 0', 'How many the pool has could not be read: the pool does not answer')
 
 
 def verdict(*lives, scenario='grown', plan=PLAN):
@@ -49,11 +55,12 @@ def test_a_life_that_did_not_come_to_its_crash():
     assert verdict(*LIVES[:2]) == 'NOT SHOWN: life 3 did not run'
 
 
-def test_blocks_that_are_lost_count_whatever_comes_after():
+@pytest.mark.parametrize('short', [SHORT, SHORT_BEFORE])
+def test_blocks_that_are_lost_count_whatever_comes_after(short):
     lost = LIVES[1].replace('lost=0', 'lost=7')
     assert verdict(LIVES[0], lost, LIVES[2]) == 'LOST'
     assert verdict(LIVES[0], lost, '') == 'LOST'
-    assert verdict(*LIVES[:2], 'DID server\n' + SHORT + 'LIFE ended\n') == 'LOST, 10 batches of its log'
+    assert verdict(*LIVES[:2], 'DID server\n' + short + 'LIFE ended\n') == 'LOST, 10 batches of its log'
 
 
 @pytest.mark.parametrize('said, expected', [
@@ -70,19 +77,33 @@ def test_open_requests_are_counted_or_nothing_is_shown(said, expected):
     assert verdict('DID server\nDID attach-again\n' + said, plan=['server,attach-again,settle']) == expected
 
 
-def test_a_refusal_is_good_only_where_it_must_come_and_with_its_own_words():
+@pytest.mark.parametrize('short', [SHORT, SHORT_BEFORE, NOTHING_LEFT, SHORT_IN_THE_POOL, SHORT_AND_NO_POOL])
+def test_a_refusal_is_good_only_where_it_must_come_and_with_its_own_words(short):
     plan = [PLAN[0], 'short-log,server,attach,check:0:2000:1']
     cut = 'CUT /data/log at 409600\nDID short-log\nDID server\n'
 
     def last(said):
         return verdict(LIVES[0], cut + said + 'LIFE ended\n', scenario='short-log', plan=plan)
 
-    assert last(SHORT) == 'refused, as it must be'
+    assert last(short) == 'refused, as it must be'
     assert last('NOT SERVED Unavailable: the volume cannot be served now\n').startswith('NOT SHOWN: life 2')
     assert last('') == 'NOT SHOWN: life 2, attach: LIFE ended'
     assert last('DID attach\nCHECK blocks=2000 lost=8\nDID check:0:2000:1\n') == 'SERVED, and must not be'
     # One that comes after the machine was served is none.
-    assert last('DID attach\n' + SHORT) == 'LOST, 10 batches of its log'
+    assert last('DID attach\n' + short) == 'LOST, 10 batches of its log'
+    # One whose numbers do not agree with each other says nothing.
+    for one, other in ('after 1990', 'after 2000'), ('after 1990', 'after 2001'), (': 10 are', ': 11 are'), (': 10 are', ': 0 are'):
+        if one in short:
+            assert last(short.replace(one, other)).startswith('NOT SHOWN: life 2, attach'), other
+
+
+@pytest.mark.parametrize('scenario', ['short-log', 'no-log'])
+def test_a_good_refusal_does_not_make_good_what_was_lost_before_it(scenario):
+    plan = [*PLAN[:2], f'{scenario},server,attach,check:0:3000:1']
+    cut = 'CUT /data/log at 409600\n' if scenario == 'short-log' else ''
+    last = f'{cut}DID {scenario}\nDID server\n{SHORT}LIFE ended\n'
+    assert verdict(*LIVES[:2], last, scenario=scenario, plan=plan) == 'refused, as it must be'
+    assert verdict(LIVES[0], LIVES[1].replace('lost=0', 'lost=7'), last, scenario=scenario, plan=plan) == 'LOST'
 
 
 @pytest.mark.parametrize('scenario, is_', [
@@ -124,6 +145,38 @@ def test_a_cut_is_judged_by_what_was_confirmed_before_it():
         'NOT SHOWN: life 1 confirmed nothing'
 
 
+def test_a_cut_on_a_drive_that_forgets_says_what_the_drive_forgot():
+    plan = ['server,worker,attach,pace:500', 'power,server,worker,attach,check:0:CONFIRMED:1']
+    first = 'DID server\nDID worker\nDID attach\nPACED\nCONFIRMED 90.\nCUT after 5 s\n'
+    second = 'DID power\nDID server\nDID worker\nDID attach\nCHECK blocks=90 lost={}\nDID check:0:90:1\nLIFE ended\n'
+    gone = 'DRIVE data unflushed=16 kept=0 kept-older=0\nDRIVE pool unflushed=0 kept=0 kept-older=0\n'
+    some = gone.replace('kept=0 kept-older=0', 'kept=3 kept-older=1 share=0.31')
+    for drive, said in ('forget-', gone), ('some-7-', some):
+        assert verdict(first + said, second.format(0), scenario=drive + 'cut-5-500', plan=plan) == 'nothing lost'
+        assert verdict(first + said, second.format(1), scenario=drive + 'cut-5-500', plan=plan) == 'LOST'
+        for less in '', said.split('\n')[0] + '\n':
+            assert verdict(first + less, second.format(0), scenario=drive + 'cut-5-500', plan=plan).startswith('NOT SHOWN: life 1')
+        told = [plan[0], 'own-end,' + plan[1]]
+        assert verdict(first + said, second.format(1), scenario=drive + 'cut-5-500-own-end', plan=told) == 'LOST'
+    assert disk_judge.is_control('forget-cut-5-500-plain') and not disk_judge.is_control('forget-cut-5-500')
+
+
+@pytest.mark.parametrize('scenario, flushed, newest, older, good', [
+    ('probe', 2048, 2048, 0, True), ('probe', 2048, 0, 0, False),
+    ('forget-probe', 2048, 0, 0, True), ('forget-probe', 2048, 1, 0, False), ('forget-probe', 2047, 0, 0, False),
+    ('keep-probe', 2048, 2048, 0, True), ('keep-probe', 2048, 2047, 0, False),
+    ('some-7-probe', 2048, 900, 800, True), ('some-7-probe', 2048, 2048, 0, False), ('some-7-probe', 2048, 0, 0, False),
+])
+def test_a_drive_is_what_it_is_said_to_be(scenario, flushed, newest, older, good):
+    first = 'PROBE wrote flushed=2048 unflushed=2048 cache=write back\nPACED\nCUT after 1 s\n'
+    if scenario != 'probe':
+        first += f'DRIVE data unflushed=2048 kept={newest} kept-older={older}\nDRIVE pool unflushed=0 kept=0 kept-older=0\n'
+    second = f'PROBE read flushed={flushed} unflushed={newest} older={older}\nLIFE ended\n'
+    said = verdict(first, second, scenario=scenario, plan=['probe:write', 'probe:read'])
+    assert (said in disk_judge.GOOD) == good
+    assert said.startswith('NOT SHOWN: life 2') != good
+
+
 def test_a_life_with_ordinary_memory_in_place_of_the_kept_disk_is_judged_like_the_others():
     plan = [PLAN[0], 'unprotected,plain-start,server,worker,attach,check:0:2000:1,panic']
     last = 'DID plain-start\nDID server\nDID worker\n'
@@ -138,7 +191,22 @@ def test_a_life_with_ordinary_memory_in_place_of_the_kept_disk_is_judged_like_th
 
 
 def test_a_virtual_server_that_died_by_itself_shows_nothing():
-    assert verdict(LIVES[0], 'init[1]: segfault at 0 ip 0 sp 0 error 46\n', LIVES[2]) == 'INVALID'
+    died = 'init[1]: segfault at 0 ip 0 sp 0 error 46\n'
+    assert verdict(LIVES[0], died, LIVES[2]) == 'INVALID'
+    assert verdict(*LIVES[:2], LIVES[2] + died) == 'INVALID'
+    # Nor what comes after it.
+    assert verdict(LIVES[0], died + LIVES[1].replace('lost=0', 'lost=7'), LIVES[2]) == 'INVALID'
+    assert verdict(LIVES[0], died, LIVES[2].replace('lost=0', 'lost=7')) == 'INVALID'
+
+
+@pytest.mark.parametrize('second, third', [
+    (LIVES[1].replace('lost=0', 'lost=7'), 'segfault at 0 ip 0 sp 0 error 46\n'),
+    (LIVES[1].replace('lost=0', 'lost=7') + 'segfault at 0 ip 0 sp 0 error 46\n', LIVES[2]),
+    ('DID server\n' + SHORT + 'segfault at 0 ip 0 sp 0 error 46\n', LIVES[2]),
+])
+def test_what_was_lost_before_a_virtual_server_died_by_itself_stays_lost(tmp_path, second, third):
+    assert verdict(LIVES[0], second, third).startswith('LOST')
+    assert not a_run(tmp_path, ('grown', [LIVES[0], second, third]), ('grown', LIVES))
 
 
 def a_run(folder, *rounds, broken='nothing'):
@@ -171,6 +239,7 @@ def test_a_run_and_a_control(tmp_path, broken, last, holds):
     ('answer-once', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', True),
     ('unprotected-cached', 'ends after 3 and after 9 in the pool, and nothing tells which end is the true one', True),
     ('unprotected-cached', 'server w2 has it open', False),
+    ('unflushed', 'ends after 3 and after 9 in the pool, and nothing tells which end is the true one', True),
     # Another refusal does not come from what was broken.
     ('answer-once', 'server w2 has it open', False),
     ('cached-writes', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', False),
@@ -201,6 +270,8 @@ def test_a_run_of_nothing_shows_nothing(tmp_path):
 RECORDED = sorted(path.parent for path in (HERE.parents[1] / 'results').glob('disk-*/**/verdicts'))
 # One round of each gave no result: its test program had no answer in time, or asked too early.
 INCOMPLETE = ('not-kept-1-to-3', 'unchanged-1-to-2', 'disk-control-unprotected-cached')
+# What is broken there cannot be seen on a drive that loses nothing. That is what the run was for.
+BLIND = ('no-flush-old-drive',)
 
 
 def test_there_are_recorded_runs():
@@ -211,7 +282,7 @@ def test_there_are_recorded_runs():
 def test_a_recorded_run_is_judged_as_it_was(folder):
     lines, holds = disk_judge.run(folder)
     assert lines == (folder / 'verdicts').read_text().splitlines()
-    assert holds == (folder.name not in INCOMPLETE)
+    assert holds == (folder.name not in INCOMPLETE + BLIND)
 
 
 def test_the_power_cuts_are_counted_from_what_the_servers_wrote():

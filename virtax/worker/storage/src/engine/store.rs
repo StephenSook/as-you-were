@@ -5,7 +5,7 @@ use std::os::fd::AsRawFd;
 use std::os::unix::fs::{FileExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex, PoisonError, RwLock};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, RwLock, TryLockError};
 use std::time::{Duration, Instant, SystemTime};
 
 use super::format::{HAVE_BYTES, LayerState, PIECE, decode_have, encode_have};
@@ -442,6 +442,15 @@ fn no_spare(dir: &Path) -> io::Result<()> {
     }
 }
 
+/// What `lock` guards, unless another holds it now.
+fn held_now<T>(lock: &Mutex<T>) -> Option<MutexGuard<'_, T>> {
+    match lock.try_lock() {
+        Ok(held) => Some(held),
+        Err(TryLockError::Poisoned(left)) => Some(left.into_inner()),
+        Err(TryLockError::WouldBlock) => None,
+    }
+}
+
 /// Sees to it that `dir` has a spare: the one that is there when it is whole,
 /// or one filled now, which has no name before it is. None is left when it is
 /// `retired` meanwhile.
@@ -724,8 +733,8 @@ impl LayerStore {
         Ok(Some(store))
     }
 
-    pub fn exists(root: &Path, name: &str) -> bool {
-        root.join(escaped(name)).join("layer").exists()
+    pub fn exists(root: &Path, name: &str) -> io::Result<bool> {
+        root.join(escaped(name)).join("layer").try_exists()
     }
 
     pub fn dir(&self) -> &Path {
@@ -845,6 +854,13 @@ impl LayerStore {
 
     fn below_local(&self, ordinal: u32) -> bool {
         (u64::from(ordinal) + 1).saturating_mul(self.segment) <= self.local_from()
+    }
+
+    /// Whether a file of the log that this copy wrote itself is seen here, at
+    /// or after `local_from`.
+    pub fn has_own_log(&self) -> bool {
+        let files = self.ordinal_files();
+        files.into_iter().any(|ordinal| !self.below_local(ordinal))
     }
 
     /// Removes the files of segments that lie wholly below `local_from` and
@@ -1035,10 +1051,13 @@ impl LayerStore {
             .and_then(|mut places| places.remove(&ordinal)))
     }
 
+    /// Also when it cannot be told, for a segment of this worker's disk that is
+    /// written through, as kept disks are: a read of it then says why.
     pub fn has_ordinal(&self, ordinal: u32) -> bool {
         let start = u64::from(ordinal) * self.segment;
         if start >= self.local_from() {
-            self.dir.join(ordinal.to_string()).exists()
+            let segment = self.dir.join(ordinal.to_string());
+            segment.try_exists().unwrap_or(self.writes_through())
         } else {
             self.place(ordinal).is_some()
         }
@@ -1135,6 +1154,20 @@ impl LayerStore {
                 .ok()
                 .map(|done| Filling { done, retired });
         }
+    }
+
+    /// For a stop: a segment that is still being filled gets no name from here
+    /// on. Whether the thread that fills it has ended. It waits for nothing:
+    /// false, too, while another holds what it needs, who may be at a drive
+    /// that does not answer.
+    pub fn stop_filling(&self) -> bool {
+        let Some(spare) = held_now(&self.spare) else {
+            return false;
+        };
+        spare.as_ref().is_none_or(|filling| {
+            let retired = held_now(&filling.retired).map(|mut retired| *retired = true);
+            retired.is_some() && filling.done.is_finished()
+        })
     }
 
     pub fn retire_spare(&self) {
@@ -1672,6 +1705,38 @@ mod tests {
         let number = inode(&spare).unwrap();
         let file = OpenOptions::new().read(true).write(true).open(spare);
         (store.dir().to_owned(), number, file.unwrap())
+    }
+
+    /// A stop has a time to end in, also when the drive does not answer one who
+    /// names a segment or puts one aside.
+    #[test]
+    fn a_stop_does_not_wait_for_one_who_is_at_the_next_segment() {
+        let root = tempfile::tempdir().unwrap();
+        let store = opened(root.path(), "stopped", Opening::Fresh { local_from: 0 });
+        store.write_through();
+        store.write_local(4096, &[5; 4096]).unwrap();
+        let retired = {
+            let spare = store.spare.lock().unwrap();
+            Arc::clone(&spare.as_ref().expect("one is filled").retired)
+        };
+        let asked = |store: &Arc<LayerStore>| {
+            let (tell, told) = std::sync::mpsc::channel();
+            let store = Arc::clone(store);
+            std::thread::spawn(move || tell.send(store.stop_filling()));
+            told.recv_timeout(Duration::from_secs(10))
+        };
+        let naming = retired.lock().unwrap();
+        assert_eq!(asked(&store), Ok(false), "a segment is being named");
+        drop(naming);
+        let aside = store.spare.lock().unwrap();
+        assert_eq!(asked(&store), Ok(false), "a segment is put aside");
+        drop(aside);
+        let began = std::time::Instant::now();
+        while !store.stop_filling() {
+            assert!(began.elapsed() < Duration::from_secs(30), "it ends");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(*retired.lock().unwrap());
     }
 
     /// To fill one takes longer than all else at the opening of a disk, and

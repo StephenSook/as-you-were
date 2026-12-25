@@ -206,6 +206,26 @@ impl Queued {
     }
 }
 
+/// The writes of others that a thread has in its batch. One that panics before
+/// it has answered them has them fail: nobody else does, and they wait for it.
+struct Taken(Vec<Arc<Queued>>);
+
+impl Drop for Taken {
+    fn drop(&mut self) {
+        if self.0.is_empty() {
+            return;
+        }
+        let why = "the thread that had it in its batch panicked";
+        Layer::answer(self, &Outcome::Failed(why.to_owned()));
+    }
+}
+
+/// For a test: the next thread that has written a batch with the write of
+/// another in it panics before it answers that one.
+#[cfg(feature = "testing")]
+pub static PANICS_BEFORE_IT_ANSWERS: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 enum Owned {
     Data { sector: u64, data: Vec<u8> },
     Zero { sector: u64, sectors: u64 },
@@ -845,12 +865,13 @@ impl Layer {
         // While the pool is short the guest's writes are appended only by
         // their own, which wait for room (Layer::wait_for_room).
         let short = self.is_short();
-        let drained = match self.throttled.load(std::sync::atomic::Ordering::Acquire) || short {
-            true => Vec::new(),
+        let mut drained = match self.throttled.load(std::sync::atomic::Ordering::Acquire) || short {
+            true => Taken(Vec::new()),
             false => self.drained(),
         };
         writes.extend(
             drained
+                .0
                 .iter()
                 .flat_map(|queued| queued.writes.iter().map(Owned::write)),
         );
@@ -904,7 +925,7 @@ impl Layer {
                 .fetch_add(begun, std::sync::atomic::Ordering::AcqRel);
         }
         let appended = self.append_locked(&mut log, &writes);
-        Self::answer(&drained, &appended);
+        Self::answer(&mut drained, &Outcome::of(&appended));
         drop(log);
         self.changed.notify_all();
         if appended.is_ok() {
@@ -1654,7 +1675,7 @@ impl Layer {
     }
 
     /// Takes every write that waits to be appended by whoever holds the log.
-    fn drained(&self) -> Vec<Arc<Queued>> {
+    fn drained(&self) -> Taken {
         let drained = std::mem::take(
             &mut *self
                 .queued
@@ -1666,14 +1687,13 @@ impl Layer {
                 .taken
                 .store(true, std::sync::atomic::Ordering::Release);
         }
-        drained
+        Taken(drained)
     }
 
     /// Tells each write taken from the queue how its append went, while the
     /// log is still held, so none of them can be appended again.
-    fn answer(drained: &[Arc<Queued>], appended: &Result<(), AppendError>) {
-        let outcome = Outcome::of(appended);
-        for queued in drained {
+    fn answer(drained: &mut Taken, outcome: &Outcome) {
+        for queued in drained.0.drain(..) {
             *queued
                 .outcome
                 .lock()
@@ -1730,15 +1750,15 @@ impl Layer {
             drop(log);
             return mine.answered();
         }
-        let drained = self.drained();
+        let mut drained = self.drained();
         let mut all: Vec<Write<'_>> = Vec::new();
         let queued_mine = mine
             .as_ref()
-            .is_some_and(|mine| drained.iter().any(|queued| Arc::ptr_eq(queued, mine)));
+            .is_some_and(|mine| drained.0.iter().any(|queued| Arc::ptr_eq(queued, mine)));
         if !queued_mine {
             all.extend_from_slice(writes);
         }
-        for queued in &drained {
+        for queued in &drained.0 {
             all.extend(queued.writes.iter().map(Owned::write));
         }
         let (mut log, saw_short) = self.wait_for_room(log, &all);
@@ -1766,7 +1786,14 @@ impl Layer {
         } else {
             Err(AppendError::Sealed)
         };
-        Self::answer(&drained, &appended);
+        #[cfg(feature = "testing")]
+        if appended.is_ok()
+            && drained.0.len() > usize::from(queued_mine)
+            && PANICS_BEFORE_IT_ANSWERS.swap(false, std::sync::atomic::Ordering::AcqRel)
+        {
+            panic!("this thread ends before it answers for its batch");
+        }
+        Self::answer(&mut drained, &Outcome::of(&appended));
         drop(log);
         self.changed.notify_all();
         appended
@@ -2794,11 +2821,13 @@ const SETTLE_MOST: usize = 16;
 /// until the writer's next open or take-over, and a running writer reads its
 /// slots only at open: a move of its volume fails until its worker's storage
 /// server is started again, and a rolling restart onto this build settles
-/// them all.
+/// them all. With `all_read`, a choice that cannot be read now is no reason to
+/// take another: the read's error is the answer, and nothing is settled.
 pub fn settle_checkpoint_slots(
     found: &mut super::place::Found,
     segment: u64,
     layer: &AnyLayer,
+    all_read: bool,
 ) -> Result<Vec<Settled>, EngineError> {
     if found.checkpoint_twice.is_empty() {
         return Ok(Vec::new());
@@ -2858,9 +2887,18 @@ pub fn settle_checkpoint_slots(
                     (*index, place)
                 })
                 .collect();
-            let Some(read) = decoded(layer_tag, slot, |from, into| {
-                layout.read(&chosen, from, into).ok()
-            }) else {
+            let unread = std::cell::RefCell::new(None);
+            let read = decoded(layer_tag, slot, |from, into| {
+                let read = layout.read(&chosen, from, into);
+                read.map_err(|error| unread.replace(Some(error))).ok()
+            });
+            match unread.into_inner() {
+                // No place for it: it was never written.
+                None | Some(EngineError::Invalid(_)) => {}
+                Some(error) if all_read => return Err(error),
+                Some(_) => {}
+            }
+            let Some(read) = read else {
                 continue;
             };
             match &best {
@@ -2925,11 +2963,33 @@ pub fn newest_checkpoint(
     segment: u64,
     layer_tag: u64,
 ) -> Option<Checkpoint> {
+    newest_checkpoint_read(dir, pooled, segment, layer_tag).0
+}
+
+/// As [`newest_checkpoint`], with why one of them could not be read, if so:
+/// there can be a newer one then.
+pub fn newest_checkpoint_read(
+    dir: Option<&Path>,
+    pooled: &BTreeMap<u32, PoolPlace>,
+    segment: u64,
+    layer_tag: u64,
+) -> (Option<Checkpoint>, Option<EngineError>) {
     let mut found = Vec::new();
+    let unread = std::cell::RefCell::new(None);
     if let Some(dir) = dir {
         for slot in 0..2u8 {
-            let Ok(stream) = fs::read(local_slot(dir, slot)) else {
-                continue;
+            let path = local_slot(dir, slot);
+            let stream = match fs::read(&path) {
+                Ok(stream) => stream,
+                Err(source) => {
+                    if source.kind() != std::io::ErrorKind::NotFound {
+                        let what = format!("reading {}", path.display());
+                        unread
+                            .borrow_mut()
+                            .get_or_insert(EngineError::Io { what, source });
+                    }
+                    continue;
+                }
             };
             found.extend(decoded(layer_tag, slot, |from, into| {
                 let from = usize::try_from(from).ok()?;
@@ -2944,10 +3004,19 @@ pub fn newest_checkpoint(
             continue;
         }
         found.extend(decoded(layer_tag, slot as u8, |from, into| {
-            layout.read(places, from, into).ok()
+            let read = layout.read(places, from, into);
+            read.map_err(|error| match error {
+                // No place for it: it was never written.
+                EngineError::Invalid(_) => {}
+                error => {
+                    unread.borrow_mut().get_or_insert(error);
+                }
+            })
+            .ok()
         }));
     }
-    found.into_iter().max_by_key(|checkpoint| checkpoint.seq)
+    let newest = found.into_iter().max_by_key(|checkpoint| checkpoint.seq);
+    (newest, unread.into_inner())
 }
 
 /// Takes a snapshot of the map once the log has grown enough since the last

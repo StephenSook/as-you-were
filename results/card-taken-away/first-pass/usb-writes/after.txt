@@ -1,0 +1,15 @@
+{"boot":"b0a34c5b-d226-4b70-80a3-b3db9eb95ad8","utc":1798147221,"keeps":"machines","after_ms":787,"processors":4,"asleep":0,"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:03.0 reset by xhci_hcd, a part of this kernel, the loader did not see it","0000:00:04.0 off the bus, until then it could write anywhere","0000:00:05.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:06.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:1f.2 off the bus, until then it could write anywhere"],"differences":[],"counter_khz":3792854,"found":{"regions":3,"layers":3,"bytes":286666752},"went_on":true,"reasons":[]}
+protected against a crash of this server's Linux: no
+protected against the loss of the whole server: no
+NOT PROTECTED: this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits
+NOT PROTECTED: the machine mch_33b5765b8e07790a110c: nothing writes its processors down as the host's kernel ends: it takes 0 of 1 processors, and not processor 0: the host module is not ready for it
+NOT PROTECTED: the machine mch_5713b30dbc6b7c77fb9d: nothing writes its processors down as the host's kernel ends: it takes 0 of 1 processors, and not processor 0: the host module is not ready for it
+NOT PROTECTED: the machine mch_f5365a8e4c71c78afce1: nothing writes its processors down as the host's kernel ends: it takes 0 of 1 processors, and not processor 0: the host module is not ready for it
+this server keeps machines: 3 now
+Linux 7.0.0-56-generic started 2026-12-24T21:20:21Z, as a second Linux after a crash
+since then it was 24.2 s without a second Linux
+comebacks written down: 3; the last crash 2026-12-24T21:20:21Z: it went on in a second Linux with 3 of 3 machines
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+note: 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+note: until the next start this server's own Linux has 1924 MiB of memory, and its drives and cards take fewer requests at a time. The machines keep their own memory
+machine mch_f5365a8e4c71c78afce1: cafad6ec-9d5a-4970-b0da-5dc8dfe03335 before the crash, cafad6ec-9d5a-4970-b0da-5dc8dfe03335 after it

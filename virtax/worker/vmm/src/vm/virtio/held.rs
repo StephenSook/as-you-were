@@ -124,17 +124,43 @@ pub(super) fn begin(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane, se
     sent.set(lane.queue(), lane.next(), queue.next_used());
 }
 
-/// Tells the gate how far frames wait in the ring now. False for a ring that
+/// Tells the gate how far frames wait in the ring now, and answers the
+/// ring's available index as it was read for that. None for a ring that
 /// cannot be followed.
-fn look(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane) -> bool {
-    if !ring::reachable(queue, memory) {
-        return false;
+fn look(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane) -> Option<u16> {
+    // One reading of the index: the one that was checked is the one that is counted with.
+    let available = ring::available(queue, memory)?;
+    lane.seen(available.wrapping_sub(queue.next_avail()));
+    Some(available)
+}
+
+/// Tells the machine to say when a frame comes to wait beyond `seen`, the
+/// ring's index at the last look, and looks again for as long as one came
+/// meanwhile.
+///
+/// The library arms the notice at the index up to which frames were TAKEN,
+/// and compares with that. Behind a closed gate frames were seen and not
+/// taken: a machine that is told the lower index owes no word for a frame it
+/// publishes beyond what was seen, where event indexes are agreed, and the
+/// gate would not hear of it. So the queue's own index is lent to the one
+/// call. Only this thread has the queue, and the machine sees nothing of
+/// it but what the call writes into the ring.
+fn arm(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane, mut seen: u16) {
+    // A ring is full after as many frames as it has places, and one that says more is ended
+    // by the look: so many looks are enough.
+    for _ in 0..=queue.size() {
+        let taken = queue.next_avail();
+        queue.set_next_avail(seen);
+        let more = queue.enable_notification(memory).unwrap_or(false);
+        queue.set_next_avail(taken);
+        if !more {
+            return;
+        }
+        match look(queue, memory, lane) {
+            Some(now) => seen = now,
+            None => return,
+        }
     }
-    let waiting = queue
-        .avail_idx(memory, Ordering::Acquire)
-        .map_or(0, |available| available.0.wrapping_sub(queue.next_avail()));
-    lane.seen(waiting);
-    true
 }
 
 /// One look at the ring: tells the gate how far frames wait, and sends those
@@ -148,9 +174,9 @@ pub(super) fn pass(
     sent: Option<&Sent>,
     frame: &mut Vec<u8>,
 ) -> bool {
-    if !look(queue, memory, lane) {
+    let Some(seen) = look(queue, memory, lane) else {
         return false;
-    }
+    };
     let mut took = false;
     let mut pass = ring::Pass::new(stop);
     while let Some(place) = lane.may_send() {
@@ -204,8 +230,7 @@ pub(super) fn pass(
         lane.taken();
         took = true;
     }
-    // So that the machine says when the next frame comes to wait.
-    let _ = queue.enable_notification(memory);
+    arm(queue, memory, lane, seen);
     took
 }
 

@@ -36,9 +36,9 @@ pub use engine::{
 };
 pub use import::Imported;
 pub use layer::NewestCheckpoint;
-#[cfg(feature = "testing")]
-pub use layer::Twice;
 pub use layer::{KEPT_FOR_FOLLOWER_MOST, LOG_BOUND_PERCENT, LogStats};
+#[cfg(feature = "testing")]
+pub use layer::{PANICS_BEFORE_IT_ANSWERS, Twice};
 pub use place::{Readability, readability};
 pub use pool::{FilePool, LetGo, PoolFailure, PoolIo, ReadDone, Which, WriteDone};
 pub use room::RoomKept;
@@ -92,6 +92,10 @@ pub enum EngineError {
     },
     #[error("layer {layer} is not as a machine was told: {why}")]
     NotAsAnswered { layer: LayerName, why: String },
+    /// Its log was read here, and lacks what a machine was told is written:
+    /// its disk stays refused, also when the kept answers are gone.
+    #[error("layer {layer} is not as a machine was told: {why}")]
+    Lacks { layer: LayerName, why: String },
     /// Which volume that is of is said by who opens it.
     #[error("{0}")]
     TwoEnds(crate::keep::Refusal),

@@ -13,6 +13,8 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 server() { bash "$here/../qemu/server.sh" "$@"; }
+# shellcheck source=tests/strict/which_monitor.sh
+. "$here/which_monitor.sh"
 target=${CARGO_TARGET_DIR:-$here/../../virtax/target}
 
 machine() { # machine <n> <out> <name> <strict or nothing>: prints "tcp udp" of a new machine on a fresh server
@@ -41,6 +43,7 @@ run() {
   local n=$1 out=$3 address tcp udp sums
   build=$2
   mkdir "$out"
+  which_monitor "$build/virtax-vmm" "$out"
   read -r tcp udp <<< "$(machine "$n" "$out" strict strict)"
   address=$(server show "$n" | sed -n 's/^address=//p')
   python3 -I "$here/burst.py" "$address" "$tcp" "$udp" "$out/strict-2000us.jsonl" "strict, opening 2000 us later" \

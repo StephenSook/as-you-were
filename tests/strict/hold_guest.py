@@ -2,6 +2,9 @@
 # "timed out"; any other line with the count of such lines so far. UDP 8081: each datagram is sent back as it came,
 # but "clock?" is answered with the machine's two clocks in nanoseconds: the time of day and the one that only goes on,
 # and "chatter on" makes the program write lines to its output without end (they leave over vsock) until "chatter off".
+# "queues on" makes it read, four times a second, the byte limit of each send queue of its card and what is under way
+# in it, and keep the lines; "queues? <n>" is answered with line n of them, or with "end". The reading makes no frame.
+import glob
 import os
 import socket
 import threading
@@ -9,6 +12,7 @@ import time
 
 count = 0
 chatter = threading.Event()
+queues = []
 udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 for option in (32, 33):  # SO_SNDBUFFORCE, SO_RCVBUFFORCE: room for a burst of a thousand datagrams
     try:
@@ -16,6 +20,24 @@ for option in (32, 33):  # SO_SNDBUFFORCE, SO_RCVBUFFORCE: room for a burst of a
     except OSError:
         pass
 udp.bind(("0.0.0.0", 8081))
+
+
+def read(path):
+    try:
+        with open(path, encoding="ascii") as f:
+            return f.read().strip()
+    except OSError:
+        return "none"
+
+
+def look_at_queues():
+    while len(queues) < 4000:
+        said = [
+            f"{queue.rsplit('/', 1)[1]} limit {read(queue + '/byte_queue_limits/limit')} inflight {read(queue + '/byte_queue_limits/inflight')}"
+            for queue in sorted(glob.glob("/sys/class/net/eth0/queues/tx-*"))
+        ]
+        queues.append(f"{time.time_ns() // 1000000} {'; '.join(said) or 'no send queue found'}")
+        time.sleep(0.25)
 
 
 def echo():
@@ -27,6 +49,16 @@ def echo():
             chatter.set()
         elif data == b"chatter off":
             chatter.clear()
+        elif data == b"queues on":
+            if not queues:
+                queues.append("Linux " + read("/proc/sys/kernel/osrelease"))
+                threading.Thread(target=look_at_queues, daemon=True).start()
+        elif data.startswith(b"queues? "):
+            try:
+                line = int(data[8:])
+                data = b"queues %d " % line + (queues[line].encode() if line < len(queues) else b"end")
+            except ValueError:
+                pass
         udp.sendto(data, who)
 
 

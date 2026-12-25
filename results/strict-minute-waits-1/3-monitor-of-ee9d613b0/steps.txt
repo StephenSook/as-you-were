@@ -1,0 +1,6 @@
+ok   the machine answers before the minute begins, while the gate is opened again and again
+ok   every echo came back: 600 of 600
+ok   each once, and in the order in which they were sent
+ok   a save a second, and none that broke: 65 saves, 0 broken
+ok   at the end no frame waits behind the gate, and none is counted lost
+     an echo waited 543.3 ms in the middle and 2934.5 ms at the longest for its answer

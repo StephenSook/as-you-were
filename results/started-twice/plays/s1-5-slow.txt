@@ -1,0 +1,18 @@
+server 2: starting
+server 2: it is up at 192.168.91.12, virtax: virtax-0.1.19
+ayw91-2
+error: unexpected argument '--version' found
+dsk_10ee802f0aea386798ef
+│ Waiting for the disk dsk_54fff1eb9e22a1c1f9be…
+06:40:38.826935008 order
+06:40:39.275820039 made mch_4dffcbcb70f920a52242
+06:42:18.663613297 over: [  106.376215] ayw91-2 virtax-worker[932]: 2026-12-25T06:42:17.397506Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_4dffcbcb70f920a52242 began="mch_4dffcbcb70f920a52242" t
+read since the order: [126, 80429056, 1344, 71086592] (reads, bytes, writes, bytes)
+RESULT s1-5-slow|limit 800000|/started has 2 lines|init says it started the program 2 times|the worker gave up 3 tries|the machine is running
+[   73.456926] virtax-init: INFO the command runs pid=66 command=["sh", "-c", "cat /proc/sys/kernel/random/uuid >> /started; exec sleep 3000"]
+[   73.477370] virtax-init: INFO the command runs pid=67 command=["sh", "-c", "cat /proc/sys/kernel/random/uuid >> /started; exec sleep 3000"]
+[   42.021915] ayw91-2 virtax-worker[932]: 2026-12-25T06:41:13.043205Z  INFO virtax_worker::inside: init did not answer the first begin; trying again: code: 'The service is currently unavailable', message: "the machine's vsock driver is not running" machine=mc
+[   62.074826] ayw91-2 virtax-worker[932]: 2026-12-25T06:41:33.096105Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_4dffcbcb70f920a52242 tries=2
+[   82.177441] ayw91-2 virtax-worker[932]: 2026-12-25T06:41:53.198726Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_4dffcbcb70f920a52242 tries=3
+[  102.379400] ayw91-2 virtax-worker[932]: 2026-12-25T06:42:13.400661Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_4dffcbcb70f920a52242 tries=4
+[  106.376215] ayw91-2 virtax-worker[932]: 2026-12-25T06:42:17.397506Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_4dffcbcb70f920a52242 began="mch_4dffcbcb70f920a52242" tries=5 took_ms=74380

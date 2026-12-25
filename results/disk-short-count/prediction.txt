@@ -1,0 +1,14 @@
+Prediction for the play "final1" with the release of 3862bc7ddb6c (virtax/ d7497cfb6432, raise/ 8ec6cb9fb605). Uncounted. Written before it.
+Not blind: three rehearsals of the same script with the older worker program of 0506437b7 came before it. What is new here is the program.
+
+1. The count of what was answered to the machine "hurt" is raised by hand by three, from N to N+3. N is near 209.
+2. Right after the crash the storage server compares by itself, once, and does not open the disk: "its log ends after N batches, and N+3 were answered: 3 are missing." The disk is in its list on the drive.
+3. Twelve openings, none lets the disk through. Each time the start ends with 0, the machine does not run, a stop ends with 0:
+   after the crash 1, 2, 3; after the usual restart 1, 2, 3; after the restart of the storage server 1, 2, 3: refused by the worker, by the list. The storage server is not asked (0 orders, 0 comparisons).
+   with the list emptied by hand in the Linux after the crash 1, 2, 3: the storage server is asked once each time, compares log and count again, refuses with the same numbers, and writes the disk into the list again.
+4. The reason is shown to a person at: crash 1, each with the emptied list, restart 1. It is empty at crash 2 and 3, restart 2 and 3, storage 1, 2 and 3 (the known gap, in LIMITS).
+5. The machine "beside" runs on through the crash without a new beginning, answers each time it is asked, about once in half a second, from the second Linux on until the usual restart, and writes on. After the usual restart it comes from its disk, and from then on it answers each time and writes on, through the restart of the storage server and the removal.
+6. The machine "hurt" does not answer again after the crash.
+7. Removal of the machine and of its disk end with 0, both are gone from the lists, the other machine stays.
+Not foretold: how long anything takes, and whether the second Linux is ready to protect the machines again.
+What would be no result: no room, no virtual server, a signal, or a step of the script that fails before the crash.

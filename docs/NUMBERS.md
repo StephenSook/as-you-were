@@ -11,12 +11,12 @@ The build of a release is made once. Rounds were played while we built, so the n
 | The table of virtual servers | 00354d0e3820 | v0.1.19, one line on v0.1.18 | `results/vx`, `results/plain-0.1.19-1` and those beside it |
 | The cluster, and one server of three | 00354d0e3820 | v0.1.19 | `results/cluster-ours`, `results/cluster-plain-old`, `results/one-of-three` |
 | The power cuts | 9527884d4f04 | v0.1.19 | `results/disk-power` |
-| Six jobs on computers of GitHub | 9f075e0ac7ff | - | `results/github-ours` |
+| The crashes with our build on computers of GitHub | 9f075e0ac7ff | v0.1.19 in most of them | `results/github-ours` |
 | Ten jobs on computers of GitHub, and the boxd machine | - | v0.1.18 | `results/ten-github-2.txt`, `results/try-boxd-3` |
 
 ## What the table of virtual servers leaves out
 
-- Both columns are virtual servers with processors by AMD, and the crash is a panic of the server's Linux.
+- Both columns are virtual servers with processors by AMD, and the crash is a panic of the server's Linux that we ordered with `sysrq`.
 - Two programs measured them, both from outside and over connections through `vx port`. The left one had one machine on the server, the right one twelve.
 - The judges look at one machine of the twelve. The other eleven went on too, but only a simple listener heard them.
 - The writes are the ones that the machine had confirmed to the caller when the panic was seen on the server's console. The program on the left writes nothing to a disk, so its cell comes from three other crashes of virtax v0.1.19 alone, made and judged by the programs on the right: `results/witness-checks`. That virtax alone loses such writes is its documented design. <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e -->
@@ -38,6 +38,12 @@ The machines were 141.9 s old by then. In another kind of run they were 21.5 s o
 ## The ten jobs on computers of GitHub
 
 Each was `./try --yes` from nothing, with virtax v0.1.18 alone, and each ended with a whole round. <!-- fact: try-public-ended --> They recorded the packets and the console besides, to see why some old connections get no word after the crash. So they are not counted in the table of `README.md`.
+
+## The crashes with our build on computers of GitHub
+
+`results/github-ours/all-rounds.txt` lists all 33, in five runs and with one build. After 21 of 22 judged crashes the machine carried on, and one round is LOST. Eleven have no verdict. <!-- fact: ours-public-carried-on, ours-public-lost, ours-public-not-judged -->
+In 20 of 21 rounds that carried on we asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there. <!-- fact: ours-public-asked-shorter, ours-public-last-answer-shortest, ours-public-asked-shorter-longest -->
+The files of the first five and of the lost one are in `results/github-ours`. Those of the others are only in the public runs, where GitHub keeps them until 7 January 2027.
 
 ## What `./try forget` leaves
 
