@@ -117,6 +117,8 @@ Tested at the monitor's socket, without a running machine (`virtax/worker/vmm/te
 
 Tested on a running machine by `tests/strict/still.sh`, with an asker as the stand-in for the saver: instants of an idle machine and under load, the order of what leaves, the machine's clock, whether a page changes while it stands, and a saver that ends in the middle.
 
+What a round on a running machine can show, and what not. `tests/strict/hold.sh` takes no save: it opens the gate itself. With a monitor that held every frame for ever around a save, it said "ok" in all of its steps. So it shows only that a closed gate lets nothing out and that an opened one does. `tests/strict/minute.sh` is the round for saves: only saves open the gate there, one a second, and every echo that is sent has to come back. With that same monitor it said NOT and no echo came back; with the monitor of ee9d613b0 every echo came back. Both are looks at older builds and no counted rounds (`results/strict-minute-control-1`, with `notes.txt`).
+
 What the rounds showed (`results/still-1` and `results/still-2`, each with `notes.txt`; the server was a virtual computer on a shared lab, so the times only compare steps with each other):
 
 - An idle machine stood still for 2,325 us for one instant (middle of 200 instants): 58 until its processors stood, 613 for the state, 199 for the list of written pages, 854 to let it go on. Under load it was 1,699 us (middle of 12,063 instants). The round before (`results/still-1`) is not set beside it: neither round wrote down which monitor it ran. Making the devices quiet and letting them go again is more than half of an instant. <!-- fact: still-2-idle-stood, still-2-load-stood -->
