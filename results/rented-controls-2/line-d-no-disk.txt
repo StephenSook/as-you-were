@@ -1,0 +1,2 @@
+server-a: 10 of 10 answered, median 37.5 ms, longest 217 ms: good
+server-b: 10 of 10 answered, median 36.0 ms, longest 68 ms: good

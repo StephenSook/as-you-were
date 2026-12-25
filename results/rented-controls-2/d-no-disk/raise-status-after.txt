@@ -1,0 +1,12 @@
+protected against a crash of this server's Linux: no
+protected against the loss of the whole server: no
+NOT PROTECTED: no second Linux is loaded: raise arm
+NOT PROTECTED: virtax-storage.service was started without /keep: systemctl restart virtax-storage.service
+NOT PROTECTED: /keep/raise/spare, which makes room for what is written after a crash, is not there: systemctl restart raise-arm
+NOT PROTECTED: the machine mch_2fc3433fe7baa8a870b8: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine
+NOT PROTECTED: the machine mch_bf8bcf63d3eb3e6b8a18: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine
+this server keeps machines: 2 now
+Linux 7.0.0-56-generic started 2026-12-25T18:38:43Z, in the usual way
+since then it was 70.8 s without a second Linux
+comebacks written down: 0; the last crash 2026-12-25T18:37:52Z: nothing went on: no machine goes on: mch_2fc3433fe7baa8a870b8: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine; mch_79a4db35821a90a52131: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine; mch_bf8bcf63d3eb3e6b8a18: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine (/next ended: exit status: 1)
+status 1
