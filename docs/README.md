@@ -3,6 +3,7 @@
 Begin with [DESIGN.md](DESIGN.md), which says how it works and where the code of each step is. Then read [LIMITS.md](LIMITS.md), what it does not do. [INSTALL.md](INSTALL.md) is for a server of your own.
 
 - **What was shown:** [NUMBERS.md](NUMBERS.md) has the build and the raw files behind the numbers of the front page, [CLUSTER-TEST.md](CLUSTER-TEST.md) the crash of a whole cluster. [`CLAIMS.md`](../CLAIMS.md) holds our main claims, each with its code, its test and its result file, and [`results/README.md`](../results/README.md) names each folder of raw files.
+- **The code:** [RAISE-PARTS.md](RAISE-PARTS.md) says what each folder in `raise/` is for, in the order in which they work.
 - **How it sits in virtax:** [VIRTAX-IMPORT.md](VIRTAX-IMPORT.md) says where `virtax/` comes from, [VIRTAX-CALLS.md](VIRTAX-CALLS.md) what we call and change in it. [HOOKS.md](HOOKS.md) proposes what could leave the tree again.
 - **What it rests on:** [ASSUMPTIONS.md](ASSUMPTIONS.md) has each belief with the test that could show it false, [MODELS.md](MODELS.md) what the models check, and [SECURITY.md](SECURITY.md) who can read or change what we keep.
 - **What lies on a server:** [KEPT.md](KEPT.md) and [RAISED.md](RAISED.md) describe the files, [NETWORK-OBJECTS.md](NETWORK-OBJECTS.md) the parts of a server's network.
