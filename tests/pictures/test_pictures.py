@@ -82,8 +82,10 @@ def refused(series):
 
 def change(path, old, new):
     text = path.read_text(encoding="utf-8")
-    assert text.count(old) >= 1, f"{old} is not in {path.name}"
-    path.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
+    # rounds.jsonl has a line for each case of a round, and only that of the panic is drawn.
+    begin = text.rfind("\n", 0, text.index('"case":"panic"')) + 1 if path.name == "rounds.jsonl" else 0
+    assert text.count(old, begin) >= 1, f"{old} is not in {path.name}"
+    path.write_text(text[:begin] + text[begin:].replace(old, new, 1), encoding="utf-8", newline="\n")
 
 
 def differ(made, there):
@@ -223,6 +225,19 @@ def test_each_silence_has_its_crash():
             fact.removeprefix(f"{name}-"): said["value"] for fact, said in facts.items() if fact.startswith(f"{name}-")}
 
 
+def test_the_crashes_of_the_real_server_are_all_there_and_once():
+    """Those of the series and of the ones before it on the same server, as many as their orders name."""
+    places = [(SERIES.name, CONTROLS.name), *draw.EARLIER]
+    ours, alone = (sum(line.split()[2] == kind for place in side for line in (ROOT / "results" / place / "order.txt").read_text(encoding="utf-8").splitlines())
+                   for side, kind in zip(zip(*places), ("ours", "plain")))
+    said = [sum(len(draw.silences(path)) for _, *both in draw.COUNTED for place in both[side] for path in (ROOT / "results").glob(place)) for side in (0, 1)]
+    picture = (PICTURES / "silences.svg").read_text(encoding="utf-8")
+    assert f"went on: {ours + said[0]} of the {ours + said[0]} drawn here" in picture and f"lost: {alone + said[1]} of the {alone + said[1]} drawn here" in picture
+    for place in draw.EARLIER:
+        with pytest.raises(draw.Refused, match="twice"):
+            draw.silences_picture(*(kind(ROOT / "results" / name) for kind, name in zip((draw.Round, draw.Plain), place)), ROOT)
+
+
 @pytest.mark.parametrize("file, old, new", [
     ("rounds.jsonl", '"silence_ms":1927', '"silence_ms":1928'),
     ("rounds.jsonl", '"verdict":"PASS","waited_ms":1927', '"verdict":"FAIL","waited_ms":1927'),
@@ -344,7 +359,7 @@ def test_one_longer_series_of_both_kinds(series, monkeypatch):
     (series / "again.txt").write_text(first + lines + alone + facts, encoding="utf-8")
     r, p = draw.Round(series), draw.Plain(series)
     assert (r.name, list(r.crashes), p.name, p.went) == (RAW.name, [RAW.name, *ours], "x-alone", 0)
-    assert draw.brief(p) == "No answer in the others: x-alone-2: 70,001 ms, x-alone-3: 69,002 ms."
+    assert draw.brief(p) == "No answer in the other 2 for 70,001 and 69,002 ms."
     assert draw.brief(r) == "No answer in the other 7: 2,004 to 2,010 ms."
     assert draw.others(r) == "The silence in the other 7: 2,004 to 2,010 ms."
     out, _ = draw.make(series, pngs=False)

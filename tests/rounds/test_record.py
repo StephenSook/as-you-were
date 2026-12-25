@@ -19,6 +19,7 @@ import test_cluster_sum
 import test_died_sum
 import test_elsewhere_sum
 import test_late_stop
+import test_outbound_reset
 import test_processors
 import test_started_sum
 import test_two_builds
@@ -259,6 +260,7 @@ def test_every_archive_is_of_a_series_that_is_judged_again():
     results = ROOT / "results"
     packed = {p.parent for p in results.rglob("*.tar*") if "superseded" not in p.relative_to(results).parts}
     known = {*test_away_sum.RECORDED, *test_cluster_sum.RECORDED, test_two_builds.RECORDED,
+             test_outbound_reset.RECORDED,
              *(test_died_sum.RECORDED / name for name in test_died_sum.SERIES),
              *(test_elsewhere_sum.RECORDED / name for name in test_elsewhere_sum.SERIES),
              test_below.RECORDED / "after-a-crash", test_below.RECORDED / "at-once", test_processors.RECORDED,

@@ -57,6 +57,9 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   of a cluster are on other servers, which did not crash: their connections come back with every one of these words.
   So do those of a machine that moved to another server before the crash: virtax still sends what the machine opened here
   out through this server (`VIRTAX_LEFT` there, the kernel's translation here), also when none of its machines goes on.
+  An ordinary restart is another matter, with our build as with virtax alone: nothing puts them back then until the machine
+  itself sends again, and before that this server can end them with a reset
+  ([issue 2172](https://github.com/boxd-sh/virtax/issues/2172)).
 - `raise-net end <file> <tap>...` is for a machine that was to go on and then did not. It takes its connections and its net
   away again, out of the tables of the Linux that runs now: the dead Linux' memory may be other machines' by then. Whoever
   the machine had connected to outside gets a reset for the next packet and does not wait. A caller of a public port hears
@@ -160,14 +163,14 @@ The hardware address of `virtax-net0` is on that path. What a machine sends to i
 
 | What | Where | Without it |
 |---|---|---|
-| Which ingress node a caller's connection came through | worker `VIRTAX_FLOWS` | the machine's answers have no way back |
+| Which ingress node a caller's connection came through | worker `VIRTAX_FLOWS` | the machine's answers have no way back until the caller speaks (`worker/ebpf/src/from_other_hosts.rs:109` writes it anew with each packet of the caller) |
 | The public address and port that a connection entered by | ingress `VIRTAX_ENTERED` | the machine's answers are dropped until the caller speaks (`ingress/ebpf/src/back.rs:28-30`) |
 | Answers that leave straight from the worker | worker `VIRTAX_ANSWERS` | as above, on a fleet |
 | Connections that a machine opened | worker `VIRTAX_OPENED`: time of the last packet | they do not go along when the machine moves to another server later; the packet programs only write it |
 | Connections of a machine that came from another server, which still leave by that one | `VIRTAX_LEFT`: until when | what the machine sends on them leaves here instead, and the far end refuses it |
 | Connections that nodes opened to machines | `VIRTAX_BY_NODES`: state, and for ended ones a time | the node's connection, whose other end is dead as well |
 | When a machine was last heard | `VIRTAX_SEEN` | nothing breaks |
-| **Address and port translation of connections to the outside** | the kernel's connection table (nf_conntrack) | the far end's data meets no connection, and the host answers with a reset |
+| **Address and port translation of connections to the outside** | the kernel's connection table (nf_conntrack) | the far end's data meets no connection, and the host answers with a reset, as after an ordinary restart of virtax alone ([issue 2172](https://github.com/boxd-sh/virtax/issues/2172)) |
 | Hardware addresses of the neighbours | the kernel | asked for again, every 50 ms and not every second as Linux does by itself, because a switch often passes nothing in the first moment after a card came up. The packets wait until the answer is there. An address kept from before the crash would send them into the closed switch, and a wrong one to a wrong computer <!-- not a result: a setting of raise-net --> |
 
 Two kinds of values cannot be copied as they are:
