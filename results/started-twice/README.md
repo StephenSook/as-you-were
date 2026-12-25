@@ -39,7 +39,7 @@ Both with our build (`restart-and-sleep.txt`):
 
 ## Files
 
-- `starts.txt`: one line for each of the 40 starts.
+- `starts.txt`: one line for each of the 40 starts. `python3 -I tests/rounds/started_sum.py results/started-twice` counts them again from `raw.tar.xz`, and with `--check` before the folder it says whether anything here differs.
 - `plays/`: what each start printed. s1 and d1 are virtax v0.1.19 alone, with the program that sleeps and with the one that has a port. o2-play and o2-door are the same with our build.
 - `rules.txt`: what was fixed before each series.
 - `looking.txt`: the starts before the series and beside them. None is counted.
