@@ -112,7 +112,7 @@ In the next folders one thing of ours is broken on purpose, and the test has to 
 | [`nested-answers`](nested-answers/) | Answers that take more than a second on public computers, with our build and with virtax v0.1.19 alone | f8ffffaf5 | not counted |
 | [`silence-1`](silence-1/) | Does a caller hear of it when nothing answers for a machine any more? On one server: no | virtax v0.1.18 alone | not counted |
 | [`silence-cluster-1`](silence-cluster-1/) | The same in a cluster: no | virtax v0.1.18 alone | not counted |
-| [`silence-cluster-removed-1`](silence-cluster-removed-1/) | The same once the machine is removed: yes, a reset | virtax v0.1.18 alone | not counted |
+| [`silence-cluster-removed-1`](silence-cluster-removed-1/) | The same once the machine is removed: yes, a reset | virtax v0.1.19 alone | not counted |
 | [`behind-0.1.18`](behind-0.1.18/) | Does a worker follow its cluster again after its server crashed? 3 of 3, but 0 of 3 when it still owed an answer | virtax v0.1.18 alone | counted |
 | [`behind-0.1.19-crash`](behind-0.1.19-crash/) | The same: 10 of 10 | virtax v0.1.19 alone | counted |
 | [`behind-0.1.19-held`](behind-0.1.19-held/) | The same when it still owed an answer: 3 of 3 | virtax v0.1.19 alone | counted |
