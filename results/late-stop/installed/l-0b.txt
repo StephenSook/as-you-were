@@ -1,0 +1,29 @@
+== l-0b begins 22:29:56, gate1a is of commit 59704e324c8510093f8a6c4f6685b693088d2d46, tests of f3307a0609572c0678b3d84c289c81058d4360e0, changed files: 0
+server 6: starting
+server 6: it is up at 192.168.91.16, virtax: virtax-ours-5d543e33ecc5
+qemu runs on: 0-3,8-11
+│ Creating machine mch_58cbfba8efbcfe7bc722
+22:30:13.729 machine mch_58cbfba8efbcfe7bc722, public port 32466
+22:30:22.060 processor 3 of the server gets no time now, and processor 0 panics
+22:30:29.365 d97d040f-f62b-4e10-9c1e-00bc8693ef56 second
+22:30:32.027 a machine answers
+the panic 22:30:22.499859, processor 3 had no time 1 times, the last time for 3000 ms
+     3.839 s  [    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+     3.847 s  raise-first: all 4 processors of the dead Linux stopped, 3835 ms ago; processor 0 had crashed
+     3.880 s  raise-first: 32 MiB of the kept disk are free for what is written now
+     3.958 s  raise-first: virtax's module found 1 regions and 1 layers of the dead Linux again, with 109195264 bytes
+     3.960 s  raise-next:   3949 ms the worker is told of 1 machines
+     3.962 s  raise-next:   3950 ms this program's place among those that are ended when memory runs out: -999
+     4.043 s  raise-next:   4030 ms the server's own drives are there
+     4.057 s  raise-next:   4046 ms the storage server is started
+     5.086 s  raise-next:   5075 ms the network is there
+     5.098 s  raise-next:   5087 ms machine mch_58cbfba8efbcfe7bc722 goes on
+     5.100 s  raise-next:   5088 ms 4 processors run
+     5.113 s  raise-first: it went on in a second Linux with 1 of 1 machines
+     5.115 s  raise-first: the server's own system starts beside the machines
+answers: 165 before the panic, 546 later than 4 s after it, the first of these 4.9 s after it
+on its disk: the start 82f2f892 of before wrote from -9.4 s to +30.2 s, 336 times
+what the crash wrote down, read in the second Linux: processor 3: stopped -1789106.422 us before the copying, had a machine's, number 1
+the console names the processor: False. `vx machine get` names it: False. The start of before ran on: True
+WENT ON it is the same start of the machine as before the crash, and nothing says that a processor stopped too late
+== l-0b rc 0 22:30:54

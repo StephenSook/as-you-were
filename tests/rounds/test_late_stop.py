@@ -2,6 +2,7 @@
 """The crashes of results/late-stop, judged again from their raw files. What the page says of them has to be what comes out."""
 import hashlib
 import json
+import shutil
 from pathlib import Path
 import re
 import subprocess
@@ -11,6 +12,7 @@ import tarfile
 import pytest
 
 import below
+import late_release
 
 ROOT = Path(__file__).resolve().parents[2]
 COUNT = ROOT / "tests/rounds/cpu/count.py"
@@ -139,3 +141,66 @@ def test_what_the_page_says_of_the_rounds_before_these():
     page = " ".join(PAGE.split())
     assert f"of the {len(every)} older rounds that page counts, {sum(every)} missed some before their crash" in page
     assert f"Only {len(quiet)} of the {len(every)} had a quiet machine, and {sum(quiet)} of these did" in page
+
+
+@pytest.fixture(scope="module")
+def installed(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("installed")
+    with tarfile.open(KEPT / "installed.tar.xz") as packed:
+        packed.extractall(folder, filter="data")
+    return folder / "installed"
+
+
+def test_the_rounds_with_an_installed_build_judged_again(installed):
+    words = {"l-0": "INVALID", "l-0b": "WENT ON", "l-1": "REFUSED", "l-2": "REFUSED"}
+    assert sorted(path.name for path in installed.iterdir()) == sorted(words)
+    page = " ".join(PAGE.split())
+    for name, word in words.items():
+        kept = (KEPT / f"installed/{name}.txt").read_text()
+        again = subprocess.run([sys.executable, "-I", late_release.__file__, "judge", installed / name], capture_output=True, text=True, timeout=60)
+        assert again.returncode == 0 and again.stdout in kept and again.stdout.splitlines()[-1].startswith(f"{word} ")
+        assert re.search(rf"\| `{name}` \| [^|]+ \| [^|]+ \| {word} \|", PAGE), name
+        # Each time and each count that the page gives is one of a round.
+        late = re.search(r"processor 3: stopped -(\d+\.\d+) us before the copying", again.stdout)
+        assert late is None or f"{float(late[1]) / 1e6:.6f}" in page
+        for quoted in re.findall(rf"<!-- {name} -->\n+```\n(.*?)```", PAGE, re.S):
+            assert all(line in kept for line in quoted.splitlines())
+
+
+def test_each_installed_build_is_the_one_that_the_page_names(installed):
+    """The programs differ in what reads the record and in its neighbours, and not in what holds a machine."""
+    ran = {name: dict(reversed(line.split("  ")) for line in (installed / name / "where.txt").read_text().splitlines()
+                      if re.match("[0-9a-f]{64}  ", line)) for name in ("l-0", "l-0b", "l-1", "l-2")}
+    assert ran["l-0"] == ran["l-0b"] and ran["l-1"] == ran["l-2"]
+    assert ran["l-0"].keys() == ran["l-1"].keys()
+    other = {Path(name).name for name in ran["l-1"] if ran["l-1"][name] != ran["l-0"][name]}
+    assert other == {"raise", "raise-net", "raise-next", "raise-state", "virtax-control"}
+    assert "The two builds differ in `raise`, `raise-net`, `raise-next`, `raise-state` and `virtax-control`" in " ".join(PAGE.split())
+    module = {re.search(r"^virtax_host .*$", (installed / name / "where.txt").read_text(), re.M)[0] for name in ran}
+    assert len(module) == 1
+    for name, commit in (("l-0", "59704e324"), ("l-0b", "59704e324"), ("l-1", "1ffdd662f"), ("l-2", "1ffdd662f")):
+        assert f"is of commit {commit}" in (KEPT / f"installed/{name}.txt").read_text()
+        assert re.search(rf"\| `{name}` \| {commit} \|", PAGE)
+
+
+@pytest.mark.parametrize("break_it", ["silent", "wrong", "another start", "closed", "a third Linux"])
+def test_a_second_machine_that_did_not_go_on_makes_the_round_wrong(installed, tmp_path, break_it):
+    folder = tmp_path / "round"
+    shutil.copytree(installed / "l-2", folder)
+    file = folder / "beside.jsonl"
+    rows = [json.loads(line) for line in file.read_text().splitlines()]
+    answered = [row for row in rows if "answer" in row]
+    if break_it == "silent":
+        gone = {id(row) for row in answered[172:]}
+        rows = [row for row in rows if id(row) not in gone]
+    elif break_it == "wrong":
+        answered[-1]["answer"]["proof"] = "0" * 64
+    elif break_it == "another start":
+        answered[-1]["answer"]["boot"] = "another"
+    elif break_it == "closed":
+        rows[-1]["end"] = "closed"
+    else:
+        with open(folder / "boots.txt", "a") as boots:
+            boots.write("22:40:00.000 33333333-third\n")
+    file.write_text("\n".join(map(json.dumps, rows)) + "\n")
+    assert late_release.judge(folder).startswith("WRONG ")

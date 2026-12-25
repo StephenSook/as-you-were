@@ -1,0 +1,31 @@
+
+running 1 test
+test a_full_disk_costs_a_machine_its_protection_and_nothing_else ... 2026-12-25T21:15:36.282945Z  INFO virtax_guest_program: listening at=/tmp/.tmpXFzjYH/vmm.sock
+2026-12-25T21:15:36.334383Z  INFO virtax_vmm::orders: the machine is taken took_us=266
+2026-12-25T21:15:36.464772Z  INFO virtax_vmm::assets: the assets are made assets=d755bf366c13a3864be6f43dceb910cfacc0f341f495266668ee8a688642425b bytes=73400320
+2026-12-25T21:15:36.477470Z  WARN virtax_vmm::keep: the machine is not protected why="its assets are not beside what is kept of it: /tmp/.tmpXFzjYH/assets/seen/d755bf366c13a3864be6f43dceb910cfacc0f341f495266668ee8a688642425b.assets cannot be kept in /tmp/.tmpXFzjYH/each/little: no room in what is kept for the files it is shown: 70193152 bytes are left, it takes 73404416, and 67108864 have to stay free"
+2026-12-25T21:15:36.482674Z  WARN virtax_vmm::keep: the machine is not protected why="nothing writes its processors down as the host's kernel ends: the host module has no device for it"
+2026-12-25T21:15:36.482956Z  INFO virtax_vmm::vm: the machine is made how="booted" total_us=5312 steps_us="vm=684 memory=1862 disks=213 nets=0 devices=58 processors=57 set=2078 started=325 told=7"
+2026-12-25T21:15:36.483383Z  INFO virtax_vmm::orders: the machine is started took_us=147743 paused=false
+2026-12-25T21:15:36.523718Z  INFO virtax_guest_program: listening at=/tmp/.tmpoqBuey/vmm.sock
+2026-12-25T21:15:36.575123Z  INFO virtax_vmm::orders: the machine is taken took_us=237
+2026-12-25T21:15:36.706533Z  INFO virtax_vmm::assets: the assets are made assets=d755bf366c13a3864be6f43dceb910cfacc0f341f495266668ee8a688642425b bytes=73400320
+2026-12-25T21:15:36.844811Z  WARN virtax_vmm::keep: the machine is not protected why="nothing writes its processors down as the host's kernel ends: the host module has no device for it"
+2026-12-25T21:15:36.845117Z  INFO virtax_vmm::vm: the machine is made how="booted" total_us=5459 steps_us="vm=676 memory=1869 disks=249 nets=0 devices=67 processors=125 set=2058 started=381 told=9"
+2026-12-25T21:15:36.845507Z  INFO virtax_vmm::orders: the machine is started took_us=269188 paused=false
+2026-12-25T21:15:36.912536Z  INFO virtax_guest_program: listening at=/tmp/.tmp27xd55/vmm.sock
+2026-12-25T21:15:36.963947Z  INFO virtax_vmm::orders: the machine is taken took_us=269
+2026-12-25T21:15:37.094029Z  INFO virtax_vmm::assets: the assets are made assets=d755bf366c13a3864be6f43dceb910cfacc0f341f495266668ee8a688642425b bytes=73400320
+2026-12-25T21:15:37.109826Z  WARN virtax_vmm::orders: the machine is not protected why="cannot keep the machine in /tmp/.tmp27xd55/each/little: no room in what is kept for its records: 63922176 bytes are left, it takes 0, and 67108864 have to stay free"
+2026-12-25T21:15:37.113267Z  INFO virtax_vmm::vm: the machine is made how="booted" total_us=3266 steps_us="vm=665 memory=1536 disks=210 nets=0 devices=64 processors=60 set=595 started=93 told=10"
+2026-12-25T21:15:37.113554Z  INFO virtax_vmm::orders: the machine is started took_us=148334 paused=false
+2026-12-25T21:15:37.141107Z  INFO virtax_guest_program: listening at=/tmp/.tmpSnhUTy/vmm.sock
+2026-12-25T21:15:37.192839Z  INFO virtax_vmm::orders: the machine is taken took_us=265
+2026-12-25T21:15:37.322588Z  INFO virtax_vmm::assets: the assets are made assets=d755bf366c13a3864be6f43dceb910cfacc0f341f495266668ee8a688642425b bytes=73400320
+2026-12-25T21:15:37.326488Z  WARN virtax_vmm::orders: the machine is not protected why="cannot keep the machine in /tmp/.tmpSnhUTy/each/little: no room in what is kept for its records: 67108864 bytes are left, it takes 67108864, and 67108864 have to stay free"
+2026-12-25T21:15:37.329226Z  INFO virtax_vmm::vm: the machine is made how="booted" total_us=2612 steps_us="vm=663 memory=903 disks=192 nets=0 devices=64 processors=65 set=581 started=104 told=9"
+2026-12-25T21:15:37.329500Z  INFO virtax_vmm::orders: the machine is started took_us=135255 paused=false
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 1.08s
+
