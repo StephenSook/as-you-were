@@ -1,14 +1,25 @@
 # As You Were
 
-When the Linux of a virtax server panics, the machines on it carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.19. What has to hold for it, and which connections end all the same, is under [Limits](#limits).
+When the Linux of a virtax server panics, the machines on it carry on where they were: same memory, same open connections, same confirmed writes.
+
+We changed virtax v0.1.19 for that: a second Linux waits in memory of its own, takes over without a restart, and lets each machine go on from the memory that is still there.
+
+[Try it](#try-it), [on a real server](#on-a-real-server), [how it works](#how-it-works), [limits](#limits), [numbers](docs/NUMBERS.md)
+
+<!-- made by tests/pictures/draw.py -->
+
+<picture>
+<source media="(max-width: 640px)" srcset="docs/pictures/contrast-narrow.svg">
+<img alt="The answers of one machine to a caller on another server. With virtax alone they stop at 162 when the server's Linux panics, and the connection is reset. With As You Were they stop at 642 for 2,130 ms, go on with 643 and rise to 1,506." src="docs/pictures/contrast.svg"> <!-- fact: rented-1-silence-r-1 -->
+</picture>
+
+<!-- end of what draw.py made -->
 
 A Postgres transaction, open while the server under it panics:
 
 ```
     0.000  postgres=# BEGIN;
-    0.000  BEGIN
-    0.000  postgres=# INSERT INTO panic.writes VALUES (0);
-    0.001  INSERT 0 1
+...
     0.001  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
     0.001   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
     0.001  ----------------+--------------------+-------------------------------+-------------------------------
@@ -26,58 +37,37 @@ A Postgres transaction, open while the server under it panics:
 
 The process, 58, and the transaction, 766, are the same before and after. With virtax alone the connection was lost, and the transaction with it.
 
-`psql` and Postgres are the published ones, unchanged. Postgres runs in a virtax machine on a virtual server, and `psql` outside of it. The numbers on the left are seconds since `BEGIN`. `psql` prints no prompt to a program, so our recorder added `postgres=#`, and lines are left out at the dots. The whole session is [here](results/stock/1-ours/1-panic-clients/psql.txt), and the one with virtax alone [here](results/stock/1-plain/1-panic-clients/psql.txt).
+Postgres runs in a virtax machine on a virtual server. On the left are seconds since `BEGIN`. Our recorder added `postgres=#`, and dots stand for lines left out: [the whole session](results/stock/1-ours/1-panic-clients/psql.txt), [with virtax alone](results/stock/1-plain/1-panic-clients/psql.txt).
 
 ## On a real server
 
-The Linux of a rented server was made to panic, and a caller on another server talked to a machine on it all the time.
+A rented server's Linux was made to panic while a caller on another server talked to a machine on it.
 
 | | virtax v0.1.19 alone | with As You Were, build 35828c8be2ca |
 | --- | ---: | ---: |
 | Crashes after which the machine went on | 0 of 1 | 3 of 3 <!-- fact: rented-controls-1-went-on-metal-plain-35828c8b, rented-1-went-on-metal-35828c8b-35828c8b --> |
-| Confirmed writes that were on the disk after the crash | 0 of 155 | 1,849 of 1,849 <!-- fact: rented-controls-1-confirmed-before-on-disk-metal-plain-35828c8b, rented-1-confirmed-before-on-disk-metal-35828c8b-35828c8b --> |
-| The open connection was silent for | for good: a new start answered, and the caller stopped asking after 68 s | 2,130 ms, 2,155 ms and 3,405 ms <!-- not a result: the three are rented-1-silence-r-1 to r-3, the 68 s are of one control --> |
+| Confirmed writes that were on the disk after the crash ([why the counts differ](docs/NUMBERS.md#the-writes-on-the-real-server)) | 0 of 155 | 1,849 of 1,849 <!-- fact: rented-controls-1-confirmed-before-on-disk-metal-plain-35828c8b, rented-1-confirmed-before-on-disk-metal-35828c8b-35828c8b --> |
+| The open connection was silent for ([why the third is longer](results/rented-1/README.md)) | for good: a new start answered, and the caller stopped asking after 68 s | 2,130 ms, 2,155 ms and 3,405 ms <!-- not a result: rented-1-silence-r-1 to r-3, and one control --> |
 
-Our installer put it on that server and its own service loaded the second Linux. The plan of the three was public before the first one, and all three are shown. Before them came trials with older releases, and five with this one, two of them with a crash. None counts: [`results/rented-1`](results/rented-1/README.md) has them, with what went wrong. In two more controls we took one of our own parts away, and the machine did not go on: [`results/rented-controls-1`](results/rented-controls-1/README.md). <!-- not a result: counts of trials.txt and before.md -->
+The open connection was then asked for another 8.0 to 9.2 s. That does not show what comes later. <!-- fact: watched-rented-1-s -->
 
-The 155 and the 1,849 writes say nothing about speed. The caller spoke first in our three rounds, and the machine in the one of virtax alone, as their seeds said, and the first kind has about four times as many writes. The two controls with a part of ours missing show the same: 617 writes where the caller spoke first, and 152 where the machine did. <!-- not a result: `first` and the counts of judged/rounds.jsonl in rented-1 and rented-controls-1 -->
+The plan of the three was public before them, and all three are shown. The [trials before](results/rented-1/README.md) do not count. After two controls [without a part of ours](results/rented-controls-1/README.md) the machine did not go on.
 
-One server, one kind of processor (AMD EPYC 4245P), one small machine, a server that had just been started, and a panic that was ordered: no hang, no loss of power, no broken drive.
+It was a server just started, with one small machine, and an ordered panic: no hang, no loss of power, no broken drive.
 
-The open connection was asked for another 8.0 to 9.2 s after the machine was back, and then the test ended. That does not show what comes later. <!-- fact: watched-rented-1-s -->
+[Other pictures](docs/pictures/README.md) show the server's own console.
 
 ## How it works
 
-The numbers in the picture are those of the list below it.
+![A second Linux takes over, the machines' memory stays, and their callers keep their connection.](docs/pictures/how.svg)
 
-```mermaid
-flowchart TB
-    caller["Caller outside"]
-    subgraph one["First Linux"]
-        direction LR
-        virtax["(1) virtax runs the machines"] --> panic["(2) panic: the processors are saved"]
-    end
-    memory["Memory that stays: the machines and their state"]
-    subgraph two["Second Linux"]
-        direction LR
-        checks["(3) raise-first checks the server"] --> back["(4) raise-next brings storage and network"]
-        back --> monitors["(5) new monitors: machines go on"] --> worker["(6) virtax's worker takes them back"]
-    end
-    caller <--> one
-    one --> memory
-    one -->|"jump"| two
-    memory -->|"same memory"| two
-    caller <-->|"same connection"| two
-```
+1. **Before.** The machines' memory lies in a region that this server's Linux does not use for itself. A second Linux waits in memory of its own.
+2. **The panic.** Each processor writes down what only it knows of its machine. One jumps into the second Linux. No firmware runs, so what is in memory stays there.
+3. **Silence.** Cards go on writing into memory after their Linux is dead. So the second one cuts each card off, or its own kernel has reset it. For two kinds of card it is [taken on trust](docs/LIMITS.md) that the reset stopped them. When a check of the server fails, no machine goes on, and the server restarts as usual.
+4. **Back.** It puts network and storage back, and gives every machine a new monitor over its old memory. The machine goes on where it stood, and its callers' TCP sends again what got no answer.
+5. **The rest.** The server's own system starts beside the running machines, and virtax's worker takes them back without a start.
 
-1. **Before.** The machines' memory lies in a region that this server's Linux does not use for itself. A second Linux is loaded into memory of its own and waits.
-2. **The panic.** Each processor writes down what only it knows of its machine. All but the one that crashed go to sleep in memory that is kept, and that one jumps into the second Linux. No firmware runs and nothing restarts, so what is in memory stays there.
-3. **Silence.** Cards go on writing into memory after their Linux is dead. So before it looks at anything, the second one cuts each card off from memory, or its own kernel has reset the card. That the reset stopped it is checked for three kinds of card and taken on trust for two ([`docs/LIMITS.md`](docs/LIMITS.md)). When one of its checks of the server fails, no machine goes on: it says why and restarts the server as usual. A machine that fails a check of its own is left out, and the others go on.
-4. **Back.** It finds each machine's memory again, puts the network and the storage server back, and gives every machine a new monitor over the old memory.
-5. **On.** The machine continues where it stood. Its clock has counted the pause, and its callers' TCP sends again what got no answer. When the network cannot be put back, the machine goes on without the connections that it had.
-6. **The rest.** The server's own system starts beside the running machines, and virtax's worker takes them back without a start.
-
-[`docs/DESIGN.md`](docs/DESIGN.md) names the code of each step, ten things that must hold, and for each of these the test that is red without it. [`docs/INSTALL.md`](docs/INSTALL.md) is for a server of your own.
+[`docs/DESIGN.md`](docs/DESIGN.md) names the code of each step. [`docs/INSTALL.md`](docs/INSTALL.md) is for a server of your own.
 
 ## Afterwards, and on a day without a crash
 
