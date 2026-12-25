@@ -823,10 +823,17 @@ async fn a_copy_over_a_log_that_lacks_confirmed_writes_is_not_served_as_empty() 
             && held["taps"] == serde_json::json!([])
     };
     until("the removal ends", || {
-        held_for(&staged, "mch-source").is_some_and(|held| only_the_disk(&held))
+        held_for(&staged, "mch-source").is_none_or(|held| only_the_disk(&held))
     })
     .await;
     println!("the removal ended after {:?}", asked.elapsed());
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(
+        held_for(&staged, "mch-source").is_some_and(|held| only_the_disk(&held)),
+        "the disk was let go. Its closed log is known as whole, and with places: {:?}. The copy: {:?}",
+        known_of(&staged, &closed),
+        disk_of(&staged, "dsk-copied")
+    );
     until("the disk of an open log is let go as before", || {
         volume_of(&staged, "dsk-more").held.is_none()
     })
