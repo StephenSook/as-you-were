@@ -144,22 +144,29 @@ def main(address, tcp_port, udp_port, out, remote):
     answers, waits = [], []
     for number in range(200):
         asked = time.monotonic()
-        lines.write(f"line {number}\n")
-        lines.flush()
-        answers.append(int(lines.readline()))
+        try:
+            lines.write(f"line {number}\n")
+            lines.flush()
+            answers.append(int(lines.readline()))
+        except (OSError, ValueError):
+            # A line that gets no answer is what the steps below say, not an end of the round.
+            break
         waits.append(round((time.monotonic() - asked) * 1000, 2))
     took = time.monotonic() - began
     after = clocks()
     with open(f"{out}/lines-ms.json", "w", encoding="utf-8") as f:
         json.dump({"echoes_s": round(echoed, 2), "each_line_ms": waits}, f)
-    print(f"     one line and its answer, in milliseconds: middle {middle(waits)}, worst 1 in 100 {sorted(waits)[197]}, longest {max(waits)}; the echoes took {echoed:.1f} s")
+    if len(waits) == 200:
+        print(f"     one line and its answer, in milliseconds: middle {middle(waits)}, worst 1 in 100 {sorted(waits)[197]}, longest {max(waits)}; the echoes took {echoed:.1f} s")
+    else:
+        print(f"     {len(waits)} of 200 lines were answered; the echoes took {echoed:.1f} s")
     on_server("/root/still.sh stop")
     load = rows("still-load")
     whole = [row for row in load if "stood_us" in row]
     step(len(whole) == len(load) and len(load) > 0, f"instants under load: {len(whole)} whole of {len(load)} begun")
     step(got == sorted(set(got)), f"the echoes that came back came in the order they were sent ({len(got)} of 5000)")
     step(len(got) == 5000, f"each of 5,000 echoes came back, at 500 a second: {len(got)}")
-    step(answers == list(range(answers[0], answers[0] + 200)), "200 lines on one connection were answered in order")
+    step(len(answers) == 200 and answers == list(range(answers[0], answers[0] + 200)), f"200 lines on one connection were answered in order: {len(answers)}")
     step(all(row["state_and_gate_differ"] == 0 for row in whole), "each state says of the queue what the gate said at that instant")
     let_go = sum(row["frames_let_go"] for row in whole)
     # What LEFT is counted from the gate's own places: where the queues stood in each state, and where they stand
@@ -338,7 +345,8 @@ def facts(folder, commit, run):
         if isinstance(waits, dict):
             fact("echoes-took", waits["echoes_s"], "s until 5,000 echoes sent at 500 a second were back", 5000, waits["echoes_s"])
             waits = waits["each_line_ms"]
-        fact(which, middle(waits), "ms for one line and its answer, middle", len(waits), max(waits))
+        if waits:
+            fact(which, middle(waits), "ms for one line and its answer, middle", len(waits), max(waits))
     try:
         with open(f"{folder}/clock.json", encoding="utf-8") as f:
             clock = json.load(f)
