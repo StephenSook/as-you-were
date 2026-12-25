@@ -14,6 +14,10 @@ The build of a release is made once. Rounds were played while we built, so the n
 | The crashes with our build on computers of GitHub | 9f075e0ac7ff | v0.1.19 in most of them | `results/github-ours` |
 | Ten jobs on computers of GitHub, and the boxd machine | - | v0.1.18 | `results/ten-github-2.txt`, `results/try-boxd-3` |
 
+## The writes on the real server
+
+The 155 writes with virtax alone and the 1,849 with our build say nothing about speed. In our three rounds the caller spoke before the machine did, and in the other one the machine did, as their seeds said. That alone makes about four times as many writes. <!-- not a result: `first` in judged/rounds.jsonl -->
+
 ## What the table of virtual servers leaves out
 
 - Both columns are virtual servers with processors by AMD, and the crash is a panic of the server's Linux that we ordered with `sysrq`.
@@ -21,7 +25,9 @@ The build of a release is made once. Rounds were played while we built, so the n
 - The judges look at one machine of the twelve. The other eleven went on too, but only a simple listener heard them.
 - The writes are the ones that the machine had confirmed to the caller when the panic was seen on the server's console. The program on the left writes nothing to a disk, so its cell comes from three other crashes of virtax v0.1.19 alone, made and judged by the programs on the right: `results/witness-checks`. That virtax alone loses such writes is its documented design. <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e -->
 - On the right the servers were newly installed and crashed once. Our test loaded the second Linux there, from the parts that the installer brings, and not the installer's own service.
-- The dash: the program on the right opens a new connection only when the old ones are done, so it does not show how soon one is answered.
+- "Kept" means that the open connections answered for another 4.1 to 6.3 s after the machine was back. Then the round ended. <!-- fact: watched-vx-s -->
+- The dash means not measured: the program on the right opens a new connection only when the old ones are done, so it does not show how soon one is answered.
+- Before the five came 40 trial crashes while our programs were still being changed, and 9 of them did not pass, three with a fault that we had planted. The list of them is kept, their raw files are not: [`results/vx/orders.txt`](../results/vx/orders.txt). <!-- not a result: counts of results/vx/orders.txt -->
 
 The round `results/plain-0.1.19-calm`, without a crash, kept all three: so it is the crash that takes them. The line on v0.1.18 says silent where the old connection got neither an answer nor a reset for two minutes or longer, although the new Linux had answered a new one. <!-- not a result: what a word in the table means -->
 
@@ -37,13 +43,33 @@ The machines were 141.9 s old by then. In another kind of run they were 21.5 s o
 
 ## The ten jobs on computers of GitHub
 
-Each was `./try --yes` from nothing, with virtax v0.1.18 alone, and each ended with a whole round. <!-- fact: try-public-ended --> They recorded the packets and the console besides, to see why some old connections get no word after the crash. So they are not counted in the table of `README.md`.
+Each was `./try --yes` from nothing, with virtax v0.1.18 alone, and each ended with a whole round. <!-- fact: try-public-ended -->
+A job took between 4.2 and 13.3 minutes. The workflow needs no secret and no right but to read. <!-- fact: try-public-shortest, try-public-longest -->
+They recorded the packets and the console besides, to see why some old connections get no word after the crash. So they are not counted in the table of `README.md`.
 
 ## The crashes with our build on computers of GitHub
 
 `results/github-ours/all-rounds.txt` lists all 33, in five runs and with one build. After 21 of 22 judged crashes the machine carried on, and one round is LOST. Eleven have no verdict. <!-- fact: ours-public-carried-on, ours-public-lost, ours-public-not-judged -->
 In 20 of 21 rounds that carried on we asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there. <!-- fact: ours-public-asked-shorter, ours-public-last-answer-shortest, ours-public-asked-shorter-longest -->
 The files of the first five and of the lost one are in `results/github-ours`. Those of the others are only in the public runs, where GitHub keeps them until 7 January 2027.
+On an AMD EPYC 7763 no machine answered within a quarter of an hour in 3 of 10 rounds, and in 2 of 10 it fell silent before a crash was ordered. So the workflow plays only the half with virtax alone on that processor, as it does on one by Intel. <!-- fact: ours-public-7763-no-machine, ours-public-7763-silent-before -->
+
+## On a boxd machine
+
+With virtax v0.1.18 alone, `./try` took 393 seconds there from nothing. Most of that goes into making the server, which is done once. <!-- fact: try-from-nothing-3 -->
+
+What follows are practice runs of `./try` with our build, seven whole ones on one boxd machine on 25 December 2026. They are not counted, and their files are not published. A counted run is to take their place. <!-- not a result: practice runs, files not published -->
+
+- The machine was back about 4 seconds after the crash in 7 of 7. <!-- not a result: practice runs, files not published -->
+- An open connection went on within half a second of that, or, when the caller's last question had been lost, when its TCP sent it again.
+- The longest silence was 3.5 to 3.7 s in six runs, and 6.7 s in the one in which the question had been lost. <!-- not a result: practice runs, files not published -->
+- TCP doubles its wait each time, so the silence is at most about twice as long as the machine was away. That follows from how TCP waits, and was not measured as a limit. <!-- not a result: reasoned, not measured -->
+
+## The other ways to call `./try`
+
+`./try plain` runs the half with virtax alone, and `./try ours` the one with our build. On a computer that cannot run it, `./try` prints how to rent one that can.
+
+`./try check` counts the rounds of the tables again from their raw files, also on a Mac or on Windows. For the right column of the table of virtual servers it needs Linux, Python 3.12 and Go, and where one of them is missing it says that those crashes were not counted again. <!-- not a result: what the program asks for -->
 
 ## What `./try forget` leaves
 
