@@ -62,7 +62,9 @@ def test_one_that_is_missing_is_named(tmp_path, change, line):
     assert code == 1 and line in said
 
 
-@pytest.mark.parametrize("raw", [room(state=2), room(watch=5), room()[:RECORD + 12000], b""])
+# Each has a name: without one pytest makes it from the bytes, and the environment of stops.py gets too long for Linux.
+@pytest.mark.parametrize("raw", [room(state=2), room(watch=5), room()[:RECORD + 12000], b""],
+                         ids=["not finished", "another watch", "cut off", "empty"])
 def test_what_is_no_whole_record_is_not_read(tmp_path, raw):
     code, said = read(tmp_path, raw)
     assert code == 2 and "cannot be read: " in said
