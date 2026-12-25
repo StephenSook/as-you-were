@@ -590,7 +590,6 @@ async fn a_machine_with_one_of_two_disks_that_lacks_confirmed_writes_does_not_st
         identity
             .refuse_lacking(&"dsk-more".into(), &live.as_str().into(), short)
             .expect("written down");
-        live
     };
     let start = || {
         cluster::change::Change::StartMachine(cluster::StartMachine {
@@ -602,7 +601,7 @@ async fn a_machine_with_one_of_two_disks_that_lacks_confirmed_writes_does_not_st
         |why: &str| why.contains("dsk-more") && why.contains(short) && !why.contains("dsk-mch-two");
 
     staged.stop_storage().await;
-    let live = lacks(&staged);
+    lacks(&staged);
     staged.start_storage(false);
     staged.until_phase("mch-two", model::Phase::Stopped).await;
     let id = MachineId::from("mch-two");
@@ -725,6 +724,30 @@ fn a_machine_on_the_copy() -> cluster::change::Change {
     })
 }
 
+/// Gives mch-source the disk dsk-more besides its own.
+async fn with_one_more(staged: &Staged) {
+    staged.disk("dsk-more", SMALL).await;
+    staged
+        .propose(cluster::change::Change::PlugDevice(cluster::PlugDevice {
+            machine: "mch-source".into(),
+            device: Some(cluster::NewDevice {
+                kind: Some(cluster::new_device::Kind::Block(model::BlockDevice {
+                    name: "more".into(),
+                    disk: "dsk-more".into(),
+                    mount_at: None,
+                })),
+            }),
+        }))
+        .await;
+    until("both disks are held here", || {
+        held_for(staged, "mch-source").is_some_and(|held| {
+            let volumes = held["volumes"].as_array().map(Vec::len);
+            volumes == Some(2)
+        })
+    })
+    .await;
+}
+
 /// Opens `disk` as a vmm does, lets `guest` use it with `uses`, and closes it.
 async fn used<T>(
     staged: &Staged,
@@ -773,26 +796,7 @@ async fn a_copy_over_a_log_that_lacks_confirmed_writes_is_not_served_as_empty() 
     let mut staged = Staged::up(52).await;
     until("the new store is known", || !store_of(&staged).0).await;
     staged.machine("mch-source", SMALL).await;
-    staged.disk("dsk-more", SMALL).await;
-    staged
-        .propose(cluster::change::Change::PlugDevice(cluster::PlugDevice {
-            machine: "mch-source".into(),
-            device: Some(cluster::NewDevice {
-                kind: Some(cluster::new_device::Kind::Block(model::BlockDevice {
-                    name: "more".into(),
-                    disk: "dsk-more".into(),
-                    mount_at: None,
-                })),
-            }),
-        }))
-        .await;
-    until("both disks are held here", || {
-        held_for(&staged, "mch-source").is_some_and(|held| {
-            let volumes = held["volumes"].as_array().map(Vec::len);
-            volumes == Some(2)
-        })
-    })
-    .await;
+    with_one_more(&staged).await;
     let closed = live_of(&staged, "dsk-mch-source");
 
     staged.stop_storage().await;
@@ -939,31 +943,38 @@ async fn a_disk_whose_closed_log_is_in_the_pool_in_part_stays_here_when_its_mach
     })
     .await;
     until("the pool has some of it", || known_of(&staged, &closed).1).await;
+    with_one_more(&staged).await;
 
     staged.stop_storage().await;
     staged.propose(a_copy()).await;
     let local = staged.directory.path().join("local");
     let short = "its log ends after 6 batches, and 8 were answered: 2 are missing";
     let (identity, _) = virtax_storage::identity::Identity::open(&local).expect("the store");
-    identity
-        .refuse_lacking(&"dsk-mch-source".into(), &closed.as_str().into(), short)
-        .expect("written down");
+    let live = live_of(&staged, "dsk-more");
+    for (disk, layer) in [("dsk-mch-source", &closed), ("dsk-more", &live)] {
+        identity
+            .refuse_lacking(&disk.into(), &layer.as_str().into(), short)
+            .expect("written down");
+    }
     drop(identity);
     staged.start_storage(false);
     staged
         .until_phase("mch-source", model::Phase::Stopped)
         .await;
     assert_eq!(known_of(&staged, &closed), (false, true), "in part");
-    let drops = staged.between.drops.load(Ordering::SeqCst);
+    let held = |disk: &str| volume_of(&staged, disk).held;
+    let here = || Some(String::from("worker-0"));
+    assert_eq!([held("dsk-mch-source"), held("dsk-more")], [here(), here()]);
     staged.propose(removes("mch-source")).await;
-    until("the copy says why it waits", || {
-        disk_of(&staged, "dsk-copied").waiting.is_some()
+    until("the other disk is let go", || held("dsk-more").is_none()).await;
+    until("only this one is left of the removal", || {
+        held_for(&staged, "mch-source")
+            .is_none_or(|held| held["volumes"] == serde_json::json!(["dsk-mch-source"]))
     })
     .await;
     tokio::time::sleep(Duration::from_secs(5)).await;
-    let source = volume_of(&staged, "dsk-mch-source");
-    assert_eq!(source.held.as_deref(), Some("worker-0"), "it was let go");
-    assert_eq!(staged.between.drops.load(Ordering::SeqCst), drops);
+    assert_eq!(held("dsk-mch-source"), here(), "it was let go");
+    assert!(held_for(&staged, "mch-source").is_some());
     let copy = disk_of(&staged, "dsk-copied");
     let why = copy.waiting.expect("it says why");
     assert!(!copy.ready && why.contains(short), "{why}");
