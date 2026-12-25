@@ -417,6 +417,7 @@ class Elsewhere(unittest.TestCase):
         self.assertRegex(run.stdout, r"(?m)^([6-9]|\d\d+) rounds with virtax v0\.1\.18: \d+ lost everything, 0 did not")
         self.assertRegex(run.stdout, r"(?m)^5 rounds with our build of commit 9f075e0ac7ff, .*: 5 carried on, 0 did not carry on$")
         self.assertRegex(run.stdout, r"(?m)^0 rounds show nothing: 0 incomplete, 0 invalid$")
+        self.assertRegex(run.stdout, r"(?m) 21 of 22 judged crashes carried on, 1 LOST, and 11 rounds have no verdict$")
         spoiled = self.folder / "spoiled"
         shutil.copytree(HERE.parent.parent / "results/plain-1", spoiled)
         with open(spoiled / "caller.jsonl", "a") as out:
@@ -447,10 +448,10 @@ class Workflow(unittest.TestCase):
             body.append(line[10:])
         return "\n".join(body) + "\n"
 
-    def job(self, script, published=False, flags="svm constant_tsc nonstop_tsc xsave"):
+    def job(self, script, published=False, flags="svm constant_tsc nonstop_tsc xsave", processor="a planted one"):
         """All steps of the job one after the other, on a checkout in which ./try is this script and all else is what it is.
         $1 is a new round's folder, $2 a recorded round, $3 and $4 the same with our build. It may be published there or not,
-        and the processor has these flags."""
+        and the processor has these flags and this name."""
         folder = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder)
         checkout, temp, given = folder / "checkout", folder / "temp", folder / "given"
@@ -464,7 +465,7 @@ class Workflow(unittest.TestCase):
         (checkout / decides).parent.mkdir(parents=True)
         shutil.copy(HERE.parent.parent / decides, checkout / decides)
         (folder / "proc").mkdir()
-        (folder / "proc/cpuinfo").write_text(f"model name\t: a planted one\nflags\t\t: fpu {flags}\n")
+        (folder / "proc/cpuinfo").write_text(f"model name\t: {processor}\nflags\t\t: fpu {flags}\n")
         recorded = HERE.parent.parent / "results/plain-1"
         ours = HERE.parent / "rounds/recorded/ours-365fe78ab"
         (checkout / "try").write_text(f"""#!/bin/bash
@@ -476,6 +477,7 @@ as_of() {{ # as_of <folder> <tree>: the round is then one of that tree
 tree=$(git rev-parse 'HEAD^{{tree}}')
 [ -z "$(git status --porcelain)" ] || tree="$tree with changes"
 mkdir "$AYW_STATE" || exit 99
+echo "asked for: $*"
 set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T000000Z" {ours}
 {script}
 """)
@@ -523,6 +525,27 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T00
                 _, code, said = self.job(script, published, flags)
                 self.assertEqual(code, end, said)
                 self.assertIn(word, said)
+                self.assertIn("asked for: --yes\n", said)
+
+    def test_our_half_is_left_out_before_the_round_on_the_processor_that_is_too_slow_for_it(self):
+        first = 'cp -R "$2" "$1"; as_of "$1" "$tree"'
+        slow, other = "AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V74 80-Core Processor"
+        step, code, said = self.job(first, True, processor=slow)
+        self.assertEqual((step, code), ("No key in what is given out", 0), said)
+        self.assertIn("asked for: plain --yes\n", said)
+        # The last line says it too, or the page looks as if our build was never meant to run.
+        last = next(line for line in said.splitlines() if line.startswith("::notice title=0"))
+        self.assertIn("the control ran", last)
+        self.assertIn(f"With our build: no result, this processor ({slow})", last)
+        # What went wrong in the half that runs there stays red, and the next processor has to bring both.
+        for code in (1, 2, 3):
+            step, got, said = self.job(f"{first}; exit {code}", True, processor=slow)
+            self.assertEqual((step, got), ("./try --yes", code), said)
+            self.assertNotIn("::notice", said)
+        self.assertEqual(self.job("", True, processor=slow)[:2], ("./try check", 1))
+        step, code, said = self.job(first, True, processor=other)
+        self.assertEqual((step, code), ("./try check", 1), said)
+        self.assertIn("0 rounds of ours are there", said)
 
     def test_every_class_but_the_real_round_runs_for_each_change(self):
         """A round takes minutes and has a workflow of its own."""

@@ -4320,15 +4320,85 @@
     "value": 2.0,
     "worst": 2.2
   },
+  "ours-public-7763-no-machine": {
+    "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507",
+    "n": 10,
+    "run": "./try ours --yes, in the jobs of this list",
+    "source_line": "results/github-ours/all-rounds.txt:50",
+    "source_sha256": "c92db4a713b455337421e3dcace81ef01331db787a6816f93e1cfc5f0eedcfd9",
+    "unit": "rounds on an AMD EPYC 7763 in which no machine answered within 900 seconds",
+    "value": 3,
+    "worst": 3
+  },
+  "ours-public-7763-silent-before": {
+    "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507",
+    "n": 10,
+    "run": "./try ours --yes, in the jobs of this list",
+    "source_line": "results/github-ours/all-rounds.txt:51",
+    "source_sha256": "c92db4a713b455337421e3dcace81ef01331db787a6816f93e1cfc5f0eedcfd9",
+    "unit": "rounds on an AMD EPYC 7763 in which the machine fell silent before a crash was ordered",
+    "value": 2,
+    "worst": 2
+  },
   "ours-public-carried-on": {
     "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507",
-    "n": 5,
-    "run": "./try ours --yes",
-    "source_line": "results/github-ours/summary.txt:14",
-    "source_sha256": "73357d2ddbcf02a83f8916818030edcfd739e758ec916bd3d8c83db71f91fdd9",
-    "unit": "planted crashes on public computers of GitHub after which the machine went on and its caller's connection was kept",
-    "value": 5,
-    "worst": 5
+    "n": 22,
+    "run": "./try ours --yes, in the jobs of this list",
+    "source_line": "results/github-ours/all-rounds.txt:47",
+    "source_sha256": "c92db4a713b455337421e3dcace81ef01331db787a6816f93e1cfc5f0eedcfd9",
+    "unit": "crashes planted on public computers of GitHub and judged, after which the machine went on and its caller's connection was kept",
+    "value": 21,
+    "worst": 21
+  },
+  "ours-public-last-answer-longest": {
+    "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507",
+    "n": 21,
+    "run": "./try ours --yes, in the jobs of this list",
+    "source_line": "results/github-ours/all-rounds.txt:53",
+    "source_sha256": "c92db4a713b455337421e3dcace81ef01331db787a6816f93e1cfc5f0eedcfd9",
+    "unit": "s from the crash to the last answer in a round that carried on",
+    "value": 20.8,
+    "worst": 20.8
+  },
+  "ours-public-last-answer-shortest": {
+    "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507",
+    "n": 21,
+    "run": "./try ours --yes, in the jobs of this list",
+    "source_line": "results/github-ours/all-rounds.txt:52",
+    "source_sha256": "c92db4a713b455337421e3dcace81ef01331db787a6816f93e1cfc5f0eedcfd9",
+    "unit": "s from the crash to the last answer in a round that carried on",
+    "value": 8.9,
+    "worst": 8.9
+  },
+  "ours-public-lost": {
+    "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507",
+    "n": 22,
+    "run": "./try ours --yes, in the jobs of this list",
+    "source_line": "results/github-ours/all-rounds.txt:48",
+    "source_sha256": "c92db4a713b455337421e3dcace81ef01331db787a6816f93e1cfc5f0eedcfd9",
+    "unit": "crashes planted on public computers of GitHub and judged LOST",
+    "value": 1,
+    "worst": 1
+  },
+  "ours-public-lost-silent-after": {
+    "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507",
+    "n": 1,
+    "run": "./try ours --yes, in the jobs of this list",
+    "source_line": "results/github-ours/all-rounds.txt:54",
+    "source_sha256": "c92db4a713b455337421e3dcace81ef01331db787a6816f93e1cfc5f0eedcfd9",
+    "unit": "s from the crash to the last answer over the lost connection",
+    "value": 19.7,
+    "worst": 19.7
+  },
+  "ours-public-not-judged": {
+    "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507",
+    "n": 33,
+    "run": "./try ours --yes, in the jobs of this list",
+    "source_line": "results/github-ours/all-rounds.txt:49",
+    "source_sha256": "c92db4a713b455337421e3dcace81ef01331db787a6816f93e1cfc5f0eedcfd9",
+    "unit": "rounds on public computers of GitHub that ended without a verdict",
+    "value": 11,
+    "worst": 11
   },
   "place-one-less": {
     "commit": "75e1748a992fca7186878dba65ad3740014041e6",

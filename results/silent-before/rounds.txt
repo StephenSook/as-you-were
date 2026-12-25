@@ -1,7 +1,7 @@
 # Every round of ./try, and each of its two halves, that GitHub's public computers had played until 24 December 2026, 24:00 UTC.
 # From the log of each job. A processor that the log does not name is from the console of the test server, which shows the same one.
 # "answered" means that the caller got at least one answer from a machine. The other tests on such computers are not rounds of ./try and
-# are not here.
+# are not here. What the judge said of each round with our build is in results/github-ours/all-rounds.txt.
 # run | job | processor | virtax alone or our build | virtax | what came out
 51446735890 | try | AMD EPYC 9V74 | virtax alone | v0.1.18 | no machine answered: it did not start
 51452135939 | try | AMD EPYC 9V74 | virtax alone | v0.1.18 | no machine answered: it did not start
@@ -84,7 +84,7 @@
 51678261218 | 29 | AMD EPYC 9V45 | virtax alone | v0.1.19 | answered, and the crash was played
 51678261218 | 29 | AMD EPYC 9V45 | our build | v0.1.19 | answered, and the crash was played
 51678261218 | 30 | AMD EPYC 7763 | virtax alone | v0.1.19 | answered, and the crash was played
-51678261218 | 30 | AMD EPYC 7763 | our build | v0.1.19 | answered, and the crash was played
+51678261218 | 30 | AMD EPYC 7763 | our build | v0.1.19 | answered, and the crash was played: LOST, connection broken off, boot id same, value kept
 51678261218 | 31 | AMD EPYC 7763 | virtax alone | v0.1.19 | answered, and the crash was played
 51678261218 | 31 | AMD EPYC 7763 | our build | v0.1.19 | answered, and the crash was played
 51678261218 | 32 | AMD EPYC 9V74 | virtax alone | v0.1.19 | answered, and the crash was played
