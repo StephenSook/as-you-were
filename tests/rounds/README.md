@@ -615,6 +615,20 @@ Before anything was counted, the judge was tried on three practice rounds of an 
 put into the form of today for that. The number of monitors was put in by hand there: the earlier form had counted all
 processes of that name on a server, also those that virtax has ready without a machine, and not only the machine's own.
 
+## A crash of the server that a machine left
+
+A machine opens a connection to the outside on one worker and is moved to the other one. virtax goes on sending that
+connection out by way of the first. Then the first one's Linux crashes. `three.sh away-crash` plays this (`away_crash.py`, with
+`away_crash_guest.py` in the machine). Only the outside sends, numbered lines, and the machine sums what it gets, so
+`away_crash.py check <folder>` can say whether each byte came. `away_crash_sum.py` counts the rounds of a folder.
+
+| File | Meaning |
+|---|---|
+| `capture.pcap` | The connection's packets as the outside's computer had them, and when each server's address answers. One packet is there once for each card that it went over. |
+| `far.jsonl` | The outside: when the machine opened the connection, how much was sent by then, and how it ended. |
+| `old.jsonl` | A caller who asks the machine all the time how many bytes it has, and their SHA-256. This connection goes to the machine's public port, and not by way of the server that crashes. |
+| `crash.json` `steps.jsonl` `moves.jsonl` `stages.jsonl` `journal-*.txt` | As above. |
+
 ## A Postgres and a Redis at work
 
 `stock.py` starts the official container images of Postgres and Redis in two machines and opens psql, redis-cli and
