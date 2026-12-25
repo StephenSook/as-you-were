@@ -1,0 +1,131 @@
+A hundred crashes under one machine, one start and two connections: what is fixed before the first of them.
+Written 2026-12-25 21:57 UTC. All times are in UTC, by the clock of the computer that plays.
+
+THE NUMBER
+  100 rounds, one after the other, in one series. The number is not changed afterwards. When the series ends earlier, for
+  whatever reason, the page says after how many of the 100 it ended, and why.
+
+WHEN
+  In the night to 26 December 2026, from 02:00 on. The pauses of the 100 rounds are 167.6 minutes together. In the practice it took
+  5 minutes from the start of the servers to the start of the series, and a round took half a second longer than its pause. So the
+  100 should take about 175 minutes and end at about 04:55. No crash is ordered after 05:30. When fewer than 100 fit, the page says:
+  "N of 100 orders were played, the rest did not fit into the night", with N as it is.
+
+WHAT IS PLAYED
+  hundred.sh play <the release> hundred-1 --seed 1 --rounds 100 --last 05:30
+  The programs are in tests/hundred, of commit 86e775bb6.
+  The build is 59704e324c8510093f8a6c4f6685b693088d2d46, the one that is handed in, from its release. release.txt of it has the
+  SHA-256 c9321bf508a691d228dbaf30a9de0d5a9b5d95899abf1d7bb66b9bbd5a7f35bd.
+  Four virtual servers on one computer. A and B crash in turn. One has the control node and the way in from outside, one has the
+  shared pool, and those two never crash. One machine with 2 processors and 512 MiB of memory.
+  In a round the Linux of the server under the machine panics, by sysrq on one of its two processors. The second Linux in that
+  server runs the machine on. virtax moves the machine to the other server. The crashed server is restarted in the usual way and
+  has to call itself protected again. The next round is the other server's, so A crashes 50 times and B 50 times.
+
+THE SEED
+  It is 1. It says for each round the time from the crash before to this one, and the processor that panics. A crash comes later
+  than that when a server is not ready yet, and how much later stands in the files. Round, server, seconds, processor:
+
+    1 A  94 s p0      21 A  99 s p0      41 A 109 s p1      61 A 107 s p0      81 A 106 s p0
+    2 B  98 s p0      22 B 103 s p0      42 B 110 s p0      62 B  92 s p1      82 B 109 s p1
+    3 A 105 s p1      23 A  95 s p1      43 A  95 s p0      63 A  91 s p0      83 A  90 s p0
+    4 B 105 s p1      24 B  93 s p1      44 B  90 s p0      64 B  92 s p0      84 B  90 s p1
+    5 A  96 s p0      25 A 106 s p1      45 A 107 s p0      65 A 104 s p0      85 A  94 s p0
+    6 B 105 s p0      26 B 106 s p0      46 B 102 s p1      66 B  98 s p0      86 B  95 s p1
+    7 A 102 s p1      27 A  99 s p1      47 A 108 s p1      67 A  98 s p0      87 A 106 s p1
+    8 B 109 s p0      28 B 108 s p1      48 B 104 s p1      68 B 109 s p0      88 B 107 s p0
+    9 A 104 s p1      29 A 106 s p1      49 A 107 s p0      69 A 101 s p1      89 A 110 s p1
+   10 B  97 s p0      30 B 108 s p0      50 B 102 s p0      70 B  92 s p0      90 B  97 s p0
+   11 A 100 s p0      31 A 105 s p0      51 A 106 s p0      71 A  95 s p1      91 A 102 s p1
+   12 B  90 s p0      32 B 102 s p1      52 B 103 s p0      72 B 106 s p0      92 B 110 s p1
+   13 A 110 s p0      33 A  95 s p1      53 A 105 s p1      73 A  98 s p1      93 A  91 s p1
+   14 B 102 s p0      34 B 107 s p1      54 B 108 s p0      74 B 104 s p1      94 B  94 s p0
+   15 A 103 s p0      35 A  92 s p1      55 A 106 s p1      75 A 105 s p1      95 A  91 s p1
+   16 B 106 s p0      36 B 106 s p0      56 B 105 s p1      76 B  93 s p0      96 B  92 s p0
+   17 A 104 s p1      37 A  95 s p1      57 A 103 s p1      77 A  99 s p1      97 A  99 s p1
+   18 B 107 s p0      38 B 101 s p1      58 B  90 s p1      78 B 100 s p1      98 B  95 s p1
+   19 A 101 s p0      39 A  90 s p1      59 A 104 s p0      79 A  96 s p1      99 A 108 s p1
+   20 B  97 s p1      40 B  91 s p1      60 B  97 s p0      80 B  93 s p1     100 B  94 s p0
+
+THE TWO CONNECTIONS
+  Each is opened once, before the first crash.
+  asks      the caller sends a number, the machine sends a line back, and 50 ms later the caller sends the next number
+  listens   the caller says nothing, and the machine sends a line every 100 ms. After a crash the machine has to speak first
+            there. For that it needs the way back to the caller, which only our second Linux puts back
+
+WHAT COUNTS AS HELD
+  A round holds when both connections do, and all of this is so:
+  - one start of the machine's Linux and one start of its program, the same from the first line to the last
+  - the same two connections, neither closed, reset nor opened again
+  - the lines of each connection are numbered: none is missing, none came twice, and none answers another number
+  - each line that came is in the machine's own file as it came. The machine writes a line there, and its disk confirms it, before
+    the line is sent
+  - no page of 80 MiB of its memory was wrong, at any look. It looks every 5 s
+  - the panic has a silence of more than 600 ms of its own, at its time, on both connections
+  - at the end of the round the crashed server calls itself protected again, and the machine runs on the other server alone
+  Two programs count. The loop counts while it plays. The second one uses no line of the first and reads only the raw files: the
+  callers' lines, the heads of the packets, the machine's own file, the consoles, and the time of each panic, which a third program
+  took from the consoles. "Held" is said only when both counters say so.
+
+WHAT STOPS IT
+  - The first fault. After a crash the caller that asks gets 180 s for its next line, and the one that listens 60 s more. A step
+    of a round that does not come to its end in its time is a fault as well, whether it is ours, virtax's or the test's.
+  - No crash is ordered after 05:30.
+  - A second Linux that has more than 79 of 100 parts of its memory in use, or a computer that gets short of memory or of room on
+    its drive. That is no fault, and it ends the series all the same.
+  - A server that died of the computer under it. Then the round says nothing, and it is shown as that.
+  After a fault nothing begins again by itself, and the servers' disks stay as they are until somebody has looked at them.
+
+HOW IT IS SHOWN
+  As it is, whether it breaks in round 1 or in round 99. A second try, if there is one, is a second row beside the first and never
+  replaces it. The programs are not changed between the first round and the last.
+  The waits are shown and not promised. Other programs are built and tested on the same computer meanwhile. The load at each crash
+  stands in the files, and the time of each step of each round. Of the time from a crash to the end of the move most is the loop's
+  own looking: it waits 3 s, waits for the next look of the machine at its memory, and asks the crashed server about itself.
+
+BEFORE THE SERIES
+  In the same start of the servers come two controls and a trial. When one of them does not come out as it stands here, the series
+  does not begin, and the page says that.
+  1. Without our second Linux: it is taken out of the server before the crash. Expected: the machine starts anew, and both
+     connections are lost.
+  2. Without the kept network: only the list of the network's state is taken away before the crash. Expected: the machine goes on,
+     the connection that asks goes on later than usual, and the one that listens is lost. Lost means that it ends, or has no line
+     within 60 s after the other one has one.
+  3. Two rounds without a crash. Expected: all is held.
+
+A RULE THAT WAS CHANGED BEFORE THE PRACTICE
+  The second counter first wanted exactly as many silences over 600 ms as there were panics. That rule went, because a slow move
+  beside a busy build can also keep a caller waiting for longer than 600 ms, and a wait is no loss. Now each panic must have a
+  silence of its own, matched by time. A panic without one is named and is a fault. Long silences without a panic are counted and
+  shown.
+
+WHAT GROWS
+  Each crash leaves something on the server's drive, about 14 MiB. In the practice it was the journal: after a crash the one that
+  was open is put aside, and a new one is begun. No bound is set to the journal for this run. How much the largest folders of the
+  drive hold, and how many files the journal has, is written down twice in each round.
+
+WHAT WAS PLAYED BEFORE
+  With an earlier loop that held only the connection that asks, on 25 December 2026: 3 rounds, then 20 rounds, 10 crashes of each
+  server. All 20 went on. That was practice and it is not counted: it had no plan before it, and its packets were not kept. The
+  second counter read the caller's 115,874 lines of the 20 afterwards. Each came once and in order.
+
+  A control that did not break, on 25 December at 21:20, with this loop when it still held only the connection that asks. Only the
+  list of the network's state had been taken away, and the connection was expected to be lost. It went on, 6.6 s after the crash,
+  and the series did not begin. The idea was wrong and not the counters: when the caller speaks first, virtax learns the way back to
+  it anew from its packet. That is why there are two connections and two controls now.
+
+  The practice, on 25 December from 21:40 to 21:54, with the programs of commit d5812044c and the seed 7: both controls, the trial
+  and 5 rounds. What the controls had to show was in the programs before they were played, and both came out that way:
+                                 start of the machine   asks                      listens
+    without our second Linux     another one: lost      lost                      lost
+    without the kept network     the same: held         held, silent for 6.7 s    lost
+  Without the kept network the packets show how: after the crash the machine's next lines came from its own port and not from the
+  one that the caller had opened, and the caller's Linux answered with a reset.
+  The trial held. All 5 of 5 rounds held, by both counters: 10,039 lines on the one connection and 5,187 on the other, none missing
+  and none twice. The silences at the 5 crashes were from 1,476 to 2,637 ms at the caller that asks and from 1,494 to 2,701 ms at
+  the one that listens. No other was over 600 ms. All 5 panics were on processor 0, as that seed had it.
+  From these files the size of what is left on the drive is known as well: 13 MiB of journal for each crash, and 0.1 MiB of all else
+  in /var/lib.
+
+  One thing was changed in the programs after the practice: the second counter has a name of its own for a crash after which no line
+  came at all. It was a fault before and it is one now. Counted again with that, the practice comes out the same.
