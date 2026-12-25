@@ -1,0 +1,36 @@
+Three crashes of a server that was restarted in the usual way before each of them. Written and committed before the first
+restart of this folder.
+
+The question: three machines started again from their disks after a restart, and then the server crashes. Does each of them
+run on in the second Linux, and does virtax's worker have it again?
+
+The build is 59704e324c8510093f8a6c4f6685b693088d2d46, as tests/qemu/release.sh packed it:
+
+  as-you-were-59704e324c85-x86_64.tar.xz
+  SHA-256 99679dba393a1b843ea358d81c1e84c4eaada3b5153a2476af2acc44575943f7
+
+Before the first restart the archive is checked against its release.txt, and each file in it against manifest.json. The
+scripts come from a clone of the same commit, without a change.
+
+One virtual server is made for this and is used for nothing before it. Its kept region has 2 GiB, for three machines of
+256 MiB. The order is one call:
+
+  tests/rounds/restarted.sh 1 named 3
+
+That is three times: a restart in the usual way, three machines that start again side by side from their disks, a crash.
+tests/rounds/next/restarted.py judges it from the files.
+
+The rule, fixed before the first restart:
+
+  The build passes if all three rounds are as they have to be. One that is not is enough to fail.
+  A round counts from the moment the crash is ordered, however it ends. None is played again.
+  When the script ends before it ordered the first crash, it says nothing about the build. It is told here with its
+  reason, and the three are ordered again on a new server. When it ends before the second or the third crash, what was
+  played stays and counts, and the reason is told.
+  A server that does not come up before the call is not a round. How often that was is told too.
+
+There is no control in this folder: what another build does in such rounds, they do not say. After the three, the server is
+used for something else that is not counted and has no part in this rule.
+
+What these rounds cannot show: connections, how long the machines stood still, and their disks. No caller asks anything in
+them. It is one virtual server on a shared computer.
