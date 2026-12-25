@@ -211,7 +211,7 @@ impl Identity {
                 Lacking {
                     volumes: BTreeSet::new(),
                     why: format!(
-                        "{why}. To take what is left of it: make the file '{}', start the storage server again, and start the machine",
+                        "{why}. To take what is left of it: make the file '{}', and its folder if that is not there, start the storage server again, and start the machine",
                         word.display()
                     ),
                     counts: false,

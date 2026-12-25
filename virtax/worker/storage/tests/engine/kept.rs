@@ -1033,8 +1033,8 @@ fn a_person_can_take_what_is_left_of_a_log_that_lacks_what_was_answered() {
 }
 
 /// What a machine is answered after a person took what was left is counted from
-/// there, not from what it had been answered before the loss: with one write
-/// more the log is still shorter than that, and whole.
+/// there, not from what it had been answered before the loss: with one more
+/// the log can still be shorter than that, and is whole.
 #[test]
 fn after_a_persons_word_a_log_is_held_against_what_was_answered_since() {
     for lost in Lost::EACH {
@@ -1054,8 +1054,13 @@ fn after_a_persons_word_a_log_is_held_against_what_was_answered_since() {
             let disk = disk.unwrap_or_else(|why| panic!("{lost:?}, before {now}: {why}"));
             left.check(&disk);
             place.set_broken(true);
-            let block = 30 + u64::from(now.as_bytes()[0]);
-            left.write(&disk, block * 4096, &pattern(block, 4096));
+            let more: &[u64] = match now {
+                "c" => &[120],
+                _ => &[121, 122],
+            };
+            for block in more {
+                left.write(&disk, block * 4096, &pattern(*block, 4096));
+            }
             disk.flush().expect("a flush");
             drop(disk);
             server.ends();
@@ -1073,6 +1078,169 @@ fn after_a_persons_word_a_log_is_held_against_what_was_answered_since() {
         assert!(why.contains(": 1 are missing"), "{lost:?}: {why}");
         server.ends();
     }
+}
+
+/// Eight answered writes, all in the pool, and the drive lost the last two:
+/// all of them, and what the drive has.
+fn after_a_loss_of_what_the_pool_has(place: &Place, frozen: bool) -> (Model, Model) {
+    let volume = VolumeName::from("v");
+    let (mut all, mut left) = (Model::new(SIZE), Model::new(SIZE));
+    opened_by(place, Some(HERE));
+    let server = Server::boots(place, "a", None);
+    let disk = server.engine.warm(&volume).expect("a volume warms");
+    for block in 0..8 {
+        let data = pattern(block + 1, 4096);
+        all.write(&disk, block * 4096, &data);
+        if block < 6 {
+            left.wrote(block * 4096, &data);
+        }
+    }
+    disk.flush().expect("a flush");
+    drop(disk);
+    assert!(server.engine.settle(Duration::from_secs(60)));
+    if frozen {
+        place.set_broken(true);
+        let frozen = server.engine.freeze(&volume, LayerName::from("v-1"));
+        frozen.expect("frozen");
+        place
+            .record
+            .put("v", SIZE, &["v-0"], Some("v-1"), Some(HERE));
+    }
+    server.ends();
+    place.set_broken(false);
+    cut_log(&place.dir.path().join(HERE).join("layers").join("v-0"), 4);
+    (all, left)
+}
+
+/// The refusal says how far the pool goes, and a person can take either: with
+/// the layer's folder moved away the pool's end, with all that was answered,
+/// or else the drive's.
+#[test]
+fn a_log_that_lacks_what_the_pool_has_can_be_taken_from_either() {
+    for (frozen, off, the_pools) in [false, true]
+        .into_iter()
+        .flat_map(|frozen| [(frozen, false), (frozen, true)])
+        .flat_map(|(frozen, off)| [(frozen, off, false), (frozen, off, true)])
+    {
+        let place = Place::small();
+        let case = format!("frozen {frozen}, switched off {off}, the pool's {the_pools}");
+        let (all, left) = after_a_loss_of_what_the_pool_has(&place, frozen);
+        let mut server = Server::boots(&place, "b", Some("a"));
+        let why = refused(&server).expect("two are missing");
+        let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+        let pool = format!(
+            "{}. The pool has 8: to take those, move the folder '{}' away",
+            Lost::TheEnd.says(),
+            layer.display()
+        );
+        assert!(why.contains(&pool), "{case}: {why}");
+        server.keep.worker_is_back().expect("told");
+        if off {
+            server = switched_off(&place, server);
+            assert_eq!(refused(&server).as_ref(), Ok(&why), "{case}");
+        }
+        if the_pools {
+            std::fs::rename(&layer, place.dir.path().join("away")).expect("moved away");
+            std::fs::create_dir(&layer).expect("a folder");
+        }
+        std::fs::File::create(layer.join("own-end")).expect("a word");
+        server.ends();
+        let server = Server::boots(&place, if off { "c" } else { "b" }, None);
+        let disk = server.engine.warm(&VolumeName::from("v")).expect(&case);
+        match the_pools {
+            true => all.check(&disk),
+            false => left.check(&disk),
+        }
+        assert!(!listed(&place).contains("v-0"), "{case}");
+        drop(disk);
+        server.ends();
+    }
+}
+
+/// A pool that answers for the start of each segment alone.
+struct ReadsFail {
+    pool: Arc<dyn PoolIo>,
+    segment: u64,
+}
+
+impl Through for ReadsFail {
+    fn inner(&self) -> &dyn PoolIo {
+        &*self.pool
+    }
+
+    fn read(&self, at: u64, into: &mut [u8]) -> Result<(), PoolFailure> {
+        match at.is_multiple_of(self.segment) {
+            true => self.pool.read(at, into),
+            false => Err(PoolFailure(String::from("the pool does not answer"))),
+        }
+    }
+}
+
+through!(ReadsFail);
+
+/// How far the pool goes cannot be read: the loss is noted all the same.
+#[test]
+fn a_log_that_lacks_what_was_answered_is_refused_though_the_pool_does_not_answer() {
+    let place = Place::small();
+    after_a_loss_of_what_the_pool_has(&place, false);
+    let pool = Arc::new(ReadsFail {
+        pool: place.base(),
+        segment: place.segment,
+    });
+    let server = Server::boots_on(&place, pool, "b", Some("a"));
+    let why = refused(&server).expect("two are missing");
+    assert!(why.contains(Lost::TheEnd.says()), "{why}");
+    assert!(why.contains("the pool does not answer"), "{why}");
+    let server = switched_off(&place, server);
+    assert_eq!(refused(&server), Ok(why));
+    server.ends();
+}
+
+/// Of a machine's two disks one lacks something. The other is served, and a
+/// stop brings all of it to the pool, for whichever server opens it then.
+#[test]
+fn a_sound_disk_beside_one_that_lacks_something_loses_nothing() {
+    let place = Place::small();
+    let (short, sound) = (VolumeName::from("v"), VolumeName::from("x"));
+    opened_by(&place, Some(HERE));
+    place.record.put("x", SIZE, &[], Some("x-0"), Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    place.set_broken(true);
+    let mut has = Model::new(SIZE);
+    let lacks = first.engine.warm(&short).expect("a volume warms");
+    let disk = first.engine.warm(&sound).expect("a volume warms");
+    for block in 0..8 {
+        let data = pattern(block + 1, 4096);
+        lacks.write(block * 4096, &data).expect("a write");
+        has.write(&disk, block * 4096, &data);
+    }
+    lacks.flush().expect("a flush");
+    disk.flush().expect("a flush");
+    drop((lacks, disk));
+    first.ends();
+    place.set_broken(false);
+    cut_log(&place.dir.path().join(HERE).join("layers").join("v-0"), 4);
+
+    let server = Server::boots(&place, "b", Some("a"));
+    has.check(&server.engine.warm(&sound).expect("the sound one"));
+    refused(&server).expect("two are missing");
+    server.keep.worker_is_back().expect("told");
+    let stopped = server.engine.drop_volume(&short);
+    stopped.expect_err("the short one stays here");
+    server.engine.drop_volume(&sound).expect("a stop");
+    assert!(told_dropped(&place, &sound) && !told_dropped(&place, &short));
+    let told = place.record.told();
+    let frozen = told.iter().find_map(|told| match told {
+        Told::Frozen { volume, live } if *volume == sound => Some(live.clone()),
+        _ => None,
+    });
+    let live = frozen.expect("what it has is frozen");
+    let (chain, live) = (["x-0"], Some(live.as_str()));
+    place.record.put("x", SIZE, &chain, live, Some("worker-1"));
+    refused(&server).expect("two are missing");
+    server.ends();
+    let other = place.worker("worker-1");
+    has.check(&other.warm(&sound).expect("on another server"));
 }
 
 /// A crash while a person's word is taken: what is on the drive then has the

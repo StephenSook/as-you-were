@@ -2308,8 +2308,15 @@ impl Engine {
             layer_tag,
         );
         let replayed = replay(&store, layer_tag, newest.as_ref())?;
-        if self.kept().is_some() && self.answered(name, false)?.is_none() {
-            self.refuse_two_ends(name, &store, found, &replayed)?;
+        if self.kept().is_some() {
+            match self.answered(name, false)? {
+                None => self.refuse_two_ends(name, &store, found, &replayed)?,
+                Some(answered) if replayed.seq < answered => {
+                    let pool = self.pool_ends(name, found, &replayed);
+                    self.refuse_shorter(name, replayed.seq, answered, pool)?;
+                }
+                Some(_) => {}
+            }
         }
         // What the log goes on behind must be on the drive before it: a server
         // that did not write through can have left it in the page cache alone.
@@ -2373,17 +2380,14 @@ impl Engine {
         found: &Found,
         own: &Replayed,
     ) -> Result<(), EngineError> {
-        let segment = self.shared.segment;
-        let mut pooled = Replay::starting(tag(name.as_str()), segment, None);
-        (pooled.at, pooled.seq) = (own.end, own.seq);
-        pooled.through_end(&Pooled::new(&found.log, segment, None))?;
-        if pooled.seq == own.seq {
+        let pool = self.pool_ends(name, found, own)?;
+        if pool == own.seq {
             return Ok(());
         }
         let ends = crate::keep::Refusal::TwoEnds {
             layer: name.to_string(),
             drive: own.seq,
-            pool: pooled.seq,
+            pool,
             word: store.dir().join(crate::identity::OWN_END),
         };
         match &ends {
@@ -2393,6 +2397,21 @@ impl Engine {
             }
             _ => Err(EngineError::TwoEnds(ends)),
         }
+    }
+
+    /// After how many batches the log of layer `name` ends that goes on in the
+    /// pool from where this worker's `own` ends.
+    fn pool_ends(
+        &self,
+        name: &LayerName,
+        found: &Found,
+        own: &Replayed,
+    ) -> Result<u64, EngineError> {
+        let segment = self.shared.segment;
+        let mut pooled = Replay::starting(tag(name.as_str()), segment, None);
+        (pooled.at, pooled.seq) = (own.end, own.seq);
+        pooled.through_end(&Pooled::new(&found.log, segment, None))?;
+        Ok(pooled.seq)
     }
 
     fn replayed(
@@ -2644,13 +2663,36 @@ impl Engine {
         has: u64,
         answered: Option<u64>,
     ) -> Result<(), EngineError> {
-        let Some(answered) = answered.filter(|answered| has < *answered) else {
-            return Ok(());
-        };
+        match answered.filter(|answered| has < *answered) {
+            Some(answered) => self.refuse_shorter(name, has, answered, Ok(has)),
+            None => Ok(()),
+        }
+    }
+
+    /// As [`Self::refuse_short`], for a log that is short and that the `pool`
+    /// has after so many batches: says so when that is more.
+    fn refuse_shorter(
+        &self,
+        name: &LayerName,
+        has: u64,
+        answered: u64,
+        pool: Result<u64, EngineError>,
+    ) -> Result<(), EngineError> {
         let lacks = answered - has;
-        let why = format!(
+        let mut why = format!(
             "its log ends after {has} batches, and {answered} were answered: {lacks} are missing"
         );
+        match pool {
+            Ok(pool) if pool > has => {
+                let folder = self.shared.layers_root.join(escaped(name.as_str()));
+                let folder = folder.display();
+                why += &format!(
+                    ". The pool has {pool}: to take those, move the folder '{folder}' away before the rest"
+                );
+            }
+            Ok(_) => {}
+            Err(error) => why += &format!(". How many the pool has is not known: {error}"),
+        }
         if self.counts_as_it_is(name) {
             tracing::warn!(layer = %name, why, "what is left of the log is taken, as a person said");
             return Ok(());
@@ -2693,7 +2735,7 @@ impl Engine {
             }
         };
         if new {
-            tracing::error!(%volume, %layer, why, "confirmed writes of the volume are not there any more: it is not served here");
+            tracing::error!(%volume, %layer, why, "the volume is not served here: a layer of it lacks writes that a machine was told are there, or does not show that it has them");
             self.shared.tell(Told::Behind {
                 volume: volume.clone(),
                 live: layer.clone(),
