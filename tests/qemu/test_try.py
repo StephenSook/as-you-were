@@ -903,13 +903,13 @@ class Halves(unittest.TestCase):
         (self.folder / "manifest.json").touch()
         self.asked = []
         # What would be made is only written down here: whether it can be made is for ./try itself to show.
-        for thing, name, value in ((try_py, "prepare", lambda yes, memory, numbers: self.asked.append(numbers) or []),
+        for thing, name, value in ((try_py, "prepare", lambda yes, memory, numbers: print("(prepared)") or self.asked.append(numbers) or []),
                                    (try_py, "rounds", lambda *_: 0), (try_py.os, "getuid", lambda: 0), (try_py, "BUILD", self.folder / "none")):
             self.addCleanup(setattr, thing, name, getattr(thing, name))
             setattr(thing, name, value)
 
     def start(self, *words, intel=False, virtual=False):
-        """Its exit code, which servers it wanted, and what it said."""
+        """Its exit code, which servers it wanted, and what it said before and after these were prepared."""
         place, said = self.folder / "proc/cpuinfo", io.StringIO()
         place.parent.mkdir(exist_ok=True)
         place.write_text(f"processor\t: 0\nmodel name\t: a planted one\nflags\t\t: fpu {'vmx' if intel else 'svm'} constant_tsc nonstop_tsc xsave{' hypervisor' if virtual else ''}\n")
@@ -922,35 +922,40 @@ class Halves(unittest.TestCase):
             code = end.code
         finally:
             del os.environ["SEEN"]
-        return code, *self.asked, said.getvalue()
+        before, mark, after = said.getvalue().partition("(prepared)\n")
+        return code, *self.asked, before, *([after] if mark else [])
 
     def test_both_when_there_is_a_build(self):
         build = "--build", str(self.folder)
-        self.assertEqual(self.start(*build), (0, (1, 2), ""))
-        self.assertEqual(self.start("plain", *build), (0, (1,), ""))
-        self.assertEqual(self.start("ours", *build), (0, (2,), ""))
+        self.assertEqual(self.start(*build), (0, (1, 2), "", ""))
+        self.assertEqual(self.start("plain", *build), (0, (1,), "", ""))
+        self.assertEqual(self.start("ours", *build), (0, (2,), "", ""))
 
-    def test_a_virtual_computer_is_named_before_anything_is_made(self):
+    def test_a_virtual_computer_is_named_after_what_is_looked_at_and_before_a_server_is_made(self):
+        """So it stands there once, also when ./try starts itself anew after the repair, and is not what a reader sees before all else."""
         build = "--build", str(self.folder)
         for words, numbers in ((build, (1, 2)), (("ours", *build), (2,))):
-            code, made, said = self.start(*words, virtual=True)
-            self.assertEqual((code, made), (0, numbers))
-            self.assertRegex(said, r"^This computer is a virtual one itself \(a planted one\)\. .* not within the 5 minutes")
-        self.assertEqual(self.start("plain", *build, virtual=True), (0, (1,), ""))
+            code, made, before, after = self.start(*words, virtual=True)
+            self.assertEqual((code, made, before), (0, numbers, ""))
+            self.assertRegex(after, r"^This computer is a virtual one itself \(a planted one\)\. ")
+            # Where it was seen, and where it was looked for and not seen.
+            self.assertRegex(after, r"GitHub's public computers with an AMD EPYC 7763.* 5 minutes .* 12 practice starts on a boxd machine")
+        self.assertEqual(self.start("plain", *build, virtual=True), (0, (1,), "", ""))
 
     def test_none_is_published_yet(self):
-        code, numbers, said = self.start()
+        code, numbers, _, said = self.start()
         self.assertEqual((code, numbers), (0, (1,)))
         self.assertIn("is not published yet", said)
+        self.assertEqual(self.start("plain"), (0, (1,), "", ""))
         code, said = self.start("ours")
         self.assertEqual(code, 2)
         self.assertIn("our build is not published yet", said)
 
     def test_a_processor_on_which_our_build_keeps_no_machine(self):
         build = "--build", str(self.folder)
-        code, numbers, said = self.start(*build, intel=True)
-        self.assertEqual((code, numbers, said.count("only machines on AMD processors are kept")), (0, (1,), 2), said)
-        self.assertEqual(self.start("plain", *build, intel=True), (0, (1,), ""))
+        code, numbers, *said = self.start(*build, intel=True)
+        self.assertEqual((code, numbers, [x.count("only machines on AMD processors are kept") for x in said]), (0, (1,), [1, 1]), said)
+        self.assertEqual(self.start("plain", *build, intel=True), (0, (1,), "", ""))
         code, said = self.start("ours", *build, intel=True)
         self.assertEqual(code, 2)
         self.assertRegex(said, r"^\./try ours does not run here: only machines on AMD processors are kept.*a planted one\. \./try plain does")
@@ -960,6 +965,10 @@ class Halves(unittest.TestCase):
         run = subprocess.run(["bash", str(HERE.parent.parent / "raise/install/processor.sh"), "check"], capture_output=True, text=True)
         self.assertIn(run.returncode, (0, 1), run.stderr)
         self.assertEqual(bool(doctor.not_kept()), run.returncode == 1, run.stdout)
+
+    def test_a_published_build_is_taken_without_a_word(self):
+        try_py.BUILD.touch()
+        self.assertEqual(self.start(), (0, (1, 2), "", ""))
 
     def test_a_folder_without_a_build(self):
         self.assertEqual(self.start("--build", str(self.folder / "other"))[0], 2)

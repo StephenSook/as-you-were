@@ -921,12 +921,12 @@ def main(words):
     if why:
         print(f"Only the first half runs here, with virtax alone. For the one with our build: {why}.\n")
     numbers = {"plain": (1,), "ours": (2,)}.get(wanted, (1, 2) if build and not why else (1,))
+    servers = prepare(yes, memory, numbers)
     name, virtual = doctor.kind()
     if virtual and 2 in numbers:
-        print(f"This computer is a virtual one itself ({name}). A machine of our build starts slowly in such a one, and on some of them "
-              "not within the 5 minutes that it gets. ./try says so then, and takes its servers down. ./try plain runs the half with "
-              "virtax alone.\n")
-    servers = prepare(yes, memory, numbers)
+        print(f"This computer is a virtual one itself ({name}). On GitHub's public computers with an AMD EPYC 7763, which are virtual too, "
+              "some machines of our build did not start within the 5 minutes that they get here. In 12 practice starts on a boxd machine "
+              "that did not happen. If it does, ./try says so and takes its servers down. ./try plain runs the half with virtax alone.")
     if os.getuid():
         threading.Thread(target=awake, daemon=True).start()
     code = rounds(memory, servers, step, build)
