@@ -592,6 +592,16 @@ fn a_disk_whose_log_ends_before_the_pools_after_lost_power_is_refused() {
         std::fs::File::create(word).expect(&why);
         for life in ["c", "d"] {
             let next = Server::boots(&place, life, None);
+            if frozen {
+                // The choice between two ends cannot make a truncated
+                // snapshot whole. A second open must still refuse it.
+                let result = next.engine.warm(&volume).map(|_| ());
+                let why = result.expect_err("short of the frozen end").to_string();
+                assert!(why.contains("before its frozen end"), "{why}");
+                assert!(!place.record.whole(&AnyLayer::Disk(LayerName::from("v-0"))));
+                next.ends();
+                continue;
+            }
             let disk = next.engine.warm(&volume).expect("the drive's end counts");
             left.check(&disk);
             left.write(&disk, 0, &pattern(9, 4096));

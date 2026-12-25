@@ -1977,14 +1977,22 @@ impl Engine {
             return Err(EngineError::NotWhole(any));
         };
         refuse_short(name, layer.next_seq(), answered)?;
-        self.keeps_answers_of(&layer)?;
         let (_, reached) = layer.pushed_and_end();
         if let Some(frozen_at) = frozen_at
             && reached < frozen_at
         {
             tracing::error!(layer = %name, reached, frozen_at, "a frozen layer reaches less than where its freeze recorded it ends: it is never told whole");
             layer.short_of_frozen();
+            if self.kept().is_some() {
+                // Do not make a shorter answer mark, even if the operator
+                // chose the drive over an ambiguous pool tail.
+                return Err(EngineError::NotAsAnswered {
+                    layer: name.clone(),
+                    why: format!("its log ends at {reached}, before its frozen end {frozen_at}"),
+                });
+            }
         }
+        self.keeps_answers_of(&layer)?;
         self.remember(&layer);
         self.start_pushing(&layer);
         Ok(layer)
@@ -4203,12 +4211,12 @@ impl Engine {
     }
 }
 
-/// How long a stop waits for the engine's threads after it halts them:
-/// within the storage server's own stop (systemd's `TimeoutStopSec`), so a
-/// pool that stops answering costs a stop this much and no more.
 /// Where each layer's log ended when a stop was told.
 pub struct Marks(Vec<(Arc<Layer>, u64)>);
 
+/// How long a stop waits for the engine's threads after it halts them:
+/// within the storage server's own stop (systemd's `TimeoutStopSec`), so a
+/// pool that stops answering costs a stop this much and no more.
 pub const STOP_WAITS_MOST: Duration = Duration::from_secs(10);
 
 /// How many of the disks kept through a crash are opened at once ahead of
