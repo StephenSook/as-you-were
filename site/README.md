@@ -1,0 +1,136 @@
+# The page
+
+A static page that shows recorded crashes: the servers fall at the times of the round, their memory stays lit, the caller's count goes on.
+Beside it stands the same crash on virtax as its makers publish it. Every number comes from a file under `results/`. No number is typed in.
+
+## Commands
+
+Node 22.18 or newer.
+
+| Command | What it does |
+|---|---|
+| `npm ci` | installs the pinned tools |
+| `npm run build` | reads the rounds that `rounds.json` names, writes `public/data/`, builds `dist/`. Stops when one of them is missing or cannot be trusted |
+| `npm run publish-check` | stops when `dist/` holds sample data or the address of a computer. Run it before every publish, after `npm run build`: the tests leave the sample in `dist/` |
+| `npm run build:sample` | the same build from the made-up rounds in `tests/rounds/sample/`. The page then says "Sample data. Not a run." in large letters |
+| `npm test` | all tests, the pages in Chromium. The page tests build two pages first: `dist/` from the sample, on which most tests run, and `dist-recorded/` from the recorded rounds, which `recorded.spec.ts` looks at. `npm test -- tokens` runs one group |
+| `BROWSERS=all npm test` | the pages in Firefox and WebKit too. Install them with `npx playwright install firefox webkit`. On Windows WebKit has to run on a Linux, `playwright.config.ts` says how |
+| `npm run tokens` | writes `src/styles/tokens.css` again after a change in `tokens/tokens.json` |
+
+## Which rounds the page shows
+
+`rounds.json` is the only place that names them:
+
+| Id | Address | What crashed |
+|---|---|---|
+| `three` | the first page | three virtual servers together |
+| `real` | `?run=real` | one real server |
+| `one` | `?run=one` | one virtual server |
+| `one-of-three` | none, it is only in the table on `/evidence/` | one of three servers |
+| `public` | none, it is only in the table on `/evidence/` | one virtual server in each job on GitHub's public computers |
+| `session` | none, it is the first thing on `/evidence/` | one virtual server, under an open transaction of `psql` |
+
+Each entry has the folder of a round with my change (`ours`) and the folder of one with virtax alone (`plain`), as paths in `results/`.
+The rule is fixed: the first round of a series, and in it the first machine. The page says so.
+An entry with `"table": true` has no film. One with `"text": true` is the text of an open session.
+One with `"jobs": true` was played on public computers. Its `plain` may be missing: then the page says that nothing stands beside it.
+One with `"like": "<id>"` is the crash of that entry once more, with another build. It has only `ours`, and only a row in the table.
+
+The rounds need not be of one build. The table on `/evidence/` has the name of the build over its rows, and each chart names its own. The name comes from the version that the server gave (`vx 0.1.19+ayw.<commit>`).
+For another series, change the path here and nothing else. Its numbers must be in `results/facts.json` first.
+The sample has a list of its own, `tests/rounds/rounds.json`, with the same ids. So a change here does not touch the tests on the sample.
+
+The first screen has a link to the first run of a real server, with its count, and there the same place leads back. Which run is one of a real server is in its files (`"rig": "metal"`).
+Without scripts the link leads to that run on `/evidence/`.
+
+## What the build reads from a round
+
+Only `scripts/rounds.ts` knows how the folders are laid out. For a page with a film it takes three forms:
+
+| Form | Known by | What is read |
+|---|---|---|
+| Three servers | `crash.jsonl` | `verdict.json` (which machines, and on which server), `times.json` (when virtax was seen on a server that has no machine), `rounds.jsonl` (what the judges said), and for each machine `<n>-panic/` with `meta.json`, `caller.jsonl`, `guest.jsonl`, `events.jsonl`, `console-*.log` |
+| One server | `judged/` | `rounds.jsonl` and the one folder `<n>-panic/` in it. With my change also `steps.txt`, or else `kept.txt` (how many machines were on the server) |
+| One server, virtax alone | `start.jsonl` | `meta.json`, `caller.jsonl` (questions and answers), `after.jsonl`, `console-1.txt` |
+
+For a series that is only in the table, the build reads `crash.jsonl` and `servers.jsonl` (how many servers crashed, among how many), `verdict.json`, `rounds.jsonl` and one `meta.json` of its first round.
+
+For the jobs it reads `all-rounds.txt` (a line for each round of all runs, with its verdict). Of the first run, which `summary.txt` names, it also reads `job-<n>/meta.json` and `job-<n>/caller.jsonl`, and the same two files of each lost round in `lost-<run>-<job>`. They have to say what the line says. A machine went on when one start of it answered before and after the crash, on a connection that did not end before its time.
+A lost round is in the count, and the page quotes what the judge says of it. A round without a verdict is not in the count. The page says how many there are, and why.
+With `plain` it also reads `counted.txt` of a series of jobs with virtax alone.
+
+For the same crash with another build (`"like"`) it reads only `summary.txt`: the name of the build, a line for each machine, and how many servers crashed in each run.
+
+`tests/build-run.test.ts` compares the page with the `README.md` of the repository. A count of machines that went on in one of them has to be in the other, with the same number.
+
+For the open transaction it reads `1-panic-clients/psql.txt`, `1-panic/meta.json` and `rounds.jsonl` of each side. It takes these lines from `psql.txt`, word for word: the first two, the last question and
+answer before the panic, the panic, the next question and what came of it, and the last lines. The page has dots where the file has other lines between them, and each time is a link to its line.
+It refuses a session in which another process, transaction or start of Postgres answers after the crash, one that does not end with `COMMIT`, and one of virtax alone that does not end with the end of `psql`.
+
+- `caller.jsonl` has one line for each question of the caller, `guest.jsonl` one for each answer. The first question is time 0 of the page.
+- A silence is a question that waits longer than 500 ms. A caller that rests before it asks is not one.
+- A machine runs again at the first answer after the longest silence.
+- A server without a machine has no such answer. There the last thing that is shown is virtax itself, at the time at which it was seen running from outside. It began to run before that.
+- The result of a machine is what both judges wrote into `rounds.jsonl`. The `verdict.json` in the folder of a machine was written before they judged, and the page does not use it.
+- The third form has its times in ns. The page counts them in ms from the first question on, and says so over the rows.
+- The third form has no judges. There the machine is lost when the connection ended with an error and the one that answers afterwards is another start of it.
+
+`scripts/build-run.ts` adds what was counted over all rounds of the series, from `results/facts.json`:
+
+| Facts | For |
+|---|---|
+| `<series>-runs`, `<series>-went-on`, `<series>-silent-s`, `<series>-confirmed-before-on-disk` | three servers, and one of three. The name of the series is its folder, with `-` for `/` |
+| `<series>-went-on-*` with the version and the commit of the round, `<series>-silence-<round>`, and `<series>-confirmed-before-on-disk*` with its commit when there is one, else the page says "not counted" | one server |
+| `counted-<series>` | one server, virtax alone: how many rounds lost the machine |
+| the one count whose line stands in `<series>/summary.txt` | the jobs. They are counted once more from the lines and the files of the jobs |
+| `<series>-went-on-ours` and `<series>-went-on-plain` | the open transaction. They are counted once more from `<series>/again.txt` |
+
+A round of one server belongs to the folders beside it that differ only in the number at the end. A folder without a number is a series of its own.
+Counts of the same rounds have the same end of their names, so `<series>-went-on-metal-plain-<commit>` belongs to `<series>-confirmed-before-on-disk-metal-plain-<commit>`.
+
+It counts the same once more, from the folders beside the round or from the line that `summary.txt` has for each machine, and stops when the two differ. A machine whose server did not crash is not counted.
+
+The longest wait of a caller comes from the rows of the judges themselves: `silent for ... s` in the `summary.txt` of three servers, `silence_ms` in the `rounds.jsonl` of one. The page has seconds with one decimal for both, and links to the row.
+
+No file of a round names the fourth server, which holds the shared storage and does not crash. The page takes that sentence from `docs/CLUSTER-TEST.md` and links to its line. Without the sentence there, three servers are refused.
+
+No file of a round says where the caller was. For a real server the page takes that from the `README.md` of the series: it needs the words "caller on another server" and, on one line, "in the same data centre".
+Without them the page says nothing about it, and the build prints a note.
+
+A link to a raw file leads to the commit that holds the file as it is now, not to the commit of the program that wrote it.
+
+A round is refused, and nothing is written, when for example: a folder or a file is missing, git does not hold it as it is, a judge did not say PASS (or, for virtax alone, the machine was not lost), somebody helped by hand, a console was not checked or does not show the panic and the Linux after it, a time or the count goes back, an answer is not the one to its question, there is a silence before the crash or at the end, the count after the silence is not the one before it plus 1, a confirmed write is not on the disk, or the facts and the files say different things. `tests/build-run.test.ts` has the whole list, each with a round that has this one fault.
+
+## Drawings
+
+`art/server_block.py` builds one server as a 3D model from its own numbers and writes the line drawing `art/server-block.svg`.
+It needs the Blender package: `python art/server_block.py --wire art/server-block.svg`. The drawing is committed, so the build of the page does not need Blender. `--still out.png` renders a picture of the same model.
+
+## How the first screen is made
+
+Boxes in space, folded from flat HTML elements by the style sheets. No pictures.
+
+| File | What it holds |
+|---|---|
+| `src/stage/render.ts` | the words and the faces of every box, written into the page by the build |
+| `src/stage/state.ts` | what the scene shows at one moment of the run: `stateAt(run, t)`. The same time always gives the same picture |
+| `src/stage/stage.ts` | shows a state, and plays the run by itself when the button is pressed |
+| `src/stage/light.ts` | the light on the floor: one circle around the foot of each memory, painted on one flat sheet as the camera sees it |
+| `src/styles/stage.css` | the sizes, the camera, and all that is flat |
+| `src/styles/room.css` | the beam with the count, the memory, and the two systems of a server |
+| `src/entrance.ts` | the entrance, once in a session. Any key, press or wheel ends it at once |
+| `src/space/tilt.ts` | tips the page back with the scroll until it is the ground of the servers, then drives along it. The scene stays in the upper part of the screen |
+| `src/space/way.ts` | lays the run on that ground |
+
+Scrolling is time. The scene shows the run at the time that lies at the lower edge of the screen: what has gone by has happened, and
+back up the road it goes backwards. Button and scroll use the same `stateAt(run, t)`. The count is always a line of `guest.jsonl`. It is
+never made up between two lines. When the scroll rests, a move that has begun goes on to its end, but no event starts and the count stands.
+
+The road is to the scale of the time, but no stretch of it is without a word for more than a third of a screen. A longer one is made shorter. In the pause, between the crash and the first answer after it, lies the length of the pause.
+
+Without scripts, with reduced motion, or on a screen lower than 560 px nothing tips. The run is then a plain list under the first screen.
+
+## Fonts and tools
+
+- Anybody, Instrument Sans and Martian Mono are in `public/fonts/`, each with its SIL Open Font License 1.1 text beside it. They are the Latin cuts of the Fontsource packages, version 5.3.1.
+- GSAP 3.15.1 is pinned for the entrance of the page. It comes under its makers' own no-charge licence (gsap.com/standard-license), not under Apache-2.0.

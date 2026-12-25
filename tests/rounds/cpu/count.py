@@ -1,0 +1,317 @@
+"""Judges rounds of tests/rounds/cpu.sh from their raw output alone.
+
+count.py <folder of a round>...
+
+Everything that the machine has must go on after the crash, and each thing is measured by itself: the program and the
+timer of every processor, the disk, the console and the connection. What counts as after the crash is told by numbers:
+second Linux read them out of the machine's memory while it stood, so a line with a larger one was made afterwards,
+however late an older line may arrive.
+
+RIGHT    all of it went on          WRONG        something did not, or came back changed
+INVALID  the test server was sick   INCOMPLETE   something was not measured
+A CONTROL-<kind> has to be WRONG, and for its own reason.
+"""
+import json
+import pathlib
+import re
+import sys
+
+# The words that a control's reasons must have. Whatever else goes wrong in it is named too.
+CONTROLS = {
+    "CONTROL-timer": "the timer of processor 1",
+    "CONTROL-registers": "registers: ",
+    "CONTROL-clock": "the machine's date is -",
+    "CONTROL-notes": " stands still",
+}
+TROUBLE = re.compile(r"BUG:|Oops|WARNING:|rcu: INFO|rcu_sched|soft lockup|clocksource: .*(unstable|skew)|"
+                     r"Marking clocksource|hung task|Call Trace|general protection|Kernel panic")
+PLANTED = "Kernel panic - not syncing: "
+LISTS = ("work", "tick", "late", "struck", "ran")
+
+
+def values(line):
+    said = dict(word.split("=", 1) for word in line.split() if "=" in word)
+    for name in said:
+        if name in LISTS:
+            said[name] = [int(value) for value in said[name].split(",")]
+        elif name not in ("me", "clock"):
+            said[name] = int(said[name])
+    return said
+
+
+def without_the_planted_panic(console, kind):
+    """The lines of the console, but for what the dying Linux says of the panic that this test made: its clock goes on
+    there, and the next Linux begins at zero."""
+    planted = "planted: " if "-at-" in kind else "NMI: Not continuing" if kind.endswith("-nmi") else "sysrq triggered crash"
+    said, dying = [], None
+    for line in console.splitlines():
+        stamp = re.match(r"\[ *(\d+\.\d+)\]", line)
+        at = float(stamp[1]) if stamp else None
+        if dying is None and PLANTED + planted in line and at is not None:
+            dying = at
+        elif dying is not None and at is not None and at < dying:
+            dying = float("-inf")
+        if dying in (None, float("-inf")):
+            said.append(line)
+    return said
+
+
+class Round:
+    def __init__(self, folder):
+        self.folder = pathlib.Path(folder)
+        self.wrong, self.missing, self.facts = [], [], {}
+        self.about = json.loads((self.folder / "round.json").read_text())
+        # Where a processor of the machine stood still at the crash (cpu/places).
+        self.at = self.about["kind"].partition("-at-")[2]
+
+    def text(self, name):
+        path = self.folder / name
+        if not path.exists() or not path.stat().st_size:
+            self.missing.append(f"{name} is not there or empty")
+            return ""
+        return path.read_text(errors="replace")
+
+    def judge(self):
+        about, console, far = self.about, self.text("console.txt"), self.text("far.txt")
+        if about["faults"]:
+            return "INVALID", ["programs of the test server died of the computer under it"]
+        if about["notifiers"] != "N":
+            self.missing.append(f"crash_kexec_post_notifiers was {about['notifiers']}")
+        if about["kept"].split()[1:] != [str(about.get("most", about["processors"]))]:
+            self.missing.append(f"the module listed {about['kept']!r} before the crash")
+        # A record of an earlier crash may still lie there when the crash path was not made ready in this life.
+        if "machines can be kept" not in self.text("arm.txt"):
+            self.missing.append("the crash path was not made ready")
+        wakes = [json.loads(line) for line in self.text("wake.jsonl").splitlines()]
+        if len(wakes) != 1:
+            self.missing.append(f"{len(wakes)} second Linuxes woke up")
+        elif not wakes[0]["went_on"]:
+            self.wrong.append(f"the second Linux did not go on: {wakes[0]['reasons']}")
+        # What a card of the dead Linux had still under way comes to the second one, which has no use for it.
+        late = re.compile(r"No irq handler for 0\.(\d+)")
+        names = dict(line.split(" ", 1) for line in self.text("vectors.txt").splitlines())
+        for line in re.findall(r"^round: (?:FAILED|the monitor|kernel <[0-3]>) .*", console, re.M):
+            number = late.search(line)
+            name = names.get(f"{about['crash']}.{number[1]}") if number else None
+            if name and not about["kind"].endswith("-moved"):
+                self.facts.setdefault("late_interrupts", []).append(f"{number[1]}: {name}")
+            else:
+                self.wrong.append(line)
+        stop = re.search(r"^round: stop (.*)$", console, re.M)
+        went = re.search(r"^round: +(\d+) ms went on$", console, re.M)
+        if not stop or not went:
+            self.wrong.append("the machine was not started again")
+        runs = re.search(r"^round: +(\d+) ms still runs$", console, re.M)
+        if stop and went and not runs:
+            self.wrong.append("the machine did not run to the end of the round")
+        if about["kind"].startswith("CONTROL-") and not re.search(r"^round: planted by this test: ", console, re.M):
+            self.missing.append("nothing was planted")
+        if self.at and not re.search(rf"{PLANTED}planted: .* has a machine's at \"{self.at}\",", console):
+            self.missing.append(f"no processor stood at {self.at!r}")
+        # For so long nothing of the machine ran, by the time that both Linuxes count.
+        stopped = re.findall(r"^raise-first: all \d+ processors of the dead Linux stopped, (\d+) ms ago", console, re.M)
+        if went and not stopped:
+            self.missing.append("the second Linux does not say when the dead one stopped")
+        if self.missing or not stop:
+            return self.verdict()
+        # For so long the second Linux watched the machine, whatever that said.
+        watched = int(runs[1]) - int(went[1]) if runs and went else None
+        self.after(json.loads(stop[1]), console, far, int(stopped[-1]) + int(went[1]) if went else 0, watched)
+        return self.verdict()
+
+    def after(self, stop, console, far, stood, watched):
+        # Of each processor: why it had last left the guest, whether that was still to be answered, and whether it was
+        # inside KVM_RUN.
+        exits = re.search(r"^round: exits (.*)$", console, re.M)
+        if exits:
+            exits = json.loads(exits[1])
+            self.facts |= {"exits": [exit[0] for exit in exits], "open": sum(exit[1] for exit in exits),
+                           "inside": sum(exit[2] for exit in exits)}
+        if self.at:
+            self.facts["at"] = self.at
+        lines = []
+        for line in far.splitlines():
+            came, _, rest = line.partition(" ")
+            if rest.startswith("n="):
+                lines.append(values(rest) | {"came": int(came)})
+            elif rest != "called":
+                self.facts["ended"] = rest
+        if [line["n"] for line in lines] != list(range(1, len(lines) + 1)):
+            self.wrong.append("the connection's numbers are not one after the other")
+        if {line["me"] for line in lines} != {stop["me"]}:
+            self.wrong.append("another machine answers")
+        again = self.started_again(console)
+        if again is not None:
+            self.wrong.append(f"the machine started again after the comeback: {again or 'and does not say why'}")
+        # The line that was being made at the stop has the next number; it may have been made before.
+        before = [line for line in lines if line["n"] <= stop["sent"]]
+        after = [line for line in lines if line["n"] > stop["sent"] + 1]
+        if len(before) < 50:
+            self.missing.append(f"{len(before)} lines came before the crash")
+        if not after:
+            self.wrong.append("the connection says nothing that was made after the crash")
+            return
+        first, last = after[0], after[-1]
+        seconds = (last["came"] - first["came"]) / 1e9
+        self.facts |= {"held_registers": stop["holds"], "after_s": round(seconds, 1), "lines_after": len(after),
+                       "pause_ms": round((first["came"] - before[-1]["came"]) / 1e6) if before else None}
+        if watched is not None and again is None:
+            if watched < 5000:
+                self.missing.append(f"the machine was watched for only {watched / 1e3:.1f} s")
+            # Its lines have to come for as long as its monitor says that it runs. The crash was a little later than the machine
+            # made the last line before it, so this is the least that it can be. That line itself may come after the pause.
+            made = before[-1]["up"] + min(line["came"] - line["up"] for line in before[-200:]) if before else last["came"]
+            silent = (made - last["came"]) / 1e6 + stood + watched
+            if silent > 1500:
+                self.wrong.append(f"nothing came from the machine in the last {silent / 1e3:.1f} s of the round")
+
+        def goes_on(what, at_stop, values, first=0):
+            """It must be past where it stood, and never stand still again for as long as it is watched. `first` is how
+            much longer a standstill may take that began with the comeback. A machine that started again has another
+            fault, and its old numbers say nothing."""
+            if again is not None:
+                return
+            if values[-1][1] <= at_stop + 1:
+                self.wrong.append(f"{what} stands still: {at_stop} at the stop, {values[-1][1]} at the end")
+                return
+            still, since, was = [0, 0], values[0][0], values[0][1]
+            for came, value in values:
+                if value > was:
+                    since, was = came, value
+                later = since - values[0][0] > 5e8
+                still[later] = max(still[later], came - since)
+            self.facts.setdefault("longest_ms", {})[what] = round(max(still) / 1e6)
+            for time, most in zip(still, (1.5e9 + first, 1.5e9)):
+                if time > most:
+                    self.wrong.append(f"{what} stood still for {time / 1e9:.1f} s after the comeback")
+
+        count = self.about["processors"]
+        if any(len(line[name]) != count for line in after for name in LISTS):
+            self.missing.append("a line does not speak of every processor")
+            return
+        for at in range(count):
+            goes_on(f"the program of processor {at}", stop["work"][at], [(l["came"], l["work"][at]) for l in after])
+            goes_on(f"the timer of processor {at}", stop["tick"][at], [(l["came"], l["tick"][at]) for l in after])
+            goes_on(f"the timer of processor {at}, as its kernel counts it", before[-1]["struck"][at],
+                    [(l["came"], l["struck"][at]) for l in after])
+        goes_on("the disk", stop["disk"], [(l["came"], l["disk"]) for l in after])
+        # What the caller sent in the pause is lost. It sends it again, and each time it waits twice as long as before: the
+        # next time comes when the same time again has gone by.
+        pause = first["came"] - before[-1]["came"] if before else 0
+        goes_on("what the machine hears", stop["got"], [(l["came"], l["got"]) for l in after], pause)
+
+        # The console, with the machine's own time of each line.
+        said = [values(line) for line in re.findall(r"^(?:guest: )(line=.*own=\d+)$", console, re.M)]
+        new = [line for line in said if line["line"] > stop["lines"] + 1]
+        if new:
+            goes_on("the console", stop["lines"], [(line["up"], line["line"]) for line in new])
+        else:
+            self.wrong.append("the console says nothing that was made after the crash")
+        for line in re.findall(r"^guest: [A-Z].*", console, re.M):
+            self.wrong.append(line)
+        waited = self.alarm(before, after)
+        for name in ("bad_registers", "bad_rights", "bad_traps", "bad_blocks", "bad_words", "bad_alarms"):
+            if last[name] or before[-1][name]:
+                self.wrong.append(f"{name.replace('bad_', '')}: {last[name]} wrong")
+        for line in without_the_planted_panic(console, self.about["kind"]):
+            if TROUBLE.search(line):
+                self.wrong.append(line.strip()[:200])
+        self.clocks(before, after, stood)
+        if not waited and not self.wrong:
+            self.missing.append("no alarm was waiting when the server crashed")
+
+    def started_again(self, console):
+        """Why the machine that had come back ended and started anew, "" where it does not say so, or None when it did
+        not: that looks like a machine that stands still, since its old numbers never change again."""
+        back = re.split(r"^round: +\d+ ms went on$", console, maxsplit=1, flags=re.M)[-1]
+        said, restart, _ = back.partition("the machine restarts itself")
+        if not restart:
+            return None
+        why = re.findall(r"Kernel panic - .*", said)
+        return why[-1].strip()[:200] if why else ""
+
+    def alarm(self, before, after):
+        """The machine sets its alarms long before they are due, and says which one rang latest. That one waited while the
+        machine stood. It rings as soon as the machine goes on, and once: the machine itself counts how often each rang
+        (bad_alarms). Its program may have had no processor when it was due shortly before the crash. False when no alarm
+        was waiting."""
+        if after[-1]["alarms"] <= before[-1]["alarms"] + 1:
+            self.wrong.append("no alarm of the machine rang after the crash")
+        due, rang, stood = after[-1]["due"], after[-1]["rang"], before[-1]["up"]
+        self.facts["alarm_late_ms"] = round((rang - due) / 1e6)
+        if due > after[0]["up"] or rang < stood:
+            return False
+        if due < stood - 1.5e9:
+            self.wrong.append(f"an alarm that was due had not rung for {(stood - due) / 1e9:.1f} s before the crash")
+        elif rang > after[0]["up"] + 50_000_000:
+            self.wrong.append(f"the alarm that was due in the pause rang {(rang - after[0]['up']) / 1e6:.1f} ms after "
+                              "the first line")
+        return True
+
+    def clocks(self, before, after, stood):
+        """The far end's clock never stopped. The shortest way of a line is taken for both sides of the crash. The machine
+        stood for so many ms of it."""
+        for name, called in (("date", "date"), ("up", "uptime"), ("own", "own count of time")):
+            way = [min(line["came"] - line[name] for line in lines) for lines in (before[-200:], after[:200])]
+            self.facts[f"{name}_off_us"] = round((way[1] - way[0]) / 1000)
+            if abs(way[1] - way[0]) > 1_000_000:
+                self.wrong.append(f"the machine's {called} is {(way[0] - way[1]) / 1e6:.1f} ms off after the crash")
+            run = [line[name] for line in before + after]
+            if run != sorted(run):
+                self.wrong.append(f"the machine's clock {name!r} went back")
+        clocks = {line["clock"] for line in before + after}
+        self.facts["clock"] = ",".join(sorted(clocks))
+        wanted = "kvm-clock" if self.about["kind"].endswith("-kvmclock") else "tsc"
+        if clocks != {wanted}:
+            self.wrong.append(f"the machine's clock was {' and '.join(sorted(clocks))} and not {wanted}")
+        # A program is charged for what it ran, never for the time in which nothing did. That is over before the first line
+        # comes, and on a slow computer long before. Where the machine's date is KVM's clock, its scheduler has the same
+        # one, and the pause is charged to who ran (docs/LIMITS.md): it is only said.
+        gap = (after[0]["up"] - before[-1]["up"]) / 1e6
+        ran = max(gap - stood, 0)
+        self.facts |= {"gap_ms": round(gap), "ran_in_it_ms": round(ran)}
+        count = self.about["processors"]
+        ways = {"all programs": (count, lambda line: line["used"] / 1e3),
+                "all programs, as /proc says it": (count, lambda line: line["stat"] * 10)}
+        for at in range(count):
+            ways[f"the program of processor {at}"] = 1, lambda line, at=at: line["ran"][at] / 1e3
+        for name, (on, way) in ways.items():
+            charged = way(after[0]) - way(before[-1])
+            share = (way(before[-1]) - way(before[0])) * 1e6 / (before[-1]["up"] - before[0]["up"])
+            self.facts.setdefault("charged_ms", {})[name] = [round(charged), round(share, 2)]
+            if charged > ran * on + 100 and wanted == "tsc":
+                self.wrong.append(f"{name}: charged {charged:.0f} ms for the {gap:.0f} ms around the crash, of which the "
+                                  f"machine ran {ran:.0f} ms")
+
+    def verdict(self):
+        if self.missing:
+            return "INCOMPLETE", self.missing + self.wrong
+        return ("WRONG" if self.wrong else "RIGHT"), self.wrong
+
+
+def main():
+    worst, kinds = 0, {}
+    for folder in sys.argv[1:]:
+        this = Round(folder)
+        kind = this.about["kind"]
+        verdict, reasons = this.judge()
+        control = CONTROLS.get(kind.partition("-at-")[0])
+        good = verdict == "RIGHT"
+        if control:
+            good = verdict == "WRONG" and any(control in reason for reason in reasons)
+        print(f"{verdict:10} {this.folder.name}: {'; '.join(reasons[:4]) or 'all of it went on'}"
+              f"{f' and {len(reasons) - 4} more' if len(reasons) > 4 else ''}")
+        print(f"{'':10} {json.dumps(this.facts)}")
+        tally = kinds.setdefault(kind, dict.fromkeys(("rounds", "as it has to be", "INVALID", "INCOMPLETE"), 0))
+        tally["rounds"] += 1
+        if verdict in tally:
+            tally[verdict] += 1
+        elif good:
+            tally["as it has to be"] += 1
+        worst = max(worst, 2 if verdict in ("INVALID", "INCOMPLETE") else 0 if good else 1)
+    for kind, tally in kinds.items():
+        print(f"{kind}: " + ", ".join(f"{count} {name}" for name, count in tally.items()))
+    sys.exit(worst)
+
+
+main()

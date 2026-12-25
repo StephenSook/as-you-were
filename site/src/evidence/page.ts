@@ -1,0 +1,169 @@
+// The evidence page as HTML text, written by the build.
+import { escape, lineOf, linesOf } from '../data/link.ts'
+import { isRun, type Run, type Said, type Session, type Tally } from '../data/run.ts'
+import { crashOf, fourth, label, near, shown } from '../stage/render.ts'
+import { roundHtml } from './round.ts'
+import { sessionHtml } from './session.ts'
+import { buildsIn, countsHtml } from './table.ts'
+
+// Where a link from docs/ to another file of the repository leads.
+type FileLink = (path: string) => string
+
+// The words of a line: a link to a page or a file, a piece of code and strong words keep what they are.
+function words(text: string, file?: FileLink): string {
+  // Code says what it says, also in the words of a link.
+  const code: string[] = []
+  return escape(text).replace(/`([^`]+)`/g, (_, said: string) => `\0${code.push(`<code>${said}</code>`) - 1}\0`)
+    .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+|[^\s():]+)\)/g, (all, said: string, to: string) =>
+      to.startsWith('https://') ? `<a href="${to}">${said}</a>` : file ? `<a href="${file(to)}">${said}</a>` : all)
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\0(\d+)\0/g, (_, n: string) => code[Number(n)]!)
+}
+
+// A small part of Markdown, enough for the page of limits: headings, lists in lists, tables and paragraphs. A comment is for who
+// writes the file.
+export const plainHtml = (markdown: string, file?: FileLink): string => blocks(markdown.replace(/ *<!--[^]*?-->/g, '').split(/\r?\n/), file).join('\n')
+
+function blocks(lines: string[], file?: FileLink): string[] {
+  const [item, row, head, empty] = [/^[-*] /, /^\|/, /^#+ /, /^\s*$/]
+  const out: string[] = []
+  for (let i = 0; i < lines.length; ) {
+    const from = i
+    // The lines that belong to the one at `from`.
+    const all = (more: (line: string) => boolean): string[] => {
+      do i += 1
+      while (i < lines.length && more(lines[i]!))
+      return lines.slice(from, i)
+    }
+    const first = lines[from]!
+    if (empty.test(first)) i += 1
+    // The page has its own heading above this text.
+    else if (first.startsWith('# ')) i += 1
+    else if (head.test(first)) out.push(`<h3>${words(all(() => false)[0]!.replace(head, ''), file)}</h3>`)
+    else if (item.test(first)) {
+      // What stands further in belongs to the item over it.
+      const items: string[][] = []
+      for (const line of all((one) => item.test(one) || empty.test(one) || one.startsWith('  '))) {
+        if (item.test(line)) items.push([line.slice(2)])
+        else items.at(-1)!.push(line.slice(2))
+      }
+      out.push('<ul>', ...items.map((own) => `<li>${blocks(own, file).join('\n').replace(/^<p>(.*)<\/p>/, '$1')}</li>`), '</ul>')
+    } else if (row.test(first)) {
+      const [names, , ...rows] = all((one) => row.test(one)).map((line) => line.trim().slice(1, -1).split('|').map((cell) => words(cell.trim(), file)))
+      out.push(
+        `<table>\n<thead><tr>${names!.map((name) => `<th scope="col">${name}</th>`).join('')}</tr></thead>`,
+        `<tbody>\n${rows.map(([name, ...cells]) => `<tr><th scope="row">${name}</th>${cells.map((cell, n) => `<td data-head="${names![n + 1]}">${cell}</td>`).join('')}</tr>`).join('\n')}\n</tbody>\n</table>`,
+      )
+    } else out.push(`<p>${words(all((one) => ![item, row, head, empty].some((other) => other.test(one))).map((line) => line.trim()).join(' '), file)}</p>`)
+  }
+  return out
+}
+
+export type Evidence = {
+  series: (Run | Tally)[]
+  // The open transaction, when one is recorded.
+  session: Session | null
+  repo: string
+  // docs/LIMITS.md as it is in the repository, and where its links to other files lead.
+  limits: string
+  file: FileLink
+  // The files of virtax that differ from the import.
+  changed: string[]
+  // The command for a visitor's own computer, when it exists.
+  tryCommand: string | null
+}
+
+// Its own words, so that nobody takes the lost writes for a fault. docs/CLUSTER-TEST.md has the same sentence.
+const design = '"<a href="https://docs.virtax.dev/concepts/disks">A worker that fails without warning loses what it hadn\'t pushed, at most 2 GiB per disk.</a>"'
+
+// The judges look at one machine. With several on the server, the page may not leave the others out.
+function beside(run: Run, repo: string): string {
+  const { on_server: all } = run
+  if (!all) return ''
+  const link = `<a href="${lineOf(repo, run, all.file, all.line)}">${all.value} machine${all.value === 1 ? '' : 's'}</a>`
+  return all.value === 1 ? `<p>This server ran ${link}.</p>
+` : `<p>This server ran ${link}. The programs that judge a round looked at one of them, and the chart shows that one. Virtax alone had one machine, and another program measured it.</p>
+`
+}
+
+// What the label says of the things around the servers is written down in the repository, and here these words lead there.
+function labelled(run: Run, repo: string): string {
+  const said = escape(label(run))
+  if (run.storage) return said.replace(fourth, `<a href="${linesOf(repo, run.storage)}">${fourth}</a>`)
+  if (run.caller) return said.replace(near(run.caller), near({ ...run.caller, text: `<a href="${linesOf(repo, run.caller)}">${run.caller.text}</a>` }))
+  return said
+}
+
+// What a reader of the row about the jobs has to know: what was lost, and which rounds it does not count.
+function jobsHtml({ jobs, of, plain }: Tally, repo: string): string {
+  if (!jobs) return ''
+  const { lost, cause, unjudged } = jobs
+  const quote = (one: Said): string => `"<a href="${linesOf(repo, one)}">${escape(one.text)}</a>"`
+  const said = [
+    ...(plain ? [] : ['No row of virtax alone stands beside this one.']),
+    ...(lost.length > 0 ? [`${shown(lost.length)} of the ${shown(of.value)} rounds ${lost.length > 1 ? 'are' : 'is'} lost: ${lost.map((one) => `${quote(one)}.${one.alive ? ` The machine went on, but its old connection gave its last answer ${one.after} s after the crash.` : ''}`).join(' ')}`] : []),
+    ...(cause ? [`<a href="${linesOf(repo, cause)}">${cause.text}</a>.`] : []),
+    ...(unjudged.value > 0 ? [`<a href="${linesOf(repo, unjudged)}">${shown(unjudged.value)}</a> more ended without a verdict: ${unjudged.why.map((one) => `${quote(one)} (${shown(one.times)})`).join(', ')}.`] : []),
+  ]
+  return said.length > 0 ? `<p>On the computers of GitHub: ${said.join(' ')}</p>\n` : ''
+}
+
+function crash(run: Run, repo: string): string {
+  return `<section id="${run.id}">
+<h2>${crashOf(run)}</h2>
+<p>${labelled(run, repo)} <a href="../?run=${run.id}">Play it</a></p>
+${beside(run, repo)}${roundHtml(run, run, repo)}
+${roundHtml(run.plain, run, repo)}
+</section>`
+}
+
+export function evidenceHtml(e: Evidence): string {
+  const sample = [...e.series, e.session].some((one) => one?.sample)
+  // Some servers stayed up.
+  const part = e.series.find((one) => !isRun(one) && one.among !== undefined && one.among !== one.servers)
+  const changed = e.changed.length === 0
+    ? '<p>No file of virtax is changed yet.</p>'
+    : `<p>These files differ from the ones that I took from virtax, or are new.</p>
+<details>
+<summary>All files</summary>
+<ul class="files">
+${e.changed.map((file) => `<li><code>${escape(file)}</code></li>`).join('\n')}
+</ul>
+</details>`
+  return `<main class="evidence"${sample ? ' data-sample' : ''}>
+${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
+<p class="name"><a href="../">As You Were</a></p>
+<h1>The proof</h1>
+<p class="lead">Each number in a table is a link. It leads to the line of the raw file that holds it.</p>
+${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}
+<section>
+<h2>What I counted</h2>
+<p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing.</p>
+${buildsIn(e.series).size > 1 ? '<p>My rounds are from more than one build. The table has the name of the build over its rows.</p>\n' : ''}${countsHtml(e.series, e.repo)}
+${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
+${e.series.some((one) => one.real) ? '' : '<p>All of this ran on virtual servers. A crash of a real one is not counted here yet.</p>'}
+</section>
+
+${e.series.filter(isRun).map((run) => crash(run, e.repo)).join('\n\n')}
+
+<section>
+<h2>Limits</h2>
+<p>What this does not do, and what it costs. The list is the one of the repository.</p>
+<details>
+<summary>All limits</summary>
+${plainHtml(e.limits, e.file)}
+</details>
+</section>
+
+<section>
+<h2>Earlier work</h2>
+<p>A second kernel that takes over from a crashed one is not my idea: Otherworld (2010), ReHype (2011), Kmorph (2025).</p>
+</section>
+
+<section>
+<h2>What I changed in virtax</h2>
+${changed}
+</section>
+${e.tryCommand ? `\n<section>\n<h2>Run it yourself</h2>\n<p>On a Linux computer with KVM. The <a href="${e.repo}#try-it">README</a> says what it needs, and what it runs today.</p>\n<pre><code>${escape(e.tryCommand)}</code></pre>\n</section>` : ''}
+</main>`
+}

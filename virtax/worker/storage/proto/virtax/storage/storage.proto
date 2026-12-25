@@ -355,6 +355,9 @@ message TellDeleted {
 message TellBehind {
   string volume = 1;
   string live = 2;
+  // Why the layer is not served though the store has it: its log lacks what a
+  // machine was told is written. Empty when the store does not have it.
+  string why = 3;
 }
 
 // A volume let go as it is, for the switch of the machine that has it: its
@@ -640,6 +643,14 @@ message OrderResume {
 // TellDropped.
 message OrderGiveUp {
   string volume = 1;
+  // The volume takes writes here, and is another worker's by the cluster's
+  // record, as after a crash of this worker's server: its live layer is let go
+  // all the same. What is on its way to the pool is waited for; nothing of the
+  // layer is frozen, pushed or given back, and what the pool lacks of it is
+  // gone. Answered with TellFailed when a write does not end in time: the
+  // volume stays held, to be given up again. A storage server of a build
+  // before ignores it and refuses a volume that takes writes here.
+  bool elsewhere = 2;
 }
 
 // Let go of a volume served here whose record is gone: its blocks end, and

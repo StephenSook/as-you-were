@@ -1,0 +1,344 @@
+// The camera of the page. At the top the page is a flat screen. With the scroll it tips back over the line on which the servers
+// stand, until it is the ground under them. The servers stay standing, at the far end, and the camera steps back to see
+// them and the ground before them. Then the scroll drives the ground along under them.
+// The scroll is the browser's own. This file only follows it, and finishes a move that was left half way.
+import type { Run } from '../data/run.ts'
+import type { Scene } from '../stage/stage.ts'
+import { lay, type Way } from './way.ts'
+
+const REST_MS = 110
+// When the hand rests, the moves that have begun go on to their end by themselves. None takes longer than this.
+const MOVES_MS = 1500
+// The part of the tilt in which the scene gives up its own time and takes the time of the road.
+const HANDS = [0.25, 0.85] as const
+const HINT_AFTER_MS = 900
+const HINT_MS = 1300
+// The part of the first screen of scroll that tips the page.
+const FROM = 0.03
+const TO = 0.52
+// A phone, or a tablet that is held upright: the style sheets ask the same.
+const UPRIGHT = '(max-width: 640px), (max-width: 900px) and (orientation: portrait)'
+// Three lanes of this width together hold the lines of the logs in few rows.
+const ROW = 720
+// The road is as wide as three servers stand, also when there is one. In units of the scene.
+const LANES = 64.8
+// How much ground one pixel of scroll moves.
+const SPEED = 1.5
+
+const clamp = (n: number): number => Math.min(1, Math.max(0, n))
+// The build writes 110ms as .11s.
+const inMs = (time: string): number => parseFloat(time) * (/\dms/.test(time) ? 1 : 1000)
+const smooth = (n: number): number => n * n * (3 - 2 * n)
+
+const rad = (degrees: number): number => (degrees * Math.PI) / 180
+
+export function space(run: Run, scene: Scene): void {
+  const root = document.documentElement
+  const world = document.querySelector<HTMLElement>('.world')!
+  const sheet = document.querySelector<HTMLElement>('[data-tilt]')!
+  const stage = document.querySelector<HTMLElement>('.stage')!
+  const room = stage.querySelector<HTMLElement>('.room')!
+  const road = document.querySelector<HTMLElement>('.road')!
+  const rail = road.querySelector<HTMLElement>('.rail')!
+  const heading = road.querySelector<HTMLElement>('h2')!
+  const steps = [...road.querySelectorAll<HTMLElement>('.step')]
+  const links = [...rail.querySelectorAll<HTMLAnchorElement>('a')]
+  // The step that an address with a # leads to, and -1 for none.
+  const target = (hash: string): number => steps.findIndex((step) => hash.length > 1 && step.querySelector(`[id="${CSS.escape(hash.slice(1))}"]`))
+
+  const marks = document.createElement('div')
+  marks.className = 'marks'
+  marks.setAttribute('aria-hidden', 'true')
+  sheet.before(marks)
+
+  let way: Way
+  let screen = 0
+  let line = 0
+  let tilt = 0
+  let lag = 0
+  // How far the camera looks down, at the top of the page and when the page is the ground.
+  let looks: [number, number] = [0, 0]
+  // How far it steps back while the page tips, and how far the picture moves up the screen.
+  let back = 0
+  let lift = 0
+  // How far before the servers the ground lies that is read, a little over the lower edge of the screen.
+  let eye = 0
+  // How far before the servers the ground is free: a fallen server reaches to here.
+  let free = 0
+  let shown = -2
+  // The time of the run that is shown, and how far the moves that have begun are ahead of it.
+  let clock = 0
+  let ahead = 0
+  let moved = 0
+  let at = window.scrollY
+  let yaw = 0
+  let look = 0
+  let last = 0
+  let frame = 0
+  // The start of the hint, and 0 when there is none.
+  let hint = 0
+
+  const from = (): number => FROM * screen
+  const to = (): number => TO * screen
+  // The ground that has gone by at a place of the scroll. It starts softly, inside the tilt.
+  const gone = (y: number): number => {
+    const span = to() - from()
+    const in1 = Math.min(Math.max(0, y - from()), span)
+    return ((in1 * in1) / (2 * span) + Math.max(0, y - to())) * SPEED
+  }
+  const scrollFor = (ground: number): number => to() + Math.max(0, ground / SPEED - (to() - from()) / 2)
+  // The place of the scroll at which a step can be read: from its statement, if it is long, or to its end.
+  const place = (i: number): number => {
+    const { top, last, end } = way.steps[i]!
+    return scrollFor(Math.max(last + 4 - eye, Math.min(end + 36 - eye, top - free - 6)) - line)
+  }
+
+  function measure(): void {
+    root.classList.add('space')
+    scene.measure()
+    const css = getComputedStyle(root)
+    const degrees = (name: string): number => parseFloat(css.getPropertyValue(name))
+    screen = innerHeight
+    line = room.offsetTop
+    tilt = degrees('--tilt')
+    looks = [degrees('--look'), 90 - tilt]
+    lag = inMs(css.getPropertyValue('--time-lag'))
+    const unit = parseFloat(css.getPropertyValue('--u'))
+    const lens = parseFloat(getComputedStyle(world).perspective)
+    const high = (name: string): number => stage.querySelector<HTMLElement>(name)!.offsetHeight
+
+    // The scene goes into the upper part of the screen, from the feet of the servers to the top of the count.
+    const phone = matchMedia(UPRIGHT).matches
+    const top = parseFloat(css.getPropertyValue('--band')) + (phone ? 14 : 24)
+    const foot = screen * (phone ? 0.33 : 0.44)
+    const tall = high('.server') + high('.beam') + high('.number')
+    const [sin, cos] = [Math.sin(rad(looks[1])), Math.cos(rad(looks[1]))]
+    const away = Math.max(lens / 0.86, (tall * cos * lens) / (foot - top) + tall * sin)
+    back = away - lens
+    lift = foot - line
+    const below = screen - (phone ? 66 : 40) - foot
+    eye = (below * away) / (lens * sin + below * cos)
+    free = high('.first') * 1.12 + (phone ? 96 : 116)
+
+    // The words of the road are given in the size that they have on the screen, a little before the place that is read.
+    const near = lens / (away - eye * (phone ? 0.6 : 0.66) * cos)
+    road.style.setProperty('--far', (1 / near).toFixed(4))
+    road.style.setProperty('--long', (lens / (near * away * sin)).toFixed(4))
+    const beam = stage.querySelector<HTMLElement>('.beam')!.offsetWidth
+    const wide = phone ? ((innerWidth - 28) * (away - eye * cos)) / lens : Math.max(beam, LANES * unit, ROW / near)
+    const lean = cos / (away - eye * 0.5 * cos)
+    const front = high('.first .top') * 0.9
+    way = lay(run, road, marks, stage, { line, start: line + gone(to()) + eye, wide, phone, lean, front })
+    const length = Math.max(scrollFor(way.end - line - eye), to())
+    document.body.style.height = `${Math.ceil(length + screen)}px`
+    shown = -2
+    wake()
+  }
+
+  // Scrolling is time. The scene shows the run at the time that lies under the reader's eye: what has gone by has happened.
+  function tell(p: number, drive: number, now: number, dt: number): void {
+    const share = smooth(clamp((p - HANDS[0]) / (HANDS[1] - HANDS[0])))
+    if (share === 0) {
+      ahead = 0
+      clock = scene.own()
+      return scene.scrub(null)
+    }
+    const own = scene.own()
+    const t = own + (way.timeAt(line + drive + eye) - own) * share
+    const step = t - clock
+    clock = t
+    if (step !== 0) {
+      moved = now
+      // Forwards the time catches up with the moves. Backwards they go back too, and are gone before their event is.
+      ahead = Math.max(0, ahead - Math.abs(step)) * (step < 0 ? Math.exp(-dt / 90) : 1)
+    } else if (share === 1 && now - moved > REST_MS) ahead = Math.min(MOVES_MS, ahead + dt)
+    scene.scrub(t, ahead)
+  }
+
+  function draw(now: number, dt: number): void {
+    const p = clamp((at - from()) / (to() - from()))
+    const s = smooth(p)
+    const angle = tilt * s
+    const drive = gone(at)
+    root.classList.toggle('tipped', p > 0)
+    root.classList.toggle('away', p > 0.3)
+    // Who scrolls away while the run plays has seen enough of it.
+    if (p > HANDS[0]) scene.finish()
+    tell(p, drive, now, dt)
+    const move = `translate3d(0, ${(lift * s).toFixed(2)}px, ${(-back * s).toFixed(2)}px) rotateX(${angle.toFixed(3)}deg) translateY(${(-drive).toFixed(2)}px)`
+    sheet.style.transform = p > 0 ? move : ''
+    // The dashes go by behind a window that ends at the servers.
+    marks.style.transform = `translate3d(0, ${(lift * s).toFixed(2)}px, ${(-back * s).toFixed(2)}px) rotateX(${angle.toFixed(3)}deg)`
+    ;(marks.firstElementChild as SVGElement).style.transform = `translateY(${(-drive).toFixed(2)}px)`
+    world.style.perspectiveOrigin = p > 0 ? `50% ${(line + lift * s).toFixed(2)}px` : ''
+    room.style.setProperty('--tip', `${angle.toFixed(3)}deg`)
+    room.style.setProperty('--gone', `${drive.toFixed(2)}px`)
+    scene.aim({ look: looks[0] + (looks[1] - looks[0]) * s, back: back * s, lift: lift * s, turn: yaw * (1 - s) })
+    world.style.setProperty('--tipped', s.toFixed(3))
+    world.style.setProperty('--flat', clamp(1 - p * 3.2).toFixed(3))
+    world.style.setProperty('--late', clamp(s * 2.4 - 1.4).toFixed(3))
+    // The step whose first rule has come up to the place that is read.
+    const read = line + drive + eye
+    const reading = p < 1 ? -1 : way.steps.findLastIndex((step) => read >= step.rule)
+    // What comes to the servers makes room for them.
+    const clear = (top: number): string => clamp((top - line - drive - free) / 90 + 1).toFixed(3)
+    heading.style.opacity = clear(heading.offsetTop)
+    for (const { el, top } of way.parts) el.style.opacity = clear(top)
+    if (reading !== shown) {
+      steps.forEach((el, i) => el.toggleAttribute('data-now', i === reading))
+      const here = steps[reading]
+      links.forEach((link) => (here && target(link.hash) === reading ? link.setAttribute('aria-current', 'step') : link.removeAttribute('aria-current')))
+      shown = reading
+    }
+  }
+
+  function tick(now: number): void {
+    // The clock of a frame can lie a little before the moment that asked for it.
+    const dt = Math.min(64, Math.max(0, now - last))
+    last = now
+    // After the run the page lifts once, a little, to show that there is a road under it.
+    const since = hint ? (now - hint) / HINT_MS : 1
+    if (since >= 1) hint = 0
+    const raise = since > 0 && since < 1 ? (from() + 0.17 * (to() - from())) * Math.sin(Math.PI * since) ** 2 : 0
+    const goal = Math.max(window.scrollY, raise)
+    stage.style.setProperty('--nudge', since > 0 && since < 1 ? Math.sin(Math.PI * since).toFixed(3) : '0')
+    const step = 1 - Math.exp(-dt / lag)
+    at += (goal - at) * step
+    if (Math.abs(goal - at) < 0.3) at = goal
+    yaw += (look - yaw) * (1 - Math.exp(-dt / 220))
+    if (Math.abs(look - yaw) < 0.004) yaw = look
+    draw(now, dt)
+    const resting = at >= to() && ahead < MOVES_MS
+    frame = hint || at !== goal || yaw !== look || resting ? requestAnimationFrame(tick) : 0
+  }
+  function wake(): void {
+    if (frame) return
+    last = performance.now()
+    frame = requestAnimationFrame(tick)
+  }
+
+  // A drive to a place of the scroll. A hand on the wheel, the screen or a key ends it.
+  let drive = 0
+  const halt = (): void => {
+    cancelAnimationFrame(drive)
+    drive = 0
+  }
+  function go(y: number, ms: number): void {
+    halt()
+    const start = window.scrollY
+    const zero = performance.now()
+    const step = (now: number): void => {
+      const t = clamp((now - zero) / ms)
+      window.scrollTo(0, start + (y - start) * (1 - (1 - t) ** 3))
+      drive = t < 1 ? requestAnimationFrame(step) : 0
+    }
+    drive = requestAnimationFrame(step)
+  }
+
+  // Never left half way: after a rest the page finishes the move, or lies back when it had hardly begun.
+  let touched = false
+  let rest = 0
+  let before = window.scrollY
+  let down = true
+  const settle = (): void => {
+    const y = window.scrollY
+    if (touched || drive || y <= 0 || y >= to()) return
+    const p = clamp((y - from()) / (to() - from()))
+    go(p > (down ? 0.12 : 0.88) ? Math.ceil(to()) : 0, 520)
+  }
+  const wait = (): void => {
+    clearTimeout(rest)
+    rest = window.setTimeout(settle, REST_MS)
+  }
+  addEventListener('scroll', () => {
+    const y = window.scrollY
+    if (y !== before) down = y > before
+    before = y
+    hint = 0
+    wake()
+    wait()
+  }, { passive: true })
+  addEventListener('wheel', halt, { passive: true })
+  addEventListener('keydown', halt)
+  addEventListener('touchstart', () => ((touched = true), halt()), { passive: true })
+  for (const name of ['touchend', 'touchcancel'] as const) addEventListener(name, () => ((touched = false), wait()), { passive: true })
+
+  stage.querySelector('.down')!.addEventListener('click', (click) => {
+    click.preventDefault()
+    go(Math.ceil(to()), 900)
+  })
+  // A link of the rail, a link in the address, or the focus of the keyboard: drive to the step.
+  rail.addEventListener('click', (click) => {
+    const link = (click.target as Element).closest('a')
+    const i = link ? target(link.hash) : -1
+    if (i < 0) return
+    click.preventDefault()
+    history.replaceState(null, '', link!.hash)
+    go(place(i), 900)
+  })
+  // A pointer focuses too when it is pressed, and must not lose the link that it is on.
+  const byKey = (focus: FocusEvent): boolean => (focus.target as Element).matches(':focus-visible')
+  road.addEventListener('focusin', (focus) => {
+    if (!byKey(focus)) return
+    const link = focus.target as Node
+    const part = way.parts.find(({ el }) => el.contains(link))
+    if (!part) return
+    // The step is driven to its place, and farther when the link lies below what can be seen there.
+    const i = steps.findIndex((step) => step.contains(link))
+    const seen = scrollFor(part.end + 36 - eye - line)
+    go(i < 0 ? seen : Math.max(place(i), seen), 500)
+  })
+  stage.addEventListener('focusin', (focus) => {
+    if (byKey(focus) && window.scrollY > 0) go(0, 500)
+  })
+
+  // The room turns a little with the pointer. From the press to the end of the run the camera is still.
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    addEventListener('pointermove', (move) => {
+      if (stage.dataset.pressed !== undefined && stage.dataset.played === undefined) return
+      look = (0.5 - move.clientX / innerWidth) * 7
+      wake()
+    }, { passive: true })
+    stage.querySelector('.crash')!.addEventListener('click', () => {
+      look = yaw
+    })
+  }
+
+  stage.addEventListener('played', () => {
+    hint = performance.now() + HINT_AFTER_MS
+    wake()
+  })
+
+  world.append(rail)
+  measure()
+  // A link to an event opens at that event.
+  let opened = -1
+  const open = (): void => {
+    const linked = target(location.hash)
+    if (linked < 0) return
+    window.scrollTo(0, place(linked))
+    opened = window.scrollY
+  }
+  open()
+  // The letters can come after the page. Every length on the road follows from them. WebKit sends no "loadingdone", and a
+  // letter that is asked for later is not in this "ready", so both are heard.
+  const lettered = (): void => {
+    const waiting = window.scrollY === opened
+    measure()
+    if (waiting) open()
+  }
+  void document.fonts.ready.then(lettered)
+  document.fonts.addEventListener('loadingdone', lettered)
+  let width = innerWidth
+  let height = innerHeight
+  addEventListener('resize', () => {
+    // The bar of a phone's browser comes and goes: that alone is no new screen.
+    if (innerWidth === width && Math.abs(innerHeight - height) < 120) return
+    width = innerWidth
+    height = innerHeight
+    measure()
+  })
+}
+
+// True when the page may move: someone wants motion, and the screen is high enough for the first screen.
+export const roomy = (): boolean => !matchMedia('(prefers-reduced-motion: reduce)').matches && innerHeight >= 560

@@ -1,0 +1,6 @@
+{"entries": 2440, "rows": 262144, "longest": 3, "bad": 0, "other": 0, "crashed": 1, "us": 1846, "online": 4}
+cards eth0 eth1
+PLANTED: the card is up for 3 s before anything keeps this Linux quiet
+{"counted":{"not_a_machines":350,"over":0,"put":2090,"refused":0},"nat":"/root/ct.bin","us":6658}
+{"put":"/root/known.json","steps_us":[["silent",2410],["cards named",5858],["host and namespace",77530],["taps, programs and tables",2185714],["cards up",8127],["heard again",2389],["worker: opened",2093476],["worker: taps",21140],["worker: routes, and closed",15574],["worker: tables",8867],["ingress: opened",2182267],["ingress: taps",0],["ingress: routes, and closed",1658],["ingress: tables",78]],"taps":2,"us":2282561}
+exit 0

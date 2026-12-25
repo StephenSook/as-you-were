@@ -1,0 +1,44 @@
+server 2: starting
+server 2: it is up at 192.168.91.12, virtax: virtax-0.1.19
+ayw91-2
+error: unexpected argument '--version' found
+dsk_10ee802f0aea386798ef
+│ Waiting for the disk dsk_cb13503018aacf299835…
+06:51:55.540737511 order
+06:51:55.771051311 made mch_f055d76fa2543db167d2
+06:51:59.831377350 over: [   11.439111] ayw91-2 virtax-worker[912]: 2026-12-25T06:51:59.215437Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_f055d76fa2543db167d2 began="mch_f055d76fa2543db167d2" t
+read since the order: [212, 84201472, 781, 83493376] (reads, bytes, writes, bytes)
+RESULT d1-2-fast|limit 0|the machine is running|the port was in use: 0 lines in its log|starts by init's log: 1|the worker gave up 0 tries
+[    1.101051] virtax-init: INFO the command runs pid=62 command=["python", "-I", "-c", "# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\n
+[   11.439111] ayw91-2 virtax-worker[912]: 2026-12-25T06:51:59.215437Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_f055d76fa2543db167d2 began="mch_f055d76fa2543db167d2" tries=1 took_ms=2670
+06:51:59 running
+06:52:01 running
+06:52:03 running
+06:52:05 running
+06:52:07 running
+06:52:09 running
+06:52:11 running
+06:52:13 running
+06:52:15 running
+06:52:17 running
+06:52:19 running
+06:52:21 running
+06:52:23 running
+06:52:25 running
+06:52:27 running
+06:52:29 running
+06:52:31 running
+06:52:33 running
+06:52:35 running
+06:52:37 running
+06:52:40 running
+06:52:42 running
+06:52:44 running
+06:52:46 running
+06:52:48 running
+06:52:50 running
+06:52:52 running
+06:52:54 running
+06:52:56 running
+06:52:58 running
+=== followed

@@ -1,0 +1,46 @@
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+08:08:48 server 2 is ready and keeps machines
+ayw91-2
+error: unexpected argument '--version' found
+dsk_150e483e636fbf74616e
+│ Waiting for the disk dsk_18b6a94659fd32e6ac3e…
+08:08:49.001737410 order
+08:08:49.236441793 made mch_37480e66be74323cd864
+08:08:53.003750257 over: [   21.879932] ayw91-2 virtax-worker[1216]: 2026-12-25T08:08:51.137079Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_37480e66be74323cd864 began="mch_37480e66be74323cd864" 
+read since the order: [526, 94132736, 1042, 213168128] (reads, bytes, writes, bytes)
+RESULT o2-door-5-fast|limit 0|the machine is running|the port was in use: 0 lines in its log|starts by init's log: 1|the worker gave up 0 tries
+[    0.910267] virtax-init: INFO the command runs pid=62 command=["python", "-I", "-c", "# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\n
+[   21.879932] ayw91-2 virtax-worker[1216]: 2026-12-25T08:08:51.137079Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_37480e66be74323cd864 began="mch_37480e66be74323cd864" tries=1 took_ms=1970
+08:08:52 running
+08:08:54 running
+08:08:56 running
+08:08:58 running
+08:09:00 running
+08:09:02 running
+08:09:04 running
+08:09:06 running
+08:09:08 running
+08:09:10 running
+08:09:12 running
+08:09:14 running
+08:09:16 running
+08:09:18 running
+08:09:20 running
+08:09:22 running
+08:09:24 running
+08:09:26 running
+08:09:28 running
+08:09:30 running
+08:09:32 running
+08:09:34 running
+08:09:36 running
+08:09:38 running
+08:09:40 running
+08:09:42 running
+08:09:44 running
+08:09:46 running
+08:09:48 running
+08:09:51 running
+=== followed

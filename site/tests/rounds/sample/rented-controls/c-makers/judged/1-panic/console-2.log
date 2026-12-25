@@ -1,0 +1,4 @@
+[   55.000000] as-you-were round sample
+[   57.000000] Kernel panic - not syncing: sysrq triggered crash
+[    0.000000] Linux version 7.0.0-sample
+[    0.005554] Kernel command line: 

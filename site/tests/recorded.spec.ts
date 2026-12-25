@@ -1,0 +1,285 @@
+// The page as it goes out, built from the recorded rounds of this repository.
+import type { Page } from '@playwright/test'
+import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { join, posix } from 'node:path'
+import type { Session, Tally } from '../src/data/run.ts'
+import { span } from '../src/stage/render.ts'
+import { aroundPause, emptiest, expect, named, recorded, said, shown, sources, still, test } from './serve.ts'
+import { numbersIn, unknown } from './numbers.ts'
+
+test.use({ built: recorded })
+test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other one')
+
+const site = join(import.meta.dirname, '..')
+const ids = ['three', 'real', 'one'] as const
+const sizes = [{ width: 1440, height: 900 }, { width: 390, height: 844 }]
+
+test('nothing in it is a sample, so it may go out', async ({ page }) => {
+  const check = spawnSync(process.execPath, [join(site, 'scripts', 'publish-check.ts'), recorded], { encoding: 'utf8' })
+  expect(check).toMatchObject({ status: 0, stderr: '', stdout: expect.stringContaining('3 run file(s)') })
+  for (const path of ['/', '/?run=real', '/?run=one', '/evidence/']) {
+    await page.goto(path)
+    await expect(page.locator('h1')).toBeVisible()
+    await expect(page.locator('.sample-flag')).toHaveCount(0)
+    expect(await said(page)).not.toMatch(/sample|made-up/i)
+  }
+})
+
+for (const id of ids)
+  for (const size of sizes)
+    test(`${id} at ${size.width} x ${size.height}: it says what ran and which round it shows, plays it, and its result is no time`, async ({ page, run }) => {
+      const data = run(id)
+      await page.setViewportSize(size)
+      await page.goto(`/?run=${id}`)
+      await expect(page.locator(`.stage[data-run="${id}"] .crash`)).toBeEnabled()
+      const label = page.locator('.label')
+      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD, real time\\. I crashed (it|them) on purpose\\. ${id === 'three' ? 'A fourth, with the shared storage, stays up\\. ' : id === 'real' ? 'The caller was another server in the same data centre\\. ' : ''}Shown: (first run, machine 1|the first run)\\.$`))
+      // On a phone the line has less room. What stays up is never left out, and nothing is for one server.
+      const seen = await label.innerText()
+      expect(seen.includes('A fourth, with the shared storage, stays up.')).toBe(id === 'three')
+      expect(seen.includes('1 real server')).toBe(id === 'real')
+      expect(seen.includes('in the same data centre')).toBe(id === 'real')
+      expect(seen.includes(', real time.')).toBe(id === 'one' || size.width > 640)
+      const { before, after } = aroundPause(data)
+      const beam = page.locator('.count')
+      await expect(beam).toHaveText(shown(span(data).standing))
+      await beam.evaluate((el) => {
+        const counts: [number, string][] = [[performance.now(), el.textContent!]]
+        Object.assign(window, { counts })
+        new MutationObserver(() => counts.push([performance.now(), el.textContent!])).observe(el, { childList: true, characterData: true, subtree: true })
+      })
+      await page.locator('.crash').click()
+      const result = page.locator('.after')
+      await expect(result).toBeVisible({ timeout: 15_000 })
+      // The answers come every few ms after the crash, so not each of them has a frame of its own.
+      const counts = (await page.evaluate(() => (window as unknown as { counts: [number, string][] }).counts)).map(([t, n]) => ({ t, n: Number(n.replaceAll(',', '')) }))
+      const next = counts.findIndex(({ n }) => n > before)
+      expect(counts[next]!.n).toBeGreaterThanOrEqual(after)
+      expect(counts[next]!.n).toBeLessThan(after + 20)
+      // The number before the silence can come some frames late when the computer is busy.
+      expect(counts[next]!.t - counts[next - 1]!.t).toBeGreaterThanOrEqual(data.pause_ms - 300)
+      expect(counts.map(({ n }) => n)).toEqual(counts.map(({ n }) => n).sort((a, b) => a - b))
+      for (const words of [page.locator('h1'), result]) await expect(words).not.toContainText(/\d\s*(ms|s|seconds?|minutes?)\b/)
+      await expect(result).toContainText(`${data.went_on.value} of ${data.of.value}`)
+      await expect(result).toContainText(`Plain virtax v0.1.19: ${data.plain.went_on.value} of ${data.plain.of.value}.`)
+
+      // The result, the line under it and the way down keep clear of one another. All in one frame: the screen shakes when a server falls.
+      const { slab, line, down } = await page.evaluate(() => {
+        const box = (el: Element | Range) => {
+          const { left, right, top, bottom } = el.getBoundingClientRect()
+          return { left, right, top, bottom }
+        }
+        const words = document.createRange()
+        words.selectNodeContents(document.querySelector('.label')!)
+        return { slab: box(document.querySelector('.after')!), line: box(words), down: box(document.querySelector('.down')!) }
+      })
+      expect(slab.left).toBeGreaterThanOrEqual(0)
+      expect(slab.right).toBeLessThanOrEqual(size.width)
+      expect(slab.bottom).toBeLessThanOrEqual(line.top)
+      expect(line.bottom).toBeLessThanOrEqual(size.height)
+      expect(line.right).toBeLessThanOrEqual(down.left)
+
+      // The end of the road holds the same result, below the servers.
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+      await still(page)
+      const feet = await page.locator('.server > .bar').first().evaluate((el) => el.getBoundingClientRect().bottom)
+      for (const part of await page.locator('.close > *').all()) {
+        const box = (await part.boundingBox())!
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width).toBeLessThanOrEqual(size.width)
+        expect(box.y).toBeGreaterThan(feet)
+        expect(box.y + box.height).toBeLessThanOrEqual(size.height)
+      }
+    })
+
+test('the line at the foot keeps clear of the button, of the result, of the way down and of the edge on every screen', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.crash')).toBeEnabled()
+  for (const over of ['.crash', '.after']) {
+    if (over === '.after') {
+      await page.locator('.crash').click()
+      await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
+    }
+    for (const [width, height] of [[1440, 900], [1366, 768], [1280, 720], [1152, 720], [1024, 768], [900, 700], [768, 1024], [700, 500], [640, 900], [414, 896], [390, 844], [375, 667], [360, 740], [320, 568]] as const) {
+      await page.setViewportSize({ width, height })
+      const { line, above, down, end } = await page.evaluate((over) => {
+        const words = document.createRange()
+        words.selectNodeContents(document.querySelector('.label')!)
+        const [line, above, down, stage] = [words, ...[over, '.down', '.stage'].map((name) => document.querySelector(name)!)].map((el) => el.getBoundingClientRect())
+        return { line: line!, above: above!, down: down!, end: stage!.bottom }
+      }, over)
+      expect.soft(line.top, `${over} at ${width}`).toBeGreaterThanOrEqual(above.bottom)
+      expect.soft(line.right, `the way down at ${width}`).toBeLessThanOrEqual(down.left)
+      expect.soft(line.left, `the edge at ${width}`).toBeGreaterThanOrEqual(8)
+      expect.soft(line.bottom, `the end at ${width}`).toBeLessThanOrEqual(end)
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+  }
+})
+
+test('the evidence says at the head of three servers that a fourth one stays up, and links to where that is written', async ({ page, run }) => {
+  await page.goto('/evidence/')
+  const { path, line, kept } = run('three').storage!
+  const fourth = page.locator('#three > p').first().locator('a', { hasText: /^A fourth, with the shared storage, stays up\.$/ })
+  await expect(fourth).toBeVisible()
+  await expect(fourth).toHaveAttribute('href', new RegExp(`/blob/${kept}/${path}#L${line}$`))
+  await expect(page.locator('#one', { hasText: 'A fourth' })).toHaveCount(0)
+})
+
+test('the table has a pair of rows for each series, and the one of three has no film', async ({ page }) => {
+  await page.goto('/evidence/')
+  await expect(page.locator('table.counts tr[data-tally] th')).toHaveText([
+    'Three virtual servers crash together, with my change', 'The same on plain virtax v0.1.19', 'One virtual server crashes, with my change', 'The same on plain virtax v0.1.19',
+    'One of three virtual servers crashes, with my change', 'The same on plain virtax v0.1.19', 'One real server crashes, with my change', 'The same on plain virtax v0.1.19',
+    'One virtual server crashes on a public computer of GitHub, with my change',
+  ])
+  await expect(page.locator('main section[id] h2')).toHaveText(['A transaction, open while the server panics', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
+})
+
+test('every number on it comes from a file of a round', async ({ page }) => {
+  let checked = 0
+  for (const path of ['/', '/?run=real', '/?run=one', '/evidence/']) {
+    await page.goto(path)
+    await expect(page.locator('h1')).toBeVisible()
+    if (path !== '/evidence/') await expect(page.locator('.crash')).toBeEnabled()
+    const text = await said(page)
+    expect(unknown(text, sources(recorded, await named(page))), path).toEqual([])
+    checked += numbersIn(text).length
+  }
+  expect(checked).toBeGreaterThan(100)
+})
+
+test('no word of a chart lies on its line, on a wide screen and on a phone', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/evidence/')
+    const hits = await page.locator('svg.chart').evaluateAll((all) => all.flatMap((svg) => {
+      const line = svg.querySelector<SVGPathElement>('path.count')!
+      const space = line.getScreenCTM()!
+      const length = line.getTotalLength()
+      const points = Array.from({ length: 1500 }, (_, i) => line.getPointAtLength((length * i) / 1499).matrixTransform(space))
+      return [...svg.querySelectorAll('text')].filter((el) => {
+        const { left, right, top, bottom } = el.getBoundingClientRect()
+        // The box of a line of text has some room over and under its letters.
+        const room = (bottom - top) * 0.22
+        return points.some(({ x, y }) => x > left && x < right && y > top + room && y < bottom - room)
+      }).map((el) => `${svg.getAttribute('aria-labelledby')}: ${el.textContent}`)
+    }))
+    expect(hits, `at ${width}`).toEqual([])
+  }
+})
+
+// Read from git at the commit that the link names, as a visitor of the repository gets it.
+for (const id of ids)
+  for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 1024 }, { width: 390, height: 844 }])
+    test(`${id} at ${size.width} x ${size.height}: nowhere on the road is more than a third of a screen without a word`, async ({ page }) => {
+      const { screens, from } = await emptiest(page, `/?run=${id}`, size)
+      expect(screens, `it begins at ${from}`).toBeLessThanOrEqual(1 / 3)
+    })
+
+type Clip = { x: number; y: number; width: number; height: number }
+
+// How many dots of two pictures of the same size differ by more than the edge of a letter does when it is drawn anew.
+const differs = (page: Page, one: Buffer, other: Buffer) =>
+  page.evaluate(async (pictures) => {
+    const [a, b] = await Promise.all(pictures.map(async (text) => {
+      const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${text}`)).blob())
+      const pen = new OffscreenCanvas(picture.width, picture.height).getContext('2d')!
+      pen.drawImage(picture, 0, 0)
+      return pen.getImageData(0, 0, picture.width, picture.height).data
+    }))
+    let dots = 0
+    for (let i = 0; i < a!.length; i += 4) if ([0, 1, 2].some((c) => Math.abs(a![i + c]! - b![i + c]!) > 16)) dots++
+    return dots
+  }, [one, other].map((picture) => picture.toString('base64')))
+
+// The label says that this is a recording. When the server has fallen it has to be read as well as before.
+test('no crack runs through the words of the label or through the arrow, on every screen', { tag: '@picture' }, async ({ page }) => {
+  test.slow()
+  await page.clock.install({ time: 0 })
+  for (const path of ['/', '/?run=real'])
+    for (const [width, height] of [[1920, 1080], [1440, 900], [1024, 768], [834, 1194], [820, 1180], [768, 1024], [430, 932], [390, 844], [360, 740]] as const) {
+      await page.setViewportSize({ width, height })
+      await page.goto(path)
+      await page.clock.runFor(8000)
+      await page.locator('.crash').click()
+      await page.clock.runFor(900)
+      await expect(page.locator('.server[data-hit]')).not.toHaveCount(0)
+      // Without the words themselves: only the ground on which they lie.
+      await page.addStyleTag({ content: '.label, .down { visibility: hidden }' })
+      const seen: { what: string; clip: Clip; before: Buffer }[] = []
+      for (const what of ['.label', '.down']) {
+        const clip = (await page.locator(what).boundingBox())!
+        seen.push({ what, clip, before: await page.screenshot({ clip }) })
+      }
+      await page.addStyleTag({ content: '.crack { visibility: hidden }' })
+      for (const { what, clip, before } of seen) expect.soft(await differs(page, before, await page.screenshot({ clip })), `${path} at ${width} x ${height}: ${what}`).toBe(0)
+    }
+})
+
+test('every link to a file leads to lines that git holds, and they hold what the link says', async ({ page, run }) => {
+  test.slow()
+  const files = new Map<string, string[]>()
+  const held = (commit: string, path: string): string[] => {
+    const at = `${commit}:${path}`
+    if (!files.has(at)) files.set(at, spawnSync('git', ['show', at], { cwd: site, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout.split('\n'))
+    return files.get(at)!
+  }
+  let [checked, derived, waits] = [0, 0, 0]
+  const whole: string[] = []
+  for (const path of ['/', '/?run=real', '/?run=one', '/evidence/']) {
+    await page.goto(path)
+    if (path !== '/evidence/') await expect(page.locator('.crash')).toBeEnabled()
+    const links = await page.locator('a[href*="/blob/"]').evaluateAll((all) => all.map((a) => ({
+      href: a.getAttribute('href')!,
+      // On the road the text of the line stands beside the link, and the link has the name of the file.
+      text: (a.closest('.events > li')?.querySelector('code') ?? a).textContent!.trim(),
+    })))
+    expect(links.length).toBeGreaterThan(2)
+    for (const { href, text } of links) {
+      const [, commit, file, from, to] = /\/blob\/([0-9a-f]{40})\/([^#]+)(?:#L(\d+)(?:-L(\d+))?)?(?:#[a-z-]+)?$/.exec(href)!
+      // The whole text of a session, and what the page of limits names, are whole files and no line.
+      if (!from) {
+        expect(held(commit!, file!).join('').trim(), href).not.toBe('')
+        whole.push(file!)
+        // A part of a file has the words of a heading for its name.
+        const part = /#([a-z-]+)$/.exec(href)?.[1]
+        const heads = held(commit!, file!).flatMap((line) => /^#+ (.*)$/.exec(line)?.[1]!.toLowerCase().replace(/[^\w -]/g, '').replaceAll(' ', '-') ?? [])
+        if (part) expect(heads, href).toContain(part)
+        continue
+      }
+      const lines = held(commit!, file!).slice(Number(from) - 1, Number(to ?? from)).join('\n')
+      // For one server it was counted how often virtax alone lost the machine, and the page says how often it went on.
+      const [, waited] = /^(\d+\.\d) s$/.exec(text) ?? []
+      if (waited) {
+        // The longest wait. The rows have it in seconds or in ms, and the page has seconds for both.
+        const [, s, ms] = /silent for ([\d.]+) s\b|"silence_ms": ?(\d+)/.exec(lines)!
+        expect(s ? Number(s).toFixed(1) : (Number(ms) / 1000).toFixed(1), href).toBe(waited)
+        waits += 1
+        continue
+      }
+      const holds = /^0 of \d+$/.test(text) && to ? ['lost', text.split(' ').at(-1)!] : text === 'started again' ? [''] : /^A fourth/.test(text) ? ['fourth server', 'stays up'] : /^[\d,.]+( of [\d,]+| m?s)?$/.test(text) ? text.replaceAll(',', '').match(/[\d.]+/g)! : [text]
+      expect(lines.trim(), href).not.toBe('')
+      checked += 1
+      // One form of a round has its times in ns, and the page counts them from the first question on. It says so over its rows.
+      const since = (row: string) => Number(/"ns": (\d+)/.exec(row)?.[1])
+      if (Math.floor((since(lines) - since(held(commit!, file!)[0]!)) / 1e6) === Number(text.replaceAll(',', ''))) {
+        derived += 1
+        continue
+      }
+      for (const one of holds) expect(lines, `${href}: ${text}`).toContain(one)
+    }
+  }
+  await expect(page.locator('figure:has([data-control="one"]) caption')).toContainText('The file has its times in ns. Here they are in ms from the first question on.')
+  console.log(`links read from git: ${checked}, files: ${files.size}, times worked out from ns: ${derived}`)
+  const talk = run('session') as unknown as Session
+  // The files that the page of limits leads to, in its order.
+  const limits = [...readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8').matchAll(/\]\((?!https:)([^\s)#]+)(?:#[^\s)]*)?\)/g)].map(([, to]) => posix.join('docs', to!))
+  expect(whole).toEqual([...[talk, talk.plain].map(({ folder, file }) => `${folder}/${file}`), ...limits])
+  const rounds = JSON.parse(readFileSync(join(site, 'rounds.json'), 'utf8')) as object
+  // Each series whose wait was measured has the longest one in the table.
+  expect(waits).toBe(Object.keys(rounds).filter((id) => (run(id) as Tally).longest).length)
+  expect(derived).toBeLessThan(checked / 5)
+  expect(checked).toBeGreaterThan(200)
+})

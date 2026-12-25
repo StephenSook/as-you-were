@@ -1,0 +1,12 @@
+7ff8da7d-5127-4f74-865d-a158517cdd1d
+[    2.520933] x86/amd: Previous system reset reason [0x00080800]: software wrote 0x6 to reset control register 0xCF9
+no console module
+md0 : active raid1 nvme0n1p2[0] nvme1n1p2[2]
+      937162055 blocks super 1.2 [2/2] [UU]
+      
+[  105.991296] server-b systemd[1]: Reached target reboot.target - System Reboot.
+[  105.991421] server-b systemd[1]: Shutting down.
+[  106.007090] server-b systemd-shutdown[1]: Syncing filesystems and block devices.
+[  106.010910] server-b systemd-shutdown[1]: Sending SIGTERM to remaining processes...
+[  106.015689] server-b systemd-journald[465]: Journal stopped
+off

@@ -853,6 +853,67 @@ async fn a_round_whose_ask_for_what_was_written_fails_calls_the_move_off() {
     assert_eq!(phases, vec![machine::Phase::Running as i32]);
 }
 
+/// Every page the host module told during a machine's move is told to the
+/// saves of that machine too, each once, and the move reads each of them as
+/// it does alone. When an ask failed, the saves are told that pages are
+/// missing.
+#[tokio::test]
+async fn a_move_takes_no_written_page_from_the_saves_of_its_machine() {
+    let beside = hand_over_shaped(
+        "prepared-saved-beside",
+        Some(built()),
+        "worker-1",
+        |module: &mut Module| {
+            module.own_holds = vec![(0, 4096)];
+            module.asks = [
+                vec![(0, 4096), (3 << 20, 8192)],
+                vec![(4096, 4096)],
+                vec![(3 << 20, 4096), (9 << 20, 4096)],
+            ]
+            .into();
+        },
+    )
+    .await;
+    let pages = |of: fn(&Seen) -> Vec<(u64, u64)>| {
+        let runs = beside.asked.iter().flat_map(of);
+        let runs: Vec<_> = runs
+            .map(|(at, len)| crate::work::straight::Run { at, len })
+            .collect();
+        crate::work::straight::units(&runs)
+    };
+    let told = pages(|seen| match seen {
+        Seen::Written(told) => told.clone(),
+        _ => Vec::new(),
+    });
+    let bytes: u64 = told.iter().map(|run| run.len).sum();
+    assert_eq!(bytes, 5 * 4096, "the module told: {:?}", beside.asked);
+    let saves = beside.saves.as_ref().expect("its saves");
+    let saves = saves.as_ref().expect("nothing is lost");
+    assert_eq!(crate::work::straight::units(saves), told);
+    // What the machine wrote before the move began is read with all of it.
+    let read = pages(|seen| match seen {
+        Seen::Read { at, len } => vec![(*at, *len)],
+        _ => Vec::new(),
+    });
+    for page in [4096, 3 << 20, 9 << 20] {
+        assert!(
+            read.iter()
+                .any(|run| (run.at..run.at + run.len).contains(&page)),
+            "the move reads {page}: {:?}",
+            beside.asked
+        );
+    }
+
+    let failed = hand_over_shaped("m-efault-saved-beside", None, "worker-0", |module| {
+        module.own_holds = vec![(0, 4096)];
+        module.failing_ask = Some(1);
+    })
+    .await;
+    let lost = failed.saves.expect("its saves");
+    let why = std::io::Error::from_raw_os_error(libc::EFAULT).to_string();
+    assert_eq!(lost.expect_err("what the module lost of it"), why);
+}
+
 /// A worker that does not say, expecting the machine, that it takes chunks
 /// of several runs, as one older than this worker, is sent one run a chunk
 /// all through the move, and its last on one call, as before.
@@ -1193,6 +1254,30 @@ async fn a_move_whose_regions_changed_reads_its_last_through_a_reader_of_its_own
         "{last:?}"
     );
     assert_eq!(handed.let_go.len(), 2, "both are let go of");
+}
+
+/// A move reads the machine's own memory alone, also where the worker's record
+/// has the name of a region that is another machine's: that one is not read,
+/// and stays when the worker lets go of the machine.
+#[tokio::test]
+async fn a_move_reads_no_region_of_another_machine() {
+    let name = "prepared-by-region-old-name";
+    let handed = hand_over_shaped(name, Some(built()), "worker-1", |module| {
+        module.by_region = true;
+    })
+    .await;
+    assert_eq!(
+        handed.state.machines[&MachineId::from(name)].on,
+        Some("worker-1".into())
+    );
+    let anothers = RegionName::from("region-of-another");
+    for regions in &handed.region_lists {
+        assert_eq!(regions.len(), 1, "its own alone: {regions:?}");
+        assert_ne!(regions[0].0, anothers);
+    }
+    assert!(!handed.region_lists.is_empty(), "its memory was read");
+    let its = (Vec::new(), MemoryLayerName::from("another-one.1f"));
+    assert_eq!(handed.left.get(&anothers), Some(&its));
 }
 
 /// A page the machine writes while its switch is made ready arrives whole at

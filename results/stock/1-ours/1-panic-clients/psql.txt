@@ -1,0 +1,436 @@
+What psql was asked and what it printed, from clients.jsonl, in seconds since BEGIN. psql prints no prompt when a program talks to it,
+so `postgres=#` was put before each question here. A line with ---- is not from psql.
+
+    0.000  postgres=# BEGIN;
+    0.000  BEGIN
+    0.000  postgres=# INSERT INTO panic.writes VALUES (0);
+    0.001  INSERT 0 1
+    0.001  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    0.001   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    0.001  ----------------+--------------------+-------------------------------+-------------------------------
+    0.001               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:24.076413+00
+    0.001  (1 row)
+    0.102  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    0.103   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    0.103  ----------------+--------------------+-------------------------------+-------------------------------
+    0.103               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:24.177364+00
+    0.103  (1 row)
+    0.203  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    0.203   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    0.203  ----------------+--------------------+-------------------------------+-------------------------------
+    0.203               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:24.278337+00
+    0.203  (1 row)
+    0.304  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    0.304   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    0.304  ----------------+--------------------+-------------------------------+-------------------------------
+    0.304               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:24.379145+00
+    0.304  (1 row)
+    0.404  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    0.405   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |       clock_timestamp        
+    0.405  ----------------+--------------------+-------------------------------+------------------------------
+    0.405               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:24.47993+00
+    0.405  (1 row)
+    0.505  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    0.506   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    0.506  ----------------+--------------------+-------------------------------+-------------------------------
+    0.506               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:24.580631+00
+    0.506  (1 row)
+    0.606  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    0.606   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |       clock_timestamp        
+    0.606  ----------------+--------------------+-------------------------------+------------------------------
+    0.606               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:24.68135+00
+    0.606  (1 row)
+    0.707  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    0.707   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    0.707  ----------------+--------------------+-------------------------------+-------------------------------
+    0.707               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:24.782114+00
+    0.707  (1 row)
+    0.807  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    0.808   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    0.808  ----------------+--------------------+-------------------------------+-------------------------------
+    0.808               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:24.882872+00
+    0.808  (1 row)
+    0.908  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    0.909   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    0.909  ----------------+--------------------+-------------------------------+-------------------------------
+    0.909               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:24.983724+00
+    0.909  (1 row)
+    1.009  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    1.010   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    1.010  ----------------+--------------------+-------------------------------+-------------------------------
+    1.010               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:25.084444+00
+    1.010  (1 row)
+    1.110  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    1.110   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    1.110  ----------------+--------------------+-------------------------------+-------------------------------
+    1.110               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:25.185136+00
+    1.110  (1 row)
+    1.211  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    1.211   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    1.211  ----------------+--------------------+-------------------------------+-------------------------------
+    1.211               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:25.285902+00
+    1.211  (1 row)
+    1.311  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    1.312   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    1.312  ----------------+--------------------+-------------------------------+-------------------------------
+    1.312               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:25.386699+00
+    1.312  (1 row)
+    1.412  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    1.413   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    1.413  ----------------+--------------------+-------------------------------+-------------------------------
+    1.413               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:25.487423+00
+    1.413  (1 row)
+    1.513  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    1.513   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    1.513  ----------------+--------------------+-------------------------------+-------------------------------
+    1.513               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:25.588104+00
+    1.513  (1 row)
+    1.613  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    1.614   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    1.614  ----------------+--------------------+-------------------------------+-------------------------------
+    1.614               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:25.688837+00
+    1.614  (1 row)
+    1.714  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    1.715   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    1.715  ----------------+--------------------+-------------------------------+-------------------------------
+    1.715               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:25.789538+00
+    1.715  (1 row)
+    1.815  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    1.815   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    1.815  ----------------+--------------------+-------------------------------+-------------------------------
+    1.815               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:25.890246+00
+    1.815  (1 row)
+    1.916  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    1.916   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    1.916  ----------------+--------------------+-------------------------------+-------------------------------
+    1.916               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:25.990963+00
+    1.916  (1 row)
+    2.016  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    2.017   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    2.017  ----------------+--------------------+-------------------------------+-------------------------------
+    2.017               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:26.091675+00
+    2.017  (1 row)
+    2.117  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    2.118   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    2.118  ----------------+--------------------+-------------------------------+-------------------------------
+    2.118               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:26.192424+00
+    2.118  (1 row)
+    2.218  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    2.218   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    2.218  ----------------+--------------------+-------------------------------+-------------------------------
+    2.218               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:26.293199+00
+    2.218  (1 row)
+    2.319  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    2.319   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    2.319  ----------------+--------------------+-------------------------------+-------------------------------
+    2.319               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:26.393893+00
+    2.319  (1 row)
+    2.419  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    2.420   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    2.420  ----------------+--------------------+-------------------------------+-------------------------------
+    2.420               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:26.494647+00
+    2.420  (1 row)
+    2.520  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    2.521   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    2.521  ----------------+--------------------+-------------------------------+-------------------------------
+    2.521               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:26.595385+00
+    2.521  (1 row)
+    2.621  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    2.621   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    2.621  ----------------+--------------------+-------------------------------+-------------------------------
+    2.621               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:26.696061+00
+    2.621  (1 row)
+    2.722  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    2.722   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    2.722  ----------------+--------------------+-------------------------------+-------------------------------
+    2.722               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:26.796961+00
+    2.722  (1 row)
+    2.822  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    2.823   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    2.823  ----------------+--------------------+-------------------------------+-------------------------------
+    2.823               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:26.897594+00
+    2.823  (1 row)
+    2.823  ---- the server is told to crash
+    2.923  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    2.923   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    2.923  ----------------+--------------------+-------------------------------+-------------------------------
+    2.923               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:26.998337+00
+    2.923  (1 row)
+    3.024  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    3.025   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    3.025  ----------------+--------------------+-------------------------------+-------------------------------
+    3.025               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:27.099882+00
+    3.025  (1 row)
+    3.032  ---- its console: [   38.351742] Kernel panic - not syncing: sysrq triggered crash
+    3.125  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    6.067   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    6.067  ----------------+--------------------+-------------------------------+-------------------------------
+    6.067               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:30.139131+00
+    6.067  (1 row)
+    6.168  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    6.170   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    6.170  ----------------+--------------------+-------------------------------+-------------------------------
+    6.170               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:30.244427+00
+    6.170  (1 row)
+    6.270  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    6.274   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    6.274  ----------------+--------------------+-------------------------------+-------------------------------
+    6.274               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:30.348196+00
+    6.274  (1 row)
+    6.374  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    6.375   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    6.375  ----------------+--------------------+-------------------------------+-------------------------------
+    6.375               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:30.449477+00
+    6.375  (1 row)
+    6.475  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    6.476   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    6.476  ----------------+--------------------+-------------------------------+-------------------------------
+    6.476               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:30.550411+00
+    6.476  (1 row)
+    6.576  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    6.577   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    6.577  ----------------+--------------------+-------------------------------+-------------------------------
+    6.577               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:30.651268+00
+    6.577  (1 row)
+    6.677  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    6.680   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    6.680  ----------------+--------------------+-------------------------------+-------------------------------
+    6.680               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:30.754549+00
+    6.680  (1 row)
+    6.780  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    6.781   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |       clock_timestamp        
+    6.781  ----------------+--------------------+-------------------------------+------------------------------
+    6.781               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:30.85549+00
+    6.781  (1 row)
+    6.881  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    6.882   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    6.882  ----------------+--------------------+-------------------------------+-------------------------------
+    6.882               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:30.956944+00
+    6.882  (1 row)
+    6.982  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    6.986   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    6.986  ----------------+--------------------+-------------------------------+-------------------------------
+    6.986               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:31.060366+00
+    6.986  (1 row)
+    7.086  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    7.087   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |       clock_timestamp       
+    7.087  ----------------+--------------------+-------------------------------+-----------------------------
+    7.087               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:31.1615+00
+    7.087  (1 row)
+    7.187  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    7.188   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    7.188  ----------------+--------------------+-------------------------------+-------------------------------
+    7.188               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:31.263214+00
+    7.188  (1 row)
+    7.289  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    7.289   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    7.289  ----------------+--------------------+-------------------------------+-------------------------------
+    7.289               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:31.364249+00
+    7.289  (1 row)
+    7.390  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    7.390   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    7.390  ----------------+--------------------+-------------------------------+-------------------------------
+    7.390               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:31.465155+00
+    7.390  (1 row)
+    7.490  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    7.491   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    7.491  ----------------+--------------------+-------------------------------+-------------------------------
+    7.491               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:31.565878+00
+    7.491  (1 row)
+    7.591  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    7.592   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |       clock_timestamp        
+    7.592  ----------------+--------------------+-------------------------------+------------------------------
+    7.592               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:31.66695+00
+    7.592  (1 row)
+    7.692  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    7.707   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |       clock_timestamp        
+    7.707  ----------------+--------------------+-------------------------------+------------------------------
+    7.707               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:31.78145+00
+    7.707  (1 row)
+    7.807  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    7.829   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    7.829  ----------------+--------------------+-------------------------------+-------------------------------
+    7.829               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:31.903488+00
+    7.829  (1 row)
+    7.929  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    7.972   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    7.972  ----------------+--------------------+-------------------------------+-------------------------------
+    7.972               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:32.046209+00
+    7.972  (1 row)
+    8.072  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    8.075   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    8.075  ----------------+--------------------+-------------------------------+-------------------------------
+    8.075               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:32.149449+00
+    8.075  (1 row)
+    8.175  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    8.175   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    8.175  ----------------+--------------------+-------------------------------+-------------------------------
+    8.175               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:32.250256+00
+    8.175  (1 row)
+    8.276  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    8.278   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    8.278  ----------------+--------------------+-------------------------------+-------------------------------
+    8.278               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:32.352703+00
+    8.278  (1 row)
+    8.378  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    8.380   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    8.380  ----------------+--------------------+-------------------------------+-------------------------------
+    8.380               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:32.454365+00
+    8.380  (1 row)
+    8.480  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    8.482   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    8.482  ----------------+--------------------+-------------------------------+-------------------------------
+    8.482               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:32.556237+00
+    8.482  (1 row)
+    8.582  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    8.583   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    8.583  ----------------+--------------------+-------------------------------+-------------------------------
+    8.583               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:32.657627+00
+    8.583  (1 row)
+    8.683  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    8.683   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    8.683  ----------------+--------------------+-------------------------------+-------------------------------
+    8.683               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:32.758369+00
+    8.683  (1 row)
+    8.784  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    8.784   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    8.784  ----------------+--------------------+-------------------------------+-------------------------------
+    8.784               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:32.859156+00
+    8.784  (1 row)
+    8.884  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    8.886   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    8.886  ----------------+--------------------+-------------------------------+-------------------------------
+    8.886               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:32.960246+00
+    8.886  (1 row)
+    8.986  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    8.988   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |       clock_timestamp        
+    8.988  ----------------+--------------------+-------------------------------+------------------------------
+    8.988               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:33.06166+00
+    8.988  (1 row)
+    9.088  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    9.166   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    9.166  ----------------+--------------------+-------------------------------+-------------------------------
+    9.166               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:33.240435+00
+    9.166  (1 row)
+    9.266  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    9.267   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |       clock_timestamp        
+    9.267  ----------------+--------------------+-------------------------------+------------------------------
+    9.267               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:33.34141+00
+    9.267  (1 row)
+    9.367  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    9.370   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    9.370  ----------------+--------------------+-------------------------------+-------------------------------
+    9.370               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:33.444237+00
+    9.370  (1 row)
+    9.471  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    9.472   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    9.472  ----------------+--------------------+-------------------------------+-------------------------------
+    9.472               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:33.546393+00
+    9.472  (1 row)
+    9.572  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    9.573   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    9.573  ----------------+--------------------+-------------------------------+-------------------------------
+    9.573               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:33.647757+00
+    9.573  (1 row)
+    9.673  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    9.674   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    9.674  ----------------+--------------------+-------------------------------+-------------------------------
+    9.674               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:33.748517+00
+    9.674  (1 row)
+    9.774  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    9.774   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    9.774  ----------------+--------------------+-------------------------------+-------------------------------
+    9.774               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:33.849235+00
+    9.774  (1 row)
+    9.875  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    9.875   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    9.875  ----------------+--------------------+-------------------------------+-------------------------------
+    9.875               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:33.949994+00
+    9.875  (1 row)
+    9.975  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    9.976   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    9.976  ----------------+--------------------+-------------------------------+-------------------------------
+    9.976               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:34.050728+00
+    9.976  (1 row)
+   10.076  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+   10.077   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+   10.077  ----------------+--------------------+-------------------------------+-------------------------------
+   10.077               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:34.151433+00
+   10.077  (1 row)
+   10.177  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+   10.177   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+   10.177  ----------------+--------------------+-------------------------------+-------------------------------
+   10.177               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:34.252207+00
+   10.177  (1 row)
+   10.278  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+   10.289   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+   10.289  ----------------+--------------------+-------------------------------+-------------------------------
+   10.289               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:34.364228+00
+   10.289  (1 row)
+   10.390  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+   10.390   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+   10.390  ----------------+--------------------+-------------------------------+-------------------------------
+   10.390               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:34.465131+00
+   10.390  (1 row)
+   10.491  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+   10.491   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+   10.491  ----------------+--------------------+-------------------------------+-------------------------------
+   10.491               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:34.566079+00
+   10.491  (1 row)
+   10.591  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+   10.592   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+   10.592  ----------------+--------------------+-------------------------------+-------------------------------
+   10.592               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:34.666697+00
+   10.592  (1 row)
+   10.692  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+   10.692   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+   10.692  ----------------+--------------------+-------------------------------+-------------------------------
+   10.692               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:34.767332+00
+   10.692  (1 row)
+   10.793  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+   10.793   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+   10.793  ----------------+--------------------+-------------------------------+-------------------------------
+   10.793               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:34.868074+00
+   10.793  (1 row)
+   10.893  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+   10.894   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+   10.894  ----------------+--------------------+-------------------------------+-------------------------------
+   10.894               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:34.968722+00
+   10.894  (1 row)
+   10.994  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+   10.995   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+   10.995  ----------------+--------------------+-------------------------------+-------------------------------
+   10.995               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:35.069477+00
+   10.995  (1 row)
+   11.095  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+   11.095   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+   11.095  ----------------+--------------------+-------------------------------+-------------------------------
+   11.095               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:35.170198+00
+   11.095  (1 row)
+   11.196  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+   11.197   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+   11.197  ----------------+--------------------+-------------------------------+-------------------------------
+   11.197               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:35.272037+00
+   11.197  (1 row)
+   11.298  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+   11.301   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |       clock_timestamp        
+   11.301  ----------------+--------------------+-------------------------------+------------------------------
+   11.301               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:35.37547+00
+   11.301  (1 row)
+   11.401  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+   11.404   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+   11.404  ----------------+--------------------+-------------------------------+-------------------------------
+   11.404               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:35.477511+00
+   11.404  (1 row)
+   11.580  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+   11.581   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+   11.581  ----------------+--------------------+-------------------------------+-------------------------------
+   11.581               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:35.655426+00
+   11.581  (1 row)
+   11.581  postgres=# SELECT string_agg(n::text, ',' ORDER BY n) FROM panic.writes;
+   11.597                  string_agg                
+   11.597  ------------------------------------------
+   11.597   0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16
+   11.597  (1 row)
+   11.610  postgres=# COMMIT;
+   11.616  COMMIT

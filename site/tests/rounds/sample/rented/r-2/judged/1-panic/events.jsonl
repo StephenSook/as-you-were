@@ -1,0 +1,6 @@
+{"sample":true,"step":"open","t_ms":0,"server":0,"data":{}}
+{"sample":true,"step":"panic","t_ms":3010,"server":2,"data":{"asked_ms":2800,"seen_ms":3004,"line":"[   57.000000] Kernel panic - not syncing: sysrq triggered crash","console":"console-2.log","planted":"sysrq"}}
+{"sample":true,"step":"second_linux","t_ms":12600,"server":2,"data":{}}
+{"sample":true,"step":"kernel_changed","t_ms":12610,"server":2,"data":{}}
+{"sample":true,"step":"traffic_stopped","t_ms":13000,"server":0,"data":{"reason":"answered"}}
+{"sample":true,"step":"stream","t_ms":13000,"server":0,"data":{"result":"continuous"}}

@@ -1,0 +1,22 @@
+name: upstream
+
+# What the step to virtax's newest release would cost: which files that we changed no longer fit it by themselves. By hand only,
+# when that step is thought of. It is red as soon as one does not fit, and that is its answer and no fault: no merge waits for it.
+on:
+  push:
+    branches: ['upstream/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  newest-virtax:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: bash tests/ci/upstream.sh

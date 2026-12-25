@@ -1,0 +1,15 @@
+{
+  "sample": true,
+  "note": "sample, not a run: made by make-sample.ts",
+  "case": "panic",
+  "rig": "metal",
+  "by_hand": [],
+  "virtax": "vx 0.1.19, built from nothing.",
+  "provenance": {
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "cpu": "AMD EPYC, a sample",
+    "date_utc": "2026-12-23T00:00:00Z"
+  },
+  "server": 2,
+  "start_ns": 9000000000000
+}

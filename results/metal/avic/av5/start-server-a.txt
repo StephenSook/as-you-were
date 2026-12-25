@@ -1,0 +1,1 @@
+GT line=71 fires=71 late=0.0ms up=71.129 date=1798050855.140 boot=c73fec7f ctr=213421347484 fp=0 ram=1351/0 disk=950988/0 tcp=0/0/0 conn=0 sleeps=66407 gaps=0 cpu=65998,69116 ping=1198230,1198230 ask=367635

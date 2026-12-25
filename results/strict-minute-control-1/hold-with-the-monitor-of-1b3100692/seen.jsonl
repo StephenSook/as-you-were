@@ -1,0 +1,7 @@
+{"step": "the machine answers over TCP and UDP while the gate is opened again and again", "ok": true, "tcp": "1", "udp": ["warm"], "monitor_found": true}
+{"step": "with the gate closed no echo leaves, and the gate says that frames wait", "ok": true, "askers_left": "0", "echoes_before_any_opening": 0, "frames_waiting_in_the_ring": 6, "lanes": [{"owner": 1, "net": "eth0", "queue": 0, "next": 15, "waiting_to": 21, "open_to": 15, "lost": 0}]}
+{"step": "opened a few places further, exactly that many echoes leave, in order, and no more", "ok": true, "opened": 3, "echoes": ["u0000", "u0001", "u0002"], "next_before": 15, "next_after": 18, "waiting_behind": 3}
+{"step": "opened again and again, the other echoes follow in order", "ok": true, "echoes": 20}
+{"step": "an answer over TCP waits for the gate and comes when it opens", "ok": true, "before_opening": null, "after_opening": "2"}
+{"step": "a hundred echoes wait eight seconds and then leave, all and in order", "ok": true, "echoes_while_closed": 0, "frames_waiting_in_the_ring": 24, "echoes_after": 100, "lost_at_the_tap": 0}
+{"step": "the first connection goes on after the long closing", "ok": true, "kernel_lines_with_timed_out": "2"}

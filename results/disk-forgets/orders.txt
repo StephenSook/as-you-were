@@ -1,0 +1,124 @@
+Every order of the rounds of this folder, written and committed before the first cut of them.
+
+The question: is each block that was confirmed there again after a power cut, also when the drives forget all that was
+not flushed? The older rounds, in results/disk-power, cannot say so: their drive kept what was not flushed.
+
+How each cut is made: a power cut of a virtual server by its hypervisor. tests/rounds/disk.sh ends the server's two
+drives (tests/rounds/drive.py) and its QEMU, so many seconds after the server's first numbered write. No real server and
+no real drive loses its power here.
+
+  forget-      Both drives lose all that was not flushed.
+  some-SEED-   Of each 512 bytes that were not flushed they keep one of the contents since the last flush, or the one
+               from before it, by the chance of SEED. So writes are kept in any order, and one can be there in part.
+  keep-        They lose nothing, as the drive of the older rounds.
+
+  cut-SECONDS-MICROSECONDS   The seconds from the first write to the cut, and the pause between two writes. Each write is
+               flushed, and counts as confirmed when the storage server has answered it. Then the server starts again,
+               and every confirmed block is read.
+  -own-end     The next life is told to open the disk with the log that the server's own drive has. Without it the
+               storage server can refuse the disk, where the pool has more of the log than the drive.
+  probe        No storage server: the server itself writes with a flush and without one, and reads both after the cut.
+
+The rows:
+
+  drives               The proof that the drives forget, and keep, as they say. Played before the others.
+  row-1, row-2         Our build, 60 cuts: each of the six kinds of disk-power five times on each of the first two drives.
+  no-flush             The control: our build with tests/rounds/disk-broken/unflushed.patch, which confirms a write when
+                       the drive has it and never tells the drive to keep it.
+  no-flush-old-drive   The same broken build on drives that lose nothing.
+
+The rule, fixed before the first cut:
+
+  The build passes if in row-1 and row-2 all 60 orders come to their cut, no confirmed block is lost and no disk is refused.
+  One lost block is enough to fail, and then no further row begins.
+  The control shows that these rounds can see a missing flush if each of its cuts with -own-end loses confirmed blocks,
+  and each without it loses some or is refused. If it does not, rows 1 and 2 show nothing.
+  no-flush-old-drive has no rule. We expect it to lose nothing, and then the older rounds could not see a missing flush.
+
+What these rounds cannot say: whether the pool is flushed where it has to be. Each block they ask for is in the log on
+the server's own drive too, which virtax lets go only when that drive is short of room (engine/room.rs), and here it is not.
+
+row-1, row-2 and no-flush run side by side, each in its order from the top. A row does not stop at a round that fails.
+No round is played again: what comes out of these orders is what is counted. Rounds that were played while the script was
+being written are not in the list and are not counted. The file meta of each row names the tree that it was built from.
+
+row                 round  order
+drives                  1  forget-probe
+drives                  2  keep-probe
+drives                  3  some-7-probe
+drives                  4  some-8-probe
+row-1                   1  forget-cut-5-10000
+row-1                   2  some-101-cut-20-10000
+row-1                   3  forget-cut-45-10000
+row-1                   4  some-102-cut-90-10000
+row-1                   5  forget-cut-20-500
+row-1                   6  some-103-cut-60-500
+row-1                   7  some-104-cut-5-10000
+row-1                   8  forget-cut-20-10000
+row-1                   9  some-105-cut-45-10000
+row-1                  10  forget-cut-90-10000
+row-1                  11  some-106-cut-20-500
+row-1                  12  forget-cut-60-500
+row-1                  13  forget-cut-5-10000
+row-1                  14  some-107-cut-20-10000
+row-1                  15  forget-cut-45-10000
+row-1                  16  some-108-cut-90-10000
+row-1                  17  forget-cut-20-500
+row-1                  18  some-109-cut-60-500
+row-1                  19  some-110-cut-5-10000
+row-1                  20  forget-cut-20-10000
+row-1                  21  some-111-cut-45-10000
+row-1                  22  forget-cut-90-10000
+row-1                  23  some-112-cut-20-500
+row-1                  24  forget-cut-60-500
+row-1                  25  forget-cut-5-10000
+row-1                  26  some-113-cut-20-10000
+row-1                  27  forget-cut-45-10000
+row-1                  28  some-114-cut-90-10000
+row-1                  29  forget-cut-20-500
+row-1                  30  some-115-cut-60-500
+row-2                   1  some-116-cut-5-10000
+row-2                   2  forget-cut-20-10000
+row-2                   3  some-117-cut-45-10000
+row-2                   4  forget-cut-90-10000
+row-2                   5  some-118-cut-20-500
+row-2                   6  forget-cut-60-500
+row-2                   7  forget-cut-5-10000
+row-2                   8  some-119-cut-20-10000
+row-2                   9  forget-cut-45-10000
+row-2                  10  some-120-cut-90-10000
+row-2                  11  forget-cut-20-500
+row-2                  12  some-121-cut-60-500
+row-2                  13  some-122-cut-5-10000
+row-2                  14  forget-cut-20-10000
+row-2                  15  some-123-cut-45-10000
+row-2                  16  forget-cut-90-10000
+row-2                  17  some-124-cut-20-500
+row-2                  18  forget-cut-60-500
+row-2                  19  forget-cut-5-10000
+row-2                  20  some-125-cut-20-10000
+row-2                  21  forget-cut-45-10000
+row-2                  22  some-126-cut-90-10000
+row-2                  23  forget-cut-20-500
+row-2                  24  some-127-cut-60-500
+row-2                  25  some-128-cut-5-10000
+row-2                  26  forget-cut-20-10000
+row-2                  27  some-129-cut-45-10000
+row-2                  28  forget-cut-90-10000
+row-2                  29  some-130-cut-20-500
+row-2                  30  forget-cut-60-500
+no-flush                1  forget-cut-5-10000-own-end
+no-flush                2  some-131-cut-5-10000-own-end
+no-flush                3  forget-cut-20-10000-own-end
+no-flush                4  some-132-cut-20-10000-own-end
+no-flush                5  forget-cut-45-10000-own-end
+no-flush                6  some-133-cut-45-10000-own-end
+no-flush                7  forget-cut-5-500-own-end
+no-flush                8  some-134-cut-5-500-own-end
+no-flush                9  forget-cut-20-500-own-end
+no-flush               10  some-135-cut-20-500-own-end
+no-flush               11  forget-cut-5-10000
+no-flush               12  forget-cut-20-500
+no-flush-old-drive      1  keep-cut-5-10000-own-end
+no-flush-old-drive      2  keep-cut-20-10000-own-end
+no-flush-old-drive      3  keep-cut-20-500-own-end

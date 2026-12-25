@@ -1,0 +1,23 @@
+next/all/summary.txt
+sample, not a run: made by make-sample.ts
+
+next-all: 2 runs, vx 0.1.19+sample.4, built from nothing. Tests at 0636515b3e3cdd315459a1f82685ebc284210f11: 2 PASS
+run 1, as planned
+machine 1 on worker-2, 60.1 s old: PASS crash_survived; confirmed 1340, on its disk 1340; marker True; silent for 2.2 s
+machine 2 on worker-3, 60.2 s old: PASS crash_survived; confirmed 1340, on its disk 1340; marker True; silent for 2.4 s
+server 1: crashed after 90.0 s, came back by second_linux
+server 2: crashed after 90.0 s, came back by second_linux
+server 3: crashed after 90.0 s, came back by second_linux
+PASS: 2 of 2 machines went on
+run 2, as planned
+machine 1 on worker-2, 60.1 s old: PASS crash_survived; confirmed 1340, on its disk 1340; marker True; silent for 2.8 s
+machine 2 on worker-3, 60.2 s old: PASS crash_survived; confirmed 1340, on its disk 1340; marker True; silent for 3.1 s
+server 1: crashed after 90.0 s, came back by second_linux
+server 2: crashed after 90.0 s, came back by second_linux
+server 3: crashed after 90.0 s, came back by second_linux
+PASS: 2 of 2 machines went on
+
+FACT {"id":"next-all-runs","value":2,"n":2,"unit":"runs","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"next-all-went-on","value":4,"n":4,"unit":"machines","worst":2,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"next-all-silent-s","value":2.6,"n":4,"unit":"seconds","worst":3.1,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"next-all-confirmed-before-on-disk","value":5350,"n":5350,"unit":"writes","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}

@@ -1,0 +1,2 @@
+                                                   [   45.205034] kvm: vcpu 0: requested 119759 ns lapic timer period limited to 200000 ns
+[  434.622359] hrtimer: interrupt took 620597 ns

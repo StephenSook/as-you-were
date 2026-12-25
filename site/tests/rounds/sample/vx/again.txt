@@ -1,0 +1,9 @@
+vx/again.txt
+sample, not a run: made by make-sample.ts
+
+h-1    PASS        PASS        yes
+h-2    PASS        PASS        yes
+
+FACT {"id":"vx-silence-h-1","value":1100,"n":1,"unit":"ms without an answer","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"vx-silence-h-2","value":1260,"n":1,"unit":"ms without an answer","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"vx-went-on-qemu-sample","value":2,"n":2,"unit":"crashes of a virtual server after which the machine went on (vx 0.1.19+sample)","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}

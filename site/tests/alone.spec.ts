@@ -1,0 +1,71 @@
+// The page as it goes out needs nobody else: no login, no cookie, nothing from another address. And when a file of it is
+// missing, it says which part does not work.
+import type { Page } from '@playwright/test'
+import { expect, recorded, still, test } from './serve.ts'
+
+test.use({ built: recorded })
+test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other one')
+
+const paths = ['/', '/?run=real', '/?run=one', '/evidence/', '/no-such-page']
+
+// Every address that the page asks, and every cookie that an answer wants to set.
+function hear(page: Page): { asked: string[]; cookies: string[] } {
+  const heard = { asked: [] as string[], cookies: [] as string[] }
+  page.on('request', (request) => heard.asked.push(request.url()))
+  page.on('response', async (response) => {
+    const cookie = await response.headerValue('set-cookie').catch(() => null)
+    if (cookie) heard.cookies.push(cookie)
+  })
+  return heard
+}
+const others = (asked: string[], own: string): string[] => asked.filter((url) => !url.startsWith(`${own}/`) && !/^(data|blob):/.test(url))
+
+test('no page asks another address, sets a cookie, keeps anything but the mark of the entrance, or wants a login', async ({ page, context, baseURL }) => {
+  const heard = hear(page)
+  for (const path of paths) {
+    const answer = await page.goto(path)
+    expect(answer!.status(), path).toBe(path === '/no-such-page' ? 404 : 200)
+    if (path.startsWith('/?') || path === '/') {
+      // Also while it plays, and all the way down the road.
+      await page.locator('.crash').click({ timeout: 10_000 })
+      await page.waitForTimeout(300)
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+      await still(page)
+    }
+    await expect(page.locator('form, input, textarea, iframe, object, embed')).toHaveCount(0)
+    const kept = await page.evaluate(() => ({ cookie: document.cookie, local: Object.keys(localStorage), session: Object.keys(sessionStorage) }))
+    expect(kept.cookie, path).toBe('')
+    expect(kept.local, path).toEqual([])
+    expect(kept.session.filter((name) => name !== 'entered'), path).toEqual([])
+  }
+  expect(heard.asked.length).toBeGreaterThan(20)
+  expect(others(heard.asked, baseURL!)).toEqual([])
+  expect(heard.cookies).toEqual([])
+  expect(await context.cookies()).toEqual([])
+
+  // The control: a page that does ask another address is heard.
+  await page.route('https://other.example/**', (route) => route.abort())
+  await page.evaluate(() => {
+    new Image().src = 'https://other.example/dot.png'
+  })
+  await expect.poll(() => others(heard.asked, baseURL!)).toEqual(['https://other.example/dot.png'])
+})
+
+test('when the script of the page cannot be loaded, the page says so, and all that needs no script is there', async ({ page }) => {
+  await page.route('**/assets/*.js', (route) => route.abort())
+  await page.goto('/')
+  const notice = page.locator('[role="alert"]')
+  await expect(notice).toContainText('The script of this page could not be loaded, so the button cannot play the run.')
+  await expect(notice.locator('a')).toHaveAttribute('href', './')
+  await expect(notice).toBeInViewport()
+  await expect(page.locator('.crash')).toBeDisabled()
+  await expect(page.locator('.label')).toBeVisible()
+  await expect(page.locator('.road .events a').first()).toBeVisible()
+})
+
+test('when only the run that the link names is missing, the page names it and shows its own', async ({ page }) => {
+  await page.route('**/data/real.json', (route) => route.fulfill({ status: 404, body: 'not found' }))
+  await page.goto('/?run=real')
+  await expect(page.locator('[role="alert"]')).toHaveText('The run "real" could not be loaded. This is the run "three".')
+  await expect(page.locator('.stage[data-run="three"] .crash')).toBeEnabled()
+})

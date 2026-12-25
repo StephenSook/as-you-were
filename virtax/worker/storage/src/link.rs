@@ -63,7 +63,7 @@ struct Said {
     spoken: BTreeSet<VolumeName>,
     /// The volumes not served here, each with its live layer: told on every
     /// link until the volume is dropped.
-    behind: BTreeMap<VolumeName, LayerName>,
+    behind: BTreeMap<VolumeName, (LayerName, String)>,
     failed: Vec<crate::TellFailed>,
     sizes: Option<crate::TellSizes>,
 }
@@ -176,8 +176,9 @@ impl Said {
                     .or_default()
                     .extend(segments.iter().cloned());
             }
-            Told::Behind { volume, live } => {
-                self.behind.insert(volume.clone(), live.clone());
+            Told::Behind { volume, live, why } => {
+                let refused = (live.clone(), why.clone());
+                self.behind.insert(volume.clone(), refused);
             }
             Told::Pinned { of, whole, lacks } => {
                 self.pinned.insert(of.clone(), (*whole, *lacks));
@@ -224,10 +225,15 @@ impl Said {
                 (!self.unheard_deleted.is_empty())
                     .then(|| Told::Deleted(self.unheard_deleted.clone())),
             )
-            .chain(self.behind.iter().map(|(volume, live)| Told::Behind {
-                volume: volume.clone(),
-                live: live.clone(),
-            }));
+            .chain(
+                self.behind
+                    .iter()
+                    .map(|(volume, (live, why))| Told::Behind {
+                        volume: volume.clone(),
+                        live: live.clone(),
+                        why: why.clone(),
+                    }),
+            );
         let followed = self
             .followed
             .iter()
@@ -605,8 +611,10 @@ impl Link {
     /// Takes `identity` as the local store's, said in every Sizes, and tells
     /// what of its volumes it refused, as a worker opening the link must hear.
     pub fn keep_identity(&self, identity: Arc<crate::identity::Identity>) {
-        for (volume, live) in identity.behind() {
-            self.tell(Told::Behind { volume, live });
+        let new_to = identity.behind().into_iter();
+        let new_to = new_to.map(|(volume, live)| (volume, live, String::new()));
+        for (volume, live, why) in new_to.chain(identity.lacking()) {
+            self.tell(Told::Behind { volume, live, why });
         }
         let _ = self.identity.set(identity);
     }
@@ -835,6 +843,7 @@ impl crate::storage_link_server::StorageLink for LinkService {
         let (out, said) = unbounded_channel();
         let id = self.link.open(out);
         tracing::info!("the worker opened the link");
+        self.orders.worker_is_back();
         self.orders.order(wire::Order::Local);
         let link = self.link.clone();
         let orders = self.orders.clone();

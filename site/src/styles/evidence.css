@@ -1,0 +1,563 @@
+/* The evidence page: light, flat, one column. Nothing moves here. */
+.paper {
+  background: var(--frost);
+  color: var(--ink);
+}
+
+.evidence {
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: var(--s-24) var(--s-24) var(--s-144);
+}
+
+.evidence .sample-flag {
+  margin: calc(-1 * var(--s-24)) calc(-1 * var(--s-24)) var(--s-24);
+  padding: var(--s-8) var(--s-16);
+  background: var(--amber);
+  font-family: var(--type-display);
+  font-weight: 900;
+  font-stretch: 72%;
+  font-size: clamp(32px, 5vw, 64px);
+  line-height: 1;
+  text-align: center;
+}
+
+.evidence .name {
+  font-family: var(--type-display);
+  font-weight: 800;
+  font-stretch: 90%;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.evidence .name a {
+  display: inline-block;
+  padding-block: var(--s-12);
+  text-decoration: none;
+}
+
+.evidence h1,
+.evidence h2 {
+  font-family: var(--type-display);
+  font-stretch: var(--type-headline-width);
+  line-height: var(--type-headline-line);
+}
+
+.evidence h1 {
+  margin-block: var(--s-48) var(--s-16);
+  font-size: clamp(64px, 11vw, 144px);
+  font-weight: 900;
+  font-stretch: 62%;
+  line-height: 0.9;
+}
+
+.evidence h2 {
+  margin-block: var(--s-96) var(--s-16);
+  font-size: clamp(30px, 4vw, 48px);
+  font-weight: var(--type-headline-weight);
+}
+
+.evidence h3 {
+  margin-block: var(--s-32) var(--s-8);
+  font: 600 20px/28px var(--type-text);
+}
+
+.evidence p,
+.evidence li {
+  max-width: 64ch;
+  /* The limits name files and tests that are longer than a phone is wide. */
+  overflow-wrap: break-word;
+}
+
+.evidence .lead {
+  font: var(--type-lead) var(--type-text);
+}
+
+.evidence section > * + :is(p, details),
+.evidence ul {
+  margin-top: var(--s-12);
+}
+
+.evidence ul {
+  padding-left: var(--s-24);
+  list-style: disc;
+}
+
+.evidence li + li {
+  margin-top: var(--s-8);
+}
+
+.evidence code {
+  font: var(--type-log) var(--type-mono);
+  overflow-wrap: anywhere;
+}
+
+.evidence pre {
+  padding: var(--s-16);
+  background: var(--ink);
+  color: var(--frost);
+  border-radius: var(--shape-sheet);
+  /* A long command goes on in the next row. Cut off, nobody sees what it does. */
+  white-space: pre-wrap;
+}
+
+.evidence table.counts {
+  margin-bottom: var(--s-32);
+}
+
+.evidence table {
+  width: 100%;
+  margin-top: var(--s-24);
+  border-collapse: collapse;
+  font: var(--type-body) var(--type-text);
+}
+
+.evidence th,
+.evidence td {
+  padding: var(--s-12) var(--s-16) var(--s-12) 0;
+  border-bottom: 1px solid var(--fog);
+  text-align: left;
+  vertical-align: top;
+}
+
+.evidence thead th {
+  border-bottom-color: var(--ink);
+  font: var(--type-label) var(--type-text);
+}
+
+.evidence tbody th {
+  font-weight: 500;
+}
+
+.evidence td.num,
+.evidence td.none,
+.evidence .counts thead th:not(:first-child) {
+  text-align: right;
+}
+
+.evidence td.num {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* The name of the build, over the rows that are about it. */
+.evidence .counts .build {
+  padding: var(--s-8) var(--s-12);
+  background: var(--deep);
+  color: var(--frost);
+  border-bottom: 0;
+  font: 600 16px/24px var(--type-text);
+}
+
+.evidence tbody:not(:first-of-type) .build {
+  border-top: var(--s-24) solid var(--frost);
+}
+
+/* Virtax alone belongs to the row over it. */
+.evidence tr:not(.control) :is(th, td) {
+  border-bottom: 0;
+}
+
+.evidence tr.control :is(th, td) {
+  padding-top: 0;
+}
+
+.evidence tr.control th {
+  font-weight: 400;
+}
+
+.evidence caption {
+  padding-bottom: var(--s-8);
+  text-align: left;
+  font: var(--type-label) var(--type-text);
+}
+
+/* A table in the text of the limits is a few words in each cell. */
+.evidence li table {
+  max-width: 100ch;
+  font-size: 16px;
+}
+
+.evidence table.rows {
+  max-width: 300px;
+}
+
+.evidence table.rows :is(th, td) {
+  padding-block: var(--s-4);
+  text-align: right;
+}
+
+/* The open transaction, twice. Both sides have the same rows, so the same moment stands on the same height. */
+.talks {
+  --rows: 7;
+  display: grid;
+  grid-template: repeat(var(--rows), auto) / repeat(2, minmax(0, 1fr));
+  column-gap: var(--s-4);
+  margin-block: var(--s-24);
+}
+
+.evidence .talk {
+  grid-row: span var(--rows);
+  display: grid;
+  grid-template-rows: subgrid;
+  margin: 0;
+}
+
+.talk figcaption {
+  padding-bottom: var(--s-8);
+  font: 600 22px/30px var(--type-text);
+}
+
+.build {
+  font: var(--type-label) var(--type-text);
+  white-space: nowrap;
+}
+
+.evidence .talk ol {
+  margin: 0;
+  padding: var(--s-4) var(--s-16);
+  background: var(--deep);
+  color: var(--frost);
+}
+
+.talk [data-part='begin'] {
+  padding-top: var(--s-16);
+}
+
+.evidence .talk li {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  max-width: none;
+  margin: 0;
+  list-style: none;
+  font: var(--type-log) var(--type-mono);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.evidence .talk code {
+  font: inherit;
+}
+
+.talk li a {
+  color: var(--soft);
+  text-decoration: none;
+}
+
+.talk li a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
+.talk .dots {
+  color: var(--soft);
+  line-height: 14px;
+}
+
+.talk .dots::before {
+  content: '';
+}
+
+.talk mark {
+  padding: 1px 4px;
+  margin-inline: -4px;
+  background: var(--teal);
+  color: var(--ink);
+}
+
+.evidence .talk [data-part='panic'] {
+  padding-block: var(--s-8);
+  background: var(--coral);
+  color: var(--ink);
+}
+
+.talk [data-part='panic'] :is(a, code) {
+  color: inherit;
+}
+
+/* The side whose text ends sooner is as long as the other one. */
+.talk:not(:has([data-part='end'])) [data-part='after'] {
+  grid-row: span 2;
+}
+
+.talk .came {
+  align-self: stretch;
+  max-width: none;
+  padding: var(--s-12) var(--s-16) var(--s-16);
+  background: var(--deep);
+  color: var(--frost);
+  font-weight: 600;
+}
+
+.evidence .small {
+  font: 500 16px/25px var(--type-text);
+}
+
+/* The chart, and beside it what the console said. */
+.round {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  column-gap: var(--s-48);
+  margin: var(--s-48) 0 0;
+}
+
+.round > :not(.drawn, .console) {
+  grid-column: 1 / -1;
+}
+
+.console {
+  align-self: center;
+}
+
+.evidence .console h3 {
+  margin-block: 0 var(--s-8);
+  font: var(--type-label) var(--type-text);
+}
+
+.console li {
+  max-width: none;
+  padding-block: 6px;
+  list-style: none;
+}
+
+.console p {
+  margin-top: var(--s-12);
+  font: 500 16px/25px var(--type-text);
+}
+
+.console ol {
+  padding: var(--s-12) var(--s-16);
+  background: var(--deep);
+  color: var(--frost);
+  border-radius: var(--shape-sheet);
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+}
+
+.chart .grid {
+  stroke: var(--fog);
+  stroke-width: 1;
+}
+
+.chart .tick,
+.chart .note {
+  fill: var(--server);
+  font: 600 15px var(--type-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .value {
+  fill: var(--ink);
+  font: 700 17px var(--type-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .silence {
+  fill: var(--fog);
+  opacity: 0.55;
+}
+
+.chart .panic {
+  stroke: var(--server);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.chart .count {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart .end,
+.chart .probe circle {
+  fill: var(--ink);
+  stroke: var(--frost);
+  stroke-width: 2;
+}
+
+/* The hidden attribute alone does not hide a part of a drawing. */
+.chart .probe[hidden] {
+  display: none;
+}
+
+.chart .probe line {
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+.readout {
+  min-height: 28px;
+  font: 600 18px/28px var(--type-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.round figcaption {
+  font: 600 22px/30px var(--type-text);
+}
+
+.round details {
+  margin-top: var(--s-16);
+}
+
+.evidence summary {
+  padding-block: var(--s-12);
+  font: var(--type-label) var(--type-text);
+  cursor: pointer;
+}
+
+@media (max-width: 1000px) {
+  .talks {
+    display: block;
+  }
+
+  .evidence .talk {
+    display: block;
+  }
+
+  .talk + .talk {
+    margin-top: var(--s-32);
+  }
+
+  .round {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .console {
+    margin-top: var(--s-16);
+  }
+}
+
+@media (max-width: 480px) {
+  .evidence {
+    padding-inline: var(--s-16);
+  }
+
+  .evidence .sample-flag {
+    margin-inline: calc(-1 * var(--s-16));
+  }
+
+  /* The whole chart fits on the screen: the comeback is what it is about. Its letters are so much larger in the drawing. */
+  .chart {
+    overflow: visible;
+  }
+
+  .chart :is(.tick, .note) {
+    font-size: 30px;
+  }
+
+  .chart .value {
+    font-size: 38px;
+  }
+
+  .chart .next,
+  .chart .word {
+    transform: translateY(14px);
+  }
+
+  .chart .count {
+    stroke-width: 4;
+  }
+
+  .round figcaption {
+    margin-bottom: var(--s-12);
+  }
+
+  .chart .edge {
+    display: none;
+  }
+}
+
+/* A tablet has the table as it is, with less air. */
+@media (min-width: 681px) and (max-width: 900px) {
+  .evidence .counts :is(th, td) {
+    padding-right: var(--s-12);
+    font-size: 16px;
+  }
+
+  .evidence .counts thead th {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 680px) {
+  /* Each cell in a row of its own, with the name of its column. */
+  .evidence li :is(table, tbody, tr, tbody th, td) {
+    display: block;
+  }
+
+  .evidence li thead {
+    display: none;
+  }
+
+  .evidence li :is(tbody th, td) {
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .evidence li tr {
+    padding-block: var(--s-8);
+    border-bottom: 1px solid var(--fog);
+  }
+
+  .evidence li td::before {
+    content: attr(data-head) ': ';
+  }
+
+  .evidence .counts:is(table),
+  .evidence .counts :is(tbody, tr) {
+    display: block;
+  }
+
+  .evidence .counts thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .evidence .counts tr {
+    padding-block: var(--s-12);
+    border-bottom: 1px solid var(--fog);
+  }
+
+  .evidence .counts tr:has(.build) {
+    margin-top: var(--s-24);
+    padding-block: 0;
+    border: 0;
+  }
+
+  .evidence .counts tbody .build {
+    padding: var(--s-8) var(--s-12);
+    border: 0;
+  }
+
+  .evidence .counts tbody :is(th, td) {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--s-8);
+    padding: 2px 0;
+    border: 0;
+    font-size: 17px;
+  }
+
+  .evidence .counts tbody th {
+    padding-bottom: var(--s-4);
+    font-weight: 600;
+  }
+
+  .evidence .counts td::before {
+    content: attr(data-head);
+    font-weight: 400;
+    text-align: left;
+    white-space: normal;
+  }
+}

@@ -2,10 +2,14 @@
 """Tests of ./try and its doctor on a computer with KVM, as root: python3 tests/qemu/test_try.py
 
 Everything that is said to be missing really is missing in them. The whole round is not in here: that is ./try itself.
+Start them in the foreground and with the system's own python3 first in PATH. What a script starts with & ignores ctrl-c, and so
+does what the tests start then: seven of them fail. Two look for python3 as another account, which cannot read a venv of root's.
 """
+import ast
 import contextlib
 import fcntl
 import importlib
+import io
 import json
 import os
 import pathlib
@@ -109,6 +113,8 @@ class Doctor(unittest.TestCase):
         said = self.seen_by_a_stranger("kvm", 0o660)
         self.assertRegex(said, r"(?m)^  sudo .*usermod -aG kvm ")
         self.assertRegex(said, r"(?m)^  not yet  whether KVM runs")
+        # On a boxd machine the user is called boxd. Without the word it reads as if boxd forbade it.
+        self.assertRegex(said, r"(?m)^  missing  the user \S+ may not open /\S+$")
 
     def test_a_member_on_paper_is_looked_at_as_a_member(self):
         # This one is none in truth, so the look through the group fails. It must not pass for fine.
@@ -124,7 +130,7 @@ class Doctor(unittest.TestCase):
     def test_a_member_who_is_kept_out_all_the_same_is_told_so(self):
         said = self.seen_by_a_stranger("kvm", 0o660, member=True)
         self.assertNotIn("start itself again", said)
-        self.assertIn("may not open", said)
+        self.assertRegex(said, r"(?m)^  missing  the user \S+ may not open \S+: its owner is ")
 
     def test_it_starts_itself_again_only_once(self):
         environment = {**os.environ, "AYW_JOINED": "1", "AYW_STATE": str(self.folder / "state"), "AYW_NET": NET}
@@ -229,11 +235,13 @@ class Doctor(unittest.TestCase):
     def test_the_memory_that_making_the_disk_needs(self):
         """The virtual computer that makes the disk has its own size, whatever size the server gets."""
         class Here:
+            number = "1"
+
             def __init__(self, *there):
                 self.there = lambda: (there, "")
 
         def needed(memory, *there):
-            report = try_py.look(memory, Here(*there))
+            report = try_py.look(memory, [Here(*there)])
             return [x for x in report.fine + report.missing if "of memory are needed" in x][0].split(" of ")[0]
         self.assertEqual((needed(2048), needed(2048, "base"), needed(8192), needed(8192, "base")), ("4.8 GB", "2.7 GB", "9.1 GB", "9.1 GB"))
         self.assertIn(f" -m {try_py.MAKING} ", (HERE / "image.sh").read_text())
@@ -408,7 +416,15 @@ class Elsewhere(unittest.TestCase):
     def test_recorded_rounds_are_counted_again(self):
         run = self.run_there("check")
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
-        self.assertRegex(run.stdout, r"(?m)^([6-9]|\d\d+) rounds: \d+ lost everything, 0 did not, .*0 incomplete, 0 invalid$")
+        self.assertRegex(run.stdout, r"(?m)^([6-9]|\d\d+) rounds with virtax v0\.1\.18: \d+ lost everything, 0 did not")
+        self.assertRegex(run.stdout, r"(?m)^5 rounds with our build of commit 9f075e0ac7ff, .*: 5 carried on, 0 did not carry on$")
+        self.assertNotIn("incomplete", run.stdout)
+        self.assertRegex(run.stdout, r"(?m) 21 of 22 judged crashes carried on, 1 LOST, and 11 rounds have no verdict$")
+        lost = "results/github-ours/lost-51678261218-30"
+        self.assertEqual((run.stdout.count(lost), run.stdout.count("LOST As You Were")), (1, 0), "it is named, and not counted with the others")
+        run = self.run_there("check", HERE.parent.parent / lost)
+        self.assertEqual((run.returncode, run.stdout.splitlines()[0]),
+                         (1, "LOST As You Were on virtax v0.1.19: connection broken off, boot id same, value kept"), run.stdout + run.stderr)
         spoiled = self.folder / "spoiled"
         shutil.copytree(HERE.parent.parent / "results/plain-1", spoiled)
         with open(spoiled / "caller.jsonl", "a") as out:
@@ -430,24 +446,35 @@ class Workflow(unittest.TestCase):
         """The shell lines of that step, as the runner gets them."""
         lines = (HERE.parent.parent / ".github/workflows/try.yml").read_text().splitlines()
         begin = lines.index(f"      - name: {name}") + 1
-        self.assertEqual(lines[begin], "        run: |")
+        self.assertNotIn("      - ", [line[:8] for line in lines[begin:lines.index("        run: |", begin)]])
         body = []
+        begin = lines.index("        run: |", begin)
         for line in lines[begin + 1:]:
             if line and not line.startswith(" " * 10):
                 break
             body.append(line[10:])
         return "\n".join(body) + "\n"
 
-    def job(self, script):
+    def job(self, script, published=False, flags="svm constant_tsc nonstop_tsc xsave", processor="a planted one", ask=""):
         """All steps of the job one after the other, on a checkout in which ./try is this script and all else is what it is.
-        $1 is a new round's folder, $2 a recorded round."""
+        $1 is a new round's folder, $2 a recorded round, $3 and $4 the same with our build. It may be published there or not,
+        and the processor has these flags and this name. `ask` is what somebody asked for who started it by hand."""
         folder = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder)
         checkout, temp, given = folder / "checkout", folder / "temp", folder / "given"
         temp.mkdir()
         shutil.copytree(HERE.parent, checkout / "tests", ignore=shutil.ignore_patterns("__pycache__"))
         (checkout / ".gitignore").write_text("__pycache__\n")
+        release, decides = checkout / "tests/qemu/release.txt", pathlib.Path("raise/install/processor.sh")
+        release.unlink(missing_ok=True)
+        if published:
+            release.touch()
+        (checkout / decides).parent.mkdir(parents=True)
+        shutil.copy(HERE.parent.parent / decides, checkout / decides)
+        (folder / "proc").mkdir()
+        (folder / "proc/cpuinfo").write_text(f"model name\t: {processor}\nflags\t\t: fpu {flags}\n")
         recorded = HERE.parent.parent / "results/plain-1"
+        ours = HERE.parent / "rounds/recorded/ours-365fe78ab"
         (checkout / "try").write_text(f"""#!/bin/bash
 if [ "$1" = check ]; then exec python3 -I tests/rounds/plain.py "$@"; fi
 as_of() {{ # as_of <folder> <tree>: the round is then one of that tree
@@ -457,7 +484,8 @@ as_of() {{ # as_of <folder> <tree>: the round is then one of that tree
 tree=$(git rev-parse 'HEAD^{{tree}}')
 [ -z "$(git status --porcelain)" ] || tree="$tree with changes"
 mkdir "$AYW_STATE" || exit 99
-set -- "$AYW_STATE/try-20260102T000000Z" {recorded}
+echo "asked for: $*"
+set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T000000Z" {ours}
 {script}
 """)
         (checkout / "try").chmod(0o755)
@@ -465,10 +493,11 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded}
         for words in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "x"]):
             subprocess.run([*git, *words], check=True)
         said = ""
-        for name in ("This computer", "./try --yes", "./try check"):
+        steps = ["This computer", "./try --yes", "./try check", *(["How long the first caller was answered"] if ask else []), "No key in what is given out"]
+        for name in steps:
             more = dict(line.split("=", 1) for line in given.read_text().splitlines()) if given.exists() else {}
             run = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step(name)], cwd=checkout, capture_output=True, text=True,
-                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary"), "GITHUB_ENV": str(given), "RUNNER_TEMP": str(temp), **more})
+                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary"), "GITHUB_ENV": str(given), "RUNNER_TEMP": str(temp), "SEEN": str(folder), "ASK": ask, **more})
             said += run.stdout + run.stderr
             if run.returncode:
                 break
@@ -476,19 +505,104 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded}
 
     def test_only_a_whole_new_round_of_this_checkout_is_green(self):
         whole = 'cp -R "$2" "$1"; as_of "$1" "$tree"'
-        self.assertEqual(self.job(whole)[:2], ("./try check", 0), self.job(whole)[2])
+        self.assertEqual(self.job(whole)[:2], ("No key in what is given out", 0), self.job(whole)[2])
         for what, script, why in (
-                ("nothing", "", "0 rounds are there"),
+                ("nothing", "", "0 rounds of try are there"),
                 ("half a round", f'{whole}; head -c 3000 "$2/caller.jsonl" > "$1/caller.jsonl"', "INCOMPLETE"),
                 ("a round that broke off", f'{whole}; mv "$1/after.jsonl" "$1/x"; as_of "$1" "$tree"', "INCOMPLETE"),
                 ("an old round", 'cp -R "$2" "$1"', "not one of this checkout"),
                 ("a round of a changed checkout", 'cp -R "$2" "$1"; as_of "$1" "$tree with changes"', "not one of this checkout"),
                 ("a round without a crash", 'cp -R "$2/../plain-calm" "$1"; as_of "$1" "$tree"', "not one with a crash"),
-                ("two rounds", f'{whole}; cp -R "$1" "${{1/20260102/20260103}}"', "2 rounds are there")):
+                ("two rounds", f'{whole}; cp -R "$1" "${{1/20260102/20260103}}"', "2 rounds of try are there")):
             with self.subTest(what):
                 step, code, said = self.job(script)
                 self.assertEqual((step, code != 0), ("./try check", True), said)
                 self.assertIn(why, said)
+
+    def test_the_half_with_our_build_has_to_be_there_where_it_can_be(self):
+        first = 'cp -R "$2" "$1"; as_of "$1" "$tree"'
+        both = f'{first}; cp -R "$4" "$3"; as_of "$3" "$tree"'
+        for what, script, published, flags, end, word in (
+                ("both", both, True, "svm constant_tsc nonstop_tsc xsave", 0, "title=0, both halves ran"),
+                ("the first alone", first, True, "svm constant_tsc nonstop_tsc xsave", 1, "0 rounds of ours are there"),
+                ("a round with virtax alone under the other name", f'{first}; cp -R "$2" "$3"; as_of "$3" "$tree"', True, "svm constant_tsc nonstop_tsc xsave",
+                 1, "or not one of ours"),
+                ("the first alone, on a processor that keeps none", first, True, "vmx constant_tsc nonstop_tsc xsave", 0, "title=0, the control ran"),
+                ("the first alone, before our build is published", first, False, "svm constant_tsc nonstop_tsc xsave", 0, "title=0, the control ran")):
+            with self.subTest(what):
+                _, code, said = self.job(script, published, flags)
+                self.assertEqual(code, end, said)
+                self.assertIn(word, said)
+                self.assertIn("asked for: --yes\n", said)
+
+    def test_our_half_is_left_out_before_the_round_on_the_processor_that_is_too_slow_for_it(self):
+        first = 'cp -R "$2" "$1"; as_of "$1" "$tree"'
+        slow, other = "AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V74 80-Core Processor"
+        step, code, said = self.job(first, True, processor=slow)
+        self.assertEqual((step, code), ("No key in what is given out", 0), said)
+        self.assertIn("asked for: plain --yes\n", said)
+        # The last line says it too, or the page looks as if our build was never meant to run.
+        last = next(line for line in said.splitlines() if line.startswith("::notice title=0"))
+        self.assertIn("the control ran", last)
+        self.assertIn(f"With our build: no result, this processor ({slow})", last)
+        # What went wrong in the half that runs there stays red, and the next processor has to bring both.
+        for code in (1, 2, 3):
+            step, got, said = self.job(f"{first}; exit {code}", True, processor=slow)
+            self.assertEqual((step, got), ("./try --yes", code), said)
+            self.assertNotIn("::notice", said)
+        self.assertEqual(self.job("", True, processor=slow)[:2], ("./try check", 1))
+        step, code, said = self.job(first, True, processor=other)
+        self.assertEqual((step, code), ("./try check", 1), said)
+        self.assertIn("0 rounds of ours are there", said)
+
+    def test_a_long_look_plays_our_half_alone_also_on_the_slow_processor(self):
+        ours, slow = 'cp -R "$4" "$3"; as_of "$3" "$tree"', "AMD EPYC 7763 64-Core Processor"
+        step, code, said = self.job(ours, True, processor=slow, ask="5")
+        self.assertEqual((step, code), ("No key in what is given out", 0), said)
+        self.assertIn("asked for: ours --yes --ask 5\n", said)
+        self.assertIn("title=0, our half ran", said)
+        self.assertRegex(said, "\nall: rounds 1, judged crashes 1: went on 1, ")
+        # That recorded round was asked for some seconds only, and for this it is not enough.
+        step, code, said = self.job(ours, True, processor=slow, ask="600")
+        self.assertEqual((step, code), ("How long the first caller was answered", 2), said)
+        self.assertRegex(said, r"\| asked for [0-9.]+ s only: CARRIED ON (?s:.*)\nall: rounds 1, judged crashes 0: went on 0, lost 0, ")
+        self.assertEqual(self.job("", True, ask="5")[:2], ("./try check", 1))
+        self.assertEqual(self.job(f"{ours}; exit 1", True, ask="5")[:2], ("./try --yes", 1))
+
+    def test_a_long_look_says_which_computer_did_not_play(self):
+        """The steps after the first are for a round, and without one none of them runs."""
+        text = (HERE.parent.parent / ".github/workflows/try.yml").read_text()
+        for name, when in (("./try --yes", "env.HALVES != ''"), ("How long the first caller was answered", "always() && env.ASK != '' && env.HALVES != ''"),
+                           ("No key in what is given out", "always() && env.HALVES != ''")):
+            self.assertRegex(text, rf"- name: {re.escape(name)}\n(        id: \w+\n)?        if: {re.escape(when)}\n")
+        said = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step("This computer") + 'cat "$GITHUB_ENV"'], capture_output=True, text=True,
+                              cwd=HERE.parent.parent, env={**os.environ, "GITHUB_STEP_SUMMARY": "/dev/null", "GITHUB_ENV": self.planted("env", ""), "RUNNER_TEMP": "/t", "ASK": "600",
+                                                           "SEEN": self.planted("proc/cpuinfo", "model name\t: Intel(R) Xeon(R) 6975P-C\nflags\t\t: fpu vmx\n")[:-len("/proc/cpuinfo")]})
+        self.assertEqual(said.returncode, 0, said.stderr)
+        self.assertIn("::notice title=not played::", said.stdout)
+        self.assertIn("\nHALVES=\n", said.stdout)
+
+    def planted(self, name, text):
+        folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        (folder / name).parent.mkdir(exist_ok=True)
+        (folder / name).write_text(text)
+        return str(folder / name)
+
+    def test_every_class_but_the_real_round_runs_for_each_change(self):
+        """A round takes minutes and has a workflow of its own."""
+        line = re.search(r"tests/qemu/test_try\.py ([A-Z][A-Za-z ]+)", (HERE.parent.parent / ".github/workflows/ci.yml").read_text())
+        here = re.findall(r"(?m)^class (\w+)\(unittest", pathlib.Path(__file__).read_text(encoding="utf-8"))
+        self.assertEqual(sorted(line[1].split()), sorted(set(here) - {"Round"}))
+
+    def test_no_key_of_a_server_is_given_out(self):
+        whole = 'cp -R "$2" "$1"; as_of "$1" "$tree"; ssh-keygen -q -t ed25519 -N "" -f "$AYW_STATE/key"; mkdir "$AYW_STATE/aywt88-1"; ' \
+                'ssh-keygen -q -t ed25519 -N "" -f "$AYW_STATE/aywt88-1/ssh_host_ed25519_key"; '
+        step, code, said = self.job(whole)
+        self.assertEqual((step, code, said.count("keys: ")), ("No key in what is given out", 0, 2), said)
+        for key in ("key", "aywt88-1/ssh_host_ed25519_key"):
+            step, code, said = self.job(whole + f'cat "$AYW_STATE/{key}" > "$1.log"')
+            self.assertEqual((step, code), ("No key in what is given out", 1), said)
 
     def test_no_other_end_than_0_is_green(self):
         for code in (1, 2, 3, 130):
@@ -580,6 +694,84 @@ class Follow(unittest.TestCase):
         self.assertIn("The disk is full", run.stdout, f"code {run.returncode} {run.stderr}")
         self.assertTrue((self.folder / "cleaned").exists(), "the script could not clean up")
 
+    def test_what_takes_too_long_is_ended_and_may_clean_up(self):
+        log, screen, began = self.folder / "log", try_py.Screen(io.StringIO()), time.monotonic()
+        script = "trap 'echo cleaned up; exit 5' INT; echo runs; sleep 60 & wait"
+        screen.begin("a part", "0:01")
+        late = lambda: "It gave up" if time.monotonic() - began > 1.5 else None  # noqa: E731
+        code, stopped = try_py.follow(["bash", "-c", script], log, screen, lambda line: None, lambda: "", late)
+        self.assertEqual((code, stopped, log.read_text()), (5, "It gave up", "runs\ncleaned up\n"))
+        self.assertLess(time.monotonic() - began, 10)
+
+    def test_a_step_that_never_ends_is_named_with_the_kind_of_computer(self):
+        """The round is a script here that says it starts a machine, and then nothing any more."""
+        script, state = self.folder / "round.sh", self.folder / "state"
+        script.write_text("trap 'echo cleaned up; exit 2' INT\necho server 1: it is up\nsleep 60 & wait\n")
+        state.mkdir()
+        server, said = try_py.Server(NET), io.StringIO()
+        for thing, name, value in ((try_py, "ROUND", script), (try_py, "STATE", state), (try_py, "LONGEST", 2), (server, "folder", state / "a"),
+                                   (server, "there", lambda: (set(), "")), (server, "held", lambda *words: {"args": [*map(str, words)]})):
+            self.addCleanup(setattr, thing, name, getattr(thing, name))
+            setattr(thing, name, value)
+        server.sign = server.folder / "made-by-try"
+        with contextlib.redirect_stdout(said):
+            screen = try_py.Screen(said)
+            self.addCleanup(setattr, try_py, "Screen", try_py.Screen)
+            try_py.Screen = lambda: screen
+            self.assertEqual(try_py.half(1024, server), (2, None))
+        self.assertIn("It gave up: 'starting a virtax machine on it' was not through after", said.getvalue())
+        self.assertIn(f"This computer: {doctor.kind()[0]}", said.getvalue())
+
+    def test_a_long_look_is_only_for_our_build_and_gets_its_time(self):
+        """The step in which the first caller asks may take so much longer, and no other one."""
+        script, screen = self.folder / "round.sh", try_py.Screen
+        script.write_text("trap 'echo cleaned up; exit 2' INT\necho round: a new connection is answered\nsleep 60 & wait\n")
+        for build, seconds, least, step in (("release", 3, 4.5, "the first caller goes on asking"), (None, 0, 1.5, "waiting for word on the old connection")):
+            state = pathlib.Path(tempfile.mkdtemp(dir=self.folder))
+            server, said = try_py.Server(NET), io.StringIO()
+            shown = screen(said)
+            for thing, name, value in ((try_py, "ROUND", script), (try_py, "STATE", state), (try_py, "LONGEST", 2), (server, "folder", state / "a"),
+                                       (try_py, "Screen", lambda shown=shown: shown), (server, "there", lambda: (set(), "")), (server, "held", lambda *words: {"args": [*map(str, words)]})):
+                self.addCleanup(setattr, thing, name, getattr(thing, name))
+                setattr(thing, name, value)
+            server.sign, began = server.folder / "made-by-try", time.monotonic()
+            with self.subTest(build), contextlib.redirect_stdout(said):
+                self.assertEqual(try_py.half(1024, server, build=build, ask=3), (2, None))
+                self.assertGreater(time.monotonic() - began, least)
+                self.assertEqual(server.environment["AYW_ASK_SECONDS"], str(seconds))
+                self.assertIn(f"It gave up: '{step}' was not through after", said.getvalue())
+                self.assertEqual("(for 3 s)" in said.getvalue(), bool(build), said.getvalue())
+
+    def test_a_machine_that_did_not_come_up_in_time_is_told_with_what_the_other_half_needed(self):
+        script, state, alone = self.folder / "round.sh", self.folder / "state", self.folder / "alone"
+        for folder in (state, alone):
+            folder.mkdir()
+        (alone / "meta.json").write_text('{"up_seconds": 41.52}')
+        (alone / "start.jsonl").write_text('{"ns": 1000000000, "asked": {"q": 1}}\n{"ns": 8100000000, "end": "answered"}\n')
+        server = try_py.Server(NET)
+        for thing, name, value in ((try_py, "ROUND", script), (try_py, "STATE", None), (server, "folder", state / "a"),
+                                   (server, "there", lambda: (set(), "")), (server, "held", lambda *words: {"args": [*map(str, words)]})):
+            self.addCleanup(setattr, thing, name, getattr(thing, name))
+            setattr(thing, name, value)
+        server.sign = server.folder / "made-by-try"
+        needed = "On this computer the machine of virtax alone ran after 42 s, and its program answered 7 s later."
+        for why, told in (("the machine was not up after 900 seconds", True), ("the machine runs, but its program gave no answer within 900 seconds", True),
+                          ("virtax did not make the network, the machine or the port", False)):
+            script.write_text(f"echo 'INCOMPLETE ours-1: the round broke off: {why}'\nexit 2\n")
+            for of in (alone, None):
+                # A round is named by the second in which it begins, so each of these has a folder of its own.
+                try_py.STATE = pathlib.Path(tempfile.mkdtemp(dir=self.folder))
+                with self.subTest(why, of=of), contextlib.redirect_stdout(io.StringIO()) as said:
+                    self.assertEqual(try_py.half(1024, server, build="release", alone=of), (2, None))
+                    self.assertIn(why, said.getvalue())
+                    self.assertEqual(needed in said.getvalue(), told and bool(of), said.getvalue())
+
+    def test_the_kind_of_a_computer(self):
+        text = "processor\t: 0\nmodel name\t: AMD EPYC 7763 64-Core Processor\nflags\t\t: fpu {}svm\n"
+        self.assertEqual(doctor.kind(text.format("hypervisor ")), ("AMD EPYC 7763 64-Core Processor", True))
+        self.assertEqual(doctor.kind(text.format("")), ("AMD EPYC 7763 64-Core Processor", False))
+        self.assertEqual(doctor.kind("nothing"), ("a processor without a name", False))
+
     def test_it_looks_before_it_says_that_the_server_is_down(self):
         server = try_py.Server(NET)
         self.assertEqual(server.left(), [])
@@ -617,6 +809,19 @@ class Follow(unittest.TestCase):
                     if left.isdigit():
                         os.kill(int(left), signal.SIGKILL)
 
+    def test_what_a_script_leaves_behind_ends_with_it_and_a_server_does_not(self):
+        """The first two are in the background, and one of them does not want to end. The third has a session of its own."""
+        script = ("sleep 60 > /dev/null 2>&1 & echo $!; (trap '' TERM INT; exec sleep 60) > /dev/null 2>&1 & echo $!; "
+                  "setsid sleep 60 > /dev/null 2>&1 & echo $!; sleep 0.3; exit 7")
+        log, screen = self.folder / "log", try_py.Screen(io.StringIO())
+        screen.begin("a part", "0:01")
+        code, stopped = try_py.follow(["bash", "-c", script], log, screen, lambda line: None, lambda: "")
+        left = [pathlib.Path(f"/proc/{process}/cmdline") for process in log.read_text().split()]
+        there = [x.exists() and x.read_text() == "sleep\x0060\x00" for x in left]
+        for process, runs in zip(left, there):
+            if runs:
+                os.kill(int(process.parent.name), signal.SIGKILL)
+        self.assertEqual((code, stopped, there), (7, None, [False, False, True]))
 
     def test_ctrl_c_while_the_screen_is_drawn(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -634,6 +839,17 @@ class Follow(unittest.TestCase):
                 screen.begin("a part", "0:01")
                 code, stopped = try_py.follow(command, log, screen, lambda line: None, detail)
             self.assertEqual((code, stopped, log.read_text()), (5, "Ctrl+C", "runs\ncleaned up\n"))
+
+
+    def test_no_name_is_used_twice(self):
+        """What stands below `if __name__` runs only when ./try is called. A name that it sets is gone for the functions, and the
+        tests here, which load the file, would not see that."""
+        parts = ast.parse(pathlib.Path(try_py.__file__).read_text(encoding="utf-8")).body
+        made = {part.name for part in parts if isinstance(part, (ast.FunctionDef, ast.ClassDef))}
+        rest = ast.Module([part for part in parts if not isinstance(part, (ast.FunctionDef, ast.ClassDef))], [])
+        written = {name.id for name in ast.walk(rest) if isinstance(name, ast.Name) and isinstance(name.ctx, ast.Store)}
+        self.assertGreater(min(len(made), len(written)), 10)
+        self.assertEqual(made & written, set())
 
 
 class Growing(unittest.TestCase):
@@ -683,7 +899,7 @@ class Growing(unittest.TestCase):
     def test_the_lines_that_begin_a_step_are_those_of_image_sh(self):
         text = (HERE / "image.sh").read_text(encoding="utf-8")
         said = [f"image: {x}" for x in re.findall(r"""say ["'](.*)["']""", text)]
-        said = [x.replace('$(wc -l <<< "$list")', "47") for x in said]
+        said = [x.replace('$(wc -l <<< "$list")', "47").replace("$what", "packages") for x in said]
         for step in try_py.STEPS:
             if step[2] and step[2].startswith("image: "):
                 self.assertEqual(sum(bool(re.match(step[2], x)) for x in said), 1, f"{step[0]}: {step[2]}")
@@ -759,6 +975,209 @@ print("ended with", code, stopped)
         head, first, second = map(json.loads, cast.read_text().splitlines())
         self.assertEqual((head["version"], first[1:], second[1:]), (2, ["o", "one\r\n"], ["o", "two\r\n"]))
         self.assertGreater(second[0] - first[0], 0.5)
+
+
+class Halves(unittest.TestCase):
+    """Which halves ./try makes, and what it says when it cannot make the one with our build."""
+
+    def setUp(self):
+        self.folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        (self.folder / "manifest.json").touch()
+        self.asked, self.played = [], []
+        # What would be made is only written down here: whether it can be made is for ./try itself to show.
+        for thing, name, value in ((try_py, "prepare", lambda yes, memory, numbers: print("(prepared)") or self.asked.append(numbers) or []),
+                                   (try_py, "rounds", lambda *words: self.played.append(words[-1]) or 0), (try_py.os, "getuid", lambda: 0), (try_py, "BUILD", self.folder / "none")):
+            self.addCleanup(setattr, thing, name, getattr(thing, name))
+            setattr(thing, name, value)
+
+    def start(self, *words, intel=False, virtual=False, processor="a planted one"):
+        """Its exit code, which servers it wanted, and what it said before and after these were prepared."""
+        place, said = self.folder / "proc/cpuinfo", io.StringIO()
+        place.parent.mkdir(exist_ok=True)
+        place.write_text(f"processor\t: 0\nmodel name\t: {processor}\nflags\t\t: fpu {'vmx' if intel else 'svm'} constant_tsc nonstop_tsc xsave{' hypervisor' if virtual else ''}\n")
+        os.environ["SEEN"] = str(self.folder)  # processor.sh looks in there
+        self.asked.clear()
+        try:
+            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                code = try_py.main(list(words))
+        except SystemExit as end:
+            code = end.code
+        finally:
+            del os.environ["SEEN"]
+        before, mark, after = said.getvalue().partition("(prepared)\n")
+        return code, *self.asked, before, *([after] if mark else [])
+
+    def test_both_when_there_is_a_build(self):
+        build = "--build", str(self.folder)
+        self.assertEqual(self.start(*build), (0, (1, 2), "", ""))
+        self.assertEqual(self.start("plain", *build), (0, (1,), "", ""))
+        self.assertEqual(self.start("ours", *build), (0, (2,), "", ""))
+
+    def test_how_long_the_first_caller_asks(self):
+        build = "--build", str(self.folder)
+        self.assertEqual(self.start("ours", "--ask", "600", *build), (0, (2,), "", ""))
+        self.assertEqual(self.start(*build, "--ask", "3600"), (0, (1, 2), "", ""))
+        self.assertEqual(self.start(*build), (0, (1, 2), "", ""))
+        self.assertEqual(self.played, [600, 3600, 0])
+        for words in (("ours", "--ask"), ("ours", "--ask", "0"), ("ours", "--ask", "3601"), ("ours", "--ask", "10m"), ("plain", "--ask", "600")):
+            self.assertEqual((self.start(*words, *build)[0], len(self.played)), (2, 3), words)
+
+    def test_a_virtual_computer_is_named_after_what_is_looked_at_and_before_a_server_is_made(self):
+        """So it stands there once, also when ./try starts itself anew after the repair, and is not what a reader sees before all else."""
+        build = "--build", str(self.folder)
+        for words, numbers in ((build, (1, 2)), (("ours", *build), (2,))):
+            code, made, before, after = self.start(*words, virtual=True)
+            self.assertEqual((code, made, before), (0, numbers, ""))
+            self.assertRegex(after, r"^This computer is a virtual one itself \(a planted one\)\. ")
+            # Where it was seen, and where it was looked for and not seen. How often is in docs/LIMITS.md, which changes with the next run.
+            self.assertRegex(after, r"GitHub's public computers, .* two to three times as long .* AMD EPYC 7763 it was mostly not in time.* On boxd machines it was in time in each of our practice starts")
+            self.assertRegex(after, r"docs/LIMITS\.md.* \./try plain runs the half with virtax alone\.$")
+        self.assertEqual(self.start("plain", *build, virtual=True), (0, (1,), "", ""))
+
+    def test_the_processor_on_which_our_build_is_mostly_too_slow_is_named_first(self):
+        """And what was asked for is made all the same."""
+        build, slow = ("--build", str(self.folder)), {"processor": "AMD EPYC 7763 64-Core Processor"}
+        for words, numbers in ((build, (1, 2)), (("ours", *build), (2,))):
+            code, made, before, after = self.start(*words, virtual=True, **slow)
+            self.assertEqual((code, made, after), (0, numbers, ""))
+            self.assertRegex(before, r"^\./try plain is the one for this computer\. It is a virtual one with an AMD EPYC 7763, .* mostly not in time")
+            # Started anew by itself after the repair, it has said so already.
+            os.environ["AYW_JOINED"] = "1"
+            try:
+                self.assertEqual(self.start(*words, virtual=True, **slow), (0, numbers, "", ""))
+            finally:
+                del os.environ["AYW_JOINED"]
+            # A real server with this processor is not slow.
+            self.assertEqual(self.start(*words, **slow), (0, numbers, "", ""))
+        self.assertEqual(self.start("plain", *build, virtual=True, **slow), (0, (1,), "", ""))
+
+    def test_none_is_published_yet(self):
+        code, numbers, before, after = self.start()
+        self.assertEqual((code, numbers), (0, (1,)))
+        # At the beginning too, for whoever waits minutes for a half that does not come.
+        self.assertRegex(before, r"^Only the half with virtax alone runs now\. .* not published yet.*tests/qemu/release\.sh.*\./try --build <folder>")
+        self.assertRegex(after, r"^This was the control alone: our build, on which a machine goes on, is not published yet\.$")
+        # Started anew by itself after the repair, it has said so already.
+        os.environ["AYW_JOINED"] = "1"
+        try:
+            self.assertEqual(self.start()[2:], ("", after))
+        finally:
+            del os.environ["AYW_JOINED"]
+        self.assertEqual(self.start("plain"), (0, (1,), "", ""))
+        code, said = self.start("ours")
+        self.assertEqual(code, 2)
+        self.assertIn("our build is not published yet", said)
+
+    def test_both_reasons_when_there_is_no_build_and_none_could_run_here(self):
+        """The way to make one would be no help on such a computer."""
+        code, numbers, before, after = self.start(intel=True)
+        self.assertEqual((code, numbers), (0, (1,)))
+        code, ours = self.start("ours", intel=True)
+        self.assertEqual(code, 2)
+        for said in (before, after, ours):
+            self.assertRegex(said, r"only machines on AMD processors are kept.*a planted one\. .*not published yet")
+            self.assertNotIn("--build", said)
+        self.assertEqual(self.start("plain", intel=True), (0, (1,), "", ""))
+
+    def test_a_processor_on_which_our_build_keeps_no_machine(self):
+        build = "--build", str(self.folder)
+        code, numbers, *said = self.start(*build, intel=True)
+        self.assertEqual((code, numbers, [x.count("only machines on AMD processors are kept") for x in said]), (0, (1,), [1, 1]), said)
+        self.assertEqual(self.start("plain", *build, intel=True), (0, (1,), "", ""))
+        code, said = self.start("ours", *build, intel=True)
+        self.assertEqual(code, 2)
+        self.assertRegex(said, r"^\./try ours does not run here: only machines on AMD processors are kept.*a planted one\. \./try plain does")
+
+    def test_the_processor_of_this_computer(self):
+        """./try says of it what the installer would say on a server that has it."""
+        run = subprocess.run(["bash", str(HERE.parent.parent / "raise/install/processor.sh"), "check"], capture_output=True, text=True)
+        self.assertIn(run.returncode, (0, 1), run.stderr)
+        self.assertEqual(bool(doctor.not_kept()), run.returncode == 1, run.stdout)
+
+    def test_a_published_build_is_taken_without_a_word(self):
+        try_py.BUILD.touch()
+        self.assertEqual(self.start(), (0, (1, 2), "", ""))
+
+    def test_a_folder_without_a_build(self):
+        self.assertEqual(self.start("--build", str(self.folder / "other"))[0], 2)
+
+    def test_the_lines_that_begin_a_step_are_those_that_are_said(self):
+        """Each step of the second half begins with a line of the script that does it. A line that nothing says any more would
+        leave the step before it on the screen until the end."""
+        said = {"build": ("image.sh", "image: downloading as-you-were-0-x86_64.tar.xz"), "install": ("server.sh", "server 2: installing"),
+                "start": ("server.sh", "server 2: starting"), "keep": ("server.sh", "server 2: it is up"),
+                "again": ("../../raise/install/install.sh", "Restart this server now"), "second": ("../rounds/next.sh", "03:00:00 the server gets its second Linux ready by itself"),
+                "machine": ("../rounds/next.sh", "03:00:00 server 2 is ready and keeps machines"), "talk": ("../rounds/plain.sh", "round: the caller is connected"),
+                "crash": ("../rounds/plain.sh", "round: planted crash"), "old": ("../rounds/plain.sh", "round: a new connection"),
+                "end": ("../rounds/plain.sh", "round: the old connection")}
+        steps = {step[0]: step[2] for step in try_py.OURS if step[0] not in ("look", "ubuntu", "packages", "disk", "virtax")}
+        self.assertEqual(steps.keys(), said.keys())
+        for key, (file, line) in said.items():
+            self.assertRegex(line, f"^(?:{steps[key]})")
+            word = re.sub(r"^(image: |server 2: |round: |03:00:00 )", "", line)
+            text = (HERE / file).read_text(encoding="utf-8")
+            for name, value in (("$name", "as-you-were-0-x86_64.tar.xz"), ("server $n is", "server 2 is"), ("$keeps", "machines"),
+                                *((f"${set_to[1]}", set_to[2]) for set_to in re.finditer(r"\b(again)='([^']*)'", text))):
+                text = text.replace(name, value)
+            self.assertRegex(text, rf"(?m)^[^#\n]*\b(?:say|echo) .*{re.escape(word)}", key)
+
+
+class Timed(unittest.TestCase):
+    """How long ./try says that something takes, before it was done on this computer."""
+
+    def setUp(self):
+        self.times = try_py.Times(pathlib.Path("/no/such/file"))
+
+    def test_each_step_has_a_time_and_the_run_that_it_is_from(self):
+        run = json.loads(try_py.ELSEWHERE.read_text())
+        self.assertEqual([*run], ["computer", "day", "virtax", "our build", "tree", "seconds"])
+        steps = {try_py.timed(part[0], build) for build, plan in ((None, try_py.STEPS), ("release", try_py.OURS)) for part in plan}
+        # That run had our build in a folder, so nothing says how long it takes to load it.
+        self.assertEqual((steps - run["seconds"].keys(), run["seconds"].keys() - steps), ({"ours-build"}, {"repair"}))
+        self.assertEqual(self.times.said("end"), f"{try_py.minutes(run['seconds']['end'])} on a boxd machine")
+        self.assertEqual(self.times.said("ours-build"), "not timed yet")
+
+    def test_each_half_is_told_how_long_it_takes_by_itself(self):
+        def said(there, build=None, after=None, second=False, ask=0):
+            return try_py.heading(there, build, self.times, after, second, ask)
+
+        nothing, virtax = set(), {"base", "virtax"}
+        alone, ours = f"A server with virtax v{try_py.VIRTAX} as its makers publish it is going to crash. ", f"A server with our build of virtax v{try_py.VIRTAX} is going to crash. "
+        once = "It loads 1 GB, and only this once: the next time it takes about"
+        # The run that the times are from took 4:47 and 3:28.
+        self.assertEqual(said(nothing, after="folder"), f"{alone}This half takes about 5 min. {once} 2 min. The other half, with our build, comes after it and takes about 3.5 min.")
+        self.assertEqual(said(virtax, "folder", second=True), f"{ours}This half takes about 3.5 min.")
+        self.assertEqual(said(nothing), f"{alone}This takes about 5 min. {once} 2 min.")
+        self.assertEqual(said(nothing, "folder"), f"{ours}This takes about 5.5 min. {once} 3.5 min.")
+        self.assertEqual(said({*virtax, "installed"}), f"{alone}This takes about 2 min.")
+        # The published build is loaded once too.
+        self.assertEqual(said(nothing, "release"), f"{ours}This takes about 5.5 min and the time to load our build. {once} 3.5 min.")
+        # Ten minutes for the first caller of our build are nine more of that half alone: its processors are asked for a minute in any case.
+        self.assertEqual(said(nothing, after="folder", ask=600), f"{alone}This half takes about 5 min. {once} 2 min. The other half, with our build, comes after it and takes about 12.5 min.")
+        self.assertEqual(said(virtax, "folder", second=True, ask=600), f"{ours}This half takes about 12.5 min.")
+        self.assertEqual(said(virtax, "folder", second=True, ask=30), said(virtax, "folder", second=True))
+        # Nobody knows yet how long the published build takes to load, and that is said. After one start it is known.
+        self.assertEqual(said(virtax, "release", second=True), f"{ours}This half takes about 3.5 min and the time to load our build.")
+        self.times.here["ours-build"] = 40
+        self.assertEqual(said(virtax, "release", second=True), f"{ours}This half takes about 4 min.")
+        del self.times.there["ours-again"]
+        self.assertEqual(said(virtax, "release", second=True), f"{ours}This half takes some minutes.")
+
+    def test_only_the_half_that_is_followed_speaks_of_the_other(self):
+        asked = []
+
+        def half(memory, server, step, build, alone, after, ask):
+            asked.append((server.number, build, alone, after))
+            return 0, pathlib.Path("/no/such") / server.number
+
+        self.addCleanup(setattr, try_py, "half", try_py.half)
+        try_py.half = half
+        one, two = try_py.Server(NET), try_py.Server(NET, 2)
+        for servers, build in (([one, two], "folder"), ([one], None), ([one], "folder"), ([two], "folder")):
+            with contextlib.redirect_stdout(io.StringIO()):
+                try_py.rounds(1024, servers, False, build)
+        self.assertEqual(asked, [("1", None, None, "folder"), ("2", "folder", pathlib.Path("/no/such/1"), None), ("1", None, None, None), ("1", None, None, None), ("2", "folder", None, None)])
 
 
 class Cards(unittest.TestCase):
@@ -974,7 +1393,7 @@ class Forget(unittest.TestCase):
         program = ("import datetime, importlib, sys; sys.path.insert(0, sys.argv[1]); t = importlib.import_module('try'); s = t.Server(253); s.take()\n"
                    "class Now(datetime.datetime):\n  now = classmethod(lambda c, z: c(2026, 1, 2))\n"
                    "t.datetime = type('d', (), dict(datetime=Now, timezone=datetime.timezone))\n"
-                   "(t.STATE / 'try-20260102T000000Z').mkdir(); sys.exit(t.control(512, s))")
+                   "(t.STATE / 'try-20260102T000000Z').mkdir(); sys.exit(t.half(512, s)[0])")
         run = subprocess.run([sys.executable, "-I", "-B", "-c", program, HERE], env={**os.environ, "AYW_STATE": str(self.state)},
                              stdin=subprocess.DEVNULL, capture_output=True, text=True)
         self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
@@ -1098,6 +1517,39 @@ class Round(unittest.TestCase):
         self.assertFalse(os.path.exists(f"/sys/class/net/{NAME}"), "its cable is left")
         last = subprocess.run([TRY, "forget"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
         self.assertEqual(last.returncode, 0, last.stdout + last.stderr)
+
+    def test_ctrl_c_in_the_middle_of_each_step_leaves_nothing_that_runs(self):
+        """From nothing: each start goes on from what the one before had finished, gets one step further and is stopped there.
+        AYW_BUILD is a folder with our build unpacked, and then the other half is gone through, too.
+        About 6 minutes, with it 14."""
+        build = os.environ.get("AYW_BUILD")
+        halves = [([TRY, "plain"], try_py.STEPS)] + ([([TRY, "ours", "--build", build], try_py.OURS)] if build else [])
+        self.environment["AYW_CACHE"] = str(self.state / "cache")
+        stopped = []
+        for words, steps in halves:
+            for key, says, *_ in steps[1:]:
+                if key == "build" or (key in try_py.LOADED and ("ours" in words)):
+                    continue  # given as a folder, and loaded by the other half
+                log = self.state / f"{words[1]}-{key}.txt"
+                with open(log, "w") as out:
+                    run = subprocess.Popen(words, env=self.environment, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
+                self.addCleanup(self.nothing_runs_on, run)
+                until = time.monotonic() + 600
+                while f"  now          {says}" not in log.read_text():
+                    self.assertIsNone(run.poll(), f"it ended before the step: {says}\n{log.read_text()}")
+                    self.assertLess(time.monotonic(), until, log.read_text())
+                    time.sleep(0.02)
+                time.sleep(0.3)
+                run.send_signal(signal.SIGINT)
+                code = run.wait(120)
+                said = log.read_text()
+                left = subprocess.run(["pgrep", "-af", str(self.state)], capture_output=True, text=True).stdout
+                cables = [x.name for x in pathlib.Path("/sys/class/net").glob(f"*t{NET}*")]
+                self.assertEqual((code, left, cables), (2, "", []), f"stopped at: {says}\n{said}")
+                self.assertRegex(said, r"stopping, and taking down what was put up", says)
+                stopped.append(key)
+                print(f"stopped while it was {says}: nothing runs on", flush=True)
+        self.assertEqual(len(stopped), 21 if build else 11)
 
     def test_ctrl_c_takes_the_server_down_and_a_second_try_does_not(self):
         run, log, running = self.started()

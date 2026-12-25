@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use virtax_host_module::{Control, Memory, MemoryLayerName, PAGE, Region};
 use virtax_machine::Bytes;
 
-use crate::away::{File, put_away};
+use crate::away::{File, put_away, until_full};
 use crate::common::{memory, own};
 use crate::mapping::Mapping;
 
@@ -332,20 +332,7 @@ fn a_first_touch_waits_little_while_a_fault_of_the_same_process_waits_for_room_b
                 written.store(index + 1, Ordering::Release);
             }
         });
-        let mut seen = 0;
-        let mut since = Instant::now();
-        while since.elapsed() < Duration::from_millis(500) {
-            std::thread::sleep(Duration::from_millis(50));
-            let now = written.load(Ordering::Acquire);
-            assert!(
-                !filler.is_finished(),
-                "the region was written whole: nothing waited for room"
-            );
-            if now != seen {
-                (seen, since) = (now, Instant::now());
-            }
-        }
-        let held_while = control.held().expect("the test machine can do this");
+        let held_while = until_full(&control, written, &filler);
         go.store(true, Ordering::Release);
         std::thread::sleep(HOLD);
         stop.store(true, Ordering::Release);
@@ -376,6 +363,11 @@ fn a_first_touch_waits_little_while_a_fault_of_the_same_process_waits_for_room_b
     // module turns no put-away off while pages are put away into it.
     drop(away);
     crate::away::stop_putting_away(&control);
+    assert_eq!(
+        held_while.room,
+        Bytes(0),
+        "the file was full: {held_while:?}"
+    );
     assert!(
         touches.worst < HOLD / 2,
         "a first touch of the second region waited {:.3} s, behind the fault that waited for room",
@@ -490,20 +482,7 @@ fn a_read_through_get_user_pages_that_waits_for_room_holds_up_no_mmap_writer_of_
                 written.store(index + 1, Ordering::Release);
             }
         });
-        let mut seen = 0;
-        let mut since = Instant::now();
-        while since.elapsed() < Duration::from_millis(500) {
-            std::thread::sleep(Duration::from_millis(50));
-            let now = written.load(Ordering::Acquire);
-            assert!(
-                !filler.is_finished(),
-                "the region was written whole: nothing waited for room"
-            );
-            if now != seen {
-                (seen, since) = (now, Instant::now());
-            }
-        }
-        let held_while = control.held().expect("the test machine can do this");
+        let held_while = until_full(&control, written, &filler);
         go.store(true, Ordering::Release);
         std::thread::sleep(HOLD);
         stop.store(true, Ordering::Release);
@@ -534,6 +513,11 @@ fn a_read_through_get_user_pages_that_waits_for_room_holds_up_no_mmap_writer_of_
     // Let go once the region is gone, and with it every page put away.
     drop(away);
     crate::away::stop_putting_away(&control);
+    assert_eq!(
+        held_while.room,
+        Bytes(0),
+        "the file was full: {held_while:?}"
+    );
     assert!(
         read_took > HOLD / 2,
         "the read waited for room ({:.0} ms): the test shows nothing otherwise",

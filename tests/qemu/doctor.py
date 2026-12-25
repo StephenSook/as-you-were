@@ -25,6 +25,7 @@ TOOLS = {
 }
 GROUP = "kvm"
 ELSEWHERE = pathlib.Path(__file__).with_name("elsewhere.txt")
+PROCESSOR = pathlib.Path(__file__).resolve().parents[2] / "raise/install/processor.sh"
 
 
 def size(count):
@@ -87,14 +88,14 @@ def virtual_processor(report, device="/dev/kvm"):
         me, what = pwd.getpwuid(os.getuid()).pw_name, os.stat(device)
         kvm_group = next((group for group in grp.getgrall() if group.gr_name == GROUP), None)
         if not kvm_group or what.st_gid != kvm_group.gr_gid or what.st_mode & 0o060 != 0o060 or what.st_gid in (os.getegid(), *os.getgroups()):
-            report.lacks(f"{me} may not open {device}: its owner is {what.st_uid}, its group {what.st_gid}, its mode {what.st_mode & 0o777:o}."
+            report.lacks(f"the user {me} may not open {device}: its owner is {what.st_uid}, its group {what.st_gid}, its mode {what.st_mode & 0o777:o}."
                          f" On Ubuntu the group is {GROUP} and may read and write (660). Look at why it is not so here", by_hand=True)
         elif me in kvm_group.gr_mem:
             report.join = True  # we are in the group already, only this login does not know it yet
             member(report)
         else:
             report.member = me
-            report.lacks(f"{me} may not open {device}")
+            report.lacks(f"the user {me} may not open {device}")
             report.later.append(f"whether KVM runs a virtual processor: only a member of the group {GROUP} can see that")
         return
     try:
@@ -129,6 +130,30 @@ def nested(report, places=None):
             return
     if os.path.exists("/dev/kvm"):
         report.lacks("neither kvm_amd nor kvm_intel is loaded", elsewhere=True)
+
+
+def kind(said=None):
+    """The processor of this computer, and whether the computer is a virtual one itself."""
+    # SEEN is where processor.sh looks too, when a test gives it another computer to look at.
+    said = pathlib.Path(os.environ.get("SEEN", "") + "/proc/cpuinfo").read_text() if said is None else said
+    name = re.search(r"(?m)^model name\s*: *(.*)$", said)
+    flags = re.search(r"(?m)^flags\s*: *(.*)$", said)
+    return name[1].strip() if name else "a processor without a name", bool(flags) and "hypervisor" in flags[1].split()
+
+
+def computer():
+    """One sentence for whoever reads why something did not end here."""
+    name, virtual = kind()
+    return f"This computer: {name}" + (", and it is a virtual one itself. A machine in a server in it is slow, see docs/LIMITS.md." if virtual else ".")
+
+
+def not_kept():
+    """Why our build could not keep a machine on this computer, or nothing if it can. The test server has the processor that
+    this one has, so the script that decides it for a server is asked here too."""
+    run = subprocess.run(["bash", str(PROCESSOR), "check"], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if run.returncode == 0:
+        return ""
+    return (run.stdout or run.stderr).strip().removeprefix("NOT PROTECTED: ") or f"{PROCESSOR.name} ended with {run.returncode} and without a word"
 
 
 def rights(status="/proc/self/status"):

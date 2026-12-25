@@ -1,0 +1,663 @@
+/* The first screen: headline, the caller's count on its beam, the servers that stand under it, one button.
+   This file sets the sizes and everything that is flat. room.css holds what stands in space. */
+/* Lengths that the scripts read: registered, so that a script gets them in pixels. */
+@property --u {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 13px;
+}
+
+:root {
+  /* One unit for the whole scene. It follows the width and the height of the screen, so that the first screen holds the button. */
+  --stage-h: max(100svh, 560px);
+  --u: min(0.93vw, (var(--stage-h) - var(--band) - 230px) / 46);
+  /* The height of the band that says "sample", and its ground: amber, with the stripes of a warning at both ends. */
+  --band: 0px;
+  --stripes: repeating-linear-gradient(-55deg, var(--ink) 0 11px, transparent 11px 22px);
+  --amber-band: var(--stripes) 0 0 / 6% 100% no-repeat, var(--stripes) 100% 0 / 6% 100% no-repeat, var(--amber);
+
+  /* How far the camera looks down on the floor, and the angle to which the page tips back until it is that floor. */
+  --look: var(--time-look);
+  --tilt: var(--time-tilt);
+  /* The camera stands as far away as the scene is large, so every screen sees the same picture. */
+  --lens: calc(var(--u) * 130);
+  /* The line where the servers stand, from the top of the stage. The camera looks at it. */
+  --spare: max(0px, var(--stage-h) - var(--band) - 230px - 46 * var(--u));
+  --ground-y: calc(var(--stage-h) - var(--front) - var(--foot) - 0.5 * var(--spare));
+  /* How far a fallen server reaches down the screen, and the room for button and label under it. */
+  --front: calc(var(--u) * 11);
+  --foot: 146px;
+
+  /* From the middle of one server to the middle of the next, in units, and as a length. */
+  --pitch-u: 21.6;
+  --pitch: calc(var(--u) * var(--pitch-u));
+  --w: calc(var(--u) * 13);
+  --h: calc(var(--u) * 15.4);
+  --d: calc(var(--u) * 4.6);
+  --beam-h: max(calc(var(--u) * 3.9), 50px);
+  --beam-d: calc(var(--d) + var(--u) * 0.4);
+  --bar-w: calc(var(--u) * 1.8);
+  /* The light plate under a server: the second Linux, asleep. */
+  --plate-part: 0.05;
+  --plate: calc(var(--h) * var(--plate-part) / (1 - var(--plate-part)));
+  --rim: calc(var(--u) * 1.5);
+  /* Between a server and the beam there is air. Only the memory reaches the beam. */
+  --air: calc(var(--u) * 2.4);
+  --carry: calc(var(--plate) + var(--h) + var(--air));
+  --led: calc(var(--u) * 0.6);
+}
+
+/* One server: the camera stands nearer and lower, so that the one fills the picture. */
+:root:has(.stage[data-servers='1']) {
+  --look: 25deg;
+  --lens: calc(var(--u) * 110);
+  --pitch-u: 38;
+  --w: calc(var(--u) * 26);
+  --h: calc(var(--u) * 16.6);
+  --d: calc(var(--u) * 6.4);
+  --bar-w: calc(var(--u) * 3.6);
+  --rim: calc(var(--u) * 2.2);
+  --air: calc(var(--u) * 1.8);
+  --front: calc(var(--u) * 11);
+  --led: calc(var(--u) * 0.95);
+  --type-number-size: 14.6;
+}
+
+:root[data-sample] {
+  --band: 68px;
+}
+
+@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
+  :root[data-sample] {
+    --band: 40px;
+  }
+
+  :root {
+    --stripes: repeating-linear-gradient(-55deg, var(--ink) 0 6px, transparent 6px 12px);
+    --amber-band: var(--stripes) 0 0 / 14px 100% no-repeat, var(--stripes) 100% 0 / 14px 100% no-repeat, var(--amber);
+  }
+
+  :root {
+    --look: var(--time-look-phone);
+    --tilt: var(--time-tilt-phone);
+    --lens: max(1100px, 282 * var(--u));
+    --u: 1vw;
+    --pitch-u: 27.3;
+    --w: calc(var(--u) * 19.6);
+    /* On a phone only the height gives way when the screen is low. */
+    --flat: 382px;
+    --round: 34;
+    --h: clamp(24 * var(--u), (var(--stage-h) - var(--band) - var(--flat) - var(--round) * var(--u)) / 1.5, 56 * var(--u));
+    --d: calc(var(--u) * 8.6);
+    --beam-h: 62px;
+    --bar-w: calc(var(--u) * 3.6);
+    --rim: calc(var(--u) * 3);
+    --led: calc(var(--u) * 1.3);
+    --air: calc(var(--u) * 5);
+    --front: calc(var(--h) * 0.56 + var(--u) * 8);
+    --foot: 162px;
+    --type-number-size: 25;
+    --spare: 0px;
+  }
+
+  :root:has(.stage[data-servers='1']) {
+    --look: var(--time-look-phone);
+    --lens: max(1100px, 282 * var(--u));
+    --pitch-u: 60;
+    --round: 39;
+    --w: calc(var(--u) * 44);
+    --h: clamp(24 * var(--u), (var(--stage-h) - var(--band) - var(--flat) - var(--round) * var(--u)) / 1.5, 56 * var(--u));
+    --d: calc(var(--u) * 11);
+    --bar-w: calc(var(--u) * 7);
+    --rim: calc(var(--u) * 4);
+    --air: calc(var(--u) * 5);
+    --front: calc(var(--h) * 0.56 + var(--u) * 9);
+    --led: calc(var(--u) * 1.9);
+    --type-number-size: 27;
+  }
+}
+
+/* A small phone: everything that is not a server gives way. */
+@media (max-width: 640px) and (max-height: 740px) {
+  :root {
+    --stage-h: max(100svh, 620px);
+    --flat: 352px;
+    --round: 30;
+    --beam-h: 56px;
+    --type-number-size: 21;
+  }
+
+  :root:has(.stage[data-servers='1']) {
+    --round: 34;
+    --type-number-size: 22;
+  }
+}
+
+.world {
+  /* Shadows and cracks reach over the edge of a narrow phone. The page does not get wider for them. */
+  overflow-x: clip;
+  position: relative;
+  perspective: var(--lens);
+  perspective-origin: 50% var(--ground-y);
+}
+
+.stage {
+  position: relative;
+  height: var(--stage-h);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--s-24) var(--s-24) 0;
+  /* The room under the name. */
+  --under: var(--s-4);
+  background: var(--teal);
+  color: var(--ink);
+  text-align: center;
+}
+
+/* At once with the light: a word that takes its time would sink into the ground for a moment. */
+[data-ground='silent'] .stage {
+  color: var(--frost);
+}
+
+/* With scripts the light lies on a sheet of its own behind the stage, and light.ts paints it. In full light the sheet is
+   empty and this ground is seen. */
+.light {
+  display: none;
+}
+
+.js .world {
+  background: var(--teal);
+}
+
+.js .stage {
+  background: none;
+}
+
+.js .light {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--stage-h);
+  display: block;
+}
+
+/* Shown on every page that was built from the made-up sample folder. */
+.sample-flag {
+  /* What falls into the room comes from behind the band. */
+  position: relative;
+  z-index: 1;
+  align-self: stretch;
+  margin: calc(-1 * var(--s-24)) calc(-1 * var(--s-24)) 0;
+  padding: 2px var(--s-16) 6px;
+  background: var(--amber-band);
+  color: var(--ink);
+  font-family: var(--type-display);
+  font-weight: 900;
+  font-stretch: 78%;
+  font-size: clamp(32px, 5vw, 60px);
+  line-height: 1;
+}
+
+.name {
+  height: 22px;
+  margin: var(--s-12) 0 var(--under);
+  font-family: var(--type-display);
+  font-weight: 900;
+  font-stretch: 118%;
+  font-size: 20px;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+}
+
+.mark {
+  height: 17px;
+  margin-right: 9px;
+  vertical-align: -1.5px;
+}
+
+.stage:not([data-sample]) .name {
+  margin-top: 0;
+}
+
+/* The way to the crash of a real server, and back from it. It stands across from the name. */
+.also {
+  position: absolute;
+  right: var(--s-24);
+  top: calc(var(--band) + var(--s-24));
+  font: var(--type-label) var(--type-text);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.also a {
+  display: block;
+  /* Room for a finger. */
+  margin: calc(-1 * var(--s-12));
+  padding: var(--s-12);
+}
+
+.stage:not([data-real]) .to-first,
+.stage[data-real] .to-real {
+  display: none;
+}
+
+/* The headline is so many times as long as its letters are high. Above the width of a phone it is one line. */
+@media (min-width: 641px) {
+  .stage h1 {
+    --ems: 17;
+    --beside: calc((100vw - 40px) / var(--ems));
+  }
+
+  .stage[data-servers='1'] h1 {
+    --ems: 20.5;
+  }
+}
+
+/* Beside the headline where both have room, over it where not. */
+@media (min-width: 1100px) {
+  .also .where {
+    display: block;
+  }
+
+  .stage .name {
+    font-size: 17px;
+    position: absolute;
+    left: var(--s-24);
+    top: calc(var(--band) + var(--s-24));
+    margin: 0;
+  }
+
+  .stage h1 {
+    --beside: calc((100vw - 460px) / var(--ems));
+    margin-top: var(--s-12);
+  }
+
+  .stage:not([data-sample]) h1 {
+    margin-top: 0;
+  }
+}
+
+.stage h1 {
+  font-family: var(--type-display);
+  font-weight: var(--type-headline-weight);
+  font-stretch: var(--type-headline-width);
+  font-size: min(var(--type-headline-size), 6.6svh, var(--beside, 100vw));
+  line-height: var(--type-headline-line);
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+
+.stage h1 br {
+  display: none;
+}
+
+.act {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 62px;
+  height: 74px;
+  display: grid;
+  place-items: center;
+}
+
+.act > * {
+  grid-area: 1 / 1;
+}
+
+/* A slab like the servers, seen from the front. */
+.crash {
+  --edge: var(--shape-edge);
+  position: relative;
+  min-width: 268px;
+  min-height: 62px;
+  margin-bottom: var(--edge);
+  padding: 0 var(--s-32) 3px;
+  border: 0;
+  border-radius: var(--shape-button);
+  background: var(--ink);
+  color: var(--frost);
+  font-family: var(--type-display);
+  font-weight: 900;
+  font-stretch: 92%;
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transition: transform var(--time-press) var(--ease);
+}
+
+.crash svg {
+  width: 30px;
+  margin: 0 14px 0 -8px;
+  vertical-align: -5px;
+  transition: transform 240ms var(--ease);
+}
+
+.crash:enabled:hover svg {
+  transform: rotate(45deg);
+}
+
+/* Its thickness stays on the ground while the slab goes down on it. */
+.crash::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--server);
+  transform: translate3d(0, var(--edge), -1px);
+  transition: transform var(--time-press) var(--ease);
+}
+
+.crash:hover {
+  transform: translateY(-2px);
+}
+
+.crash:hover::before {
+  transform: translate3d(0, calc(var(--edge) + 2px), -1px);
+}
+
+.crash:active,
+.crash[aria-disabled='true'] {
+  transform: translateY(calc(var(--edge) - 2px));
+}
+
+.crash:active::before,
+.crash[aria-disabled='true']::before {
+  transform: translate3d(0, 2px, -1px);
+}
+
+.crash[aria-disabled='true'] {
+  cursor: default;
+}
+
+/* Without scripts nothing can replay, so the button is not offered. */
+html:not(.js) .crash,
+.stage[data-played] .crash {
+  display: none;
+}
+
+.after {
+  font-family: var(--type-display);
+  font-weight: 900;
+  font-stretch: 92%;
+  font-size: 40px;
+  line-height: 1;
+}
+
+.after .alone {
+  display: block;
+  margin-top: 4px;
+  font: 600 18px/26px var(--type-text);
+}
+
+.after a {
+  margin-left: var(--s-12);
+}
+
+/* The first server still lies there, with the cracks around it. The result then stands on the slab of the button. */
+.stage:has([data-hit]:not([data-full])) .after {
+  padding: 8px var(--s-24) 7px;
+  border-radius: var(--shape-button);
+  background: var(--ink);
+  color: var(--frost);
+}
+
+.js .stage:not([data-played]) .after {
+  visibility: hidden;
+}
+
+/* The way down stands beside it. */
+.label {
+  position: absolute;
+  inset-inline: 80px;
+  bottom: 20px;
+  font: var(--type-label) var(--type-text);
+  text-wrap: balance;
+}
+
+/* The way down to the run. */
+.down {
+  position: absolute;
+  right: var(--s-24);
+  bottom: 20px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid;
+  border-radius: 50%;
+  transform: translateY(calc(var(--nudge, 0) * 10px));
+}
+
+.down svg {
+  width: 24px;
+}
+
+/* For someone who does not see the number count: the two numbers that matter, said once. */
+.heard,
+.said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Over the headline the name and the way to the real server have one row, one at each end. The keys come to the button first,
+   so the way is behind it in the page and stands here only for the eye. */
+@media (max-width: 1099px) {
+  .sample-flag,
+  .name,
+  .also {
+    order: -1;
+  }
+
+  .name {
+    align-self: flex-start;
+  }
+
+  .also {
+    position: relative;
+    right: auto;
+    top: auto;
+    align-self: flex-end;
+    height: 22px;
+    margin: calc(-22px - var(--under)) 0 var(--under);
+    line-height: 22px;
+  }
+}
+
+/* Between phone and desk the headline takes the width that it has alone. */
+@media (min-width: 641px) and (max-width: 1099px) {
+  .stage h1 {
+    font-size: min(5.2vw, 6.2svh, var(--beside));
+  }
+}
+
+/* The line at the foot has two rows here, and the result stands low. */
+@media (min-width: 641px) and (max-width: 1340px) {
+  .label {
+    bottom: 12px;
+    font-size: clamp(13px, 1.1vw, 15px);
+    line-height: 18px;
+  }
+}
+
+@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
+  .stage {
+    --under: var(--s-8);
+    padding-inline: var(--s-16);
+  }
+
+  .sample-flag {
+    margin-inline: calc(-1 * var(--s-16));
+    font-size: min(32px, 8.2vw);
+    line-height: 32px;
+  }
+
+  .name {
+    margin-top: var(--s-16);
+  }
+
+  .stage h1 {
+    font-size: min(36px, 9.2vw);
+    line-height: 1.02;
+    white-space: nowrap;
+  }
+
+  .stage h1 br {
+    display: inline;
+  }
+
+  .act {
+    bottom: 84px;
+  }
+
+  .crash {
+    min-width: 228px;
+    padding-inline: var(--s-16);
+    font-size: 26px;
+  }
+
+  .crash svg {
+    width: 24px;
+    margin: 0 10px 0 0;
+    vertical-align: -3px;
+  }
+
+  .after {
+    font-stretch: 72%;
+    font-size: min(30px, 7.4vw);
+    white-space: nowrap;
+  }
+
+  .after .alone {
+    margin-top: 0;
+    font-size: min(15px, 3.8vw);
+  }
+
+  /* Room for a finger. */
+  .after a {
+    margin-left: 6px;
+    padding-block: 9px;
+  }
+
+  .down {
+    right: 10px;
+    bottom: 10px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .label {
+    inset-inline: 58px;
+    bottom: 10px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .label .spare {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .also {
+    font-size: 14px;
+    letter-spacing: -0.01em;
+  }
+
+  .also .spare {
+    display: none;
+  }
+}
+
+/* A narrow phone: the line takes the room beside the way down, or it is too high. The name and the way beside it get smaller. */
+@media (max-width: 380px) {
+  .name {
+    font-size: 16px;
+  }
+
+  .mark {
+    height: 14px;
+    margin-right: 7px;
+  }
+
+  .label {
+    inset-inline: 12px 60px;
+  }
+}
+
+/* A tablet, upright. */
+@media (min-width: 641px) and (max-width: 900px) and (orientation: portrait) {
+  /* The headline has one line here, and the servers get the room of the second one. */
+  :root {
+    --flat: 300px;
+  }
+
+  :root {
+    --type-number-size: 21;
+  }
+
+  .stage h1 {
+    font-size: min(5.2vw, var(--beside));
+  }
+
+  .stage h1 br {
+    display: none;
+  }
+
+  .act {
+    bottom: 78px;
+  }
+
+  .label {
+    bottom: 14px;
+  }
+
+  .sample-flag {
+    font-size: 40px;
+  }
+}
+
+@media (max-width: 640px) and (max-height: 740px) {
+  .stage {
+    --under: 2px;
+  }
+
+  .name {
+    margin-top: var(--s-8);
+  }
+
+  .act {
+    bottom: 78px;
+  }
+
+  .label {
+    line-height: 17px;
+  }
+}
+
+@media (max-width: 340px) {
+  .name {
+    font-size: 14px;
+  }
+
+  .mark {
+    height: 12px;
+    margin-right: 6px;
+  }
+
+  .also {
+    font-size: 12px;
+  }
+
+  .label {
+    font-size: 12px;
+    line-height: 15px;
+  }
+}

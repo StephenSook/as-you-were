@@ -1,0 +1,362 @@
+{
+  "cluster-ours-runs": {
+    "value": 1,
+    "n": 1,
+    "unit": "runs",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "cluster-ours",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/cluster-ours/summary.txt:11"
+  },
+  "cluster-ours-went-on": {
+    "value": 4,
+    "n": 4,
+    "unit": "machines",
+    "worst": 2,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "cluster-ours",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/cluster-ours/summary.txt:12"
+  },
+  "cluster-ours-silent-s": {
+    "value": 1.2,
+    "n": 4,
+    "unit": "seconds",
+    "worst": 1.4,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "cluster-ours",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/cluster-ours/summary.txt:13"
+  },
+  "cluster-ours-confirmed-before-on-disk": {
+    "value": 5358,
+    "n": 5358,
+    "unit": "writes",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "cluster-ours",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/cluster-ours/summary.txt:14"
+  },
+  "cluster-plain-old-runs": {
+    "value": 1,
+    "n": 1,
+    "unit": "runs",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "cluster-plain-old",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/cluster-plain-old/summary.txt:11"
+  },
+  "cluster-plain-old-went-on": {
+    "value": 0,
+    "n": 4,
+    "unit": "machines",
+    "worst": 0,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "cluster-plain-old",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/cluster-plain-old/summary.txt:12"
+  },
+  "cluster-plain-old-confirmed-before-on-disk": {
+    "value": 0,
+    "n": 5358,
+    "unit": "writes",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "cluster-plain-old",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/cluster-plain-old/summary.txt:13"
+  },
+  "one-of-three-ours-runs": {
+    "value": 2,
+    "n": 2,
+    "unit": "runs",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "one-of-three-ours",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/one-of-three/ours/summary.txt:13"
+  },
+  "one-of-three-ours-went-on": {
+    "value": 4,
+    "n": 4,
+    "unit": "machines",
+    "worst": 2,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "one-of-three-ours",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/one-of-three/ours/summary.txt:14"
+  },
+  "one-of-three-ours-silent-s": {
+    "value": 1.2,
+    "n": 4,
+    "unit": "seconds",
+    "worst": 1.6,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "one-of-three-ours",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/one-of-three/ours/summary.txt:15"
+  },
+  "one-of-three-ours-confirmed-before-on-disk": {
+    "value": 5360,
+    "n": 5360,
+    "unit": "writes",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "one-of-three-ours",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/one-of-three/ours/summary.txt:16"
+  },
+  "one-of-three-plain-runs": {
+    "value": 1,
+    "n": 1,
+    "unit": "runs",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "one-of-three-plain",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/one-of-three/plain/summary.txt:9"
+  },
+  "one-of-three-plain-went-on": {
+    "value": 0,
+    "n": 2,
+    "unit": "machines",
+    "worst": 0,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "one-of-three-plain",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/one-of-three/plain/summary.txt:10"
+  },
+  "one-of-three-plain-confirmed-before-on-disk": {
+    "value": 0,
+    "n": 2680,
+    "unit": "writes",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "one-of-three-plain",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/one-of-three/plain/summary.txt:11"
+  },
+  "vx-silence-h-1": {
+    "value": 1100,
+    "n": 1,
+    "unit": "ms without an answer",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "vx",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/vx/again.txt:7"
+  },
+  "vx-silence-h-2": {
+    "value": 1260,
+    "n": 1,
+    "unit": "ms without an answer",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "vx",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/vx/again.txt:8"
+  },
+  "vx-went-on-qemu-sample": {
+    "value": 2,
+    "n": 2,
+    "unit": "crashes of a virtual server after which the machine went on (vx 0.1.19+sample)",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "vx",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/vx/again.txt:9"
+  },
+  "rented-silence-r-1": {
+    "value": 2100,
+    "n": 1,
+    "unit": "ms without an answer",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented/again.txt:7"
+  },
+  "rented-silence-r-2": {
+    "value": 2300,
+    "n": 1,
+    "unit": "ms without an answer",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented/again.txt:8"
+  },
+  "rented-went-on-metal-sample": {
+    "value": 2,
+    "n": 2,
+    "unit": "crashes of a real server after which the machine went on (vx 0.1.19+sample)",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented/again.txt:9"
+  },
+  "rented-confirmed-before-on-disk-metal-sample": {
+    "value": 2180,
+    "n": 2180,
+    "unit": "writes",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented/again.txt:10"
+  },
+  "rented-controls-went-on-metal-sample": {
+    "value": 0,
+    "n": 2,
+    "unit": "crashes of a real server after which the machine went on (vx 0.1.19+sample)",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented-controls",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented-controls/again.txt:6"
+  },
+  "rented-controls-confirmed-before-on-disk-metal-sample": {
+    "value": 152,
+    "n": 769,
+    "unit": "writes",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented-controls",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented-controls/again.txt:7"
+  },
+  "rented-controls-went-on-metal-plain": {
+    "value": 0,
+    "n": 1,
+    "unit": "crashes of a real server after which the machine went on (vx 0.1.19)",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented-controls",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented-controls/again.txt:8"
+  },
+  "rented-controls-confirmed-before-on-disk-metal-plain": {
+    "value": 0,
+    "n": 1290,
+    "unit": "writes",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "rented-controls",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/rented-controls/again.txt:9"
+  },
+  "stock-went-on-ours": {
+    "value": 2,
+    "n": 2,
+    "unit": "crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19+sample)",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "stock",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/stock/again.txt:13"
+  },
+  "stock-went-on-plain": {
+    "value": 0,
+    "n": 2,
+    "unit": "crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19)",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "stock",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/stock/again.txt:14"
+  },
+  "jobs-carried-on": {
+    "value": 2,
+    "n": 3,
+    "unit": "crashes planted on public computers of GitHub and judged, after which the machine went on",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "jobs",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/jobs/all-rounds.txt:12"
+  },
+  "jobs-lost": {
+    "value": 1,
+    "n": 3,
+    "unit": "crashes planted on public computers of GitHub and judged LOST",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "jobs",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/jobs/all-rounds.txt:13"
+  },
+  "jobs-not-judged": {
+    "value": 3,
+    "n": 6,
+    "unit": "rounds on public computers of GitHub that ended without a verdict",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "jobs",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/jobs/all-rounds.txt:14"
+  },
+  "jobs-plain-lost": {
+    "value": 2,
+    "n": 2,
+    "unit": "crashes planted with virtax v0.1.20 alone on public computers of GitHub and judged, in which all was gone",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "jobs-plain",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/jobs-plain/counted.txt:10"
+  },
+  "next-all-runs": {
+    "value": 2,
+    "n": 2,
+    "unit": "runs",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "next-all",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/next/all/summary.txt:20"
+  },
+  "next-all-went-on": {
+    "value": 4,
+    "n": 4,
+    "unit": "machines",
+    "worst": 2,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "next-all",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/next/all/summary.txt:21"
+  },
+  "next-all-silent-s": {
+    "value": 2.6,
+    "n": 4,
+    "unit": "seconds",
+    "worst": 3.1,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "next-all",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/next/all/summary.txt:22"
+  },
+  "next-all-confirmed-before-on-disk": {
+    "value": 5350,
+    "n": 5350,
+    "unit": "writes",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "next-all",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/next/all/summary.txt:23"
+  },
+  "counted-plain-0.1.19": {
+    "value": 2,
+    "n": 2,
+    "unit": "of the rounds: unchanged virtax v0.1.19 lost the machine",
+    "worst": 2,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "plain",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/plain-0.1.19-1/meta.json:1"
+  }
+}

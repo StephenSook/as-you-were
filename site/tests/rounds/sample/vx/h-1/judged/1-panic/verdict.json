@@ -1,0 +1,6 @@
+{
+  "sample": true,
+  "note": "sample, not a run: made by make-sample.ts",
+  "verdict": "INCOMPLETE",
+  "reason": "recovery_checks_pending"
+}
