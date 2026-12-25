@@ -2340,6 +2340,46 @@
     "value": 1066.4,
     "worst": 1132.8
   },
+  "forgets-2-blocks-confirmed": {
+    "commit": "231908b2ee70c8ae711351cb582e567531925345",
+    "n": 60,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets-2/orders.txt",
+    "source_line": "results/disk-forgets-2/count.txt:11",
+    "source_sha256": "5aa4d5b91db3797123bb255c716fa67cca8e02539614a1ab9a77121e6a78a376",
+    "unit": "confirmed blocks",
+    "value": 328119,
+    "worst": null
+  },
+  "forgets-2-blocks-lost": {
+    "commit": "231908b2ee70c8ae711351cb582e567531925345",
+    "n": 60,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets-2/orders.txt",
+    "source_line": "results/disk-forgets-2/count.txt:10",
+    "source_sha256": "5aa4d5b91db3797123bb255c716fa67cca8e02539614a1ab9a77121e6a78a376",
+    "unit": "confirmed blocks lost",
+    "value": 0,
+    "worst": 0
+  },
+  "forgets-2-cuts-with-unflushed": {
+    "commit": "231908b2ee70c8ae711351cb582e567531925345",
+    "n": 60,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets-2/orders.txt",
+    "source_line": "results/disk-forgets-2/count.txt:12",
+    "source_sha256": "5aa4d5b91db3797123bb255c716fa67cca8e02539614a1ab9a77121e6a78a376",
+    "unit": "cuts that found writes not flushed",
+    "value": 59,
+    "worst": null
+  },
+  "forgets-2-no-flush-that-lack": {
+    "commit": "231908b2ee70c8ae711351cb582e567531925345",
+    "n": 10,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets-2/orders.txt",
+    "source_line": "results/disk-forgets-2/count.txt:13",
+    "source_sha256": "5aa4d5b91db3797123bb255c716fa67cca8e02539614a1ab9a77121e6a78a376",
+    "unit": "cuts after which the drive lacked confirmed writes",
+    "value": 10,
+    "worst": null
+  },
   "forgets-blocks-confirmed": {
     "commit": "e7b5a6224d359cf0240afa9ef36a9860dd50ca9f",
     "n": 60,
