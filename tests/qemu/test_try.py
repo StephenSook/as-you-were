@@ -186,6 +186,12 @@ class Doctor(unittest.TestCase):
             self.assertIsNone(report.repair())
 
     def test_what_an_older_version_left_saves_no_room(self):
+        """How much is needed is another number when our build is published, so it is held against a computer that has nothing."""
+        def needed(cache, state):
+            run = subprocess.run([TRY, "doctor"], env={**os.environ, "AYW_CACHE": str(cache), "AYW_STATE": str(state), "AYW_NET": NET},
+                                 stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            return float(re.search(r"([0-9.]+) GB of disk are needed", run.stdout)[1])
+
         cache, state = self.folder / "cache", self.folder / "state"
         (state / NAME).mkdir(parents=True)
         cache.mkdir()
@@ -193,9 +199,9 @@ class Doctor(unittest.TestCase):
             folder.chmod(0o700)
         (cache / "base-000000000000.qcow2").touch()
         (state / NAME / "installed-virtax-0.1.17.000000000000.qcow2").touch()
-        run = subprocess.run([TRY, "doctor"], env={**os.environ, "AYW_CACHE": str(cache), "AYW_STATE": str(state), "AYW_NET": NET},
-                             stdin=subprocess.DEVNULL, capture_output=True, text=True)
-        self.assertRegex(run.stdout, r"8\.0 GB of disk are needed")
+        nothing = needed(self.folder / "no-cache", self.folder / "no-state")
+        self.assertGreaterEqual(nothing, 8.0)
+        self.assertEqual(needed(cache, state), nothing)
 
     def test_what_is_here_cannot_be_looked_at(self):
         (self.folder / "sha256sum").write_text("#!/bin/sh\necho planted >&2\nexit 1\n")
