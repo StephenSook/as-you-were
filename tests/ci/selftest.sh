@@ -1134,6 +1134,37 @@ CARGO
     '[ "$(grep -c "ours	failed" "$1")" = 10 ] && [ "$(grep -c "unchanged	passed" "$1")" = 10 ]' - "$work/run.tsv"
 }
 
+controls_group() {
+  local of="$here/../../results/crash-controls-1" at
+  controls_base() { # the judge of cpu.sh and the controls that it has to refuse
+    fresh "$1"
+    at="$repo/results/crash-controls-1"
+    mkdir -p "$at" "$repo/tests/rounds/cpu"
+    cp "$here/../rounds/cpu/count.py" "$repo/tests/rounds/cpu/"
+    cp -R "$of"/CONTROL-* "$at/"
+  }
+
+  controls_base clean
+  want 0 'controls: 3 judged' 'controls: the kept ones are wrong for their own reasons' bash "$here/controls.sh" "$repo"
+
+  controls_base fewer
+  rm -r "$at/CONTROL-clock-1"
+  want 1 'only 2 were judged' 'controls: one of them is gone' bash "$here/controls.sh" "$repo"
+
+  # A round whose timers went on and that is wrong for another reason, as if a timer had been taken away in it.
+  controls_base another
+  rm -r "$at/CONTROL-timer-1"
+  cp -R "$of/2-busy-1" "$at/CONTROL-timer-1"
+  sed -i 's/"kind":"[^"]*"/"kind":"CONTROL-timer"/' "$at/CONTROL-timer-1/round.json"
+  printf '\nround: planted by this test: Timer\n' >> "$at/CONTROL-timer-1/console.txt"
+  want 1 'CONTROL-timer: 1 rounds, 0 as it has to be' 'controls: one that is wrong, and not for its own reason' \
+    bash "$here/controls.sh" "$repo"
+
+  controls_base blind
+  : > "$repo/tests/rounds/cpu/count.py"
+  want 1 'only 0 were judged' 'controls: a judge that judges nothing and ends with 0' bash "$here/controls.sh" "$repo"
+}
+
 keys_group() {
   local key="$work/key" body=QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVowMTIzNDU2
   # A planted key, made here: its marks are put together so that no scanner takes this file for one.
@@ -1783,6 +1814,10 @@ case $group in
   trees)
     planned=13
     trees_group
+    ;;
+  controls)
+    planned=4
+    controls_group
     ;;
   keys)
     planned=5
