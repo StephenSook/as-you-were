@@ -73,12 +73,12 @@ The counted rounds were ordered before they were played, and programs judge them
 | --- | --- | --- |
 | Panic of a rented server | the machine went on after 3 of 3 crashes <!-- fact: rented-1-went-on-metal-35828c8b-35828c8b --> | virtax alone: 0 of 1. Without a part of ours: 0 of 2 <!-- fact: rented-controls-1-went-on-metal-plain-35828c8b, rented-controls-1-went-on-metal-35828c8b-35828c8b --> |
 | Panic with sessions of psql, redis-cli and curl open | all three went on after 3 of 3 crashes <!-- fact: stock-went-on-ours --> | 0 of 3 <!-- fact: stock-went-on-plain --> |
-| A whole cluster of three panics within one second | 24 of 24 machines went on, in three runs <!-- fact: cluster-ours-went-on --> | 0 of 24 <!-- fact: cluster-plain-old-went-on --> |
-| One of the three panics | 12 of 12 machines went on, in three runs <!-- fact: one-of-three-ours-went-on --> | |
+| A whole cluster of three panics within one second | 24 of 24 machines went on, in three runs with the build 00354d0e3820 <!-- fact: cluster-ours-went-on --> | 0 of 24 <!-- fact: cluster-plain-old-went-on --> |
+| One of the three panics | 12 of 12 machines went on, in three runs with that build <!-- fact: one-of-three-ours-went-on --> | |
 | Panic of a server on GitHub's public computers, by `./try` | the machine and its caller's open connection went on after 21 of 22 judged crashes <!-- fact: ours-public-carried-on --> | virtax v0.1.21, the newest release, alone: machine, memory and connection [lost](results/github-plain-0.1.21/README.md) in 4 of 4 judged crashes <!-- fact: plain-0.1.21-lost --> |
 | Power cut, on drives that forget what was not flushed | none of 328,119 confirmed blocks lost in 60 cuts. The machine itself starts again from its disk <!-- fact: forgets-2-blocks-lost, forgets-2-blocks-confirmed --> | the flush left out: the storage server refused the disk in 10 of 10 cuts <!-- fact: forgets-2-no-flush-that-lack --> |
 
-All but the first row are virtual servers. **The round that was lost:** on one of GitHub's computers the machine went on, but its caller's old connection gave its last answer 19.7 s after the crash. We do not know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
+All but the first row are virtual servers. In the two rows of the cluster a fourth server with the shared storage stays up. **The round that was lost:** on one of GitHub's computers the machine went on, but its caller's old connection gave its last answer 19.7 s after the crash. We do not know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
 
 What was played on the release itself before it was used is in [`results/release-gates`](results/release-gates/README.md). [`docs/NUMBERS.md`](docs/NUMBERS.md) names the build of each number and the rounds without a verdict, and [`tests/facts.py`](tests/facts.py) holds the numbers of these pages against the result files.
 

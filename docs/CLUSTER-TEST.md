@@ -2,7 +2,7 @@
 
 Three servers run one virtax cluster, with eight machines on two of them. A caller outside talks to each machine over TCP. Then all three servers crash with one order. This page says what became of the machines, who decides about it, and how to do it again. <!-- not a result: the set-up of the test -->
 
-With our build all machines went on, in each of three runs. With virtax alone none did, in nine. The servers are virtual ones on one computer, and the crash is a panic of their Linux, not a loss of power.
+With our build all machines went on, in each of three runs. They were made with the build 00354d0e3820, an earlier one than the release 59704e324c85. With virtax alone none went on, in nine. The servers are virtual ones on one computer, and the crash is a panic of their Linux, not a loss of power.
 
 ## What runs where
 
@@ -27,11 +27,11 @@ Two programs in two languages judge each round from its files alone (`judge.py` 
 
 ## With our build: what the crash does
 
-On each of the three servers our release is installed, and a second Linux waits there. The machines, the crash, the callers and the judges are the ones described above. Three runs were ordered before any of them began, and all three are here ([the order and its times](../results/cluster-ours/orders.txt)). In each run one machine had been moved from the other worker before the crash, and one had been made from a point of another machine. <!-- not a result: how the runs were made -->
+On each of the three servers our build 00354d0e3820 is installed, and a second Linux waits there. The machines, the crash, the callers and the judges are the ones described above. Three runs were ordered before any of them began, and all three are here ([the order and its times](../results/cluster-ours/orders.txt)). In each run one machine had been moved from the other worker before the crash, and one had been made from a point of another machine. <!-- not a result: how the runs were made -->
 
 The control in the last column is the kind "Old" of the next section. It is the one in which plain virtax keeps most.
 
-| What was looked at after the crash | Three runs with our build | Three runs of plain virtax |
+| What was looked at after the crash | Three runs with our build 00354d0e3820 | Three runs of plain virtax |
 | --- | ---: | ---: |
 | Machines that went on | 24 of 24 | 0 of 24 <!-- fact: cluster-ours-went-on, cluster-plain-old-went-on --> |
 | Writes confirmed until the panic was seen that were on the disk afterwards | 1,431 of 1,431 | 0 of 1,487 <!-- fact: cluster-ours-confirmed-before-on-disk, cluster-plain-old-confirmed-before-on-disk --> |
@@ -63,7 +63,7 @@ The files: [three runs](../results/cluster-ours/summary.txt), each with the log 
 
 This happens far more often than a crash of all three. Server 2 or server 3 crashes by itself, with its four machines. The two others stay up, and with them the four machines of the other worker. A caller asks each of those four on new connections during the whole time, one question after the other. Three runs with our build and one of plain virtax are recorded ([the order, and how the server was chosen](../results/one-of-three/orders.txt)). <!-- not a result: how the runs were made -->
 
-| What was looked at | Three runs with our build | One run of plain virtax |
+| What was looked at | Three runs with our build 00354d0e3820 | One run of plain virtax |
 | --- | ---: | ---: |
 | Machines of the crashed server that went on | 12 of 12 | 0 of 4 <!-- fact: one-of-three-ours-went-on, one-of-three-plain-went-on --> |
 | Their writes confirmed until the panic was seen that were on the disk afterwards | 670 of 670 | 0 of 238 <!-- fact: one-of-three-ours-confirmed-before-on-disk, one-of-three-plain-confirmed-before-on-disk --> |
@@ -164,6 +164,11 @@ Nothing that a machine confirmed in that time was on its disk afterwards, in all
 - The crash is a panic planted by `sysrq`. It is not a loss of power: after that nothing is left in memory, and a machine starts from its disk with our build too, as shown above for one server. All three without power at once was not tried.
 - The second Linux was loaded on all three servers before the crash. On a server without it, the machines have nothing that they could go on from: one run above tried it. <!-- not a result: a condition of the runs -->
 - Each server crashed once since its last start. One on which machines came back has to be restarted in the usual way before it is ready for another crash. <!-- not a result: a limit of the test -->
+- How the cluster is made ready again after all three crashed was not tried. The [way out](INSTALL.md#after-a-crash) was played with one crashed server, and the machine went to one that had not crashed. Here both servers with machines have nothing waiting behind them. <!-- not a result: what was not tried -->
+- The panics lie within one second. Crashes that are spread over a minute were not tried, and no server crashed while another one was coming back. <!-- not a result: what was not tried -->
+- No machine was on its way from one server to another when they crashed. The one that was moved had arrived before.
+- Server 1, with the ingress and without machines, did not crash alone.
+- Everything was made before the crash. That the cluster agrees again shows in its leader and in what all three control nodes name. That it takes something new afterwards, such as another machine, was not tried. <!-- not a result: what was not tried -->
 - The fourth server, with the pool, stays up. What happens when it crashes too was not tried.
 - How the times grow with more machines or more servers was not measured.
 
