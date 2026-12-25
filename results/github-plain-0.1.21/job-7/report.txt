@@ -1,0 +1,32 @@
+One round of ./try
+
+What ran
+  at             2026-12-25T15:08:02Z
+  as-you-were    commit 7471cb7eb6c9f6d047bb0f88d5b8c04c82bdcf32, tree 5a90bd6fde7da0c4a7c7fe99242db93376b68f17
+  virtax         vx 0.1.21, built from defc4b89c7bf02fb8206424f1e828d8444fabe9f.
+  server         Linux 7.0.0-56-generic, processor AMD EPYC 7763 64-Core Processor
+
+What it was made from (SHA-256)
+  b59bfa7c67bc32c4b50b93fecd4b5881641026b61571447852ea99cc2fabba36  base-eb10fe4b529f.qcow2: Ubuntu 24.04 with Linux 7.0
+  80d00567236e722cab2290b1ded3c553816db91acb74d92b90c30ec65fd9f6f6  manifest.json
+  e2703dfdf1f5be001a22962669e86876a42d522914c8acfa287b75b0608b1979  virtax-guest-x86_64.tar.gz
+  4567d7a7ca59673f401d0755c6e560382d8250743d18fc9cb8dfdad6f2262cf2  virtax-host-dkms_0.1.21_all.deb
+  dbb0571fd39cd406c2f942604082dab9ca03817319a75e8f544c7a84ae52b7fb  virtax-install-linux-x86_64
+  22266e874587f6e3298b0fc7131ffaa70d351c063d6e9c93eb4d3ed7e116b552  virtax-server-linux-x86_64.tar.gz
+  a20f353194aa25dc6cea55ca4836cb338bdca8cc7418c6bdef5cd4d4d70d0ee1  vx-linux-x86_64.tar.gz
+
+What came out
+  INCOMPLETE try-20261225T145725Z: the machine was silent before the crash already
+  1 rounds have no result, and the line of each says why: 1 incomplete, 0 invalid
+
+What was counted (SHA-256)
+  78025791ccbcc7840f1016948bc8f5307bd73bc32489f5b33cb85a13bc6d84b3  after.jsonl
+  c744c51dddc5625812676b5239a53eeeeadd9b3c130d0f462bc6f90d17b3fd5c  caller.jsonl
+  0607561efc05835221f235a9e62ac9b56fc09e3b1ad98baf16dba01cf85a576b  deaf.jsonl
+  ad79656eb8492d0e90a732ff9bee90ebfe31bef23c57febc3805b93bb9811088  start.jsonl
+  91c24f3d7e4ddcb73c98d621b5952a8f9128c216399e0007f4724270166b83cf  console-1.txt
+  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  faults.txt
+  da9b02e4ce959ccfd012ca8eddd56ea6bf6d726ecb8a2183bc6bdca2a4b8916e  meta.json
+
+How to count it again, on any computer with Python
+  ./try check /home/runner/work/_temp/new/state/try-20261225T145725Z

@@ -1,0 +1,98 @@
+  fine     a virtual computer can run virtual ones itself
+  fine     4.8 GB of memory are needed, 15.7 GB are free
+  fine     8.0 GB of disk are needed, 90.8 GB are free at /home/runner
+  missing  qemu-system-x86_64 is not installed
+  missing  qemu-img is not installed
+  missing  the user runner may not open /dev/kvm
+  not yet  whether KVM runs a virtual processor: only a member of the group kvm can see that
+
+This one line repairs all of it:
+
+  sudo apt-get update -q && sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils && sudo usermod -aG kvm -- runner
+
+  now          running that line (0:21 on a boxd machine)
+  done  0:15   running that line
+  fine     all programs that it calls are installed
+  fine     KVM runs a virtual processor
+  fine     a virtual computer can run virtual ones itself
+  fine     4.8 GB of memory are needed, 15.6 GB are free
+  fine     8.0 GB of disk are needed, 90.8 GB are free at /home/runner
+
+A server with virtax v0.1.21 as its makers publish it is going to crash. This takes about 5 min. It loads 1 GB, and only this once: the next time it takes about 2 min.
+
+  now          looking over what is here already (0:00 on a boxd machine)
+               what was loaded before is checked against its hash again
+  done  0:00   looking over what is here already
+  now          loading Ubuntu 24.04 from its makers (0:02 on a boxd machine)
+               the server is a virtual computer, so that its Linux can really crash while yours stays up
+  done  0:04   loading Ubuntu 24.04 from its makers
+  now          loading Linux 7.0 and what goes with it, from Ubuntu (0:09 on a boxd machine)
+               virtax wants Linux 7.0, and Ubuntu's disk comes with an older one
+               each package is checked against the hash that we wrote down: you get the disk that we tested
+        0:20   48 MB of 259 MB are here
+  done  0:37   loading Linux 7.0 and what goes with it, from Ubuntu
+  now          making the server's disk, with Linux 7.0 (1:33 on a boxd machine)
+               Ubuntu's own tools put it onto the disk now, and nothing is loaded for it any more
+               this is done once
+        0:20   0.10 GB written so far
+        0:40   0.76 GB written so far
+  done  0:58   making the server's disk, with Linux 7.0
+  now          loading virtax v0.1.21 from its makers (0:01 on a boxd machine)
+               unchanged, and each file is checked against the hash that we wrote down
+  done  0:06   loading virtax v0.1.21 from its makers
+  now          installing virtax on the server (0:59 on a boxd machine)
+               virtax's own installer does it, as on any real server
+               it builds virtax's memory module for this Linux, then starts the control part and the worker
+               a small Python image is fetched for the machine, so that the round needs no internet
+        0:20   still at it
+        0:40   still at it
+  done  0:46   installing virtax on the server
+  now          starting the server and waiting for virtax (0:12 on a boxd machine)
+               both of its nodes have to say that they are alive, and KVM has to run a processor in it
+  done  0:10   starting the server and waiting for virtax
+  now          starting a virtax machine on it (0:08 on a boxd machine)
+               a small program that counts, and answers whoever asks over TCP
+        0:20   still at it
+  done  0:28   starting a virtax machine on it
+  now          a caller outside talks to the machine (0:06 on a boxd machine)
+               one connection, a question every 50 ms, and a value that is only in the machine's memory
+  done  0:07   a caller outside talks to the machine
+               planted crash: Kernel panic - not syncing: sysrq triggered crash
+  now          the server's Linux has crashed, the caller waits (0:22 on a boxd machine)
+               we asked its kernel to panic, and nothing helps it up but its own restart
+        0:20   the machine counts 140, no answer for 20 s
+        0:40   the machine counts 140, no answer for 40 s
+  done  0:40   the server's Linux has crashed, the caller waits
+  now          waiting for word on the old connection (0:00 on a boxd machine)
+               a new caller got an answer. What does the first one hear? If it is nothing, this takes two minutes
+  done  0:15   waiting for word on the old connection
+  now          reading the server's side of it (1:11 on a boxd machine)
+               each processor of the machine is asked for a minute whether it goes on, and then the server
+               its console, its boot id, and whether anything else went wrong
+        0:20   still at it
+        0:40   still at it
+  done  0:57   reading the server's side of it
+
+CONTROL plain virtax v0.1.21: connection reset, boot id different, value gone
+  try-20261225T145134Z: over the open connection the machine answered 132 questions before the crash was ordered and 7 after it until the server's Linux had stopped; the server has started anew; a new connection was answered 41.4 s after the order, and there the machine counts from 1 (it had been at 140)
+  each of the machine's 2 processors was still counting when we last looked, 108 s after the crash, and 96 of 96 new connections were answered, which came in on processors 0, 1
+1 rounds with virtax v0.1.21: 1 lost everything, 0 did not
+
+What ran, and what came out:  /home/runner/work/_temp/new/state/try-20261225T145134Z/report.txt
+Count it again:               ./try check /home/runner/work/_temp/new/state/try-20261225T145134Z
+
+The server is down.
+
+| When the server's Linux crashes                         | with virtax v0.1.21 alone | with As You Were        |
+|---------------------------------------------------------|---------------------------|-------------------------|
+| The open connection is                                  | reset                     | not in this release yet |
+| The machine                                             | starts anew               | not in this release yet |
+| A value that was only in its memory is                  | gone                      | not in this release yet |
+| Longest silence on the open connection, in seconds      | for good                  | not in this release yet |
+| Seconds until it answers a new connection               | 41.4                      | not in this release yet |
+| Each processor and card queue of the machine afterwards | works                     | not in this release yet |
+| Rounds counted                                          | 1                         | not in this release yet |
+
+Minutes that it took: 5:14 with virtax alone.
+The servers' disks are in /home/runner/work/_temp/new/state, what they were made from in /home/runner/.cache/as-you-were.
+./try forget takes the servers and their disks away.
