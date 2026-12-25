@@ -432,6 +432,8 @@ def test_a_whole_machine_changes_nothing_but_a_line(tmp_path, recorded, word):
     assert (code, before[0], shown.pop("whole")) == (0, 0, "WHOLE") and shown == before[3]
     assert said.startswith(word) and said.splitlines()[:-1] == before[2].splitlines(), said
     assert "each of the machine's 2 processors was still counting" in said.splitlines()[-1]
+    # When the machine was back is said once, by the caller who tried again and again: a look is made only every now and then.
+    assert said.count("a new connection") == 1 and "at the latest" not in said, said
 
 
 def test_looks_that_say_nothing_or_are_not_there_make_no_whole_round(tmp_path):

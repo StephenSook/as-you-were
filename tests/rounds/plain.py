@@ -187,7 +187,7 @@ def judge(folder, seen):
     if meta["looks"] not in {line.split("  ", 1)[1] for line in (folder / "SHA256SUMS").read_text().splitlines()}:
         whole, what = "INCOMPLETE", f"SHA256SUMS does not have {meta['looks']}"
     else:
-        whole, what = deaf.check(folder / meta["looks"], meta["crash_ns"], anew=meta["planted"] == 1 and "ours" not in meta, calm=not meta["planted"])
+        whole, what = deaf.check(folder / meta["looks"], meta["crash_ns"], anew=meta["planted"] == 1 and "ours" not in meta, calm=not meta["planted"], timed=True)
     if whole != "INCOMPLETE":
         shown["whole"] = whole
     elif not code:
