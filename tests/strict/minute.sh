@@ -28,9 +28,6 @@ run() {
   server up "$n" --fresh --virtax "$build" --files "$over"
   address=$(server show "$n" | sed -n 's/^address=//p')
   server ssh "$n" 'cat > /root/save-cost && chmod 700 /root/save-cost' < "$target/release/save-cost"
-  # The stand-in for a saver while the machine starts: each monitor's gate is opened to wherever frames wait.
-  # shellcheck disable=SC2016 # the server puts these in
-  server ssh "$n" 'cd /root; for s in /run/virtax/vmm/*.sock; do nohup ./save-cost pump "$s" 1 1000 < /dev/null > /dev/null 2>&1 & echo $! >> pumps.pid; done; sleep 0.3'
   # shellcheck disable=SC2016
   read -r _ udp <<< "$(server ssh "$n" 'set -e
     program=$(cat)
@@ -40,6 +37,11 @@ run() {
     udp=$(vx port allocate ports udp --to "$machine:eth0:8081" --json | jq -r .port)
     echo "$machine $udp"' < "$here/hold_guest.py")"
   [ -n "$udp" ] || { echo 'the machine or its port is not there' >&2; exit 2; }
+  # A stand-in for a saver that opens each monitor's gate to wherever frames wait, until the minute begins. It is
+  # started when the machine is there: the worker makes monitors as it needs them, and one that was made after
+  # the stand-ins would have none, so that its machine answered nothing for a reason that is not the monitor's.
+  # shellcheck disable=SC2016 # the server puts these in
+  server ssh "$n" 'cd /root; for s in /run/virtax/vmm/*.sock; do nohup ./save-cost pump "$s" 1 1000 < /dev/null > /dev/null 2>&1 & echo $! >> pumps.pid; done; sleep 0.3'
   # The machine answers while the gate is opened again and again; then only the saves open it.
   python3 -I -c 'import socket, sys
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(3)
