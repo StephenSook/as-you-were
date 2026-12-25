@@ -125,6 +125,17 @@ pub fn network() -> Vec<String> {
     run(NETWORK, &["status", KNOWN], "raise-net status")
 }
 
+/// What of the network comes back later than the rest after a crash. When raise-net does not answer here, it does not in
+/// `network` either, and that is a reason.
+fn later() -> Vec<String> {
+    let output = pace::piece(|| bounded(NETWORK, &["notes", KNOWN]).output());
+    output.ok().filter(|output| output.status.success()).map_or_else(Vec::new, |output| noted(&output.stdout))
+}
+
+fn noted(output: &[u8]) -> Vec<String> {
+    String::from_utf8_lossy(output).lines().filter_map(|line| line.strip_prefix("NOTE: ")).map(str::to_owned).collect()
+}
+
 /// Why this server's own system would not come back beside the machines.
 fn system() -> Vec<String> {
     drives().err().unwrap_or_default()
@@ -344,6 +355,7 @@ pub fn notes() -> Vec<String> {
                 .into()
         });
     }
+    notes.extend(later());
     notes
 }
 
@@ -476,6 +488,14 @@ mod tests {
     use std::os::unix::process::ExitStatusExt;
 
     use super::*;
+
+    #[test]
+    fn only_a_note_of_the_network_is_a_note() {
+        let output = b"NOTE: 192.0.2.7 waits\nLEFT OUT: tap7\nNOT PROTECTED: a reason\n";
+        assert_eq!(noted(output), ["192.0.2.7 waits"]);
+        // And it is no reason, whatever else fails.
+        assert_eq!(said("raise-net status", output, "exit status: 1"), ["a reason"]);
+    }
 
     #[test]
     fn machines_that_do_not_fit_are_said_with_both_numbers() {

@@ -50,7 +50,9 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   when everything is in the list. Only root can read the list and the file beside it, because it says where things lie in
   the kernel's memory; anybody else who asks gets `NOT PROTECTED` with that reason. That a program follows is told by its
   lock for writing on the file beside the list, and no other lock counts. `raise-net take <file>` writes the list once, for
-  a server where the unit does not run.
+  a server where the unit does not run. A line `NOTE: <words>` names a node that is on a bond, a bridge or a VLAN: it comes
+  back, but only with virtax itself. It does not make `status` end with 1. `raise-net notes <file>` prints these lines
+  alone, and `raise status` shows them.
 - `raise-net put <file> <tap>...` puts connections back only for the machines of this server with these taps: those that
   were kept and are about to go on. All machines keep their nets and public ports. Without a tap everyone's connections
   come back. `--none` in place of the taps says that no machine of this server goes on. The machines behind an ingress node

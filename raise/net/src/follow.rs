@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use std::{fs, io, thread};
 
 use crate::known::{self, Known};
+use crate::left;
 use crate::living;
 use crate::shape::Shape;
 
@@ -256,8 +257,29 @@ impl Share {
     }
 }
 
+/// What `raise-net status` says, line by line, and whether it ends with 0. Only a reason keeps a second Linux from being
+/// loaded, and without one all machines are lost for certain. So what comes back later than the rest is a note.
+pub fn status(file: &Path, left_out: &Path) -> (Vec<String>, bool) {
+    let reasons = reasons(file);
+    let right = reasons.is_empty();
+    let mut lines: Vec<String> = reasons.iter().map(|why| format!("NOT PROTECTED: {why}")).collect();
+    // `reasons` says when there is no list.
+    lines.extend(notes(file).unwrap_or_default());
+    // This is over and says nothing about the next crash.
+    match left::said(left_out) {
+        Ok(left) => lines.extend(left.iter().map(|line| format!("LEFT OUT: {line}"))),
+        Err(why) => lines.push(format!("LEFT OUT: it cannot be known: {why}")),
+    }
+    (lines, right)
+}
+
+/// What a person should know of this list although it is no reason. It only reads the file.
+pub fn notes(file: &Path) -> Result<Vec<String>, String> {
+    Ok(Known::read(file)?.waits().iter().map(|note| format!("NOTE: {note}")).collect())
+}
+
 /// Why this server's network would not come back as it is now, one reason each. None means that it would.
-pub fn reasons(file: &Path) -> Vec<String> {
+fn reasons(file: &Path) -> Vec<String> {
     let mut found = Vec::new();
     let kept = is_kept(file);
     match &kept {
@@ -286,8 +308,6 @@ pub fn reasons(file: &Path) -> Vec<String> {
             return found;
         }
     }
-    // The list is written all the same, so after a crash all is as it was before this was looked at.
-    found.extend(Known::read(file).and_then(|list| list.stays_on_cards()).err());
     let read = || living::check(&Known::now(Known::read(file)?.kernel)?);
     // Something can change while it is read, so one look that finds everything is enough.
     if let Err(why) = read().or_else(|_| read()).or_else(|_| read()) {
@@ -413,6 +433,8 @@ mod tests {
     use std::sync::{Arc, RwLock};
 
     use super::*;
+    use crate::known::Card;
+    use crate::known::made_up::a_list;
 
     #[test]
     fn one_program_at_a_time_writes_the_list() {
@@ -532,6 +554,42 @@ mod tests {
         drop(first);
         let (there, _keeper) = second.join().expect("it begins");
         assert!(!there, "what the first one left while the second one waited");
+        fs::remove_dir_all(&folder).expect("the folder goes away");
+    }
+
+    #[test]
+    fn a_node_on_a_device_that_is_no_card_is_a_note_and_no_reason() {
+        let folder = std::env::temp_dir().join(format!("raise-net-devices-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        let file = folder.join("net.json");
+        // This computer has no network of virtax, so there are other reasons too, and always the same ones.
+        let said = |address: &str, edge: &str| {
+            let mut list = a_list(Shape::of(&[], &[]));
+            list.cards = vec![Card {
+                name: "enp1s0".to_owned(),
+                hardware: "02:01".to_owned(),
+                mtu: 1500,
+                addresses: vec![address.to_owned()],
+                routes: Vec::new(),
+            }];
+            // An ingress node of a cluster is alone on its server.
+            list.worker = None;
+            list.ingress.as_mut().expect("it has one").edges = vec![edge.to_owned()];
+            list.write(&file).expect("a list");
+            status(&file, &folder.join("left"))
+        };
+        let on_cards = said("192.0.2.7/24 brd +", "enp1s0");
+        assert!(!on_cards.0.iter().any(|line| line.contains("card")), "{on_cards:?}");
+        let new = |now: (Vec<String>, bool)| {
+            assert_eq!(now.1, on_cards.1);
+            now.0.into_iter().filter(|line| !on_cards.0.contains(line)).collect::<Vec<_>>()
+        };
+        // The address in the cluster is on a VLAN of the card.
+        let one = &new(said("198.51.100.7/24 brd +", "enp1s0"))[..];
+        assert!(matches!(one, [note] if note.starts_with("NOTE: 192.0.2.7, this server's address")), "{one:?}");
+        // The callers come in on one.
+        let one = &new(said("192.0.2.7/24 brd +", "enp1s0:2063"))[..];
+        assert!(matches!(one, [note] if note.starts_with("NOTE: enp1s0.2063, on which")), "{one:?}");
         fs::remove_dir_all(&folder).expect("the folder goes away");
     }
 

@@ -194,32 +194,42 @@ impl Known {
         })
     }
 
-    /// Why a node could not be opened again after a crash: it is on a bond, a bridge or a VLAN, and only cards are put
-    /// back. A pin has no dot in its name, so virtax writes a colon there (edge_pin in
-    /// virtax/worker/network/src/network.rs), which no device has. A server alone has a pair of its own for both.
-    pub fn stays_on_cards(&self) -> Result<(), String> {
+    /// What comes back later than with a card, and is no reason against a second Linux: a node is on a bond, a bridge or a
+    /// VLAN, and `put` puts back cards alone. So it ends before a machine or a caller has a network, and virtax opens that,
+    /// as after a restart of itself, when this server's own system has made the device again. A server alone has a pair of
+    /// its own for both.
+    pub fn waits(&self) -> Vec<String> {
+        const UNTIL: &str =
+            "until this server's own system has made that device again, some seconds longer than with a card";
+        let mut found = Vec::new();
         if self.alone.is_some() {
-            return Ok(());
+            return found;
         }
-        let edges = self.ingress.iter().flat_map(|node| &node.edges);
-        if let Some(edge) = edges.into_iter().find(|edge| !self.cards.iter().any(|card| card.name == **edge)) {
-            return Err(format!(
-                "{}, on which the ingress node takes its callers, is no card of this server with an IPv4 address, and \
-                 nothing else is put back",
-                edge.replace(':', ".")
+        let callers = "After a crash callers wait";
+        // A pin has no dot in its name, so virtax writes a colon there (edge_pin in virtax/worker/network/src/network.rs).
+        let mut edges = self.ingress.iter().flat_map(|node| &node.edges);
+        if let Some(edge) = edges.find(|edge| !self.cards.iter().any(|card| card.name == **edge)) {
+            let edge = edge.replace(':', ".");
+            found.push(format!(
+                "{edge}, on which the ingress node takes its callers, is no card with an IPv4 address (a bond, a bridge \
+                 or a VLAN is none). {callers} {UNTIL}"
             ));
         }
-        let has = |at: Ipv4Addr| {
+        let on_a_card = |at: Ipv4Addr| {
             let on = format!("{at}/");
             self.cards.iter().flat_map(|card| &card.addresses).any(|address| address.starts_with(&on))
         };
-        match self.worker.iter().chain(&self.ingress).find(|node| !has(node.underlay)) {
-            Some(node) => Err(format!(
-                "{}, this server's address in the cluster, is on no card of this server, and nothing else is put back",
-                node.underlay
-            )),
-            None => Ok(()),
+        let machines = "After a crash the machines go on, and their network, to the outside too, waits";
+        // The routes to machines have it as their source, and Linux takes none with a source that it does not have yet.
+        for (node, wait) in [(&self.worker, machines), (&self.ingress, callers)] {
+            if let Some(at) = node.as_ref().map(|node| node.underlay).filter(|at| !on_a_card(*at)) {
+                found.push(format!(
+                    "{at}, this server's address in the cluster, is on no card (a bond, a bridge or a VLAN is none). \
+                     {wait} {UNTIL}"
+                ));
+            }
         }
+        found
     }
 
     /// What of `now` this list does not have, for a person to read.
@@ -853,7 +863,7 @@ mod tests {
     }
 
     #[test]
-    fn a_node_on_a_device_that_is_not_put_back_is_refused() {
+    fn a_node_on_a_device_that_is_not_put_back_waits_for_it() {
         let card = |name: &str, address: &str| Card {
             name: name.to_owned(),
             hardware: "02:01".to_owned(),
@@ -863,33 +873,40 @@ mod tests {
         };
         let mut list = a_list(Shape::of(&[], &[]));
         list.cards = vec![card("enp1s0", "198.51.100.7/24 brd +"), card("enp2s0", "192.0.2.7/24 brd + metric 100")];
-        assert_eq!(list.stays_on_cards(), Ok(()));
+        assert!(list.waits().is_empty());
         let whole = list.clone();
         let with = |edges: &[&str]| {
             let mut list = whole.clone();
             list.ingress.as_mut().expect("it has one").edges = edges.iter().map(|&name| name.to_owned()).collect();
             list
         };
-        assert_eq!(with(&["enp1s0", "enp2s0"]).stays_on_cards(), Ok(()));
+        assert!(with(&["enp1s0", "enp2s0"]).waits().is_empty());
         // As virtax pins them: a bond, a bridge, and a VLAN with a colon in the place of the dot.
         for (pin, name) in [("bond0", "bond0"), ("br0", "br0"), ("eth0:2063", "eth0.2063")] {
-            let why = with(&["enp1s0", pin]).stays_on_cards().expect_err("nothing makes it again");
-            assert!(
-                why.starts_with(&format!("{name}, on which the ingress node takes its callers, is no card")),
-                "{why}"
-            );
+            let notes = &with(&["enp1s0", pin]).waits()[..];
+            let begins = format!("{name}, on which the ingress node takes its callers, is no card");
+            assert!(matches!(notes, [note] if note.starts_with(&begins)), "{notes:?}");
         }
         // The address in the cluster is on a bond, so no card has it.
         list.cards[1].addresses.clear();
-        let why = list.stays_on_cards().expect_err("nothing makes it again");
-        assert!(why.starts_with("192.0.2.7, this server's address in the cluster, is on no card"), "{why}");
+        let begins = "192.0.2.7, this server's address in the cluster, is on no card";
+        let waits = |list: &Known| {
+            let notes = list.waits();
+            assert!(notes.iter().all(|note| note.starts_with(begins)), "{notes:?}");
+            [notes.len(), notes.iter().filter(|note| note.contains("their network, to the outside too")).count()]
+        };
+        // A server of a cluster has one of the two nodes, and only a worker has machines.
+        list.worker.take();
+        assert_eq!(waits(&list), [1, 0]);
+        std::mem::swap(&mut list.worker, &mut list.ingress);
+        assert_eq!(waits(&list), [1, 1]);
         // Of a server alone the ingress node and that address are on a pair that raise-net makes again.
         let mut alone = with(&["vx-ing0"]);
-        assert!(alone.stays_on_cards().is_err());
+        alone.cards.clear();
+        assert_eq!(alone.waits().len(), 3);
         let ports = Table { map: Map { name: String::new(), id: 1, key: 8, value: 1, most: 9 }, entries: Vec::new() };
         alone.alone = Some(Alone { namespace: String::new(), hardware: String::new(), up: Vec::new(), ports });
-        alone.cards.clear();
-        assert_eq!(alone.stays_on_cards(), Ok(()));
+        assert!(alone.waits().is_empty());
     }
 
     #[test]
