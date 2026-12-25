@@ -157,17 +157,29 @@ async fn shown(socket: &str, region: &str, size: u64, owner: u64) -> anyhow::Res
             place: lane.waiting_to,
         })
         .collect();
-    gate.open(OpenRequest { owner, upto })
-        .await
-        .context("open")?;
+    // What has not left yet of what was opened: counted against the places of the opening, lane by lane,
+    // and not against how far frames wait, which a machine that runs again moves.
+    let unsent = |standing: &virtax_vmm::proto::gate::Standing| -> u64 {
+        upto.iter()
+            .map(|opened| {
+                standing
+                    .lanes
+                    .iter()
+                    .find(|lane| lane.net == opened.net && lane.queue == opened.queue)
+                    .map_or(0, |lane| opened.place.saturating_sub(lane.next))
+            })
+            .sum()
+    };
+    gate.open(OpenRequest {
+        owner,
+        upto: upto.clone(),
+    })
+    .await
+    .context("open")?;
     let mut left = waiting;
     for _ in 0..200 {
         let standing = gate.look(LookRequest {}).await?.into_inner();
-        left = standing
-            .lanes
-            .iter()
-            .map(|lane| lane.waiting_to - lane.next)
-            .sum();
+        left = unsent(&standing);
         if left == 0 {
             break;
         }
@@ -175,7 +187,12 @@ async fn shown(socket: &str, region: &str, size: u64, owner: u64) -> anyhow::Res
     }
     let after = memory(&control, &region, size)?;
     let told = listed(&control)?;
-    let resumed = orders.resume(ResumeRequest {}).await.is_ok();
+    // "ran already": somebody let the machine run again before this, which the worker does with a machine it
+    // finds paused. Any other refusal is a fault of its own, and is said.
+    let (resumed, why) = match orders.resume(ResumeRequest {}).await {
+        Ok(_) => (true, String::new()),
+        Err(status) => (false, status.message().replace(['"', '\\'], "'")),
+    };
     let page = usize::try_from(PAGE)?;
     let changed: Vec<u64> = (0..size / PAGE)
         .filter(|number| {
@@ -189,7 +206,7 @@ async fn shown(socket: &str, region: &str, size: u64, owner: u64) -> anyhow::Res
         .filter(|number| !told.contains(number))
         .collect();
     println!(
-        "{{\"frames_waiting\":{waiting},\"frames_left\":{left},\"pages_changed\":{},\"pages_told\":{},\"changed_and_not_told\":{},\"stood_still_to_the_end\":{resumed}}}",
+        "{{\"frames_waiting\":{waiting},\"frames_left\":{left},\"pages_changed\":{},\"pages_told\":{},\"changed_and_not_told\":{},\"stood_still_to_the_end\":{resumed},\"the_resume_said\":\"{why}\"}}",
         changed.len(),
         told.len(),
         untold.len()

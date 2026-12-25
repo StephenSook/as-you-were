@@ -26,7 +26,7 @@ build() {
 }
 
 run() {
-  local n=$1 build=$2 out=$3 mode=${4:-} address machine tcp udp over sums code=0 shown try line
+  local n=$1 build=$2 out=$3 mode=${4:-} address machine tcp udp over sums code=0 shown try line undecided why
   mkdir "$out"
   which_monitor "$build/virtax-vmm" "$out"
   # What is laid over the server's files before it starts: the one line that makes its machines strict.
@@ -58,10 +58,12 @@ run() {
     # What the monitor writes into the machine's memory when frames leave has to be in the module's list of written
     # pages, or a save taken after it would be wrong without a sign. Ten echoes wait; then the machine stands still,
     # the list is emptied, the memory copied, the gate opened, the memory copied again and compared byte by byte.
-    # A page that changed and is not in the list is a fault in every try. The rest of the step counts only when the
-    # machine stood still to the end: the worker lets a machine run again that it finds paused, and then pages
-    # change that no frame wrote. Such a try says nothing and is played again, three times at most.
-    shown=incomplete
+    # A page that changed and is not in the list is a fault in every try, and so is a frame that was opened and did
+    # not leave. The rest of the step counts only when the machine stood still to the end: the worker lets a machine
+    # run again that it finds paused, and then pages change that no frame wrote. Such a try is undecided and is
+    # played again, three times at most; the last line of the step says how many there were. A resume that was
+    # refused for any other reason than that the machine ran already is a fault, with the reason.
+    shown=undecided undecided=0 why=
     for try in 1 2 3; do
       python3 -I -c 'import socket, sys
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -74,18 +76,24 @@ for number in range(10):
         read -r region size <<< "$(/root/save-cost regions | awk "\$3 == \"mapped=true\" { print \$1, \$2 }" | sed -n 1p)"
         /root/save-cost shown "$monitor" "$region" "$size" 1' | tee -a "$out/shown.jsonl"
       line=$(tail -n 1 "$out/shown.jsonl")
-      if ! jq -e '.changed_and_not_told == 0' <<< "$line" > /dev/null; then shown=not; break; fi
+      if ! jq -e '.changed_and_not_told == 0' <<< "$line" > /dev/null; then shown=not why='a page changed that is not in the list'; break; fi
+      if ! jq -e '.frames_left == 0' <<< "$line" > /dev/null; then shown=not why='a frame that was opened did not leave'; break; fi
       if jq -e '.stood_still_to_the_end' <<< "$line" > /dev/null; then
-        shown=not
-        if jq -e '.frames_waiting > 0 and .frames_left == 0 and .pages_changed > 0' <<< "$line" > /dev/null; then shown=ok; fi
+        shown=not why='no frame waited, or no page changed: the step showed nothing'
+        if jq -e '.frames_waiting > 0 and .pages_changed > 0' <<< "$line" > /dev/null; then shown=ok; fi
         break
       fi
-      echo "     try $try: the machine was let run again before the step was over, so it says nothing of the frames' pages"
+      if ! jq -e '.the_resume_said | contains("phase it is in")' <<< "$line" > /dev/null; then
+        shown=not why="the machine was not let run again: $(jq -r .the_resume_said <<< "$line")"
+        break
+      fi
+      undecided=$((undecided + 1))
+      echo "     try $try is undecided: the machine was let run again before the step was over"
     done
     case $shown in
-      ok) echo 'ok   every page the monitor wrote is in the list of written pages' | tee -a "$out/steps.txt" ;;
-      not) echo 'NOT  every page the monitor wrote is in the list of written pages' | tee -a "$out/steps.txt"; code=1 ;;
-      *) echo 'INCOMPLETE  the machine did not stand still through this step in three tries: nothing is said of it' | tee -a "$out/steps.txt"; code=75 ;;
+      ok) echo "ok   every page the monitor wrote is in the list of written pages, after $undecided undecided tries" | tee -a "$out/steps.txt" ;;
+      not) echo "NOT  every page the monitor wrote is in the list of written pages: $why" | tee -a "$out/steps.txt"; code=1 ;;
+      *) echo "INCOMPLETE  the machine was let run again in each of $undecided tries of this step: nothing is said of it" | tee -a "$out/steps.txt"; code=75 ;;
     esac
   fi
   server ssh "$n" "vx machine get $machine --json | jq -c '{phase, cpus, memory}'" > "$out/machine-after.json" || true # ignored: a look for the record, not a step
