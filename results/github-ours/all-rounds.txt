@@ -1,8 +1,8 @@
 # Every round of ./try with our build that GitHub's public computers had played until 24 December 2026, 24:00 UTC.
 # The build is the same in each: commit 9f075e0ac, made in the first of the five runs. It is not the build of the release.
 # "The judge" is ./try. Where a round left its files, ./try check read them once more on 25 December and said the same.
-# The files of run 51659962909 are in this folder. Those of the others are only in the public run, where GitHub keeps them until
-# 7 January 2027, and 5, 6 and 12 of run 51684849275 left none but the log. A run is at
+# The files of run 51659962909 are in this folder, and those of the lost round in lost-51678261218-30. The others are only in the
+# public runs, where GitHub keeps them until 7 January 2027, and 5, 6 and 12 of run 51684849275 left none but the log. A run is at
 # https://github.com/StephenSook/as-you-were/actions/runs/<run>
 # Run 51659962909 is of the branch look/ours, 51684849275 of look/after, the other three of look/border. After the first run ./try
 # waited up to 900 seconds for a machine's first answer, not 300.
@@ -52,3 +52,5 @@ FACT {"id": "ours-public-7763-silent-before", "value": 2, "unit": "rounds on an 
 FACT {"id": "ours-public-last-answer-shortest", "value": 8.9, "unit": "s from the crash to the last answer in a round that carried on", "n": 21, "worst": 8.9, "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507", "run": "./try ours --yes, in the jobs of this list"}
 FACT {"id": "ours-public-last-answer-longest", "value": 20.8, "unit": "s from the crash to the last answer in a round that carried on", "n": 21, "worst": 20.8, "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507", "run": "./try ours --yes, in the jobs of this list"}
 FACT {"id": "ours-public-lost-silent-after", "value": 19.7, "unit": "s from the crash to the last answer over the lost connection", "n": 1, "worst": 19.7, "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507", "run": "./try ours --yes, in the jobs of this list"}
+FACT {"id": "ours-public-asked-shorter", "value": 20, "unit": "crashes planted on public computers of GitHub after which the machine carried on, and its old connection was asked for a shorter time than the lost one was answered", "n": 21, "worst": 20, "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507", "run": "./try ours --yes, in the jobs of this list"}
+FACT {"id": "ours-public-asked-shorter-longest", "value": 18.8, "unit": "s from the crash to the last answer in such a round", "n": 20, "worst": 18.8, "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507", "run": "./try ours --yes, in the jobs of this list"}

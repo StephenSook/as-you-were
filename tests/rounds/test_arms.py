@@ -330,11 +330,13 @@ def test_the_facts_of_the_rounds_on_public_computers_are_counted_from_their_list
     on, lost, none = of.values()
     slow = [x for x in rounds if x[2] == "AMD EPYC 7763"]
     ends = sorted(float(x[4]) for x in on)
+    short = [x for x in ends if x < float(lost[0][4])]
     assert len({(x[0], x[1]) for x in rounds}) == len(rounds) == len(on) + len(lost) + len(none) > 0
     assert said == {"carried-on": (len(on), len(on + lost)), "lost": (len(lost), len(on + lost)), "not-judged": (len(none), len(rounds)),
                     "7763-no-machine": (sum("no answer within 900 seconds" in x[3] for x in slow), len(slow)),
                     "7763-silent-before": (sum("did not go on answering before the crash" in x[3] for x in slow), len(slow)),
                     "last-answer-shortest": (ends[0], len(on)), "last-answer-longest": (ends[-1], len(on)),
-                    "lost-silent-after": (float(lost[0][4]), 1)}
+                    "lost-silent-after": (float(lost[0][4]), 1),
+                    "asked-shorter": (len(short), len(on)), "asked-shorter-longest": (short[-1], len(short))}
     ours = {tuple(x.split(" | ")[:3]) for x in (ROOT / "results/silent-before/rounds.txt").read_text().splitlines() if " | our build | " in x}
     assert ours == {tuple(x[:3]) for x in rounds}, "the two lists name the same rounds"
