@@ -109,7 +109,7 @@ The counted rounds were ordered before they were played, and programs judge them
 
 All but the first two rows are virtual servers. In the two rows of the cluster a fourth server with the shared storage stays up.
 
-**The cluster waits longer with the release.** When all of it crashed, its callers heard nothing for 2.7 to 5.6 s, 3.3 in the middle. With the build before it that was 1.4 to 2.3 s, 1.6 in the middle. The computers differ too, so we do not know yet which of the two it is: half of an AMD EPYC 4345P with 8 cores now, and a whole EPYC 4245P with 6 then ([both side by side](docs/CLUSTER-TEST.md)). <!-- fact: three-59704e324-all-silent-s, cluster-ours-silent-s -->
+**The cluster waited longer with the release than in the runs before it:** 3.3 s in the middle, not 1.6. It seems to be the computer and not the build: the older build waited as long on it, in [two uncounted runs of each](docs/CLUSTER-TEST.md). <!-- fact: three-59704e324-all-silent-s, cluster-ours-silent-s -->
 
 **The round that was lost:** on one of GitHub's computers the machine went on, but its caller's old connection gave its last answer 19.7 s after the crash. We do not know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
 
