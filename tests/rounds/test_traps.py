@@ -176,8 +176,9 @@ def test_what_a_pause_alone_does(tmp_path, words, code, says):
     assert (done.returncode, says in done.stdout) == (code, True), done.stdout + done.stderr
 
 
-def test_the_round_on_record_says_what_stands_beside_it():
-    folder = HERE.parents[1] / "results/traps-below/paused-2"
+@pytest.mark.parametrize("name", ["paused-2", "paused-planted"])
+def test_the_rounds_on_record_say_what_stands_beside_them(name):
+    folder = HERE.parents[1] / "results/traps-below" / name
     done = subprocess.run([sys.executable, "-I", HERE / "traps.py", "paused", folder / "traps.txt", folder / "ran.txt"],
                           capture_output=True, text=True)
     assert (done.returncode, done.stdout) == (0, (folder / "said.txt").read_text()), done.stdout + done.stderr

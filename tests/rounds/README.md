@@ -667,18 +667,6 @@ Whether connections go on through a crash is shown by the rounds with a caller a
 answers. `raise-net put` ends with 0 also when it had to leave connections out, because machines without some of them are
 better than none. So a round that looks at `put` alone has to read its answer, as `network.sh` does.
 
-## The traps of a hardware breakpoint
-
-These have their own form too. In a machine with two processors `traps.py` writes a word that it watches, and counts after
-each turn whether every write trapped.
-
-| Program | What it does | What it shows, and what it does not |
-|---|---|---|
-| `traps.sh` | Counts on one server, without a crash. `traps.py sum` holds the runs of two builds against each other. | Whether a machine on our build misses more than one on plain virtax. |
-| `below.sh` | Two servers with plain virtax at the same time. The threads of their processors run where Linux likes, each on a processor of its own, or are moved on purpose. | Whether traps are lost below a test server. A real server has no KVM below it. |
-| `paused.sh` | One server that runs on one processor, with plain virtax. The monitor of a machine is stopped 120 times for 1.3 s, without a crash. With `PLANTED` some writes are left out, and with `MOVED` its server is moved from processor to processor after each pause. | Whether a pause alone makes a machine miss some soon after, as after a crash. The rule and the answer stand in [results/traps-below](../../results/traps-below/README.md). |
-| `traps-crash.sh` | One machine, or several at once, on any server with our build, also a real one. Somebody else orders the crash, and it has to fall into the turn in which a machine stood still the longest. | Whether a machine misses a trap from the crash on. Each is judged by itself, but it is one crash: what they went through together says less than as many crashes. With `PLANTED` it has to name the last machine and the turn. |
-
 ## Each processor and each queue
 
 A caller on one connection does not see it when one processor of the machine stands still, or one queue of its card: the
@@ -720,6 +708,18 @@ the computer that ran `run.py`, so `deaf.py` has to ask from that one. Each line
 answer that came first, with the counts, what /proc/interrupts has for the timers and the queues, and to which processor
 each queue belongs (`to`). `new` has each new connection with its own port, the ms until it was answered or null, and the
 processor on which it came in, or the error.
+
+## The traps of a hardware breakpoint
+
+These have their own form too. In a machine with two processors `traps.py` writes a word that it watches, and counts after
+each turn whether every write trapped.
+
+| Program | What it does | What it shows, and what it does not |
+|---|---|---|
+| `traps.sh` | Counts on one server, without a crash. `traps.py sum` holds the runs of two builds against each other. | Whether a machine on our build misses more than one on plain virtax. |
+| `below.sh` | Two servers with plain virtax at the same time. The threads of their processors run where Linux likes, each on a processor of its own, or are moved on purpose. | Whether traps are lost below a test server. A real server has no KVM below it. |
+| `paused.sh` | One server that runs on one processor, with plain virtax. The monitor of a machine is stopped 120 times for 1.3 s, without a crash. With `PLANTED` it leaves out some writes on purpose, and with `MOVED` its server is moved from processor to processor after each pause. | Whether a pause alone makes a machine miss some soon after, as after a crash. The rule and the answer stand in [results/traps-below](../../results/traps-below/README.md). |
+| `traps-crash.sh` | One machine, or several at once, on any server with our build, also a real one. Somebody else orders the crash, and it has to fall into the turn in which a machine stood still the longest. | Whether a machine misses a trap from the crash on. Each is judged by itself, but it is one crash: what they went through together says less than as many crashes. With `PLANTED` it has to name the last machine and the turn. |
 
 ## Tests
 

@@ -17,6 +17,8 @@ below.py moves <folder>        how often the thread of the crashed server's last
 below.py enough <paused> <folder>   whether moves alone can have done what the crashes did: by a round of paused.sh in which
                                they were made, and the rounds of `moves`. The rule is in results/traps-below/README.md.
 
+below.py paused <folder>       how often the thread of the server moved in a round of paused.sh, and how often soon after a pause
+
 below.py count <folder>   the losses of each run, and those after a crash: of the rounds in after-a-crash, and of every round
                           in the folders beside this one whose machine had two processors and whose server had loose threads
 """
@@ -178,6 +180,19 @@ def enough(paused, folder):
           f"expected from the moves alone, and {SEEN} were seen")
 
 
+def paused(folder):
+    folder = pathlib.Path(folder)
+    # The machine is on the first processor of its server. The other one is off. The times of the pauses are the machine's own.
+    moved = [when / 1e9 for when in where((folder / "looked.txt").read_text())[1][0]]
+    lines = [line.split(" ", 1) for line in (folder / "traps.txt").read_text().splitlines()]
+    pauses = [one for one in (json.loads(rest) for what, rest in lines if what == "paused") if one["processor"] == 0]
+    # paused.sh lets it run for 1.7 s after each.
+    first, last = pauses[0]["from"], pauses[-1]["to"] + 1.7
+    soon = sum(any(one["to"] <= when <= one["to"] + traps.SOON for one in pauses) for when in moved)
+    print(f"{len(pauses)} pauses in {last - first:.0f} s: the thread of the server moved {sum(first <= when <= last for when in moved)} "
+          f"times, {soon} of them within {1000 * traps.SOON:.0f} ms after a pause")
+
+
 def packed(file):
     """The files of each round in it."""
     rounds = {}
@@ -318,5 +333,7 @@ if __name__ == "__main__":
         moves(sys.argv[2])
     elif len(sys.argv) == 4 and sys.argv[1] == "enough":
         enough(*sys.argv[2:])
+    elif len(sys.argv) == 3 and sys.argv[1] == "paused":
+        paused(sys.argv[2])
     else:
         main(*sys.argv[1:])
