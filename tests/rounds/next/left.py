@@ -31,7 +31,7 @@ def main():
             else f"it is still open, with {len(last['boots'])} Linux at its other end, silent for at most {silent} s"
         print(f"{name}: the machine {'goes on' if went_on else 'does not go on' if refused else 'is not named'}, "
               f"its connection: {told}")
-        if name == "stays":
+        if name != "broken":
             right = went_on and not last["ended"] and len(last["boots"]) == 1 and silent > 0 and not last["out_of_order"]
         else:
             right = refused and last["ended"] == "ConnectionResetError" and last["at"] - last["last"] > LATER
