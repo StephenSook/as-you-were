@@ -1,0 +1,41 @@
+How these six rounds were ordered. 25 December 2026, times in UTC, by the clock of the computer that plays them.
+
+What is asked: a machine opens a connection to the outside and is moved to another server of its cluster with virtax's own
+live move. virtax goes on sending that connection out by way of the server that the machine left. Then the Linux of that
+server panics. Only the outside sends, as in a download, and the machine only reads. Does the machine get the rest?
+
+What is played: tests/rounds/three.sh away-crash, on virtual servers of one computer. Three rounds with our release, with a
+second Linux waiting on both servers, and three with virtax v0.1.19 alone. The two alternate. The seeds are the same on both
+sides: they give how old the machine is at the order to move, and how long it is on the other server before the crash. A
+panicked Linux stands still by itself. With virtax alone the server is told before to start again 10 s after a panic, as in
+our other rounds, so that it comes back at all.
+
+What counts: whether the machine has every byte that the outside sent, on the one connection, and heard the end of it. And
+who sent a reset, if one came: the packets say it. away_crash.py check decides from the files alone, and its words PASS and
+FAIL mean this for both sides. A build runs on the other half of the computer's processors during these rounds. So the times
+are those of a busy computer and no measurement.
+
+From the order to crash on, a round counts, whatever ends it. Each is played once. One that did not get that far, or whose
+server died of the computer under it, stays in this list with its reason and is not replaced.
+
+What we expect, after one practice round of each kind that is in no number (ours went on with every byte, and virtax alone
+was reset by the server that came back):
+  1. ours: 3 of 3 go on, every byte comes, and no reset. For 1 to 6 seconds nothing new reaches the machine.
+  2. virtax alone: 0 of 3 go on. The server that the machine left has forgotten the connection and resets it when it is back.
+     The machine hears nothing of that and waits on. This is the case of issue 2172, with a crash in place of a restart.
+
+What this does not ask: a planned restart of that server. Our build does nothing there.
+
+The list was written at 22:52:50.013. Tests of commit 2400979854ec2d3dfe26cb4bf840dd60ab357aa6.
+release is the build 59704e324, its release.txt has the SHA-256
+c9321bf508a691d228dbaf30a9de0d5a9b5d95899abf1d7bb66b9bbd5a7f35bd. A line without that word is virtax v0.1.19 alone.
+
+  ours-1 away-crash NEW release --from 61 --to 62 --seed 1
+  plain-1 away-crash NEW --from 61 --to 62 --seed 1
+  ours-2 away-crash NEW release --from 62 --to 61 --seed 2
+  plain-2 away-crash NEW --from 62 --to 61 --seed 2
+  ours-3 away-crash NEW release --from 61 --to 62 --seed 3
+  plain-3 away-crash NEW --from 61 --to 62 --seed 3
+
+What the program that works through the list writes down:
+
