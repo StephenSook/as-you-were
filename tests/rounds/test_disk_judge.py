@@ -20,7 +20,10 @@ LIVES = ['DID server\nDID worker\nDID attach\nFLUSHED blocks=2000\nDID write:0:2
          'DID server\nDID attach\nCHECK blocks=3000 lost=0\nDID check:0:3000:1\nLIFE ended\n']
 SHORT_BEFORE = 'REFUSED FailedPrecondition: layer l is not as a machine was told: its log ends after 1990 batches, and 2000 were answered\n'
 SHORT = SHORT_BEFORE[:-1] + (": 10 are missing. To take what is left of it: make the file '/data/layers/l/own-end', "
-                             'start the storage server again, and start the machine\n')
+                             'and its folder if that is not there, start the storage server again, and start the machine\n')
+SHORT_AND_IN_THE_POOL = SHORT.replace('missing. ', "missing. The pool has 2000: to take those, move the folder "
+                                                   "'/data/layers/l' away before the rest. ")
+SHORT_AND_NO_POOL = SHORT.replace('missing. ', 'missing. How many the pool has is not known: the pool does not answer. ')
 
 
 def verdict(*lives, scenario='grown', plan=PLAN):
@@ -73,7 +76,7 @@ def test_open_requests_are_counted_or_nothing_is_shown(said, expected):
     assert verdict('DID server\nDID attach-again\n' + said, plan=['server,attach-again,settle']) == expected
 
 
-@pytest.mark.parametrize('short', [SHORT, SHORT_BEFORE])
+@pytest.mark.parametrize('short', [SHORT, SHORT_BEFORE, SHORT_AND_IN_THE_POOL, SHORT_AND_NO_POOL])
 def test_a_refusal_is_good_only_where_it_must_come_and_with_its_own_words(short):
     plan = [PLAN[0], 'short-log,server,attach,check:0:2000:1']
     cut = 'CUT /data/log at 409600\nDID short-log\nDID server\n'
@@ -87,6 +90,19 @@ def test_a_refusal_is_good_only_where_it_must_come_and_with_its_own_words(short)
     assert last('DID attach\nCHECK blocks=2000 lost=8\nDID check:0:2000:1\n') == 'SERVED, and must not be'
     # One that comes after the machine was served is none.
     assert last('DID attach\n' + short) == 'LOST, 10 batches of its log'
+    # One whose numbers do not agree with each other says nothing.
+    for one, other in ('after 1990', 'after 2000'), ('after 1990', 'after 2001'), (': 10 are', ': 11 are'), (': 10 are', ': 0 are'):
+        if one in short:
+            assert last(short.replace(one, other)).startswith('NOT SHOWN: life 2, attach'), other
+
+
+@pytest.mark.parametrize('scenario', ['short-log', 'no-log'])
+def test_a_good_refusal_does_not_make_good_what_was_lost_before_it(scenario):
+    plan = [*PLAN[:2], f'{scenario},server,attach,check:0:3000:1']
+    cut = 'CUT /data/log at 409600\n' if scenario == 'short-log' else ''
+    last = f'{cut}DID {scenario}\nDID server\n{SHORT}LIFE ended\n'
+    assert verdict(*LIVES[:2], last, scenario=scenario, plan=plan) == 'refused, as it must be'
+    assert verdict(LIVES[0], LIVES[1].replace('lost=0', 'lost=7'), last, scenario=scenario, plan=plan) == 'LOST'
 
 
 @pytest.mark.parametrize('scenario, is_', [
