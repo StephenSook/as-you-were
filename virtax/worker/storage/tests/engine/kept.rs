@@ -710,3 +710,116 @@ fn a_disk_with_a_layer_made_whole_elsewhere_is_opened_by_an_order_alone() {
     drop(disk);
     second.ends();
 }
+
+/// How the storage server went away once the unplug of a disk was asked for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Went {
+    LinuxCrashed,
+    /// The pool does not answer while the next Linux opens the disks.
+    LinuxCrashedPoolAway,
+    KilledAlone,
+}
+
+/// A block is flushed, the pool has nothing of it yet, and the disk is
+/// unplugged: the cluster's record has it open nowhere from the ask on, while
+/// this server still holds it. It is let go, and the block is read on another
+/// server. `frozen`: a copy of the disk was asked for after the flush.
+fn what_was_flushed_before_an_unplug_is_on_the_next_server(went: Went, frozen: bool) {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    place.set_broken(true);
+    disk.write(0, &pattern(1, 4096)).expect("a write");
+    disk.flush().expect("a flush");
+    let mut chain = vec!["v-0".to_owned()];
+    if frozen {
+        let copied = first.engine.freeze(&volume, LayerName::from("v-1"));
+        copied.expect("a copy freezes the live layer");
+        chain.push("v-1".to_owned());
+    }
+    drop(disk);
+    let recorded = |chain: &[String], open: Option<&str>| {
+        let (live, frozen) = chain.split_last().expect("a live layer");
+        let frozen: Vec<&str> = frozen.iter().map(String::as_str).collect();
+        place.record.put("v", SIZE, &frozen, Some(live), open);
+    };
+    recorded(&chain, None);
+    let _ = first.engine.stop_within(Duration::ZERO);
+    first.ends();
+
+    place.set_broken(went == Went::LinuxCrashedPoolAway);
+    let next = match went {
+        Went::KilledAlone => Server::boots(&place, "a", None),
+        _ => Server::boots(&place, "b", Some("a")),
+    };
+    if next.keep.raised() {
+        next.engine.warm_kept();
+        let until = Instant::now() + Duration::from_secs(2);
+        while next.engine.disk(&volume).is_none() && Instant::now() < until {
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+    place.set_broken(false);
+    for asked in next.keep.worker_is_back().expect("told") {
+        next.engine.agree(&asked).expect("a word");
+    }
+    let before = place.record.told().len();
+    next.engine.drop_volume(&volume).expect("let go");
+    for told in &place.record.told()[before..] {
+        if let Told::Frozen { live, .. } = told {
+            chain.push(live.as_str().to_owned());
+        }
+    }
+    next.ends();
+
+    // The cluster records a frozen layer without a place in the pool as empty.
+    let live = chain.pop().expect("a live layer");
+    chain.retain(|layer| {
+        let layer = AnyLayer::Disk(LayerName::from(layer.as_str()));
+        !place.record.places_of(&layer).is_empty()
+    });
+    chain.push(live);
+    recorded(&chain, Some("worker-1"));
+    let other = place.worker("worker-1");
+    let disk = other.warm(&volume).expect("the next server has it");
+    let mut read = vec![0; 4096];
+    disk.read(0, &mut read).expect("a read");
+    assert!(
+        read == pattern(1, 4096),
+        "what was flushed is not on the next server"
+    );
+}
+
+#[test]
+fn an_unplugged_disk_keeps_what_was_flushed_through_a_crash_of_linux() {
+    what_was_flushed_before_an_unplug_is_on_the_next_server(Went::LinuxCrashed, false);
+}
+
+#[test]
+fn an_unplugged_disk_with_a_copy_keeps_what_was_flushed_through_a_crash_of_linux() {
+    what_was_flushed_before_an_unplug_is_on_the_next_server(Went::LinuxCrashed, true);
+}
+
+// The next three show a gap that is known and open. docs/LIMITS.md: "A disk
+// that is unplugged from a machine can lose writes that the machine was told
+// are flushed." Each fails once its gap is closed: then that line goes too.
+
+#[test]
+#[should_panic(expected = "what was flushed is not on the next server")]
+fn known_gap_an_unplugged_disk_loses_writes_when_the_storage_server_alone_is_killed() {
+    what_was_flushed_before_an_unplug_is_on_the_next_server(Went::KilledAlone, false);
+}
+
+#[test]
+#[should_panic(expected = "what was flushed is not on the next server")]
+fn known_gap_an_unplugged_disk_with_a_copy_loses_writes_when_the_storage_server_alone_is_killed() {
+    what_was_flushed_before_an_unplug_is_on_the_next_server(Went::KilledAlone, true);
+}
+
+#[test]
+#[should_panic(expected = "what was flushed is not on the next server")]
+fn known_gap_an_unplugged_disk_loses_writes_when_the_pool_is_away_after_a_crash_of_linux() {
+    what_was_flushed_before_an_unplug_is_on_the_next_server(Went::LinuxCrashedPoolAway, false);
+}
