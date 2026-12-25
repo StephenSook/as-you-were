@@ -18,7 +18,7 @@ server() { bash "$here/../qemu/server.sh" "$@"; }
 target=${CARGO_TARGET_DIR:-$here/../../virtax/target}
 
 run() {
-  local n=$1 build=$2 out=$3 seconds=${4:-60} address machine udp over sums code=0
+  local n=$1 build=$2 out=$3 seconds=${4:-60} address udp over sums code=0
   mkdir "$out"
   which_monitor "$build/virtax-vmm" "$out"
   over=$out/over
@@ -32,7 +32,7 @@ run() {
   # shellcheck disable=SC2016 # the server puts these in
   server ssh "$n" 'cd /root; for s in /run/virtax/vmm/*.sock; do nohup ./save-cost pump "$s" 1 1000 < /dev/null > /dev/null 2>&1 & echo $! >> pumps.pid; done; sleep 0.3'
   # shellcheck disable=SC2016
-  read -r machine udp <<< "$(server ssh "$n" 'set -e
+  read -r _ udp <<< "$(server ssh "$n" 'set -e
     program=$(cat)
     net=$(vx network create --name minute --json | jq -r .id)
     machine=$(vx machine create "$(cat /root/python.disk)" --name minute --cpus 1 --memory 512M --net "eth0=$net" --wait --json \
