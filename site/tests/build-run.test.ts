@@ -10,7 +10,7 @@ import { alone, type Asked, caller, cluster, count, guest, jobs, makeSample, put
 
 const site = join(import.meta.dirname, '..')
 const sample = join(site, 'tests', 'rounds', 'sample')
-type Named = Record<string, { ours: string; plain?: string }>
+type Named = Record<string, { ours: string; plain?: string; like?: string }>
 const rounds = JSON.parse(readFileSync(join(site, 'rounds.json'), 'utf8')) as Named
 // The sample has folders of its own, so that a change in rounds.json does not touch it.
 const samples = join(site, 'tests', 'rounds', 'rounds.json')
@@ -55,9 +55,14 @@ test('the committed sample is the generated one, and every file of it says that 
 })
 
 test('the folders of the rounds are named in one place', () => {
-  expect(Object.keys(rounds)).toEqual(['three', 'real', 'one', 'one-of-three', 'public', 'session'])
+  // An entry with `like` is one of these crashes once more, with another build. There may be any number of them.
+  const own = (named: Named) => Object.keys(named).filter((id) => !named[id]!.like)
+  expect(own(rounds)).toEqual(['three', 'real', 'one', 'one-of-three', 'public', 'session'])
+  for (const { like } of Object.values(rounds)) if (like) expect(['three', 'one-of-three']).toContain(like)
   // What a page can show of the recorded rounds is also in the sample, on which most tests run.
-  expect(Object.keys(JSON.parse(readFileSync(samples, 'utf8')) as Named)).toEqual(Object.keys(rounds))
+  const sampled = JSON.parse(readFileSync(samples, 'utf8')) as Named
+  expect(own(sampled)).toEqual(own(rounds))
+  expect(sampled['three-next']!.like).toBe('three')
   const named = Object.values(rounds).flatMap(({ ours, plain }) => (plain ? [ours, plain] : [ours]))
   for (const name of files(join(site, 'src')).map((file) => join('src', file)).concat('vite.config.ts', 'scripts/rounds.ts')) {
     for (const folder of named) expect(readFileSync(join(site, name), 'utf8'), `${name} does not name ${folder}`).not.toContain(folder)
@@ -69,7 +74,7 @@ test('three servers that crash together become one run on the clock of the machi
   const made = build('--sample', '--out', out)
   expect(made.stderr).toBe('')
   expect(made.status).toBe(0)
-  expect(readdirSync(out).sort()).toEqual(['one-of-three.json', 'one.json', 'public.json', 'real.json', 'session.json', 'three.json'])
+  expect(readdirSync(out).sort()).toEqual(['one-of-three.json', 'one.json', 'public.json', 'real.json', 'session.json', 'three-next.json', 'three.json'])
   const run = load(out, 'three')
   expect(run).toMatchObject({ id: 'three', servers: 3, real: false, sample: true, machine: { n: 1, of: 2 }, pause_ms: 1200, silences: [[4000, 5200]], folder: 'site/tests/rounds/sample/cluster-ours/1' })
   expect(run.events.map((e) => [e.step, e.t_ms, e.server])).toEqual([
@@ -173,17 +178,37 @@ test('an open transaction becomes two texts, each line as its file has it', () =
   }
 })
 
-test('jobs on public computers become a count with nothing beside it, and the one that was not played is named', () => {
+test('jobs on public computers become a count: a lost one is in it, and one without a verdict is not', () => {
   const out = temp('data')
   expect(build('--sample', '--out', out)).toMatchObject({ status: 0, stderr: '' })
   const all = load(out, 'public') as unknown as Tally
-  const summary = 'site/tests/rounds/sample/jobs/summary.txt'
+  const [folder, path] = ['site/tests/rounds/sample/jobs', 'site/tests/rounds/sample/jobs/all-rounds.txt']
   expect(all).toMatchObject({
-    id: 'public', folder: 'site/tests/rounds/sample/jobs', version: 'vx 0.1.19+sample.2', servers: 1, real: false, went_on: { value: 2, path: summary }, of: { value: 2 }, rounds: { value: 2 },
-    // Nobody measured a time there, nobody counted writes, and virtax alone was not crashed there.
-    longest: null, writes: null, plain: null,
-    jobs: { place: { text: 'public computers of GitHub', path: summary }, all: { value: 3, path: summary, line: 6, to: 8 }, left: { value: 1, path: summary, line: 7, to: 7 }, rule: { text: 'Before the first job it was fixed that computers with a processor without a maker are left out', path: 'site/tests/rounds/sample/jobs/README.md' } },
+    id: 'public', folder, version: 'vx 0.1.19+sample.2', servers: 1, real: false, went_on: { value: 2, path }, of: { value: 3, path }, rounds: { value: 3 },
+    // Nobody measured a wait there, and nobody counted writes.
+    longest: null, writes: null,
+    plain: { role: 'control', folder: `${folder}-plain`, version: 'vx 0.1.20', went_on: { value: 0 }, of: { value: 2 }, again: { file: 'counted.txt', line: 5 } },
+    jobs: {
+      place: { text: 'public computers of GitHub', path }, lost: [{ text: 'connection broken off, value kept', path, line: 7, after: '4.1', alive: true }], cause: { path: `${folder}/README.md` },
+      unjudged: { value: 3, path, why: [{ text: 'no answer at all', line: 9, times: 2 }, { text: 'no answer shortly before the crash', line: 8, times: 1 }] },
+    },
   })
+  // Without virtax alone beside them they are no other jobs.
+  const [at, list] = [copy(), join(temp('rounds'), 'rounds.json')]
+  writeFileSync(list, readFileSync(samples, 'utf8').replace(' "plain": "jobs-plain",', ''))
+  expect(build('--results', at, '--rounds', list, '--out', out)).toMatchObject({ status: 0, stderr: '' })
+  expect(load(out, 'public')).toMatchObject({ plain: null, went_on: { value: 2 }, of: { value: 3 } })
+})
+
+test('the same crash with another build is counted by itself, and only from the summary of its rounds', () => {
+  const out = temp('data')
+  expect(build('--sample', '--out', out)).toMatchObject({ status: 0, stderr: '' })
+  const next = load(out, 'three-next') as unknown as Tally
+  expect(next).toMatchObject({
+    id: 'three-next', folder: 'site/tests/rounds/sample/next/all', version: 'vx 0.1.19+sample.4', servers: 3, real: false, plain: null,
+    rounds: { value: 2 }, went_on: { value: 4 }, of: { value: 4 }, writes: { kept: { value: 5350 }, of: { value: 5350 } }, longest: { text: '3.1 s' },
+  })
+  expect(next).not.toHaveProperty('samples')
 })
 
 test('for another series it is enough to name its folders in rounds.json', () => {
@@ -252,9 +277,12 @@ function places(one: Run | Tally | Session): Place[] {
     return [one, one.plain].flatMap((side) => [...side.lines.map(({ line, text }) => ({ file: `${side.folder}/${side.file}`, line, to: line, holds: text })), counted(side.went_on), counted(side.of)])
   }
   if ('jobs' in one) {
-    const { place, all, left, rule } = one.jobs!
-    // The jobs are counted by their lines.
-    return [...[one.rounds, one.went_on, one.of].map(counted), ...[place, rule!].map(({ path, line, text }) => ({ file: path, line, to: line, holds: text })), { file: left.path, line: left.line, to: left.to, holds: 'not played' }, { file: all.path, line: all.line, to: all.to, holds: 'not played' }]
+    const { place, lost, cause, unjudged } = one.jobs!
+    return [
+      ...[one.rounds, one.went_on, one.of, unjudged, ...(one.plain ? [one.plain.of] : [])].map(counted), ...lost.map(({ path, line, after }) => ({ file: path, line, to: line, holds: `| ${after}` })),
+      ...[place, ...lost, ...(cause ? [cause] : []), ...unjudged.why].map(({ path, line, text }) => ({ file: path, line, to: line, holds: text })),
+      ...(one.plain ? [{ file: `${one.plain.folder}/${one.plain.again.file}`, line: one.plain.again.line, to: one.plain.again.line, holds: one.plain.again.text }] : []),
+    ]
   }
   const { path, line, to, holds } = one.longest!
   const shown = isRun(one) ? [one, one.plain].flatMap((round) => [
@@ -262,13 +290,12 @@ function places(one: Run | Tally | Session): Place[] {
   ].map(({ file, line, text }) => ({ file: `${round.folder}/${file}`, line, to: line, holds: text })).concat(
     round.samples.map(([, count], i) => ({ file: `${round.folder}/${round.answers}`, line: round.sample_lines[i]!, to: round.sample_lines[i]!, holds: `${count}` })),
   )) : []
-  const { folder, again } = one.plain!
   return [
     ...shown,
-    ...[one, one.plain!].flatMap(({ rounds, went_on, of, writes }) => [rounds, went_on, of, ...(writes ? [writes.kept, writes.of] : [])]).map(counted)
+    ...[one, ...(one.plain ? [one.plain] : [])].flatMap(({ rounds, went_on, of, writes }) => [rounds, went_on, of, ...(writes ? [writes.kept, writes.of] : [])]).map(counted)
       // With one server it was counted how often virtax alone lost the machine: each time.
       .map((each) => (each.holds === '0' && each.to > each.line ? { ...each, holds: 'lost' } : each)),
-    { file: path, line, to, holds }, { file: `${folder}/${again.file}`, line: again.line, to: again.line, holds: again.text },
+    { file: path, line, to, holds }, ...(one.plain ? [one.plain] : []).map(({ folder, again }) => ({ file: `${folder}/${again.file}`, line: again.line, to: again.line, holds: again.text })),
     ...(isRun(one) ? [one.storage, one.caller] : []).flatMap((said) => (said ? [{ file: said.path, line: said.line, to: said.line, holds: said.text }] : [])),
   ]
 }
@@ -276,7 +303,7 @@ function places(one: Run | Tally | Session): Place[] {
 test('every text and every number of a run stands on the line that it names', () => {
   const out = temp('data')
   expect(build('--sample', '--out', out).status).toBe(0)
-  for (const [id, least] of [['three', 100], ['real', 100], ['one', 100], ['one-of-three', 11], ['public', 6], ['session', 19]] as const) {
+  for (const [id, least] of [['three', 100], ['real', 100], ['one', 100], ['one-of-three', 11], ['public', 10], ['three-next', 5], ['session', 19]] as const) {
     const all = places(load(out, id))
     expect(all.length).toBeGreaterThan(least)
     for (const { file, line, to, holds } of all) {
@@ -346,14 +373,31 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
     ['virtax alone on a real server, and the facts count another number of crashes', /0 of 1.*0 of 2|0 of 2.*0 of 1/, (at) => edit(at, 'facts.json', (t) => t.replace(/("rented-controls-went-on-metal-plain".*?"n": ?)1/s, '$12'))],
     // Jobs on public computers.
     ['a job without its files', /job-3/, (at) => rmSync(join(at, 'jobs/job-3'), { recursive: true })],
-    ['a job that was not played and has files', /job 2/, (at) => cpSync(join(at, 'jobs/job-1'), join(at, 'jobs/job-2'), { recursive: true })],
-    ['a job in which another start of the machine answered', /job 3/, (at) => edit(at, 'jobs/job-3/caller.jsonl', (t) => t.replace(/("boot":")sample-boot-3("\}\}\n[^\n]*\n)$/, '$1sample-boot-4$2'))],
-    ['a job whose connection broke', /job 1/, (at) => edit(at, 'jobs/job-1/caller.jsonl', (t) => t.replace('time is over', 'ConnectionResetError'))],
-    ['a job that ended before the crash', /job 1/, (at) => edit(at, 'jobs/job-1/meta.json', (t) => t.replace(/"crash_ns": \d+/, '"crash_ns": 9999999999999999'))],
+    ['a lost job without its files', /lost-2-4/, (at) => rmSync(join(at, 'jobs/lost-2-4'), { recursive: true })],
+    ['files of a job that the list does not have', /no line for job-2/, (at) => cpSync(join(at, 'jobs/job-1'), join(at, 'jobs/job-2'), { recursive: true })],
+    ['a job in which another start of the machine answered', /job-3/, (at) => edit(at, 'jobs/job-3/caller.jsonl', (t) => t.replace(/("boot":")sample-boot-3("\}\}\n[^\n]*\n)$/, '$1sample-boot-5$2'))],
+    ['a job whose connection broke', /job-1/, (at) => edit(at, 'jobs/job-1/caller.jsonl', (t) => t.replace('time is over', 'ConnectionResetError'))],
+    ['a job that ended before the crash', /job-1/, (at) => edit(at, 'jobs/job-1/meta.json', (t) => t.replace(/"crash_ns": \d+/, '"crash_ns": 9999999999999999'))],
+    ['a lost job, and its files say that nothing was lost', /lost-2-4/, (at) => edit(at, 'jobs/lost-2-4/caller.jsonl', (t) => t.replace('TimeoutError: no answer', 'time is over'))],
+    ['a lost job whose last answer came at another time', /lost-2-4 came after 9\.9 s.*after 4\.1 s/, (at) => edit(at, 'jobs/all-rounds.txt', (t) => t.replace(/(LOST: .* )4\.1/, '$19.9'))],
     ['a job of another build', /more than one build/, (at) => edit(at, 'jobs/job-3/meta.json', (t) => t.replace('sample.2', 'sample.3'))],
-    ['jobs of which another number is counted', /3 of 3.*2 of 2|2 of 2.*3 of 3/, (at) => { for (const name of ['facts.json', 'jobs/summary.txt']) edit(at, name, (t) => t.replace(/("jobs-carried-on".*?"value": ?)2(.*?"n": ?)2/s, '$13$23')) }],
-    ['a job that was left out, and no rule for it', /left out/, (at) => edit(at, 'jobs/README.md', (t) => t.replace('Before the first job it was fixed', 'It is fixed'))],
+    ['a job with a verdict that does not exist', /"GONE"/, (at) => edit(at, 'jobs/all-rounds.txt', (t) => t.replace('LOST:', 'GONE:'))],
+    ['jobs of which another number is counted', /3 of 3.*2 of 3/, (at) => { for (const name of ['facts.json', 'jobs/all-rounds.txt']) edit(at, name, (t) => t.replace(/("jobs-carried-on".*?"value": ?)2/s, '$13')) }],
+    ['jobs of which fewer are lost in the count', /0 of 3.*1 of 3/, (at) => { for (const name of ['facts.json', 'jobs/all-rounds.txt']) edit(at, name, (t) => t.replace(/("jobs-lost".*?"value": ?)1/s, '$10')) }],
+    ['jobs of which one without a verdict is not told', /2 of 6.*3 of 6/, (at) => { for (const name of ['facts.json', 'jobs/all-rounds.txt']) edit(at, name, (t) => t.replace(/("jobs-not-judged".*?"value": ?)3/s, '$12')) }],
+    ['jobs without the count of the lost ones', /has 0 counts/, (at) => edit(at, 'facts.json', (t) => t.replace('"jobs-lost"', '"jobs-other"'))],
     ['jobs without a word on the kind of the server', /virtual computer/, (at) => edit(at, 'jobs/summary.txt', (t) => t.replace('the server is a virtual computer', 'the server is one'))],
+    ['jobs with virtax alone, and one kept its machine', /must be lost/, (at) => {
+      edit(at, 'jobs-plain/counted.txt', (t) => t.replace(/( {2}plain virtax v0\.1\.20: connection reset, boot id )different, value gone/, '$1same, value kept').replace('"value":2', '"value":1'))
+      edit(at, 'facts.json', (t) => t.replace(/("jobs-plain-lost".*?"value": ?)2/s, '$11'))
+    }],
+    ['jobs with virtax alone, and one is not counted', /2 of 2.*1 of 2/, (at) => edit(at, 'jobs-plain/counted.txt', (t) => t.replace('CONTROL plain', 'INCOMPLETE plain'))],
+    ['jobs with virtax alone, and it is not the published one', /published/, (at) => edit(at, 'jobs-plain/counted.txt', (t) => t.replaceAll('v0.1.20', 'v0.1.20+ayw.1'))],
+    // The same crash with another build.
+    ['another build, and one server less crashed', /not the same crash/, (at) => edit(at, 'next/all/summary.txt', (t) => t.replace('server 3: crashed', 'server 3: stayed up, not crashed'))],
+    ['another build that has no name', /does not name its build/, (at) => edit(at, 'next/all/summary.txt', (t) => t.replace(', built from nothing.', '.'))],
+    ['another build, and a run of it is not counted', /2.*3/, (at) => edit(at, 'next/all/summary.txt', (t) => t.replace('run 2, as planned', 'run 2, as planned\nrun 3, as planned'))],
+    ['another build, and one more machine went on in the count', /5 of 5.*4 of 4/, (at) => { for (const name of ['facts.json', 'next/all/summary.txt']) edit(at, name, (t) => t.replace(/("next-all-went-on".*?"value": ?)4(.*?"n": ?)4/s, '$15$25')) }],
     // The open transaction.
     ['a transaction without its text', /no 1-panic-clients\/psql\.txt/, (at) => rmSync(join(at, `${talk_}-ours/1-panic-clients/psql.txt`))],
     ['a transaction, and another process answers after the crash', /41.*42|42.*41/, (at) => edit(at, `${talk_}-ours/1-panic-clients/psql.txt`, (t) => t.replace(/(3\.861 +)41 /, '$142 '))],
@@ -437,6 +481,65 @@ test('two answers in one millisecond, a slow caller and one that rests are taken
   expect(load(out, 'three')).toMatchObject({ silences: [[4000, 5200], [5200, 5900]], pause_ms: 1200 })
 })
 
+// How often a machine went on stands in the README and on the page. Each such count of the README is on the page too, or here with
+// the reason why not. And both say what results/facts.json says.
+const elsewhere: Record<string, string> = {
+  'ways-to-die-ours-hang-went-on': 'the server hung, and the page has only panics',
+  'rented-controls-1-went-on-metal-35828c8b-35828c8b': 'a part of my change was left out',
+  'away-ours-59704e324-went-on': 'the machine was moved after the crash',
+}
+type Facts = Record<string, { value: number; n: number; unit: string; source_line: string }>
+function differences(readme: string, facts: Facts, series: (Run | Tally | Session)[], own: string[]): string[] {
+  const found: string[] = []
+  // In facts.json a count can also be the one of the machines that were lost.
+  const onPage = new Map<string, string>()
+  for (const { went_on, of } of series.flatMap((one) => (one.plain ? [one, one.plain] : [one]))) {
+    const at = went_on.path.endsWith('/facts.json') ? /"([^"]+)": \{/.exec(own[went_on.line - 1]!)?.[1] : undefined
+    const id = at ?? Object.keys(facts).find((one) => facts[one]!.source_line === `${went_on.path}:${went_on.line}`) ?? `${went_on.path}:${went_on.line}`
+    onPage.set(id, `${went_on.value} of ${of.value}`)
+  }
+  for (const [id, said] of onPage) {
+    const fact = facts[id]
+    const holds = fact && [`${fact.value} of ${fact.n}`, ...(/^crashes planted.* lost|: unchanged virtax .* lost|and judged, in which/.test(fact.unit) ? [`${fact.n - fact.value} of ${fact.n}`] : [])]
+    if (!holds?.includes(said)) found.push(`the page says ${said}, and ${id} in facts.json ${holds?.[0] ?? 'is not there'}`)
+  }
+  for (const line of readme.split('\n')) {
+    for (const id of [...line.matchAll(/<!-- fact: ([^>]*?) -->/g)].flatMap(([, ids]) => ids!.split(/, */))) {
+      const fact = facts[id]
+      if (id.endsWith('-lost-silent-after')) {
+        const after = series.flatMap((one) => ('jobs' in one ? one.jobs!.lost.map((lost) => lost.after) : []))
+        if (!after.some((s) => Number(s) === fact?.value && line.includes(`${s} s`))) found.push(`the README and the page do not both say when the last answer of ${id} came`)
+      }
+      if (!/-(went|carried)-on(-|$)/.test(id) && !(id.endsWith('-lost') && fact?.unit.startsWith('crashes planted'))) continue
+      // The page names each lost job by itself, and build-run.ts holds their number against this fact.
+      const jobs = series.some((one) => 'jobs' in one && one.jobs!.lost.length === fact?.value && facts[id]!.source_line.startsWith(`${one.folder}/`))
+      if (!onPage.has(id) && !(id in elsewhere) && !jobs) found.push(`the README has ${id}, and the page does not`)
+      if (!jobs && !line.includes(`${fact?.value} of ${fact?.n}`)) found.push(`the README does not say ${fact?.value} of ${fact?.n} beside ${id}`)
+    }
+  }
+  return found
+}
+
+test('the README and the page say the same of how often a machine went on', () => {
+  const repo = join(site, '..')
+  const out = temp('data')
+  expect(build('--out', out).stderr).toBe('')
+  const text = readFileSync(join(repo, 'results', 'facts.json'), 'utf8')
+  const [readme, facts, own] = [readFileSync(join(repo, 'README.md'), 'utf8'), JSON.parse(text) as Facts, text.split('\n')]
+  const series = Object.keys(rounds).map((id) => load(out, id) as Run | Tally | Session)
+  expect(differences(readme, facts, series, own)).toEqual([])
+  expect(series.length).toBeGreaterThan(5)
+
+  // Each of these has to be found.
+  const [three, jobs] = [series.find(({ id }) => id === 'three')!, series.find(({ id }) => id === 'public') as Tally]
+  const said = `${jobs.went_on.value} of ${jobs.of.value}`
+  expect(readme).toContain(said)
+  expect(differences(readme.replaceAll(said, '5 of 5'), facts, series, own).join()).toMatch(/README does not say .* beside ours-public-carried-on/)
+  expect(differences(readme, facts, series.map((one) => (one === jobs ? { ...jobs, went_on: { ...jobs.went_on, value: 5 }, of: { ...jobs.of, value: 5 } } : one)), own).join()).toMatch(/the page says 5 of 5/)
+  expect(differences(readme, facts, series.filter((one) => one !== three), own).join()).toMatch(/README has cluster-ours-went-on, and the page does not/)
+  expect(differences(readme, facts, series.map((one) => (one === jobs ? { ...jobs, jobs: { ...jobs.jobs!, lost: jobs.jobs!.lost.map((lost) => ({ ...lost, after: '1.0' })) } } : one)), own).join()).toMatch(/when the last answer/)
+})
+
 // The rounds of this repository, as they are. Each link that the page makes of them leads to a line that git holds.
 test('the recorded rounds of this repository are taken', () => {
   const repo = join(site, '..')
@@ -450,11 +553,12 @@ test('the recorded rounds of this repository are taken', () => {
     const run: Run | Tally | Session = load(out, id)
     const [plain, jobs] = [run.plain, 'jobs' in run ? run.jobs as Tally['jobs'] : undefined]
     expect(run.sample).toBe(false)
-    expect(run.went_on.value).toBe(run.of.value)
-    if (id === 'public') expect(plain).toBe(null)
+    // Every one went on, but for the lost ones that the page names. With virtax alone none did.
+    expect(run.went_on.value + (jobs?.lost.length ?? 0)).toBe(run.of.value)
+    if (id === 'public' || rounds[id]!.like) expect(plain?.went_on.value ?? 0).toBe(0)
     else expect(plain!.went_on.value).toBe(0)
     for (const { file, line, to, holds } of places(run)) {
-      const kept = [run, plain, run.went_on, run.of, plain?.went_on, plain?.of, run.writes?.kept, plain?.writes?.kept, run.longest, ...(isRun(run) ? [run.storage, run.caller] : []), ...(jobs ? [jobs.place, jobs.rule] : [])]
+      const kept = [run, plain, run.went_on, run.of, plain?.went_on, plain?.of, run.writes?.kept, plain?.writes?.kept, run.longest, ...(isRun(run) ? [run.storage, run.caller] : []), ...(jobs ? [jobs.place, jobs.unjudged, jobs.cause, ...jobs.lost, ...jobs.unjudged.why] : [])]
         .find((one) => one && ('path' in one ? one.path === file : file.startsWith(`${one.folder}/`)))!.kept
       const at = `${kept}:${file}`
       if (!held.has(at)) held.set(at, git('show', at).stdout.split('\n'))

@@ -85,9 +85,9 @@ export type Tally = Count & Pick<Run, 'id'> & {
   longest: Run['longest'] | null
   // Null: nothing stands beside this series.
   plain: (Count & Pick<Control, 'role' | 'again'>) | null
-  // Rounds that were jobs on public computers: whose computers, how many jobs there were, how many of them were not played, and the
-  // rule for that, which was fixed before.
-  jobs?: { place: Said; all: Counted; left: Counted; rule: Said | null }
+  // Rounds that were jobs on public computers: whose computers, what the judge says of each lost one and when its last answer came
+  // (in seconds after the crash), and how many more ended without a verdict and why. Those are not in the count.
+  jobs?: { place: Said; lost: (Said & { after: string; alive: boolean })[]; cause: Said | null; unjudged: Counted & { why: (Said & { times: number })[] } }
 }
 
 // What psql was asked and what it printed while the server crashed: some lines of the file that has it, word for word. Each one

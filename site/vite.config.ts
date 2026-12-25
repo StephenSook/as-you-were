@@ -28,11 +28,13 @@ function fromDocs(path: string): string {
   return `${repository}/blob/${kept}/${name}`
 }
 
-// The series in the order of rounds.json. The first page shows the first run, and the others have a link with ?run=<id>.
+// The series in the order of rounds.json, and those of the sample in the order of its own list. The first page shows the first run, and the others have a link with ?run=<id>.
 function builtSeries(): (Run | Tally | Session)[] {
   const read = (path: string): unknown => JSON.parse(readFileSync(join(site, path), 'utf8'))
   const there = (id: string): boolean => existsSync(join(site, 'public', 'data', `${id}.json`))
-  const series = Object.keys(read('rounds.json') as object).filter(there).map((id) => read(`public/data/${id}.json`) as Run | Tally | Session)
+  const inList = (list: string) => Object.keys(read(list) as object).filter(there).map((id) => read(`public/data/${id}.json`) as Run | Tally | Session)
+  const recorded = inList('rounds.json')
+  const series = recorded.some(({ sample }) => sample) ? inList('tests/rounds/rounds.json') : recorded
   if (!series.some(isRun)) throw new Error('no run in public/data: run "npm run data", or "npm run data:sample" for the sample')
   return series
 }

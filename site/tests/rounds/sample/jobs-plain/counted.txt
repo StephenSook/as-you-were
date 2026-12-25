@@ -1,0 +1,10 @@
+jobs-plain/counted.txt
+sample, not a run: made by make-sample.ts
+
+CONTROL plain virtax v0.1.20: connection reset, boot id different, value gone
+  job-1: a new connection was answered 40.0 s after the order, and there the machine counts from 1 (it had been at 9)
+SILENT: no new connection to the machine was answered any more
+  plain virtax v0.1.20: connection reset, boot id different, value gone
+2 rounds with virtax v0.1.20: 1 lost everything, 0 did not, 1 silent later
+
+FACT {"id":"jobs-plain-lost","value":2,"n":2,"unit":"crashes planted with virtax v0.1.20 alone on public computers of GitHub and judged, in which all was gone","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}

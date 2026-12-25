@@ -1,10 +1,1 @@
-jobs/summary.txt
-sample, not a run: made by make-sample.ts
-
-# The computers are virtual ones, so the server is a virtual computer in one. No time here is a measurement.
-# job | processor | what came out
-1 | AMD EPYC, a sample | CARRIED ON: connection kept | 2.0
-2 | a processor without a maker | not played | -
-3 | AMD EPYC, a sample | CARRIED ON: connection kept | 2.0
-
-FACT {"id":"jobs-carried-on","value":2,"n":2,"unit":"planted crashes on public computers of GitHub after which the machine went on","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+# The first run, actions/runs/1 (sample, not a run: made by make-sample.ts). The computers are virtual ones, so the server is a virtual computer in one.

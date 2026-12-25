@@ -2,4 +2,4 @@
 
 sample, not a run: made by make-sample.ts
 
-Job 2 ended early. Before the first job it was fixed that computers with a processor without a maker are left out: there it does not run.
+The rounds of both runs are in all-rounds.txt. Job 4 of the second one is lost. Why is not known.

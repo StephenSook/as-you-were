@@ -59,6 +59,7 @@ class Folder {
   }
 
   has = (name: string): boolean => existsSync(join(this.dir, name))
+  folders = (name: RegExp): string[] => readdirSync(this.dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() && name.test(entry.name) ? [entry.name] : []))
   // The one entry of a folder that has such a name.
   one(folder: string, name: RegExp): string {
     const found = this.has(folder) ? readdirSync(join(this.dir, folder)).filter((entry) => name.test(entry)) : []
@@ -393,39 +394,48 @@ export function readTalk(dir: string): Talk {
   return { sample, commit, version, real, file, lines, names: before.names, verdict }
 }
 
-// Crashes on public computers, each one a job. summary.txt has a line for each job, and one that was played has a folder with the
-// files of ./try. Whether the machine went on is read from these files, and the line has to say the same.
-export type Jobs = Pick<Raw, 'sample' | 'commit' | 'version' | 'real'> & { jobs: { n: number; line: number; went: boolean | null }[] }
+// Crashes on public computers, each one a job. all-rounds.txt has a line for each round of all runs, with what the judge says.
+// The files of the first run are here, and those of each lost round. What the line says is read from them once more.
+// `went` is null when a round ended without a verdict. `alive` is only about a lost one: did the same machine answer after the crash?
+export type JobRound = { line: number; went: boolean | null; why: string; after: string; alive: boolean }
+export type Jobs = Pick<Raw, 'sample' | 'commit' | 'version' | 'real'> & { rounds: JobRound[] }
 
 export function readJobs(dir: string): Jobs {
   const at = new Folder(dir)
-  const summary = 'summary.txt'
   // The files of a job do not name the kind of its server.
-  at.quote(summary, /the server is a virtual computer/)
+  at.quote('summary.txt', /the server is a virtual computer/)
+  const first = at.quote('summary.txt', /actions\/runs\/\d+/).text.split('/').at(-1)
+  const verdicts: Record<string, boolean | null> = { 'CARRIED ON': true, LOST: false, INCOMPLETE: null }
   const metas: Row[] = []
-  const jobs = at.lines(summary).flatMap((text, i): Jobs['jobs'] => {
-    const [, n, said] = /^(\d+) \| [^|]+ \| ([^|]+?) \|/.exec(text) ?? []
+  const left = new Set(at.folders(/^(job|lost)-/))
+  const rounds = at.lines('all-rounds.txt').flatMap((text, i): JobRound[] => {
+    const [, run, n, said, why, after] = /^(\d+) \| (\d+) \| [^|]+ \| ([A-Z ]+): ([^|]+?) \| (\S+)$/.exec(text) ?? []
     if (n === undefined) return []
-    const own = `job-${n}`
-    if (said === 'not played') {
-      if (at.has(own)) throw new Refused(`${summary} says that job ${n} was not played, and there are files of it`)
-      return [{ n: Number(n), line: i + 1, went: null }]
-    }
+    const went = verdicts[said!]
+    if (went === undefined) throw new Refused(`all-rounds.txt line ${i + 1} says "${said}", and that is no verdict`)
+    const round = { line: i + 1, went, why: why!.replace(/^the round broke off: /, ''), after: after!, alive: false }
+    // A lost round has to show its files.
+    if (run !== first && went !== false) return [round]
+    const own = run === first ? `job-${n}` : `lost-${run}-${n}`
+    left.delete(own)
     const meta = at.json(`${own}/meta.json`)
     metas.push(meta)
     const rows = at.rows(`${own}/caller.jsonl`).map(({ row }) => row)
     const answers = rows.flatMap(({ ns, answer }) => (answer ? [{ ns: number('time', ns), ...(answer as Row) } as Row & { ns: number }] : []))
+    const [begin, last, crash] = [answers[0], answers.at(-1), number('crash', meta.crash_ns)]
     // The same machine answered before and after the crash, on the connection that was open all the time.
-    const [first, last, end] = [answers[0], answers.at(-1), String(rows.at(-1)?.end)]
-    const crash = number('crash', meta.crash_ns)
-    const went = !!first && first.ns < crash && last!.ns > crash && answers.every(({ boot }) => boot === first.boot) && end === 'time is over'
-    if (went !== said!.startsWith('CARRIED ON')) throw new Refused(`${summary} says "${said}" of job ${n}, and its files say that the machine ${went ? 'went on' : 'did not go on'}`)
-    return [{ n: Number(n), line: i + 1, went }]
+    round.alive = !!begin && begin.ns < crash && last!.ns > crash && answers.every(({ boot }) => boot === begin.boot)
+    const is = round.alive && String(rows.at(-1)?.end) === 'time is over'
+    if (is !== went) throw new Refused(`all-rounds.txt says "${said}" of ${own}, and its files say that the machine ${is ? 'went on' : 'did not go on with its caller'}`)
+    const read = round.alive ? ((last!.ns - crash) / 1e9).toFixed(1) : after
+    if (read !== after) throw new Refused(`all-rounds.txt says that the last answer of ${own} came after ${after} s, and its files say after ${read} s`)
+    return [round]
   })
+  if (left.size > 0) throw new Refused(`all-rounds.txt has no line for ${[...left].join(', ')}`)
   const versions = [...new Set(metas.map((meta) => version(meta.virtax)))]
   if (versions.length !== 1) throw new Refused(`the jobs are of ${versions.length > 1 ? 'more than one build' : 'no build'}: ${versions.join(', ')}`)
   const commit = has('commit', ((metas[0]!.ours ?? {}) as Row).commit)
-  return { sample: metas[0]!.sample === true, commit, version: versions[0]!, real: false, jobs }
+  return { sample: metas[0]!.sample === true, commit, version: versions[0]!, real: false, rounds }
 }
 
 export function readRound(dir: string): Raw {

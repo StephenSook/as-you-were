@@ -1,6 +1,6 @@
 // The evidence page as HTML text, written by the build.
 import { escape, lineOf, linesOf } from '../data/link.ts'
-import { isRun, type Run, type Session, type Tally } from '../data/run.ts'
+import { isRun, type Run, type Said, type Session, type Tally } from '../data/run.ts'
 import { crashOf, fourth, label, near, shown } from '../stage/render.ts'
 import { roundHtml } from './round.ts'
 import { sessionHtml } from './session.ts'
@@ -72,12 +72,18 @@ function labelled(run: Run, repo: string): string {
   return said
 }
 
-// What a reader of the row about the jobs has to know: what stands beside it, and which job is missing.
-function jobsHtml({ jobs }: Tally, repo: string): string {
+// What a reader of the row about the jobs has to know: what was lost, and which rounds it does not count.
+function jobsHtml({ jobs, of, plain }: Tally, repo: string): string {
   if (!jobs) return ''
-  const { all, left, rule } = jobs
-  const missing = rule ? ` ${shown(left.value)} of <a href="${linesOf(repo, all)}">${shown(all.value)} jobs</a> was not played: "<a href="${linesOf(repo, rule)}">${escape(rule.text)}</a>".` : ''
-  return `<p>On the computers of GitHub I crashed only my build, so no row of virtax alone stands beside it.${missing}</p>\n`
+  const { lost, cause, unjudged } = jobs
+  const quote = (one: Said): string => `"<a href="${linesOf(repo, one)}">${escape(one.text)}</a>"`
+  const said = [
+    ...(plain ? [] : ['No row of virtax alone stands beside this one.']),
+    ...(lost.length > 0 ? [`${shown(lost.length)} of the ${shown(of.value)} rounds ${lost.length > 1 ? 'are' : 'is'} lost: ${lost.map((one) => `${quote(one)}.${one.alive ? ` The machine went on, but its old connection gave its last answer ${one.after} s after the crash.` : ''}`).join(' ')}`] : []),
+    ...(cause ? [`<a href="${linesOf(repo, cause)}">${cause.text}</a>.`] : []),
+    ...(unjudged.value > 0 ? [`<a href="${linesOf(repo, unjudged)}">${shown(unjudged.value)}</a> more ended without a verdict: ${unjudged.why.map((one) => `${quote(one)} (${shown(one.times)})`).join(', ')}.`] : []),
+  ]
+  return said.length > 0 ? `<p>On the computers of GitHub: ${said.join(' ')}</p>\n` : ''
 }
 
 function crash(run: Run, repo: string): string {

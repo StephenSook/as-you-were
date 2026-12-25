@@ -4,14 +4,15 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { Control, Counted, Run, Said, Session, Side, Tally } from '../src/data/run.ts'
-import { type Raw, Refused, readJobs, readPart, readRound, readTalk, SILENT_MS } from './rounds.ts'
+import { type Control, type Counted, isSession, type Run, type Said, type Session, type Side, type Tally } from '../src/data/run.ts'
+import { type JobRound, type Raw, Refused, readJobs, readPart, readRound, readTalk, SILENT_MS } from './rounds.ts'
 
 type Fact = { value: number; n: number; worst: number | null; unit: string; commit: string; source_line: string; sample?: boolean }
 type Kept = (path: string) => string | null
-// One entry of rounds.json. With `table` the series is in the table only, with `text` it is the text of an open session, and with
-// `jobs` it was played on public computers and has nothing beside it.
-type Named = { ours: string } & ({ plain: string; table?: boolean; text?: boolean; jobs?: false } | { jobs: true; plain?: undefined; table?: undefined; text?: undefined })
+// One entry of rounds.json. With `table` the series is in the table only, with `text` it is the text of an open session. With
+// `jobs` it was played on public computers, and need not have anything beside it. With `like` it is the crash of another entry once
+// more, with another build.
+type Named = { ours: string } & ({ plain: string; table?: boolean; text?: boolean; jobs?: false } | { jobs: true; plain?: string; table?: undefined; text?: undefined } | { like: string })
 
 // The results: a folder on this computer, and the path at which the repository has it.
 class Results {
@@ -87,12 +88,10 @@ class Results {
     return said
   }
 
-  // The rule by which a job was left out, in the words of the description of the series.
-  rule(name: string): Said {
+  // Why a round was lost, when the description of the series says that this is not known.
+  unknown(name: string): Said | null {
     const file = `${name}/README.md`
-    const said = this.saidIn(join(this.root, file), `${this.path}/${file}`, /Before the first job it was fixed that [^:]+ are left out/)
-    if (!said) throw new Refused(`a job is missing, and ${file} does not say by which rule it was left out`)
-    return said
+    return this.saidIn(join(this.root, file), `${this.path}/${file}`, /Why is not known/)
   }
 
   private saidIn(file: string, path: string, words: RegExp): Said | null {
@@ -326,25 +325,72 @@ function toSide(name: string, results: Results, sample: boolean, ours: boolean):
   return side
 }
 
-// Rounds that were jobs on public computers. Nothing stands beside them, and nobody measured a time there.
-function toJobs(id: string, name: string, results: Results, sample: boolean): Tally {
-  const { sample: is, commit, version, real, jobs } = readJobs(join(results.root, name))
+// Rounds that were jobs on public computers. No page has a film of them, and nobody measured a wait there.
+function toJobs(id: string, name: string, plain: string | undefined, results: Results, sample: boolean): Tally {
+  const { sample: is, commit, version, real, rounds } = readJobs(join(results.root, name))
   refuseOther(sample, is)
-  const summary = `${name}/summary.txt`
-  const counted = results.countIn(summary, /-(carried|went)-on$/)
-  const fact = results.fact(counted)
-  if (fact.commit !== commit) throw new Refused(`${counted} is about the commit ${fact.commit}, and the jobs about ${String(commit)}`)
-  const played = jobs.filter(({ went }) => went !== null)
-  const left = jobs.filter(({ went }) => went === null)
-  same(counted, [fact.value, fact.n], [played.filter(({ went }) => went).length, played.length])
-  const of = results.counted(counted, 'n', 'rounds')
-  const { folder: path, kept } = results.at(summary)
-  const lines = (some: typeof jobs): Counted => ({ value: some.length, unit: 'jobs', path, line: some[0]?.line ?? of.line, to: some.at(-1)?.line ?? of.to, kept })
-  const { holds: text } = results.words(summary, of.line, /public computers of GitHub/)
-  return {
-    id, ...results.at(name), version, real, servers: 1, sample, rounds: of, went_on: results.counted(counted, 'value', 'rounds'), of, writes: null, longest: null, plain: null,
-    jobs: { place: { text, path, line: of.line, kept }, all: lines(jobs), left: lines(left), rule: left.length > 0 ? results.rule(name) : null },
+  const list = `${name}/all-rounds.txt`
+  const [went, lost, open] = [true, false, null].map((how) => rounds.filter((one) => one.went === how)) as [JobRound[], JobRound[], JobRound[]]
+  const judged = went.length + lost.length
+  // The count in the facts whose name ends so, held against the lines of the list.
+  const held = (ends: RegExp, value: number, n: number): string => {
+    const counted = results.countIn(list, ends)
+    const fact = results.fact(counted)
+    if (fact.commit !== commit) throw new Refused(`${counted} is about the commit ${fact.commit}, and the jobs about ${String(commit)}`)
+    same(counted, [fact.value, fact.n], [value, n])
+    return counted
   }
+  held(/-lost$/, lost.length, judged)
+  const [counted, unjudged] = [held(/-(carried|went)-on$/, went.length, judged), held(/-not-judged$/, open.length, rounds.length)]
+  const of = results.counted(counted, 'n', 'rounds')
+  const { folder: path, kept } = results.at(list)
+  const said = ({ line, why }: JobRound): Said => ({ text: why, path, line, kept })
+  const reasons = [...new Set(open.map(({ why }) => why))].map((why) => open.filter((one) => one.why === why)).sort((a, b) => b.length - a.length)
+  return {
+    id, ...results.at(name), version, real, servers: 1, sample, rounds: of, went_on: results.counted(counted, 'value', 'rounds'), of, writes: null, longest: null,
+    plain: plain === undefined ? null : toJobsAlone(plain, results, sample),
+    jobs: {
+      place: { ...said(rounds[0]!), line: of.line, text: results.words(list, of.line, /public computers of GitHub/).holds },
+      lost: lost.map((one) => ({ ...said(one), after: one.after, alive: one.alive })), cause: lost.length > 0 ? results.unknown(name) : null,
+      unjudged: { ...results.counted(unjudged, 'value', 'rounds'), why: reasons.map((some) => ({ ...said(some[0]!), times: some.length })) },
+    },
+  }
+}
+
+// The same crash there with virtax alone. counted.txt has what ./try says of each round, and the count.
+function toJobsAlone(name: string, results: Results, sample: boolean): NonNullable<Tally['plain']> {
+  const list = `${name}/counted.txt`
+  const lines = results.lines(list)
+  const [, judged, release] = lines.map((text) => /^(\d+) rounds with virtax v(\S+): /.exec(text)).find(Boolean) ?? []
+  if (!judged) throw new Refused(`${list} does not say how many rounds were judged`)
+  refuseUnpublished(`vx ${release}`)
+  const verdicts = lines.flatMap((text) => /^(?:CONTROL| ) *plain virtax v(\S+): connection \S+, boot id (\S+), value (\S+)$/.exec(text)?.slice(1).join(' ') ?? [])
+  const gone = verdicts.filter((one) => one === `${release} different gone`)
+  const id = results.countIn(list, /-lost$/)
+  const fact = results.fact(id)
+  same(id, [fact.value, fact.n], [gone.length, Number(judged)])
+  if (gone.length !== verdicts.length || fact.value !== fact.n) throw new Refused(`on virtax alone every machine must be lost, and ${list} has ${gone.length} of ${verdicts.length}`)
+  const [of, from] = [results.counted(id, 'n', 'rounds'), /there the machine counts from 1\b/]
+  const { holds: text, line } = results.words(list, lines.findIndex((one) => from.test(one)) + 1, from)
+  return { role: 'control', ...results.at(name), version: `vx ${release}`, servers: 1, real: false, sample, rounds: of, went_on: { ...results.counted(id, 'value', 'rounds'), value: 0 }, of, writes: null, again: { text, file: 'counted.txt', line } }
+}
+
+// The same crash as in the series `like`, once more with another build. Its rounds are in archives, so all that the page has of
+// them is their count, from summary.txt. It has a line for each machine and for each server that crashed.
+function toLike(id: string, name: string, like: Run | Tally, results: Results, sample: boolean): Tally {
+  const summary = `${name}/summary.txt`
+  const lines = results.lines(summary)
+  const [, version, commit] = lines.map((text) => /: \d+ runs?, (vx \S+), built from [^.]+\. Tests at ([0-9a-f]{40}): /.exec(text)).find(Boolean) ?? []
+  if (!version || !commit) throw new Refused(`${summary} does not name its build`)
+  const crashed: number[] = []
+  for (const text of lines) {
+    if (/^run \d+\b/.test(text)) crashed.push(0)
+    else if (/^server \d+: crashed /.test(text)) crashed[crashed.length - 1]! += 1
+  }
+  const { silences, ...counts } = overCluster(results, `${name}/1`, commit)
+  same(`${name.replaceAll('/', '-')}-runs`, [counts.rounds.value], [crashed.length])
+  if (crashed.some((n) => n !== like.servers)) throw new Refused(`it is not the same crash as in ${like.folder}: ${crashed.join(', ')} servers crashed, not ${like.servers} each time`)
+  return { id, ...results.at(name), version, real: like.real, servers: like.servers, ...('among' in like ? { among: like.among } : {}), sample, ...counts, longest: longestOf(results, silences).longest, plain: null }
 }
 
 // The commit that holds a file or a folder as it is now. Null: git does not hold it, or holds something else.
@@ -380,9 +426,19 @@ function main(args: string[]): number {
   try {
     const results = new Results(root, docs, sample ? 'site/tests/rounds/sample' : 'results', sample, keptAt)
     notes = results.notes
-    for (const [id, { ours, plain, table, text, jobs }] of Object.entries(named)) {
+    const like = (one: Named): boolean => 'like' in one
+    // What a series is compared with comes before it.
+    for (const [id, entry] of Object.entries(named).sort(([, a], [, b]) => Number(like(a)) - Number(like(b)))) {
+      name = entry.ours
+      if ('like' in entry) {
+        const other = runs.find((one): one is Run | Tally => one.id === entry.like && !isSession(one))
+        if (!other) throw new Refused(`there is no series ${entry.like} to compare it with`)
+        runs.push(toLike(id, name, other, results, sample))
+        continue
+      }
+      const { ours, plain, table, text, jobs } = entry
       if (jobs) {
-        runs.push(toJobs(id, name = ours, results, sample))
+        runs.push(toJobs(id, ours, plain, results, sample))
         continue
       }
       if (text) {
@@ -406,7 +462,7 @@ function main(args: string[]): number {
   mkdirSync(out, { recursive: true })
   for (const run of runs) writeFileSync(join(out, `${run.id}.json`), JSON.stringify(run) + '\n')
   for (const old of readdirSync(out)) if (old.endsWith('.json') && !runs.some((run) => `${run.id}.json` === old)) rmSync(join(out, old))
-  console.log(`rounds read: ${Object.entries(named).map(([id, { ours, plain }]) => `${id} (${[ours, plain].filter(Boolean).join(', ')})`).join(', ')}${sample ? ', sample data' : ''}`)
+  console.log(`rounds read: ${Object.entries(named).map(([id, one]) => `${id} (${[one.ours, 'plain' in one ? one.plain : undefined].filter(Boolean).join(', ')})`).join(', ')}${sample ? ', sample data' : ''}`)
   for (const note of notes) console.log(`note: ${note}`)
   return 0
 }

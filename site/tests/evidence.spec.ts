@@ -37,7 +37,7 @@ test('each number in a table is a link to a line of a raw file, and that line ho
 test('the table of all rounds has one row for my change and one for virtax alone, and hides no loss', async ({ page, run }) => {
   await page.goto('/evidence/')
   const table = page.locator('table.counts')
-  await expect(table.locator('tr[data-tally]')).toHaveCount(2 * counted.length + 1)
+  await expect(table.locator('tr[data-tally]')).toHaveCount(2 * counted.length + 3)
   for (const id of counted) {
     const mine: Tally = run(id)
     const share = (some: Counted, all: Counted) => `${shown(some.value)} of ${shown(all.value)}`
@@ -75,11 +75,11 @@ test('the table of all rounds has one row for my change and one for virtax alone
 test('each row of the table stands under the build that it is about, and a row of another build cannot be missed', async ({ page, run }) => {
   await page.goto('/evidence/')
   const builds = new Map<string, string[]>()
-  for (const id of [...counted, 'public']) {
+  for (const id of [...counted, 'public', 'three-next']) {
     const build = run(id).version.split('+')[1]!.replace('ayw.', '')
     builds.set(build, [...(builds.get(build) ?? []), id])
   }
-  expect(builds.size, 'the sample has two').toBeGreaterThan(1)
+  expect(builds.size, 'the sample has three').toBeGreaterThan(2)
   const groups = await page.locator('table.counts tbody').evaluateAll((all) => all.map((group) => ({
     head: group.querySelector('.build')!.textContent, ids: [...new Set([...group.querySelectorAll<HTMLElement>('[data-tally]')].map((row) => row.dataset.tally))],
   })))
@@ -98,17 +98,30 @@ test('each row of the table stands under the build that it is about, and a row o
   for (const id of ids) await expect(page.locator(`figure:has([data-run="${id}"]) figcaption`)).toHaveText(`With my change build ${run(id).version.split('+')[1]!.replace('ayw.', '')}`)
 })
 
-test('the jobs on public computers have one row, and the page says what was left out and that nothing stands beside them', async ({ page, run }) => {
+test('the jobs on public computers have a pair of rows, and the page says what was lost and what has no verdict', async ({ page, run }) => {
   await page.goto('/evidence/')
   const mine: Tally = run('public')
-  const { all, left, rule } = mine.jobs!
-  const row = page.locator('tr[data-tally="public"]')
+  const { lost: [lost], cause, unjudged } = mine.jobs!
+  const rows = page.locator('tr[data-tally="public"]')
+  await expect(rows.locator('th')).toHaveText(['One virtual server crashes on a public computer of GitHub, with my change', 'The same on plain virtax v0.1.20'])
+  await expect(rows.first().locator('td')).toHaveText([shown(mine.rounds.value), `${shown(mine.went_on.value)} of ${shown(mine.of.value)}`, 'not measured', 'not counted'])
+  await expect(rows.last().locator('td')).toHaveText([shown(mine.plain!.rounds.value), `0 of ${shown(mine.plain!.of.value)}`, 'started again', 'not counted'])
+  expect(mine.went_on.value).toBeLessThan(mine.of.value)
+  const said = page.locator('p', { hasText: 'On the computers of GitHub' })
+  await expect(said).toHaveText(`On the computers of GitHub: 1 of the ${mine.of.value} rounds is lost: "${lost!.text}". The machine went on, but its old connection gave its last answer ${lost!.after} s after the crash. Why is not known. ` +
+    `${unjudged.value} more ended without a verdict: ${unjudged.why.map(({ text, times }) => `"${text}" (${times})`).join(', ')}.`)
+  const hrefs = await said.locator('a').evaluateAll((all) => all.map((a) => a.getAttribute('href')!.replace(/^.*\/blob\/[0-9a-f]{40}\//, '')))
+  expect(hrefs).toEqual([lost!, cause!, unjudged, ...unjudged.why].map(({ path, line }) => `${path}#L${line}`))
+})
+
+test('the same crash with another build has a row of its own under that build', async ({ page, run }) => {
+  await page.goto('/evidence/')
+  const next: Tally = run('three-next')
+  const row = page.locator('tr[data-tally="three-next"]')
   await expect(row).toHaveCount(1)
-  await expect(row.locator('th')).toHaveText('One virtual server crashes on a public computer of GitHub, with my change')
-  await expect(row.locator('td')).toHaveText([shown(mine.rounds.value), `${shown(mine.went_on.value)} of ${shown(mine.of.value)}`, 'not measured', 'not counted'])
-  const said = page.locator('p', { hasText: 'computers of GitHub' })
-  await expect(said).toHaveText(`On the computers of GitHub I crashed only my build, so no row of virtax alone stands beside it. ${left.value} of ${all.value} jobs was not played: "${rule!.text}".`)
-  await expect(said.locator('a').last()).toHaveAttribute('href', new RegExp(`/${rule!.path}#L${rule!.line}$`))
+  await expect(row.locator('th')).toHaveText('Three virtual servers crash together, with my change')
+  await expect(row.locator('td')).toHaveText([shown(next.rounds.value), `${shown(next.went_on.value)} of ${shown(next.of.value)}`, next.longest!.text, `${shown(next.writes!.kept.value)} of ${shown(next.writes!.of.value)}`])
+  await expect(page.locator('tbody', { has: row }).locator('.build')).toHaveText(`My build ${next.version.split('+')[1]!}`)
 })
 
 test('the open transaction is the first thing on the page: line for line as in its file, and the same moment on the same height', async ({ page, run }) => {

@@ -271,13 +271,83 @@
   },
   "jobs-carried-on": {
     "value": 2,
-    "n": 2,
-    "unit": "planted crashes on public computers of GitHub after which the machine went on",
+    "n": 3,
+    "unit": "crashes planted on public computers of GitHub and judged, after which the machine went on",
     "worst": null,
     "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
     "run": "jobs",
     "sample": true,
-    "source_line": "site/tests/rounds/sample/jobs/summary.txt:10"
+    "source_line": "site/tests/rounds/sample/jobs/all-rounds.txt:12"
+  },
+  "jobs-lost": {
+    "value": 1,
+    "n": 3,
+    "unit": "crashes planted on public computers of GitHub and judged LOST",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "jobs",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/jobs/all-rounds.txt:13"
+  },
+  "jobs-not-judged": {
+    "value": 3,
+    "n": 6,
+    "unit": "rounds on public computers of GitHub that ended without a verdict",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "jobs",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/jobs/all-rounds.txt:14"
+  },
+  "jobs-plain-lost": {
+    "value": 2,
+    "n": 2,
+    "unit": "crashes planted with virtax v0.1.20 alone on public computers of GitHub and judged, in which all was gone",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "jobs-plain",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/jobs-plain/counted.txt:10"
+  },
+  "next-all-runs": {
+    "value": 2,
+    "n": 2,
+    "unit": "runs",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "next-all",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/next/all/summary.txt:20"
+  },
+  "next-all-went-on": {
+    "value": 4,
+    "n": 4,
+    "unit": "machines",
+    "worst": 2,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "next-all",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/next/all/summary.txt:21"
+  },
+  "next-all-silent-s": {
+    "value": 2.6,
+    "n": 4,
+    "unit": "seconds",
+    "worst": 3.1,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "next-all",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/next/all/summary.txt:22"
+  },
+  "next-all-confirmed-before-on-disk": {
+    "value": 5350,
+    "n": 5350,
+    "unit": "writes",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "next-all",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/next/all/summary.txt:23"
   },
   "counted-plain-0.1.19": {
     "value": 2,

@@ -33,7 +33,8 @@ Node 22.18 or newer.
 Each entry has the folder of a round with my change (`ours`) and the folder of one with virtax alone (`plain`), as paths in `results/`.
 The rule is fixed: the first round of a series, and in it the first machine. The page says so.
 An entry with `"table": true` has no film. One with `"text": true` is the text of an open session.
-One with `"jobs": true` was played on public computers and has no `plain`: nothing stands beside it.
+One with `"jobs": true` was played on public computers. Its `plain` may be missing: then the page says that nothing stands beside it.
+One with `"like": "<id>"` is the crash of that entry once more, with another build. It has only `ours`, and only a row in the table.
 
 The rounds need not be of one build. The table on `/evidence/` has the name of the build over its rows, and each chart names its own. The name comes from the version that the server gave (`vx 0.1.19+ayw.<commit>`).
 For another series, change the path here and nothing else. Its numbers must be in `results/facts.json` first.
@@ -54,8 +55,13 @@ Only `scripts/rounds.ts` knows how the folders are laid out. For a page with a f
 
 For a series that is only in the table, the build reads `crash.jsonl` and `servers.jsonl` (how many servers crashed, among how many), `verdict.json`, `rounds.jsonl` and one `meta.json` of its first round.
 
-For the jobs it reads `summary.txt` (a line for each job), and of each job that was played `job-<n>/meta.json` and `job-<n>/caller.jsonl`. A machine went on when one start of it answered before and after the crash, on a connection that did not end before its time.
-A job that was not played has no folder. The page says how many there are and quotes the rule from the `README.md` of the series: "Before the first job it was fixed that ... are left out". Without that rule the series is refused.
+For the jobs it reads `all-rounds.txt` (a line for each round of all runs, with its verdict). Of the first run, which `summary.txt` names, it also reads `job-<n>/meta.json` and `job-<n>/caller.jsonl`, and the same two files of each lost round in `lost-<run>-<job>`. They have to say what the line says. A machine went on when one start of it answered before and after the crash, on a connection that did not end before its time.
+A lost round is in the count, and the page quotes what the judge says of it. A round without a verdict is not in the count. The page says how many there are, and why.
+With `plain` it also reads `counted.txt` of a series of jobs with virtax alone.
+
+For the same crash with another build (`"like"`) it reads only `summary.txt`: the name of the build, a line for each machine, and how many servers crashed in each run.
+
+`tests/build-run.test.ts` compares the page with the `README.md` of the repository. A count of machines that went on in one of them has to be in the other, with the same number.
 
 For the open transaction it reads `1-panic-clients/psql.txt`, `1-panic/meta.json` and `rounds.jsonl` of each side. It takes these lines from `psql.txt`, word for word: the first two, the last question and
 answer before the panic, the panic, the next question and what came of it, and the last lines. The page has dots where the file has other lines between them, and each time is a link to its line.

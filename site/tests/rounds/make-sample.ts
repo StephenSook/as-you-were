@@ -202,16 +202,19 @@ export function session(ours: boolean): Files {
   }
 }
 
-// Jobs on public computers, in the form of ./try: each one crashes a virtual server of its own. One of them was not played.
+// Jobs on public computers, in the form of ./try: each one crashes a virtual server of its own. Two of a first run went on. Of a
+// second run one is lost, with its files, and two have no verdict and no files.
 export function jobs(): Files {
   const files: Files = {
-    'README.md': `# Made-up jobs\n\n${note}\n\nJob 2 ended early. Before the first job it was fixed that computers with a processor without a maker are left out: there it does not run.\n`,
+    'README.md': `# Made-up jobs\n\n${note}\n\nThe rounds of both runs are in all-rounds.txt. Job 4 of the second one is lost. Why is not known.\n`,
+    'summary.txt': `# The first run, actions/runs/1 (${note}). The computers are virtual ones, so the server is a virtual computer in one.\n`,
   }
-  for (const n of [1, 3]) {
+  for (const n of [1, 3, 4]) {
+    const own = n === 4 ? `lost-2-${n}` : `job-${n}`
     const [ns, boot] = [n * 1_000_000_000_000, `sample-boot-${n}`]
     const rows = count(100 * n, 3000, 5000, 7000).flatMap(({ asked, t, count }, q) => [{ ns: ns + asked * 1e6, asked: { q: q + 1 } }, { ns: ns + t! * 1e6 + 1000, answer: { q: q + 1, count, boot } }])
-    files[`job-${n}/caller.jsonl`] = jsonl([...rows, { ns: ns + 7100 * 1e6, end: 'time is over' }])
-    files[`job-${n}/meta.json`] = json({ virtax: 'vx 0.1.19+sample.2, built from nothing.', processor: 'AMD EPYC, a sample', utc: '2026-12-23T00:00:00Z', crash_ns: ns + 2900 * 1e6, planted: 1, ours: { commit } })
+    files[`${own}/caller.jsonl`] = jsonl([...rows, { ns: ns + 7100 * 1e6, end: n === 4 ? 'TimeoutError: no answer' : 'time is over' }])
+    files[`${own}/meta.json`] = json({ virtax: 'vx 0.1.19+sample.2, built from nothing.', processor: 'AMD EPYC, a sample', utc: '2026-12-23T00:00:00Z', crash_ns: ns + 2900 * 1e6, planted: 1, ours: { commit } })
   }
   return files
 }
@@ -273,12 +276,35 @@ function told(): Files {
       fact('stock-went-on-plain', 0, 2, 'crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19)'),
     ],
   }
-  sums['jobs/summary.txt'] = {
+  const judged = (run: number, job: number, says: string, after: string) => `${run} | ${job} | AMD EPYC, a sample | ${says} | ${after}`
+  sums['jobs/all-rounds.txt'] = {
     rows: [
-      '# The computers are virtual ones, so the server is a virtual computer in one. No time here is a measurement.', '# job | processor | what came out',
-      '1 | AMD EPYC, a sample | CARRIED ON: connection kept | 2.0', '2 | a processor without a maker | not played | -', '3 | AMD EPYC, a sample | CARRIED ON: connection kept | 2.0',
+      '# run | job | processor | what the judge says | last answer, s after the crash',
+      judged(1, 1, 'CARRIED ON: connection kept, value kept', '4.1'), judged(1, 3, 'CARRIED ON: connection kept, value kept', '4.1'),
+      judged(2, 4, 'LOST: connection broken off, value kept', '4.1'), judged(2, 5, 'INCOMPLETE: no answer shortly before the crash', '4.0'),
+      judged(2, 6, 'INCOMPLETE: the round broke off: no answer at all', '-'), judged(2, 7, 'INCOMPLETE: the round broke off: no answer at all', '-'),
     ],
-    facts: [fact('jobs-carried-on', 2, 2, 'planted crashes on public computers of GitHub after which the machine went on')],
+    facts: [
+      fact('jobs-carried-on', 2, 3, 'crashes planted on public computers of GitHub and judged, after which the machine went on'), fact('jobs-lost', 1, 3, 'crashes planted on public computers of GitHub and judged LOST'),
+      fact('jobs-not-judged', 3, 6, 'rounds on public computers of GitHub that ended without a verdict'),
+    ],
+  }
+  const alike = 'connection reset, boot id different, value gone'
+  sums['jobs-plain/counted.txt'] = {
+    rows: [
+      `CONTROL plain virtax v0.1.20: ${alike}`, '  job-1: a new connection was answered 40.0 s after the order, and there the machine counts from 1 (it had been at 9)',
+      'SILENT: no new connection to the machine was answered any more', `  plain virtax v0.1.20: ${alike}`, '2 rounds with virtax v0.1.20: 1 lost everything, 0 did not, 1 silent later',
+    ],
+    facts: [fact('jobs-plain-lost', 2, 2, 'crashes planted with virtax v0.1.20 alone on public computers of GitHub and judged, in which all was gone')],
+  }
+  // The first crash once more with another build, of which only the count is here.
+  const down = [1, 2, 3].map((n) => `server ${n}: crashed after 90.0 s, came back by second_linux`)
+  sums['next/all/summary.txt'] = {
+    rows: [
+      `next-all: 2 runs, vx 0.1.19+sample.4, built from nothing. Tests at ${commit}: 2 PASS`,
+      'run 1, as planned', kept(1, 2.2), kept(2, 2.4), ...down, 'PASS: 2 of 2 machines went on', 'run 2, as planned', kept(1, 2.8), kept(2, 3.1), ...down, 'PASS: 2 of 2 machines went on',
+    ],
+    facts: [fact('next-all-runs', 2, 2, 'runs'), fact('next-all-went-on', 4, 4, 'machines', 2), fact('next-all-silent-s', 2.6, 4, 'seconds', 3.1), fact('next-all-confirmed-before-on-disk', 5350, 5350, 'writes')],
   }
   const files: Files = {}
   const all: Record<string, object> = {}
