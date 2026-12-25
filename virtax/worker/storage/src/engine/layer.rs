@@ -212,6 +212,9 @@ struct Taken(Vec<Arc<Queued>>);
 
 impl Drop for Taken {
     fn drop(&mut self) {
+        if self.0.is_empty() {
+            return;
+        }
         let why = "the thread that had it in its batch panicked";
         Layer::answer(self, &Outcome::Failed(why.to_owned()));
     }
