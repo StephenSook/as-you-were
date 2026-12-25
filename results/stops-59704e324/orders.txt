@@ -1,0 +1,53 @@
+Four tests that docs/DESIGN.md names and that no run on GitHub plays, asked again on the build that is handed in. Written and
+committed before any of them was started.
+
+Why again: their results are of older trees. results/stops is of tree a64ffef5e2b3, results/disk-kept and
+results/disk-control-cached-writes are of tree 39995fde18ce, and results/module/suite.txt names the commits 7485ed8d9e73 and
+ef7f8f0b7569. Since each of them virtax/worker/vmm, virtax/worker/storage or virtax/worker/kernel has changed. For
+a_full_disk_costs_a_machine_its_protection_and_nothing_else there is no kept result at all.
+
+What is played: commit 59704e324c8510093f8a6c4f6685b693088d2d46, tree e8f797fb14ecebd7b38677b40c85444551506083.
+In it virtax/ is d7497cfb643229cd62af2c4aca01148d564e8b75 and raise/ is 8ec6cb9fb605f99bcfde3881e1305296ed0252a1. The test
+programs, the monitor and the module are built from a checkout of that commit. These results count for a later commit only
+if its virtax/ has the same tree id. tests/rounds/stops.sh is that of the commit that has this file: it can take a test
+program that was built on another computer (KEPT), and is otherwise the one of 59704e324. All other scripts are those of
+59704e324.
+
+What was looked at before, and is not played again:
+  results/release-gates    the two builds, install.sh, quiet.sh, refused.sh, still.sh and tests/raid/run.sh. None of the four
+                           tests is in it.
+  results/disk-forgets-2   60 power cuts of a server with this same virtax/, 0 of 328,119 confirmed blocks lost. It covers
+                           what a drive forgets at a power cut. It does not cover a panic after which the disk is served from
+                           what was kept, without a worker. That is what the scenario "written" of disk.sh asks.
+  GitHub's run on 59704e324, part "vm": on_kvm_a_machine_s_counter_goes_on_over_the_pause_only_after_a_crash ran there, ok.
+                           The five tests of stops.sh and a_full_disk_costs_... are "ignored" in the same log.
+
+The four, each with its rule. The numbers of rounds are those of the older results, where there are any.
+
+  A  tests/rounds/stops.sh 20, all of it: 5 kinds of access, 2 places, 20 stops of each, and 3 of each of the two controls.
+     It passes if each of the 200 stops made its access once, and each of the 60 stops of the controls gives the number that
+     the table of results/stops has for its cell (0, 1 or 2).
+     Where: a virtual server of tests/qemu/server.sh with Ubuntu 24.04, Linux 7.0 and bpftrace, without virtax. A debugger
+     and signals by number are at work, so it does not run on the computer itself. results/stops does not say where it ran.
+  B  a_full_disk_costs_a_machine_its_protection_and_nothing_else, by itself, 3 times. It passes if it passes 3 of 3 times.
+     It has four cases, and the second is its own control: there is room, and the machine has to be called protected.
+     Where: the same virtual server, after A.
+  C  a_fault_on_a_full_region_fails_and_harms_no_other, by itself, with virtax/worker/kernel/try/stock 7.0.0-56-generic and a
+     kept region of 8 GiB: 3 rounds on the module as a server gets it, and 1 round on the module with its test hooks. It
+     passes if it passes 4 of 4 times. It has no control here: no module with a fault planted for it was made.
+     Where: the virtual server that this script makes by itself.
+  D  tests/rounds/disk.sh written written written, and as its control tests/rounds/disk.sh --broken cached-writes written written.
+     It passes if none of the 3 rounds loses one of its 20,000 blocks, and both rounds of the control go wrong.
+     Where: the virtual servers that this script makes by itself.
+
+Before A is counted, stops.sh runs once with 1 stop of each kind, to see that the programs start in the virtual server. Its
+counts are kept in rehearsal/ and are in no number. If a stop in it is made another number of times than it should be, that
+is a result and not a rehearsal.
+
+Whatever comes out is kept. If one fails, it is not started again before it is understood, and the others go on only if they
+cannot have the same cause. A run that the computer under it broke off (its memory ran out, a virtual server died of it) is
+kept too, is named so, and says nothing for or against.
+
+What these four do not ask: no real server is in them, the processor is one by AMD, and A stops a monitor with a debugger and
+crashes no Linux. Of results/disk-kept only the scenario "written" is asked again, and not unsynced, grown, frozen, back,
+elsewhere and storm.
