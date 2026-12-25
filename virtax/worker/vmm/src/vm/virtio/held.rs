@@ -14,12 +14,12 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::thread::JoinHandle;
 
-use virtio_queue::{Queue, QueueT};
+use virtio_queue::{Queue, QueueOwnedT, QueueT};
 use vm_memory::{Bytes, GuestMemoryMmap};
 
 use super::Active;
 use super::ring::{self, Stop};
-use crate::hold::{Lane, Way};
+use crate::hold::{Lane, Way, took_nothing};
 use crate::keep::sent::Sent;
 
 /// The header each frame begins with, as the tap is told to expect it.
@@ -27,6 +27,10 @@ const HEADER: usize = 12;
 /// The largest frame the card takes, with its header: one of the largest
 /// sizes TCP is cut into, and the Ethernet header.
 const LARGEST: usize = HEADER + 65_535 + 14;
+/// How long a frame waits before it is given again to a way that has no
+/// memory for it, or before the way is asked again whether it has room when
+/// it said so and then took nothing, in milliseconds.
+const AGAIN: libc::c_int = 10;
 
 pub struct Held {
     pub stop: Stop,
@@ -139,6 +143,58 @@ fn look(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane) -> Option<u16>
     Some(available)
 }
 
+/// Waits with a frame that the way did not take, and of which nothing left,
+/// until the way may take it: until the way says that it takes frames again
+/// when `room` is its word for that, after [`AGAIN`] first when `pause`
+/// says so, and for [`AGAIN`] alone when it has no such word for this
+/// error. The frame is the next one of the ring meanwhile, so a question of
+/// the gate is answered as ever. False when the frame is not to be given
+/// again now: the thread is told to stop, or the gate lets the frame at
+/// `place` leave no more.
+fn until_taken(
+    queue: &mut Queue,
+    memory: &GuestMemoryMmap,
+    stop: &Stop,
+    lane: &Lane,
+    room: Option<std::os::fd::RawFd>,
+    mut pause: bool,
+    place: u64,
+) -> bool {
+    loop {
+        let watched = room.filter(|_| !pause);
+        let mut polled = [stop.fd(), lane.wake(), watched.unwrap_or(-1)].map(|fd| libc::pollfd {
+            fd,
+            events: libc::POLLIN,
+            revents: 0,
+        });
+        polled[2].events = libc::POLLOUT;
+        let most = if watched.is_some() { -1 } else { AGAIN };
+        // SAFETY: polled is a valid array of three pollfd that outlives the call.
+        let ready = unsafe { libc::poll(polled.as_mut_ptr(), 3, most) };
+        if stop.is_set() || polled[0].revents != 0 {
+            return false;
+        }
+        if ready < 0 {
+            continue;
+        }
+        if polled[1].revents != 0 {
+            lane.woken();
+            if look(queue, memory, lane).is_none() || lane.may_send() != Some(place) {
+                return false;
+            }
+        }
+        if polled[2].revents != 0 {
+            return true;
+        }
+        if ready == 0 {
+            if room.is_none() {
+                return true;
+            }
+            pause = false;
+        }
+    }
+}
+
 /// One look at the ring: tells the gate how far frames wait, and sends those
 /// that may leave, in the order of the ring. Whether it took any.
 pub(super) fn pass(
@@ -154,6 +210,8 @@ pub(super) fn pass(
         return false;
     };
     let mut took = false;
+    // How often the frame that is the next one now was put back into the ring.
+    let mut put_back = 0u32;
     let mut pass = ring::Pass::new(stop);
     while let Some(place) = lane.may_send() {
         let Some(chain) = pass.next(queue, memory) else {
@@ -196,15 +254,40 @@ pub(super) fn pass(
         }
         if !lane.sends(place) {
             lane.skip();
-        } else if way.send(lane.owner(), lane.queue(), place, frame).is_err() {
+        } else if let Err(error) = way.send(lane.owner(), lane.queue(), place, frame) {
+            if let Some(room) = way.takes_again().filter(|_| took_nothing(&error)) {
+                // Nothing of it left, and the way can be given it again. It goes back into the
+                // ring, where it is the next frame as before, and is taken from there once more
+                // when the way takes frames. The word above stays as it is meanwhile: a monitor
+                // that comes after this one, ended here, takes the frame for one that may have
+                // left and does not send it.
+                queue.go_to_previous_position();
+                // Only "no room now" is an error that the way itself says the end of.
+                let room = (error.raw_os_error() == Some(libc::EAGAIN)).then_some(room);
+                let pause = put_back != 0 || room.is_none();
+                put_back = put_back.saturating_add(1);
+                if until_taken(queue, memory, stop, lane, room, pause, place) {
+                    continue;
+                }
+                break;
+            }
             lane.lose();
         }
+        put_back = 0;
         if queue.add_used(memory, head, 0).is_err() {
             ring::wrong(queue, "the used ring lies outside the machine's memory");
             break;
         }
         lane.taken();
         took = true;
+    }
+    // A frame that was put back and has not left since: nothing of it left, so the word says
+    // again where the queue stands, as at its start. Otherwise this monitor would take the frame
+    // for one that may have left when the queue goes on after a pause.
+    if put_back != 0
+        && let Some(sent) = sent
+    {
+        sent.set(lane.queue(), lane.next(), queue.next_used());
     }
     // So that the machine says when the next frame comes to wait. It says so only from now on:
     // a frame that came to wait between the look at the ring and here is told to the gate now,

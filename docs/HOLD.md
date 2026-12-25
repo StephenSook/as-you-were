@@ -13,6 +13,7 @@ A frame that waits is not copied anywhere. It stays what the machine made it: a 
 - Every save of the machine carries the frames that have not left, without any part of ours.
 - A ring that is full stops the machine's driver, and its programs wait. No frame is dropped because the gate is closed.
 - When a frame may leave, the monitor reads it once into its own memory, checks it there, writes it to the tap as vhost would, header first, marks it used and tells the machine.
+- A frame that the tap does not take because it has no room or no memory for it just then (EAGAIN, ENOMEM, ENOBUFS: of these nothing left, and the kernel's vhost-net tries again after the same three) goes back into the ring as its next frame. It is given again when the tap says that it takes frames, or a moment later where the tap has no word for it. A stop of the queue and a question of the gate get through while it waits. After every other error the frame may have left: it is counted as not taken (`lost`), marked used and not given again.
 
 The machine is not trusted. A frame outside the machine's memory, one that has a part to be written to, one that is shorter than its header or larger than the card takes, and a ring that says more frames wait than it has places: each ends that queue until the machine sets the card up again. The monitor goes on. A machine that changes a frame while it waits changes what it sends itself, and nothing else.
 
@@ -70,11 +71,11 @@ A machine that is kept (`docs/KEPT.md`) can get a new monitor on the same server
 
 When a queue's thread starts (`begin` in the same file) it reads how far the ring in the machine's memory is marked used, and goes on from there. If the word is one ahead of the ring, the frame at that index may have left: it is marked used and not sent. Any other distance is a ring that the machine set up again, and nothing is marked. The queue goes on at the later of the two places, the word's and its own record's. Then it writes the word again, for where it stands now.
 
-So no frame leaves twice through a change of monitors. One can be missing: the frame whose word was written and that had not reached the tap. A net with more queues than can be written down gets no words; the machine runs on and is noted as not protected (`Keep::sent`).
+So no frame leaves twice through a change of monitors. One can be missing: the frame whose word was written and that had not reached the tap. That is also so for a frame that waited for room at the tap when its monitor ended: its word was written before the first try and stays as it is while the frame waits, so the monitor that comes next cannot tell it from one that left, marks it used and does not send it. A queue that is stopped while a frame waits, by a pause of the machine, writes the word back to where it stands, and the same monitor sends the frame when the machine goes on. A net with more queues than can be written down gets no words; the machine runs on and is noted as not protected (`Keep::sent`).
 
 A place has 48 bits. A state that names a larger one is refused before anything changes.
 
-Tested in `held_tests.rs` on a ring in memory: the word is there when each frame leaves; the frame that may have left is marked and not sent, and the next one leaves under its own place; a ring set up again; a word one ahead of an empty ring. Each of these fails when its line is taken out. **Not tested: a real tap, and a monitor killed at the write to it.**
+Tested in `held_tests.rs` on a ring in memory: the word is there when each frame leaves; the frame that may have left is marked and not sent, and the next one leaves under its own place; a ring set up again; a word one ahead of an empty ring; a frame published as the last one leaves, with event indexes and without; a way that has no room once, or no memory twice, and then takes the frame, which leaves once and in its order; a stop, a question and a refused gate while a frame waits for room; an error after which the frame may have left. Each of these fails when its line is taken out. **Not tested: a real tap, a tap that really has no room, and a monitor killed at the write to it.**
 
 ## One instant for a save
 

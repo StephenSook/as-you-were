@@ -26,6 +26,27 @@ use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
 /// compares the owner number and passes a place on once.
 pub trait Way: Send + Sync {
     fn send(&self, owner: u64, queue: u16, place: u64, frame: &[u8]) -> std::io::Result<()>;
+
+    /// What says that the way takes frames again (POLLOUT), for a way that
+    /// can be given the same frame once more after an error of which
+    /// [`took_nothing`] is true. None, as for every way that does not say
+    /// otherwise: a frame that it does not take is lost.
+    fn takes_again(&self) -> Option<RawFd> {
+        None
+    }
+}
+
+/// Whether `error` says for sure that nothing of the frame left, so that the
+/// same frame may be given again: no room now (EAGAIN) or no memory for it
+/// (ENOMEM, ENOBUFS). These are the three after which the kernel's vhost-net
+/// puts a frame back and waits (`handle_tx_copy` in drivers/vhost/net.c); a
+/// tap answers them before it has handed anything on (`tun_get_user` in
+/// drivers/net/tun.c). After every other error the frame may have left.
+pub fn took_nothing(error: &std::io::Error) -> bool {
+    matches!(
+        error.raw_os_error(),
+        Some(libc::EAGAIN | libc::ENOMEM | libc::ENOBUFS)
+    )
 }
 
 /// The frame as vhost would write it: to the machine's tap, header first.
@@ -39,6 +60,10 @@ impl Way for ToTap {
         } else {
             Err(std::io::Error::other("the tap took a part of a frame"))
         }
+    }
+
+    fn takes_again(&self) -> Option<RawFd> {
+        Some(self.0.as_raw_fd())
     }
 }
 

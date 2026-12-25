@@ -1,10 +1,14 @@
+use std::os::fd::{AsRawFd, RawFd};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 use virtio_queue::QueueT;
 use virtio_queue::desc::RawDescriptor;
 use virtio_queue::desc::split::Descriptor as Split;
 use virtio_queue::mock::MockSplitQueue;
 use vm_memory::{Address, Bytes, GuestAddress, GuestMemoryMmap};
+use vmm_sys_util::eventfd::EventFd;
 
 use super::{HEADER, begin, pass};
 use crate::hold::{Gate, Way};
@@ -928,4 +932,337 @@ fn a_ring_in_which_nothing_came_to_wait_is_looked_at_once_in_a_pass() {
         1,
         "frames that wait behind a closed gate are no reason to look twice"
     );
+}
+
+/// A way that says of its first `refuses` tries that it took nothing, with
+/// `error`, and takes every frame after that. `room` is its word that it
+/// takes frames again.
+struct Slow {
+    refuses: u32,
+    error: i32,
+    tries: AtomicU32,
+    room: EventFd,
+    left: Seen,
+}
+
+impl Slow {
+    fn new(refuses: u32, error: i32) -> Self {
+        Self {
+            refuses,
+            error,
+            tries: AtomicU32::new(0),
+            room: EventFd::new(0).expect("an event"),
+            left: Seen::default(),
+        }
+    }
+
+    /// Says from now on that it has no room: an event whose count is full
+    /// cannot be written to.
+    fn full(self) -> Self {
+        self.room.write(u64::MAX - 1).expect("the event is filled");
+        self
+    }
+
+    fn tries(&self) -> u32 {
+        self.tries.load(Ordering::Acquire)
+    }
+}
+
+impl Way for Slow {
+    fn send(&self, owner: u64, queue: u16, place: u64, frame: &[u8]) -> std::io::Result<()> {
+        if self.tries.fetch_add(1, Ordering::AcqRel) < self.refuses {
+            return Err(std::io::Error::from_raw_os_error(self.error));
+        }
+        self.left.send(owner, queue, place, frame)
+    }
+
+    fn takes_again(&self) -> Option<RawFd> {
+        Some(self.room.as_raw_fd())
+    }
+}
+
+/// Two frames that may both leave, through `way`, with the words kept.
+fn two_frames_leave(way: &Slow) -> (u64, u64, u16, Option<(u64, u16)>) {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    let frames: Vec<RawDescriptor> = (0..2).map(|n| frame(&memory, n, &[n as u8; 60])).collect();
+    mock.add_desc_chains(&frames, 0).expect("the frames");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    let stop = Stop::new().expect("a stop");
+    let (_directory, sent) = words();
+    begin(&mut queue, &memory, &lane, Some(&sent));
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        way,
+        Some(&sent),
+        &mut Vec::new(),
+    );
+    gate.open(1, "eth0", 0, 2).expect("opened");
+
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        way,
+        Some(&sent),
+        &mut Vec::new(),
+    );
+
+    let stood = sent.stood(0).map(|stood| (stood.place, stood.used));
+    (lane.lost(), lane.next(), used(&mock), stood)
+}
+
+#[test]
+fn a_frame_the_way_has_no_room_for_once_leaves_once_and_in_its_order() {
+    let way = Slow::new(1, libc::EAGAIN);
+
+    let (lost, next, used, stood) = two_frames_leave(&way);
+
+    assert_eq!(
+        way.left.places(),
+        vec![0, 1],
+        "each frame left once, the one that waited first"
+    );
+    assert_eq!(
+        way.tries(),
+        3,
+        "the first frame was given twice, the second once"
+    );
+    assert_eq!(lost, 0, "a frame that waits for room is not lost");
+    assert_eq!((next, used), (2, 2));
+    assert_eq!(
+        stood,
+        Some((2, 2)),
+        "the word is that of two frames that left"
+    );
+    let sent = way.left.0.lock().expect("unpoisoned");
+    assert_eq!(
+        sent[0].3[HEADER..],
+        [0u8; 60],
+        "the bytes of the first frame"
+    );
+    assert_eq!(
+        sent[1].3[HEADER..],
+        [1u8; 60],
+        "the bytes of the second frame"
+    );
+}
+
+#[test]
+fn a_frame_the_way_has_no_memory_for_is_given_again_after_a_pause() {
+    for error in [libc::ENOMEM, libc::ENOBUFS] {
+        let way = Slow::new(2, error);
+        let began = Instant::now();
+
+        let (lost, next, used, _) = two_frames_leave(&way);
+
+        assert_eq!(way.left.places(), vec![0, 1]);
+        assert_eq!((lost, next, used), (0, 2, 2));
+        assert!(
+            began.elapsed() >= Duration::from_millis(15),
+            "it was not given again at once, twice: {:?}",
+            began.elapsed()
+        );
+    }
+}
+
+#[test]
+fn a_frame_that_may_have_left_is_not_given_again_whatever_the_way_says_of_its_room() {
+    let way = Slow::new(1, libc::EIO);
+
+    let (lost, next, used, stood) = two_frames_leave(&way);
+
+    assert_eq!(
+        way.left.places(),
+        vec![1],
+        "the first frame is not tried twice"
+    );
+    assert_eq!(way.tries(), 2);
+    assert_eq!((lost, next, used), (1, 2, 2));
+    assert_eq!(stood, Some((2, 2)));
+}
+
+/// Tells a thread to stop when the test leaves it, also by a failed check:
+/// a thread that waits for room would wait for ever.
+struct Stopping<'a>(&'a Stop);
+
+impl Drop for Stopping<'_> {
+    fn drop(&mut self) {
+        self.0.set();
+    }
+}
+
+/// Waits until `there` is true, for five seconds at most.
+fn until(there: impl Fn() -> bool) -> bool {
+    let began = Instant::now();
+    while !there() {
+        if began.elapsed() > Duration::from_secs(5) {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    true
+}
+
+#[test]
+fn a_stop_and_a_question_of_the_gate_get_through_while_a_frame_waits_for_room() {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    let frames: Vec<RawDescriptor> = (0..2).map(|n| frame(&memory, n, &[n as u8; 60])).collect();
+    mock.add_desc_chains(&frames, 0).expect("the frames");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    let stop = Stop::new().expect("a stop");
+    let (_directory, sent) = words();
+    // It takes the first frame and has no room for the second, for as long as it is asked.
+    let way = Slow {
+        refuses: u32::MAX,
+        ..Slow::new(0, libc::EAGAIN).full()
+    };
+    begin(&mut queue, &memory, &lane, Some(&sent));
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &Seen::default(),
+        Some(&sent),
+        &mut Vec::new(),
+    );
+    gate.open(1, "eth0", 0, 1).expect("opened to place 1");
+    let first = Seen::default();
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &first,
+        Some(&sent),
+        &mut Vec::new(),
+    );
+    assert_eq!(first.places(), vec![0]);
+    gate.open(1, "eth0", 0, 2).expect("opened to place 2");
+
+    let ended = std::thread::scope(|scope| {
+        let waiting = scope.spawn(|| {
+            pass(
+                &mut queue,
+                &memory,
+                &stop,
+                &lane,
+                &way,
+                Some(&sent),
+                &mut Vec::new(),
+            )
+        });
+        let _stopping = Stopping(&stop);
+        assert!(until(|| way.tries() == 1), "the frame was given once");
+        // While it waits the word is the one written before it: a monitor after this one, ended
+        // here, takes the frame for one that may have left.
+        let stood = sent.stood(0).expect("a word");
+        assert_eq!((stood.place, stood.used), (2, 2));
+        assert!(stood.is_unmarked(used(&mock)));
+        let looks = lane.looks();
+        lane.look();
+        assert!(
+            until(|| lane.looks() > looks),
+            "a question of the gate is answered while the frame waits"
+        );
+        assert_eq!(lane.waiting_to(), 2, "and the frame is one that waits");
+        assert!(!waiting.is_finished(), "it waits on");
+        stop.set();
+        until(|| waiting.is_finished())
+    });
+
+    assert!(ended, "the stop got through");
+    assert_eq!(way.tries(), 1, "the frame was not given again");
+    assert_eq!(lane.lost(), 0);
+    assert_eq!((lane.next(), used(&mock)), (1, 1), "it is not taken");
+    assert_eq!(queue.next_avail(), 1, "it is the next frame of the ring");
+    let stood = sent.stood(0).expect("a word");
+    assert_eq!(
+        (stood.place, stood.used),
+        (1, 1),
+        "the word says again where the queue stands"
+    );
+
+    // The same monitor goes on after the pause: the frame leaves, once.
+    let (after, again) = (Seen::default(), Stop::new().expect("a stop"));
+    begin(&mut queue, &memory, &lane, Some(&sent));
+    pass(
+        &mut queue,
+        &memory,
+        &again,
+        &lane,
+        &after,
+        Some(&sent),
+        &mut Vec::new(),
+    );
+    assert_eq!(after.places(), vec![1]);
+    assert_eq!(
+        lane.skipped(),
+        0,
+        "it is not taken for one that may have left"
+    );
+    assert_eq!(used(&mock), 2);
+}
+
+#[test]
+fn a_refused_gate_ends_the_wait_for_room_at_the_next_question() {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    mock.add_desc_chains(&[frame(&memory, 0, b"only")], 0)
+        .expect("a frame");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    let stop = Stop::new().expect("a stop");
+    let way = Slow {
+        refuses: u32::MAX,
+        ..Slow::new(0, libc::EAGAIN).full()
+    };
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
+    gate.open(1, "eth0", 0, 1).expect("opened");
+
+    let ended = std::thread::scope(|scope| {
+        let waiting = scope.spawn(|| {
+            pass(
+                &mut queue,
+                &memory,
+                &stop,
+                &lane,
+                &way,
+                None,
+                &mut Vec::new(),
+            )
+        });
+        let _stopping = Stopping(&stop);
+        assert!(until(|| way.tries() == 1), "the frame was given once");
+        gate.refuse(1, "a test refuses it").expect("refused");
+        lane.look();
+        until(|| waiting.is_finished())
+    });
+
+    assert!(
+        ended,
+        "the thread does not wait for room behind a refused gate"
+    );
+    assert_eq!(way.tries(), 1);
+    assert_eq!((lane.lost(), lane.next(), used(&mock)), (0, 0, 0));
+    assert_eq!(queue.next_avail(), 0, "the frame stays in the ring");
 }
