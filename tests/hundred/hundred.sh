@@ -56,7 +56,19 @@ case $kind in
       # shellcheck disable=SC2016 # read by the server
       "$server" ssh "$n" 'for i in $(seq 90); do ! /root/raise/programs/raise loaded > /dev/null || exit 0; sleep 2; done; /root/raise/programs/raise loaded; exit 1'
     done
-    play() { python3 -I "$here/loop.py" "$@" --servers 61 62; }
+    console() { "$server" show "$1" | sed -n 's/^console=//p'; }
+    play() { # play <what> <new folder> <more words for loop.py>, and beside it the look at the consoles
+      local rc=0 looks
+      python3 -I "$here/panics.py" "$2.panics" A="$(console 61)" B="$(console 62)" &
+      looks=$!
+      for _ in $(seq 50); do [ ! -e "$2.panics" ] || break; sleep 0.1; done
+      [ -e "$2.panics" ] || { echo 'the look at the consoles did not begin' >&2; return 2; }
+      python3 -I "$here/loop.py" "$@" --servers 61 62 || rc=$?
+      kill "$looks" || rc=2
+      wait "$looks" || true # ignored: it ends by that signal
+      mv "$2.panics" "$2/panics.txt" || rc=2
+      return "$rc"
+    }
     # What the second counter has to say of the machine, of the connection that asks and of the one that listens.
     control() {
       play control "$1-control-$2" --without "$2" || return 2

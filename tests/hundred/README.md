@@ -5,29 +5,33 @@ server and runs the machine on. virtax moves the machine to the other server, th
 panics. A caller outside the servers holds two TCP connections to the machine through all of it. On one it asks and the machine
 answers. On the other it only listens, and the machine sends a line every 100 ms, as to an open page.
 
-Why two: after a crash the packets of a connection need a way back to the caller. When the caller speaks first, virtax learns that way
-anew from its packet, as soon as the server has a network again. When the machine has to speak first, only the state that our second
-Linux put back has it. The caller that asks is nearly always of the first kind, and the one that listens is of the second.
+Why two: after a crash the packets of a connection need a way back to the caller. When the caller speaks first, virtax learns that
+way anew from its packet, as soon as the server has a network again. When the machine has to speak first, only the state that our
+second Linux put back has it. The caller that asks is nearly always of the first kind, and the one that listens is of the second.
 
 | File | What it is |
 |---|---|
 | `machine.py` | the machine's program: it numbers its lines, and a line is on the machine's disk before it is sent |
 | `loop.py` | plays the rounds, holds the connections, counts each line as it comes, and stops at the first fault |
 | `count.py` | the second counter: it uses no line of the loop and reads only what was written down |
+| `panics.py` | looks at the servers' consoles for it, and writes down when each panic was |
 | `hundred.sh` | starts the four virtual servers, plays the two controls, a trial and the series, and lets both count |
 | `test_hundred.py` | both counters with planted faults, without a server |
 
     AYW_STATE=<folder> AYW_NET=<free number> hundred.sh prepare <our release>
     AYW_STATE=<folder> AYW_NET=<same number> hundred.sh play <our release> <new folder> --seed 1 --rounds 100
 
-**What counts as held.** One start of the machine's Linux, one start of its program and the same two connections, from the first line
-to the last. The lines of each connection are numbered: none is missing, none came twice, and none answers another number. Each
-line that came is in the machine's own file as it came. No page of 80 MiB of its memory was ever wrong. After each round the
-crashed server is protected again and the machine runs on the other server alone. A round holds only when both connections do.
+**What counts as held.** One start of the machine's Linux, one start of its program and the same two connections, from the first
+line to the last. The lines of each connection are numbered: none is missing, none came twice, and none answers another number. Each
+line that came is in the machine's own file as it came. No page of 80 MiB of its memory was ever wrong. Each panic has a silence of
+more than 600 ms of its own at its time, on both connections: a crash that a caller did not notice is a finding and not a pass.
+After each round the crashed server is protected again and the machine runs on the other server alone. A round holds only when both
+connections do.
 
-**What stops the series.** The first fault, or a step that does not come to its end in its time: after a crash 180 s until the caller
-that asks has an answer, and 60 s more until the one that listens has a line. Then nothing begins again by itself, and the machine and the servers stay as they are. The series also ends when more than 79 of 100 parts of a second Linux's
-memory are in use, or when its time is over. It is shown as it is, however far it came.
+**What stops the series.** The first fault, or a step that does not come to its end in its time: after a crash 180 s until the
+caller that asks has an answer, and 60 s more until the one that listens has a line. Then nothing begins again by itself, and the
+machine and the servers stay as they are. The series also ends when more than 79 of 100 parts of a second Linux's memory are in use,
+or when its time is over. It is shown as it is, however far it came.
 
 **Two controls.** Before the series two rounds are played with a part left out. The series begins only when both came as they had to
 and both counters saw it.

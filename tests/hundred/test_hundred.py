@@ -86,6 +86,7 @@ def real(tmp_path_factory):
     try:
         its = callers(folder, port)
         lines(its, 25)
+        (folder / "panics.txt").write_text(f"{loop.now()} {loop.now() + 1000} A\n")
         os.kill(child.pid, 19)
         time.sleep(0.9)
         os.kill(child.pid, 18)
@@ -145,7 +146,7 @@ def test_a_good_series_is_held_by_both(series, capsys):
     (own, text), (second, said) = both(series, capsys)
     assert (own, second) == (0, 0), said
     assert text.count(": HELD: ") == 2 and said.count("HELD: ") == 3 and said.endswith("\nHELD\n")
-    assert "The servers panicked 1 times: A 1, B 0." in said and said.count("  1 silences of more than 600 ms, ") == 2
+    assert "The servers panicked 1 times: A 1, B 0." in said and said.count("  1 silences at a panic, ") == 2 and said.count("and 0 of them were over 600 ms") == 2
 
 
 @BOTH
@@ -251,14 +252,49 @@ def test_a_listener_that_was_cut_off(series, capsys):
     assert "it did not end in order" in text and "it did not end in order" in said
 
 
-def test_a_crash_that_the_silences_do_not_show(series, capsys):
+def test_a_crash_that_no_caller_noticed(series, capsys):
     with (series / "console-B.txt").open("a") as file:
         file.write(PANIC)
     second, said = both(series, capsys)[1]
-    assert second == 1 and said.count("fewer long silences than panics, 1 times: 1 and 2") == 2
+    assert second == 1 and "the consoles have other panics than those that were seen, 1 times" in said
+    # Its time is known now, and it is at the end, where both callers had their lines.
+    last = int(lines_of(series, "asks")[-2].split(" ")[1])
+    with (series / "panics.txt").open("a") as file:
+        file.write(f"{last - 1000} {last} B\n")
+    second, said = both(series, capsys)[1]
+    assert second == 1 and "HELD: the machine" in said and said.count("a crash that this caller did not notice, 1 times: panic 2, of server B") == 2
 
 
-@pytest.mark.parametrize("name", ["asks.txt", "listens.txt", "asks.pcap", "listens.pcap", "numbers.txt", "console-A.txt"])
+def test_a_long_silence_at_another_time_is_not_that_of_the_crash(series, capsys):
+    """There are as many long silences as panics, and still the crash was not noticed."""
+    first = int(lines_of(series, "asks")[1].split(" ")[1])
+    (series / "panics.txt").write_text(f"{first - 1000 - 5 * 10**9} {first - 5 * 10**9} A\n")
+    second, said = both(series, capsys)[1]
+    assert second == 1 and said.count("a crash that this caller did not notice, 1 times: panic 1, of server A") == 2
+    assert said.count("and 1 of them were over 600 ms") == 0 and said.count("no silence at a panic, the longest was") == 2
+
+
+def test_the_look_at_the_consoles(tmp_path):
+    for name in "AB":
+        (tmp_path / name).write_text(PANIC)  # From before: it does not count.
+    child = subprocess.Popen([sys.executable, "-I", str(HERE / "panics.py"), str(tmp_path / "panics"), *(f"{name}={tmp_path / name}" for name in "AB")])
+    try:
+        while not (tmp_path / "panics").exists():
+            time.sleep(0.01)
+        time.sleep(0.1)
+        begun = loop.now()
+        for piece in (PANIC[:30], PANIC[30:], "---[ end Kernel panic - not syncing: sysrq triggered crash ]---\r\n"):
+            with (tmp_path / "B").open("a") as file:
+                file.write(piece)
+            time.sleep(0.1)
+    finally:
+        child.terminate()
+        child.wait()
+    (before, seen, name), = map(str.split, (tmp_path / "panics").read_text().splitlines())
+    assert name == "B" and begun < int(before) < int(seen) < loop.now() and int(seen) - int(before) < 10**8
+
+
+@pytest.mark.parametrize("name", ["asks.txt", "listens.txt", "asks.pcap", "listens.pcap", "numbers.txt", "panics.txt", "console-A.txt"])
 def test_a_missing_file_is_no_count(series, capsys, name):
     (series / name).unlink()
     if name.startswith("console"):

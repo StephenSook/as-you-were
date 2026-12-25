@@ -24,7 +24,7 @@ Two connections go to the machine, and each is opened once. On one the caller as
 the caller only listens (listens.txt), so after a crash the machine has to speak first there.
 It stops at the first fault, whatever it is, and leaves the machine and the servers as they are. It never begins again by itself.
 A fault is: a connection ends, a line of the machine is missing or comes twice or answers another number, another start of the
-machine or of its program answers, a page of its memory is wrong, or a step does not come to its end in its time.
+machine or of its program answers, a page of its memory is wrong, a crash that the callers do not notice, or a step that does not come to its end in its time.
 Exit code: 0 all rounds held (control: it came as it had to), 1 a fault, 2 it did not begin, 3 a server died of the computer under
 it, 4 it ended before its last round without a fault, because the time was over or a second Linux had little memory left."""
 import argparse
@@ -56,6 +56,7 @@ ANSWERS, SPEAKS = dict(run=180, control=60), 60
 LIST = "/keep/raise/net.json"
 # In seconds: from the moment that the cluster has the machine again until the loop looks, and from the move to the restart.
 SETTLE, REST = 3, 5
+NOTICED = 600  # ms. A crash that keeps a caller waiting for less was not one under the machine, or something is not understood.
 # This part of a second Linux's memory may be in use. When it is more, the series ends before a machine could stand still for that.
 FULL = 0.79
 UNITS = "systemd-journal-flush.service ssh.service virtax-storage.service virtax-worker.service raise-net.service"
@@ -367,6 +368,8 @@ class Loop(elsewhere.Round):
             self.watched = [self.caller, self.listener]
         silent, back = self.caller.longest(panic, now())
         quiet, speaks = self.listener.longest(panic, now())
+        if min(silent, quiet) < NOTICED:
+            raise Loss(f"a crash that the callers did not notice: they waited {silent:.0f} and {quiet:.0f} ms")
         if self.args.what == "control":
             return panic, round(silent), round(quiet), None, {}
         self.until("the crashed server has another Linux", lambda: self.boot_of(n) != boot, 180)

@@ -10,10 +10,11 @@
                  the heads of all packets of each connection, as the caller's Linux saw them
   numbers.txt    the machine's own file. It wrote each line there, and its disk had it, before it sent the line
   console-*.txt  what the servers wrote on their consoles since the series began: how often each one panicked
+  panics.txt     when each of them did, by the clock of the callers. panics.py saw it on the consoles
 
 HELD means: one start of the machine and one of its program, and on each of the two connections, which was opened once, each number
-in its place on both sides, every line that came is in the machine's file as it came, no page of its memory was ever wrong, and no
-panic without a long silence. LOST names each thing that is not so. Any file but the consoles may be packed (.xz or .gz).
+in its place on both sides, every line that came is in the machine's file as it came, no page of its memory was ever wrong, and each
+panic has a long silence of its own at its time. LOST names each thing that is not so. Any file but the consoles may be packed (.xz or .gz).
 Exit code: 0 held, 1 lost, 2 a file is missing or is none of these."""
 import gzip
 import lzma
@@ -24,6 +25,7 @@ import sys
 
 LINE = re.compile(r"(\d+) (\d+) ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}) ([0-9a-f]{16}) (\d+\.\d{3}) (\d+) (\d+)")
 START = re.compile(r"start ([0-9a-f-]{36}) ([0-9a-f]{16}) (\d+)")
+DYING = 1000  # ms. For so long after a panic a last line of the dying Linux can still come.
 LONG = 600  # ms. Each panic has made the callers wait longer, in 20 rounds of an earlier loop at least 951 ms.
 MOST = 6  # So many faults of one kind are named. All are counted.
 
@@ -45,7 +47,7 @@ class Faults(dict):
 
 
 def of_the_caller(text, listens, faults):
-    """Its lines in their order, its silences in ms, and the starts that they name."""
+    """Its lines in their order, its silences as their two ends in ns, and the starts that they name."""
     lines, silences, came_before, who = [], [], None, set()
     rows = text.splitlines()
     if listens and rows:
@@ -67,7 +69,7 @@ def of_the_caller(text, listens, faults):
         if int(wrong):
             faults.add("the machine found wrong pages in its memory", f"line {at}: {wrong}")
         if came_before is not None:
-            silences.append(((int(came) - came_before) / 1e6, at))
+            silences.append((came_before, int(came)))
         came_before = int(came)
         who.add((boot, run))
         lines.append(line)
@@ -144,15 +146,24 @@ def of_the_packets(data, size, faults):
 
 
 def silent(silences, panics, faults):
-    """What the caller heard nothing of. A panic that no long silence shows was not one under this machine."""
-    long = sorted(silence for silence, _ in silences if silence > LONG)
-    rest = max((silence for silence, _ in silences if silence <= LONG), default=0)
-    if len(long) < panics:
-        faults.add("fewer long silences than panics", f"{len(long)} and {panics}")
-    if not long:
-        return f"no silence of more than {LONG} ms"
-    middle = (long[(len(long) - 1) // 2] + long[len(long) // 2]) / 2
-    return f"{len(long)} silences of more than {LONG} ms, from {long[0]:,.0f} to {long[-1]:,.0f} ms, the middle {middle:,.0f}. The longest other one: {rest:,.0f} ms"
+    """How long the caller heard nothing. Each panic must have a long silence of its own that touches its time: one that has none was
+    not under this machine, or nothing of it was noticed. A long silence without a panic is a wait and no fault."""
+    long = [(begin, end) for begin, end in silences if (end - begin) / 1e6 > LONG]
+    its = []
+    for number, (before, seen, name) in enumerate(panics, 1):
+        found = next((one for one in long if one[0] <= seen + DYING * 10**6 and one[1] >= before), None)
+        if found:
+            long.remove(found)
+            its.append((found[1] - found[0]) / 1e6)
+        else:
+            faults.add("a crash that this caller did not notice", f"panic {number}, of server {name}")
+    others = [(end - begin) / 1e6 for begin, end in silences if (begin, end) in long or (end - begin) / 1e6 <= LONG]
+    if not its:
+        return f"no silence at a panic, the longest was {max(others, default=0):,.0f} ms"
+    its.sort()
+    middle = (its[(len(its) - 1) // 2] + its[len(its) // 2]) / 2
+    return (f"{len(its)} silences at a panic, from {its[0]:,.0f} to {its[-1]:,.0f} ms, the middle {middle:,.0f}. "
+            f"The longest other one: {max(others, default=0):,.0f} ms, and {len(long)} of them were over {LONG} ms")
 
 
 def main(folder):
@@ -161,6 +172,9 @@ def main(folder):
         panics = {path.stem[-1]: len(re.findall(r"(?<!end )Kernel panic - not syncing", path.read_text(errors="replace"))) for path in sorted(folder.glob("console-?.txt"))}
         if not panics:
             raise FileNotFoundError("console-*.txt")
+        seen = [(int(before), int(after), name) for before, after, name in map(str.split, read(folder, "panics.txt").decode().splitlines())]
+        if {name: sum(one[2] == name for one in seen) for name in panics} != panics:
+            machine.add("the consoles have other panics than those that were seen", f"{panics} and {[name for _, _, name in seen]}")
         for name in ("asks", "listens"):
             faults = Faults()
             lines, silences, its = of_the_caller(read(folder, f"{name}.txt").decode(), name == "listens", faults)
@@ -172,7 +186,7 @@ def main(folder):
             both[name], who = (lines, faults), who | its
             said += [f"The connection that {name}: {len(lines):,} lines, the last with the count {LINE.fullmatch(lines[-1])[1]}, and {packets:,} packets. "
                      f"The machine sent {sent:,} bytes, and {again} packets of it a second time.",
-                     f"  {silent(silences, sum(panics.values()), faults)}. By the packets the longest was {max(by_packets, default=0):,.0f} ms."]
+                     f"  {silent(silences, seen, faults)}. By the packets the longest was {max(by_packets, default=0):,.0f} ms."]
         asked, spoken, starts = of_the_machine(read(folder, "numbers.txt").decode(), who, machine)
     except (OSError, ValueError, IndexError, struct.error, EOFError, lzma.LZMAError) as error:
         print(f"NOT COUNTED: {type(error).__name__}: {error}")
