@@ -1,0 +1,14 @@
+alone: state   s  answers  middle ms  9 of 10  99 of 100  longest s  over 1 s  | over 1 s and no look of raise-watch at that time
+  alone         240    3180      18.97     51.8    103.7       0.27         0  | 0: []
+  processor=0 of the server moved 2690 times to another real processor in 240 s
+  processor=1 of the server moved 3728 times to another real processor in 240 s
+  processor=2 of the server moved 3711 times to another real processor in 240 s
+  processor=3 of the server moved 2310 times to another real processor in 240 s
+  memory that programs could still have, MiB: 0 to 0
+ours: state   s  answers  middle ms  9 of 10  99 of 100  longest s  over 1 s  | over 1 s and no look of raise-watch at that time
+  processor=0 of the server moved 9416 times to another real processor in 1441 s
+  processor=1 of the server moved 9506 times to another real processor in 1441 s
+  processor=2 of the server moved 9218 times to another real processor in 1441 s
+  processor=3 of the server moved 8260 times to another real processor in 1441 s
+  memory that programs could still have, MiB: 2880 to 2979
+MISSING 5: ours/all ours/hand ours/whole ours/day ours/no-watch
