@@ -65,10 +65,11 @@ When a check on the way fails, no machine goes on, and the server restarts as it
 
 - **What we changed.** 267 files of virtax, 103 of them new: 29,078 lines of code and 32,676 of tests. The largest part is the monitor, which writes down each device as it changes. <!-- not a result: counted with git diff --numstat -->
 - **What could leave your tree again.** [`docs/HOOKS.md`](docs/HOOKS.md) proposes six small hooks, says which files each one takes out, and what cannot become a hook.
-- **What a day without a crash costs.** The machines' memory is set aside at boot. The second Linux took 1,824 MiB on a server with 4 processors. A write is on the server's own drive before it is confirmed: 23.3 microseconds in the middle, against 8.0 as virtax runs it. <!-- fact: disk-write-kept-median, disk-write-plain-median -->
+- **What it costs in memory.** The machines' memory is set aside at boot. The second Linux needs 1,824 MiB more on a server with 4 processors and four machines. <!-- not a result: what raise/install/size.sh sums up -->
+- **What it costs at each write.** A write is on the server's own drive before it is confirmed: 23.3 microseconds in the middle, against 8.0 as virtax runs it. <!-- fact: disk-write-kept-median, disk-write-plain-median -->
 - **What runs at each exit.** Our module hooks KVM's `kvm_entry` and `kvm_exit`. What that costs by itself is not measured yet.
 - **What has to be off.** Interrupt controllers in the processor (AVIC, which virtax's installer switches on), encrypted machines (SEV), Secure Boot, and tools that save a crash dump.
-- **A hang.** Linux's own watchdog makes a panic of it after about half a minute. In two runs on virtual servers 8 of 8 machines then went on, after at most 31.3 s of silence. <!-- fact: ways-to-die-ours-hang-went-on, ways-to-die-ours-hang-silent-s -->
+- **A hang.** Linux's own watchdog makes a panic of it after about half a minute. In two runs on virtual servers 8 of 8 machines then went on, with 31.6 s of silence at the longest. <!-- fact: ways-to-die-ours-hang-went-on, ways-to-die-ours-hang-silent-s -->
 - **Why not a standby or a live move.** A standby holds a second copy of all memory on another server. A move needs a Linux that still runs. Here the memory is already where it has to be, and only the Linux is gone.
 
 ## How it was tested
@@ -77,12 +78,12 @@ The counted rounds were ordered before they were played, and programs judge them
 
 | What happened to the server | With As You Were | The same without it, or without a part |
 | --- | --- | --- |
-| Panic of a rented server | the machine went on after 3 of 3 crashes <!-- fact: rented-1-went-on-metal-35828c8b-35828c8b --> | 0 of 3 <!-- fact: rented-controls-1-went-on-metal-plain-35828c8b, rented-controls-1-went-on-metal-35828c8b-35828c8b --> |
+| Panic of a rented server | the machine went on after 3 of 3 crashes <!-- fact: rented-1-went-on-metal-35828c8b-35828c8b --> | virtax alone: 0 of 1. Without a part of ours: 0 of 2 <!-- fact: rented-controls-1-went-on-metal-plain-35828c8b, rented-controls-1-went-on-metal-35828c8b-35828c8b --> |
 | Panic with sessions of psql, redis-cli and curl open | all three went on after 3 of 3 crashes <!-- fact: stock-went-on-ours --> | 0 of 3 <!-- fact: stock-went-on-plain --> |
-| All three servers of a cluster panic within one second | 24 of 24 machines went on, in three runs <!-- fact: cluster-ours-went-on --> | 0 of 24 <!-- fact: cluster-plain-old-went-on --> |
+| A whole cluster of three panics within one second | 24 of 24 machines went on, in three runs <!-- fact: cluster-ours-went-on --> | 0 of 24 <!-- fact: cluster-plain-old-went-on --> |
 | One of the three panics | 12 of 12 machines went on, in three runs <!-- fact: one-of-three-ours-went-on --> | |
 | Panic of a public computer of GitHub, by `./try` | the machine went on after 21 of 22 judged crashes <!-- fact: ours-public-carried-on --> | |
-| Power cut, on drives that forget what was not flushed | 0 of 328,119 confirmed blocks lost in 60 cuts. The machine itself starts again from its disk <!-- fact: forgets-2-blocks-lost, forgets-2-blocks-confirmed --> | the flush left out: the storage server refused the disk in 10 of 10 cuts <!-- fact: forgets-2-no-flush-that-lack --> |
+| Power cut, on drives that forget what was not flushed | none of 328,119 confirmed blocks lost in 60 cuts. The machine itself starts again from its disk <!-- fact: forgets-2-blocks-lost, forgets-2-blocks-confirmed --> | the flush left out: the storage server refused the disk in 10 of 10 cuts <!-- fact: forgets-2-no-flush-that-lack --> |
 
 All but the first row are virtual servers. **The round that was lost:** on one of GitHub's computers the machine went on, but its caller's old connection gave its last answer 19.7 s after the crash. We do not know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
 
