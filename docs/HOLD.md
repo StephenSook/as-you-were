@@ -24,7 +24,7 @@ What a burst costs (`results/burst-1/sum.txt`, a machine two levels deep on a sh
 
 A place counts the frames of one transmit queue since the machine was made. It is a 64-bit number and never goes back; the ring's own index has 16 bits and wraps. The gate knows for each queue: the place of the next frame, the place up to which frames wait, and the place below which frames may leave.
 
-The gate is closed when it is made, and it never opens by itself. Whoever opens it names its owner number and a place. An opening reaches no frame that came to wait after the monitor looked at the ring for it.
+The gate is closed when it is made, and it never opens by itself. Whoever opens it names its owner number and a place. An opening reaches no frame that came to wait after the monitor looked at the ring for it. The queue's thread hears of each frame that comes to wait while it runs, also behind a closed gate: it tells the machine to say so from the index that it has seen, which there is not the one up to which frames have left, and it looks again when a frame came meanwhile. A thread that is stopped around a pause hears nothing; `Look` asks it when it runs.
 
 ## Owner numbers, and what a new owner sends again
 
@@ -74,7 +74,7 @@ So no frame leaves twice through a change of monitors. One can be missing: the f
 
 A place has 48 bits. A state that names a larger one is refused before anything changes.
 
-Tested in `held_tests.rs` on a ring in memory: the word is there when each frame leaves; the frame that may have left is marked and not sent, and the next one leaves under its own place; a ring set up again; a word one ahead of an empty ring. Each of these fails when its line is taken out. **Not tested: a real tap, and a monitor killed at the write to it.**
+Tested in `held_tests.rs` on a ring in memory: the word is there when each frame leaves; the frame that may have left is marked and not sent, and the next one leaves under its own place; a ring set up again; a word one ahead of an empty ring; a frame published as the last one leaves, with event indexes and without, and one published behind a closed gate after the machine was told from where to say so. Each of these fails when its line is taken out. **Not tested: a real tap, and a monitor killed at the write to it.**
 
 ## One instant for a save
 
