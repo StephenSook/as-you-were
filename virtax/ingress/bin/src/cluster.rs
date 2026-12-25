@@ -594,6 +594,9 @@ mod nothing_tests;
 mod made_tests;
 
 #[cfg(test)]
+mod unrouted_tests;
+
+#[cfg(test)]
 mod tests {
     use virtax_machine::proto::{Device, NetDevice, Shape};
 
