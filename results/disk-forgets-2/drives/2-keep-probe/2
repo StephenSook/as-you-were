@@ -1,0 +1,3 @@
+PROBE read flushed=2048 unflushed=2048 older=0
+LIFE ended
+[    0.562684] reboot: Power down
