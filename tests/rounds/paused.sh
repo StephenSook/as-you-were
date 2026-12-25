@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Does a pause alone make a machine miss traps of its breakpoint, as some did soon after the crash of their server? One test
-# server with virtax as published, and nothing of ours. As in our own rig after a crash it has one processor, and the two of
-# the machine share it. The machine's monitor is stopped 120 times for 1.3 s and goes on for 1.7 s each time. No crash is
-# ordered. What the answers mean was written down before the first run: results/traps-below/README.md.
+# server with virtax as published, and nothing of ours. As in our own rig after a crash it runs on one processor, and the two
+# of the machine share it. virtax takes no machine with more processors than its server has, so the server has two until the
+# machine runs, and then one is switched off. The machine's monitor is stopped 120 times for 1.3 s and goes on for 1.7 s each
+# time. No crash is ordered. What the answers mean was written down before the first run: results/traps-below/README.md.
 #
 #   paused.sh <n> <folder>   server n of tests/qemu/server.sh, made anew, and the raw output into the new folder. On the real
 #                            server, as root, with 7 GiB of memory free. It takes about 8 minutes.
@@ -17,7 +18,7 @@ mkdir "$2"
 out=$(cd "$2" && pwd)
 trap 'server down "$n"' EXIT
 
-server up "$n" --fresh --virtax release --mem 6144 --cpus 1
+server up "$n" --fresh --virtax release --mem 6144 --cpus 2
 tar -C "$here" -c traps.py | server ssh "$n" 'mkdir /root/traps && tar -x --no-same-owner -C /root/traps'
 server ssh "$n" 'bash -s' > "$out/log.txt" 2>&1 << 'THERE'
 set -euo pipefail
@@ -29,6 +30,8 @@ machine=$(vx machine create "$disk" --name paused --cpus 2 --memory 512M --net "
   -- python -I -c 'import time; time.sleep(1e9)' | jq -r .id)
 monitor=$(pgrep -x virtax-vmm)
 [ "$(wc -w <<< "$monitor")" = 1 ]
+echo 0 > /sys/devices/system/cpu/cpu1/online
+[ "$(nproc)" = 1 ]
 {
   uname -r
   sed -n 's/^model name.*: //p' /proc/cpuinfo
