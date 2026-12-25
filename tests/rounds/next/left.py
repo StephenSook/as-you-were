@@ -11,19 +11,21 @@ import sys
 
 FOLDER = pathlib.Path(sys.argv[1])
 LATER = 0.5  # A machine that runs says a word every 0.05 s, so an end after this time is not its own.
+# The connections of each machine, one for each of its cards.
+OF = {"stays": ["stays"], "wide": ["wide", *(f"wide-{card}" for card in range(2, 10))], "broken": ["broken"]}
 
 
 def main():
     ids = dict(line.split() for line in (FOLDER / "machines.txt").read_text().splitlines())
     said = [json.loads(line) for line in (FOLDER / "far.jsonl").read_text().splitlines()]
     steps = (FOLDER / "steps.txt").read_text()
-    wrong = []
-    for name in ("stays", "wide", "broken"):
+    wrong, newest = [], max((line["last"] for line in said if "ended" in line), default=0)
+    for machine, name in ((machine, name) for machine, names in OF.items() for name in names):
         lines = [line for line in said if line["machine"] == name]
         last = next((line for line in reversed(lines) if "ended" in line), None)
         silent = max((line["seconds"] for line in lines if "seconds" in line), default=0)
-        went_on = f"machine {ids[name]} goes on" in steps
-        refused = f"machine {ids[name]} does NOT go on" in steps
+        went_on = f"machine {ids[machine]} goes on" in steps
+        refused = f"machine {ids[machine]} does NOT go on" in steps
         if last is None:
             wrong.append(f"{name}: nothing is known of its connection")
             continue
@@ -31,8 +33,10 @@ def main():
             else f"it is still open, with {len(last['boots'])} Linux at its other end, silent for at most {silent} s"
         print(f"{name}: the machine {'goes on' if went_on else 'does not go on' if refused else 'is not named'}, "
               f"its connection: {told}")
-        if name != "broken":
-            right = went_on and not last["ended"] and len(last["boots"]) == 1 and silent > 0 and not last["out_of_order"]
+        if machine != "broken":
+            # Its words went on after the crash's silence, up to the end of the round.
+            right = went_on and not last["ended"] and silent > 0 and newest - last["last"] < LATER \
+                and len(last["boots"]) == 1 and not last["out_of_order"]
         else:
             right = refused and last["ended"] == "ConnectionResetError" and last["at"] - last["last"] > LATER
         if not right:

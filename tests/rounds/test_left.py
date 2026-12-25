@@ -12,13 +12,15 @@ import pytest
 
 NEXT = Path(__file__).with_name("next")
 IDS = {"stays": "mch_1", "wide": "mch_2", "broken": "mch_3"}
+# One connection for each card: a machine's first has its name, and the others a number too.
+OF = {"stays": "stays", "wide": "wide", **{f"wide-{card}": "wide" for card in range(2, 10)}, "broken": "broken"}
 
 
-def round_of(folder, steps=None, **changed):
+def round_of(folder, steps=None, changed=()):
     """A round in which each one is as it should be, but for what is changed. None: nothing is known of that one."""
     went = {"stays": "goes on", "wide": "goes on", "broken": "does NOT go on", **(steps or {})}
-    said = []
-    for name in IDS:
+    said, changed = [], dict(changed)
+    for name in OF:
         end = {"machine": name, "last": 101.5, "count": 900, "out_of_order": 0, "boots": ["a"], "ended": None}
         if name == "broken":
             end |= {"last": 100.0, "ended": "ConnectionResetError", "at": 101.6}
@@ -47,6 +49,9 @@ def test_a_round_in_which_each_one_is_as_it_should_be(tmp_path):
     ("broken", {"ended": None}),                      # whoever has the connection waits for ever
     ("wide", {"ended": "ConnectionResetError", "at": 101.6}),
     ("wide", {"boots": ["a", "b"]}),
+    ("wide-9", {"ended": "ConnectionResetError", "at": 101.6}),
+    ("wide-9", None),
+    ("wide-5", {"last": 100.0}),                      # its card has been silent since the crash
     ("broken", {"ended": "closed"}),                  # a machine that ended in order was not the crash's
     ("broken", {"at": 100.1}),                        # it ended before the crash
     ("broken", None),
@@ -56,7 +61,7 @@ def test_a_round_in_which_each_one_is_as_it_should_be(tmp_path):
     ("stays", None),
 ])
 def test_one_that_is_not_as_it_should_be_is_named(tmp_path, who, change):
-    round_of(tmp_path, **{who: change})
+    round_of(tmp_path, changed={who: change})
     code, said = judged(tmp_path)
     assert code == 1 and f"\n{who}: " in "\n" + said.split("silent for")[-1], said
 
@@ -69,7 +74,7 @@ def test_what_the_second_linux_did_counts_too(tmp_path, who, word):
 
 
 def test_a_damaged_machine_that_goes_on_is_named(tmp_path):
-    round_of(tmp_path, steps={"broken": "goes on"}, broken={"ended": None, "last": 101.5})
+    round_of(tmp_path, steps={"broken": "goes on"}, changed={"broken": {"ended": None, "last": 101.5}})
     code, said = judged(tmp_path)
     assert code == 1 and "broken: that is not as it should be" in said, said
 
