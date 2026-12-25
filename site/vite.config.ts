@@ -20,12 +20,13 @@ function changedInVirtax(): string[] {
   return execFileSync('git', ['diff', '--name-only', imported, '--', 'virtax/'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean)
 }
 
-// A file that a page of docs/ links to, at the commit that holds it.
+// A file that docs/LIMITS.md links to, or a part of it, at the commit that holds it.
 function fromDocs(path: string): string {
-  const file = join(root, 'docs', path)
+  const [, own, part = ''] = /^([^#]*)(#.*)?$/.exec(path)!
+  const file = join(root, 'docs', own || 'LIMITS.md')
   const [name, kept] = [relative(root, file).replaceAll('\\', '/'), keptIn(root)(file)]
   if (!kept) throw new Error(`docs/LIMITS.md links to ${name}, and git does not hold it as it is`)
-  return `${repository}/blob/${kept}/${name}`
+  return `${repository}/blob/${kept}/${name}${part}`
 }
 
 // The series in the order of rounds.json, and those of the sample in the order of its own list. The first page shows the first run, and the others have a link with ?run=<id>.

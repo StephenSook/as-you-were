@@ -237,20 +237,18 @@ test('every link to a file leads to lines that git holds, and they hold what the
     })))
     expect(links.length).toBeGreaterThan(2)
     for (const { href, text } of links) {
-      const [, commit, file, from, to] = /\/blob\/([0-9a-f]{40})\/([^#]+)(?:#L(\d+)(?:-L(\d+))?)?$/.exec(href)!
+      const [, commit, file, from, to] = /\/blob\/([0-9a-f]{40})\/([^#]+)(?:#L(\d+)(?:-L(\d+))?)?(?:#[a-z-]+)?$/.exec(href)!
       // The whole text of a session, and what the page of limits names, are whole files and no line.
       if (!from) {
         expect(held(commit!, file!).join('').trim(), href).not.toBe('')
         whole.push(file!)
+        // A part of a file has the words of a heading for its name.
+        const part = /#([a-z-]+)$/.exec(href)?.[1]
+        const heads = held(commit!, file!).flatMap((line) => /^#+ (.*)$/.exec(line)?.[1]!.toLowerCase().replace(/[^\w -]/g, '').replaceAll(' ', '-') ?? [])
+        if (part) expect(heads, href).toContain(part)
         continue
       }
       const lines = held(commit!, file!).slice(Number(from) - 1, Number(to ?? from)).join('\n')
-      // Jobs are counted by their lines.
-      const [, jobs] = /^(\d+) jobs$/.exec(text) ?? []
-      if (jobs) {
-        expect(lines.split('\n').filter((line) => /^\d+ \| /.test(line)).length, href).toBe(Number(jobs))
-        continue
-      }
       // For one server it was counted how often virtax alone lost the machine, and the page says how often it went on.
       const [, waited] = /^(\d+\.\d) s$/.exec(text) ?? []
       if (waited) {

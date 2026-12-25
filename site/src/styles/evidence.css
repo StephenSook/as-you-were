@@ -173,6 +173,12 @@
   font: var(--type-label) var(--type-text);
 }
 
+/* A table in the text of the limits is a few words in each cell. */
+.evidence li table {
+  max-width: 100ch;
+  font-size: 16px;
+}
+
 .evidence table.rows {
   max-width: 300px;
 }
@@ -482,6 +488,29 @@
 }
 
 @media (max-width: 680px) {
+  /* Each cell in a row of its own, with the name of its column. */
+  .evidence li :is(table, tbody, tr, tbody th, td) {
+    display: block;
+  }
+
+  .evidence li thead {
+    display: none;
+  }
+
+  .evidence li :is(tbody th, td) {
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .evidence li tr {
+    padding-block: var(--s-8);
+    border-bottom: 1px solid var(--fog);
+  }
+
+  .evidence li td::before {
+    content: attr(data-head) ': ';
+  }
+
   .evidence .counts:is(table),
   .evidence .counts :is(tbody, tr) {
     display: block;

@@ -10,31 +10,53 @@ import { buildsIn, countsHtml } from './table.ts'
 type FileLink = (path: string) => string
 
 // The words of a line: a link to a page or a file, a piece of code and strong words keep what they are.
-const words = (text: string, file?: FileLink): string =>
-  escape(text).split(/(`[^`]+`)/).map((piece) => piece.length > 2 && piece.startsWith('`')
-    ? `<code>${piece.slice(1, -1)}</code>`
-    : piece.replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+|[^\s():]+)\)/g, (all, said: string, to: string) =>
-        to.startsWith('https://') ? `<a href="${to}">${said}</a>` : file ? `<a href="${file(to)}">${said}</a>` : all).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')).join('')
+function words(text: string, file?: FileLink): string {
+  // Code says what it says, also in the words of a link.
+  const code: string[] = []
+  return escape(text).replace(/`([^`]+)`/g, (_, said: string) => `\0${code.push(`<code>${said}</code>`) - 1}\0`)
+    .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+|[^\s():]+)\)/g, (all, said: string, to: string) =>
+      to.startsWith('https://') ? `<a href="${to}">${said}</a>` : file ? `<a href="${file(to)}">${said}</a>` : all)
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\0(\d+)\0/g, (_, n: string) => code[Number(n)]!)
+}
 
-// A small part of Markdown, enough for the page of limits: headings, lists and paragraphs. A comment is for who writes the file.
-export function plainHtml(markdown: string, file?: FileLink): string {
+// A small part of Markdown, enough for the page of limits: headings, lists in lists, tables and paragraphs. A comment is for who
+// writes the file.
+export const plainHtml = (markdown: string, file?: FileLink): string => blocks(markdown.replace(/ *<!--[^]*?-->/g, '').split(/\r?\n/), file).join('\n')
+
+function blocks(lines: string[], file?: FileLink): string[] {
+  const [item, row, head, empty] = [/^[-*] /, /^\|/, /^#+ /, /^\s*$/]
   const out: string[] = []
-  let list = false
-  for (const block of markdown.replace(/ *<!--[^]*?-->/g, '').split(/\n{2,}/)) {
-    const lines = block.split('\n').filter((line) => line.trim() !== '')
-    if (lines.length === 0) continue
-    const items = lines.every((line) => /^[-*] /.test(line))
-    if (!items && list) out.push('</ul>')
-    if (items && !list) out.push('<ul>')
-    list = items
-    if (items) out.push(...lines.map((line) => `<li>${words(line.slice(2), file)}</li>`))
+  for (let i = 0; i < lines.length; ) {
+    const from = i
+    // The lines that belong to the one at `from`.
+    const all = (more: (line: string) => boolean): string[] => {
+      do i += 1
+      while (i < lines.length && more(lines[i]!))
+      return lines.slice(from, i)
+    }
+    const first = lines[from]!
+    if (empty.test(first)) i += 1
     // The page has its own heading above this text.
-    else if (lines[0]!.startsWith('# ')) continue
-    else if (lines[0]!.startsWith('#')) out.push(`<h3>${words(lines[0]!.replace(/^#+ /, ''), file)}</h3>`)
-    else out.push(`<p>${words(lines.join(' '), file)}</p>`)
+    else if (first.startsWith('# ')) i += 1
+    else if (head.test(first)) out.push(`<h3>${words(all(() => false)[0]!.replace(head, ''), file)}</h3>`)
+    else if (item.test(first)) {
+      // What stands further in belongs to the item over it.
+      const items: string[][] = []
+      for (const line of all((one) => item.test(one) || empty.test(one) || one.startsWith('  '))) {
+        if (item.test(line)) items.push([line.slice(2)])
+        else items.at(-1)!.push(line.slice(2))
+      }
+      out.push('<ul>', ...items.map((own) => `<li>${blocks(own, file).join('\n').replace(/^<p>(.*)<\/p>/, '$1')}</li>`), '</ul>')
+    } else if (row.test(first)) {
+      const [names, , ...rows] = all((one) => row.test(one)).map((line) => line.trim().slice(1, -1).split('|').map((cell) => words(cell.trim(), file)))
+      out.push(
+        `<table>\n<thead><tr>${names!.map((name) => `<th scope="col">${name}</th>`).join('')}</tr></thead>`,
+        `<tbody>\n${rows.map(([name, ...cells]) => `<tr><th scope="row">${name}</th>${cells.map((cell, n) => `<td data-head="${names![n + 1]}">${cell}</td>`).join('')}</tr>`).join('\n')}\n</tbody>\n</table>`,
+      )
+    } else out.push(`<p>${words(all((one) => ![item, row, head, empty].some((other) => other.test(one))).map((line) => line.trim()).join(' '), file)}</p>`)
   }
-  if (list) out.push('</ul>')
-  return out.join('\n')
+  return out
 }
 
 export type Evidence = {
