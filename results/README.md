@@ -15,7 +15,7 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 
 | Folder | What it shows | Counts |
 | --- | --- | --- |
-| [`rented-2`](rented-2/) | The Linux of a rented real server panics: the machine went on in 3 of 3 crashes | counted |
+| [`rented-2`](rented-2/) | The Linux of a rented real server panics: the machine went on in 3 of 3 crashes. The picture at the top of the front page is made from this folder and the next | counted |
 | [`rented-controls-2`](rented-controls-2/) | The same server with virtax v0.1.19 alone (went on in 0 of 3) and with a part of ours left out (0 of 2) | control |
 | [`rented-traps-1`](rented-traps-1/) | The same server with eight machines, four crashes: 32 of 32 went on. In a fifth, faults were planted | counted |
 | [`rented-commit-1`](rented-commit-1/) | One COMMIT of Postgres on that server, one crash, recorded | not counted |
@@ -68,7 +68,7 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 
 | Folder | What it shows | Our build | Counts |
 | --- | --- | --- | --- |
-| [`rented-1`](rented-1/) | Three crashes: 3 of 3 went on. The picture at the top of the front page is from here | 35828c8be2ca | counted |
+| [`rented-1`](rented-1/) | Three crashes: 3 of 3 went on | 35828c8be2ca | counted |
 | [`rented-controls-1`](rented-controls-1/) | The same server with virtax v0.1.19 alone, and with a part of ours left out: 0 of 3 | 35828c8be2ca | control |
 | [`metal`](metal/) | What cards, drives and memory of two rented servers do around a crash, most of it with throwaway programs from before there was a product | several | counted |
 
@@ -113,6 +113,7 @@ In the next folders one thing of ours is broken on purpose, and the test has to 
 | [`silence-1`](silence-1/) | Does a caller hear of it when nothing answers for a machine any more? On one server: no | virtax v0.1.18 alone | not counted |
 | [`silence-cluster-1`](silence-cluster-1/) | The same in a cluster: no | virtax v0.1.18 alone | not counted |
 | [`silence-cluster-removed-1`](silence-cluster-removed-1/) | The same once the machine is removed: yes, a reset | virtax v0.1.19 alone | not counted |
+| [`outbound-reset`](outbound-reset/) | A connection that a moved machine opened itself is reset when its old server is started again: 3 of 3, and not in the one round without a restart. Reported as [issue 2172](https://github.com/boxd-sh/virtax/issues/2172) | virtax v0.1.21 alone | not counted |
 | [`behind-0.1.18`](behind-0.1.18/) | Does a worker follow its cluster again after its server crashed? 3 of 3, but 0 of 3 when it still owed an answer | virtax v0.1.18 alone | counted |
 | [`behind-0.1.19-crash`](behind-0.1.19-crash/) | The same: 10 of 10 | virtax v0.1.19 alone | counted |
 | [`behind-0.1.19-held`](behind-0.1.19-held/) | The same when it still owed an answer: 3 of 3 | virtax v0.1.19 alone | counted |
