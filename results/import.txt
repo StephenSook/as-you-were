@@ -1,4 +1,4 @@
-Command: bash tests/import.sh
-Commit: 7d3bf5647b185dfbbdf78cd84a2a979dead73a22
-virtax v0.1.20: 2501 files, 0 different
-FACT {"id": "import-files", "value": 2501, "unit": "files of virtax compared", "n": 2501, "worst": 0, "commit": "7d3bf5647b185dfbbdf78cd84a2a979dead73a22", "run": "bash tests/import.sh"}
+Command: git ls-tree -r defc4b89c7bf02fb8206424f1e828d8444fabe9f and git ls-tree -r 38c71c1e61bb1b29cbc1a3efd1523c09bb3b511d:virtax (compare all lines)
+Commit: a7552eee810c03d90bfd8a7921f10ae4e1683a90
+virtax v0.1.21: 2533 files, 0 different
+FACT {"id": "import-files", "value": 2533, "unit": "files of virtax compared", "n": 2533, "worst": 0, "commit": "a7552eee810c03d90bfd8a7921f10ae4e1683a90", "run": "git ls-tree -r defc4b89c7bf02fb8206424f1e828d8444fabe9f and git ls-tree -r 38c71c1e61bb1b29cbc1a3efd1523c09bb3b511d:virtax (compare all lines)"}

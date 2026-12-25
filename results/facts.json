@@ -2821,13 +2821,13 @@
     "worst": 0
   },
   "import-files": {
-    "commit": "7d3bf5647b185dfbbdf78cd84a2a979dead73a22",
-    "n": 2501,
-    "run": "bash tests/import.sh",
+    "commit": "a7552eee810c03d90bfd8a7921f10ae4e1683a90",
+    "n": 2533,
+    "run": "git ls-tree -r defc4b89c7bf02fb8206424f1e828d8444fabe9f and git ls-tree -r 38c71c1e61bb1b29cbc1a3efd1523c09bb3b511d:virtax (compare all lines)",
     "source_line": "results/import.txt:4",
-    "source_sha256": "569f8be22ab8e8ee4a1e2c3c8f33d13c2bb6508cf10b4d9ce1c632243dcea49a",
+    "source_sha256": "95831eef1969aac024f01514791f62c5b45d2466b3d5eff978bc86db43a71fbd",
     "unit": "files of virtax compared",
-    "value": 2501,
+    "value": 2533,
     "worst": 0
   },
   "late-monitor-confirmed-before-on-disk-qemu-00354d0e-00354d0e": {
