@@ -14,6 +14,8 @@ How:
 --step  waits for Enter before each part and says what comes, for whoever shows it to others
 --mem   memory of the server with plain virtax in MiB (4096). The one with our build takes 8448
 --build <folder>  our build from this folder, unpacked, and not the one that is published
+--ask <seconds>   with our build the first caller goes on asking until so long after the crash (up to 3600), and not only for
+                  some seconds. The round takes so much longer
 
 It needs an x86-64 Linux computer with KVM. Not every processor will do for the second half, and it says so before anything is
 loaded. Exit code: 0 as it has to be, 1 not, 2 it could not be tried, or something of the server is still there, 3 the round is
@@ -738,25 +740,26 @@ def to_do(there, build):
     return [timed(part[0], build) for part in (OURS if build else STEPS) if not here.get(part[0])]
 
 
-def about(times, keys):
-    """How long these steps take together, to half a minute."""
+def about(times, keys, ask=0):
+    """How long these steps take together, to half a minute. ask: how long the first caller of our build is asked for."""
     unknown = [x for x in keys if not times.known(x)]
     if unknown not in ([], ["ours-build"]):
         return "some minutes"
-    return f"about {max(1, round(sum(map(times.of, keys)) / 30)) / 2:g} min" + (" and the time to load our build" if unknown else "")
+    return f"about {max(1, round((sum(map(times.of, keys)) + (ask if 'ours-old' in keys else 0)) / 30)) / 2:g} min" + (" and the time to load our build" if unknown else "")
 
 
-def heading(there, build, times, after=None, second=False):
+def heading(there, build, times, after=None, second=False, ask=0):
     """What is going to happen in a half, and how long it takes. after: the build of the half that comes after this one."""
     return (f"A server with {'our build of ' if build else ''}virtax v{VIRTAX}{'' if build else ' as its makers publish it'} is going to crash. "
-            f"This{' half' if after or second else ''} takes {about(times, to_do(there, build))}."
+            f"This{' half' if after or second else ''} takes {about(times, to_do(there, build), ask)}."
             + ("" if "base" in there else " Most of that, and 1 GB to load, is to make the server: the next time it is there already.")
-            + (f" The other half, with our build, comes after it and takes {about(times, to_do({'base', 'virtax'}, after))}." if after else ""))
+            + (f" The other half, with our build, comes after it and takes {about(times, to_do({'base', 'virtax'}, after), ask)}." if after else ""))
 
 
-def half(memory, server, step=False, build=None, alone=None, after=None):
+def half(memory, server, step=False, build=None, alone=None, after=None, ask=0):
     """One round: the control on server 1, or the same with our build on server 2, with the folder of the control if there was one.
-    after: the build of the half that comes after this one. Gives back its exit code and its folder."""
+    after: the build of the half that comes after this one. ask: how long after the crash the first caller of our build is asked for.
+    Gives back its exit code and its folder."""
     times, screen = Times(STATE / "times.json"), Screen()
     steps, plan = Steps(step, screen), OURS if build else STEPS
     out = STATE / f"{'ours' if build else 'try'}-{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}"
@@ -765,14 +768,20 @@ def half(memory, server, step=False, build=None, alone=None, after=None):
     def key(i):
         return timed(plan[i][0], build)
 
-    print(f"\n{heading(server.there()[0], build, times, after, bool(alone))}\n")
+    print(f"\n{heading(server.there()[0], build, times, after, bool(alone), ask)}\n")
+    ask = ask if build else 0
+
+    def usual(i):
+        return times.of(key(i)) + (ask if plan[i][0] == "old" else 0)
+
     at, result, growing = 0, [], None
 
     def begin():
-        screen.begin(plan[at][1], times.said(key(at)), plan[at][3], times.of(key(at)))
+        screen.begin(plan[at][1], f"for {ask} s" if ask and plan[at][0] == "old" else times.said(key(at)), plan[at][3], usual(at))
 
     def keep(seconds):
-        if not step:  # how long somebody talked meanwhile says nothing about the next time
+        # How long somebody talked meanwhile says nothing about the next time, nor how long the caller was told to ask.
+        if not step and not (ask and plan[at][0] == "old"):
             times.keep(key(at), seconds)
 
     def react(line):
@@ -797,9 +806,10 @@ def half(memory, server, step=False, build=None, alone=None, after=None):
 
     def late():
         # What is loaded says itself when too little comes. With --step somebody may be talking.
-        if step or growing or time.monotonic() - screen.began < LONGEST:
+        longest = LONGEST + (ask if plan[at][0] == "old" else 0)
+        if step or growing or time.monotonic() - screen.began < longest:
             return None
-        return f"It gave up: '{plan[at][1]}' was not through after {LONGEST // 60} minutes"
+        return f"It gave up: '{plan[at][1]}' was not through after {longest // 60} minutes"
 
     def detail():
         steps.go_on()
@@ -811,6 +821,7 @@ def half(memory, server, step=False, build=None, alone=None, after=None):
     server.make()
     if not build:
         server.environment["AYW_MEM"] = str(memory)
+    server.environment["AYW_ASK_SECONDS"] = str(ask)
     held = steps.give(server.held("bash", ROUND, "run", server.number, out, *(["--ours", build] if build else [])))
     code, stopped = follow(held.pop("args"), log, screen, react, detail, late, **held)
     if stopped:
@@ -841,13 +852,13 @@ def half(memory, server, step=False, build=None, alone=None, after=None):
     return code, out
 
 
-def rounds(memory, servers, step=False, build=None):
+def rounds(memory, servers, step=False, build=None, ask=0):
     """Both halves, or one of them, and what came out side by side. The second one says nothing without the first."""
     worst, outs, took = 0, [], []
     for server in servers:
         began = time.monotonic()
         code, out = half(memory, server, step, build if server.number == "2" else None, outs[0] if outs else None,
-                         build if server.number == "1" and len(servers) == 2 else None)
+                         build if server.number == "1" and len(servers) == 2 else None, ask)
         worst = max(worst, code)
         if out and code in (0, 1):
             outs.append(out)
@@ -886,7 +897,7 @@ def forget():
 
 
 def main(words):
-    yes, step, memory, build = False, False, MEMORY, "release" if BUILD.exists() else None
+    yes, step, memory, build, ask = False, False, MEMORY, "release" if BUILD.exists() else None, 0
     if words == ["doctor"]:
         why = build and doctor.not_kept()
         report = look(memory, [Server(Server.pick().network, number) for number in ((1, 2) if build and not why else (1,))])
@@ -907,6 +918,8 @@ def main(words):
             memory, words = int(words[1]), words[2:]
         elif words[0] == "--build" and len(words) > 1 and (pathlib.Path(words[1]) / "manifest.json").is_file():
             build, words = str(pathlib.Path(words[1]).absolute()), words[2:]
+        elif words[0] == "--ask" and len(words) > 1 and re.fullmatch("[1-9][0-9]{0,3}", words[1]) and int(words[1]) <= 3600 and wanted != "plain":
+            ask, words = int(words[1]), words[2:]
         else:
             print(__doc__, file=sys.stderr)
             return 2
@@ -935,7 +948,7 @@ def main(words):
               "that did not happen. If it does, ./try says so and takes its servers down. ./try plain runs the half with virtax alone.")
     if os.getuid():
         threading.Thread(target=awake, daemon=True).start()
-    code = rounds(memory, servers, step, build)
+    code = rounds(memory, servers, step, build, ask)
     if not wanted and len(numbers) == 1:
         print(f"This was the control alone: {why or 'our build, on which a machine goes on, is not published yet'}.")
     return code

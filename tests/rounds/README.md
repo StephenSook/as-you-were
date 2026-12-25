@@ -686,6 +686,9 @@ what it finds is a verdict of its own there. It says:
 
 What stood still or was silent between two looks and went on before the second one is not seen: ask often.
 
+The caller from before the crash goes on for some seconds after it only. With `AYW_ASK_SECONDS`, or `./try ours --ask <seconds>`,
+`plain.sh` lets it ask until at least so long after the crash. `how_long.py <seconds> <folder>...` lists when its last answer came.
+
 Beside a round of `run.py` it stands alone. It needs only Python, the address and the port, logs in nowhere while the round
 runs, and changes nothing about that round's judges. **Give it a second machine on the same server.** The round starts its
 own machine anew soon after the crash, as its last case, and there that would be found. So what `deaf.py` says is true of

@@ -6,6 +6,19 @@ on:
   push:
     branches: ['try/**']
   workflow_dispatch:
+    inputs:
+      ask:
+        description: Only our build, and its first caller goes on asking for so many seconds after the crash (empty for what runs each day)
+        type: string
+        default: ''
+      computers:
+        description: With the one above, a number for each new computer that plays one round, as [1,2,3]
+        type: string
+        default: '[1]'
+      at_once:
+        description: With the two above, how many of them play at the same time
+        type: string
+        default: '10'
   schedule:
     - cron: '17 4 * * *'
 
@@ -18,6 +31,7 @@ concurrency:
 jobs:
   # Somebody who only reads: the recorded rounds are counted again on a computer that cannot run a server.
   laptop:
+    if: ${{ !inputs.ask }}
     strategy:
       fail-fast: false
       matrix:
@@ -35,11 +49,18 @@ jobs:
       - run: ./try check
 
   try:
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.ask && inputs.at_once || '1') }}
+      matrix:
+        computer: ${{ fromJSON(inputs.ask && inputs.computers || '[1]') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: ${{ inputs.ask && 120 || 60 }}
     defaults:
       run:
         shell: bash
+    env:
+      ASK: ${{ inputs.ask }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,7 +76,16 @@ jobs:
           echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
           # Which rounds have to be there in the end: ./try alone does not say whether it left one out for a good reason.
           halves=try
-          if [ ! -f tests/qemu/release.txt ]; then why='it is not published yet'
+          if [ -n "$ASK" ]; then
+            # What results/github-long/PLAN.md says, written before the first of these rounds. The slow processor below is not left
+            # out here: the lost round of results/github-ours was on one. Its machine had as much time to start as this gives.
+            echo "AYW_UP_SECONDS=900" >> "$GITHUB_ENV"
+            if why=$(bash raise/install/processor.sh check); then halves=ours
+            else
+              halves=''
+              echo "::notice title=not played::${why#NOT PROTECTED: }"
+            fi
+          elif [ ! -f tests/qemu/release.txt ]; then why='it is not published yet'
           elif ! why=$(bash raise/install/processor.sh check); then :
           elif [[ $processor == *'EPYC 7763'* ]]; then
             # On this one a machine of our build is often not there in the time that ./try gives it (docs/LIMITS.md). It is left
@@ -66,18 +96,23 @@ jobs:
           echo "HALVES=$halves" >> "$GITHUB_ENV"
           if [ "$halves" = try ]; then echo "Without the half with our build: ${why#NOT PROTECTED: }" | tee -a "$GITHUB_STEP_SUMMARY"; fi
       - name: ./try --yes
+        if: env.HALVES != ''
         run: |
           code=0
+          how=(${TOO_SLOW:+plain} --yes)
+          [ -z "$ASK" ] || how=(ours --yes --ask "$ASK")
           mkdir "$(dirname "$AYW_STATE")"
           received() { cat "/sys/class/net/$(ip route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p;q')/statistics/rx_bytes"; }
           before=$(received)
-          ./try ${TOO_SLOW:+plain} --yes 2>&1 | python3 tests/qemu/record.py "$(dirname "$AYW_STATE")/try.cast" || code=$?
+          ./try "${how[@]}" 2>&1 | python3 tests/qemu/record.py "$(dirname "$AYW_STATE")/try.cast" || code=$?
           echo "Loaded meanwhile: $((($(received) - before) / 1000000)) MB" | tee -a "$GITHUB_STEP_SUMMARY"
           case $code in
             0) said="notice title=0, the control ran::A server with plain virtax crashed, and its machine lost everything, as it has to.${TOO_SLOW:+ With our build: $TOO_SLOW.}"
                [ "$HALVES" = try ] ||
-                 said='notice title=0, both halves ran::With plain virtax the machine lost everything. With our build it went on, on the same connection.' ;;
-            1) said='error title=1, a half failed::With plain virtax the machine has to lose everything, and with our build nothing. One of the two was not so.' ;;
+                 said='notice title=0, both halves ran::With plain virtax the machine lost everything. With our build it went on, on the same connection.'
+               [ -z "$ASK" ] || said="notice title=0, our half ran::With our build the machine went on, and its first caller was asked for $ASK s after the crash." ;;
+            1) said='error title=1, a half failed::With plain virtax the machine has to lose everything, and with our build nothing. One of the two was not so.'
+               [ -z "$ASK" ] || said='error title=1, our half failed::With our build the machine has to go on, on the same connection, and it did not.' ;;
             2) said='error title=2, no result::This computer lacks something, or the round is not complete. It says nothing about virtax.' ;;
             3) said='error title=3, no result::The server died of the computer under it. It says nothing about virtax.' ;;
             *) said="error title=$code::./try ended in a way that it does not know itself." ;;
@@ -97,6 +132,14 @@ jobs:
               '.planted == 1 and .tree == $tree and (.ours != null) == ($half == "ours")' "${rounds[0]}/meta.json" ||
               { echo "::error::This round is not one with a crash, or not one of this checkout, or not one of $half"; exit 1; }
           done
+      # Also for a round that was lost. It is red too when the first caller was not answered for as long as it was to ask.
+      - name: How long the first caller was answered
+        if: always() && env.ASK != '' && env.HALVES != ''
+        run: |
+          shopt -s nullglob
+          rounds=("$AYW_STATE"/ours-*Z)
+          if [ "${#rounds[@]}" != 1 ]; then echo "::error::${#rounds[@]} rounds of ours are there, and not one"; exit 1; fi
+          python3 -I tests/rounds/how_long.py "$ASK" "${rounds[0]}" | tee -a "$GITHUB_STEP_SUMMARY"
       # The control of the judge: a copy with one answer less in the caller's record, and new check sums over it.
       - name: ./try check refuses a round that is not whole
         run: |
@@ -119,7 +162,7 @@ jobs:
       # has none yet, and then only its log is there.
       - name: No key in what is given out
         id: keys
-        if: always()
+        if: always() && env.HALVES != ''
         run: |
           shopt -s nullglob
           raw=$RUNNER_TEMP/new/raw
@@ -132,7 +175,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.keys.outcome == 'success'
         with:
-          name: try
+          name: try${{ inputs.ask && format('-{0}', matrix.computer) || '' }}
           path: ${{ runner.temp }}/new/raw
           if-no-files-found: warn
           retention-days: 14
