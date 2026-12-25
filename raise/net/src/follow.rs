@@ -25,8 +25,8 @@ const LOOK_AT_ALL: Duration = Duration::from_secs(5);
 /// the time of one processor, whatever a look costs there.
 const PART: u32 = 50;
 /// So much time without a use of its part it may use at once. A list after a quiet while does not wait then, and on a fast
-/// server the next ones do not either: a few ports are often made together.
-const SAVED: Duration = Duration::from_secs(5);
+/// server the next ones do not either: many ports are often made together.
+const SAVED: Duration = Duration::from_secs(10);
 /// The list must not get older by more than this, whatever a look costs.
 const MOST: Duration = Duration::from_secs(10);
 /// The messages of one change come together, and one list is enough for them.
@@ -493,8 +493,8 @@ mod tests {
     fn on_a_slow_server_it_takes_a_fiftieth_of_a_processor() {
         let [time, look, take] = [4000, 10, 20].map(Duration::from_millis);
         let (looks, takes) = played(time, move || work(look), move || work(take));
-        // What may be used at once comes on top, and the work with which it goes over that.
-        let most = time / PART + SAVED / PART + look + take;
+        // What may be used at once comes on top, the work with which it goes over that, and the first list.
+        let most = time / PART + SAVED / PART + 2 * (look + take);
         let worked = look * looks + take * takes;
         assert!(worked <= most, "{looks} looks and {takes} lists took {worked:?} of {time:?}, at most {most:?}");
         assert!(takes >= 2, "it still goes on: {takes}");

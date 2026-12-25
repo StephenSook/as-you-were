@@ -14,7 +14,7 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
 
 - It writes the list again when the kernel tells of a change of a device, an address, a route or a rule, when virtax' tables
   are not what they were (looked at every 200 ms), and when a setting has changed (every 5 s). <!-- not a result: intervals set in raise/net/src/follow.rs -->
-  On a slow server it looks less often, so that it takes at most a fiftieth of one processor. The pause is never longer than 10 s. <!-- not a result: limits set in raise/net/src/follow.rs -->
+  On a slow server it looks less often, so that it takes about a fiftieth of one processor. The pause is never longer than 10 s, so it is more where one look and one list cost more than 0.2 s. <!-- not a result: limits set in raise/net/src/follow.rs -->
 - Each time that it found the list right or wrote a new one, it leaves the time from before it looked in `/run/raise/followed`,
   in milliseconds since this Linux started, and at most once in 5 s. <!-- not a result: an interval set in raise/net/src/follow.rs -->
 - The list is exchanged whole, so a crash finds the old one or the new one. In it are the boot id of its start and its
