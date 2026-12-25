@@ -609,9 +609,10 @@ fn made_from(root: &Path) -> String {
     hex(hash)
 }
 
-/// The programs of virtax that run as root. Each monitor runs from the same file, and one more of them is nothing new.
+/// The programs of virtax that run as root. Each monitor runs from the same file, and one more of them is nothing new. The
+/// worker starts other programs too, and between fork and exec each of them has the worker's own file.
 fn running(processes: &Path) -> String {
-    let mut all = Vec::new();
+    let mut found = Vec::new();
     let there = match fs::read_dir(processes) {
         Ok(there) => there,
         Err(error) => return unread(&error),
@@ -631,24 +632,29 @@ fn running(processes: &Path) -> String {
         }
         // Not of the link itself: the kernel makes that anew whenever it likes.
         let Ok(file) = fs::metadata(path.join("exe")) else { continue };
-        let file = as_it_is(&file);
-        if name == "virtax-vmm" {
-            all.push(format!("{name} {file}"));
-        } else {
-            all.push(format!("{name} {file} {} {}", process.file_name().to_string_lossy(), started(&path)));
-        }
+        let number = process.file_name().to_string_lossy().into_owned();
+        let [parent, started] = stat(&path);
+        found.push((number, parent, started, format!("{name} {}", as_it_is(&file)), name == "virtax-vmm"));
     }
+    let is_new = |parent: &str, file: &str| !found.iter().any(|(number, _, _, of, _)| number == parent && of == file);
+    let mut all: Vec<_> = found
+        .iter()
+        .filter(|(_, parent, _, file, _)| is_new(parent, file))
+        .map(|(number, _, started, file, many)| if *many { file.clone() } else { format!("{file} {number} {started}") })
+        .collect();
     all.sort();
     all.dedup();
     all.join("\n")
 }
 
-/// When this process began, in the kernel's own count: its number can be given to another one later.
-fn started(process: &Path) -> String {
+/// The number of the process that started this one, and when that was in the kernel's own count: the number of a process can
+/// be given to another one later.
+fn stat(process: &Path) -> [String; 2] {
     let stat = fs::read(process.join("stat")).unwrap_or_default();
     let stat = String::from_utf8_lossy(&stat);
-    // The name of the process stands before this, and can have spaces and brackets.
-    stat.rsplit_once(')').and_then(|(_, rest)| rest.split_whitespace().nth(19)).unwrap_or("?").to_owned()
+    // The name of the process stands before these, and can have spaces and brackets.
+    let words: Vec<_> = stat.rsplit_once(')').map(|(_, rest)| rest.split_whitespace().collect()).unwrap_or_default();
+    [1, 19].map(|at| (*words.get(at).unwrap_or(&"?")).to_owned())
 }
 
 /// Every name below this folder with its number. What is pinned there has no times that mean anything.
@@ -798,6 +804,35 @@ mod tests {
         };
         assert_eq!(made("session-7.scope"), [""; 0]);
         assert_eq!(made("virtax-worker.service"), ["the units of systemd"]);
+        fs::remove_dir_all(root).expect("the folder of this test");
+    }
+
+    #[test]
+    fn a_program_that_starts_another_one_is_still_one() {
+        let root = server("running");
+        let start = |number: u32, parent: u32, program: &Path| {
+            let process = root.join("proc").join(number.to_string());
+            fs::create_dir_all(&process).expect("a process");
+            symlink(program, process.join("exe")).expect("what it runs");
+            fs::write(process.join("status"), "Name:\tx\nUid:\t0\t0\t0\t0\n").expect("whose it is");
+            let later = vec!["0"; 17].join(" ");
+            fs::write(process.join("stat"), format!("{number} (a) b) S {parent} {later} {} 0", number * 10))
+                .expect("stat");
+        };
+        let worker = root.join("usr/local/bin/virtax-worker");
+        start(7, 1, &worker);
+        let one = running(&root.join("proc"));
+        assert_eq!(one.lines().count(), 1, "{one}");
+        // Between fork and exec it has the worker's program for a moment.
+        start(8, 7, &worker);
+        assert_eq!(running(&root.join("proc")), one);
+        // These two are none of that: a second worker, and another file that the worker has started.
+        start(9, 1, &worker);
+        assert_eq!(running(&root.join("proc")).lines().count(), 2);
+        let other = root.join("other/virtax-worker");
+        fs::create_dir_all(root.join("other")).and_then(|()| fs::write(&other, "wrong")).expect("another one");
+        start(10, 7, &other);
+        assert_eq!(running(&root.join("proc")).lines().count(), 3);
         fs::remove_dir_all(root).expect("the folder of this test");
     }
 
