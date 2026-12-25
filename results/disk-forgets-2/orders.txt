@@ -4,6 +4,17 @@ The question is the same: is each block that was confirmed there again after a p
 that was not flushed? It is asked again because virtax/worker/storage is another tree now: a thread that panics has the
 writes of others in its batch fail. That is in the way of each write.
 
+The tree that is played is the whole folder virtax/ with the tree id d7497cfb643229cd62af2c4aca01148d564e8b75. It is built
+from commit 3862bc7ddb6c05c3b285cf9a400d12906d48eea5. In it virtax/worker/storage is 413dd0adbaac5963f9888b2d3da6ab0383b37c99
+and virtax/worker/vmm is bc6a66d2410698d1f54c533b24a52db28fa51398. The scripts and the judge are those of that commit too.
+This series counts for a later commit only if the folder virtax/ of that commit has the same tree id
+(git rev-parse <commit>:virtax). If it has another one, this series is a rehearsal for that commit, and it is played again.
+
+These orders were committed for an earlier storage tree (df051aacb59c), and none of them was played with it. The storage
+server was changed since, before the first cut. A disk whose log lacks what its machine was told is written is refused for
+good. A read that fails, of the drive or of a checkpoint in the pool, does not count as nothing being there. All of that is
+in the way of each opening after a cut. virtax/worker/vmm was changed too.
+
 The drives, the names of the orders and the rows are described in results/disk-forgets/orders.txt. Each cut is a power cut
 of a virtual server by its hypervisor. No real server and no real drive loses its power here. A SEED is the same number as
 there, but what is not flushed when the cut comes is not the same, so no round is a copy of the one there.
@@ -25,7 +36,10 @@ The rule, fixed before the first cut:
   has no such file, so here the refusal says what is missing.
   no-flush-old-drive has no rule. We expect it to lose nothing, and then the older rounds could not see a missing flush.
 
-row-1, row-2 and no-flush run side by side, each in its order from the top. A row does not stop at a round that fails.
+row-1, row-2 and no-flush run side by side, each in its order from the top. When a round of row-1 or row-2 loses a confirmed
+block or refuses its disk, all three are ended as soon as that round is judged, and nothing more is played. The rounds that
+run at that moment are broken off, and every file is kept. (Until this commit a row went on to its end after such a round.
+This too was changed before the first cut.) A round that fails in another way does not end its row.
 No round is played again: what comes out of these orders is what is counted. One round of our build and one of the control
 are played before, to see that both programs are built and start. They are not in the list and are not counted. The file
 meta of each row names the tree that it was built from.
