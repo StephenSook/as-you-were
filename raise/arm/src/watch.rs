@@ -54,6 +54,8 @@ const FRESH: u64 = MINUTE;
 const KEEPER: &str = "/keep/raise/net.lock";
 /// Below a folder of units are folders of drop-ins, and no more. A link can lead back.
 const DEEP: usize = 6;
+/// Without this program systemd has none of our units after its next look at them (raise/install/generator.sh).
+const HANGS_IN: &str = "usr/lib/systemd/system-generators/raise";
 /// Units that a program made for this start. Each login puts one there too, and that is no service.
 const TRANSIENT: &str = "run/systemd/transient";
 const SERVICE: &str = ".service";
@@ -556,8 +558,13 @@ fn files(root: &Path) -> Marks {
         ("this program and all beside it", of(&["usr/lib/raise"])),
         (
             "the units of systemd",
-            of(&["etc/systemd/system", "run/systemd/system", "usr/lib/systemd/system", "run/systemd/generator"])
-                + &named(TRANSIENT, |name| name.contains(SERVICE)),
+            of(&[
+                "etc/systemd/system",
+                "run/systemd/system",
+                "usr/lib/systemd/system",
+                "run/systemd/generator",
+                HANGS_IN,
+            ]) + &named(TRANSIENT, |name| name.contains(SERVICE)),
         ),
         ("the rules of udev", of(&["etc/udev/rules.d", "usr/lib/udev/rules.d"])),
         ("the programs of virtax", named("usr/local/bin", |name| name.starts_with("virtax"))),
@@ -823,7 +830,7 @@ mod tests {
         for folder in ["usr/lib/raise/units", "etc/systemd/system/a.service.d", "usr/local/bin", "keep/machines/web"] {
             fs::create_dir_all(root.join(folder)).expect(folder);
         }
-        for folder in ["var/lib/virtax", TRANSIENT] {
+        for folder in ["var/lib/virtax", "usr/lib/systemd/system-generators", TRANSIENT] {
             fs::create_dir_all(root.join(folder)).expect(folder);
         }
         for file in [
@@ -831,6 +838,7 @@ mod tests {
             "usr/local/bin/virtax-worker",
             "var/lib/virtax/installed-server-version-worker",
             "keep/machines/web/order",
+            HANGS_IN,
         ] {
             fs::write(root.join(file), "right").expect(file);
         }
@@ -855,6 +863,7 @@ mod tests {
             seen(&root, |root| fs::write(root.join("etc/systemd/system/a.service.d/b.conf"), "").expect("a drop-in")),
             ["the units of systemd"]
         );
+        assert_eq!(seen(&root, |root| fs::remove_file(root.join(HANGS_IN)).expect("gone")), ["the units of systemd"]);
         assert_eq!(
             seen(&root, |root| symlink("/nowhere", root.join("usr/local/bin/virtax-vmm")).expect("a link")),
             ["the programs of virtax"]
