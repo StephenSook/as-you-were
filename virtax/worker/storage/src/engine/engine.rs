@@ -2633,12 +2633,6 @@ impl Engine {
             && found.map_writers.values().all(|by| by.as_str() == here))
     }
 
-    /// See [`crate::keep::Keep::answered`].
-    fn answered(&self, layer: &LayerName, whole: bool) -> Result<Option<u64>, EngineError> {
-        self.kept()
-            .map_or(Ok(None), |keep| keep.answered(layer, whole))
-    }
-
     /// An error when layer `name` `has` fewer batches than a machine was told
     /// are written, unless a person said that what it has counts.
     fn refuse_short(
@@ -2719,6 +2713,12 @@ impl Engine {
                 tracing::error!(%layer, %error, "a person's word on what is left of the layer's log stays, and counts for its next loss too");
             }
         }
+    }
+
+    /// See [`crate::keep::Keep::answered`].
+    fn answered(&self, layer: &LayerName, whole: bool) -> Result<Option<u64>, EngineError> {
+        self.kept()
+            .map_or(Ok(None), |keep| keep.answered(layer, whole))
     }
 
     pub(super) fn fresh_layer(&self, name: &LayerName) -> Result<Arc<Layer>, EngineError> {
