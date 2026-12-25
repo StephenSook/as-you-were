@@ -826,7 +826,7 @@ fn not_served(server: &Server, volume: &str) -> Result<String, &'static str> {
 }
 
 /// The store's own file, which has the list of what is refused.
-fn listed(place: &Place) -> String {
+pub(super) fn listed(place: &Place) -> String {
     let store = place.dir.path().join(HERE).join("store");
     std::fs::read_to_string(store).expect("the store's own file")
 }
@@ -1028,7 +1028,7 @@ fn a_copy_asked_for_after_the_first_disk_was_removed_is_not_served_either() {
 
 /// Where the loss of what the pool has begins on the server's drive.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum LostFrom {
+pub(super) enum LostFrom {
     TheMiddle,
     TheFirstBatch,
     TheCheckpoint,
@@ -1047,9 +1047,9 @@ impl LostFrom {
 }
 
 /// The layer's log on the drive has zeros from `at` on.
-fn lost_from(place: &Place, at: u64) {
+pub(super) fn lost_from(place: &Place, at: u64) {
     let layer = place.dir.path().join(HERE).join("layers").join("v-0");
-    for ordinal in at / place.segment..16 {
+    for ordinal in at / place.segment..256 {
         let path = layer.join(ordinal.to_string());
         let Ok(mut log) = std::fs::read(&path) else {
             continue;
@@ -1076,7 +1076,11 @@ fn checkpointed(server: &Server) -> u64 {
 
 /// Writes that were answered and are all in the pool, and the drive lost them
 /// from there on. The layer is `frozen` since, and not whole in the pool.
-fn after_a_loss_of_what_the_pool_has(place: &Place, from: LostFrom, frozen: bool) -> Model {
+pub(super) fn after_a_loss_of_what_the_pool_has(
+    place: &Place,
+    from: LostFrom,
+    frozen: bool,
+) -> Model {
     let volume = VolumeName::from("v");
     let mut all = Model::new(SIZE);
     opened_by(place, Some(HERE));
