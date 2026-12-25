@@ -24,21 +24,34 @@ VX = """#!/usr/bin/env bash
 case "$1 $2" in
   "network create") echo '{"id": "net"}' ;;
   "machine create") %s ;;
-  "port allocate") echo '{"address": "127.0.0.1", "port": %d}' ;;
+  "port allocate") case $* in *:8080*) port=%d ;; *:8081*) port=%d ;; esac; echo "{\\"address\\": \\"127.0.0.1\\", \\"port\\": $port}" ;;
 esac
 """
 
 
-def play(folder, create, port=1, up=1, crash="", ours=False, others=()):
+def programs(port, every):
+    """What runs in the machine, here. In a machine it listens on every address, and here others could reach it as long as the test runs."""
+    deaf, plain = ((HERE / f"{name}_guest.py").read_text() for name in ("deaf", "plain"))
+    program = f"{deaf}beside({every})\n{plain}".replace('("0.0.0.0", 8080)', f'("127.0.0.1", {port})').replace('("0.0.0.0", port)', '("127.0.0.1", port)')
+    assert "0.0.0.0" not in program
+    return subprocess.Popen(["python3", "-I", "-c", program])
+
+
+def free_ports():
+    with socket.create_server(("127.0.0.1", 0)) as one, socket.create_server(("127.0.0.1", 0)) as other:
+        return one.getsockname()[1], other.getsockname()[1]
+
+
+def play(folder, create, ports=(1, 1), up=1, crash="", ours=False, others=()):
     """plain.sh with a server that is only this computer, and a vx that knows three commands."""
-    for name, text in (("qemu/server.sh", SERVER.replace("case $1 in", f"case $1 in\n{crash}")), ("bin/vx", VX % (create, port))):
+    for name, text in (("qemu/server.sh", SERVER.replace("case $1 in", f"case $1 in\n{crash}")), ("bin/vx", VX % (create, *ports))):
         path = folder / name
         path.parent.mkdir()
         path.write_text(text)
         path.chmod(0o755)
     (folder / "rounds").mkdir()
     shutil.copy(HERE.parent / "qemu/common.sh", folder / "qemu")
-    for name in ("plain.sh", "plain.py", "plain_guest.py", "which-tree.sh", "packed-tree.txt"):
+    for name in ("plain.sh", "plain.py", "plain_guest.py", "deaf.py", "deaf_guest.py", "which-tree.sh", "packed-tree.txt"):
         shutil.copy(HERE / name, folder / "rounds")
     for name, text in others:
         (folder / name).write_text(text)
@@ -46,7 +59,7 @@ def play(folder, create, port=1, up=1, crash="", ours=False, others=()):
     child = subprocess.Popen(
         ["bash", folder / "rounds/plain.sh", "run", "1", folder / "round", *(["--ours", folder] if ours else [])], stdout=subprocess.PIPE,
         text=True, start_new_session=True, stdin=subprocess.DEVNULL,
-        env=dict(os.environ, PATH=f"{folder / 'bin'}:{os.environ['PATH']}", AYW_UP_SECONDS=str(up)))
+        env=dict(os.environ, PATH=f"{folder / 'bin'}:{os.environ['PATH']}", AYW_UP_SECONDS=str(up), AYW_LOOKS="0 5"))
     try:
         said = child.communicate(timeout=60)[0]
     finally:
@@ -68,14 +81,10 @@ def test_a_machine_that_never_comes_up(tmp_path, create, why):
 
 def test_a_crash_that_fails_leaves_no_caller(tmp_path):
     """The caller has the lock of the server, and it is one of those that hold what play() reads: that ends only with the last."""
-    with socket.create_server(("127.0.0.1", 0)) as door:
-        port = door.getsockname()[1]
-    # In a machine it listens on every address. Here others could reach it for as long as the test runs.
-    program, door = (HERE / "plain_guest.py").read_text(), '("0.0.0.0", 8080)'
-    assert program.count(door) == 1
-    guest = subprocess.Popen(["python3", "-I", "-c", program.replace(door, f'("127.0.0.1", {port})')])
+    ports = free_ports()
+    guest = programs(*ports)
     try:
-        code, said, meta = play(tmp_path, "echo '{\"id\": \"machine\"}'", port, 10, "  crash) echo planted >&2; exit 1 ;;")
+        code, said, meta = play(tmp_path, "echo '{\"id\": \"machine\"}'", ports, 10, "  crash) echo planted >&2; exit 1 ;;")
     finally:
         guest.kill()
         guest.wait()
@@ -105,25 +114,25 @@ case "$1 $2" in
   "machine create") echo '{{"id": "machine"}}' ;;
   "machine get") echo '{{"phase": "running"}}' ;;
   "machine exec") exec sleep 600 ;;
-  "port allocate") echo '{{"address": "127.0.0.1", "port": %d}}' ;;
+  "port allocate") case $* in *:8080*) port=%d ;; *:8081*) port=%d ;; esac; echo "{{\\"address\\": \\"127.0.0.1\\", \\"port\\": $port}}" ;;
   "version ") echo 'vx 0.1.19+ayw.{COMMIT[:12]}, built from {"d" * 40}.' ;;
 esac
 """
 SAID = "192.168.88.11 fe80::a00:27ff:fe4e:66a1 52:54:00:12:34:56 [   12.345678] virtax::net 00:16:45"
 
 
-@pytest.mark.parametrize("lost", [True, False])
-def test_a_round_that_is_lost_with_our_build_asks_its_server_once_more(tmp_path, lost):
-    """Before the server is taken down: afterwards nothing is left that could say why. Here it starts once more by itself."""
-    with socket.create_server(("127.0.0.1", 0)) as door:
-        port = door.getsockname()[1]
+@pytest.mark.parametrize("became", ["lost", "half deaf", "whole"])
+def test_a_round_that_is_lost_with_our_build_asks_its_server_once_more(tmp_path, became):
+    """Before the server is taken down: afterwards nothing is left that could say why. Here it starts once more by itself, or one
+    of the programs that count on the machine's processors stands still from the crash on."""
+    ports, lost = free_ports(), became == "lost"
     (tmp_path / "manifest.json").write_text(json.dumps({"commit": COMMIT}))
     (tmp_path / "linuxes").write_text("".join(f"{x * 8}-{x * 4}-4{x * 3}-8{x * 3}-{x * 12}\n" for x in "123"[:3 if lost else 2]))
-    program = (HERE / "plain_guest.py").read_text().replace('("0.0.0.0", 8080)', f'("127.0.0.1", {port})')
-    guest = subprocess.Popen(["python3", "-I", "-c", program])
+    guest = programs(*ports)
+    stop = f"kill -STOP $(pgrep -P $(pgrep -P {guest.pid}) | head -n 1)\n    now=" if became == "half deaf" else "now="
     try:
-        code, said, _ = play(tmp_path, "", port, 10, CRASHES.format(here=tmp_path), True, [
-            ("rounds/next.sh", "#!/bin/sh\n"), ("bin/vx", KNOWS % port), ("bin/journalctl", f"#!/bin/sh\necho \"$* {SAID}\"\n"),
+        code, said, _ = play(tmp_path, "", ports, 10, CRASHES.format(here=tmp_path).replace("now=", stop, 1), True, [
+            ("rounds/next.sh", "#!/bin/sh\n"), ("bin/vx", KNOWS % ports), ("bin/journalctl", f"#!/bin/sh\necho \"$* {SAID}\"\n"),
             ("bin/systemctl", "#!/bin/sh\necho /run/systemd/generator/raise-arm.service\n")])
     finally:
         guest.kill()
@@ -132,11 +141,15 @@ def test_a_round_that_is_lost_with_our_build_asks_its_server_once_more(tmp_path,
     more = sorted(x.name for x in folder.glob("lost-*"))
     summed = {line.split("  ", 1)[1] for line in (folder / "SHA256SUMS").read_text().splitlines()}
     assert {x.name for x in folder.iterdir()} == summed | {"SHA256SUMS"}
-    if not lost:
+    if became == "whole":
         assert (code, more) == (0, []), said
         return
     assert (code, more) == (1, ["lost-1-server.txt", "lost-2-caller.jsonl", "lost-3-machine.txt"]), said
-    assert said.count("LOST As You Were") == 1
+    first = "LOST As You Were" if lost else "HALF DEAF: processor"
+    assert said.count(first) == 1 and "CARRIED ON" not in said, said
+    if not lost:
+        assert "of the machine gets no timer any more" in said and "1 half deaf" in said, said
+        return
     server, caller, machine = ((folder / name).read_text() for name in more)
     for unit in ("ingress", "worker", "storage", "control"):
         assert f"-b -u virtax-{unit} " in server
