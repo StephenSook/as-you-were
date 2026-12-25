@@ -1,0 +1,54 @@
+How the six runs of this folder were ordered. 25 December 2026, times in UTC. Three virtual servers on one computer run one
+virtax cluster, with eight machines on two of them. The runs lie in all/ and in one/. Folders are written without the path
+before them.
+
+This is a repetition. On 24 December three runs in which all three servers crash (cluster-ours: 24 of 24 machines went on)
+and three in which one of them crashes (one-of-three/ours) were counted, with the build 00354d0e3820. Here the same is done
+again with the build that is handed in, 59704e324c85. What comes out stands here, whatever it is. It is not added to the
+older numbers and replaces none of them.
+
+The list was written at 18:55:03.004, by the clock of the computer that plays it.
+Tests of commit 585e95ed95c907d7aad97ae37b09659582aa6bac.
+
+  all-1 ours NEW release --moved --point
+  all-2 ours NEW release --moved --point
+  all-3 ours NEW release --moved --point
+  one-1 ours NEW release --only 3
+  one-2 ours NEW release --only 2
+  one-3 ours NEW release --only 3
+
+NEW is the new folder of the run, the other words are those of tests/rounds/three.sh. release is the build of commit
+59704e324c8510093f8a6c4f6685b693088d2d46. Its release.txt has the SHA-256
+c9321bf508a691d228dbaf30a9de0d5a9b5d95899abf1d7bb66b9bbd5a7f35bd.
+
+In all-1 to all-3 the Linux of all three servers panics by one order. In one-1 to one-3 one server panics and two run on.
+Which one was drawn by the computer before this list was written: servers 2 and 3 once each in a drawn order, and for the
+last run one of the two, drawn again.
+
+This whole page was committed before all-1 began, down to the line "What the program wrote down". Nothing above that line is
+changed afterwards.
+
+What is expected of all-1 to all-3: both judges say PASS. Then 8 of 8 machines go on where they were, each as the same start
+of itself and on both of its old connections, the writes confirmed until the panic was seen are on its disk, no machine is
+there twice, and all three panics are seen within one second.
+What is expected of one-1 to one-3: the same for the four machines of the server that crashes. The four of the other server
+run on undisturbed.
+
+What counts:
+- Each order to crash counts, whatever the run ends with, also when the judge calls it incomplete, or when the kernel ended
+  later than planned. A run that fails stays in the list as failed.
+- The list goes on after a run that fails, to its end. No run is made again for another number, and there is no seventh crash.
+- A run that breaks off before its order to crash has crashed nothing. The consoles of its servers have to show that: no planted
+  panic since it began. It stays here with its reason. It is made once more after one-3, under its name with a b behind it.
+  Before that, this line is written below, with its time and the tests' commit.
+- If the build or the tests have to be changed, this list ends there. What was played stays, and a new build gets a new list.
+
+What is not as it was on 24 December: the computer under the servers is another one, with 8 cores, and half of it is kept
+for these runs. The servers were not made for this list. They were made on 25 December with this build for the rounds in
+results/away, and were used there and in the trial before this list. That trial was one run like all-1 and one round of
+another kind. Nothing of it is counted, and nothing of it is in this folder. How it ended: the run like all-1 said PASS, and
+8 of its 8 machines went on. The other round asked for something that this list does not ask for, and what it showed is not
+told here.
+
+What the program wrote down:
+
