@@ -91,5 +91,14 @@ def test_the_power_cuts_are_counted_again():
     assert said("-I", RESULTS / "disk-forgets/count.py", build, kept.parent).splitlines() == lines(kept)
 
 
+def test_each_access_was_made_once_with_the_release_too():
+    stops = [line.split() for line in lines(RESULTS / "stops-59704e324/stops.txt")]
+    made = [tuple(stop[1:3]) for stop in stops if stop[3] == "Nothing" and stop[5:] == ["made", "1"]]
+    assert len(set(made)) == 10 and all(made.count(cell) == 20 for cell in set(made))
+    # The other sixty are the controls, and there it was not always once.
+    others = [stop[-1] for stop in stops if stop[3] != "Nothing"]
+    assert len(made) + len(others) == len(stops) == 260 and {"0", "2"} <= set(others)
+
+
 def test_the_costs_are_reckoned_again():
     assert said(RESULTS / "rented-cost-1/facts.py").splitlines() == lines(RESULTS / "rented-cost-1/facts.txt")
