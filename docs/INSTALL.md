@@ -71,7 +71,7 @@ The machines went on, and the server runs on its second Linux. None waits behind
 2. **Restart the server that crashed:** `systemctl reboot`. It is right when `raise status` there says `protected against a crash of this server's Linux: yes` and ends with code 0. Before, it said `no` and ended with code 1. <!-- not a result: the codes that raise status ends with -->
 3. **Move each machine home:** `vx machine move <machine> --to <this server>`. It is right when `vx machine get <machine>` names this server at "Worker" and `raise status` here counts the machine again.
 
-- A caller's open connection goes along at both moves. A connection that the machine itself opened still leaves by the server that crashed. At step 2 it is silent for some seconds, and it can end there: in three practice rounds one was reset and two went on.
+- A caller's open connection goes along at both moves. A connection that the machine itself opened still leaves by the server that crashed. At step 2 it is silent for some seconds, and it can end there. It went on in 3 of 3 counted rounds with our build and in 3 of 3 with virtax alone, and was reset in two of the seven practice rounds before them (`results/away/README.md`). <!-- fact: away-ours-59704e324-own-went-on, away-plain-0.1.19-own-went-on -->
 - Our words at "Waiting for" in `vx machine get` may go on saying that the machine waits for a planned restart, also after the move. `vx machine pause` and then `vx machine resume` take them away. `raise status` is right.
 - When virtax calls a move off, the machine runs on where it is, and `vx machine get` says why at "Called off".
 
