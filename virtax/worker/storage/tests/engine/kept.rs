@@ -464,24 +464,48 @@ fn an_engine_told_to_stop_has_no_thread_that_sleeps_on() {
     assert!(engine.stop_within(within), "one is still there");
 }
 
+/// Each file and folder below `at`, how much of it is on the drive, and when it
+/// was last changed.
+fn everything(at: &Path) -> Vec<String> {
+    use std::os::unix::fs::MetadataExt as _;
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(at).expect("a folder").flatten() {
+        let (path, is) = (entry.path(), entry.metadata().expect("a file"));
+        let changed = (is.mtime(), is.mtime_nsec());
+        found.push(format!("{} {} {changed:?}", path.display(), is.blocks()));
+        if is.is_dir() {
+            found.extend(everything(&path));
+        }
+    }
+    found
+}
+
+/// The segment that a log comes to next is filled by a thread of its own, which
+/// the first write into a segment starts. Whoever reads the layer's folder
+/// after the stop finds it as it stays.
+#[test]
+fn the_next_segment_of_a_log_gets_no_name_once_the_engine_has_stopped() {
+    for _ in 0..5 {
+        // Long enough that it is still being filled at the stop.
+        let place = Place::new(512 * MIB, SIZE, SIZE);
+        opened_by(&place, Some(HERE));
+        let server = Server::boots(&place, "a", None);
+        let disk = server.engine.warm(&VolumeName::from("v")).expect("a disk");
+        disk.write(0, &pattern(1, 4096)).expect("a write");
+        drop(disk);
+        server.ends();
+        let layers = place.dir.path().join(HERE).join("layers");
+        let before = everything(&layers);
+        thread::sleep(Duration::from_millis(500));
+        assert_eq!(before, everything(&layers));
+    }
+}
+
 /// The rest of a chunk comes from the pool after a machine's read of it is
 /// answered, and is kept on the drive by threads of their own. The sleep of
 /// the thread above used to give them the time for it.
 #[test]
 fn nothing_is_written_to_the_local_store_once_the_engine_has_stopped() {
-    fn everything(at: &Path) -> Vec<String> {
-        use std::os::unix::fs::MetadataExt as _;
-        let mut found = Vec::new();
-        for entry in std::fs::read_dir(at).expect("a folder").flatten() {
-            let (path, is) = (entry.path(), entry.metadata().expect("a file"));
-            let changed = (is.mtime(), is.mtime_nsec());
-            found.push(format!("{} {} {changed:?}", path.display(), is.blocks()));
-            if is.is_dir() {
-                found.extend(everything(&path));
-            }
-        }
-        found
-    }
     // A chunk is long enough here that one is still being written at the stop.
     let place = Place::new(512 * MIB, SIZE, SIZE);
     let volume = VolumeName::from("v");
@@ -677,18 +701,21 @@ enum Lost {
     TheEndOfAFrozenOne,
     /// Of such a one what says whose log it is, and the pool has three.
     TheRecordOfAFrozenOne,
+    /// Of such a one the file that says so.
+    TheRecordsFileOfAFrozenOne,
 }
 
 impl Lost {
-    const EACH: [Self; 4] = [
+    const EACH: [Self; 5] = [
         Self::TheEnd,
         Self::All,
         Self::TheEndOfAFrozenOne,
         Self::TheRecordOfAFrozenOne,
+        Self::TheRecordsFileOfAFrozenOne,
     ];
 
     fn is_of_a_frozen_one(self) -> bool {
-        matches!(self, Self::TheEndOfAFrozenOne | Self::TheRecordOfAFrozenOne)
+        !matches!(self, Self::TheEnd | Self::All)
     }
 
     /// How many of the eight there are still.
@@ -696,7 +723,7 @@ impl Lost {
         match self {
             Self::TheEnd | Self::TheEndOfAFrozenOne => 6,
             Self::All => 0,
-            Self::TheRecordOfAFrozenOne => 3,
+            Self::TheRecordOfAFrozenOne | Self::TheRecordsFileOfAFrozenOne => 3,
         }
     }
 
@@ -707,7 +734,9 @@ impl Lost {
                 "its log ends after 6 batches, and 8 were answered: 2 are missing"
             }
             Self::All => "its log ends after 0 batches, and 8 were answered: 8 are missing",
-            Self::TheRecordOfAFrozenOne => "its record does not name this layer",
+            Self::TheRecordOfAFrozenOne | Self::TheRecordsFileOfAFrozenOne => {
+                "its record does not name this layer"
+            }
         }
     }
 }
@@ -727,7 +756,7 @@ fn after_a_loss(place: &Place, lost: Lost) -> (Server, Model) {
     opened_by(place, Some(HERE));
     let first = Server::boots(place, "a", None);
     let disk = first.engine.warm(&volume).expect("a volume warms");
-    place.set_broken(lost != Lost::TheRecordOfAFrozenOne);
+    place.set_broken(lost.left() != 3);
     for block in 0..8 {
         if block == 3 {
             assert!(lost.left() != 3 || first.engine.settle(Duration::from_secs(60)));
@@ -751,6 +780,9 @@ fn after_a_loss(place: &Place, lost: Lost) -> (Server, Model) {
     match lost {
         Lost::All => std::fs::remove_dir_all(&layer).expect("the layer"),
         Lost::TheRecordOfAFrozenOne => std::fs::write(layer.join("layer"), []).expect("the record"),
+        Lost::TheRecordsFileOfAFrozenOne => {
+            std::fs::remove_file(layer.join("layer")).expect("the record")
+        }
         _ => cut_log(&layer, 4),
     }
     recorded(place, lost, Some(HERE));
@@ -820,6 +852,16 @@ fn a_disk_whose_log_lacks_what_was_answered_is_not_served_by_itself_again() {
             if !then.ends_with("before it was asked for") {
                 let why = refused(&server).expect("right after the crash");
                 assert!(why.contains(lacks), "{lost:?}, {then}: {why}");
+                let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+                let has = match lost {
+                    Lost::All => String::from("this server's drive has nothing of it"),
+                    _ => format!(
+                        "all that this server's drive has of it is in '{}'",
+                        layer.display()
+                    ),
+                };
+                assert!(why.contains(&has), "{lost:?}, {then}: {why}");
+                assert_eq!(layer.exists(), lost != Lost::All, "{lost:?}, {then}");
             }
             let node = then.starts_with("open here").then_some(HERE);
             if then.starts_with("open") {
@@ -1241,9 +1283,43 @@ impl Through for ReadsFail {
             false => Err(PoolFailure(String::from("the pool does not answer"))),
         }
     }
+
+    fn read_then(&self, at: u64, len: usize, done: ReadDone) {
+        let mut into = vec![0; len];
+        done(Through::read(self, at, &mut into).map(|()| into));
+    }
 }
 
 through!(ReadsFail);
+
+/// A pool whose places do not read at the first asking, but for the start of
+/// each segment.
+struct FailsAtFirst {
+    pool: Arc<dyn PoolIo>,
+    segment: u64,
+    asked: std::sync::Mutex<std::collections::BTreeSet<u64>>,
+}
+
+impl Through for FailsAtFirst {
+    fn inner(&self) -> &dyn PoolIo {
+        &*self.pool
+    }
+
+    fn read(&self, at: u64, into: &mut [u8]) -> Result<(), PoolFailure> {
+        let first = self.asked.lock().expect("asked").insert(at);
+        match at.is_multiple_of(self.segment) || !first {
+            true => self.pool.read(at, into),
+            false => Err(PoolFailure(String::from("the pool does not answer"))),
+        }
+    }
+
+    fn read_then(&self, at: u64, len: usize, done: ReadDone) {
+        let mut into = vec![0; len];
+        done(Through::read(self, at, &mut into).map(|()| into));
+    }
+}
+
+through!(FailsAtFirst);
 
 /// How far the pool goes cannot be read: the loss is noted all the same.
 #[test]
@@ -1263,6 +1339,312 @@ fn a_log_that_lacks_what_was_answered_is_refused_though_the_pool_does_not_answer
     assert!(why.contains("the pool does not answer"), "{why}");
     let server = switched_off(&place, server);
     assert_eq!(refused(&server), Ok(why));
+    server.ends();
+}
+
+/// What the server's drive does not give for a moment, all of it sound.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Unread {
+    TheFolder,
+    TheRecord,
+    TheFirstSegment,
+    TheLastSegment,
+}
+
+/// Where [`unreadable`] has what was at `path` meanwhile.
+fn aside(place: &Place, path: &Path) -> std::path::PathBuf {
+    let name = path.file_name().and_then(|name| name.to_str());
+    place
+        .dir
+        .path()
+        .join(format!("sound-{}", name.expect("a name")))
+}
+
+/// Whatever is at `path` cannot be read, nor said to be there or not.
+fn unreadable(place: &Place, path: &Path) {
+    std::fs::rename(path, aside(place, path)).expect("put aside");
+    std::os::unix::fs::symlink(path, path).expect("a link to itself");
+    path.try_exists().expect_err("a link to itself");
+}
+
+fn reads_again(place: &Place, path: &Path) {
+    std::fs::remove_file(path).expect("the link");
+    std::fs::rename(aside(place, path), path).expect("put back");
+}
+
+/// A read of the drive that fails says nothing of what is there: the disk is
+/// not served, and it is once the drive reads again, by the next opening, also
+/// when how much was answered is not known any more. It is at once where the
+/// pool has all that was answered.
+#[test]
+fn a_sound_disk_is_served_once_its_drive_reads_again() {
+    let mut wrong = Vec::new();
+    for what in [
+        Unread::TheFolder,
+        Unread::TheRecord,
+        Unread::TheFirstSegment,
+        Unread::TheLastSegment,
+    ] {
+        for (pooled, frozen, off) in [
+            (false, false, false),
+            (true, false, false),
+            (false, true, false),
+            (true, true, false),
+            (false, false, true),
+            (false, true, true),
+        ] {
+            let case =
+                format!("{what:?}, in the pool {pooled}, frozen {frozen}, switched off {off}");
+            let at_once = match what {
+                // The log is read from a checkpoint, behind that segment.
+                Unread::TheRecord | Unread::TheFirstSegment => pooled,
+                Unread::TheFolder | Unread::TheLastSegment => pooled && frozen,
+            };
+            let place = Place::small();
+            let volume = VolumeName::from("v");
+            let mut model = Model::new(SIZE);
+            opened_by(&place, Some(HERE));
+            let first = Server::boots(&place, "a", None);
+            let disk = first.engine.warm(&volume).expect("a volume warms");
+            place.set_broken(!pooled);
+            for at in 0..6 {
+                model.write(&disk, at * MIB, &pattern(at + 1, MIB as usize));
+            }
+            if frozen {
+                let frozen = first.engine.freeze(&volume, LayerName::from("v-1"));
+                frozen.expect("frozen");
+                recorded(&place, Lost::TheEndOfAFrozenOne, Some(HERE));
+            }
+            disk.flush().expect("a flush");
+            drop(disk);
+            assert!(!pooled || first.engine.settle(Duration::from_secs(60)));
+            first.ends();
+            place.set_broken(false);
+            if off {
+                std::fs::remove_dir_all(place.dir.path().join("kept")).expect("kept in memory");
+            }
+
+            let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+            let mut segments: Vec<u32> = on_the_drive(&layer)
+                .keys()
+                .filter_map(|file| file.parse().ok())
+                .collect();
+            segments.sort_unstable();
+            assert!(segments.len() > 1, "{case}: {segments:?}");
+            let unread = match what {
+                Unread::TheFolder => layer.clone(),
+                Unread::TheRecord => layer.join("layer"),
+                Unread::TheFirstSegment => layer.join(segments[0].to_string()),
+                Unread::TheLastSegment => layer.join(segments[segments.len() - 1].to_string()),
+            };
+            unreadable(&place, &unread);
+            let second = Server::boots(&place, "b", (!off).then_some("a"));
+            for _ in 0..2 {
+                match second.engine.warm(&volume) {
+                    Err(EngineError::Io { .. }) if !at_once => {}
+                    Ok(_) if at_once => {}
+                    other => wrong.push(format!("{case}: {:?}", other.map(|_| "served"))),
+                }
+            }
+            if listed(&place).contains("lacking") {
+                wrong.push(format!("{case}: listed"));
+            }
+            // Not where the layer was read from the pool in its place.
+            if unread.is_symlink() {
+                reads_again(&place, &unread);
+            }
+            match second.engine.warm(&volume) {
+                Ok(disk) => model.check(&disk),
+                Err(why) => wrong.push(format!("{case}, the drive reads again: {why}")),
+            }
+            if told_why(&place, "") {
+                wrong.push(format!("{case}: a worker is told"));
+            }
+            second.ends();
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// What the drive gives of the checkpoints of a log.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Drive {
+    Reads,
+    Fails,
+    /// Nor of anything else of that log.
+    HasNothing,
+}
+
+/// The first segments of the log are cleaned away: without a checkpoint
+/// nothing of it is read. The drive's is enough, or the pool's. Where neither
+/// can be read for a moment the disk waits for one of them, also when how much
+/// was answered is not known any more. With nothing of it on the drive it
+/// waits for the pool's.
+#[test]
+fn a_checkpoint_that_cannot_be_read_is_not_a_short_log() {
+    let mut wrong = Vec::new();
+    for (off, drive, pool_fails) in [
+        (false, Drive::Reads, true),
+        (false, Drive::Fails, false),
+        (false, Drive::Fails, true),
+        (false, Drive::HasNothing, false),
+        (false, Drive::HasNothing, true),
+        (true, Drive::Fails, false),
+        (true, Drive::Fails, true),
+    ] {
+        let case = format!("switched off {off}, drive {drive:?}, pool fails {pool_fails}");
+        let drive_fails = drive == Drive::Fails;
+        let place = Place::small();
+        let volume = VolumeName::from("v");
+        let mut model = Model::new(SIZE);
+        opened_by(&place, Some(HERE));
+        let first = Server::boots(&place, "a", None);
+        let disk = first.engine.warm(&volume).expect("a volume warms");
+        overwrite(&mut model, &disk, 24, MIB);
+        disk.flush().expect("a flush");
+        drop(disk);
+        checkpointed(&first);
+        first.ends();
+        let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+        assert!(!layer.join("0").exists(), "nothing was cleaned away");
+        if off {
+            std::fs::remove_dir_all(place.dir.path().join("kept")).expect("kept in memory");
+        }
+        let slots: Vec<_> = (0..2)
+            .map(|slot| layer.join(format!("checkpoint-{slot}")))
+            .filter(|slot| drive_fails && slot.exists())
+            .collect();
+        assert_eq!(slots.is_empty(), !drive_fails);
+        slots.iter().for_each(|slot| unreadable(&place, slot));
+        if drive == Drive::HasNothing {
+            std::fs::remove_dir_all(&layer).expect("lost");
+        }
+        let pool: Arc<dyn PoolIo> = match pool_fails {
+            true => Arc::new(ReadsFail {
+                pool: place.base(),
+                segment: place.segment,
+            }),
+            false => place.base(),
+        };
+        let server = Server::boots_on(&place, pool, "b", (!off).then_some("a"));
+        let waits = drive != Drive::Reads && pool_fails;
+        for _ in 0..2 {
+            match server.engine.warm(&volume) {
+                Ok(disk) if !waits => model.check(&disk),
+                Err(EngineError::Io { .. }) if waits && drive_fails => {}
+                Err(EngineError::Pool(_)) if waits && !drive_fails => {}
+                other => wrong.push(format!("{case}: {:?}", other.map(|_| "served"))),
+            }
+        }
+        if listed(&place).contains("lacking") {
+            wrong.push(format!("{case}: listed"));
+        }
+        slots.iter().for_each(|slot| reads_again(&place, slot));
+        // Without a count the ends are compared, which reads the pool.
+        let needs_the_pool = off || drive == Drive::HasNothing;
+        match server.engine.warm(&volume) {
+            Ok(_) if !wrong.is_empty() => {}
+            Ok(disk) if !(needs_the_pool && pool_fails) => model.check(&disk),
+            Err(EngineError::Pool(_)) if needs_the_pool && pool_fails => {}
+            other => wrong.push(format!("{case}, again: {:?}", other.map(|_| "served"))),
+        }
+        server.ends();
+        let server = Server::boots(&place, "b", (!off).then_some("a"));
+        match server.engine.warm(&volume) {
+            Ok(_) if !wrong.is_empty() => {}
+            Ok(disk) => model.check(&disk),
+            Err(why) => wrong.push(format!("{case}, both read: {why}")),
+        }
+        server.ends();
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The drive has no checkpoint of a log whose first segments are cleaned away,
+/// or nothing at all of it, and how much was answered is not known. The pool's
+/// checkpoint does not read at the first asking, and does at the next. The log
+/// is not taken for the little that is read without it.
+#[test]
+fn a_checkpoint_that_reads_at_the_second_asking_does_not_make_a_log_short() {
+    for drive in [Drive::Reads, Drive::HasNothing] {
+        a_checkpoint_read_at_the_second_asking(drive);
+    }
+}
+
+fn a_checkpoint_read_at_the_second_asking(drive: Drive) {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    let mut model = Model::new(SIZE);
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    overwrite(&mut model, &disk, 24, MIB);
+    disk.flush().expect("a flush");
+    drop(disk);
+    checkpointed(&first);
+    first.ends();
+    let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+    assert!(!layer.join("0").exists(), "nothing was cleaned away");
+    std::fs::remove_dir_all(place.dir.path().join("kept")).expect("kept in memory");
+    let mut lost = 0;
+    for slot in 0..2 {
+        lost += u32::from(std::fs::remove_file(layer.join(format!("checkpoint-{slot}"))).is_ok());
+    }
+    assert!(lost > 0, "the drive had no checkpoint");
+    if drive == Drive::HasNothing {
+        std::fs::remove_dir_all(&layer).expect("lost");
+    }
+    let pool = Arc::new(FailsAtFirst {
+        pool: place.base(),
+        segment: place.segment,
+        asked: std::sync::Mutex::default(),
+    });
+    let server = Server::boots_on(&place, pool, "b", None);
+    // Each opening comes to places that were not asked for before.
+    let mut refused = 0;
+    let disk = loop {
+        match server.engine.warm(&volume) {
+            Ok(disk) => break disk,
+            Err(EngineError::Pool(_)) if refused < 100 => refused += 1,
+            Err(other) => panic!("{drive:?}, after {refused}: {other:?}"),
+        }
+        assert!(!listed(&place).contains("lacking"));
+    };
+    model.check(&disk);
+    assert!(refused > 0, "the pool did not answer at first");
+    drop(disk);
+    server.ends();
+}
+
+/// The pool gives nothing at all after the crash. What the drive has is not
+/// held against the disk, which is served as soon as the pool answers.
+#[test]
+fn a_pool_that_gives_nothing_after_a_crash_has_no_sound_disk_listed() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    let mut model = Model::new(SIZE);
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    overwrite(&mut model, &disk, 24, MIB);
+    disk.flush().expect("a flush");
+    drop(disk);
+    checkpointed(&first);
+    first.ends();
+    place.set_broken(true);
+    let server = Server::boots(&place, "b", Some("a"));
+    // virtax reads the header of each place of a disk that it opens.
+    match server.engine.warm(&volume) {
+        Err(EngineError::Pool(_)) => {}
+        other => panic!("{:?}", other.map(|_| "served")),
+    }
+    assert!(
+        !listed(&place).contains("lacking"),
+        "the pool gives nothing"
+    );
+    assert!(!told_why(&place, ""), "the pool gives nothing");
+    place.set_broken(false);
+    model.check(&server.engine.warm(&volume).expect("the pool answers"));
     server.ends();
 }
 

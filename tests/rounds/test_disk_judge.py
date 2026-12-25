@@ -21,6 +21,8 @@ LIVES = ['DID server\nDID worker\nDID attach\nFLUSHED blocks=2000\nDID write:0:2
 SHORT_BEFORE = 'REFUSED FailedPrecondition: layer l is not as a machine was told: its log ends after 1990 batches, and 2000 were answered\n'
 SHORT = SHORT_BEFORE[:-1] + (": 10 are missing. The pool has 0. Nothing was deleted: all that this server's drive has of it "
                              "is in '/data/layers/l'. This build does not open the disk here again\n")
+NOTHING_LEFT = SHORT.replace("all that this server's drive has of it is in '/data/layers/l'",
+                             "this server's drive has nothing of it")
 SHORT_IN_THE_POOL = SHORT.replace('The pool has 0', 'That is what the pool has')
 SHORT_AND_NO_POOL = SHORT.replace('The pool has 0', 'How many the pool has could not be read: the pool does not answer')
 
@@ -75,7 +77,7 @@ def test_open_requests_are_counted_or_nothing_is_shown(said, expected):
     assert verdict('DID server\nDID attach-again\n' + said, plan=['server,attach-again,settle']) == expected
 
 
-@pytest.mark.parametrize('short', [SHORT, SHORT_BEFORE, SHORT_IN_THE_POOL, SHORT_AND_NO_POOL])
+@pytest.mark.parametrize('short', [SHORT, SHORT_BEFORE, NOTHING_LEFT, SHORT_IN_THE_POOL, SHORT_AND_NO_POOL])
 def test_a_refusal_is_good_only_where_it_must_come_and_with_its_own_words(short):
     plan = [PLAN[0], 'short-log,server,attach,check:0:2000:1']
     cut = 'CUT /data/log at 409600\nDID short-log\nDID server\n'
@@ -157,7 +159,22 @@ def test_a_life_with_ordinary_memory_in_place_of_the_kept_disk_is_judged_like_th
 
 
 def test_a_virtual_server_that_died_by_itself_shows_nothing():
-    assert verdict(LIVES[0], 'init[1]: segfault at 0 ip 0 sp 0 error 46\n', LIVES[2]) == 'INVALID'
+    died = 'init[1]: segfault at 0 ip 0 sp 0 error 46\n'
+    assert verdict(LIVES[0], died, LIVES[2]) == 'INVALID'
+    assert verdict(*LIVES[:2], LIVES[2] + died) == 'INVALID'
+    # Nor what comes after it.
+    assert verdict(LIVES[0], died + LIVES[1].replace('lost=0', 'lost=7'), LIVES[2]) == 'INVALID'
+    assert verdict(LIVES[0], died, LIVES[2].replace('lost=0', 'lost=7')) == 'INVALID'
+
+
+@pytest.mark.parametrize('second, third', [
+    (LIVES[1].replace('lost=0', 'lost=7'), 'segfault at 0 ip 0 sp 0 error 46\n'),
+    (LIVES[1].replace('lost=0', 'lost=7') + 'segfault at 0 ip 0 sp 0 error 46\n', LIVES[2]),
+    ('DID server\n' + SHORT + 'segfault at 0 ip 0 sp 0 error 46\n', LIVES[2]),
+])
+def test_what_was_lost_before_a_virtual_server_died_by_itself_stays_lost(tmp_path, second, third):
+    assert verdict(LIVES[0], second, third).startswith('LOST')
+    assert not a_run(tmp_path, ('grown', [LIVES[0], second, third]), ('grown', LIVES))
 
 
 def a_run(folder, *rounds, broken='nothing'):

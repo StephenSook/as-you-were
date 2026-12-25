@@ -423,6 +423,11 @@ struct Between {
     /// While set, the worker's KnownStore, and all it says after it, waits
     /// here: the window in which the worker's KnownStore is on its way.
     known_held: Arc<std::sync::atomic::AtomicBool>,
+    /// How many times the worker ordered a volume dropped.
+    drops: Arc<AtomicUsize>,
+    /// While set, the worker does not hear that the storage server asks for a
+    /// place in the pool.
+    no_places: Arc<std::sync::atomic::AtomicBool>,
 }
 
 fn take_one(count: &AtomicUsize) -> bool {
@@ -448,6 +453,7 @@ impl StorageLink for Between {
             .into_inner();
         let (refusing, tampering) = (Arc::clone(&self.refusing), Arc::clone(&self.tampering));
         let known_held = Arc::clone(&self.known_held);
+        let drops = Arc::clone(&self.drops);
         let refused = to_worker.clone();
         // The conversation ends with the storage server's side of it, as a
         // storage server that stops ends it, and the worker talks again.
@@ -491,6 +497,15 @@ impl StorageLink for Between {
                 if matches!(
                     &said.from_worker,
                     Some(wire::talk_request::FromWorker::Ordered(wire::Ordered {
+                        order: Some(O::Drop(_)),
+                        ..
+                    }))
+                ) {
+                    drops.fetch_add(1, Ordering::SeqCst);
+                }
+                if matches!(
+                    &said.from_worker,
+                    Some(wire::talk_request::FromWorker::Ordered(wire::Ordered {
                         order: Some(O::KnownStore(_)),
                         ..
                     }))
@@ -510,9 +525,22 @@ impl StorageLink for Between {
         };
         let late = take_one(&self.warm_late)
             .then(|| tokio::time::Instant::now() + Duration::from_millis(late_ms));
+        let no_places = Arc::clone(&self.no_places);
         tokio::spawn(async move {
             let _ending = ending.drop_guard();
             while let Some(answer) = server.next().await {
+                let asks_for_a_place = matches!(
+                    &answer,
+                    Ok(wire::TalkAnswer {
+                        said: Some(wire::talk_answer::Said::Asked(wire::Asked {
+                            ask: Some(wire::asked::Ask::Segment(_)),
+                            ..
+                        }))
+                    })
+                );
+                if asks_for_a_place && no_places.load(Ordering::SeqCst) {
+                    continue;
+                }
                 let warm = matches!(
                     &answer,
                     Ok(wire::TalkAnswer {
@@ -564,6 +592,8 @@ struct Staged {
     storage: Option<Serving>,
     silences: crate::work::Silences,
     after_waking: Duration,
+    /// How many passes the worker that runs now has made.
+    passes: Arc<std::sync::Mutex<Arc<AtomicUsize>>>,
     /// What says how its machines came through the end of its Linux.
     records: Option<crate::work::raised::Records>,
     _logs: tracing::dispatcher::DefaultGuard,
@@ -718,6 +748,8 @@ impl Staged {
             warm_late: Arc::default(),
             warm_late_ms: Arc::default(),
             known_held: Arc::default(),
+            drops: Arc::default(),
+            no_places: Arc::default(),
         };
         {
             let (between, at, stop) = (
@@ -793,6 +825,7 @@ impl Staged {
             storage: Some(storage),
             silences,
             after_waking,
+            passes: Arc::default(),
             records: None,
             _logs: logs,
         };
@@ -841,6 +874,7 @@ impl Staged {
             .build()
             .unwrap();
         let stop = CancellationToken::new();
+        let passes = Arc::clone(&self.passes);
         let working = runtime.spawn({
             let stop = stop.clone();
             async move {
@@ -871,6 +905,7 @@ impl Staged {
                 let worker = Worker::taking_back(records, parts)?
                     .with_silences(silences)
                     .with_after_waking(after_waking);
+                *passes.lock().unwrap() = worker.passes();
                 worker.work(stop).await
             }
         });
