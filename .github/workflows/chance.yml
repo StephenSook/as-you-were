@@ -1,8 +1,8 @@
 name: chance
 
 # The tests of virtax that are red by chance, ten times on ours and ten times on unchanged virtax, on one
-# runner, in turns (tests/ci/chance.py says how it judges). No merge waits for it. It runs once a day, by
-# hand, and when a branch chance/<branch to compare> is pushed.
+# runner, in turns (tests/ci/chance.py says how it judges). No merge waits for it. It is started by hand, or by a
+# branch chance/<branch to compare>, once for a tree: the same tree asked again every day is red one day by chance.
 on:
   push:
     branches: ['chance/**']
@@ -12,8 +12,6 @@ on:
         description: Branch or commit to hold against unchanged virtax (empty for the one this runs on)
         type: string
         default: ''
-  schedule:
-    - cron: '23 3 * * *'
 
 permissions:
   contents: read
