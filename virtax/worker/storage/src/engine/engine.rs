@@ -1244,9 +1244,17 @@ impl Engine {
         if !live {
             return Ok(());
         }
-        let files = fs::read_dir(&dir).and_then(Iterator::collect::<Result<Vec<_>, _>>);
+        let files = fs::read_dir(&dir).and_then(|entries| match self.kept() {
+            Some(_) => entries.collect::<Result<Vec<_>, _>>(),
+            None => Ok(entries.filter_map(Result::ok).collect()),
+        });
+        let files = match files {
+            Err(source) if self.kept().is_some() => return Err(unread(&dir)(source)),
+            // Then it is read, though it can end too early: set aside for the
+            // pool's, what only this copy has would be lost.
+            files => files.unwrap_or_default(),
+        };
         let last_local = files
-            .map_err(unread(&dir))?
             .iter()
             .filter_map(|entry| entry.file_name().to_str()?.parse::<u64>().ok())
             .max();

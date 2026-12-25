@@ -1372,6 +1372,76 @@ fn reads_again(place: &Place, path: &Path) {
     std::fs::rename(aside(place, path), path).expect("put back");
 }
 
+/// Does `opens` while the files in `folder` can be read, but not which there
+/// are: by its rights, which hold for root too once this thread is another
+/// user for the drive.
+fn unlisted<T>(place: &Place, folder: &Path, opens: impl FnOnce() -> T) -> T {
+    use std::os::unix::fs::PermissionsExt as _;
+    fn all_may(at: &Path) {
+        let is = std::fs::symlink_metadata(at).expect("there");
+        if is.is_symlink() {
+            return;
+        }
+        std::fs::set_permissions(at, std::fs::Permissions::from_mode(0o777)).expect("rights");
+        if is.is_dir() {
+            for entry in std::fs::read_dir(at).expect("a folder") {
+                all_may(&entry.expect("an entry").path());
+            }
+        }
+    }
+    /// The user again that the thread was, also when the test fails.
+    struct Again(libc::uid_t);
+    impl Drop for Again {
+        fn drop(&mut self) {
+            // SAFETY: it changes nothing but whose rights this thread has.
+            unsafe { libc::setfsuid(self.0) };
+        }
+    }
+    all_may(place.dir.path());
+    let rights = |mode| std::fs::set_permissions(folder, std::fs::Permissions::from_mode(mode));
+    rights(0o333).expect("rights");
+    // SAFETY: as above.
+    let again = Again(unsafe { libc::geteuid() });
+    if again.0 == 0 {
+        // SAFETY: as above.
+        unsafe { libc::setfsuid(65534) };
+    }
+    std::fs::read_dir(folder).expect_err("not listed");
+    let opened = opens();
+    drop(again);
+    if folder.exists() {
+        rights(0o777).expect("rights");
+    }
+    opened
+}
+
+/// A server that keeps no disks opens a disk as before: with the log on its
+/// drive, also when which files that has cannot be read for a moment. What it
+/// did not push yet is nowhere else.
+#[test]
+fn a_server_that_keeps_no_disks_reads_a_log_whose_files_it_cannot_list() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    let mut model = Model::new(SIZE);
+    opened_by(&place, Some(HERE));
+    let first = place.worker(HERE);
+    place.set_broken(true);
+    let disk = first.warm(&volume).expect("a volume warms");
+    for at in 0..6 {
+        model.write(&disk, at * MIB, &pattern(at + 1, MIB as usize));
+    }
+    disk.flush().expect("a flush");
+    drop(disk);
+    let _ = first.stop();
+    place.set_broken(false);
+
+    let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+    let second = place.worker(HERE);
+    let disk = unlisted(&place, &layer, || second.warm(&volume));
+    model.check(&disk.expect("served"));
+    assert!(second.stop());
+}
+
 /// A read of the drive that fails says nothing of what is there: the disk is
 /// not served, and it is once the drive reads again, by the next opening, also
 /// when how much was answered is not known any more. It is at once where the
