@@ -155,6 +155,8 @@ def silent(silences, panics, faults):
         if found:
             long.remove(found)
             its.append((found[1] - found[0]) / 1e6)
+        elif silences and silences[-1][1] < seen:
+            faults.add("no line came after a crash", f"panic {number}, of server {name}")
         else:
             faults.add("a crash that this caller did not notice", f"panic {number}, of server {name}")
     others = [(end - begin) / 1e6 for begin, end in silences if (begin, end) in long or (end - begin) / 1e6 <= LONG]

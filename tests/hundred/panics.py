@@ -5,10 +5,9 @@ without knowing of it.
 
   panics.py <new file> <name>=<file of a console>...
 
-It looks at each file fifty times a second, from its end at the start of this program on, until it is ended or
-what started it has ended. For each panic it writes
-one line: <the last look that did not show it> <the look that did> <name>, both by the raw clock of this computer in ns. When the new
-file is there, it has begun."""
+It looks at each file fifty times a second, from its end at the start of this program on, until it is ended or what started it has
+ended. For each panic it writes one line: <the last look that did not show it> <the look that did> <name>, both by the raw clock of
+this computer in ns. When the new file is there, it has begun."""
 import os
 from pathlib import Path
 import sys

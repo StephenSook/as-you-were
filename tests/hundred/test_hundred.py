@@ -265,6 +265,14 @@ def test_a_crash_that_no_caller_noticed(series, capsys):
     assert second == 1 and "HELD: the machine" in said and said.count("a crash that this caller did not notice, 1 times: panic 2, of server B") == 2
 
 
+@BOTH
+def test_a_crash_after_which_nothing_came(series, capsys, name):
+    begin = int((series / "panics.txt").read_text().split()[0])
+    write(series, name, [row for row in lines_of(series, name) if int(row.split(" ")[1]) < begin])
+    second, said = both(series, capsys)[1]
+    assert second == 1 and "no line came after a crash, 1 times: panic 1, of server A" in said and "did not notice" not in said
+
+
 def test_a_long_silence_at_another_time_is_not_that_of_the_crash(series, capsys):
     """There are as many long silences as panics, and still the crash was not noticed."""
     first = int(lines_of(series, "asks")[1].split(" ")[1])
