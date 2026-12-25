@@ -1,0 +1,20 @@
+7.0.0-56-generic
+root=UUID=(id) ro provider consoleblank=0 mpt3sas.max_queue_depth=1000 ds=provider console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 memmap=8192M$0x100000000 memmap=2048M!0x300000000 crashkernel=2880M panic=10 kho=off
+lrwxrwxrwx 1 root root 0 Dec 25 18:29 /proc/1714/exe -> /usr/local/bin/virtax-worker
+N
+Y
+1
+always [madvise] never
+powersave
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-25T18:28:51Z, in the usual way
+since then it was 19.9 s without a second Linux
+no crash is written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+ 18:29:47 up 0 min,  1 user,  load average: 0.88, 0.34, 0.12
+
+came whole
