@@ -157,6 +157,25 @@ def test_where_a_thread_runs_is_written_down_at_each_change(tmp_path, monkeypatc
     assert end.startswith("looked ") and float(end.split()[-3]) < 100, end
 
 
+def test_the_moves_soon_after_a_pause_are_told_from_the_others(tmp_path, capsys):
+    paused = [{"processor": of, "turn": 9, "from": at, "to": at + 1.3} for at in (100, 103) for of in (0, 1)]
+    (tmp_path / "traps.txt").write_text("".join(f"paused {json.dumps(one)}\n" for one in paused))
+    # The first line of a thread is no move, and the second processor of this server is off.
+    moved = [(99.9, 0), (99.95, 0), (100.5, 0), (101.29, 0), (101.31, 0), (101.7, 0), (101.72, 0), (104.5, 0), (104.6, 1), (104.8, 0), (200, 0)]
+    lines = [f"{round(at * 1e9)} {of} 3\n" for at, of in moved]
+    (tmp_path / "looked.txt").write_text("".join(lines))
+    with pytest.raises(ValueError, match="did not look until the end"):
+        below.paused(tmp_path)
+    (tmp_path / "looked.txt").write_text("".join(lines) + "looked 9 times, at the most 1.0 ms apart\n")
+    below.paused(tmp_path)
+    assert capsys.readouterr().out == "2 pauses in 6 s: the thread of the server moved 7 times, 3 of them within 407 ms after a pause\n"
+
+
+def test_the_moves_of_the_round_on_record(capsys):
+    below.paused(RECORDED / "paused-planted")
+    assert "moved 105 times, 9 of them within 407 ms after a pause" in capsys.readouterr().out
+
+
 def test_the_script_starts_it_so_that_it_finds_what_it_needs(tmp_path):
     options, = re.findall(r'python3 (.*)"\$here/below\.py"', Path(below.__file__).with_name("below.sh").read_text())
     done = subprocess.run([sys.executable, *options.split(), below.__file__, "count", tmp_path], cwd=tmp_path, capture_output=True, text=True)
