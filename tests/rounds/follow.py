@@ -14,7 +14,8 @@ import time
 LIST = "/keep/raise/net.json"
 LOCK = "/keep/raise/net.lock"
 PROGRAM = "/usr/lib/raise/raise-net"
-CHECKS = 16
+SIGN = "/run/raise/followed"
+CHECKS = 18
 checks = []
 
 
@@ -77,6 +78,13 @@ def allocate(machine, net):
 def status():
     done = run(PROGRAM, "status", LIST)
     return done.returncode, done.stdout.strip()
+
+
+def signed():
+    """When the program last found the list right, and how long ago that is, in seconds."""
+    with open(SIGN) as file:
+        at = int(file.read()) / 1000
+    return at, time.clock_gettime(time.CLOCK_BOOTTIME) - at
 
 
 def fact(name, value, unit, n, worst):
@@ -152,6 +160,21 @@ time.sleep(30)
 lists, share = read()["number"] - number, round((used() - before) / 30e7, 2)
 check("30 s without a change", lists <= 4, f"{lists} lists, {share} % of a processor")
 fact("network-list-idle", share, "% of one processor while nothing changes", 1, share)
+
+mode = oct(os.stat(SIGN).st_mode & 0o777)
+check("the sign that somebody looks after it", 0 <= signed()[1] < 20 and mode == "0o600", f"{signed()[1]:.1f} s old, {mode}")
+
+# A folder where the new list is written first: it cannot be exchanged, and so no sign may say that all is well.
+os.mkdir("/keep/raise/net.new")
+port, name = allocate(machine, net)
+time.sleep(1)
+old = signed()[0]
+time.sleep(12)
+stays = signed()[0] == old
+os.rmdir("/keep/raise/net.new")
+back = until(lambda: name in ports() and signed()[0] > old, 20)
+check("no sign while no list can be written", stays and back is not None, f"the same one for 12 s: {stays}, {back} s after")
+vx("port", "release", port)
 
 # Without the program a new port is not in the list, and that has to be said with its name.
 run("systemctl", "stop", "raise-net")

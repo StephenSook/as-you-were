@@ -5,6 +5,7 @@
 
 use std::convert::Infallible;
 use std::fs::File;
+use std::io::Write;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -30,6 +31,11 @@ const SAVED: Duration = Duration::from_secs(5);
 const MOST: Duration = Duration::from_secs(10);
 /// The messages of one change come together, and one list is enough for them.
 const BURST: Duration = Duration::from_millis(20);
+/// Says when the list was last found right, or made right. Whoever asks each minute whether somebody looks after it reads
+/// this, and needs not hold the whole network against it once more.
+const FOLLOWED: &str = "/run/raise/followed";
+/// The sign is not left more often than this, also when there is one new list after the other.
+const SIGN_EACH: Duration = LOOK_AT_ALL;
 
 /// Writes the list whenever something of it changed.
 #[derive(Debug)]
@@ -84,19 +90,59 @@ impl Keeper {
 pub fn follow(file: &Path, mut say: impl FnMut(Result<&Known, &str>)) -> Result<Infallible, String> {
     let mut keeper = Keeper::new(file, true)?;
     let messages = Messages::open()?;
+    let mut sign = Sign::new(Path::new(FOLLOWED));
     let mut said = None;
-    turns(&messages, known::look, || match keeper.take() {
-        Ok(None) => said = None,
-        Ok(Some(new)) => {
-            said = None;
-            say(Ok(&new));
-        }
-        Err(why) if said.as_ref() == Some(&why) => {}
-        Err(why) => {
-            say(Err(&why));
-            said = Some(why);
+    turns(&messages, known::look, || {
+        // What changes while the list is made may be missing there, so the time from before that counts.
+        let from = since_start();
+        match keeper.take() {
+            Err(why) if said.as_ref() == Some(&why) => {}
+            Err(why) => {
+                say(Err(&why));
+                said = Some(why);
+            }
+            Ok(new) => {
+                said = None;
+                // A sign that cannot be left gets old, and whoever reads it asks for the reasons then.
+                let _ = sign.leave(from);
+                if let Some(new) = new {
+                    say(Ok(&new));
+                }
+            }
         }
     })
+}
+
+struct Sign {
+    file: PathBuf,
+    last: Option<Duration>,
+}
+
+impl Sign {
+    fn new(file: &Path) -> Self {
+        Self { file: file.to_owned(), last: None }
+    }
+
+    /// Whoever reads it finds the old time or the new one, in milliseconds.
+    fn leave(&mut self, at: Duration) -> io::Result<()> {
+        if self.last.is_some_and(|last| at < last + SIGN_EACH) {
+            return Ok(());
+        }
+        if let Some(folder) = self.file.parent() {
+            fs::DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
+        }
+        let new = self.file.with_extension("new");
+        let mut file = File::options().create(true).truncate(true).write(true).mode(known::OWNERS).open(&new)?;
+        writeln!(file, "{}", at.as_millis())?;
+        fs::rename(&new, &self.file)?;
+        self.last = Some(at);
+        Ok(())
+    }
+}
+
+/// On the clock that begins with this Linux and goes on while it sleeps.
+fn since_start() -> Duration {
+    clock(libc::CLOCK_BOOTTIME)
 }
 
 /// The processor time of this thread and of the programs that it ran to their end. To wait for a processor, or for a computer
@@ -371,6 +417,27 @@ mod tests {
         }
         drop(Keeper::new(&file, false).expect("it is free"));
         assert_eq!((mode(&beside), mode(&file)), (0o600, 0o600));
+        fs::remove_dir_all(&folder).expect("the folder goes away");
+    }
+
+    #[test]
+    fn the_sign_has_the_time_and_is_left_each_five_seconds_at_most() {
+        let folder = std::env::temp_dir().join(format!("raise-net-sign-{}", std::process::id()));
+        let file = folder.join("followed");
+        let mut sign = Sign::new(&file);
+        let read = || fs::read_to_string(&file).expect("it is there");
+        for (at, found) in [(1234, "1234\n"), (6233, "1234\n"), (6234, "6234\n")] {
+            sign.leave(Duration::from_millis(at)).expect("it is left");
+            assert_eq!(read(), found, "at {at}");
+        }
+        assert_eq!(fs::metadata(&file).expect("it is there").permissions().mode() & 0o777, 0o600);
+        assert_eq!(fs::read_dir(&folder).expect("the folder").count(), 1, "nothing stays beside it");
+        // One that cannot be left counts as not left, so the next one does not wait.
+        fs::create_dir(folder.join("followed.new")).expect("a folder in its place");
+        assert!(sign.leave(Duration::from_millis(20_000)).is_err());
+        fs::remove_dir(folder.join("followed.new")).expect("it goes");
+        sign.leave(Duration::from_millis(20_001)).expect("it is left");
+        assert_eq!(read(), "20001\n");
         fs::remove_dir_all(&folder).expect("the folder goes away");
     }
 
