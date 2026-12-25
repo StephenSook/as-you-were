@@ -162,7 +162,9 @@ remember() (
     # could what one that was ended had begun: a file that is there keeps its mode when it is written again.
     for file in wakes.jsonl went.json; do
       rm -f "$to/$file.new" || return 1
-      [ ! -f "$to/$file" ] || chmod 0600 "$to/$file" || return 1
+      # Not where the mode is right already: to set the same one is a change to the file too, and raise-watch looks at
+      # everything after each change.
+      [ ! -f "$to/$file" ] || [ "$(stat -c %a "$to/$file")" = 600 ] || chmod 0600 "$to/$file" || return 1
     done
     if [ -f "$from/wakes.jsonl" ]; then
       # By its name in the folder: a file that cannot be read is there, and one that is not there is no history. The shell
