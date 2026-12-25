@@ -940,12 +940,19 @@ def main(words):
         print("Only the half with virtax alone runs now. The other one, in which a machine goes on, needs our build, and that is not published yet. "
               "tests/qemu/release.sh makes it from this source. Unpack it, and ./try --build <folder> runs both.\n")
     numbers = {"plain": (1,), "ours": (2,)}.get(wanted, (1, 2) if build and not why else (1,))
-    servers = prepare(yes, memory, numbers)
     name, virtual = doctor.kind()
-    if virtual and 2 in numbers:
-        print(f"This computer is a virtual one itself ({name}). On GitHub's public computers with an AMD EPYC 7763, which are virtual too, "
-              "some machines of our build did not start within the 5 minutes that they get here. In 12 practice starts on a boxd machine "
-              "that did not happen. If it does, ./try says so and takes its servers down. ./try plain runs the half with virtax alone.")
+    virtual = virtual and 2 in numbers
+    slow = virtual and "EPYC 7763" in name
+    if slow and "AYW_JOINED" not in os.environ:
+        print("./try plain is the one for this computer. It is a virtual one with an AMD EPYC 7763, and on GitHub's public computers with that "
+              "processor a machine of our build was mostly not in time: it gets 5 minutes to start, and 5 more for its answer (docs/LIMITS.md). "
+              "What you asked for runs all the same. If the machine is too late, ./try says so and takes its servers down.\n")
+    servers = prepare(yes, memory, numbers)
+    if virtual and not slow:
+        print(f"This computer is a virtual one itself ({name}). On GitHub's public computers, which are virtual too, a machine of our build "
+              "took about twice as long to its first answer as one of virtax alone, and with an AMD EPYC 7763 it was mostly not in time "
+              "(docs/LIMITS.md). On boxd machines it was in time in each of our practice starts. If it is not here, ./try says so and takes its servers "
+              "down. ./try plain runs the half with virtax alone.")
     if os.getuid():
         threading.Thread(target=awake, daemon=True).start()
     code = rounds(memory, servers, step, build, ask)

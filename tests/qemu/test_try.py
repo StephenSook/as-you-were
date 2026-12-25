@@ -991,11 +991,11 @@ class Halves(unittest.TestCase):
             self.addCleanup(setattr, thing, name, getattr(thing, name))
             setattr(thing, name, value)
 
-    def start(self, *words, intel=False, virtual=False):
+    def start(self, *words, intel=False, virtual=False, processor="a planted one"):
         """Its exit code, which servers it wanted, and what it said before and after these were prepared."""
         place, said = self.folder / "proc/cpuinfo", io.StringIO()
         place.parent.mkdir(exist_ok=True)
-        place.write_text(f"processor\t: 0\nmodel name\t: a planted one\nflags\t\t: fpu {'vmx' if intel else 'svm'} constant_tsc nonstop_tsc xsave{' hypervisor' if virtual else ''}\n")
+        place.write_text(f"processor\t: 0\nmodel name\t: {processor}\nflags\t\t: fpu {'vmx' if intel else 'svm'} constant_tsc nonstop_tsc xsave{' hypervisor' if virtual else ''}\n")
         os.environ["SEEN"] = str(self.folder)  # processor.sh looks in there
         self.asked.clear()
         try:
@@ -1030,9 +1030,27 @@ class Halves(unittest.TestCase):
             code, made, before, after = self.start(*words, virtual=True)
             self.assertEqual((code, made, before), (0, numbers, ""))
             self.assertRegex(after, r"^This computer is a virtual one itself \(a planted one\)\. ")
-            # Where it was seen, and where it was looked for and not seen.
-            self.assertRegex(after, r"GitHub's public computers with an AMD EPYC 7763.* 5 minutes .* 12 practice starts on a boxd machine")
+            # Where it was seen, and where it was looked for and not seen. How often is in docs/LIMITS.md, which changes with the next run.
+            self.assertRegex(after, r"GitHub's public computers, .* twice as long .* AMD EPYC 7763 it was mostly not in time.* On boxd machines it was in time in each of our practice starts")
+            self.assertRegex(after, r"docs/LIMITS\.md.* \./try plain runs the half with virtax alone\.$")
         self.assertEqual(self.start("plain", *build, virtual=True), (0, (1,), "", ""))
+
+    def test_the_processor_on_which_our_build_is_mostly_too_slow_is_named_first(self):
+        """And what was asked for is made all the same."""
+        build, slow = ("--build", str(self.folder)), {"processor": "AMD EPYC 7763 64-Core Processor"}
+        for words, numbers in ((build, (1, 2)), (("ours", *build), (2,))):
+            code, made, before, after = self.start(*words, virtual=True, **slow)
+            self.assertEqual((code, made, after), (0, numbers, ""))
+            self.assertRegex(before, r"^\./try plain is the one for this computer\. It is a virtual one with an AMD EPYC 7763, .* mostly not in time")
+            # Started anew by itself after the repair, it has said so already.
+            os.environ["AYW_JOINED"] = "1"
+            try:
+                self.assertEqual(self.start(*words, virtual=True, **slow), (0, numbers, "", ""))
+            finally:
+                del os.environ["AYW_JOINED"]
+            # A real server with this processor is not slow.
+            self.assertEqual(self.start(*words, **slow), (0, numbers, "", ""))
+        self.assertEqual(self.start("plain", *build, virtual=True, **slow), (0, (1,), "", ""))
 
     def test_none_is_published_yet(self):
         code, numbers, before, after = self.start()
