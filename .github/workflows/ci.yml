@@ -135,6 +135,7 @@ jobs:
       - run: python3 tests/ci/ignored.py check
       - run: bash tests/ci/rust.sh
       - run: bash tests/ci/selftest.sh rust
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq strace
       - run: bash tests/ci/selftest.sh suite
 
   # The tests of the crates of virtax that we changed, in parts side by side. A push to a branch

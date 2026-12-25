@@ -924,6 +924,7 @@ suite_base() { # virtax with three crates: one that runs in halves, one with a t
   : > "$repo/tests/ci/alone.txt"
   : > "$repo/tests/ci/alone-root.txt"
   : > "$repo/tests/ci/as-root.txt"
+  : > "$repo/tests/ci/flushed.txt"
 }
 
 workflow_group() {
@@ -1490,6 +1491,31 @@ suite_group() {
   printf 'planted-new\t--lib\tgone\n' >> "$repo/tests/ci/alone.txt"
   want 1 'is not the name of one test' 'suite: a name in the list of tests that run alone' bash "$suite" part net "$repo"
 
+  suite_base flushed
+  printf '#[test]\nfn kept() { assert!(std::process::Command::new("python3").args(["-c", include_str!("kept.py")]).status().unwrap().success()); }\n' \
+    >> "$repo/virtax/newplace/src/lib.rs"
+  printf 'planted-new\t--lib\tkept\n' >> "$repo/tests/ci/flushed.txt"
+  # Writes as storage does, at two places of a file in a folder "layers".
+  printf 'import os, tempfile\nat = tempfile.mkdtemp() + "/layers"\nos.mkdir(at)\nlog = os.open(at + "/0", os.O_RDWR | os.O_CREAT)\n' \
+    > "$work/kept.py"
+  cp "$work/kept.py" "$repo/virtax/newplace/src/"
+  printf 'os.pwritev(log, [b"a"], %s, os.RWF_DSYNC)\n' 0 1 >> "$repo/virtax/newplace/src/kept.py"
+  want 0 'on the drive before its answer: planted-new kept: ok' 'suite: a test whose writes are on the drive' \
+    bash "$suite" part rest-3 "$repo"
+  want 0 '2 tests in this part' 'suite: and it is counted once' bash "$suite" part rest-3 "$repo"
+  sed -i '$s/os.RWF_DSYNC/0/' "$repo/virtax/newplace/src/kept.py"
+  want 1 'flushed: 2 writes into the log, 1 of them answered before' 'suite: a write that is only in memory' \
+    bash "$suite" part rest-3 "$repo"
+  sed -i '$s/.*/os.pwrite(log, b"a", 1)/' "$repo/virtax/newplace/src/kept.py"
+  want 1 'on the drive before its answer: planted-new kept: FAILED' 'suite: and one by another call' \
+    bash "$suite" part rest-3 "$repo"
+  cp "$work/kept.py" "$repo/virtax/newplace/src/"
+  want 1 'flushed: 0 writes into the log' 'suite: a test that no longer writes' bash "$suite" part rest-3 "$repo"
+  printf 'planted-new\t--lib\tgone\n' >> "$repo/tests/ci/flushed.txt"
+  want 1 'is not the name of one test' 'suite: a name in the list of tests whose writes are watched' \
+    bash "$suite" part net "$repo"
+  want 0 'virtax-storage' 'suite: the real list has a test of storage' grep '^virtax-storage' "$here/flushed.txt"
+
   suite_base order
   mkdir -p "$repo/virtax/cluster/src" "$repo/virtax/cluster/examples"
   printf '[package]\nname = "virtax-cluster"\nedition = "2024"\n\n[[example]]\nname = "order"\ntest = true\n' > "$repo/virtax/cluster/Cargo.toml"
@@ -1819,7 +1845,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=80
+    planned=87
     suite_group
     ;;
   workflow)
