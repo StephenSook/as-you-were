@@ -3,6 +3,9 @@
 import io
 import json
 from pathlib import Path
+import re
+import subprocess
+import sys
 import tarfile
 
 import pytest
@@ -120,6 +123,12 @@ def test_the_facts_are_what_was_counted(tmp_path, capsys, monkeypatch):
         "traps-loose-after-a-crash": (3, 5), "traps-loose-soon-after-a-crash": (603, 2),
         "traps-loose-latest-after-a-crash": (5000, 3), "traps-at-once-before": (2, 594), "traps-at-once-after": (3, 6006)}
     assert "1 more did not go on" in said
+
+
+def test_the_script_starts_it_so_that_it_finds_what_it_needs(tmp_path):
+    options, = re.findall(r'python3 (.*)"\$here/below\.py"', Path(below.__file__).with_name("below.sh").read_text())
+    done = subprocess.run([sys.executable, *options.split(), below.__file__, "count", tmp_path], cwd=tmp_path, capture_output=True, text=True)
+    assert "has no run with the threads free" in done.stderr, done.stderr
 
 
 def test_a_series_that_is_not_there_is_not_passed_over(tmp_path, monkeypatch):

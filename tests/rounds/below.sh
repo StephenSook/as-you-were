@@ -39,7 +39,7 @@ one() { # one <server> <how> <run>: how the program in a machine of this server 
 for run in $(seq "$runs"); do
   for how in free apart mixed; do
     # Long enough for any run: it is ended when both have come to their end.
-    python3 -I "$here/below.py" "${pids[@]}" "$how" 900 > "$out/$how-$run.txt" & mover=$!
+    python3 "$here/below.py" "${pids[@]}" "$how" 900 > "$out/$how-$run.txt" & mover=$!
     [ "$how" = mixed ] || { wait "$mover"; mover=''; }
     one "$first" "$how" "$run" & a=$!
     one "$((first + 1))" "$how" "$run" & b=$!
