@@ -2,7 +2,7 @@
 
 This page is a plan. It says nothing about how the rounds end. `order.txt` has the names and the seeds. `what.txt` names the release and the commit of the judges, and is written when the release is there. All three files are committed before the first crash of the series.
 
-**What is played.** A rented server (`server-a`: AMD EPYC 4245P, 6 cores, 32 GiB, two NVMe drives as RAID 1, Ubuntu 24.04) runs one machine that was made with `vx`, and it alone is judged. A second machine stands beside it (below). A second rented server, `server-b`, is the caller and starts the judge. Each round is `tests/rounds/run.py --rig metal --suite A --rounds 1 --takeover` with the seed of its line in `order.txt`. It plays three cases in an order that comes from the seed: no crash at all, a planned restart of the machine, and a real panic of the server's Linux (sysrq c).
+**What is played.** A rented server (`server-a`: AMD EPYC 4245P, 6 cores, 32 GiB, two NVMe drives as RAID 1, Ubuntu 24.04) runs one machine that was made with `vx`, and it alone is judged. Two other machines stand beside it (below). A second rented server, `server-b`, is the caller and starts the judge. Each round is `tests/rounds/run.py --rig metal --suite A --rounds 1 --takeover` with the seed of its line in `order.txt`. It plays three cases in an order that comes from the seed: no crash at all, a planned restart of the machine, and a real panic of the server's Linux (sysrq c).
 
 **Why again.** `results/rented-1` was played with an older release, 35828c8be. What is handed out has changes in programs that run in a crash. So it is crashed anew, by the same rules, and no number of the older series is used here.
 
@@ -13,7 +13,7 @@ This page is a plan. It says nothing about how the rounds end. `order.txt` has t
 - When a machine began anew, the caller waits until its two old connections are closed, now up to 130 s and then up to 60. Linux sends again after a pause as long as all pauses before it, at most 120 s, and a real server needs about 90 s for a new start, so 60 s could be too short. In the three controls of `results/rented-controls-1` both connections were closed at most 33 s after the machine answered again, so there the longer wait would have changed nothing. A round that goes on after its crash does not come to this wait.
 - When a part of the caller ends with an error, it writes that down in a file of its own.
 
-A third difference is on the server: in `results/rented-1` the judged machine was alone there. Now a second one is beside it, in every round of this series and of the controls.
+A third difference is on the server: in `results/rented-1` the judged machine was alone there. Now two others are beside it, in every round of this series and of the controls.
 
 **A second machine, and what it is asked.** The caller of a round asks over a few connections. One processor of the machine could stand still, or one queue of its card, and a round would not show it, because the others do the work. `tests/rounds/deaf.py` of the commit in `what.txt` asks for both. A program in the machine counts on each of its processors with that processor's own timer, and 16 new connections for each processor reach every queue of the card. `server-b` asks every 10 seconds, from at least two looks before the order to crash until 66 seconds after the crash.
 
@@ -23,7 +23,9 @@ It has a machine of its own, because there is no room for it in the judged one: 
 - It is true of the second machine, and not of the judged one. It is not one of the judges. No word of it changes a word of theirs, and none of theirs changes one of its.
 - Without WHOLE in all three rounds this page will not say that every processor and every queue of a machine went on.
 - If it says anything but WHOLE in one of the three, the server stays as it is until somebody has looked why, and only then the next round is played.
-- What it costs: the server keeps and brings back two machines instead of one. In the trials of `trials.txt` the one long wait of the comeback was 3.3 s with one machine (`long-1`) and 3.3 s with eight (`long-2`). Beside the judged machine two processes wake ten times a second each. `trials.txt` has the time of the uncounted round with it beside the one without it.
+- What it costs: with the third one below, the server keeps and brings back three machines instead of one. In the trials of `trials.txt` the one long wait of the comeback was 3.3 s with one machine (`long-1`) and 3.3 s with eight (`long-2`). Beside the judged machine two processes wake ten times a second each, and a third one more than a hundred times. `trials.txt` has the time of the uncounted round with it beside the one without it.
+
+**A third machine, and one old connection.** The judged machine is started again by its round about 14 seconds after the crash, and the second one is asked over new connections. So neither would show a connection that is answered after the crash and falls silent later. One did that on a public computer, 19.7 s after its crash. A third machine, made like the second, is therefore asked over one connection that is opened before the order to crash and never again, until 600 seconds after the comeback. Its word stands in the table in a column of its own, whatever it is, with the longest silence and the time of the last answer. It is not one of the judges, and no word of it changes a word of theirs. Without all three this page will not say that an open connection stays for ten minutes.
 
 **What came before.** Before the first order there were uncounted trials on this server, most of them with builds before that of `what.txt`. `trials.txt` names each of them with its build and its end.
 
@@ -35,10 +37,10 @@ It has a machine of its own, because there is no room for it in the judged one: 
 
 1. The four programs of virtax and the five of As You Were are byte for byte those of the release's package.
 2. `raise status` says yes, and a second Linux is loaded. The server's own unit loaded it, no hand did.
-3. No machine is there before the two of the round are made, both nodes are alive, the two drives are equal and not being compared.
+3. No machine is there before the three of the round are made, both nodes are alive, the two drives are equal and not being compared.
 4. The clone on `server-b` is the commit of `what.txt`, without a change. The caller there can log in to `server-a` with its own key, and the file with that key is written out to the drives.
 5. The firewall has its usual rules, and nothing of an earlier trial is left.
-6. The kept region has at least 5 GiB free, five times the memory of the two machines of a round. A round whose machine could not have fitted would be INCOMPLETE. `before.txt` has the module's own count.
+6. The kept region has at least 5 GiB free, more than three times the memory of the three machines of a round. A round whose machine could not have fitted would be INCOMPLETE. `before.txt` has the module's own count.
 
 Before the first order there is one more condition, for the computer that starts the series and records the console: ten pings from it to each of the two servers come back, all of them, and half of them within 200 ms. If not, the series does not begin yet. This is a condition for beginning and never one for judging: after the first order it is not looked at again, and what the judges hold a round to stays as it is. `line.txt` has the ten.
 

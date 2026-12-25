@@ -32,3 +32,11 @@ trial17-1 06:34  One round with the seed 373248342, a second machine asked by de
                 after the comeback. Judges: live PASS, panic PASS (silent for 2257 ms), restart FAIL (it is there to be seen). Second machine: WHOLE.
                 Old connection: one wait over 500 ms, the one of the comeback (3.3 s), after it 2.4 ms at most, no confirmed write lost.
 trial17-2 06:51  The same with the seed 970442198. The same words of the judges, silent for 2255 ms. Second machine: WHOLE. Old connection as before.
+
+trial17-1 and trial17-2 are the rounds that had the third machine of this plan before it was part of the plan.
+
+With the build of what.txt, 59704e324, 25 December:
+
+anew     16:18  Nothing crashed. f8ffffaf5 was taken away with its own remove.sh and 59704e324 installed as on a new server: three restarts, 5 min 35 s.
+starts   16:23  Nothing crashed. One machine after the other was made and taken away again, ten times. From the order to its first answer it took 0.90 to
+                0.96 s, asked from server-a itself.
