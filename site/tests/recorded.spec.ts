@@ -1,8 +1,9 @@
 // The page as it goes out, built from the recorded rounds of this repository.
 import type { Page } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
-import { join } from 'node:path'
-import type { Session } from '../src/data/run.ts'
+import { readFileSync } from 'node:fs'
+import { join, posix } from 'node:path'
+import type { Session, Tally } from '../src/data/run.ts'
 import { span } from '../src/stage/render.ts'
 import { aroundPause, emptiest, expect, named, recorded, said, shown, sources, still, test } from './serve.ts'
 import { numbersIn, unknown } from './numbers.ts'
@@ -273,8 +274,12 @@ test('every link to a file leads to lines that git holds, and they hold what the
   await expect(page.locator('figure:has([data-control="one"]) caption')).toContainText('The file has its times in ns. Here they are in ms from the first question on.')
   console.log(`links read from git: ${checked}, files: ${files.size}, times worked out from ns: ${derived}`)
   const talk = run('session') as unknown as Session
-  expect(whole).toEqual([...[talk, talk.plain].map(({ folder, file }) => `${folder}/${file}`), 'results/metal/long-stay/README.md'])
-  expect(waits).toBe(4)
+  // The files that the page of limits leads to, in its order.
+  const limits = [...readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8').matchAll(/\]\((?!https:)([^\s)#]+)(?:#[^\s)]*)?\)/g)].map(([, to]) => posix.join('docs', to!))
+  expect(whole).toEqual([...[talk, talk.plain].map(({ folder, file }) => `${folder}/${file}`), ...limits])
+  const rounds = JSON.parse(readFileSync(join(site, 'rounds.json'), 'utf8')) as object
+  // Each series whose wait was measured has the longest one in the table.
+  expect(waits).toBe(Object.keys(rounds).filter((id) => (run(id) as Tally).longest).length)
   expect(derived).toBeLessThan(checked / 5)
   expect(checked).toBeGreaterThan(200)
 })
