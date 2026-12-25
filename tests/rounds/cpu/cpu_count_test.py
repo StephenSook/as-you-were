@@ -350,10 +350,40 @@ def late(this, stopped, *said):
     this.second = ["raise-first: up", f"round: stopped {json.dumps(stopped)}", *said]
 
 
+def away(this, why=REFUSED):
+    """Refused, and nothing comes from the machine after the crash: not from its monitor, its console or its connection."""
+    late(this, [[1, None, 900_000], [2, 0, 910_000], [3, 1, -1_500_000_000]], why)
+    this.stop = this.runs = None
+    this.heard = this.shown = lambda said, number: said if number <= STOP else None
+
+
 @case("a machine that stays away because a processor stopped during the copying", 0, ": refused, as it has to be", 2)
 def _(this):
-    late(this, [[1, None, 900_000], [2, 0, 910_000], [3, 1, -1_500_000_000]], REFUSED)
-    this.stop = None
+    away(this)
+
+
+@case("one that is refused, and whose monitor says that it was started", 1, "it was refused, and goes on: the monitor says so", 2)
+def _(this):
+    away(this)
+    this.second.append("round:   677 ms went on")
+
+
+@case("one that is refused, and still runs", 1, "it was refused, and goes on: the monitor says so", 2)
+def _(this):
+    away(this)
+    this.runs = 12684
+
+
+@case("one that is refused, and writes on its console", 1, "it was refused, and goes on: its console says so", 2)
+def _(this):
+    away(this)
+    this.second.append(f"guest: line=11 {words(line(110, 2))}")
+
+
+@case("one that is refused, and speaks over its connection", 1, "it was refused, and goes on: a line came 2025 ms after", 2)
+def _(this):
+    away(this)
+    this.heard = lambda said, number: said
 
 
 @case("one that goes on all the same", 1, "processor 3 of the server stopped only during the copying, and nothing says so", 2)
@@ -363,8 +393,7 @@ def _(this):
 
 @case("one that stays away for another reason", 1, "nothing says so", 2)
 def _(this):
-    late(this, [[1, None, 900_000], [2, 0, 910_000], [3, 1, -1_500_000_000]], "round: FAILED refused: its state is encrypted")
-    this.stop = None
+    away(this, "round: FAILED refused: its state is encrypted")
 
 
 @case("a round in which no processor was late", 2, "no processor of the machine stopped during the copying", 2)

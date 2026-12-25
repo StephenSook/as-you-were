@@ -40,3 +40,5 @@ That other machine is the third one of `d-makers-1`. After the round it was star
 **What it does not show.** One server, small machines, a panic that was ordered. The times hold what this server's firmware takes for a restart, so another server will be quicker or slower.
 
 **The files** are as in `results/rented-2`. `turn-*.txt` is how the server was changed before a control and changed back after it. `line-<name>.txt` has the ten pings before each. `again.txt` is what both judges say today, from the files alone: `python3 tests/rounds/again.py results/rented-controls-2`, with Linux and Go.
+
+**What `verdict.json` is.** In each folder `judged/<n>-panic` it holds the first word of the caller's own program, from before the two judges read the files. After a crash that is `INCOMPLETE` with the reason `recovery_checks_pending`, or `FAIL` when another start of the machine answered (`guest_restarted`). The word of the judges is in `judged/rounds.jsonl` beside it, and in `again.txt` as they give it when they are asked again.
