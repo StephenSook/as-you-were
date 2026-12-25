@@ -147,11 +147,18 @@ virtax-ingress	virtax/ingress/bin/tests/single_node_up.rs	a_single_nodes_host_ha
 virtax-ingress	virtax/ingress/bin/tests/single_node_whole.rs	a_single_node_carries_its_public_ports_and_keeps_the_hosts_through_every_restart	not run	needs root: worker/kernel/try/in-stock-vm runs it
 virtax-init	virtax/guest/init/src/machine.rs	as_root_a_user_racing_the_way_to_a_file_never_has_it_written_elsewhere	root	needs root: ./check runs it with sudo
 virtax-init	virtax/guest/init/src/machine.rs	inside_a_working_directory_on_a_read_only_place_is_said	not run	run inside a mount namespace of its own by a_working_directory_on_a_read_only_place_is_said_in_a_namespace_of_its_own
+virtax-init	virtax/guest/init/src/machine/ending.rs	inside_a_restarting_command_s_ends_are_answered_and_not_held	not run	run in a process of its own: init's children are reaped with waitpid(-1)
+virtax-init	virtax/guest/init/src/machine/ending.rs	inside_a_stop_during_the_hold_is_answered_at_once	not run	run in a process of its own: init's children are reaped with waitpid(-1)
+virtax-init	virtax/guest/init/src/machine/ending.rs	inside_an_end_init_s_stop_brought_about_does_not_go_off	not run	run in a process of its own: init's children are reaped with waitpid(-1)
+virtax-init	virtax/guest/init/src/machine/ending.rs	inside_cannot_start_ends_with_127_and_nobody_asks	not run	run in a process of its own: init's children are reaped with waitpid(-1)
 virtax-init	virtax/guest/init/src/machine/ending.rs	inside_first_run_cannot_start_under_restart	not run	run in a process of its own: init's children are reaped with waitpid(-1)
 virtax-init	virtax/guest/init/src/machine/ending.rs	inside_first_run_cannot_start_under_restart_on_failure	not run	run in a process of its own: init's children are reaped with waitpid(-1)
 virtax-init	virtax/guest/init/src/machine/ending.rs	inside_first_run_cannot_start_under_stop	not run	run in a process of its own: init's children are reaped with waitpid(-1)
+virtax-init	virtax/guest/init/src/machine/ending.rs	inside_held_until_the_worker_asks_past_the_end	not run	run in a process of its own: init's children are reaped with waitpid(-1)
 virtax-init	virtax/guest/init/src/machine/ending.rs	inside_restart_cannot_start_under_restart	not run	run in a process of its own: init's children are reaped with waitpid(-1)
 virtax-init	virtax/guest/init/src/machine/ending.rs	inside_restart_cannot_start_under_restart_on_failure	not run	run in a process of its own: init's children are reaped with waitpid(-1)
+virtax-init	virtax/guest/init/src/machine/ending.rs	inside_the_ends_go_to_the_next_library	not run	run in a process of its own: init's children are reaped with waitpid(-1)
+virtax-init	virtax/guest/init/src/machine/ending.rs	inside_the_hold_runs_out_and_is_said	not run	run in a process of its own: init's children are reaped with waitpid(-1)
 virtax-init	virtax/guest/init/src/machine/handed.rs	inside_a_child_ended_before_watching_began	not run	run in a process of its own: init's children are reaped with waitpid(-1)
 virtax-init	virtax/guest/init/src/machine/handed.rs	inside_a_child_ends_after_the_hand_off	not run	run in a process of its own: init's children are reaped with waitpid(-1)
 virtax-init	virtax/guest/init/src/machine/handed.rs	inside_a_failed_start_is_unanswered_at_once	not run	run in a process of its own: init's children are reaped with waitpid(-1)
@@ -500,12 +507,15 @@ virtax-storage	virtax/worker/storage/src/engine/store_bench.rs	keeper_bench	not 
 virtax-storage	virtax/worker/storage/src/vhost/tests.rs	the_host_module_s_memory_is_served_and_what_the_server_writes_is_counted_as_written	not run	needs root and the host module loaded
 virtax-storage	virtax/worker/storage/tests/engine.rs	bring_on_the_pool	not run	needs the pool and the host module: run by worker/storage/try/bring-on-worker
 virtax-storage	virtax/worker/storage/tests/engine.rs	on_the_pool	not run	needs the pool: run by worker/storage/try/engine-on-worker
+virtax-storage	virtax/worker/storage/tests/engine.rs	small_writes_that_meet_at_the_log_and_never_wait_for_room	not run	a bench, run by hand
 virtax-storage	virtax/worker/storage/tests/engine.rs	what_a_busy_disk_asks_of_each_object	not run	a measure: run by hand, VIRTAX_TEST_BUSY_SECONDS long (20 by default)
 virtax-storage	virtax/worker/storage/tests/engine/bucket_bench.rs	bucket_bench	not run	a bench on a real store: VIRTAX_TEST_POOL=real
 virtax-storage	virtax/worker/storage/tests/engine/follow.rs	how_long_a_disk_shaped_like_stagings_busiest_takes_to_follow_and_take_over	not run	a measurement: builds millions of extents
 virtax-storage	virtax/worker/storage/tests/engine/follow.rs	how_long_the_point_paths_warm_takes_after_a_follow_against_cold	not run	a measurement: builds millions of extents
 virtax-storage	virtax/worker/storage/tests/engine/follow.rs	how_long_writes_wait_once_a_held_volume_is_resumed	not run	a measurement
 virtax-storage	virtax/worker/storage/tests/engine/pin.rs	how_long_a_pinned_layer_of_memory_takes_to_bring_from_here_and_from_the_pool	not run	a measurement: run alone, with --nocapture
+virtax-storage	virtax/worker/storage/tests/engine/power_loss.rs	the_costs_of_a_frozen_layers_end_made_safe	not run	a bench, run by hand
+virtax-storage	virtax/worker/storage/tests/engine/power_loss.rs	the_costs_of_healing_copies_an_older_build_left	not run	a bench, run by hand
 virtax-storage	virtax/worker/storage/tests/engine/priority.rs	a_save_of_memory_beside_disks_pushing_on_a_slow_pool	not run	measures a save of memory beside disks pushing, on a slowed file pool
 virtax-storage	virtax/worker/storage/tests/engine/priority.rs	random_writes_while_the_layer_is_cleaned	not run	measures the latency of random 4 KiB writes while the layer's cleaner and checkpoints work
 virtax-storage	virtax/worker/storage/tests/golden.rs	write_a_golden_pool	not run	writes a golden pool into VIRTAX_GOLDEN_OUT; run it against the engine of the commit it is named for
@@ -520,6 +530,10 @@ virtax-storage	virtax/worker/storage/tests/server/durability.rs	disk_round	not r
 virtax-storage	virtax/worker/storage/tests/server/handover.rs	a_storage_server_of_its_own	not run	started by the tests of this file
 virtax-storage	virtax/worker/storage/tests/server/known_store.rs	a_store_the_build_before_wrote_is_adopted_and_its_volume_served	not run	runs the storage server of the build before: needs VIRTAX_TRY_BEFORE_WORKER (its worker program)
 virtax-vmm	virtax/worker/vmm/src/keep/assets.rs	a_file_takes_so_long_and_so_much_room	not run	takes times, so it wants a build with --release
+virtax-vmm	virtax/worker/vmm/src/vm/arch/aarch64/abort.rs	a_load_pair_without_a_syndrome_ends_the_machine_in_words	not run	needs /dev/kvm on an arm64 host
+virtax-vmm	virtax/worker/vmm/src/vm/arch/aarch64/abort.rs	cache_maintenance_on_the_readonly_assets_is_stepped_over_and_the_machine_goes_on	not run	needs /dev/kvm on an arm64 host
+virtax-vmm	virtax/worker/vmm/src/vm/arch/aarch64/abort.rs	unasked_kvm_fails_a_cache_maintenance_on_the_readonly_assets_with_enosys	not run	needs /dev/kvm on an arm64 host
+virtax-vmm	virtax/worker/vmm/src/vm/arch/aarch64/abort.rs	zeroing_the_readonly_assets_ends_the_machine_and_is_never_stepped_over	not run	needs /dev/kvm on an arm64 host
 virtax-vmm	virtax/worker/vmm/src/vm/arch/aarch64/state.rs	this_host_shows_its_processor_and_lacks_nothing_of_it	not run	reads this host's processor: needs KVM on arm64
 virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/crashed.rs	on_kvm_a_crash_before_a_reset_of_the_server_is_refused	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/crashed.rs	on_kvm_a_machine_s_counter_goes_on_over_the_pause_only_after_a_crash	kvm	needs /dev/kvm
@@ -607,6 +621,7 @@ virtax-vmm	virtax/worker/vmm/tests/comeback.rs	a_machine_resumed_after_a_pause_h
 virtax-vmm	virtax/worker/vmm/tests/comeback.rs	a_throttled_machine_runs_a_share_of_the_time_and_its_clock_keeps_time	not run	boots a machine with the guest module: needs root, KVM and VIRTAX_TRY_KERNEL, VIRTAX_TRY_ROOT and VIRTAX_TRY_ASLEEP
 virtax-vmm	virtax/worker/vmm/tests/end.rs	a_machine_that_powers_itself_off_while_its_vmm_is_looked_at_reaches_stopped	not run	boots a machine from a vhost-user-blk disk: needs KVM and VIRTAX_TRY_KERNEL and VIRTAX_TRY_ROOT
 virtax-vmm	virtax/worker/vmm/tests/end.rs	a_machine_whose_storage_server_never_answers_the_detach_reaches_stopped_within_the_bound	not run	boots a machine from a vhost-user-blk disk: needs KVM and VIRTAX_TRY_KERNEL and VIRTAX_TRY_ROOT
+virtax-vmm	virtax/worker/vmm/tests/ended.rs	a_command_that_exits_3_is_told_and_its_machine_goes_off_once_the_end_is_heard	not run	boots a machine with init from its assets: needs KVM, VIRTAX_TRY_KERNEL, VIRTAX_TRY_BOOT, VIRTAX_TRY_ASSETS, VIRTAX_TRY_LIBRARY and VIRTAX_TRY_WORK
 virtax-vmm	virtax/worker/vmm/tests/firmware.rs	a_machine_boots_by_firmware_and_carries_on_from_its_state	not run	boots a cloud image by firmware: needs root, KVM and the files that VIRTAX_TRY_* name
 virtax-vmm	virtax/worker/vmm/tests/forwards.rs	a_forward_through_the_vmm_is_made_as_the_sessions_user	not run	boots a machine with init from its assets: needs KVM and the files that VIRTAX_TRY_* name
 virtax-vmm	virtax/worker/vmm/tests/frozen.rs	a_second_vmm_carries_on_over_the_frozen_layer	not run	needs root, KVM, the host module loaded, and the files that VIRTAX_TRY_* name
@@ -673,6 +688,7 @@ virtax-vmm	virtax/worker/vmm/tests/rejoin/untold.rs	answers_the_machine_was_not_
 virtax-vmm	virtax/worker/vmm/tests/replug.rs	a_machine_booted_by_kernel_keeps_its_net_when_carried_on_and_nets_plug_in_and_out	not run	boots a machine with nets: needs root, KVM, the taps and VIRTAX_TRY_KERNEL, VIRTAX_TRY_ROOT, VIRTAX_TRY_TAPS
 virtax-vmm	virtax/worker/vmm/tests/resize.rs	a_machine_carried_on_with_a_plugged_disk_still_grows	not run	boots a machine: needs KVM and VIRTAX_TRY_KERNEL, VIRTAX_TRY_ROOT
 virtax-vmm	virtax/worker/vmm/tests/resize.rs	a_running_machine_grows_and_shrinks_and_carries_on_at_its_size	not run	boots a machine: needs KVM and VIRTAX_TRY_KERNEL, VIRTAX_TRY_ROOT
+virtax-vmm	virtax/worker/vmm/tests/resize.rs	a_shrink_its_guest_cannot_follow_takes_nothing_after_the_answer_nor_once_carried_on	not run	boots a machine: needs KVM and VIRTAX_TRY_KERNEL, VIRTAX_TRY_ROOT
 virtax-vmm	virtax/worker/vmm/tests/resized_inside.rs	a_command_starts_in_a_working_directory_its_image_has_not	not run	boots a machine with init and the guest module from its assets: needs KVM, VIRTAX_TRY_KERNEL, VIRTAX_TRY_ROOT (with no /var/lib/etcd), VIRTAX_TRY_ASSETS and VIRTAX_TRY_LIBRARY
 virtax-vmm	virtax/worker/vmm/tests/resized_inside.rs	a_machine_saved_in_the_middle_of_a_shrink_ends_at_the_processors_its_vmm_holds	not run	boots a machine with init and the guest module from its assets: needs KVM, VIRTAX_TRY_KERNEL, VIRTAX_TRY_ROOT, VIRTAX_TRY_ASSETS and VIRTAX_TRY_LIBRARY
 virtax-vmm	virtax/worker/vmm/tests/resized_inside.rs	a_machine_saved_while_a_processor_it_started_has_not_run_has_it_online_where_carried_on	not run	boots a machine with init and the guest module from its assets: needs KVM, VIRTAX_TRY_KERNEL, VIRTAX_TRY_ROOT, VIRTAX_TRY_ASSETS and VIRTAX_TRY_LIBRARY
