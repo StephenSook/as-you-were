@@ -329,7 +329,7 @@ def late(this, stopped, *said):
     this.second = [f"round: stopped {json.dumps(stopped)}", *said]
 
 
-@case("a machine that stays away because a processor stopped during the copying", 0, "RIGHT", 2)
+@case("a machine that stays away because a processor stopped during the copying", 0, ": refused, as it has to be", 2)
 def _(this):
     late(this, [[1, None, 900_000], [2, 0, 910_000], [3, 1, -1_500_000_000]], REFUSED)
     this.stop = None
