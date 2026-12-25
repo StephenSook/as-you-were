@@ -346,7 +346,7 @@ def answered(folder, seen):
         if old[-1].get("unconfirmed") == 0:
             silence += ". Its last question had arrived before the crash, so it is not sent again, and the caller learns nothing"
     # A server with virtax alone cannot be back within SETTLED, so these came from the Linux that was crashing.
-    stopping = ", before the server's Linux had stopped" if planted and late and not alive else ""
+    stopping = " until the server's Linux had stopped" if planted and late and not alive else ""
     said = (f"{'CONTROL' if planted else 'CALM'} plain virtax v{release}: connection {connection}, boot id {boot}, value {value}\n"
             f"  {folder.name}: {asked_and_answered}{stopping}; "
             f"the server {'has started anew' if server == 'different' else 'runs the same Linux as before'}; a new connection was answered {seconds:.1f} s after {then}, "

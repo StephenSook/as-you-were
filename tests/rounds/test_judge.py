@@ -61,7 +61,7 @@ def test_the_round_as_it_was():
 def test_the_round_with_virtax_alone_as_it_was():
     code, word, said, _ = plain.judge(PLAIN, {})
     assert (code, word) == (0, "lost everything"), said
-    assert said.endswith("over the open connection the machine answered 86 questions before the crash was ordered and 4 after it, before the server's "
+    assert said.endswith("over the open connection the machine answered 86 questions before the crash was ordered and 4 after it until the server's "
                          "Linux had stopped; the server has started anew; a new connection was answered 13.5 s after the order, and there the machine counts "
                          "from 1 (it had been at 91)"), said
 
