@@ -1,0 +1,1 @@
+raise status does not say yes, or not how much of the kept region is free

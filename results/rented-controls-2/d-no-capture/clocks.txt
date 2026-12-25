@@ -1,0 +1,4 @@
+test: 5 right
+d-no-capture 5-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+d-no-capture 5-panic {"clocks": "fit", "exchanges": 166, "room_ms": 5.4, "before_hole": [5997.8, 6004.8], "after_hole": [5998.2, 6003.3], "hole_ms": 492.2}
+d-no-capture 5-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

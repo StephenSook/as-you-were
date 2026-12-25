@@ -1,0 +1,181 @@
+{"boot":"8b4322f9-8e6f-423a-bcdf-600b7f4de153","utc":1798224250,"why":"nothing in kept memory says what the machines' processors were doing (/next ended: exit status: 1)"}
+cat: /run/raise/steps.txt: No such file or directory
+6.067s cloud-init-local.service
+3.134s raise-arm.service
+2.764s systemd-modules-load.service
+1.773s ufw.service
+1.586s systemd-timesyncd.service
+1.278s systemd-networkd-wait-online.service
+1.127s systemd-binfmt.service
+1.123s proc-sys-fs-binfmt_misc.mount
+1.055s raise-keep.service
+ 287ms multipathd.service
+ 201ms dev-pmem0.device
+ 199ms cloud-init.service
+ 191ms dev-md0.device
+ 165ms cloud-config.service
+ 139ms cloud-final.service
+ 135ms snapd.seeded.service
+ 133ms lvm2-monitor.service
+ 115ms snapd.service
+ 104ms virtax-storage.service
+  97ms virtax-single-node.service
+  91ms apport.service
+  67ms user@0.service
+  65ms rsyslog.service
+  61ms udisks2.service
+  50ms polkit.service
+  46ms virtax-worker.service
+  42ms systemd-udev-trigger.service
+  40ms snapd.apparmor.service
+  31ms systemd-udevd.service
+  30ms systemd-resolved.service
+== /keep/raise/net.lock
+
+== /keep/raise/net.json
+{"boot":"e8bd31a6-0e13-4582-b5df-02d5791e387e","number":21,"cards":[{"name":"enp1s0f0np0","hardware":"(hardware address)","mtu":1500,"addresses":["(address)/23 brd +"],"routes":["default via (address) dev enp1s0f0np0 proto static","169.254.0.0/16 via (address) dev enp1s0f0np0 proto static","169.254.1.1 via (address) dev enp1s0f0np0 proto static"]}],"alone":{"up":["--card","enp1s0f0np0","--address","(address)","--worker-at","10.255.255.249","--ingress-at","10.255.255.250","--control-at","10.255.255.251","--prefix","29","--public-ports","30000-32767"],"namespace":"vx-ingress","hardware":"5a:ff:8d:16:f3:c3","ports":{"name":"VIRTAX_SINGLE_NODE_PORTS","id":1,"key":4,"value":1,"most":131072,"entries":["47750600 01","7e7f0600 01"]}},"worker":{"addresses":"10.64.0.0/10","gateway":"10.64.0.1","this":"10.255.255.249","underlay":"10.255.255.249","mtu":1450,"name_servers":["10.64.0.1"],"outside":{"card":"enp1s0f0np0","ports":{"start":32768,"end":65535}},"edges":[],"answered_from":[],"tables":[{"name":"VIRTAX_NETS","id":44,"key":4,"value":24,"most":262144,"entries":["0a400002 d94e34367e5f5b6cbf2a0000000000000700000001000000","0a400003 8ef3276c1544a93dbf2a0000000000000800000001000000"]},{"name":"VIRTAX_EGRESS","id":56,"key":4,"value":516,"most":262144,"entries":["0a400002 010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000","0a400003 010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"]},{"name":"VIRTAX_HOSTS","id":63,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff901000000","0afffffa 0afffffa03000000"]},{"name":"VIRTAX_UNDER","id":47,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff901000000","0afffffa 0afffffa03000000"]},{"name":"VIRTAX_SERVICES","id":60,"key":4,"value":1,"most":256,"entries":["0a400001 01"]},{"name":"VIRTAX_NODES","id":70,"key":4,"value":1,"most":4096,"entries":["0a400001 02","0afffff9 03","0afffffa 01","0afffffb 03","0affffff 02","7f000001 02","d88097a0 02","d88097ff 02"]}],"flows":[{"name":"VIRTAX_FLOWS","id":59,"key":16,"value":4,"most":262144},{"name":"VIRTAX_ANSWERS","id":69,"key":16,"value":8,"most":262144},{"name":"VIRTAX_OPENED","id":40,"key":16,"value":8,"most":262144},{"name":"VIRTAX_LEFT","id":50,"key":16,"value":16,"most":65536}]},"ingress":{"addresses":"10.64.0.0/10","gateway":"10.64.0.1","this":"10.255.255.250","underlay":"10.255.255.250","mtu":1450,"name_servers":[],"outside":null,"edges":["vx-ing0"],"answered_from":[],"tables":[{"name":"VIRTAX_NETS","id":30,"key":4,"value":24,"most":262144,"entries":["0a400002 d94e34367e5f5b6cbf2a0000000000000afffff902000000","0a400003 8ef3276c1544a93dbf2a0000000000000afffff902000000"]},{"name":"VIRTAX_EGRESS","id":15,"key":4,"value":516,"most":262144,"entries":["0a400002 010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000","0a400003 010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+== /run/raise/server.json
+{"at_ms":66113,"boot":"e8bd31a6-0e13-4582-b5df-02d5791e387e","lacks":["after a crash no machine could go on: /usr/lib/raise/arm.sh: line 44: /usr/lib/raise/raise-state: Permission denied"]}
+== /run/raise/followed
+64667
+
+== /run/raise/tried
+NOT PROTECTED: after a crash no machine could go on: /usr/lib/raise/arm.sh: line 44: /usr/lib/raise/raise-state: Permission denied
+
+== /run/raise/watched
+20920
+
+== /run/raise/without.json
+{"ms":18979,"since":null}
+== /run/raise/load.json
+{
+  "keeps": "machines",
+  "kernel": {
+    "path": "/boot/vmlinuz-7.0.0-56-generic",
+    "sha256": "6519d9d01a2995ae4ebd99cd553ae567d9e1eda9ed7a41869d6bca32cd4389ca",
+    "bytes": 17095048
+  },
+  "initramfs": {
+    "path": "/usr/lib/raise/second-7.0.0-56-generic.img",
+    "sha256": "c817d62ca95fb5725d952e47c81caca3fc4a10d2245c9739117ef51b8ccb90b5",
+    "bytes": 68457484
+  },
+  "image_sha256": "69d2c7abbe5c9c53ffa01dcfb77442d8e40b97f3682d848abbb7fa9f832617e7",
+  "line": "memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3892702 setcpuid=tsc_known_freq raise.still=5efd7b92dd8ccd25@0x101e00000 raise.boot=e8bd31a6-0e13-4582-b5df-02d5791e387e",
+  "ranges": [
+    {
+      "at": 32363249664,
+      "bytes": 4096,
+      "sha256": null
+    },
+    {
+      "at": 35383128064,
+      "bytes": 16384,
+      "sha256": "ccb2e9c1cf547c6de8c68eff922963811be91cb939bfa8be2fec5246eb951d07"
+    },
+    {
+      "at": 35383119872,
+      "bytes": 5344,
+      "sha256": "a274e200b331b8f9ce6e4550b0291974048236407cd4ebdb085e8414c44dafe0"
+    },
+    {
+      "at": 35309748224,
+      "bytes": 17074568,
+      "sha256": "84a79100fe03fb13d01acb3e200c49ade36a0b0068abf5c30f0fc6f926c85ee1"
+    },
+    {
+      "at": 35241287680,
+      "bytes": 68457484,
+      "sha256": "c817d62ca95fb5725d952e47c81caca3fc4a10d2245c9739117ef51b8ccb90b5"
+    }
+  ],
+  "kvm": [
+    "kvm.allow_unsafe_mappings=N",
+    "kvm.eager_page_split=Y",
+    "kvm.enable_pmu=Y",
+    "kvm.enable_virt_at_load=Y",
+    "kvm.enable_vmware_backdoor=N",
+    "kvm.flush_on_reuse=N",
+    "kvm.force_emulation_prefix=0",
+    "kvm.halt_poll_ns=200000",
+    "kvm.halt_poll_ns_grow=2",
+    "kvm.halt_poll_ns_grow_start=10000",
+    "kvm.halt_poll_ns_shrink=2",
+    "kvm.ignore_msrs=N",
+    "kvm.lapic_timer_advance=Y",
+    "kvm.min_timer_period_us=200",
+    "kvm.mitigate_smt_rsb=N",
+    "kvm.mmio_caching=Y",
+    "kvm.nx_huge_pages=N",
+    "kvm.nx_huge_pages_recovery_period_ms=0",
+    "kvm.nx_huge_pages_recovery_ratio=60",
+    "kvm.pi_inject_timer=0",
+    "kvm.report_ignored_msrs=Y",
+    "kvm.tdp_mmu=Y",
+    "kvm.tsc_tolerance_ppm=250",
+    "kvm.vector_hashing=Y",
+    "kvm_amd.avic=N",
+    "kvm_amd.ciphertext_hiding_asids=0",
+    "kvm_amd.dump_invalid_vmcb=N",
+    "kvm_amd.enable_device_posted_irqs=N",
+    "kvm_amd.enable_ipiv=N",
+    "kvm_amd.enable_mediated_pmu=N",
+    "kvm_amd.force_avic=N",
+    "kvm_amd.intercept_smi=Y",
+    "kvm_amd.lbrv=1",
+    "kvm_amd.nested=1",
+    "kvm_amd.npt=Y",
+    "kvm_amd.nrips=1",
+    "kvm_amd.pause_filter_count=3000",
+    "kvm_amd.pause_filter_count_grow=2",
+    "kvm_amd.pause_filter_count_max=65535",
+    "kvm_amd.pause_filter_count_shrink=0",
+    "kvm_amd.pause_filter_thresh=128",
+    "kvm_amd.sev=N",
+    "kvm_amd.sev_es=N",
+    "kvm_amd.sev_snp=N",
+    "kvm_amd.tsc_scaling=1",
+    "kvm_amd.vgif=1",
+    "kvm_amd.vls=1",
+    "kvm_amd.vnmi=Y"
+  ],
+  "module": [
+    "virtax_host.keep_at=4294967296",
+    "virtax_host.keep_size=8589934592",
+    "virtax_host.keep_room=16777216"
+  ],
+  "switches": [],
+  "cards": [
+    "0000:01:00.0 8086:159b ice held",
+    "0000:01:00.1 8086:159b ice held",
+    "0000:02:00.0 144d:a80a nvme held",
+    "0000:03:00.0 144d:a80a nvme held",
+    "0000:06:00.0 1b21:0622 ahci held",
+    "0000:07:00.0 1002:13c0 amdgpu free",
+    "0000:07:00.2 1022:1649 ccp held",
+    "0000:07:00.3 1022:15b6 xhci_hcd held",
+    "0000:07:00.4 1022:15b7 xhci_hcd held"
+  ],
+  "gone": [],
+  "reach": [
+    "card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it"
+  ],
+  "watchdogs": [],
+  "network": true,
+  "boot": "e8bd31a6-0e13-4582-b5df-02d5791e387e"
+}
+== /run/raise/made
+19130
+
+== /run/raise/server.lock
+
+== /run/raise/making
+18 it is loaded
+
+== /run/raise/arm.lock
+
+== /run/raise/unready/state
+after a crash no machine could go on: /usr/lib/raise/arm.sh: line 44: /usr/lib/raise/raise-state: Permission denied
+
+== /run/raise/install.lock
+
