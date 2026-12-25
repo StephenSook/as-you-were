@@ -464,24 +464,48 @@ fn an_engine_told_to_stop_has_no_thread_that_sleeps_on() {
     assert!(engine.stop_within(within), "one is still there");
 }
 
+/// Each file and folder below `at`, how much of it is on the drive, and when it
+/// was last changed.
+fn everything(at: &Path) -> Vec<String> {
+    use std::os::unix::fs::MetadataExt as _;
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(at).expect("a folder").flatten() {
+        let (path, is) = (entry.path(), entry.metadata().expect("a file"));
+        let changed = (is.mtime(), is.mtime_nsec());
+        found.push(format!("{} {} {changed:?}", path.display(), is.blocks()));
+        if is.is_dir() {
+            found.extend(everything(&path));
+        }
+    }
+    found
+}
+
+/// The segment that a log comes to next is filled by a thread of its own, which
+/// the first write into a segment starts. Whoever reads the layer's folder
+/// after the stop finds it as it stays.
+#[test]
+fn the_next_segment_of_a_log_gets_no_name_once_the_engine_has_stopped() {
+    for _ in 0..5 {
+        // Long enough that it is still being filled at the stop.
+        let place = Place::new(512 * MIB, SIZE, SIZE);
+        opened_by(&place, Some(HERE));
+        let server = Server::boots(&place, "a", None);
+        let disk = server.engine.warm(&VolumeName::from("v")).expect("a disk");
+        disk.write(0, &pattern(1, 4096)).expect("a write");
+        drop(disk);
+        server.ends();
+        let layers = place.dir.path().join(HERE).join("layers");
+        let before = everything(&layers);
+        thread::sleep(Duration::from_millis(500));
+        assert_eq!(before, everything(&layers));
+    }
+}
+
 /// The rest of a chunk comes from the pool after a machine's read of it is
 /// answered, and is kept on the drive by threads of their own. The sleep of
 /// the thread above used to give them the time for it.
 #[test]
 fn nothing_is_written_to_the_local_store_once_the_engine_has_stopped() {
-    fn everything(at: &Path) -> Vec<String> {
-        use std::os::unix::fs::MetadataExt as _;
-        let mut found = Vec::new();
-        for entry in std::fs::read_dir(at).expect("a folder").flatten() {
-            let (path, is) = (entry.path(), entry.metadata().expect("a file"));
-            let changed = (is.mtime(), is.mtime_nsec());
-            found.push(format!("{} {} {changed:?}", path.display(), is.blocks()));
-            if is.is_dir() {
-                found.extend(everything(&path));
-            }
-        }
-        found
-    }
     // A chunk is long enough here that one is still being written at the stop.
     let place = Place::new(512 * MIB, SIZE, SIZE);
     let volume = VolumeName::from("v");

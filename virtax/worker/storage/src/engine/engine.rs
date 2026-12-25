@@ -3721,7 +3721,27 @@ impl Engine {
         for layer in &pushing {
             layer.wake();
         }
-        self.shared.join(within)
+        let until = Instant::now() + within;
+        let ended = self.shared.join(within);
+        let layers: Vec<Arc<Layer>> = self
+            .layers
+            .lock()
+            .map(|layers| layers.values().cloned().collect())
+            .unwrap_or_default();
+        for layer in &layers {
+            layer.store.stop_filling();
+        }
+        while !layers.iter().all(|layer| layer.store.stop_filling()) {
+            if Instant::now() >= until {
+                tracing::warn!(
+                    ?within,
+                    "the engine stops while the next segment of a log is still being filled: that ends with the program"
+                );
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        ended
     }
 }
 

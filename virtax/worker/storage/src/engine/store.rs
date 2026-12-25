@@ -1142,6 +1142,19 @@ impl LayerStore {
         }
     }
 
+    /// For a stop: a segment that is still being filled gets no name from here
+    /// on. Whether the thread that fills it has ended.
+    pub fn stop_filling(&self) -> bool {
+        let spare = self.spare.lock().unwrap_or_else(PoisonError::into_inner);
+        spare.as_ref().is_none_or(|filling| {
+            *filling
+                .retired
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = true;
+            filling.done.is_finished()
+        })
+    }
+
     pub fn retire_spare(&self) {
         let mut spare = self.spare.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(filling) = spare.take() {
