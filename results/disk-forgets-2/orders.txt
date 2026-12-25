@@ -15,11 +15,14 @@ The rule, fixed before the first cut:
 
   The build passes if in row-1 and row-2 all 60 orders come to their cut, no confirmed block is lost and no disk is refused.
   One lost block is enough to fail, and then no further row begins.
-  The control is our build with its flush left out. It shows that these rounds can see a missing flush if in each of its
-  cuts the disk is refused, and the refusal names at least one batch that was answered and is missing, or if the disk is
-  read and confirmed blocks are lost. If one cut does neither, rows 1 and 2 show nothing.
-  In results/disk-forgets the control was told, with a file named own-end, to open the disk all the same, and the lost
-  blocks were counted. This build has no such file. So here the storage server counts what is missing, not a reader.
+  The control is our build with its flush left out. It shows that these rounds can see a missing flush if each of its 10
+  cuts ends in one of two ways. The disk is refused, and the refusal says that the pool has at least two batches of the
+  log that the server's drive has not: each was written on the drive before, and at most the last had no answer yet. Or
+  the disk is read, and confirmed blocks are lost. If one cut does neither, rows 1 and 2 show nothing.
+  Why 10 of 10: in each of the 12 cuts of this control in results/disk-forgets the pool had 399 to 3385 batches that the
+  drive had not, also on the drives that kept some of what was not flushed. 2 of them were refused. The other 10 were
+  told, with a file named own-end, to open the disk all the same, and each lost at least 407 confirmed blocks. This build
+  has no such file, so here the refusal says what is missing.
   no-flush-old-drive has no rule. We expect it to lose nothing, and then the older rounds could not see a missing flush.
 
 row-1, row-2 and no-flush run side by side, each in its order from the top. A row does not stop at a round that fails.
