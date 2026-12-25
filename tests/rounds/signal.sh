@@ -62,6 +62,7 @@ play() {
   boot=$(on cat /proc/sys/kernel/random/boot_id < /dev/null)
   from=$(server console "$n" --size)
   echo 1000 > "$out/question.txt"
+  echo "place $place" >> "$out/where.txt"
   on "insmod /root/stand.ko place=$place function=$function who=vhost- on=$crashes" < /dev/null > "$out/insmod.txt" 2>&1 ||
     { cat "$out/insmod.txt" >&2; exit 2; }
   sleep 1
