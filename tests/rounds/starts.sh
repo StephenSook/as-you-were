@@ -114,6 +114,8 @@ start() { # start <number> <alone|ours|control>
     heard="$heard, its first answer $((SECONDS - began)) s"
   fi
   if [ -z "$end" ]; then
+    # shellcheck disable=SC2016 # the server puts this in
+    server ssh "$n" 'machine=$(cat); timeout 900 setsid vx machine logs "$machine" --follow < /dev/null > /root/followed.txt 2>&1 &' <<< "$machine"
     python3 -I "$here/plain.py" ask "$address" "$port" $((service + silent + 300)) "$to/caller.jsonl" "$value" &
     caller=$! began=$SECONDS
     while [ -z "$end" ]; do

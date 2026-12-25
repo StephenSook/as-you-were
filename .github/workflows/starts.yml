@@ -1,39 +1,49 @@
 name: starts
 
-# Only on this branch, and no merge waits for it. In run 51717680041 our build of ee9d613b0 needed 2.0 and 2.8 times as
-# long as virtax alone from the order for a machine to its first answer, on two of three processors, and on the third one, the
-# slowest, 27 of 32 starts were not there within the 300 seconds that ./try gives to the machine and to its first answer. The build of
-# f8ffffaf5 looks at a quiet server with one program each minute and not with 74. So: is ours still slower to start?
+# Only on this branch, and no merge waits for it. virtax's worker asks a new machine's init to begin its program, and hangs up
+# after 20 seconds without an answer. When init was already at it, it goes on by itself, and the next try can start the program a
+# second time. On our own test server with a slow drive that ended 4 of 5 machines of virtax v0.1.19 alone within 15 seconds:
+# the second program found its port taken, and with its end the machine stops. Our build of 9201a574d no longer cuts off a begin
+# on its way. So: does a machine of that build still get its program twice on these slow computers, and does one still stop?
 #
-# In each job both sides on one computer by turns (tests/rounds/starts.sh): virtax v0.1.19 alone, and our build of f8ffffaf5.
-# The limits, the turns and the names are those of the earlier run, so that both can be laid side by side. Two things are other
-# ones. The caller goes on for 10 seconds after its first answer and not for 75, since the question is the start and not a
-# silence. And when a start was judged, the server is read once for what it has counted anyway (starts/cost.sh), on both sides.
+# In each job both sides on one computer by turns (tests/rounds/starts.sh): virtax v0.1.19 alone, and our build of 9201a574d. The
+# limits, the turns and the names are those of run 51735917112, which played f8ffffaf5. One thing is another one: from the
+# first answer on the machine's log is followed, on both sides, since a machine that has stopped does not give it any more.
 #
-# Written down before the first job (starts/first.py):
-# - What counts, for each processor, ours against alone: the share of starts without a machine or a first answer within the 300
-#   seconds, and the middle value of the seconds from the order for a machine to its first answer. A late start counts with 600.
-# - "Slower": the exact test for two shares or the rank test, one-sided, gives below 5 percent. Anything else: "not decided",
-#   and never "alike".
-# - The earlier build was slower than this one only if the range of its ratio to virtax alone lies wholly above the range of
-#   this one (95 of 100 draws). Otherwise that is not decided either.
-# - A start that broke off is told by itself and is in no test. One that falls silent is in it: it had its first answer.
+# Written down before the first job (starts/twice.py):
+# - What counts, for each processor and side: the starts in which the worker gave up a try, those in which a ping that init did
+#   not answer in time cut one off, those whose program was started twice (init says so twice, or the program says that its port
+#   is taken), those whose program had not begun after 300 seconds, and those whose machine has stopped at the end.
+# - Foretold for our build: about as many starts with a given-up try as before, since the repair does not make a start faster:
+#   there it was 4 of 32 on the 9V45, 22 of 80 on the 9V74 and 6 of 8 on the 7763, the slowest, in the jobs that had ended when
+#   this was written. No try cut off by a ping, which may take 120 seconds now: there it was 1 of 32, 22 of 80 and 6 of 8, and
+#   with virtax alone 0 of 32, 0 of 80 and 2 of 8. And no program that was started twice.
+# - On the one 7763 that had ended there, none of the 8 machines of our build came to a first answer in the 300 seconds for the
+#   machine and 300 more for the answer. All 8 of virtax alone did. The repair is not made for that, so the same is foretold.
+# - One program of our build that was started twice, and the repair does not hold here.
+# - A machine of our build that has stopped without a second start that was seen has another cause, and is told by itself.
+# - "Fewer machines stop than with f8ffffaf5": only if the exact test for two shares, one-sided, over all processors that
+#   played in both runs, gives below 5 percent. Otherwise "not decided", also when none stops.
+# - virtax alone is told beside it and in no test. It shows what a start costs on the same computer.
+# - The time to the first answer is asked as in the earlier run (starts/first.py): "slower" or "not decided", and never "alike".
+# - A start that broke off, and one of which it is not known whether the program ran twice, is counted by itself.
 # - Every job on an AMD processor counts, and each line names the processor. No job is added because of what came out, and none
 #   is repeated.
-# - A job begins within 40 minutes after the build is there, or it does not play. It makes no start after 145 minutes.
+# - At most 7 computers play at a time. A job begins within 3 hours after the build is there, or it does not play. It makes no
+#   start after 145 minutes.
 #
-# As in the earlier run, half of the jobs, those of the numbers 2, 3, 6, 7 and so on, count each run of a processor of the
-# server (starts/numbers.py), which makes each of them a little longer, on both sides. first.py is asked for each half too.
+# As in the earlier runs, half of the jobs, those of the numbers 2, 3, 6, 7 and so on, count each run of a processor of the
+# server (starts/numbers.py), which makes each of them a little longer, on both sides.
 # All servers run in a virtual machine themselves: no time from here is a measurement of our build on a server.
 on:
   push:
-    branches: ['look/starts-2']
+    branches: ['look/starts-3']
 
 permissions:
   contents: read
 
 env:
-  BUILT: f8ffffaf5d801b4e1ec9a392d6111aaaf325562f
+  BUILT: 9201a574d1d8275c7b54039357b4e1b7980f2ccc
 
 defaults:
   run:
@@ -71,7 +81,7 @@ jobs:
     timeout-minutes: 200
     strategy:
       fail-fast: false
-      max-parallel: 14
+      max-parallel: 7
       # Somewhat more than half of these computers have a processor by Intel, and end after some seconds: our build keeps
       # machines on processors by AMD only. So of 32 about 14 play.
       matrix:
@@ -87,9 +97,9 @@ jobs:
               echo "SKIP=1" >> "$GITHUB_ENV"
               echo "::notice title=not of this series::$processor: our build keeps machines on processors by AMD only" ;;
           esac
-          if [ $(($(date +%s) - ${{ needs.release.outputs.ready }})) -gt 2400 ]; then
+          if [ $(($(date +%s) - ${{ needs.release.outputs.ready }})) -gt 10800 ]; then
             echo "SKIP=1" >> "$GITHUB_ENV"
-            echo "::notice title=not played::$processor: it began more than 40 minutes after the build was there"
+            echo "::notice title=not played::$processor: it began more than 3 hours after the build was there"
           fi
           echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
       - if: env.SKIP == ''
@@ -127,7 +137,8 @@ jobs:
           if [ $((try / 2 % 2)) = 1 ]; then export COUNT=1; fi
           code=0 out=$RUNNER_TEMP/new/starts
           sg kvm -c "bash tests/rounds/starts.sh '$RUNNER_TEMP/package' '$out' 8 $first" || code=$?
-          { echo '```'; grep -E 'START\||SILENT\|' "$out/log.txt"; python3 -I tests/rounds/starts/first.py "$out/log.txt" 2>&1 || true; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo '```'; grep -E 'START\||SILENT\|' "$out/log.txt"; python3 -I tests/rounds/starts/first.py "$out/log.txt" 2>&1 || true
+            python3 -I tests/rounds/starts/twice.py "$out" 2>&1 || true; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
           echo "::notice title=$(grep -cE '\|alone\|.*\|NO (MACHINE|FIRST ANSWER)' "$out/log.txt" || true) alone, $(grep -cE '\|ours\|.*\|NO (MACHINE|FIRST ANSWER)' "$out/log.txt" || true) ours late::$PROCESSOR, $(grep -c 'START|' "$out/log.txt") starts, code $code"
           exit "$code"
       - name: No key in what is given out

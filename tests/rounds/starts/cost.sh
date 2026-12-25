@@ -27,6 +27,9 @@ for file in /run/raise/steps.txt /run/raise/why /run/raise/storage.txt; do [ ! -
 v journalctl -b --no-pager -o short-monotonic -n 6000
 for log in /run/virtax/vmm/*.log; do [ ! -e "$log" ] || v tail -c 100000 "$log"; done
 v vx machine list
-v timeout 10 vx machine logs plain
-v timeout 20 vx machine exec plain -- dmesg
+machine=$(vx machine list --json | grep -o 'mch_[0-9a-z]*' | head -n 1)
+# What its program wrote until it ended, followed since its first answer: a machine that has stopped gives no log any more.
+v cat /root/followed.txt
+v timeout 10 vx machine logs "$machine"
+v timeout 20 vx machine exec "$machine" --no-terminal -- dmesg
 exit 0
