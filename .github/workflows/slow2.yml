@@ -1,0 +1,172 @@
+name: slow2
+
+# Only on this branch, and no merge waits for it. THE SIDE "nohooks" IS A MACHINE THAT A CRASH WOULD NOT CARRY ON: it is here to
+# measure, and it is no way to run our build.
+#
+# What was seen before (look/slow-1, run 51741028833, and look/starts-2): on these computers a machine of virtax alone gets 1 to
+# 7 percent of its processor, and with our build `machine create` took 45 to 68 s longer (three computers, one start each) and
+# the first answer of a new machine came later. On a server of our own neither shows. Two things are asked here, each side on
+# a server of its own, on one computer (tests/rounds/copy.sh):
+#   alone     virtax v0.1.19 as its makers publish it
+#   old       our build of f8ffffaf5, as look/starts-2 built it
+#   new       our build of this branch: the first kept machine's files are copied into /keep with one write for each run of
+#             pages and no longer one for each page (virtax/worker/vmm/src/keep/assets.rs)
+#   nohooks   new, with the hooks of our module in KVM switched off before the machine is made
+#
+# THE RULE, written down before the push. Nothing here is a measurement of our build on a real server.
+# - A side is compared only with the sides on the same computer. One machine a side, so each computer gives one number a side.
+# - The copy. Predicted: `machine create` of new is shorter than of old by 55 to 75 s on an EPYC 7763 and by 20 to 35 s on a
+#   9V74 or 9V45; 96 MiB written to /keep in pieces of 4 KiB take 25 to 60 times as long as in pieces of 1 MiB. The copy is
+#   named as the cause of the longer create if new is shorter than old by more than 10 s on at least two computers and on none
+#   longer. It is NOT the cause if on a 7763 the difference is below 10 s.
+# - Nothing else changes by the copy: the first answer of new and of old lie within 1.25 times of each other on at least two
+#   computers, and each kept file in /keep holds what its name says, on every computer.
+# - The hooks. Predicted: the first answer of nohooks comes after 0.55 to 0.8 times the time of new. The hooks are named for
+#   the later first answer if it is below 0.67 times on at least two computers and on none above 1; they are NOT if it is above
+#   0.9 on two. Between these nothing is said.
+# - More exits, or dearer ones: KVM's own count of the machine's exits at its first answer, divided by the seconds from the end
+#   of `machine create` to that answer. If the exits each second are alike on all sides (within 1.25 times), the machine is not
+#   left more often with ours, and the time is in what each exit costs or in work that is not the machine's.
+# - Eight jobs, four with each order. About half of these computers have a processor by Intel and end after some seconds, so
+#   about four play. Every job on an AMD processor counts; none is repeated or added because of what came out. A side that broke
+#   off is told by itself. A job writes each side's lines when that side ends, and begins no side after 105 minutes.
+on:
+  push:
+    branches: ['look/slow-2']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  # The release of f8ffffaf5d801b4e1ec9a392d6111aaaf325562f, as the run of look/starts-2 built it.
+  OLD_BUILT_BY: '51735917112'
+  # The commit of wip/keep-copy-2, which this branch has in it.
+  BUILT: 3bb057caf1b8816da3fd95aa54ecf6d50560ad28
+  # Longer than ./try waits: here it is asked how slow, not whether it is good enough. A first answer took 843 s once.
+  AYW_UP_SECONDS: '1500'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ env.BUILT }}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm libc6 libc6-dev libc-bin libc-dev-bin
+      - run: bash tests/ci/tools.sh zig bpf-linker
+      - run: cd virtax && rustup toolchain install && cd ../raise && rustup toolchain install
+      - run: echo "VIRTAX_KERNEL_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"
+      - run: cd virtax/worker/images && GOTOOLCHAIN=local go mod download
+      - run: bash tests/qemu/release.sh HEAD "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-new
+          path: ${{ runner.temp }}/release
+          retention-days: 14
+
+  slow2:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {try: 1, order: alone old new nohooks}
+          - {try: 2, order: nohooks new old alone}
+          - {try: 3, order: alone old new nohooks}
+          - {try: 4, order: nohooks new old alone}
+          - {try: 5, order: alone old new nohooks}
+          - {try: 6, order: nohooks new old alone}
+          - {try: 7, order: alone old new nohooks}
+          - {try: 8, order: nohooks new old alone}
+    steps:
+      - name: This computer
+        run: |
+          processor=$(sed -n '/^model name/ {s/^[^:]*: //p;q}' /proc/cpuinfo)
+          echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "PROCESSOR=$processor" >> "$GITHUB_ENV"
+          case $processor in
+            *[Ii][Nn][Tt][Ee][Ll]*)
+              echo "SKIP=1" >> "$GITHUB_ENV"
+              echo "::notice title=not of this series::$processor: our build keeps machines on processors by AMD only" ;;
+          esac
+          echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
+      - if: env.SKIP == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.SKIP == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release-old
+          run-id: ${{ env.OLD_BUILT_BY }}
+          github-token: ${{ github.token }}
+      - if: env.SKIP == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-new
+          path: ${{ runner.temp }}/release-new
+      - name: Prepare this computer as ./try does
+        if: env.SKIP == ''
+        run: |
+          mkdir "$RUNNER_TEMP/new" "$RUNNER_TEMP/old-build" "$RUNNER_TEMP/new-build"
+          tar -xJf "$RUNNER_TEMP"/release-old/*-x86_64.tar.xz -C "$RUNNER_TEMP/old-build"
+          tar -xJf "$RUNNER_TEMP"/release-new/*-x86_64.tar.xz -C "$RUNNER_TEMP/new-build"
+          sha256sum "$RUNNER_TEMP/old-build/virtax-vmm" "$RUNNER_TEMP/new-build/virtax-vmm"
+          # The same line that ./try runs here with --yes.
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils > /dev/null
+          sudo usermod -aG kvm -- "$USER"
+          mkdir -m 700 "$AYW_STATE"
+          sg kvm -c './try doctor'
+          # What kind of computer this is below the server: its clock, its KVM and what that offers, and who is below it.
+          {
+            uname -r; nproc; systemd-detect-virt || true # ignored: a word for the record
+            cat /sys/devices/system/clocksource/clocksource0/current_clocksource /sys/devices/system/clocksource/clocksource0/available_clocksource
+            for m in kvm kvm_amd; do (cd "/sys/module/$m/parameters" && grep . ./*) || true; done # ignored: a module that is not loaded yet has none
+            lscpu
+          } > "$RUNNER_TEMP/new/below.txt" 2>&1
+      - name: One machine on each side
+        if: env.SKIP == ''
+        env:
+          AYW_RANGE: '198.18'
+          AYW_NET: '88'
+          ORDER: ${{ matrix.order }}
+          LAST: '6300'
+        run: |
+          code=0 began=$SECONDS out=$RUNNER_TEMP/new/slow2
+          sg kvm -c "timeout 9300 bash tests/rounds/copy.sh '$RUNNER_TEMP/old-build' '$RUNNER_TEMP/new-build' '$out' '$ORDER'" || code=$?
+          cp "$RUNNER_TEMP/new/below.txt" "$out/below.txt"
+          grep -h '|' "$out/log.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          made=$(grep -c 'MADE|' "$out/log.txt" || true) # ignored: none is a count too
+          echo "SLOW2|${{ matrix.try }}|$PROCESSOR|$ORDER|code $code|$made of 4 sides|$((SECONDS - began)) s" | tee "$out/line.txt"
+          echo "::notice title=slow2 ended with $code::$PROCESSOR, $ORDER, $made of 4 sides, $((SECONDS - began)) s"
+          # A look that has measured less than all of it is never green.
+          if [ "$made" != 4 ] || [ "$code" != 0 ]; then
+            echo "::error title=not every side was played::$(grep -hE 'BROKE OFF|NO SIDE' "$out/log.txt" | head -5 | paste -sd';')"
+            exit 1
+          fi
+      - name: No key in what is given out
+        id: keys
+        if: always() && env.SKIP == ''
+        run: |
+          for key in "$AYW_STATE/key" "$AYW_STATE"/*/ssh_host_ed25519_key; do
+            if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$RUNNER_TEMP/new/slow2"; fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.keys.outcome == 'success'
+        with:
+          name: slow2-${{ matrix.try }}
+          path: ${{ runner.temp }}/new/slow2
+          if-no-files-found: warn
+          retention-days: 14
