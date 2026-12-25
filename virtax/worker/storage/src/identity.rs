@@ -1,7 +1,7 @@
 //! The identity of a storage server's local store: kept in the store, so
 //! that a server knows the store it starts with from one it never had.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -28,14 +28,14 @@ struct Kept {
     behind: BTreeMap<String, String>,
     /// The layers whose log was found here to lack what a machine had been
     /// told is written: refused until a person lets what is left of it count,
-    /// or the volume is dropped.
+    /// or each volume that was asked for with it is dropped.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     lacking: BTreeMap<String, Lacking>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Lacking {
-    volume: String,
+    volumes: BTreeSet<String>,
     why: String,
     /// Whether a person had said so when this server started.
     #[serde(skip)]
@@ -170,10 +170,14 @@ impl Identity {
     /// `volume` is dropped here: what of it was refused no longer is.
     pub fn dropped(&self, volume: &VolumeName) -> io::Result<()> {
         self.change(|kept| {
-            let before = kept.behind.len() + kept.lacking.len();
+            let before = kept.behind.len();
             kept.behind.retain(|_, of| of != volume.as_str());
-            kept.lacking.retain(|_, of| of.volume != volume.as_str());
-            kept.behind.len() + kept.lacking.len() != before
+            let mut lacked = false;
+            for lacking in kept.lacking.values_mut() {
+                lacked |= lacking.volumes.remove(volume.as_str());
+            }
+            kept.lacking.retain(|_, of| !of.volumes.is_empty());
+            kept.behind.len() != before || lacked
         })
     }
 
@@ -185,33 +189,47 @@ impl Identity {
     }
 
     /// Keeps `volume` refused, through any restart, as the log of its `layer`
-    /// lacks what `why` says, and answers that with what a person can do.
+    /// lacks what `why` says. Answers that with what a person can do, and
+    /// whether the volume was not refused for it yet.
     pub fn refuse_lacking(
         &self,
         volume: &VolumeName,
         layer: &LayerName,
         why: &str,
-    ) -> io::Result<String> {
-        let word = self.own_end(layer);
-        // One left there from before says nothing of this.
-        match fs::remove_file(&word) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-            _ => {}
-        }
-        let why = format!(
-            "{why}. To take what is left of it: make the file '{}', start the storage server again, and start the machine",
-            word.display()
-        );
-        let lacking = Lacking {
-            volume: volume.as_str().to_owned(),
-            why: why.clone(),
-            counts: false,
+    ) -> io::Result<(String, bool)> {
+        let known = self.kept_mut().lacking.get(layer.as_str()).cloned();
+        let mut lacking = match known {
+            Some(lacking) => lacking,
+            None => {
+                let word = self.own_end(layer);
+                // One left there from before says nothing of this.
+                match fs::remove_file(&word) {
+                    Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                    _ => {}
+                }
+                Lacking {
+                    volumes: BTreeSet::new(),
+                    why: format!(
+                        "{why}. To take what is left of it: make the file '{}', start the storage server again, and start the machine",
+                        word.display()
+                    ),
+                    counts: false,
+                }
+            }
         };
+        let why = lacking.why.clone();
+        let mut new = false;
         self.change(|kept| {
-            kept.lacking.insert(layer.as_str().to_owned(), lacking);
-            true
+            // Those that were let go meanwhile are not brought back.
+            lacking.volumes.clear();
+            let lacking = kept
+                .lacking
+                .entry(layer.as_str().to_owned())
+                .or_insert(lacking);
+            new = lacking.volumes.insert(volume.as_str().to_owned());
+            new
         })?;
-        Ok(why)
+        Ok((why, new))
     }
 
     /// Why `layer` is refused as its log lacks something, while it is.
@@ -221,17 +239,20 @@ impl Identity {
         (!lacking.counts).then(|| lacking.why.clone())
     }
 
-    /// Each layer refused as its log lacks something, with its volume and why.
+    /// Each volume refused as the log of a layer of it lacks something, with
+    /// that layer and why.
     pub fn lacking(&self) -> Vec<(VolumeName, LayerName, String)> {
         let kept = self.kept_mut();
         let refused = kept.lacking.iter().filter(|(_, lacking)| !lacking.counts);
         refused
-            .map(|(layer, lacking)| {
-                (
-                    VolumeName::from(lacking.volume.as_str()),
-                    LayerName::from(layer.as_str()),
-                    lacking.why.clone(),
-                )
+            .flat_map(|(layer, lacking)| {
+                lacking.volumes.iter().map(|volume| {
+                    (
+                        VolumeName::from(volume.as_str()),
+                        LayerName::from(layer.as_str()),
+                        lacking.why.clone(),
+                    )
+                })
             })
             .collect()
     }

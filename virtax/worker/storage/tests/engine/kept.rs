@@ -773,10 +773,23 @@ fn switched_off(place: &Place, server: Server) -> Server {
 
 /// Why the disk is not served, when it is asked for.
 fn refused(server: &Server) -> Result<String, &'static str> {
-    match server.engine.warm(&VolumeName::from("v")) {
+    not_served(server, "v")
+}
+
+fn not_served(server: &Server, volume: &str) -> Result<String, &'static str> {
+    match server.engine.warm(&VolumeName::from(volume)) {
         Err(why) => Ok(why.to_string()),
         Ok(_) => Err("served"),
     }
+}
+
+/// Whether a worker was told that the disk is not served, as it `lacks` that.
+fn told_why(place: &Place, lacks: &str) -> bool {
+    place
+        .record
+        .told()
+        .iter()
+        .any(|told| matches!(told, Told::Behind { why, .. } if why.contains(lacks)))
 }
 
 /// Neither the worker's word, nor a stop of the machine, nor a start of the
@@ -849,14 +862,7 @@ fn a_disk_whose_log_lacks_what_was_answered_is_not_served_by_itself_again() {
                     other => wrong.push(format!("{case}, a stop: {other:?}")),
                 }
             }
-            let told = place.record.told();
-            let refusals = told
-                .iter()
-                .filter(|told| matches!(told, Told::Behind { .. }));
-            if !refusals
-                .into_iter()
-                .any(|told| format!("{told:?}").contains(lacks))
-            {
+            if !told_why(&place, lacks) {
                 wrong.push(format!("{case}: the worker is not told why"));
             }
             if told_dropped(&place, &volume) {
@@ -868,7 +874,8 @@ fn a_disk_whose_log_lacks_what_was_answered_is_not_served_by_itself_again() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// The machine of such a disk is removed: nothing holds it here any more.
+/// The worker hears of such a disk as soon as it is found. Its machine is
+/// removed then: nothing holds the disk here any more.
 #[test]
 fn a_disk_whose_log_lacks_what_was_answered_is_let_go_for_a_removal() {
     for lost in Lost::EACH {
@@ -876,10 +883,50 @@ fn a_disk_whose_log_lacks_what_was_answered_is_let_go_for_a_removal() {
         let volume = VolumeName::from("v");
         let (server, _) = after_a_loss(&place, lost);
         refused(&server).expect("right after the crash");
+        assert!(told_why(&place, lost.says()), "{lost:?}");
         server.keep.worker_is_back().expect("told");
         let removed = server.engine.drop_volume_for(&volume, DropFor::Removal);
         removed.expect("a removal");
         assert!(told_dropped(&place, &volume));
+        let store = place.dir.path().join(HERE).join("store");
+        let kept = std::fs::read_to_string(store).expect("the store's own file");
+        assert!(!kept.contains("v-0"), "{kept}");
+        server.ends();
+    }
+}
+
+/// A copy of such a disk has the same layer: it is refused as well, its worker
+/// hears so, and it stays refused when the first one is let go.
+#[test]
+fn a_copy_of_a_disk_whose_log_lacks_what_was_answered_is_not_served_either() {
+    for lost in Lost::EACH
+        .into_iter()
+        .filter(|lost| lost.is_of_a_frozen_one())
+    {
+        let place = Place::small();
+        let (server, _) = after_a_loss(&place, lost);
+        let (volume, copy) = (VolumeName::from("v"), VolumeName::from("w"));
+        let put = |node| place.record.put("w", SIZE, &["v-0"], Some("w-0"), node);
+        put(Some(HERE));
+        refused(&server).expect("right after the crash");
+        server.keep.worker_is_back().expect("told");
+        assert!(server.engine.agree(&volume).expect("a word"));
+        for _ in 0..2 {
+            let why = not_served(&server, "w").expect("the copy");
+            assert!(why.contains(lost.says()), "{lost:?}: {why}");
+        }
+        let told = place.record.told().into_iter();
+        let told =
+            told.filter(|told| matches!(told, Told::Behind { volume, .. } if *volume == copy));
+        assert_eq!(told.count(), 1, "{lost:?}");
+
+        let removed = server.engine.drop_volume_for(&volume, DropFor::Removal);
+        removed.expect("a removal");
+        let server = switched_off(&place, server);
+        let why = not_served(&server, "w").expect("the copy alone");
+        assert!(why.contains(lost.says()), "{lost:?}: {why}");
+        let removed = server.engine.drop_volume_for(&copy, DropFor::Removal);
+        removed.expect("a removal of the copy");
         let store = place.dir.path().join(HERE).join("store");
         let kept = std::fs::read_to_string(store).expect("the store's own file");
         assert!(!kept.contains("v-0"), "{kept}");

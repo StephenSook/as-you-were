@@ -958,7 +958,7 @@ impl Engine {
             });
         }
         if let Some((layer, why)) = self.lacking(&record.chain) {
-            return Err(EngineError::Lacks { layer, why });
+            return Err(self.stays_refused(volume, EngineError::Lacks { layer, why }));
         }
         let mut chain = record.chain.clone();
         // A live layer made here and now is new by construction: nothing of
@@ -2686,8 +2686,8 @@ impl Engine {
         let Some(identity) = self.shared.identity.get() else {
             return EngineError::Lacks { layer, why };
         };
-        let why = match identity.refuse_lacking(volume, &layer, &why) {
-            Ok(why) => why,
+        let (why, new) = match identity.refuse_lacking(volume, &layer, &why) {
+            Ok(refused) => refused,
             Err(source) => {
                 return EngineError::Io {
                     what: format!("keeping that layer {layer} is not as a machine was told: {why}"),
@@ -2695,12 +2695,14 @@ impl Engine {
                 };
             }
         };
-        tracing::error!(%volume, %layer, why, "confirmed writes of the volume are not there any more: it is not served here");
-        self.shared.tell(Told::Behind {
-            volume: volume.clone(),
-            live: layer.clone(),
-            why: why.clone(),
-        });
+        if new {
+            tracing::error!(%volume, %layer, why, "confirmed writes of the volume are not there any more: it is not served here");
+            self.shared.tell(Told::Behind {
+                volume: volume.clone(),
+                live: layer.clone(),
+                why: why.clone(),
+            });
+        }
         EngineError::Lacks { layer, why }
     }
 
