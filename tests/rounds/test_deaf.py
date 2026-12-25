@@ -61,7 +61,7 @@ def test_a_processor_whose_program_stands_still_is_found(tmp_path, monkeypatch, 
     if stopped:
         assert (word, said.split(" timer any more")[0]) == ("HALF DEAF", f"processor {processor} of the machine gets no"), said
     else:
-        assert (word, said.split(" went on counting")[0]) == ("WHOLE", f"each of its {len(os.sched_getaffinity(0))} processors"), said
+        assert (word, said.split(" was still counting when we last looked, and ")[0]) == ("WHOLE", f"each of the machine's {len(os.sched_getaffinity(0))} processors"), said
 
 
 @pytest.mark.skipif(len(os.sched_getaffinity(0)) < 2, reason="this computer has one processor only")
@@ -302,14 +302,14 @@ def moved(made):
 
 
 @pytest.mark.parametrize("change,word,words", [
-    (lambda made: None, "WHOLE", "each of its 2 processors went on counting until 69 s after the crash, and 96 of 96 new connections were answered, "
+    (lambda made: None, "WHOLE", "each of the machine's 2 processors was still counting when we last looked, 69 s after the crash, and 96 of 96 new connections were answered, "
                            "which came in on processors 0, 1"),
     (stands_still, "HALF DEAF", "processor 1 of the machine gets no timer any more: its count stood still from 8 s to 69 s after the crash, while the machine answered"),
     (queue_stands_still, "HALF DEAF", "a queue of the machine's card gets no interrupt any more: 16 of 32 and 16 of 32 new connections got no answer 63 s and 69 s "
                             "after the crash, and the others came in on processor 0"),
     (is_gone, "SILENT", "none of 48 new connections to the machine was answered any more from 69 s to 99 s after the crash"),
     (before_already, "INCOMPLETE", "processor 0 of the machine did not count before the crash already"),
-    (one_before, "WHOLE", "each of its 2 processors went on counting"),
+    (one_before, "WHOLE", "each of the machine's 2 processors was still counting"),
     (none_counted_before, "INCOMPLETE", "1 looks before the crash, and none of them says that each processor counted"),
     (never_came_back, "SILENT", "none of 144 new connections to the machine was answered from 8 s to 99 s after the crash"),
     (started_anew, "STARTED ANEW", "the machine that answered 8 s after the crash has another boot id than the one before it"),
@@ -344,7 +344,7 @@ def test_what_the_looks_say(change, word, words):
 
 def test_a_machine_that_has_to_start_anew_has_to_be_whole_afterwards():
     """That of a server with virtax alone. One that then starts again and again is not."""
-    for change, word, words in ((started_anew, "WHOLE", "each of its 2 processors went on counting"),
+    for change, word, words in ((started_anew, "WHOLE", "each of the machine's 2 processors was still counting"),
                                 (starts_again_and_again, "INCOMPLETE", "3 looks after the crash, and no two of them 5 s apart at one machine"),
                                 (never_came_back, "SILENT", "none of 144 new connections")):
         made = looks(10**12)
@@ -431,7 +431,7 @@ def test_a_whole_machine_changes_nothing_but_a_line(tmp_path, recorded, word):
     before = plain.judge(recorded, {})
     assert (code, before[0], shown.pop("whole")) == (0, 0, "WHOLE") and shown == before[3]
     assert said.startswith(word) and said.splitlines()[:-1] == before[2].splitlines(), said
-    assert "each of its 2 processors went on counting" in said.splitlines()[-1]
+    assert "each of the machine's 2 processors was still counting" in said.splitlines()[-1]
 
 
 def test_looks_that_say_nothing_or_are_not_there_make_no_whole_round(tmp_path):

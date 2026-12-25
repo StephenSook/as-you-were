@@ -217,7 +217,8 @@ def judge(looks, crash, anew=False, calm=False):
     first, now_ = (x[-1]["said"]["interrupts"] for x in (before, there))
     moved = [f"{name} comes at processor {now_[name]['to']} now and came at {first[name]['to']} before"
              for name in now_ if name in first and now_[name].get("to") != first[name].get("to")]
-    return "WHOLE", (f"each of its {len(had)} processors went on counting until {after(there[-1])} after the crash, and "
+    # They count on after the last look too, so this is when we looked and not when they stopped.
+    return "WHOLE", (f"each of the machine's {len(had)} processors was still counting when we last looked, {'' if calm else after(there[-1]) + ' after the crash, '}and "
                      f"{new - lost} of {new} new connections were answered, which came in on {came_in(there)}"
                      + ("" if calm else f"; it was back {after(there[0])} after the crash at the latest" + (f", and {back} looks before that got no answer" if back else ""))
                      + "".join(f"; {x}" for x in moved))
