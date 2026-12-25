@@ -1,0 +1,7 @@
+begin {"processors": 2, "turns": 300, "planted": 0, "kernel": "6.18.66"}
+stood {"processor": 0, "turn": 299, "from": 1798224898.5393465, "to": 1798224898.5624845}
+end {"processor": 0, "kind": "busy", "turns": 300, "with_loss": 0, "lost": 0, "odd": 0}
+end {"processor": 0, "kind": "quiet", "turns": 300, "with_loss": 0, "lost": 0, "odd": 0}
+stood {"processor": 1, "turn": 279, "from": 1798224898.123216, "to": 1798224898.1474924}
+end {"processor": 1, "kind": "busy", "turns": 300, "with_loss": 0, "lost": 0, "odd": 0}
+end {"processor": 1, "kind": "quiet", "turns": 300, "with_loss": 0, "lost": 0, "odd": 0}

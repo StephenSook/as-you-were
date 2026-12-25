@@ -1,0 +1,1 @@
+NO none of 120 pauses had a loss within 407 ms, and other turns 0 times
