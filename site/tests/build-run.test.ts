@@ -182,7 +182,7 @@ test('jobs on public computers become a count with nothing beside it, and the on
     id: 'public', folder: 'site/tests/rounds/sample/jobs', version: 'vx 0.1.19+sample.2', servers: 1, real: false, went_on: { value: 2, path: summary }, of: { value: 2 }, rounds: { value: 2 },
     // Nobody measured a time there, nobody counted writes, and virtax alone was not crashed there.
     longest: null, writes: null, plain: null,
-    jobs: { place: { text: 'public computers of GitHub', path: summary }, all: { value: 3, path: summary, line: 6, to: 8 }, left: { value: 1, path: summary, line: 7, to: 7 }, rule: { text: 'Before the first job it was fixed that computers with a processor by nobody are left out', path: 'site/tests/rounds/sample/jobs/README.md' } },
+    jobs: { place: { text: 'public computers of GitHub', path: summary }, all: { value: 3, path: summary, line: 6, to: 8 }, left: { value: 1, path: summary, line: 7, to: 7 }, rule: { text: 'Before the first job it was fixed that computers with a processor without a maker are left out', path: 'site/tests/rounds/sample/jobs/README.md' } },
   })
 })
 

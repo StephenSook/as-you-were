@@ -205,7 +205,7 @@ export function session(ours: boolean): Files {
 // Jobs on public computers, in the form of ./try: each one crashes a virtual server of its own. One of them was not played.
 export function jobs(): Files {
   const files: Files = {
-    'README.md': `# Made-up jobs\n\n${note}\n\nJob 2 ended early. Before the first job it was fixed that computers with a processor by nobody are left out: there it does not run.\n`,
+    'README.md': `# Made-up jobs\n\n${note}\n\nJob 2 ended early. Before the first job it was fixed that computers with a processor without a maker are left out: there it does not run.\n`,
   }
   for (const n of [1, 3]) {
     const [ns, boot] = [n * 1_000_000_000_000, `sample-boot-${n}`]
@@ -276,7 +276,7 @@ function told(): Files {
   sums['jobs/summary.txt'] = {
     rows: [
       '# The computers are virtual ones, so the server is a virtual computer in one. No time here is a measurement.', '# job | processor | what came out',
-      '1 | AMD EPYC, a sample | CARRIED ON: connection kept | 2.0', '2 | a processor by nobody | not played | -', '3 | AMD EPYC, a sample | CARRIED ON: connection kept | 2.0',
+      '1 | AMD EPYC, a sample | CARRIED ON: connection kept | 2.0', '2 | a processor without a maker | not played | -', '3 | AMD EPYC, a sample | CARRIED ON: connection kept | 2.0',
     ],
     facts: [fact('jobs-carried-on', 2, 2, 'planted crashes on public computers of GitHub after which the machine went on')],
   }
