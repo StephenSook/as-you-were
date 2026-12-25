@@ -57,14 +57,15 @@ class Case:
         self.second = ["round: kernel <0> No irq handler for 0.35"]
         self.panic = PANIC
         self.after = ""
-        self.runs = "round: 12684 ms still runs\n"
         self.never = None  # What the judge must not say.
         self.stopped = 1250  # So many ms before the second Linux says so. It goes on with the machine 677 ms after that.
         self.step = STEP  # A case widens this to make a standstill of some seconds before the crash.
+        self.runs = 12684  # When it says that the machine still runs, or None.
         self.stop = {"me": "2ba4", "sent": STOP, "got": STOP - 1, "lines": STOP // 10, "disk": STOP,
                      "work": [STOP] * processors, "tick": [5 * STOP] * processors, "holds": [0] * processors}
         self.heard = lambda said, number: said
         self.shown = lambda said, number: said
+        self.late = 0  # The last line before the crash comes so many ms late.
 
     def judged(self, folder):
         global STEP
@@ -76,8 +77,8 @@ class Case:
 
     def _judged(self, folder):
         far, before, after = ["1 called"], [], []
-        for number in range(1, 501):
-            came = line(number, self.processors)["date"] + 1_000_000
+        for number in range(1, 571):
+            came = line(number, self.processors)["date"] + 1_000_000 + (self.late * 1_000_000 if number == STOP else 0)
             said = self.heard(line(number, self.processors), number)
             if said:
                 far.append(f"{came} n={number} {words(said)}")
@@ -90,7 +91,8 @@ class Case:
             exits = [[0, 0, 1]] * self.processors
             console += f"raise-first: all 4 processors of the dead Linux stopped, {self.stopped} ms ago; processor 1 had crashed\n"
             console += f"round: stop {json.dumps(self.stop)}\nround: exits {exits}\nround:   677 ms went on\n"
-        console += "\n".join(after) + "\n" + self.runs + "\n".join(self.second) + "\n" + self.after
+        runs = f"round: {self.runs} ms still runs\n" if self.runs else ""
+        console += "\n".join(after) + "\n" + runs + "\n".join(self.second) + "\n" + self.after
         for name, text in (self.files | {"round.json": json.dumps(self.about), "far.txt": "\n".join(far) + "\n",
                                          "console.txt": console}).items():
             if name != "round.json" or self.about:
@@ -239,6 +241,21 @@ def _(this):
 def _(this):
     this.heard = this.shown = frozen("work")
     this.never = "started again"
+
+
+@case("a machine that fell silent at once while its monitor says that it runs", 1, "nothing came from the machine in the last")
+def _(this):
+    this.heard = this.shown = ends_at(STOP + 6)
+
+
+@case("one that fell silent after eight seconds", 1, "nothing came from the machine in the last 3.9 s")
+def _(this):
+    this.heard = this.shown = ends_at(STOP + 320)
+
+
+@case("one whose last line before the crash comes only after the comeback", 0, "RIGHT")
+def _(this):
+    this.late = PAUSE + 20
 
 
 @case("a second Linux that gave up", 1, "did not go on")
@@ -557,7 +574,7 @@ def _(this):
 @case("a standstill at the end, in the table", 1, "before the crash in 0 of 1 rounds, "
       "in the first piece after it in 0, in the last in 1; left out 0", 2)
 def _(this):
-    this.heard = stalled("work", 1, (430, 64))
+    this.heard = stalled("work", 1, (500, 64))
 
 
 @case("a neighbour that udev gave another address", 2, "the tap had the address 02:00:00:00:00:92 before the crash")
@@ -640,20 +657,22 @@ def ended_early(this):
     this.heard = lambda said, number: said if number <= STOP + 121 else None
 
 
-@case("a round of which little was seen", 2, "only 3.0 s were seen after the crash")
+@case("a round of which little was seen", 2, "the machine was watched for only 3.0 s")
 def _(this):
     ended_early(this)
+    this.runs = 3677
 
 
 @case("a machine that ended three seconds after its comeback", 1, "the machine did not run to the end of the round")
 def _(this):
     ended_early(this)
-    this.runs = ""
+    this.runs = None
 
 
-@case("a wrong register in a round of which little was seen", 1, "registers: 1 wrong; only 3.0 s were seen after the crash")
+@case("a wrong register in a round of which little was seen", 1, "registers: 1 wrong; the machine was watched for only 3.0 s")
 def _(this):
     this.heard = lambda said, number: put("bad_registers", 1)(said, number) if number <= STOP + 121 else None
+    this.runs = 3677
 
 
 @case("a wrong register after few lines before the crash", 1, "registers: 1 wrong")
