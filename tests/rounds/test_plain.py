@@ -212,6 +212,51 @@ def test_an_answer_that_takes_longer_than_a_second_comes_through(tmp_path):
     assert json.loads(file.read_text().splitlines()[-1])["end"] == "answered"
 
 
+def full_door():
+    """A listener whose queue is full: Linux takes no further connection until somebody is let in, and it says nothing."""
+    door = socket.socket()
+    door.bind(("127.0.0.1", 0))
+    door.listen(0)
+    before = socket.create_connection(door.getsockname())
+    with pytest.raises(TimeoutError):
+        socket.create_connection(door.getsockname(), 0.5)
+    return door, before
+
+
+def test_a_connection_that_takes_longer_than_a_second_to_open_comes_through(tmp_path):
+    """So it was on a public computer: the caller gave up after a second, and the round had nobody who listened."""
+    door, before = full_door()
+
+    def talk():
+        time.sleep(1.5)
+        door.accept()[0].close()
+        with door.accept()[0] as other, other.makefile("rw") as f:
+            for line in f:
+                f.write(json.dumps({"q": json.loads(line)["q"], "count": 1, "boot": "b", "proof": None}) + "\n")
+                f.flush()
+
+    threading.Thread(target=talk, daemon=True).start()
+    file = tmp_path / "caller.jsonl"
+    with before, door:
+        run = subprocess.run(["python3", "-I", HERE / "plain.py", "ask", "127.0.0.1", str(door.getsockname()[1]), "6", file, "value"], timeout=60)
+    said = [json.loads(line) for line in file.read_text().splitlines()]
+    assert run.returncode == 0 and "asked" in said[0] and "answer" in said[1] and said[-1]["end"] == "time is over", said
+
+
+def test_a_caller_who_is_told_to_stop_while_the_connection_opens_does_so(tmp_path):
+    door, before = full_door()
+    file = tmp_path / "caller.jsonl"
+    with before, door:
+        child = subprocess.Popen(["python3", "-I", HERE / "plain.py", "ask", "127.0.0.1", str(door.getsockname()[1]), "60", file, "value"])
+        try:
+            time.sleep(2)
+            child.terminate()
+            assert child.wait(5) == 1
+        finally:
+            child.kill()
+    assert [json.loads(line)["end"] for line in file.read_text().splitlines()] == ["TimeoutError: no answer"]
+
+
 @pytest.mark.parametrize("answers,end", [(3, "TimeoutError: no answer"), (10 ** 9, "time is over")])
 def test_a_caller_who_is_told_to_stop_says_how_it_stood(tmp_path, answers, end):
     door = socket.create_server(("127.0.0.1", 0))
