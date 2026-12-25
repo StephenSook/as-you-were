@@ -21,6 +21,11 @@ REAL = ("metal/age", "metal/long-stay/stay-1", "rented-1/r-?", "rented-2/b-?", "
         "rented-controls-2/d-no-*", "rented-traps-1/across-*")
 
 
+def said(folder):
+    """The console of a round. A crash can cut a character of more than one byte in two."""
+    return (folder / "console.txt").read_text(encoding="utf-8", errors="replace")
+
+
 def judged(folder):
     rounds = sorted(path for path in folder.iterdir() if path.is_dir())
     done = subprocess.run([sys.executable, "-I", COUNT, *rounds], capture_output=True, text=True, timeout=300)
@@ -45,7 +50,7 @@ def test_before_the_repair_the_machine_goes_on_as_if_nothing_were_wrong():
     assert len(rounds) == 3
     for name, line, facts in rounds:
         assert line.startswith("WRONG") and "processor 3 of the server stopped only during the copying, and nothing says so" in line
-        assert re.search(r"^round: +\d+ ms went on", (KEPT / "before" / name / "console.txt").read_text(), re.M)
+        assert re.search(r"^round: +\d+ ms went on", said(KEPT / "before" / name), re.M)
         assert f"{-facts['last_stop_us'] / 1e6:.6f}" in PAGE
 
 
@@ -54,7 +59,7 @@ def test_after_the_repair_it_is_refused_with_the_number_of_the_processor():
     assert len(rounds) == 3
     for name, line, facts in rounds:
         assert line.startswith("RIGHT") and facts["refused"] in PAGE
-        assert " ms went on" not in (KEPT / "after" / name / "console.txt").read_text()
+        assert " ms went on" not in said(KEPT / "after" / name)
         assert f"{-facts['last_stop_us'] / 1e6:.6f}" in PAGE
 
 
@@ -66,10 +71,10 @@ def test_only_what_reads_the_record_differs_between_the_two():
 
 
 def test_the_page_quotes_the_broken_machine_word_for_word():
-    console = [line.rstrip() for line in (KEPT / "before/2-busy-late-3/console.txt").read_text().splitlines()]
+    console = [line.rstrip() for line in said(KEPT / "before/2-busy-late-3").splitlines()]
     quoted = re.search(r"```\n(\[.*?)```", PAGE, re.S)[1].splitlines()
     assert len(quoted) == 6 and all(line in console for line in quoted)
-    broke = [path.parent.name for path in (KEPT / "before").glob("*/console.txt") if "Oops: " in path.read_text()]
+    broke = [path.parent.name for path in (KEPT / "before").glob("*/console.txt") if "Oops: " in said(path.parent)]
     assert broke == ["2-busy-late-3"]
 
 
@@ -78,10 +83,10 @@ def test_no_processor_of_a_real_server_was_late():
     waited = []
     for name in REAL:
         for folder in (ROOT / "results").glob(name):
-            console = (folder / "console.txt").read_text(errors="replace")
-            said = re.findall(r"all 12 processors of the dead Linux stopped, (\d+) ms ago", console)
-            assert len(set(said)) == 1, folder
-            waited.append(int(said[0]))
+            console = said(folder)
+            ages = re.findall(r"all 12 processors of the dead Linux stopped, (\d+) ms ago", console)
+            assert len(set(ages)) == 1, folder
+            waited.append(int(ages[0]))
     assert f"In the {len(waited)} kept crashes of our rented real servers it is {min(waited)} to {max(waited)} ms" in " ".join(PAGE.split())
 
 
@@ -101,16 +106,16 @@ def test_ordinary_crashes_are_not_refused(tmp_path):
     assert (folder / "where.txt").read_text().splitlines() == ran
     rounds = judged(folder)
     assert len(rounds) == 20
-    said = [(folder / name / "console.txt").read_text() for name, _, _ in rounds]
-    assert not any("FAILED" in console or "stopped only when the copying had begun" in console for console in said)
-    assert all(re.search(r"^round: +\d+ ms went on", console, re.M) for console in said)
+    consoles = [said(folder / name) for name, _, _ in rounds]
+    assert not any("FAILED" in console or "stopped only when the copying had begun" in console for console in consoles)
+    assert all(re.search(r"^round: +\d+ ms went on", console, re.M) for console in consoles)
     before = [facts["last_stop_us"] for _, _, facts in rounds]
     page = " ".join(PAGE.split())
     assert f"{min(before)} to {max(before)} us" in page
     wrong = [(name, line) for name, line, _ in rounds if not line.startswith("RIGHT")]
     assert all(re.fullmatch(r"WRONG +2-\S+: traps: \d+ wrong", line) for _, line in wrong)
     assert len(wrong) == 5 and all(f"`{name}`" in page for name, _ in wrong)
-    lost = [early for (name, _, _), console in zip(rounds, said) for early in losses(console, (folder / name / "far.txt").read_text())]
+    lost = [early for (name, _, _), console in zip(rounds, consoles) for early in losses(console, (folder / name / "far.txt").read_text())]
     assert len(lost) == 10 and all(lost)
 
 
