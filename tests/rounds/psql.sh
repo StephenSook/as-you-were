@@ -54,7 +54,7 @@ open() { # open <n>
   # shellcheck disable=SC2064 # these very files
   trap "rm -f -- '$own/crash' '$own/psqlrc' '$own/inputrc'; rmdir -- '$own'" EXIT
   # shellcheck disable=SC2016 # the script puts these in
-  printf '#!/usr/bin/env bash\nsaid=$(bash %q crash %q %s) || exit\nsed -n "s/^panic=/The server: /p" <<< "$said"\n' \
+  printf '#!/usr/bin/env bash\nsaid=$(bash %q crash %q %s) || exit\nsed -n "s/^panic=/The host: /p" <<< "$said"\n' \
     "$(cd "$here/../qemu" && pwd)/server.sh" "$1" "$restart" > "$own/crash"
   chmod +x "$own/crash"
   # In a pager the key would do nothing.
