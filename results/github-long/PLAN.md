@@ -49,3 +49,23 @@ The files of every round that was lost, fell silent or has no verdict are kept h
 0 lost. If one is lost, README.md says so, beside the number of all.
 
 Without a loss this still does not show that there is none. A fault that comes once in 22 crashes stays hidden in 6 of 100 series of 60, because (21/22)^60 is 0.06. With 20 it would be 39 of 100.
+
+## Ready to start (the hand-in build)
+
+Fixed for the build that is handed in, commit 59704e324c8510093f8a6c4f6685b693088d2d46. The series runs on the tag of that build's release, and only after the release is published. A run started before `tests/qemu/release.txt` is on the tag plays nothing and says that it is not published yet.
+
+It starts by hand, with the workflow `try.yml` dispatched on that tag, in this order:
+
+1. The trial, one computer: `ask` 600, `at_once` 10, `computers` `[0]`. It is the trial of "What is played" above and is never counted.
+2. After a trial that needed no change, the count: `ask` 600, `at_once` 10, `computers` `[1,2, ... ,110]` (the numbers 1 to 110).
+3. If fewer than 60 crashes were judged, 30 more each time (`[111, ... ,140]`, then `[141, ... ,170]`, and so on) until 60 are judged or 200 computers are reached. Each number is used once, so no round is played again.
+
+The command for one block, on the release tag:
+
+```
+gh workflow run try.yml --ref <tag of this build's release> \
+  -f ask=600 -f at_once=10 \
+  -f computers="$(python3 -c 'import json; print(json.dumps(list(range(1, 111))))')"
+```
+
+Nothing else changes for it to start: the workflow and the judge are already in this build, each job reads its own processor, and the machine gets 900 s to start.
