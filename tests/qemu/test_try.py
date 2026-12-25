@@ -985,6 +985,22 @@ class Halves(unittest.TestCase):
             self.assertRegex(text, rf"(?m)^[^#\n]*\b(?:say|echo) .*{re.escape(word)}", key)
 
 
+class Timed(unittest.TestCase):
+    """How long ./try says that something takes, before it was done on this computer."""
+
+    def setUp(self):
+        self.times = try_py.Times(pathlib.Path("/no/such/file"))
+
+    def test_each_step_has_a_time_and_the_run_that_it_is_from(self):
+        run = json.loads(try_py.ELSEWHERE.read_text())
+        self.assertEqual([*run], ["computer", "day", "virtax", "our build", "tree", "seconds"])
+        steps = {try_py.timed(part[0], build) for build, plan in ((None, try_py.STEPS), ("release", try_py.OURS)) for part in plan}
+        # That run had our build in a folder, so nothing says how long it takes to load it.
+        self.assertEqual((steps - run["seconds"].keys(), run["seconds"].keys() - steps), ({"ours-build"}, {"repair"}))
+        self.assertEqual(self.times.said("end"), f"{try_py.minutes(run['seconds']['end'])} on a boxd machine")
+        self.assertEqual(self.times.said("ours-build"), "not timed yet")
+
+
 class Cards(unittest.TestCase):
     """What a start makes in the network, tried in a network of its own that ends with the test. In the place of the disks is
     an empty one, and virtax is not there: so the start breaks off after the network, and takes down again what it put up."""

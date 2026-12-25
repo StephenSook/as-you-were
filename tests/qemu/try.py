@@ -140,9 +140,14 @@ OURS = [
      ["we ask the server which Linux it runs now, and whether the old connection goes on through it"]),
     SAME["end"],
 ]
-# How long each took on a boxd machine, written there by this program. It is what is said until this
+# How long each took in one run on a boxd machine, as this program kept it there, and what ran. It is what is said until this
 # computer has times of its own.
 ELSEWHERE = HERE / "times.json"
+
+
+def timed(step, build):
+    """The name under which the time of a step is kept. What is loaded is the same for both halves. The rest is not."""
+    return step if not build or step in LOADED else f"ours-{step}"
 
 
 def minutes(seconds):
@@ -317,7 +322,7 @@ class Server:
 class Times:
     def __init__(self, own):
         self.path = own
-        self.there = json.loads(ELSEWHERE.read_text()) if ELSEWHERE.exists() else {}
+        self.there = json.loads(ELSEWHERE.read_text())["seconds"] if ELSEWHERE.exists() else {}
         try:
             self.here = json.loads(own.read_text())
         except (OSError, ValueError):
@@ -738,8 +743,7 @@ def half(memory, server, step=False, build=None, alone=None):
             "install": "installed" in there and not build, "build": build != "release"}
 
     def key(i):
-        # What is loaded is the same for both. The rest is not.
-        return plan[i][0] if not build or plan[i][0] in LOADED else f"ours-{plan[i][0]}"
+        return timed(plan[i][0], build)
 
     to_do = [key(i) for i, part in enumerate(plan) if not here.get(part[0])]
     print(f"\nA server with {'our build of ' if build else ''}virtax v{VIRTAX}{'' if build else ' as its makers publish it'} is going to crash. "
