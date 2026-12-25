@@ -103,7 +103,7 @@ pub fn follow(file: &Path, mut say: impl FnMut(Result<&Known, &str>)) -> Result<
             }
             Ok(new) => {
                 said = None;
-                // A sign that cannot be left gets old, and whoever reads it asks for the reasons then.
+                // ignored: a sign that cannot be left gets old, and whoever reads it asks for the reasons then.
                 let _ = sign.leave(from);
                 if let Some(new) = new {
                     say(Ok(&new));
