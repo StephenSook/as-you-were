@@ -31,8 +31,9 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 8
+      # Three first, to see that each state is really played.
       matrix:
-        try: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        try: [1, 2, 3]
     steps:
       - name: This computer
         run: |
@@ -61,7 +62,12 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/new" "$RUNNER_TEMP/package"
           tar -xJf "$RUNNER_TEMP"/release/*-x86_64.tar.xz -C "$RUNNER_TEMP/package"
-          ./try doctor --yes || true # ignored: guard.sh ends with an error where a server cannot start
+          # The same line that ./try runs here with --yes.
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils > /dev/null
+          sudo usermod -aG kvm -- "$USER"
+          mkdir -m 700 "$AYW_STATE"
+          sg kvm -c './try doctor'
       - name: The same work in each state
         if: env.SKIP == ''
         env:
@@ -69,11 +75,19 @@ jobs:
           AYW_NET: '88'
         run: |
           code=0 began=$SECONDS
-          bash tests/rounds/guard.sh "$RUNNER_TEMP/package" "$RUNNER_TEMP/new/guard" || code=$?
-          python3 -I tests/rounds/guard/sum.py "$RUNNER_TEMP/new/guard" | tee "$RUNNER_TEMP/new/guard/sum.txt"
+          sg kvm -c "timeout 9000 bash tests/rounds/guard.sh '$RUNNER_TEMP/package' '$RUNNER_TEMP/new/guard'" || code=$?
+          whole=0
+          python3 -I tests/rounds/guard/sum.py "$RUNNER_TEMP/new/guard" > "$RUNNER_TEMP/new/guard/sum.txt" || whole=$?
+          cat "$RUNNER_TEMP/new/guard/sum.txt"
           { echo '```'; cat "$RUNNER_TEMP/new/guard/sum.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           echo "GUARD|${{ matrix.try }}|$PROCESSOR|code $code|$((SECONDS - began)) s" | tee "$RUNNER_TEMP/new/guard/line.txt"
           echo "::notice title=guard ended with $code::$PROCESSOR, $((SECONDS - began)) s"
+          # A look that has measured less than all of it is never green.
+          if [ "$whole" != 0 ] || [ "$code" != 0 ]; then
+            echo "::error title=not every state was played::$(grep -h MISSING "$RUNNER_TEMP/new/guard/sum.txt" | head -5 | paste -sd';')"
+            tail -n 20 "$RUNNER_TEMP"/new/guard/server-*.txt
+            exit 1
+          fi
       - name: No key in what is given out
         id: keys
         if: always() && env.SKIP == ''

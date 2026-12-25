@@ -7,12 +7,14 @@ from statistics import median
 
 folder = pathlib.Path(sys.argv[1])
 WORK = ["start", "answer", "write", "loop", "start-again"]
+missing = []
 UNIT = {"start": ("ms", 1e6), "answer": ("ms", 1e6), "write": ("ms", 1e6), "loop": ("ns", 1), "start-again": ("ms", 1e6)}
 print(f"{'state':16}{'':4}" + "".join(f"{w + ' ' + UNIT[w][0]:>16}" for w in WORK) + f"{'longest answer':>16}{'exits/s rest':>14}{'exits/s all':>13}")
 for state in ["alone", "none-kept", "one-kept", "no-watch", "no-watch-no-net", "no-net", "again", "raised"]:
     file = folder / state / "rows.jsonl"
     if not file.exists():
         print(f"{state:16}not there")
+        missing.append(state)
         continue
     rows = [json.loads(line) for line in file.open()]
     for name in sorted({r["name"] for r in rows}):
@@ -40,3 +42,6 @@ for state in ["alone", "none-kept", "one-kept", "no-watch", "no-watch-no-net", "
         (before, began), (after, ended) = used
         most = sorted(((after[k] - before.get(k, 0), k) for k in after), reverse=True)[:9]
         print(f"{state:16}{ended - began:7.0f} s, per cent of one processor: " + ", ".join(f"{k} {v / (ended - began):.1f}" for v, k in most if v > 0))
+if missing:
+    print(f"MISSING {len(missing)}: {' '.join(missing)}")
+    sys.exit(1)
