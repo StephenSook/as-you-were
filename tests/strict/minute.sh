@@ -48,7 +48,14 @@ for _ in range(20):
         s.sendto(b"warm", (sys.argv[1], int(sys.argv[2]))); s.recvfrom(64); sys.exit(0)
     except OSError:
         pass
-sys.exit(1)' "$address" "$udp" || { echo 'the machine does not answer before the minute begins' >&2; exit 2; }
+sys.exit(1)' "$address" "$udp" || {
+    # A machine that answers nothing although the gate is opened for it again and again: that is a result.
+    echo 'NOT  the machine answers before the minute begins, while the gate is opened again and again' | tee "$out/steps.txt"
+    server down "$n"
+    sums=$(cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum)
+    printf '%s\n' "$sums" > "$out/SHA256SUMS"
+    return 1
+  }
   # shellcheck disable=SC2016
   server ssh "$n" 'cd /root
     while read -r pid; do kill "$pid" 2> /dev/null; done < pumps.pid
@@ -103,6 +110,7 @@ print(json.dumps({"echoes_sent": len(sent), "came_back": len(set(texts)), "came_
     if jq -e "$1" "$2" > /dev/null; then echo "ok   $3"; else echo "NOT  $3"; code=1; fi
   }
   {
+    echo 'ok   the machine answers before the minute begins, while the gate is opened again and again'
     step '.echoes_sent > 0 and .came_back == .echoes_sent' "$out/echoes.json" "every echo came back: $(jq -r '"\(.came_back) of \(.echoes_sent)"' "$out/echoes.json")"
     step '.came_back_twice == 0 and .in_order' "$out/echoes.json" 'each once, and in the order in which they were sent'
     step ".saves >= $seconds and .broken == 0" "$out/saves.json" "a save a second, and none that broke: $(jq -r '"\(.saves) saves, \(.broken) broken"' "$out/saves.json")"
