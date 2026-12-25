@@ -1022,10 +1022,6 @@ impl Engine {
             took = ?started.elapsed(),
             "a volume is warm"
         );
-        if let Err(refused) = self.taken_as_it_is(&chain) {
-            self.put_down(volume, &disk);
-            return Err(refused);
-        }
         if let Some(keep) = self.kept() {
             let found = super::cluster::Volume { chain, ..record };
             if let Err(refused) = keep.opened(&found, by, until_resumed) {
@@ -1766,13 +1762,12 @@ impl Engine {
         let answered = self.answered(name, false)?;
         if answered.is_some_and(|batches| batches > 0)
             && LayerStore::exists(&self.shared.layers_root, name.as_str())
-            && !self.counts_as_it_is(name)
         {
             // Not set aside: it can be all that is left of what was answered.
             self.local_store_fits(name, &found, true)
                 .map_err(|why| EngineError::Lacks {
                     layer: name.clone(),
-                    why,
+                    why: why + &self.where_it_is(name),
                 })?;
         }
         let mine = self.holds_all(&found);
@@ -2308,14 +2303,12 @@ impl Engine {
             layer_tag,
         );
         let replayed = replay(&store, layer_tag, newest.as_ref())?;
-        let mut pool_goes_on = false;
         if self.kept().is_some() {
             match self.answered(name, false)? {
-                None => pool_goes_on = self.refuse_two_ends(name, &store, found, &replayed)?,
+                None => self.refuse_two_ends(name, &store, found, &replayed)?,
                 Some(answered) if replayed.seq < answered => {
-                    let pool = self.pool_ends(name, found, &replayed);
-                    pool_goes_on = !matches!(pool, Ok(pool) if pool == replayed.seq);
-                    self.refuse_shorter(name, replayed.seq, answered, pool)?;
+                    let pool = self.pool_has(name, found);
+                    return Err(self.lacks(name, replayed.seq, answered, Some(pool)));
                 }
                 Some(_) => {}
             }
@@ -2367,9 +2360,6 @@ impl Engine {
         refuse_unplaced(name, &layer)?;
         layer.set_map_places(found.map.clone());
         layer.set_checkpoints(&found.checkpoint, newest.as_ref(), from);
-        if pool_goes_on && phase == Phase::Live {
-            layer.checkpoint_at_once();
-        }
         Ok(layer)
     }
 
@@ -2384,37 +2374,28 @@ impl Engine {
         store: &LayerStore,
         found: &Found,
         own: &Replayed,
-    ) -> Result<bool, EngineError> {
-        let pool = self.pool_ends(name, found, own)?;
-        if pool == own.seq {
-            return Ok(false);
-        }
-        let ends = crate::keep::Refusal::TwoEnds {
-            layer: name.to_string(),
-            drive: own.seq,
-            pool,
-            word: store.dir().join(crate::identity::OWN_END),
-        };
-        match &ends {
-            crate::keep::Refusal::TwoEnds { word, .. } if word.exists() => {
-                tracing::warn!(why = %ends, "the drive's end is taken, as that file says");
-                Ok(true)
-            }
-            _ => Err(EngineError::TwoEnds(ends)),
-        }
-    }
-
-    /// After how many batches the log of layer `name` ends that goes on in the
-    /// pool from where this worker's `own` ends.
-    fn pool_ends(
-        &self,
-        name: &LayerName,
-        found: &Found,
-        own: &Replayed,
-    ) -> Result<u64, EngineError> {
+    ) -> Result<(), EngineError> {
         let segment = self.shared.segment;
         let mut pooled = Replay::starting(tag(name.as_str()), segment, None);
         (pooled.at, pooled.seq) = (own.end, own.seq);
+        pooled.through_end(&Pooled::new(&found.log, segment, None))?;
+        if pooled.seq == own.seq {
+            return Ok(());
+        }
+        Err(EngineError::TwoEnds(crate::keep::Refusal::TwoEnds {
+            layer: name.to_string(),
+            drive: own.seq,
+            pool: pooled.seq,
+            folder: store.dir().to_owned(),
+        }))
+    }
+
+    /// How many batches of the log of layer `name` are read from the pool alone,
+    /// whatever this worker's drive has of it.
+    fn pool_has(&self, name: &LayerName, found: &Found) -> Result<u64, EngineError> {
+        let (segment, tag) = (self.shared.segment, tag(name.as_str()));
+        let newest = newest_checkpoint(None, &found.checkpoint, segment, tag);
+        let mut pooled = Replay::starting(tag, segment, newest.as_ref());
         pooled.through_end(&Pooled::new(&found.log, segment, None))?;
         Ok(pooled.seq)
     }
@@ -2661,7 +2642,7 @@ impl Engine {
     }
 
     /// An error when layer `name` `has` fewer batches than a machine was told
-    /// are written, unless a person said that what it has counts.
+    /// are written.
     fn refuse_short(
         &self,
         name: &LayerName,
@@ -2669,48 +2650,45 @@ impl Engine {
         answered: Option<u64>,
     ) -> Result<(), EngineError> {
         match answered.filter(|answered| has < *answered) {
-            Some(answered) => self.refuse_shorter(name, has, answered, Ok(has)),
+            Some(answered) => Err(self.lacks(name, has, answered, None)),
             None => Ok(()),
         }
     }
 
-    /// As [`Self::refuse_short`], for a log that is short and that the `pool`
-    /// has after so many batches: says so when that is more.
-    fn refuse_shorter(
+    /// Why layer `name` is refused, whose log `has` fewer batches than were
+    /// `answered`: with what the `pool` has, or none if this was read there.
+    fn lacks(
         &self,
         name: &LayerName,
         has: u64,
         answered: u64,
-        pool: Result<u64, EngineError>,
-    ) -> Result<(), EngineError> {
+        pool: Option<Result<u64, EngineError>>,
+    ) -> EngineError {
         let lacks = answered - has;
         let mut why = format!(
             "its log ends after {has} batches, and {answered} were answered: {lacks} are missing"
         );
         match pool {
-            Ok(pool) if pool > has => {
-                let folder = self.shared.layers_root.join(escaped(name.as_str()));
-                let folder = folder.display();
-                why += &format!(
-                    ". The pool has {pool}: to take those, move the folder '{folder}' away before the rest"
-                );
+            Some(Ok(pool)) => why += &format!(". The pool has {pool}"),
+            Some(Err(error)) => {
+                why += &format!(". How many the pool has could not be read: {error}");
             }
-            Ok(_) => {}
-            Err(error) => why += &format!(". How many the pool has is not known: {error}"),
+            None => why += ". That is what the pool has",
         }
-        if self.counts_as_it_is(name) {
-            tracing::warn!(layer = %name, why, "what is left of the log is taken, as a person said");
-            return Ok(());
-        }
-        Err(EngineError::Lacks {
+        EngineError::Lacks {
             layer: name.clone(),
-            why,
-        })
+            why: why + &self.where_it_is(name),
+        }
     }
 
-    fn counts_as_it_is(&self, layer: &LayerName) -> bool {
-        let identity = self.shared.identity.get();
-        identity.is_some_and(|identity| identity.counts_as_it_is(layer))
+    /// Where a person finds what this worker's drive has of layer `name`, which
+    /// is refused for good.
+    fn where_it_is(&self, name: &LayerName) -> String {
+        let folder = self.shared.layers_root.join(escaped(name.as_str()));
+        format!(
+            ". Nothing was deleted: all that this server's drive has of it is in '{}'. This build does not open the disk here again",
+            folder.display()
+        )
     }
 
     /// The first layer of `chain` whose log was found here to lack what a
@@ -2748,24 +2726,6 @@ impl Engine {
             });
         }
         EngineError::Lacks { layer, why }
-    }
-
-    /// The disk with `chain` is about to be served: a person's word on what was
-    /// left of a log is done with, as it would count for the next loss too.
-    fn taken_as_it_is(&self, chain: &super::cluster::Chain) -> Result<(), EngineError> {
-        let Some(identity) = self.shared.identity.get() else {
-            return Ok(());
-        };
-        for layer in chain.frozen.iter().chain(&chain.live) {
-            if identity.counts_as_it_is(layer) {
-                let taken = identity.taken_as_it_is(layer);
-                taken.map_err(|source| EngineError::Io {
-                    what: format!("taking away a person's word on layer {layer}"),
-                    source,
-                })?;
-            }
-        }
-        Ok(())
     }
 
     /// See [`crate::keep::Keep::answered`].

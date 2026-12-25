@@ -19,11 +19,10 @@ LIVES = ['DID server\nDID worker\nDID attach\nFLUSHED blocks=2000\nDID write:0:2
          'DID write:2000:3000:1\n' + PANIC,
          'DID server\nDID attach\nCHECK blocks=3000 lost=0\nDID check:0:3000:1\nLIFE ended\n']
 SHORT_BEFORE = 'REFUSED FailedPrecondition: layer l is not as a machine was told: its log ends after 1990 batches, and 2000 were answered\n'
-SHORT = SHORT_BEFORE[:-1] + (": 10 are missing. To take what is left of it: make the file '/data/layers/l/own-end', "
-                             'and its folder if that is not there, start the storage server again, and start the machine\n')
-SHORT_AND_IN_THE_POOL = SHORT.replace('missing. ', "missing. The pool has 2000: to take those, move the folder "
-                                                   "'/data/layers/l' away before the rest. ")
-SHORT_AND_NO_POOL = SHORT.replace('missing. ', 'missing. How many the pool has is not known: the pool does not answer. ')
+SHORT = SHORT_BEFORE[:-1] + (": 10 are missing. The pool has 0. Nothing was deleted: all that this server's drive has of it "
+                             "is in '/data/layers/l'. This build does not open the disk here again\n")
+SHORT_IN_THE_POOL = SHORT.replace('The pool has 0', 'That is what the pool has')
+SHORT_AND_NO_POOL = SHORT.replace('The pool has 0', 'How many the pool has could not be read: the pool does not answer')
 
 
 def verdict(*lives, scenario='grown', plan=PLAN):
@@ -76,7 +75,7 @@ def test_open_requests_are_counted_or_nothing_is_shown(said, expected):
     assert verdict('DID server\nDID attach-again\n' + said, plan=['server,attach-again,settle']) == expected
 
 
-@pytest.mark.parametrize('short', [SHORT, SHORT_BEFORE, SHORT_AND_IN_THE_POOL, SHORT_AND_NO_POOL])
+@pytest.mark.parametrize('short', [SHORT, SHORT_BEFORE, SHORT_IN_THE_POOL, SHORT_AND_NO_POOL])
 def test_a_refusal_is_good_only_where_it_must_come_and_with_its_own_words(short):
     plan = [PLAN[0], 'short-log,server,attach,check:0:2000:1']
     cut = 'CUT /data/log at 409600\nDID short-log\nDID server\n'
