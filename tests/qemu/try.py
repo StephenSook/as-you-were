@@ -956,7 +956,7 @@ def main(words):
     servers = prepare(yes, memory, numbers)
     if virtual and not slow:
         print(f"This computer is a virtual one itself ({name}). On GitHub's public computers, which are virtual too, a machine of our build "
-              "took about twice as long to its first answer as one of virtax alone, and with an AMD EPYC 7763 it was mostly not in time "
+              "took two to three times as long to its first answer as one of virtax alone, and with an AMD EPYC 7763 it was mostly not in time "
               "(docs/LIMITS.md). On boxd machines it was in time in each of our practice starts. If it is not here, ./try says so and takes its servers "
               "down. ./try plain runs the half with virtax alone.")
     if os.getuid():

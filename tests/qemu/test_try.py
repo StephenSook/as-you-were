@@ -1031,7 +1031,7 @@ class Halves(unittest.TestCase):
             self.assertEqual((code, made, before), (0, numbers, ""))
             self.assertRegex(after, r"^This computer is a virtual one itself \(a planted one\)\. ")
             # Where it was seen, and where it was looked for and not seen. How often is in docs/LIMITS.md, which changes with the next run.
-            self.assertRegex(after, r"GitHub's public computers, .* twice as long .* AMD EPYC 7763 it was mostly not in time.* On boxd machines it was in time in each of our practice starts")
+            self.assertRegex(after, r"GitHub's public computers, .* two to three times as long .* AMD EPYC 7763 it was mostly not in time.* On boxd machines it was in time in each of our practice starts")
             self.assertRegex(after, r"docs/LIMITS\.md.* \./try plain runs the half with virtax alone\.$")
         self.assertEqual(self.start("plain", *build, virtual=True), (0, (1,), "", ""))
 
