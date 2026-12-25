@@ -18,9 +18,16 @@ usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/paused.sh" >&2; exit 2; }
 n=$1
 mkdir "$2"
 out=$(cd "$2" && pwd)
-trap 'server down "$n"' EXIT
+looks=''
+away() {
+  [ -z "$looks" ] || kill "$looks" 2> /dev/null || true # ignored: it may have ended by itself
+  server down "$n"
+}
+trap away EXIT
 
 server up "$n" --fresh --virtax release --mem 6144 --cpus 2
+# Where the processors of the test server run on the real one. It changes nothing there.
+python3 "$here/below.py" looked "$(server show "$n" | sed -n 's/^pid=//p')" "$out/looked.txt" & looks=$!
 tar -C "$here" -c traps.py | server ssh "$n" 'mkdir /root/traps && tar -x --no-same-owner -C /root/traps'
 server ssh "$n" "bash -s ${PLANTED:-}" > "$out/log.txt" 2>&1 << 'THERE'
 set -euo pipefail
@@ -69,5 +76,8 @@ done
 ran end >> ran.txt
 wait "$counting"
 THERE
+kill "$looks"
+wait "$looks"
+looks=''
 server ssh "$n" 'tar -C /root/traps -c where.txt pace.txt traps.txt ran.txt' < /dev/null | tar -x --no-same-owner -C "$out"
 python3 -I "$here/traps.py" paused "$out/traps.txt" "$out/ran.txt" | tee "$out/said.txt"
