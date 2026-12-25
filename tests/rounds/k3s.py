@@ -90,7 +90,6 @@ class Cluster(stock.Databases):
 
         def start(name, words, *size):
             rig.vx("disk", "wait", disks[name], timeout=300)
-            rig.vx("disk", "grow", disks[name], "6G")
             self.machines[name] = rig.make(
                 owner, "machine", "create", disks[name], "--name", owner.run + "-" + name, *size, "--net", "eth0=" + net,
                 "--env", "K3S_TOKEN=" + self.token, "--command", "/bin/sh", "--wait",
