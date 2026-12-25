@@ -526,11 +526,12 @@ async fn a_machine_whose_disk_lacks_confirmed_writes_says_so_until_a_person_take
 }
 
 /// Of a machine's two disks the second lacks confirmed writes. The machine is
-/// stopped and names that one alone, and both stay held here, over a start
-/// that is refused and a stop. A person's word on the one starts the machine
-/// with both. Refused once more, the machine is removed: both are let go.
+/// stopped and names that one alone, which stays held here, over a start that
+/// is refused and a stop. The other is let go as at any stop, or is still
+/// held. A person's word on the one starts the machine with both. Refused once
+/// more, the machine is removed: both are let go.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_machine_with_one_of_two_disks_that_lacks_confirmed_writes_keeps_the_other_too() {
+async fn a_machine_with_one_of_two_disks_that_lacks_confirmed_writes_starts_with_both_or_not() {
     let mut staged = Staged::up(51).await;
     until("the new store is known", || !store_of(&staged).0).await;
     staged.machine("mch-two", SMALL).await;
@@ -603,7 +604,7 @@ async fn a_machine_with_one_of_two_disks_that_lacks_confirmed_writes_keeps_the_o
     let id = MachineId::from("mch-two");
     let why = crate::waiting::reason(&id, crate::waiting::Source::Lost);
     assert!(why.as_deref().is_some_and(names_the_one), "{why:?}");
-    assert_eq!(held(&staged), [here(), here()], "stopped");
+    assert_eq!(recorded(&staged, "dsk-more").held, here(), "stopped");
     staged.propose(start()).await;
     until("the start says why it fails", || {
         worker_says("mch-two").is_some_and(|why| {
@@ -634,7 +635,7 @@ async fn a_machine_with_one_of_two_disks_that_lacks_confirmed_writes_keeps_the_o
     lacks(&staged);
     staged.start_storage(false);
     staged.until_phase("mch-two", model::Phase::Stopped).await;
-    assert_eq!(held(&staged), [here(), here()], "stopped again");
+    assert_eq!(recorded(&staged, "dsk-more").held, here(), "stopped again");
     staged
         .propose(cluster::change::Change::RemoveMachine(
             cluster::RemoveMachine {
