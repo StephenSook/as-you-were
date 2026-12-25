@@ -4,7 +4,7 @@ Until 24 December 2026 `./try` played 33 rounds with this build on such computer
 
 The lost one is job 30 of run 51678261218, on an AMD EPYC 7763. The machine went on and a new connection was answered, but the old one gave its last answer 19.7 s after the crash. Its caller waited 152 s more for the next one, and then gave up. `./try` said `LOST As You Were on virtax v0.1.19: connection broken off, boot id same, value kept`. Why is not known. Its files are in `lost-51678261218-30`.
 
-In 20 of 21 rounds that carried on we asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there.
+In 20 of 21 rounds that carried on we asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there. `../github-long/PLAN.md` says how a longer look is going to be played.
 
 What follows is the first run. The files of the other rounds are not here.
 

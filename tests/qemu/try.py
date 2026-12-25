@@ -14,6 +14,8 @@ How:
 --step  waits for Enter before each part and says what comes, for whoever shows it to others
 --mem   memory of the server with plain virtax in MiB (4096). The one with our build takes 8448
 --build <folder>  our build from this folder, unpacked, and not the one that is published
+--ask <seconds>   with our build the first caller goes on asking until so long after the crash (up to 3600), and not only for
+                  some seconds. The round takes so much longer
 
 It needs an x86-64 Linux computer with KVM. Not every processor will do for the second half, and it says so before anything is
 loaded. Exit code: 0 as it has to be, 1 not, 2 it could not be tried, or something of the server is still there, 3 the round is
@@ -726,9 +728,10 @@ def alone_took(folder):
     return f"On this computer the machine of virtax alone ran after {ran:.0f} s, and its program answered {(last - first) / 1e9:.0f} s later."
 
 
-def half(memory, server, step=False, build=None, alone=None):
+def half(memory, server, step=False, build=None, alone=None, ask=0):
     """One round: the control on server 1, or the same with our build on server 2, with the folder of the control if there was one.
-    Gives back its exit code and its folder."""
+    `ask` is how long after the crash the first caller of our build is asked for. Gives back its exit code and its folder."""
+    ask = ask if build else 0
     times, screen = Times(STATE / "times.json"), Screen()
     steps, plan = Steps(step, screen), OURS if build else STEPS
     out = STATE / f"{'ours' if build else 'try'}-{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}"
@@ -741,17 +744,21 @@ def half(memory, server, step=False, build=None, alone=None):
         # What is loaded is the same for both. The rest is not.
         return plan[i][0] if not build or plan[i][0] in LOADED else f"ours-{plan[i][0]}"
 
-    to_do = [key(i) for i, part in enumerate(plan) if not here.get(part[0])]
+    def usual(i):
+        return times.of(key(i)) + (ask if plan[i][0] == "old" else 0)
+
+    to_do = [i for i, part in enumerate(plan) if not here.get(part[0])]
     print(f"\nA server with {'our build of ' if build else ''}virtax v{VIRTAX}{'' if build else ' as its makers publish it'} is going to crash. "
-          + (f"This takes about {max(1, round(sum(map(times.of, to_do)) / 60))} min." if all(map(times.known, to_do)) else "This takes some minutes.")
+          + (f"This takes about {max(1, round(sum(map(usual, to_do)) / 60))} min." if all(times.known(key(i)) for i in to_do) else "This takes some minutes.")
           + ("" if here["disk"] else " Most of that, and 1 GB to load, is to make the server: the next time it is there already.") + "\n")
     at, result, growing = 0, [], None
 
     def begin():
-        screen.begin(plan[at][1], times.said(key(at)), plan[at][3], times.of(key(at)))
+        screen.begin(plan[at][1], f"for {ask} s" if ask and plan[at][0] == "old" else times.said(key(at)), plan[at][3], usual(at))
 
     def keep(seconds):
-        if not step:  # how long somebody talked meanwhile says nothing about the next time
+        # How long somebody talked meanwhile says nothing about the next time, nor how long the caller was told to ask.
+        if not step and not (ask and plan[at][0] == "old"):
             times.keep(key(at), seconds)
 
     def react(line):
@@ -776,9 +783,10 @@ def half(memory, server, step=False, build=None, alone=None):
 
     def late():
         # What is loaded says itself when too little comes. With --step somebody may be talking.
-        if step or growing or time.monotonic() - screen.began < LONGEST:
+        longest = LONGEST + (ask if plan[at][0] == "old" else 0)
+        if step or growing or time.monotonic() - screen.began < longest:
             return None
-        return f"It gave up: '{plan[at][1]}' was not through after {LONGEST // 60} minutes"
+        return f"It gave up: '{plan[at][1]}' was not through after {longest // 60} minutes"
 
     def detail():
         steps.go_on()
@@ -790,6 +798,7 @@ def half(memory, server, step=False, build=None, alone=None):
     server.make()
     if not build:
         server.environment["AYW_MEM"] = str(memory)
+    server.environment["AYW_ASK_SECONDS"] = str(ask)
     held = steps.give(server.held("bash", ROUND, "run", server.number, out, *(["--ours", build] if build else [])))
     code, stopped = follow(held.pop("args"), log, screen, react, detail, late, **held)
     if stopped:
@@ -820,12 +829,12 @@ def half(memory, server, step=False, build=None, alone=None):
     return code, out
 
 
-def rounds(memory, servers, step=False, build=None):
+def rounds(memory, servers, step=False, build=None, ask=0):
     """Both halves, or one of them, and what came out side by side. The second one says nothing without the first."""
     worst, outs, took = 0, [], []
     for server in servers:
         began = time.monotonic()
-        code, out = half(memory, server, step, build if server.number == "2" else None, outs[0] if outs else None)
+        code, out = half(memory, server, step, build if server.number == "2" else None, outs[0] if outs else None, ask)
         worst = max(worst, code)
         if out and code in (0, 1):
             outs.append(out)
@@ -864,7 +873,7 @@ def forget():
 
 
 def main(words):
-    yes, step, memory, build = False, False, MEMORY, "release" if BUILD.exists() else None
+    yes, step, memory, build, ask = False, False, MEMORY, "release" if BUILD.exists() else None, 0
     if words == ["doctor"]:
         why = build and doctor.not_kept()
         report = look(memory, [Server(Server.pick().network, number) for number in ((1, 2) if build and not why else (1,))])
@@ -885,6 +894,8 @@ def main(words):
             memory, words = int(words[1]), words[2:]
         elif words[0] == "--build" and len(words) > 1 and (pathlib.Path(words[1]) / "manifest.json").is_file():
             build, words = str(pathlib.Path(words[1]).absolute()), words[2:]
+        elif words[0] == "--ask" and len(words) > 1 and re.fullmatch("[1-9][0-9]{0,3}", words[1]) and int(words[1]) <= 3600 and wanted != "plain":
+            ask, words = int(words[1]), words[2:]
         else:
             print(__doc__, file=sys.stderr)
             return 2
@@ -907,7 +918,7 @@ def main(words):
     servers = prepare(yes, memory, numbers)
     if os.getuid():
         threading.Thread(target=awake, daemon=True).start()
-    code = rounds(memory, servers, step, build)
+    code = rounds(memory, servers, step, build, ask)
     if not wanted and len(numbers) == 1:
         print(f"This was the control alone: {why or 'our build, on which a machine goes on, is not published yet'}.")
     return code

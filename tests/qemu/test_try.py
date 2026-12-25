@@ -453,10 +453,10 @@ class Workflow(unittest.TestCase):
             body.append(line[10:])
         return "\n".join(body) + "\n"
 
-    def job(self, script, published=False, flags="svm constant_tsc nonstop_tsc xsave", processor="a planted one"):
+    def job(self, script, published=False, flags="svm constant_tsc nonstop_tsc xsave", processor="a planted one", ask=""):
         """All steps of the job one after the other, on a checkout in which ./try is this script and all else is what it is.
         $1 is a new round's folder, $2 a recorded round, $3 and $4 the same with our build. It may be published there or not,
-        and the processor has these flags and this name."""
+        and the processor has these flags and this name. `ask` is what somebody asked for who started it by hand."""
         folder = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder)
         checkout, temp, given = folder / "checkout", folder / "temp", folder / "given"
@@ -491,10 +491,11 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T00
         for words in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "x"]):
             subprocess.run([*git, *words], check=True)
         said = ""
-        for name in ("This computer", "./try --yes", "./try check", "No key in what is given out"):
+        steps = ["This computer", "./try --yes", "./try check", *(["How long the first caller was answered"] if ask else []), "No key in what is given out"]
+        for name in steps:
             more = dict(line.split("=", 1) for line in given.read_text().splitlines()) if given.exists() else {}
             run = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step(name)], cwd=checkout, capture_output=True, text=True,
-                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary"), "GITHUB_ENV": str(given), "RUNNER_TEMP": str(temp), "SEEN": str(folder), **more})
+                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary"), "GITHUB_ENV": str(given), "RUNNER_TEMP": str(temp), "SEEN": str(folder), "ASK": ask, **more})
             said += run.stdout + run.stderr
             if run.returncode:
                 break
@@ -551,6 +552,40 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T00
         step, code, said = self.job(first, True, processor=other)
         self.assertEqual((step, code), ("./try check", 1), said)
         self.assertIn("0 rounds of ours are there", said)
+
+    def test_a_long_look_plays_our_half_alone_also_on_the_slow_processor(self):
+        ours, slow = 'cp -R "$4" "$3"; as_of "$3" "$tree"', "AMD EPYC 7763 64-Core Processor"
+        step, code, said = self.job(ours, True, processor=slow, ask="5")
+        self.assertEqual((step, code), ("No key in what is given out", 0), said)
+        self.assertIn("asked for: ours --yes --ask 5\n", said)
+        self.assertIn("title=0, our half ran", said)
+        self.assertIn("1 of 1 went on, and their first caller was answered until 5 s after the crash or longer", said)
+        # That recorded round was asked for some seconds only, and for this it is not enough.
+        step, code, said = self.job(ours, True, processor=slow, ask="600")
+        self.assertEqual((step, code), ("How long the first caller was answered", 1), said)
+        self.assertIn("0 of 1 went on", said)
+        self.assertEqual(self.job("", True, ask="5")[:2], ("./try check", 1))
+        self.assertEqual(self.job(f"{ours}; exit 1", True, ask="5")[:2], ("./try --yes", 1))
+
+    def test_a_long_look_says_which_computer_did_not_play(self):
+        """The steps after the first are for a round, and without one none of them runs."""
+        text = (HERE.parent.parent / ".github/workflows/try.yml").read_text()
+        for name, when in (("./try --yes", "env.HALVES != ''"), ("How long the first caller was answered", "always() && env.ASK != '' && env.HALVES != ''"),
+                           ("No key in what is given out", "always() && env.HALVES != ''")):
+            self.assertRegex(text, rf"- name: {re.escape(name)}\n(        id: \w+\n)?        if: {re.escape(when)}\n")
+        said = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step("This computer") + 'cat "$GITHUB_ENV"'], capture_output=True, text=True,
+                              cwd=HERE.parent.parent, env={**os.environ, "GITHUB_STEP_SUMMARY": "/dev/null", "GITHUB_ENV": self.planted("env", ""), "RUNNER_TEMP": "/t", "ASK": "600",
+                                                           "SEEN": self.planted("proc/cpuinfo", "model name\t: Intel(R) Xeon(R) 6975P-C\nflags\t\t: fpu vmx\n")[:-len("/proc/cpuinfo")]})
+        self.assertEqual(said.returncode, 0, said.stderr)
+        self.assertIn("::notice title=not played::", said.stdout)
+        self.assertIn("\nHALVES=\n", said.stdout)
+
+    def planted(self, name, text):
+        folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        (folder / name).parent.mkdir(exist_ok=True)
+        (folder / name).write_text(text)
+        return str(folder / name)
 
     def test_every_class_but_the_real_round_runs_for_each_change(self):
         """A round takes minutes and has a workflow of its own."""
@@ -684,6 +719,26 @@ class Follow(unittest.TestCase):
             self.assertEqual(try_py.half(1024, server), (2, None))
         self.assertIn("It gave up: 'starting a virtax machine on it' was not through after", said.getvalue())
         self.assertIn(f"This computer: {doctor.kind()[0]}", said.getvalue())
+
+    def test_a_long_look_is_only_for_our_build_and_gets_its_time(self):
+        """The step in which the first caller asks may take so much longer, and no other one."""
+        script, screen = self.folder / "round.sh", try_py.Screen
+        script.write_text("trap 'echo cleaned up; exit 2' INT\necho round: a new connection is answered\nsleep 60 & wait\n")
+        for build, seconds, least, step in (("release", 3, 4.5, "the first caller goes on asking"), (None, 0, 1.5, "waiting for word on the old connection")):
+            state = pathlib.Path(tempfile.mkdtemp(dir=self.folder))
+            server, said = try_py.Server(NET), io.StringIO()
+            shown = screen(said)
+            for thing, name, value in ((try_py, "ROUND", script), (try_py, "STATE", state), (try_py, "LONGEST", 2), (server, "folder", state / "a"),
+                                       (try_py, "Screen", lambda shown=shown: shown), (server, "there", lambda: (set(), "")), (server, "held", lambda *words: {"args": [*map(str, words)]})):
+                self.addCleanup(setattr, thing, name, getattr(thing, name))
+                setattr(thing, name, value)
+            server.sign, began = server.folder / "made-by-try", time.monotonic()
+            with self.subTest(build), contextlib.redirect_stdout(said):
+                self.assertEqual(try_py.half(1024, server, build=build, ask=3), (2, None))
+                self.assertGreater(time.monotonic() - began, least)
+                self.assertEqual(server.environment["AYW_ASK_SECONDS"], str(seconds))
+                self.assertIn(f"It gave up: '{step}' was not through after", said.getvalue())
+                self.assertEqual("(for 3 s)" in said.getvalue(), bool(build), said.getvalue())
 
     def test_a_machine_that_did_not_come_up_in_time_is_told_with_what_the_other_half_needed(self):
         script, state, alone = self.folder / "round.sh", self.folder / "state", self.folder / "alone"
@@ -927,10 +982,10 @@ class Halves(unittest.TestCase):
         self.folder = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder)
         (self.folder / "manifest.json").touch()
-        self.asked = []
+        self.asked, self.played = [], []
         # What would be made is only written down here: whether it can be made is for ./try itself to show.
         for thing, name, value in ((try_py, "prepare", lambda yes, memory, numbers: self.asked.append(numbers) or []),
-                                   (try_py, "rounds", lambda *_: 0), (try_py.os, "getuid", lambda: 0), (try_py, "BUILD", self.folder / "none")):
+                                   (try_py, "rounds", lambda *words: self.played.append(words[-1]) or 0), (try_py.os, "getuid", lambda: 0), (try_py, "BUILD", self.folder / "none")):
             self.addCleanup(setattr, thing, name, getattr(thing, name))
             setattr(thing, name, value)
 
@@ -955,6 +1010,15 @@ class Halves(unittest.TestCase):
         self.assertEqual(self.start(*build), (0, (1, 2), ""))
         self.assertEqual(self.start("plain", *build), (0, (1,), ""))
         self.assertEqual(self.start("ours", *build), (0, (2,), ""))
+
+    def test_how_long_the_first_caller_asks(self):
+        build = "--build", str(self.folder)
+        self.assertEqual(self.start("ours", "--ask", "600", *build), (0, (2,), ""))
+        self.assertEqual(self.start(*build, "--ask", "3600"), (0, (1, 2), ""))
+        self.assertEqual(self.start(*build), (0, (1, 2), ""))
+        self.assertEqual(self.played, [600, 3600, 0])
+        for words in (("ours", "--ask"), ("ours", "--ask", "0"), ("ours", "--ask", "3601"), ("ours", "--ask", "10m"), ("plain", "--ask", "600")):
+            self.assertEqual((self.start(*words, *build)[0], len(self.played)), (2, 3), words)
 
     def test_a_virtual_computer_is_named_before_anything_is_made(self):
         build = "--build", str(self.folder)
