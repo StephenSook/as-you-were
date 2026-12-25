@@ -2079,6 +2079,50 @@ fn a_disk_with_a_layer_made_whole_elsewhere_is_opened_by_an_order_alone() {
     second.ends();
 }
 
+/// The storage server closes the newest part of a disk's log, the cluster never
+/// hears of it, and the machine writes on. The storage server ends then, and
+/// the one of boot `now` opens the disk. Answers what it reads where the
+/// machine wrote after that. What was written before is there in each case.
+fn what_was_written_after_an_unheard_freeze(now: &str, crashed: Option<&str>) -> Vec<u8> {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    disk.write(0, &pattern(1, 4096)).expect("a write");
+    disk.flush().expect("a flush");
+    let frozen = first.engine.freeze(&volume, LayerName::from("v-1"));
+    frozen.expect("a freeze");
+    disk.write(4096, &pattern(2, 4096)).expect("a write");
+    disk.flush().expect("a flush");
+    drop(disk);
+    first.ends();
+
+    let next = Server::boots(&place, now, crashed);
+    let disk = next.engine.warm(&volume).expect("the disk is served");
+    let mut read = vec![0; 2 * 4096];
+    disk.read(0, &mut read).expect("a read");
+    assert_eq!(read[..4096], pattern(1, 4096));
+    drop(disk);
+    next.ends();
+    read.split_off(4096)
+}
+
+#[test]
+fn a_write_after_a_freeze_that_the_cluster_did_not_hear_of_is_there_after_a_crash_of_linux() {
+    let read = what_was_written_after_an_unheard_freeze("b", Some("a"));
+    assert_eq!(read, pattern(2, 4096));
+}
+
+/// A gap that is known and open: docs/LIMITS.md, "A third one is there too".
+/// This fails once it is closed: then that line goes too.
+#[test]
+fn known_gap_a_write_after_a_freeze_that_the_cluster_did_not_hear_of_is_gone_when_the_storage_server_alone_starts_again()
+ {
+    let read = what_was_written_after_an_unheard_freeze("a", None);
+    assert_eq!(read, [0; 4096]);
+}
+
 /// An opening whose last step failed left this server's copy of a log held
 /// aside, and it has more than the pool. While it cannot be told whether there
 /// is such a copy, the disk is not opened from the pool, and nothing says that
