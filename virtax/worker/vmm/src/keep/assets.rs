@@ -52,11 +52,31 @@ fn shared(directory: &Path) -> io::Result<(PathBuf, File)> {
     Ok((shared, locked))
 }
 
-/// Writes what `from` holds as `to`, its pages of zeroes as holes, and says
-/// what it holds.
-fn copy(from: &File, to: &Path) -> io::Result<String> {
-    let size = from.metadata()?.len();
-    let file = File::create(to)?;
+/// The pages of `chunk` that are not zeroes, as runs of pages that follow
+/// each other: where each run begins in it, and its bytes.
+fn runs(chunk: &[u8]) -> Vec<(usize, usize)> {
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    for (page, bytes) in chunk.chunks(PAGE).enumerate() {
+        if bytes.iter().all(|byte| *byte == 0) {
+            continue;
+        }
+        let at = page * PAGE;
+        match runs.last_mut() {
+            Some((start, length)) if *start + *length == at => *length += bytes.len(),
+            _ => runs.push((at, bytes.len())),
+        }
+    }
+    runs
+}
+
+/// Lays the `size` bytes that `from` holds into `to`, which is new and empty,
+/// leaves its pages of zeroes out, and says what it holds.
+///
+/// A run of pages is one write. The kept file system is mounted so that each
+/// write is on it before the call returns, with a commit of its journal: a
+/// write for each page made that many commits, about 23,500 for the assets
+/// of one machine, where about a hundred do.
+fn lay(from: &File, to: &impl FileExt, size: u64) -> io::Result<String> {
     let mut hash = Sha256::new();
     let mut chunk = vec![0; CHUNK];
     let mut at = 0;
@@ -64,16 +84,23 @@ fn copy(from: &File, to: &Path) -> io::Result<String> {
         let length = usize::try_from(size - at).map_or(CHUNK, |left| left.min(CHUNK));
         from.read_exact_at(&mut chunk[..length], at)?;
         hash.update(&chunk[..length]);
-        for (page, bytes) in chunk[..length].chunks(PAGE).enumerate() {
-            if bytes.iter().any(|byte| *byte != 0) {
-                file.write_all_at(bytes, at + (page * PAGE) as u64)?;
-            }
+        for (start, bytes) in runs(&chunk[..length]) {
+            to.write_all_at(&chunk[start..start + bytes], at + start as u64)?;
         }
         at += length as u64;
     }
+    Ok(crate::assets::hex(&hash.finalize()))
+}
+
+/// Writes what `from` holds as `to`, its pages of zeroes as holes, and says
+/// what it holds.
+fn copy(from: &File, to: &Path) -> io::Result<String> {
+    let size = from.metadata()?.len();
+    let file = File::create(to)?;
+    let holds = lay(from, &file, size)?;
     file.set_len(size)?;
     file.sync_all()?;
-    Ok(crate::assets::hex(&hash.finalize()))
+    Ok(holds)
 }
 
 /// Makes `all` of what `from` holds, by way of `new`, and leaves the room that
@@ -243,6 +270,139 @@ mod tests {
 
     fn inode(file: impl AsRef<Path>) -> u64 {
         std::fs::metadata(file).unwrap().ino()
+    }
+
+    /// A file that counts how often it is written to.
+    struct Counted(File, std::cell::Cell<usize>);
+
+    impl FileExt for Counted {
+        fn read_at(&self, buffer: &mut [u8], offset: u64) -> io::Result<usize> {
+            self.0.read_at(buffer, offset)
+        }
+
+        fn write_at(&self, buffer: &[u8], offset: u64) -> io::Result<usize> {
+            self.1.set(self.1.get() + 1);
+            self.0.write_at(buffer, offset)
+        }
+    }
+
+    /// The copy as it was before a run of pages became one write: one write
+    /// for each page that is not zeroes.
+    fn page_by_page(from: &File, to: &Path) -> String {
+        let size = from.metadata().unwrap().len();
+        let file = File::create(to).unwrap();
+        let mut hash = Sha256::new();
+        let mut chunk = vec![0; CHUNK];
+        let mut at = 0;
+        while at < size {
+            let length = usize::try_from(size - at).map_or(CHUNK, |left| left.min(CHUNK));
+            from.read_exact_at(&mut chunk[..length], at).unwrap();
+            hash.update(&chunk[..length]);
+            for (page, bytes) in chunk[..length].chunks(PAGE).enumerate() {
+                if bytes.iter().any(|byte| *byte != 0) {
+                    file.write_all_at(bytes, at + (page * PAGE) as u64).unwrap();
+                }
+            }
+            at += length as u64;
+        }
+        file.set_len(size).unwrap();
+        file.sync_all().unwrap();
+        crate::assets::hex(&hash.finalize())
+    }
+
+    /// Bytes that are never zero, with runs of zero pages at the beginning,
+    /// in the middle, across the border of two pieces and at the end, and a
+    /// last page that is no whole one.
+    fn with_holes() -> Vec<u8> {
+        let mut holds = vec![0u8; 3 * CHUNK + 6 * PAGE + 5];
+        for (number, byte) in holds.iter_mut().enumerate() {
+            *byte = (number % 251) as u8 + 1;
+        }
+        holds[..3 * PAGE].fill(0);
+        holds[40 * PAGE..47 * PAGE].fill(0);
+        holds[CHUNK - 2 * PAGE..CHUNK + 3 * PAGE].fill(0);
+        let end = holds.len();
+        holds[3 * CHUNK + 2 * PAGE..end].fill(0);
+        holds
+    }
+
+    #[test]
+    fn pages_that_follow_each_other_are_one_run() {
+        assert_eq!(runs(&vec![7u8; CHUNK]), [(0, CHUNK)]);
+        let mut holes = vec![0u8; 10 * PAGE];
+        holes[PAGE..3 * PAGE].fill(1);
+        holes[5 * PAGE] = 1;
+        holes[6 * PAGE + 17] = 1;
+        holes[8 * PAGE + PAGE - 1] = 1;
+        assert_eq!(
+            runs(&holes),
+            [(PAGE, 2 * PAGE), (5 * PAGE, 2 * PAGE), (8 * PAGE, PAGE)]
+        );
+        // The last page of a file may be a short one.
+        assert_eq!(runs(&vec![3u8; 2 * PAGE + 100]), [(0, 2 * PAGE + 100)]);
+        let mut short = vec![0u8; 2 * PAGE + 100];
+        short[2 * PAGE + 99] = 1;
+        assert_eq!(runs(&short), [(2 * PAGE, 100)]);
+        assert_eq!(runs(&vec![0u8; 3 * PAGE]), []);
+        assert_eq!(runs(&[]), []);
+    }
+
+    #[test]
+    fn a_copy_writes_once_for_each_run_and_not_for_each_page() {
+        let machines = Machines::new();
+        // Three pieces without a page of zeroes: three writes, where a write for each page made 768.
+        let full = machines.file("full", &vec![9u8; 3 * CHUNK]);
+        let to = Counted(
+            File::create(machines.kept.path().join("full")).unwrap(),
+            0.into(),
+        );
+        lay(&File::open(&full).unwrap(), &to, 3 * CHUNK as u64).unwrap();
+        assert_eq!(to.1.get(), 3);
+        // With holes: one for each run within a piece. Zeroes across a border part nothing more.
+        let holds = with_holes();
+        let holed = machines.file("holed", &holds);
+        let to = Counted(
+            File::create(machines.kept.path().join("holed")).unwrap(),
+            0.into(),
+        );
+        lay(&File::open(&holed).unwrap(), &to, holds.len() as u64).unwrap();
+        assert_eq!(to.1.get(), 5);
+    }
+
+    #[test]
+    fn a_copy_holds_the_same_bytes_and_the_same_holes_as_the_copy_before() {
+        let holds = with_holes();
+        let machines = Machines::new();
+        let from = File::open(machines.file("asset", &holds)).unwrap();
+        let (new, old) = (
+            machines.kept.path().join("new"),
+            machines.kept.path().join("old"),
+        );
+        let said = copy(&from, &new).unwrap();
+        assert_eq!(said, page_by_page(&from, &old));
+        assert_eq!(said, crate::assets::hex(&Sha256::digest(&holds)));
+        assert_eq!(std::fs::read(&new).unwrap(), holds);
+        assert_eq!(std::fs::read(&old).unwrap(), holds);
+        let (new, old) = (
+            std::fs::metadata(&new).unwrap(),
+            std::fs::metadata(&old).unwrap(),
+        );
+        assert_eq!(new.len(), old.len());
+        // The blocks that are used: a hole is where none is.
+        assert_eq!(new.blocks(), old.blocks());
+        assert!(
+            new.blocks() * 512 < new.len(),
+            "the file system here keeps no holes"
+        );
+        // And one whose last page is a short one that is not zeroes.
+        let tail = vec![5u8; CHUNK + PAGE + 7];
+        let from = File::open(machines.file("tail", &tail)).unwrap();
+        let to = machines.kept.path().join("tail");
+        assert_eq!(
+            copy(&from, &to).unwrap(),
+            crate::assets::hex(&Sha256::digest(&tail))
+        );
+        assert_eq!(std::fs::read(&to).unwrap(), tail);
     }
 
     #[test]
