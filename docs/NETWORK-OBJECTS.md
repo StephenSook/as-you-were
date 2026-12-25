@@ -160,7 +160,7 @@ The hardware address of `virtax-net0` is on that path. What a machine sends to i
 
 | What | Where | Without it |
 |---|---|---|
-| Which ingress node a caller's connection came through | worker `VIRTAX_FLOWS` | the machine's answers have no way back |
+| Which ingress node a caller's connection came through | worker `VIRTAX_FLOWS` | the machine's answers have no way back until the caller speaks (`worker/ebpf/src/from_other_hosts.rs:109` writes it anew with each packet of the caller) |
 | The public address and port that a connection entered by | ingress `VIRTAX_ENTERED` | the machine's answers are dropped until the caller speaks (`ingress/ebpf/src/back.rs:28-30`) |
 | Answers that leave straight from the worker | worker `VIRTAX_ANSWERS` | as above, on a fleet |
 | Connections that a machine opened | worker `VIRTAX_OPENED`: time of the last packet | they do not go along when the machine moves to another server later; the packet programs only write it |
