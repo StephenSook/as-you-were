@@ -48,7 +48,7 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
   local code=0
   # First of all the server, or a full disk would leave it running.
   [ -z "${caller:-}" ] || kill "$caller" 2> /dev/null || true  # ignored: it may have ended by itself
-  [ -z "${anew:-}" ] || kill "$anew" 2> /dev/null || true  # ignored: the same
+  for left in ${anew:-} ${clock:-} ${late:-}; do kill "$left" 2> /dev/null || true; done  # ignored: the same
   server down "$1" --hard || say "the server $1 could not be taken down, it still runs"
   if server console "$1" --size > /dev/null 2>&1; then
     console "$1" "$3" "$2/console-1.txt" || true  # ignored: a round that broke off is kept as far as it goes, and check below judges what is there
@@ -104,6 +104,13 @@ run() {
   why=
   address=$(server show "$n" | sed -n 's/^address=//p')
 
+  # Only on this branch: from before the machine is there, and the same for both halves.
+  mkdir -p "$(dirname "$out")/look"
+  python3 -I "$here/own_clock.py" > "$(dirname "$out")/look/computer-$n.txt" 2>&1 &
+  clock=$!
+  bash "$here/beside.sh" lay "$n" || echo "nothing is written down beside this round: $?"
+  bash "$here/silent.sh" "$n" late $((up * 2 / 3)) "$(dirname "$out")/look/$n" > "$(dirname "$out")/look/late-$n.txt" 2>&1 &
+  late=$!
   next 'virtax starts a machine on it. Its program counts, and answers whoever asks over TCP'
   # Without the limit a machine that never comes up would hold the round for ever.
   # shellcheck disable=SC2016 # the server puts these in
@@ -132,28 +139,20 @@ run() {
   why="the machine runs, but its program gave no answer within $up seconds"
   python3 -I "$here/plain.py" ask "$address" "$port" "$up" "$out/start.jsonl" "$value" --again
   why=
+  kill "$late" 2> /dev/null || true # ignored: it may have ended by itself
   next 'A caller outside opens one connection to the machine, and gives it a value that is kept in memory only'
   why='the machine did not go on answering before the crash'
   python3 -I "$here/plain.py" ask "$address" "$port" "$seconds" "$out/caller.jsonl" "$value" &
   caller=$! # not a local one: early() has to know it, and what is local is gone when a command that failed ends the round
+  # Only on this branch: so long before the crash, as its control. And a new connection every five seconds, from here on.
+  bash "$here/often.sh" "$address" "$port" "$value" > "$(dirname "$out")/look/new-$n.txt" 2>&1 &
+  anew=$!
+  bash "$here/silent.sh" "$n" "$machine" "$out/caller.jsonl" "${LOOK_BEFORE:-60}" "$(dirname "$out")/look/$n" "$address" "$port" before || echo "the look before ended with $?"
   python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" "$up"
   say 'the caller is connected, and hands over a value that the machine keeps in memory only'
   sleep 4
   python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" "$up" 40
   why=
-  # Only on this branch: so long before the crash, as its control. And a new connection every five seconds, from here on.
-  mkdir -p "$(dirname "$out")/look"
-  bash "$here/often.sh" "$address" "$port" "$value" > "$(dirname "$out")/look/new-$n.txt" 2>&1 &
-  anew=$!
-  python3 -I "$here/own_clock.py" > "$(dirname "$out")/look/computer-$n.txt" 2>&1 &
-  clock=$!
-  # The same tools before and after, where the server can load them.
-  # shellcheck disable=SC2016 # for the server's own shell
-  server ssh "$n" 'timeout 240 apt-get install -y -qq tcpdump linux-tools-$(uname -r) > /root/tools.txt 2>&1; tail -1 /root/tools.txt' || true # ignored: the look goes without them
-  bash "$here/beside.sh" lay "$n" "$port" || echo "nothing is written down beside this round: $?"
-  sleep "${LOOK_BEFORE:-0}"
-  bash "$here/beside.sh" take "$n" "$machine" "$(dirname "$out")/look/before-$n"
-  sleep 10
   python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 60 20 "$(($(nanoseconds) - 5000000000))"
   if [ -n "$calm" ]; then
     planted=0 asked=$(nanoseconds) from=$(server console "$n" --size)
@@ -188,7 +187,7 @@ run() {
     seen=$(nanoseconds)
     why=
     # Only on this branch: watch the old connection for longer, and take what the server says when it falls silent.
-    bash "$here/silent.sh" "$n" "$machine" "$out/caller.jsonl" "${LOOK_SECONDS:-300}" "$(dirname "$out")/look" "$address" "$port" || echo "the look ended with $?"
+    bash "$here/silent.sh" "$n" "$machine" "$out/caller.jsonl" "${LOOK_SECONDS:-300}" "$(dirname "$out")/look/$n" "$address" "$port" after || echo "the look ended with $?"
     seen=$(nanoseconds)
     # When it hears nothing, it is treated as the one of the control: see below.
     if python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 30 40 "$seen"; then kill "$caller"; fi

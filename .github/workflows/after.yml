@@ -2,8 +2,10 @@ name: after
 
 # Only on this branch. On one public computer (job 30 of the series in look/border, an AMD EPYC 7763) a machine fell silent
 # ten seconds after its comeback. On another one of that kind (run 51684849275, job 11) a machine of our build was silent for
-# up to 15 seconds again and again BEFORE the crash, and not once after it. So here, on that processor only, and said before:
-# the half of ./try with our build, five minutes before the crash and five after the comeback, and beside it virtax alone,
+# up to 15 seconds again and again BEFORE the crash, and not once after it. On a third one (job 12 there, an AMD EPYC 9V74)
+# it gave its last answer 20 seconds after its first one, and none for 880 seconds, with no crash at all: so that silence is
+# not one of the comeback. (Run 51691793056 of this file played nothing: a folder of it was open to others, and ./try
+# refuses that.) So here, on every AMD processor, and said before: the half of ./try with our build, five minutes before the crash and five after the comeback, and beside it virtax alone,
 # without our build and without a crash, for five minutes. The server writes down each packet on each of its cards and what
 # each thread of the monitor did, the machine its own clock, the computer its own clock. Jobs with an odd number begin with
 # our build, the others with virtax alone. Every job counts, and none is repeated.
@@ -32,9 +34,9 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 12
       matrix:
-        try: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+        try: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
     steps:
       - name: This computer
         run: |
@@ -42,10 +44,9 @@ jobs:
           echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "PROCESSOR=$processor" >> "$GITHUB_ENV"
           case $processor in
-            *'EPYC 7763'*) ;;
-            *)
+            *[Ii][Nn][Tt][Ee][Ll]*)
               echo "SKIP=1" >> "$GITHUB_ENV"
-              echo "::notice title=not of this series::$processor: this series is about the AMD EPYC 7763" ;;
+              echo "::notice title=not of this series::$processor: our build keeps machines on processors by AMD only" ;;
           esac
           echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
       - if: env.SKIP == ''
@@ -64,13 +65,14 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/new" "$RUNNER_TEMP/package"
           tar -xJf "$RUNNER_TEMP"/release/*-x86_64.tar.xz -C "$RUNNER_TEMP/package"
-          mkdir -p "$AYW_STATE/look"
+          mkdir -m 700 "$AYW_STATE"
+          mkdir "$AYW_STATE/look"
           ours() { code=0; ./try ours --yes --build "$RUNNER_TEMP/package" || code=$?; }
           alone() { calm=0; LOOK_CALM=yes ./try plain --yes --mem 8448 || calm=$?; }
           began=$SECONDS
           if [ $((${{ matrix.try }} % 2)) = 1 ]; then ours; alone; else alone; ours; fi
           took=$((SECONDS - began))
-          said=$(cat "$AYW_STATE/look/notes.txt" || echo 'our build: no look was taken')
+          said=$(cd "$AYW_STATE/look" && grep -s . ./*/notes.txt | paste -sd';' || echo 'no look was taken')
           echo "AFTER|${{ matrix.try }}|$PROCESSOR|$said|ours $code, alone $calm|$took s" | tee "$RUNNER_TEMP/new/line.txt"
           echo "::notice title=$said::$PROCESSOR, ours ended with $code and virtax alone with $calm after $took s"
       - name: No key in what is given out

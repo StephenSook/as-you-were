@@ -1,0 +1,112 @@
+name: calm
+
+# Only on this branch, and no crash is planted. In the look before this one (run 51684849275) a machine of our build was
+# silent for up to 15 seconds again and again while its server ran as always (job 11, an AMD EPYC 7763), and another one gave
+# its last answer 20 seconds after its first one (job 12, an AMD EPYC 9V74). So here, on every AMD processor: one machine and
+# one caller in normal service for minutes, on virtax alone and on our build, and with parts of our build left out one by one
+# (tests/rounds/calm.sh). The server writes down each packet on each of its cards and what each thread of the monitor did,
+# the machine its own clock, the computer its own clock. The order of the kinds turns with the number of the job. Every job
+# counts, and none is repeated.
+# The servers run in a virtual machine themselves, so no time from here is a measurement of our build.
+on:
+  push:
+    branches: ['look/calm']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  BUILT_BY: '51659962909'
+  AYW_UP_SECONDS: '1200'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  calm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 175
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      # Three first, to see that each state is really played. The series comes with a run of its own.
+      matrix:
+        try: [1, 2, 3]
+    steps:
+      - name: This computer
+        run: |
+          processor=$(sed -n '/^model name/ {s/^[^:]*: //p;q}' /proc/cpuinfo)
+          echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "PROCESSOR=$processor" >> "$GITHUB_ENV"
+          case $processor in
+            *[Ii][Nn][Tt][Ee][Ll]*)
+              echo "SKIP=1" >> "$GITHUB_ENV"
+              echo "::notice title=not of this series::$processor: our build keeps machines on processors by AMD only" ;;
+          esac
+          echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
+      - if: env.SKIP == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.SKIP == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          run-id: ${{ env.BUILT_BY }}
+          github-token: ${{ github.token }}
+      - name: Prepare this computer as ./try does
+        if: env.SKIP == ''
+        run: |
+          mkdir "$RUNNER_TEMP/new" "$RUNNER_TEMP/package"
+          tar -xJf "$RUNNER_TEMP"/release/*-x86_64.tar.xz -C "$RUNNER_TEMP/package"
+          # The same line that ./try runs here with --yes.
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils > /dev/null
+          sudo usermod -aG kvm -- "$USER"
+          mkdir -m 700 "$AYW_STATE"
+          sg kvm -c './try doctor'
+          python3 -I tests/rounds/guard/drive.py "$RUNNER_TEMP/new/drive" 300 | tee "$RUNNER_TEMP/new/drive.txt"
+      - name: Normal service, one kind of server after the other
+        if: env.SKIP == ''
+        env:
+          AYW_RANGE: '198.18'
+          AYW_NET: '88'
+        run: |
+          case $((${{ matrix.try }} % 4)) in
+            0) kinds='alone ours unkept' ;;
+            1) kinds='ours alone unsafe' ;;
+            2) kinds='small unkept ours alone' ;;
+            3) kinds='unsafe alone ours small' ;;
+          esac
+          code=0 began=$SECONDS
+          sg kvm -c "timeout 9600 bash tests/rounds/calm.sh '$RUNNER_TEMP/package' '$RUNNER_TEMP/new/calm' $kinds" || code=$?
+          mv "$RUNNER_TEMP/new/drive.txt" "$RUNNER_TEMP/new/calm/"
+          whole=0
+          # shellcheck disable=SC2086 # a list of words
+          python3 -I tests/rounds/calm_sum.py "$RUNNER_TEMP/new/calm" $kinds > "$RUNNER_TEMP/new/calm/sum.txt" || whole=$?
+          cat "$RUNNER_TEMP/new/calm/sum.txt"
+          { echo '```'; cat "$RUNNER_TEMP/new/calm/drive.txt" "$RUNNER_TEMP/new/calm/log.txt" "$RUNNER_TEMP/new/calm/sum.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "CALM|${{ matrix.try }}|$PROCESSOR|$kinds|code $code|$((SECONDS - began)) s" | tee "$RUNNER_TEMP/new/calm/line.txt"
+          echo "::notice title=calm ended with $code::$PROCESSOR, $kinds, $((SECONDS - began)) s"
+          # A look that has measured less than all of it is never green.
+          if [ "$whole" != 0 ] || [ "$code" != 0 ]; then
+            echo "::error title=not every state was played::$(grep -h 'MISSING\|BROKE\|NO MACHINE\|NO ANSWER' "$RUNNER_TEMP/new/calm/sum.txt" "$RUNNER_TEMP/new/calm/log.txt" | head -5 | paste -sd';')"
+            exit 1
+          fi
+      - name: No key in what is given out
+        id: keys
+        if: always() && env.SKIP == ''
+        run: |
+          for key in "$AYW_STATE/key" "$AYW_STATE"/*/ssh_host_ed25519_key; do
+            if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$RUNNER_TEMP/new/calm"; fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.keys.outcome == 'success'
+        with:
+          name: calm-${{ matrix.try }}
+          path: ${{ runner.temp }}/new/calm
+          if-no-files-found: warn
+          retention-days: 14
