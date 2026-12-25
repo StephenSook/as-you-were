@@ -223,6 +223,14 @@ crash is over: then the round is INCOMPLETE and the crash still counts.
 
 Say before the first round how many there will be, and show all of them.
 
+## What a silence is made of
+
+`two_seconds.py results/rented-2` takes the silence of each crash of a series on a real server apart: how long until the second Linux
+ran, until its network was there, until the machine went on and until the caller had an answer. It reads the steps that the
+server wrote down (`kept.txt`), the caller's own files, its packets and a ping that ran beside the round. The silence itself is the
+one of the judges, and this program is none. It ends with an error when a step is missing or when the clock of the server and that
+of the caller do not fit. `docs/NUMBERS.md` has the table.
+
 ## Two forms
 
 The files of a round are of form 6 today. The judges take those of form 5 too, and each of them says which it is
