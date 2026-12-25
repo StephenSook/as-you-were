@@ -2202,10 +2202,14 @@ enum Went {
 }
 
 /// A block is flushed, the pool has nothing of it yet, and the disk is
-/// unplugged: the cluster's record has it open nowhere from the ask on, while
-/// this server still holds it. It is let go, and the block is read on another
-/// server. `frozen`: a copy of the disk was asked for after the flush.
-fn what_was_flushed_before_an_unplug_is_on_the_next_server(went: Went, frozen: bool) {
+/// unplugged. The storage server goes away, and the next one lets the disk go.
+/// Whether another server then reads the block. `open`: where the storage
+/// server is told that the disk is open. From the ask for the unplug on the
+/// cluster's record has it open nowhere, and this server as the one that still
+/// holds it. The worker answers with that one (`State::volume` in
+/// worker/bin/src/state.rs), so it is this server until the disk is let go.
+/// `frozen`: a copy of the disk was asked for after the flush.
+fn the_next_server_has_what_was_flushed(went: Went, frozen: bool, open: Option<&str>) -> bool {
     let place = Place::small();
     let volume = VolumeName::from("v");
     opened_by(&place, Some(HERE));
@@ -2233,7 +2237,7 @@ fn what_was_flushed_before_an_unplug_is_on_the_next_server(went: Went, frozen: b
         let frozen: Vec<&str> = frozen.iter().map(String::as_str).collect();
         place.record.put("v", SIZE, &frozen, Some(live), open);
     };
-    recorded(&chain, None);
+    recorded(&chain, open);
     first.ends();
     let written = place.pool.written_bytes();
     assert_eq!(written, before, "the pool has nothing of the block yet");
@@ -2275,8 +2279,13 @@ fn what_was_flushed_before_an_unplug_is_on_the_next_server(went: Went, frozen: b
     let disk = other.warm(&volume).expect("the next server has it");
     let mut read = vec![0; 4096];
     disk.read(0, &mut read).expect("a read");
+    read == pattern(1, 4096)
+}
+
+/// The same with the record as an unplug leaves it.
+fn what_was_flushed_before_an_unplug_is_on_the_next_server(went: Went, frozen: bool) {
     assert!(
-        read == pattern(1, 4096),
+        the_next_server_has_what_was_flushed(went, frozen, Some(HERE)),
         "what was flushed is not on the next server"
     );
 }
@@ -2291,24 +2300,26 @@ fn an_unplugged_disk_with_a_copy_keeps_what_was_flushed_through_a_crash_of_linux
     what_was_flushed_before_an_unplug_is_on_the_next_server(Went::LinuxCrashed, true);
 }
 
-// The next three show a gap that is known and open. docs/LIMITS.md: "A disk
-// that is unplugged from a machine can lose writes that the machine was told
-// are flushed." Each fails once its gap is closed: then that line goes too.
-
 #[test]
-#[should_panic(expected = "what was flushed is not on the next server")]
-fn known_gap_an_unplugged_disk_loses_writes_when_the_storage_server_alone_is_killed() {
+fn an_unplugged_disk_keeps_what_was_flushed_when_the_storage_server_alone_is_killed() {
     what_was_flushed_before_an_unplug_is_on_the_next_server(Went::KilledAlone, false);
 }
 
 #[test]
-#[should_panic(expected = "what was flushed is not on the next server")]
-fn known_gap_an_unplugged_disk_with_a_copy_loses_writes_when_the_storage_server_alone_is_killed() {
+fn an_unplugged_disk_with_a_copy_keeps_what_was_flushed_when_the_storage_server_alone_is_killed() {
     what_was_flushed_before_an_unplug_is_on_the_next_server(Went::KilledAlone, true);
 }
 
 #[test]
-#[should_panic(expected = "what was flushed is not on the next server")]
-fn known_gap_an_unplugged_disk_loses_writes_when_the_pool_is_away_after_a_crash_of_linux() {
+fn an_unplugged_disk_keeps_what_was_flushed_when_the_pool_is_away_after_a_crash_of_linux() {
     what_was_flushed_before_an_unplug_is_on_the_next_server(Went::LinuxCrashedPoolAway, false);
+}
+
+/// A storage server that is told that a disk is open nowhere lets it go as it
+/// is, without what the pool does not have yet. An unplug alone does not lead
+/// there: the worker says that the disk is open here until it is let go.
+#[test]
+fn a_disk_said_to_be_open_nowhere_is_let_go_without_what_the_pool_lacks() {
+    let went = Went::KilledAlone;
+    assert!(!the_next_server_has_what_was_flushed(went, false, None));
 }
