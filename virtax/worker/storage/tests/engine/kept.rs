@@ -13,6 +13,7 @@ pub(super) const HERE: &str = "worker-0";
 pub(super) struct Server {
     pub(super) keep: Arc<Keep>,
     pub(super) engine: Arc<Engine>,
+    identity: Arc<virtax_storage::identity::Identity>,
     cluster: Kept,
 }
 
@@ -30,6 +31,19 @@ impl Server {
 
     /// As [`Self::boots`], with `pool` as the pool of the place.
     pub(super) fn boots_on(
+        place: &Place,
+        pool: Arc<dyn PoolIo>,
+        now: &str,
+        crashed: Option<&str>,
+    ) -> Self {
+        let server = Self::boots_unknown(place, pool, now, crashed);
+        let identity = server.identity.clone();
+        identity.known(&identity.id()).expect("the store is known");
+        server
+    }
+
+    /// As [`Self::boots_on`], before the worker says that it knows the store.
+    fn boots_unknown(
         place: &Place,
         pool: Arc<dyn PoolIo>,
         now: &str,
@@ -61,12 +75,13 @@ impl Server {
         .expect("an engine");
         let store = virtax_storage::identity::Identity::open(&place.dir.path().join(HERE));
         let (identity, _) = store.expect("the store");
-        identity.known(&identity.id()).expect("the store is known");
-        engine.keep_identity(Arc::new(identity));
+        let identity = Arc::new(identity);
+        engine.keep_identity(identity.clone());
         engine.keep_through_crash(keep.clone());
         Self {
             keep,
             engine,
+            identity,
             cluster,
         }
     }
@@ -1373,9 +1388,26 @@ fn reads_again(place: &Place, path: &Path) {
 }
 
 /// Does `opens` while the files in `folder` can be read, but not which there
-/// are: by its rights, which hold for root too once this thread is another
-/// user for the drive.
+/// are.
 fn unlisted<T>(place: &Place, folder: &Path, opens: impl FnOnce() -> T) -> T {
+    with_rights(place, folder, 0o333, || {
+        std::fs::read_dir(folder).expect_err("not listed");
+        opens()
+    })
+}
+
+/// Does `opens` while nothing in `folder` can be read or looked for.
+fn unsearched<T>(place: &Place, folder: &Path, opens: impl FnOnce() -> T) -> T {
+    with_rights(place, folder, 0o666, || {
+        let looked = folder.join("layer").try_exists();
+        looked.expect_err("not looked for");
+        opens()
+    })
+}
+
+/// Does `opens` while `folder` has these rights, which hold for root too, as
+/// this thread is another user for the drive meanwhile.
+fn with_rights<T>(place: &Place, folder: &Path, mode: u32, opens: impl FnOnce() -> T) -> T {
     use std::os::unix::fs::PermissionsExt as _;
     fn all_may(at: &Path) {
         let is = std::fs::symlink_metadata(at).expect("there");
@@ -1399,14 +1431,13 @@ fn unlisted<T>(place: &Place, folder: &Path, opens: impl FnOnce() -> T) -> T {
     }
     all_may(place.dir.path());
     let rights = |mode| std::fs::set_permissions(folder, std::fs::Permissions::from_mode(mode));
-    rights(0o333).expect("rights");
+    rights(mode).expect("rights");
     // SAFETY: as above.
     let again = Again(unsafe { libc::geteuid() });
     if again.0 == 0 {
         // SAFETY: as above.
         unsafe { libc::setfsuid(65534) };
     }
-    std::fs::read_dir(folder).expect_err("not listed");
     let opened = opens();
     drop(again);
     if folder.exists() {
@@ -1440,6 +1471,99 @@ fn a_server_that_keeps_no_disks_reads_a_log_whose_files_it_cannot_list() {
     let disk = unlisted(&place, &layer, || second.warm(&volume));
     model.check(&disk.expect("served"));
     assert!(second.stop());
+}
+
+/// Such a server does not put a closed log aside either when it cannot look
+/// for it for a moment: the pool does not have all of it, and it is nowhere
+/// else.
+#[test]
+fn a_server_that_keeps_no_disks_leaves_a_closed_log_that_it_cannot_look_for() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    let mut model = Model::new(SIZE);
+    opened_by(&place, Some(HERE));
+    let first = place.worker(HERE);
+    place.set_broken(true);
+    let disk = first.warm(&volume).expect("a volume warms");
+    for at in 0..6 {
+        model.write(&disk, at * MIB, &pattern(at + 1, MIB as usize));
+    }
+    disk.flush().expect("a flush");
+    let frozen = first.freeze(&volume, LayerName::from("v-1"));
+    frozen.expect("frozen");
+    recorded(&place, Lost::TheEndOfAFrozenOne, Some(HERE));
+    drop(disk);
+    let _ = first.stop();
+    place.set_broken(false);
+
+    let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+    let had = on_the_drive(&layer);
+    let second = place.worker(HERE);
+    let opened = unsearched(&place, &layer, || second.warm(&volume).map(drop));
+    opened.expect_err("the pool does not have it");
+    assert!(layer.exists(), "it was put aside");
+    let has = on_the_drive(&layer);
+    let same = |file: &str| had.get(file) == has.get(file);
+    assert!(same("layer") && same("0"), "it was changed");
+    let disk = second.warm(&volume).expect("served");
+    model.check(&disk);
+    assert!(second.stop());
+}
+
+/// A store that is new to its server refuses a disk that the cluster has open
+/// on that server. A server that keeps no disks does so too when it cannot look
+/// into the store for a moment.
+#[test]
+fn a_server_that_keeps_no_disks_refuses_one_that_its_new_store_cannot_be_asked_for() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    opened_by(&place, Some(HERE));
+    let local = place.dir.path().join(HERE);
+    std::fs::create_dir_all(&local).expect("a new store");
+    let (identity, _) = virtax_storage::identity::Identity::open(&local).expect("the store");
+    let id = identity.id();
+    let engine = place.worker(HERE);
+    engine.keep_identity(Arc::new(identity));
+    let known = unsearched(&place, &local.join("layers"), || {
+        engine.known_store(&id, std::slice::from_ref(&volume))
+    });
+    assert!(known.expect("known"));
+    match engine.warm(&volume) {
+        Err(EngineError::Behind { .. }) => {}
+        other => panic!("{:?}", other.map(|_| "served")),
+    }
+    let _ = engine.stop();
+}
+
+/// A server that keeps disks looks again instead, and its store stays new until
+/// then.
+#[test]
+fn a_server_that_keeps_disks_asks_its_new_store_again() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    opened_by(&place, Some(HERE));
+    let local = place.dir.path().join(HERE);
+    std::fs::create_dir_all(&local).expect("a new store");
+    virtax_storage::identity::Identity::open(&local).expect("the store");
+    let server = Server::boots_unknown(&place, place.base(), "a", None);
+    let id = server.identity.id();
+    let volumes = std::slice::from_ref(&volume);
+    let layers = local.join("layers");
+    match unsearched(&place, &layers, || server.engine.known_store(&id, volumes)) {
+        Err(EngineError::Io { .. }) => {}
+        other => panic!("{other:?}"),
+    }
+    match unsearched(&place, &layers, || server.engine.warm(&volume)) {
+        Err(EngineError::Io { .. }) => {}
+        other => panic!("{:?}", other.map(|_| "served")),
+    }
+    assert!(server.identity.fresh(), "still new");
+    assert!(server.engine.known_store(&id, volumes).expect("known"));
+    match server.engine.warm(&volume) {
+        Err(EngineError::Behind { .. }) => {}
+        other => panic!("{:?}", other.map(|_| "served")),
+    }
+    server.ends();
 }
 
 /// A read of the drive that fails says nothing of what is there: the disk is
@@ -1571,10 +1695,13 @@ fn a_closed_layer_that_the_pool_has_is_served_when_its_folder_was_being_made() {
             }
             let second = Server::boots(&place, "b", Some("a"));
             if !listed_at_once {
+                let reads = format!("reading {}", layer.display());
                 match unlisted(&place, &layer, || second.engine.warm(&volume)) {
-                    Err(EngineError::Io { .. }) => {}
+                    Err(EngineError::Io { what, .. }) => assert_eq!(what, reads, "{case}"),
                     other => panic!("{case}: {:?}", other.map(|_| "served")),
                 }
+                let left = std::fs::read_dir(&layer).expect("the folder is left");
+                assert_eq!(left.count(), usize::from(half_made), "{case}");
             }
             match second.engine.warm(&volume) {
                 Ok(disk) => model.check(&disk),

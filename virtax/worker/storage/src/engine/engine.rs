@@ -683,7 +683,7 @@ impl Engine {
             || !open_here
             || record.left.is_some()
             || identity.is_behind(&live)
-            || LayerStore::exists(&self.shared.layers_root, live.as_str())
+            || self.has_record(&live)?
         {
             return Ok(None);
         }
@@ -1200,6 +1200,27 @@ impl Engine {
         found.held_elsewhere == 0 && found.sealed == 0
     }
 
+    /// Whether this worker's store has a record of layer `name`. When that
+    /// cannot be told, a server that keeps no disks takes it for not there. One
+    /// that keeps them takes it for there, and what reads it then says why. In
+    /// a store that is new to its server it is an error: a disk that the store
+    /// does not have is refused in that time alone.
+    fn has_record(&self, name: &LayerName) -> Result<bool, EngineError> {
+        match LayerStore::exists(&self.shared.layers_root, name.as_str()) {
+            Err(source) if self.kept().is_some() => {
+                let identity = self.shared.identity.get();
+                match identity.is_some_and(|identity| identity.fresh()) {
+                    true => Err(EngineError::Io {
+                        what: format!("looking for the record of layer {name}"),
+                        source,
+                    }),
+                    false => Ok(true),
+                }
+            }
+            there => Ok(there.unwrap_or(false)),
+        }
+    }
+
     /// Whether this worker's local copy of layer `name` may be read as the
     /// layer: its record names the layer, and no segment of the layer's log
     /// in the pool was written by another node at or after where this copy
@@ -1277,12 +1298,15 @@ impl Engine {
     /// none when this worker has no copy.
     fn hold(&self, name: &LayerName) -> Result<Option<std::path::PathBuf>, EngineError> {
         let dir = self.shared.layers_root.join(escaped(name.as_str()));
-        let there = dir.try_exists().map_err(|source| EngineError::Io {
-            what: format!("looking for {}", dir.display()),
-            source,
-        });
-        if !there? {
-            return Ok(None);
+        match dir.try_exists() {
+            Err(source) if self.kept().is_some() => {
+                return Err(EngineError::Io {
+                    what: format!("looking for {}", dir.display()),
+                    source,
+                });
+            }
+            Ok(true) => {}
+            Ok(false) | Err(_) => return Ok(None),
         }
         let holding = self.shared.layers_root.join(HELD);
         let held = holding.join(escaped(name.as_str()));
@@ -1401,7 +1425,7 @@ impl Engine {
         found: &Found,
         live: bool,
     ) -> Result<bool, EngineError> {
-        if !LayerStore::exists(&self.shared.layers_root, name.as_str()) {
+        if !self.has_record(name)? {
             return Ok(false);
         }
         let why = match self.local_store_fits(name, found, live) {
@@ -1868,7 +1892,7 @@ impl Engine {
                 // from a recorded place whose header was not read could be
                 // another layer's, were this worker's view behind. Nothing is
                 // set aside on the record's account.
-                let fits = match LayerStore::exists(&self.shared.layers_root, name.as_str()) {
+                let fits = match self.has_record(name)? {
                     true => self
                         .local_store_fits(name, &found, false)
                         .map_err(|unfit| unfit.to_string()),
@@ -2611,7 +2635,7 @@ impl Engine {
             .keys()
             .next_back()
             .map_or(0, |last| (u64::from(*last) + 1) * self.shared.segment);
-        let recorded = LayerStore::exists(&self.shared.layers_root, name.as_str());
+        let recorded = self.has_record(name)?;
         if let Some(identity) = identity {
             self.shared.between_store_reads(identity);
         }
@@ -3113,12 +3137,10 @@ impl Engine {
                 }
             }
             let open_here = record.open.as_ref() == Some(&self.shared.pools.node);
-            let left_here = record
-                .chain
-                .frozen
-                .iter()
-                .chain(&record.chain.live)
-                .any(|layer| LayerStore::exists(&self.shared.layers_root, layer.as_str()));
+            let mut left_here = false;
+            for layer in record.chain.frozen.iter().chain(&record.chain.live) {
+                left_here = left_here || self.has_record(layer)?;
+            }
             if !open_here || !left_here {
                 if left_here {
                     tracing::info!(%volume, open = ?record.open, "a volume that is not open here is let go without opening it again");
