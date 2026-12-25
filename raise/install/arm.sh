@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Makes this server ready for a crash of its Linux, and keeps it ready.
-# Usage: arm.sh state | now | watch | remember
+# Usage: arm.sh state | now | same | watch | remember
 #   state   virtax's module learns where KVM keeps the machines' state in this kernel. Before each start of the worker: an
 #           upgrade of virtax puts another module in while the worker is away.
 #   now     loads the image of an earlier time when nothing is loaded, makes a new one from what is at work here, and loads
 #           that when anything changed. Only then raise loaded calls this server protected
-#   watch   each minute: tries again when the reasons are new or 10 minutes old, and says them when they are new or an hour old.
-#           It fails as long as there is one, but not in a second Linux: that none waits behind it is as it should be
+#   same    makes one too and changes nothing. It fails when that is another one than the one that is there, and says why
+#   watch   looks at all of it, which raise watch asks for when something has changed: tries again when the reasons are new
+#           or 10 minutes old, and says them when they are new or an hour old. It fails as long as there is one, but not in a
+#           second Linux: that none waits behind it is as it should be
 #   remember   copies what is known of crashes from /keep to the server's own drive. watch does it too, and the second Linux
 #           at its start, before anybody restarts it
 # What fails here is written down in /run/raise/unready, and raise loaded has it among its reasons until it is right.
@@ -42,8 +44,36 @@ state() {
   rm -f "$unready/state"
 }
 
+# Puts it into a folder of this call, whose name is $work from then on. The caller holds the lock.
+make_image() {
+  local said drivers driver words=()
+  # Left by one that was ended in the middle.
+  find "$lib" -maxdepth 1 -name 'new.*' -exec rm -r -- {} +
+  work=$(mktemp -d "$lib/new.XXXXXX")
+  # shellcheck disable=SC2064 # the folder of this call
+  trap "rm -r -- '$work'" EXIT
+  said=$(timeout -k 2 60 bash "$lib/net-image.sh" --program "$lib/raise-net" --out "$work/net" 2>&1) ||
+    fail image "the network's part of the second Linux cannot be made: ${said##*$'\n'}"
+  drivers=$(timeout -k 2 60 "$lib/raise-next" image "$work/next") ||
+    fail image "${drivers:-raise-next image does not say what is wrong}"
+  for driver in $drivers; do words+=(--driver "$driver"); done
+  said=$(timeout -k 2 120 bash "$lib/build.sh" --first "$lib/raise-first" --out "$work/image" --kernel "$release" "${words[@]}" \
+    --add "$work/net" --add "$work/next" 2>&1) || fail image "the second Linux' image cannot be made: ${said##*$'\n'}"
+}
+
+same() {
+  local work
+  # A look that is behind all others here can run out of time. Then the next one finds what is wrong, and writes it down.
+  fail() { echo "$2"; exit 1; }
+  exec 9> /run/raise/arm.lock
+  # Somebody makes one right now.
+  flock -n 9 || return 0
+  make_image
+  cmp -s "$work/image" "$image" || fail image 'another image would be made now'
+}
+
 now() {
-  local work said live drivers driver words=() end=$((SECONDS + 120)) since
+  local work said live end=$((SECONDS + 120)) since
   ! comeback || { echo 'this is a second Linux already, and none waits behind it'; return 0; }
   # Not two at a time: this one waits, and then finds that nothing has changed.
   exec 9> /run/raise/arm.lock
@@ -70,18 +100,7 @@ now() {
     sleep 1
   done
   doing 'its image is made'
-  # Left by one that was ended in the middle.
-  find "$lib" -maxdepth 1 -name 'new.*' -exec rm -r -- {} +
-  work=$(mktemp -d "$lib/new.XXXXXX")
-  # shellcheck disable=SC2064 # the folder of this call
-  trap "rm -r -- '$work'" EXIT
-  said=$(timeout -k 2 60 bash "$lib/net-image.sh" --program "$lib/raise-net" --out "$work/net" 2>&1) ||
-    fail image "the network's part of the second Linux cannot be made: ${said##*$'\n'}"
-  drivers=$(timeout -k 2 60 "$lib/raise-next" image "$work/next") ||
-    fail image "${drivers:-raise-next image does not say what is wrong}"
-  for driver in $drivers; do words+=(--driver "$driver"); done
-  said=$(timeout -k 2 120 bash "$lib/build.sh" --first "$lib/raise-first" --out "$work/image" --kernel "$release" "${words[@]}" \
-    --add "$work/net" --add "$work/next" 2>&1) || fail image "the second Linux' image cannot be made: ${said##*$'\n'}"
+  make_image
   if cmp -s "$work/image" "$image"; then
     rm -f "$unready/image" "$early"
     ! "$lib/raise" loaded > /dev/null || { echo 'the second Linux that is loaded is as it would be made now'; return 0; }
@@ -184,7 +203,7 @@ watch() {
 }
 
 case ${1:-} in
-  state | watch | remember) "$1" ;;
+  state | same | watch | remember) "$1" ;;
   now)
     # ignored: these are the reasons that watch compares its own with, and this was a look as well.
     trap 'watched; "$lib/raise" loaded > "$tried" || true' EXIT
