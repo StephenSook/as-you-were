@@ -22,7 +22,7 @@ def copy(folder, release="0.1.18"):
     for name in ("rounds", "qemu"):
         (folder / "tests" / name).mkdir(parents=True)
     (folder / "tests/qemu/virtax.txt").write_text(f"version {release}\n")
-    for name in ("arms.py", "plain.py"):
+    for name in ("arms.py", "plain.py", "deaf.py"):
         shutil.copy(ROOT / "tests/rounds" / name, folder / "tests/rounds")
     for name in ("plain-1", "plain-calm"):
         shutil.copytree(ROOT / "results" / name, folder / "results" / name)

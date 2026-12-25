@@ -20,6 +20,10 @@ import socket
 import sys
 import time
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True
+import deaf  # noqa: E402
+
 
 def now():
     return time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
@@ -162,8 +166,36 @@ def armed(ours):
     return words.get(unit)
 
 
+# Machines that answered after the crash as they had to, and what became of them within the next minute.
+HALVES = {"HALF DEAF": "half deaf", "SILENT": "silent later", "WAS SILENT": "silent for a while later", "STARTED ANEW": "started anew later"}
+
+
 def judge(folder, seen):
-    """One round: its exit code, the word that it is counted by, what there is to say about it, and what it showed."""
+    """One round: its exit code, the word that it is counted by, what there is to say about it, and what it showed. One connection
+    that goes on says nothing about the machine's other processors, so they are looked at by themselves: this can only make a round
+    worse. Rounds from before they were asked are what they were."""
+    code, word, said, shown = answered(folder, seen)
+    if code > 1:
+        return code, word, said, shown
+    meta = json.loads((folder / "meta.json").read_text())
+    if "looks" not in meta:
+        return code, word, said, shown
+    if meta["looks"] not in {line.split("  ", 1)[1] for line in (folder / "SHA256SUMS").read_text().splitlines()}:
+        whole, what = "INCOMPLETE", f"SHA256SUMS does not have {meta['looks']}"
+    else:
+        whole, what = deaf.check(folder / meta["looks"], meta["crash_ns"], anew=meta["planted"] == 1 and "ours" not in meta, calm=not meta["planted"])
+    if whole != "INCOMPLETE":
+        shown["whole"] = whole
+    elif not code:
+        return 2, "incomplete", f"INCOMPLETE {folder.name}: {what}", None
+    if deaf.WORDS[whole] == 1 and not code:
+        first, rest = said.split("\n", 1)
+        return 1, HALVES[whole], f"{whole}: {what}\n  {re.sub('^(CARRIED ON|CONTROL|CALM) ', '', first)}\n{rest}", shown
+    return code, word, f"{said}\n  {what}", shown
+
+
+def answered(folder, seen):
+    """The same, from the two connections alone."""
     def incomplete(why):
         return 2, "incomplete", f"INCOMPLETE {folder.name}: {why}", None
 
@@ -245,9 +277,12 @@ def judge(folder, seen):
         missing.append("the machine did not count each question once")
     elif min(steps) < 1 or sum(steps) - len(steps) > asked:
         broken.append("the machine did not count each question once")
-    # Up to the crash the connection was as before: silent for no longer than between two answers of the time before.
+    # Up to the crash the connection was as before: silent for no longer than between two answers of the time before. A slow
+    # computer can have a longer silence just then, and the machine was alive all the same when it answers after the order and
+    # before the panic is on the console. A later answer can come from after the crash, so it says nothing about this moment.
     when = [x["ns"] for x in old if "answer" in x and x["ns"] < crash]
-    if crash - when[-1] > max(5e8, *(b - a for a, b in zip(when, when[1:]))):
+    alive_yet = any("answer" in x and crash <= x["ns"] < meta.get("panic_after_ns", crash) for x in old)
+    if not alive_yet and crash - when[-1] > max(5e8, *(b - a for a, b in zip(when, when[1:]))):
         missing.append("no answer shortly before the crash")
 
     end = old[-1]["end"]
@@ -331,7 +366,8 @@ def judge(folder, seen):
 
 
 def check(folders):
-    words = {"alone": ("lost everything", "did not", "calm and kept everything", "calm and did not"), "ours": ("carried on", "did not carry on")}
+    words = {"alone": ("lost everything", "did not", "calm and kept everything", "calm and did not", *HALVES.values()),
+             "ours": ("carried on", "did not carry on", *HALVES.values())}
     nothing = ("incomplete", "invalid")
     counted, seen, worst = {None: dict.fromkeys(nothing, 0)}, {}, 0
     for folder in folders:
@@ -345,12 +381,12 @@ def check(folders):
         kind = shown and (("ours", f"{shown['ours']['commit'][:12]}, {armed(shown['ours'])}") if shown["ours"] else ("alone", shown["virtax"]))
         counted.setdefault(kind, dict.fromkeys(words[kind[0]] if kind else nothing, 0))[word] += 1
         worst = max(worst, code)
-    # Rounds of two releases of virtax, of two builds of ours, or armed in two ways, are never one number. Those without a crash are named only
-    # when there are any.
+    # Rounds of two releases of virtax, of two builds of ours, or armed in two ways, are never one number. Those without a crash, and those of
+    # HALVES, are named only when there are any.
     for kind, found in sorted(counted.items(), key=lambda x: (x[0] is None, x[0] or ())):
         name = "show nothing" if not kind else f"with virtax v{kind[1]}" if kind[0] == "alone" else f"with our build of commit {kind[1]}"
         print(f"{sum(found.values())} rounds {name}: "
-              + ", ".join(f"{n} {word}" for word, n in found.items() if n or "calm" not in word))
+              + ", ".join(f"{n} {word}" for word, n in found.items() if n or "calm" not in word and word not in HALVES.values()))
     return worst
 
 

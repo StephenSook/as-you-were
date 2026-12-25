@@ -63,6 +63,15 @@ def column(rounds, without=NOT_YET):
         span([x["seconds"] for x in rounds], "never"), str(len(rounds))]
 
 
+def whole(rounds):
+    """Whether each processor of the machine and each queue of its card worked after the crash. Older rounds did not ask that."""
+    asked = [x["whole"] for x in rounds if "whole" in x]
+    if not asked:
+        return "not asked"
+    said = [word if asked.count(word) == len(asked) else f"{word} in {asked.count(word)} of {len(asked)}" for word in plain.HALVES if word in asked]
+    return (", ".join(said) or "works") + (f", not asked in {len(rounds) - len(asked)}" if len(asked) < len(rounds) else "")
+
+
 def halves(rounds):
     return [x for x in rounds if not x["ours"]], [x for x in rounds if x["ours"]]
 
@@ -176,6 +185,9 @@ def table(alone, ours, release, of="", judges=None, writes=None, stock=None):
         lines.insert(len(lines) - 3, ["Crashes after which open sessions of psql, redis-cli and curl went on", written(stock["alone"]),
                                       *["-"] * (len(right) - len(judges)), *(written(stock["ours"]) if rig == "qemu" else "-" for rig in judges)])
         named[len(lines) - 4] = [stock["alone"]["id"], stock["ours"]["id"]]
+    if any("whole" in x for x in alone + ours):
+        lines.insert(len(lines) - 1, ["Each processor and card queue of the machine afterwards", whole(alone), *([whole(ours) if ours else NOT_YET] if ours or not judges else []),
+                                      *["-"] * len(judges or {})])
     wide = [max(len(line[i]) for line in lines) for i in range(len(lines[0]))]
     text = ["| " + " | ".join(cell.ljust(w) for cell, w in zip(line, wide)) + " |" for line in lines]
     for row, facts in named.items():

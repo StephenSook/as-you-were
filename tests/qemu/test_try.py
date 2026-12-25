@@ -2,6 +2,8 @@
 """Tests of ./try and its doctor on a computer with KVM, as root: python3 tests/qemu/test_try.py
 
 Everything that is said to be missing really is missing in them. The whole round is not in here: that is ./try itself.
+Start them in the foreground and with the system's own python3 first in PATH. What a script starts with & ignores ctrl-c, and so
+does what the tests start then: seven of them fail. Two look for python3 as another account, which cannot read a venv of root's.
 """
 import ast
 import contextlib
