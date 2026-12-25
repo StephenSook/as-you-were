@@ -13,7 +13,6 @@ Chrome, Chromium or Edge on this computer ($BROWSER names another one).
 import argparse
 import base64
 import functools
-import gzip
 import hashlib
 import json
 import os
@@ -58,7 +57,7 @@ COUNTED = [
     ("one virtual server of three crashes", "one-of-three/ours/*.tar.xz", "one-of-three/plain/*.tar.xz"),
 ]
 LONG_S = 16
-# Two sessions of psql, ours/ and plain/, each with psql.cast and console.cast.gz, and about.json with the build.
+# Two sessions of psql, ours/ and plain/, each with psql.cast and console.cast, and about.json with the build.
 PAIR = "results/psql-pair"
 # Judged crashes with a build of ours that are not in that picture, because ./try wrote them down in another form. One was lost.
 ELSEWHERE = ("ours-public-carried-on", "ours-public-lost",
@@ -690,7 +689,7 @@ def console_picture(r):
 def told(path):
     """What a recorded terminal was told (asciicast v2), without its colours, and the second of each sign."""
     need(path.is_file(), f"{path.as_posix()} is not there")
-    head, *events = map(json.loads, (gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()).decode("ascii").splitlines())
+    head, *events = map(json.loads, path.read_text(encoding="ascii").splitlines())
     signs = [(sign, at) for at, kind, words in events if kind == "o" for sign in words]
     whole = "".join(sign for sign, _ in signs)
     left_out = {i for hit in re.finditer(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|[\r\x07]", whole) for i in range(*hit.span())}
@@ -706,7 +705,7 @@ class Session:
 
     def __init__(self, path):
         self.path = path
-        (start, said, when), (other, console, seen) = told(path / "psql.cast"), told(path / "console.cast.gz")
+        (start, said, when), (other, console, seen) = told(path / "psql.cast"), told(path / "console.cast")
         need(start == other, f"{path.name}: the terminal and the console have two clocks")
         need(not re.search(r"[^\t\n -~]", said), f"{path.name}: psql.cast has signs that this program does not know how to show")
         panics = [hit.end() - 1 for hit in re.finditer("Kernel panic - not syncing", console)]
@@ -924,7 +923,7 @@ From `{p.raw()}` and `{r.raw()}` ({files}), with `judged/rounds.jsonl` of both r
 
 One session of each kind, each on a virtual server of its own. They show what somebody at `psql` sees, and are no measurement: how often a machine went on stands in the tables of the front page. A program typed the words, and the key that crashes the server is in [`tests/rounds/psql.sh`](../../tests/rounds/psql.sh). On a real server the connection of virtax alone was lost much later: `contrast` shows it.
 
-From `{PAIR}/plain` and `{PAIR}/ours` (`psql.cast`, `console.cast.gz`, asciicast v2: each line has its second), with `about.json`.
+From `{PAIR}/plain` and `{PAIR}/ours` (`psql.cast`, `console.cast`, asciicast v2: each line has its second), with `about.json`. The console is kept to the end of the panic's line.
 
 ## silences
 
