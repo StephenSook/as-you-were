@@ -242,7 +242,7 @@ def plain_round(root, release):
     meta, sums = (root / "results/plain-new" / name for name in ("meta.json", "SHA256SUMS"))
     was = hashlib.sha256(meta.read_bytes()).hexdigest()
     said = json.loads(meta.read_text(encoding="utf-8"))
-    meta.write_text(json.dumps(dict(said, virtax=f"vx {release}, built from 29f53836edd998a25ee6ca6dd8ad66c9b3f6311c.")), encoding="utf-8")
+    meta.write_text(json.dumps(dict(said, virtax=f"vx {release}, built from defc4b89c7bf02fb8206424f1e828d8444fabe9f.")), encoding="utf-8")
     listed = sums.read_text(encoding="utf-8")
     assert was in listed
     sums.write_text(listed.replace(was, hashlib.sha256(meta.read_bytes()).hexdigest()), encoding="utf-8")
@@ -252,24 +252,24 @@ def plain_round(root, release):
 def test_a_round_with_the_release_of_this_tree_does_not_join_a_table_of_the_one_before(tmp_path, of):
     def crashed(name, meta):
         if of == "our build":
-            meta["virtax"] = meta["virtax"].replace("0.1.19", "0.1.20")
+            meta["virtax"] = meta["virtax"].replace("0.1.19", "0.1.21")
 
-    root = stock(judged(copy(tmp_path, "0.1.20"), crashed), release="0.1.20" if of == "the sessions" else "0.1.19")
+    root = stock(judged(copy(tmp_path, "0.1.21"), crashed), release="0.1.21" if of == "the sessions" else "0.1.19")
     page = root / "tests/qemu/virtax.txt"
-    page.write_text("version 0.1.20\ncounted 0.1.19\n")
+    page.write_text("version 0.1.21\ncounted 0.1.19\n")
     if of == "virtax alone":
-        plain_round(root, "0.1.20")
+        plain_round(root, "0.1.21")
     before = (root / "README.md").read_bytes()
     run = arms(root, "readme")
-    words = {"our build": "has crashes with vx 0.1.20+ayw.", "virtax alone": "has rounds with virtax v0.1.20 alone",
+    words = {"our build": "has crashes with vx 0.1.21+ayw.", "virtax alone": "has rounds with virtax v0.1.21 alone",
              "the sessions": "does not have crashes of virtax v0.1.19 alone"}
     assert run.returncode == 1 and words[of] in run.stderr and "v0.1.19" in run.stderr, run.stderr
     assert (root / "README.md").read_bytes() == before
 
 
 def test_a_page_that_names_the_release_of_the_table_takes_its_rounds(tmp_path):
-    root = stock(judged(copy(tmp_path, "0.1.20")))
-    (root / "tests/qemu/virtax.txt").write_text("version 0.1.20\ncounted 0.1.19\n")
+    root = stock(judged(copy(tmp_path, "0.1.21")))
+    (root / "tests/qemu/virtax.txt").write_text("version 0.1.21\ncounted 0.1.19\n")
     run = arms(root, "readme")
     assert run.returncode == 0, run.stderr
 

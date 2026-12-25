@@ -8,7 +8,8 @@
   "releases": {
     "0.1.18": "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d",
     "0.1.19": "bf8e61e60e770c839b10fc7e5bd153cf838e2e04",
-    "0.1.20": "29f53836edd998a25ee6ca6dd8ad66c9b3f6311c"
+    "0.1.20": "29f53836edd998a25ee6ca6dd8ad66c9b3f6311c",
+    "0.1.21": "defc4b89c7bf02fb8206424f1e828d8444fabe9f"
   },
   "guest_kernel": "6\\.18\\.66[\\w.+-]*",
   "server_fault": "segfault at .*? error [4-7c-f][0-9a-f]\\b|control protection|exitcode=0x0000008b\\b",
