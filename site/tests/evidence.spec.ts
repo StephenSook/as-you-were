@@ -68,14 +68,14 @@ test('the table of all rounds has one row for my change and one for virtax alone
   const [theirs, where] = [said.locator('a'), 'https://docs.virtax.dev/concepts/disks']
   await expect(theirs).toHaveText("A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk.")
   await expect(theirs).toHaveAttribute('href', where)
-  // The README says the same with the same sentence.
-  expect(readFileSync(join(repo, 'README.md'), 'utf8')).toContain(`(${where}) says: "${await theirs.textContent()}"`)
+  // The report on the cluster says the same with the same sentence.
+  expect(readFileSync(join(repo, 'docs', 'CLUSTER-TEST.md'), 'utf8')).toContain(`(${where}) says: "${await theirs.textContent()}"`)
 })
 
 test('each row of the table stands under the build that it is about, and a row of another build cannot be missed', async ({ page, run }) => {
   await page.goto('/evidence/')
   const builds = new Map<string, string[]>()
-  for (const id of [...counted, 'public', 'three-next']) {
+  for (const id of ['three-next', ...counted, 'public']) {
     const build = run(id).version.split('+')[1]!.replace('ayw.', '')
     builds.set(build, [...(builds.get(build) ?? []), id])
   }

@@ -73,7 +73,7 @@ export type Evidence = {
   tryCommand: string | null
 }
 
-// Its own words, so that nobody takes the lost writes for a fault. The README has the same sentence.
+// Its own words, so that nobody takes the lost writes for a fault. docs/CLUSTER-TEST.md has the same sentence.
 const design = '"<a href="https://docs.virtax.dev/concepts/disks">A worker that fails without warning loses what it hadn\'t pushed, at most 2 GiB per disk.</a>"'
 
 // The judges look at one machine. With several on the server, the page may not leave the others out.
@@ -119,7 +119,8 @@ ${roundHtml(run.plain, run, repo)}
 
 export function evidenceHtml(e: Evidence): string {
   const sample = [...e.series, e.session].some((one) => one?.sample)
-  const part = e.series.find((one) => !isRun(one) && one.among !== one.servers)
+  // Some servers stayed up.
+  const part = e.series.find((one) => !isRun(one) && one.among !== undefined && one.among !== one.servers)
   const changed = e.changed.length === 0
     ? '<p>No file of virtax is changed yet.</p>'
     : `<p>These files differ from the ones that I took from virtax, or are new.</p>
