@@ -16,7 +16,7 @@ The build of a release is made once. Rounds were played while we built, so the n
 | The table of virtual servers | 00354d0e3820 | v0.1.19 | `results/vx`, `results/plain-0.1.19-1` and those beside it |
 | The cluster, and one server of three | 59704e324c85, the release | v0.1.19 | `results/three-59704e324`, `results/cluster-plain-old` |
 | The same, in the runs before it | 00354d0e3820 | v0.1.19 | `results/cluster-ours`, `results/one-of-three` |
-| The power cuts | 9527884d4f04 | v0.1.19 | `results/disk-power` |
+| The power cuts | 3862bc7ddb6c, whose `virtax/` and `raise/` are those of the release 59704e324c85 | - | `results/disk-forgets-2` |
 | The crashes with our build on computers of GitHub | 9f075e0ac7ff | v0.1.19 in most of them | `results/github-ours` |
 | Ten jobs on computers of GitHub, and the boxd machine | - | v0.1.18 | `results/ten-github-2.txt`, `results/try-boxd-3` |
 

@@ -1,6 +1,6 @@
 # The gate of a strict machine
 
-In work. This page says what is built, and what is only planned is marked so.
+This page says what is built. What is only planned is marked so.
 
 A strict machine is to send nothing before the save that holds the sending is agreed. The part that keeps this is the gate in its monitor (`virtax/worker/vmm/src/hold.rs`). Cases are known in which a frame can leave without such a save, or is lost: they stand first, in the next section. No worker closes that gate yet: a machine with the label `recovery=strict` alone runs without it (`docs/LIMITS.md`).
 

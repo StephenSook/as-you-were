@@ -29,7 +29,7 @@ From the import commit (`34a012b4f`, see [`VIRTAX-IMPORT.md`](VIRTAX-IMPORT.md))
 | network | the packet programs are there sooner; a running machine's tap that has none gets one | 6 | 149 | 357 | 44 <!-- not a result: counted with git diff --numstat --> |
 | the rest | the command line and its client | 9 | 82 | 253 | 19 <!-- not a result: counted with git diff --numstat --> |
 
-The gate of a strict machine is in the monitor's row: 1,575 lines in four files. It is a separate part, still in work ([`HOLD.md`](HOLD.md)), and nothing below is about it. <!-- not a result: counted with git diff --numstat -->
+The gate of a strict machine is in the monitor's row: 1,575 lines in four files. It is a separate part that is not finished ([`HOLD.md`](HOLD.md)), and nothing below is about it. <!-- not a result: counted with git diff --numstat -->
 
 The counts are made by this. Tests that stand inside a file of code count as code.
 
