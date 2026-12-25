@@ -15,6 +15,9 @@
 # So that a processor of the machine that stands still is seen, each of them and each queue of its card is asked too (deaf.py):
 # before the crash, and 5, 60 and 66 seconds after the machine is back. Other times are in AYW_LOOKS.
 #
+# With our build the first caller goes on asking for some seconds after the machine is back. With AYW_ASK_SECONDS it does so until
+# at least that long after the crash, and the processors are looked at twice more at the end of that. It is judged like any other round.
+#
 # Exit code: 0 as it has to be (after a crash everything was lost, with our build or without a crash nothing was), 1 not, 2 a
 # round is not complete, 3 a round is invalid: the server died of the computer under it (server.sh faults), which says nothing
 # about virtax. The highest one of all rounds is given. The last lines count them, those with each release of virtax by themselves.
@@ -106,11 +109,21 @@ before_the_crash() { # before_the_crash <n> <folder> <machine> <address> <port> 
   exit 2
 }
 
+# Whether the first caller goes on getting answers until so long after the crash. Its whole file is read each time, so not often.
+goes_on() { # goes_on <file> <value> <crash in ns> <seconds>
+  while [ $((($(nanoseconds) - $3) / 1000000000)) -lt "$4" ]; do
+    sleep 5
+    kill -0 "$caller" 2> /dev/null || return 1
+    # A machine that is silent for a while and then goes on is asked to the end. How long it was silent is in the file.
+    python3 -I "$here/plain.py" wait "$1" "$2" 125 1 $(($(nanoseconds) - 5000000000)) || return 1
+  done
+}
+
 run() {
   [ -n "${AYW_SESSION:-}" ] || exec bash "$here/../qemu/server.sh" session "$1" bash "$here/plain.sh" run "$@"
   local n=$1 out=$2 calm='' build='' address machine at port took virtax value before after asked from start planted said made
   local mute='' seconds=$((3 * up + 200)) tree panic=null
-  local limit=$((2 * up)) seen=0 second='' code=0 every looks=${AYW_LOOKS:-5 60 66}
+  local limit=$((2 * up)) seen=0 second='' code=0 every looks=${AYW_LOOKS:-5 60 66} longer=0
   # So long it asks at most: it is told to stop below. Who explains something meanwhile has an hour for it.
   [ -z "${AYW_STEP:-}" ] || seconds=$((seconds + 3600))
   case ${3:-}:$# in
@@ -123,6 +136,12 @@ run() {
       ;;
     *) usage ;;
   esac
+  if [ -n "$build" ] && [ -n "${AYW_ASK_SECONDS:-}" ]; then
+    [[ $AYW_ASK_SECONDS =~ ^(0|[1-9][0-9]{0,3})$ ]] || { echo "AYW_ASK_SECONDS is no number of seconds up to 9999: $AYW_ASK_SECONDS" >&2; exit 2; }
+    longer=$AYW_ASK_SECONDS
+    seconds=$((seconds + longer))
+    [ "$longer" -le 72 ] || looks+=" $longer $((longer + 6))"
+  fi
   # What ends from here to the next trap is no round, and 1 would say that one was whole.
   trap '[ $? = 0 ] || exit 2' EXIT
   tree=$(bash "$here/which-tree.sh")
@@ -232,7 +251,8 @@ run() {
     seen=$(nanoseconds)
     why=
     # When it hears nothing, it is treated as the one of the control: see below.
-    if python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 30 40 "$seen"; then kill "$caller"; fi
+    if python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 30 40 "$seen" &&
+      goes_on "$out/caller.jsonl" "$value" "$asked" "$longer"; then kill "$caller"; fi
   fi
   # Mostly the old one is reset by now. Where it is not, this waits for as long as its silence has to be (plain.py, SILENCE).
   for _ in $(seq 125); do
@@ -253,9 +273,10 @@ run() {
     --arg processor \"\$(lscpu | sed -n 's/^Model name: *//p')\" --argjson machine \"\$(vx machine get $machine --json)\" \
     '{kernel: \$kernel, virtax: \$virtax, processor: \$processor, phase_after: \$machine.phase}'" |
     jq --arg value "$value" --argjson crash "$asked" --argjson panic "$panic" --argjson planted "$planted" --arg before "$before" --arg after "$after" \
-      --argjson took "$took" --argjson ours "$ours" --argjson seen "$seen" --arg second "$second" --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" \
+      --argjson took "$took" --argjson longer "$longer" --argjson ours "$ours" --argjson seen "$seen" --arg second "$second" --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" \
       '. + {utc: $utc, tree: $tree, planted: $planted, crash_ns: $crash, value: $value, server_boot_before: $before, server_boot_after: $after, looks: "deaf.jsonl",
          up_seconds: ($took / 100)}
+      + if $longer == 0 then {} else {ask_seconds: $longer} end
       + if $panic == null then {} else {panic_after_ns: $panic} end
       + if $ours == null then {} else {ours: $ours, second_boot: $second, second_boot_seen_ns: $seen} end' > "$out/meta.json"
   (cd "$out" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS)

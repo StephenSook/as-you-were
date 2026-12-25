@@ -22,4 +22,6 @@ It has been seen with our build too: `rounds.txt` lists every public round of `.
 <!-- not a result: the table counts the lines of rounds.txt -->
 So it may come more often with our build. That is not decided. Two things differ between the sides, and neither is shown to be the reason: our build answers more slowly on such computers, so its caller waits longer before the crash is ordered, and 36 of the 63 were with virtax v0.1.18, while ours were all with v0.1.19. <!-- not a result: counted in rounds.txt --> In one of the three (run 51678261218, job 44) the machine's Linux had still confirmed the caller's last question, and its program did not answer it. So these need not have one cause. The three rounds with our build kept no log of the machine's monitor.
 
+What came out of the rounds with our build in which a crash was played, the lost one too, is in [`results/github-ours`](../github-ours/README.md).
+
 `packets.txt` is what `tcpdump -i any` wrote about TCP on the computer outside the server, and of that only the caller's connection. The full lines are kept, each packet twice: once at the bridge, once at the server's card.
