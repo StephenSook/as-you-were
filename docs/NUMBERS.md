@@ -58,7 +58,7 @@ The machines were 141.9 s old by then. In another kind of run they were 21.5 s o
 | One server alone crashes | 3.3 to 5.2 s, 3.8 in the middle | 1.3 to 2.4 s, 2.2 in the middle <!-- fact: three-59704e324-one-silent-s, one-of-three-ours-silent-s --> |
 | The computer under the servers | AMD EPYC 4345P, 4 of its 8 cores | AMD EPYC 4245P, all 6 cores |
 
-The build and the computer both differ, so these runs do not say which of the two makes the difference. `docs/CLUSTER-TEST.md` says how a silence and the middle are taken.
+The computer makes the difference, not the build: on the computer of the release the older build waited as long, in two uncounted runs of each (`results/two-builds`). `docs/CLUSTER-TEST.md` says how a silence and the middle are taken.
 
 ## The ten jobs on computers of GitHub
 

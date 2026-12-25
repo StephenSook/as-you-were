@@ -1,0 +1,34 @@
+The second pair, written down before it begins. The two runs of the pair before had a build of other work on the other half of
+the computer, at loads of 23.9 and 15.7 in the minute before the order. So their answer, "the same", cannot carry much.
+
+  new-2 ours NEW release --moved --point
+  old-2 ours OLD release --moved --point
+
+NEW and OLD, the tests, the sizes, the network number, the half and the rule are those of orders.txt: "the same" is when the
+larger middle is at most 1.2 times the smaller one. The other order this time: new-2 is played before old-2.
+
+What is different from the pair before:
+- No build can start while they are played, and none runs when they begin.
+- The servers of both are made before the first of the two is played. For that each set starts once and is stopped again
+  without a crash. So each run is the first crash of its servers, as before.
+- Each run begins only when the load of the last minute is under 2.5. After 10 minutes of waiting it is not begun at all.
+- What the other half of the computer does during each run is written down every 5 seconds.
+- When a run is over, and before its servers stop, the step files of the second Linux are read on each of them.
+The load in the minute before the order to crash has the work of our own servers in it. It was 1.3 to 3.1 in the six runs.
+It is written down with each run, and no run is left out or played again because of it.
+
+There is no third pair, whatever comes out. These two count for no number of ours either.
+
+What the program wrote down:
+
+  20:02:17 no build runs, and none can start
+  20:04:53 the servers of new-2 are made, and stopped again
+  20:07:20 the servers of old-2 are made, and stopped again
+  20:07:20 new-2 begins, load 1.47 1.24 2.71, 48 GiB available
+  20:10:17 new-2 ended with 0, 168 GB free
+  20:10:17 old-2 begins, load 2.37 1.84 2.69, 48 GiB available
+  20:10:32 while old-2 runs: the reading after a run cut long lines off at 300 signs. For old-2 it keeps them whole. new-2 has them short
+  20:13:12 old-2 ended with 0, 167 GB free
+  20:14:04 A, of old-2, is 3,409.5 ms and B, of new-2, 2,963.5 ms. The larger is 1.15 times the smaller: "the same".
+           The load in the minute before the order was 1.8 for both. The other half was busy for 0.7 percent of its time in both,
+           1.4 percent at the most during new-2 and 1.7 during old-2.

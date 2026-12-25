@@ -1,0 +1,110 @@
+server 63: starting
+server 63: it is up at 192.168.182.73, virtax: none
+LISTEN 0      128    192.168.182.73:4420 0.0.0.0:*
+image: somebody else is making or checking something in there, waiting for that
+image: somebody else is making or checking something in there, waiting for that
+server 62: starting
+server 61: starting
+server 60: starting
+server 62: it is up at 192.168.182.72, virtax: none
+server 61: it is up at 192.168.182.71, virtax: none
+server 60: it is up at 192.168.182.70, virtax: none
+active
+active
+vx 0.1.19+ayw.59704e324c85, built from 59704e324c8510093f8a6c4f6685b693088d2d46.
+control 1 applied net_091c38b6ab3129dc381a
+control 2 applied net_091c38b6ab3129dc381a
+control 3 applied net_091c38b6ab3129dc381a
+NAME       KIND     ARCHITECTURE  ADDRESS          MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-1      control  x86-64        192.168.182.120                                 f4b34be023851dd2  5-9
+ctl-2      control  x86-64        192.168.182.121                                 f4b34be023851dd2  5-9
+ctl-3      control                192.168.182.122                                 f4b34be023851dd2  5-9
+ingress-1  ingress  x86-64        192.168.182.70   serving                alive   f4b34be023851dd2  5-9
+worker-2   worker   x86-64        192.168.182.71   serving     included   alive   f4b34be023851dd2  5-9
+worker-3   worker   x86-64        192.168.182.72   serving     included   alive   f4b34be023851dd2  5-9
+eight machines run
+all of them answer, and now the three servers crash
+planted crash on server 61, qemu
+planted crash on server 62, qemu
+planted crash on server 62, qemu
+planted crash on server 61, qemu
+planted crash on server 62, qemu
+planted crash on server 61, qemu
+planted crash on server 61, qemu
+planted crash on server 62, qemu
+OK   helper ssh
+OK   helper NVMe/TCP pool
+OK   leader ctl-1
+OK   server 1 ssh
+OK   server 1 virtax-control.service ctl-1
+OK   server 1 ctl-1 applied proof and sees the leader
+OK   server 1 virtax-ingress.service
+OK   server 1 virtax-console.service
+OK   server 1 ingress-1 alive
+OK   server 2 ssh
+OK   server 2 virtax-control.service ctl-2
+OK   server 2 ctl-2 applied proof and sees the leader
+OK   server 2 virtax-worker.service
+OK   server 2 virtax-console.service
+OK   server 2 virtax-storage.service
+OK   server 2 worker-2 alive
+OK   server 3 ssh
+OK   server 3 virtax-control.service ctl-3
+OK   server 3 ctl-3 applied proof and sees the leader
+OK   server 3 virtax-worker.service
+OK   server 3 virtax-console.service
+OK   server 3 virtax-storage.service
+OK   server 3 worker-3 alive
+machine 1 on worker-2, moved there from worker-3, 69.4 s old: PASS crash_survived; confirmed 138 (52 before the order to crash, 58 until the panic was seen), on its disk 138; marker True; silent for 2.8 s
+machine 2 on worker-2, 73.3 s old: PASS crash_survived; confirmed 127 (44 before the order to crash, 49 until the panic was seen), on its disk 127; marker True; silent for 2.8 s
+machine 3 on worker-3, 71.2 s old: PASS crash_survived; confirmed 143 (61 before the order to crash, 66 until the panic was seen), on its disk 143; marker True; silent for 3.1 s
+machine 4 on worker-3, 71.8 s old: PASS crash_survived; confirmed 129 (49 before the order to crash, 55 until the panic was seen), on its disk 129; marker True; silent for 3.1 s
+machine 5 on worker-2, 67.2 s old: PASS crash_survived; confirmed 145 (58 before the order to crash, 65 until the panic was seen), on its disk 145; marker True; silent for 2.8 s
+machine 6 on worker-2, made from a point, 57.8 s old: PASS crash_survived; confirmed 127 (42 before the order to crash, 47 until the panic was seen), on its disk 127; marker True; silent for 2.8 s
+machine 7 on worker-3, 65.3 s old: PASS crash_survived; confirmed 143 (53 before the order to crash, 59 until the panic was seen), on its disk 143; marker True; silent for 3.1 s
+machine 8 on worker-3, 64.1 s old: PASS crash_survived; confirmed 129 (44 before the order to crash, 49 until the panic was seen), on its disk 129; marker True; silent for 3.1 s
+server 1: crashed after 91.8 s, came back by second_linux
+server 2: crashed after 93.0 s, came back by second_linux
+server 3: crashed after 94.2 s, came back by second_linux
+last panic 0.39 s, leader 9.66 s, server 1 login 6.28 s, server 1 virtax 6.57 s, server 2 login 11.91 s, server 2 virtax 12.34 s, server 3 login 11.76 s, server 3 virtax 12.17 s
+the crash met 8 requests and 0 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+== steps of server 60
+   517 ms this is the time since the second Linux began, which is later than the crash
+   518 ms no machine was kept: the network comes back, then the server's own system starts
+   600 ms the server's own drives are there
+  1522 ms the network is there
+  1523 ms 2 processors run
+-- net
+raise-net: 48 keys of virtax' tables are as they were, 0 of the list were gone, and 0 wait for virtax (0 because the list and the crashed Linux do not say the same, 0 because what the crashed Linux had cannot be read)
+{"keys":{"different":0,"gone":0,"same":48,"unread":0,"why":null},"led":[{"away":0,"broken":0,"kept":42,"lost":null,"map":"ingress: VIRTAX_ENTERED","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"ingress: VIRTAX_FLOWS","no_room":0,"over":0,"unfit":0,"why":n
+== steps of server 61
+  1331 ms the worker is told of 4 machines
+  1332 ms this program's place among those that are ended when memory runs out: -999
+  1457 ms the server's own drives are there
+  2586 ms the network is there
+  2600 ms the storage server is started
+  2636 ms machine mch_76becb3c25247ce2e8d7 goes on
+  2637 ms machine mch_554d493ec95d3e20e5d7 goes on
+  2640 ms machine mch_fca561e0db031419beb2 goes on
+  2645 ms machine mch_3f4ff2ec6776f4dd4568 goes on
+  2646 ms 2 processors run
+-- net
+raise-net: 38 keys of virtax' tables are as they were, 0 of the list were gone, and 0 wait for virtax (0 because the list and the crashed Linux do not say the same, 0 because what the crashed Linux had cannot be read)
+{"keys":{"different":0,"gone":0,"same":38,"unread":0,"why":null},"led":[{"away":0,"broken":0,"kept":22,"lost":null,"map":"worker: VIRTAX_FLOWS","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_ANSWERS","no_room":0,"over":0,"unfit":0,"why":nul
+== steps of server 62
+  1266 ms the worker is told of 4 machines
+  1267 ms this program's place among those that are ended when memory runs out: -999
+  1409 ms the server's own drives are there
+  2750 ms the network is there
+  2769 ms the storage server is started
+  2855 ms machine mch_e8bba43f404eddfb2989 goes on
+  2860 ms machine mch_7857698c170ed1010dc7 goes on
+  2867 ms machine mch_a1c7f987d8ab3570ff10 goes on
+  2867 ms machine mch_c476591c8656f11b85d2 goes on
+  2868 ms 2 processors run
+-- net
+raise-net: 38 keys of virtax' tables are as they were, 0 of the list were gone, and 0 wait for virtax (0 because the list and the crashed Linux do not say the same, 0 because what the crashed Linux had cannot be read)
+{"keys":{"different":0,"gone":0,"same":38,"unread":0,"why":null},"led":[{"away":0,"broken":0,"kept":20,"lost":null,"map":"worker: VIRTAX_FLOWS","no_room":0,"over":0,"unfit":1,"why":"[10, 64, 0, 4, 192, 168, 182, 1, 31, 144, 195, 162, 6, 0, 0, 0] names no connection of a machine"},{"away":0,"broken":

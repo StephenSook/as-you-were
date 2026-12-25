@@ -13,7 +13,16 @@ With our build all machines went on, in each of six runs: three with the release
 | The whole cluster crashes: it has a leader again | after 8.9 to 14.1 s | after 4.4 to 5.0 s <!-- fact: three-59704e324-all-leader-s, cluster-ours-leader-s --> |
 | The computer under the servers | AMD EPYC 4345P with 8 cores, 4 of them for these runs | AMD EPYC 4245P with 6 cores, all of them for these runs |
 
-The build and the computer are both different, so these runs do not say which of the two makes the silences longer. They also grew from run to run on the same servers ([the numbers](../results/three-59704e324/README.md)).
+**The computer makes the difference, not the build.** Both builds were run again on the computer of the release, twice each, and there the older build waited as long. These four runs are uncounted, so they point there and do not prove it. The numbers are the middle of the eight silences when the whole cluster crashed:
+
+| On the computer of the release | 59704e324c85 | 00354d0e3820 |
+| --- | ---: | ---: |
+| Pair 1, while other work was built beside it. Load 15.7 and 23.9 | 3.5 s | 3.5 s <!-- not a result: uncounted runs, results/two-builds --> |
+| Pair 2, with nothing beside it. Load 1.8 in both | 3.0 s | 3.4 s <!-- not a result: uncounted runs, results/two-builds --> |
+
+**Where the time goes.** The part that grew most is from the server's own drives to the network: 1.1 to 1.5 s there with both builds, and 0.33 to 0.44 s on the other computer. On a rented server, which is a real one, it took 583, 594 and 594 ms with the release. Most of it is the step that opens virtax's network again and loads its programs, which Linux checks as it takes them: 1.26 and 0.91 s in these virtual servers, seen in one run of the older build, and 129 to 135 ms on the rented server. We have not measured how much of that is Linux's check, nor why it takes so much longer there. [`results/two-builds`](../results/two-builds/README.md) has the files and the steps. <!-- not a result: step times from the consoles, results/two-builds -->
+
+The silences also grew from run to run on the same servers ([the numbers](../results/three-59704e324/README.md)).
 
 ## What runs where
 
