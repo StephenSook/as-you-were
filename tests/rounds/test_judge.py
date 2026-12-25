@@ -146,7 +146,7 @@ def test_a_machine_that_falls_silent_without_a_crash_is_a_fault_with_both(tmp_pa
     assert said.startswith(f"SILENT WITHOUT A CRASH {kind}") and "30 answers came, and then none for 121 s; no crash was ordered" in said, said
     assert "no new connection was answered either" in said and "INCOMPLETE" not in said, said
     assert plain.check([folder]) == 1
-    count = capsys.readouterr().out.splitlines()[-2]
+    count = capsys.readouterr().out.splitlines()[-1]
     assert count.startswith("1 rounds ") and name in count and count.endswith(", 1 silent without a planted crash"), count
 
 
@@ -157,6 +157,21 @@ def test_a_machine_that_falls_silent_without_a_crash_is_a_fault_with_both(tmp_pa
 def test_another_end_before_the_crash_is_no_verdict_and_says_what_was_there(tmp_path, of, how, why):
     code, word, said, _ = plain.judge(uncrashed(tmp_path, of, **how), {})
     assert (code, word) == (2, "incomplete") and why in said and "no crash was ordered" in said, said
+
+
+def test_rounds_without_a_result_are_counted_always_and_not_spoken_of_when_there_are_none(tmp_path, capsys):
+    broken = uncrashed(tmp_path / "a", PLAIN, 5)
+    sick = tmp_path / "sick"
+    shutil.copytree(PLAIN, sick)
+    (sick / "faults.txt").write_text("[    5.0] systemd[1]: segfault at 7f9db17fffb0 ip 0 sp 0 error 46 in libc.so.6 (planted)\n")
+    names = [line.split("  ")[1] for line in (sick / "SHA256SUMS").read_text().splitlines()]
+    (sick / "SHA256SUMS").write_text("".join(f"{hashlib.sha256((sick / x).read_bytes()).hexdigest()}  {x}\n" for x in names))
+    for folders, end, incomplete, invalid in (([PLAIN], 0, 0, 0), ([broken], 2, 1, 0), ([PLAIN, broken], 2, 1, 0), ([PLAIN, sick], 3, 0, 1), ([broken, sick, OURS], 3, 1, 1)):
+        assert plain.check(folders) == end
+        said = capsys.readouterr().out
+        assert (said.count("INCOMPLETE round: "), said.count("INVALID sick: ")) == (incomplete, invalid), said
+        count = f"{incomplete + invalid} rounds have no result, and the line of each says why: {incomplete} incomplete, {invalid} invalid"
+        assert said.splitlines()[-1] == count if incomplete + invalid else "no result" not in said and "incomplete" not in said, said
 
 
 def test_a_silence_that_ended_is_one_too(tmp_path):

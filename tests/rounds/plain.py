@@ -427,9 +427,12 @@ def check(folders):
         counted.setdefault(kind, dict.fromkeys(words[kind[0]] if kind else nothing, 0))[word] += 1
         worst = max(worst, code)
     # Rounds of two releases of virtax, of two builds of ours, or armed in two ways, are never one number. Those without a crash, those of
-    # HALVES and those of UNPLANTED are named only when there are any.
+    # HALVES, those of UNPLANTED and those without a result are named only when there are any.
     for kind, found in sorted(counted.items(), key=lambda x: (x[0] is None, x[0] or ())):
-        name = "show nothing" if not kind else f"with virtax v{kind[1]}" if kind[0] == "alone" else f"with our build of commit {kind[1]}"
+        if not kind and not any(found.values()):
+            continue
+        name = ("have no result, and the line of each says why" if not kind else
+                f"with virtax v{kind[1]}" if kind[0] == "alone" else f"with our build of commit {kind[1]}")
         print(f"{sum(found.values())} rounds {name}: "
               + ", ".join(f"{n} {word}" for word, n in found.items() if n or "calm" not in word and word not in (*HALVES.values(), UNPLANTED)))
     return worst

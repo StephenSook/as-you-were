@@ -399,13 +399,13 @@ def round_with(folder, recorded, change, there=True):
 def test_half_a_machine_is_a_verdict_of_its_own_with_our_build_and_without_it(tmp_path, capsys, recorded, change, word, words):
     folder = round_with(tmp_path, recorded, change)
     assert plain.check([folder]) == 1
-    first, *_, counted, _ = capsys.readouterr().out.splitlines()
+    first, *_, counted = capsys.readouterr().out.splitlines()
     assert first.startswith(f"{word}: {words}") and counted.endswith(f"1 {plain.HALVES[word]}") and "1 rounds" in counted, counted
 
 
 def test_a_machine_that_was_silent_for_a_while_has_not_carried_on(tmp_path, capsys):
     assert plain.check([round_with(tmp_path, OURS, minutes_in_the_middle)]) == 1
-    first, *_, counted, _ = capsys.readouterr().out.splitlines()
+    first, *_, counted = capsys.readouterr().out.splitlines()
     assert first.startswith("WAS SILENT: ") and counted.endswith("0 carried on, 0 did not carry on, 1 silent for a while later"), counted
 
 
@@ -421,7 +421,7 @@ def test_a_round_whose_looks_were_broken_off_is_incomplete(tmp_path):
 
 def test_a_machine_of_ours_that_starts_anew_after_it_carried_on_has_not_carried_on(tmp_path, capsys):
     assert plain.check([round_with(tmp_path, OURS, started_anew)]) == 1
-    first, *_, counted, _ = capsys.readouterr().out.splitlines()
+    first, *_, counted = capsys.readouterr().out.splitlines()
     assert first.startswith("STARTED ANEW: ") and counted.endswith("0 carried on, 0 did not carry on, 1 started anew later"), counted
 
 
