@@ -7,7 +7,10 @@ The build of a release is made once. Rounds were played while we built, so the n
 | What `README.md` shows | Our build | virtax beside it | Files |
 | --- | --- | --- | --- |
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
-| The real server | 35828c8be2ca | v0.1.19 | `results/rented-1`, `results/rented-controls-1` |
+| The real server | 59704e324c85 | v0.1.19 | `results/rented-2`, `results/rented-controls-2` |
+| That server with eight machines on it | 59704e324c85 | - | `results/rented-traps-1` |
+| The same server with an earlier build | 35828c8be2ca | v0.1.19 | `results/rented-1`, `results/rented-controls-1` |
+| What it costs on a day without a crash | 59704e324c85 | v0.1.19 | `results/rented-cost-1` |
 | The table of virtual servers | 00354d0e3820 | v0.1.19 | `results/vx`, `results/plain-0.1.19-1` and those beside it |
 | The cluster, and one server of three | 00354d0e3820 | v0.1.19 | `results/cluster-ours`, `results/cluster-plain-old`, `results/one-of-three` |
 | The power cuts | 9527884d4f04 | v0.1.19 | `results/disk-power` |
@@ -16,7 +19,7 @@ The build of a release is made once. Rounds were played while we built, so the n
 
 ## The writes on the real server
 
-The 155 writes with virtax alone and the 1,849 with our build say nothing about speed. In our three rounds the caller spoke before the machine did, and in the other one the machine did, as their seeds said. That alone makes about four times as many writes. <!-- not a result: `first` in judged/rounds.jsonl -->
+The 1,044 writes with virtax alone and the 920 with our build say nothing about speed. The three seeds are the same on both sides, so in each pair the same side spoke first. In the pair where the caller did, there are about four times as many writes as in the pair that crashed as early and where the machine did. The two numbers count what was confirmed before the kernel said that it dies. How long a write takes was measured apart, in `results/rented-cost-1`. <!-- not a result: `first` in judged/rounds.jsonl -->
 
 ## What the table of virtual servers leaves out
 
