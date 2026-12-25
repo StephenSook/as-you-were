@@ -1000,6 +1000,41 @@ class Timed(unittest.TestCase):
         self.assertEqual(self.times.said("end"), f"{try_py.minutes(run['seconds']['end'])} on a boxd machine")
         self.assertEqual(self.times.said("ours-build"), "not timed yet")
 
+    def test_each_half_is_told_how_long_it_takes_by_itself(self):
+        def said(there, build=None, after=None, second=False):
+            return try_py.heading(there, build, self.times, after, second)
+
+        nothing, virtax = set(), {"base", "virtax"}
+        alone, ours = f"A server with virtax v{try_py.VIRTAX} as its makers publish it is going to crash. ", f"A server with our build of virtax v{try_py.VIRTAX} is going to crash. "
+        make = "Most of that, and 1 GB to load, is to make the server: the next time it is there already."
+        # The run that the times are from took 4:47 and 3:28.
+        self.assertEqual(said(nothing, after="folder"), f"{alone}This half takes about 5 min. {make} The other half, with our build, comes after it and takes about 3.5 min.")
+        self.assertEqual(said(virtax, "folder", second=True), f"{ours}This half takes about 3.5 min.")
+        self.assertEqual(said(nothing), f"{alone}This takes about 5 min. {make}")
+        self.assertEqual(said(nothing, "folder"), f"{ours}This takes about 5.5 min. {make}")
+        self.assertEqual(said({*virtax, "installed"}), f"{alone}This takes about 2 min.")
+        # Nobody knows yet how long the published build takes to load, and that is said. After one start it is known.
+        self.assertEqual(said(virtax, "release", second=True), f"{ours}This half takes about 3.5 min and the time to load our build.")
+        self.times.here["ours-build"] = 40
+        self.assertEqual(said(virtax, "release", second=True), f"{ours}This half takes about 4 min.")
+        del self.times.there["ours-again"]
+        self.assertEqual(said(virtax, "release", second=True), f"{ours}This half takes some minutes.")
+
+    def test_only_the_half_that_is_followed_speaks_of_the_other(self):
+        asked = []
+
+        def half(memory, server, step, build, alone, after):
+            asked.append((server.number, build, alone, after))
+            return 0, pathlib.Path("/no/such") / server.number
+
+        self.addCleanup(setattr, try_py, "half", try_py.half)
+        try_py.half = half
+        one, two = try_py.Server(NET), try_py.Server(NET, 2)
+        for servers, build in (([one, two], "folder"), ([one], None), ([one], "folder"), ([two], "folder")):
+            with contextlib.redirect_stdout(io.StringIO()):
+                try_py.rounds(1024, servers, False, build)
+        self.assertEqual(asked, [("1", None, None, "folder"), ("2", "folder", pathlib.Path("/no/such/1"), None), ("1", None, None, None), ("1", None, None, None), ("2", "folder", None, None)])
+
 
 class Cards(unittest.TestCase):
     """What a start makes in the network, tried in a network of its own that ends with the test. In the place of the disks is

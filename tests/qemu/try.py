@@ -731,24 +731,41 @@ def alone_took(folder):
     return f"On this computer the machine of virtax alone ran after {ran:.0f} s, and its program answered {(last - first) / 1e9:.0f} s later."
 
 
-def half(memory, server, step=False, build=None, alone=None):
+def to_do(there, build):
+    """The steps that a half still has before it when these parts of its server are there, each by the name of its time."""
+    here = {"ubuntu": "base" in there, "packages": "base" in there, "disk": "base" in there, "virtax": "virtax" in there,
+            "install": "installed" in there and not build, "build": build != "release"}
+    return [timed(part[0], build) for part in (OURS if build else STEPS) if not here.get(part[0])]
+
+
+def about(times, keys):
+    """How long these steps take together, to half a minute."""
+    unknown = [x for x in keys if not times.known(x)]
+    if unknown not in ([], ["ours-build"]):
+        return "some minutes"
+    return f"about {max(1, round(sum(map(times.of, keys)) / 30)) / 2:g} min" + (" and the time to load our build" if unknown else "")
+
+
+def heading(there, build, times, after=None, second=False):
+    """What is going to happen in a half, and how long it takes. after: the build of the half that comes after this one."""
+    return (f"A server with {'our build of ' if build else ''}virtax v{VIRTAX}{'' if build else ' as its makers publish it'} is going to crash. "
+            f"This{' half' if after or second else ''} takes {about(times, to_do(there, build))}."
+            + ("" if "base" in there else " Most of that, and 1 GB to load, is to make the server: the next time it is there already.")
+            + (f" The other half, with our build, comes after it and takes {about(times, to_do({'base', 'virtax'}, after))}." if after else ""))
+
+
+def half(memory, server, step=False, build=None, alone=None, after=None):
     """One round: the control on server 1, or the same with our build on server 2, with the folder of the control if there was one.
-    Gives back its exit code and its folder."""
+    after: the build of the half that comes after this one. Gives back its exit code and its folder."""
     times, screen = Times(STATE / "times.json"), Screen()
     steps, plan = Steps(step, screen), OURS if build else STEPS
     out = STATE / f"{'ours' if build else 'try'}-{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}"
     log = out.with_suffix(".log")
-    there, _ = server.there()
-    here = {"ubuntu": "base" in there, "packages": "base" in there, "disk": "base" in there, "virtax": "virtax" in there,
-            "install": "installed" in there and not build, "build": build != "release"}
 
     def key(i):
         return timed(plan[i][0], build)
 
-    to_do = [key(i) for i, part in enumerate(plan) if not here.get(part[0])]
-    print(f"\nA server with {'our build of ' if build else ''}virtax v{VIRTAX}{'' if build else ' as its makers publish it'} is going to crash. "
-          + (f"This takes about {max(1, round(sum(map(times.of, to_do)) / 60))} min." if all(map(times.known, to_do)) else "This takes some minutes.")
-          + ("" if here["disk"] else " Most of that, and 1 GB to load, is to make the server: the next time it is there already.") + "\n")
+    print(f"\n{heading(server.there()[0], build, times, after, bool(alone))}\n")
     at, result, growing = 0, [], None
 
     def begin():
@@ -829,7 +846,8 @@ def rounds(memory, servers, step=False, build=None):
     worst, outs, took = 0, [], []
     for server in servers:
         began = time.monotonic()
-        code, out = half(memory, server, step, build if server.number == "2" else None, outs[0] if outs else None)
+        code, out = half(memory, server, step, build if server.number == "2" else None, outs[0] if outs else None,
+                         build if server.number == "1" and len(servers) == 2 else None)
         worst = max(worst, code)
         if out and code in (0, 1):
             outs.append(out)
