@@ -113,6 +113,8 @@ class Doctor(unittest.TestCase):
         said = self.seen_by_a_stranger("kvm", 0o660)
         self.assertRegex(said, r"(?m)^  sudo .*usermod -aG kvm ")
         self.assertRegex(said, r"(?m)^  not yet  whether KVM runs")
+        # On a boxd machine the user is called boxd. Without the word it reads as if boxd forbade it.
+        self.assertRegex(said, r"(?m)^  missing  the user \S+ may not open /\S+$")
 
     def test_a_member_on_paper_is_looked_at_as_a_member(self):
         # This one is none in truth, so the look through the group fails. It must not pass for fine.
@@ -128,7 +130,7 @@ class Doctor(unittest.TestCase):
     def test_a_member_who_is_kept_out_all_the_same_is_told_so(self):
         said = self.seen_by_a_stranger("kvm", 0o660, member=True)
         self.assertNotIn("start itself again", said)
-        self.assertIn("may not open", said)
+        self.assertRegex(said, r"(?m)^  missing  the user \S+ may not open \S+: its owner is ")
 
     def test_it_starts_itself_again_only_once(self):
         environment = {**os.environ, "AYW_JOINED": "1", "AYW_STATE": str(self.folder / "state"), "AYW_NET": NET}
