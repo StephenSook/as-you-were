@@ -277,6 +277,10 @@ async fn a_begin_on_its_way_ends_with_its_machine() {
         tokio::time::timeout(LONG, &mut next).await.is_err(),
         "the next begin waits for the one on its way"
     );
+    assert!(
+        inside.said.try_recv().is_err(),
+        "the first one goes on, and init has heard of no other"
+    );
     drop(inside.vsock);
     let next = tokio::time::timeout(Duration::from_secs(1), next)
         .await
