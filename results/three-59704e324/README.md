@@ -18,7 +18,7 @@ A silence is the longest time without an answer that a caller saw on its one con
 | Silence, one of three crashes | 3.3 to 5.2 s, 3.8 in the middle | 1.3 to 2.4 s, 2.2 in the middle <!-- fact: three-59704e324-one-silent-s, one-of-three-ours-silent-s --> |
 | The cluster has a leader again, all three crash | after 8.9 to 14.1 s, 11.8 in the middle | after 4.4 to 5.0 s, 5.0 in the middle <!-- fact: three-59704e324-all-leader-s, cluster-ours-leader-s --> |
 
-The computer makes the difference, not the build: on this one the older build waited as long, in [two uncounted runs of each](../two-builds/README.md). The silences also grew from run to run on the same servers: the middle of all-1 is 2.8 s, that of all-3 is 3.5 s, and that of one-3 is 5.0 s. <!-- not a result: the middle of each run, from its rounds.jsonl -->
+It seems to be the computer and not the build: on this one the older build waited as long, in [two uncounted runs of each](../two-builds/README.md). The silences also grew from run to run on the same servers: the middle of all-1 is 2.8 s, that of all-3 is 3.5 s, and that of one-3 is 5.0 s. <!-- not a result: the middle of each run, from its rounds.jsonl -->
 
 ## The files
 
