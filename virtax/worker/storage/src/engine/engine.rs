@@ -16,7 +16,7 @@ use super::format::{
 };
 use super::layer::{
     KEPT_FOR_FOLLOWER, Layer, Log, LogStats, Phase, Replay, Replayed, keep_clean,
-    newest_checkpoint, push, referenced, replay,
+    newest_checkpoint_read, push, referenced, replay,
 };
 use super::place::{Found, PoolPlace, Stream};
 use super::shared::Shared;
@@ -208,6 +208,30 @@ pub struct Engine {
     pub(super) copies: super::copies::Copies,
     /// [`ASKED_AGAIN_MOST`], but for a test.
     asked_again_most: Mutex<Duration>,
+}
+
+/// Why this worker's local copy of a layer may not be read as the layer.
+#[derive(Debug, thiserror::Error)]
+enum Unfit {
+    #[error("{0}")]
+    Lacks(String),
+    #[error("{0}")]
+    Anothers(String),
+    /// It can be: what says so could not be read.
+    #[error("{what}: {source}")]
+    Unread {
+        what: String,
+        source: std::io::Error,
+    },
+}
+
+impl Unfit {
+    fn unless_unread(self) -> Result<String, EngineError> {
+        match self {
+            Self::Unread { what, source } => Err(EngineError::Io { what, source }),
+            Self::Lacks(why) | Self::Anothers(why) => Ok(why),
+        }
+    }
 }
 
 impl From<StoreError> for EngineError {
@@ -1192,14 +1216,24 @@ impl Engine {
     /// worker wrote the layer is never read; the layer is read from the pool.
     /// For a live layer, also nothing of the log in the pool from there on
     /// lies past this copy's last segment.
-    fn local_store_fits(&self, name: &LayerName, found: &Found, live: bool) -> Result<(), String> {
+    fn local_store_fits(&self, name: &LayerName, found: &Found, live: bool) -> Result<(), Unfit> {
         let dir = self.shared.layers_root.join(escaped(name.as_str()));
-        let Some(state) = fs::read(dir.join("layer"))
+        let unread = |path: &Path| {
+            let what = format!("reading {}", path.display());
+            move |source| Unfit::Unread { what, source }
+        };
+        let path = dir.join("layer");
+        let record = match fs::read(&path) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            read => read.map_err(unread(&path))?,
+        };
+        let Some(state) = LayerState::decode(&record)
             .ok()
-            .and_then(|record| LayerState::decode(&record).ok())
             .filter(|state| state.layer == name.as_str() && state.segment == self.shared.segment)
         else {
-            return Err("its record does not name this layer".to_owned());
+            return Err(Unfit::Lacks(
+                "its record does not name this layer".to_owned(),
+            ));
         };
         let own_from = match state.local_from {
             u64::MAX => u64::MAX,
@@ -1211,20 +1245,20 @@ impl Engine {
             .iter()
             .find(|(ordinal, writer)| writer.as_str() != here && u64::from(**ordinal) >= own_from)
         {
-            return Err(format!(
+            return Err(Unfit::Anothers(format!(
                 "{writer} wrote segment {ordinal} of its log, at or after where this copy began to be this worker's own ({})",
                 state.local_from
-            ));
+            )));
         }
         if !live {
             return Ok(());
         }
-        let last_local = fs::read_dir(&dir).ok().and_then(|entries| {
-            entries
-                .filter_map(Result::ok)
-                .filter_map(|entry| entry.file_name().to_str()?.parse::<u64>().ok())
-                .max()
-        });
+        let files = fs::read_dir(&dir).and_then(Iterator::collect::<Result<Vec<_>, _>>);
+        let last_local = files
+            .map_err(unread(&dir))?
+            .iter()
+            .filter_map(|entry| entry.file_name().to_str()?.parse::<u64>().ok())
+            .max();
         match found
             .log
             .keys()
@@ -1232,9 +1266,9 @@ impl Engine {
             .filter(|ordinal| *ordinal >= own_from)
             .find(|ordinal| last_local.is_none_or(|last| *ordinal > last))
         {
-            Some(ordinal) => Err(format!(
+            Some(ordinal) => Err(Unfit::Lacks(format!(
                 "the pool has segment {ordinal} of its log, past this copy's last ({last_local:?})"
-            )),
+            ))),
             None => Ok(()),
         }
     }
@@ -1369,7 +1403,7 @@ impl Engine {
         }
         let why = match self.local_store_fits(name, found, live) {
             Ok(()) => return Ok(true),
-            Err(why) => why,
+            Err(why) => why.unless_unread()?,
         };
         let dir = self.shared.layers_root.join(escaped(name.as_str()));
         let aside = self.shared.layers_root.join(super::room::DROPPED);
@@ -1765,9 +1799,16 @@ impl Engine {
         {
             // Not set aside: it can be all that is left of what was answered.
             self.local_store_fits(name, &found, true)
-                .map_err(|why| EngineError::Lacks {
-                    layer: name.clone(),
-                    why: why + &self.where_it_is(name),
+                .map_err(|unfit| match unfit {
+                    Unfit::Lacks(why) => EngineError::Lacks {
+                        layer: name.clone(),
+                        why: why + &self.where_it_is(name),
+                    },
+                    Unfit::Anothers(why) => EngineError::NotAsAnswered {
+                        layer: name.clone(),
+                        why,
+                    },
+                    Unfit::Unread { what, source } => EngineError::Io { what, source },
                 })?;
         }
         let mine = self.holds_all(&found);
@@ -1820,7 +1861,9 @@ impl Engine {
                 // another layer's, were this worker's view behind. Nothing is
                 // set aside on the record's account.
                 let fits = match LayerStore::exists(&self.shared.layers_root, name.as_str()) {
-                    true => self.local_store_fits(name, &found, false),
+                    true => self
+                        .local_store_fits(name, &found, false)
+                        .map_err(|unfit| unfit.to_string()),
                     false => Err("this worker keeps no copy of it".to_owned()),
                 };
                 match fits.map(|()| self.whole_layer(name, &found, end, map)) {
@@ -2296,7 +2339,7 @@ impl Engine {
             store.set_place(*ordinal, place.clone());
         }
         let layer_tag = tag(name.as_str());
-        let newest = newest_checkpoint(
+        let (newest, unread) = newest_checkpoint_read(
             Some(store.dir()),
             &found.checkpoint,
             self.shared.segment,
@@ -2305,8 +2348,19 @@ impl Engine {
         let replayed = replay(&store, layer_tag, newest.as_ref())?;
         if self.kept().is_some() {
             match self.answered(name, false)? {
-                None => self.refuse_two_ends(name, &store, found, &replayed)?,
+                None => {
+                    // The end of the log can lie behind a checkpoint of this
+                    // worker's disk that was not read, and nothing says so.
+                    if let Some(unread @ EngineError::Io { .. }) = unread {
+                        return Err(unread);
+                    }
+                    self.refuse_two_ends(name, &store, found, &replayed)?;
+                }
                 Some(answered) if replayed.seq < answered => {
+                    // Not known then: it is looked at again.
+                    if let Some(unread) = unread {
+                        return Err(unread);
+                    }
                     let pool = self.pool_has(name, found);
                     return Err(self.lacks(name, replayed.seq, answered, Some(pool)));
                 }
@@ -2394,7 +2448,10 @@ impl Engine {
     /// whatever this worker's drive has of it.
     fn pool_has(&self, name: &LayerName, found: &Found) -> Result<u64, EngineError> {
         let (segment, tag) = (self.shared.segment, tag(name.as_str()));
-        let newest = newest_checkpoint(None, &found.checkpoint, segment, tag);
+        let (newest, unread) = newest_checkpoint_read(None, &found.checkpoint, segment, tag);
+        if let Some(unread) = unread {
+            return Err(unread);
+        }
         let mut pooled = Replay::starting(tag, segment, newest.as_ref());
         pooled.through_end(&Pooled::new(&found.log, segment, None))?;
         Ok(pooled.seq)
@@ -2420,18 +2477,24 @@ impl Engine {
         for (ordinal, place) in &found.log {
             store.set_place(*ordinal, place.clone());
         }
-        let newest = newest_checkpoint(
+        let (newest, unread) = newest_checkpoint_read(
             None,
             &found.checkpoint,
             self.shared.segment,
             tag(name.as_str()),
-        )
-        .filter(|checkpoint| checkpoint.at <= end + BLOCK_U64);
-        let replayed = match replay(&store, tag(name.as_str()), newest.as_ref()) {
+        );
+        let newest = newest.filter(|checkpoint| checkpoint.at <= end + BLOCK_U64);
+        let replayed = replay(&store, tag(name.as_str()), newest.as_ref())
+            .map_err(EngineError::from)
+            .and_then(|replayed| match (self.answered(name, false)?, unread) {
+                (Some(answered), Some(unread)) if replayed.seq < answered => Err(unread),
+                _ => Ok(replayed),
+            });
+        let replayed = match replayed {
             Ok(replayed) => replayed,
             Err(error) => {
                 store.fetches_ended();
-                return Err(error.into());
+                return Err(error);
             }
         };
         tracing::info!(layer = %name, end = replayed.end, batches = replayed.seq, from = replayed.from, "a layer's log was read back from the pool");
@@ -2563,7 +2626,10 @@ impl Engine {
         }
         let answered = self.answered(name, false)?;
         let fits = match recorded {
-            true => self.local_store_fits(name, &found, true),
+            true => match self.local_store_fits(name, &found, true) {
+                Ok(()) => Ok(()),
+                Err(unfit) => Err(unfit.unless_unread()?),
+            },
             false => Err("it has no record".to_owned()),
         };
         let held = match &fits {

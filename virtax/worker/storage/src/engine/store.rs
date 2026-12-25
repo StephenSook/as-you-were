@@ -724,8 +724,10 @@ impl LayerStore {
         Ok(Some(store))
     }
 
+    /// Also when it cannot be told: what reads it then says why.
     pub fn exists(root: &Path, name: &str) -> bool {
-        root.join(escaped(name)).join("layer").exists()
+        let record = root.join(escaped(name)).join("layer");
+        record.try_exists().unwrap_or(true)
     }
 
     pub fn dir(&self) -> &Path {
@@ -1035,10 +1037,13 @@ impl LayerStore {
             .and_then(|mut places| places.remove(&ordinal)))
     }
 
+    /// Also when it cannot be told, for a segment of this worker's disk: a read
+    /// of it then says why.
     pub fn has_ordinal(&self, ordinal: u32) -> bool {
         let start = u64::from(ordinal) * self.segment;
         if start >= self.local_from() {
-            self.dir.join(ordinal.to_string()).exists()
+            let segment = self.dir.join(ordinal.to_string());
+            segment.try_exists().unwrap_or(true)
         } else {
             self.place(ordinal).is_some()
         }
