@@ -1,0 +1,10 @@
+s5-1-control-ring|ONLY WITH THE NEXT|0.012 s before the next one; the last answer is to 1120 of 1120; the machine's longest pause 4.127 s, over +32.445 s before it came
+s5-2-ours-ring|SEEN BY ITSELF|32.259 s before the next one; the last answer is to 1120 of 1120; the machine's longest pause 2.645 s, over +0.007 s before it came
+s5-3-control-word|ONLY WITH THE NEXT|-0.996 s before the next one; the last answer is to 1120 of 1120; the machine's longest pause 2.989 s, over +33.403 s before it came
+s6-1-ours-word|SEEN BY ITSELF|32.849 s before the next one; the last answer is to 1120 of 1120; the machine's longest pause 2.890 s, over +0.005 s before it came
+s6-2-control-read|NEVER SEEN|120 answers after the crash; the last answer is to 1120 of 1120
+s6-3-ours-read|SEEN BY ITSELF|32.696 s before the next one; the last answer is to 1120 of 1120; the machine's longest pause 2.712 s, over +0.007 s before it came
+s6-4-control-apic|ONLY WITH THE NEXT|0.014 s before the next one; the last answer is to 1120 of 1120; the machine's longest pause 2.269 s, over +32.112 s before it came
+s6-5-ours-apic|SEEN BY ITSELF|32.183 s before the next one; the last answer is to 1120 of 1120; the machine's longest pause 2.184 s, over +0.005 s before it came
+s6-6-control-waits|SEEN BY ITSELF|32.300 s before the next one; the last answer is to 1120 of 1120; the machine's longest pause 3.647 s, over -0.002 s before it came
+s6-7-ours-waits|SEEN BY ITSELF|32.196 s before the next one; the last answer is to 1120 of 1120; the machine's longest pause 1.172 s, over +0.009 s before it came

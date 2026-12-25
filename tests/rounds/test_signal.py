@@ -1,6 +1,7 @@
 """signal/judge.py: a question that only the next one brought up must not pass for one that the machine saw by itself."""
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -119,3 +120,45 @@ def test_another_start_that_answers_the_question_of_the_crash_is_not_the_same_ma
 def test_the_places_are_five_functions():
     lines = (HERE / "signal" / "places").read_text().splitlines()
     assert [re.split(r"  +| ", line)[0] for line in lines if line and line[0] != "#"] == ["ring", "word", "read", "apic", "waits"]
+
+
+RECORDED = HERE.parents[1] / "results" / "signal"
+WORDS = {"saw it by itself": "SEEN BY ITSELF", "saw it only when the next packet came": "ONLY WITH THE NEXT", "never saw it": "NEVER SEEN"}
+
+
+def verdicts(results):
+    rounds = sorted(path for path in results.iterdir() if path.is_dir())
+    said = subprocess.run([sys.executable, "-I", HERE / "signal" / "judge.py", *rounds], capture_output=True, text=True, check=False)
+    assert not said.stderr
+    return said.stdout
+
+
+def test_the_recorded_rounds_are_judged_again():
+    """One round for each place and side, played as its name says, and the table of the README has the same words."""
+    said = verdicts(RECORDED)
+    assert said == (RECORDED / "verdicts.txt").read_text()
+    played = {}
+    for line in said.splitlines():
+        name, word, _ = line.split("|", 2)
+        side, place = name.split("-")[2:]
+        assert (RECORDED / name / "where.txt").read_text().startswith(f"side {side} place {place} ")
+        assert (place, side) not in played
+        played[place, side] = word
+    rows = [re.split(r" *\| *", line.strip("| ")) for line in (RECORDED / "README.md").read_text().splitlines() if line.startswith("| `")]
+    assert played == {(place.strip("`"), side): WORDS[word] for place, _, *both in rows for side, word in zip(("ours", "control"), both, strict=True)}
+    assert len(played) == 10
+
+
+def test_one_changed_line_of_a_recorded_round_is_seen(tmp_path):
+    """The machine of this round says 40 s later that the packet of the crash came in."""
+    for name in ("s6-1-ours-word", "s6-3-ours-read"):
+        shutil.copytree(RECORDED / name, tmp_path / name)
+    kept = "".join(line for line in (RECORDED / "verdicts.txt").read_text().splitlines(keepends=True) if line.startswith(("s6-1", "s6-3")))
+    assert verdicts(tmp_path) == kept
+    rows = [json.loads(line) for line in (tmp_path / "s6-1-ours-word" / "asked.jsonl").read_text().splitlines()]
+    crash = (tmp_path / "s6-1-ours-word" / "question.txt").read_text().strip()
+    for row in rows:
+        if crash in row.get("answer", {}).get("came", {}):
+            row["answer"]["came"][crash] += 40
+    (tmp_path / "s6-1-ours-word" / "asked.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    assert verdicts(tmp_path).splitlines()[0].startswith("s6-1-ours-word|ONLY WITH THE NEXT|")
