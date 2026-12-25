@@ -413,8 +413,9 @@ fn has_connections() -> bool {
     Path::new("/sys/module").join(nat::MODULE).exists()
 }
 
-/// Everything of virtax' tables that goes into the list, in a fraction of a millisecond. What this server does not have
-/// is an error that stays the same.
+/// Everything of virtax' tables that goes into the list. The kernel walks over all rows of a table for that, also over the
+/// empty ones, so it takes as long on a server without machines. What this server does not have is an error that stays the
+/// same.
 pub fn look() -> Vec<Result<Table, String>> {
     let of =
         |pins: &str, names: &[&str]| names.iter().map(|name| Table::read(Path::new(pins), name)).collect::<Vec<_>>();

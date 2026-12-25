@@ -4,6 +4,7 @@ import json
 import os
 import random
 import re
+import shutil
 import signal
 import statistics
 import subprocess
@@ -14,7 +15,9 @@ import time
 LIST = "/keep/raise/net.json"
 LOCK = "/keep/raise/net.lock"
 PROGRAM = "/usr/lib/raise/raise-net"
-CHECKS = 16
+SIGN = "/run/raise/followed"
+OTHER = "/root/another/net.json"
+CHECKS = 21
 checks = []
 
 
@@ -77,6 +80,13 @@ def allocate(machine, net):
 def status():
     done = run(PROGRAM, "status", LIST)
     return done.returncode, done.stdout.strip()
+
+
+def signed():
+    """When the program last found the list right, and how long ago that is, in seconds."""
+    with open(SIGN) as file:
+        at = int(file.read()) / 1000
+    return at, time.clock_gettime(time.CLOCK_BOOTTIME) - at
 
 
 def fact(name, value, unit, n, worst):
@@ -153,6 +163,27 @@ lists, share = read()["number"] - number, round((used() - before) / 30e7, 2)
 check("30 s without a change", lists <= 4, f"{lists} lists, {share} % of a processor")
 fact("network-list-idle", share, "% of one processor while nothing changes", 1, share)
 
+mode = oct(os.stat(SIGN).st_mode & 0o777)
+check("the sign that somebody looks after it", 0 <= signed()[1] < 20 and mode == "0o600", f"{signed()[1]:.1f} s old, {mode}")
+
+# A folder where the new list is written first: it cannot be exchanged, and so no sign may say that all is well.
+os.mkdir("/keep/raise/net.new")
+port, name = allocate(machine, net)
+gone = until(lambda: not os.path.exists(SIGN))
+check("no sign while no list can be written", gone is not None, f"gone {gone} s after a new port")
+# Whoever follows another list at that moment says nothing about this one.
+other = subprocess.Popen([PROGRAM, "follow", OTHER], stdout=subprocess.DEVNULL)
+follows = until(lambda: os.path.exists(OTHER)) is not None
+none = until(lambda: os.path.exists(SIGN), 12) is None and other.poll() is None
+other.terminate()
+other.wait()
+shutil.rmtree(os.path.dirname(OTHER), ignore_errors=True)
+check("another list has no sign", follows and none, f"it was made: {follows}, no sign for 12 s: {none}")
+os.rmdir("/keep/raise/net.new")
+back = until(lambda: name in ports() and os.path.exists(SIGN), 20)
+check("a sign once more", back is not None, f"{back} s after a list can be written")
+vx("port", "release", port)
+
 # Without the program a new port is not in the list, and that has to be said with its name.
 run("systemctl", "stop", "raise-net")
 port, name = allocate(machine, net)
@@ -163,7 +194,13 @@ with open(LOCK) as held:
     fcntl.lockf(held, fcntl.LOCK_SH)
     code, text = status()
 check("another one holds the file for reading", code == 1 and "no program follows" in text, repr(text))
-run("systemctl", "start", "raise-net")
+# The sign of the program that was stopped is still there. The next one may not stand beside it, whoever has the lock.
+there = os.path.exists(SIGN)
+with open(LOCK, "r+") as held:
+    fcntl.lockf(held, fcntl.LOCK_EX)
+    run("systemctl", "start", "raise-net")
+    gone = until(lambda: not os.path.exists(SIGN))
+check("a sign from before it began", there and gone is not None, f"there: {there}, gone {gone} s after")
 check("and when it is back", until(lambda: status()[0] == 0) is not None, status())
 vx("port", "release", port)
 
