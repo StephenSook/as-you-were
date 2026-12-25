@@ -1,0 +1,214 @@
+1798075132.368776 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [S], seq 2109889392, win 64240, options [mss 1460,sackOK,TS val 3376486554 ecr 0,nop,wscale 10], length 0
+1798075132.368786 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [S], seq 2109889392, win 64240, options [mss 1460,sackOK,TS val 3376486554 ecr 0,nop,wscale 10], length 0
+1798075132.412511 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [S.], seq 3290941128, ack 2109889393, win 64308, options [mss 1410,sackOK,TS val 321978719 ecr 3376486554,nop,wscale 7], length 0
+1798075132.412511 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [S.], seq 3290941128, ack 2109889393, win 64308, options [mss 1410,sackOK,TS val 321978719 ecr 3376486554,nop,wscale 7], length 0
+1798075132.412540 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1, win 63, options [nop,nop,TS val 3376486598 ecr 321978719], length 0
+1798075132.412542 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1, win 63, options [nop,nop,TS val 3376486598 ecr 321978719], length 0
+1798075132.412766 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 1:54, ack 1, win 63, options [nop,nop,TS val 3376486598 ecr 321978719], length 53
+1798075132.412770 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 1:54, ack 1, win 63, options [nop,nop,TS val 3376486598 ecr 321978719], length 53
+1798075132.425412 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 54, win 502, options [nop,nop,TS val 321978732 ecr 3376486598], length 0
+1798075132.425412 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 54, win 502, options [nop,nop,TS val 321978732 ecr 3376486598], length 0
+1798075132.534551 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1:147, ack 54, win 502, options [nop,nop,TS val 321978841 ecr 3376486598], length 146
+1798075132.534551 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1:147, ack 54, win 502, options [nop,nop,TS val 321978841 ecr 3376486598], length 146
+1798075132.534593 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 147, win 63, options [nop,nop,TS val 3376486720 ecr 321978841], length 0
+1798075132.534605 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 147, win 63, options [nop,nop,TS val 3376486720 ecr 321978841], length 0
+1798075132.584915 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 54:63, ack 147, win 63, options [nop,nop,TS val 3376486770 ecr 321978841], length 9
+1798075132.584922 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 54:63, ack 147, win 63, options [nop,nop,TS val 3376486770 ecr 321978841], length 9
+1798075132.589116 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 63, win 502, options [nop,nop,TS val 321978896 ecr 3376486770], length 0
+1798075132.589116 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 63, win 502, options [nop,nop,TS val 321978896 ecr 3376486770], length 0
+1798075132.593283 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 147:293, ack 63, win 502, options [nop,nop,TS val 321978900 ecr 3376486770], length 146
+1798075132.593283 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 147:293, ack 63, win 502, options [nop,nop,TS val 321978900 ecr 3376486770], length 146
+1798075132.593307 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 293, win 63, options [nop,nop,TS val 3376486779 ecr 321978900], length 0
+1798075132.593312 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 293, win 63, options [nop,nop,TS val 3376486779 ecr 321978900], length 0
+1798075132.643683 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 63:72, ack 293, win 63, options [nop,nop,TS val 3376486829 ecr 321978900], length 9
+1798075132.643690 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 63:72, ack 293, win 63, options [nop,nop,TS val 3376486829 ecr 321978900], length 9
+1798075132.669298 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 293:439, ack 72, win 502, options [nop,nop,TS val 321978976 ecr 3376486829], length 146
+1798075132.669298 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 293:439, ack 72, win 502, options [nop,nop,TS val 321978976 ecr 3376486829], length 146
+1798075132.669332 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 439, win 63, options [nop,nop,TS val 3376486855 ecr 321978976], length 0
+1798075132.669337 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 439, win 63, options [nop,nop,TS val 3376486855 ecr 321978976], length 0
+1798075132.719687 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 72:81, ack 439, win 63, options [nop,nop,TS val 3376486905 ecr 321978976], length 9
+1798075132.719694 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 72:81, ack 439, win 63, options [nop,nop,TS val 3376486905 ecr 321978976], length 9
+1798075132.775302 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 439:585, ack 81, win 502, options [nop,nop,TS val 321979082 ecr 3376486905], length 146
+1798075132.775302 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 439:585, ack 81, win 502, options [nop,nop,TS val 321979082 ecr 3376486905], length 146
+1798075132.775339 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 585, win 63, options [nop,nop,TS val 3376486961 ecr 321979082], length 0
+1798075132.775345 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 585, win 63, options [nop,nop,TS val 3376486961 ecr 321979082], length 0
+1798075132.825732 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 81:90, ack 585, win 63, options [nop,nop,TS val 3376487011 ecr 321979082], length 9
+1798075132.825740 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 81:90, ack 585, win 63, options [nop,nop,TS val 3376487011 ecr 321979082], length 9
+1798075132.845412 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 585:731, ack 90, win 502, options [nop,nop,TS val 321979151 ecr 3376487011], length 146
+1798075132.845412 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 585:731, ack 90, win 502, options [nop,nop,TS val 321979151 ecr 3376487011], length 146
+1798075132.845454 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 731, win 63, options [nop,nop,TS val 3376487031 ecr 321979151], length 0
+1798075132.845460 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 731, win 63, options [nop,nop,TS val 3376487031 ecr 321979151], length 0
+1798075132.895926 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 90:99, ack 731, win 63, options [nop,nop,TS val 3376487081 ecr 321979151], length 9
+1798075132.895932 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 90:99, ack 731, win 63, options [nop,nop,TS val 3376487081 ecr 321979151], length 9
+1798075132.906903 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 731:877, ack 99, win 502, options [nop,nop,TS val 321979213 ecr 3376487081], length 146
+1798075132.906903 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 731:877, ack 99, win 502, options [nop,nop,TS val 321979213 ecr 3376487081], length 146
+1798075132.906938 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 877, win 63, options [nop,nop,TS val 3376487092 ecr 321979213], length 0
+1798075132.906942 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 877, win 63, options [nop,nop,TS val 3376487092 ecr 321979213], length 0
+1798075132.957301 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 99:108, ack 877, win 63, options [nop,nop,TS val 3376487143 ecr 321979213], length 9
+1798075132.957311 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 99:108, ack 877, win 63, options [nop,nop,TS val 3376487143 ecr 321979213], length 9
+1798075132.969462 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 877:1023, ack 108, win 502, options [nop,nop,TS val 321979276 ecr 3376487143], length 146
+1798075132.969462 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 877:1023, ack 108, win 502, options [nop,nop,TS val 321979276 ecr 3376487143], length 146
+1798075132.969506 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1023, win 63, options [nop,nop,TS val 3376487155 ecr 321979276], length 0
+1798075132.969512 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1023, win 63, options [nop,nop,TS val 3376487155 ecr 321979276], length 0
+1798075133.019856 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 108:117, ack 1023, win 63, options [nop,nop,TS val 3376487205 ecr 321979276], length 9
+1798075133.019863 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 108:117, ack 1023, win 63, options [nop,nop,TS val 3376487205 ecr 321979276], length 9
+1798075133.038656 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1023:1169, ack 117, win 502, options [nop,nop,TS val 321979342 ecr 3376487205], length 146
+1798075133.038656 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1023:1169, ack 117, win 502, options [nop,nop,TS val 321979342 ecr 3376487205], length 146
+1798075133.038682 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1169, win 63, options [nop,nop,TS val 3376487224 ecr 321979342], length 0
+1798075133.038685 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1169, win 63, options [nop,nop,TS val 3376487224 ecr 321979342], length 0
+1798075133.089357 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 117:126, ack 1169, win 63, options [nop,nop,TS val 3376487275 ecr 321979342], length 9
+1798075133.089365 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 117:126, ack 1169, win 63, options [nop,nop,TS val 3376487275 ecr 321979342], length 9
+1798075133.149319 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 126, win 502, options [nop,nop,TS val 321979456 ecr 3376487275], length 0
+1798075133.149319 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 126, win 502, options [nop,nop,TS val 321979456 ecr 3376487275], length 0
+1798075133.152272 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1169:1316, ack 126, win 502, options [nop,nop,TS val 321979459 ecr 3376487275], length 147
+1798075133.152272 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1169:1316, ack 126, win 502, options [nop,nop,TS val 321979459 ecr 3376487275], length 147
+1798075133.152304 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1316, win 63, options [nop,nop,TS val 3376487338 ecr 321979459], length 0
+1798075133.152311 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1316, win 63, options [nop,nop,TS val 3376487338 ecr 321979459], length 0
+1798075133.202738 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 126:136, ack 1316, win 63, options [nop,nop,TS val 3376487388 ecr 321979459], length 10
+1798075133.202750 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 126:136, ack 1316, win 63, options [nop,nop,TS val 3376487388 ecr 321979459], length 10
+1798075133.209273 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 136, win 502, options [nop,nop,TS val 321979516 ecr 3376487388], length 0
+1798075133.209273 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 136, win 502, options [nop,nop,TS val 321979516 ecr 3376487388], length 0
+1798075133.238586 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1316:1464, ack 136, win 502, options [nop,nop,TS val 321979545 ecr 3376487388], length 148
+1798075133.238586 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1316:1464, ack 136, win 502, options [nop,nop,TS val 321979545 ecr 3376487388], length 148
+1798075133.238628 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1464, win 63, options [nop,nop,TS val 3376487424 ecr 321979545], length 0
+1798075133.238634 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1464, win 63, options [nop,nop,TS val 3376487424 ecr 321979545], length 0
+1798075133.289130 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 136:146, ack 1464, win 63, options [nop,nop,TS val 3376487475 ecr 321979545], length 10
+1798075133.289138 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 136:146, ack 1464, win 63, options [nop,nop,TS val 3376487475 ecr 321979545], length 10
+1798075133.301572 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1464:1612, ack 146, win 502, options [nop,nop,TS val 321979608 ecr 3376487475], length 148
+1798075133.301572 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1464:1612, ack 146, win 502, options [nop,nop,TS val 321979608 ecr 3376487475], length 148
+1798075133.301605 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1612, win 63, options [nop,nop,TS val 3376487487 ecr 321979608], length 0
+1798075133.301609 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1612, win 63, options [nop,nop,TS val 3376487487 ecr 321979608], length 0
+1798075133.352174 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 146:156, ack 1612, win 63, options [nop,nop,TS val 3376487538 ecr 321979608], length 10
+1798075133.352183 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 146:156, ack 1612, win 63, options [nop,nop,TS val 3376487538 ecr 321979608], length 10
+1798075133.369286 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1612:1760, ack 156, win 502, options [nop,nop,TS val 321979675 ecr 3376487538], length 148
+1798075133.369286 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1612:1760, ack 156, win 502, options [nop,nop,TS val 321979675 ecr 3376487538], length 148
+1798075133.369317 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1760, win 63, options [nop,nop,TS val 3376487555 ecr 321979675], length 0
+1798075133.369322 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1760, win 63, options [nop,nop,TS val 3376487555 ecr 321979675], length 0
+1798075133.419635 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 156:166, ack 1760, win 63, options [nop,nop,TS val 3376487605 ecr 321979675], length 10
+1798075133.419643 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 156:166, ack 1760, win 63, options [nop,nop,TS val 3376487605 ecr 321979675], length 10
+1798075133.466554 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 166, win 502, options [nop,nop,TS val 321979773 ecr 3376487605], length 0
+1798075133.466554 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 166, win 502, options [nop,nop,TS val 321979773 ecr 3376487605], length 0
+1798075133.470221 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1760:1908, ack 166, win 502, options [nop,nop,TS val 321979776 ecr 3376487605], length 148
+1798075133.470221 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1760:1908, ack 166, win 502, options [nop,nop,TS val 321979776 ecr 3376487605], length 148
+1798075133.470255 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1908, win 63, options [nop,nop,TS val 3376487656 ecr 321979776], length 0
+1798075133.470262 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 1908, win 63, options [nop,nop,TS val 3376487656 ecr 321979776], length 0
+1798075133.520611 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 166:176, ack 1908, win 63, options [nop,nop,TS val 3376487706 ecr 321979776], length 10
+1798075133.520622 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 166:176, ack 1908, win 63, options [nop,nop,TS val 3376487706 ecr 321979776], length 10
+1798075133.545194 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 176, win 502, options [nop,nop,TS val 321979851 ecr 3376487706], length 0
+1798075133.545194 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 176, win 502, options [nop,nop,TS val 321979851 ecr 3376487706], length 0
+1798075133.566022 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1908:2056, ack 176, win 502, options [nop,nop,TS val 321979872 ecr 3376487706], length 148
+1798075133.566022 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 1908:2056, ack 176, win 502, options [nop,nop,TS val 321979872 ecr 3376487706], length 148
+1798075133.566085 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 2056, win 63, options [nop,nop,TS val 3376487751 ecr 321979872], length 0
+1798075133.566090 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 2056, win 63, options [nop,nop,TS val 3376487751 ecr 321979872], length 0
+1798075133.616384 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 176:186, ack 2056, win 63, options [nop,nop,TS val 3376487802 ecr 321979872], length 10
+1798075133.616392 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 176:186, ack 2056, win 63, options [nop,nop,TS val 3376487802 ecr 321979872], length 10
+1798075133.628332 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 2056:2204, ack 186, win 502, options [nop,nop,TS val 321979934 ecr 3376487802], length 148
+1798075133.628332 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 2056:2204, ack 186, win 502, options [nop,nop,TS val 321979934 ecr 3376487802], length 148
+1798075133.628364 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 2204, win 63, options [nop,nop,TS val 3376487814 ecr 321979934], length 0
+1798075133.628368 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 2204, win 63, options [nop,nop,TS val 3376487814 ecr 321979934], length 0
+1798075133.678640 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 186:196, ack 2204, win 63, options [nop,nop,TS val 3376487864 ecr 321979934], length 10
+1798075133.678647 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 186:196, ack 2204, win 63, options [nop,nop,TS val 3376487864 ecr 321979934], length 10
+1798075133.713294 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 2204:2352, ack 196, win 502, options [nop,nop,TS val 321980020 ecr 3376487864], length 148
+1798075133.713294 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 2204:2352, ack 196, win 502, options [nop,nop,TS val 321980020 ecr 3376487864], length 148
+1798075133.713342 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 2352, win 63, options [nop,nop,TS val 3376487899 ecr 321980020], length 0
+1798075133.713347 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 2352, win 63, options [nop,nop,TS val 3376487899 ecr 321980020], length 0
+1798075133.763720 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 196:206, ack 2352, win 63, options [nop,nop,TS val 3376487949 ecr 321980020], length 10
+1798075133.763729 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 196:206, ack 2352, win 63, options [nop,nop,TS val 3376487949 ecr 321980020], length 10
+1798075133.775337 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 2352:2500, ack 206, win 502, options [nop,nop,TS val 321980082 ecr 3376487949], length 148
+1798075133.775337 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 2352:2500, ack 206, win 502, options [nop,nop,TS val 321980082 ecr 3376487949], length 148
+1798075133.775463 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 2500, win 63, options [nop,nop,TS val 3376487961 ecr 321980082], length 0
+1798075133.775469 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 2500, win 63, options [nop,nop,TS val 3376487961 ecr 321980082], length 0
+1798075133.825927 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 206:216, ack 2500, win 63, options [nop,nop,TS val 3376488011 ecr 321980082], length 10
+1798075133.825935 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 206:216, ack 2500, win 63, options [nop,nop,TS val 3376488011 ecr 321980082], length 10
+1798075133.848130 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 2500:2648, ack 216, win 502, options [nop,nop,TS val 321980155 ecr 3376488011], length 148
+1798075133.848130 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 2500:2648, ack 216, win 502, options [nop,nop,TS val 321980155 ecr 3376488011], length 148
+1798075133.849294 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 2648, win 63, options [nop,nop,TS val 3376488035 ecr 321980155], length 0
+1798075133.849299 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 2648, win 63, options [nop,nop,TS val 3376488035 ecr 321980155], length 0
+1798075133.899554 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 216:226, ack 2648, win 63, options [nop,nop,TS val 3376488085 ecr 321980155], length 10
+1798075133.899561 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 216:226, ack 2648, win 63, options [nop,nop,TS val 3376488085 ecr 321980155], length 10
+1798075133.963267 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 226, win 502, options [nop,nop,TS val 321980253 ecr 3376488085], length 0
+1798075133.963267 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 226, win 502, options [nop,nop,TS val 321980253 ecr 3376488085], length 0
+1798075133.980222 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 2648:2796, ack 226, win 502, options [nop,nop,TS val 321980286 ecr 3376488085], length 148
+1798075133.980222 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 2648:2796, ack 226, win 502, options [nop,nop,TS val 321980286 ecr 3376488085], length 148
+1798075133.980286 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 2796, win 63, options [nop,nop,TS val 3376488166 ecr 321980286], length 0
+1798075133.980291 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 2796, win 63, options [nop,nop,TS val 3376488166 ecr 321980286], length 0
+1798075134.030665 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 226:236, ack 2796, win 63, options [nop,nop,TS val 3376488216 ecr 321980286], length 10
+1798075134.030674 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 226:236, ack 2796, win 63, options [nop,nop,TS val 3376488216 ecr 321980286], length 10
+1798075134.044155 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 236, win 502, options [nop,nop,TS val 321980351 ecr 3376488216], length 0
+1798075134.044155 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 236, win 502, options [nop,nop,TS val 321980351 ecr 3376488216], length 0
+1798075134.196141 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 2796:2944, ack 236, win 502, options [nop,nop,TS val 321980500 ecr 3376488216], length 148
+1798075134.196141 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 2796:2944, ack 236, win 502, options [nop,nop,TS val 321980500 ecr 3376488216], length 148
+1798075134.196202 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 2944, win 63, options [nop,nop,TS val 3376488382 ecr 321980500], length 0
+1798075134.196208 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 2944, win 63, options [nop,nop,TS val 3376488382 ecr 321980500], length 0
+1798075134.246520 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 236:246, ack 2944, win 63, options [nop,nop,TS val 3376488432 ecr 321980500], length 10
+1798075134.246528 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 236:246, ack 2944, win 63, options [nop,nop,TS val 3376488432 ecr 321980500], length 10
+1798075134.249892 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 246, win 502, options [nop,nop,TS val 321980557 ecr 3376488432], length 0
+1798075134.249892 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 246, win 502, options [nop,nop,TS val 321980557 ecr 3376488432], length 0
+1798075134.308501 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 2944:3092, ack 246, win 502, options [nop,nop,TS val 321980615 ecr 3376488432], length 148
+1798075134.308501 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 2944:3092, ack 246, win 502, options [nop,nop,TS val 321980615 ecr 3376488432], length 148
+1798075134.308578 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 3092, win 63, options [nop,nop,TS val 3376488494 ecr 321980615], length 0
+1798075134.308585 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 3092, win 63, options [nop,nop,TS val 3376488494 ecr 321980615], length 0
+1798075134.358885 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 246:256, ack 3092, win 63, options [nop,nop,TS val 3376488544 ecr 321980615], length 10
+1798075134.358891 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 246:256, ack 3092, win 63, options [nop,nop,TS val 3376488544 ecr 321980615], length 10
+1798075134.361035 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 256, win 502, options [nop,nop,TS val 321980668 ecr 3376488544], length 0
+1798075134.361035 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 256, win 502, options [nop,nop,TS val 321980668 ecr 3376488544], length 0
+1798075134.400968 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 3092:3240, ack 256, win 502, options [nop,nop,TS val 321980705 ecr 3376488544], length 148
+1798075134.400968 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 3092:3240, ack 256, win 502, options [nop,nop,TS val 321980705 ecr 3376488544], length 148
+1798075134.401330 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 3240, win 63, options [nop,nop,TS val 3376488587 ecr 321980705], length 0
+1798075134.401336 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 3240, win 63, options [nop,nop,TS val 3376488587 ecr 321980705], length 0
+1798075134.451655 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 256:266, ack 3240, win 63, options [nop,nop,TS val 3376488637 ecr 321980705], length 10
+1798075134.451665 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 256:266, ack 3240, win 63, options [nop,nop,TS val 3376488637 ecr 321980705], length 10
+1798075134.497788 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 3240:3388, ack 266, win 502, options [nop,nop,TS val 321980803 ecr 3376488637], length 148
+1798075134.497788 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 3240:3388, ack 266, win 502, options [nop,nop,TS val 321980803 ecr 3376488637], length 148
+1798075134.497872 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 3388, win 63, options [nop,nop,TS val 3376488683 ecr 321980803], length 0
+1798075134.497877 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 3388, win 63, options [nop,nop,TS val 3376488683 ecr 321980803], length 0
+1798075134.548266 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 266:276, ack 3388, win 63, options [nop,nop,TS val 3376488734 ecr 321980803], length 10
+1798075134.548275 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 266:276, ack 3388, win 63, options [nop,nop,TS val 3376488734 ecr 321980803], length 10
+1798075134.595059 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 3388:3536, ack 276, win 502, options [nop,nop,TS val 321980900 ecr 3376488734], length 148
+1798075134.595059 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 3388:3536, ack 276, win 502, options [nop,nop,TS val 321980900 ecr 3376488734], length 148
+1798075134.595146 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 3536, win 63, options [nop,nop,TS val 3376488781 ecr 321980900], length 0
+1798075134.595151 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 3536, win 63, options [nop,nop,TS val 3376488781 ecr 321980900], length 0
+1798075134.645450 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 276:286, ack 3536, win 63, options [nop,nop,TS val 3376488831 ecr 321980900], length 10
+1798075134.645457 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 276:286, ack 3536, win 63, options [nop,nop,TS val 3376488831 ecr 321980900], length 10
+1798075134.703454 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 3536:3684, ack 286, win 502, options [nop,nop,TS val 321981007 ecr 3376488831], length 148
+1798075134.703454 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 3536:3684, ack 286, win 502, options [nop,nop,TS val 321981007 ecr 3376488831], length 148
+1798075134.703527 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 3684, win 63, options [nop,nop,TS val 3376488889 ecr 321981007], length 0
+1798075134.703532 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 3684, win 63, options [nop,nop,TS val 3376488889 ecr 321981007], length 0
+1798075134.753871 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 286:296, ack 3684, win 63, options [nop,nop,TS val 3376488939 ecr 321981007], length 10
+1798075134.753881 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 286:296, ack 3684, win 63, options [nop,nop,TS val 3376488939 ecr 321981007], length 10
+1798075134.799602 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 3684:3832, ack 296, win 502, options [nop,nop,TS val 321981106 ecr 3376488939], length 148
+1798075134.799602 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 3684:3832, ack 296, win 502, options [nop,nop,TS val 321981106 ecr 3376488939], length 148
+1798075134.799665 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 3832, win 63, options [nop,nop,TS val 3376488985 ecr 321981106], length 0
+1798075134.799670 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 3832, win 63, options [nop,nop,TS val 3376488985 ecr 321981106], length 0
+1798075134.849957 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 296:306, ack 3832, win 63, options [nop,nop,TS val 3376489035 ecr 321981106], length 10
+1798075134.849964 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 296:306, ack 3832, win 63, options [nop,nop,TS val 3376489035 ecr 321981106], length 10
+1798075134.895390 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 306, win 502, options [nop,nop,TS val 321981202 ecr 3376489035], length 0
+1798075134.895390 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [.], ack 306, win 502, options [nop,nop,TS val 321981202 ecr 3376489035], length 0
+1798075135.063192 aywt88-1 P   IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 3832:3980, ack 306, win 502, options [nop,nop,TS val 321981370 ecr 3376489035], length 148
+1798075135.063192 aywt88 In  IP 198.18.88.11.31039 > 198.18.88.1.34086: Flags [P.], seq 3832:3980, ack 306, win 502, options [nop,nop,TS val 321981370 ecr 3376489035], length 148
+1798075135.063249 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 3980, win 63, options [nop,nop,TS val 3376489249 ecr 321981370], length 0
+1798075135.063256 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [.], ack 3980, win 63, options [nop,nop,TS val 3376489249 ecr 321981370], length 0
+1798075135.114390 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376489300 ecr 321981370], length 10
+1798075135.114398 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376489300 ecr 321981370], length 10
+1798075135.353124 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376489539 ecr 321981370], length 10
+1798075135.353131 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376489539 ecr 321981370], length 10
+1798075135.594104 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376489780 ecr 321981370], length 10
+1798075135.594112 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376489780 ecr 321981370], length 10
+1798075136.065094 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376490251 ecr 321981370], length 10
+1798075136.065101 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376490251 ecr 321981370], length 10
+1798075137.041100 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376491227 ecr 321981370], length 10
+1798075137.041107 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376491227 ecr 321981370], length 10
+1798075138.961102 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376493147 ecr 321981370], length 10
+1798075138.961110 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376493147 ecr 321981370], length 10
+1798075142.737106 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376496923 ecr 321981370], length 10
+1798075142.737113 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376496923 ecr 321981370], length 10
+1798075150.418115 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376504604 ecr 321981370], length 10
+1798075150.418123 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376504604 ecr 321981370], length 10
+1798075165.777107 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376519963 ecr 321981370], length 10
+1798075165.777122 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376519963 ecr 321981370], length 10
+1798075195.985126 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376550171 ecr 321981370], length 10
+1798075195.985137 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376550171 ecr 321981370], length 10
+1798075258.961132 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376613147 ecr 321981370], length 10
+1798075258.961148 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376613147 ecr 321981370], length 10
+1798075381.841144 aywt88 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376736027 ecr 321981370], length 10
+1798075381.841152 aywt88-1 Out IP 198.18.88.1.34086 > 198.18.88.11.31039: Flags [P.], seq 306:316, ack 3980, win 63, options [nop,nop,TS val 3376736027 ecr 321981370], length 10
