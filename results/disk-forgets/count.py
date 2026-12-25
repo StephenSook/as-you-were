@@ -2,12 +2,13 @@
 # Counts the power cuts from what the virtual servers and their drives wrote, not from the verdicts of the judge: in life 1
 # the last block that was confirmed before the cut and what the drives had not flushed, in life 2 what was read back.
 #   python3 -I results/disk-forgets/count.py COMMIT > results/disk-forgets/count.txt
+#   python3 -I results/disk-forgets/count.py COMMIT results/disk-forgets-2 > results/disk-forgets-2/count.txt
 import json, re, sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-COMMIT, = sys.argv[1:]
-RUN = 'bash tests/rounds/disk.sh with the orders of results/disk-forgets/orders.txt'
+COMMIT, *folder = sys.argv[1:]
+HERE = Path(*folder).resolve() if folder else Path(__file__).resolve().parent
+RUN = f'bash tests/rounds/disk.sh with the orders of results/{HERE.name}/orders.txt'
 ORDERS = re.findall(r'^(\S+) +(\d+)  ((?:forget|some-\d+|keep)-\S+)$', (HERE / 'orders.txt').read_text(), re.M)
 DRIVE = r'^DRIVE (data|pool) unflushed=(\d+) kept=(\d+) kept-older=(\d+)'
 
@@ -33,7 +34,7 @@ def rounds(*rows):
 
 
 def fact(name, value, unit, n, worst):
-    print('FACT ' + json.dumps(dict(id=name, value=value, unit=unit, n=n, worst=worst, commit=COMMIT, run=RUN)))
+    print('FACT ' + json.dumps(dict(id=HERE.name.removeprefix('disk-') + name, value=value, unit=unit, n=n, worst=worst, commit=COMMIT, run=RUN)))
 
 
 for order, probe in rounds('drives'):
@@ -60,8 +61,8 @@ old = [each for _, each in rounds('no-flush-old-drive')]
 print(f'without the flush, on drives that lose nothing: {len(old)} cuts ordered, '
       f'{sum(each.lost is not None for each in old)} cut and read, {sum(each.lost or 0 for each in old)} of '
       f'{sum(each.confirmed for each in old)} confirmed blocks lost')
-fact('forgets-blocks-lost', sum(each.lost for each in shown), 'confirmed blocks lost', len(shown),
+fact('-blocks-lost', sum(each.lost for each in shown), 'confirmed blocks lost', len(shown),
      max((each.lost for each in shown), default=None))
-fact('forgets-blocks-confirmed', sum(each.confirmed for each in shown), 'confirmed blocks', len(shown), None)
-fact('forgets-cuts-with-unflushed', len(waiting), 'cuts that found writes not flushed', len(shown), None)
-fact('forgets-no-flush-that-lost', sum(each.lost > 0 for each in told), 'cuts that lost confirmed blocks', len(told), None)
+fact('-blocks-confirmed', sum(each.confirmed for each in shown), 'confirmed blocks', len(shown), None)
+fact('-cuts-with-unflushed', len(waiting), 'cuts that found writes not flushed', len(shown), None)
+fact('-no-flush-that-lost', sum(each.lost > 0 for each in told), 'cuts that lost confirmed blocks', len(told), None)
