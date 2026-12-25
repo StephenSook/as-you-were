@@ -2,14 +2,19 @@
 
 In work. This page says what is built, and what is only planned is marked so.
 
-A strict machine is to send nothing before the save that holds the sending is agreed. The part that keeps this is the gate in its monitor (`virtax/worker/vmm/src/hold.rs`). Two cases are known in which a frame can leave without such a save: they stand first, in the next section. No worker closes that gate yet: a machine with the label `recovery=strict` alone runs without it (`docs/LIMITS.md`).
+A strict machine is to send nothing before the save that holds the sending is agreed. The part that keeps this is the gate in its monitor (`virtax/worker/vmm/src/hold.rs`). Cases are known in which a frame can leave without such a save, or is lost: they stand first, in the next section. No worker closes that gate yet: a machine with the label `recovery=strict` alone runs without it (`docs/LIMITS.md`).
 
-## Two known gaps
+## Known gaps
 
 - **A reset of the card while a frame waits.** When the machine sets its network card up anew while a frame waits behind the gate, the first frame of the new ring can leave on the opening that was given for a frame of the old ring, also when that opening comes after the reset. No save holds that frame. The cause: a place counts on through the reset, and an opening names only a place. Shown in a test of the queue's own code on this build; not played with a whole machine. Not repaired.
 - **Two threads on one queue.** In the same case a machine with two processors can reset its card with one of them and start it again with the other before the thread of the old ring has ended. For that moment two threads serve one queue, and both can send under one place. By reading; not played. Not repaired.
 
 Both need a machine that resets its own card while its output waits.
+
+Two more, from reading the code, not seen:
+
+- **The first frame after a card is set up again can be lost.** For a kept machine, when exactly one frame had been marked used in the old ring, the kept word is one ahead of the new ring, and the queue takes the first frame of the new ring for one that may have left: it is marked used and not sent. A frame is lost by that, none is let out.
+- **An opening beyond what waited.** The gate takes an opening for any place. One that names a place beyond what waited at the queue's last look lets frames leave that came to wait after it, until the queue's thread looks again. A saver that opens only up to what its state holds does not do that; the gate does not refuse one that does.
 
 ## Where a frame waits
 
@@ -78,7 +83,7 @@ A machine that is kept (`docs/KEPT.md`) can get a new monitor on the same server
 
 When a queue's thread starts (`begin` in the same file) it reads how far the ring in the machine's memory is marked used, and goes on from there. If the word is one ahead of the ring, the frame at that index may have left: it is marked used and not sent. Any other distance is a ring that the machine set up again, and nothing is marked. The queue goes on at the later of the two places, the word's and its own record's. Then it writes the word again, for where it stands now.
 
-So no frame leaves twice through a change of monitors. One can be missing: the frame whose word was written and that had not reached the tap. The counts `lost` and `skipped` are one monitor's own: no state and no kept word holds them, and the next monitor begins both at 0. A frame that a monitor marked used at its start and had not counted yet when it ended in turn is in no count. <!-- not a result: read in the code --> Read, not played: after a reset of the card by the machine, when exactly one frame had been marked used in the old ring, the kept word is one ahead of the new ring, and the queue takes the first frame of the new ring for one that may have left: it is marked used and not sent. A frame is lost by that, none is let out. <!-- not a result: read in the code --> A net with more queues than can be written down gets no words; the machine runs on and is noted as not protected (`Keep::sent`).
+So no frame leaves twice through a change of monitors. One can be missing: the frame whose word was written and that had not reached the tap. The counts `lost` and `skipped` are one monitor's own: no state and no kept word holds them, and the next monitor begins both at 0. A frame that a monitor marked used at its start and had not counted yet when it ended in turn is in no count. <!-- not a result: read in the code --> After a reset of the card by the machine the word can be one ahead of the new ring by chance, and a frame is lost: see "Known gaps". A net with more queues than can be written down gets no words; the machine runs on and is noted as not protected (`Keep::sent`).
 
 A place has 48 bits. A state that names a larger one is refused before anything changes.
 
