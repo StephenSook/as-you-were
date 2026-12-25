@@ -57,6 +57,8 @@ This was measured with starts of Linux 7.0.0-56-generic in virtual servers of QE
 - With one piece, 34 of 120 starts had no place. <!-- fact: place-one-none -->
 - With the words of the installer, 0 of 120. <!-- fact: place-placed-none -->
 
+With UEFI it is not chance: once Linux is given `memmap=`, it lay at the same address at every start of a virtual server (`results/place/uefi.txt`). A place that is missing there is missing at every start, and `raise status` says so.
+
 An installed virtual server was restarted too. After 0 of 20 starts it was without a second Linux. <!-- fact: restarts-unprotected --> `results/place` has all starts by size and board, and what they do not show.
 
 After each start it takes some seconds until the second Linux waits. On that server it was 5544 ms in the middle and 8118 ms at most, from the start of virtax's worker. <!-- fact: restarts-alone --> A crash in that time ends every machine.
