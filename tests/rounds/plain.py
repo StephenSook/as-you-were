@@ -7,7 +7,7 @@ plain.py ask <host> <port> <seconds> <file> <value> [--again]
     then. Exit code 1 if there was no answer at all.
 plain.py wait <file> <value> <seconds> [<answers> [<ns>]]
     until so many right answers are in that file (1), all later than that time of this computer's clock. Exit code 1 if they do
-    not come.
+    not come, or if the last question waits for longer than SILENCE.
 plain.py check <folder>...
     says what the raw files of each round show, and counts them. It reads nothing else and believes no summary.
 """
@@ -111,6 +111,8 @@ def wait(path, value, seconds, answers=1, since=0):
                 said = [json.loads(line) for line in file if line.endswith("\n")]
         if sum("answer" in x and x["ns"] > since and right(x["answer"], value) for x in said) >= answers:
             return True
+        if said and "asked" in said[-1] and now() - said[-1]["ns"] > SILENCE:
+            return False
         time.sleep(0.1)
     return False
 
@@ -168,6 +170,8 @@ def armed(ours):
 
 # Machines that answered after the crash as they had to, and what became of them within the next minute.
 HALVES = {"HALF DEAF": "half deaf", "SILENT": "silent later", "WAS SILENT": "silent for a while later", "STARTED ANEW": "started anew later"}
+# One that answered, and then did not for SILENCE, although nothing had been planted yet.
+UNPLANTED = "silent without a planted crash"
 
 
 def judge(folder, seen):
@@ -227,8 +231,8 @@ def answered(folder, seen):
                                            f"  {folder.name}: {before} answers before and {late} after the crash was asked for; our build of "
                                            f"commit {ours['commit'][:12]}, {armed(ours)}"), shown
     if "broke_off" in meta:
-        why = meta["broke_off"]
-        return incomplete("the round broke off" + (f": {why}" if isinstance(why, str) else ""))
+        why = "the round broke off" + (f": {meta['broke_off']}" if isinstance(meta["broke_off"], str) else "")
+        return uncrashed(folder, meta, sums, incomplete, why) if "no_crash" in meta else incomplete(why)
     # Drawn anew for each round, so it is the round's name, whatever its folder is called.
     kept = meta["value"]
     if kept in seen:
@@ -240,7 +244,7 @@ def answered(folder, seen):
     # What does not fit is a gap in the record. With our build that goes only for the time before the crash: whatever is wrong
     # after it is what must not happen, so it is a loss and is counted as one.
     broken = [] if ours else missing
-    release = re.fullmatch(rf"vx (\d+\.\d+\.\d+){re.escape('+ayw.' + ours['commit'][:12]) if ours else ''}, built from [0-9a-f]{{40}}\.", str(meta["virtax"]))
+    release = version(meta)
     if not release:
         return incomplete(f"it was not {'our build' if ours else 'virtax as its makers publish it'}: {meta['virtax']}")
     if not re.fullmatch("[0-9a-f]{32}", str(kept)):
@@ -333,14 +337,14 @@ def answered(folder, seen):
     server = "same" if meta["server_boot_before"] == meta["server_boot_after"] else "different"
     moment = "the crash was asked for" if planted else "the moment at which nothing was planted"
     seconds = (last["ns"] - crash) / 1e9
-    shown = {"ours": ours, "planted": planted, "connection": connection, "boot": boot, "value": value, "seconds": seconds, "virtax": release[1]}
+    shown = {"ours": ours, "planted": planted, "connection": connection, "boot": boot, "value": value, "seconds": seconds, "virtax": release}
     silence = ""
     if connection == "silent":
         shown["silent_seconds"] = waited
         silence = f"; the old connection got no answer for {waited:.0f} s after the new Linux had answered a new connection"
         if old[-1].get("unconfirmed") == 0:
             silence += ". Its last question had arrived before the crash, so it is not sent again, and the caller learns nothing"
-    said = (f"{'CONTROL' if planted else 'CALM'} plain virtax v{release[1]}: connection {connection}, boot id {boot}, value {value}\n"
+    said = (f"{'CONTROL' if planted else 'CALM'} plain virtax v{release}: connection {connection}, boot id {boot}, value {value}\n"
             f"  {folder.name}: {len(before)} answers before and {len(late)} after {moment}; server's boot id {server}; "
             f"a new connection answered {seconds:.1f} s after it; the machine counts from "
             f"{answer['count']} (it was at {(before + late)[-1]['count']}){silence}")
@@ -353,7 +357,7 @@ def answered(folder, seen):
                 pause, dying = b - a, place
         shown["pause"] = pause / 1e9
         carried = (connection, boot, value, server) == ("kept", "same", "kept", "different") and planted == 1 and not broken
-        said = (f"{'CARRIED ON' if carried else 'LOST'} As You Were on virtax v{release[1]}: connection {connection}, boot id {boot}, value {value}\n"
+        said = (f"{'CARRIED ON' if carried else 'LOST'} As You Were on virtax v{release}: connection {connection}, boot id {boot}, value {value}\n"
                 f"  {folder.name}: {len(before)} answers before and {len(late)} after {moment}, {dying} of these before the longest wait, so from the dying Linux; "
                 f"that wait was {pause / 1e9:.1f} s; {'; '.join(broken) or 'the machine counted each question once'}; server's boot id {server}; "
                 f"a new connection answered {seconds:.1f} s after it; our build of commit {ours['commit'][:12]}, {armed(ours)}{silence}")
@@ -365,9 +369,49 @@ def answered(folder, seen):
     return (0, "calm and kept everything", said, shown) if kept_all else (1, "calm and did not", said, shown)
 
 
+def version(meta):
+    """The release of virtax that ran, or None when that was not what the round is about."""
+    ours = f"+ayw.{meta['ours']['commit'][:12]}" if meta.get("ours") else ""
+    found = re.fullmatch(rf"vx (\d+\.\d+\.\d+){re.escape(ours)}, built from [0-9a-f]{{40}}\.", str(meta["virtax"]))
+    return found and found[1]
+
+
+def uncrashed(folder, meta, sums, incomplete, why):
+    """A round that ended before the order to crash. Its machine had answered, so a silence of SILENCE is a fault, with virtax alone
+    as with our build. Every other end leaves open what it was, and says what was there."""
+    if "caller.jsonl" not in sums:
+        return incomplete(f"{why}. SHA256SUMS does not have caller.jsonl")
+    old, kept, ours = lines(folder / "caller.jsonl"), meta["value"], meta.get("ours")
+    wrong, release = unlike(old, kept), version(meta)
+    if wrong or not release:
+        return incomplete(f"{why}. " + (f"caller.jsonl: {wrong}" if wrong else f"It is not known which virtax ran: {meta['virtax']}"))
+
+    def came(said):
+        bad = sum(not right(x["answer"], kept) for x in said if "answer" in x)
+        return f"{sum('answer' in x for x in said)} answers came" + (f", {bad} of them wrong" if bad else "")
+
+    # The longest time from a question to its answer, or to the end.
+    silent, after = max((((b["ns"] - a["ns"]) / 1e9, b) for a, b in zip(old, old[1:]) if "asked" in a), key=lambda x: x[0], default=(0, old[-1]))
+    end = old[-1]["end"]
+    if silent < SILENCE / 1e9 or "answer" not in after and not end.startswith("TimeoutError"):
+        last = f"the last question had none for {(old[-1]['ns'] - old[-2]['ns']) / 1e9:.0f} s, and " if len(old) > 1 and "asked" in old[-2] else ""
+        return incomplete(f"{why}. {came(old)}, {last}the connection ended with {end}; no crash was ordered")
+    more = ". The last question had arrived" if old[-1].get("unconfirmed") == 0 else ""
+    panics = (folder / "console-1.txt").read_text(errors="replace").count("Kernel panic - not syncing")
+    anew = lines(folder / "lost-2-caller.jsonl")[-1:] if "lost-2-caller.jsonl" in sums else []
+    if anew:
+        more += "; " + ("a new connection was answered" if anew[0].get("end") == "answered" else "no new connection was answered either")
+    first = "SILENT AFTER A PANIC THAT WAS NOT PLANTED" if panics else "SILENT WITHOUT A CRASH"
+    said = (f"{first} {'As You Were on' if ours else 'plain'} virtax v{release}: {came(old[:old.index(after)])}, and then none for {silent:.0f} s"
+            f"{', until it went on' if 'answer' in after else ''}; no crash was ordered\n"
+            f"  {folder.name}: {why.removeprefix('the round broke off: ')}{more}"
+            + (f"; {panics} panics on the console" if panics else "") + (f"; our build of commit {ours['commit'][:12]}, {armed(ours)}" if ours else ""))
+    return 1, UNPLANTED, said, {"ours": ours, "planted": 0, "connection": "silent", "boot": "none", "value": "not asked", "seconds": None, "virtax": release}
+
+
 def check(folders):
-    words = {"alone": ("lost everything", "did not", "calm and kept everything", "calm and did not", *HALVES.values()),
-             "ours": ("carried on", "did not carry on", *HALVES.values())}
+    words = {"alone": ("lost everything", "did not", "calm and kept everything", "calm and did not", *HALVES.values(), UNPLANTED),
+             "ours": ("carried on", "did not carry on", *HALVES.values(), UNPLANTED)}
     nothing = ("incomplete", "invalid")
     counted, seen, worst = {None: dict.fromkeys(nothing, 0)}, {}, 0
     for folder in folders:
@@ -381,12 +425,12 @@ def check(folders):
         kind = shown and (("ours", f"{shown['ours']['commit'][:12]}, {armed(shown['ours'])}") if shown["ours"] else ("alone", shown["virtax"]))
         counted.setdefault(kind, dict.fromkeys(words[kind[0]] if kind else nothing, 0))[word] += 1
         worst = max(worst, code)
-    # Rounds of two releases of virtax, of two builds of ours, or armed in two ways, are never one number. Those without a crash, and those of
-    # HALVES, are named only when there are any.
+    # Rounds of two releases of virtax, of two builds of ours, or armed in two ways, are never one number. Those without a crash, those of
+    # HALVES and those of UNPLANTED are named only when there are any.
     for kind, found in sorted(counted.items(), key=lambda x: (x[0] is None, x[0] or ())):
         name = "show nothing" if not kind else f"with virtax v{kind[1]}" if kind[0] == "alone" else f"with our build of commit {kind[1]}"
         print(f"{sum(found.values())} rounds {name}: "
-              + ", ".join(f"{n} {word}" for word, n in found.items() if n or "calm" not in word and word not in HALVES.values()))
+              + ", ".join(f"{n} {word}" for word, n in found.items() if n or "calm" not in word and word not in (*HALVES.values(), UNPLANTED)))
     return worst
 
 

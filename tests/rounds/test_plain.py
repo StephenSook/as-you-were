@@ -92,6 +92,33 @@ def test_a_crash_that_fails_leaves_no_caller(tmp_path):
     assert json.loads((tmp_path / "round/caller.jsonl").read_text().splitlines()[-1])["end"] == "time is over"
 
 
+@pytest.mark.parametrize("bound,code,first", [(2, 1, "SILENT WITHOUT A CRASH plain virtax v0.1.19: "), (120, 2, "INCOMPLETE round: ")])
+def test_a_machine_that_falls_silent_before_the_crash(tmp_path, bound, code, first):
+    """Its other port goes on answering here, and nothing was planted. What the server knows is kept before it is taken down."""
+    ports, file = free_ports(), tmp_path / "round/caller.jsonl"
+    guest = programs(*ports)
+
+    def stop():
+        for _ in range(600):
+            if file.exists() and file.read_text().count('"answer"') > 5:
+                return guest.send_signal(signal.SIGSTOP)
+            time.sleep(0.01)
+
+    threading.Thread(target=stop, daemon=True).start()
+    judge = (HERE / "plain.py").read_text()
+    assert judge.count("SILENCE = 120e9") == 1
+    try:
+        got, said, meta = play(tmp_path, "", ports, 3, others=[
+            ("rounds/plain.py", judge.replace("SILENCE = 120e9", f"SILENCE = {bound}e9")), ("bin/vx", KNOWS.replace(f"+ayw.{COMMIT[:12]}", "") % ports),
+            ("bin/journalctl", "#!/bin/sh\n")])
+    finally:
+        guest.kill()
+        guest.wait()
+    assert (got, meta["broke_off"], meta["no_crash"]) == (code, "the machine did not go on answering before the crash", True), said
+    assert said.startswith(first) and "no crash was ordered" in said and "Kernel panic" not in said, said
+    assert {"lost-1-server.txt", "lost-2-caller.jsonl", "lost-3-machine.txt"} <= {x.name for x in (tmp_path / "round").iterdir()}
+
+
 COMMIT = "c" * 40
 # This computer is the server, and it cannot crash. So a file has the boot ids that it gives, one after the other: before the
 # crash, after it, and when it is asked once more. What came to lie on its console is a file too.

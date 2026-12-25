@@ -9,7 +9,7 @@ import sys
 
 import arms as program
 import pytest
-from test_judge import unanswered
+from test_judge import uncrashed, unanswered
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -109,6 +109,14 @@ def test_a_round_of_ours_without_any_answer_is_in_the_table_too(tmp_path):
     said = arms(ROOT, "show", ROOT / "results/plain-0.1.19-1", OURS, lost).stdout.splitlines()
     cells = [line.split("|")[3].strip() for line in said[2:]]
     assert cells == ["kept, silent", "does not answer, goes on", "gone, kept", "7.2, for good", "6.7, never", "2"], said
+
+
+def test_a_silence_without_a_crash_is_in_no_table_and_not_left_out(tmp_path):
+    alone, silent = ROOT / "results/plain-0.1.19-1", uncrashed(tmp_path, OURS, 121)
+    said = arms(ROOT, "show", alone, silent).stdout
+    assert said.count("| no crash, see below ") == 6 and "\nNot in the table: SILENT WITHOUT A CRASH As You Were on virtax v0.1.19: 30 answers" in said, said
+    run = arms(ROOT, "show", silent)
+    assert run.returncode == 1 and run.stderr.startswith("No table: there was no crash.\nSILENT WITHOUT A CRASH "), run.stderr
 
 
 def cells(lines, column):
