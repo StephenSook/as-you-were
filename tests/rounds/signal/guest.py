@@ -9,6 +9,11 @@ came = {}
 longest = [0.0, 0.0]  # the longest pause of this program, and when it ended
 
 
+def answer(number, now, boot):  # In one packet, which is all that a public port carries: so only the last 20 that came
+    last = dict(list(came.items())[-20:])
+    return json.dumps({"q": number, "now": now, "came": last, "longest": longest, "boot": boot}).encode()
+
+
 def beat():
     last = time.monotonic()
     while True:
@@ -29,4 +34,4 @@ while True:
     now = time.monotonic()
     number = json.loads(said)["q"]
     came.setdefault(number, now)
-    door.sendto(json.dumps({"q": number, "now": now, "came": came, "longest": longest, "boot": boot}).encode(), whence)
+    door.sendto(answer(number, now, boot), whence)

@@ -6,7 +6,8 @@ The first line of a round says it:
   NEVER SEEN         questions after the crash were answered, and it was not among those that had come in
   NO ANSWER          nothing answered after the crash
   NO ROUND           the server did not crash at the place, or not with this question
-Exit code: 0 all were seen by themselves, 1 one was not, 2 one is no round.
+THEN SILENT is added when the machine answered after the crash and then left the last 10 questions or more without an answer.
+Exit code: 0 all were seen by themselves and went on, 1 one was not or did not, 2 one is no round.
 """
 import json
 import re
@@ -14,6 +15,8 @@ import sys
 from pathlib import Path
 
 FAR = 10.0  # seconds of the machine's clock. signal.sh waits for longer than that before it asks again
+SILENT = 10  # questions without an answer at the end, one each second
+PAUSE = 1.0  # seconds. A crash takes a machine longer than that, and nothing else takes a quiet one that long
 
 
 def judge(folder):
@@ -27,22 +30,27 @@ def judge(folder):
     late = [said for said in answers if said["q"] > crash]
     if not stood:
         return "NO ROUND", "the server did not crash with a program at the place"
-    if any(said["q"] == crash for said in answers):
-        return "NO ROUND", "the question of the crash was answered, so something else was at the place"
     if not early:
         return "NO ROUND", "no answer before the crash"
     if not late:
         return "NO ANSWER", f"{sum('asked' in row for row in rows)} questions in all"
-    if late[0]["boot"] != early[0]["boot"]:
+    if any(said["boot"] != early[0]["boot"] for said in late):
         return "NO ANSWER", "another start of the machine answers"
-    came = {int(number): at for number, at in late[-1]["came"].items()}
+    length, end = late[0]["longest"]
+    if length < PAUSE:
+        return "NO ROUND", f"the machine never stood still for longer than {length:.3f} s, so no crash was under it"
+    if any(said["q"] == crash and said["now"] < end - length / 2 for said in answers):
+        return "NO ROUND", "the question of the crash was answered before it, so something else was at the place"
+    asked, heard = max(row.get("asked", 0) for row in rows), max(said["q"] for said in late)
+    then = ", THEN SILENT" if asked - heard >= SILENT else ""
+    went = f"the last answer is to {heard} of {asked}"
+    came = {int(number): at for said in answers for number, at in said["came"].items()}
     after = min(at for number, at in came.items() if number > crash)
     if crash not in came:
-        return "NEVER SEEN", f"{len(late)} answers after the crash"
+        return "NEVER SEEN" + then, f"{len(late)} answers after the crash; {went}"
     before = after - came[crash]
-    pause = late[-1]["longest"]
-    return ("SEEN BY ITSELF" if before >= FAR else "ONLY WITH THE NEXT",
-            f"{before:.3f} s before the next one; the machine's longest pause {pause[0]:.3f} s, over {came[crash] - pause[1]:+.3f} s before it came")
+    return (("SEEN BY ITSELF" if before >= FAR else "ONLY WITH THE NEXT") + then,
+            f"{before:.3f} s before the next one; {went}; the machine's longest pause {length:.3f} s, over {came[crash] - end:+.3f} s before it came")
 
 
 if __name__ == "__main__":

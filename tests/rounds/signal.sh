@@ -66,7 +66,7 @@ play() {
     { cat "$out/insmod.txt" >&2; exit 2; }
   sleep 1
   on true < /dev/null || { echo 'something else was at the place before the question' >&2; exit 2; }
-  ask 1000 1000 3 || true # ignored: nobody can answer it, and signal/judge.py looks whether somebody did
+  ask 1000 1000 3 || true # ignored: only a machine that is back within 3 seconds answers it, and signal/judge.py knows that
   say 'the question is out; now the second Linux'
   for _ in $(seq 240); do
     [ "$(timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" cat /proc/sys/kernel/random/boot_id < /dev/null 2> /dev/null || echo "$boot")" = "$boot" ] || break
