@@ -540,7 +540,8 @@ impl Shared {
         layer: &AnyLayer,
         segments: &[Segment],
     ) -> Result<(Found, Vec<super::layer::Settled>), EngineError> {
-        let (found, settled) = self.pools.find_writing(layer, segments)?;
+        let kept = self.keep.get().is_some();
+        let (found, settled) = self.pools.find_writing(layer, segments, kept)?;
         self.adopt(layer, &found);
         Ok((found, settled))
     }

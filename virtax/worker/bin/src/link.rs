@@ -493,6 +493,9 @@ pub struct Heard {
     /// The volumes the storage server does not serve, each with its live
     /// layer: not in its store, which is new to it. Until they are dropped.
     pub behind: BTreeMap<VolumeName, LayerName>,
+    /// Why, for one of them whose layer is in the store: its log lacks what a
+    /// machine was told is written. Says nothing of a volume not in `behind`.
+    pub lacking: BTreeMap<VolumeName, String>,
     /// The storage server's store as it said on this link.
     pub store: Option<Store>,
     /// Whether the storage server has told its Sizes on this conversation:
@@ -1633,13 +1636,24 @@ async fn hear<C: Cluster>(
                     None => tracing::warn!("told how far something pinned is, without saying what"),
                 },
                 T::Behind(behind) => {
-                    tracing::error!(
-                        volume = behind.volume,
-                        live = behind.live,
-                        "told a volume is not served: its live layer is not in the storage server's store, which is new to it"
-                    );
+                    match behind.why.as_str() {
+                        "" => tracing::error!(
+                            volume = behind.volume,
+                            live = behind.live,
+                            "told a volume is not served: its live layer is not in the storage server's store, which is new to it"
+                        ),
+                        why => tracing::error!(
+                            volume = behind.volume,
+                            layer = behind.live,
+                            "told a volume is not served: {why}"
+                        ),
+                    }
                     heard.change(|heard| {
                         let volume = VolumeName::from(behind.volume);
+                        match behind.why.is_empty() {
+                            true => heard.lacking.remove(&volume),
+                            false => heard.lacking.insert(volume.clone(), behind.why),
+                        };
                         heard.warm.remove(&volume);
                         heard.lives.remove(&volume);
                         heard.behind.insert(volume, LayerName::from(behind.live));

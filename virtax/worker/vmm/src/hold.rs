@@ -181,9 +181,10 @@ impl Lane {
         self.looks.load(Ordering::Acquire)
     }
 
-    /// Asks the queue's thread to look at the ring now. The machine does not
-    /// say of every frame that it waits: it says so once, and then only when
-    /// the frames before were taken.
+    /// Asks the queue's thread to look at the ring now, for an answer that
+    /// counts what waits at this moment. The thread hears from the machine of
+    /// each frame that comes to wait beyond what it saw last, also behind a
+    /// closed gate; a thread that is stopped around a pause hears nothing.
     pub fn look(&self) {
         let _ = self.wake.write(1);
     }

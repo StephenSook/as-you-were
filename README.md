@@ -40,6 +40,8 @@ The Linux of a rented server was made to panic, and a caller on another server t
 
 Our installer put it on that server and its own service loaded the second Linux. The plan of the three was public before the first one, and all three are shown. Before them came trials with older releases, and five with this one, two of them with a crash. None counts: [`results/rented-1`](results/rented-1/README.md) has them, with what went wrong. In two more controls we took one of our own parts away, and the machine did not go on: [`results/rented-controls-1`](results/rented-controls-1/README.md). <!-- not a result: counts of trials.txt and before.md -->
 
+The 155 and the 1,849 writes say nothing about speed. The caller spoke first in our three rounds, and the machine in the one of virtax alone, as their seeds said, and the first kind has about four times as many writes. The two controls with a part of ours missing show the same: 617 writes where the caller spoke first, and 152 where the machine did. <!-- not a result: `first` and the counts of judged/rounds.jsonl in rented-1 and rented-controls-1 -->
+
 One server, one kind of processor (AMD EPYC 4245P), one small machine, a server that had just been started, and a panic that was ordered: no hang, no loss of power, no broken drive.
 
 ## How it works
@@ -129,6 +131,7 @@ A machine counts as gone on only if it was not started again, still has two secr
 What this does not show:
 
 - The servers are virtual ones on one computer. No real server is in these runs.
+- The two kinds of runs were not alike in everything: with our build the servers had more memory and the machines were younger ([what differed](docs/CLUSTER-TEST.md)).
 - The crash is a panic of the servers' Linux that we ordered with `sysrq`. After a hard reset or a power cut the machines start again from their disks, with our build as with virtax alone ([one run of each](results/ways-to-die/README.md)).
 - A fourth server holds the shared storage and stays up.
 

@@ -49,15 +49,34 @@ table of virtax takes (`tests/rounds/objects.py maps`).
 
 ## The list is kept while the server runs
 
-`follow.txt` in `follow-1`, `follow-2` and `follow-3` is what `tests/rounds/follow.sh` found on a server with virtax v0.1.18 and two
-machines. In each, 20 public ports and 5 nets of a machine came and went. A new one was in the list 286 ms after `vx` was done
+`follow.txt` in `follow-1` and `follow-2` is what `tests/rounds/follow.sh` found on a server with virtax v0.1.18 and two
+machines. In both, 20 public ports and 5 nets of a machine came and went. A new one was in the list 286 ms after `vx` was done
 at the latest, and one that was given back was out of it after 293 ms. `journal.txt` is what the program said meanwhile.
 
 Between the first two, a check of the code found that any user could make `raise-net status` say that the list is kept: a lock for
 reading on the file beside it was enough, and everybody could open that file. `follow-2` has three more checks for this, and
 the same is in the tests of `raise/net/src/follow.rs`, which failed with the program of `follow-1`.
-`follow-3` is the round from which `results/facts.json` takes its numbers. It has one more check, for a server on which no
-machine runs: before, such a server had no list at all.
+
+`follow-4` and `follow-5` are of 25 December, with our build of virtax v0.1.19, one machine and `raise-net` of commit a53f1cf6c. Since then the program pauses
+after each look and each list for fifty times the processor time that it cost, and leaves a sign when the list is right. The test has
+one more check for a server on which no machine runs, and five for that sign. In these rounds other programs were built on the
+computer under the test server, because a list costs more there, and the pause is longer:
+
+| Folder | Load of that computer | New ports, median and at most | Given back | While nothing changes |
+|---|---|---|---|---|
+| `follow-4` | 10.2 to 5.9 | 208 ms, 842 ms | 301 ms, 976 ms | 0.59 % of a processor |
+| `follow-5` | 18.1 to 13.7 | 200 ms, 204 ms | 201 ms, 205 ms | 0.98 % of a processor |
+
+`results/facts.json` takes its numbers from `follow-4`. That was settled before the rounds: the first one beside such builds that
+came to its end. One before it broke off at its last check, because the test started a machine that had not stopped yet. Its
+slowest port was there after 929 ms, and the slowest that was given back was gone after 1,406 ms. That round, three on a quieter
+computer, and those of the program before are in `results/superseded/net-follow`.
+
+`reader` is about the check that a second Linux could read this server's tables (`raise-net status`). Each line of both files has
+the microseconds of a look, of a list and of that check: first as time, then as processor time. In `few.txt` the server had hardly
+a connection, in `after-60000.txt` it had got 60,000 UDP packets just before, each of another connection. The check took 22 to
+37 ms of a processor's time, and then 330 to 510 ms. A list took 9 to 44 ms on that computer, which was busy (a load of 24 when each was over). The
+program that wrote these lines was made for this alone and is not kept.
 
 Three runs before `follow-1` do not count, or are not kept. In one the test asked for a net before virtax had taken the old one
 away, and for a port before virtax had it. In the next the test counted its own checks wrongly. The third passed, and was run

@@ -1069,8 +1069,8 @@ mod tests {
             self.word(self.processor[record::APIC] + at, bit);
         }
 
-        /// How far KVM and the guest had come.
-        fn phase(&self) -> Phase {
+        /// Reads the processor, and asks `what` of it.
+        fn ask<T>(&self, what: impl FnOnce(&mut Processor<'_>) -> T) -> T {
             let record = Record::any(&self.raw).expect("a whole record");
             let (at, entry) = record.machines().next().expect("its machine");
             let piece = |piece, name| record.of_machine(at, &entry, piece, name).expect("a whole piece");
@@ -1081,29 +1081,25 @@ mod tests {
                 clock: 0,
             };
             let (at, entry) = record.processors(at).next().expect("its processor");
-            Processor::find(&record, &machine, at, entry).expect("a whole processor").phase
+            what(&mut Processor::find(&record, &machine, at, entry).expect("a whole processor"))
+        }
+
+        /// How far KVM and the guest had come.
+        fn phase(&self) -> Phase {
+            self.ask(|processor| processor.phase)
         }
 
         /// Which interrupts are in service after the comeback, and what is on its way.
         fn local(&self) -> Result<(Vec<u32>, kvm::kvm_vcpu_events), String> {
-            let record = Record::any(&self.raw).expect("a whole record");
-            let (at, entry) = record.machines().next().expect("its machine");
-            let piece = |piece, name| record.of_machine(at, &entry, piece, name).expect("a whole piece");
-            let machine = Shared {
-                kvm: piece(record::KVM, KVM),
-                ioapic: piece(record::IOAPIC, IOAPIC),
-                pic: piece(record::PIC, PIC),
-                clock: 0,
-            };
-            let (at, entry) = record.processors(at).next().expect("its processor");
-            let mut processor = Processor::find(&record, &machine, at, entry).expect("a whole processor");
-            let (mut sregs, mut events) = Default::default();
-            processor.local(&mut sregs, &mut events)?;
-            let service = (0..256).filter(|vector| {
-                let (at, bit) = apic::bit(apic::SERVICE, *vector);
-                processor.register(at) & bit != 0
-            });
-            Ok((service.collect(), events))
+            self.ask(|processor| {
+                let (mut sregs, mut events) = Default::default();
+                processor.local(&mut sregs, &mut events)?;
+                let service = (0..256).filter(|vector| {
+                    let (at, bit) = apic::bit(apic::SERVICE, *vector);
+                    processor.register(at) & bit != 0
+                });
+                Ok((service.collect(), events))
+            })
         }
 
         fn service(&self) -> Vec<u32> {
@@ -1120,6 +1116,77 @@ mod tests {
             made.set(record::VMCB, VMCB_EXIT, if not_run { NOT_RUN } else { 0x61 });
             made
         }
+    }
+
+    /// What the new KVM gets of a timer.
+    #[derive(Debug, PartialEq, Eq)]
+    struct Timer {
+        count: u32,
+        left: u32,
+        waits: bool,
+        deadline: u64,
+    }
+
+    const ONCE: u32 = 0;
+    const AGAIN: u32 = 1 << 17;
+    const DEADLINE: u32 = 2 << 17;
+    const MASKED: u32 = 1 << 16;
+
+    /// Its timer has a count of 500 ticks of 2 ns, or a deadline, and is due at 1000 ns. The server stops at `now`.
+    fn timer(kind: u32, now: u32, fired: bool) -> Timer {
+        let mut made = Made::new();
+        made.word(offset_of!(Head, monotonic), now);
+        made.shared(KVM_BUS_NS, 1);
+        let count = if kind & DEADLINE == 0 { 500 } else { 0 };
+        for (at, value) in [(apic::TIMER, kind | TIMER), (apic::COUNT, count)] {
+            made.word(made.processor[record::APIC] + at, value);
+        }
+        for (name, value) in [
+            (LAPIC_DIVIDE, 2),
+            (LAPIC_PERIOD, 2 * count),
+            (LAPIC_TARGET, 1000),
+            (LAPIC_DEADLINE, 7_000_000),
+            (LAPIC_FIRED, fired.into()),
+        ] {
+            made.set(record::LAPIC, name, value);
+        }
+        made.ask(|processor| {
+            processor.timer();
+            let (waiting, bit) = apic::bit(apic::WAITING, TIMER);
+            Timer {
+                count: processor.register(apic::COUNT),
+                left: processor.register(apic::LEFT),
+                waits: processor.register(waiting) & bit != 0,
+                deadline: processor.deadline(),
+            }
+        })
+    }
+
+    #[test]
+    fn a_timer_that_runs_keeps_what_is_left_of_it() {
+        for kind in [ONCE, AGAIN] {
+            assert_eq!(timer(kind, 400, false), Timer { count: 500, left: 300, waits: false, deadline: 0 });
+        }
+        assert_eq!(timer(DEADLINE, 400, false), Timer { count: 0, left: 0, waits: false, deadline: 7_000_000 });
+    }
+
+    /// With a count and nothing left of it KVM lets it fire at once, and with a deadline that is over as well.
+    #[test]
+    fn a_timer_that_was_due_and_had_not_fired_is_left_to_kvm() {
+        for kind in [ONCE, AGAIN] {
+            assert_eq!(timer(kind, 1500, false), Timer { count: 500, left: 0, waits: false, deadline: 0 });
+        }
+        assert_eq!(timer(DEADLINE, 1500, false), Timer { count: 0, left: 0, waits: false, deadline: 7_000_000 });
+    }
+
+    #[test]
+    fn a_timer_that_had_fired_is_an_interrupt_that_waits() {
+        for kind in [ONCE, AGAIN] {
+            assert_eq!(timer(kind, 1500, true), Timer { count: 500, left: 0, waits: true, deadline: 0 });
+            assert!(!timer(kind | MASKED, 1500, true).waits);
+        }
+        // KVM lets this one fire again by its deadline.
+        assert_eq!(timer(DEADLINE, 1500, true), Timer { count: 0, left: 0, waits: false, deadline: 7_000_000 });
     }
 
     #[test]

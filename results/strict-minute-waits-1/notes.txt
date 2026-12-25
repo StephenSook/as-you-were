@@ -1,0 +1,31 @@
+Read with the raw lines of this folder. Three rounds of tests/strict/minute.sh on 25 December 2026, one after the
+other on one virtual test server of a shared lab, while builds ran beside them. The scripts are those of the commit
+5f12f997d054f7e3af7b442d75735e45972badb1. They were played to find out why an echo waited up to three seconds for its answer in two
+earlier rounds, where a save takes a few milliseconds. They are looks and no counted rounds of a build that is
+handed in.
+
+1-monitor-of-ee9d613b0   the monitor built from the commit ee9d613b0
+2-monitor-of-11ed0a59c   the monitor built from the commit 11ed0a59c, which has the change of the look at the ring
+3-monitor-of-ee9d613b0   the first monitor again
+monitor.txt in each has the hash of its monitor. server.txt names virtax 0.1.19 in each: the server has virtax as
+its makers publish it and only the monitor from the build that is looked at.
+
+In each: echoes.jsonl (every echo, when it was sent and when it came back, in seconds of the sender's clock),
+saves.jsonl and saves-at.txt (every save, and the moment its line was written, in seconds of the server's clock),
+queue-look.txt (read inside the machine four times a second: the machine's clock in milliseconds, the byte limit of
+its card's send queue and the bytes under way in it).
+
+read-again-1.txt, -2, -3 are what tests/strict/minute_waits.py says of each round; facts.txt is written by it.
+
+What they show. Every echo came back in all three. A save let go all that its state held, and the machine stood for
+at most 13.5 ms in one. The long waits are all in the first seconds: the machine had put only as many answers into
+the ring as its byte limit allowed (2 with a limit of 90, 6 with 266; an answer counts 49 there), and kept the rest
+in its own queue. Each batch that left raised the limit (90, 188, 438, 879, 1761; or 266, 560, 1148; or 266, 552, 1140), and from the
+seventh save on no echo waited over a save. The limit at the start differed between the two rounds of the same
+monitor, and the round that began with 90 has the longest wait. In round 3 the third save let go three frames of the
+machine's own that were no echoes; they took the whole limit for that second.
+
+Not shown here: that the limit falls again after a quiet time, so that a burst after it starts slowly again.
+
+The server's clock is steered while a round runs: against the sender's clock it moved by 0.2 s within round 2. The
+reading takes each save's moment from the burst of echoes that came back with it.

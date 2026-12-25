@@ -57,6 +57,8 @@ This was measured with starts of Linux 7.0.0-56-generic in virtual servers of QE
 - With one piece, 34 of 120 starts had no place. <!-- fact: place-one-none -->
 - With the words of the installer, 0 of 120. <!-- fact: place-placed-none -->
 
+With UEFI it is not chance: once Linux is given `memmap=`, it lay at the same address at every start of a virtual server (`results/place/uefi.txt`). A place that is missing there is missing at every start, and `raise status` says so.
+
 An installed virtual server was restarted too. After 0 of 20 starts it was without a second Linux. <!-- fact: restarts-unprotected --> `results/place` has all starts by size and board, and what they do not show.
 
 After each start it takes some seconds until the second Linux waits. On that server it was 5544 ms in the middle and 8118 ms at most, from the start of virtax's worker. <!-- fact: restarts-alone --> A crash in that time ends every machine.
@@ -64,5 +66,7 @@ After each start it takes some seconds until the second Linux waits. On that ser
 ## How to take it back
 
 `bash raise/install/remove.sh` puts the boot menu, the settings and the services back as they were. The memory comes back with the next restart. A second Linux that something else has loaded stays loaded. When that was done over ours, the removal changes nothing and says so: `kexec -p -u` takes the other one out when it is not needed. It changes nothing either while `/boot` has no drive, because the boot menu lies there.
+
+And it changes nothing while a machine that did not come back after a crash waits for a person, because without this build virtax would start it from its disks. Who waits is written on the kept disk. So the removal also refuses when that disk was not mounted at this start, or cannot be read, and says why. When what is on it is not needed, `grub-reboot raise-without && systemctl reboot` starts the server once without it, and then the removal goes on.
 
 virtax's own programs stay those of our build, and they run on without protection. To have those of its makers again, restart the server first. Then set `url` and `version` in `cluster.toml` back to their release, take `virtax-install` and `vx` from there, and call `./virtax-install up cluster.toml`. That was done on one rented server without machines running, and the disks of its machines stayed. With machines running it was not tried.

@@ -1,0 +1,22 @@
+ok    no list, no program: 'NOT PROTECTED: no program follows the changes of the network: start raise-net.service\nNOT PROTECTED: there is no list of the network: /keep/raise/net.json: No such file or directory (os error 2)'
+ok    the first list: (0, '')
+ok    only root can read it and what stands beside it: {'/keep/raise/net.json': '0o600', '/keep/raise/net.lock': '0o600'}
+ok    who may not read it is not told that all is well: 'NOT PROTECTED: /keep/raise/net.lock: Permission denied (os error 13)\nNOT PROTECTED: there is no list of the network: /keep/raise/net.json: Permission denied (os error 13)\nLEFT OUT: it cannot be known: /run/raise/net-left-out.txt: Permission denied (os error 13)'
+ok    new public ports in the list: 20 of 20, 203 ms after vx was done (median), 480 ms at most
+ok    public ports given back: 20 of 20, 203 ms after vx was done (median), 444 ms at most
+ok    new nets of a machine in the list: 5 of 5, 39 ms after vx was done (median), 350 ms at most
+FACT {"id": "network-list-new", "value": 202, "unit": "ms until a new port or net is in the list", "n": 25, "worst": 480, "commit": "cbce31061e610a9da1cd492df2a2076b82439687", "run": "tests/rounds/follow.sh 1 20"}
+ok    nets taken away: 5 of 5, 14 ms after their tap was gone (median), 17 ms at most
+ok    30 s without a change: 2 lists, 0.71 % of a processor
+FACT {"id": "network-list-idle", "value": 0.71, "unit": "% of one processor while nothing changes", "n": 1, "worst": 0.71, "commit": "cbce31061e610a9da1cd492df2a2076b82439687", "run": "tests/rounds/follow.sh 1 20"}
+ok    the sign that somebody looks after it: 4.8 s old, 0o600
+ok    no sign while no list can be written: the same one for 12 s: True, 2.145529363999998 s after
+ok    a port while the program is away: 'NOT PROTECTED: no program follows the changes of the network: start raise-net.service\nNOT PROTECTED: the public port 192.168.93.15:31388/tcp came after the last list'
+ok    another one holds the file for reading: 'NOT PROTECTED: no program follows the changes of the network: start raise-net.service\nNOT PROTECTED: the public port 192.168.93.15:31388/tcp came after the last list'
+ok    and when it is back: (0, '')
+ok    killed while it writes: 5 times, {'whole': 76298, 'broken': 0}
+ok    it comes back by itself: (0, '')
+ok    CONTROL, a list written in place: {'whole': 230, 'broken': 1188}
+ok    a list without a machine, and then with it: (0, '')
+reasons in the journal: ['NOT PROTECTED: /keep/raise/net.json: Is a directory (os error 21)', 'NOT PROTECTED: /sys/fs/bpf/virtax-ingress/VIRTAX_PUBLIC: No such file or directory (os error 2)', 'NOT PROTECTED: /sys/fs/bpf/virtax-net/VIRTAX_STAPS: No such file or directory (os error 2)', 'NOT PROTECTED: virtax has opened no network on this server']
+PASS 18 of 18 checks, 20 ports

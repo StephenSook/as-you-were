@@ -1750,6 +1750,26 @@
     "value": 1.5,
     "worst": 14
   },
+  "daily-look-part-ms": {
+    "commit": "f8ffffaf5",
+    "n": 1,
+    "run": "bash tests/qemu/quiet.sh <server>",
+    "source_line": "results/watching-cost/after.txt:115",
+    "source_sha256": "fbd9e11a0755d5677d242adaee40b2ab73e1dda96496e3417cb825d4a11f9a7a",
+    "unit": "ms that the longest part of the look of each day takes",
+    "value": 1673,
+    "worst": 1673
+  },
+  "daily-look-part-ms-before": {
+    "commit": "ee9d613b0",
+    "n": 1,
+    "run": "bash tests/qemu/quiet.sh <server>",
+    "source_line": "results/watching-cost/before.txt:181",
+    "source_sha256": "2003d8d13494a0714e59d6a7ec89429b5da09471afc259b84e14b7c9100325da",
+    "unit": "ms that the longest part of the look of each day takes",
+    "value": 1179,
+    "worst": 1179
+  },
   "dead-card-takes-data-at": {
     "commit": "none, the programs are in results/metal/rig",
     "n": 3,
@@ -2319,6 +2339,46 @@
     "unit": "ns/page",
     "value": 1066.4,
     "worst": 1132.8
+  },
+  "forgets-blocks-confirmed": {
+    "commit": "e7b5a6224d359cf0240afa9ef36a9860dd50ca9f",
+    "n": 60,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets/orders.txt",
+    "source_line": "results/disk-forgets/count.txt:11",
+    "source_sha256": "aaa354b97c40a38a4d565682fac6ae0918248486188687876e0abdb99abf8089",
+    "unit": "confirmed blocks",
+    "value": 308190,
+    "worst": null
+  },
+  "forgets-blocks-lost": {
+    "commit": "e7b5a6224d359cf0240afa9ef36a9860dd50ca9f",
+    "n": 60,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets/orders.txt",
+    "source_line": "results/disk-forgets/count.txt:10",
+    "source_sha256": "aaa354b97c40a38a4d565682fac6ae0918248486188687876e0abdb99abf8089",
+    "unit": "confirmed blocks lost",
+    "value": 0,
+    "worst": 0
+  },
+  "forgets-cuts-with-unflushed": {
+    "commit": "e7b5a6224d359cf0240afa9ef36a9860dd50ca9f",
+    "n": 60,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets/orders.txt",
+    "source_line": "results/disk-forgets/count.txt:12",
+    "source_sha256": "aaa354b97c40a38a4d565682fac6ae0918248486188687876e0abdb99abf8089",
+    "unit": "cuts that found writes not flushed",
+    "value": 59,
+    "worst": null
+  },
+  "forgets-no-flush-that-lost": {
+    "commit": "e7b5a6224d359cf0240afa9ef36a9860dd50ca9f",
+    "n": 10,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets/orders.txt",
+    "source_line": "results/disk-forgets/count.txt:13",
+    "source_sha256": "aaa354b97c40a38a4d565682fac6ae0918248486188687876e0abdb99abf8089",
+    "unit": "cuts that lost confirmed blocks",
+    "value": 10,
+    "worst": null
   },
   "found-again-full-1-gib": {
     "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
@@ -3120,6 +3180,186 @@
     "value": 143.9,
     "worst": 151.7
   },
+  "minute-waits-1-1-after-seven": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 539,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:5",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited at the longest that was sent after the seventh save",
+    "value": 1009.3,
+    "worst": 1009.3
+  },
+  "minute-waits-1-1-back": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:1",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "of the echoes sent in a minute came back, ten a second, one save a second",
+    "value": 600,
+    "worst": 600
+  },
+  "minute-waits-1-1-limit": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 272,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:2",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "bytes was the limit of the machine's send queue when the minute began; worst is the most it reached",
+    "value": 266,
+    "worst": 1148
+  },
+  "minute-waits-1-1-longest": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:3",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited for its answer at the longest, one save a second",
+    "value": 1429.2,
+    "worst": 1429.2
+  },
+  "minute-waits-1-1-middle": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:4",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited for its answer, middle, one save a second",
+    "value": 524.3,
+    "worst": 1429.2
+  },
+  "minute-waits-1-1-with-its-save": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 539,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:6",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "of the echoes sent after the seventh save came back with the first save that began more than 50 ms after them",
+    "value": 539,
+    "worst": 539
+  },
+  "minute-waits-1-2-after-seven": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 539,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from 11ed0a59c> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:11",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited at the longest that was sent after the seventh save",
+    "value": 1003.5,
+    "worst": 1003.5
+  },
+  "minute-waits-1-2-back": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from 11ed0a59c> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:7",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "of the echoes sent in a minute came back, ten a second, one save a second",
+    "value": 600,
+    "worst": 600
+  },
+  "minute-waits-1-2-limit": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 269,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from 11ed0a59c> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:8",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "bytes was the limit of the machine's send queue when the minute began; worst is the most it reached",
+    "value": 266,
+    "worst": 1140
+  },
+  "minute-waits-1-2-longest": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from 11ed0a59c> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:9",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited for its answer at the longest, one save a second",
+    "value": 1598.4,
+    "worst": 1598.4
+  },
+  "minute-waits-1-2-middle": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from 11ed0a59c> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:10",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited for its answer, middle, one save a second",
+    "value": 514.7,
+    "worst": 1598.4
+  },
+  "minute-waits-1-2-with-its-save": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 539,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from 11ed0a59c> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:12",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "of the echoes sent after the seventh save came back with the first save that began more than 50 ms after them",
+    "value": 539,
+    "worst": 539
+  },
+  "minute-waits-1-3-after-seven": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 539,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:17",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited at the longest that was sent after the seventh save",
+    "value": 1010.0,
+    "worst": 1010.0
+  },
+  "minute-waits-1-3-back": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:13",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "of the echoes sent in a minute came back, ten a second, one save a second",
+    "value": 600,
+    "worst": 600
+  },
+  "minute-waits-1-3-limit": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 274,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:14",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "bytes was the limit of the machine's send queue when the minute began; worst is the most it reached",
+    "value": 90,
+    "worst": 1761
+  },
+  "minute-waits-1-3-longest": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:15",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited for its answer at the longest, one save a second",
+    "value": 2934.5,
+    "worst": 2934.5
+  },
+  "minute-waits-1-3-middle": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:16",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited for its answer, middle, one save a second",
+    "value": 543.3,
+    "worst": 2934.5
+  },
+  "minute-waits-1-3-with-its-save": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 539,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:18",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "of the echoes sent after the seventh save came back with the first save that began more than 50 ms after them",
+    "value": 539,
+    "worst": 539
+  },
   "module-batch-crashes": {
     "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 410,
@@ -3331,24 +3571,24 @@
     "worst": 23.24
   },
   "network-list-idle": {
-    "commit": "2765772e23a978eb2c702f59e0459a4295e9ca15",
+    "commit": "a53f1cf6ccf4c13c7e1757a5010ee995019124b5",
     "n": 1,
     "run": "tests/rounds/follow.sh 1 20",
-    "source_line": "results/net/follow-3/follow.txt:11",
-    "source_sha256": "b5317e981c95901804013e2fb824ca49beeccdefd5f02b52a7adf3e65b616b6c",
+    "source_line": "results/net/follow-4/follow.txt:11",
+    "source_sha256": "407c3ce9cf3f43570e3ade0b66861232d09be28dd9bc0bd486bbc44f5c39ecb3",
     "unit": "% of one processor while nothing changes",
-    "value": 0.94,
-    "worst": 0.94
+    "value": 0.59,
+    "worst": 0.59
   },
   "network-list-new": {
-    "commit": "2765772e23a978eb2c702f59e0459a4295e9ca15",
+    "commit": "a53f1cf6ccf4c13c7e1757a5010ee995019124b5",
     "n": 25,
     "run": "tests/rounds/follow.sh 1 20",
-    "source_line": "results/net/follow-3/follow.txt:8",
-    "source_sha256": "b5317e981c95901804013e2fb824ca49beeccdefd5f02b52a7adf3e65b616b6c",
+    "source_line": "results/net/follow-4/follow.txt:8",
+    "source_sha256": "407c3ce9cf3f43570e3ade0b66861232d09be28dd9bc0bd486bbc44f5c39ecb3",
     "unit": "ms until a new port or net is in the list",
     "value": 203,
-    "worst": 220
+    "worst": 842
   },
   "network-table-connections": {
     "commit": "c3b993bbf4544b3867390c6294fa2e28fd5cf866",
@@ -4099,6 +4339,66 @@
     "unit": "cuts that lost confirmed blocks",
     "value": 2,
     "worst": null
+  },
+  "quiet-look-kib": {
+    "commit": "f8ffffaf5",
+    "n": 5,
+    "run": "bash tests/qemu/quiet.sh <server>",
+    "source_line": "results/watching-cost/after.txt:14",
+    "source_sha256": "fbd9e11a0755d5677d242adaee40b2ab73e1dda96496e3417cb825d4a11f9a7a",
+    "unit": "KiB that a look of raise-watch reads when nothing has changed, middle",
+    "value": 62,
+    "worst": 62
+  },
+  "quiet-look-kib-before": {
+    "commit": "ee9d613b0",
+    "n": 5,
+    "run": "bash tests/qemu/quiet.sh <server>",
+    "source_line": "results/watching-cost/before.txt:15",
+    "source_sha256": "2003d8d13494a0714e59d6a7ec89429b5da09471afc259b84e14b7c9100325da",
+    "unit": "KiB that a look of raise-watch reads when nothing has changed, middle",
+    "value": 498590,
+    "worst": 498590
+  },
+  "quiet-look-ms": {
+    "commit": "f8ffffaf5",
+    "n": 5,
+    "run": "bash tests/qemu/quiet.sh <server>",
+    "source_line": "results/watching-cost/after.txt:15",
+    "source_sha256": "fbd9e11a0755d5677d242adaee40b2ab73e1dda96496e3417cb825d4a11f9a7a",
+    "unit": "ms that a look of raise-watch takes when nothing has changed, middle",
+    "value": 7,
+    "worst": 8
+  },
+  "quiet-look-ms-before": {
+    "commit": "ee9d613b0",
+    "n": 5,
+    "run": "bash tests/qemu/quiet.sh <server>",
+    "source_line": "results/watching-cost/before.txt:16",
+    "source_sha256": "2003d8d13494a0714e59d6a7ec89429b5da09471afc259b84e14b7c9100325da",
+    "unit": "ms that a look of raise-watch takes when nothing has changed, middle",
+    "value": 630,
+    "worst": 773
+  },
+  "quiet-look-programs": {
+    "commit": "f8ffffaf5",
+    "n": 5,
+    "run": "bash tests/qemu/quiet.sh <server>",
+    "source_line": "results/watching-cost/after.txt:13",
+    "source_sha256": "fbd9e11a0755d5677d242adaee40b2ab73e1dda96496e3417cb825d4a11f9a7a",
+    "unit": "programs that a look of raise-watch starts when nothing has changed, middle",
+    "value": 3,
+    "worst": 3
+  },
+  "quiet-look-programs-before": {
+    "commit": "ee9d613b0",
+    "n": 5,
+    "run": "bash tests/qemu/quiet.sh <server>",
+    "source_line": "results/watching-cost/before.txt:14",
+    "source_sha256": "2003d8d13494a0714e59d6a7ec89429b5da09471afc259b84e14b7c9100325da",
+    "unit": "programs that a look of raise-watch starts when nothing has changed, middle",
+    "value": 74,
+    "worst": 82
   },
   "rented-1-confirmed-before-on-disk-metal-35828c8b-35828c8b": {
     "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
@@ -6249,5 +6549,65 @@
     "unit": "seconds",
     "value": 6.8,
     "worst": 6.8
+  },
+  "whole-look-kib": {
+    "commit": "f8ffffaf5",
+    "n": 5,
+    "run": "bash tests/qemu/quiet.sh <server>",
+    "source_line": "results/watching-cost/after.txt:17",
+    "source_sha256": "fbd9e11a0755d5677d242adaee40b2ab73e1dda96496e3417cb825d4a11f9a7a",
+    "unit": "KiB that a look at everything reads, middle",
+    "value": 499077,
+    "worst": 499078
+  },
+  "whole-look-kib-before": {
+    "commit": "ee9d613b0",
+    "n": 5,
+    "run": "bash tests/qemu/quiet.sh <server>",
+    "source_line": "results/watching-cost/before.txt:18",
+    "source_sha256": "2003d8d13494a0714e59d6a7ec89429b5da09471afc259b84e14b7c9100325da",
+    "unit": "KiB that a look at everything reads, middle",
+    "value": 498583,
+    "worst": 498583
+  },
+  "whole-look-ms": {
+    "commit": "f8ffffaf5",
+    "n": 5,
+    "run": "bash tests/qemu/quiet.sh <server>",
+    "source_line": "results/watching-cost/after.txt:18",
+    "source_sha256": "fbd9e11a0755d5677d242adaee40b2ab73e1dda96496e3417cb825d4a11f9a7a",
+    "unit": "ms that a look at everything takes, middle",
+    "value": 353,
+    "worst": 358
+  },
+  "whole-look-ms-before": {
+    "commit": "ee9d613b0",
+    "n": 5,
+    "run": "bash tests/qemu/quiet.sh <server>",
+    "source_line": "results/watching-cost/before.txt:19",
+    "source_sha256": "2003d8d13494a0714e59d6a7ec89429b5da09471afc259b84e14b7c9100325da",
+    "unit": "ms that a look at everything takes, middle",
+    "value": 704,
+    "worst": 755
+  },
+  "whole-look-programs": {
+    "commit": "f8ffffaf5",
+    "n": 5,
+    "run": "bash tests/qemu/quiet.sh <server>",
+    "source_line": "results/watching-cost/after.txt:16",
+    "source_sha256": "fbd9e11a0755d5677d242adaee40b2ab73e1dda96496e3417cb825d4a11f9a7a",
+    "unit": "programs that a look at everything starts, middle",
+    "value": 74,
+    "worst": 74
+  },
+  "whole-look-programs-before": {
+    "commit": "ee9d613b0",
+    "n": 5,
+    "run": "bash tests/qemu/quiet.sh <server>",
+    "source_line": "results/watching-cost/before.txt:17",
+    "source_sha256": "2003d8d13494a0714e59d6a7ec89429b5da09471afc259b84e14b7c9100325da",
+    "unit": "programs that a look at everything starts, middle",
+    "value": 74,
+    "worst": 82
   }
 }

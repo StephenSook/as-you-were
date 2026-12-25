@@ -18,7 +18,8 @@ use sha2::{Digest, Sha256};
 
 use crate::archive;
 use crate::gap;
-use crate::kernel::{Memory, Types, address};
+use crate::kernel::{Held, Memory, Types, address};
+use crate::pace::{self, sha256};
 use crate::release::Release;
 
 pub const RECORD: &str = "/run/raise/load.json";
@@ -150,10 +151,6 @@ fn count(list: &str) -> usize {
     spans.sum()
 }
 
-pub fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
 /// The part of a kernel file that goes into memory: what follows its code for the old way of starting.
 fn payload(kernel: &[u8]) -> Result<&[u8], String> {
     if kernel.get(0x202..0x206) != Some(b"HdrS") {
@@ -204,6 +201,26 @@ fn held() -> Result<Vec<(Range, Vec<u8>)>, String> {
 
 fn ranges() -> Result<Vec<Range>, String> {
     Ok(held()?.into_iter().map(|(range, _)| range).collect())
+}
+
+/// A piece of this size is hashed at each look.
+const SMALL: u64 = 1 << 20;
+
+/// What tells the second Linux that is loaded from any other one, without reading the whole of it: what the kernel knows of
+/// it, and its small pieces. One of them checks the others after a crash and has the hashes of all of them in it.
+pub fn mark(held: &Held, ranges: &[Range]) -> Result<String, String> {
+    let memory = Memory::open()?;
+    let image = memory.long(held.pointer)?;
+    if image == 0 {
+        return Ok("none".into());
+    }
+    let mut hash = Sha256::new();
+    hash.update(image.to_le_bytes());
+    hash.update(memory.at(image, held.bytes)?);
+    for range in ranges.iter().filter(|range| range.sha256.is_some() && range.bytes <= SMALL) {
+        hash.update(memory.physical(range.at, range.bytes as usize)?);
+    }
+    Ok(pace::hex(hash))
 }
 
 fn call(kernel: i32, initramfs: i32, line: &CString, flags: libc::c_ulong) -> io::Result<()> {
@@ -429,6 +446,21 @@ pub fn record() -> Result<Record, String> {
 
 /// Why a crash now would not wake exactly the Linux of this record; empty when it would.
 pub fn check(record: &Record) -> Vec<String> {
+    let mut reasons = own(record);
+    reasons.extend(whole(record));
+    reasons.extend(cards(record));
+    reasons
+}
+
+/// The same without the bytes of what is loaded, which `mark` stands for.
+pub fn at_once(record: &Record) -> Vec<String> {
+    let mut reasons = own(record);
+    reasons.extend(cards(record));
+    reasons
+}
+
+/// Whether this Linux, its module and its KVM are the ones that it was loaded for.
+fn own(record: &Record) -> Vec<String> {
     let mut reasons = Vec::new();
     let machines = record.keeps == Keeps::Machines.name();
     match boot() {
@@ -447,6 +479,12 @@ pub fn check(record: &Record) -> Vec<String> {
             Err(error) => reasons.push(error),
         }
     }
+    reasons
+}
+
+/// Whether the kernel holds each byte of it, and the image on the drive is the one that it was made from.
+pub fn whole(record: &Record) -> Vec<String> {
+    let mut reasons = Vec::new();
     match ranges() {
         Ok(held) if !is_ours(&record.initramfs.sha256, &held) => reasons.push(STRANGE.into()),
         Ok(held) if held != record.ranges => {
@@ -465,6 +503,12 @@ pub fn check(record: &Record) -> Vec<String> {
         }
         Err(error) => reasons.push(error),
     }
+    reasons
+}
+
+/// Whether it knows each card and each watchdog that is there now.
+fn cards(record: &Record) -> Vec<String> {
+    let mut reasons = Vec::new();
     match devices::writers(Path::new(devices::PCI)) {
         Ok(now) => reasons.extend(new_cards(&record.cards, &now)),
         Err(error) => reasons.push(error),

@@ -18,9 +18,25 @@ exec 7> /run/raise/install.lock
 flock -w 60 7 || refuse 'The installer runs, or another removal.'
 # Its machines use the memory of the dead Linux, and its storage server may be the one that was started before it.
 ! grep -q 'raise\.boot=' /proc/cmdline || refuse 'This Linux woke up after a crash. Restart the server first.'
-# Without us virtax would start these from their disks.
-# ignored: where that folder is not there, nobody waits.
-waiting=$(find /keep/worker -name '*.json' -printf '%f ' 2> /dev/null) || true
+# Without us virtax would start these from their disks. Who waits is written on the kept disk. When a start has the memory of
+# that and has refused it, /keep is ordinary memory and knows nothing of them. A start without our words has used that
+# memory itself, so nothing is left there.
+unseen='Whether machines wait for a person after a crash cannot be seen'
+if [ -e "$state/areas" ]; then
+  # shellcheck source=/dev/null
+  . "$state/areas"
+  words=$(cat /proc/cmdline) && [ -n "$words" ] || refuse "$unseen: /proc/cmdline does not read."
+  if [[ " $words " = *"!$KEEP_AT "* ]] && [ "$(findmnt -n -o FSTYPE --mountpoint /keep)" != ext4 ]; then
+    why=$(cat /run/raise/refused 2> /dev/null) || why='why is in journalctl -b -u raise-keep.service'
+    refuse "$unseen, because the kept disk is not mounted: ${why%.}. When nobody needs what is on it: grub-reboot raise-without && systemctl reboot, and then call this again."
+  fi
+fi
+waiting=''
+if [ -e /keep ]; then
+  # Asked for by its name it would be not there and not readable in the same words.
+  waiting=$(find /keep -mindepth 1 -maxdepth 1 -name worker 2>&1) || refuse "$unseen: $waiting."
+  [ -z "$waiting" ] || waiting=$(find /keep/worker -ignore_readdir_race -name '*.json' -printf '%f ' 2>&1) || refuse "$unseen: $waiting."
+fi
 [ -z "$waiting" ] || refuse "Machines that did not come back after a crash wait for a person: ${waiting//.json/}. Stop each of them (vx machine stop), then the worker takes its file away."
 # shellcheck source=/dev/null
 . "$here/packages.sh"

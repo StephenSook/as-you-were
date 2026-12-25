@@ -36,8 +36,9 @@ ROWS = [
 ]
 
 
-def counted(folders):
-    """What these rounds showed. A round that shows nothing is not left out without a word."""
+def counted(folders, without=None):
+    """What these rounds showed. A round that shows nothing is not left out without a word, and one that went wrong without a crash,
+    which is in no table, neither: what is said about it is put into `without`."""
     seen, found = {}, []
     for folder in map(pathlib.Path, folders):
         code, _, said, shown = plain.judge(folder.resolve(), seen)
@@ -45,6 +46,10 @@ def counted(folders):
             sys.exit(said)
         if shown["planted"]:
             found.append(shown)
+        elif code:
+            if without is None:
+                sys.exit(said)
+            without.append((shown, said.split("\n")[0]))
     return found
 
 
@@ -61,6 +66,15 @@ def column(rounds, without=NOT_YET):
     return [", ".join(sorted({of(x) for x in rounds})) for _, of in ROWS] + [
         span([x.get("pause") if x["connection"] == "kept" else None for x in rounds], "for good"),
         span([x["seconds"] for x in rounds], "never"), str(len(rounds))]
+
+
+def whole(rounds):
+    """Whether each processor of the machine and each queue of its card worked after the crash. Older rounds did not ask that."""
+    asked = [x["whole"] for x in rounds if "whole" in x]
+    if not asked:
+        return "not asked"
+    said = [word if asked.count(word) == len(asked) else f"{word} in {asked.count(word)} of {len(asked)}" for word in plain.HALVES if word in asked]
+    return (", ".join(said) or "works") + (f", not asked in {len(rounds) - len(asked)}" if len(asked) < len(rounds) else "")
 
 
 def halves(rounds):
@@ -157,11 +171,11 @@ def recorded(kind):
     return counted(sorted(x for name in kind for x in (ROOT / "results").glob(name)))
 
 
-def table(alone, ours, release, of="", judges=None, writes=None, stock=None):
-    """Markdown that a terminal shows well, too. `writes`: what virtax alone kept of the writes on a disk, in crashes that were judged.
+def table(alone, ours, release, of="", judges=None, writes=None, stock=None, none=NOT_YET):
+    """Markdown that a terminal shows well, too. `none`: why there is nothing of our build. `writes`: what virtax alone kept of the writes on a disk, in crashes that were judged.
     `stock`: the sessions of psql, redis-cli and curl, for the column with the same build on virtual servers."""
     names = [name for name, _ in ROWS] + ["Longest silence on the open connection, in seconds", "Seconds until it answers a new connection", "Rounds counted"]
-    right = [("with As You Were", column(ours))] if ours or not judges else []
+    right = [("with As You Were", column(ours, none))] if ours or not judges else []
     for rig, (x, *_) in (judges or {}).items():
         right.append((f"with As You Were, build {x['build']}{', on a real server' if rig == 'metal' else ''}", of_judged(x)))
     lines = [["When the server's Linux crashes", f"with virtax v{release} alone{of}", *(title for title, _ in right)],
@@ -176,6 +190,9 @@ def table(alone, ours, release, of="", judges=None, writes=None, stock=None):
         lines.insert(len(lines) - 3, ["Crashes after which open sessions of psql, redis-cli and curl went on", written(stock["alone"]),
                                       *["-"] * (len(right) - len(judges)), *(written(stock["ours"]) if rig == "qemu" else "-" for rig in judges)])
         named[len(lines) - 4] = [stock["alone"]["id"], stock["ours"]["id"]]
+    if any("whole" in x for x in alone + ours):
+        lines.insert(len(lines) - 1, ["Each processor and card queue of the machine afterwards", whole(alone), *([whole(ours) if ours else none] if ours or not judges else []),
+                                      *["-"] * len(judges or {})])
     wide = [max(len(line[i]) for line in lines) for i in range(len(lines[0]))]
     text = ["| " + " | ".join(cell.ljust(w) for cell, w in zip(line, wide)) + " |" for line in lines]
     for row, facts in named.items():
@@ -241,12 +258,17 @@ def check(folders, results=ROOT / "results"):
 
 if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[1] == "show":
-        alone, ours = halves(counted(sys.argv[2:]))
+        without = []
+        alone, ours = halves(counted(sys.argv[2:], without))
+        if without and not alone + ours:
+            sys.exit("\n".join(["No table: there was no crash.", *(said for _, said in without)]))
         found = list(releases(alone + [x for x in ours if x["virtax"]]))
         if len(found) != 1:
             sys.exit(f"these rounds have a crash with {len(found)} releases of virtax, and one table is for one: {', '.join(found)}")
         kept = [] if alone else releases(recorded(["plain-*", "try-*"])).get(found[0], [])
-        print(table(alone or kept, ours, found[0], ", recorded" if kept else ""))
+        print(table(alone or kept, ours, found[0], ", recorded" if kept else "", none="no crash, see below" if any(x["ours"] for x, _ in without) else NOT_YET))
+        for _, said in without:
+            print(f"\nNot in the table: {said}")
         if kept:
             print("\nRecorded: not a round of this computer. Its raw files are in results/, and ./try plain makes a new one here.")
     elif sys.argv[1:] in (["readme"], ["readme", "--check"]):

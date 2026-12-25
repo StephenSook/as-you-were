@@ -12,7 +12,7 @@ use raise_first::host;
 use raise_first::keeps::Keeps;
 use sha2::{Digest, Sha256};
 
-use crate::archive;
+use crate::{archive, pace};
 
 /// The programs of the release that was installed: a line for each, `<sha256>  <name>`. For virtax's module, which each
 /// server builds for its own kernel, it is the hash of what it is made from.
@@ -96,7 +96,7 @@ impl Release {
             };
             // A folder has no content.
             if self.0.contains_key(name) && !content.is_empty() {
-                reasons.extend(self.other(name, &format!("{name} in the image"), &crate::load::sha256(content)));
+                reasons.extend(self.other(name, &format!("{name} in the image"), &pace::sha256(content)));
             }
         }
         if keeps == Keeps::Connections {
@@ -162,7 +162,7 @@ pub fn running(processes: &Path, release: Option<&Release>) -> Vec<String> {
 
 /// Whether it says that another user than root runs it. All of virtax's run as root, and any user can give a program one of
 /// their names too. One that says nothing may be virtax's.
-fn by_another(process: &Path) -> bool {
+pub fn by_another(process: &Path) -> bool {
     let status = fs::read(process.join("status")).unwrap_or_default();
     // The name of the process stands there too, and its user can take any bytes for that.
     let status = String::from_utf8_lossy(&status);
@@ -199,9 +199,13 @@ fn made_from(module: &[u8]) -> Option<&str> {
 fn sha256(path: &Path) -> io::Result<String> {
     let (mut file, mut hash, mut part) = (File::open(path)?, Sha256::new(), vec![0; 1 << 20]);
     loop {
-        match file.read(&mut part)? {
-            0 => return Ok(hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect()),
-            size => hash.update(&part[..size]),
+        let size = pace::piece(|| {
+            let size = file.read(&mut part)?;
+            hash.update(&part[..size]);
+            Ok::<usize, io::Error>(size)
+        })?;
+        if size == 0 {
+            return Ok(pace::hex(hash));
         }
     }
 }
@@ -277,7 +281,7 @@ mod tests {
     #[test]
     fn the_image_is_looked_into() {
         let first = b"the first program";
-        let sum = crate::load::sha256(first);
+        let sum = pace::sha256(first);
         let source = "ab".repeat(32);
         let text = list("raise-net").replace(&format!("{:064x}  raise-first", 2), &format!("{sum}  raise-first"));
         let text = text.replace(&format!("{:064x}  {}", 5, host::NAME), &format!("{source}  {}", host::NAME));
@@ -285,7 +289,7 @@ mod tests {
         let name = format!("modules/{}.ko", host::NAME);
         let order = format!("modules/{}", host::NAME);
         let network = b"the network's program";
-        let text = format!("{}  raise-net\n{text}", crate::load::sha256(network));
+        let text = format!("{}  raise-net\n{text}", pace::sha256(network));
         let release = Release::read(&text).expect("a list");
         let with = |first: &[u8], module: &str, network: &[u8]| {
             archive::pack(&[
