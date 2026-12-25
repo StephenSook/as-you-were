@@ -22,6 +22,7 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 | [`rented-cost-1`](rented-cost-1/) | What it costs on that server on a day without a crash, beside virtax v0.1.19 alone | measured |
 | [`three-59704e324`](three-59704e324/) | Three virtual servers, three runs of each kind. All three crash: 24 of 24 machines went on. One crashes: 12 of 12 | counted |
 | [`away`](away/) | After a comeback the machine is moved to another server and home again: 3 of 3, and 3 of 3 with virtax v0.1.19 alone, where nothing crashed | counted |
+| [`away-crash`](away-crash/) | A machine is moved away in the middle of a download, and the server that it left crashes: each byte came in 3 of 3, and in 0 of 3 with virtax v0.1.19 alone. Only the outside sends | counted |
 | [`psql-pair`](psql-pair/) | The two recorded sessions of `psql` on the front page, one with virtax v0.1.19 alone | not counted |
 | [`release-gates`](release-gates/) | What was played on the release before it was used | not counted |
 | [`tests-by-hand`](tests-by-hand/) | Four tests that no job can run, run by hand | not counted |
@@ -30,7 +31,7 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 | [`disk-kept-59704e324`](disk-kept-59704e324/) | The server of a disk crashes, 28 rounds of seven kinds: nothing went wrong. Its controls are in it | counted |
 | [`full-disk-59704e324`](full-disk-59704e324/) | The kept disk is full when a machine starts: the machine runs, and the lack of room is named. 3 of 3 runs of one test, without a crash | counted |
 | [`full-region-59704e324`](full-region-59704e324/) | A program needs one more page when the kept memory is full: it is ended, and what was written there before stays. 4 of 4 runs of one test, without a crash | counted |
-| [`late-stop`](late-stop/) | A fault of this build, made to happen on purpose: a machine goes on with a state from two moments. In `installed` a later build with a check against it, 1ffdd662f, refused such a machine after both of its crashes | not counted |
+| [`late-stop`](late-stop/) | A fault of this build, made to happen on purpose: a machine goes on with a state from two moments. In `installed` are six crashes with installed builds, five of them with such a late stop: this build took the machine for whole (one crash), and two later ones with a check against it, 1ffdd662f and 56b716047, refused it (two crashes each). The sixth does not count | not counted |
 | [`two-builds`](two-builds/) | Why callers of the cluster waited longer than with the build before: it seems to be the computer | not counted |
 
 ## One virtual server crashes
