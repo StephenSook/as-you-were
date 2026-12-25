@@ -101,7 +101,8 @@ class Round:
         went = re.search(r"^round: +(\d+) ms went on$", console, re.M)
         if not stop or not went:
             self.wrong.append("the machine was not started again")
-        elif not re.search(r"^round: +\d+ ms still runs$", console, re.M):
+        runs = re.search(r"^round: +(\d+) ms still runs$", console, re.M)
+        if stop and went and not runs:
             self.wrong.append("the machine did not run to the end of the round")
         if about["kind"].startswith("CONTROL-") and not re.search(r"^round: planted by this test: ", console, re.M):
             self.missing.append("nothing was planted")
@@ -113,10 +114,12 @@ class Round:
             self.missing.append("the second Linux does not say when the dead one stopped")
         if self.missing or not stop:
             return self.verdict()
-        self.after(json.loads(stop[1]), console, far, int(stopped[-1]) + int(went[1]) if went else 0)
+        # For so long the second Linux watched the machine, whatever that said.
+        watched = int(runs[1]) - int(went[1]) if runs and went else None
+        self.after(json.loads(stop[1]), console, far, int(stopped[-1]) + int(went[1]) if went else 0, watched)
         return self.verdict()
 
-    def after(self, stop, console, far, stood):
+    def after(self, stop, console, far, stood, watched):
         # Of each processor: why it had last left the guest, whether that was still to be answered, and whether it was
         # inside KVM_RUN.
         exits = re.search(r"^round: exits (.*)$", console, re.M)
@@ -152,8 +155,15 @@ class Round:
         seconds = (last["came"] - first["came"]) / 1e9
         self.facts |= {"held_registers": stop["holds"], "after_s": round(seconds, 1), "lines_after": len(after),
                        "pause_ms": round((first["came"] - before[-1]["came"]) / 1e6) if before else None}
-        if seconds < 5 and again is None:
-            self.missing.append(f"only {seconds:.1f} s were seen after the crash")
+        if watched is not None and again is None:
+            if watched < 5000:
+                self.missing.append(f"the machine was watched for only {watched / 1e3:.1f} s")
+            # Its lines have to come for as long as its monitor says that it runs. The crash was a little later than the machine
+            # made the last line before it, so this is the least that it can be. That line itself may come after the pause.
+            made = before[-1]["up"] + min(line["came"] - line["up"] for line in before[-200:]) if before else last["came"]
+            silent = (made - last["came"]) / 1e6 + stood + watched
+            if silent > 1500:
+                self.wrong.append(f"nothing came from the machine in the last {silent / 1e3:.1f} s of the round")
 
         def goes_on(what, at_stop, values, first=0):
             """It must be past where it stood, and never stand still again for as long as it is watched. `first` is how
