@@ -319,6 +319,48 @@ def _(this):
     this.panic = PANIC.replace("sysrq triggered crash", "planted: a machine's processor came to \"gone\" 0 times, not 7")
 
 
+REFUSED = "round: FAILED refused: processor 1: the server's processor 3 stopped only when the copying had begun"
+LATE = "planted: processor 3 gets no time"
+
+
+def late(this, stopped, *said):
+    this.about["kind"] = "2-busy-late"
+    this.panic = PANIC.replace("sysrq triggered crash", LATE)
+    this.second = [f"round: stopped {json.dumps(stopped)}", *said]
+
+
+@case("a machine that stays away because a processor stopped during the copying", 0, "RIGHT", 2)
+def _(this):
+    late(this, [[1, None, 900_000], [2, 0, 910_000], [3, 1, -1_500_000_000]], REFUSED)
+    this.stop = None
+
+
+@case("one that goes on all the same", 1, "processor 3 of the server stopped only during the copying, and nothing says so", 2)
+def _(this):
+    late(this, [[1, None, 900_000], [2, 0, 910_000], [3, 1, -1_500_000_000]])
+
+
+@case("one that stays away for another reason", 1, "nothing says so", 2)
+def _(this):
+    late(this, [[1, None, 900_000], [2, 0, 910_000], [3, 1, -1_500_000_000]], "round: FAILED refused: its state is encrypted")
+    this.stop = None
+
+
+@case("a round in which no processor was late", 2, "no processor of the machine stopped during the copying", 2)
+def _(this):
+    late(this, [[1, None, 900_000], [2, 0, 910_000], [3, 1, 920_000]])
+
+
+@case("one in which the late processor had none of the machine's", 2, "no processor of the machine stopped", 2)
+def _(this):
+    late(this, [[1, None, 900_000], [2, 0, 910_000], [3, None, -1_500_000_000]])
+
+
+@case("how long before the copying the last processor stopped", 0, "had stopped 512.3 to 512.3 us before", 2)
+def _(this):
+    this.second.append("round: stopped [[0, null, 700000], [2, 0, 512345], [3, 1, 600000]]")
+
+
 @case("such a panic in a round that did not plant it", 1, "planted: processor 2")
 def _(this):
     this.panic = PANIC.replace("sysrq triggered crash", STANDS)
