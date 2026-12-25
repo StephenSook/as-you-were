@@ -1,36 +1,37 @@
-name: slow5
+name: slow6
 
-# Only on this branch, and no merge waits for it. THREE OF ITS SIDES ARE SERVERS THAT DO NOT KEEP WHAT WE PROMISE: free-noregion
-# keeps no machine through a crash, free-unarmed is not protected against a crash, nofolder-free would lose confirmed writes.
-# They are here to measure, and are no way to run our build.
+# Only on this branch, and no merge waits for it.
 #
-# What was seen before. With our build a machine's own Linux is up later than with virtax alone on public computers. The
-# looks before took out the kernel line, the smaller memory, the keeping, the copy of a kept machine's files, and found no sign
-# of the module's hooks. The first two computers of look/slow-4 (run 51798724953): our worker and monitor on a server of
-# virtax alone did NOT take longer than both sides of virtax alone (0 of 2), the makers' monitor on our server did (2 of 2).
-# That points at the server as our installer sets it up. So which part of that? One machine that is not kept on a server of
-# its own for each side, on one computer (tests/rounds/begin.sh), ours with the release of f8ffffaf5:
+# What was seen before. With our build a machine's own Linux is up later than with virtax alone on public computers. Taken
+# out by the looks before: the kernel line, the smaller memory, the keeping, the copy of a kept machine's files; no sign of
+# the module's hooks. In look/slow-4 and look/slow-5 (three computers each, so neither has spoken by its own rule): our
+# worker and monitor on a server of virtax alone took longer than both sides of virtax alone on 1 of 6 computers, our build
+# as installed on 5 of 6, and it stayed slow with the makers' monitor, without the kept region, without the loaded second
+# Linux, without the storage server's folder, without raise's one running unit (3 of 3 each). So is it our module as a
+# program, or raise's installation and no program of virtax's tree, or only that the server was restarted once? One machine
+# that is not kept on a server of its own for each side (tests/rounds/begin.sh), ours with the release of f8ffffaf5:
 #   alone, alone-again   virtax v0.1.19 as its makers publish it, at the two ends of a job
+#   alone-restarted      virtax alone, the server restarted once before the machine is made, as our installer restarts it
 #   ours-bare            our worker and our monitor on a server of virtax alone
+#   ours-bare-module     our worker, our monitor and our module on a server of virtax alone: nothing of raise's installer
 #   free                 our build as installed
-#   free-noregion        free, and our module is not given the kept region: a machine's pages are ordinary memory
-#   free-unarmed         free, and the second Linux is taken out of memory again before the machine is made
-#   nofolder-free        free, and the storage server is started again without its folder in /keep
 #
 # THE RULE, written down before the push. Nothing here is a measurement of our build on a real server.
 # - As in look/slow-4: what is compared is the time of `machine create`. A side "took longer" on a computer when it took longer
 #   than BOTH sides of virtax alone there; a side with no machine in the time given took longer. By chance alone that is one
 #   time in three. Counted over all computers on which the side and both sides of virtax alone were played; fewer than four:
 #   nothing is named.
-# - The look can say something only if free took longer on at least three quarters of the computers and ours-bare on at most
-#   half. Then a part is named if the side without it took longer on at most half: the region for free-noregion, the loaded
-#   second Linux for free-unarmed, the folder for nofolder-free. A side that took longer on three quarters: that part is NOT
-#   it. Between: nothing is said. If all three took longer on three quarters, it is none of these three by itself.
-# - Predicted, with little to go on: the region (free-noregion does not take longer, the two others do). Why: it is what is
-#   left that touches the machine itself, where its pages come from; a machine has 9 writes behind it at its first answer, and
-#   a loaded second Linux does nothing while the server runs.
+# - The restart is named if alone-restarted took longer on at least three quarters of them: then it is no line of ours. If it
+#   took longer on at most half, the restart is NOT it.
+# - Our module is named if ours-bare-module took longer on at least three quarters and ours-bare on at most half. If
+#   ours-bare-module took longer on at most half while free took longer on three quarters, it is raise's installation and
+#   no program of virtax's tree. Between: nothing is said.
+# - Predicted, with little to go on, and two predictions of mine have failed in this series: raise's installation
+#   (ours-bare-module does not take longer), and the restart is not it. Why: on our server the machine stayed slow when the
+#   module was not given its region, and our module does nothing for a machine that is not kept but hand out its pages.
 # - The counts explain and decide nothing: KVM's counts for the machine, the monitor's ticks for each exit, the machine's
-#   disks, the server's drives, ticks and units, which programs, which module and which region the server had.
+#   disks, the server's drives, ticks and units, which programs and module the server had, and how the computer below holds
+#   the server's memory before the machine is made (all of it, and what of it lies in large pages).
 # - A side that breaks off before its machine is there says what the server had by then.
 # - Twelve jobs: the odd ones with one order, the even ones with its reverse. About half of these computers have a processor
 #   by Intel and end after some seconds. Every job on an AMD processor counts; none is repeated or added because of what came
@@ -38,7 +39,7 @@ name: slow5
 #   not played.
 on:
   push:
-    branches: ['look/slow-5']
+    branches: ['look/slow-6']
 
 permissions:
   contents: read
@@ -55,25 +56,25 @@ defaults:
     shell: bash
 
 jobs:
-  slow5:
+  slow6:
     runs-on: ubuntu-24.04
     timeout-minutes: 185
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {try: 1, order: alone ours-bare free free-noregion free-unarmed nofolder-free alone-again}
-          - {try: 2, order: alone-again nofolder-free free-unarmed free-noregion free ours-bare alone}
-          - {try: 3, order: alone ours-bare free free-noregion free-unarmed nofolder-free alone-again}
-          - {try: 4, order: alone-again nofolder-free free-unarmed free-noregion free ours-bare alone}
-          - {try: 5, order: alone ours-bare free free-noregion free-unarmed nofolder-free alone-again}
-          - {try: 6, order: alone-again nofolder-free free-unarmed free-noregion free ours-bare alone}
-          - {try: 7, order: alone ours-bare free free-noregion free-unarmed nofolder-free alone-again}
-          - {try: 8, order: alone-again nofolder-free free-unarmed free-noregion free ours-bare alone}
-          - {try: 9, order: alone ours-bare free free-noregion free-unarmed nofolder-free alone-again}
-          - {try: 10, order: alone-again nofolder-free free-unarmed free-noregion free ours-bare alone}
-          - {try: 11, order: alone ours-bare free free-noregion free-unarmed nofolder-free alone-again}
-          - {try: 12, order: alone-again nofolder-free free-unarmed free-noregion free ours-bare alone}
+          - {try: 1, order: alone alone-restarted ours-bare ours-bare-module free alone-again}
+          - {try: 2, order: alone-again free ours-bare-module ours-bare alone-restarted alone}
+          - {try: 3, order: alone alone-restarted ours-bare ours-bare-module free alone-again}
+          - {try: 4, order: alone-again free ours-bare-module ours-bare alone-restarted alone}
+          - {try: 5, order: alone alone-restarted ours-bare ours-bare-module free alone-again}
+          - {try: 6, order: alone-again free ours-bare-module ours-bare alone-restarted alone}
+          - {try: 7, order: alone alone-restarted ours-bare ours-bare-module free alone-again}
+          - {try: 8, order: alone-again free ours-bare-module ours-bare alone-restarted alone}
+          - {try: 9, order: alone alone-restarted ours-bare ours-bare-module free alone-again}
+          - {try: 10, order: alone-again free ours-bare-module ours-bare alone-restarted alone}
+          - {try: 11, order: alone alone-restarted ours-bare ours-bare-module free alone-again}
+          - {try: 12, order: alone-again free ours-bare-module ours-bare alone-restarted alone}
     steps:
       - name: This computer
         run: |
@@ -116,14 +117,14 @@ jobs:
           ORDER: ${{ matrix.order }}
           LAST: '7200'
         run: |
-          code=0 began=$SECONDS out=$RUNNER_TEMP/new/slow5
+          code=0 began=$SECONDS out=$RUNNER_TEMP/new/slow6
           sg kvm -c "timeout 10200 bash tests/rounds/begin.sh '$RUNNER_TEMP/package' '$out' '$ORDER'" || code=$?
           grep -h '|' "$out/log.txt" | tee -a "$GITHUB_STEP_SUMMARY"
           made=$(grep -c 'MADE|' "$out/log.txt" || true) # ignored: none is a count too
-          echo "SLOW5|${{ matrix.try }}|$PROCESSOR|$ORDER|code $code|$made of 7 sides|$((SECONDS - began)) s" | tee "$out/line.txt"
-          echo "::notice title=slow5 ended with $code::$PROCESSOR, $ORDER, $made of 7 sides, $((SECONDS - began)) s"
+          echo "SLOW6|${{ matrix.try }}|$PROCESSOR|$ORDER|code $code|$made of 6 sides|$((SECONDS - began)) s" | tee "$out/line.txt"
+          echo "::notice title=slow6 ended with $code::$PROCESSOR, $ORDER, $made of 6 sides, $((SECONDS - began)) s"
           # A look that has measured less than all of it is never green.
-          if [ "$made" != 7 ] || [ "$code" != 0 ]; then
+          if [ "$made" != 6 ] || [ "$code" != 0 ]; then
             echo "::error title=not every side was played::$(grep -hE 'BROKE OFF|NO SIDE' "$out/log.txt" | head -5 | paste -sd';')"
             exit 1
           fi
@@ -132,12 +133,12 @@ jobs:
         if: always() && env.SKIP == ''
         run: |
           for key in "$AYW_STATE/key" "$AYW_STATE"/*/ssh_host_ed25519_key; do
-            if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$RUNNER_TEMP/new/slow5"; fi
+            if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$RUNNER_TEMP/new/slow6"; fi
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.keys.outcome == 'success'
         with:
-          name: slow5-${{ matrix.try }}
-          path: ${{ runner.temp }}/new/slow5
+          name: slow6-${{ matrix.try }}
+          path: ${{ runner.temp }}/new/slow6
           if-no-files-found: warn
           retention-days: 14

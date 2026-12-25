@@ -15,8 +15,12 @@
 #                   memmap=1024M$0x100000000 (an area set aside); memmap=1024M!0x140000000 (an area as a drive of memory);
 #                   panic=10
 #   alone-again     the same as alone, for the other end of a job
+#   alone-restarted virtax alone, and the server restarted once before the machine is made, as our installer restarts it
 #   ours-bare       our worker and our monitor on a server of virtax alone: the makers' module, none of raise's units,
 #                   no /keep, no words of ours on the kernel line
+#   ours-bare-module
+#                   as ours-bare, with our module too: the three programs of our build of virtax on a server of virtax
+#                   alone. Nothing of raise's installer: no kernel line of ours, no /keep, no unit, no second Linux.
 #   their-monitor   as free, with the makers' monitor in the place of ours: our worker, our module with its region,
 #                   raise's units, /keep, our kernel line. (The makers' worker cannot be laid in so: it refuses our module.)
 #   ours-quiet      our build as installed, with the units of raise that run stopped before the machine is made
@@ -67,7 +71,10 @@ while True:
 seconds() { python3 -I -c 'import sys; print(round(float(sys.argv[2]) - float(sys.argv[1]), 1))' "$1" "$2"; }
 
 make() { # make <number> <side>: one machine, and what was read of its start
-  local to=$out/$1-$2 made machine address before after first began starts
+  local to=$out/$1-$2 made machine address before after first began starts below
+  # How the computer below holds the server's memory, before the machine is made: all of it, and what of it lies in large pages.
+  below=$(awk '/^Rss:/ {rss = $2} /^AnonHugePages:/ {huge = $2} END {print "below Rss " rss " kB, of it in large pages " huge " kB"}' \
+    "/proc/$(server show 2 | sed -n 's/^pid=//p')/smaps_rollup" 2> /dev/null || true) # ignored: a look for the record
   # shellcheck disable=SC2016 # the server puts these in
   made=$(server ssh 2 "up=$up"'
     set -e -o pipefail
@@ -107,15 +114,26 @@ make() { # make <number> <side>: one machine, and what was read of its start
     journalctl -u virtax-worker -b --no-pager -o short-monotonic | grep "$machine" | grep -E "tap carries its net|the machine runs|init began|init d" | sed "s/\x1b\[[0-9;]*m//g" | cut -c1-260' \
     < /dev/null > "$to-first.txt" 2>&1 || true # ignored: a look for the record; what is missing shows in the line below
   starts=$(sed -n 's/^starts //p' "$to-first.txt")
-  say "MADE|$1|$2|machine create $(seconds "$before" "$after") s|first answer $first s after the order for its port had come back|$(python3 -I "$here/begin/between.py" "$to-first.txt" "$to-disks.json")|its program was started ${starts:-?} times|$(grep -E '^(folders|storage|hooked|monitor|mapped|line|programs) ' "$to-first.txt" | paste -sd';')"
+  say "MADE|$1|$2|machine create $(seconds "$before" "$after") s|first answer $first s after the order for its port had come back|$(python3 -I "$here/begin/between.py" "$to-first.txt" "$to-disks.json")|its program was started ${starts:-?} times|$(grep -E '^(folders|storage|hooked|monitor|mapped|line|programs) ' "$to-first.txt" | paste -sd';');${below:-below not read}"
 }
 
 one() { # one <number> <side>
-  local to=$out/$1-$2 word theirs
+  local to=$out/$1-$2 word theirs boot now
   server down 2 --hard > /dev/null 2>&1 || true # ignored: there may be none
-  if [ "$2" = alone ] || [ "$2" = alone-again ]; then
+  if [ "$2" = alone ] || [ "$2" = alone-again ] || [ "$2" = alone-restarted ]; then
     # As much memory as the one with our build is given.
     server up 2 --fresh --virtax release --mem 8448 > "$to-up.txt" 2>&1
+    if [ "$2" = alone-restarted ]; then
+      boot=$(server ssh 2 'cat /proc/sys/kernel/random/boot_id' < /dev/null)
+      server ssh 2 'systemctl reboot' < /dev/null || true # ignored: the connection ends with the server, and the next line waits for it
+      for _ in $(seq 240); do
+        now=$(server ssh 2 'cat /proc/sys/kernel/random/boot_id' < /dev/null 2> /dev/null || true) # ignored: asked again
+        [ -z "$now" ] || [ "$now" = "$boot" ] || break
+        sleep 1
+      done
+      server wait 2 >> "$to-up.txt" 2>&1
+      [ "$(server ssh 2 'cat /proc/sys/kernel/random/boot_id' < /dev/null)" != "$boot" ] || { echo 'the server was not restarted' >> "$to-up.txt"; exit 2; }
+    fi
   elif [ "$2" = alone-small ]; then
     # As much as the one with our build has left when the kept areas and the room for the second Linux are taken off.
     server up 2 --fresh --virtax release --mem 4364 > "$to-up.txt" 2>&1
@@ -130,9 +148,10 @@ one() { # one <number> <side>
       *) echo "no such side: $2" >&2; exit 2 ;;
     esac
     server up 2 --fresh --virtax release --mem 8448 --append "$word" > "$to-up.txt" 2>&1
-  elif [ "$2" = ours-bare ]; then
+  elif [ "$2" = ours-bare ] || [ "$2" = ours-bare-module ]; then
     mkdir "$to-laid"
     cp "$build/virtax-vmm" "$build/virtax-worker" "$to-laid/"
+    [ "$2" = ours-bare ] || cp "$build"/virtax-host-dkms_*_all.deb "$to-laid/"
     server up 2 --fresh --virtax "$to-laid" --mem 8448 > "$to-up.txt" 2>&1
   elif [ "$2" = alone-line ]; then
     # shellcheck disable=SC2016 # the dollar sign is a word of the kernel line
