@@ -20,6 +20,8 @@ marked    svm_inject_irq               0x5    KVM's own field says that the gues
 handed    svm_inject_irq               0x60   it stands in the control block
 trap      kvm_check_and_inject_events  0x177  an exception waits, and is not in the control block yet
 trapped   kvm_check_and_inject_events  0x182  the exception stands there, and still waits as well
+written   kvm_lapic_sync_to_vapic      0x181  the guest's memory says that it may end its interrupt there, and KVM knows of no offer yet
+offered   kvm_lapic_sync_to_vapic      0x192  KVM has offered the guest to end its interrupt in memory
 entry     svm_vcpu_run                 0x25c  the guest is to run, and has not
 left      svm_vcpu_run                 0x34c  the guest has run, and KVM has not looked why it stopped
 told      svm_vcpu_run                 0x40f  KVM has said that the guest stopped, and still has what it had handed it
