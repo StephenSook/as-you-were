@@ -73,12 +73,16 @@ The counted rounds were ordered before they were played, and programs judge them
 | --- | --- | --- |
 | Panic of a rented server | the machine went on after 3 of 3 crashes <!-- fact: rented-1-went-on-metal-35828c8b-35828c8b --> | virtax alone: 0 of 1. Without a part of ours: 0 of 2 <!-- fact: rented-controls-1-went-on-metal-plain-35828c8b, rented-controls-1-went-on-metal-35828c8b-35828c8b --> |
 | Panic with sessions of psql, redis-cli and curl open | all three went on after 3 of 3 crashes <!-- fact: stock-went-on-ours --> | 0 of 3 <!-- fact: stock-went-on-plain --> |
-| A whole cluster of three panics within one second | 24 of 24 machines went on, in three runs with the build 00354d0e3820 <!-- fact: cluster-ours-went-on --> | 0 of 24 <!-- fact: cluster-plain-old-went-on --> |
-| One of the three panics | 12 of 12 machines went on, in three runs with that build <!-- fact: one-of-three-ours-went-on --> | |
+| A whole cluster of three panics within one second | 24 of 24 machines went on, in three runs with the release 59704e324c85. With the build 00354d0e3820 before it: 24 of 24, in three more <!-- fact: three-59704e324-all-went-on, cluster-ours-went-on --> | 0 of 24 <!-- fact: cluster-plain-old-went-on --> |
+| One of the three panics | 12 of 12 machines went on, in three runs with the release, and 12 of 12 in three with the build before it <!-- fact: three-59704e324-one-went-on, one-of-three-ours-went-on --> | |
 | Panic of a server on GitHub's public computers, by `./try` | the machine and its caller's open connection went on after 21 of 22 judged crashes <!-- fact: ours-public-carried-on --> | virtax v0.1.21, the newest release, alone: machine, memory and connection [lost](results/github-plain-0.1.21/README.md) in 4 of 4 judged crashes <!-- fact: plain-0.1.21-lost --> |
 | Power cut, on drives that forget what was not flushed | none of 328,119 confirmed blocks lost in 60 cuts. The machine itself starts again from its disk <!-- fact: forgets-2-blocks-lost, forgets-2-blocks-confirmed --> | the flush left out: the storage server refused the disk in 10 of 10 cuts <!-- fact: forgets-2-no-flush-that-lack --> |
 
-All but the first row are virtual servers. In the two rows of the cluster a fourth server with the shared storage stays up. **The round that was lost:** on one of GitHub's computers the machine went on, but its caller's old connection gave its last answer 19.7 s after the crash. We do not know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
+All but the first row are virtual servers. In the two rows of the cluster a fourth server with the shared storage stays up.
+
+**The cluster waits longer with the release.** When all of it crashed, its callers heard nothing for 2.7 to 5.6 s, 3.3 in the middle. With the build before it that was 1.4 to 2.3 s, 1.6 in the middle. The computers differ too, so we do not know yet which of the two it is: half of an AMD EPYC 4345P with 8 cores now, and a whole EPYC 4245P with 6 then ([both side by side](docs/CLUSTER-TEST.md)). <!-- fact: three-59704e324-all-silent-s, cluster-ours-silent-s -->
+
+**The round that was lost:** on one of GitHub's computers the machine went on, but its caller's old connection gave its last answer 19.7 s after the crash. We do not know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
 
 What was played on the release itself before it was used is in [`results/release-gates`](results/release-gates/README.md). [`docs/NUMBERS.md`](docs/NUMBERS.md) names the build of each number and the rounds without a verdict, and [`tests/facts.py`](tests/facts.py) holds the numbers of these pages against the result files.
 
@@ -86,7 +90,7 @@ What was played on the release itself before it was used is in [`results/release
 
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/silences-narrow.svg">
-<img alt="How long nothing came over each open connection when its server's Linux panicked. With virtax alone 32 lines, 31 of 6,667 to 14,816 ms and one of 68,062 ms, each lost. With As You Were 44 lines of 1,253 to 3,405 ms, and each went on." src="docs/pictures/silences.svg"> <!-- not a result: counted from the raw files -->
+<img alt="How long nothing came over each open connection when its server's Linux panicked. With virtax alone 32 lines, 31 of 6,667 to 14,816 ms and one of 68,062 ms, each lost. With As You Were 80 lines of 1,253 to 5,554 ms, and each went on." src="docs/pictures/silences.svg"> <!-- not a result: counted from the raw files -->
 </picture>
 
 <!-- end of what draw.py made -->
