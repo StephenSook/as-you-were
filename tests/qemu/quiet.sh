@@ -128,6 +128,13 @@ begin() { # begins a look and does not wait for it
   systemctl reset-failed raise-watch.service 2> /dev/null
   systemctl start --no-block raise-watch.service
 }
+dies_at_image() { # the one who makes the image is ended before it has begun, and the look goes on without it
+  comes_to 'bash /usr/lib/raise/arm.sh now'
+  comes_to 'flock 9'
+  pkill -KILL -fx 'bash /usr/lib/raise/arm.sh now' || check 'who makes the image can be ended' yes no
+  ends
+  flock -u 9
+}
 stop_at_lock() { # stops one in the middle: its marks are there, and arm.sh has not asked anything yet
   exec 7> /run/raise/remember.lock
   flock 7
@@ -336,6 +343,36 @@ for hour in 1 2 3; do
   [ -z "$(find /run/raise/tried -mmin -5)" ] || images=$((images + 1))
 done
 check 'three hours in which nothing changes: one look at everything, and one new image to compare' '1 1' "$(($(whole) - before)) $images"
+real=$(jq -c .made "$looked")
+others() { # as if this server had got other drives since the image was made, an hour ago
+  jq -c '.made = "others"' "$looked" > planted && cat planted > "$looked"
+  rm planted
+  touch -d '61 minutes ago' /run/raise/tried
+}
+others
+exec 9> /run/raise/arm.lock
+flock 9
+begin
+dies_at_image
+check 'planted: other drives, and who makes the new image is ended. It does not count as made' '"others"' "$(jq -c .made "$looked")"
+look
+check '  so the next look makes it' "0 1 $real" "$ended $(jq -c .made "$looked")"
+settled
+# As on a drive that is full: a command of it fails, and nobody has written a reason down.
+others
+chattr +i "$lib"
+look
+check 'planted: other drives, and no image can be written. The look says so' "1 1 named" \
+  "$ended $(grep -q "^NOT PROTECTED: the second Linux' image was not made anew: " <<< "$said" && echo named || echo "$said")"
+check '  and that it was made is nowhere' '"others"' "$(jq -c .made "$looked")"
+settled
+check '  the looks after it are quiet ones and say the same' '1 0' "$ended"
+chattr -i "$lib"
+touch -d '11 minutes ago' /run/raise/tried
+jq -c '.again_ms = 1' "$looked" > planted && cat planted > "$looked"
+rm planted
+look
+check '  and ten minutes after it, when there is room again, it is made' "0 1 $real" "$ended $(jq -c .made "$looked")"
 settled
 moment=$(jq .due_ms "$looked")
 touch "$lib/release"
@@ -456,8 +493,16 @@ check 'the look of each day does, and a new image is made and loaded, though the
 mv tool "$tool.next"
 mv "$tool.next" "$tool"
 settled
-daily
-check '  and so it is when the old one is back' "0 1 $before" "$ended $(sha256sum < "$image")"
+from 1
+stop_at_lock
+exec 9> /run/raise/arm.lock
+flock 9
+flock -u 7
+dies_at_image
+check '  the old one is back, and who makes the image for it is ended. Nobody knows from what it was made then' '"" other' \
+  "$(jq -c .made "$looked") $([ "$before" = "$(sha256sum < "$image")" ] || echo other)"
+look
+check '  and the next look makes it' "0 1 $before" "$ended $(sha256sum < "$image")"
 settled
 
 echo "== the timer alone for $minutes minutes"

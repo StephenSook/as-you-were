@@ -14,6 +14,8 @@
 # What fails here is written down in /run/raise/unready, and raise loaded has it among its reasons until it is right.
 set -euo pipefail
 lib=/usr/lib/raise unready=/run/raise/unready tried=/run/raise/tried told=/run/raise/told
+# Since when the image is as it would be made, for raise watch: from what it is made was there at that time.
+made=/run/raise/made
 # What `now` is doing and since when, for raise loaded, and that what is loaded has not been held against a new image.
 making=/run/raise/making early=/run/raise/early
 release=$(uname -r)
@@ -73,7 +75,7 @@ same() {
 }
 
 now() {
-  local work said live end=$((SECONDS + 120)) since
+  local work said live end=$((SECONDS + 120)) since begun
   ! comeback || { echo 'this is a second Linux already, and none waits behind it'; return 0; }
   # Not two at a time: this one waits, and then finds that nothing has changed.
   exec 9> /run/raise/arm.lock
@@ -100,8 +102,10 @@ now() {
     sleep 1
   done
   doing 'its image is made'
+  begun=$(clock)
   make_image
   if cmp -s "$work/image" "$image"; then
+    echo "$begun" > "$made"
     rm -f "$unready/image" "$early"
     ! "$lib/raise" loaded > /dev/null || { echo 'the second Linux that is loaded is as it would be made now'; return 0; }
   else
@@ -110,6 +114,7 @@ now() {
     sync "$work/image"
     mv "$work/image" "$image"
     sync "$lib"
+    echo "$begun" > "$made"
     find "$lib" -maxdepth 1 -name 'second-*.img' ! -path "$image" -delete
   fi
   doing 'it is loaded'
@@ -143,8 +148,23 @@ due() { # due <how raise loaded ended> <what it said>
 # one, and so nothing else does.
 theirs() { [ -e /etc/systemd/system/raise-arm.service ]; }
 
-# Milliseconds since this Linux started. raise asks how old that is.
-watched() { awk '{ printf "%d\n", $1 * 1000 }' /proc/uptime > /run/raise/watched; }
+# Milliseconds since this Linux started.
+clock() { awk '{ printf "%d\n", $1 * 1000 }' /proc/uptime; }
+# raise asks how old that is.
+watched() { clock > /run/raise/watched; }
+
+# `now` is over. One that was killed, or whose command failed without a word, has written no reason down, and raise loaded
+# sees only the image from before.
+over() {
+  local ended=$?
+  watched
+  if [ "$ended" != 0 ] && "$lib/raise" loaded > /dev/null; then
+    echo "the second Linux' image was not made anew: what makes it ended with $ended and gave no reason" > "$unready.new"
+    mv "$unready.new" "$unready/image"
+  fi
+  # ignored: these are the reasons that watch compares its own with, and this was a look as well.
+  "$lib/raise" loaded > "$tried" || true
+}
 
 # What a comeback leaves in /keep is gone when that is made anew, as at each start behind which the memory was lost. So it
 # is on the server's own drive as well, and raise status reads both. Nothing there is replaced before all that goes into the
@@ -207,8 +227,7 @@ watch() {
 case ${1:-} in
   state | same | watch | remember) "$1" ;;
   now)
-    # ignored: these are the reasons that watch compares its own with, and this was a look as well.
-    trap 'watched; "$lib/raise" loaded > "$tried" || true' EXIT
+    trap over EXIT
     (now)
     ;;
   *) sed -n '3s/^# //p' "$0" >&2; exit 2 ;;
