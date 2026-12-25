@@ -245,9 +245,12 @@ def judge(folder, seen):
         missing.append("the machine did not count each question once")
     elif min(steps) < 1 or sum(steps) - len(steps) > asked:
         broken.append("the machine did not count each question once")
-    # Up to the crash the connection was as before: silent for no longer than between two answers of the time before.
+    # Up to the crash the connection was as before: silent for no longer than between two answers of the time before. A slow
+    # computer can have a longer silence just then, and the machine was alive all the same when it answers after the order and
+    # before the panic is on the console. A later answer can come from after the crash, so it says nothing about this moment.
     when = [x["ns"] for x in old if "answer" in x and x["ns"] < crash]
-    if crash - when[-1] > max(5e8, *(b - a for a, b in zip(when, when[1:]))):
+    alive_yet = any("answer" in x and crash <= x["ns"] < meta.get("panic_after_ns", crash) for x in old)
+    if not alive_yet and crash - when[-1] > max(5e8, *(b - a for a, b in zip(when, when[1:]))):
         missing.append("no answer shortly before the crash")
 
     end = old[-1]["end"]

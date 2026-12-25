@@ -65,7 +65,7 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
 
 run() {
   [ -n "${AYW_SESSION:-}" ] || exec bash "$here/../qemu/server.sh" session "$1" bash "$here/plain.sh" run "$@"
-  local n=$1 out=$2 calm='' build='' address machine at port value before after asked from start planted said made seconds=$((3 * up + 200)) tree
+  local n=$1 out=$2 calm='' build='' address machine at port value before after asked from start planted said made seconds=$((3 * up + 200)) tree panic=null
   local limit=$((2 * up)) seen=0 second=''
   # So long it asks at most: it is told to stop below. Who explains something meanwhile has an hour for it.
   [ -z "${AYW_STEP:-}" ] || seconds=$((seconds + 3600))
@@ -124,7 +124,9 @@ run() {
   [ "$at" = "$address" ] || { echo 'the public port is at another address than the server' >&2; exit 2; }
 
   value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
-  before=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
+  # Here and not shortly before the crash: a login needs the processors that the machine needs for its answers. So the server
+  # is told here too that it shall restart after its panic, when nothing else helps it up.
+  before=$(server ssh "$n" "$([ -n "$build$calm" ] || echo 'sysctl -qw kernel.panic=2;') cat /proc/sys/kernel/random/boot_id")
   # Its program needs a moment until it listens. This connection hands no value over.
   why="the machine runs, but its program gave no answer within $up seconds"
   python3 -I "$here/plain.py" ask "$address" "$port" "$up" "$out/start.jsonl" "$value" --again
@@ -144,13 +146,12 @@ run() {
   else
     if [ -n "$build" ]; then
       next "The server's Linux panics, for real. The second Linux in its memory has to take over"
-      said=$(server crash "$n")
     else
       next "The server's Linux panics, for real. Nothing helps it up but its own restart"
-      said=$(server crash "$n" --restart 2)
     fi
+    said=$(server crash "$n" --boot "$before")
     planted=1
-    asked=$(sed -n 's/^asked_ns=//p' <<< "$said") from=$(sed -n 's/^console_from=//p' <<< "$said")
+    asked=$(sed -n 's/^asked_ns=//p' <<< "$said") panic=$(sed -n 's/^panic_after_ns=//p' <<< "$said") from=$(sed -n 's/^console_from=//p' <<< "$said")
     say "planted crash: $(server console "$n" --from "$from" | tr -d '\r' | sed -n 's/.*\(Kernel panic.*\)/\1/p' | sed -n 1p)"
     sleep 2 # for a moment it still answers, see plain.py
   fi
@@ -191,9 +192,10 @@ run() {
   server ssh "$n" "jq -n --arg kernel \"\$(uname -r)\" --arg virtax \"\$(vx version | head -1)\" \
     --arg processor \"\$(lscpu | sed -n 's/^Model name: *//p')\" --argjson machine \"\$(vx machine get $machine --json)\" \
     '{kernel: \$kernel, virtax: \$virtax, processor: \$processor, phase_after: \$machine.phase}'" |
-    jq --arg value "$value" --argjson crash "$asked" --argjson planted "$planted" --arg before "$before" --arg after "$after" \
+    jq --arg value "$value" --argjson crash "$asked" --argjson panic "$panic" --argjson planted "$planted" --arg before "$before" --arg after "$after" \
       --argjson ours "$ours" --argjson seen "$seen" --arg second "$second" --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" \
       '. + {utc: $utc, tree: $tree, planted: $planted, crash_ns: $crash, value: $value, server_boot_before: $before, server_boot_after: $after}
+      + if $panic == null then {} else {panic_after_ns: $panic} end
       + if $ours == null then {} else {ours: $ours, second_boot: $second, second_boot_seen_ns: $seen} end' > "$out/meta.json"
   (cd "$out" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS)
   # The round is complete. What is left to do is only the server, also when this is stopped while it goes down.

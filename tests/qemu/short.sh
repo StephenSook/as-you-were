@@ -45,7 +45,7 @@ check 'and no strict machine is kept from starting by it' '[]' "$(on 'jq -c .lac
 echo '      both write 640 MiB now and keep them'
 start=$(on "vx machine exec $one -- cat /proc/sys/kernel/random/boot_id")
 on "for machine in $one $two; do
-    systemd-run --quiet --collect timeout 600 vx machine exec \$machine -- python3 -c 'import time; x = bytearray(b\"x\") * (640 << 20); time.sleep(600)'
+    systemd-run --quiet --collect timeout 600 vx machine exec \$machine -- python3 -I -c 'import time; x = bytearray(b\"x\") * (640 << 20); time.sleep(600)'
   done"
 for _ in $(seq 60); do
   left=$(field .region.left)
