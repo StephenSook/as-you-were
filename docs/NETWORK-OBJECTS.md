@@ -16,7 +16,9 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   are not what they were (looked at every 200 ms), and when a setting has changed (every 5 s). <!-- not a result: intervals set in raise/net/src/follow.rs -->
   On a slow server it looks less often, so that it takes about a fiftieth of one processor. The pause is never longer than 10 s, so it is more where one look and one list cost more than 0.2 s. <!-- not a result: limits set in raise/net/src/follow.rs -->
 - Each time that it found the list right or wrote a new one, it leaves the time from before it looked in `/run/raise/followed`,
-  in milliseconds since this Linux started, and at most once in 5 s. <!-- not a result: an interval set in raise/net/src/follow.rs -->
+  in milliseconds since this Linux started, and at most once in 5 s. <!-- not a result: an interval set in raise/net/src/follow.rs --> That says that the list is up to date, and not that a second
+  Linux could read this server's memory. Only the program that follows `/keep/raise/net.json` leaves it. It takes the sign away
+  when it begins and when it cannot make the list right.
 - The list is exchanged whole, so a crash finds the old one or the new one. In it are the boot id of its start and its
   number in that start. `put` refuses the list of another start than the one that crashed. Which one that was is read in the
   dead Linux' memory, or else in `RAISE_BOOT`, which `raise-first` sets. Where neither says it, the list is refused too.

@@ -31,7 +31,9 @@ const SAVED: Duration = Duration::from_secs(10);
 const MOST: Duration = Duration::from_secs(10);
 /// The messages of one change come together, and one list is enough for them.
 const BURST: Duration = Duration::from_millis(20);
-/// Says when the list was last found right, or made right. Whoever asks each minute whether somebody looks after it reads
+/// The list that this server itself needs after a crash (raise-net.service).
+const OWN: &str = "/keep/raise/net.json";
+/// Says when that list was last found right, or made right. Whoever asks each minute whether somebody looks after it reads
 /// this, and needs not hold the whole network against it once more.
 const FOLLOWED: &str = "/run/raise/followed";
 /// The sign is not left more often than this, also when there is one new list after the other.
@@ -88,14 +90,16 @@ impl Keeper {
 
 /// Goes on for ever. `say` gets each new list, and each new reason why there is none.
 pub fn follow(file: &Path, mut say: impl FnMut(Result<&Known, &str>)) -> Result<Infallible, String> {
-    let mut keeper = Keeper::new(file, true)?;
+    let mut sign = Sign::of(file);
+    let mut keeper = begin(file, &mut sign)?;
     let messages = Messages::open()?;
-    let mut sign = Sign::new(Path::new(FOLLOWED));
     let mut said = None;
     turns(&messages, known::look, || {
         // What changes while the list is made may be missing there, so the time from before that counts.
         let from = since_start();
-        match keeper.take() {
+        let taken = keeper.take();
+        sign.after(from, taken.is_ok());
+        match taken {
             Err(why) if said.as_ref() == Some(&why) => {}
             Err(why) => {
                 say(Err(&why));
@@ -103,8 +107,6 @@ pub fn follow(file: &Path, mut say: impl FnMut(Result<&Known, &str>)) -> Result<
             }
             Ok(new) => {
                 said = None;
-                // ignored: a sign that cannot be left gets old, and whoever reads it asks for the reasons then.
-                let _ = sign.leave(from);
                 if let Some(new) = new {
                     say(Ok(&new));
                 }
@@ -113,30 +115,60 @@ pub fn follow(file: &Path, mut say: impl FnMut(Result<&Known, &str>)) -> Result<
     })
 }
 
+/// A sign counts for whoever has the lock. So one from before is gone when this one gets it, and once more after that: the
+/// program that had the lock may have left another one while this one waited.
+fn begin(file: &Path, sign: &mut Sign) -> Result<Keeper, String> {
+    sign.after(Duration::ZERO, false);
+    let keeper = Keeper::new(file, true)?;
+    sign.after(Duration::ZERO, false);
+    Ok(keeper)
+}
+
+/// Nothing in it says which list was followed, so whoever follows another one leaves none and takes none away.
 struct Sign {
-    file: PathBuf,
+    file: Option<PathBuf>,
     last: Option<Duration>,
 }
 
 impl Sign {
-    fn new(file: &Path) -> Self {
-        Self { file: file.to_owned(), last: None }
+    fn of(list: &Path) -> Self {
+        Self::at((list == Path::new(OWN)).then(|| FOLLOWED.into()))
+    }
+
+    fn at(file: Option<PathBuf>) -> Self {
+        Self { file, last: None }
+    }
+
+    /// After each try to make the list right, which began at this time.
+    fn after(&mut self, at: Duration, right: bool) {
+        // ignored: a sign that stays as it is gets old, and whoever reads it asks for the reasons then.
+        let _ = if right { self.leave(at) } else { self.take_away() };
     }
 
     /// Whoever reads it finds the old time or the new one, in milliseconds.
     fn leave(&mut self, at: Duration) -> io::Result<()> {
+        let Some(sign) = &self.file else { return Ok(()) };
         if self.last.is_some_and(|last| at < last + SIGN_EACH) {
             return Ok(());
         }
-        if let Some(folder) = self.file.parent() {
+        if let Some(folder) = sign.parent() {
             fs::DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
         }
-        let new = self.file.with_extension("new");
+        let new = sign.with_extension("new");
         let mut file = File::options().create(true).truncate(true).write(true).mode(known::OWNERS).open(&new)?;
         writeln!(file, "{}", at.as_millis())?;
-        fs::rename(&new, &self.file)?;
+        fs::rename(&new, sign)?;
         self.last = Some(at);
         Ok(())
+    }
+
+    /// Whoever looks next asks for the reasons at once.
+    fn take_away(&mut self) -> io::Result<()> {
+        self.last = None;
+        match self.file.as_ref().map(fs::remove_file) {
+            Some(Err(error)) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
     }
 }
 
@@ -430,7 +462,7 @@ mod tests {
     fn the_sign_has_the_time_and_is_left_each_five_seconds_at_most() {
         let folder = std::env::temp_dir().join(format!("raise-net-sign-{}", std::process::id()));
         let file = folder.join("followed");
-        let mut sign = Sign::new(&file);
+        let mut sign = Sign::at(Some(file.clone()));
         let read = || fs::read_to_string(&file).expect("it is there");
         for (at, found) in [(1234, "1234\n"), (6233, "1234\n"), (6234, "6234\n")] {
             sign.leave(Duration::from_millis(at)).expect("it is left");
@@ -444,6 +476,60 @@ mod tests {
         fs::remove_dir(folder.join("followed.new")).expect("it goes");
         sign.leave(Duration::from_millis(20_001)).expect("it is left");
         assert_eq!(read(), "20001\n");
+        fs::remove_dir_all(&folder).expect("the folder goes away");
+    }
+
+    #[test]
+    fn a_list_that_cannot_be_made_takes_the_sign_away() {
+        let folder = std::env::temp_dir().join(format!("raise-net-failed-{}", std::process::id()));
+        let file = folder.join("followed");
+        let mut sign = Sign::at(Some(file.clone()));
+        sign.after(Duration::from_millis(1000), true);
+        assert!(file.exists());
+        sign.after(Duration::from_millis(1200), false);
+        assert!(!file.exists(), "nobody is told that all is well");
+        sign.after(Duration::from_millis(1400), false);
+        // The next right one is said at once, although the last sign is not five seconds old.
+        sign.after(Duration::from_millis(1600), true);
+        assert_eq!(fs::read_to_string(&file).expect("it is there"), "1600\n");
+        fs::remove_dir_all(&folder).expect("the folder goes away");
+    }
+
+    #[test]
+    fn only_who_follows_the_list_of_this_server_leaves_a_sign() {
+        assert_eq!(Sign::of(Path::new(OWN)).file.as_deref(), Some(Path::new(FOLLOWED)));
+        assert_eq!(Sign::of(Path::new("/root/net.json")).file, None);
+        assert_eq!(Sign::of(Path::new("net.json")).file, None);
+        let service = include_str!("../raise-net.service");
+        assert!(service.contains(&format!("/raise-net follow {OWN}\n")), "{service}");
+    }
+
+    #[test]
+    fn a_sign_from_before_is_gone_when_a_program_begins() {
+        let folder = std::env::temp_dir().join(format!("raise-net-begin-{}", std::process::id()));
+        let [list, file] = ["net.json", "followed"].map(|name| folder.join(name));
+        let first = Keeper::new(&list, false).expect("the first one");
+        let left = |text: &str| fs::write(&file, text).expect("a sign");
+        let gone = || {
+            (0..200).any(|_| {
+                thread::sleep(Duration::from_millis(10));
+                !file.exists()
+            })
+        };
+        left("1\n");
+        let second = thread::spawn({
+            let (list, file) = (list.clone(), file.clone());
+            move || {
+                let keeper = begin(&list, &mut Sign::at(Some(file.clone()))).expect("its turn comes");
+                (file.exists(), keeper)
+            }
+        });
+        assert!(gone(), "before it has the lock");
+        // The first one still has the lock and goes on with its own.
+        left("2\n");
+        drop(first);
+        let (there, _keeper) = second.join().expect("it begins");
+        assert!(!there, "what the first one left while the second one waited");
         fs::remove_dir_all(&folder).expect("the folder goes away");
     }
 

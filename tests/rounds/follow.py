@@ -4,6 +4,7 @@ import json
 import os
 import random
 import re
+import shutil
 import signal
 import statistics
 import subprocess
@@ -15,7 +16,8 @@ LIST = "/keep/raise/net.json"
 LOCK = "/keep/raise/net.lock"
 PROGRAM = "/usr/lib/raise/raise-net"
 SIGN = "/run/raise/followed"
-CHECKS = 18
+OTHER = "/root/another/net.json"
+CHECKS = 21
 checks = []
 
 
@@ -167,13 +169,19 @@ check("the sign that somebody looks after it", 0 <= signed()[1] < 20 and mode ==
 # A folder where the new list is written first: it cannot be exchanged, and so no sign may say that all is well.
 os.mkdir("/keep/raise/net.new")
 port, name = allocate(machine, net)
-time.sleep(1)
-old = signed()[0]
-time.sleep(12)
-stays = signed()[0] == old
+gone = until(lambda: not os.path.exists(SIGN))
+check("no sign while no list can be written", gone is not None, f"gone {gone} s after a new port")
+# Whoever follows another list at that moment says nothing about this one.
+other = subprocess.Popen([PROGRAM, "follow", OTHER], stdout=subprocess.DEVNULL)
+follows = until(lambda: os.path.exists(OTHER)) is not None
+none = until(lambda: os.path.exists(SIGN), 12) is None and other.poll() is None
+other.terminate()
+other.wait()
+shutil.rmtree(os.path.dirname(OTHER), ignore_errors=True)
+check("another list has no sign", follows and none, f"it was made: {follows}, no sign for 12 s: {none}")
 os.rmdir("/keep/raise/net.new")
-back = until(lambda: name in ports() and signed()[0] > old, 20)
-check("no sign while no list can be written", stays and back is not None, f"the same one for 12 s: {stays}, {back} s after")
+back = until(lambda: name in ports() and os.path.exists(SIGN), 20)
+check("a sign once more", back is not None, f"{back} s after a list can be written")
 vx("port", "release", port)
 
 # Without the program a new port is not in the list, and that has to be said with its name.
@@ -186,7 +194,13 @@ with open(LOCK) as held:
     fcntl.lockf(held, fcntl.LOCK_SH)
     code, text = status()
 check("another one holds the file for reading", code == 1 and "no program follows" in text, repr(text))
-run("systemctl", "start", "raise-net")
+# The sign of the program that was stopped is still there. The next one may not stand beside it, whoever has the lock.
+there = os.path.exists(SIGN)
+with open(LOCK, "r+") as held:
+    fcntl.lockf(held, fcntl.LOCK_EX)
+    run("systemctl", "start", "raise-net")
+    gone = until(lambda: not os.path.exists(SIGN))
+check("a sign from before it began", there and gone is not None, f"there: {there}, gone {gone} s after")
 check("and when it is back", until(lambda: status()[0] == 0) is not None, status())
 vx("port", "release", port)
 
