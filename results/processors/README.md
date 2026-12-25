@@ -2,11 +2,12 @@
 
 KVM changes what it knows of a machine's processor in many small steps: it takes an interrupt from the machine's controller,
 marks it as handed over, enters the machine, sees whether it arrived. A server can crash between any two of them. In these
-rounds it does so on purpose at 15 such places, or while the processor that panics is itself at work on the machine's.
+rounds it does so on purpose at 17 such places, or while the processor that panics is itself at work on the machine's.
 
-All of it was played on 24 December 2026 with virtual test servers on an AMD EPYC 4345P, never on a real server, and nothing
-on Intel. It is our own rig: `tests/rounds/cpu.sh` starts the machine, and virtax's own services are switched off. The places
-stand in `tests/rounds/cpu/places`, what a round has to show in `tests/rounds/cpu/count.py`.
+All of it was played on 24 December 2026, and the `offered` series on the 25th, with virtual test servers on an AMD EPYC 4345P,
+never on a real server, and nothing on Intel. It is our own rig: `tests/rounds/cpu.sh` starts the machine, and virtax's own
+services are switched off. The places stand in `tests/rounds/cpu/places`, what a round has to show in
+`tests/rounds/cpu/count.py`.
 
 ## The newer build, `ac8be1ee6f`
 
@@ -89,6 +90,29 @@ more, so perhaps there was none to take away. That is a guess: the test did not 
 round without a set timer is INCOMPLETE, as three of ten in `timer-control`. And a machine without a timer can fall silent altogether, as in
 `CONTROL-timer-5`. Now the second Linux also reads what stands still in the memory of a silent machine.
 
+## The end of an interrupt in the machine's memory, build `ee9d613b0`
+
+A machine tells KVM when it has dealt with an interrupt. KVM can offer it to do so with a bit in its own memory, which spares a
+way out of the guest. The bit lies in the machine's memory, which is kept. That it was offered stands in KVM, which is gone after
+a crash. A machine that takes such an old offer tells a KVM that does not listen: the interrupt stays in service for ever, and
+no other of its kind comes any more. So the crash module takes the bit back as the server dies (`virtax_crash_offer` in
+`virtax/worker/kernel/c/crash.c`). These rounds crash the server at the two instructions between which the offer is made.
+
+| Series | What was played | How it ended |
+|---|---|---|
+| `offered-1`, `offered-2` | the offer stands in both, or in the machine's memory alone; 1 and 2 processors, busy | 6 RIGHT |
+| `offered-control` | the same four kinds, once each, and a module without the one line that takes the bit back | 4 WRONG |
+
+**In the control** three machines still sent 8 or 9 lines, all within 0.2 s, and then nothing for the rest of the round, while
+their monitor said that they ran. The fourth sent none. Nothing else says that a machine is lost there: no monitor ends, and the
+second Linux finds nothing wrong. The two sides differ in `virtax_host.ko` alone, by their `where.txt`; `stand.ko` is built anew
+from the same source for each series and has another sum each time. This is the difference:
+
+    -	if (take_back)
+    -		WRITE_ONCE(*byte, offer & ~1);
+
+The build of the control is not in this history, so its tree (`40f4e38e0`) is not found here.
+
 ## What went before
 
 `trial-1` and `trial-2` are the first tries of the rounds at a place, with the older build: three RIGHT, one in which no crash came
@@ -126,6 +150,7 @@ written at the end, and their SHA256SUMS were made later. All other series have 
 | `3490bc889` | `two-2`, `interrupt`, `interrupt-control-1`, `interrupt-control-2` |
 | `7da8ed140` | `interrupt-control-3` |
 | `01ab594ef` | `interrupt-control-4`, `timer-control`, `apart-1` to `apart-10`, `loose` |
+| `cf55d52b7` | `offered-1`, `offered-2`; `offered-control` is this without the two lines above |
 | not recorded | `trial-1`, `trial-2` |
 
 **What it does not say.** A test server has another KVM below it, a real server has none. A place was hit once or twice, not

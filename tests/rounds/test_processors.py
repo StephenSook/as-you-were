@@ -52,6 +52,8 @@ PAGE = [
     ("`timer-control`", "timer-control", ".*", "7 WRONG, 3 INCOMPLETE"),
     ("`notes-control-1`, `notes-control-2`", "notes-control-.", ".*", "6 WRONG"),
     ("`interrupt-control-1` to `-4`", "interrupt-control-.", ".*", "10 WRONG, 6 INCOMPLETE"),
+    ("`offered-1`, `offered-2`", "offered-[12]", ".*", "6 RIGHT"),
+    ("`offered-control`", "offered-control", ".*", "4 WRONG"),
     ("`older-1`", "older-1", "[12]-.*", "13 RIGHT, 2 WRONG"),
     ("`older-1`", "older-1", "CONTROL-clock", "5 WRONG"),
     ("`older-1`", "older-1", "CONTROL-registers", "3 WRONG, 2 INCOMPLETE"),

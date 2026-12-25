@@ -72,6 +72,35 @@ notes-control-2
 WRONG      CONTROL-notes-at-gone-timer-1: the timer of processor 0 stands still: 1451 at the stop, 1451 at the end; the timer of processor 0, as its kernel counts it stood still for 12.0 s after the comeback; no alarm of the machine rang after the crash; traps: 1 wrong
 CONTROL-notes-at-gone-timer: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
 CONTROL-notes-at-gone-timer: a program stood still for more than 1.5 s, in pieces of the same length: before the crash in 0 of 1 rounds, in the first piece after it in 0, in the last in 0; left out 0
+offered-1
+RIGHT      1-busy-at-offered-1: all of it went on
+RIGHT      1-busy-at-offered-2: all of it went on
+RIGHT      2-busy-at-offered-1: all of it went on
+RIGHT      2-busy-at-offered-2: all of it went on
+1-busy-at-offered: 2 rounds, 2 as it has to be, 0 INVALID, 0 INCOMPLETE
+2-busy-at-offered: 2 rounds, 2 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-busy-at-offered: a program stood still for more than 1.5 s, in pieces of the same length: before the crash in 0 of 2 rounds, in the first piece after it in 0, in the last in 0; left out 0
+2-busy-at-offered: a program stood still for more than 1.5 s, in pieces of the same length: before the crash in 0 of 2 rounds, in the first piece after it in 0, in the last in 0; left out 0
+offered-2
+RIGHT      1-busy-at-written-1: all of it went on
+RIGHT      2-busy-at-written-1: all of it went on
+1-busy-at-written: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+2-busy-at-written: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-busy-at-written: a program stood still for more than 1.5 s, in pieces of the same length: before the crash in 0 of 1 rounds, in the first piece after it in 0, in the last in 0; left out 0
+2-busy-at-written: a program stood still for more than 1.5 s, in pieces of the same length: before the crash in 0 of 1 rounds, in the first piece after it in 0, in the last in 0; left out 0
+offered-control
+WRONG      1-busy-at-offered-1: nothing came from the machine in the last 11.7 s of the round; the disk stands still: 9277 at the stop, 9277 at the end; what the machine hears stands still: 321 at the stop, 321 at the end
+WRONG      1-busy-at-written-1: nothing came from the machine in the last 11.7 s of the round; the disk stands still: 4787 at the stop, 4788 at the end; what the machine hears stands still: 181 at the stop, 181 at the end
+WRONG      2-busy-at-offered-1: nothing came from the machine in the last 11.7 s of the round; the disk stands still: 7244 at the stop, 7244 at the end; what the machine hears stands still: 295 at the stop, 295 at the end
+WRONG      2-busy-at-written-1: the connection says nothing that was made after the crash
+1-busy-at-offered: 1 rounds, 0 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-busy-at-written: 1 rounds, 0 as it has to be, 0 INVALID, 0 INCOMPLETE
+2-busy-at-offered: 1 rounds, 0 as it has to be, 0 INVALID, 0 INCOMPLETE
+2-busy-at-written: 1 rounds, 0 as it has to be, 0 INVALID, 0 INCOMPLETE
+1-busy-at-offered: a program stood still for more than 1.5 s, in pieces of the same length: before the crash in 0 of 1 rounds, in the first piece after it in 0, in the last in 0; left out 0
+1-busy-at-written: a program stood still for more than 1.5 s, in pieces of the same length: before the crash in 0 of 1 rounds, in the first piece after it in 0, in the last in 0; left out 0
+2-busy-at-offered: a program stood still for more than 1.5 s, in pieces of the same length: before the crash in 0 of 1 rounds, in the first piece after it in 0, in the last in 0; left out 0
+2-busy-at-written: a program stood still for more than 1.5 s, in pieces of the same length: before the crash in 0 of 0 rounds, in the first piece after it in 0, in the last in 0; left out 1: 2-busy-at-written-1 (the connection says nothing that was made after the crash)
 older-1
 RIGHT      1-busy-1: all of it went on
 RIGHT      1-busy-2: all of it went on
