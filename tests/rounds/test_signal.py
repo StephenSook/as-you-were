@@ -11,9 +11,9 @@ HERE = Path(__file__).parent
 PLANTED = 'Kernel panic - not syncing: planted: processor 1 has a machine\'s at "ring", eventfd_signal_mask+0x0, for the 1th time\n'
 
 
-def folder(to, late, console=PLANTED, crash_answered=None, boot="b", unanswered=0, longest=(4.0, 11.0)):
+def folder(to, late, console=PLANTED, crash_answered=None, boot="b", unanswered=0, longest=(4.0, 11.0), where="place ring\n", before=0.05):
     """late: what the answers after the crash say of when each question came in"""
-    said = [{"asked": 1}, {"answer": {"q": 1, "now": 5.0, "came": {"1": 5.0}, "longest": [0.05, 3.0], "boot": "a"}}, {"asked": 1000}]
+    said = [{"asked": 1}, {"answer": {"q": 1, "now": 5.0, "came": {"1": 5.0}, "longest": [before, 3.0], "boot": "a"}}, {"asked": 1000}]
     if crash_answered:
         said.append({"answer": {"q": 1000, "now": crash_answered, "came": {"1000": crash_answered}, "longest": [0.05, 3.0], "boot": "a"}})
     said.append({"asked": 1001})
@@ -22,12 +22,17 @@ def folder(to, late, console=PLANTED, crash_answered=None, boot="b", unanswered=
     (to / "asked.jsonl").write_text("".join(json.dumps({"at": 0.0} | row) + "\n" for row in said))
     (to / "question.txt").write_text("1000\n")
     (to / "console.txt").write_text(console)
+    (to / "where.txt").write_text(where)
     return to
 
 
 def judged(to):
     ended = subprocess.run([sys.executable, "-I", HERE / "signal" / "judge.py", to], capture_output=True, text=True, check=False)
     return ended.returncode, ended.stdout.split("|")[1]
+
+
+def why(to):
+    return subprocess.run([sys.executable, "-I", HERE / "signal" / "judge.py", to], capture_output=True, text=True, check=False).stdout.split("|")[2]
 
 
 @pytest.mark.parametrize(("late", "word", "code"), [
@@ -81,9 +86,34 @@ def test_another_start_after_some_answers_is_not_the_same_machine(tmp_path):
     {"console": "Kernel panic - not syncing: something else\n"},
     {"crash_answered": 6.0},
     {"longest": (0.1, 11.0)},
+    {"where": "side ours place word tests 1\n"},
+    {"where": "place ring\nplace word\n"},
+    {"where": ""},
+    {"before": 2.0},
 ])
 def test_a_crash_elsewhere_is_no_round(tmp_path, wrong):
     assert judged(folder(tmp_path, [{"1000": 11.1, "1001": 45.0}], boot="a", **wrong)) == (2, "NO ROUND")
+
+
+@pytest.mark.parametrize("came", [6.0, 7.03])
+def test_a_question_that_came_before_the_crash_is_no_round(tmp_path, came):
+    """Its answer was lost with the server, so only the time says it. The pause is counted from up to 0.05 s before the crash."""
+    to = folder(tmp_path, [{"1000": came, "1001": 45.0}], boot="a")
+    assert (judged(to), why(to).split(",")[0]) == ((2, "NO ROUND"), "the question of the crash had come in before it")
+
+
+@pytest.mark.parametrize(("came", "told"), [(10.998, False), (11.9, False), (12.1, True)])
+def test_a_late_question_keeps_its_word_and_is_told(tmp_path, came, told):
+    """Somebody else's packet may have woken the card."""
+    to = folder(tmp_path, [{"1000": came, "1001": 45.0}], boot="a")
+    assert (judged(to), "MORE THAN A SECOND AFTER THE PAUSE" in why(to)) == ((0, "SEEN BY ITSELF"), told)
+
+
+def test_another_start_that_answers_the_question_of_the_crash_is_not_the_same_machine(tmp_path):
+    to = folder(tmp_path, [{"1000": 11.1, "1001": 45.0}], boot="a")
+    with open(to / "asked.jsonl", "a") as out:
+        out.write(json.dumps({"at": 0.0, "answer": {"q": 1000, "now": 9.5, "came": {"1000": 9.5}, "longest": [0.1, 1.0], "boot": "b"}}) + "\n")
+    assert judged(to) == (1, "NO ANSWER")
 
 
 def test_the_places_are_five_functions():
