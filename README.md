@@ -19,25 +19,16 @@ With virtax alone the server restarted, the machine started again from its disk,
 
 A Postgres transaction, open while the server under it panics:
 
-```
-    0.000  postgres=# BEGIN;
-...
-    0.001  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
-    0.001   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
-    0.001  ----------------+--------------------+-------------------------------+-------------------------------
-    0.001               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:24.076413+00
-...
-    3.032  ---- its console: [   38.351742] Kernel panic - not syncing: sysrq triggered crash
-    3.125  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
-    6.067   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
-    6.067  ----------------+--------------------+-------------------------------+-------------------------------
-    6.067               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:30.139131+00
-...
-   11.610  postgres=# COMMIT;
-   11.616  COMMIT
-```
+<!-- made by tests/pictures/draw.py -->
 
-The process, 58, and the transaction, 766, are the same before and after. With virtax alone the connection was lost, and the transaction with it. The machine is on a virtual server, and dots stand for lines left out: [the whole session](results/stock/1-ours/1-panic-clients/psql.txt), [with virtax alone](results/stock/1-plain/1-panic-clients/psql.txt).
+<picture>
+<source media="(max-width: 640px)" srcset="docs/pictures/commit-narrow.svg">
+<img alt="Two sessions of psql in which the same is typed while the Linux of the machine's server panics. With virtax v0.1.19 alone COMMIT gets no answer: the connection is lost 7.49 s after the panic, and psql says that it is not connected to a database. With As You Were COMMIT is answered 1.14 s after the panic, and the row is there, with the same transaction, 732, and the same process, 55." src="docs/pictures/commit.svg"> <!-- not a result: two sessions, read from their recordings -->
+</picture>
+
+<!-- end of what draw.py made -->
+
+The two sessions as they were recorded, on two virtual servers: [with virtax alone](results/psql-pair/plain/psql.cast), [with As You Were](results/psql-pair/ours/psql.cast).
 
 ## On a real server
 

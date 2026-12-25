@@ -13,7 +13,7 @@ python3 tests/pictures/draw.py results/rented-2
 ```
 
 It needs Python 3.12 and, for the PNG files, Chrome, Chromium or Edge (`$BROWSER` names another one, `--no-png` leaves them out).
-It writes the SVG and PNG files, their page `docs/pictures/README.md`, and the two places in the front page between the marks of `draw.py`.
+It writes the SVG and PNG files, their page `docs/pictures/README.md`, and the three places in the front page between the marks of `draw.py`.
 
 - **Which crash.** The topmost round of the kind `ours` in the series' `order.txt`, and the topmost of the kind `plain`, virtax alone, there or in the series of `--plain`. That file was written before the crashes, so the best one is not picked by hand. `--round` takes another of ours, and then the page says so. The charts name the silence of the others of each kind too, one by one or, when they are many, from the shortest to the longest.
 - **When it draws nothing.** When a file or a field is missing, when the longest gap between the raw answers is not the silence that the judges wrote down, when the caller had more than one connection, or when the machine did not go on. With virtax alone the machine has to have started again and the old connection has to have been reset, or the contrast must be told anew. Then it says why and ends with 1.
@@ -23,6 +23,7 @@ It writes the SVG and PNG files, their page `docs/pictures/README.md`, and the t
 - **Narrow screens.** `contrast` and `silences` are drawn a second time, with one chart below the other. The front page names both in a `<picture>`, and the browser takes the one that fits.
 - **The series has to be whole:** `order.txt`, `again.txt` with the word of both judges, and in the folder of the round `console.txt` (ours), `judged/rounds.jsonl` and `judged/<n>-panic/`.
 - **The front page names a fact** for the silence. So make `results/facts.json` before (`python3 tests/facts.py`), or `tests/claims.py` is red.
+- **Two sessions of psql.** `commit` is made from `results/psql-pair`: `plain/` and `ours/`, each with `psql.cast` and `console.cast`, two terminals recorded on one clock. The seconds count from the last sign of "Kernel panic - not syncing" on the console to the first sign of the answer. When COMMIT was not answered with ours, when it was with virtax alone, or when the row, its transaction or its process is another one after the panic, there is no picture.
 - **The console** is word for word. Whole lines that are left out are counted, and `[...]` stands where a line is cut. The line of the second Linux' version has one unreadable sign of the serial port in front, which is not shown.
 - **The drawing of a comeback** has no number. The program looks for the code of each of its steps and ends with 1 when one is gone.
 

@@ -1,6 +1,6 @@
 # Pictures
 
-Made by `python3 tests/pictures/draw.py results/rented-1 --plain results/rented-controls-1`, and not by hand. Each is there as SVG and, for posts, as PNG. `contrast` and `silences` are there a second time for narrow screens, with their two charts one below the other: [`contrast-narrow.svg`](contrast-narrow.svg) and [`silences-narrow.svg`](silences-narrow.svg). They say the same in shorter small print.
+Made by `python3 tests/pictures/draw.py results/rented-1 --plain results/rented-controls-1`, and not by hand. Each is there as SVG and, for posts, as PNG. `contrast`, `commit` and `silences` are there a second time for narrow screens: [`contrast-narrow.svg`](contrast-narrow.svg), [`commit-narrow.svg`](commit-narrow.svg) and [`silences-narrow.svg`](silences-narrow.svg). They say the same in shorter small print.
 
 ## contrast
 
@@ -17,6 +17,16 @@ The left line is lower than the right one before the crash too. That comes from 
 Each half has the time of its own round, and its panic stands where the console showed it in that round.
 
 From `results/rented-controls-1/c-makers/judged/1-panic` and `results/rented-1/r-1/judged/1-panic` (`caller.jsonl`, `guest.jsonl`, `tcp.jsonl`, `events.jsonl`, `meta.json`), with `judged/rounds.jsonl` of both rounds and `again.txt` of both series.
+
+## commit
+
+![commit, told in words below](commit.svg)
+
+Two sessions of psql in which the same is typed while the Linux of the machine's server panics. With virtax v0.1.19 alone COMMIT gets no answer: the connection is lost 7.49 s after the panic, and psql says that it is not connected to a database. With As You Were COMMIT is answered 1.14 s after the panic, and the row is there, with the same transaction, 732, and the same process, 55. <!-- not a result: two sessions, read from their recordings -->
+
+One session of each kind, each on a virtual server of its own. They show what somebody at `psql` sees, and are no measurement: how often a machine went on stands in the tables of the front page. A program typed the words, and the key that crashes the server is in [`tests/rounds/psql.sh`](../../tests/rounds/psql.sh). On a real server the connection of virtax alone was lost much later: `contrast` shows it.
+
+From `results/psql-pair/plain` and `results/psql-pair/ours` (`psql.cast`, `console.cast`, asciicast v2: each line has its second), with `about.json`. The console is kept to the end of the panic's line.
 
 ## silences
 
