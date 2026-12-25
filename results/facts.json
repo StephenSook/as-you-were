@@ -3511,24 +3511,24 @@
     "worst": 23.24
   },
   "network-list-idle": {
-    "commit": "2765772e23a978eb2c702f59e0459a4295e9ca15",
+    "commit": "a53f1cf6ccf4c13c7e1757a5010ee995019124b5",
     "n": 1,
     "run": "tests/rounds/follow.sh 1 20",
-    "source_line": "results/net/follow-3/follow.txt:11",
-    "source_sha256": "b5317e981c95901804013e2fb824ca49beeccdefd5f02b52a7adf3e65b616b6c",
+    "source_line": "results/net/follow-4/follow.txt:11",
+    "source_sha256": "407c3ce9cf3f43570e3ade0b66861232d09be28dd9bc0bd486bbc44f5c39ecb3",
     "unit": "% of one processor while nothing changes",
-    "value": 0.94,
-    "worst": 0.94
+    "value": 0.59,
+    "worst": 0.59
   },
   "network-list-new": {
-    "commit": "2765772e23a978eb2c702f59e0459a4295e9ca15",
+    "commit": "a53f1cf6ccf4c13c7e1757a5010ee995019124b5",
     "n": 25,
     "run": "tests/rounds/follow.sh 1 20",
-    "source_line": "results/net/follow-3/follow.txt:8",
-    "source_sha256": "b5317e981c95901804013e2fb824ca49beeccdefd5f02b52a7adf3e65b616b6c",
+    "source_line": "results/net/follow-4/follow.txt:8",
+    "source_sha256": "407c3ce9cf3f43570e3ade0b66861232d09be28dd9bc0bd486bbc44f5c39ecb3",
     "unit": "ms until a new port or net is in the list",
     "value": 203,
-    "worst": 220
+    "worst": 842
   },
   "network-table-connections": {
     "commit": "c3b993bbf4544b3867390c6294fa2e28fd5cf866",

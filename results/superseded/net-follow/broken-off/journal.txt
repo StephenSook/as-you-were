@@ -1,0 +1,136 @@
+Dec 25 02:55:52.379227 ayw93-5 systemd[1]: Started raise-net.service - The list of this server's network for the second Linux.
+Dec 25 02:55:52.889148 ayw93-5 raise-net[1237]: NOT PROTECTED: virtax has opened no network on this server
+Dec 25 02:55:53.835039 ayw93-5 raise-net[1237]: NOT PROTECTED: /sys/fs/bpf/virtax-ingress/VIRTAX_PUBLIC: No such file or directory (os error 2)
+Dec 25 02:55:54.281179 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":1,"server":"by itself","taken":"/keep/raise/net.json","taps":0}
+Dec 25 02:55:54.488469 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":2,"server":"by itself","taken":"/keep/raise/net.json","taps":0}
+Dec 25 02:55:55.108439 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":3,"server":"by itself","taken":"/keep/raise/net.json","taps":0}
+Dec 25 02:56:00.280707 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":4,"server":"by itself","taken":"/keep/raise/net.json","taps":0}
+Dec 25 02:56:00.320187 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":5,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 02:56:01.092123 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":6,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 02:56:02.309995 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":7,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 02:56:02.836697 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":8,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 02:56:04.454797 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":9,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 02:56:12.325193 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":10,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 02:56:14.547402 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":11,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 02:56:34.524004 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":12,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 02:56:54.488629 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":13,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 02:57:09.599842 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":14,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 02:57:54.533993 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":15,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 02:58:04.608115 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":16,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 02:58:54.596887 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":17,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 02:59:09.497808 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":18,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 02:59:54.617858 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":19,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:00:09.521077 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":20,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:00:54.682407 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":21,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:01:04.551288 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":22,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:01:54.729024 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":23,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:09.648271 ayw93-5 raise-net[1237]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":24,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:47.241421 ayw93-5 systemd[1]: Stopping raise-net.service - The list of this server's network for the second Linux...
+Dec 25 03:02:47.244253 ayw93-5 systemd[1]: raise-net.service: Deactivated successfully.
+Dec 25 03:02:47.244437 ayw93-5 systemd[1]: Stopped raise-net.service - The list of this server's network for the second Linux.
+Dec 25 03:02:47.244632 ayw93-5 systemd[1]: raise-net.service: Consumed 4.372s CPU time.
+Dec 25 03:02:48.782207 ayw93-5 systemd[1]: Started raise-net.service - The list of this server's network for the second Linux.
+Dec 25 03:02:49.155999 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":1,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:49.575260 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":2,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:49.788213 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":3,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:50.004057 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":4,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:50.220594 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":5,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:50.431819 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":6,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:50.641438 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":7,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:50.853923 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":8,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:51.068976 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":9,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:51.291706 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":10,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:51.504448 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":11,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:51.721869 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":12,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:51.936543 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":13,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:52.150382 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":14,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:52.370209 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":15,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:52.586338 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":16,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:52.796657 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":17,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:53.013011 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":18,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:53.229460 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":19,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:53.459115 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":20,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:54.467230 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":21,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:55.085925 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":22,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:56.503385 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":23,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:57.038648 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":24,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:57.435684 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":25,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:57.818488 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":26,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:58.287509 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":27,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:58.819798 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":28,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:59.406878 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":29,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:02:59.876179 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":30,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:00.697772 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":31,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:01.623520 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":32,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:02.579273 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":33,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:03.139116 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":34,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:03.757926 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":35,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:04.701420 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":36,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:06.027803 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":37,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:06.921735 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":38,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:07.794518 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":39,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:08.241384 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":40,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:08.887830 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":41,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:09.369242 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":42,"server":"by itself","taken":"/keep/raise/net.json","taps":2}
+Dec 25 03:03:09.814784 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":43,"server":"by itself","taken":"/keep/raise/net.json","taps":2}
+Dec 25 03:03:14.470207 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":44,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:14.543052 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":45,"server":"by itself","taken":"/keep/raise/net.json","taps":2}
+Dec 25 03:03:14.573111 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":46,"server":"by itself","taken":"/keep/raise/net.json","taps":2}
+Dec 25 03:03:19.633996 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":47,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:19.681087 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":48,"server":"by itself","taken":"/keep/raise/net.json","taps":2}
+Dec 25 03:03:19.711455 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":49,"server":"by itself","taken":"/keep/raise/net.json","taps":2}
+Dec 25 03:03:24.780261 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":50,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:24.825186 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":51,"server":"by itself","taken":"/keep/raise/net.json","taps":2}
+Dec 25 03:03:24.854618 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":52,"server":"by itself","taken":"/keep/raise/net.json","taps":2}
+Dec 25 03:03:29.912874 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":53,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:03:29.958818 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":54,"server":"by itself","taken":"/keep/raise/net.json","taps":2}
+Dec 25 03:03:29.986125 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":55,"server":"by itself","taken":"/keep/raise/net.json","taps":2}
+Dec 25 03:03:35.047553 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":56,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:00.300033 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":57,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:05.160285 ayw93-5 raise-net[3685]: NOT PROTECTED: /keep/raise/net.json: Is a directory (os error 21)
+Dec 25 03:04:20.575432 ayw93-5 raise-net[3685]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":58,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:20.589198 ayw93-5 systemd[1]: Stopping raise-net.service - The list of this server's network for the second Linux...
+Dec 25 03:04:20.590592 ayw93-5 systemd[1]: raise-net.service: Deactivated successfully.
+Dec 25 03:04:20.590852 ayw93-5 systemd[1]: Stopped raise-net.service - The list of this server's network for the second Linux.
+Dec 25 03:04:20.591003 ayw93-5 systemd[1]: raise-net.service: Consumed 1.820s CPU time, 24.4M memory peak, 0B memory swap peak.
+Dec 25 03:04:20.779509 ayw93-5 systemd[1]: Started raise-net.service - The list of this server's network for the second Linux.
+Dec 25 03:04:21.110440 ayw93-5 raise-net[4332]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":59,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:21.313110 ayw93-5 systemd[1]: raise-net.service: Main process exited, code=killed, status=9/KILL
+Dec 25 03:04:21.313188 ayw93-5 systemd[1]: raise-net.service: Failed with result 'signal'.
+Dec 25 03:04:21.551848 ayw93-5 systemd[1]: raise-net.service: Scheduled restart job, restart counter is at 1.
+Dec 25 03:04:21.558836 ayw93-5 systemd[1]: Started raise-net.service - The list of this server's network for the second Linux.
+Dec 25 03:04:21.879848 ayw93-5 raise-net[4365]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":60,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:22.092856 ayw93-5 raise-net[4365]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":61,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:22.304260 ayw93-5 raise-net[4365]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":62,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:22.374047 ayw93-5 systemd[1]: raise-net.service: Main process exited, code=killed, status=9/KILL
+Dec 25 03:04:22.374149 ayw93-5 systemd[1]: raise-net.service: Failed with result 'signal'.
+Dec 25 03:04:22.801415 ayw93-5 systemd[1]: raise-net.service: Scheduled restart job, restart counter is at 2.
+Dec 25 03:04:22.807025 ayw93-5 systemd[1]: Started raise-net.service - The list of this server's network for the second Linux.
+Dec 25 03:04:23.126997 ayw93-5 raise-net[4399]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":63,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:23.335705 ayw93-5 raise-net[4399]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":64,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:23.460846 ayw93-5 systemd[1]: raise-net.service: Main process exited, code=killed, status=9/KILL
+Dec 25 03:04:23.460982 ayw93-5 systemd[1]: raise-net.service: Failed with result 'signal'.
+Dec 25 03:04:23.801113 ayw93-5 systemd[1]: raise-net.service: Scheduled restart job, restart counter is at 3.
+Dec 25 03:04:23.811007 ayw93-5 systemd[1]: Started raise-net.service - The list of this server's network for the second Linux.
+Dec 25 03:04:24.078481 ayw93-5 raise-net[4424]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":65,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:24.284105 ayw93-5 raise-net[4424]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":66,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:24.475414 ayw93-5 systemd[1]: raise-net.service: Main process exited, code=killed, status=9/KILL
+Dec 25 03:04:24.475517 ayw93-5 systemd[1]: raise-net.service: Failed with result 'signal'.
+Dec 25 03:04:24.800875 ayw93-5 systemd[1]: raise-net.service: Scheduled restart job, restart counter is at 4.
+Dec 25 03:04:24.809009 ayw93-5 systemd[1]: Started raise-net.service - The list of this server's network for the second Linux.
+Dec 25 03:04:25.069227 ayw93-5 raise-net[4453]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":67,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:25.277436 ayw93-5 raise-net[4453]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":68,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:25.486041 ayw93-5 raise-net[4453]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":69,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:25.694546 ayw93-5 raise-net[4453]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":70,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:25.711847 ayw93-5 systemd[1]: raise-net.service: Main process exited, code=killed, status=9/KILL
+Dec 25 03:04:25.711951 ayw93-5 systemd[1]: raise-net.service: Failed with result 'signal'.
+Dec 25 03:04:26.050960 ayw93-5 systemd[1]: raise-net.service: Scheduled restart job, restart counter is at 5.
+Dec 25 03:04:26.057162 ayw93-5 systemd[1]: Started raise-net.service - The list of this server's network for the second Linux.
+Dec 25 03:04:27.123835 ayw93-5 raise-net[4484]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":71,"server":"by itself","taken":"/keep/raise/net.json","taps":1}
+Dec 25 03:04:38.186978 ayw93-5 systemd[1]: Stopping raise-net.service - The list of this server's network for the second Linux...
+Dec 25 03:04:38.189277 ayw93-5 systemd[1]: raise-net.service: Deactivated successfully.
+Dec 25 03:04:38.189419 ayw93-5 systemd[1]: Stopped raise-net.service - The list of this server's network for the second Linux.
+Dec 25 03:04:38.201019 ayw93-5 systemd[1]: Started raise-net.service - The list of this server's network for the second Linux.
+Dec 25 03:04:38.449091 ayw93-5 raise-net[4604]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":1,"server":"by itself","taken":"/keep/raise/net.json","taps":0}
+Dec 25 03:04:38.657203 ayw93-5 raise-net[4604]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":2,"server":"by itself","taken":"/keep/raise/net.json","taps":0}
+Dec 25 03:04:38.769384 ayw93-5 raise-net[4604]: {"boot":"397d7dcb-73fa-4308-ac59-dfb06e92603f","number":3,"server":"by itself","taken":"/keep/raise/net.json","taps":0}

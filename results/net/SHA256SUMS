@@ -1,4 +1,4 @@
-5d1341f2e57681b205ac6894017af0f48ef121fbe66ef5417ea0883eb555d176  ./README.md
+e8de2e9ad25a6deedf53aaeca60c5f1d83594cda70afc4fb2c289a8b1b98381c  ./README.md
 0212113c812194a2aac59eb0b32636d056c978620f5842ccc03a02a7f88ce0d4  ./anew-1/load.txt
 77ecb9d6aaae1fb8c9bb001b9ffcf5cb5eee50011ef44341fc99a8fa2fca7eb3  ./anew-1/machine.txt
 f553b80daf80caae735bafcd3105b009dae51a7bcf599cee48b6aaefa516da82  ./anew-1/phases.txt
@@ -769,8 +769,10 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./ended-ways-h
 d11bdb462a1df893cde6144f4a6af2fdd0d638a57b3fc61be7aff1f088da2342  ./follow-1/journal.txt
 ba1232e877e4deedc52027a7c9878bcb686beaa28a76f6189292da3e980fe0e7  ./follow-2/follow.txt
 d2cfe31f88830e8c479f4c8301297f0a4e3a2123bc5dd0237afb00a307ed190f  ./follow-2/journal.txt
-b5317e981c95901804013e2fb824ca49beeccdefd5f02b52a7adf3e65b616b6c  ./follow-3/follow.txt
-a0e428811e3c7756a326b18aca7dc1f39789c678b6b573abc1b30c26e26d496e  ./follow-3/journal.txt
+407c3ce9cf3f43570e3ade0b66861232d09be28dd9bc0bd486bbc44f5c39ecb3  ./follow-4/follow.txt
+fd00b70df0b0a9d294a51c60effbdb533e4c8820d7b3357d6ce519f056c5b1f2  ./follow-4/journal.txt
+69534bf156d1320ff2105f51297fa935302a51217a0c9124a7d36dd46ec94163  ./follow-5/follow.txt
+722df2c98e057706787ed1df8acfbf7c5c2c8f1f3954d1d07ba9b521854b4242  ./follow-5/journal.txt
 6bf165946930fa00da23fc775a309b7f15074aba44a899968d0d55635bde461a  ./gone-1/after.txt
 a9f79a839e8210ec2db86ce0dec70ca353990c438f499b484f8bee7072581655  ./gone-1/before.txt
 5f6461986d2155422c444e54c11d2598d4a0b1a1714cfa61a7e7c636dd5fc40e  ./gone-1/crash.txt
@@ -1215,6 +1217,8 @@ c7c48b736f823227798154cf4ca0b49bb34c4c0a8b17f28b3a2ff84ace2bffe1  ./read-by-seco
 841d47ec7358dcbde4fa6e12517b005b5d5c172641cc4963a3fb461ea58bba3d  ./read-by-second-no-table/ends.txt
 4ef0b1afbd9d5f46920620271ee42ef7b34490e5e6b99d6d7f2316977463f51d  ./read-by-second-no-table/first.txt
 cd6db615feba5c57a53c5c71a53851445e2e4a8c745a9d9fa3c5934cdbeb47ec  ./read-by-second-no-table/second.txt
+c233e0ab61c0ae69752a799d4ab8faaad5be68223a94c88d15dcbdd4fcb4e852  ./reader/after-60000.txt
+b21add5a0c2823f0c8967b152f7b975e25fb63e177afe210daac3fb9f3968830  ./reader/few.txt
 d626ca91bad4d06bc7368551af9f33466b66b41220dd742bfbfcc5ae8c617935  ./region-of-another/journal.txt
 1c26671433ac834e542fd4676df238cbd5650223ed138c7e0dd0a04424ed2f8b  ./region-of-another/round/after.txt
 b5dc0758431fe623b44164bcaae44ead1a3976d28d1874f77c4acd557d42b571  ./region-of-another/round/before.txt
