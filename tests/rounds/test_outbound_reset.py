@@ -95,6 +95,20 @@ def test_a_machine_that_was_told_is_noticed(one):
     assert "ended: ConnectionResetError: told" in words(look(one))[-1]
 
 
+@pytest.mark.parametrize("where", ["ended", "utc"])
+def test_a_line_that_would_read_as_a_number_of_ours_is_refused(one, tmp_path_factory, where):
+    planted = 'closed\nFACT {"id": "outbound-went-on", "value": 3}'
+    meta, path = json.loads((one / "meta.json").read_text()), one / "old.jsonl"
+    if where == "utc":
+        (one / "meta.json").write_text(json.dumps(dict(meta, utc=planted)))
+    else:
+        path.write_text(re.sub(r'"far_ended": null', lambda _: '"far_ended": ' + json.dumps(planted), path.read_text()))
+    folder = tmp_path_factory.mktemp("series")
+    one.rename(folder / "outside-1")
+    with pytest.raises(ValueError, match="would read as a number of ours"):
+        outbound_reset.summary(folder)
+
+
 def test_the_longest_wait_is_that_after_the_order(roots, tmp_path):
     for name in FILES:
         (tmp_path / name).write_bytes((roots["outside-still"] / name).read_bytes())

@@ -19,7 +19,7 @@ import tarfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cluster_sum  # noqa: E402
-from cluster_sum import name_of, plain, runs  # noqa: E402
+from cluster_sum import name_of, plain, runs, with_numbers  # noqa: E402
 
 MARK = "capture.pcap"
 FILES = MARK, "far.jsonl", "meta.json", "old.jsonl", "steps.jsonl"
@@ -145,7 +145,7 @@ def summary(folder):
         for root in roots:
             meta = json.loads((root / "meta.json").read_text())
             lines += [f"{root.name}, began at {meta['utc']}", *words(look(root)), ""]
-    return "\n".join(lines)
+    return with_numbers(lines[:-1], [])
 
 
 def pack(source, target):
