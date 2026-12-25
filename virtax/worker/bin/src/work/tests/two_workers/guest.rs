@@ -56,7 +56,7 @@ fn block_of(write: u64) -> [u8; 4096] {
 
 /// The guest: its memory, which every session maps, its ring as a driver
 /// keeps it, and what it wrote.
-pub(super) struct Guest {
+pub(in crate::work::tests) struct Guest {
     file: File,
     memory: GuestMemoryMmap,
     user: u64,
@@ -73,14 +73,14 @@ pub(super) struct Guest {
     next_write: u64,
     last: BTreeMap<u64, u64>,
     /// How many writes are answered.
-    pub(super) answered: u64,
+    pub(in crate::work::tests) answered: u64,
     /// The requests answered as failed: the write (none for a read) and the
     /// status.
-    pub(super) failed: Vec<(Option<u64>, u8)>,
+    pub(in crate::work::tests) failed: Vec<(Option<u64>, u8)>,
 }
 
 /// A session of the guest's disk with one storage server.
-pub(super) struct Session {
+pub(in crate::work::tests) struct Session {
     frontend: Frontend,
     kick: EventFd,
     _call: EventFd,
@@ -94,7 +94,7 @@ impl Session {
 }
 
 impl Guest {
-    pub(super) fn new() -> Self {
+    pub(in crate::work::tests) fn new() -> Self {
         let file = memfd();
         let region = MmapRegion::from_file(
             FileOffset::new(file.try_clone().expect("a copy"), 0),
@@ -125,7 +125,7 @@ impl Guest {
     /// Opens a session with the storage server whose vhost-user socket is
     /// `socket`, nothing in flight: its ring goes on from where the last
     /// session left it.
-    pub(super) fn connect(&mut self, socket: &Path) -> Session {
+    pub(in crate::work::tests) fn connect(&mut self, socket: &Path) -> Session {
         assert!(
             self.in_flight.is_empty(),
             "nothing in flight across sessions"
@@ -210,7 +210,7 @@ impl Guest {
 
     /// Ends `session` as a vmm stops its device for a save: every request in
     /// flight answered first.
-    pub(super) fn disconnect(&mut self, session: Session) {
+    pub(in crate::work::tests) fn disconnect(&mut self, session: Session) {
         self.drain(&session);
         session.frontend.get_vring_base(0).expect("the base");
     }
@@ -246,7 +246,7 @@ impl Guest {
 
     /// Hands writes over until `DEPTH` are in flight or `until` writes in
     /// all are handed over, and kicks.
-    pub(super) fn write_on(&mut self, session: &Session, until: u64) {
+    pub(in crate::work::tests) fn write_on(&mut self, session: &Session, until: u64) {
         self.reap();
         let mut any = false;
         while self.next_write < until
@@ -285,7 +285,7 @@ impl Guest {
     }
 
     /// Waits until every request in flight is answered.
-    pub(super) fn drain(&mut self, session: &Session) {
+    pub(in crate::work::tests) fn drain(&mut self, session: &Session) {
         let asked = std::time::Instant::now();
         session.kick.write(1).expect("kicked");
         while !self.in_flight.is_empty() {
@@ -327,7 +327,7 @@ impl Guest {
 
     /// Reads back every slot written, nothing else in flight: the slots
     /// that do not hold their last write, each with the write it holds.
-    pub(super) fn read_back(&mut self, session: &Session) -> Vec<(u64, u64, u64)> {
+    pub(in crate::work::tests) fn read_back(&mut self, session: &Session) -> Vec<(u64, u64, u64)> {
         self.drain(session);
         let mut wrong = Vec::new();
         let last: Vec<(u64, u64)> = self

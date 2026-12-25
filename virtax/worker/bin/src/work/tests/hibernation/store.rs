@@ -4,6 +4,7 @@
 //! a start of it fails, its points still make machines, and removing it
 //! frees the disk.
 
+use super::super::two_workers::guest::{Guest, Session};
 use super::*;
 
 /// What the storage server's store keeps: whether it is new, and the live
@@ -23,7 +24,11 @@ fn store_of(staged: &Staged) -> (bool, toml::Table) {
 }
 
 async fn until(what: &str, done: impl Fn() -> bool) {
-    tokio::time::timeout(PATIENCE, async {
+    until_within(PATIENCE, what, done).await;
+}
+
+async fn until_within(patience: Duration, what: &str, done: impl Fn() -> bool) {
+    tokio::time::timeout(patience, async {
         while !done() {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
@@ -632,4 +637,370 @@ async fn a_machine_with_one_of_two_disks_that_lacks_confirmed_writes_does_not_st
         .await;
     until("both disks are let go", || held(&staged) == [None, None]).await;
     staged.down().await;
+}
+
+fn agreed(staged: &Staged) -> Arc<virtax_cluster::state::State> {
+    staged.control.repository().agreed().1
+}
+
+fn disk_of(staged: &Staged, disk: &str) -> model::Disk {
+    let agreed = agreed(staged);
+    let disks = agreed.table::<virtax_cluster::state::Disks>();
+    disks.get(&String::from(disk)).cloned().expect("the disk")
+}
+
+fn volume_of(staged: &Staged, disk: &str) -> cluster::Volume {
+    let agreed = agreed(staged);
+    let volumes = agreed.table::<virtax_cluster::state::Volumes>();
+    volumes.get(&String::from(disk)).cloned().expect("the disk")
+}
+
+/// The layer that the writes to `disk` go to.
+fn live_of(staged: &Staged, disk: &str) -> String {
+    let chain = volume_of(staged, disk).chain;
+    chain.last().expect("a live layer").layer.clone()
+}
+
+/// Whether the cluster knows `layer` whole, and whether the pool has some of
+/// it.
+fn known_of(staged: &Staged, layer: &str) -> (bool, bool) {
+    let agreed = agreed(staged);
+    let name = cluster::StoredLayerName {
+        name: Some(cluster::stored_layer_name::Name::Disk(layer.into())),
+    };
+    let layers = agreed.table::<virtax_cluster::state::Layers>();
+    let mut known = layers.in_order();
+    let whole = known.any(|known| known.whole && known.layer.as_ref() == Some(&name));
+    (whole, agreed.segments().has_layer(&name))
+}
+
+/// What the worker holds for `machine`, as its file says.
+fn held_for(staged: &Staged, machine: &str) -> Option<serde_json::Value> {
+    let bytes = std::fs::read(staged.directory.path().join("held.json")).ok()?;
+    let held: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    held.get(machine).cloned()
+}
+
+/// Copies the disk of mch-source to dsk-copied.
+fn a_copy() -> cluster::change::Change {
+    cluster::change::Change::CopyDisk(cluster::CopyDisk {
+        id: "dsk-copied".into(),
+        made: None,
+        disk: "dsk-mch-source".into(),
+        described: None,
+        live: "dsk-copied-live".into(),
+        source_live: "dsk-copied-source-live".into(),
+    })
+}
+
+fn removes(machine: &str) -> cluster::change::Change {
+    cluster::change::Change::RemoveMachine(cluster::RemoveMachine {
+        machine: machine.into(),
+    })
+}
+
+fn removes_disk(disk: &str) -> cluster::change::Change {
+    cluster::change::Change::RemoveDisk(cluster::RemoveDisk { disk: disk.into() })
+}
+
+/// A machine that boots from dsk-copied.
+fn a_machine_on_the_copy() -> cluster::change::Change {
+    cluster::change::Change::CreateMachine(cluster::CreateMachine {
+        id: "mch-copied".into(),
+        made: None,
+        start: Some(model::Start {
+            from: Some(model::start::From::Efi(model::FromEfi {
+                architecture: None,
+                disk: "dsk-copied".into(),
+                size: Some(model::Size {
+                    cpus: 1,
+                    memory: SMALL,
+                    most: None,
+                }),
+            })),
+        }),
+        described: None,
+        devices: Vec::new(),
+        on: String::new(),
+    })
+}
+
+/// Opens `disk` as a vmm does, lets `guest` use it with `uses`, and closes it.
+async fn used<T>(
+    staged: &Staged,
+    disk: &str,
+    guest: &mut Guest,
+    uses: impl FnOnce(&mut Guest, &Session) -> T,
+) -> T {
+    let blocks = staged.directory.path().join("blocks.sock");
+    let mut storage = virtax_storage::storage_client::StorageClient::new(
+        virtax_program::unix_channel(blocks.clone()),
+    );
+    let attachment = storage
+        .attach(virtax_storage::AttachRequest {
+            volume: disk.to_owned(),
+            r#as: "boot".to_owned(),
+        })
+        .await
+        .expect("the disk is served")
+        .into_inner()
+        .attachment;
+    let socket = virtax_storage::vhost_socket(&blocks, &disk.into());
+    let done = tokio::task::block_in_place(|| {
+        let session = guest.connect(&socket);
+        let done = uses(guest, &session);
+        guest.disconnect(session);
+        done
+    });
+    let detached = virtax_storage::DetachRequest {
+        volume: disk.to_owned(),
+        attachment,
+    };
+    storage.detach(detached).await.expect("closed");
+    done
+}
+
+/// A copy was made of a machine's disk just before the server crashed, so the
+/// log beneath both was closed and nothing of it is in the pool yet. That log
+/// lacks writes the machine had been told of. The machine is removed. Were
+/// the disk let go then, the cluster would take that log for one that nothing
+/// was written to: the copy would open without what was in it. The disk stays
+/// here, the copy says why it does not become ready, and the removal ends:
+/// another disk of the machine is let go. The disk can still be removed itself,
+/// and then nothing of it stays.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_over_a_log_that_lacks_confirmed_writes_is_not_served_as_empty() {
+    let mut staged = Staged::up(52).await;
+    until("the new store is known", || !store_of(&staged).0).await;
+    staged.machine("mch-source", SMALL).await;
+    staged.disk("dsk-more", SMALL).await;
+    staged
+        .propose(cluster::change::Change::PlugDevice(cluster::PlugDevice {
+            machine: "mch-source".into(),
+            device: Some(cluster::NewDevice {
+                kind: Some(cluster::new_device::Kind::Block(model::BlockDevice {
+                    name: "more".into(),
+                    disk: "dsk-more".into(),
+                    mount_at: None,
+                })),
+            }),
+        }))
+        .await;
+    until("both disks are held here", || {
+        held_for(&staged, "mch-source").is_some_and(|held| {
+            let volumes = held["volumes"].as_array().map(Vec::len);
+            volumes == Some(2)
+        })
+    })
+    .await;
+    let closed = live_of(&staged, "dsk-mch-source");
+
+    staged.stop_storage().await;
+    staged.propose(a_copy()).await;
+    let local = staged.directory.path().join("local");
+    let short = "its log ends after 6 batches, and 8 were answered: 2 are missing";
+    let (identity, _) = virtax_storage::identity::Identity::open(&local).expect("the store");
+    let live = live_of(&staged, "dsk-more");
+    for (disk, layer) in [("dsk-mch-source", &closed), ("dsk-more", &live)] {
+        identity
+            .refuse_lacking(&disk.into(), &layer.as_str().into(), short)
+            .expect("written down");
+    }
+    drop(identity);
+    staged.start_storage(false);
+    staged
+        .until_phase("mch-source", model::Phase::Stopped)
+        .await;
+    let more = volume_of(&staged, "dsk-more");
+    assert_eq!(more.held.as_deref(), Some("worker-0"), "stopped");
+
+    staged.propose(removes("mch-source")).await;
+    assert!(staged.placed("mch-source").is_none(), "removed");
+    let asked = std::time::Instant::now();
+    let only_the_disk = |held: &serde_json::Value| {
+        held["volumes"] == serde_json::json!(["dsk-mch-source"])
+            && held["regions"] == serde_json::json!([])
+            && held["taps"] == serde_json::json!([])
+    };
+    until("the removal ends", || {
+        held_for(&staged, "mch-source").is_some_and(|held| only_the_disk(&held))
+    })
+    .await;
+    println!("the removal ended after {:?}", asked.elapsed());
+    until("the disk of an open log is let go as before", || {
+        volume_of(&staged, "dsk-more").held.is_none()
+    })
+    .await;
+
+    let copy_waits = |staged: &Staged, when: &str| {
+        assert_eq!(known_of(staged, &closed), (false, false), "{when}");
+        let copy = disk_of(staged, "dsk-copied");
+        assert!(!copy.ready, "{when}: {copy:?}");
+        let why = copy.waiting.expect("it says why");
+        for part in ["dsk-mch-source", "worker-0", short] {
+            assert!(why.contains(part), "{when}: {why}");
+        }
+        let source = volume_of(staged, "dsk-mch-source");
+        assert_eq!(source.held.as_deref(), Some("worker-0"), "{when}");
+        why
+    };
+    until("the copy says why it waits", || {
+        disk_of(&staged, "dsk-copied").waiting.is_some()
+    })
+    .await;
+    println!("the copy says: {}", copy_waits(&staged, "removed"));
+
+    let passes = Arc::clone(&staged.passes.lock().unwrap());
+    let before = (
+        staged.between.drops.load(Ordering::SeqCst),
+        passes.load(Ordering::SeqCst),
+    );
+    tokio::time::sleep(Duration::from_secs(30)).await;
+    let drops = staged.between.drops.load(Ordering::SeqCst) - before.0;
+    let made = passes.load(Ordering::SeqCst) - before.1;
+    println!("in 30 s: {drops} drops asked, {made} passes of the worker");
+    assert_eq!(drops, 0, "the disk is not asked for again and again");
+    assert!(made <= 40, "the worker turns in a circle: {made} passes");
+    copy_waits(&staged, "30 s later");
+
+    let made = change(a_machine_on_the_copy());
+    let (_, outcome) = staged
+        .control
+        .proposer()
+        .propose(made)
+        .await
+        .expect("asked");
+    match outcome {
+        Some(virtax_cluster::apply::Outcome::Refused(refusal)) => {
+            assert_eq!(
+                refusal.detail_type, "virtax.machine.NotReady",
+                "{refusal:?}"
+            );
+            println!("a machine on the copy: {}", refusal.reason);
+        }
+        other => panic!("a machine starts on the copy: {other:?}"),
+    }
+    staged.restart_worker().await;
+    staged.restart_storage(false).await;
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    copy_waits(&staged, "both programs started again");
+    assert!(held_for(&staged, "mch-source").is_some_and(|held| only_the_disk(&held)));
+
+    staged.propose(removes_disk("dsk-mch-source")).await;
+    until("the worker has nothing of it", || {
+        held_for(&staged, "mch-source").is_none()
+    })
+    .await;
+    // The copy still stands on that log: it is not taken for empty now either.
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    assert_eq!(known_of(&staged, &closed), (false, false));
+    let copy = disk_of(&staged, "dsk-copied");
+    assert!(!copy.ready && copy.waiting.is_some(), "{copy:?}");
+    assert!(local.join("layers").join(&closed).exists());
+    staged.propose(removes_disk("dsk-copied")).await;
+    // The worker looks once a minute at what is kept here, and has a layer
+    // forgotten that the cluster lacks at two looks, if it went on meanwhile.
+    staged.restart_storage(false).await;
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    staged.disk("dsk-later", SMALL).await;
+    let minutes = Duration::from_secs(180);
+    until_within(minutes, "its log is gone from the drive", || {
+        !local.join("layers").join(&closed).exists()
+    })
+    .await;
+    until("it is on no list", || {
+        let kept = std::fs::read_to_string(local.join("store")).expect("the store's file");
+        !kept.contains(&closed) && !kept.contains("dsk-mch-source")
+    })
+    .await;
+    staged.down().await;
+}
+
+/// The same steps with a disk whose log lacks nothing: `writes` are answered,
+/// the server ends, and the log beneath the disk and its copy is closed here
+/// alone. The machine is removed. Its disk is let go, and the copy has what
+/// was written.
+async fn a_copy_over_a_sound_log(place: u8, writes: u64) {
+    let mut staged = Staged::up(place).await;
+    until("the new store is known", || !store_of(&staged).0).await;
+    // So that nothing of it is in the pool by the stop alone.
+    let config = staged.directory.path().join("storage.toml");
+    let says = std::fs::read_to_string(&config).expect("read");
+    let pushes = "push_before_stop_seconds = 1";
+    assert!(says.contains(pushes));
+    std::fs::write(
+        &config,
+        says.replace(pushes, "push_before_stop_seconds = 0"),
+    )
+    .expect("written");
+    staged.restart_storage(false).await;
+    staged.machine("mch-source", SMALL).await;
+    let closed = live_of(&staged, "dsk-mch-source");
+    let mut guest = Guest::new();
+    staged.between.no_places.store(true, Ordering::SeqCst);
+    if writes > 0 {
+        used(&staged, "dsk-mch-source", &mut guest, |guest, session| {
+            guest.write_on(session, writes);
+            guest.drain(session);
+        })
+        .await;
+        assert_eq!((guest.answered, guest.failed.len()), (writes, 0));
+    }
+
+    staged.stop_storage().await;
+    staged.propose(a_copy()).await;
+    staged
+        .propose(cluster::change::Change::StopMachine(cluster::StopMachine {
+            machine: "mch-source".into(),
+            force: true,
+            grace: 0,
+        }))
+        .await;
+    assert_eq!(known_of(&staged, &closed), (false, false), "only here");
+    assert!(!disk_of(&staged, "dsk-copied").ready);
+    staged.between.no_places.store(false, Ordering::SeqCst);
+    let began = std::time::Instant::now();
+    staged.start_storage(false);
+    staged
+        .until_phase("mch-source", model::Phase::Stopped)
+        .await;
+    staged.propose(removes("mch-source")).await;
+    until("the copy is ready", || disk_of(&staged, "dsk-copied").ready).await;
+    println!(
+        "{writes} writes: the copy is ready after {:?}",
+        began.elapsed()
+    );
+    until("the disk is let go", || {
+        volume_of(&staged, "dsk-mch-source").held.is_none()
+    })
+    .await;
+    println!(
+        "{writes} writes: the disk is let go after {:?}",
+        began.elapsed()
+    );
+    assert!(known_of(&staged, &closed).0, "whole");
+    assert_eq!(disk_of(&staged, "dsk-copied").waiting, None);
+
+    staged.propose(a_machine_on_the_copy()).await;
+    staged
+        .until_phase("mch-copied", model::Phase::Running)
+        .await;
+    let wrong = used(&staged, "dsk-copied", &mut guest, |guest, session| {
+        guest.read_back(session)
+    })
+    .await;
+    assert_eq!((wrong, guest.failed.len()), (Vec::new(), 0));
+    staged.down().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_over_a_sound_log_has_what_was_written_when_the_machine_is_removed() {
+    a_copy_over_a_sound_log(53, 16).await;
+}
+
+/// Of a closed log that no write was answered in nothing is missing: the disk
+/// is let go, and the copy is ready.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_over_a_log_never_written_is_ready_when_the_machine_is_removed() {
+    a_copy_over_a_sound_log(54, 0).await;
 }
