@@ -49,7 +49,7 @@ The driver lowers its limit again when the queue had room to spare for a while. 
 
 A place counts the frames of one transmit queue since the machine was made. It is a 64-bit number and never goes back; the ring's own index has 16 bits and wraps. The gate knows for each queue: the place of the next frame, the place up to which frames wait, and the place below which frames may leave.
 
-The gate is closed when it is made, and it never opens by itself. Whoever opens it names its owner number and a place. An opening reaches no frame that came to wait after the monitor looked at the ring for it. The queue's thread hears of each frame that comes to wait while it runs, also behind a closed gate: it tells the machine to say so from the index that it has seen, which there is not the one up to which frames have left, and it looks again when a frame came meanwhile. A thread that is stopped around a pause hears nothing; `Look` asks it when it runs.
+The gate is closed when it is made, and it never opens by itself. Whoever opens it names its owner number and a place. An opening reaches no frame that came to wait after the monitor looked at the ring for it. The queue's thread hears of each frame that comes to wait while it runs, also behind a closed gate: it tells the machine to say so from the index that it has seen, which there is not the one up to which frames have left, and it looks again when a frame came meanwhile. A thread that is stopped around a pause hears nothing; `Look` asks it when it runs. What it costs the machine to say so was looked for and not found: the two builds did not differ by more than one of them differs from itself (`results/strict-kicks-1`, with `notes.txt`).
 
 ## Owner numbers, and what a new owner sends again
 
