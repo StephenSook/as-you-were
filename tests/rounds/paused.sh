@@ -3,7 +3,8 @@
 # server with virtax as published, and nothing of ours. As in our own rig after a crash it runs on one processor, and the two
 # of the machine share it. virtax takes no machine with more processors than its server has, so the server has two until the
 # machine runs, and then one is switched off. The machine's monitor is stopped 120 times for 1.3 s and goes on for 1.7 s each
-# time. No crash is ordered. What the answers mean was written down before the first run: results/traps-below/README.md.
+# time. No crash is ordered. Without both of the machine's processors on the one that is left, at the beginning and at the
+# end, there is no answer. What the answers mean was written down before the first run: results/traps-below/README.md.
 #
 #   paused.sh <n> <folder>   server n of tests/qemu/server.sh, made anew, and the raw output into the new folder. On the real
 #                            server, as root, with 7 GiB of memory free. It takes about 8 minutes.
@@ -38,6 +39,13 @@ echo 0 > /sys/devices/system/cpu/cpu1/online
   echo "processors of this server: $(nproc)"
   sha256sum "$(command -v virtax-worker)" "$(command -v virtax-vmm)"
 } > where.txt
+# On which processor of this server each one of the machine ran last, and for how many ticks until then.
+ran() {
+  local task
+  for task in /proc/"$monitor"/task/*; do
+    case $(cat "$task/comm") in virtax-cpu-*) awk -v "when=$1" '{ print when, substr($2, 2, length($2) - 2), $39, $14 + $15 }' "$task/stat" ;; esac
+  done
+}
 count() { vx machine exec "$machine" -- python -I -c "$(cat traps.py)" count "$1"; }
 
 # How long a turn takes here says how many it takes for 120 times 1.7 s, with a tenth more.
@@ -48,13 +56,15 @@ echo "$turns turns"
 count "$turns" > traps.txt &
 counting=$!
 sleep 2
+ran begin > ran.txt
 for _ in $(seq 120); do
   kill -STOP "$monitor"
   sleep 1.3
   kill -CONT "$monitor"
   sleep 1.7
 done
+ran end >> ran.txt
 wait "$counting"
 THERE
-server ssh "$n" 'tar -C /root/traps -c where.txt pace.txt traps.txt' < /dev/null | tar -x --no-same-owner -C "$out"
-python3 -I "$here/traps.py" paused "$out/traps.txt" | tee "$out/said.txt"
+server ssh "$n" 'tar -C /root/traps -c where.txt pace.txt traps.txt ran.txt' < /dev/null | tar -x --no-same-owner -C "$out"
+python3 -I "$here/traps.py" paused "$out/traps.txt" "$out/ran.txt" | tee "$out/said.txt"

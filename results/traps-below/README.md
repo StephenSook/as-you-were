@@ -84,10 +84,11 @@ server for want of the internet, and so no crash. It says nothing.
 **The next test, written down before it was played.** Is a pause enough, without a crash and without anything of ours?
 `tests/rounds/paused.sh` makes one test server with virtax as published. It runs on one processor, which both processors of
 the machine share, as in our own rig after a crash, and its thread is loose. virtax takes no machine with more processors
-than its server has. So the first call ended before there was a machine and before any pause, and it says nothing. Since then
-the server has two processors until the machine runs, and one is switched off before the first pause. The monitor of the
-machine is stopped 120 times for 1.3 s. What counts is after how many of these pauses the machine misses something within
-407 ms.
+than its server has. So the first call ended before there was a machine and before any pause, and it says nothing. Since
+then the server has two processors until the machine runs, and one is switched off before the first pause. When the two
+threads of the machine's processors are not both on the one that is left, at the beginning and at the end, there is no
+answer. The monitor of the machine is stopped 120 times for 1.3 s. What counts is after how many of these pauses the machine
+misses something within 407 ms.
 
 | Pauses with a loss | What we say then |
 |---|---|

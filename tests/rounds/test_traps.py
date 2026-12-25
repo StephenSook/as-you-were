@@ -129,7 +129,7 @@ def test_a_miss_that_tells_its_time_is_given_it(tmp_path):
     assert "WRONG processor 1 missed 5 of 91 traps 250 ms after the comeback in busy turn 50\n" in done.stdout, done.stdout + done.stderr
 
 
-def paused(at, early=0, later=0, pauses=120, missing=0, ended=True):
+def paused(at, early=0, later=0, pauses=120, missing=0, ended=True, ran=((0, 100, 0, 9000), (0, 120, 0, 9100))):
     """A machine that was stopped every 3 s for 1.3 s, and missed something soon after so many of these, and so often else."""
     lines = ["begin " + json.dumps({"processors": 2, "turns": 9000, "planted": 0, "kernel": "7"})]
     for one in range(2):
@@ -145,7 +145,10 @@ def paused(at, early=0, later=0, pauses=120, missing=0, ended=True):
                                        "lost": own * (kind == "busy"), "odd": 0}) for kind in ("busy", "quiet")]
     file = at / "paused.txt"
     file.write_text("\n".join(lines) + "\n")
-    return subprocess.run([sys.executable, "-I", HERE / "traps.py", "paused", file], capture_output=True, text=True)
+    # Of the server: on which of its processors each one of the machine ran last, and for how long until then.
+    (at / "ran.txt").write_text("".join(f"{when} virtax-cpu-{one} {row[at_end]} {row[at_end + 1]}\n"
+                                        for at_end, when in ((0, "begin"), (2, "end")) for one, row in enumerate(ran)))
+    return subprocess.run([sys.executable, "-I", HERE / "traps.py", "paused", file, at / "ran.txt"], capture_output=True, text=True)
 
 
 @pytest.mark.parametrize("words, code, says", [
@@ -155,6 +158,12 @@ def paused(at, early=0, later=0, pauses=120, missing=0, ended=True):
     ({"pauses": 119}, 2, "processor 0 tells of 119 pauses, and it takes 120"),
     ({"missing": 1}, 2, "processor 1 tells of 119 pauses, and it takes 120"),
     ({"ended": False}, 2, "processor 0 made 8999 of 9000 turns"),
+    # One of them had a processor of the server for itself, at the beginning, at the end or both times.
+    ({"early": 4, "ran": ((0, 100, 0, 9000), (1, 120, 0, 9100))}, 2, "the machine's processors did not share one"),
+    ({"ran": ((0, 100, 1, 9000), (0, 120, 0, 9100))}, 2, "the machine's processors did not share one"),
+    ({"ran": ((0, 100, 0, 9000), (1, 120, 1, 9100))}, 2, "the machine's processors did not share one"),
+    ({"ran": ((0, 100, 0, 9000), (0, 120, 0, 120))}, 2, "virtax-cpu-1 did not run"),
+    ({"ran": ((0, 100, 0, 9000),)}, 2, "1 of the machine's 2 processors were seen on the server"),
 ])
 def test_what_a_pause_alone_does(tmp_path, words, code, says):
     done = paused(tmp_path, **words)
