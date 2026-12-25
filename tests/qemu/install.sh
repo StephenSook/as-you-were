@@ -993,6 +993,11 @@ check 'virtax runs all the same, with ordinary memory in the place of the kept d
 check 'and the disk is still untouched' "$bad" "$(sums)"
 check 'raise status says why, and the way out' '1 1' \
   "$(on 'raise status > said; echo $?; grep -c "^NOT PROTECTED: the kept disk /dev/pmem0 was refused because it is damaged: its start is gone.*/keep.sh new" said' | xargs)"
+one=$(state)
+out=$(remove); rc=$?
+check 'the removal refuses then: whether machines wait for a person is written on that disk' '1 1 1' \
+  "$rc $(grep -c '^Whether machines wait .* the kept disk is not mounted: the kept disk /dev/pmem0 was refused because .*its start is gone' <<< "$out") $(grep -c 'grub-reboot raise-without .* Nothing was changed\.$' <<< "$out")"
+check '  and all is as before' "$one" "$(state)"
 wake=$(on 'bash /usr/lib/raise/arm.sh now > /dev/null; echo $?; cat /sys/kernel/kexec_crash_loaded /proc/sys/kernel/random/boot_id' | xargs)
 check 'no second Linux can be loaded, so none finds what lies on that disk from before' '1 0' "${wake% *}"
 on '(sleep 1; echo c > /proc/sysrq-trigger) > /dev/null 2>&1 &'
@@ -1064,6 +1069,12 @@ on 'systemctl stop virtax-worker && touch /keep/worker/m-1.json'
 out=$(remove); rc=$?
 check 'not while a machine waits for a person' '1 1' "$rc $(grep -c 'wait for a person: m-1 ' <<< "$out")"
 check 'and nothing is changed' "$one" "$(state)"
+# A folder that is there and does not read says nothing of who waits in it.
+# shellcheck disable=SC2016 # it runs over there
+out=$(on 'mkdir broken; printf "#!/bin/sh\\necho \"find: planted: Input/output error\" >&2; exit 1\\n" > broken/find; chmod 755 broken/find
+  PATH=$PWD/broken:$PATH bash tree/raise/install/remove.sh 2>&1; echo $?; rm -r broken')
+check 'not when that cannot be read' 'Whether machines wait for a person after a crash cannot be seen: find: planted: Input/output error. Nothing was changed. 1' "$(xargs <<< "$out")"
+check '  and nothing is changed' "$one" "$(state)"
 on 'rm /keep/worker/m-1.json && systemctl start virtax-worker; echo {} > /var/lib/virtax/raised/last.json; umount -R /boot'
 out=$(remove); rc=$?
 echo "$out"
