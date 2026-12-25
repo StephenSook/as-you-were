@@ -77,6 +77,10 @@ pub struct Record {
     pub ranges: Vec<Range>,
     /// Every setting of KVM's modules, as `kvm_amd.avic=N`.
     pub kvm: Vec<String>,
+    /// The hash of what the processor and KVM offered to machines then. The second Linux compares the list itself, and gives
+    /// back no machine when it is another one.
+    #[serde(default)]
+    pub abilities: Option<String>,
     /// The words with which virtax's module loads again, as `virtax_host.keep_at=N`.
     pub module: Vec<String>,
     /// The words of the running Linux' own command line that change the processor.
@@ -274,6 +278,7 @@ pub struct Plan<'a> {
     pub front: &'a [u8],
     pub line: &'a str,
     pub kvm: Vec<String>,
+    pub abilities: Option<String>,
     pub module: Vec<String>,
     /// The note of the build of that module, which the image has to have. None on a server without it.
     pub build: Option<Vec<u8>>,
@@ -309,6 +314,7 @@ fn read(plan: Plan) -> Result<New, String> {
         front,
         line,
         kvm,
+        abilities,
         module,
         build,
         release,
@@ -355,6 +361,7 @@ fn read(plan: Plan) -> Result<New, String> {
         line: line.to_owned(),
         ranges: Vec::new(),
         kvm,
+        abilities,
         module,
         switches,
         cards,
@@ -478,6 +485,10 @@ fn own(record: &Record) -> Vec<String> {
             Ok(now) => reasons.extend(changed(&record.kvm, &now)),
             Err(error) => reasons.push(error),
         }
+        match processor::abilities() {
+            Ok(now) => reasons.extend(offers_other(record.abilities.as_deref(), &now)),
+            Err(error) => reasons.push(error),
+        }
     }
     reasons
 }
@@ -566,6 +577,20 @@ fn new_watchdogs(then: &[String], now: &[&str]) -> Vec<String> {
         .collect()
 }
 
+/// The hash of such a list, as the record has it.
+pub fn offered(abilities: &[String]) -> String {
+    sha256(abilities.join("\n").as_bytes())
+}
+
+/// New microcode in a running server can do this. A record without the hash is of an older version of this program.
+fn offers_other(then: Option<&str>, now: &[String]) -> Option<String> {
+    (then != Some(offered(now).as_str())).then(|| {
+        "the processor and KVM offer something else to machines than when the second Linux was loaded, and none would go \
+         on: raise arm"
+            .into()
+    })
+}
+
 fn changed(then: &[String], now: &[String]) -> Option<String> {
     let differences = processor::differences(&then.join("\n"), &now.join("\n"));
     let first = differences.first()?.replace("before the crash", "when the second Linux was loaded");
@@ -609,6 +634,18 @@ mod tests {
         assert!(has_build(&image, b"build 1234"));
         assert!(!has_build(&image, b"build 1235"));
         assert!(!has_build(&archive::pack(&[("modules/other.ko", b"build 1234")]), b"build 1234"));
+    }
+
+    #[test]
+    fn a_processor_that_offers_something_else_is_a_reason() {
+        let list =
+            |microcode: &str| ["cpuid 00000001 0 0 00a20f12".to_owned(), format!("ability 0000008b {microcode}")];
+        let then = offered(&list("0a201205"));
+        assert_eq!(offers_other(Some(&then), &list("0a201205")), None);
+        let why = offers_other(Some(&then), &list("0a20120e")).expect("other microcode");
+        assert!(why.contains("offer something else"), "{why}");
+        // An older raise wrote none down, and then nothing says that they are the same.
+        assert!(offers_other(None, &list("0a201205")).is_some());
     }
 
     #[test]

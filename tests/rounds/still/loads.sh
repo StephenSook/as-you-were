@@ -71,6 +71,20 @@ check 'and when it comes back' 0 $?
 lists=$(for number in $(seq 0 $(($(nproc) - 1))); do taskset -c "$number" ./raise processor | sha256sum; done | sort | uniq -c | xargs)
 check 'each processor offers the same' "$(nproc) $(./raise processor | sha256sum | xargs)" "$lists"
 
+echo '== a processor that offers something else than at the load'
+offers=$(./raise processor | grep -E '^(cpuid|register|ability) ' | head -c -1 | sha256sum | cut -c1-64)
+check 'the record has the hash of what it offers' "$offers" "$(field 'r["abilities"]')"
+# Planted in the record: new microcode in a running server cannot be had here.
+cp "$record" kept.json
+offered() { python3 -I -c 'import json, sys; r = json.load(open("kept.json")); r["abilities"] = json.loads(sys.argv[1]); json.dump(r, open("/run/raise/load.json", "w"))' "$1"; }
+offered '"0000"'
+refused 'another list than now is a reason' 1 'offer something else to machines than when the second Linux was loaded' ./raise loaded
+offered null
+refused 'and so is a record without one' 1 'offer something else to machines than when the second Linux was loaded' ./raise loaded
+cp kept.json "$record"
+./raise loaded > /dev/null
+check 'with the right one all is as before' 0 $?
+
 echo '== a module that does not know where KVM keeps a machine'
 where="virtax's module was not told where this KVM keeps a machine's state"
 lacks() { # what the file for others says: whether it is of this start, how many reasons it has, and how many are that one

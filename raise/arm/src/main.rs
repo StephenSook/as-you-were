@@ -174,6 +174,7 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
         front: &front,
         line: &line,
         kvm: own.kvm,
+        abilities: own.abilities,
         module: own.module,
         build: own.build,
         release: Release::open().map_err(one)?,
@@ -206,6 +207,7 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
 struct Own {
     files: Vec<(&'static str, String)>,
     kvm: Vec<String>,
+    abilities: Option<String>,
     module: Vec<String>,
     build: Option<Vec<u8>>,
 }
@@ -213,9 +215,11 @@ struct Own {
 /// Their processor and KVM have to be the same after a crash, and virtax's module has to find them again.
 fn for_machines() -> Result<Own, String> {
     let module = host::settings(Path::new(host::SYS))?;
+    let (kvm, abilities) = (processor::settings(Path::new(processor::MODULES))?, processor::abilities()?);
     Ok(Own {
-        files: vec![("raise/kvm", processor()?), ("raise/host", module.join("\n"))],
-        kvm: processor::settings(Path::new(processor::MODULES))?,
+        files: vec![("raise/kvm", [&kvm[..], &abilities].concat().join("\n")), ("raise/host", module.join("\n"))],
+        kvm,
+        abilities: Some(load::offered(&abilities)),
         module,
         build: Some(host::build(Path::new(host::SYS))?),
     })
