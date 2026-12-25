@@ -128,14 +128,9 @@ pub(super) fn begin(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane, se
 /// ring's available index as it was read for that. None for a ring that
 /// cannot be followed.
 fn look(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane) -> Option<u16> {
-    if !ring::reachable(queue, memory) {
-        return None;
-    }
-    let next = queue.next_avail();
-    let available = queue
-        .avail_idx(memory, Ordering::Acquire)
-        .map_or(next, |available| available.0);
-    lane.seen(available.wrapping_sub(next));
+    // One reading of the index: the one that was checked is the one that is counted with.
+    let available = ring::available(queue, memory)?;
+    lane.seen(available.wrapping_sub(queue.next_avail()));
     Some(available)
 }
 
