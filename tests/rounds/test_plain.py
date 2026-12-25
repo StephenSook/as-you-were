@@ -94,6 +94,7 @@ def play(folder, create, ports=(1, 1), up=1, crash="", ours=False, others=(), as
     ("echo '{\"id\": \"machine\"}'", "the machine runs, but its program gave no answer within 1 seconds")])
 def test_a_machine_that_never_comes_up(tmp_path, create, why):
     code, said, meta = play(tmp_path, create)
+    assert meta.pop("processor") in Path("/proc/cpuinfo").read_text()
     assert code == 2 and meta == {"broke_off": why}
     assert f"INCOMPLETE round: the round broke off: {why}\n" in said
 
@@ -107,7 +108,7 @@ def test_a_crash_that_fails_leaves_no_caller(tmp_path):
     finally:
         guest.kill()
         guest.wait()
-    assert (code, meta) == (2, {"broke_off": True}), said
+    assert (code, meta["broke_off"], "no_crash" in meta) == (2, True, False), said
     assert json.loads((tmp_path / "round/caller.jsonl").read_text().splitlines()[-1])["end"] == "time is over"
 
 
@@ -206,18 +207,22 @@ def test_a_round_that_is_lost_with_our_build_asks_its_server_once_more(tmp_path,
     assert '"phase": "running"' in machine and "33333333-3333-4333-8333-333333333333" in machine and "ended with 124" in machine
 
 
-@pytest.mark.parametrize("last,code,first", [(None, 0, "CARRIED ON As You Were on virtax v0.1.19"), (14, 1, "LOST As You Were on virtax v0.1.19: connection broken off")])
-def test_the_first_caller_is_asked_for_as_long_as_somebody_wants(tmp_path, last, code, first):
+@pytest.mark.parametrize("asked,last,enough,code,first", [
+    (20, None, 40, 0, "CARRIED ON As You Were on virtax v0.1.19"),
+    (20, 14, 40, 1, "LOST As You Were on virtax v0.1.19: connection broken off"),
+    (0, 14, 40, 0, "CARRIED ON As You Were on virtax v0.1.19"),
+    (20, None, 4000, 0, "CARRIED ON As You Were on virtax v0.1.19")])  # so many answers do not come in 3 s, as 40 may not in 30 s on a slow one
+def test_the_first_caller_is_asked_for_as_long_as_somebody_wants(tmp_path, asked, last, enough, code, first):
     """A connection that is lost some seconds after the machine came back is found so, although every new one is answered, and
     without that it is not: the caller is gone by then."""
-    ports, asked = free_ports(), 20
+    ports = free_ports()
     (tmp_path / "manifest.json").write_text(json.dumps({"commit": COMMIT}))
     (tmp_path / "linuxes").write_text("".join(f"{x * 8}-{x * 4}-4{x * 3}-8{x * 3}-{x * 12}\n" for x in "12"))
     judge, script = ((HERE / name).read_text() for name in ("plain.py", "plain.sh"))
-    assert judge.count("SILENCE = 120e9") == 1 and script.count("seq 125") == 1
+    assert judge.count("SILENCE = 120e9") == 1 and script.count("seq 125") == 1 and script.count(' 30 40 "$seen"') == 1
     others = [("rounds/next.sh", "#!/bin/sh\n"), ("bin/vx", KNOWS % ports), ("bin/journalctl", "#!/bin/sh\n"),
               ("bin/systemctl", "#!/bin/sh\necho /run/systemd/generator/raise-arm.service\n"),
-              ("rounds/plain.py", judge.replace("SILENCE = 120e9", "SILENCE = 3e9")), ("rounds/plain.sh", script.replace("seq 125", "seq 5"))]
+              ("rounds/plain.py", judge.replace("SILENCE = 120e9", "SILENCE = 3e9")), ("rounds/plain.sh", script.replace("seq 125", "seq 5").replace(' 30 40 "$seen"', f' 3 {enough} "$seen"'))]
     crash = CRASHES.format(here=tmp_path)
     if last:  # so many seconds after the crash the machine keeps the first connection open and says nothing on it any more
         crash = crash.replace("now=", f"echo $(($(date +%s) + {last})) > {tmp_path}/quiet\n    now=", 1)
@@ -227,11 +232,11 @@ def test_the_first_caller_is_asked_for_as_long_as_somebody_wants(tmp_path, last,
     finally:
         guest.kill()
         guest.wait()
-    assert (got, meta["ask_seconds"]) == (code, asked), said
+    assert (got, meta.get("ask_seconds", 0)) == (code, asked), said
     assert said.startswith(first), said
     rows = [json.loads(line) for line in (tmp_path / "round/caller.jsonl").read_text().splitlines()]
     answered = ([x["ns"] for x in rows if "answer" in x][-1] - meta["crash_ns"]) / 1e9
-    assert answered >= asked if not last else 10 < answered < asked
+    assert 10 < answered < asked if code else answered < last if last else answered >= asked
 
 
 def test_a_time_that_is_no_number_starts_nothing(tmp_path):

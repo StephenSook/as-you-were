@@ -95,8 +95,8 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
     : > "$2/console-1.txt"
     : > "$2/faults.txt"
   fi
-  jq -n -c --arg why "$why" --argjson ours "$ours" --argjson known "$known" \
-    '{broke_off: (if $why == "" then true else $why end)} + $known + if $ours == null then {} else {ours: $ours} end' > "$2/meta.json"
+  jq -n -c --arg why "$why" --argjson ours "$ours" --argjson known "$known" --arg processor "$(sed -n '/^model name/ {s/^[^:]*: //p;q}' /proc/cpuinfo)" \
+    '{broke_off: (if $why == "" then true else $why end), processor: $processor} + $known + if $ours == null then {} else {ours: $ours} end' > "$2/meta.json"
   (cd "$2" && shopt -s nullglob && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS)
   check "$2" || code=$?
   exit "$code"
@@ -250,8 +250,9 @@ run() {
     second=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
     seen=$(nanoseconds)
     why=
-    # When it hears nothing, it is treated as the one of the control: see below.
-    if python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 30 40 "$seen" &&
+    # When it hears nothing, it is treated as the one of the control: see below. On a slow computer it may only hear less, and
+    # one that is to be asked for longer is not given up for that.
+    if { python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 30 40 "$seen" || [ "$longer" != 0 ]; } &&
       goes_on "$out/caller.jsonl" "$value" "$asked" "$longer"; then kill "$caller"; fi
   fi
   # Mostly the old one is reset by now. Where it is not, this waits for as long as its silence has to be (plain.py, SILENCE).
