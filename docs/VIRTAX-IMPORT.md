@@ -11,3 +11,5 @@ Its parent is `8c6cc2907213d0598e1ebb25e6a12a202c57d366`, the import of v0.1.20 
 - `tests/import.sh` compares the import with virtax's own repository: 2,533 files.
 - `tests/ours.sh` lists what we changed in it since.
 - `tests/module-gate.sh KERNEL` runs the gate of virtax's host module on a commit of ours. The gate must not be started in the folder `virtax/` itself: it needs a repository that begins at virtax, and the script makes one. Give it four processors that nothing else uses: on a busy machine the thread that puts pages away may not make room in the time that a call waits for it, and a test then fails with `NoRoom`. Such a run is no verdict on the module: run it again with nothing beside it.
+
+[What we kept, fitted and dropped in v0.1.21, and what changed at a crash](VIRTAX-0.1.21.md)
