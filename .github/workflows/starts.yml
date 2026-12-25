@@ -1,0 +1,146 @@
+name: starts
+
+# Only on this branch, and no merge waits for it. In run 51717680041 our build of ee9d613b0 needed 2.0 and 2.8 times as
+# long as virtax alone from the order for a machine to its first answer, on two of three processors, and on the third one, the
+# slowest, 27 of 32 starts were not there within the 300 seconds that ./try gives to the machine and to its first answer. The build of
+# f8ffffaf5 looks at a quiet server with one program each minute and not with 74. So: is ours still slower to start?
+#
+# In each job both sides on one computer by turns (tests/rounds/starts.sh): virtax v0.1.19 alone, and our build of f8ffffaf5.
+# The limits, the turns and the names are those of the earlier run, so that both can be laid side by side. Two things are other
+# ones. The caller goes on for 10 seconds after its first answer and not for 75, since the question is the start and not a
+# silence. And when a start was judged, the server is read once for what it has counted anyway (starts/cost.sh), on both sides.
+#
+# Written down before the first job (starts/first.py):
+# - What counts, for each processor, ours against alone: the share of starts without a machine or a first answer within the 300
+#   seconds, and the middle value of the seconds from the order for a machine to its first answer. A late start counts with 600.
+# - "Slower": the exact test for two shares or the rank test, one-sided, gives below 5 percent. Anything else: "not decided",
+#   and never "alike".
+# - The earlier build was slower than this one only if the range of its ratio to virtax alone lies wholly above the range of
+#   this one (95 of 100 draws). Otherwise that is not decided either.
+# - A start that broke off is told by itself and is in no test. One that falls silent is in it: it had its first answer.
+# - Every job on an AMD processor counts, and each line names the processor. No job is added because of what came out, and none
+#   is repeated.
+# - A job begins within 40 minutes after the build is there, or it does not play. It makes no start after 145 minutes.
+#
+# As in the earlier run, half of the jobs, those of the numbers 2, 3, 6, 7 and so on, count each run of a processor of the
+# server (starts/numbers.py), which makes each of them a little longer, on both sides. first.py is asked for each half too.
+# All servers run in a virtual machine themselves: no time from here is a measurement of our build on a server.
+on:
+  push:
+    branches: ['look/starts-2']
+
+permissions:
+  contents: read
+
+env:
+  BUILT: f8ffffaf5d801b4e1ec9a392d6111aaaf325562f
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      ready: ${{ steps.ready.outputs.ready }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ env.BUILT }}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm libc6 libc6-dev libc-bin libc-dev-bin
+      - run: bash tests/ci/tools.sh zig bpf-linker
+      - run: cd virtax && rustup toolchain install && cd ../raise && rustup toolchain install
+      - run: echo "VIRTAX_KERNEL_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"
+      - run: cd virtax/worker/images && GOTOOLCHAIN=local go mod download
+      - run: bash tests/qemu/release.sh HEAD "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          retention-days: 14
+      - id: ready
+        run: echo "ready=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+  starts:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      # Somewhat more than half of these computers have a processor by Intel, and end after some seconds: our build keeps
+      # machines on processors by AMD only. So of 32 about 14 play.
+      matrix:
+        try: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+    steps:
+      - name: This computer
+        run: |
+          processor=$(sed -n '/^model name/ {s/^[^:]*: //p;q}' /proc/cpuinfo)
+          echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "PROCESSOR=$processor" >> "$GITHUB_ENV"
+          case $processor in
+            *[Ii][Nn][Tt][Ee][Ll]*)
+              echo "SKIP=1" >> "$GITHUB_ENV"
+              echo "::notice title=not of this series::$processor: our build keeps machines on processors by AMD only" ;;
+          esac
+          if [ $(($(date +%s) - ${{ needs.release.outputs.ready }})) -gt 2400 ]; then
+            echo "SKIP=1" >> "$GITHUB_ENV"
+            echo "::notice title=not played::$processor: it began more than 40 minutes after the build was there"
+          fi
+          echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
+      - if: env.SKIP == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.SKIP == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - name: Prepare this computer as ./try does
+        if: env.SKIP == ''
+        run: |
+          mkdir -p "$RUNNER_TEMP/new/starts" "$RUNNER_TEMP/package"
+          tar -xJf "$RUNNER_TEMP"/release/*-x86_64.tar.xz -C "$RUNNER_TEMP/package"
+          # The same line that ./try runs here with --yes, and the program that counts.
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils bpftrace > /dev/null
+          sudo usermod -aG kvm -- "$USER"
+          mkdir -m 700 "$AYW_STATE"
+          sg kvm -c './try doctor'
+      # The last start begins 35 minutes before this step would be cut off. The longest one takes about 30.
+      - name: Eight starts of each side, by turns
+        if: env.SKIP == ''
+        timeout-minutes: 180
+        env:
+          AYW_RANGE: '198.18'
+          AYW_NET: '88'
+          LAST: '8700'
+          SERVICE: '10'
+        run: |
+          first=alone try=${{ matrix.try }}
+          if [ $((try % 2)) = 0 ]; then first=ours; fi
+          if [ $((try / 2 % 2)) = 1 ]; then export COUNT=1; fi
+          code=0 out=$RUNNER_TEMP/new/starts
+          sg kvm -c "bash tests/rounds/starts.sh '$RUNNER_TEMP/package' '$out' 8 $first" || code=$?
+          { echo '```'; grep -E 'START\||SILENT\|' "$out/log.txt"; python3 -I tests/rounds/starts/first.py "$out/log.txt" 2>&1 || true; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=$(grep -cE '\|alone\|.*\|NO (MACHINE|FIRST ANSWER)' "$out/log.txt" || true) alone, $(grep -cE '\|ours\|.*\|NO (MACHINE|FIRST ANSWER)' "$out/log.txt" || true) ours late::$PROCESSOR, $(grep -c 'START|' "$out/log.txt") starts, code $code"
+          exit "$code"
+      - name: No key in what is given out
+        id: keys
+        if: always() && env.SKIP == ''
+        run: |
+          for key in "$AYW_STATE/key" "$AYW_STATE"/*/ssh_host_ed25519_key; do
+            if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$RUNNER_TEMP/new/starts"; fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.keys.outcome == 'success'
+        with:
+          name: starts-${{ matrix.try }}
+          path: ${{ runner.temp }}/new/starts
+          if-no-files-found: warn
+          retention-days: 14
