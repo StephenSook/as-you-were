@@ -561,11 +561,11 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T00
         self.assertEqual((step, code), ("No key in what is given out", 0), said)
         self.assertIn("asked for: ours --yes --ask 5\n", said)
         self.assertIn("title=0, our half ran", said)
-        self.assertIn("1 of 1 went on, and their first caller was answered until 5 s after the crash or longer", said)
+        self.assertRegex(said, "\nall: rounds 1, judged crashes 1: went on 1, ")
         # That recorded round was asked for some seconds only, and for this it is not enough.
         step, code, said = self.job(ours, True, processor=slow, ask="600")
-        self.assertEqual((step, code), ("How long the first caller was answered", 1), said)
-        self.assertIn("0 of 1 went on", said)
+        self.assertEqual((step, code), ("How long the first caller was answered", 2), said)
+        self.assertRegex(said, r"\| asked for [0-9.]+ s only: CARRIED ON (?s:.*)\nall: rounds 1, judged crashes 0: went on 0, lost 0, ")
         self.assertEqual(self.job("", True, ask="5")[:2], ("./try check", 1))
         self.assertEqual(self.job(f"{ours}; exit 1", True, ask="5")[:2], ("./try --yes", 1))
 
