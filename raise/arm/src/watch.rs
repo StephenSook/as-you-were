@@ -601,6 +601,14 @@ fn inside(folder: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(all)
 }
 
+/// Whether this folder has that. A file in the place of the folder has nothing.
+fn has(folder: &Path, name: &str) -> io::Result<bool> {
+    match folder.join(name).try_exists() {
+        Err(error) if error.kind() == ErrorKind::NotADirectory => Ok(false),
+        there => there,
+    }
+}
+
 fn last(path: &Path) -> String {
     path.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
@@ -610,12 +618,7 @@ fn machines(folder: &Path) -> String {
     let count = || {
         let mut count = 0;
         for machine in inside(folder)?.iter().filter(|machine| !last(machine).starts_with('.')) {
-            match machine.join("order").try_exists() {
-                // A file here is no machine.
-                Err(error) if error.kind() == ErrorKind::NotADirectory => {}
-                Err(error) => return Err(unread(&error)),
-                Ok(there) => count += usize::from(there),
-            }
+            count += usize::from(has(machine, "order").map_err(|error| unread(&error))?);
         }
         Ok(count.to_string())
     };
@@ -653,9 +656,9 @@ fn made_from(root: &Path, needed: &str) -> String {
     add(&mut hash, drives(root).as_bytes());
     let release = load::release().unwrap_or_default();
     tree(&root.join("lib/modules").join(release).join("modules.dep"), 0, &mut hash);
-    for (folder, has) in [("sys/module", "initstate"), ("sys/class/net", "device")] {
+    for (folder, sign) in [("sys/module", "initstate"), ("sys/class/net", "device")] {
         match inside(&root.join(folder)) {
-            Ok(names) => names.iter().for_each(|name| match name.join(has).try_exists() {
+            Ok(names) => names.iter().for_each(|name| match has(name, sign) {
                 Ok(false) => {}
                 Ok(true) => add(&mut hash, name.as_os_str().as_encoded_bytes()),
                 Err(error) => add(&mut hash, unread(&error).as_bytes()),
@@ -965,6 +968,15 @@ mod tests {
         let root = server("raid");
         assert_eq!(made_from(&root, "one, two"), made_from(&root, "one, two"));
         assert_ne!(made_from(&root, "one, two"), made_from(&root, "one, three"));
+        // The kernel has files between these folders too, as bonding_masters, and what they say is no driver.
+        let module = root.join("sys/module");
+        fs::create_dir_all(module.join("nvme")).expect("a module");
+        fs::write(module.join("compression"), "zstd").expect("a file");
+        let before = made_from(&root, "");
+        std::thread::sleep(Duration::from_millis(5));
+        assert_eq!(made_from(&root, ""), before);
+        fs::write(module.join("nvme/initstate"), "live").expect("it is loaded");
+        assert_ne!(made_from(&root, ""), before);
         fs::remove_dir_all(root).expect("the folder of this test");
     }
 

@@ -325,11 +325,17 @@ mv "$looked" planted
 look
 check 'the first look does not say from what the image was made' '""' "$(jq -c .made "$looked")"
 settled
-touch -d '61 minutes ago' /run/raise/tried
-look
-check '  and an hour after it was made it is made anew and compared' '0 1 anew' \
-  "$ended $([ -n "$(find /run/raise/tried -mmin -5)" ] && echo anew || echo 'as old as before')"
 rm planted
+# From here on nothing changes, and three times the last image is an hour old.
+before=$(whole) images=0
+for hour in 1 2 3; do
+  touch -d '61 minutes ago' /run/raise/tried
+  look
+  [ "$hour" != 1 ] || check '  and an hour after it was made everything is looked at' '0 1' "$ended"
+  for _ in 1 2 3; do look; done
+  [ -z "$(find /run/raise/tried -mmin -5)" ] || images=$((images + 1))
+done
+check 'three hours in which nothing changes: one look at everything, and one new image to compare' '1 1' "$(($(whole) - before)) $images"
 settled
 moment=$(jq .due_ms "$looked")
 touch "$lib/release"
