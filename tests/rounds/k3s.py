@@ -32,8 +32,9 @@ SILENT = 75  # seconds to wait after the first answers: longer than Kubernetes w
 BACK = 400  # seconds for K3s and its pods to be there again after a start from their disks
 # Kubernetes keeps its pods in cgroups, and nothing has mounted them here.
 START = "mount -t cgroup2 cgroup2 /sys/fs/cgroup && exec k3s "
-SERVER = ("server --node-name one --flannel-iface eth0 --disable-network-policy --disable-helm-controller "
+SERVER = ("server --node-name one --flannel-iface eth0 --disable-helm-controller "
           "--disable traefik,servicelb,metrics-server,local-storage")
+NO_POLICIES = " --disable-network-policy"
 PODS = {"postgres": ("one", 5432, 30432), "redis": ("two", 6379, 30379)}
 
 
@@ -79,7 +80,7 @@ class Cluster(stock.Databases):
     def __init__(self, private):
         self.config, self.token, self.machines = Path(private) / "config", secrets.token_hex(16), {}
 
-    def begin(self, rig, owner):
+    def begin(self, rig, owner, policies):
         disk = rig.make(owner, "disk", "from-image", K3S)["id"]
         rig.vx("disk", "wait", disk, timeout=300)
         disks = dict(one=disk, two=rig.make(owner, "disk", "copy", disk)["id"])
@@ -107,7 +108,7 @@ class Cluster(stock.Databases):
             self.config.touch(0o600)
             self.config.write_text(made)
 
-        start("one", SERVER, "--cpus", "2", "--memory", "1536M")
+        start("one", SERVER + NO_POLICIES * (not policies), "--cpus", "2", "--memory", "1536M")
         api = ":".join(port("one", 6443))
         wait(login)
         wait(lambda: self.nodes_ready("one"))
@@ -126,6 +127,13 @@ class Cluster(stock.Databases):
                 or self.cli("CONFIG", "GET", "save") != "save"
                 or self.sql("show fsync") != "on" or self.sql("show synchronous_commit") != "on"):
             raise ValueError("a setting of Redis or Postgres")
+
+    def told(self, root):
+        """Does a file hold the token with which a server can join this Kubernetes?"""
+        found = [path for path in root.rglob("*") if path.is_file() and self.token.encode() in path.read_bytes()]
+        if found:
+            print(root, "holds the token of its Kubernetes. Keep this folder private.", flush=True)
+        return found
 
     def ready(self, seconds=BACK):
         super().ready(max(seconds, BACK))
@@ -262,6 +270,8 @@ def main():
     p.add_argument("--run", required=True)
     p.add_argument("--server", type=int, required=True)
     p.add_argument("--takeover", action="store_true", help="the server holds a second Linux of ours")
+    p.add_argument("--policies", action="store_true", help="leave K3s's own controller of network policies on, and only "
+                   "see whether everything starts. Nothing crashes")
     args = p.parse_args()
     if not re.fullmatch("[a-z0-9][a-z0-9-]{0,20}", args.run):
         p.error("run id")
@@ -270,7 +280,7 @@ def main():
     rig = Rig(args.server, os.getenv("AYW_SERVER"))
     rig.takeover = args.takeover
     trials = [t for t in schedule(catalog(), new_seeds(1), args.takeover) if t["case"] in ("live", "panic")]
-    save(root / "cases.json", trials, "x")
+    save(root / "cases.json", [] if args.policies else trials, "x")
     save(root / "images.json", dict(stock.IMAGES, k3s=K3S), "x")
     stock.Clients = Clients
     # Nothing here stops and starts Postgres in the usual way, so the judge of stock.py does not ask for that.
@@ -282,16 +292,16 @@ def main():
         try:
             with startup():
                 rig.create(owner)
-                db.begin(rig, owner)
-        except BaseException:  # What K3s wrote says why, and its machines are gone after this.
+                db.begin(rig, owner, args.policies)
+        finally:  # What K3s wrote says why when it did not start, and its machines are gone after this.
             stock.logs(rig, db, root)
-            raise
+        if args.policies:
+            save(root / "kube.json", {what: db.all(what) for what in ("nodes", "pods", "events")}, "x")
+            return stock.KEY if db.told(root) else 0
         for trial in trials:
             good &= stock.exercise(rig, bound, db, root, trial, keys, leaks)
-            if any(db.token.encode() in path.read_bytes() for path in root.rglob("*") if path.is_file()):
+            if db.told(root) or leaks:
                 leaks.append(root)
-                print(root, "holds the token of its Kubernetes. Keep this folder private.", flush=True)
-            if leaks:
                 break
     return stock.KEY if leaks else 0 if good else 1
 
