@@ -1550,7 +1550,8 @@ async fn a_machine_whose_disk_is_another_server_s_ends_at_once() {
 enum Spoiled {
     AnswerGone,
     AnswerTorn,
-    /// More was answered than the disk's log has.
+    /// More was answered than the disk's log has. By how much is not known: the
+    /// log can have writes that were not answered yet as the machine stopped.
     LogShort,
 }
 
@@ -1565,7 +1566,7 @@ async fn a_machine_whose_disk_is_refused_after_the_crash_ends_and_says_why() {
             "no answer of the worker about it was kept",
         ),
         (Spoiled::AnswerTorn, "the kept answer about it is damaged"),
-        (Spoiled::LogShort, " were answered: 2 are missing"),
+        (Spoiled::LogShort, " were answered: "),
     ] {
         let mut round = Round::start(2).await;
         round.work(Duration::from_millis(500)).await;
@@ -1584,7 +1585,7 @@ async fn a_machine_whose_disk_is_refused_after_the_crash_ends_and_says_why() {
                 };
                 let mut page = std::fs::read(mark).unwrap();
                 let answered = u64::from_ne_bytes(page[8..16].try_into().unwrap());
-                page[8..16].copy_from_slice(&(answered + 2).to_ne_bytes());
+                page[8..16].copy_from_slice(&(answered + 1000).to_ne_bytes());
                 std::fs::write(mark, page).unwrap();
             }
         }
@@ -1606,6 +1607,8 @@ async fn a_machine_whose_disk_is_refused_after_the_crash_ends_and_says_why() {
         let said = vmm.keeping.protection(kept::ProtectionRequest {}).await;
         let ended = said.unwrap().into_inner().ended;
         assert!(ended.contains(why), "{spoiled:?}: {ended}");
+        let short = ended.contains(" are missing");
+        assert_eq!(short, spoiled == Spoiled::LogShort, "{ended}");
         assert!(load(&round.keep, After::Vmm).is_err());
         drop(storage);
     }
