@@ -175,7 +175,7 @@ fn turns<T: PartialEq>(
     // and is not counted: or what comes right after a start would not be seen for ten seconds.
     let mut before = look();
     take();
-    let mut share = Share { paid: Instant::now() };
+    let mut share = Share::new();
     loop {
         let from = Instant::now();
         before = loop {
@@ -202,6 +202,12 @@ struct Share {
 }
 
 impl Share {
+    /// It begins as after a quiet while: most changes come when the server has just started.
+    fn new() -> Self {
+        let now = Instant::now();
+        Self { paid: now.checked_sub(SAVED).unwrap_or(now) }
+    }
+
     /// Does this and counts what it cost.
     fn of<T>(&mut self, work: impl FnOnce() -> T) -> T {
         let (from, before) = (Instant::now(), worked());
@@ -500,6 +506,14 @@ mod tests {
         let (_, takes) = played(time, move || work(look), move || work(take));
         // Each look finds something here, so there is one list for each pause of 200 ms.
         assert!(takes >= 16, "{takes} lists in {time:?}");
+    }
+
+    #[test]
+    fn many_changes_right_after_a_start_wait_no_longer_than_later() {
+        let [time, look, take] = [2000, 2, 10].map(Duration::from_millis);
+        let (_, takes) = played(time, move || work(look), move || work(take));
+        // Without what it saved there would be one list in 600 ms.
+        assert!(takes >= 7, "{takes} lists in {time:?}");
     }
 
     #[test]
