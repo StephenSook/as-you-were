@@ -94,6 +94,7 @@ def play(folder, create, ports=(1, 1), up=1, crash="", ours=False, others=(), as
     ("echo '{\"id\": \"machine\"}'", "the machine runs, but its program gave no answer within 1 seconds")])
 def test_a_machine_that_never_comes_up(tmp_path, create, why):
     code, said, meta = play(tmp_path, create)
+    assert meta.pop("processor") in Path("/proc/cpuinfo").read_text()
     assert code == 2 and meta == {"broke_off": why}
     assert f"INCOMPLETE round: the round broke off: {why}\n" in said
 
@@ -107,7 +108,7 @@ def test_a_crash_that_fails_leaves_no_caller(tmp_path):
     finally:
         guest.kill()
         guest.wait()
-    assert (code, meta) == (2, {"broke_off": True}), said
+    assert (code, meta["broke_off"], "no_crash" in meta) == (2, True, False), said
     assert json.loads((tmp_path / "round/caller.jsonl").read_text().splitlines()[-1])["end"] == "time is over"
 
 
@@ -206,18 +207,22 @@ def test_a_round_that_is_lost_with_our_build_asks_its_server_once_more(tmp_path,
     assert '"phase": "running"' in machine and "33333333-3333-4333-8333-333333333333" in machine and "ended with 124" in machine
 
 
-@pytest.mark.parametrize("last,code,first", [(None, 0, "CARRIED ON As You Were on virtax v0.1.19"), (14, 1, "LOST As You Were on virtax v0.1.19: connection broken off")])
-def test_the_first_caller_is_asked_for_as_long_as_somebody_wants(tmp_path, last, code, first):
+@pytest.mark.parametrize("asked,last,enough,code,first", [
+    (20, None, 40, 0, "CARRIED ON As You Were on virtax v0.1.19"),
+    (20, 14, 40, 1, "LOST As You Were on virtax v0.1.19: connection broken off"),
+    (0, 14, 40, 0, "CARRIED ON As You Were on virtax v0.1.19"),
+    (20, None, 4000, 0, "CARRIED ON As You Were on virtax v0.1.19")])  # so many answers do not come in 3 s, as 40 may not in 30 s on a slow one
+def test_the_first_caller_is_asked_for_as_long_as_somebody_wants(tmp_path, asked, last, enough, code, first):
     """A connection that is lost some seconds after the machine came back is found so, although every new one is answered, and
     without that it is not: the caller is gone by then."""
-    ports, asked = free_ports(), 20
+    ports = free_ports()
     (tmp_path / "manifest.json").write_text(json.dumps({"commit": COMMIT}))
     (tmp_path / "linuxes").write_text("".join(f"{x * 8}-{x * 4}-4{x * 3}-8{x * 3}-{x * 12}\n" for x in "12"))
     judge, script = ((HERE / name).read_text() for name in ("plain.py", "plain.sh"))
-    assert judge.count("SILENCE = 120e9") == 1 and script.count("seq 125") == 1
+    assert judge.count("SILENCE = 120e9") == 1 and script.count("seq 125") == 1 and script.count(' 30 40 "$seen"') == 1
     others = [("rounds/next.sh", "#!/bin/sh\n"), ("bin/vx", KNOWS % ports), ("bin/journalctl", "#!/bin/sh\n"),
               ("bin/systemctl", "#!/bin/sh\necho /run/systemd/generator/raise-arm.service\n"),
-              ("rounds/plain.py", judge.replace("SILENCE = 120e9", "SILENCE = 3e9")), ("rounds/plain.sh", script.replace("seq 125", "seq 5"))]
+              ("rounds/plain.py", judge.replace("SILENCE = 120e9", "SILENCE = 3e9")), ("rounds/plain.sh", script.replace("seq 125", "seq 5").replace(' 30 40 "$seen"', f' 3 {enough} "$seen"'))]
     crash = CRASHES.format(here=tmp_path)
     if last:  # so many seconds after the crash the machine keeps the first connection open and says nothing on it any more
         crash = crash.replace("now=", f"echo $(($(date +%s) + {last})) > {tmp_path}/quiet\n    now=", 1)
@@ -227,11 +232,11 @@ def test_the_first_caller_is_asked_for_as_long_as_somebody_wants(tmp_path, last,
     finally:
         guest.kill()
         guest.wait()
-    assert (got, meta["ask_seconds"]) == (code, asked), said
+    assert (got, meta.get("ask_seconds", 0)) == (code, asked), said
     assert said.startswith(first), said
     rows = [json.loads(line) for line in (tmp_path / "round/caller.jsonl").read_text().splitlines()]
     answered = ([x["ns"] for x in rows if "answer" in x][-1] - meta["crash_ns"]) / 1e9
-    assert answered >= asked if not last else 10 < answered < asked
+    assert 10 < answered < asked if code else answered < last if last else answered >= asked
 
 
 def test_a_time_that_is_no_number_starts_nothing(tmp_path):
@@ -264,6 +269,51 @@ def test_an_answer_that_takes_longer_than_a_second_comes_through(tmp_path):
     door.close()
     assert run.returncode == 0, file.read_text()
     assert json.loads(file.read_text().splitlines()[-1])["end"] == "answered"
+
+
+def full_door():
+    """A listener whose queue is full: Linux takes no further connection until somebody is let in, and it says nothing."""
+    door = socket.socket()
+    door.bind(("127.0.0.1", 0))
+    door.listen(0)
+    before = socket.create_connection(door.getsockname())
+    with pytest.raises(TimeoutError):
+        socket.create_connection(door.getsockname(), 0.5)
+    return door, before
+
+
+def test_a_connection_that_takes_longer_than_a_second_to_open_comes_through(tmp_path):
+    """So it was on a public computer: the caller gave up after a second, and the round had nobody who listened."""
+    door, before = full_door()
+
+    def talk():
+        time.sleep(1.5)
+        door.accept()[0].close()
+        with door.accept()[0] as other, other.makefile("rw") as f:
+            for line in f:
+                f.write(json.dumps({"q": json.loads(line)["q"], "count": 1, "boot": "b", "proof": None}) + "\n")
+                f.flush()
+
+    threading.Thread(target=talk, daemon=True).start()
+    file = tmp_path / "caller.jsonl"
+    with before, door:
+        run = subprocess.run(["python3", "-I", HERE / "plain.py", "ask", "127.0.0.1", str(door.getsockname()[1]), "6", file, "value"], timeout=60)
+    said = [json.loads(line) for line in file.read_text().splitlines()]
+    assert run.returncode == 0 and "asked" in said[0] and "answer" in said[1] and said[-1]["end"] == "time is over", said
+
+
+def test_a_caller_who_is_told_to_stop_while_the_connection_opens_does_so(tmp_path):
+    door, before = full_door()
+    file = tmp_path / "caller.jsonl"
+    with before, door:
+        child = subprocess.Popen(["python3", "-I", HERE / "plain.py", "ask", "127.0.0.1", str(door.getsockname()[1]), "60", file, "value"])
+        try:
+            time.sleep(2)
+            child.terminate()
+            assert child.wait(5) == 1
+        finally:
+            child.kill()
+    assert [json.loads(line)["end"] for line in file.read_text().splitlines()] == ["TimeoutError: no answer"]
 
 
 @pytest.mark.parametrize("answers,end", [(3, "TimeoutError: no answer"), (10 ** 9, "time is over")])

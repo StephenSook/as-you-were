@@ -142,9 +142,14 @@ OURS = [
      ["we ask the server which Linux it runs now, and whether the old connection goes on through it"]),
     SAME["end"],
 ]
-# How long each took on a boxd machine, written there by this program. It is what is said until this
+# How long each took in one run on a boxd machine, as this program kept it there, and what ran. It is what is said until this
 # computer has times of its own.
 ELSEWHERE = HERE / "times.json"
+
+
+def timed(step, build):
+    """The name under which the time of a step is kept. What is loaded is the same for both halves. The rest is not."""
+    return step if not build or step in LOADED else f"ours-{step}"
 
 
 def minutes(seconds):
@@ -319,7 +324,7 @@ class Server:
 class Times:
     def __init__(self, own):
         self.path = own
-        self.there = json.loads(ELSEWHERE.read_text()) if ELSEWHERE.exists() else {}
+        self.there = json.loads(ELSEWHERE.read_text())["seconds"] if ELSEWHERE.exists() else {}
         try:
             self.here = json.loads(own.read_text())
         except (OSError, ValueError):
@@ -728,29 +733,51 @@ def alone_took(folder):
     return f"On this computer the machine of virtax alone ran after {ran:.0f} s, and its program answered {(last - first) / 1e9:.0f} s later."
 
 
-def half(memory, server, step=False, build=None, alone=None, ask=0):
+def to_do(there, build):
+    """The steps that a half still has before it when these parts of its server are there, each by the name of its time."""
+    here = {"ubuntu": "base" in there, "packages": "base" in there, "disk": "base" in there, "virtax": "virtax" in there,
+            "install": "installed" in there and not build, "build": build != "release"}
+    return [timed(part[0], build) for part in (OURS if build else STEPS) if not here.get(part[0])]
+
+
+def about(times, keys, ask=0):
+    """How long these steps take together, to half a minute. ask: how long the first caller of our build is asked for."""
+    unknown = [x for x in keys if not times.known(x)]
+    if unknown not in ([], ["ours-build"]):
+        return "some minutes"
+    # The processors of the machine are asked for a minute in any case, and that goes on while the first caller asks.
+    more = max(0, ask - 60) if "ours-old" in keys else 0
+    return f"about {max(1, round((sum(map(times.of, keys)) + more) / 30)) / 2:g} min" + (" and the time to load our build" if unknown else "")
+
+
+def heading(there, build, times, after=None, second=False, ask=0):
+    """What is going to happen in a half, and how long it takes. after: the build of the half that comes after this one."""
+    return (f"A server with {'our build of ' if build else ''}virtax v{VIRTAX}{'' if build else ' as its makers publish it'} is going to crash. "
+            f"This{' half' if after or second else ''} takes {about(times, to_do(there, build), ask)}."
+            # Our build is not loaded again either, as if it came from a folder.
+            + ("" if "base" in there else " It loads 1 GB, and only this once: the next time it takes "
+               f"{about(times, to_do({'base', 'virtax', 'installed'}, build and 'loaded'), ask)}.")
+            + (f" The other half, with our build, comes after it and takes {about(times, to_do({'base', 'virtax'}, after), ask)}." if after else ""))
+
+
+def half(memory, server, step=False, build=None, alone=None, after=None, ask=0):
     """One round: the control on server 1, or the same with our build on server 2, with the folder of the control if there was one.
-    `ask` is how long after the crash the first caller of our build is asked for. Gives back its exit code and its folder."""
-    ask = ask if build else 0
+    after: the build of the half that comes after this one. ask: how long after the crash the first caller of our build is asked for.
+    Gives back its exit code and its folder."""
     times, screen = Times(STATE / "times.json"), Screen()
     steps, plan = Steps(step, screen), OURS if build else STEPS
     out = STATE / f"{'ours' if build else 'try'}-{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}"
     log = out.with_suffix(".log")
-    there, _ = server.there()
-    here = {"ubuntu": "base" in there, "packages": "base" in there, "disk": "base" in there, "virtax": "virtax" in there,
-            "install": "installed" in there and not build, "build": build != "release"}
 
     def key(i):
-        # What is loaded is the same for both. The rest is not.
-        return plan[i][0] if not build or plan[i][0] in LOADED else f"ours-{plan[i][0]}"
+        return timed(plan[i][0], build)
+
+    print(f"\n{heading(server.there()[0], build, times, after, bool(alone), ask)}\n")
+    ask = ask if build else 0
 
     def usual(i):
         return times.of(key(i)) + (ask if plan[i][0] == "old" else 0)
 
-    to_do = [i for i, part in enumerate(plan) if not here.get(part[0])]
-    print(f"\nA server with {'our build of ' if build else ''}virtax v{VIRTAX}{'' if build else ' as its makers publish it'} is going to crash. "
-          + (f"This takes about {max(1, round(sum(map(usual, to_do)) / 60))} min." if all(times.known(key(i)) for i in to_do) else "This takes some minutes.")
-          + ("" if here["disk"] else " Most of that, and 1 GB to load, is to make the server: the next time it is there already.") + "\n")
     at, result, growing = 0, [], None
 
     def begin():
@@ -834,7 +861,8 @@ def rounds(memory, servers, step=False, build=None, ask=0):
     worst, outs, took = 0, [], []
     for server in servers:
         began = time.monotonic()
-        code, out = half(memory, server, step, build if server.number == "2" else None, outs[0] if outs else None, ask)
+        code, out = half(memory, server, step, build if server.number == "2" else None, outs[0] if outs else None,
+                         build if server.number == "1" and len(servers) == 2 else None, ask)
         worst = max(worst, code)
         if out and code in (0, 1):
             outs.append(out)
@@ -901,21 +929,36 @@ def main(words):
             return 2
     if step and not (sys.stdin.isatty() and sys.stdout.isatty()):
         stop("--step waits for Enter: start it in a terminal")
-    if wanted == "ours" and not build:
-        stop("our build is not published yet. One that you have made is taken with --build <folder>, see tests/qemu/release.sh")
     # The half without our build runs wherever it can.
-    why = build and wanted != "plain" and doctor.not_kept()
+    why = wanted != "plain" and doctor.not_kept()
+    if why and not build:
+        why += ". And our build is not published yet"
     if wanted == "ours" and why:
         stop(f"./try ours does not run here: {why}. ./try plain does")
-    if why:
-        print(f"Only the first half runs here, with virtax alone. For the one with our build: {why}.\n")
+    if wanted == "ours" and not build:
+        stop("our build is not published yet. One that you have made is taken with --build <folder>, see tests/qemu/release.sh")
+    # Started anew by itself after the repair (prepare), it has said this already.
+    if wanted or "AYW_JOINED" in os.environ:
+        pass
+    elif why:
+        print(f"Only the half with virtax alone runs here. For the one with our build: {why}.\n")
+    elif not build:
+        print("Only the half with virtax alone runs now. The other one, in which a machine goes on, needs our build, and that is not published yet. "
+              "tests/qemu/release.sh makes it from this source. Unpack it, and ./try --build <folder> runs both.\n")
     numbers = {"plain": (1,), "ours": (2,)}.get(wanted, (1, 2) if build and not why else (1,))
     name, virtual = doctor.kind()
-    if virtual and 2 in numbers:
-        print(f"This computer is a virtual one itself ({name}). A machine of our build starts slowly in such a one, and on some of them "
-              "not within the 5 minutes that it gets. ./try says so then, and takes its servers down. ./try plain runs the half with "
-              "virtax alone.\n")
+    virtual = virtual and 2 in numbers
+    slow = virtual and "EPYC 7763" in name
+    if slow and "AYW_JOINED" not in os.environ:
+        print("./try plain is the one for this computer. It is a virtual one with an AMD EPYC 7763, and on GitHub's public computers with that "
+              "processor a machine of our build was mostly not in time: it gets 5 minutes to start, and 5 more for its answer (docs/LIMITS.md). "
+              "What you asked for runs all the same. If the machine is too late, ./try says so and takes its servers down.\n")
     servers = prepare(yes, memory, numbers)
+    if virtual and not slow:
+        print(f"This computer is a virtual one itself ({name}). On GitHub's public computers, which are virtual too, a machine of our build "
+              "took two to three times as long to its first answer as one of virtax alone, and with an AMD EPYC 7763 it was mostly not in time "
+              "(docs/LIMITS.md). On boxd machines it was in time in each of our practice starts. If it is not here, ./try says so and takes its servers "
+              "down. ./try plain runs the half with virtax alone.")
     if os.getuid():
         threading.Thread(target=awake, daemon=True).start()
     code = rounds(memory, servers, step, build, ask)

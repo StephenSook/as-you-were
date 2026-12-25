@@ -1,0 +1,15 @@
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+08:04:47 server 2 is ready and keeps machines
+ayw91-2
+error: unexpected argument '--version' found
+dsk_150e483e636fbf74616e
+│ Waiting for the disk dsk_25216b15fac8b14ed8ca…
+08:04:47.625033980 order
+08:04:47.819326372 made mch_cd220ba9a8a777ea6c09
+08:04:50.231662930 over: [   15.585762] ayw91-2 virtax-worker[1194]: 2026-12-25T08:04:49.592047Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_cd220ba9a8a777ea6c09 began="mch_cd220ba9a8a777ea6c09" 
+read since the order: [76, 75493376, 664, 191578112] (reads, bytes, writes, bytes)
+RESULT o2-play-5-fast|limit 0|/started has 1 lines|init says it started the program 1 times|the worker gave up 0 tries|the machine is running
+[    0.662145] virtax-init: INFO the command runs pid=62 command=["sh", "-c", "cat /proc/sys/kernel/random/uuid >> /started; exec sleep 3000"]
+[   15.585762] ayw91-2 virtax-worker[1194]: 2026-12-25T08:04:49.592047Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_cd220ba9a8a777ea6c09 began="mch_cd220ba9a8a777ea6c09" tries=1 took_ms=1530

@@ -113,6 +113,8 @@ class Doctor(unittest.TestCase):
         said = self.seen_by_a_stranger("kvm", 0o660)
         self.assertRegex(said, r"(?m)^  sudo .*usermod -aG kvm ")
         self.assertRegex(said, r"(?m)^  not yet  whether KVM runs")
+        # On a boxd machine the user is called boxd. Without the word it reads as if boxd forbade it.
+        self.assertRegex(said, r"(?m)^  missing  the user \S+ may not open /\S+$")
 
     def test_a_member_on_paper_is_looked_at_as_a_member(self):
         # This one is none in truth, so the look through the group fails. It must not pass for fine.
@@ -128,7 +130,7 @@ class Doctor(unittest.TestCase):
     def test_a_member_who_is_kept_out_all_the_same_is_told_so(self):
         said = self.seen_by_a_stranger("kvm", 0o660, member=True)
         self.assertNotIn("start itself again", said)
-        self.assertIn("may not open", said)
+        self.assertRegex(said, r"(?m)^  missing  the user \S+ may not open \S+: its owner is ")
 
     def test_it_starts_itself_again_only_once(self):
         environment = {**os.environ, "AYW_JOINED": "1", "AYW_STATE": str(self.folder / "state"), "AYW_NET": NET}
@@ -416,7 +418,7 @@ class Elsewhere(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertRegex(run.stdout, r"(?m)^([6-9]|\d\d+) rounds with virtax v0\.1\.18: \d+ lost everything, 0 did not")
         self.assertRegex(run.stdout, r"(?m)^5 rounds with our build of commit 9f075e0ac7ff, .*: 5 carried on, 0 did not carry on$")
-        self.assertRegex(run.stdout, r"(?m)^0 rounds show nothing: 0 incomplete, 0 invalid$")
+        self.assertNotIn("incomplete", run.stdout)
         self.assertRegex(run.stdout, r"(?m) 21 of 22 judged crashes carried on, 1 LOST, and 11 rounds have no verdict$")
         lost = "results/github-ours/lost-51678261218-30"
         self.assertEqual((run.stdout.count(lost), run.stdout.count("LOST As You Were")), (1, 0), "it is named, and not counted with the others")
@@ -559,11 +561,11 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T00
         self.assertEqual((step, code), ("No key in what is given out", 0), said)
         self.assertIn("asked for: ours --yes --ask 5\n", said)
         self.assertIn("title=0, our half ran", said)
-        self.assertIn("1 of 1 went on, and their first caller was answered until 5 s after the crash or longer", said)
+        self.assertRegex(said, "\nall: rounds 1, judged crashes 1: went on 1, ")
         # That recorded round was asked for some seconds only, and for this it is not enough.
         step, code, said = self.job(ours, True, processor=slow, ask="600")
-        self.assertEqual((step, code), ("How long the first caller was answered", 1), said)
-        self.assertIn("0 of 1 went on", said)
+        self.assertEqual((step, code), ("How long the first caller was answered", 2), said)
+        self.assertRegex(said, r"\| asked for [0-9.]+ s only: CARRIED ON (?s:.*)\nall: rounds 1, judged crashes 0: went on 0, lost 0, ")
         self.assertEqual(self.job("", True, ask="5")[:2], ("./try check", 1))
         self.assertEqual(self.job(f"{ours}; exit 1", True, ask="5")[:2], ("./try --yes", 1))
 
@@ -984,16 +986,16 @@ class Halves(unittest.TestCase):
         (self.folder / "manifest.json").touch()
         self.asked, self.played = [], []
         # What would be made is only written down here: whether it can be made is for ./try itself to show.
-        for thing, name, value in ((try_py, "prepare", lambda yes, memory, numbers: self.asked.append(numbers) or []),
+        for thing, name, value in ((try_py, "prepare", lambda yes, memory, numbers: print("(prepared)") or self.asked.append(numbers) or []),
                                    (try_py, "rounds", lambda *words: self.played.append(words[-1]) or 0), (try_py.os, "getuid", lambda: 0), (try_py, "BUILD", self.folder / "none")):
             self.addCleanup(setattr, thing, name, getattr(thing, name))
             setattr(thing, name, value)
 
-    def start(self, *words, intel=False, virtual=False):
-        """Its exit code, which servers it wanted, and what it said."""
+    def start(self, *words, intel=False, virtual=False, processor="a planted one"):
+        """Its exit code, which servers it wanted, and what it said before and after these were prepared."""
         place, said = self.folder / "proc/cpuinfo", io.StringIO()
         place.parent.mkdir(exist_ok=True)
-        place.write_text(f"processor\t: 0\nmodel name\t: a planted one\nflags\t\t: fpu {'vmx' if intel else 'svm'} constant_tsc nonstop_tsc xsave{' hypervisor' if virtual else ''}\n")
+        place.write_text(f"processor\t: 0\nmodel name\t: {processor}\nflags\t\t: fpu {'vmx' if intel else 'svm'} constant_tsc nonstop_tsc xsave{' hypervisor' if virtual else ''}\n")
         os.environ["SEEN"] = str(self.folder)  # processor.sh looks in there
         self.asked.clear()
         try:
@@ -1003,44 +1005,86 @@ class Halves(unittest.TestCase):
             code = end.code
         finally:
             del os.environ["SEEN"]
-        return code, *self.asked, said.getvalue()
+        before, mark, after = said.getvalue().partition("(prepared)\n")
+        return code, *self.asked, before, *([after] if mark else [])
 
     def test_both_when_there_is_a_build(self):
         build = "--build", str(self.folder)
-        self.assertEqual(self.start(*build), (0, (1, 2), ""))
-        self.assertEqual(self.start("plain", *build), (0, (1,), ""))
-        self.assertEqual(self.start("ours", *build), (0, (2,), ""))
+        self.assertEqual(self.start(*build), (0, (1, 2), "", ""))
+        self.assertEqual(self.start("plain", *build), (0, (1,), "", ""))
+        self.assertEqual(self.start("ours", *build), (0, (2,), "", ""))
 
     def test_how_long_the_first_caller_asks(self):
         build = "--build", str(self.folder)
-        self.assertEqual(self.start("ours", "--ask", "600", *build), (0, (2,), ""))
-        self.assertEqual(self.start(*build, "--ask", "3600"), (0, (1, 2), ""))
-        self.assertEqual(self.start(*build), (0, (1, 2), ""))
+        self.assertEqual(self.start("ours", "--ask", "600", *build), (0, (2,), "", ""))
+        self.assertEqual(self.start(*build, "--ask", "3600"), (0, (1, 2), "", ""))
+        self.assertEqual(self.start(*build), (0, (1, 2), "", ""))
         self.assertEqual(self.played, [600, 3600, 0])
         for words in (("ours", "--ask"), ("ours", "--ask", "0"), ("ours", "--ask", "3601"), ("ours", "--ask", "10m"), ("plain", "--ask", "600")):
             self.assertEqual((self.start(*words, *build)[0], len(self.played)), (2, 3), words)
 
-    def test_a_virtual_computer_is_named_before_anything_is_made(self):
+    def test_a_virtual_computer_is_named_after_what_is_looked_at_and_before_a_server_is_made(self):
+        """So it stands there once, also when ./try starts itself anew after the repair, and is not what a reader sees before all else."""
         build = "--build", str(self.folder)
         for words, numbers in ((build, (1, 2)), (("ours", *build), (2,))):
-            code, made, said = self.start(*words, virtual=True)
-            self.assertEqual((code, made), (0, numbers))
-            self.assertRegex(said, r"^This computer is a virtual one itself \(a planted one\)\. .* not within the 5 minutes")
-        self.assertEqual(self.start("plain", *build, virtual=True), (0, (1,), ""))
+            code, made, before, after = self.start(*words, virtual=True)
+            self.assertEqual((code, made, before), (0, numbers, ""))
+            self.assertRegex(after, r"^This computer is a virtual one itself \(a planted one\)\. ")
+            # Where it was seen, and where it was looked for and not seen. How often is in docs/LIMITS.md, which changes with the next run.
+            self.assertRegex(after, r"GitHub's public computers, .* two to three times as long .* AMD EPYC 7763 it was mostly not in time.* On boxd machines it was in time in each of our practice starts")
+            self.assertRegex(after, r"docs/LIMITS\.md.* \./try plain runs the half with virtax alone\.$")
+        self.assertEqual(self.start("plain", *build, virtual=True), (0, (1,), "", ""))
+
+    def test_the_processor_on_which_our_build_is_mostly_too_slow_is_named_first(self):
+        """And what was asked for is made all the same."""
+        build, slow = ("--build", str(self.folder)), {"processor": "AMD EPYC 7763 64-Core Processor"}
+        for words, numbers in ((build, (1, 2)), (("ours", *build), (2,))):
+            code, made, before, after = self.start(*words, virtual=True, **slow)
+            self.assertEqual((code, made, after), (0, numbers, ""))
+            self.assertRegex(before, r"^\./try plain is the one for this computer\. It is a virtual one with an AMD EPYC 7763, .* mostly not in time")
+            # Started anew by itself after the repair, it has said so already.
+            os.environ["AYW_JOINED"] = "1"
+            try:
+                self.assertEqual(self.start(*words, virtual=True, **slow), (0, numbers, "", ""))
+            finally:
+                del os.environ["AYW_JOINED"]
+            # A real server with this processor is not slow.
+            self.assertEqual(self.start(*words, **slow), (0, numbers, "", ""))
+        self.assertEqual(self.start("plain", *build, virtual=True, **slow), (0, (1,), "", ""))
 
     def test_none_is_published_yet(self):
-        code, numbers, said = self.start()
+        code, numbers, before, after = self.start()
         self.assertEqual((code, numbers), (0, (1,)))
-        self.assertIn("is not published yet", said)
+        # At the beginning too, for whoever waits minutes for a half that does not come.
+        self.assertRegex(before, r"^Only the half with virtax alone runs now\. .* not published yet.*tests/qemu/release\.sh.*\./try --build <folder>")
+        self.assertRegex(after, r"^This was the control alone: our build, on which a machine goes on, is not published yet\.$")
+        # Started anew by itself after the repair, it has said so already.
+        os.environ["AYW_JOINED"] = "1"
+        try:
+            self.assertEqual(self.start()[2:], ("", after))
+        finally:
+            del os.environ["AYW_JOINED"]
+        self.assertEqual(self.start("plain"), (0, (1,), "", ""))
         code, said = self.start("ours")
         self.assertEqual(code, 2)
         self.assertIn("our build is not published yet", said)
 
+    def test_both_reasons_when_there_is_no_build_and_none_could_run_here(self):
+        """The way to make one would be no help on such a computer."""
+        code, numbers, before, after = self.start(intel=True)
+        self.assertEqual((code, numbers), (0, (1,)))
+        code, ours = self.start("ours", intel=True)
+        self.assertEqual(code, 2)
+        for said in (before, after, ours):
+            self.assertRegex(said, r"only machines on AMD processors are kept.*a planted one\. .*not published yet")
+            self.assertNotIn("--build", said)
+        self.assertEqual(self.start("plain", intel=True), (0, (1,), "", ""))
+
     def test_a_processor_on_which_our_build_keeps_no_machine(self):
         build = "--build", str(self.folder)
-        code, numbers, said = self.start(*build, intel=True)
-        self.assertEqual((code, numbers, said.count("only machines on AMD processors are kept")), (0, (1,), 2), said)
-        self.assertEqual(self.start("plain", *build, intel=True), (0, (1,), ""))
+        code, numbers, *said = self.start(*build, intel=True)
+        self.assertEqual((code, numbers, [x.count("only machines on AMD processors are kept") for x in said]), (0, (1,), [1, 1]), said)
+        self.assertEqual(self.start("plain", *build, intel=True), (0, (1,), "", ""))
         code, said = self.start("ours", *build, intel=True)
         self.assertEqual(code, 2)
         self.assertRegex(said, r"^\./try ours does not run here: only machines on AMD processors are kept.*a planted one\. \./try plain does")
@@ -1050,6 +1094,10 @@ class Halves(unittest.TestCase):
         run = subprocess.run(["bash", str(HERE.parent.parent / "raise/install/processor.sh"), "check"], capture_output=True, text=True)
         self.assertIn(run.returncode, (0, 1), run.stderr)
         self.assertEqual(bool(doctor.not_kept()), run.returncode == 1, run.stdout)
+
+    def test_a_published_build_is_taken_without_a_word(self):
+        try_py.BUILD.touch()
+        self.assertEqual(self.start(), (0, (1, 2), "", ""))
 
     def test_a_folder_without_a_build(self):
         self.assertEqual(self.start("--build", str(self.folder / "other"))[0], 2)
@@ -1073,6 +1121,63 @@ class Halves(unittest.TestCase):
                                 *((f"${set_to[1]}", set_to[2]) for set_to in re.finditer(r"\b(again)='([^']*)'", text))):
                 text = text.replace(name, value)
             self.assertRegex(text, rf"(?m)^[^#\n]*\b(?:say|echo) .*{re.escape(word)}", key)
+
+
+class Timed(unittest.TestCase):
+    """How long ./try says that something takes, before it was done on this computer."""
+
+    def setUp(self):
+        self.times = try_py.Times(pathlib.Path("/no/such/file"))
+
+    def test_each_step_has_a_time_and_the_run_that_it_is_from(self):
+        run = json.loads(try_py.ELSEWHERE.read_text())
+        self.assertEqual([*run], ["computer", "day", "virtax", "our build", "tree", "seconds"])
+        steps = {try_py.timed(part[0], build) for build, plan in ((None, try_py.STEPS), ("release", try_py.OURS)) for part in plan}
+        # That run had our build in a folder, so nothing says how long it takes to load it.
+        self.assertEqual((steps - run["seconds"].keys(), run["seconds"].keys() - steps), ({"ours-build"}, {"repair"}))
+        self.assertEqual(self.times.said("end"), f"{try_py.minutes(run['seconds']['end'])} on a boxd machine")
+        self.assertEqual(self.times.said("ours-build"), "not timed yet")
+
+    def test_each_half_is_told_how_long_it_takes_by_itself(self):
+        def said(there, build=None, after=None, second=False, ask=0):
+            return try_py.heading(there, build, self.times, after, second, ask)
+
+        nothing, virtax = set(), {"base", "virtax"}
+        alone, ours = f"A server with virtax v{try_py.VIRTAX} as its makers publish it is going to crash. ", f"A server with our build of virtax v{try_py.VIRTAX} is going to crash. "
+        once = "It loads 1 GB, and only this once: the next time it takes about"
+        # The run that the times are from took 4:47 and 3:28.
+        self.assertEqual(said(nothing, after="folder"), f"{alone}This half takes about 5 min. {once} 2 min. The other half, with our build, comes after it and takes about 3.5 min.")
+        self.assertEqual(said(virtax, "folder", second=True), f"{ours}This half takes about 3.5 min.")
+        self.assertEqual(said(nothing), f"{alone}This takes about 5 min. {once} 2 min.")
+        self.assertEqual(said(nothing, "folder"), f"{ours}This takes about 5.5 min. {once} 3.5 min.")
+        self.assertEqual(said({*virtax, "installed"}), f"{alone}This takes about 2 min.")
+        # The published build is loaded once too.
+        self.assertEqual(said(nothing, "release"), f"{ours}This takes about 5.5 min and the time to load our build. {once} 3.5 min.")
+        # Ten minutes for the first caller of our build are nine more of that half alone: its processors are asked for a minute in any case.
+        self.assertEqual(said(nothing, after="folder", ask=600), f"{alone}This half takes about 5 min. {once} 2 min. The other half, with our build, comes after it and takes about 12.5 min.")
+        self.assertEqual(said(virtax, "folder", second=True, ask=600), f"{ours}This half takes about 12.5 min.")
+        self.assertEqual(said(virtax, "folder", second=True, ask=30), said(virtax, "folder", second=True))
+        # Nobody knows yet how long the published build takes to load, and that is said. After one start it is known.
+        self.assertEqual(said(virtax, "release", second=True), f"{ours}This half takes about 3.5 min and the time to load our build.")
+        self.times.here["ours-build"] = 40
+        self.assertEqual(said(virtax, "release", second=True), f"{ours}This half takes about 4 min.")
+        del self.times.there["ours-again"]
+        self.assertEqual(said(virtax, "release", second=True), f"{ours}This half takes some minutes.")
+
+    def test_only_the_half_that_is_followed_speaks_of_the_other(self):
+        asked = []
+
+        def half(memory, server, step, build, alone, after, ask):
+            asked.append((server.number, build, alone, after))
+            return 0, pathlib.Path("/no/such") / server.number
+
+        self.addCleanup(setattr, try_py, "half", try_py.half)
+        try_py.half = half
+        one, two = try_py.Server(NET), try_py.Server(NET, 2)
+        for servers, build in (([one, two], "folder"), ([one], None), ([one], "folder"), ([two], "folder")):
+            with contextlib.redirect_stdout(io.StringIO()):
+                try_py.rounds(1024, servers, False, build)
+        self.assertEqual(asked, [("1", None, None, "folder"), ("2", "folder", pathlib.Path("/no/such/1"), None), ("1", None, None, None), ("1", None, None, None), ("2", "folder", None, None)])
 
 
 class Cards(unittest.TestCase):

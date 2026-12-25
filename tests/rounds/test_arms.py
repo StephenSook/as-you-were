@@ -340,3 +340,25 @@ def test_the_facts_of_the_rounds_on_public_computers_are_counted_from_their_list
                     "asked-shorter": (len(short), len(on)), "asked-shorter-longest": (short[-1], len(short))}
     ours = {tuple(x.split(" | ")[:3]) for x in (ROOT / "results/silent-before/rounds.txt").read_text().splitlines() if " | our build | " in x}
     assert ours == {tuple(x[:3]) for x in rounds}, "the two lists name the same rounds"
+
+
+def test_the_tries_given_up_are_told_for_every_round_and_counted_as_it_says():
+    folder = ROOT / "results/github-ours"
+    text = (folder / "tries.txt").read_text()
+    told = [(x[0].split(" | "), x[1]) for x in re.findall(r"^(\d+ \| .*)\n((?:    .*\n)*)", text, re.M)]
+    listed = [x.split(" | ")[:4] for x in (folder / "all-rounds.txt").read_text().splitlines() if re.match(r"\d+ \| ", x)]
+    assert [row[:4] for row, _ in told] == listed
+    for row, lines in told:
+        assert row[4:] == (["yes"] if "init did not answer within 20s" in lines else ["no line"]) and (row[4] == "yes" or not lines), row
+    bad = ("LOST: ", "INCOMPLETE: the round broke off: ")
+    given = [row for row, _ in told if row[4] == "yes"]
+    ended = [row for row, _ in told if row[3].startswith(bad)]
+    on = [row for row, _ in told if row[3].startswith("CARRIED ON: ")]
+    assert f"In {len(given)} of the {len(told)} rounds the log says" in text and len(ended) == 7 and all(row in given for row in ended)
+    assert len([x for x in given if x in on]) == 2 and f"{len(told) - len(given)} rounds without such a line {len(on) - 2} carried on and 5 have" in text
+    assert sum(row[2] == "AMD EPYC 7763" for row in given) == 8 and sum(row[2] == "AMD EPYC 7763" for row, _ in told) == 10
+    # The logs that are kept here have to say the same.
+    for row, lines in told:
+        log = folder / f"job-{row[1]}.log"
+        if row[0] == "51659962909":
+            assert ("tries in" in log.read_text(errors="replace")) == bool(lines), row

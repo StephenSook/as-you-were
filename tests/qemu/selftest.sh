@@ -305,14 +305,13 @@ head -c 3000 "$results/plain-1/caller.jsonl" > "$dir/torn/caller.jsonl"
 again torn
 says 'a round with half a file ends with 2' 2 ends "$dir/torn"
 says 'one round three times is one round' '1 rounds with virtax v0.1.18: 1 lost everything, 0 did not
-2 rounds show nothing: 2 incomplete, 0 invalid' \
+2 rounds have no result, and the line of each says why: 2 incomplete, 0 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-1' '$results/plain-1' | tail -2"
 copy_of plain-2 later-release
 sed -i 's/vx 0\.1\.18, /vx 0.1.19, /' "$dir/later-release/meta.json"
 again later-release
 says 'rounds with two releases of virtax are never one number' '1 rounds with virtax v0.1.18: 1 lost everything, 0 did not
-1 rounds with virtax v0.1.19: 1 lost everything, 0 did not
-0 rounds show nothing: 0 incomplete, 0 invalid' bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$dir/later-release' | tail -3"
+1 rounds with virtax v0.1.19: 1 lost everything, 0 did not' bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$dir/later-release' | tail -2"
 
 says 'a round that did not begin ends with 2' 2 \
   bash -c "AYW_STATE='$dir/none' AYW_NET=252 bash '$rounds/plain.sh' run 1 '$dir/served' 2> /dev/null; echo \$?"
@@ -352,7 +351,7 @@ echo '[    5.0] systemd[1]: segfault at 7f9db17fffb0 ip 0 sp 0 error 46 in libc.
 again sick
 says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/sick"
 says 'and all of them are counted' '2 rounds with virtax v0.1.18: 1 lost everything, 0 did not, 1 calm and kept everything
-2 rounds show nothing: 1 incomplete, 1 invalid' \
+2 rounds have no result, and the line of each says why: 1 incomplete, 1 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -2"
 
 # The number of the release stands in virtax.txt and nowhere else, apart from the page that people read. There it has to be the same,
