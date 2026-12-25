@@ -1408,8 +1408,15 @@ impl Engine {
             .layers_root
             .join(HELD)
             .join(escaped(name.as_str()));
-        if !held.exists() {
-            return Ok(());
+        match held.try_exists() {
+            Err(source) if self.kept().is_some() => {
+                return Err(EngineError::Io {
+                    what: format!("looking for {}", held.display()),
+                    source,
+                });
+            }
+            Ok(true) => {}
+            Ok(false) | Err(_) => return Ok(()),
         }
         tracing::error!(%volume, layer = %name, "this worker's copy of a live layer is held aside by an open that did not finish; the layer is not opened here until the storage server starts again");
         Err(EngineError::Invalid(format!(

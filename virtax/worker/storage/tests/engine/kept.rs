@@ -2075,6 +2075,75 @@ fn a_disk_with_a_layer_made_whole_elsewhere_is_opened_by_an_order_alone() {
     second.ends();
 }
 
+/// An opening whose last step failed left this server's copy of a log held
+/// aside, and it has more than the pool. While it cannot be told whether there
+/// is such a copy, the disk is not opened from the pool, and nothing says that
+/// its log is short. The next start puts the copy back.
+#[test]
+fn a_copy_held_aside_that_cannot_be_looked_for_is_not_taken_for_none() {
+    let mut wrong = Vec::new();
+    for crashed in [true, false] {
+        let place = Place::small();
+        let volume = VolumeName::from("v");
+        let mut model = Model::new(SIZE);
+        opened_by(&place, Some(HERE));
+        let first = Server::boots(&place, "a", None);
+        let disk = first.engine.warm(&volume).expect("a volume warms");
+        for block in 0..8 {
+            if block == 3 {
+                assert!(first.engine.settle(Duration::from_secs(60)));
+                place.set_broken(true);
+            }
+            model.write(&disk, block * 4096, &pattern(block + 1, 4096));
+        }
+        disk.flush().expect("a flush");
+        drop(disk);
+        first.ends();
+        place.set_broken(false);
+        let (boot, before) = match crashed {
+            true => ("b", Some("a")),
+            false => {
+                std::fs::remove_dir_all(place.dir.path().join("kept")).expect("kept in memory");
+                ("c", None)
+            }
+        };
+
+        let server = Server::boots(&place, boot, before);
+        let layers = place.dir.path().join(HERE).join("layers");
+        let held = layers.join("%held").join("v-0");
+        std::fs::create_dir_all(layers.join("%held")).expect("a folder");
+        std::fs::rename(layers.join("v-0"), &held).expect("held aside");
+        unreadable(&place, &held);
+        match refused(&server) {
+            Ok(why) if why.contains(&format!("looking for {}", held.display())) => {}
+            other => wrong.push(format!("crashed {crashed}, not looked for: {other:?}")),
+        }
+        if listed(&place).contains("v-0") {
+            wrong.push(format!("crashed {crashed}: {}", listed(&place)));
+        }
+        reads_again(&place, &held);
+        match refused(&server) {
+            Ok(why) if why.contains("is held aside by an open that did not finish") => {}
+            other => wrong.push(format!("crashed {crashed}, looked for: {other:?}")),
+        }
+        server.ends();
+
+        let again = Server::boots(&place, boot, before);
+        match again.engine.warm(&volume) {
+            Ok(disk) => {
+                let mut read = vec![0; 8 * 4096];
+                disk.read(0, &mut read).expect("a read");
+                if read != model.bytes[..8 * 4096] {
+                    wrong.push(format!("crashed {crashed}: opened without all"));
+                }
+            }
+            Err(why) => wrong.push(format!("crashed {crashed}, started again: {why}")),
+        }
+        again.ends();
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 /// How the storage server went away once the unplug of a disk was asked for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Went {
