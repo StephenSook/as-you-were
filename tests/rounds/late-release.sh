@@ -15,7 +15,7 @@
 #              it that stays open and asks it for a value that is in its memory only (plain_guest.py, plain.py). Then REFUSED
 #              means that the first machine alone is refused, and that this one goes on in the second Linux
 # AYW_SERVER   the server's driver (tests/qemu/server.sh)
-# LOOK         a Python program for the second Linux, while the machine is there again. What it says goes into look.txt
+# What the crash wrote down about each processor of the server is read in the second Linux with stops.py, into look.txt.
 # It runs on the computer below that server as root, with the same Linux as the server's and what builds a module.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -130,8 +130,8 @@ while [ "$SECONDS" -lt "$end" ]; do
   [ -z "$answered" ] || [ $((SECONDS - answered)) -lt 20 ] || break
   sleep 1
 done
-if [ -n "${LOOK:-}" ] && on '[ -e /run/raise/room ]' < /dev/null; then
-  { on 'python3 -I -' < "$LOOK" && echo 'ends with 0' || echo "ends with $?"; } > "$out/look.txt" 2>&1
+if on '[ -e /run/raise/room ]' < /dev/null; then
+  { on 'python3 -I -' < "$here/stops.py" && echo 'ends with 0' || echo "ends with $?"; } > "$out/look.txt" 2>&1
 fi
 # shellcheck disable=SC2016 # for the server's own shell
 [ -z "$other" ] || on "vx machine get $other; echo \"its start: \$(vx machine exec $other -- cat /proc/sys/kernel/random/boot_id)\"" < /dev/null > "$out/beside-machine.txt" 2>&1 ||
