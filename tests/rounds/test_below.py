@@ -2,11 +2,15 @@
 """What below.py makes of the raw output."""
 import io
 import json
+import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import tarfile
+import threading
+import time
 
 import pytest
 
@@ -123,6 +127,53 @@ def test_the_facts_are_what_was_counted(tmp_path, capsys, monkeypatch):
         "traps-loose-after-a-crash": (3, 5), "traps-loose-soon-after-a-crash": (603, 2),
         "traps-loose-latest-after-a-crash": (5000, 3), "traps-at-once-before": (2, 594), "traps-at-once-after": (3, 6006)}
     assert "1 more did not go on" in said
+
+
+def test_where_a_thread_runs_is_written_down_at_each_change(tmp_path, monkeypatch):
+    first, second, *_ = sorted(os.sched_getaffinity(0))
+    busy = subprocess.Popen([sys.executable, "-c", "while True: pass"])
+    monkeypatch.setattr(below, "threads", lambda pid: [pid])
+    os.sched_setaffinity(busy.pid, {first})
+
+    def move():
+        for core in (second, first):
+            time.sleep(0.2)
+            os.sched_setaffinity(busy.pid, {core})
+        time.sleep(0.2)
+        signal.raise_signal(signal.SIGTERM)
+
+    before = signal.getsignal(signal.SIGTERM)
+    threading.Thread(target=move).start()
+    try:
+        below.looked(busy.pid, tmp_path / "ran-at.txt")
+    finally:
+        signal.signal(signal.SIGTERM, before)
+        busy.kill()
+        busy.wait()
+    *changes, end = (tmp_path / "ran-at.txt").read_text().splitlines()
+    assert [one.split()[1:] for one in changes][-3:] == [["0", str(core)] for core in (first, second, first)]
+    apart = [int(late.split()[0]) - int(early.split()[0]) for early, late in zip(changes[-3:], changes[-2:])]
+    assert all(150e6 < one < 400e6 for one in apart), apart
+    assert end.startswith("looked ") and float(end.split()[-3]) < 100, end
+
+
+def test_the_moves_soon_after_a_pause_are_told_from_the_others(tmp_path, capsys):
+    paused = [{"processor": of, "turn": 9, "from": at, "to": at + 1.3} for at in (100, 103) for of in (0, 1)]
+    (tmp_path / "traps.txt").write_text("".join(f"paused {json.dumps(one)}\n" for one in paused))
+    # The first line of a thread is no move, and the second processor of this server is off.
+    moved = [(99.9, 0), (99.95, 0), (100.5, 0), (101.29, 0), (101.31, 0), (101.7, 0), (101.72, 0), (104.5, 0), (104.6, 1), (104.8, 0), (200, 0)]
+    lines = [f"{round(at * 1e9)} {of} 3\n" for at, of in moved]
+    (tmp_path / "looked.txt").write_text("".join(lines))
+    with pytest.raises(ValueError, match="did not look until the end"):
+        below.paused(tmp_path)
+    (tmp_path / "looked.txt").write_text("".join(lines) + "looked 9 times, at the most 1.0 ms apart\n")
+    below.paused(tmp_path)
+    assert capsys.readouterr().out == "2 pauses in 6 s: the thread of the server moved 7 times, 3 of them within 407 ms after a pause\n"
+
+
+def test_the_moves_of_the_round_on_record(capsys):
+    below.paused(RECORDED / "paused-planted")
+    assert "moved 105 times, 9 of them within 407 ms after a pause" in capsys.readouterr().out
 
 
 def test_the_script_starts_it_so_that_it_finds_what_it_needs(tmp_path):

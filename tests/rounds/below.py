@@ -6,6 +6,11 @@ below.py <pid> <pid> <how> <seconds>
   apart   each on a processor of its own, so that no processor of the real server ever runs both
   mixed   each moves on every 20 ms, to where one of the other server has just run
 
+below.py looked <pid> <file>   until it is ended with SIGTERM: a line with the time, the number of the test server's processor
+                               and that of the real one, each time one of them runs somewhere else than at the last look
+
+below.py paused <folder>       how often the thread of the server moved in a round of paused.sh, and how often soon after a pause
+
 below.py count <folder>   the losses of each run, and those after a crash: of the rounds in after-a-crash, and of every round
                           in the folders beside this one whose machine had two processors and whose server had loose threads
 """
@@ -13,6 +18,7 @@ import json
 import os
 import pathlib
 import re
+import signal
 import sys
 import tarfile
 import time
@@ -52,6 +58,54 @@ def main(one, two, how, seconds):
             time.sleep(0.02)
     for thread in one + two:
         print(how, thread, *sorted(os.sched_getaffinity(thread)))
+
+
+def looked(pid, file):
+    """Looks about every ms. How far apart the looks were at the most says how short a stay can have been missed."""
+    ended = []
+    signal.signal(signal.SIGTERM, lambda *_: ended.append(True))
+    stats = [os.open(f"/proc/{thread}/stat", os.O_RDONLY) for thread in threads(pid)]
+    was, looks, apart, last = {}, 0, 0, time.time_ns()
+    with open(file, "w") as out:
+        while not ended:
+            now = time.time_ns()
+            looks, apart, last = looks + 1, max(apart, now - last), now
+            for number, stat in enumerate(stats):
+                # The name in brackets can have blanks. The processor is the 39th field, and the first behind it is the third.
+                core = int(os.pread(stat, 4096, 0).rpartition(b")")[2].split()[36])
+                if was.get(number) != core:
+                    was[number] = core
+                    out.write(f"{now} {number} {core}\n")
+            time.sleep(0.001)
+        out.write(f"looked {looks} times, at the most {apart / 1e6:.1f} ms apart\n")
+
+
+def where(text):
+    """When each of the threads moved. The first line of a thread is no move."""
+    *lines, end = text.splitlines()
+    if not end.startswith("looked "):
+        raise ValueError("it did not look until the end")
+    moved = {}
+    for line in lines:
+        when, number, _ = map(int, line.split())
+        if number in moved:
+            moved[number].append(when)
+        else:
+            moved[number] = []
+    return moved
+
+
+def paused(folder):
+    folder = pathlib.Path(folder)
+    # The machine is on the first processor of its server. The other one is off. The times of the pauses are the machine's own.
+    moved = [when / 1e9 for when in where((folder / "looked.txt").read_text())[0]]
+    lines = [line.split(" ", 1) for line in (folder / "traps.txt").read_text().splitlines()]
+    pauses = [one for one in (json.loads(rest) for what, rest in lines if what == "paused") if one["processor"] == 0]
+    # paused.sh lets it run for 1.7 s after each.
+    first, last = pauses[0]["from"], pauses[-1]["to"] + 1.7
+    soon = sum(any(one["to"] <= when <= one["to"] + traps.SOON for one in pauses) for when in moved)
+    print(f"{len(pauses)} pauses in {last - first:.0f} s: the thread of the server moved {sum(first <= when <= last for when in moved)} "
+          f"times, {soon} of them within {1000 * traps.SOON:.0f} ms after a pause")
 
 
 def packed(file):
@@ -188,5 +242,9 @@ def count(folder):
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "count":
         count(sys.argv[2])
+    elif len(sys.argv) == 4 and sys.argv[1] == "looked":
+        looked(*sys.argv[2:])
+    elif len(sys.argv) == 3 and sys.argv[1] == "paused":
+        paused(sys.argv[2])
     else:
         main(*sys.argv[1:])
