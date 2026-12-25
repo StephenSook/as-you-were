@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import sys
 
-FOLDERS = ("rented-1", "vx")
+FOLDERS = ("rented-1", "rented-2", "vx")
 TARGET = Path("results/watched.txt")
 
 
