@@ -4940,6 +4940,336 @@
     "value": 3,
     "worst": null
   },
+  "rented-2-b-1-within-answer": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:30",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until its first answer is at the caller, at least, worst: at most",
+    "value": 74,
+    "worst": 84
+  },
+  "rented-2-b-1-within-drives": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:26",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the server's own drives are there",
+    "value": 336,
+    "worst": null
+  },
+  "rented-2-b-1-within-goes": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:29",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the machine goes on",
+    "value": 21,
+    "worst": null
+  },
+  "rented-2-b-1-within-linux": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:24",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the first program of the second Linux runs",
+    "value": 785,
+    "worst": null
+  },
+  "rented-2-b-1-within-modules": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:32",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms of them for the kernel modules that it needs",
+    "value": 498,
+    "worst": null
+  },
+  "rented-2-b-1-within-network": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:28",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the network is there",
+    "value": 572,
+    "worst": null
+  },
+  "rented-2-b-1-within-stop": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:23",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms from the last answer until the crash path tells the other processors to stop, at least, worst: at most",
+    "value": 0,
+    "worst": 10
+  },
+  "rented-2-b-1-within-storage": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:27",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the storage server is started",
+    "value": 11,
+    "worst": null
+  },
+  "rented-2-b-1-within-told": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:25",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until virtax's worker is told of the machines",
+    "value": 122,
+    "worst": null
+  },
+  "rented-2-b-1-within-waited": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:33",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the first ping that the server heard was answered",
+    "value": 91,
+    "worst": null
+  },
+  "rented-2-b-1-within-whole": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:31",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms that the network's steps took together",
+    "value": 914,
+    "worst": null
+  },
+  "rented-2-b-2-within-answer": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:41",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until its first answer is at the caller, at least, worst: at most",
+    "value": 154,
+    "worst": 176
+  },
+  "rented-2-b-2-within-drives": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:37",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the server's own drives are there",
+    "value": 320,
+    "worst": null
+  },
+  "rented-2-b-2-within-goes": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:40",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the machine goes on",
+    "value": 9,
+    "worst": null
+  },
+  "rented-2-b-2-within-linux": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:35",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the first program of the second Linux runs",
+    "value": 800,
+    "worst": null
+  },
+  "rented-2-b-2-within-modules": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:43",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms of them for the kernel modules that it needs",
+    "value": 493,
+    "worst": null
+  },
+  "rented-2-b-2-within-network": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:39",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the network is there",
+    "value": 579,
+    "worst": null
+  },
+  "rented-2-b-2-within-stop": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:34",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms from the last answer until the crash path tells the other processors to stop, at least, worst: at most",
+    "value": 12,
+    "worst": 34
+  },
+  "rented-2-b-2-within-storage": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:38",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the storage server is started",
+    "value": 15,
+    "worst": null
+  },
+  "rented-2-b-2-within-told": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:36",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until virtax's worker is told of the machines",
+    "value": 118,
+    "worst": null
+  },
+  "rented-2-b-2-within-waited": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:44",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the first ping that the server heard was answered",
+    "value": 166,
+    "worst": null
+  },
+  "rented-2-b-2-within-whole": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:42",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms that the network's steps took together",
+    "value": 908,
+    "worst": null
+  },
+  "rented-2-b-3-within-answer": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:52",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until its first answer is at the caller, at least, worst: at most",
+    "value": 128,
+    "worst": 130
+  },
+  "rented-2-b-3-within-drives": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:48",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the server's own drives are there",
+    "value": 322,
+    "worst": null
+  },
+  "rented-2-b-3-within-goes": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:51",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the machine goes on",
+    "value": 7,
+    "worst": null
+  },
+  "rented-2-b-3-within-linux": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:46",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the first program of the second Linux runs",
+    "value": 813,
+    "worst": null
+  },
+  "rented-2-b-3-within-modules": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:54",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms of them for the kernel modules that it needs",
+    "value": 501,
+    "worst": null
+  },
+  "rented-2-b-3-within-network": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:50",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the network is there",
+    "value": 585,
+    "worst": null
+  },
+  "rented-2-b-3-within-stop": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:45",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms from the last answer until the crash path tells the other processors to stop, at least, worst: at most",
+    "value": 39,
+    "worst": 41
+  },
+  "rented-2-b-3-within-storage": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:49",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the storage server is started",
+    "value": 9,
+    "worst": null
+  },
+  "rented-2-b-3-within-told": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:47",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until virtax's worker is told of the machines",
+    "value": 114,
+    "worst": null
+  },
+  "rented-2-b-3-within-waited": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:55",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the first ping that the server heard was answered",
+    "value": 129,
+    "worst": null
+  },
+  "rented-2-b-3-within-whole": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:53",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms that the network's steps took together",
+    "value": 909,
+    "worst": null
+  },
   "rented-2-confirmed-before-on-disk-metal-59704e32-59704e32": {
     "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
     "n": 920,
@@ -5029,6 +5359,56 @@
     "unit": "crashes of a real server after which the machine went on, as both judges say (vx 0.1.19+ayw.59704e324c85)",
     "value": 3,
     "worst": null
+  },
+  "rented-2-within-back": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:57",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms from then until the machine goes on, the shortest of the rounds, worst: the longest",
+    "value": 1037,
+    "worst": 1062
+  },
+  "rented-2-within-linux": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:56",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the first program of the second Linux runs, the shortest of the rounds, worst: the longest",
+    "value": 785,
+    "worst": 813
+  },
+  "rented-2-within-modules": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:60",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms of them for the kernel modules that it needs, the shortest of the rounds, worst: the longest",
+    "value": 493,
+    "worst": 501
+  },
+  "rented-2-within-rest": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:58",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms of the silence before the stop and after the machine goes on, the shortest of the rounds, worst: the longest",
+    "value": 84,
+    "worst": 188
+  },
+  "rented-2-within-whole": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:59",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms that the network's steps took together, the shortest of the rounds, worst: the longest",
+    "value": 908,
+    "worst": 914
   },
   "rented-commit-1-sent-after-order-s": {
     "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
