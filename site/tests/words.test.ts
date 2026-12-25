@@ -88,9 +88,19 @@ test('the limits are read as words, not as marks', () => {
   // A link from docs/ to another file of the repository. On this page the same words would lead nowhere.
   const at = (path: string) => `https://example.org/at/${path}`
   expect(plainHtml('In [results/a](../results/a/README.md).', at)).toBe('<p>In <a href="https://example.org/at/../results/a/README.md">results/a</a>.</p>')
+  expect(plainHtml('See [`a.md`](a.md#b) and `**c**`.', at)).toBe('<p>See <a href="https://example.org/at/a.md#b"><code>a.md</code></a> and <code>**c**</code>.</p>')
+  // An item can go on in the next line, and have a list or a table of its own.
+  expect(plainHtml('Net:\n- One\n  more.\n  - Its `own`.\n\n- Two:\n\n  | A | B |\n  |---|---|\n  | 1 | 2 |\n\nEnd\nhere.\n- Three').split('\n')).toEqual([
+    '<p>Net:</p>', '<ul>', '<li>One more.', '<ul>', '<li>Its <code>own</code>.</li>', '</ul></li>',
+    '<li>Two:', '<table>', '<thead><tr><th scope="col">A</th><th scope="col">B</th></tr></thead>', '<tbody>', '<tr><th scope="row">1</th><td data-head="B">2</td></tr>', '</tbody>', '</table></li>', '</ul>',
+    '<p>End here.</p>', '<ul>', '<li>Three</li>', '</ul>',
+  ])
 
   // The file of the repository has no form that this small reader does not know.
   const limits = plainHtml(readFileSync(new URL('../../docs/LIMITS.md', import.meta.url), 'utf8'), at)
   expect(limits).not.toMatch(/`|\]\(|&lt;!--|\*\*/)
-  expect(limits.match(/<li>/g)!.length).toBeGreaterThan(5)
+  expect(limits).not.toMatch(/\| |<(p|li|td)>[-*] | - \*\*|<\/p>[^\n]/)
+  expect(limits.match(/<li>/g)!.length).toBeGreaterThan(100)
+  // Each cell stands under the name of its column.
+  for (const [table] of limits.matchAll(/<table>[^]*?<\/table>/g)) expect(table).not.toContain('undefined')
 })
