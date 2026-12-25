@@ -7,11 +7,20 @@ What this project says it does, and how far each sentence is shown. Only a PROVE
 - SPIKE: not shown yet.
 - CUT: given up.
 
-`python3 tests/claims.py` checks this table on every change. A measured number in `README.md`, in `docs/` or in the page must be in `results/facts.json`, which `python3 tests/facts.py` makes from the result files.
+`python3 tests/claims.py` checks both tables on every change. A measured number in `README.md`, in `docs/` or in the page must be in `results/facts.json`, which `python3 tests/facts.py` makes from the result files.
 
 | id | sentence | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
 | IMPORT | virtax v0.1.19 came into this repository unchanged, all 2478 files. | docs/VIRTAX-IMPORT.md | Import commit: | tests/import.sh::different | results/import.txt | PROVEN |
+| S7 | Three virtual servers with virtax crash within one second, and the cluster and the machines go on. | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_cluster_sum.py::test_the_recorded_runs_say_what_their_summary_says | results/cluster-ours/summary.txt | PROVEN |
+| S8 | A real server, not a virtual one, runs a virtax machine on. | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_readme.py::test_the_real_server_went_on_and_the_controls_did_not | results/rented-2/again.txt | PROVEN |
+
+## Without published raw files
+
+No public text may use a sentence from here. Most of them were shown with throwaway programs, before the code of this repository was there.
+
+| id | sentence | file | marker | test | result file | state |
+|----|----------|------|--------|------|-------------|-------|
 | P1 | A second Linux starts by itself after a panic and reads the dead one's memory. Virtual servers, 18 of 18; a real server with an Intel E810 card, 3 of 3. | - | - | - | raw files not published | EARLIER |
 | P2 | It runs an unchanged Linux guest on in place, open TCP connection included. Our own small monitor, virtual servers, AMD processors, 26 of 26. | - | - | - | raw files not published | EARLIER |
 | P3 | It grows back into the full server while the guest runs. Virtual servers, 7 of 7. | - | - | - | raw files not published | EARLIER |
@@ -29,6 +38,4 @@ What this project says it does, and how far each sentence is shown. Only a PROVE
 | S9 | The same for a processor that was in the middle of an instruction which KVM carries out for it. | - | - | - | raw files not published | SPIKE |
 | S5 | A connection through a public port goes on after the crash when the machine is the one that speaks before the caller. | raise/net/src/flows.rs | pub fn find | raise/net/src/flows.rs::a_callers_connection_is_kept_with_its_way_back | raw files not published | SPIKE |
 | S6 | virtax's worker takes its machine back after the crash, and `vx machine exec` reaches the same life of it. | virtax/worker/bin/src/work/raised.rs | fn take_back | virtax/worker/bin/src/work/tests/raised.rs::a_machine_that_came_back_is_taken_back_without_a_start | raw files not published | SPIKE |
-| S7 | Three virtual servers with virtax crash within one second, and the cluster and the machines go on. | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_cluster_sum.py::test_the_recorded_runs_say_what_their_summary_says | results/cluster-ours/summary.txt | PROVEN |
-| S8 | A real server, not a virtual one, runs a virtax machine on. | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_readme.py::test_the_real_server_went_on_and_the_controls_did_not | results/rented-2/again.txt | PROVEN |
 | S10 | On one kind of virtual server a machine made with virtax goes on after a crash of the server's Linux, with its memory, its open connections and every confirmed write, and both judges say so. | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_again.py::test_the_silence_and_the_wait_after_it_are_two_numbers | raw files not published | SPIKE |
