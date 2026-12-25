@@ -17,6 +17,7 @@ use virtax_machine::{BlockName, VolumeName};
 use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
 
 use crate::engine::{Disk, Engine, EngineError};
+use crate::keep::Refusal;
 use crate::link::Link;
 use crate::vhost;
 
@@ -198,6 +199,10 @@ enum Refused {
     NoSuchVolume,
     #[error("the volume cannot be served now")]
     CannotServe(#[source] Cause),
+    /// As above, for a reason that a crash left: said when it comes up, and
+    /// not each time the machine asks again.
+    #[error(transparent)]
+    Withheld(EngineError),
     /// Trying again changes nothing.
     #[error(transparent)]
     NotServed(EngineError),
@@ -234,6 +239,12 @@ impl Refused {
                     &crate::CannotServe { volume },
                 )
             }
+            Self::Withheld(_) => virtax_program::failure(
+                tonic::Code::Unavailable,
+                self,
+                "virtax.storage.CannotServe",
+                &crate::CannotServe { volume },
+            ),
             Self::NotServed(why) => {
                 tracing::error!(%why, "a volume is refused");
                 virtax_program::failure(
@@ -366,28 +377,50 @@ impl Blocks {
         }
     }
 
+    /// Why a vmm that asks for `volume` does not get it.
+    fn refused(&self, volume: &VolumeName, error: EngineError) -> Refused {
+        let keep = self.inner.engine.kept();
+        let why = match &error {
+            EngineError::Refused { why, .. } => Some(why),
+            EngineError::NotAsAnswered { .. } => None,
+            // A machine that a crash left is over by it.
+            EngineError::OpenElsewhere { .. } if keep.is_some() => {
+                return Refused::NotServed(error);
+            }
+            EngineError::NoSuchVolume(_) if keep.is_some_and(|keep| keep.is_withheld(volume)) => {
+                return Refused::NotServed(EngineError::Refused {
+                    volume: volume.clone(),
+                    why: Refusal::Gone,
+                });
+            }
+            EngineError::NoSuchVolume(_) => return Refused::NoSuchVolume,
+            EngineError::Unanswered(_) | EngineError::Stopped => return Cause::Stopping.into(),
+            _ => return Cause::Engine(error).into(),
+        };
+        if why.is_some_and(Refusal::is_final) {
+            return Refused::NotServed(error);
+        }
+        if keep.is_none_or(|keep| keep.withholds(volume, why)) {
+            tracing::error!(%volume, why = %error, "a disk is withheld: what its machine asks of it waits, and its vmm asks for it again");
+        }
+        Refused::Withheld(error)
+    }
+
     /// Serves `volume` to the vmm `pid` and answers the attachment's number:
     /// never 0, and greater than any answered before, also by this storage
     /// server before it was started again. A vmm that has the volume already
     /// keeps its link and gets a new number, so that a Detach of the number it
     /// had, still on its way, lets go of nothing.
     async fn attach(&self, pid: Pid, volume: VolumeName, block: BlockName) -> Result<u64, Refused> {
-        let served = |error: EngineError| match error {
-            EngineError::NoSuchVolume(_) => Refused::NoSuchVolume,
-            EngineError::Unanswered(_) | EngineError::Stopped => Cause::Stopping.into(),
-            refused @ (EngineError::Refused { .. } | EngineError::NotAsAnswered { .. }) => {
-                Refused::NotServed(refused)
-            }
-            other => Cause::Engine(other).into(),
-        };
+        let refused = |error| self.refused(&volume, error);
         let engine = self.inner.engine.clone();
         let warming = volume.clone();
         let disk = tokio::task::spawn_blocking(move || engine.warm(&warming))
             .await
             .map_err(|_| Cause::Stopping)?
-            .map_err(served)?;
+            .map_err(refused)?;
         if let Some(keep) = self.inner.engine.kept() {
-            keep.has_table(&volume).map_err(served)?;
+            keep.has_table(&volume).map_err(refused)?;
         }
         let _changing = self.inner.changing.lock().await;
         let earlier = {
@@ -459,9 +492,12 @@ impl Blocks {
             },
         );
         // The worker's word can have come since the disk was warmed.
-        if let Err(refused) = self.inner.engine.still_ours(&volume) {
+        if let Err(lost) = self.inner.engine.still_ours(&volume) {
             self.let_go(&volume, LetGo::Elsewhere);
-            return Err(Refused::NotServed(refused));
+            return Err(Refused::NotServed(lost));
+        }
+        if let Some(keep) = self.inner.engine.kept() {
+            keep.no_longer_withheld(&volume);
         }
         tracing::info!(%volume, %pid, attachment = generation + 1, "attached");
         self.inner
@@ -733,6 +769,7 @@ impl crate::storage_server::Storage for Blocks {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::keep::tests::Lost;
     use crate::storage_server::Storage as _;
 
     struct Plenty;
@@ -831,30 +868,188 @@ mod tests {
         }
     }
 
-    /// Which requests its machine still waits for is not known.
+    fn blocks_of(lost: &Lost) -> Blocks {
+        Blocks::new(
+            lost.engine.clone(),
+            crate::link::Link::new(),
+            vhost::Watcher::start(Arc::new(Plenty), vhost::BUDGET).unwrap(),
+            lost.folder().join("vhost"),
+            1,
+        )
+    }
+
+    /// What the vmm of this very process is told that asks for the disk:
+    /// whether it is over, and why.
+    async fn asks(blocks: &Blocks, volume: &VolumeName) -> Result<(), (bool, String)> {
+        let pid = Pid(std::process::id().cast_signed());
+        let attached = blocks.attach(pid, volume.clone(), "boot".into()).await;
+        attached.map(drop).map_err(|refused| says(&refused, volume))
+    }
+
+    fn says(refused: &Refused, volume: &VolumeName) -> (bool, String) {
+        let status = refused.status(volume);
+        let over: Option<crate::CannotServe> =
+            virtax_program::failure_detail(&status, "virtax.storage.NotServed");
+        let code = match over {
+            Some(_) => tonic::Code::FailedPrecondition,
+            None => tonic::Code::Unavailable,
+        };
+        assert_eq!(status.code(), code, "{status:?}");
+        (over.is_some(), status.message().to_owned())
+    }
+
+    /// A machine that a crash left ends by the one kind and asks again after
+    /// the other.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn a_disk_whose_table_the_crash_did_not_leave_is_not_attached() {
-        for table in [true, false] {
-            let lost = crate::keep::tests::Lost::since_a_crash();
-            if !table {
-                lost.lose_table();
-            }
-            let blocks = Blocks::new(
-                lost.engine.clone(),
-                crate::link::Link::new(),
-                vhost::Watcher::start(Arc::new(Plenty), vhost::BUDGET).unwrap(),
-                lost.folder().join("vhost"),
-                1,
-            );
-            let pid = Pid(std::process::id().cast_signed());
-            let attached = blocks.attach(pid, lost.volume.clone(), "boot".into());
-            match attached.await {
-                Ok(_) => assert!(table),
-                Err(Refused::NotServed(why)) => {
-                    assert!(!table && why.to_string().contains("table"), "{why}");
+    async fn a_refusal_ends_a_machine_only_when_its_disk_cannot_be_its_own_any_more() {
+        let lost = Lost::since_a_crash();
+        let blocks = blocks_of(&lost);
+        let because = |why: Refusal| EngineError::Refused {
+            volume: lost.volume.clone(),
+            why,
+        };
+        let other = || String::from("other");
+        for (error, over) in [
+            (because(Refusal::Elsewhere(other())), true),
+            (because(Refusal::Gone), true),
+            (because(Refusal::Old), true),
+            (because(Refusal::Lost), true),
+            (because(Refusal::Moving), true),
+            (because(Refusal::OtherNode(other())), true),
+            (because(Refusal::OtherStore(other())), true),
+            (
+                because(Refusal::OtherLife {
+                    kept: other(),
+                    crashed: other(),
+                }),
+                true,
+            ),
+            (
+                EngineError::OpenElsewhere {
+                    volume: lost.volume.clone(),
+                    on: "w2".into(),
+                },
+                true,
+            ),
+            (because(Refusal::Missing), false),
+            (because(Refusal::Damaged), false),
+            (because(Refusal::NoTable), false),
+            (because(Refusal::Outdated(other())), false),
+            (because(Refusal::NoRoom { left: 1, needed: 2 }), false),
+            (
+                because(Refusal::TwoEnds {
+                    layer: other(),
+                    drive: 1,
+                    pool: 2,
+                    word: "own-end".into(),
+                }),
+                false,
+            ),
+            (
+                EngineError::NotAsAnswered {
+                    layer: "l1".into(),
+                    why: other(),
+                },
+                false,
+            ),
+        ] {
+            let why = error.to_string();
+            let refused = blocks.refused(&lost.volume, error);
+            let (ends, said) = says(&refused, &lost.volume);
+            assert_eq!(ends, over, "{why}");
+            assert!(said.contains(&why), "{said}: {why}");
+        }
+        blocks.stop();
+    }
+
+    /// The worker knows the machine there, which is none that a crash left.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_server_that_keeps_no_disks_answers_for_one_open_elsewhere_as_before() {
+        let directory = tempfile::tempdir().unwrap();
+        let link = crate::link::Link::new();
+        let engine = crate::engine::Engine::new(crate::engine::EngineConfig {
+            node: crate::engine::NodeName::from("worker-test"),
+            local: directory.path().to_path_buf(),
+            pools: std::collections::HashMap::new(),
+            chunk: crate::engine::CHUNK,
+            segment: crate::engine::SEGMENT,
+            cluster: link.clone(),
+            pieces: 4,
+        })
+        .unwrap();
+        let blocks = Blocks::new(
+            engine,
+            link,
+            vhost::Watcher::start(Arc::new(Plenty), vhost::BUDGET).unwrap(),
+            directory.path().join("vhost"),
+            1,
+        );
+        let volume = VolumeName::from("vm/data");
+        let refused = blocks.refused(
+            &volume,
+            EngineError::OpenElsewhere {
+                volume: volume.clone(),
+                on: "w2".into(),
+            },
+        );
+        assert!(!says(&refused, &volume).0);
+        blocks.stop();
+    }
+
+    /// What a crash did not leave, or left damaged, says nothing of whose the
+    /// disk is. The worker does.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_disk_withheld_since_a_crash_is_served_once_the_worker_has_it_open_here() {
+        let cases: [(fn(&Path), Option<&str>); 4] = [
+            (|_| {}, None),
+            (
+                |answer| std::fs::remove_file(answer).unwrap(),
+                Some("no answer of the worker"),
+            ),
+            (
+                |answer| std::fs::write(answer, "torn").unwrap(),
+                Some("is damaged"),
+            ),
+            (
+                |answer| std::fs::remove_file(answer.with_file_name("inflight")).unwrap(),
+                Some("table of its open requests"),
+            ),
+        ];
+        for (harm, why) in cases {
+            let lost = Lost::open_on(Some("here"), harm);
+            let blocks = blocks_of(&lost);
+            for _ in 0..3 {
+                match (asks(&blocks, &lost.volume).await, why) {
+                    (Ok(()), None) => {}
+                    (Err((false, said)), Some(why)) => assert!(said.contains(why), "{said}"),
+                    (other, _) => panic!("{why:?}: {other:?}"),
                 }
-                Err(_) => panic!("table: {table}"),
             }
+            lost.worker_comes();
+            assert_eq!(asks(&blocks, &lost.volume).await, Ok(()), "{why:?}");
+            blocks.stop();
+        }
+    }
+
+    /// Another server can have run the machine since and stopped it. One that
+    /// the worker starts here gets the disk.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_withheld_disk_that_is_not_open_here_is_for_a_machine_of_the_worker_alone() {
+        for node in [None, Some("w2")] {
+            let lost = Lost::open_on(node, |answer| std::fs::remove_file(answer).unwrap());
+            let blocks = blocks_of(&lost);
+            let (over, _) = asks(&blocks, &lost.volume).await.unwrap_err();
+            assert!(!over, "{node:?}");
+            lost.worker_comes();
+            for _ in 0..2 {
+                let (over, said) = asks(&blocks, &lost.volume).await.unwrap_err();
+                assert!(over, "{node:?}: {said}");
+                assert!(said.contains(node.unwrap_or("open nowhere")), "{said}");
+            }
+            let keep = lost.engine.kept().unwrap();
+            assert!(keep.is_withheld(&lost.volume));
+            keep.ordered(&lost.volume);
+            assert_eq!(asks(&blocks, &lost.volume).await.is_ok(), node.is_none());
             blocks.stop();
         }
     }

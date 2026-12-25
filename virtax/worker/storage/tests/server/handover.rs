@@ -6,7 +6,7 @@ use std::os::unix::net::UnixStream;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::Instant;
 
-use super::durability::{AtWork, Machine, NAME, WRITE, attach, front, table};
+use super::durability::{AtWork, Machine, NAME, Then, WRITE, attach, front, table};
 use super::*;
 
 const ROOT: &str = "HANDOVER_ROOT";
@@ -151,6 +151,13 @@ impl Place {
 
     /// The machine as the crash leaves it, with the leave to serve its disk.
     async fn crashes(&self, run: &Server) -> Machine {
+        let (running, machine) = self.works(run).await;
+        Self::crash(run, running);
+        machine
+    }
+
+    /// A machine that wrote its first blocks, and what it runs on.
+    async fn works(&self, run: &Server) -> ((Program, AtWork), Machine) {
         let first = self.starts(run, &KEEPS, Stdio::inherit());
         listens(&run.link()).await;
         let worker = AtWork::at(run, self.root.path()).await;
@@ -163,19 +170,43 @@ impl Place {
         for block in 0..100 {
             machine.one(WRITE, block, 1);
         }
-        drop(first);
-        drop(worker);
+        ((first, worker), machine)
+    }
+
+    fn crash(run: &Server, running: (Program, AtWork)) {
+        drop(running);
         let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap();
         fs::write(virtax_storage::raised_file(&run.link()), boot).unwrap();
-        machine
+    }
+
+    /// What is kept of the disk.
+    fn kept(&self) -> PathBuf {
+        virtax_storage::kept_disk(&self.root.path().join("kept"), NAME)
+    }
+
+    /// The machine asks for its disk many times, and each time is to wait on
+    /// for a reason that `says` this.
+    async fn waits(&self, run: &Server, says: &str) {
+        let (start, mut waited) = (Instant::now(), 0);
+        while waited < 20 {
+            match attach(run).await {
+                Err((Then::Waits, why)) => {
+                    assert!(why.contains(says), "{why}");
+                    waited += 1;
+                }
+                Err((Then::AsksAgain, why)) => assert!(start.elapsed() < PATIENCE, "{why}"),
+                other => panic!("{says}: {other:?}"),
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
     }
 
     /// The machine once its disk is attached again, by whichever server is
     /// there.
     async fn again(&self, run: &Server, machine: Machine) -> Machine {
         let start = Instant::now();
-        while let Err((last, why)) = attach(run).await {
-            assert!(!last && start.elapsed() < PATIENCE, "{why}");
+        while let Err((then, why)) = attach(run).await {
+            assert!(then != Then::Ends && start.elapsed() < PATIENCE, "{why}");
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
         let mut link = front(&virtax_storage::vhost_socket(&run.blocks(), &NAME.into()));
@@ -303,25 +334,126 @@ async fn ordinary_memory_is_taken_where_this_linux_says_that_nothing_is_kept() {
     assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
 }
 
-/// What its machine still waits for cannot be known any more.
+/// What was kept cannot say whose the disk is, and the worker can. Until it
+/// comes the machine's requests wait, and each is answered once after that.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_disk_without_its_request_table_is_refused_after_a_crash() {
+async fn a_machine_whose_kept_answer_cannot_be_used_waits_for_the_worker() {
+    for (torn, says) in [(false, "no answer of the worker"), (true, "is damaged")] {
+        let (place, run) = (Place::new(), Place::run());
+        let (running, machine) = place.works(&run).await;
+        let mut seed = 0x9e37_79b9_7f4a_7c15;
+        for _ in 0..1000 {
+            machine.turn(&mut seed);
+        }
+        Place::crash(&run, running);
+        for _ in 0..100 {
+            machine.turn(&mut seed);
+        }
+        let open = machine.all_open();
+        assert!(open > 0, "no request is open at the crash");
+        let answer = place.kept().join("answer");
+        match torn {
+            true => fs::write(&answer, "torn").unwrap(),
+            false => fs::remove_file(&answer).unwrap(),
+        }
+
+        let said = place.root.path().join("said");
+        let log = fs::File::create(&said).unwrap();
+        let _raised = place.starts(&run, &KEEPS, log.into());
+        place.waits(&run, says).await;
+        let said = fs::read_to_string(&said).unwrap();
+        let errors: Vec<_> = said.lines().filter(|line| line.contains("ERROR")).collect();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains(says), "{errors:?}");
+        assert_eq!(machine.all_open(), open);
+
+        let _worker = AtWork::at(&run, place.root.path()).await;
+        let machine = place.again(&run, machine).await;
+        let (mut confirmed, start) = (0, Instant::now());
+        while confirmed < 500 {
+            assert!(start.elapsed() < PATIENCE, "{confirmed} writes");
+            confirmed += machine.turn(&mut seed);
+        }
+        assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
+    }
+}
+
+/// Another server can have run the machine since, and stopped it: the one that
+/// the crash left is over. One that the worker starts has the disk.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_withheld_disk_that_is_open_nowhere_is_for_a_machine_that_the_worker_starts() {
     let (place, run) = (Place::new(), Place::run());
-    let (raised, machine) = place.after_a_crash(&run).await;
-    drop((raised, machine));
-    let kept = virtax_storage::kept_disk(&place.root.path().join("kept"), NAME);
-    fs::remove_file(kept.join("inflight")).unwrap();
-    let _again = place.starts(&run, &KEEPS, Stdio::inherit());
+    let _machine = place.crashes(&run).await;
+    fs::remove_file(place.kept().join("answer")).unwrap();
+    let _raised = place.starts(&run, &KEEPS, Stdio::inherit());
+    place.waits(&run, "no answer of the worker").await;
+
+    let cluster = place.root.path().join("cluster");
+    let known = fs::read_to_string(&cluster).unwrap();
+    let nowhere = known.replacen("open worker-test\n", "open \n", 1);
+    assert_ne!(known, nowhere);
+    fs::write(&cluster, nowhere).unwrap();
+    let worker = AtWork::at(&run, place.root.path()).await;
     let start = Instant::now();
     let why = loop {
         match attach(&run).await {
-            Ok(()) => panic!("served"),
-            Err((true, why)) => break why,
-            Err((false, why)) => assert!(start.elapsed() < PATIENCE, "{why}"),
+            Err((Then::Ends, why)) => break why,
+            Err((_, why)) => assert!(start.elapsed() < PATIENCE, "{why}"),
+            Ok(()) => panic!("two can have written the disk"),
         }
         tokio::time::sleep(Duration::from_millis(5)).await;
     };
-    assert!(why.contains("open requests"), "{why}");
+    assert!(why.contains("open nowhere"), "{why}");
+
+    worker.order(ordered::Order::Warm(virtax_storage::OrderWarm {
+        volume: NAME.into(),
+        until_resumed: false,
+    }));
+    let warm = |told: &told::Told| matches!(told, told::Told::Warm(_));
+    worker.until(|told| told.heard.iter().any(warm)).await;
+    attach(&run).await.unwrap();
+}
+
+/// All that another boot kept is put aside, also the table that says which
+/// requests of the machine are open: no word of the worker brings that back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_machine_whose_disk_was_kept_by_another_boot_ends() {
+    let (place, run) = (Place::new(), Place::run());
+    let _machine = place.crashes(&run).await;
+    let table = place.kept().join("inflight");
+    assert!(table.exists());
+    let other_boot = "00000000-0000-4000-8000-000000000000\n";
+    fs::write(place.root.path().join("kept/life"), other_boot).unwrap();
+    let _raised = place.starts(&run, &KEEPS, Stdio::inherit());
+    let start = Instant::now();
+    let why = loop {
+        match attach(&run).await {
+            Err((Then::Ends, why)) => break why,
+            Err((Then::AsksAgain, why)) => assert!(start.elapsed() < PATIENCE, "{why}"),
+            other => panic!("{other:?}"),
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    };
+    assert!(why.contains("what was kept is of boot"), "{why}");
+    assert!(!table.exists());
+}
+
+/// What its machine still waits for is not known here. The machine itself
+/// knows whether it ever had a table, and the worker whose the disk is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_disk_without_its_request_table_waits_for_the_worker_after_a_crash() {
+    let (place, run) = (Place::new(), Place::run());
+    let (raised, machine) = place.after_a_crash(&run).await;
+    drop((raised, machine));
+    fs::remove_file(place.kept().join("inflight")).unwrap();
+    let _again = place.starts(&run, &KEEPS, Stdio::inherit());
+    place.waits(&run, "open requests").await;
+    let _worker = AtWork::at(&run, place.root.path()).await;
+    let start = Instant::now();
+    while let Err((then, why)) = attach(&run).await {
+        assert!(then != Then::Ends && start.elapsed() < PATIENCE, "{why}");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
 }
 
 /// Whoever starts another one, with a folder that is kept or without, by hand

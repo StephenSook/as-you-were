@@ -967,8 +967,7 @@ fn the_worker_is_told_of_a_place_given_back_once_no_kept_answer_names_it() {
     assert_eq!(places, [held(2, "l1")]);
 }
 
-/// A storage server since a crash. The worker, once it is asked, says that
-/// another server has the disk.
+/// A storage server since a crash, whose worker has not come yet.
 pub(crate) struct Lost {
     server: Server,
     pub(crate) engine: Arc<crate::engine::Engine>,
@@ -976,7 +975,14 @@ pub(crate) struct Lost {
 }
 
 impl Lost {
+    /// The worker, once it is asked, says that another server has the disk.
     pub(crate) fn since_a_crash() -> Self {
+        Self::open_on(Some("w2"), |_| {})
+    }
+
+    /// The worker, once it is asked, says that `node` has the disk open. The
+    /// crash did `harm` to the kept answer.
+    pub(crate) fn open_on(node: Option<&str>, harm: fn(&Path)) -> Self {
         let server = Server::new();
         let answer = volume(&[], "l1");
         let of = |keep: &Arc<Keep>, answer| {
@@ -1001,8 +1007,9 @@ impl Lost {
         first.warm(&name()).unwrap();
         assert!(first.stop());
         fs::write(server.answer().with_file_name("inflight"), []).unwrap();
+        harm(&server.answer());
         let gone = Volume {
-            open: Some("w2".into()),
+            open: node.map(NodeName::from),
             ..answer
         };
         let engine = of(&server.boots("b", Some("a")), gone);
@@ -1020,13 +1027,40 @@ impl Lost {
         assert!(self.engine.agree(&name()).is_err());
     }
 
-    pub(crate) fn lose_table(&self) {
-        fs::remove_file(self.server.answer().with_file_name("inflight")).unwrap();
+    /// As above, whatever it answers.
+    pub(crate) fn worker_comes(&self) {
+        for volume in self.engine.kept().unwrap().worker_is_back().unwrap() {
+            let _ = self.engine.agree(&volume);
+        }
     }
 
     pub(crate) fn folder(&self) -> &Path {
         self.server.dir.path()
     }
+}
+
+/// Its vmm asks many times a second, and a worker that orders the disk opened
+/// can fail as often.
+#[test]
+fn a_withheld_disk_is_said_once_for_each_reason_until_a_machine_has_it() {
+    let keep = Server::new().boots("a", None);
+    let withholds = |why: Option<Refusal>| keep.withholds(&name(), why.as_ref());
+    assert!(!keep.is_withheld(&name()));
+    assert!(withholds(Some(Refusal::Missing)));
+    assert!(!withholds(Some(Refusal::Missing)));
+    assert!(keep.is_withheld(&name()));
+    assert!(!keep.is_withheld(&"other".into()));
+    let room = |left| Some(Refusal::NoRoom { left, needed: 9 });
+    assert!(withholds(room(1)));
+    assert!(!withholds(room(2)));
+    assert!(withholds(None));
+    keep.ordered(&name());
+    assert!(!keep.is_withheld(&name()));
+    assert!(!withholds(None));
+    assert!(keep.is_withheld(&name()));
+    keep.no_longer_withheld(&name());
+    assert!(!keep.is_withheld(&name()));
+    assert!(withholds(None));
 }
 
 fn until(done: impl Fn() -> bool) {

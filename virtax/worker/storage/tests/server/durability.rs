@@ -494,7 +494,7 @@ pub(super) struct Cluster {
     chain: Vec<String>,
     /// With whether the layer is whole there.
     places: Vec<(String, bool)>,
-    /// The server that has the disk.
+    /// The server that has the disk; empty for none.
     pub(super) open: String,
     pub(super) heard: Vec<told::Told>,
 }
@@ -576,7 +576,7 @@ impl Cluster {
                         name: volume,
                         size: self.size,
                         chain: chain.collect(),
-                        open: Some(self.open.clone()),
+                        open: Some(self.open.clone()).filter(|open| !open.is_empty()),
                         left: None,
                     }),
                     segments: (0..self.places.len()).map(|at| self.segment(at)).collect(),
@@ -702,8 +702,18 @@ fn copy_unsynced(from: &Path, to: &Path) {
     File::open(to).unwrap().sync_all().unwrap();
 }
 
-/// Attaches the disk; answers why not, and whether that word is final.
-pub(super) async fn attach(server: &Server) -> Result<(), (bool, String)> {
+/// What a machine that a crash left does when its disk is not attached.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Then {
+    Ends,
+    /// It runs on and asks again, for a reason that the crash left.
+    Waits,
+    /// It asks again, as at any time.
+    AsksAgain,
+}
+
+/// Attaches the disk; answers why not, and what that means for its machine.
+pub(super) async fn attach(server: &Server) -> Result<(), (Then, String)> {
     let attaching = AttachRequest {
         volume: NAME.into(),
         r#as: "data".into(),
@@ -713,10 +723,15 @@ pub(super) async fn attach(server: &Server) -> Result<(), (bool, String)> {
         return Ok(());
     };
     let details = String::from_utf8_lossy(refused.details());
-    Err((
-        details.contains("virtax.storage.NotServed"),
-        format!("{:?}: {}", refused.code(), refused.message()),
-    ))
+    let withheld = !refused.message().starts_with("the volume cannot be served");
+    let then = if details.contains("virtax.storage.NotServed") {
+        Then::Ends
+    } else if details.contains("virtax.storage.CannotServe") && withheld {
+        Then::Waits
+    } else {
+        Then::AsksAgain
+    };
+    Err((then, format!("{:?}: {}", refused.code(), refused.message())))
 }
 
 fn empty_pool(root: &Path) {
@@ -852,8 +867,11 @@ async fn disk_round() {
             // memory the crash left.
             "attach" | "attach-again" => {
                 let server = server.as_ref().unwrap();
-                if let Err((refusal, why)) = attach(server).await {
-                    let said = if refusal { "REFUSED" } else { "NOT SERVED" };
+                if let Err((then, why)) = attach(server).await {
+                    let said = match then {
+                        Then::Ends | Then::Waits => "REFUSED",
+                        Then::AsksAgain => "NOT SERVED",
+                    };
                     println!("{said} {why}");
                     break;
                 }
@@ -919,7 +937,7 @@ async fn disk_round() {
             "cut-off" => {
                 let start = Instant::now();
                 loop {
-                    if let Err((true, why)) = attach(server.as_ref().unwrap()).await {
+                    if let Err((Then::Ends, why)) = attach(server.as_ref().unwrap()).await {
                         println!("CUT OFF {why}");
                         break;
                     }

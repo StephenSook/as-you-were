@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{self, Write as _};
+use std::mem::Discriminant;
 use std::os::fd::AsRawFd as _;
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
@@ -94,6 +95,32 @@ pub enum Refusal {
         /// The file that says that the drive's end counts.
         word: PathBuf,
     },
+}
+
+impl Refusal {
+    /// Whether a machine from before the crash is over by it: the disk is
+    /// another server's or can be by now, or what the machine has open in it
+    /// is not known here any more. After any other nothing serves the disk,
+    /// and it can be this server's still: the machine asks for it again.
+    pub fn is_final(&self) -> bool {
+        match self {
+            Self::Elsewhere(_)
+            | Self::Gone
+            | Self::Old
+            | Self::Lost
+            | Self::Moving
+            | Self::OtherNode(_)
+            | Self::OtherStore(_)
+            // Put aside with all else, the table of its open requests too.
+            | Self::OtherLife { .. } => true,
+            Self::Missing
+            | Self::Damaged
+            | Self::NoTable
+            | Self::Outdated(_)
+            | Self::NoRoom { .. }
+            | Self::TwoEnds { .. } => false,
+        }
+    }
 }
 
 #[derive(Clone, PartialEq, prost::Message)]
@@ -489,6 +516,14 @@ struct Question {
     void: bool,
 }
 
+/// A disk that a machine asked for in vain and asks for again.
+struct Withheld {
+    /// What kind of refusal it met last: none for a log that is not as answered.
+    why: Option<Discriminant<Refusal>>,
+    /// Whether a worker ordered the disk opened since.
+    ordered: bool,
+}
+
 #[derive(Default)]
 struct Records {
     /// The last answer about each volume asked for.
@@ -496,6 +531,7 @@ struct Records {
     held: HashMap<VolumeName, Held>,
     asking: BTreeMap<u64, Question>,
     questions: u64,
+    withheld: HashMap<VolumeName, Withheld>,
     /// Whether a worker opened the link since this server started.
     back: bool,
 }
@@ -1553,6 +1589,38 @@ impl Keep {
         self.settle(volume, held)?;
         held.unsure = false;
         Ok(())
+    }
+
+    /// A machine asked for `volume` in vain, for `why`, and will ask again.
+    /// Answers whether that was not so yet, for this reason.
+    pub fn withholds(&self, volume: &VolumeName, why: Option<&Refusal>) -> bool {
+        let why = why.map(std::mem::discriminant);
+        let now = Withheld {
+            why,
+            ordered: false,
+        };
+        let before = self.records().withheld.insert(volume.clone(), now);
+        before.is_none_or(|before| before.why != why)
+    }
+
+    /// Whether a machine asked for `volume` in vain, and no worker has ordered
+    /// it opened since. Such a machine can be one that the cluster gave up: it
+    /// gets the disk only as one that is open here.
+    pub fn is_withheld(&self, volume: &VolumeName) -> bool {
+        let records = self.records();
+        records.withheld.get(volume).is_some_and(|it| !it.ordered)
+    }
+
+    /// The worker orders `volume` opened, and knows for which machine.
+    pub fn ordered(&self, volume: &VolumeName) {
+        if let Some(withheld) = self.records().withheld.get_mut(volume) {
+            withheld.ordered = true;
+        }
+    }
+
+    /// A machine has `volume` now.
+    pub fn no_longer_withheld(&self, volume: &VolumeName) {
+        self.records().withheld.remove(volume);
     }
 
     /// Whether the worker has still to say whose `volume` is, or what it said
