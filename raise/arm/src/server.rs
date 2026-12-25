@@ -58,6 +58,8 @@ const MAKING: &str = "/run/raise/making";
 const EARLY: &str = "/run/raise/early";
 /// Loads a second Linux again when there is none.
 pub const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
+/// Where the installer puts that unit, from where raise/install/generator.sh hangs it in.
+const TIMER: &str = "/usr/lib/raise/units/raise-watch.timer";
 /// When its last look was over, in milliseconds since this Linux started, and how old that may be.
 pub const WATCHED: &str = "/run/raise/watched";
 const UNWATCHED: u64 = 10 * 60_000;
@@ -98,12 +100,23 @@ pub fn untold() -> Option<String> {
 /// Why nobody would notice when this server is no longer protected. raise-watch looks each minute, and a look can take
 /// some while when it has to make a new image.
 pub fn unwatched() -> Option<String> {
-    let watched = fs::read_to_string(WATCHED).ok().and_then(|text| text.trim().parse().ok());
-    let ago = gap::now().saturating_sub(watched.unwrap_or(0));
-    // A server that the installer did not make has no such timer, and whoever loads something there looks after it.
-    (Path::new(WATCH).exists() && ago > UNWATCHED && making().is_none()).then(|| {
+    last_look(Path::new("/"), gap::now()).filter(|_| making().is_none())
+}
+
+fn last_look(root: &Path, now: u64) -> Option<String> {
+    let at = |file: &str| root.join(file.trim_start_matches('/'));
+    let watched = fs::read_to_string(at(WATCHED)).ok().and_then(|text| text.trim().parse().ok());
+    let ago = now.saturating_sub(watched.unwrap_or(0));
+    // A server that the installer did not make has no such timer, and whoever loads something there looks after it. One
+    // that it made has lost the timer when systemd does not have it, but only once something is set aside: the first
+    // start after the installation brings both.
+    let lost = || at(TIMER).exists() && !fs::read_to_string(at(PLACE)).is_ok_and(|place| place.trim() == "0");
+    (ago > UNWATCHED && (at(WATCH).exists() || lost())).then(|| {
         let last = watched.map_or("not once since the start".into(), |_| format!("not for {} minutes", ago / 60_000));
-        format!("nobody looks any more whether a second Linux waits, {last}: systemctl restart raise-watch.timer")
+        format!(
+            "nobody looks any more whether a second Linux waits, {last}: systemctl daemon-reload && systemctl restart \
+             raise-watch.timer"
+        )
     })
 }
 
@@ -481,6 +494,34 @@ mod tests {
         assert!(reason.contains("no single free piece of 512 MiB"), "{reason}");
         assert!(too_small("536870912\n", "KEEP_ID=1\n").is_some());
         assert!(too_small("", "SECOND_MIB=512\n").is_some());
+    }
+
+    #[test]
+    fn a_timer_that_systemd_has_lost_is_missed() {
+        let root = std::env::temp_dir().join(format!("raise-unwatched-{}", std::process::id()));
+        let put = |file: &str, text: &str| {
+            let file = root.join(file.trim_start_matches('/'));
+            fs::create_dir_all(file.parent().expect("a folder")).expect("a folder");
+            fs::write(file, text).expect("a file");
+        };
+        let now = 2 * UNWATCHED;
+        let last = |now| last_look(&root, now);
+        // Nothing here is the installer's.
+        put(PLACE, "1073741824\n");
+        assert_eq!(last(now), None);
+        // Its unit is there, and systemd does not have it: what hangs it in is gone.
+        put(TIMER, "[Timer]\n");
+        assert!(last(now).expect("nobody looks").contains("not once since the start: systemctl daemon-reload"));
+        put(WATCHED, &format!("{UNWATCHED}\n"));
+        assert_eq!(last(now), None);
+        assert!(last(now + 1).expect("nobody looks").contains("not for 10 minutes"));
+        // Before the restart that the installer asks for there is no such timer yet, and nothing is set aside.
+        put(PLACE, "0\n");
+        assert_eq!(last(now + 1), None);
+        // One that systemd has counts as before.
+        put(WATCH, "[Timer]\n");
+        assert!(last(now + 1).is_some());
+        fs::remove_dir_all(&root).expect("removed");
     }
 
     #[test]

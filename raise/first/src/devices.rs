@@ -80,7 +80,14 @@ impl Card {
             (None, Some(driver)) if self.built_in && !resets(driver) => Some(format!(
                 "card {at} ({id}) has {driver}, a part of the kernel, and nothing says that this resets it"
             )),
-            (None, Some(_)) => None,
+            // drivers/pci/iov.c:808 to 812, sriov_init, for each card that is found. `quiet` then misses it. A virtual
+            // function that a computer below gives to this server has no such link, and stays.
+            (None, Some(_)) => self.folder.join("physfn").exists().then(|| {
+                format!(
+                    "card {at} ({id}) is a virtual function of a card of this server, and Linux switches those off \
+                     while it looks for its cards, so after a crash it would not answer any more"
+                )
+            }),
         }
     }
 
@@ -394,7 +401,9 @@ mod tests {
         fs::create_dir(bus.card("0000:03:00.0", "0x020000", Some("mlx5_core"), 6).join("infiniband")).expect("rdma");
         fs::create_dir(bus.card("0000:04:00.0", "0x020000", Some("igb_uio"), 6).join("uio")).expect("uio");
         bus.card("0000:05:00.0", "0x010180", Some("ata_piix"), 6);
-        // These two are as they have to be.
+        let whole = bus.card("0000:08:00.0", "0x020000", Some("igb"), 6);
+        symlink(&whole, bus.card("0000:08:10.0", "0x020000", Some("igbvf"), 6).join("physfn")).expect("its card");
+        // These two are as they have to be, and so is the card that the virtual function is of.
         bus.card("0000:06:00.0", "0x020000", Some("r8169"), 6);
         bus.card("0000:07:00.0", "0x0c0330", Some("xhci_hcd"), 6);
         let why: Vec<_> = writers(&bus.0).expect("a list").iter().filter_map(Card::unknown).collect();
@@ -406,6 +415,8 @@ mod tests {
                 "card 0000:03:00.0 (8086:159b) writes where another computer says",
                 "card 0000:04:00.0 (8086:159b) writes where a program says",
                 "card 0000:05:00.0 (8086:159b) has ata_piix, a part of the kernel, and nothing says that this resets it",
+                "card 0000:08:10.0 (8086:159b) is a virtual function of a card of this server, and Linux switches those \
+                 off while it looks for its cards, so after a crash it would not answer any more",
             ]
         );
     }
