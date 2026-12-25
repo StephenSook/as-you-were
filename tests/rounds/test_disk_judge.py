@@ -18,7 +18,9 @@ LIVES = ['DID server\nDID worker\nDID attach\nFLUSHED blocks=2000\nDID write:0:2
          'DID server\nDID attach\nCHECK blocks=2000 lost=0\nDID check:0:2000:1\nFLUSHED blocks=1000\n'
          'DID write:2000:3000:1\n' + PANIC,
          'DID server\nDID attach\nCHECK blocks=3000 lost=0\nDID check:0:3000:1\nLIFE ended\n']
-SHORT = 'REFUSED FailedPrecondition: layer l is not as a machine was told: its log ends after 1990 batches, and 2000 were answered\n'
+SHORT_BEFORE = 'REFUSED FailedPrecondition: layer l is not as a machine was told: its log ends after 1990 batches, and 2000 were answered\n'
+SHORT = SHORT_BEFORE[:-1] + (": 10 are missing. To take what is left of it: make the file '/data/layers/l/own-end', "
+                             'start the storage server again, and start the machine\n')
 
 
 def verdict(*lives, scenario='grown', plan=PLAN):
@@ -49,11 +51,12 @@ def test_a_life_that_did_not_come_to_its_crash():
     assert verdict(*LIVES[:2]) == 'NOT SHOWN: life 3 did not run'
 
 
-def test_blocks_that_are_lost_count_whatever_comes_after():
+@pytest.mark.parametrize('short', [SHORT, SHORT_BEFORE])
+def test_blocks_that_are_lost_count_whatever_comes_after(short):
     lost = LIVES[1].replace('lost=0', 'lost=7')
     assert verdict(LIVES[0], lost, LIVES[2]) == 'LOST'
     assert verdict(LIVES[0], lost, '') == 'LOST'
-    assert verdict(*LIVES[:2], 'DID server\n' + SHORT + 'LIFE ended\n') == 'LOST, 10 batches of its log'
+    assert verdict(*LIVES[:2], 'DID server\n' + short + 'LIFE ended\n') == 'LOST, 10 batches of its log'
 
 
 @pytest.mark.parametrize('said, expected', [
@@ -70,19 +73,20 @@ def test_open_requests_are_counted_or_nothing_is_shown(said, expected):
     assert verdict('DID server\nDID attach-again\n' + said, plan=['server,attach-again,settle']) == expected
 
 
-def test_a_refusal_is_good_only_where_it_must_come_and_with_its_own_words():
+@pytest.mark.parametrize('short', [SHORT, SHORT_BEFORE])
+def test_a_refusal_is_good_only_where_it_must_come_and_with_its_own_words(short):
     plan = [PLAN[0], 'short-log,server,attach,check:0:2000:1']
     cut = 'CUT /data/log at 409600\nDID short-log\nDID server\n'
 
     def last(said):
         return verdict(LIVES[0], cut + said + 'LIFE ended\n', scenario='short-log', plan=plan)
 
-    assert last(SHORT) == 'refused, as it must be'
+    assert last(short) == 'refused, as it must be'
     assert last('NOT SERVED Unavailable: the volume cannot be served now\n').startswith('NOT SHOWN: life 2')
     assert last('') == 'NOT SHOWN: life 2, attach: LIFE ended'
     assert last('DID attach\nCHECK blocks=2000 lost=8\nDID check:0:2000:1\n') == 'SERVED, and must not be'
     # One that comes after the machine was served is none.
-    assert last('DID attach\n' + SHORT) == 'LOST, 10 batches of its log'
+    assert last('DID attach\n' + short) == 'LOST, 10 batches of its log'
 
 
 @pytest.mark.parametrize('scenario, is_', [

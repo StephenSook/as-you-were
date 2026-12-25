@@ -692,7 +692,7 @@ async fn a_volume_whose_log_lacks_answered_writes_is_told_and_refused_until_a_pe
     let (identity, _) = virtax_storage::identity::Identity::open(&local).unwrap();
     identity.known(&identity.id()).unwrap();
     let (volume, live) = ("disk-short", "disk-short-live");
-    let why = identity
+    let (why, _) = identity
         .refuse_lacking(&volume.into(), &live.into(), "2 are missing")
         .unwrap();
     drop(identity);

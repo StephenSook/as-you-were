@@ -958,7 +958,7 @@ impl Engine {
             });
         }
         if let Some((layer, why)) = self.lacking(&record.chain) {
-            return Err(EngineError::Lacks { layer, why });
+            return Err(self.stays_refused(volume, EngineError::Lacks { layer, why }));
         }
         let mut chain = record.chain.clone();
         // A live layer made here and now is new by construction: nothing of
@@ -2633,12 +2633,6 @@ impl Engine {
             && found.map_writers.values().all(|by| by.as_str() == here))
     }
 
-    /// See [`crate::keep::Keep::answered`].
-    fn answered(&self, layer: &LayerName, whole: bool) -> Result<Option<u64>, EngineError> {
-        self.kept()
-            .map_or(Ok(None), |keep| keep.answered(layer, whole))
-    }
-
     /// An error when layer `name` `has` fewer batches than a machine was told
     /// are written, unless a person said that what it has counts.
     fn refuse_short(
@@ -2686,8 +2680,8 @@ impl Engine {
         let Some(identity) = self.shared.identity.get() else {
             return EngineError::Lacks { layer, why };
         };
-        let why = match identity.refuse_lacking(volume, &layer, &why) {
-            Ok(why) => why,
+        let (why, new) = match identity.refuse_lacking(volume, &layer, &why) {
+            Ok(refused) => refused,
             Err(source) => {
                 return EngineError::Io {
                     what: format!("keeping that layer {layer} is not as a machine was told: {why}"),
@@ -2695,12 +2689,14 @@ impl Engine {
                 };
             }
         };
-        tracing::error!(%volume, %layer, why, "confirmed writes of the volume are not there any more: it is not served here");
-        self.shared.tell(Told::Behind {
-            volume: volume.clone(),
-            live: layer.clone(),
-            why: why.clone(),
-        });
+        if new {
+            tracing::error!(%volume, %layer, why, "confirmed writes of the volume are not there any more: it is not served here");
+            self.shared.tell(Told::Behind {
+                volume: volume.clone(),
+                live: layer.clone(),
+                why: why.clone(),
+            });
+        }
         EngineError::Lacks { layer, why }
     }
 
@@ -2717,6 +2713,12 @@ impl Engine {
                 tracing::error!(%layer, %error, "a person's word on what is left of the layer's log stays, and counts for its next loss too");
             }
         }
+    }
+
+    /// See [`crate::keep::Keep::answered`].
+    fn answered(&self, layer: &LayerName, whole: bool) -> Result<Option<u64>, EngineError> {
+        self.kept()
+            .map_or(Ok(None), |keep| keep.answered(layer, whole))
     }
 
     pub(super) fn fresh_layer(&self, name: &LayerName) -> Result<Arc<Layer>, EngineError> {
