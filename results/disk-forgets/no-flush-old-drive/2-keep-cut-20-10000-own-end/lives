@@ -1,0 +1,2 @@
+server,worker,attach,pace:10000
+own-end,power,server,worker,attach,check:0:CONFIRMED:1
