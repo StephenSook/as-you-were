@@ -148,9 +148,10 @@ def came_in(looks):
     return named(what for x in looks for _, took, what in x["new"] if took is not None)
 
 
-def judge(looks, crash, anew=False, calm=False):
+def judge(looks, crash, anew=False, calm=False, timed=False):
     """One of WORDS, and what there is to say. With `anew` the machine is one that has to start anew, because its server has nothing
-    that keeps it. Then it is the new one that has to be whole. `calm`: nothing crashed at that moment."""
+    that keeps it. Then it is the new one that has to be whole. `calm`: nothing crashed at that moment. `timed`: somebody else measured
+    when it was back, and finer than these looks can, which are seconds apart."""
     def at(when):
         return f"{(when - crash) / 1e9:.0f} s"
 
@@ -217,9 +218,10 @@ def judge(looks, crash, anew=False, calm=False):
     first, now_ = (x[-1]["said"]["interrupts"] for x in (before, there))
     moved = [f"{name} comes at processor {now_[name]['to']} now and came at {first[name]['to']} before"
              for name in now_ if name in first and now_[name].get("to") != first[name].get("to")]
-    return "WHOLE", (f"each of its {len(had)} processors went on counting until {after(there[-1])} after the crash, and "
+    # They count on after the last look too, so this is when we looked and not when they stopped.
+    return "WHOLE", (f"each of the machine's {len(had)} processors was still counting when we last looked, {'' if calm else after(there[-1]) + ' after the crash, '}and "
                      f"{new - lost} of {new} new connections were answered, which came in on {came_in(there)}"
-                     + ("" if calm else f"; it was back {after(there[0])} after the crash at the latest" + (f", and {back} looks before that got no answer" if back else ""))
+                     + ("" if calm or timed else f"; it was back {after(there[0])} after the crash at the latest" + (f", and {back} looks before that got no answer" if back else ""))
                      + "".join(f"; {x}" for x in moved))
 
 
