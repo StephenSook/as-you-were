@@ -1,0 +1,137 @@
+name: slow
+
+# Only on this branch, and no merge waits for it. On public computers a machine of our build needs two to three times as long
+# from the order for it to its first answer as one of virtax alone (look/starts, 51717680041), and on one computer of look/hooks
+# a program in a kept machine started 12 times slower (865 against 72 ms), 4 times slower without the hooks of our module in KVM.
+# One level less, on a server of our own, none of this shows, and neither does it on a lab with one level more under KVM. So
+# it is asked here, where it was seen. tests/rounds/square.sh does the same work in each state on one computer:
+#   P  virtax alone        A  our build, a machine that is NOT kept      C  our build, a kept machine
+#   E  C without the hooks F  C with them again    S  C while the programs of our units stand still    Q  virtax alone again
+# A was never played before: without it "kept" and "our server with all that runs on it" cannot be told apart.
+#
+# THE RULE, written down before the push. Nothing here is a measurement of our build on a real server.
+# - What counts: for each computer the middle start of a program and the middle answer in each state, each against the state it
+#   is asked against: A against P, C against A, E against C, F against E, S against C, Q against P. "Slower" is more than 1.5
+#   times, "alike" at most 1.25 times either way, between them nothing is said (tests/rounds/square/sum.py).
+# - A state is not counted when an empty loop on the computer itself is off by more than 1.3 times from the middle one, and Q
+#   against P says whether the computer changed under the job.
+# - A part is named as a cause only if at least two computers say the same of it, and the order of the states is another one on
+#   half of them. One computer names nothing.
+# - What each outcome would mean. A slower than P: it is our server and what runs on it, not the keeping. C slower than A: the
+#   keeping. E faster than C and F slow again: the hooks. S faster than C: our own programs beside the machine. If A is as P, C
+#   as A and E as C, this look does not find it, and that is what is said.
+# - Four jobs, two with each order. Every job on an AMD processor counts, and none is repeated or added because of what came
+#   out. A state that could not be set up is told as NOT PLAYED; the job is red then, and its other states still count.
+# - The exits by reason, the registers written and the processor time of each unit are read beside every piece of work
+#   (tests/rounds/square/works.py). They explain; they decide nothing.
+on:
+  push:
+    branches: ['look/slow-1']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  # The release of f8ffffaf5d801b4e1ec9a392d6111aaaf325562f, as the run of look/starts-2 built it.
+  BUILT_BY: '51735917112'
+  # Longer than ./try waits: here it is asked how slow, not whether it is good enough.
+  AYW_UP_SECONDS: '900'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  slow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {try: 1, turns: 3, order: A C E F S}
+          - {try: 2, turns: 3, order: C E F A S}
+          - {try: 3, turns: 3, order: A C E F S}
+          - {try: 4, turns: 3, order: C E F A S}
+    steps:
+      - name: This computer
+        run: |
+          processor=$(sed -n '/^model name/ {s/^[^:]*: //p;q}' /proc/cpuinfo)
+          echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "PROCESSOR=$processor" >> "$GITHUB_ENV"
+          case $processor in
+            *[Ii][Nn][Tt][Ee][Ll]*)
+              echo "SKIP=1" >> "$GITHUB_ENV"
+              echo "::notice title=not of this series::$processor: our build keeps machines on processors by AMD only" ;;
+          esac
+          echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
+      - if: env.SKIP == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.SKIP == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          run-id: ${{ env.BUILT_BY }}
+          github-token: ${{ github.token }}
+      - name: Prepare this computer as ./try does, and make the two servers
+        if: env.SKIP == ''
+        run: |
+          mkdir "$RUNNER_TEMP/new" "$RUNNER_TEMP/package"
+          tar -xJf "$RUNNER_TEMP"/release/*-x86_64.tar.xz -C "$RUNNER_TEMP/package"
+          # The same line that ./try runs here with --yes.
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils > /dev/null
+          sudo usermod -aG kvm -- "$USER"
+          mkdir -m 700 "$AYW_STATE"
+          sg kvm -c './try doctor'
+          # What kind of computer this is below the server: its clock, its KVM and what that offers, and who is below it.
+          {
+            uname -r; nproc; systemd-detect-virt || true # ignored: a word for the record
+            cat /sys/devices/system/clocksource/clocksource0/current_clocksource /sys/devices/system/clocksource/clocksource0/available_clocksource
+            for m in kvm kvm_amd; do (cd "/sys/module/$m/parameters" && grep . ./*) || true; done # ignored: a module that is not loaded yet has none
+            lscpu
+            sudo dmesg | grep -iE 'hypervisor detected|hyper-v|clocksource|tsc:|kvm' | head -n 60 || true # ignored: a word for the record
+          } > "$RUNNER_TEMP/new/below.txt" 2>&1
+      - name: The same work in each state
+        if: env.SKIP == ''
+        env:
+          AYW_RANGE: '198.18'
+          AYW_NET: '88'
+          ORDER: ${{ matrix.order }}
+          TURNS: ${{ matrix.turns }}
+        run: |
+          code=0 began=$SECONDS out=$RUNNER_TEMP/new/slow
+          sg kvm -c "timeout 5100 bash tests/rounds/square.sh '$RUNNER_TEMP/package' '$out' '$ORDER'" || code=$?
+          cp "$RUNNER_TEMP/new/below.txt" "$out/below.txt"
+          whole=0
+          python3 -I tests/rounds/square/sum.py "$out" > "$out/sum.txt" || whole=$?
+          python3 -I tests/rounds/square/works.py "$out" > "$out/works.txt" || true # ignored: it explains and decides nothing
+          cat "$out/sum.txt"
+          grep -h '|' "$out/log.txt" | grep -E 'MADE|NOT PLAYED' || true # ignored: a look for the page of the run
+          { echo '```'; cat "$out/sum.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "SLOW|${{ matrix.try }}|$PROCESSOR|$ORDER|code $code|$((SECONDS - began)) s" | tee "$out/line.txt"
+          echo "::notice title=slow ended with $code::$PROCESSOR, $ORDER, $((SECONDS - began)) s"
+          # A look that has measured less than all of it is never green.
+          if [ "$whole" != 0 ] || [ "$code" != 0 ]; then
+            echo "::error title=not every state was played::$(grep -h MISSING "$out/sum.txt" | head -5 | paste -sd';')"
+            tail -n 20 "$out"/up-*.txt "$out"/switch.txt "$out"/log.txt
+            exit 1
+          fi
+      - name: No key in what is given out
+        id: keys
+        if: always() && env.SKIP == ''
+        run: |
+          for key in "$AYW_STATE/key" "$AYW_STATE"/*/ssh_host_ed25519_key; do
+            if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$RUNNER_TEMP/new/slow"; fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.keys.outcome == 'success'
+        with:
+          name: slow-${{ matrix.try }}
+          path: ${{ runner.temp }}/new/slow
+          if-no-files-found: warn
+          retention-days: 14
