@@ -7,7 +7,7 @@ import pytest
 import ordered
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
-LISTS = [RESULTS / name / "orders.txt" for name in ("cluster-ours", "one-of-three")]
+LISTS = [RESULTS / name / "orders.txt" for name in ("cluster-ours", "one-of-three")] + sorted(RESULTS.glob("three-*/orders.txt"))
 TEXT = """How these runs were ordered. 24 December 2026, times in UTC.
 The list was written at 10:00:01.500, before the first one began:
 

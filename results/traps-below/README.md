@@ -81,7 +81,20 @@ machines than processors share a server here, and before the crash the last ones
 counted. That is why it is not one of the 88 above, which had one machine each. The attempt before it, `three-1`, got no
 server for want of the internet, and so no crash. It says nothing.
 
-**The next test, written down before it was played.** Is a pause enough, without a crash and without anything of ours?
+## A pause without a crash
+
+**After none of 120 pauses a trap was missed. But none was left out on purpose in this round, and nothing was missed in its
+other turns either. So the round itself does not show that a loss would have been seen in this setting.** The question was
+whether a pause is enough, without a crash and without anything of ours. By the rule below the answer is no: it takes the
+crash or our part, and it may be ours. It is one round, [`paused-2`](paused-2), on 25 December 2026, on the same kind of
+processor as above.
+
+**A second round shows that a loss is seen there.** [`paused-planted`](paused-planted) is the same, but the machine left out
+one write after every 30th pause, on both processors. All four pauses were named, and nothing else was missed. It is a control
+and does not count for the answer. It also shows why a pause may not be enough: a reader on the real server looked every
+millisecond where the thread of the test server ran. In these six minutes it moved 105 times, and 9 of these were within 407 ms
+after one of the 120 pauses. A trap is lost below a test server when its thread moves. In `paused-2` this was not written down.
+
 `tests/rounds/paused.sh` makes one test server with virtax as published. It runs on one processor, which both processors of
 the machine share, as in our own rig after a crash, and its thread is loose. virtax takes no machine with more processors
 than its server has. So the first call ended before there was a machine and before any pause, and it says nothing. Since
@@ -89,6 +102,12 @@ then the server has two processors until the machine runs, and one is switched o
 threads of the machine's processors are not both on the one that is left, at the beginning and at the end, there is no
 answer. The monitor of the machine is stopped 120 times for 1.3 s. What counts is after how many of these pauses the machine
 misses something within 407 ms.
+
+    python3 tests/rounds/traps.py paused results/traps-below/paused-2/traps.txt results/traps-below/paused-2/ran.txt
+    python3 tests/rounds/below.py paused results/traps-below/paused-planted
+    bash tests/rounds/paused.sh 2 <new folder>    # plays it again, and with PLANTED=30 the control
+
+This was written down before the round was played:
 
 | Pauses with a loss | What we say then |
 |---|---|
@@ -98,6 +117,9 @@ misses something within 407 ms.
 
 The two limits come from the numbers above. After a crash 4 of the 88 missed something in these 407 ms. If the pause alone
 does that, 5.5 of 120 are to be expected, none in 0.4 of 100 such tests, and four or more in 80 of 100. At the pace of before
-the crashes it would be 0.8 of 120, and four or more in 1 of 100. <!-- not a result: a rule for a test that is not played yet -->
+the crashes it would be 0.8 of 120, and four or more in 1 of 100. <!-- not a result: a rule from before the round -->
 
-**What was not counted.** A real server, where no KVM lies below, and anything on Intel.
+Both threads were on the one processor that was left, at the beginning and at the end, and both had run in between. A server
+after a crash of our own rig starts with one processor, and this one had a second until its machine ran.
+
+**What was not counted here.** A real server, where no KVM lies below, and anything on Intel.

@@ -32,7 +32,7 @@ From `results/psql-pair/plain` and `results/psql-pair/ours` (`psql.cast`, `conso
 
 ![silences, told in words below](silences.svg)
 
-How long nothing came over each open connection when its server's Linux panicked. With virtax alone 32 lines, 31 of 6,667 to 14,816 ms and one of 68,062 ms, each lost. With As You Were 44 lines of 1,253 to 3,405 ms, and each went on. <!-- not a result: counted from the raw files -->
+How long nothing came over each open connection when its server's Linux panicked. With virtax alone 32 lines, 31 of 6,667 to 14,816 ms and one of 68,062 ms, each lost. With As You Were 80 lines of 1,253 to 5,554 ms, and each went on. <!-- not a result: counted from the raw files -->
 
 These are the crashes in the tables of the front page for which one program, the witness of [`tests/rounds`](../../tests/rounds/README.md), wrote down every question and answer. With As You Were a line goes from the last answer before the crash to the next one on the same connection. With virtax alone it ends when the caller's connection broke, or when a new connection met a machine that had started again. That moment comes from how the caller asks, so it is not the time that a start takes.
 
@@ -46,7 +46,7 @@ Also not in it, with As You Were:
 
 The picture does not show how long a silence a connection can stand.
 
-From `results/vx/h-*`, `results/witness-checks`, `results/cluster-ours/*.tar.xz`, `results/cluster-plain-old/*.tar.xz`, `results/one-of-three/ours/*.tar.xz`, `results/one-of-three/plain/*.tar.xz`, and `judged/` in the folders of `results/rented-1` and `results/rented-controls-1` whose kind in `order.txt` is `ours` or `plain`.
+From `results/vx/h-*`, `results/witness-checks`, `results/cluster-ours/*.tar.xz`, `results/three-59704e324/all/*.tar.xz`, `results/cluster-plain-old/*.tar.xz`, `results/one-of-three/ours/*.tar.xz`, `results/three-59704e324/one/*.tar.xz`, `results/one-of-three/plain/*.tar.xz`, and `judged/` in the folders of `results/rented-1` and `results/rented-controls-1` whose kind in `order.txt` is `ours` or `plain`.
 
 ## answers
 
