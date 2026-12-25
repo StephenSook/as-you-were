@@ -86,6 +86,17 @@ while True:
     sleep 1
     grep -H . /sys/class/watchdog/watchdog*/{identity,state,timeout}
     ;;
+  mounted) # how often the kept disk was mounted since it was last looked through, from its own record
+    dumpe2fs -h /dev/pmem0 2> /dev/null | sed -n 's/^Mount count: *//p'
+    ;;
+  mounts) # from now on each start writes that down before it looks through the disk, which sets the count to nothing
+    mkdir -p /etc/systemd/system/raise-keep.service.d
+    cat > /etc/systemd/system/raise-keep.service.d/still.conf << 'UNIT'
+[Service]
+ExecStartPre=-/bin/bash -c 'modprobe nd_pmem; for _ in {1..100}; do [ ! -b /dev/pmem0 ] || break; sleep 0.1; done; bash /root/still/server.sh mounted > /run/still.mounted'
+UNIT
+    systemctl daemon-reload
+    ;;
   kept) # [<boot id>|this]: a folder for the disks of machines in /keep that is of that boot, or none any more
     # ignored: there may be none.
     find /keep/storage -delete 2> /dev/null || true
