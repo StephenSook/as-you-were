@@ -15,7 +15,7 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 
 | Folder | What it shows | Counts |
 | --- | --- | --- |
-| [`rented-2`](rented-2/) | The Linux of a rented real server panics: the machine went on in 3 of 3 crashes. The picture at the top of the front page is made from this folder and the next | counted |
+| [`rented-2`](rented-2/) | The Linux of a rented real server panics: the machine went on in 3 of 3 crashes. The picture at the top of the front page is made from this folder and the next, and `two-seconds.txt` in this one says where the time of the silence went | counted |
 | [`rented-controls-2`](rented-controls-2/) | The same server with virtax v0.1.19 alone (went on in 0 of 3) and with a part of ours left out (0 of 2) | control |
 | [`rented-traps-1`](rented-traps-1/) | The same server with eight machines, four crashes: 32 of 32 went on. In a fifth, faults were planted | counted |
 | [`rented-commit-1`](rented-commit-1/) | One COMMIT of Postgres on that server, one crash, recorded | not counted |
@@ -26,7 +26,11 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 | [`release-gates`](release-gates/) | What was played on the release before it was used | not counted |
 | [`tests-by-hand`](tests-by-hand/) | Four tests that no job can run, run by hand | not counted |
 | [`left`](left/) | What the callers of a machine hear that cannot come back. The first of the two rounds is WRONG and stays | not counted |
-| [`late-stop`](late-stop/) | A fault of this build, made to happen on purpose: a machine goes on with a state from two moments. The check against it is not in this build | not counted |
+| [`stops-59704e324`](stops-59704e324/) | An access to a device is made once, although its monitor was stopped in the middle: 200 of 200. No server crashed in it | counted |
+| [`disk-kept-59704e324`](disk-kept-59704e324/) | The server of a disk crashes, 28 rounds of seven kinds: nothing went wrong. Its controls are in it | counted |
+| [`full-disk-59704e324`](full-disk-59704e324/) | The kept disk is full when a machine starts: the machine runs, and the lack of room is named. 3 of 3 runs of one test, without a crash | counted |
+| [`full-region-59704e324`](full-region-59704e324/) | A program needs one more page when the kept memory is full: it is ended, and what was written there before stays. 4 of 4 runs of one test, without a crash | counted |
+| [`late-stop`](late-stop/) | A fault of this build, made to happen on purpose: a machine goes on with a state from two moments. In `installed` a later build with a check against it, 1ffdd662f, refused such a machine after both of its crashes | not counted |
 | [`two-builds`](two-builds/) | Why callers of the cluster waited longer than with the build before: it seems to be the computer | not counted |
 
 ## One virtual server crashes
@@ -89,6 +93,7 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 | [`disk-short-count`](disk-short-count/) | A disk whose log is shorter than what was answered, planted: it stays refused | 3862bc7dd | not counted |
 | [`disk-replugged`](disk-replugged/) | A disk is plugged in again while virtax is still letting it go ([issue 2062](https://github.com/boxd-sh/virtax/issues/2062)), with virtax v0.1.20 and v0.1.21 alone and with a build of ours | f8ffffaf5 | not counted |
 | [`silent-monitor-1`](silent-monitor-1/) | virtax's worker is started again while the monitor of a running machine is slow to answer, and lets the machine's disk go ([issue 2164](https://github.com/boxd-sh/virtax/issues/2164)) | virtax v0.1.19 alone | not counted |
+| [`silent-monitor-2`](silent-monitor-2/) | The same test before and after virtax's own repair of it: the disk was let go in 5 of 5 turns before, and in none of 5 after | virtax's main branch alone | counted |
 
 In the next folders one thing of ours is broken on purpose, and the test has to see it. The names of the patches are in [`tests/rounds/disk-broken`](../tests/rounds/disk-broken/).
 
