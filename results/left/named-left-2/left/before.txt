@@ -1,0 +1,5 @@
+ID                        NAME    KIND  PHASE    CPUS  MEMORY   WORKER
+mch_f474f4506a6bcdfe4d9b  stays   oci   running  1     256 MiB  worker-0
+mch_b234b0c7bb9cc5495c64  wide    oci   running  1     256 MiB  worker-0
+mch_1982bdfe7d76c40998f6  broken  oci   running  1     256 MiB  worker-0
+damaged: /keep/machines/mch_1982bdfe7d76c40998f6/devices

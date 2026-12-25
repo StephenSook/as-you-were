@@ -73,6 +73,11 @@ def test_what_the_second_linux_did_counts_too(tmp_path, who, word):
     assert code == 1 and f"{who}: that is not as it should be" in said, said
 
 
+def test_the_round_that_is_kept_is_as_it_should_be():
+    code, said = judged(NEXT.parents[2] / "results/left/named-left-2/left")
+    assert code == 0 and said.count("it is still open, with 1 Linux at its other end") == 10, said
+
+
 def test_a_damaged_machine_that_goes_on_is_named(tmp_path):
     round_of(tmp_path, steps={"broken": "goes on"}, changed={"broken": {"ended": None, "last": 101.5}})
     code, said = judged(tmp_path)
