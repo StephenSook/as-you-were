@@ -1081,13 +1081,25 @@ fn after_a_persons_word_a_log_is_held_against_what_was_answered_since() {
 }
 
 /// Eight answered writes, all in the pool, and the drive lost the last two:
-/// all of them, and what the drive has.
-fn after_a_loss_of_what_the_pool_has(place: &Place, frozen: bool) -> (Model, Model) {
+/// all of them, and what the drive has. Before them, if it says so, as much
+/// `more` as has the last checkpoint in the middle of a segment.
+fn after_a_loss_of_what_the_pool_has(place: &Place, frozen: bool, more: bool) -> (Model, Model) {
     let volume = VolumeName::from("v");
     let (mut all, mut left) = (Model::new(SIZE), Model::new(SIZE));
     opened_by(place, Some(HERE));
     let server = Server::boots(place, "a", None);
     let disk = server.engine.warm(&volume).expect("a volume warms");
+    if more {
+        for at in 8..13 {
+            let data = pattern(at, MIB as usize);
+            all.write(&disk, at * MIB, &data);
+            left.wrote(at * MIB, &data);
+        }
+        disk.flush().expect("a flush");
+        assert!(server.engine.settle(Duration::from_secs(60)));
+        let checkpoint = stats(&server.engine, "v-0").checkpoint;
+        assert!(checkpoint > place.segment && checkpoint % place.segment > 4096);
+    }
     for block in 0..8 {
         let data = pattern(block + 1, 4096);
         all.write(&disk, block * 4096, &data);
@@ -1124,7 +1136,7 @@ fn a_log_that_lacks_what_the_pool_has_can_be_taken_from_either() {
     {
         let place = Place::small();
         let case = format!("frozen {frozen}, switched off {off}, the pool's {the_pools}");
-        let (all, left) = after_a_loss_of_what_the_pool_has(&place, frozen);
+        let (all, left) = after_a_loss_of_what_the_pool_has(&place, frozen, false);
         let mut server = Server::boots(&place, "b", Some("a"));
         let why = refused(&server).expect("two are missing");
         let layer = place.dir.path().join(HERE).join("layers").join("v-0");
@@ -1157,6 +1169,76 @@ fn a_log_that_lacks_what_the_pool_has_can_be_taken_from_either() {
     }
 }
 
+/// What is written after a person took the drive's end is in the pool for
+/// another server, with a stop here and without one, also where the pool had
+/// more than the drive.
+#[test]
+fn what_is_written_after_the_drives_end_was_taken_is_there_for_another_server() {
+    let mut said = Vec::new();
+    for (pool_has_more, more, stopped) in [
+        (false, false, false),
+        (false, false, true),
+        (true, false, false),
+        (true, false, true),
+        (true, true, false),
+        (true, true, true),
+    ] {
+        let place = Place::small();
+        let volume = VolumeName::from("v");
+        let case = format!("the pool has more {pool_has_more}, {more}, stopped {stopped}");
+        let (server, mut left) = match pool_has_more {
+            true => {
+                let left = after_a_loss_of_what_the_pool_has(&place, false, more).1;
+                (Server::boots(&place, "b", Some("a")), left)
+            }
+            false => after_a_loss(&place, Lost::TheEnd),
+        };
+        refused(&server).expect("two are missing");
+        server.keep.worker_is_back().expect("told");
+        let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+        std::fs::File::create(layer.join("own-end")).expect("a word");
+        server.ends();
+        let server = Server::boots(&place, "b", None);
+        server.keep.worker_is_back().expect("told");
+        let disk = server.engine.warm(&volume).expect(&case);
+        for block in [200, 201, 202] {
+            left.write(&disk, block * 4096, &pattern(block, 4096));
+        }
+        disk.flush().expect("a flush");
+        drop(disk);
+        assert!(server.engine.settle(Duration::from_secs(60)));
+        if stopped {
+            server.engine.drop_volume(&volume).expect("a stop");
+            let told = place.record.told();
+            let live = told.iter().find_map(|told| match told {
+                Told::Frozen { live, .. } => Some(live.clone()),
+                _ => None,
+            });
+            let live = live.expect("frozen");
+            let live = Some(live.as_str());
+            place
+                .record
+                .put("v", SIZE, &["v-0"], live, Some("worker-1"));
+        } else {
+            place
+                .record
+                .put("v", SIZE, &[], Some("v-0"), Some("worker-1"));
+        }
+        server.ends();
+        let other = place.worker("worker-1");
+        let disk = other.warm(&volume).expect(&case);
+        let lacks: Vec<u64> = (0..SIZE / 4096)
+            .filter(|block| {
+                let mut has = vec![0; 4096];
+                disk.read(block * 4096, &mut has).expect("a read");
+                has != left.bytes[*block as usize * 4096..][..4096]
+            })
+            .collect();
+        said.push(format!("{case}: {lacks:?}"));
+    }
+    assert!(said.iter().all(|case| case.ends_with(": []")), "{said:?}");
+}
+
 /// A pool that answers for the start of each segment alone.
 struct ReadsFail {
     pool: Arc<dyn PoolIo>,
@@ -1182,7 +1264,7 @@ through!(ReadsFail);
 #[test]
 fn a_log_that_lacks_what_was_answered_is_refused_though_the_pool_does_not_answer() {
     let place = Place::small();
-    after_a_loss_of_what_the_pool_has(&place, false);
+    after_a_loss_of_what_the_pool_has(&place, false, false);
     let pool = Arc::new(ReadsFail {
         pool: place.base(),
         segment: place.segment,

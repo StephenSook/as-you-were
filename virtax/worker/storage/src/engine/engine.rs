@@ -2308,11 +2308,13 @@ impl Engine {
             layer_tag,
         );
         let replayed = replay(&store, layer_tag, newest.as_ref())?;
+        let mut pool_goes_on = false;
         if self.kept().is_some() {
             match self.answered(name, false)? {
-                None => self.refuse_two_ends(name, &store, found, &replayed)?,
+                None => pool_goes_on = self.refuse_two_ends(name, &store, found, &replayed)?,
                 Some(answered) if replayed.seq < answered => {
                     let pool = self.pool_ends(name, found, &replayed);
+                    pool_goes_on = !matches!(pool, Ok(pool) if pool == replayed.seq);
                     self.refuse_shorter(name, replayed.seq, answered, pool)?;
                 }
                 Some(_) => {}
@@ -2365,6 +2367,9 @@ impl Engine {
         refuse_unplaced(name, &layer)?;
         layer.set_map_places(found.map.clone());
         layer.set_checkpoints(&found.checkpoint, newest.as_ref(), from);
+        if pool_goes_on && phase == Phase::Live {
+            layer.checkpoint_at_once();
+        }
         Ok(layer)
     }
 
@@ -2379,10 +2384,10 @@ impl Engine {
         store: &LayerStore,
         found: &Found,
         own: &Replayed,
-    ) -> Result<(), EngineError> {
+    ) -> Result<bool, EngineError> {
         let pool = self.pool_ends(name, found, own)?;
         if pool == own.seq {
-            return Ok(());
+            return Ok(false);
         }
         let ends = crate::keep::Refusal::TwoEnds {
             layer: name.to_string(),
@@ -2393,7 +2398,7 @@ impl Engine {
         match &ends {
             crate::keep::Refusal::TwoEnds { word, .. } if word.exists() => {
                 tracing::warn!(why = %ends, "the drive's end is taken, as that file says");
-                Ok(())
+                Ok(true)
             }
             _ => Err(EngineError::TwoEnds(ends)),
         }

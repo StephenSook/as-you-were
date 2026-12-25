@@ -1313,6 +1313,25 @@ impl Layer {
         held.replayed_from = replayed_from;
     }
 
+    /// Has the next checkpoint written at once, at the end of the log. The pool
+    /// has a log behind that end that is not this layer's any more: who reads
+    /// it there begins at the checkpoint, and never comes to that.
+    pub fn checkpoint_at_once(&self) {
+        let log = self.log();
+        let mut held = self.checkpoints();
+        let map = self
+            .map
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        held.pending = Some(Snapshot {
+            extents: map.extents(),
+            end: log.end,
+            seq: log.seq,
+            safe: log.end,
+        });
+        held.held_back = true;
+    }
+
     /// Whether the layer's log takes, or is about to take, more of the pool
     /// than its bound: what the map reaches and a quarter again, the segment
     /// the log's end is in and the one cleaning copies into, and the
