@@ -9,7 +9,8 @@ however late an older line may arrive.
 
 RIGHT    all of it went on          WRONG        something did not, or came back changed
 INVALID  the test server was sick   INCOMPLETE   something was not measured
-A CONTROL-<kind> has to be WRONG, and for its own reason.
+A CONTROL-<kind> has to be WRONG, and for its own reason. In a kind with -late the machine must not go on, and the reason
+has to name the processor of the server that stopped too late.
 """
 import json
 import pathlib
@@ -64,7 +65,8 @@ def longest(points):
 def without_the_planted_panic(console, kind):
     """The lines of the console, but for what the dying Linux says of the panic that this test made: its clock goes on
     there, and the next Linux begins at zero."""
-    planted = "planted: " if "-at-" in kind else "NMI: Not continuing" if kind.endswith("-nmi") else "sysrq triggered crash"
+    ours = "-at-" in kind or kind.endswith("-late")
+    planted = "planted: " if ours else "NMI: Not continuing" if kind.endswith("-nmi") else "sysrq triggered crash"
     said, dying = [], None
     for line in console.splitlines():
         stamp = re.match(r"\[ *(\d+\.\d+)\]", line)
@@ -140,6 +142,9 @@ class Round:
                 self.missing.append(f"{len(wakes)} second Linuxes woke up")
             elif not wakes[0]["went_on"]:
                 self.wrong.append(f"the second Linux did not go on: {wakes[0]['reasons']}")
+        self.stopped(console)
+        if about["kind"].endswith("-late") and self.refused(console):
+            return self.verdict()
         # What a card of the dead Linux had still under way comes to the second one, which has no use for it.
         late = re.compile(r"No irq handler for 0\.(\d+)")
         names = dict(line.split(" ", 1) for line in self.text("vectors.txt").splitlines())
@@ -183,6 +188,26 @@ class Round:
         if not self.wrong and re.search(r"^round: planted by this test: .*, while the machine's kernel ran$", console, re.M):
             self.missing.append("the machine's kernel ran, and its program may have put its registers away before")
         return self.verdict()
+
+    def stopped(self, console):
+        """How long before the copying began the last of the server's processors had stopped."""
+        said = re.search(r"^round: stopped (.*)$", console, re.M)
+        self.processors = json.loads(said[1]) if said else []
+        if self.processors:
+            self.facts["last_stop_us"] = round(min(before for _, _, before in self.processors) / 1000, 1)
+
+    def refused(self, console):
+        """Whether the machine stays away because one of its processors was still running when the copying began."""
+        fell = [at for at, machines, before in self.processors if machines is not None and before < 0]
+        if len(fell) != 1 or f"{PLANTED}planted: processor {fell[0]} gets no time" not in console:
+            self.missing.append("no processor of the machine stopped during the copying")
+            return True
+        why = re.search(rf"^round: FAILED refused: processor \d+: the server's processor {fell[0]} stopped only .*", console, re.M)
+        if why and " ms went on" not in console:
+            self.facts["refused"] = why[0].partition("refused: ")[2]
+            return True
+        self.wrong.append(f"processor {fell[0]} of the server stopped only during the copying, and nothing says so")
+        return False
 
     def after(self, stop, console, far, stood, watched):
         # Of each processor: why it had last left the guest, whether that was still to be answered, and whether it was
@@ -393,7 +418,7 @@ class Round:
 
 
 def main():
-    worst, kinds, stood = 0, {}, {}
+    worst, kinds, stood, last = 0, {}, {}, []
     for folder in sys.argv[1:]:
         this = Round(folder)
         kind = this.about["kind"]
@@ -402,9 +427,12 @@ def main():
         good = verdict == "RIGHT"
         if control:
             good = verdict == "WRONG" and any(control in reason for reason in reasons)
-        print(f"{verdict:10} {this.folder.name}: {'; '.join(reasons[:4]) or 'all of it went on'}"
+        right = "refused, as it has to be" if "refused" in this.facts else "all of it went on"
+        print(f"{verdict:10} {this.folder.name}: {'; '.join(reasons[:4]) or right}"
               f"{f' and {len(reasons) - 4} more' if len(reasons) > 4 else ''}")
         print(f"{'':10} {json.dumps(this.facts)}")
+        if good and "last_stop_us" in this.facts and not kind.endswith("-late"):
+            last.append(this.facts["last_stop_us"])
         tally = kinds.setdefault(kind, dict.fromkeys(("rounds", "as it has to be", "INVALID", "INCOMPLETE"), 0))
         tally["rounds"] += 1
         if verdict in tally:
@@ -418,11 +446,14 @@ def main():
     # Beside the verdicts, as a standstill after the comeback says little where there are such ones without a crash.
     for kind, rounds in stood.items():
         pieces = [pieces for _, pieces, _ in rounds if pieces]
-        before, first, last = (sum(piece[at] > STANDS for piece in pieces) for at in range(3))
+        before, first, end = (sum(piece[at] > STANDS for piece in pieces) for at in range(3))
         out = [f"{name} ({reasons[0] if reasons else 'nothing to compare'})" for name, piece, reasons in rounds if not piece]
         print(f"{kind}: a program stood still for more than 1.5 s, in pieces of the same length: before the crash in {before} "
-              f"of {len(pieces)} rounds, in the first piece after it in {first}, in the last in {last}; "
+              f"of {len(pieces)} rounds, in the first piece after it in {first}, in the last in {end}; "
               f"left out {len(out)}{': ' if out else ''}{', '.join(out)}")
+    if last:
+        print(f"the last processor of the server had stopped {min(last)} to {max(last)} us before the copying began, "
+              f"in {len(last)} rounds")
     sys.exit(worst)
 
 
