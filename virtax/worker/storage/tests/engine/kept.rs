@@ -1301,14 +1301,9 @@ fn reads_again(place: &Place, path: &Path) {
     std::fs::rename(aside(place, path), path).expect("put back");
 }
 
-/// It is on no list, and no worker was told that it lacks something.
-fn not_listed(place: &Place, case: &str) {
-    assert!(!listed(place).contains("lacking"), "{case}");
-    assert!(!told_why(place, ""), "{case}");
-}
-
 /// A read of the drive that fails says nothing of what is there: the disk is
-/// not served, and it is once the drive reads again, by the next opening.
+/// not served, and it is once the drive reads again, by the next opening. It
+/// is at once where the pool has all that was answered.
 #[test]
 fn a_sound_disk_is_served_once_its_drive_reads_again() {
     let mut wrong = Vec::new();
@@ -1320,6 +1315,11 @@ fn a_sound_disk_is_served_once_its_drive_reads_again() {
     ] {
         for (pooled, frozen) in [(false, false), (true, false), (false, true)] {
             let case = format!("{what:?}, in the pool {pooled}, frozen {frozen}");
+            let at_once = match what {
+                // The log is read from a checkpoint, behind that segment.
+                Unread::TheRecord | Unread::TheFirstSegment => pooled,
+                Unread::TheFolder | Unread::TheLastSegment => false,
+            };
             let place = Place::small();
             let volume = VolumeName::from("v");
             let mut model = Model::new(SIZE);
@@ -1358,14 +1358,18 @@ fn a_sound_disk_is_served_once_its_drive_reads_again() {
             let second = Server::boots(&place, "b", Some("a"));
             for _ in 0..2 {
                 match second.engine.warm(&volume) {
-                    Err(EngineError::Io { .. }) => {}
+                    Err(EngineError::Io { .. }) if !at_once => {}
+                    Ok(_) if at_once => {}
                     other => wrong.push(format!("{case}: {:?}", other.map(|_| "served"))),
                 }
             }
             if listed(&place).contains("lacking") {
                 wrong.push(format!("{case}: listed"));
             }
-            reads_again(&place, &unread);
+            // Not where the layer was read from the pool in its place.
+            if unread.is_symlink() {
+                reads_again(&place, &unread);
+            }
             match second.engine.warm(&volume) {
                 Ok(disk) => model.check(&disk),
                 Err(why) => wrong.push(format!("{case}, the drive reads again: {why}")),
@@ -1380,12 +1384,20 @@ fn a_sound_disk_is_served_once_its_drive_reads_again() {
 }
 
 /// The first segments of the log are cleaned away: without a checkpoint
-/// nothing of it is read. Where the drive's cannot be read for a moment, and
-/// the pool's neither, the disk waits for one of them. The drive's alone, or
-/// the pool's alone, is enough.
+/// nothing of it is read. The drive's is enough, or the pool's. Where neither
+/// can be read for a moment the disk waits for one of them, also when how much
+/// was answered is not known any more.
 #[test]
 fn a_checkpoint_that_cannot_be_read_is_not_a_short_log() {
-    for off in [false, true] {
+    let mut wrong = Vec::new();
+    for (off, drive_fails, pool_fails) in [
+        (false, false, true),
+        (false, true, false),
+        (false, true, true),
+        (true, true, false),
+        (true, true, true),
+    ] {
+        let case = format!("switched off {off}, drive {drive_fails}, pool {pool_fails}");
         let place = Place::small();
         let volume = VolumeName::from("v");
         let mut model = Model::new(SIZE);
@@ -1402,38 +1414,49 @@ fn a_checkpoint_that_cannot_be_read_is_not_a_short_log() {
         if off {
             std::fs::remove_dir_all(place.dir.path().join("kept")).expect("kept in memory");
         }
-        let crashed = (!off).then_some("a");
-
-        let fails = || {
-            Arc::new(ReadsFail {
+        let slots: Vec<_> = (0..2)
+            .map(|slot| layer.join(format!("checkpoint-{slot}")))
+            .filter(|slot| drive_fails && slot.exists())
+            .collect();
+        assert_eq!(slots.is_empty(), !drive_fails);
+        slots.iter().for_each(|slot| unreadable(&place, slot));
+        let pool: Arc<dyn PoolIo> = match pool_fails {
+            true => Arc::new(ReadsFail {
                 pool: place.base(),
                 segment: place.segment,
-            })
+            }),
+            false => place.base(),
         };
-        let server = Server::boots_on(&place, fails(), "b", crashed);
-        let began = Instant::now();
-        let disk = server.engine.warm(&volume).expect("the drive's alone");
-        println!("PROBE opened in {:?}, switched off {off}", began.elapsed());
-        model.check(&disk);
-        drop(disk);
-        server.ends();
-
-        let unread: Vec<_> = (0..2)
-            .map(|slot| layer.join(format!("checkpoint-{slot}")))
-            .filter(|slot| slot.exists())
-            .collect();
-        unread.iter().for_each(|slot| unreadable(&place, slot));
-        assert!(!unread.is_empty());
-        let server = Server::boots_on(&place, fails(), "b", crashed);
+        let server = Server::boots_on(&place, pool, "b", (!off).then_some("a"));
+        let waits = drive_fails && pool_fails;
         for _ in 0..2 {
-            let why = refused(&server).expect("neither is read");
-            assert!(why.contains("reading "), "switched off {off}: {why}");
+            match server.engine.warm(&volume) {
+                Ok(disk) if !waits => model.check(&disk),
+                Err(EngineError::Io { .. }) if waits => {}
+                other => wrong.push(format!("{case}: {:?}", other.map(|_| "served"))),
+            }
         }
-        not_listed(&place, "neither is read");
-        unread.iter().for_each(|slot| reads_again(&place, slot));
-        model.check(&server.engine.warm(&volume).expect("the drive reads again"));
+        if listed(&place).contains("lacking") {
+            wrong.push(format!("{case}: listed"));
+        }
+        slots.iter().for_each(|slot| reads_again(&place, slot));
+        match server.engine.warm(&volume) {
+            Ok(_) if !wrong.is_empty() => {}
+            Ok(disk) if !(off && pool_fails) => model.check(&disk),
+            // Without a count the ends are compared, which reads the pool.
+            Err(EngineError::Pool(_)) if off && pool_fails => {}
+            other => wrong.push(format!("{case}, again: {:?}", other.map(|_| "served"))),
+        }
+        server.ends();
+        let server = Server::boots(&place, "b", (!off).then_some("a"));
+        match server.engine.warm(&volume) {
+            Ok(_) if !wrong.is_empty() => {}
+            Ok(disk) => model.check(&disk),
+            Err(why) => wrong.push(format!("{case}, both read: {why}")),
+        }
         server.ends();
     }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 /// The pool gives nothing at all after the crash. What the drive has is not
@@ -1453,14 +1476,16 @@ fn a_pool_that_gives_nothing_after_a_crash_has_no_sound_disk_listed() {
     first.ends();
     place.set_broken(true);
     let server = Server::boots(&place, "b", Some("a"));
-    let began = Instant::now();
-    let opened = server.engine.warm(&volume);
-    println!(
-        "PROBE no read of the pool: {:?} in {:?}",
-        opened.map(|_| "served").map_err(|why| why.to_string()),
-        began.elapsed()
+    // virtax reads the header of each place of a disk that it opens.
+    match server.engine.warm(&volume) {
+        Err(EngineError::Pool(_)) => {}
+        other => panic!("{:?}", other.map(|_| "served")),
+    }
+    assert!(
+        !listed(&place).contains("lacking"),
+        "the pool gives nothing"
     );
-    not_listed(&place, "the pool gives nothing");
+    assert!(!told_why(&place, ""), "the pool gives nothing");
     place.set_broken(false);
     model.check(&server.engine.warm(&volume).expect("the pool answers"));
     server.ends();

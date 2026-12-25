@@ -225,15 +225,6 @@ enum Unfit {
     },
 }
 
-impl Unfit {
-    fn unless_unread(self) -> Result<String, EngineError> {
-        match self {
-            Self::Unread { what, source } => Err(EngineError::Io { what, source }),
-            Self::Lacks(why) | Self::Anothers(why) => Ok(why),
-        }
-    }
-}
-
 impl From<StoreError> for EngineError {
     fn from(error: StoreError) -> Self {
         match error {
@@ -1403,7 +1394,10 @@ impl Engine {
         }
         let why = match self.local_store_fits(name, found, live) {
             Ok(()) => return Ok(true),
-            Err(why) => why.unless_unread()?,
+            Err(Unfit::Unread { what, source }) if self.kept().is_some() => {
+                return Err(EngineError::Io { what, source });
+            }
+            Err(why) => why.to_string(),
         };
         let dir = self.shared.layers_root.join(escaped(name.as_str()));
         let aside = self.shared.layers_root.join(super::room::DROPPED);
@@ -2349,10 +2343,15 @@ impl Engine {
         if self.kept().is_some() {
             match self.answered(name, false)? {
                 None => {
-                    // The end of the log can lie behind a checkpoint of this
-                    // worker's disk that was not read, and nothing says so.
+                    // Without a checkpoint nothing says where the log goes on
+                    // behind what was cleaned away: the pool's does as well.
                     if let Some(unread @ EngineError::Io { .. }) = unread {
-                        return Err(unread);
+                        let pool = &found.checkpoint;
+                        let pool =
+                            newest_checkpoint_read(None, pool, self.shared.segment, layer_tag);
+                        let (Some(_), None) = pool else {
+                            return Err(unread);
+                        };
                     }
                     self.refuse_two_ends(name, &store, found, &replayed)?;
                 }
@@ -2625,10 +2624,20 @@ impl Engine {
             });
         }
         let answered = self.answered(name, false)?;
+        let mut unread = None;
         let fits = match recorded {
             true => match self.local_store_fits(name, &found, true) {
-                Ok(()) => Ok(()),
-                Err(unfit) => Err(unfit.unless_unread()?),
+                Err(Unfit::Unread { what, source }) if self.kept().is_some() => {
+                    let error = EngineError::Io { what, source };
+                    // Only a count says that the pool has all there was here.
+                    if answered.is_none() {
+                        return Err(error);
+                    }
+                    let why = error.to_string();
+                    unread = Some(error);
+                    Err(why)
+                }
+                fits => fits.map_err(|unfit| unfit.to_string()),
             },
             false => Err("it has no record".to_owned()),
         };
@@ -2649,7 +2658,8 @@ impl Engine {
         let refused = match &opened {
             Ok(layer) => short_of_left(volume, layer, left)
                 .and_then(|()| self.refuse_short(name, layer.next_seq(), answered))
-                .err(),
+                .err()
+                .map(|refused| unread.unwrap_or(refused)),
             Err(_) => None,
         };
         let opened_from_pool = fits.is_err();
