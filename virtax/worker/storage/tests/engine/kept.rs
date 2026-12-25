@@ -1345,10 +1345,10 @@ fn a_log_that_lacks_what_was_answered_is_refused_though_the_pool_does_not_answer
 /// What the server's drive does not give for a moment, all of it sound.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Unread {
-    TheFolder,
-    TheRecord,
-    TheFirstSegment,
-    TheLastSegment,
+    Folder,
+    Record,
+    FirstSegment,
+    LastSegment,
 }
 
 /// Where [`unreadable`] has what was at `path` meanwhile.
@@ -1380,10 +1380,10 @@ fn reads_again(place: &Place, path: &Path) {
 fn a_sound_disk_is_served_once_its_drive_reads_again() {
     let mut wrong = Vec::new();
     for what in [
-        Unread::TheFolder,
-        Unread::TheRecord,
-        Unread::TheFirstSegment,
-        Unread::TheLastSegment,
+        Unread::Folder,
+        Unread::Record,
+        Unread::FirstSegment,
+        Unread::LastSegment,
     ] {
         for (pooled, frozen, off) in [
             (false, false, false),
@@ -1397,8 +1397,8 @@ fn a_sound_disk_is_served_once_its_drive_reads_again() {
                 format!("{what:?}, in the pool {pooled}, frozen {frozen}, switched off {off}");
             let at_once = match what {
                 // The log is read from a checkpoint, behind that segment.
-                Unread::TheRecord | Unread::TheFirstSegment => pooled,
-                Unread::TheFolder | Unread::TheLastSegment => pooled && frozen,
+                Unread::Record | Unread::FirstSegment => pooled,
+                Unread::Folder | Unread::LastSegment => pooled && frozen,
             };
             let place = Place::small();
             let volume = VolumeName::from("v");
@@ -1432,10 +1432,10 @@ fn a_sound_disk_is_served_once_its_drive_reads_again() {
             segments.sort_unstable();
             assert!(segments.len() > 1, "{case}: {segments:?}");
             let unread = match what {
-                Unread::TheFolder => layer.clone(),
-                Unread::TheRecord => layer.join("layer"),
-                Unread::TheFirstSegment => layer.join(segments[0].to_string()),
-                Unread::TheLastSegment => layer.join(segments[segments.len() - 1].to_string()),
+                Unread::Folder => layer.clone(),
+                Unread::Record => layer.join("layer"),
+                Unread::FirstSegment => layer.join(segments[0].to_string()),
+                Unread::LastSegment => layer.join(segments[segments.len() - 1].to_string()),
             };
             unreadable(&place, &unread);
             let second = Server::boots(&place, "b", (!off).then_some("a"));
