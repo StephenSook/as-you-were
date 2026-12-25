@@ -29,7 +29,9 @@ disk=$(vx disk copy "$(cat /root/python.disk)" --json | jq -r .id)
 vx disk wait "$disk"
 machine=$(vx machine create "$disk" --name paused --cpus 2 --memory 512M --net "eth0=$net" --wait --json \
   -- python -I -c 'import time; time.sleep(1e9)' | jq -r .id)
-monitor=$(pgrep -x virtax-vmm)
+# Beside it are monitors that wait for a next machine. Only this one has processors.
+monitor=$(grep -lx virtax-cpu-0 /proc/[0-9]*/task/[0-9]*/comm 2> /dev/null | cut -d / -f 3) ||
+  true # ignored: a thread can end while they are looked at. Whether one monitor was found is asked next.
 [ "$(wc -w <<< "$monitor")" = 1 ]
 echo 0 > /sys/devices/system/cpu/cpu1/online
 [ "$(nproc)" = 1 ]
