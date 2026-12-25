@@ -1175,20 +1175,26 @@ fn a_log_that_lacks_what_the_pool_has_can_be_taken_from_either() {
 #[test]
 fn what_is_written_after_the_drives_end_was_taken_is_there_for_another_server() {
     let mut said = Vec::new();
-    for (pool_has_more, more, stopped) in [
-        (false, false, false),
-        (false, false, true),
-        (true, false, false),
-        (true, false, true),
-        (true, true, false),
-        (true, true, true),
+    for (pool_has_more, more, frozen, stopped) in [
+        (false, false, false, false),
+        (false, false, false, true),
+        (true, false, false, false),
+        (true, false, false, true),
+        (true, true, false, false),
+        (true, true, false, true),
+        (true, false, true, false),
+        (true, false, true, true),
+        (true, true, true, false),
+        (true, true, true, true),
     ] {
         let place = Place::small();
         let volume = VolumeName::from("v");
-        let case = format!("the pool has more {pool_has_more}, {more}, stopped {stopped}");
+        let case = format!(
+            "the pool has more {pool_has_more}, {more}, frozen {frozen}, stopped {stopped}"
+        );
         let (server, mut left) = match pool_has_more {
             true => {
-                let left = after_a_loss_of_what_the_pool_has(&place, false, more).1;
+                let left = after_a_loss_of_what_the_pool_has(&place, frozen, more).1;
                 (Server::boots(&place, "b", Some("a")), left)
             }
             false => after_a_loss(&place, Lost::TheEnd),
@@ -1210,19 +1216,18 @@ fn what_is_written_after_the_drives_end_was_taken_is_there_for_another_server() 
         if stopped {
             server.engine.drop_volume(&volume).expect("a stop");
             let told = place.record.told();
-            let live = told.iter().find_map(|told| match told {
+            let live = told.iter().rev().find_map(|told| match told {
                 Told::Frozen { live, .. } => Some(live.clone()),
                 _ => None,
             });
             let live = live.expect("frozen");
+            let chain: &[&str] = if frozen { &["v-0", "v-1"] } else { &["v-0"] };
             let live = Some(live.as_str());
-            place
-                .record
-                .put("v", SIZE, &["v-0"], live, Some("worker-1"));
+            place.record.put("v", SIZE, chain, live, Some("worker-1"));
+        } else if frozen {
+            recorded(&place, Lost::TheEndOfAFrozenOne, Some("worker-1"));
         } else {
-            place
-                .record
-                .put("v", SIZE, &[], Some("v-0"), Some("worker-1"));
+            opened_by(&place, Some("worker-1"));
         }
         server.ends();
         let other = place.worker("worker-1");
@@ -1237,6 +1242,35 @@ fn what_is_written_after_the_drives_end_was_taken_is_there_for_another_server() 
         said.push(format!("{case}: {lacks:?}"));
     }
     assert!(said.iter().all(|case| case.ends_with(": []")), "{said:?}");
+}
+
+/// A person took the drive's end of a frozen layer, and this server is lost
+/// before the pool has that layer whole. Another server does not serve what
+/// the person gave up: it opens the disk not at all.
+#[test]
+fn a_frozen_one_whose_drives_end_was_taken_is_opened_nowhere_else_until_it_is_whole() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    after_a_loss_of_what_the_pool_has(&place, true, true);
+    let server = Server::boots(&place, "b", Some("a"));
+    refused(&server).expect("two are missing");
+    server.keep.worker_is_back().expect("told");
+    let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+    std::fs::File::create(layer.join("own-end")).expect("a word");
+    server.ends();
+    let held = Arc::new(WritesHeld::new(place.base()));
+    held.fail();
+    let server = Server::boots_on(&place, held, "b", None);
+    drop(server.engine.warm(&volume).expect("the drive's end"));
+    server.ends();
+    assert!(!place.record.whole(&AnyLayer::Disk(LayerName::from("v-0"))));
+    recorded(&place, Lost::TheEndOfAFrozenOne, Some("worker-1"));
+    let other = place.worker("worker-1");
+    let why = other
+        .warm(&volume)
+        .map(|_| "served")
+        .expect_err("not whole");
+    assert!(matches!(why, EngineError::NotWhole(_)), "{why}");
 }
 
 /// A pool that answers for the start of each segment alone.
