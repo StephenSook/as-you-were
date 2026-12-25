@@ -71,7 +71,7 @@ run() {
   # So long it asks at most: it is told to stop below. Who explains something meanwhile has an hour for it.
   [ -z "${AYW_STEP:-}" ] || seconds=$((seconds + 3600))
   case ${3:-}:$# in
-    :2) ;;
+    :2) calm=${LOOK_CALM:-} ;; # only on this branch: as long as in a round with a crash, but without one
     --no-crash:3) calm=yes seconds=15 ;;
     --ours:4)
       build=$4
@@ -145,10 +145,15 @@ run() {
   mkdir -p "$(dirname "$out")/look"
   bash "$here/often.sh" "$address" "$port" "$value" > "$(dirname "$out")/look/new-$n.txt" 2>&1 &
   anew=$!
+  python3 -I "$here/own_clock.py" > "$(dirname "$out")/look/computer-$n.txt" 2>&1 &
+  clock=$!
   # The same tools before and after, where the server can load them.
   # shellcheck disable=SC2016 # for the server's own shell
   server ssh "$n" 'timeout 240 apt-get install -y -qq tcpdump linux-tools-$(uname -r) > /root/tools.txt 2>&1; tail -1 /root/tools.txt' || true # ignored: the look goes without them
+  bash "$here/beside.sh" lay "$n" "$port" || echo "nothing is written down beside this round: $?"
   sleep "${LOOK_BEFORE:-0}"
+  bash "$here/beside.sh" take "$n" "$machine" "$(dirname "$out")/look/before-$n"
+  sleep 10
   python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 60 20 "$(($(nanoseconds) - 5000000000))"
   if [ -n "$calm" ]; then
     planted=0 asked=$(nanoseconds) from=$(server console "$n" --size)
@@ -195,7 +200,7 @@ run() {
   done
   kill "$caller" 2> /dev/null || true # ignored: it may have ended by itself
   wait "$caller"
-  kill "$anew" 2> /dev/null || true # ignored: the same
+  kill "$anew" "$clock" 2> /dev/null || true # ignored: the same
   say 'the old connection has ended'
   server wait "$n"
   after=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)

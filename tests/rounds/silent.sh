@@ -10,26 +10,6 @@ n=$1 machine=$2 heard=$3 seconds=$4 to=$5 address=$6 port=$7
 mkdir -p "$to"
 on() { timeout "$1" bash "$here/../qemu/server.sh" ssh "$n" "$2" < /dev/null; }
 
-# Every second, on the server itself: is the machine's program served, and how much did each thread of the monitor run?
-# shellcheck disable=SC2016 # for the server's own shell
-watch='
-machine=$1
-while :; do
-  read -r up _ < /proc/uptime
-  for pid in $(pgrep -x virtax-vmm); do
-    for task in /proc/$pid/task/*; do echo "T $up $(cat "$task/stat")"; done
-  done
-  echo "L $up $(cat /proc/loadavg) $(systemctl is-active virtax-worker.service virtax-storage.service | xargs)"
-  # What came out of the card of the machine and what went into it.
-  for card in /sys/class/net/*; do echo "C $up ${card##*/} $(cat "$card"/statistics/{rx_packets,tx_packets,rx_dropped,tx_dropped} | xargs)"; done
-  sleep 1
-done'
-on 40 "cat > /root/watch.sh << 'EOF'
-$watch
-EOF
-systemd-run --quiet --collect --unit look-watch sh -c 'exec bash /root/watch.sh $machine > /root/watch.txt 2>&1'" ||
-  echo 'the watch did not start' | tee -a "$to/notes.txt"
-
 taken=''
 take() { # take <name>
   # First what goes over each card of the server while somebody asks: the old connection sends again, and a new one comes.
@@ -71,10 +51,10 @@ take() { # take <name>
     for at in $inner; do v ping -c 3 -W 2 "$at"; done
     v vx machine exec "$machine" -- sh -c "tail -n 400 /root/ticks.txt; cat /proc/interrupts; ip -s link; ip neigh; cat /proc/net/tcp; dmesg | tail -60"
     v raise status
-    for file in /run/raise/living /run/raise/steps.txt /run/raise/net.txt /run/raise/why /keep/raise/wakes.jsonl /keep/raise/went.json /run/virtax/vmm/*.log; do v tail -c 20000 "$file"; done
+    for file in /run/raise/living /run/raise/steps.txt /run/raise/net.txt /run/raise/why /keep/raise/wakes.jsonl /keep/raise/went.json /run/virtax/vmm/*.log /run/raise/storage.txt /var/lib/virtax/worker/ended.json /var/lib/virtax/raised/last.json; do v tail -c 20000 "$file"; done
     v dmesg' > "$to/$1.txt" 2>&1 || echo "taking $1 ended with $?" >> "$to/$1.txt"
   on 60 'journalctl -b --no-pager -o short-monotonic' > "$to/$1-journal.txt" 2>&1 || true # ignored: what came is kept
-  on 60 'cat /root/watch.txt' > "$to/$1-watch.txt" 2>&1 || true # ignored: the same
+  bash "$here/beside.sh" take "$n" "$machine" "$to/$1"
   taken=yes
 }
 
@@ -88,11 +68,11 @@ for line in open(sys.argv[1]):
     if line.endswith("\n") and "\"answer\"" in line:
         last = json.loads(line)["ns"]
 print((time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW) - last) // 10**9)' "$heard")
-  if [ "$age" -ge 15 ]; then
+  if [ "$age" -ge 15 ] && [ -z "$taken" ]; then
     echo "SILENT for $age s, $((SECONDS - began)) s after the first login" | tee -a "$to/notes.txt"
     take silent
-    break
   fi
   sleep 2
 done
-[ -n "$taken" ] || { echo "never silent for 15 s in $seconds s after the first login" | tee -a "$to/notes.txt"; take calm; }
+[ -n "$taken" ] || echo "never silent for 15 s in $seconds s after the first login" | tee -a "$to/notes.txt"
+take end
