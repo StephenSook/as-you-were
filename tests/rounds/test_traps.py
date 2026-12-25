@@ -129,14 +129,15 @@ def test_a_miss_that_tells_its_time_is_given_it(tmp_path):
     assert "WRONG processor 1 missed 5 of 91 traps 250 ms after the comeback in busy turn 50\n" in done.stdout, done.stdout + done.stderr
 
 
-def paused(at, early=0, later=0, pauses=120, missing=0, ended=True, ran=((0, 100, 0, 9000), (0, 120, 0, 9100))):
+def paused(at, early=0, later=0, pauses=120, missing=0, ended=True, ran=((0, 100, 0, 9000), (0, 120, 0, 9100)), planted=0, every=1):
     """A machine that was stopped every 3 s for 1.3 s, and missed something soon after so many of these, and so often else."""
-    lines = ["begin " + json.dumps({"processors": 2, "turns": 9000, "planted": 0, "kernel": "7"})]
+    lines = ["begin " + json.dumps({"processors": 2, "turns": 9000, "planted": planted, "kernel": "7"})]
     for one in range(2):
         for number in range(pauses - (missing if one else 0)):
             lines.append("paused " + json.dumps({"processor": one, "turn": 50 * number + 9, "from": 3 * number, "to": 3 * number + 1.3}))
     # On both processors, and still one pause each.
-    lost = [(one, 3 * number + 1.3 + (.4 if number else -.005), 50 * number + (30 if number else 9)) for number in range(early) for one in range(2)]
+    lost = [(one, 3 * number + 1.3 + (.4 if number else -.005), 50 * number + (30 if number else 9))
+            for number in range(every - 1, early * every, every) for one in range(2)]
     lost += [(1, 3 * number + 1.3 + .42, 50 * number + 35) for number in range(later)]
     lines += ["lost " + json.dumps({"processor": one, "kind": "busy", "turn": turn, "lost": 1, "of": 91, "at": when}) for one, when, turn in lost]
     for one in range(2):
@@ -164,6 +165,11 @@ def paused(at, early=0, later=0, pauses=120, missing=0, ended=True, ran=((0, 100
     ({"ran": ((0, 100, 0, 9000), (1, 120, 1, 9100))}, 2, "the machine's processors did not share one"),
     ({"ran": ((0, 100, 0, 9000), (0, 120, 0, 120))}, 2, "virtax-cpu-1 did not run"),
     ({"ran": ((0, 100, 0, 9000),)}, 2, "1 of the machine's 2 processors were seen on the server"),
+    # A write was left out on purpose after each 30th pause. That is a control and never an answer.
+    ({"early": 4, "every": 30, "planted": "after 30"}, 0, "PLANTED and seen: 4 of 4 pauses, and other turns 0 times"),
+    ({"early": 3, "every": 30, "planted": "after 30"}, 1, "PLANTED and NOT SEEN as it was: 3 of 4 pauses, and other turns 0 times"),
+    ({"early": 4, "every": 29, "planted": "after 30"}, 1, "PLANTED and NOT SEEN as it was: 0 of 4 pauses, 4 others, and other turns 0 times"),
+    ({"early": 4, "every": 30, "later": 2, "planted": "after 30"}, 0, "PLANTED and seen: 4 of 4 pauses, and other turns 2 times"),
 ])
 def test_what_a_pause_alone_does(tmp_path, words, code, says):
     done = paused(tmp_path, **words)

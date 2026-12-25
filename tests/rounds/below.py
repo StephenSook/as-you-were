@@ -6,6 +6,9 @@ below.py <pid> <pid> <how> <seconds>
   apart   each on a processor of its own, so that no processor of the real server ever runs both
   mixed   each moves on every 20 ms, to where one of the other server has just run
 
+below.py looked <pid> <file>   until it is ended with SIGTERM: a line with the time, the number of the test server's processor
+                               and that of the real one, each time one of them runs somewhere else than at the last look
+
 below.py count <folder>   the losses of each run, and those after a crash: of the rounds in after-a-crash, and of every round
                           in the folders beside this one whose machine had two processors and whose server had loose threads
 """
@@ -13,6 +16,7 @@ import json
 import os
 import pathlib
 import re
+import signal
 import sys
 import tarfile
 import time
@@ -52,6 +56,26 @@ def main(one, two, how, seconds):
             time.sleep(0.02)
     for thread in one + two:
         print(how, thread, *sorted(os.sched_getaffinity(thread)))
+
+
+def looked(pid, file):
+    """Looks about every ms. How far apart the looks were at the most says how short a stay can have been missed."""
+    ended = []
+    signal.signal(signal.SIGTERM, lambda *_: ended.append(True))
+    stats = [os.open(f"/proc/{thread}/stat", os.O_RDONLY) for thread in threads(pid)]
+    was, looks, apart, last = {}, 0, 0, time.time_ns()
+    with open(file, "w") as out:
+        while not ended:
+            now = time.time_ns()
+            looks, apart, last = looks + 1, max(apart, now - last), now
+            for number, stat in enumerate(stats):
+                # The name in brackets can have blanks. The processor is the 39th field, and the first behind it is the third.
+                core = int(os.pread(stat, 4096, 0).rpartition(b")")[2].split()[36])
+                if was.get(number) != core:
+                    was[number] = core
+                    out.write(f"{now} {number} {core}\n")
+            time.sleep(0.001)
+        out.write(f"looked {looks} times, at the most {apart / 1e6:.1f} ms apart\n")
 
 
 def packed(file):
@@ -188,5 +212,7 @@ def count(folder):
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "count":
         count(sys.argv[2])
+    elif len(sys.argv) == 4 and sys.argv[1] == "looked":
+        looked(*sys.argv[2:])
     else:
         main(*sys.argv[1:])

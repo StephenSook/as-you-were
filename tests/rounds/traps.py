@@ -3,7 +3,8 @@
 
   traps.py count <turns> [<planted>]   in the machine, as root. Each processor writes a watched word again and again, and
                                        after each turn compares how often it wrote with how often it trapped. <turns> of
-                                       each kind for each processor. In turn number <planted> one write is left out.
+                                       each kind for each processor. In turn number <planted> one write is left out, or
+                                       with `after <n>` in the first turn after each n-th standstill of a second or more.
   traps.py sum <ours>... -- <other>... whether the runs before the dashes lose more often than those behind them, by one
                                        raw file for each run. Ends with 1 if they do, and with 2 when a file is not whole
                                        or there are fewer than five on a side.
@@ -12,7 +13,8 @@
                                        which has to be the crash. Ends with 1 if it did, and with 2 when that does not fit.
   traps.py paused <file> <ran>         whether a machine that was only stopped 120 times, for a second or more each, misses
                                        some soon after that. The answer is YES, NO or OPEN. Ends with 2 without an answer,
-                                       also when its processors did not share one of the server, which <ran> says.
+                                       also when its processors did not share one of the server, which <ran> says. When
+                                       writes were left out after some of them it says only whether it saw all of these.
 
 Losses come in clusters, and the same build can lose five times as much in one run as in the next. So a run counts as one
 number here, and its turns say nothing by themselves.
@@ -63,7 +65,8 @@ def say(what, said):
 
 def processor(at, turns, planted):
     os.sched_setaffinity(0, {at})
-    odd = 0
+    odd = stops = 0
+    every = int(planted.split()[1]) if isinstance(planted, str) else 0
 
     def nobody(number, frame):
         nonlocal odd
@@ -94,6 +97,9 @@ def processor(at, turns, planted):
         was, since = since, time.time()
         if since - was > PAUSE:
             say("paused", {"processor": at, "turn": turn, "from": was, "to": since})
+            stops += 1
+            if every and stops % every == 0:
+                planted = turn + 1
         if not longest or since - was > longest["to"] - longest["from"]:
             longest = {"turn": turn, "from": was, "to": since}
     say("stood", {"processor": at, **longest})
@@ -188,8 +194,9 @@ def paused(file, ran):
     read(text)
     lines = [line.split(" ", 1) for line in text.splitlines()]
     said = {what: [json.loads(rest) for which, rest in lines if which == what] for what in ("begin", "lost", "paused")}
-    soon, other = set(), 0
+    soon, other, each = set(), 0, []
     for at in range(said["begin"][0]["processors"]):
+        here = set()
         own = [one for one in said["paused"] if one["processor"] == at]
         if len(own) != PAUSES:
             raise ValueError(f"processor {at} tells of {len(own)} pauses, and it takes {PAUSES}")
@@ -198,9 +205,19 @@ def paused(file, ran):
                 # In the turn that was stopped too, as nothing says on which side of the pause it was.
                 after = {number for number, one in enumerate(own)
                          if lost["turn"] == one["turn"] or 0 <= lost["at"] - one["to"] <= SOON}
-                soon |= after
+                here |= after
                 other += not after
+        soon |= here
+        each.append(here)
     share(ran, said["begin"][0]["processors"])
+    if planted := said["begin"][0]["planted"]:
+        every = int(planted.split()[1])
+        left_out = set(range(every - 1, PAUSES, every))
+        # Each processor left out its own.
+        seen = left_out.intersection(*each)
+        print(f"PLANTED and {'seen' if seen == left_out else 'NOT SEEN as it was'}: {len(seen)} of {len(left_out)} pauses, "
+              f"{f'{len(soon - left_out)} others, ' if soon - left_out else ''}and other turns {other} times")
+        return int(seen != left_out)
     print(f"{'YES' if len(soon) >= ENOUGH else 'OPEN' if soon else 'NO'} {len(soon) or 'none'} of {PAUSES} pauses had a loss within "
           f"{1000 * SOON:.0f} ms, and {f'{ENOUGH} are enough' if len(soon) >= ENOUGH else f'other turns {other} times'}")
     return 0
@@ -271,6 +288,8 @@ if __name__ == "__main__":
                 sys.exit(print(f"INCOMPLETE {file}: {error}") or 2)
         case ["count", turns, planted]:
             sys.exit(count(int(turns), int(planted)))
+        case ["count", turns, "after", every]:
+            sys.exit(count(int(turns), f"after {int(every)}"))
         case ["sum", *files] if files.count("--") == 1:
             sys.exit(total(files[:files.index("--")], files[files.index("--") + 1:]))
         case _:
