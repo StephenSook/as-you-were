@@ -55,7 +55,7 @@ def test_an_answer_says_only_the_last_ones_that_came(tmp_path):
 
 
 def test_an_answer_fits_into_one_packet():
-    """A public port of virtax does not carry the second piece of a packet, so a longer answer looks like a silent machine."""
+    """The test is made for answers of one packet. With a longer one a machine that is well looked silent to it."""
     guest = (HERE / "signal" / "guest.py").read_text().split("threading.Thread")[0]
     longest = guest + """
 longest[:] = 1 / 3, 1e6 / 3
