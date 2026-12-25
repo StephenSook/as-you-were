@@ -15,6 +15,8 @@ We changed virtax v0.1.19 for that. A second Linux is loaded ahead of time, as f
 
 <!-- end of what draw.py made -->
 
+With virtax alone the server restarted, the machine started again from its disk, and a new connection was answered after 67.5 s. The old one was lost. <!-- not a result: new_connection_ms of one control -->
+
 A Postgres transaction, open while the server under it panics:
 
 ```
