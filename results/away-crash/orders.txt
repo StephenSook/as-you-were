@@ -39,3 +39,15 @@ c9321bf508a691d228dbaf30a9de0d5a9b5d95899abf1d7bb66b9bbd5a7f35bd. A line without
 
 What the program that works through the list writes down:
 
+  22:53:20 ours-1 begins, load 7.88 5.01 4.64, 40 GiB available
+  22:55:36 ours-1 ended with 0
+  22:55:36 plain-1 begins, load 8.03 6.40 5.23, 34 GiB available
+  22:57:46 plain-1 ended with 1
+  22:57:46 ours-2 begins, load 3.88 5.47 5.05, 37 GiB available
+  23:00:14 ours-2 ended with 0
+  23:00:14 plain-2 begins, load 4.26 4.83 4.85, 38 GiB available
+  23:02:39 plain-2 ended with 1
+  23:02:39 ours-3 begins, load 5.57 5.01 4.91, 39 GiB available
+  23:04:47 ours-3 ended with 0
+  23:04:47 plain-3 begins, load 4.63 4.97 4.92, 37 GiB available
+  23:07:00 plain-3 ended with 1
