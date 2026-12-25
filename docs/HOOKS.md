@@ -18,23 +18,23 @@ Today the first line has to be our build of virtax.
 
 ## What we changed in it
 
-From the import commit (`34a012b4f`, see [`VIRTAX-IMPORT.md`](VIRTAX-IMPORT.md)) to commit `7f1c3e920`: 258 files, 101 of them new. <!-- not a result: counted with git diff --numstat -->
+From the import commit (`34a012b4f`, see [`VIRTAX-IMPORT.md`](VIRTAX-IMPORT.md)) to commit `59704e324`: 267 files, 103 of them new. <!-- not a result: counted with git diff --numstat -->
 
 | Part | What for | Files | Lines of code added | Lines of tests added | Lines taken away |
 |---|---|---:|---:|---:|---:|
 | kernel module | pages from kept memory, with a note for each; what KVM holds of a processor, written down in the crash; finding both again | 79 | 5,570 | 5,127 | 167 <!-- not a result: counted with git diff --numstat --> |
-| monitor | writes down each device as it changes, and goes on from that | 62 | 10,901 | 8,748 | 321 <!-- not a result: counted with git diff --numstat --> |
-| storage server | a write is on the drive before its answer; open requests and the worker's answers lie in kept files | 45 | 5,333 | 5,506 | 233 <!-- not a result: counted with git diff --numstat --> |
-| worker | takes machines back, starts none that may still run, says which are protected | 57 | 6,067 | 8,673 | 507 <!-- not a result: counted with git diff --numstat --> |
+| monitor | writes down each device as it changes, and goes on from that | 66 | 11,076 | 9,415 | 347 <!-- not a result: counted with git diff --numstat --> |
+| storage server | a write is on the drive before its answer; open requests and the worker's answers lie in kept files | 49 | 5,956 | 8,166 | 325 <!-- not a result: counted with git diff --numstat --> |
+| worker | takes machines back, starts none that may still run, says which are protected | 58 | 6,245 | 9,358 | 538 <!-- not a result: counted with git diff --numstat --> |
 | network | the packet programs are there sooner; a running machine's tap that has none gets one | 6 | 149 | 357 | 44 <!-- not a result: counted with git diff --numstat --> |
 | the rest | the command line and its client | 9 | 82 | 253 | 19 <!-- not a result: counted with git diff --numstat --> |
 
-The gate of a strict machine is in the monitor's row: 1,549 lines in four files. It is a separate part, still in work ([`HOLD.md`](HOLD.md)), and nothing below is about it. <!-- not a result: counted with git diff --numstat -->
+The gate of a strict machine is in the monitor's row: 1,575 lines in four files. It is a separate part, still in work ([`HOLD.md`](HOLD.md)), and nothing below is about it. <!-- not a result: counted with git diff --numstat -->
 
 The counts are made by this. Tests that stand inside a file of code count as code.
 
 ```
-git diff --numstat 34a012b4f189629e1b08e8d0f232e2cc74b2e916 7f1c3e920 -- virtax | awk '
+git diff --numstat 34a012b4f189629e1b08e8d0f232e2cc74b2e916 59704e324 -- virtax | awk '
   { split($3, p, "/"); part = p[2] == "worker" ? p[3] : "the rest"
     kind = $3 ~ /\/(tests|try)\/|tests\.rs$|vhost\/(coverage|former|ordering)\.rs$/ ? "tests" : "code"
     files[part]++; plus[part, kind] += $1; minus[part] += $2 }
@@ -78,7 +78,7 @@ Six, from the memory up to the worker. A file and line with "stock" before it is
 
 - **What:** two arguments of `virtax_storage::serve`. One wraps the `Cluster` through which it asks the worker, so that a wrapper can keep the answers. The other makes the tables of requests in flight, so that they can be files in a folder.
 - **Where:** stock `storage/src/lib.rs:283` (`serve`) and `:322`, where the `Cluster` is chosen; the trait is there already, at `engine/cluster.rs:297`. The tables are made in stock `storage/src/vhost/inflight.rs:53`. `take` at `:130` refuses one that could be made shorter; for a file, the maker would have to vouch for that.
-- **Takes out:** most of `storage/src/keep.rs`, 1,863 lines, into a program of ours that uses the storage server as a library. `raise-net` uses virtax's network that way today. <!-- not a result: counted with git diff --numstat -->
+- **Takes out:** most of `storage/src/keep.rs`, 1,867 lines, into a program of ours that uses the storage server as a library. `raise-net` uses virtax's network that way today. <!-- not a result: counted with git diff --numstat -->
 - **Without a crash:** one call through a pointer more for each question to the worker. What a wrapper writes down is its own cost.
 
 ### 6. The worker leaves a machine alone while a note says so
@@ -92,7 +92,7 @@ We would begin with 6 and 2. They are small, they change nothing for whoever doe
 
 ## What cannot become a hook
 
-The files that the hooks name as taken out hold 7,714 of the 28,102 lines of code that we added, and not all of `keep.rs` and `raised.rs` would go. So the hooks alone do not get us out of virtax. <!-- not a result: counted with git diff --numstat -->
+The files that the hooks name as taken out hold 7,718 of the 29,078 lines of code that we added, and not all of `keep.rs` and `raised.rs` would go. So the hooks alone do not get us out of virtax. <!-- not a result: counted with git diff --numstat -->
 
 - **What the monitor writes down of each device.** This is the largest part ([`keep.rs`](../virtax/worker/vmm/src/keep.rs), `keep/`, and the places in `vm/` that call them). A change is written under the lock that it is made under, and before the machine sees it: before its access returns, before a queue is answered, before an interrupt. A program outside the monitor does not get to act at that point, and the content is each device's own. It could only be a feature of the monitor. It writes nothing until it is told to keep its machine ([`KEPT.md`](KEPT.md)).
 - **How far the storage server's log has come.** The count is written after the batch and before the answer, under the log's lock (`engine/layer.rs`, `mark.reached`). A count from outside would come too early or too late.
