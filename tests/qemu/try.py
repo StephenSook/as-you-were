@@ -745,14 +745,18 @@ def about(times, keys, ask=0):
     unknown = [x for x in keys if not times.known(x)]
     if unknown not in ([], ["ours-build"]):
         return "some minutes"
-    return f"about {max(1, round((sum(map(times.of, keys)) + (ask if 'ours-old' in keys else 0)) / 30)) / 2:g} min" + (" and the time to load our build" if unknown else "")
+    # The processors of the machine are asked for a minute in any case, and that goes on while the first caller asks.
+    more = max(0, ask - 60) if "ours-old" in keys else 0
+    return f"about {max(1, round((sum(map(times.of, keys)) + more) / 30)) / 2:g} min" + (" and the time to load our build" if unknown else "")
 
 
 def heading(there, build, times, after=None, second=False, ask=0):
     """What is going to happen in a half, and how long it takes. after: the build of the half that comes after this one."""
     return (f"A server with {'our build of ' if build else ''}virtax v{VIRTAX}{'' if build else ' as its makers publish it'} is going to crash. "
             f"This{' half' if after or second else ''} takes {about(times, to_do(there, build), ask)}."
-            + ("" if "base" in there else " Most of that, and 1 GB to load, is to make the server: the next time it is there already.")
+            # Our build is not loaded again either, as if it came from a folder.
+            + ("" if "base" in there else " It loads 1 GB, and only this once: the next time it takes "
+               f"{about(times, to_do({'base', 'virtax', 'installed'}, build and 'loaded'), ask)}.")
             + (f" The other half, with our build, comes after it and takes {about(times, to_do({'base', 'virtax'}, after), ask)}." if after else ""))
 
 

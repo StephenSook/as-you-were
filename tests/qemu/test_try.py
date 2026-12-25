@@ -1144,16 +1144,19 @@ class Timed(unittest.TestCase):
 
         nothing, virtax = set(), {"base", "virtax"}
         alone, ours = f"A server with virtax v{try_py.VIRTAX} as its makers publish it is going to crash. ", f"A server with our build of virtax v{try_py.VIRTAX} is going to crash. "
-        make = "Most of that, and 1 GB to load, is to make the server: the next time it is there already."
+        once = "It loads 1 GB, and only this once: the next time it takes about"
         # The run that the times are from took 4:47 and 3:28.
-        self.assertEqual(said(nothing, after="folder"), f"{alone}This half takes about 5 min. {make} The other half, with our build, comes after it and takes about 3.5 min.")
+        self.assertEqual(said(nothing, after="folder"), f"{alone}This half takes about 5 min. {once} 2 min. The other half, with our build, comes after it and takes about 3.5 min.")
         self.assertEqual(said(virtax, "folder", second=True), f"{ours}This half takes about 3.5 min.")
-        self.assertEqual(said(nothing), f"{alone}This takes about 5 min. {make}")
-        self.assertEqual(said(nothing, "folder"), f"{ours}This takes about 5.5 min. {make}")
+        self.assertEqual(said(nothing), f"{alone}This takes about 5 min. {once} 2 min.")
+        self.assertEqual(said(nothing, "folder"), f"{ours}This takes about 5.5 min. {once} 3.5 min.")
         self.assertEqual(said({*virtax, "installed"}), f"{alone}This takes about 2 min.")
-        # Ten minutes more for the first caller of our build are ten minutes more of that half alone.
-        self.assertEqual(said(nothing, after="folder", ask=600), f"{alone}This half takes about 5 min. {make} The other half, with our build, comes after it and takes about 13.5 min.")
-        self.assertEqual(said(virtax, "folder", second=True, ask=600), f"{ours}This half takes about 13.5 min.")
+        # The published build is loaded once too.
+        self.assertEqual(said(nothing, "release"), f"{ours}This takes about 5.5 min and the time to load our build. {once} 3.5 min.")
+        # Ten minutes for the first caller of our build are nine more of that half alone: its processors are asked for a minute in any case.
+        self.assertEqual(said(nothing, after="folder", ask=600), f"{alone}This half takes about 5 min. {once} 2 min. The other half, with our build, comes after it and takes about 12.5 min.")
+        self.assertEqual(said(virtax, "folder", second=True, ask=600), f"{ours}This half takes about 12.5 min.")
+        self.assertEqual(said(virtax, "folder", second=True, ask=30), said(virtax, "folder", second=True))
         # Nobody knows yet how long the published build takes to load, and that is said. After one start it is known.
         self.assertEqual(said(virtax, "release", second=True), f"{ours}This half takes about 3.5 min and the time to load our build.")
         self.times.here["ours-build"] = 40
