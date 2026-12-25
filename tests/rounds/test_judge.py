@@ -50,8 +50,28 @@ def unanswered(folder):
 
 def test_the_round_as_it_was():
     code, word, said, shown = plain.judge(OURS, {})
-    assert (code, word) == (0, "carried on") and "51 of these before the longest wait" in said, said
+    assert (code, word) == (0, "carried on"), said
+    # In words that need no knowledge of how a round is made. Which Linux an answer came from is not said: of the 51 before the longest
+    # silence here 33 came after one of 5.6 s, so already from the second Linux.
+    assert ("over the open connection the machine answered 92 questions before the crash was ordered and 143 after it, "
+            "with a longest silence of 7.2 s; it counted each question once; the server runs another Linux now; a new connection was answered 6.7 s after the order; our build of commit 365fe78ab60e") in said, said
     assert (shown["connection"], shown["boot"], shown["value"]) == ("kept", "same", "kept")
+
+
+def test_the_round_with_virtax_alone_as_it_was():
+    code, word, said, _ = plain.judge(PLAIN, {})
+    assert (code, word) == (0, "lost everything"), said
+    assert said.endswith("over the open connection the machine answered 86 questions before the crash was ordered and 4 after it, before the server's "
+                         "Linux had stopped; the server has started anew; a new connection was answered 13.5 s after the order, and there the machine counts "
+                         "from 1 (it had been at 91)"), said
+
+
+def test_what_is_not_there_is_not_spoken_of(tmp_path):
+    """A connection that is lost has a silence without an end, and without a crash there is no Linux that stops."""
+    lost = plain.judge(changed(tmp_path, cut), {})[2]
+    assert "connection reset" in lost and "longest silence" not in lost, lost
+    calm = plain.judge(HERE.parent.parent / "results/plain-calm", {})[2]
+    assert "the server runs the same Linux as before" in calm and "had stopped" not in calm and "crash" not in calm, calm
 
 
 def wrong_boot(meta, old, new):
