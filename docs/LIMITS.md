@@ -261,6 +261,8 @@ Network after a crash:
 - A machine that moved to another worker still sends the connections it opened before over the card of the first one. When
   the first one crashes our build puts them back, and they are silent for some seconds. With only the outside sending, as in a download,
   each byte came in 3 of 3 crashes on virtual servers, and with virtax v0.1.19 alone in 0 of 3 (`results/away-crash/README.md`). <!-- fact: away-crash-ours-59704e324-went-on, away-crash-plain-0.1.19-went-on -->
+  virtax sends such a connection by way of the first server for one hour after the move, as its makers write in
+  `virtax/installer/cluster.example.toml` (`left_behind`). Our build changes nothing in that. A download that lasts longer was not tried.
   A server with many such connections was not tried. Our build does nothing for them when the first one is
   restarted in the usual way: then they are silent for some seconds, and they can end. In the counted rounds on virtual servers
   they went on in 3 of 3 with our build and in 3 of 3 with virtax alone. <!-- fact: away-ours-59704e324-own-went-on, away-plain-0.1.19-own-went-on -->
