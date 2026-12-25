@@ -265,8 +265,24 @@ starts-21 12 alone, AMD EPYC 9V74 80-Core Processor: 213776, 42779, 3816, 2100, 
 starts-21 13 alone, AMD EPYC 9V74 80-Core Processor: 153971, 43304, 3817, 2100, 32875, 4102, 863
 starts-21 15 ours, AMD EPYC 9V74 80-Core Processor: 386293, 43593, 4123, 2100, 100429, 13364, 1585
 starts-21 16 alone, AMD EPYC 9V74 80-Core Processor: 350344, 44480, 3806, 2100, 81474, 9596, 1371
-middle of 23 starts, alone, AMD EPYC 7763 64-Core Processor: 644297, 43773, 3826, 2100, 174517, 23319, 1951; for each exit 360 us in the machine and 31 us in the server's kernel
-middle of 23 starts, ours, AMD EPYC 7763 64-Core Processor: 1334796, 42759, 4122, 2100, 340704, 58748, 4724; for each exit 457 us in the machine and 40 us in the server's kernel
+starts-23 1 alone, AMD EPYC 7763 64-Core Processor: 549887, 43496, 4124, 2100, 137983, 18588, 1421
+starts-23 2 ours, AMD EPYC 7763 64-Core Processor: 766971, 36570, 2489, 2075, 190309, 37151, 3188
+starts-23 3 ours, AMD EPYC 7763 64-Core Processor: 1314926, 43338, 3826, 2100, 347010, 59043, 2198
+starts-23 4 alone, AMD EPYC 7763 64-Core Processor: 318818, 44137, 3826, 2100, 84663, 10107, 1385
+starts-23 5 alone, AMD EPYC 7763 64-Core Processor: 707071, 48622, 5417, 2100, 190765, 24049, 3595
+starts-23 6 ours, AMD EPYC 7763 64-Core Processor: 688434, 37160, 2812, 2082, 170681, 31759, 2704
+starts-23 7 ours, AMD EPYC 7763 64-Core Processor: 760287, 36983, 2509, 2082, 190093, 36596, 2576
+starts-23 8 alone, AMD EPYC 7763 64-Core Processor: 643363, 43807, 3838, 2100, 166658, 23312, 1846
+starts-23 9 alone, AMD EPYC 7763 64-Core Processor: 518796, 43956, 4134, 2100, 138869, 17738, 2082
+starts-23 10 ours, AMD EPYC 7763 64-Core Processor: 1319127, 43771, 4134, 2100, 337342, 58711, 4660
+starts-23 11 ours, AMD EPYC 7763 64-Core Processor: 808767, 37045, 2509, 2082, 197385, 38037, 2925
+starts-23 12 alone, AMD EPYC 7763 64-Core Processor: 566998, 43936, 3816, 2100, 153614, 20556, 1113
+starts-23 13 alone, AMD EPYC 7763 64-Core Processor: 577556, 44050, 3803, 2100, 138485, 19652, 1431
+starts-23 14 ours, AMD EPYC 7763 64-Core Processor: 773165, 37138, 2797, 2082, 193968, 36231, 3265
+starts-23 15 ours, AMD EPYC 7763 64-Core Processor: 1549952, 43753, 4139, 2100, 393239, 72400, 3759
+starts-23 16 alone, AMD EPYC 7763 64-Core Processor: 503750, 43577, 3814, 2100, 122113, 17002, 1184
+middle of 31 starts, alone, AMD EPYC 7763 64-Core Processor: 631347, 43794, 3826, 2100, 164343, 22449, 1846; for each exit 357 us in the machine and 29 us in the server's kernel
+middle of 31 starts, ours, AMD EPYC 7763 64-Core Processor: 1312218, 42548, 4113, 2100, 330144, 57500, 4053; for each exit 461 us in the machine and 39 us in the server's kernel
 middle of 32 starts, alone, AMD EPYC 9V45 96-Core Processor: 165990, 43564, 3975, 2100, 31299, 3884.5, 724; for each exit 234 us in the machine and 44 us in the server's kernel
 middle of 31 starts, ours, AMD EPYC 9V45 96-Core Processor: 251684, 43867, 3980, 2100, 61718, 7933, 1574; for each exit 312 us in the machine and 59 us in the server's kernel
 middle of 79 starts, alone, AMD EPYC 9V74 80-Core Processor: 271386, 43730, 3821, 2100, 66393, 7667, 944; for each exit 278 us in the machine and 37 us in the server's kernel
