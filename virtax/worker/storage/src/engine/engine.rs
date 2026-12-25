@@ -1022,7 +1022,10 @@ impl Engine {
             took = ?started.elapsed(),
             "a volume is warm"
         );
-        self.taken_as_it_is(&chain);
+        if let Err(refused) = self.taken_as_it_is(&chain) {
+            self.put_down(volume, &disk);
+            return Err(refused);
+        }
         if let Some(keep) = self.kept() {
             let found = super::cluster::Volume { chain, ..record };
             if let Err(refused) = keep.opened(&found, by, until_resumed) {
@@ -2700,19 +2703,22 @@ impl Engine {
         EngineError::Lacks { layer, why }
     }
 
-    /// The disk with `chain` is open: a person's word on what was left of a
-    /// log is done with.
-    fn taken_as_it_is(&self, chain: &super::cluster::Chain) {
+    /// The disk with `chain` is about to be served: a person's word on what was
+    /// left of a log is done with, as it would count for the next loss too.
+    fn taken_as_it_is(&self, chain: &super::cluster::Chain) -> Result<(), EngineError> {
         let Some(identity) = self.shared.identity.get() else {
-            return;
+            return Ok(());
         };
         for layer in chain.frozen.iter().chain(&chain.live) {
-            if identity.counts_as_it_is(layer)
-                && let Err(error) = identity.taken_as_it_is(layer)
-            {
-                tracing::error!(%layer, %error, "a person's word on what is left of the layer's log stays, and counts for its next loss too");
+            if identity.counts_as_it_is(layer) {
+                let taken = identity.taken_as_it_is(layer);
+                taken.map_err(|source| EngineError::Io {
+                    what: format!("taking away a person's word on layer {layer}"),
+                    source,
+                })?;
             }
         }
+        Ok(())
     }
 
     /// See [`crate::keep::Keep::answered`].

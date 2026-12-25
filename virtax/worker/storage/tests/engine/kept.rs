@@ -1032,6 +1032,118 @@ fn a_person_can_take_what_is_left_of_a_log_that_lacks_what_was_answered() {
     }
 }
 
+/// What a machine is answered after a person took what was left is counted from
+/// there, not from what it had been answered before the loss: with one write
+/// more the log is still shorter than that, and whole.
+#[test]
+fn after_a_persons_word_a_log_is_held_against_what_was_answered_since() {
+    for lost in Lost::EACH {
+        let place = Place::small();
+        let volume = VolumeName::from("v");
+        let (server, mut left) = after_a_loss(&place, lost);
+        refused(&server).expect("right after the crash");
+        server.keep.worker_is_back().expect("told");
+        let layers = place.dir.path().join(HERE).join("layers");
+        std::fs::create_dir_all(layers.join("v-0")).expect("a folder");
+        std::fs::File::create(layers.join("v-0").join("own-end")).expect("a word");
+        server.ends();
+        // The word is taken by the Linux that has the counts of before.
+        let mut server = Server::boots(&place, "b", Some("a"));
+        for (now, before) in [("c", "b"), ("d", "c")] {
+            let disk = server.engine.warm(&volume);
+            let disk = disk.unwrap_or_else(|why| panic!("{lost:?}, before {now}: {why}"));
+            left.check(&disk);
+            place.set_broken(true);
+            let block = 30 + u64::from(now.as_bytes()[0]);
+            left.write(&disk, block * 4096, &pattern(block, 4096));
+            disk.flush().expect("a flush");
+            drop(disk);
+            server.ends();
+            if now == "d" {
+                let live = match lost.is_of_a_frozen_one() {
+                    true => "v-1",
+                    false => "v-0",
+                };
+                cut_log(&layers.join(live), 2);
+            }
+            place.set_broken(false);
+            server = Server::boots(&place, now, Some(before));
+        }
+        let why = refused(&server).expect("the second one is lost");
+        assert!(why.contains(": 1 are missing"), "{lost:?}: {why}");
+        server.ends();
+    }
+}
+
+/// A crash while a person's word is taken: what is on the drive then has the
+/// disk refused again, or the word is still there and is taken once more.
+#[test]
+fn a_crash_while_a_persons_word_is_taken_has_the_disk_served_short_by_no_other_word() {
+    for lost in Lost::EACH {
+        for word_is_gone in [false, true] {
+            let place = Place::small();
+            let volume = VolumeName::from("v");
+            let case = format!("{lost:?}, the word is gone: {word_is_gone}");
+            let (server, left) = after_a_loss(&place, lost);
+            refused(&server).expect("right after the crash");
+            server.keep.worker_is_back().expect("told");
+            let word = place.dir.path().join(HERE).join("layers").join("v-0");
+            std::fs::create_dir_all(&word).expect("a folder");
+            let word = word.join("own-end");
+            std::fs::File::create(&word).expect("a word");
+            server.ends();
+            let before = listed(&place);
+            let server = Server::boots(&place, "b", Some("a"));
+            left.check(&server.engine.warm(&volume).expect(&case));
+            server.ends();
+            assert!(!listed(&place).contains("v-0") && !word.exists(), "{case}");
+
+            // The crash came before the list had it.
+            let store = place.dir.path().join(HERE).join("store");
+            std::fs::write(&store, &before).expect("the list of before");
+            if !word_is_gone {
+                std::fs::File::create(&word).expect("the word is still there");
+            }
+            let server = Server::boots(&place, "c", Some("b"));
+            match (server.engine.warm(&volume), word_is_gone) {
+                (Ok(disk), false) => left.check(&disk),
+                (Err(why), true) => {
+                    assert!(why.to_string().contains(lost.says()), "{case}: {why}");
+                }
+                (Ok(_), true) => panic!("{case}: served"),
+                (Err(why), false) => panic!("{case}: {why}"),
+            }
+            assert!(!word.exists(), "{case}");
+            server.ends();
+        }
+    }
+}
+
+/// A person's word that cannot be taken away would count for the next loss too:
+/// the disk is not served before it is gone.
+#[test]
+fn a_persons_word_that_stays_has_the_disk_not_served() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    let (server, left) = after_a_loss(&place, Lost::TheEnd);
+    refused(&server).expect("right after the crash");
+    server.keep.worker_is_back().expect("told");
+    let word = place.dir.path().join(HERE).join("layers").join("v-0");
+    let word = word.join("own-end");
+    // No file, so nothing takes it away as one.
+    std::fs::create_dir(&word).expect("a word");
+    server.ends();
+    let server = Server::boots(&place, "b", None);
+    for _ in 0..2 {
+        let why = refused(&server).expect("the word is still there");
+        assert!(why.contains("a person's word"), "{why}");
+    }
+    std::fs::remove_dir(&word).expect("the word");
+    left.check(&server.engine.warm(&volume).expect("a volume warms"));
+    assert!(!listed(&place).contains("v-0"));
+    server.ends();
+}
+
 /// While this storage server did not run, another server had the disk, without
 /// what this one had not yet brought to the pool, and made the layer whole. Its
 /// machine went on there: an order opens it as it was left, and nothing else.
