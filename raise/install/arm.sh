@@ -66,8 +66,8 @@ same() {
   # A look that is behind all others here can run out of time. Then the next one finds what is wrong, and writes it down.
   fail() { echo "$2"; exit 1; }
   exec 9> /run/raise/arm.lock
-  # Somebody makes one right now.
-  flock -n 9 || return 0
+  # Somebody makes one right now. Whether it is the same can be asked after that.
+  flock -n 9 || exit 75
   make_image
   cmp -s "$work/image" "$image" || fail image 'another image would be made now'
 }

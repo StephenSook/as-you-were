@@ -114,7 +114,7 @@ pub fn network() -> Vec<String> {
 
 /// Why this server's own system would not come back beside the machines. A server without the program has another one in
 /// its image, which nobody can ask here, or none, and then `load` refuses the image.
-fn system() -> Vec<String> {
+pub fn system() -> Vec<String> {
     if !Path::new(NEXT).exists() {
         return Vec::new();
     }

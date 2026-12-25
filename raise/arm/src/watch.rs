@@ -1,13 +1,13 @@
 //! What raise-watch does each minute. A whole look starts some seventy programs and reads five hundred MiB, and on a slow
 //! server that takes seconds from the machines. So it is made only when something of what it looks at has changed. A quiet
-//! look starts no program and counts no hash of a file: it asks the kernel, the module and the cards, and holds the size, the
-//! times and the number of each file against those before the last whole look. Once a day some of the quiet looks take a part
-//! of the whole one with them, slowly: a drive can lose what is in a file, and the file looks as before.
+//! look counts no hash of a file: it asks the kernel, the module, the cards and raise-next, and holds the size, the times
+//! and the number of each file against those before the last whole look. Once a day some of the quiet looks take a part of
+//! the whole one with them, slowly: a drive can lose what is in a file, and the file looks as before.
 //! Nothing here decides that this server is protected. Whoever finds a difference makes the whole look, and that says it.
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Read;
+use std::io::{self, ErrorKind, Read};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -29,12 +29,17 @@ const ARM: &str = "/usr/lib/raise/arm.sh";
 const THEIRS: &str = "/etc/systemd/system/raise-arm.service";
 /// When raise/install/arm.sh made an image the last time.
 const TRIED: &str = "/run/raise/tried";
+/// How `arm.sh same` ends while somebody else makes one.
+const BUSY: i32 = 75;
 const MINUTE: u64 = 60_000;
 /// So often all of it is looked at though nothing has changed. The moment is drawn anew each time, so servers that started
 /// together do not look together.
 const DAY: u64 = 24 * 60 * MINUTE;
 /// As long as this server is not protected. What is in the way can go away and leave no mark here.
 const AGAIN: u64 = 10 * MINUTE;
+/// The worker takes no answer that is older (virtax/worker/bin/src/second_linux.rs), so no look makes one new again
+/// without asking.
+const OLD: u64 = 5 * MINUTE;
 /// So often a new image is made at most, and so often the log gets reasons that stay.
 const HOUR: u64 = 60 * MINUTE;
 /// When it got them the last time (raise/install/arm.sh).
@@ -46,12 +51,18 @@ const FRESH: u64 = MINUTE;
 const KEEPER: &str = "/keep/raise/net.lock";
 /// Below a folder of units are folders of drop-ins, and no more. A link can lead back.
 const DEEP: usize = 6;
+/// Units that a program made for this start. Each login puts one there too, and that is no service.
+const TRANSIENT: &str = "run/systemd/transient";
+const SERVICE: &str = ".service";
 
 /// These three have a check of their own, and what they are about changes with each machine.
 const MACHINES: &str = "the machines on the kept disk";
 const TABLES: &str = "the tables of virtax's network";
 const FOLLOWS: &str = "whether the list of the network is looked after";
 const CRASHES: &str = "what is known of crashes";
+/// These two are reasons, a line each, and nothing when all is right there.
+const AT_ONCE: &str = "what can be asked at once";
+const DRIVES: &str = "what the server's own system needs of its drives";
 
 /// What a whole look depends on, by its name, and how it was.
 type Marks = BTreeMap<String, String>;
@@ -59,11 +70,18 @@ type Marks = BTreeMap<String, String>;
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct Looked {
     boot: String,
-    /// When the last whole look was over, and from when on all of it is looked at though nothing has changed.
+    /// When the last whole look was over.
     at_ms: u64,
+    /// From when on all of it is looked at though nothing has changed, and how many parts of that are done. A whole look
+    /// for another reason leaves both as they are: it does not make the image anew.
     due_ms: u64,
-    /// How many parts of that are done.
     parts: usize,
+    /// From when on the reasons may be gone.
+    #[serde(default)]
+    again_ms: Option<u64>,
+    /// Why the next look has to be a whole one, whatever the marks say.
+    #[serde(default)]
+    doubt: Option<String>,
     looks: Looks,
     lacks: Vec<String>,
     marks: Marks,
@@ -120,65 +138,103 @@ impl Looked {
         (looked.boot == boot).then_some(looked)
     }
 
-    /// Whether the whole look is due by the clock alone.
-    fn is_due(&self, now: u64) -> bool {
-        now >= self.due_ms || now < self.at_ms
-    }
-
-    /// Whether anybody has found something else about this server since.
-    fn is_the_last(&self) -> bool {
-        gap::told().is_some_and(|(_, lacks)| lacks == self.lacks)
-    }
-
-    /// The names of what is not as it was.
-    fn changed<'a>(&'a self, marks: &'a Marks) -> Vec<&'a str> {
-        let names = self.marks.keys().chain(marks.keys().filter(|name| !self.marks.contains_key(*name)));
-        names.filter(|name| self.marks.get(*name) != marks.get(*name)).map(String::as_str).collect()
+    /// Whether this moment has come. The clock cannot go back in one start.
+    fn is_due(&self, at: u64, now: u64) -> bool {
+        now >= at || now < self.at_ms
     }
 }
 
+/// Why the answer that is there now, and when it was found, cannot stand for another minute.
+fn outdated(told: Option<(u64, Vec<String>)>, lacks: &[String], now: u64) -> Option<&'static str> {
+    match told {
+        Some((_, others)) if others != lacks => Some("somebody else had asked and got another answer"),
+        Some((at, _)) if at <= now && now - at <= OLD => None,
+        _ => Some("the answer from before was too old"),
+    }
+}
+
+/// The names of what is not as it was.
+fn changed<'a>(before: &'a Marks, now: &'a Marks) -> Vec<&'a str> {
+    let names = before.keys().chain(now.keys().filter(|name| !before.contains_key(*name)));
+    names.filter(|name| before.get(*name) != now.get(*name)).map(String::as_str).collect()
+}
+
+/// Why these marks do not belong to the answer that was found between them.
+fn doubt(
+    before: &Marks,
+    after: &Marks,
+    lacks: &[String],
+    check: impl Fn(&str) -> Option<Vec<String>>,
+) -> Option<String> {
+    let wrong = |name: &&&str| before.get(**name).is_some_and(|reasons| !reasons.is_empty());
+    if lacks.is_empty()
+        && let Some(name) = [AT_ONCE, DRIVES].iter().find(wrong)
+    {
+        return Some(format!("something was wrong in {name} right before the last look at everything"));
+    }
+    let moved = changed(before, after).into_iter().find(|name| !is_known(lacks, check(name)))?;
+    Some(format!("something changed in {moved} during the last look at everything"))
+}
+
 /// When all of it is looked at though nothing has changed. `drawn` is any number.
-fn due(lacks: bool, comeback: bool, now: u64, drawn: u64) -> u64 {
-    // In a second Linux the reason stays, and nothing can be done about it there.
-    now + if lacks && !comeback { AGAIN } else { DAY / 2 + drawn % (DAY / 2) }
+fn day(now: u64, drawn: u64) -> u64 {
+    now + DAY / 2 + drawn % (DAY / 2)
 }
 
 pub fn watch(comeback: bool) -> ExitCode {
     let usual = Share::now();
     Share::LAST.set();
-    let began = gap::now();
     // First: with this look somebody looks again, and what comes later can take minutes.
-    if let Err(error) = fs::write(server::WATCHED, format!("{began}\n")) {
+    if let Err(error) = fs::write(server::WATCHED, format!("{}\n", gap::now())) {
         println!("{}: {error}", server::WATCHED);
     }
     let boot = load::boot().unwrap_or_default();
     let last = Looked::read(&boot);
     let held = last.as_ref().and_then(|last| last.held).or_else(|| (!comeback).then(kernel::Held::find)?.ok());
-    let marks = if comeback { crashes(Path::new("/")).into() } else { marks(held.as_ref()) };
+    let look = || if comeback { crashes(Path::new("/")).into() } else { marks(held.as_ref()) };
+    let marks = look();
     let made = if comeback { String::new() } else { made_from(Path::new("/")) };
-    let because = match last.clone() {
+    let mut next = last.clone();
+    let because = match next.as_mut() {
         None => "it was the first time since the start".into(),
-        Some(last) => match quiet(last, marks.clone(), &made, began, comeback) {
+        Some(next) => match quiet(next, &marks, &made, comeback) {
             Ok(done) => return done,
             Err(because) => because,
         },
     };
     // Now protection comes first.
     usual.set();
-    // What changes from now on is seen by the next look: the marks are from before this one.
+    // An answer from before this is none of this look, also when it is one that a quiet look gave a moment ago.
+    let began = gap::now();
     let done = Command::new("bash").args([ARM, "watch"]).status();
     match gap::told() {
         Some((at_ms, lacks)) if at_ms >= began => {
             let now = gap::now();
-            let due_ms = due(!lacks.is_empty(), comeback, now, drawn());
-            // One was made a while ago from something else, and it is too early for the next one.
+            // One was made a while ago from something else, and it is too early for the next one. After a start nobody
+            // knows from what.
             let old = younger(TRIED, HOUR) && !younger(TRIED, now - began);
-            let looks = last.as_ref().map(|last| last.looks.clone()).unwrap_or_default().one_more(now, because);
-            let made = last.filter(|_| old).map_or(made, |last| last.made);
-            keep(&Looked { boot, at_ms: now, due_ms, parts: 0, looks, lacks, marks, made, held });
+            let next = next.unwrap_or_else(|| Looked { due_ms: day(now, drawn()), ..Looked::default() });
+            keep(&Looked {
+                boot,
+                at_ms: now,
+                // In a second Linux the reason stays, and nothing can be done about it there.
+                again_ms: (!lacks.is_empty() && !comeback).then_some(now + AGAIN),
+                // The look itself took some time, and what it found is of one moment in that.
+                doubt: doubt(&marks, &look(), &lacks, check_of),
+                looks: next.looks.one_more(now, because),
+                made: if old { next.made } else { made },
+                lacks,
+                marks,
+                held,
+                ..next
+            });
         }
-        // It did not come to its end, so nothing is known and the next look is a whole one.
-        _ => drop(fs::remove_file(LOOKED)), // ignored: it may not be there
+        // It did not come to its end, so nothing is known.
+        _ => {
+            if let Some(last) = last {
+                keep(&Looked { doubt: Some("the last look at everything did not come to its end".into()), ..last });
+            }
+        }
     }
     match done {
         Ok(status) if status.success() => ExitCode::SUCCESS,
@@ -191,71 +247,107 @@ pub fn watch(comeback: bool) -> ExitCode {
 }
 
 /// How this look ends when a whole one is not needed, or why one is.
-fn quiet(mut last: Looked, marks: Marks, made: &str, now: u64, comeback: bool) -> Result<ExitCode, String> {
+fn quiet(last: &mut Looked, marks: &Marks, made: &str, comeback: bool) -> Result<ExitCode, String> {
+    let now = gap::now();
     let right = last.lacks.is_empty();
-    let changed = last.changed(&marks);
+    if let Some(doubt) = last.doubt.take() {
+        return Err(doubt);
+    }
+    if comeback && right {
+        return Err("a second Linux with one of its own behind it has no marks".into());
+    }
+    let changed = changed(&last.marks, marks);
     if let Some(name) = changed.iter().find(|name| !is_known(&last.lacks, check_of(name))) {
         return Err(format!("something changed in {name}"));
     }
-    if !last.is_the_last() {
-        return Err("somebody else had asked and got another answer".into());
+    if let Some(why) = outdated(gap::told(), &last.lacks, gap::now()) {
+        return Err(why.into());
     }
-    if !right && (!younger(SAID, HOUR) || (!comeback && last.is_due(now))) {
+    if !right && (!younger(SAID, HOUR) || last.again_ms.is_some_and(|at| last.is_due(at, now))) {
         return Err("the reasons from before may be gone".into());
     }
     if last.made != made && !younger(TRIED, HOUR) {
-        return Err("something changed in the drives or the drivers of this server".into());
+        return Err("the image may be made from other drives or drivers than this server has now".into());
     }
     // Before a part of the daily look, which takes its time.
     if let Err(error) = gap::tell(&last.lacks) {
         println!("{error}");
     }
     let mut write = !changed.is_empty();
-    if right && !comeback && last.is_due(now) {
+    if right && last.is_due(last.due_ms, now) {
         match part(last.parts) {
-            Some(reasons) if reasons.is_empty() => last.parts += 1,
-            Some(reasons) => return Err(format!("the look of each day found this: {}", reasons.join("; "))),
-            None => (last.parts, last.due_ms) = (0, due(false, false, now, drawn())),
+            Part::Right => last.parts += 1,
+            Part::Wrong(reasons) => {
+                // At once: the whole look that comes now takes some time, and can be ended before it says so itself. It
+                // sees to this, so this part is done with it.
+                if let Err(error) = gap::tell(&reasons) {
+                    println!("{error}");
+                }
+                last.parts += 1;
+                return Err(format!("the look of each day found this: {}", reasons.join("; ")));
+            }
+            Part::Later => {}
+            Part::Over => (last.parts, last.due_ms) = (0, day(now, drawn())),
         }
         write = true;
     }
     if write {
-        last.marks = marks;
-        keep(&last);
+        last.marks = marks.clone();
+        keep(last);
     }
     Ok(if comeback || right { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
-/// One part of the look that comes once a day, and what is wrong in it. None behind the last one. Together they are the
-/// whole look and a new image. What one of them finds, the whole look says, so none needs to be fast.
-fn part(number: usize) -> Option<Vec<String>> {
+/// One part of the look that comes once a day. Together they are the whole look and a new image. What one of them finds,
+/// the whole look says, so none needs to be fast.
+enum Part {
+    Right,
+    Wrong(Vec<String>),
+    /// It could not be looked at now, and the next look asks again.
+    Later,
+    /// There are no more.
+    Over,
+}
+
+impl From<Vec<String>> for Part {
+    fn from(reasons: Vec<String>) -> Part {
+        if reasons.is_empty() { Part::Right } else { Part::Wrong(reasons) }
+    }
+}
+
+fn part(number: usize) -> Part {
     pace::slowly();
     let record = match load::record() {
         Ok(record) => record,
-        Err(why) => return Some(vec![why]),
+        Err(why) => return Part::Wrong(vec![why]),
     };
     let keeps = kept(&record);
     let checks = server::checks(keeps, record.network);
-    Some(match number.checked_sub(checks.len()) {
-        None => checks[number](),
-        Some(0) => server::made_together(keeps),
-        Some(1) => load::whole(&record),
+    match number.checked_sub(checks.len()) {
+        None => checks[number]().into(),
+        Some(0) => server::made_together(keeps).into(),
+        Some(1) => load::whole(&record).into(),
         Some(2) => same_image(),
-        Some(_) => return None,
-    })
+        Some(_) => Part::Over,
+    }
 }
 
 /// Whether a new image would be the one that is there.
-fn same_image() -> Vec<String> {
+fn same_image() -> Part {
     // Whoever put another unit in the place of ours makes the image too.
     if Path::new(THEIRS).exists() {
-        return Vec::new();
+        return Part::Right;
     }
-    match Command::new("bash").args([ARM, "same"]).output() {
-        Ok(output) if output.status.success() => Vec::new(),
-        Ok(output) => vec![String::from_utf8_lossy(&output.stdout).trim().to_owned()],
-        Err(error) => vec![format!("{ARM}: {error}")],
-    }
+    let why = match Command::new("bash").args([ARM, "same"]).output() {
+        Ok(output) if output.status.success() => return Part::Right,
+        Ok(output) if output.status.code() == Some(BUSY) => return Part::Later,
+        Ok(output) => String::from_utf8_lossy(&output.stdout).trim().to_owned(),
+        Err(error) => format!("{ARM}: {error}"),
+    };
+    // Else the whole look makes none in the hour after the last one, and says that all is right.
+    // ignored: it may not be there, and then one is made too.
+    drop(fs::remove_file(TRIED));
+    Part::Wrong(vec![why])
 }
 
 fn kept(record: &load::Record) -> Keeps {
@@ -343,7 +435,8 @@ fn marks(held: Option<&kernel::Held>) -> Marks {
     if keeps == Keeps::Machines {
         at_once.extend(server::untold());
     }
-    let mut marks: Marks = [("what can be asked at once".to_owned(), at_once.join("\n"))].into();
+    let mut marks: Marks =
+        [(AT_ONCE.to_owned(), at_once.join("\n")), (DRIVES.to_owned(), server::system().join("\n"))].into();
     marks.extend(files(root));
     marks.extend(crashes(root));
     let settings = processor::settings(Path::new(processor::MODULES));
@@ -389,37 +482,26 @@ fn files(root: &Path) -> Marks {
         }
         hex(hash)
     };
-    let text = |path: &str| fs::read_to_string(root.join(path)).unwrap_or_else(|error| error.to_string());
-    let named = |folder: &str, start: &str, inside: &str| {
-        let mut names: Vec<PathBuf> = fs::read_dir(root.join(folder))
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|entry| entry.file_name().to_string_lossy().starts_with(start))
-            .map(|entry| entry.path().join(inside))
-            .collect();
-        names.sort();
-        names
-    };
-    let marked = |paths: Vec<PathBuf>| {
+    let text = |path: &str| fs::read_to_string(root.join(path)).unwrap_or_else(|error| unread(&error));
+    // Those of this folder whose names are like that, and what is in them.
+    let named = |folder: &str, like: fn(&str) -> bool| {
         let mut hash = Sha256::new();
-        for path in &paths {
-            tree(path, 0, &mut hash);
+        match inside(&root.join(folder)) {
+            Ok(names) => names.iter().filter(|name| like(&last(name))).for_each(|name| tree(name, 1, &mut hash)),
+            Err(why) => add(&mut hash, why.as_bytes()),
         }
         hex(hash)
     };
-    // One that is being taken away has a name with a dot before it.
-    let machines = named("keep/machines", "", "order");
-    let machines = machines.iter().filter(|order| order.exists() && !order.to_string_lossy().contains("/.")).count();
     [
         ("this program and all beside it", of(&["usr/lib/raise"])),
         (
             "the units of systemd",
-            of(&["etc/systemd/system", "run/systemd/system", "usr/lib/systemd/system", "run/systemd/generator"]),
+            of(&["etc/systemd/system", "run/systemd/system", "usr/lib/systemd/system", "run/systemd/generator"])
+                + &named(TRANSIENT, |name| name.contains(SERVICE)),
         ),
         ("the rules of udev", of(&["etc/udev/rules.d", "usr/lib/udev/rules.d"])),
-        ("the programs of virtax", marked(named("usr/local/bin", "virtax", ""))),
-        ("what is installed of virtax", marked(named("var/lib/virtax", "installed-server-version", ""))),
+        ("the programs of virtax", named("usr/local/bin", |name| name.starts_with("virtax"))),
+        ("what is installed of virtax", named("var/lib/virtax", |name| name.starts_with("installed-server-version"))),
         (
             "what was written down here",
             of(&[
@@ -435,21 +517,63 @@ fn files(root: &Path) -> Marks {
         ("the processors", text("sys/devices/system/cpu/online") + &text("sys/devices/system/cpu/present")),
         (
             "the kept disk",
-            fs::metadata(root.join("keep")).map_or_else(
-                |error| error.to_string(),
-                |keep| format!("{:o} {} {}", keep.mode(), keep.uid(), keep.gid()),
-            ),
+            fs::metadata(root.join("keep"))
+                .map_or_else(|error| unread(&error), |keep| format!("{:o} {} {}", keep.mode(), keep.uid(), keep.gid())),
         ),
-        (MACHINES, machines.to_string()),
+        (MACHINES, machines(&root.join("keep/machines"))),
         (TABLES, names(&root.join("sys/fs/bpf"))),
     ]
     .map(|(name, mark)| (name.to_owned(), mark))
     .into()
 }
 
+/// Why a file or a folder says nothing. What is not there is not there, and what cannot be read for another reason is never
+/// as it was: each look is a whole one then, and that says what is wrong.
+fn unread(error: &io::Error) -> String {
+    match error.kind() {
+        ErrorKind::NotFound => "not there".into(),
+        _ => format!("{error} at {}", gap::now()),
+    }
+}
+
+/// What this folder has, in the order of the names. One that is not there has nothing.
+fn inside(folder: &Path) -> Result<Vec<PathBuf>, String> {
+    let all = match fs::read_dir(folder) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        all => all.and_then(|all| all.map(|entry| entry.map(|entry| entry.path())).collect::<io::Result<Vec<_>>>()),
+    };
+    let mut all = all.map_err(|error| unread(&error))?;
+    all.sort();
+    Ok(all)
+}
+
+fn last(path: &Path) -> String {
+    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+}
+
+/// How many machines have a folder here. One that is being taken away has a name with a dot before it.
+fn machines(folder: &Path) -> String {
+    let count = || {
+        let mut count = 0;
+        for machine in inside(folder)?.iter().filter(|machine| !last(machine).starts_with('.')) {
+            match machine.join("order").try_exists() {
+                // A file here is no machine.
+                Err(error) if error.kind() == ErrorKind::NotADirectory => {}
+                Err(error) => return Err(unread(&error)),
+                Ok(there) => count += usize::from(there),
+            }
+        }
+        Ok(count.to_string())
+    };
+    count().unwrap_or_else(|why| why)
+}
+
 /// What is mounted here from a drive. What lies on none has nothing to do with the server's own system.
 fn drives(root: &Path) -> String {
-    let mounts = fs::read_to_string(root.join("proc/self/mountinfo")).unwrap_or_else(|error| error.to_string());
+    let mounts = match fs::read_to_string(root.join("proc/self/mountinfo")) {
+        Ok(mounts) => mounts,
+        Err(error) => return unread(&error),
+    };
     let mounts = mounts.lines().filter(|line| line.split_once(" - ").is_some_and(|(_, on)| on.contains(" /dev/")));
     mounts.map(|line| format!("{line}\n")).collect()
 }
@@ -473,13 +597,13 @@ fn made_from(root: &Path) -> String {
     add(&mut hash, drives(root).as_bytes());
     let release = load::release().unwrap_or_default();
     tree(&root.join("lib/modules").join(release).join("modules.dep"), 0, &mut hash);
-    for (folder, inside) in [("sys/module", "initstate"), ("sys/class/net", "device")] {
-        let all = fs::read_dir(root.join(folder)).into_iter().flatten().flatten();
-        let mut names: Vec<_> =
-            all.filter(|entry| entry.path().join(inside).exists()).map(|entry| entry.file_name()).collect();
-        names.sort();
-        for name in names {
-            add(&mut hash, name.as_encoded_bytes());
+    for (folder, has) in [("sys/module", "initstate"), ("sys/class/net", "device")] {
+        match inside(&root.join(folder)) {
+            Ok(names) => names
+                .iter()
+                .filter(|name| name.join(has).exists())
+                .for_each(|name| add(&mut hash, name.as_os_str().as_encoded_bytes())),
+            Err(why) => add(&mut hash, why.as_bytes()),
         }
     }
     hex(hash)
@@ -488,8 +612,17 @@ fn made_from(root: &Path) -> String {
 /// The programs of virtax that run as root. Each monitor runs from the same file, and one more of them is nothing new.
 fn running(processes: &Path) -> String {
     let mut all = Vec::new();
-    for process in fs::read_dir(processes).into_iter().flatten().flatten() {
+    let there = match fs::read_dir(processes) {
+        Ok(there) => there,
+        Err(error) => return unread(&error),
+    };
+    for process in there {
+        let process = match process {
+            Ok(process) => process,
+            Err(error) => return unread(&error),
+        };
         let path = process.path();
+        // A part of the kernel has none, and what has just ended neither.
         let Ok(program) = fs::read_link(path.join("exe")) else { continue };
         let program = program.to_string_lossy().into_owned();
         let name = program.strip_suffix(" (deleted)").unwrap_or(&program).rsplit('/').next().unwrap_or_default();
@@ -521,17 +654,21 @@ fn started(process: &Path) -> String {
 /// Every name below this folder with its number. What is pinned there has no times that mean anything.
 fn names(folder: &Path) -> String {
     fn below(folder: &Path, deep: usize, all: &mut Vec<String>) {
-        for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
-            let Ok(there) = entry.path().symlink_metadata() else { continue };
-            all.push(format!("{} {}", entry.path().display(), there.ino()));
-            if deep > 0 && there.is_dir() {
-                below(&entry.path(), deep - 1, all);
+        let names = inside(folder).unwrap_or_else(|why| {
+            all.push(why);
+            Vec::new()
+        });
+        for name in names {
+            let there = name.symlink_metadata();
+            let number = there.as_ref().map_or_else(unread, |there| there.ino().to_string());
+            all.push(format!("{} {number}", name.display()));
+            if deep > 0 && there.is_ok_and(|there| there.is_dir()) {
+                below(&name, deep - 1, all);
             }
         }
     }
     let mut all = Vec::new();
     below(folder, DEEP, &mut all);
-    all.sort();
     let mut hash = Sha256::new();
     all.iter().for_each(|line| add(&mut hash, line.as_bytes()));
     hex(hash)
@@ -544,9 +681,10 @@ fn tree(path: &Path, deep: usize, hash: &mut Sha256) {
     if deep == 0 || !path.is_dir() {
         return;
     }
-    let mut names: Vec<_> = fs::read_dir(path).into_iter().flatten().flatten().map(|entry| entry.path()).collect();
-    names.sort();
-    names.iter().for_each(|name| tree(name, deep - 1, hash));
+    match inside(path) {
+        Ok(names) => names.iter().for_each(|name| tree(name, deep - 1, hash)),
+        Err(why) => add(hash, why.as_bytes()),
+    }
 }
 
 /// Nobody can set the last one of a file's times: it is when the kernel wrote to it or to what it knows of it.
@@ -560,7 +698,7 @@ fn mark(path: &Path) -> String {
         // When something came or went in a folder does not matter: what is there now has its own marks.
         Ok(folder) if folder.is_dir() => format!("{link:?} {} {} {}", folder.dev(), folder.ino(), folder.mode()),
         Ok(file) => format!("{link:?} {}", as_it_is(&file)),
-        Err(error) => format!("{link:?} {:?}", error.kind()),
+        Err(error) => format!("{link:?} {}", unread(&error)),
     }
 }
 
@@ -597,7 +735,15 @@ mod tests {
         for folder in ["usr/lib/raise/units", "etc/systemd/system/a.service.d", "usr/local/bin", "keep/machines/web"] {
             fs::create_dir_all(root.join(folder)).expect(folder);
         }
-        for file in ["usr/lib/raise/kept.sh", "usr/local/bin/virtax-worker", "keep/machines/web/order"] {
+        for folder in ["var/lib/virtax", TRANSIENT] {
+            fs::create_dir_all(root.join(folder)).expect(folder);
+        }
+        for file in [
+            "usr/lib/raise/kept.sh",
+            "usr/local/bin/virtax-worker",
+            "var/lib/virtax/installed-server-version-worker",
+            "keep/machines/web/order",
+        ] {
             fs::write(root.join(file), "right").expect(file);
         }
         root
@@ -605,9 +751,9 @@ mod tests {
 
     /// The names of the marks that a change makes other ones.
     fn seen(root: &Path, change: impl FnOnce(&Path)) -> Vec<String> {
-        let last = Looked { marks: files(root), ..Looked::default() };
+        let before = files(root);
         change(root);
-        last.changed(&files(root)).into_iter().map(str::to_owned).collect()
+        changed(&before, &files(root)).into_iter().map(str::to_owned).collect()
     }
 
     #[test]
@@ -626,6 +772,85 @@ mod tests {
             ["the programs of virtax"]
         );
         fs::remove_dir_all(root).expect("the folder of this test");
+    }
+
+    #[test]
+    fn another_file_under_the_name_of_a_program_of_virtax_is_seen() {
+        let root = server("replaced");
+        let other = |root: &Path| {
+            fs::write(root.join("other"), "right").expect("one as long as that");
+            fs::rename(root.join("other"), root.join("usr/local/bin/virtax-worker")).expect("in its place");
+        };
+        assert_eq!(seen(&root, other), ["the programs of virtax"]);
+        let empty = |root: &Path| {
+            fs::write(root.join("var/lib/virtax/installed-server-version-worker"), "").expect("nothing in it");
+        };
+        assert_eq!(seen(&root, empty), ["what is installed of virtax"]);
+        fs::remove_dir_all(root).expect("the folder of this test");
+    }
+
+    #[test]
+    fn a_service_of_this_start_is_seen_and_a_login_is_none() {
+        let root = server("transient");
+        let made = |name: &str| {
+            let file = root.join(TRANSIENT).join(name);
+            seen(&root, |_| fs::write(file, "").expect(name))
+        };
+        assert_eq!(made("session-7.scope"), [""; 0]);
+        assert_eq!(made("virtax-worker.service"), ["the units of systemd"]);
+        fs::remove_dir_all(root).expect("the folder of this test");
+    }
+
+    #[test]
+    fn what_cannot_be_read_is_never_as_before() {
+        let root = server("unread");
+        let wait = || std::thread::sleep(Duration::from_millis(3));
+        assert_eq!(seen(&root, |_| wait()), [""; 0]);
+        // Not there is an answer, and both of these are none: a link that leads to itself, and a file in a folder's place.
+        let circle = root.join("usr/local/bin/virtax-vmm");
+        symlink(&circle, &circle).expect("a circle");
+        assert_eq!(seen(&root, |_| wait()), ["the programs of virtax"]);
+        fs::remove_file(circle).expect("the circle");
+        fs::remove_dir_all(root.join("keep/machines")).expect("the machines");
+        assert_eq!(seen(&root, |_| wait()), [""; 0]);
+        fs::write(root.join("keep/machines"), "").expect("a file");
+        assert_eq!(seen(&root, |_| wait()), [MACHINES]);
+        fs::remove_dir_all(root).expect("the folder of this test");
+    }
+
+    #[test]
+    fn marks_belong_to_an_answer_only_when_they_are_the_same_after_it() {
+        let words = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect::<Vec<_>>();
+        let marks = |at_once: &str, machines: &str| -> Marks {
+            [(AT_ONCE, at_once), (MACHINES, machines), ("the drives", "one")]
+                .map(|(name, mark)| (name.to_owned(), mark.to_owned()))
+                .into()
+        };
+        let none = |_: &str| Some(Vec::new());
+        let (right, wrong) = (marks("", "1"), marks("a switch is off", "1"));
+        assert_eq!(doubt(&right, &right, &[], none), None);
+        assert_eq!(doubt(&wrong, &wrong, &words(&["a switch is off"]), none), None);
+        // Off before, on when it was asked, and off again.
+        assert!(doubt(&wrong, &wrong, &[], none).is_some_and(|why| why.contains(AT_ONCE)));
+        let mut later = right.clone();
+        later.insert("the drives".into(), "two".into());
+        assert!(doubt(&right, &later, &[], |_| None).is_some_and(|why| why.contains("the drives")));
+        // A machine more is nothing new as long as its check has nothing to say.
+        assert_eq!(doubt(&right, &marks("", "2"), &[], none), None);
+        assert!(doubt(&right, &marks("", "2"), &[], |_| Some(words(&["too many"]))).is_some());
+    }
+
+    #[test]
+    fn an_answer_stands_only_as_long_as_the_worker_takes_it() {
+        let lacks = vec!["one".to_owned()];
+        let told = |at: u64| Some((at, lacks.clone()));
+        let now = 2 * OLD;
+        assert_eq!([now, now - OLD].map(|at| outdated(told(at), &lacks, now)), [None; 2]);
+        for (told, lacks) in
+            [(told(now - OLD - 1), &lacks[..]), (told(now + 1), &lacks), (None, &lacks), (told(now), &[])]
+        {
+            assert!(outdated(told, lacks, now).is_some());
+        }
     }
 
     #[test]
@@ -669,16 +894,13 @@ mod tests {
     #[test]
     fn a_whole_look_comes_after_a_time_that_is_another_one_each_time() {
         let now = 5 * MINUTE;
-        assert_eq!(due(true, false, now, 7), now + AGAIN);
         for drawn in [0, 1, DAY, u64::MAX] {
-            for (lacks, comeback) in [(false, false), (true, true)] {
-                let after = due(lacks, comeback, now, drawn) - now;
-                assert!((DAY / 2..DAY).contains(&after), "{drawn}: {after}");
-            }
+            let after = day(now, drawn) - now;
+            assert!((DAY / 2..DAY).contains(&after), "{drawn}: {after}");
         }
-        assert_ne!(due(false, false, now, 0), due(false, false, now, 1));
-        let looked = Looked { at_ms: now, due_ms: now + 10, ..Looked::default() };
-        assert_eq!([now - 1, now, now + 9, now + 10].map(|now| looked.is_due(now)), [true, false, false, true]);
+        assert_ne!(day(now, 0), day(now, 1));
+        let looked = Looked { at_ms: now, ..Looked::default() };
+        assert_eq!([now - 1, now, now + 9, now + 10].map(|at| looked.is_due(now + 10, at)), [true, false, false, true]);
     }
 
     #[test]
