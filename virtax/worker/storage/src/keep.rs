@@ -84,15 +84,14 @@ pub enum Refusal {
     #[error("{left} bytes are left for what a crash must not lose, and {needed} are needed")]
     NoRoom { left: u64, needed: u64 },
     #[error(
-        "the log of its layer {layer} ends after {drive} batches on this server's drive and after {pool} in the pool, and nothing tells which end is the true one. To open it with what the drive has, as plain virtax does: touch '{}'",
-        word.display()
+        "the log of its layer {layer} ends after {drive} batches on this server's drive and after {pool} in the pool, and nothing tells which end is the true one. Nothing was deleted: what the drive has is in '{}'",
+        folder.display()
     )]
     TwoEnds {
         layer: String,
         drive: u64,
         pool: u64,
-        /// The file that says that the drive's end counts.
-        word: PathBuf,
+        folder: PathBuf,
     },
 }
 

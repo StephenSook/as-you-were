@@ -18,9 +18,13 @@ HEADS = ('DID ', 'FLUSHED ', 'CHECK ', 'SETTLE ', 'FORGOTTEN ', 'PACED', 'CONFIR
 # A virtual server that died by itself, seen on this kind of host, says nothing about the disk.
 DIED = re.compile(r'segfault at .* error (44|46)|exitcode=0x0000008b')
 CHANGED = r"NOT STARTED .* is not what it was when this server last served its disks: .*"
-# In the rounds of before it ended there, without what is missing and what a person can do.
+# In the rounds of before it ended there.
 SHORT = (r'REFUSED .*: its log ends after (\d+) batches, and (\d+) were answered'
-         r'(?:: \d+ are missing\. To take what is left of it: make the file .*)?')
+         r'(?:: (\d+) are missing\. '
+         r'(?:That is what the pool has|The pool has \d+|How many the pool has could not be read: .*)'
+         r"\. Nothing was deleted: (?:all that this server's drive has of it is in '.*'"
+         r"|this server's drive has nothing of it)\. "
+         r'This build does not open the disk here again)?')
 # The server's own drive does not have what the disk's log says that it has.
 UNREAD = re.compile(r'^WARNED .* cause=reading layer \S+ locally: ', re.M)
 # The words of the refusal that such a round has to end in.
@@ -134,15 +138,35 @@ def confirmed(text):
     return max((int(found) for found in re.findall(r'^CONFIRMED (\d+)\.', text, re.M)), default=0)
 
 
+def short_by(said):
+    """How many batches a refusal says that a log lacks: none, unless its numbers agree with each other."""
+    found = re.fullmatch(SHORT, said)
+    if not found:
+        return 0
+    lacks = int(found[2]) - int(found[1])
+    return lacks if lacks > 0 and int(found[3] or lacks) == lacks else 0
+
+
+def went_missing(counts):
+    return counts['lost'] or counts['unanswered'] or counts['twice']
+
+
 def judge(scenario, plan, texts):
-    """What a round counted, and what that means."""
+    """What a round counted, and what that means. Of one whose virtual server died by itself only what had
+    gone wrong before that counts."""
+    for number, text in enumerate(texts):
+        if died := DIED.search(text):
+            counts, said = judge_lives(scenario, plan, [*texts[:number], text[:died.start()]])
+            return (counts, said) if said.startswith(WRONG) else (Counter(), 'INVALID')
+    return judge_lives(scenario, plan, texts)
+
+
+def judge_lives(scenario, plan, texts):
     drive, scenario = DRIVE.fullmatch(scenario).groups()
     counts, wanted, blocks = Counter(), REFUSALS.get(scenario), 0
-    if any(DIED.search(text) for text in texts):
-        return counts, 'INVALID'
     for number, steps in enumerate(plan, 1):
         if number > len(texts):
-            return counts, f'NOT SHOWN: life {number} did not run'
+            return counts, 'LOST' if went_missing(counts) else f'NOT SHOWN: life {number} did not run'
         life, last = Life(texts[number - 1], drive), number == len(plan)
         served = False
         for step in steps.replace('CONFIRMED', str(blocks)).split(',') + ['the end'] * last:
@@ -152,14 +176,14 @@ def judge(scenario, plan, texts):
                 else:
                     life.does(step, counts)
             except Stuck as stuck:
-                said = str(stuck)
-                if last and wanted and not served and re.fullmatch(wanted, said):
-                    return counts, 'refused, as it must be'
-                short = re.fullmatch(SHORT, said)
-                if short and int(short[1]) < int(short[2]):
-                    return counts, f'LOST, {int(short[2]) - int(short[1])} batches of its log'
-                if counts['lost'] or counts['unanswered'] or counts['twice']:
+                said, short = str(stuck), short_by(str(stuck))
+                # What an earlier check found lost stays lost, however good the refusal after it is.
+                if went_missing(counts):
                     return counts, 'LOST'
+                if last and wanted and not served and re.fullmatch(wanted, said) and (short or wanted != SHORT):
+                    return counts, 'refused, as it must be'
+                if short:
+                    return counts, f'LOST, {short} batches of its log'
                 if said.startswith('NOT SERVED ') and UNREAD.search(life.text):
                     return counts, 'LOST, the whole disk'
                 if served and last and wanted:
@@ -175,7 +199,7 @@ def judge(scenario, plan, texts):
                 return counts, f'NOT SHOWN: life {number} confirmed nothing'
         if last and wanted:
             return counts, 'SERVED, and must not be'
-    if counts['lost'] or counts['unanswered'] or counts['twice']:
+    if went_missing(counts):
         return counts, 'LOST'
     if scenario == 'probe':
         return counts, PROBED

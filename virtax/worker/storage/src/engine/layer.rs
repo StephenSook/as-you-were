@@ -2952,11 +2952,33 @@ pub fn newest_checkpoint(
     segment: u64,
     layer_tag: u64,
 ) -> Option<Checkpoint> {
+    newest_checkpoint_read(dir, pooled, segment, layer_tag).0
+}
+
+/// As [`newest_checkpoint`], with why one of them could not be read, if so:
+/// there can be a newer one then.
+pub fn newest_checkpoint_read(
+    dir: Option<&Path>,
+    pooled: &BTreeMap<u32, PoolPlace>,
+    segment: u64,
+    layer_tag: u64,
+) -> (Option<Checkpoint>, Option<EngineError>) {
     let mut found = Vec::new();
+    let unread = std::cell::RefCell::new(None);
     if let Some(dir) = dir {
         for slot in 0..2u8 {
-            let Ok(stream) = fs::read(local_slot(dir, slot)) else {
-                continue;
+            let path = local_slot(dir, slot);
+            let stream = match fs::read(&path) {
+                Ok(stream) => stream,
+                Err(source) => {
+                    if source.kind() != std::io::ErrorKind::NotFound {
+                        let what = format!("reading {}", path.display());
+                        unread
+                            .borrow_mut()
+                            .get_or_insert(EngineError::Io { what, source });
+                    }
+                    continue;
+                }
             };
             found.extend(decoded(layer_tag, slot, |from, into| {
                 let from = usize::try_from(from).ok()?;
@@ -2971,10 +2993,19 @@ pub fn newest_checkpoint(
             continue;
         }
         found.extend(decoded(layer_tag, slot as u8, |from, into| {
-            layout.read(places, from, into).ok()
+            let read = layout.read(places, from, into);
+            read.map_err(|error| match error {
+                // No place for it: it was never written.
+                EngineError::Invalid(_) => {}
+                error => {
+                    unread.borrow_mut().get_or_insert(error);
+                }
+            })
+            .ok()
         }));
     }
-    found.into_iter().max_by_key(|checkpoint| checkpoint.seq)
+    let newest = found.into_iter().max_by_key(|checkpoint| checkpoint.seq);
+    (newest, unread.into_inner())
 }
 
 /// Takes a snapshot of the map once the log has grown enough since the last

@@ -462,7 +462,9 @@ pub(crate) enum LettingGo {
     /// holds and what it does not serve.
     AwaitsWord,
     /// Never, but by the removal of its machine: a disk the storage server
-    /// does not serve.
+    /// does not serve. And not by that either, only by its own removal, when
+    /// it would then pass for one that lacks nothing
+    /// ([`Shared::would_pass_for_empty`]).
     Kept,
     /// Not now, for this reason: it stays here, and nothing of it is written.
     NotNow(&'static str),
@@ -510,6 +512,30 @@ pub struct HeldMachine {
     /// without waiting for any other ([`known`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vmm: Option<(RegionName, PathBuf)>,
+}
+
+impl HeldMachine {
+    /// Whether nothing is held for the machine but some of `volumes`.
+    fn is_only(&self, volumes: &BTreeSet<&VolumeName>) -> bool {
+        self.regions.is_empty()
+            && self.taps.is_empty()
+            && !self.volumes.is_empty()
+            && self.volumes.iter().all(|volume| volumes.contains(volume))
+    }
+}
+
+/// The closed layers of `volume` that the cluster does not know whole, each
+/// with whether the pool has nothing of it.
+fn not_whole<'a>(
+    state: &'a State,
+    volume: &VolumeName,
+) -> impl Iterator<Item = (&'a LayerName, bool)> {
+    let found = state.volumes.get(volume);
+    let closed = found.into_iter().flat_map(|found| &found.frozen);
+    closed.filter_map(|layer| match state.layers.get(layer) {
+        Some(known) if known.is_whole() => None,
+        known => Some((layer, known.is_none_or(|known| known.segments.is_empty()))),
+    })
 }
 
 /// The volumes of a held machine its storage server served. A held file of a
@@ -1431,6 +1457,8 @@ pub struct Worker<C, P> {
     /// view still has them arriving, and how often their phase was told for
     /// it.
     arrived: BTreeMap<MachineId, Healing>,
+    /// What was said of each copy that does not become ready.
+    copies_told: BTreeMap<VolumeName, String>,
     /// Why this worker is held up, as its last pass found it, and the
     /// machines it told that they wait for it.
     held: Option<(String, BTreeSet<MachineId>)>,
@@ -2442,6 +2470,33 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             })
     }
 
+    /// Whether the cluster would take a closed layer of `volume` for one that
+    /// nothing was ever written to if this worker let the volume go: the
+    /// storage server does not serve it, as a log of it lacks something, so
+    /// nothing here brings its closed layers to the pool, and of one of them
+    /// the pool has nothing. The disk, and each copy that has that layer
+    /// beneath it, would then be opened without what was in it.
+    fn would_pass_for_empty(&self, volume: &VolumeName) -> bool {
+        let state = self.parts.cluster.state();
+        self.why_not_brought(&state, volume).is_some()
+            && not_whole(&state, volume).any(|(_, has_none)| has_none)
+    }
+
+    /// Why nothing brings the closed layers of `volume` to the pool: this
+    /// worker has the volume, and its storage server does not serve it, as a
+    /// log of it lacks something. None for any other volume.
+    fn why_not_brought(&self, state: &State, volume: &VolumeName) -> Option<String> {
+        let found = state.volumes.get(volume)?;
+        let has = found.held.as_ref().or(found.open.as_ref());
+        if has != Some(&self.node()) {
+            return None;
+        }
+        self.parts.link.heard.read(|heard| {
+            let behind = heard.behind.contains_key(volume);
+            behind.then(|| heard.lacking.get(volume).cloned()).flatten()
+        })
+    }
+
     /// The disks that are not this worker's any more and that its storage
     /// server does not give up: kept here until it says anew what it has.
     fn elsewhere_refused(&self) -> BTreeSet<VolumeName> {
@@ -2491,7 +2546,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         if removed && let Some(order) = self.let_go_removed(volume) {
             return LettingGo::By(order);
         }
-        if behind && !removed {
+        if behind && (!removed || self.would_pass_for_empty(volume)) {
             return LettingGo::Kept;
         }
         if elsewhere {
@@ -3200,6 +3255,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             gone_copies: BTreeMap::new(),
             healing: BTreeMap::new(),
             arrived: BTreeMap::new(),
+            copies_told: BTreeMap::new(),
             held: None,
             #[cfg(test)]
             passes: Arc::default(),
@@ -4646,6 +4702,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             tracing::warn!(%id, ?on, "the state places the machine on another worker, but it runs here and nothing moved it: it is kept running here");
         }
         let behind = self.shared.behind();
+        let kept_alone: BTreeSet<&VolumeName> = behind
+            .keys()
+            .filter(|volume| self.shared.would_pass_for_empty(volume))
+            .collect();
         let refused = self.shared.elsewhere_refused();
         let held: Vec<MachineId> = lock(&self.shared.held)
             .0
@@ -4658,6 +4718,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                         .any(|volume| behind.contains_key(volume)))
             })
             .filter(|(_, entry)| !entry.volumes.iter().any(|volume| refused.contains(volume)))
+            .filter(|(_, entry)| !entry.is_only(&kept_alone))
             .map(|(id, _)| id.clone())
             .collect();
         let gone: BTreeSet<MachineId> = present
@@ -4798,6 +4859,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             self.drop_idle_volumes(&state, known);
         }
         self.drop_removed_not_served();
+        self.tell_what_copies_wait_for(&state);
         self.freeze_what_the_state_froze(&state);
         self.make_disks(&state);
         self.route();
@@ -5046,6 +5108,44 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 self.shared.parts.link.order(order);
             }
         }
+    }
+
+    /// Says of each copy that waits for a closed layer of a disk that the
+    /// storage server does not serve, as its log lacks something, that it does
+    /// not become ready, and why: nothing here brings that layer to the pool.
+    fn tell_what_copies_wait_for(&mut self, state: &State) {
+        let shared = &self.shared;
+        for volume in shared.behind().keys() {
+            let Some(why) = shared.why_not_brought(state, volume) else {
+                continue;
+            };
+            let closed: BTreeSet<&LayerName> =
+                not_whole(state, volume).map(|(layer, _)| layer).collect();
+            let copies = state.volumes.iter().filter(|(copy, found)| {
+                *copy != volume
+                    && found
+                        .frozen
+                        .last()
+                        .is_some_and(|last| closed.contains(last))
+            });
+            for (copy, _) in copies {
+                let why = format!(
+                    "the part it shares with {volume}. It does not get it: only {} has the log of that part, and it is not whole: {why}",
+                    shared.node()
+                );
+                if self.copies_told.get(copy) == Some(&why) {
+                    continue;
+                }
+                tracing::warn!(%copy, of = %volume, why, "a copy does not become ready");
+                shared.parts.cluster.register(Change::DiskWaiting {
+                    disk: copy.clone(),
+                    why: Some(why.clone()),
+                });
+                self.copies_told.insert(copy.clone(), why);
+            }
+        }
+        self.copies_told
+            .retain(|copy, _| state.volumes.contains_key(copy));
     }
 
     fn route(&self) {
@@ -6324,7 +6424,13 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             }
         }
         if !kept.is_empty() {
-            tracing::info!(%id, disks = ?kept, "disks the storage server does not serve stay held here until their machine is removed");
+            let until = match removed {
+                true => {
+                    "they are removed themselves: let go, they would pass for disks that lack nothing"
+                }
+                false => "their machine is removed",
+            };
+            tracing::info!(%id, disks = ?kept, "disks the storage server does not serve stay held here until {until}");
         }
         for (volume, why) in stays {
             tracing::error!(%id, %volume, "a disk is kept here, and nothing of it is written to the pool: {why}");
@@ -11811,6 +11917,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     false => {
                         if let Some(entry) = lock(&self.held).0.get_mut(id) {
                             entry.volumes = kept;
+                            entry.regions.clear();
+                            entry.taps.clear();
                         }
                     }
                 }

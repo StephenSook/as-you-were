@@ -683,9 +683,9 @@ async fn a_drop_before_known_store_is_refused_unless_for_a_removal() {
 
 /// The store has it written down that the log of a disk's layer lacks writes a
 /// machine was told of. Each start tells a worker so, with why, and no vmm gets
-/// the disk, until a start finds the file of a person who takes what is left.
+/// the disk.
 #[tokio::test]
-async fn a_volume_whose_log_lacks_answered_writes_is_told_and_refused_until_a_person_says_so() {
+async fn a_volume_whose_log_lacks_answered_writes_is_told_and_refused_at_every_start() {
     let directory = tempfile::tempdir().unwrap();
     let local = directory.path().join("local");
     start(&local).await.stop().await;
@@ -714,20 +714,4 @@ async fn a_volume_whose_log_lacks_answered_writes_is_told_and_refused_until_a_pe
         drop(worker);
         server.stop().await;
     }
-
-    let word = why.split('\'').nth(1).expect("the file it names");
-    std::fs::create_dir_all(Path::new(word).parent().unwrap()).unwrap();
-    std::fs::File::create(word).unwrap();
-    let server = start(&local).await;
-    let mut worker = server.talk().await;
-    let served = attach(&server, &mut worker, volume, |to| to).await;
-    served.expect("a person takes what is left");
-    assert!(!Path::new(word).exists());
-    drop(worker);
-    let mut worker = server.talk().await;
-    while let Ok(told) = tokio::time::timeout(Duration::from_millis(300), worker.told()).await {
-        assert!(!matches!(told, told::Told::Behind(_)), "{told:?}");
-    }
-    drop(worker);
-    server.stop().await;
 }

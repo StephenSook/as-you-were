@@ -42,7 +42,6 @@ pub use layer::{PANICS_BEFORE_IT_ANSWERS, Twice};
 pub use place::{Readability, readability};
 pub use pool::{FilePool, LetGo, PoolFailure, PoolIo, ReadDone, Which, WriteDone};
 pub use room::RoomKept;
-pub(crate) use store::escaped;
 pub use virtax_host_module::Pages;
 
 pub const CHUNK: u64 = 16 << 20;
