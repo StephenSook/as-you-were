@@ -433,6 +433,7 @@ async fn second() -> Result<(), String> {
     if let Some(panicked) = panicked(&record)? {
         println!("round: panicked {}", serde_json::to_string(&panicked).expect("plain values"));
     }
+    println!("round: stopped {}", serde_json::to_string(&stopped(&record)).expect("plain values"));
     let directory = Path::new(MACHINE);
     let kept = load(directory, After::Panic).map_err(|why| format!("refused: {why}"))?;
     let left = state::machine(&record, kept.crash).map_err(|why| format!("refused: {why}"))?;
@@ -476,6 +477,21 @@ async fn second() -> Result<(), String> {
     }
     trouble();
     Ok(())
+}
+
+/// Of each processor of the server that wrote its registers down, but for the one that crashed: its number, which of the
+/// machine's it was, and how many ns before the copying began it had stopped.
+fn stopped(record: &Record<'_>) -> Vec<(u32, Option<u32>, i64)> {
+    let head = &record.head;
+    (0..head.hosts_count)
+        .filter(|at| *at != head.crashed)
+        .filter_map(|at| Some((at, record.host(at)?)))
+        .map(|(at, host)| {
+            let ticks = head.counter.wrapping_sub(host.counter) as i64;
+            let before = i128::from(ticks) * 1_000_000 / i128::from(head.khz.max(1));
+            (at, (host.processor != record::NOBODY).then_some(host.processor), before as i64)
+        })
+        .collect()
 }
 
 fn exit(exit: state::Exit) -> kept::Exit {
