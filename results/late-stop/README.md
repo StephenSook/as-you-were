@@ -10,9 +10,10 @@ happen on purpose, before the repair and after it, on the same day.
 | [`before`](before) | as in the release | 3 | went on in all three, as if all were well. In one of them its own Linux broke |
 | [`after`](after) | with the check that was missing | 3 | refused in all three, with the number of the processor |
 | [`ordinary.tar.xz`](ordinary.tar.xz) | with that check, and nothing is late | 20 | went on in all 20, none was refused |
-| [`installed`](installed) | both, each as the installer puts it onto a server | 4 | with the check refused in both crashes, without it taken for whole. One crash does not count |
+| [`installed`](installed) | both, each as the installer puts it onto a server | 6 | with the check refused in all four crashes, without it taken for whole. One crash does not count |
 
-The check is not in the release 59704e324. The build with it that was installed here is that of commit 1ffdd662f.
+The check is not in the release 59704e324. The two builds with it that were installed here are those of commit 1ffdd662f and of
+commit 56b716047.
 
 ## How it comes about
 
@@ -84,12 +85,14 @@ No such machine went on. Here it was the only one of its server, so the server t
 ## With an installed build
 
 The rounds above ask our module, the monitor and the reader of the record, with a program of the test in place of the rest. So
-they do not show what the owner of a server gets to see. For that we put two builds onto virtual test servers as
+they do not show what the owner of a server gets to see. For that we put three builds onto virtual test servers as
 [INSTALL.md](../../docs/INSTALL.md) says, let virtax make the machine, and planted the same late stop.
 `bash tests/rounds/late-release.sh <n> <folder>` plays such a round. What had to come out was
-[written down before](installed/expected.txt), at 22:10:14 UTC. The four rounds are from 22:14 to 22:33 UTC, one after the other.
-The two builds differ in `raise`, `raise-net`, `raise-next`, `raise-state` and `virtax-control`. The module, the monitor and the
-worker are the same in both, byte for byte.
+[written down before](installed/expected.txt), at 22:10:14 UTC. The first four rounds are from 22:14 to 22:33 UTC, one after
+the other. Their two builds differ in `raise`, `raise-net`, `raise-next`, `raise-state` and `virtax-control`. Then came a later
+build, and `l-1` and `l-2` were played once more with it, as `l-1b` and `l-2b`, from 23:08 to 23:11 UTC. That the same had to come out
+was [written down before](installed/expected-again.txt) too. The one of 56b716047 differs from that of 1ffdd662f in `raise`,
+`raise-net` and `virtax-control`. The module, the monitor and the worker are the same in all three, byte for byte.
 
 | Round | Commit | Machines of the server | What came | |
 |---|---|---|---|---|
@@ -97,6 +100,8 @@ worker are the same in both, byte for byte.
 | `l-0b` | 59704e324 | one, busy | WENT ON | taken for whole, although one processor's state was copied while that processor had not stopped |
 | `l-1` | 1ffdd662f | one, busy | REFUSED | the server started in the usual way, and virtax started the machine again from its disk |
 | `l-2` | 1ffdd662f | two | REFUSED | the one with the late processor alone. The other one went on |
+| `l-1b` | 56b716047 | one, busy | REFUSED | as in `l-1` |
+| `l-2b` | 56b716047 | two | REFUSED | as in `l-2` |
 
 **Without the check** (`l-0b`) processor 3 of the server stopped 1.789106 s after the copying had begun. The console of the second
 Linux says:
@@ -135,12 +140,17 @@ without an answer was 6.6 s. Part of that is planted: Linux waits a second for t
 crashing one until the late one has stopped. The refused machine is not started from its disk by itself then. `vx machine get`
 says why, and that a person has to stop it first.
 
+**Once more with the later build** (`l-1b`, `l-2b`). The console and `vx machine get` gave the same reason both times. In `l-1b` the first
+answer of the new start came 14.4 s after the panic. In `l-2b` processor 3 stopped 1.788996 s after the copying had begun. The other
+machine gave 163 answers before the panic and 493 later than 4 s after it, all of them right, all from one start and over one
+connection. The longest time without an answer was again 6.6 s.
+
 Three things to know when you read the files:
 
 - **Why `l-0` missed the held processor is not known.** Afterwards the same module, without its panic, saw it in 26 of 26 tries. The
   round now holds the processor again until there is a crash.
 - `tests/rounds/stops.py` reads in the second Linux when each processor had stopped. In `l-0b` it gave the late one a number below 0, but
-  ended with 0, and [we had expected 1](installed/expected.txt). In `l-2` it ended with 3. Now it ends with 1.
+  ended with 0, and [we had expected 1](installed/expected.txt). In `l-2` it ended with 3. Since `l-2b` it ends with 1.
 - The times that the machine wrote onto its own disk are those of its own clock. In `l-1` that was about 0.7 s behind the
   caller's before the crash.
 
@@ -169,8 +179,8 @@ byte.
 
 ## What this does not show
 
-- **How often it happens.** Every late stop here is planted, and three crashes, one of them with an Oops, are no rate. Each of the
-  installed rounds was played once.
+- **How often it happens.** Every late stop here is planted, and three crashes, one of them with an Oops, are no rate. With an
+  installed build that has the check each of the two rounds was played twice, once with each build. Without it one round counts.
 - **That it never happened to us before.** We know of no other round that has it, and for part of them we can say why. The
   second Linux writes down how long ago the stop was ordered. When one processor does not answer, Linux alone waits
   1000 ms. In the 17 kept crashes of our rented real servers it is 785 to 959 ms, so no processor was late there. For our

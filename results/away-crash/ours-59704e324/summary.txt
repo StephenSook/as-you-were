@@ -1,0 +1,28 @@
+away-crash-ours-59704e324: 3 rounds in which the server crashed that a machine had opened a connection on and left
+
+ours-1 began at 2026-12-25 22:53:20 UTC, tests of commit 2400979854ec2d3dfe26cb4bf840dd60ab357aa6
+seed 1: the machine was 22.7 s old at the order to move, and then 18.5 s on the other server before the crash
+PASS ours-1
+  the machine has all 1901568 bytes that the outside sent, and heard the end
+  the longest time without a new byte at the machine was 3.19 s, and the caller's own connection was silent for 0.02 s at most in that time
+  the first server's worker ran again 10.9 s after the panic
+
+ours-2 began at 2026-12-25 22:57:46 UTC, tests of commit 2400979854ec2d3dfe26cb4bf840dd60ab357aa6
+seed 2: the machine was 39.1 s old at the order to move, and then 19.5 s on the other server before the crash
+PASS ours-2
+  the machine has all 2163712 bytes that the outside sent, and heard the end
+  the longest time without a new byte at the machine was 3.16 s, and the caller's own connection was silent for 0.03 s at most in that time
+  the first server's worker ran again 6.8 s after the panic
+
+ours-3 began at 2026-12-25 23:02:39 UTC, tests of commit 2400979854ec2d3dfe26cb4bf840dd60ab357aa6
+seed 3: the machine was 24.8 s old at the order to move, and then 15.4 s on the other server before the crash
+PASS ours-3
+  the machine has all 1753088 bytes that the outside sent, and heard the end
+  the longest time without a new byte at the machine was 3.17 s, and the caller's own connection was silent for 0.02 s at most in that time
+  the first server's worker ran again 6.4 s after the panic
+
+FACT {"id": "away-crash-ours-59704e324-went-on", "value": 3, "unit": "rounds", "n": 3, "worst": null, "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6", "run": "away-crash-ours-59704e324"}
+FACT {"id": "away-crash-ours-59704e324-reset", "value": 0, "unit": "rounds", "n": 3, "worst": null, "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6", "run": "away-crash-ours-59704e324"}
+FACT {"id": "away-crash-ours-59704e324-silent-s", "value": 3.17, "unit": "seconds", "n": 3, "worst": 3.19, "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6", "run": "away-crash-ours-59704e324"}
+FACT {"id": "away-crash-ours-59704e324-missing", "value": 0, "unit": "bytes", "n": 3, "worst": 0, "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6", "run": "away-crash-ours-59704e324"}
+FACT {"id": "away-crash-ours-59704e324-back-s", "value": 6.8, "unit": "seconds", "n": 3, "worst": 10.9, "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6", "run": "away-crash-ours-59704e324"}

@@ -16,9 +16,8 @@ What this does not do, and what it costs. First what to know before anything els
 
 ## Where `raise status` says yes and should say no
 
-Five cases in the release that we know of. We found them by reading our own code on 25 December, after the build had its name, and did not play them. None of them holds for the servers of our tests. The refusals that are missing are being written, and until a build has them, look for yourself: <!-- not a result: found by reading -->
+Four cases in the release that we know of. We found them by reading our own code on 25 December, after the build had its name, and did not play them. None of them holds for the servers of our tests. The refusals that are missing are being written, and until a build has them, look for yourself: <!-- not a result: found by reading -->
 
-- **An ingress node whose edge is a bond, a bridge or a VLAN.** Only the way out of a worker is checked for that. After a crash this node's network is not put back, and the connections through it end. The same is open for a server whose address in the cluster lies on one.
 - **A network card with virtual functions (SR-IOV) that this server's own drivers use.** Linux switches them off while it looks for its cards. So the second Linux misses a card that is on its list, and then no machine goes on.
 - **A processor that offers something else than when the second Linux was loaded,** as after new microcode in a running server. The second Linux compares that and refuses every machine. `raise status` does not compare it before.
 - **The file `/usr/lib/systemd/system-generators/raise` is gone.** Everything that `raise` adds to systemd hangs on it. After a crash the machines go on, but virtax's own programs start without our settings, also without the one that keeps a refused machine from being started from its disk.
@@ -236,6 +235,14 @@ Network after a crash:
   ingress node of a cluster. `raise-net take` refuses a machine in a connected network, a server in a fabric, a worker's way to
   the outside that is not a card itself (a bond, a bridge or a VLAN), and a server that chooses its routes by rules of its own
   (`ip rule`), as many VPN programs make them.
+- An ingress node that takes its callers on such a device, and a server whose address in the cluster is on one, wait after a
+  crash: nothing of the network comes back before the server's own system has made the device again and virtax has opened
+  its network by itself. `raise status` says yes there and does not name it. We tried two such servers once each, with a VLAN,
+  on virtual servers. A worker with its address in the cluster on it crashed: its machine went on with its memory, and its
+  three open connections, one of them by the plain card, lived. An ingress node that takes its callers on it crashed: a
+  caller's open connection lived. They were silent for longer than with a card, 9.6 to 13.5 s at the worker and 6.6 s at the <!-- not a result: two crashes on virtual servers on 25 December 2026 with the build 59704e324, no round is judged by them -->
+  ingress node. That a bond and a bridge do the same is read in the code and was not tried, and neither was an ingress node
+  with its address in the cluster on such a device.
 - In a connected network, the machines of one server can get no answer to any question for a name that they ask their gateway,
   from the start of the worker or of the first such machine on. Their other traffic goes on, and so do the other servers and
   networks. virtax makes the device that hears these questions and sets its hardware address right after, and udev can write
@@ -252,8 +259,10 @@ Network after a crash:
   question's options, a loop of up to `MOST_OPTIONS` (64) steps in `virtax/worker/ebpf/src/dhcp.rs`. This is virtax's own
   code; the opening seconds of a comeback are mostly this check, and our build does not make it faster.
 - A machine that moved to another worker still sends the connections it opened before over the card of the first one. When
-  the first one crashes and the machine has been taken away since, those connections are lost. When the first one is
-  restarted in the usual way they are silent for some seconds, and they can end. In the counted rounds on virtual servers
+  the first one crashes our build puts them back, and they are silent for some seconds. With only the outside sending, as in a download,
+  each byte came in 3 of 3 crashes on virtual servers, and with virtax v0.1.19 alone in 0 of 3 (`results/away-crash/README.md`). <!-- fact: away-crash-ours-59704e324-went-on, away-crash-plain-0.1.19-went-on -->
+  A server with many such connections was not tried. Our build does nothing for them when the first one is
+  restarted in the usual way: then they are silent for some seconds, and they can end. In the counted rounds on virtual servers
   they went on in 3 of 3 with our build and in 3 of 3 with virtax alone. <!-- fact: away-ours-59704e324-own-went-on, away-plain-0.1.19-own-went-on -->
   In two of the seven practice rounds before them, both with our build, they were reset (`results/away/README.md`). virtax
   alone does it too: with v0.1.21 as its makers publish it, one was reset in 3 of 3 restarts when the outside was the one that sends <!-- not a result: trials for a report, results/outbound-reset -->
