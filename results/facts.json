@@ -4390,6 +4390,46 @@
     "value": 0,
     "worst": 0
   },
+  "plain-0.1.21-lost": {
+    "commit": "7471cb7eb6c9f6d047bb0f88d5b8c04c82bdcf32",
+    "n": 4,
+    "run": "./try plain --yes, in run 51802523340",
+    "source_line": "results/github-plain-0.1.21/counted.txt:20",
+    "source_sha256": "cfe10daf17219c6ccd96b33ac8873ca9617e9ef83129122d87aeb771cc4e3d18",
+    "unit": "crashes planted with virtax v0.1.21 alone on public computers of GitHub and judged, in which the connection was reset, the machine started anew and the value in its memory was gone",
+    "value": 4,
+    "worst": 4
+  },
+  "plain-0.1.21-not-judged": {
+    "commit": "7471cb7eb6c9f6d047bb0f88d5b8c04c82bdcf32",
+    "n": 5,
+    "run": "./try plain --yes, in run 51802523340",
+    "source_line": "results/github-plain-0.1.21/counted.txt:22",
+    "source_sha256": "cfe10daf17219c6ccd96b33ac8873ca9617e9ef83129122d87aeb771cc4e3d18",
+    "unit": "rounds with virtax v0.1.21 alone on public computers of GitHub that ended without a verdict",
+    "value": 1,
+    "worst": 1
+  },
+  "plain-0.1.21-not-played": {
+    "commit": "7471cb7eb6c9f6d047bb0f88d5b8c04c82bdcf32",
+    "n": 8,
+    "run": "./try plain --yes, in run 51802523340",
+    "source_line": "results/github-plain-0.1.21/counted.txt:23",
+    "source_sha256": "cfe10daf17219c6ccd96b33ac8873ca9617e9ef83129122d87aeb771cc4e3d18",
+    "unit": "public computers of GitHub with a processor by Intel, on which no round was played",
+    "value": 3,
+    "worst": 3
+  },
+  "plain-0.1.21-silent-later": {
+    "commit": "7471cb7eb6c9f6d047bb0f88d5b8c04c82bdcf32",
+    "n": 4,
+    "run": "./try plain --yes, in run 51802523340",
+    "source_line": "results/github-plain-0.1.21/counted.txt:21",
+    "source_sha256": "cfe10daf17219c6ccd96b33ac8873ca9617e9ef83129122d87aeb771cc4e3d18",
+    "unit": "of these crashes, after which the machine that was started anew gave no answer at the last look",
+    "value": 1,
+    "worst": 1
+  },
   "power-cuts-blocks-confirmed": {
     "commit": "9527884d4f0429f0981932650b341990cb52d675",
     "n": 60,
