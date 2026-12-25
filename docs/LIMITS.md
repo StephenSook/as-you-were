@@ -242,7 +242,9 @@ Network after a crash:
   three open connections, one of them by the plain card, lived. An ingress node that takes its callers on it crashed: a
   caller's open connection lived. They were silent for longer than with a card, 9.6 to 13.5 s at the worker and 6.6 s at the <!-- not a result: two crashes on virtual servers on 25 December 2026 with the build 59704e324, no round is judged by them -->
   ingress node. That a bond and a bridge do the same is read in the code and was not tried, and neither was an ingress node
-  with its address in the cluster on such a device.
+  with its address in the cluster on such a device. On such a server a connection can also end for good: the way back to a
+  caller is not put back there, and virtax learns it again only when that caller sends something. Whoever only listens, or
+  has asked and waits, can lose it. That too is read in the code and was not tried.
 - In a connected network, the machines of one server can get no answer to any question for a name that they ask their gateway,
   from the start of the worker or of the first such machine on. Their other traffic goes on, and so do the other servers and
   networks. virtax makes the device that hears these questions and sets its hardware address right after, and udev can write
