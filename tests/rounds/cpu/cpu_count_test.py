@@ -57,15 +57,17 @@ class Case:
         self.after = ""
         self.never = None  # What the judge must not say.
         self.stopped = 1250  # So many ms before the second Linux says so. It goes on with the machine 677 ms after that.
+        self.runs = 12684  # When it says that the machine still runs, or None.
         self.stop = {"me": "2ba4", "sent": STOP, "got": STOP - 1, "lines": STOP // 10, "disk": STOP,
                      "work": [STOP] * processors, "tick": [5 * STOP] * processors, "holds": [0] * processors}
         self.heard = lambda said, number: said
         self.shown = lambda said, number: said
+        self.late = 0  # The last line before the crash comes so many ms late.
 
     def judged(self, folder):
         far, before, after = ["1 called"], [], []
-        for number in range(1, 501):
-            came = line(number, self.processors)["date"] + 1_000_000
+        for number in range(1, 571):
+            came = line(number, self.processors)["date"] + 1_000_000 + (self.late * 1_000_000 if number == STOP else 0)
             said = self.heard(line(number, self.processors), number)
             if said:
                 far.append(f"{came} n={number} {words(said)}")
@@ -78,7 +80,8 @@ class Case:
             exits = [[0, 0, 1]] * self.processors
             console += f"raise-first: all 4 processors of the dead Linux stopped, {self.stopped} ms ago; processor 1 had crashed\n"
             console += f"round: stop {json.dumps(self.stop)}\nround: exits {exits}\nround:   677 ms went on\n"
-        console += "\n".join(after) + "\nround: 12684 ms still runs\n" + "\n".join(self.second) + "\n" + self.after
+        runs = f"round: {self.runs} ms still runs\n" if self.runs else ""
+        console += "\n".join(after) + "\n" + runs + "\n".join(self.second) + "\n" + self.after
         for name, text in (self.files | {"round.json": json.dumps(self.about), "far.txt": "\n".join(far) + "\n",
                                          "console.txt": console}).items():
             (folder / name).write_text(text)
@@ -205,6 +208,33 @@ def _(this):
 def _(this):
     this.heard = this.shown = frozen("work")
     this.never = "started again"
+
+
+@case("a machine that fell silent at once while its monitor says that it runs", 1, "nothing came from the machine in the last")
+def _(this):
+    this.heard = this.shown = ends_at(STOP + 6)
+
+
+@case("one that fell silent after eight seconds", 1, "nothing came from the machine in the last 3.9 s")
+def _(this):
+    this.heard = this.shown = ends_at(STOP + 320)
+
+
+@case("one whose last line before the crash comes only after the comeback", 0, "RIGHT")
+def _(this):
+    this.late = PAUSE + 20
+
+
+@case("one whose monitor was gone soon after the comeback", 1, "did not run to the end of the round")
+def _(this):
+    this.heard = this.shown = ends_at(STOP + 40)
+    this.runs = None
+
+
+@case("one that was watched for three seconds only", 2, "was watched for only 3.0 s")
+def _(this):
+    this.heard = this.shown = ends_at(STOP + 122)
+    this.runs = 3677
 
 
 @case("a second Linux that gave up", 1, "did not go on")
