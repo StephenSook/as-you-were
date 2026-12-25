@@ -1660,6 +1660,43 @@ fn a_sound_disk_is_served_once_its_drive_reads_again() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
+/// The log on the drive has all that was answered and the pool has a part of
+/// it. When it cannot be read which files the drive has of the log, it is not
+/// taken for one that has none, which would be a short one.
+#[test]
+fn a_sound_disk_whose_files_cannot_be_listed_after_a_crash_is_not_a_short_one() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    let mut model = Model::new(SIZE);
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    for at in 0..6 {
+        if at == 3 {
+            assert!(first.engine.settle(Duration::from_secs(60)), "in the pool");
+            place.set_broken(true);
+        }
+        model.write(&disk, at * MIB, &pattern(at + 1, MIB as usize));
+    }
+    disk.flush().expect("a flush");
+    drop(disk);
+    first.ends();
+    place.set_broken(false);
+
+    let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+    let second = Server::boots(&place, "b", Some("a"));
+    let reads = format!("reading {}", layer.display());
+    match unlisted(&place, &layer, || second.engine.warm(&volume)) {
+        Err(EngineError::Io { what, .. }) => assert_eq!(what, reads),
+        other => panic!("{:?}", other.map(|_| "served")),
+    }
+    assert!(!listed(&place).contains("lacking"), "{}", listed(&place));
+    let disk = second.engine.warm(&volume).expect("served");
+    model.check(&disk);
+    drop(disk);
+    second.ends();
+}
+
 /// A closed layer whose log is all in the pool, and of which the drive has no
 /// more than what a crash leaves of a folder that was being made, lacks
 /// nothing: the disk is served, and it is on no list. It waits when it cannot
