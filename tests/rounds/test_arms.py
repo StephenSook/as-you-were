@@ -9,7 +9,7 @@ import sys
 
 import arms as program
 import pytest
-from test_judge import unanswered
+from test_judge import uncrashed, unanswered
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -22,7 +22,7 @@ def copy(folder, release="0.1.18"):
     for name in ("rounds", "qemu"):
         (folder / "tests" / name).mkdir(parents=True)
     (folder / "tests/qemu/virtax.txt").write_text(f"version {release}\n")
-    for name in ("arms.py", "plain.py"):
+    for name in ("arms.py", "plain.py", "deaf.py"):
         shutil.copy(ROOT / "tests/rounds" / name, folder / "tests/rounds")
     for name in ("plain-1", "plain-calm"):
         shutil.copytree(ROOT / "results" / name, folder / "results" / name)
@@ -109,6 +109,14 @@ def test_a_round_of_ours_without_any_answer_is_in_the_table_too(tmp_path):
     said = arms(ROOT, "show", ROOT / "results/plain-0.1.19-1", OURS, lost).stdout.splitlines()
     cells = [line.split("|")[3].strip() for line in said[2:]]
     assert cells == ["kept, silent", "does not answer, goes on", "gone, kept", "7.2, for good", "6.7, never", "2"], said
+
+
+def test_a_silence_without_a_crash_is_in_no_table_and_not_left_out(tmp_path):
+    alone, silent = ROOT / "results/plain-0.1.19-1", uncrashed(tmp_path, OURS, 121)
+    said = arms(ROOT, "show", alone, silent).stdout
+    assert said.count("| no crash, see below ") == 6 and "\nNot in the table: SILENT WITHOUT A CRASH As You Were on virtax v0.1.19: 30 answers" in said, said
+    run = arms(ROOT, "show", silent)
+    assert run.returncode == 1 and run.stderr.startswith("No table: there was no crash.\nSILENT WITHOUT A CRASH "), run.stderr
 
 
 def cells(lines, column):
@@ -312,3 +320,45 @@ def test_the_machines_beside_the_judged_one_went_on_as_the_readme_says():
                 gaps = [x for x in said if "silent_from" in x and x["kind"] == end["kind"]]
                 back = max(x["silent_from"] + x["seconds"] for x in gaps if x["seconds"] > 1)
                 assert end["ended"] is None and end["out_of_order"] == 0 and end["last"] > back + 3, folder
+
+
+def test_the_facts_of_the_rounds_on_public_computers_are_counted_from_their_list():
+    lines = (ROOT / "results/github-ours/all-rounds.txt").read_text().splitlines()
+    rounds = [x.split(" | ") for x in lines if re.match(r"\d+ \| ", x)]
+    said = {x["id"].removeprefix("ours-public-"): (x["value"], x["n"]) for x in (json.loads(x[5:]) for x in lines if x.startswith("FACT "))}
+    of = {word: [x for x in rounds if x[3].startswith(word)] for word in ("CARRIED ON: ", "LOST: ", "INCOMPLETE: ")}
+    on, lost, none = of.values()
+    slow = [x for x in rounds if x[2] == "AMD EPYC 7763"]
+    ends = sorted(float(x[4]) for x in on)
+    short = [x for x in ends if x < float(lost[0][4])]
+    assert len({(x[0], x[1]) for x in rounds}) == len(rounds) == len(on) + len(lost) + len(none) > 0
+    assert said == {"carried-on": (len(on), len(on + lost)), "lost": (len(lost), len(on + lost)), "not-judged": (len(none), len(rounds)),
+                    "7763-no-machine": (sum("no answer within 900 seconds" in x[3] for x in slow), len(slow)),
+                    "7763-silent-before": (sum("did not go on answering before the crash" in x[3] for x in slow), len(slow)),
+                    "last-answer-shortest": (ends[0], len(on)), "last-answer-longest": (ends[-1], len(on)),
+                    "lost-silent-after": (float(lost[0][4]), 1),
+                    "asked-shorter": (len(short), len(on)), "asked-shorter-longest": (short[-1], len(short))}
+    ours = {tuple(x.split(" | ")[:3]) for x in (ROOT / "results/silent-before/rounds.txt").read_text().splitlines() if " | our build | " in x}
+    assert ours == {tuple(x[:3]) for x in rounds}, "the two lists name the same rounds"
+
+
+def test_the_tries_given_up_are_told_for_every_round_and_counted_as_it_says():
+    folder = ROOT / "results/github-ours"
+    text = (folder / "tries.txt").read_text()
+    told = [(x[0].split(" | "), x[1]) for x in re.findall(r"^(\d+ \| .*)\n((?:    .*\n)*)", text, re.M)]
+    listed = [x.split(" | ")[:4] for x in (folder / "all-rounds.txt").read_text().splitlines() if re.match(r"\d+ \| ", x)]
+    assert [row[:4] for row, _ in told] == listed
+    for row, lines in told:
+        assert row[4:] == (["yes"] if "init did not answer within 20s" in lines else ["no line"]) and (row[4] == "yes" or not lines), row
+    bad = ("LOST: ", "INCOMPLETE: the round broke off: ")
+    given = [row for row, _ in told if row[4] == "yes"]
+    ended = [row for row, _ in told if row[3].startswith(bad)]
+    on = [row for row, _ in told if row[3].startswith("CARRIED ON: ")]
+    assert f"In {len(given)} of the {len(told)} rounds the log says" in text and len(ended) == 7 and all(row in given for row in ended)
+    assert len([x for x in given if x in on]) == 2 and f"{len(told) - len(given)} rounds without such a line {len(on) - 2} carried on and 5 have" in text
+    assert sum(row[2] == "AMD EPYC 7763" for row in given) == 8 and sum(row[2] == "AMD EPYC 7763" for row, _ in told) == 10
+    # The logs that are kept here have to say the same.
+    for row, lines in told:
+        log = folder / f"job-{row[1]}.log"
+        if row[0] == "51659962909":
+            assert ("tries in" in log.read_text(errors="replace")) == bool(lines), row

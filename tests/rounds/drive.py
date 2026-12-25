@@ -19,6 +19,7 @@ its writes before it flushes has no right to them.
 """
 import os
 import random
+import select
 import signal
 import socket
 import struct
@@ -35,6 +36,8 @@ INVALID = 22
 MOST = 32 << 20
 # It has flags, and takes a flush and FUA. Nothing is said of trimming and of writing zeros, so QEMU writes them.
 ABLE = 1 | 4 | 8
+# A signal leaves a byte here: see `there_is`.
+WOKEN, WAKES = socket.socketpair()
 
 
 class Cut(Exception):
@@ -88,10 +91,17 @@ class Drive:
         return f'unflushed={len(self.pending)} kept={newest} kept-older={older} share={share:.2f}'
 
 
+def there_is(source):
+    """Waits until there is something to take from it, or a signal. A read alone sleeps through a signal that comes just
+    before it: Python looks for one between its own steps, and the kernel waits already."""
+    select.select([source, WOKEN], [], [])
+    return source
+
+
 def exactly(client, length):
     data = b''
     while len(data) < length:
-        more = client.recv(length - len(data))
+        more = there_is(client).recv(length - len(data))
         if not more:
             raise EOFError
         data += more
@@ -146,7 +156,7 @@ def serve(client, drive):
     """Until the client says goodbye. One that ends without a word is a server whose power is gone."""
     buffer = bytearray()
     while True:
-        more = client.recv(1 << 18)
+        more = there_is(client).recv(1 << 18)
         if not more:
             raise Cut
         buffer += more
@@ -178,13 +188,15 @@ def main(path, at, unflushed, keeps, seconds='0'):
     def power_gone(*_):
         raise Cut
 
+    WAKES.setblocking(False)
+    signal.set_wakeup_fd(WAKES.fileno(), warn_on_full_buffer=False)
     signal.signal(signal.SIGTERM, power_gone)
     try:
         with socket.socket(socket.AF_UNIX) as listener:
             listener.bind(at)
             listener.listen(1)
             while True:
-                client, _ = listener.accept()
+                client, _ = there_is(listener).accept()
                 with client:
                     if agree(client, drive.size):
                         serve(client, drive)

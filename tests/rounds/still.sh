@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Does the second Linux go on only when nobody else can write any more? A server crashes for real, again and again, and
 # in some rounds one of its processors is made deaf to the stop signal first. Then no machine may go on, and the reason
-# has to be in /keep after the restart. It has to be on the server's own drive too, but only when nobody else can write.
+# has to be on the console: nothing at all is written, not even in /keep, because that processor could be at work there.
+# In every other round it has to be in /keep after the restart, and on the server's own drive too when nobody else can write.
 #
 #   still.sh run <n> <folder> [<rounds> [<kind>...]]   rounds of each kind (default 4) on server n of tests/qemu/server.sh,
 #                                                      raw output into the new folder. The server's disk is thrown away.
@@ -17,7 +18,8 @@
 #   program         it dies of a wrong write in a program's call to the kernel, which alone would only end that program:
 #                   as whole
 #   less            one processor was switched off before: it goes on with the others
-#   deaf            one processor never hears the stop signal: nothing goes on, the processor is named
+#   deaf            one processor never hears the stop signal: nothing goes on, the processor is named, and the kept disk
+#                   is not opened
 #   late            one hears it only after 1.5 s: it goes on with nobody writing, or it does not go on
 #   stranger        a card that is not on the loader's list may write: nothing goes on, the card is named
 #   stuck           a card stays on the bus whatever the second Linux does: nothing goes on, the card is named,
@@ -186,6 +188,7 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   else
     on 'bash /root/still/server.sh network'
   fi
+  on 'bash /root/still/server.sh mounts'
   restart
   on 'findmnt -n /keep' > /dev/null || { echo '/keep is not mounted after the installation' >&2; exit 2; }
 }
@@ -273,6 +276,7 @@ round() { # round <kind> <number>
   fi
   running=$(on nproc)
   boot=$(on cat /proc/sys/kernel/random/boot_id)
+  on 'bash /root/still/server.sh mounted' > "$to/mounts.txt"
   from=$(server console "$n" --size)
   # Beside the wait for the next Linux: this login never ends in order, and on a slow computer it takes some seconds before
   # the crash is ordered.
@@ -297,9 +301,11 @@ round() { # round <kind> <number>
   head -c $((end - from)) "$to/console.all" | tr -d '\r' |
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$to/console.txt"
   rm -f "$to/restart.end" "$to/console.all"
+  on 'cat /run/still.mounted' >> "$to/mounts.txt"
   # ignored: an empty file says that nothing was written down, and count.py judges that.
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
-  on 'stat -c %a /keep /keep/raise /keep/raise/wakes.jsonl | xargs' > "$to/modes.txt"
+  # The last of them is not there before a second Linux has written it.
+  on 'stat -c %a /keep /keep/raise /keep/raise/wakes.jsonl 2> /dev/null | xargs' > "$to/modes.txt"
   # ignored: only some kinds have it.
   on 'cat /var/lib/virtax/raised/last.json' > "$to/last.json" 2> /dev/null || true
   # What the dead Linux could still write to its disk about programs that died before the crash.

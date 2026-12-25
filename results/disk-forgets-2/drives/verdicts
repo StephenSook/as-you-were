@@ -1,0 +1,5 @@
+1 forget-probe: blocks=0 lost=0 unanswered=0 twice=0: the drive is what it is said to be
+2 keep-probe: blocks=0 lost=0 unanswered=0 twice=0: the drive is what it is said to be
+3 some-7-probe: blocks=0 lost=0 unanswered=0 twice=0: the drive is what it is said to be
+4 some-8-probe: blocks=0 lost=0 unanswered=0 twice=0: the drive is what it is said to be
+nothing went wrong in 4 of 4 rounds

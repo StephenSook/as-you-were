@@ -1,0 +1,6 @@
+kernel 7.0.0-56-generic
+processor AMD EPYC 4345P 8-Core Processor
+began 2026-12-25T14:08:03Z
+tree ea81fcec471b089d0820c6acab0d9feaddb8e136
+scenarios forget-cut-5-10000 some-101-cut-20-10000 forget-cut-45-10000 some-102-cut-90-10000 forget-cut-20-500 some-103-cut-60-500 some-104-cut-5-10000 forget-cut-20-10000 some-105-cut-45-10000 forget-cut-90-10000 some-106-cut-20-500 forget-cut-60-500 forget-cut-5-10000 some-107-cut-20-10000 forget-cut-45-10000 some-108-cut-90-10000 forget-cut-20-500 some-109-cut-60-500 some-110-cut-5-10000 forget-cut-20-10000 some-111-cut-45-10000 forget-cut-90-10000 some-112-cut-20-500 forget-cut-60-500 forget-cut-5-10000 some-113-cut-20-10000 forget-cut-45-10000 some-114-cut-90-10000 forget-cut-20-500 some-115-cut-60-500
+broken by nothing

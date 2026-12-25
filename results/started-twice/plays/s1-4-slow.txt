@@ -1,0 +1,18 @@
+server 2: starting
+server 2: it is up at 192.168.91.12, virtax: virtax-0.1.19
+ayw91-2
+error: unexpected argument '--version' found
+dsk_10ee802f0aea386798ef
+│ Waiting for the disk dsk_5b143b825cb494d78970…
+06:38:16.124187369 order
+06:38:16.321564382 made mch_833b01acfafb51fa8372
+06:39:56.295715053 over: [  106.504453] ayw91-2 virtax-worker[931]: 2026-12-25T06:39:55.510991Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_833b01acfafb51fa8372 began="mch_833b01acfafb51fa8372" t
+read since the order: [104, 80068608, 1371, 70627840] (reads, bytes, writes, bytes)
+RESULT s1-4-slow|limit 800000|/started has 2 lines|init says it started the program 2 times|the worker gave up 3 tries|the machine is running
+[   74.386770] virtax-init: INFO the command runs pid=66 command=["sh", "-c", "cat /proc/sys/kernel/random/uuid >> /started; exec sleep 3000"]
+[   74.387322] virtax-init: INFO the command runs pid=68 command=["sh", "-c", "cat /proc/sys/kernel/random/uuid >> /started; exec sleep 3000"]
+[   41.154265] ayw91-2 virtax-worker[931]: 2026-12-25T06:38:50.160796Z  INFO virtax_worker::inside: init did not answer the first begin; trying again: code: 'The service is currently unavailable', message: "the machine's vsock driver is not running" machine=mc
+[   61.206291] ayw91-2 virtax-worker[931]: 2026-12-25T06:39:10.212808Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_833b01acfafb51fa8372 tries=2
+[   81.308017] ayw91-2 virtax-worker[931]: 2026-12-25T06:39:30.314521Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_833b01acfafb51fa8372 tries=3
+[  101.511495] ayw91-2 virtax-worker[931]: 2026-12-25T06:39:50.518010Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_833b01acfafb51fa8372 tries=4
+[  106.504453] ayw91-2 virtax-worker[931]: 2026-12-25T06:39:55.510991Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_833b01acfafb51fa8372 began="mch_833b01acfafb51fa8372" tries=5 took_ms=75365

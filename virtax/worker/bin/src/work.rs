@@ -462,7 +462,9 @@ pub(crate) enum LettingGo {
     /// holds and what it does not serve.
     AwaitsWord,
     /// Never, but by the removal of its machine: a disk the storage server
-    /// does not serve.
+    /// does not serve. And not by that either, only by its own removal, when
+    /// it could then pass for one that lacks nothing
+    /// ([`Shared::could_pass_for_empty`]).
     Kept,
     /// Not now, for this reason: it stays here, and nothing of it is written.
     NotNow(&'static str),
@@ -510,6 +512,26 @@ pub struct HeldMachine {
     /// without waiting for any other ([`known`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vmm: Option<(RegionName, PathBuf)>,
+}
+
+impl HeldMachine {
+    /// Whether nothing is held for the machine but some of `volumes`.
+    fn is_only(&self, volumes: &BTreeSet<&VolumeName>) -> bool {
+        self.regions.is_empty()
+            && self.taps.is_empty()
+            && !self.volumes.is_empty()
+            && self.volumes.iter().all(|volume| volumes.contains(volume))
+    }
+}
+
+/// The closed layers of `volume` that the cluster does not know whole.
+fn not_whole<'a>(state: &'a State, volume: &VolumeName) -> impl Iterator<Item = &'a LayerName> {
+    let found = state.volumes.get(volume);
+    let closed = found.into_iter().flat_map(|found| &found.frozen);
+    closed.filter(|layer| {
+        let known = state.layers.get(*layer);
+        !known.is_some_and(|known| known.is_whole())
+    })
 }
 
 /// The volumes of a held machine its storage server served. A held file of a
@@ -1431,6 +1453,8 @@ pub struct Worker<C, P> {
     /// view still has them arriving, and how often their phase was told for
     /// it.
     arrived: BTreeMap<MachineId, Healing>,
+    /// What was said of each copy that does not become ready.
+    copies_told: BTreeMap<VolumeName, String>,
     /// Why this worker is held up, as its last pass found it, and the
     /// machines it told that they wait for it.
     held: Option<(String, BTreeSet<MachineId>)>,
@@ -2432,6 +2456,43 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         self.parts.link.heard.read(|heard| heard.behind.clone())
     }
 
+    /// Why the storage server does not serve `volume`, with live layer `live`.
+    fn why_behind(&self, volume: &VolumeName, live: &LayerName) -> String {
+        let heard = &self.parts.link.heard;
+        heard
+            .read(|heard| heard.lacking.get(volume).cloned())
+            .unwrap_or_else(|| {
+                format!("its live layer {live} is not in the server's store, which is new to it")
+            })
+    }
+
+    /// The volumes the storage server does not serve as a log of them lacks
+    /// something, each with why.
+    fn lacking(&self) -> BTreeMap<VolumeName, String> {
+        self.parts.link.heard.read(|heard| {
+            let lacking = heard.lacking.iter();
+            lacking
+                .filter(|(volume, _)| heard.behind.contains_key(*volume))
+                .map(|(volume, why)| (volume.clone(), why.clone()))
+                .collect()
+        })
+    }
+
+    /// Whether the cluster could take a closed layer of `volume`, one of
+    /// [`Self::lacking`], for one that nothing was ever written to if this
+    /// worker let the volume go: it does once the pool has no place of that
+    /// layer. The disk, and each copy that has that layer beneath it, would
+    /// then be opened without what was in it. A place it has now says nothing:
+    /// it can be on its way back, and nothing here brings the layer to the
+    /// pool.
+    fn could_pass_for_empty(&self, state: &State, volume: &VolumeName) -> bool {
+        let Some(found) = state.volumes.get(volume) else {
+            return false;
+        };
+        let has = found.held.as_ref().or(found.open.as_ref());
+        has == Some(&self.node()) && not_whole(state, volume).next().is_some()
+    }
+
     /// The disks that are not this worker's any more and that its storage
     /// server does not give up: kept here until it says anew what it has.
     fn elsewhere_refused(&self) -> BTreeSet<VolumeName> {
@@ -2459,13 +2520,16 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// writes its live layer to the pool, where another worker may have
     /// written it since.
     fn letting_go(&self, volume: &VolumeName, removed: bool) -> LettingGo {
-        let (held, given_up, refused, server_holds, behind) = self.parts.link.heard.read(|heard| {
+        // One look: a new link has nothing of what the one before it said.
+        let heard = &self.parts.link.heard;
+        let (held, given_up, refused, server_holds, behind, lacks) = heard.read(|heard| {
             (
                 heard.held.contains(volume),
                 heard.given_up.contains(volume) || heard.giving_up.contains(volume),
                 heard.give_up_refused.contains(volume),
                 heard.server_holds,
                 heard.behind.contains_key(volume),
+                heard.lacking.contains_key(volume),
             )
         });
         let elsewhere = match self.is_elsewhere(volume) {
@@ -2481,11 +2545,11 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         if removed && let Some(order) = self.let_go_removed(volume) {
             return LettingGo::By(order);
         }
-        if behind && !removed {
+        let stays = || lacks && self.could_pass_for_empty(&self.parts.cluster.state(), volume);
+        if behind && (!removed || stays()) {
             return LettingGo::Kept;
         }
         if elsewhere {
-            let heard = &self.parts.link.heard;
             let refused = heard.read(|heard| heard.elsewhere_refused.contains(volume));
             if refused || server_holds == Some(false) {
                 return LettingGo::NotNow(NOT_WITHOUT_WRITING);
@@ -3190,6 +3254,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             gone_copies: BTreeMap::new(),
             healing: BTreeMap::new(),
             arrived: BTreeMap::new(),
+            copies_told: BTreeMap::new(),
             held: None,
             #[cfg(test)]
             passes: Arc::default(),
@@ -4636,6 +4701,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             tracing::warn!(%id, ?on, "the state places the machine on another worker, but it runs here and nothing moved it: it is kept running here");
         }
         let behind = self.shared.behind();
+        let (lacking, now) = (self.shared.lacking(), self.shared.parts.cluster.state());
+        let kept_alone: BTreeSet<&VolumeName> = lacking
+            .keys()
+            .filter(|volume| self.shared.could_pass_for_empty(&now, volume))
+            .collect();
         let refused = self.shared.elsewhere_refused();
         let held: Vec<MachineId> = lock(&self.shared.held)
             .0
@@ -4648,6 +4718,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                         .any(|volume| behind.contains_key(volume)))
             })
             .filter(|(_, entry)| !entry.volumes.iter().any(|volume| refused.contains(volume)))
+            .filter(|(_, entry)| !entry.is_only(&kept_alone))
             .map(|(id, _)| id.clone())
             .collect();
         let gone: BTreeSet<MachineId> = present
@@ -4788,6 +4859,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             self.drop_idle_volumes(&state, known);
         }
         self.drop_removed_not_served();
+        self.tell_what_copies_wait_for(&state);
         self.freeze_what_the_state_froze(&state);
         self.make_disks(&state);
         self.route();
@@ -5036,6 +5108,44 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 self.shared.parts.link.order(order);
             }
         }
+    }
+
+    /// Says of each copy that waits for a closed layer of a disk that the
+    /// storage server does not serve, as a log of it lacks something, why it
+    /// does not become ready: nothing here brings that layer to the pool. The
+    /// log can be the one of another layer of that disk.
+    fn tell_what_copies_wait_for(&mut self, state: &State) {
+        let shared = &self.shared;
+        for (volume, why) in &shared.lacking() {
+            if !shared.could_pass_for_empty(state, volume) {
+                continue;
+            }
+            let closed: BTreeSet<&LayerName> = not_whole(state, volume).collect();
+            let copies = state.volumes.iter().filter(|(copy, found)| {
+                *copy != volume
+                    && found
+                        .frozen
+                        .last()
+                        .is_some_and(|last| closed.contains(last))
+            });
+            for (copy, _) in copies {
+                let why = format!(
+                    "the part it shares with {volume}, which the pool does not have whole. Only {} could bring it there, and it does not serve {volume}: {why}",
+                    shared.node()
+                );
+                if self.copies_told.get(copy) == Some(&why) {
+                    continue;
+                }
+                tracing::warn!(%copy, of = %volume, why, "a copy does not become ready");
+                shared.parts.cluster.register(Change::DiskWaiting {
+                    disk: copy.clone(),
+                    why: Some(why.clone()),
+                });
+                self.copies_told.insert(copy.clone(), why);
+            }
+        }
+        self.copies_told
+            .retain(|copy, _| state.volumes.contains_key(copy));
     }
 
     fn route(&self) {
@@ -6178,7 +6288,8 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             .find_map(|volume| behind.get_key_value(volume))
         {
             bail!(
-                "its disk {volume} is not served by this worker's storage server: its live layer {live} is not in the server's store, which is new to it"
+                "its disk {volume} is not served by this worker's storage server: {}",
+                self.why_behind(volume, live)
             );
         }
         let refused = self.elsewhere_refused();
@@ -6313,7 +6424,13 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             }
         }
         if !kept.is_empty() {
-            tracing::info!(%id, disks = ?kept, "disks the storage server does not serve stay held here until their machine is removed");
+            let until = match removed {
+                true => {
+                    "they are removed themselves: let go, they would pass for disks that lack nothing"
+                }
+                false => "their machine is removed",
+            };
+            tracing::info!(%id, disks = ?kept, "disks the storage server does not serve stay held here until {until}");
         }
         for (volume, why) in stays {
             tracing::error!(%id, %volume, "a disk is kept here, and nothing of it is written to the pool: {why}");
@@ -11800,6 +11917,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     false => {
                         if let Some(entry) = lock(&self.held).0.get_mut(id) {
                             entry.volumes = kept;
+                            entry.regions.clear();
+                            entry.taps.clear();
                         }
                     }
                 }
@@ -11907,7 +12026,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     }
 
     /// Stops a machine with a disk the storage server does not serve, its
-    /// live layer not in the server's store, which is new to it: it is ended
+    /// live layer not in the server's store, which is new to it, or without
+    /// what the machine had been told is written: it is ended
     /// here, and its disks stay held here, so that no worker opens one from
     /// what the pool has of it. A start of it fails with the same reason.
     async fn stop_behind(
@@ -11919,21 +12039,46 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             .iter()
             .map(|(volume, live)| format!("{volume} (live layer {live})"))
             .collect();
-        tracing::error!(%id, disks = ?disks, "the machine is stopped: the storage server does not serve its disks, whose live layers are not in its store, which is new to it; they stay held here");
+        let lacking = self
+            .parts
+            .link
+            .heard
+            .read(|heard| behind.iter().any(|(of, _)| heard.lacking.contains_key(of)));
+        let each: Vec<String> = behind
+            .iter()
+            .filter(|_| lacking)
+            .map(|(volume, live)| format!("{volume}, as {}", self.why_behind(volume, live)))
+            .collect();
+        match lacking {
+            true => {
+                tracing::error!(%id, disks = ?each, "the machine is stopped: the storage server does not serve its disks; they stay held here");
+            }
+            false => {
+                tracing::error!(%id, disks = ?disks, "the machine is stopped: the storage server does not serve its disks, whose live layers are not in its store, which is new to it; they stay held here");
+            }
+        }
         let known = self.known(id).await?;
         self.end_now(id, known).await?;
         self.give_up_machine(id, Leaving::Stays).await?;
         self.report(id, Phase::Stopped);
+        let (many, stay) = match disks.len() {
+            1 => ("", " stays"),
+            _ => ("s", "s stay"),
+        };
         waiting::says(
             id,
             waiting::Source::Lost,
-            format!(
-                "it was stopped: this worker's storage server does not serve its disk{} {}, whose live layer{} not in the server's store, which is new to it; the disk{} held here",
-                if disks.len() == 1 { "" } else { "s" },
-                disks.join(", "),
-                if disks.len() == 1 { " is" } else { "s are" },
-                if disks.len() == 1 { " stays" } else { "s stay" },
-            ),
+            match lacking {
+                true => format!(
+                    "it was stopped: this worker's storage server does not serve its disk{many} {}; the disk{stay} held here",
+                    each.join("; "),
+                ),
+                false => format!(
+                    "it was stopped: this worker's storage server does not serve its disk{many} {}, whose live layer{} not in the server's store, which is new to it; the disk{stay} held here",
+                    disks.join(", "),
+                    if disks.len() == 1 { " is" } else { "s are" },
+                ),
+            },
         );
         Ok(())
     }

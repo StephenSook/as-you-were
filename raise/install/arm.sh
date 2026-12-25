@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
 # Makes this server ready for a crash of its Linux, and keeps it ready.
-# Usage: arm.sh state | now | watch | remember
+# Usage: arm.sh state | now | same | watch | remember
 #   state   virtax's module learns where KVM keeps the machines' state in this kernel. Before each start of the worker: an
 #           upgrade of virtax puts another module in while the worker is away.
 #   now     loads the image of an earlier time when nothing is loaded, makes a new one from what is at work here, and loads
 #           that when anything changed. Only then raise loaded calls this server protected
-#   watch   each minute: tries again when the reasons are new or 10 minutes old, and says them when they are new or an hour old.
-#           It fails as long as there is one, but not in a second Linux: that none waits behind it is as it should be
+#   same    makes one too and changes nothing. It fails when that is another one than the one that is there, and says why
+#   watch   looks at all of it, which raise watch asks for when something has changed: tries again when the reasons are new
+#           or 10 minutes old, and says them when they are new or an hour old. It fails as long as there is one, but not in a
+#           second Linux: that none waits behind it is as it should be
 #   remember   copies what is known of crashes from /keep to the server's own drive. watch does it too, and the second Linux
 #           at its start, before anybody restarts it
 # What fails here is written down in /run/raise/unready, and raise loaded has it among its reasons until it is right.
 set -euo pipefail
 lib=/usr/lib/raise unready=/run/raise/unready tried=/run/raise/tried told=/run/raise/told
+# Since when the image is as it would be made, for raise watch: from what it is made was there at that time.
+made=/run/raise/made
 # What `now` is doing and since when, for raise loaded, and that what is loaded has not been held against a new image.
 making=/run/raise/making early=/run/raise/early
 release=$(uname -r)
@@ -42,8 +46,36 @@ state() {
   rm -f "$unready/state"
 }
 
+# Puts it into a folder of this call, whose name is $work from then on. The caller holds the lock.
+make_image() {
+  local said drivers driver words=()
+  # Left by one that was ended in the middle.
+  find "$lib" -maxdepth 1 -name 'new.*' -exec rm -r -- {} +
+  work=$(mktemp -d "$lib/new.XXXXXX")
+  # shellcheck disable=SC2064 # the folder of this call
+  trap "rm -r -- '$work'" EXIT
+  said=$(timeout -k 2 60 bash "$lib/net-image.sh" --program "$lib/raise-net" --out "$work/net" 2>&1) ||
+    fail image "the network's part of the second Linux cannot be made: ${said##*$'\n'}"
+  drivers=$(timeout -k 2 60 "$lib/raise-next" image "$work/next") ||
+    fail image "${drivers:-raise-next image does not say what is wrong}"
+  for driver in $drivers; do words+=(--driver "$driver"); done
+  said=$(timeout -k 2 120 bash "$lib/build.sh" --first "$lib/raise-first" --out "$work/image" --kernel "$release" "${words[@]}" \
+    --add "$work/net" --add "$work/next" 2>&1) || fail image "the second Linux' image cannot be made: ${said##*$'\n'}"
+}
+
+same() {
+  local work
+  # A look that is behind all others here can run out of time. Then the next one finds what is wrong, and writes it down.
+  fail() { echo "$2"; exit 1; }
+  exec 9> /run/raise/arm.lock
+  # Somebody makes one right now. Whether it is the same can be asked after that.
+  flock -n 9 || exit 75
+  make_image
+  cmp -s "$work/image" "$image" || fail image 'another image would be made now'
+}
+
 now() {
-  local work said live drivers driver words=() end=$((SECONDS + 120)) since
+  local work said live end=$((SECONDS + 120)) since begun
   ! comeback || { echo 'this is a second Linux already, and none waits behind it'; return 0; }
   # Not two at a time: this one waits, and then finds that nothing has changed.
   exec 9> /run/raise/arm.lock
@@ -70,19 +102,10 @@ now() {
     sleep 1
   done
   doing 'its image is made'
-  # Left by one that was ended in the middle.
-  find "$lib" -maxdepth 1 -name 'new.*' -exec rm -r -- {} +
-  work=$(mktemp -d "$lib/new.XXXXXX")
-  # shellcheck disable=SC2064 # the folder of this call
-  trap "rm -r -- '$work'" EXIT
-  said=$(timeout -k 2 60 bash "$lib/net-image.sh" --program "$lib/raise-net" --out "$work/net" 2>&1) ||
-    fail image "the network's part of the second Linux cannot be made: ${said##*$'\n'}"
-  drivers=$(timeout -k 2 60 "$lib/raise-next" image "$work/next") ||
-    fail image "${drivers:-raise-next image does not say what is wrong}"
-  for driver in $drivers; do words+=(--driver "$driver"); done
-  said=$(timeout -k 2 120 bash "$lib/build.sh" --first "$lib/raise-first" --out "$work/image" --kernel "$release" "${words[@]}" \
-    --add "$work/net" --add "$work/next" 2>&1) || fail image "the second Linux' image cannot be made: ${said##*$'\n'}"
+  begun=$(clock)
+  make_image
   if cmp -s "$work/image" "$image"; then
+    echo "$begun" > "$made"
     rm -f "$unready/image" "$early"
     ! "$lib/raise" loaded > /dev/null || { echo 'the second Linux that is loaded is as it would be made now'; return 0; }
   else
@@ -91,6 +114,7 @@ now() {
     sync "$work/image"
     mv "$work/image" "$image"
     sync "$lib"
+    echo "$begun" > "$made"
     find "$lib" -maxdepth 1 -name 'second-*.img' ! -path "$image" -delete
   fi
   doing 'it is loaded'
@@ -124,8 +148,23 @@ due() { # due <how raise loaded ended> <what it said>
 # one, and so nothing else does.
 theirs() { [ -e /etc/systemd/system/raise-arm.service ]; }
 
-# Milliseconds since this Linux started. raise asks how old that is.
-watched() { awk '{ printf "%d\n", $1 * 1000 }' /proc/uptime > /run/raise/watched; }
+# Milliseconds since this Linux started.
+clock() { awk '{ printf "%d\n", $1 * 1000 }' /proc/uptime; }
+# raise asks how old that is.
+watched() { clock > /run/raise/watched; }
+
+# `now` is over. One that was killed, or whose command failed without a word, has written no reason down, and raise loaded
+# sees only the image from before.
+over() {
+  local ended=$?
+  watched
+  if [ "$ended" != 0 ] && "$lib/raise" loaded > /dev/null; then
+    echo "the second Linux' image was not made anew: what makes it ended with $ended and gave no reason" > "$unready.new"
+    mv "$unready.new" "$unready/image"
+  fi
+  # ignored: these are the reasons that watch compares its own with, and this was a look as well.
+  "$lib/raise" loaded > "$tried" || true
+}
 
 # What a comeback leaves in /keep is gone when that is made anew, as at each start behind which the memory was lost. So it
 # is on the server's own drive as well, and raise status reads both. Nothing there is replaced before all that goes into the
@@ -143,7 +182,9 @@ remember() (
     # could what one that was ended had begun: a file that is there keeps its mode when it is written again.
     for file in wakes.jsonl went.json; do
       rm -f "$to/$file.new" || return 1
-      [ ! -f "$to/$file" ] || chmod 0600 "$to/$file" || return 1
+      # Not where the mode is right already: to set the same one is a change to the file too, and raise-watch looks at
+      # everything after each change.
+      [ ! -f "$to/$file" ] || [ "$(stat -c %a "$to/$file")" = 600 ] || chmod 0600 "$to/$file" || return 1
     done
     if [ -f "$from/wakes.jsonl" ]; then
       # By its name in the folder: a file that cannot be read is there, and one that is not there is no history. The shell
@@ -184,10 +225,9 @@ watch() {
 }
 
 case ${1:-} in
-  state | watch | remember) "$1" ;;
+  state | same | watch | remember) "$1" ;;
   now)
-    # ignored: these are the reasons that watch compares its own with, and this was a look as well.
-    trap 'watched; "$lib/raise" loaded > "$tried" || true' EXIT
+    trap over EXIT
     (now)
     ;;
   *) sed -n '3s/^# //p' "$0" >&2; exit 2 ;;

@@ -79,6 +79,10 @@ SECOND = "this Linux is the second one, awake since a crash, and none waits behi
 NO_DOG = "there is no watchdog here: when a restart of this server hangs, somebody has to press reset"
 HANGS = "hang: planted: this driver's shutdown never returns"
 TAKEN = "raise-first: the copy of the crash path's room is taken away"
+# A processor that still runs can be at work in /keep, so the first program does not open it.
+ALONE = "the kept disk is left alone, so the reasons are on the console only"
+ROOM = " MiB of the kept disk are free for what is written now"
+REASON = re.compile(r"raise-first: NOT GOING ON: (.+)")
 
 
 LINE = re.compile(r"look: my line is (.+)")
@@ -145,10 +149,22 @@ def judge(folder):
         return False, False, "INVALID, programs died of a shadow stack fault before the crash or after it"
     if planted != 1:
         return False, False, f"{planted} planted crashes on the console"
+    keeps = meta.get("keeps", "machines")
+    # How often the kept disk had been mounted before the crash, and when the server's own system came to it. The rounds
+    # without that file are from a first program that opened it in every case.
+    mounts = [int(line) for line in (folder / "mounts.txt").read_text().split()] if (folder / "mounts.txt").exists() else None
+    if mounts is not None and len(mounts) != 2:
+        return False, False, "how often the kept disk was mounted is not known"
+    opened = mounts and mounts[1] - mounts[0]
+    said = REASON.findall(console)
+    alone = mounts is not None and ALONE in said and not wakes
+    if alone:
+        said.remove(ALONE)
+        wakes = [{"keeps": keeps, "went_on": False, "reasons": said, "found": None, "differences": []}
+                 | dict.fromkeys(("after_ms", "processors", "asleep", "counter_khz"))]
     if len(wakes) != 1:
         return False, False, f"{len(wakes)} records of a second Linux in /keep"
     wake = wakes[0]
-    keeps = meta.get("keeps", "machines")
     has_machines = keeps == "machines"
     machines = console.count(f"look: the {keeps} would go on now")
     looks, marks = LOOK.findall(console), MARKS.findall(console)
@@ -159,6 +175,8 @@ def judge(folder):
         seen += f", pages written by others {looks[0][0]} of {looks[0][1]}, deaf one counted {looks[0][4]}"
     if marks:
         seen += f", marks kept {marks[0][0]}, dead {marks[0][1]}, own {looks[0][3] if looks else '?'}"
+    if mounts is not None:
+        seen += f", times the kept disk was opened: {opened}{', and it says that it leaves it alone' if alone else ''}"
     if wake["after_ms"] is not None:
         seen += f", checked {wake['after_ms']} ms after the stop"
     if wake["went_on"] and (len(looks) != 1 or len(marks) != 1):
@@ -230,7 +248,9 @@ def judge(folder):
 
     # The server's own system is told why it starts again, but not while somebody else may still write to its drive.
     # What is kept is for root alone, also what a second Linux has made, which has no unit that says so.
-    closed = (folder / "modes.txt").read_text().split() == ["700", "700", "600"]
+    modes = (folder / "modes.txt").read_text().split()
+    # Where every second Linux so far left it alone, there is no list of them.
+    closed = modes == ["700", "700", "600"] or (alone and modes == ["700", "700"])
     told = [json.loads(line) for line in (folder / "last.json").read_text().splitlines()]
     told = [last for last in told if last["boot"] == meta["boot"]]
     unsafe = wake["processors"] is None or kind in ("stranger", "stuck", "CONTROL-cards", "CONTROL-watchdog")
@@ -247,6 +267,8 @@ def judge(folder):
     # The module may write into kept memory only when nothing speaks against going on.
     late_no = "layout", "unused"
     refused = not wake["went_on"] and machines == 0 and wake["found"] is None and (TAKEN in console) == (kind in late_no)
+    # Beside a processor that still runs nobody opens the kept disk. The other kinds show that this count sees it.
+    still_runs = refused and wake["reasons"] == silent and (mounts is None or (alone and opened == 0 and ROOM not in console))
     whole = wake["went_on"] and machines == 1 and not wake["reasons"] and wake["processors"] == meta["processors"]
     # Every later Linux has the number of the first one, and does not add an error of its own.
     khz, counter = meta["khz"], wake["counter_khz"]
@@ -266,7 +288,7 @@ def judge(folder):
     if kind == "again":
         before = json.loads((folder.parent / folder.name.replace("again", "twice") / "round.json").read_text())
         handed_on = handed_on and before["khz"] == khz
-    whole = whole and handed_on
+    whole = whole and handed_on and opened in (None, 1)
     if measured or not handed_on:
         seen += f", counter measured {measured} kHz, handed on {khz}, used {counter}"
     others = deaf_one = 0
@@ -296,8 +318,8 @@ def judge(folder):
         "twice": lambda: whole and OWN in console,
         "again": lambda: whole,
         "less": lambda: whole and wake["processors"] == 3,
-        "deaf": lambda: refused and wake["reasons"] == silent,
-        "late": lambda: whole or (refused and wake["reasons"] == silent),
+        "deaf": lambda: still_runs,
+        "late": lambda: whole or still_runs,
         "switches": lambda: whole and wake["differences"] == [] and switched > 0,
         "other": lambda: refused
         and len(wake["reasons"]) == 1
@@ -324,7 +346,7 @@ def judge(folder):
         and [re.sub(r" \(\S+\) ", " ", reason) for reason in wake["reasons"]]
         == [f"card {card} does not leave the bus" for card in STUCK.findall(console)],
         # The two that have to go wrong.
-        "CONTROL-deaf": lambda: wake["went_on"] and wake["reasons"] == silent and others > 0 and deaf_one > 0,
+        "CONTROL-deaf": lambda: wake["went_on"] and wake["reasons"] == silent and others > 0 and deaf_one > 0 and opened in (None, 1),
         "CONTROL-cards": lambda: wake["went_on"] and not wake["reasons"] and others > 0 and deaf_one == 0,
         "CONTROL-clock": lambda: whole and len(measured) == 1 and counter not in (None, measured[0]),
         "CONTROL-watchdog": lambda: whole and 0 < max(stayed, default=0) <= 60,

@@ -1545,6 +1545,75 @@ async fn a_machine_whose_disk_is_another_server_s_ends_at_once() {
     }
 }
 
+/// What a crash left wrong of what is kept about a machine's disk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Spoiled {
+    AnswerGone,
+    AnswerTorn,
+    /// More was answered than the disk's log has. By how much is not known: the
+    /// log can have writes that were not answered yet as the machine stopped.
+    LogShort,
+}
+
+/// A machine that came back and whose disk is refused, as what is kept of it
+/// does not fit: it ends, and its vmm says why.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn a_machine_whose_disk_is_refused_after_the_crash_ends_and_says_why() {
+    for (spoiled, why) in [
+        (
+            Spoiled::AnswerGone,
+            "no answer of the worker about it was kept",
+        ),
+        (Spoiled::AnswerTorn, "the kept answer about it is damaged"),
+        (Spoiled::LogShort, " were answered: "),
+    ] {
+        let mut round = Round::start(2).await;
+        round.work(Duration::from_millis(500)).await;
+        let Ended { left, .. } = round.stop(Control::None).await;
+        let directory = round.directory.path().to_owned();
+        let tables = Round::tables(&directory);
+        let answer = virtax_storage::kept_disk(&tables, storage::VOLUME).join("answer");
+        match spoiled {
+            Spoiled::AnswerGone => std::fs::remove_file(&answer).unwrap(),
+            Spoiled::AnswerTorn => std::fs::write(&answer, "torn").unwrap(),
+            Spoiled::LogShort => {
+                let marks = std::fs::read_dir(tables.join("marks")).unwrap();
+                let marks: Vec<_> = marks.map(|mark| mark.unwrap().path()).collect();
+                let [mark] = marks.as_slice() else {
+                    panic!("one log has a mark: {marks:?}");
+                };
+                let mut page = std::fs::read(mark).unwrap();
+                let answered = u64::from_ne_bytes(page[8..16].try_into().unwrap());
+                page[8..16].copy_from_slice(&(answered + 1000).to_ne_bytes());
+                std::fs::write(mark, page).unwrap();
+            }
+        }
+        let storage = Storage::alone(&directory, &tables, true).await;
+        let since = Instant::now();
+        round.go_on(left).await.unwrap();
+        let vmm = round.vmm.as_mut().unwrap();
+        while vmm.busy().await.phase() != machine::Phase::Stopped {
+            assert!(
+                since.elapsed() < PATIENCE,
+                "{spoiled:?}: the machine runs on"
+            );
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        result(&format!(
+            "refused {spoiled:?}: stopped {} ms after it went on",
+            since.elapsed().as_millis()
+        ));
+        let said = vmm.keeping.protection(kept::ProtectionRequest {}).await;
+        let ended = said.unwrap().into_inner().ended;
+        assert!(ended.contains(why), "{spoiled:?}: {ended}");
+        let short = ended.contains(" are missing");
+        assert_eq!(short, spoiled == Spoiled::LogShort, "{ended}");
+        assert!(load(&round.keep, After::Vmm).is_err());
+        drop(storage);
+    }
+}
+
 /// A strict machine's vmm ends in the middle of the write that sends a frame,
 /// before the frame left and after it. The next one sends no frame again,
 /// and what the machine sends is all there. Without the word that is written

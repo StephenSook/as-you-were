@@ -11,4 +11,4 @@
 4 | AMD EPYC 9V74 80-Core Processor | CARRIED ON: connection kept, boot id same, value kept | 507 | 525 | 2.6 | 5.1
 5 | AMD EPYC 7763 64-Core Processor | not played | - | 3 | - | -
 6 | AMD EPYC 9V74 80-Core Processor | CARRIED ON: connection kept, boot id same, value kept | 356 | 371 | 2.9 | 4.3
-FACT {"id": "ours-public-carried-on", "value": 5, "unit": "planted crashes on public computers of GitHub after which the machine went on and its caller's connection was kept", "n": 5, "worst": 5, "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507", "run": "./try ours --yes"}
+# What came out of all rounds with this build on such computers, later ones too, is counted in all-rounds.txt.

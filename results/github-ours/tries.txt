@@ -1,0 +1,75 @@
+# What the log of each round in all-rounds.txt says about tries to start the machine's program.
+# The worker asks init in the machine to begin it, and gives a try up after 20 seconds without an answer. Its words for that are
+# "init did not answer within 20s". Below a round are all lines of its log that tell of tries, each once, as they were printed.
+# The logs of run 51659962909 are in this folder, the others only in the public runs, for as long as GitHub keeps them.
+#
+# In 9 of the 33 rounds the log says that a try was given up. Seven rounds ended badly, and all are among these 9: one is LOST, in
+# three the machine fell silent before the crash, in three it gave no answer within 900 seconds. The other two carried on. Of the
+# 24 rounds without such a line 19 carried on and 5 have no verdict: their machines still answered after the crash.
+# run | job | processor | what the judge says | a try given up
+51659962909 | 1 | AMD EPYC 9V45 | CARRIED ON: connection kept, boot id same, value kept | no line
+51659962909 | 2 | AMD EPYC 9V45 | CARRIED ON: connection kept, boot id same, value kept | no line
+51659962909 | 3 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | no line
+51659962909 | 4 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | no line
+51659962909 | 6 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | no line
+51666976836 | 1 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | no line
+51666976836 | 4 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | no line
+51666976836 | 5 | AMD EPYC 7763 | CARRIED ON: connection kept, boot id same, value kept | yes
+    init in the machine has not begun its command after 10 tries in 136 s; the worker keeps asking: init did not answer within 20s
+51666976836 | 8 | AMD EPYC 9V74 | INCOMPLETE: no answer shortly before the crash | no line
+51666976836 | 10 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | no line
+51666976836 | 12 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | no line
+51666976836 | 14 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | no line
+51672218061 | 24 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | no line
+51672218061 | 26 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | no line
+51678261218 | 29 | AMD EPYC 9V45 | CARRIED ON: connection kept, boot id same, value kept | no line
+51678261218 | 30 | AMD EPYC 7763 | LOST: connection broken off, boot id same, value kept | yes
+    init in the machine has not begun its command after 10 tries in 125 s; the worker keeps asking: code: 'The service is currently unavailable', message: "the machine's vsock driver is not running"
+    init in the machine has not begun its command after 11 tries in 161 s; the worker keeps asking: code: 'The service is currently unavailable', message: "nothing in the machine listens on the port"
+    init in the machine has not begun its command after 12 tries in 232 s; the worker keeps asking: init did not answer within 20s
+    init in the machine has not begun its command after 13 tries in 312 s; the worker keeps asking: init did not answer within 20s
+51678261218 | 31 | AMD EPYC 7763 | CARRIED ON: connection kept, boot id same, value kept | yes
+    init in the machine has not begun its command after 10 tries in 120 s; the worker keeps asking: code: 'The service is currently unavailable', message: "http2 error"
+    init in the machine has not begun its command after 11 tries in 166 s; the worker keeps asking: init did not answer within 20s
+51678261218 | 32 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | no line
+51678261218 | 35 | AMD EPYC 7763 | INCOMPLETE: the round broke off: the machine runs, but its program gave no answer within 900 seconds | yes
+    init in the machine has not begun its command after 10 tries in 129 s; the worker keeps asking: code: 'The service is currently unavailable', message: "nothing in the machine listens on the port"
+    init in the machine has not begun its command after 11 tries in 164 s; the worker keeps asking: code: 'The service is currently unavailable', message: "http2 error"
+    init in the machine has not begun its command after 12 tries in 225 s; the worker keeps asking: code: 'The service is currently unavailable', message: "http2 error"
+    init in the machine has not begun its command after 13 tries in 305 s; the worker keeps asking: init did not answer within 20s
+    init in the machine has not begun its command after 14 tries in 385 s; the worker keeps asking: init did not answer within 20s
+51678261218 | 37 | AMD EPYC 7763 | INCOMPLETE: the round broke off: the machine runs, but its program gave no answer within 900 seconds | yes
+    init in the machine has not begun its command after 10 tries in 125 s; the worker keeps asking: code: 'The service is currently unavailable', message: "nothing in the machine listens on the port"
+    init in the machine has not begun its command after 11 tries in 165 s; the worker keeps asking: code: 'The service is currently unavailable', message: "nothing in the machine listens on the port"
+    init in the machine has not begun its command after 12 tries in 237 s; the worker keeps asking: init did not answer within 20s
+51678261218 | 39 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | no line
+51678261218 | 40 | AMD EPYC 7763 | CARRIED ON: connection kept, boot id same, value kept | no line
+51678261218 | 43 | AMD EPYC 9V45 | CARRIED ON: connection kept, boot id same, value kept | no line
+51678261218 | 44 | AMD EPYC 7763 | INCOMPLETE: the round broke off: the machine did not go on answering before the crash | yes
+    init in the machine has not begun its command after 10 tries in 129 s; the worker keeps asking: code: 'The service is currently unavailable', message: "http2 error"
+    init in the machine has not begun its command after 11 tries in 174 s; the worker keeps asking: init did not answer within 20s
+51678261218 | 45 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | no line
+51678261218 | 46 | AMD EPYC 9V74 | CARRIED ON: connection kept, boot id same, value kept | no line
+51684849275 | 5 | AMD EPYC 7763 | INCOMPLETE: the round broke off: the machine did not go on answering before the crash | yes
+    init in the machine has not begun its command after 10 tries in 126 s; the worker keeps asking: code: 'The service is currently unavailable', message: "nothing in the machine listens on the port"
+    init in the machine has not begun its command after 11 tries in 170 s; the worker keeps asking: code: 'The service is currently unavailable', message: "http2 error"
+    init in the machine has not begun its command after 12 tries in 241 s; the worker keeps asking: init did not answer within 20s
+    init in the machine has not begun its command after 13 tries in 312 s; the worker keeps asking: code: 'The service is currently unavailable', message: "http2 error"
+    init in the machine has not begun its command after 14 tries in 392 s; the worker keeps asking: init did not answer within 20s
+51684849275 | 6 | AMD EPYC 7763 | INCOMPLETE: the round broke off: the machine runs, but its program gave no answer within 900 seconds | yes
+    init in the machine has not begun its command after 10 tries in 145 s; the worker keeps asking: init did not answer within 20s
+51684849275 | 10 | AMD EPYC 9V45 | INCOMPLETE: the machine did not count each question once | no line
+51684849275 | 11 | AMD EPYC 7763 | INCOMPLETE: the machine did not count each question once | no line
+51684849275 | 12 | AMD EPYC 9V74 | INCOMPLETE: the round broke off: the machine did not go on answering before the crash | yes
+    init in the machine has not begun its command after 10 tries in 145 s; the worker keeps asking: init did not answer within 20s
+    init in the machine has not begun its command after 11 tries in 191 s; the worker keeps asking: init did not answer within 20s
+51684849275 | 15 | AMD EPYC 9V74 | INCOMPLETE: the machine did not count each question once | no line
+51684849275 | 16 | AMD EPYC 9V45 | INCOMPLETE: the machine did not count each question once | no line
+#
+# This does not show that a try given up is the reason. Two doubts:
+# 1. Eight of the 9 rounds are on an AMD EPYC 7763, where machines of our build start slowest. A slow computer alone could
+#    cause both, the tries given up and the bad ends. Only two rounds on that processor are without such a line, too few to tell.
+# 2. The worker shows its tries only when 120 seconds have passed without a start. A try given up before that is not in the
+#    log, so "no line" says only that nothing was shown. The 9 are at the same time the only rounds whose log shows so long a start.
+# The comparison was made when the ends were known. No log says whether init had got the request of a try that was given up, and
+# none shows a program that was started twice.

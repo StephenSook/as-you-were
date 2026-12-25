@@ -5113,6 +5113,8 @@ mod reused;
 mod elsewhere;
 #[path = "engine/kept.rs"]
 mod kept;
+#[path = "engine/pool_reads.rs"]
+mod pool_reads;
 struct CrashingAtFrozen {
     inner: Arc<View>,
     armed: Arc<AtomicBool>,

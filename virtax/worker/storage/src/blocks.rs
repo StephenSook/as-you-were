@@ -375,9 +375,9 @@ impl Blocks {
         let served = |error: EngineError| match error {
             EngineError::NoSuchVolume(_) => Refused::NoSuchVolume,
             EngineError::Unanswered(_) | EngineError::Stopped => Cause::Stopping.into(),
-            refused @ (EngineError::Refused { .. } | EngineError::NotAsAnswered { .. }) => {
-                Refused::NotServed(refused)
-            }
+            refused @ (EngineError::Refused { .. }
+            | EngineError::NotAsAnswered { .. }
+            | EngineError::Lacks { .. }) => Refused::NotServed(refused),
             other => Cause::Engine(other).into(),
         };
         let engine = self.inner.engine.clone();

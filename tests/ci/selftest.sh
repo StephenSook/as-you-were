@@ -1056,39 +1056,6 @@ upstream_group() {
   want 1 'cannot read the releases' 'upstream: a repository that cannot be read' bash -c 'AYW_UPSTREAM="$1" bash "$2/tests/ci/upstream.sh" "$2"; [ $? = 2 ] && exit 1' - "$theirs" "$repo"
 }
 
-rounds_group() {
-  back() { # back <name> <how many round folders>: each runner's round in a folder of its own
-    repo="$work/$1"
-    mkdir -p "$repo"
-    for i in $(seq 1 "$2"); do
-      mkdir -p "$repo/round-$i/try-20260101T0000${i}Z"
-    done
-  }
-  # The program that counts a round, here: it fails on a folder that holds a file "fail".
-  # shellcheck disable=SC2016 # the dollar sign belongs to the planted program
-  run() { bash "$here/rounds-count.sh" "$repo" "$1" 'try-*Z' bash -c '[ ! -e "$1/fail" ]' -; }
-
-  back ten 10
-  want 0 '10 rounds, 10 as they have to be' 'rounds: ten of ten' run 10
-  back nine 9
-  want 1 '9 round folders came back' 'rounds: a runner brought nothing' run 10
-  back none 0
-  want 1 '0 round folders came back' 'rounds: nothing came back' run 10
-  back more 10
-  mkdir "$repo/round-1/try-20260101T999999Z"
-  want 1 '11 round folders came back' 'rounds: one runner brought two' run 10
-  back one-fails 10
-  : > "$repo/round-4/try-20260101T00004Z/fail"
-  want 1 '9 as they have to be, 1 not' 'rounds: one round is not as it has to be' run 10
-  back flat 0
-  mkdir "$repo/try-20260101T000000Z"
-  want 0 '1 rounds, 1 as they have to be' 'rounds: a single one, not in a folder of its own' run 1
-  back zero 0
-  # shellcheck disable=SC2016 # the dollar signs belong to the planted program
-  want 1 '2: rounds-count: how many is 1 to 99' 'rounds: none asked for is not a success' \
-    bash -c 'said=$(bash "$1" "$2" 0 x true); echo "$?: $said"; exit 1' - "$here/rounds-count.sh" "$repo"
-}
-
 faults_group() {
   python=$(command -v python3 || command -v python)
   table() { "$python" "$here/faults.py" 'a test' < "$work/$1"; }
@@ -1620,9 +1587,13 @@ suite_group() {
   cp "$work/doc.rs" "$repo/virtax/worker/storage/src/lib.rs"
   want 1 'planted' 'suite: a failing example in the documentation of storage' bash "$suite" part storage-rest "$repo"
 
-  want 0 - 'suite: the workflow runs every part' test \
-    "$(sed -n 's/^ *part: \[\(.*\)\]/\1/p' "$here/../../.github/workflows/ci.yml" | tr -d ' ' | tr ',' ' ')" \
-    = "$(bash "$suite" parts | tr '\n' ' ' | sed 's/ $//')"
+  # Each job has a list of its own, and each is held against the script that the job runs.
+  local job
+  for job in suite witness; do
+    want 0 - "$job: the workflow runs every part" test \
+      "$(sed -n "/^  $job:\$/,/^  [a-z]/s/^ *part: \[\(.*\)\]/\1/p" "$here/../../.github/workflows/ci.yml" | tr -d ' ' | tr ',' ' ')" \
+      = "$(bash "$here/$job.sh" parts | tr '\n' ' ' | sed 's/ $//')"
+  done
 
   branch_group
 }
@@ -1798,7 +1769,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=79
+    planned=80
     suite_group
     ;;
   workflow)
@@ -1820,10 +1791,6 @@ case $group in
   faults)
     planned=5
     faults_group
-    ;;
-  rounds)
-    planned=7
-    rounds_group
     ;;
   upstream)
     planned=6

@@ -1,0 +1,14 @@
+
+running 1 test
+DID power
+DID server
+DID worker
+DID attach
+CHECK blocks=377 lost=0
+DID check:0:377:1
+LIFE ended
+test durability::disk_round ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 64 filtered out; finished in 0.10s
+
+[    1.033471] reboot: Power down

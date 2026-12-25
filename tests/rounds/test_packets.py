@@ -72,7 +72,7 @@ def again(raw, told):
             for name in judge.TCP:
                 lines[-1][name]["resent"] += 1
         change(raw, "tcp.jsonl", tcp)
-        linux(raw, "after", 2)
+        linux(raw, "RetransSegs", resent(raw))
 
 
 def confirmed(raw, sent, said=0):
@@ -92,11 +92,20 @@ def confirmed(raw, sent, said=0):
     put(raw, found)
 
 
-def linux(raw, when, more):
+def resent(raw):
+    """What TCP says of the two connections alone."""
+    first, *_, last = record.rows(raw / "tcp.jsonl")
+    return sum(last[name]["resent"] - first[name]["resent"] for name in judge.TCP)
+
+
+def linux(raw, counter, more):
+    """That counter has gone up by so many. What Linux had counted itself is no measure: it has others than these two
+    connections in it, and on a busy computer those send again too."""
     def count(rows):
         for row in rows:
             if row["step"] == "stream":
-                row["data"]["linux"][when]["RetransSegs"] += more
+                counted = row["data"]["linux"]
+                counted["after"][counter] = counted["before"][counter] + more
     change(raw, "events.jsonl", count)
 
 
@@ -132,12 +141,12 @@ LIES = {
     "nothing after the crash": (lambda raw: without(raw, "end"), GAP),
     "sent again, and TCP says no": (lambda raw: again(raw, told=False), GAP),
     "sent again": (lambda raw: again(raw, told=True), GOOD),
-    "Linux sent less again than TCP did": (lambda raw: (again(raw, told=True), linux(raw, "after", -2)), GAP),
+    "Linux sent less again than TCP did": (lambda raw: (again(raw, told=True), linux(raw, "RetransSegs", resent(raw) - 1)), GAP),
     "the server confirmed what was not sent": (lambda raw: confirmed(raw, sent=False), GAP),
     "the caller confirmed what was not sent": (lambda raw: confirmed(raw, sent=True), GAP),
     "bytes of the server that TCP did not count": (lambda raw: confirmed(raw, sent=True, said=10), GAP),
     "bytes of the caller that TCP did not count": (lambda raw: confirmed(raw, sent=False, said=10), GAP),
-    "counters that went back": (lambda raw: linux(raw, "before", 1), GAP),
+    "counters that went back": (lambda raw: linux(raw, "ActiveOpens", -1), GAP),
     "too fast for the writer": (lost, GOOD),
     "a reset of the server": (lambda raw: flagged(raw, packets.RST), ("FAIL", "connection_reset")),
     "a reset of the caller": (lambda raw: flagged(raw, packets.RST, sent=True), ("FAIL", "connection_reset")),
@@ -151,6 +160,16 @@ LIES = {
 @pytest.mark.parametrize("what", LIES)
 def test_what_the_packets_have_to_show(seen, tmp_path, replay, what):
     raw = shutil.copytree(seen["survived"], tmp_path / "raw")
+    lie, answer = LIES[what]
+    lie(raw)
+    assert replay(raw) == answer
+
+
+@pytest.mark.parametrize("what", [what for what in LIES if "Linux" in what or "counters" in what])
+def test_a_lie_about_linux_stays_one_where_others_send_again_too(seen, tmp_path, replay, what):
+    raw = shutil.copytree(seen["survived"], tmp_path / "raw")
+    linux(raw, "RetransSegs", resent(raw) + 2)
+    assert replay(raw) == GOOD
     lie, answer = LIES[what]
     lie(raw)
     assert replay(raw) == answer

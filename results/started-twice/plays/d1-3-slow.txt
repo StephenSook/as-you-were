@@ -1,0 +1,50 @@
+server 2: starting
+server 2: it is up at 192.168.91.12, virtax: virtax-0.1.19
+ayw91-2
+error: unexpected argument '--version' found
+dsk_10ee802f0aea386798ef
+│ Waiting for the disk dsk_0aa67646c938fd5528cc…
+06:53:18.896357208 order
+06:53:19.263802964 made mch_1fa32f8486510e174c01
+06:54:59.309679865 over: [  111.398784] ayw91-2 virtax-worker[911]: 2026-12-25T06:54:56.928925Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_1fa32f8486510e174c01 began="mch_1fa32f8486510e174c01" t
+read since the order: [110, 84131840, 1639, 90735104] (reads, bytes, writes, bytes)
+RESULT d1-3-slow|limit 800000|the machine is running|the port was in use: 0 lines in its log|starts by init's log: 2|the worker gave up 3 tries
+[   73.530872] virtax-init: INFO the command runs pid=66 command=["python", "-I", "-c", "# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\n
+[   73.532681] virtax-init: INFO the command runs pid=67 command=["python", "-I", "-c", "# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\n
+[   46.942929] ayw91-2 virtax-worker[911]: 2026-12-25T06:53:52.472933Z  INFO virtax_worker::inside: init did not answer the first begin; trying again: code: 'The service is currently unavailable', message: "the machine's vsock driver is not running" machine=mc
+[   66.995035] ayw91-2 virtax-worker[911]: 2026-12-25T06:54:12.524810Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_1fa32f8486510e174c01 tries=2
+[   87.097210] ayw91-2 virtax-worker[911]: 2026-12-25T06:54:32.627346Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_1fa32f8486510e174c01 tries=3
+[   88.790960] ayw91-2 virtax-worker[911]: 2026-12-25T06:54:34.321144Z  INFO virtax_worker::inside: init does not answer yet: code: 'Internal error', message: "No such file or directory (os error 2)" machine=mch_1fa32f8486510e174c01 tries=4
+[  109.194553] ayw91-2 virtax-worker[911]: 2026-12-25T06:54:54.723799Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_1fa32f8486510e174c01 tries=5
+[  111.398784] ayw91-2 virtax-worker[911]: 2026-12-25T06:54:56.928925Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_1fa32f8486510e174c01 began="mch_1fa32f8486510e174c01" tries=6 took_ms=74492
+06:54:58 running
+06:55:00 running
+06:55:02 running
+06:55:04 running
+06:55:06 running
+06:55:08 running
+06:55:10 running
+06:55:12 running
+06:55:14 running
+06:55:16 running
+06:55:18 running
+06:55:20 running
+06:55:22 running
+06:55:24 running
+06:55:26 running
+06:55:28 running
+06:55:30 running
+06:55:32 running
+06:55:34 running
+06:55:36 running
+06:55:38 running
+06:55:40 running
+06:55:42 running
+06:55:44 running
+06:55:46 running
+06:55:48 running
+06:55:50 running
+06:55:52 running
+06:55:54 running
+06:55:56 running
+=== followed

@@ -40,6 +40,8 @@ The Linux of a rented server was made to panic, and a caller on another server t
 
 Our installer put it on that server and its own service loaded the second Linux. The plan of the three was public before the first one, and all three are shown. Before them came trials with older releases, and five with this one, two of them with a crash. None counts: [`results/rented-1`](results/rented-1/README.md) has them, with what went wrong. In two more controls we took one of our own parts away, and the machine did not go on: [`results/rented-controls-1`](results/rented-controls-1/README.md). <!-- not a result: counts of trials.txt and before.md -->
 
+The 155 and the 1,849 writes say nothing about speed. The caller spoke first in our three rounds, and the machine in the one of virtax alone, as their seeds said, and the first kind has about four times as many writes. The two controls with a part of ours missing show the same: 617 writes where the caller spoke first, and 152 where the machine did. <!-- not a result: `first` and the counts of judged/rounds.jsonl in rented-1 and rented-controls-1 -->
+
 One server, one kind of processor (AMD EPYC 4245P), one small machine, a server that had just been started, and a panic that was ordered: no hang, no loss of power, no broken drive.
 
 The open connection was asked for another 8.0 to 9.2 s after the machine was back, and then the test ended. That does not show what comes later. <!-- fact: watched-rented-1-s -->
@@ -154,6 +156,7 @@ A machine counts as gone on only if it was not started again, still has two secr
 What this does not show:
 
 - The servers are virtual ones on one computer. No real server is in these runs.
+- The two kinds of runs were not alike in everything: with our build the servers had more memory and the machines were younger ([what differed](docs/CLUSTER-TEST.md)).
 - The crash is a panic of the servers' Linux that we ordered with `sysrq`. After a hard reset or a power cut the machines start again from their disks, with our build as with virtax alone ([one run of each](results/ways-to-die/README.md)).
 - A fourth server holds the shared storage and stays up.
 
@@ -165,10 +168,13 @@ On a server with the folder `/keep` that our installer sets up, what was confirm
 
 1. Fork this repository on GitHub, and allow its workflows under **Actions**.
 2. Choose **try** on the left, then **Run workflow**.
-3. The page of the run ends with one line that says what came out: "./try ended with 0, both halves ran", or why there is no result. On a computer with a processor by Intel only the first half runs, and the page says so.
+3. The page of the run ends with one line that says what came out: "./try ended with 0, both halves ran", or why there is no result. On a computer with a processor by Intel or with an AMD EPYC 7763 only the first half runs, and the page says why.
 
 Ten such jobs, with virtax v0.1.18 alone, took between 4.2 and 13.3 minutes. <!-- fact: try-public-shortest, try-public-longest -->
-Six more jobs there had our build. Five played, and in 5 of 5 the machine carried on. The sixth ended before its crash: it had an AMD EPYC 7763, which we had left out before the run: on two such computers a machine of our build had not started after two hours ([`results/github-ours`](results/github-ours/README.md)). <!-- fact: ours-public-carried-on -->
+With our build the machine carried on in 21 of 22 judged crashes on such computers, and its caller's connection with it. <!-- fact: ours-public-carried-on -->
+One round was lost. The machine went on, but its caller's old connection gave its last answer 19.7 s after the crash. Why is not known. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
+In 20 of 21 rounds that carried on we asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there. <!-- fact: ours-public-asked-shorter, ours-public-last-answer-shortest, ours-public-asked-shorter-longest -->
+Eleven more rounds ended without a verdict. On an AMD EPYC 7763 no machine answered within a quarter of an hour in 3 of 10 rounds, and in 2 of 10 it fell silent before a crash was ordered. [`results/github-ours`](results/github-ours/README.md) lists all of them. <!-- fact: ours-public-not-judged, ours-public-7763-no-machine, ours-public-7763-silent-before -->
 Until our build is published, a fork runs the half with virtax alone. The workflow needs no secret and no right but to read. That it runs in a fork was not tried.
 
 ## What is new

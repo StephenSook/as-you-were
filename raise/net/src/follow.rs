@@ -5,6 +5,7 @@
 
 use std::convert::Infallible;
 use std::fs::File;
+use std::io::Write;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -20,8 +21,23 @@ const LOOK: Duration = Duration::from_millis(200);
 /// How long a change of the kernel's settings or of virtax' own files can. They are read as seldom because they are many
 /// and hardly ever change.
 const LOOK_AT_ALL: Duration = Duration::from_secs(5);
+/// On a slow server a look costs more, and its machines need the processors most. So this has at most one part in so many of
+/// the time of one processor, whatever a look costs there.
+const PART: u32 = 50;
+/// So much time without a use of its part it may use at once. A list after a quiet while does not wait then, and on a fast
+/// server the next ones do not either: many ports are often made together.
+const SAVED: Duration = Duration::from_secs(10);
+/// The list must not get older by more than this, whatever a look costs.
+const MOST: Duration = Duration::from_secs(10);
 /// The messages of one change come together, and one list is enough for them.
 const BURST: Duration = Duration::from_millis(20);
+/// The list that this server itself needs after a crash (raise-net.service).
+const OWN: &str = "/keep/raise/net.json";
+/// Says when that list was last found right, or made right. Whoever asks each minute whether somebody looks after it reads
+/// this, and needs not hold the whole network against it once more.
+const FOLLOWED: &str = "/run/raise/followed";
+/// The sign is not left more often than this, also when there is one new list after the other.
+const SIGN_EACH: Duration = LOOK_AT_ALL;
 
 /// Writes the list whenever something of it changed.
 #[derive(Debug)]
@@ -29,7 +45,7 @@ pub struct Keeper {
     file: PathBuf,
     /// Open for as long as this one writes.
     _alone: File,
-    /// Where things lie in the kernel. To ask for it takes most of the time.
+    /// Where things lie in the kernel. To ask for it takes most of the time, so it is kept also when a list fails.
     kernel: Option<Shape>,
 }
 
@@ -59,8 +75,8 @@ impl Keeper {
             Some(kernel) if known::stands(&kernel) => kernel,
             _ => known::kernel()?,
         };
+        self.kernel = Some(kernel.clone());
         let mut now = Known::now(kernel)?;
-        self.kernel = Some(now.kernel.clone());
         // The file may have been taken away or be from an earlier start.
         let last = Known::read(&self.file).ok().filter(|last| last.boot == now.boot);
         now.number = last.as_ref().map_or(0, |last| last.number);
@@ -74,58 +90,195 @@ impl Keeper {
 
 /// Goes on for ever. `say` gets each new list, and each new reason why there is none.
 pub fn follow(file: &Path, mut say: impl FnMut(Result<&Known, &str>)) -> Result<Infallible, String> {
-    let mut keeper = Keeper::new(file, true)?;
+    let mut sign = Sign::of(file);
+    let mut keeper = begin(file, &mut sign)?;
     let messages = Messages::open()?;
     let mut said = None;
-    loop {
-        messages.forget()?;
-        // What changes from here on is seen by the next look, also while the list is written.
-        let before = known::look();
-        match keeper.take() {
-            Ok(None) => said = None,
-            Ok(Some(new)) => {
-                said = None;
-                say(Ok(&new));
-            }
+    turns(&messages, known::look, || {
+        // What changes while the list is made may be missing there, so the time from before that counts.
+        let from = since_start();
+        let taken = keeper.take();
+        sign.after(from, taken.is_ok());
+        match taken {
             Err(why) if said.as_ref() == Some(&why) => {}
             Err(why) => {
                 say(Err(&why));
                 said = Some(why);
             }
+            Ok(new) => {
+                said = None;
+                if let Some(new) = new {
+                    say(Ok(&new));
+                }
+            }
         }
+    })
+}
+
+/// A sign counts for whoever has the lock. So one from before is gone when this one gets it, and once more after that: the
+/// program that had the lock may have left another one while this one waited.
+fn begin(file: &Path, sign: &mut Sign) -> Result<Keeper, String> {
+    sign.after(Duration::ZERO, false);
+    let keeper = Keeper::new(file, true)?;
+    sign.after(Duration::ZERO, false);
+    Ok(keeper)
+}
+
+/// Nothing in it says which list was followed, so whoever follows another one leaves none and takes none away.
+struct Sign {
+    file: Option<PathBuf>,
+    last: Option<Duration>,
+}
+
+impl Sign {
+    fn of(list: &Path) -> Self {
+        Self::at((list == Path::new(OWN)).then(|| FOLLOWED.into()))
+    }
+
+    fn at(file: Option<PathBuf>) -> Self {
+        Self { file, last: None }
+    }
+
+    /// After each try to make the list right, which began at this time.
+    fn after(&mut self, at: Duration, right: bool) {
+        // ignored: a sign that stays as it is gets old, and whoever reads it asks for the reasons then.
+        let _ = if right { self.leave(at) } else { self.take_away() };
+    }
+
+    /// Whoever reads it finds the old time or the new one, in milliseconds.
+    fn leave(&mut self, at: Duration) -> io::Result<()> {
+        let Some(sign) = &self.file else { return Ok(()) };
+        if self.last.is_some_and(|last| at < last + SIGN_EACH) {
+            return Ok(());
+        }
+        if let Some(folder) = sign.parent() {
+            fs::DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
+        }
+        let new = sign.with_extension("new");
+        let mut file = File::options().create(true).truncate(true).write(true).mode(known::OWNERS).open(&new)?;
+        writeln!(file, "{}", at.as_millis())?;
+        fs::rename(&new, sign)?;
+        self.last = Some(at);
+        Ok(())
+    }
+
+    /// Whoever looks next asks for the reasons at once.
+    fn take_away(&mut self) -> io::Result<()> {
+        self.last = None;
+        match self.file.as_ref().map(fs::remove_file) {
+            Some(Err(error)) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// On the clock that begins with this Linux and goes on while it sleeps.
+fn since_start() -> Duration {
+    clock(libc::CLOCK_BOOTTIME)
+}
+
+/// The processor time of this thread and of the programs that it ran to their end. To wait for a processor, or for a computer
+/// that stands still, is no work and takes nothing from a machine.
+fn worked() -> Duration {
+    // SAFETY: a structure of numbers, for which zeros are a value.
+    let mut others: libc::rusage = unsafe { std::mem::zeroed() };
+    // SAFETY: the kernel writes one such structure, and of its own children a process may always ask.
+    unsafe { libc::getrusage(libc::RUSAGE_CHILDREN, &raw mut others) };
+    let of = |time: libc::timeval| {
+        Duration::from_secs(time.tv_sec.unsigned_abs()) + Duration::from_micros(time.tv_usec.unsigned_abs())
+    };
+    clock(libc::CLOCK_THREAD_CPUTIME_ID) + of(others.ru_utime) + of(others.ru_stime)
+}
+
+fn clock(which: libc::clockid_t) -> Duration {
+    let mut time = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: the kernel writes one such structure, and with the clocks above the call cannot fail.
+    unsafe { libc::clock_gettime(which, &raw mut time) };
+    Duration::from_secs(time.tv_sec.unsigned_abs()) + Duration::from_nanos(time.tv_nsec.unsigned_abs())
+}
+
+/// Looks again and again, and takes everything when a look finds something new, when the kernel says so, or after a while.
+fn turns<T: PartialEq>(
+    messages: &Messages,
+    look: impl Fn() -> T,
+    mut take: impl FnMut(),
+) -> Result<Infallible, String> {
+    // The first list asks the kernel where things lie, and that costs more than hundreds of looks. It is made once in a start
+    // and is not counted: or what comes right after a start would not be seen for ten seconds.
+    let mut before = look();
+    take();
+    let mut share = Share::new();
+    loop {
         let from = Instant::now();
-        while from.elapsed() < LOOK_AT_ALL {
-            if messages.wait(LOOK)? {
-                thread::sleep(BURST);
-                break;
+        before = loop {
+            let told = messages.wait(share.owed().max(LOOK))?;
+            if told {
+                thread::sleep(share.owed().max(BURST));
+                messages.forget()?;
             }
-            if known::look() != before {
-                break;
+            // What changes from here on is seen by the next look, also while the list is written.
+            let now = share.of(&look);
+            if told || now != before || from.elapsed() >= LOOK_AT_ALL {
+                break now;
             }
-        }
+        };
+        // What the look before this found is not old yet, so this does not wait for its part: it is counted afterwards.
+        share.of(&mut take);
+    }
+}
+
+/// How much this program did, against the time in which it may do so.
+struct Share {
+    /// Up to here the time is used up.
+    paid: Instant,
+}
+
+impl Share {
+    /// It begins as after a quiet while: most changes come when the server has just started.
+    fn new() -> Self {
+        let now = Instant::now();
+        Self { paid: now.checked_sub(SAVED).unwrap_or(now) }
+    }
+
+    /// Does this and counts what it cost.
+    fn of<T>(&mut self, work: impl FnOnce() -> T) -> T {
+        let (from, before) = (Instant::now(), worked());
+        let done = work();
+        let cost = worked().saturating_sub(before);
+        let begins = from.checked_sub(SAVED).map_or(self.paid, |saved| saved.max(self.paid));
+        self.paid = (begins + cost * PART).min(Instant::now() + MOST);
+        done
+    }
+
+    /// How long nothing may be done.
+    fn owed(&self) -> Duration {
+        self.paid.saturating_duration_since(Instant::now())
     }
 }
 
 /// Why this server's network would not come back as it is now, one reason each. None means that it would.
 pub fn reasons(file: &Path) -> Vec<String> {
     let mut found = Vec::new();
-    match is_kept(file) {
+    let kept = is_kept(file);
+    match &kept {
         Ok(true) => {}
         Ok(false) => found.push("no program follows the changes of the network: start raise-net.service".to_owned()),
-        Err(why) => found.push(why),
+        Err(why) => found.push(why.clone()),
     }
     let lacks = || {
         let last = Known::read(file).map_err(|why| format!("there is no list of the network: {why}"))?;
         Known::now(last.kernel.clone()).map(|now| last.lacks(&now))
     };
-    // What changed a moment ago is about to be written, so only what is still missing after that counts.
-    let missing = lacks().and_then(|missing| {
-        if missing.is_empty() {
-            return Ok(missing);
+    // What changed a moment ago is about to be written, on a slow server some seconds later. So only what is still missing
+    // after that counts, and without a program that writes it there is nothing to wait for.
+    let mut missing = lacks();
+    for pause in [2 * LOOK, MOST] {
+        if kept != Ok(true) || missing.as_ref().map_or(true, Vec::is_empty) {
+            break;
         }
-        thread::sleep(2 * LOOK);
-        lacks()
-    });
+        thread::sleep(pause);
+        missing = lacks();
+    }
     match missing {
         Ok(missing) => found.extend(missing),
         Err(why) => {
@@ -254,6 +407,9 @@ impl Messages {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::{Arc, RwLock};
+
     use super::*;
 
     #[test]
@@ -303,12 +459,172 @@ mod tests {
     }
 
     #[test]
+    fn the_sign_has_the_time_and_is_left_each_five_seconds_at_most() {
+        let folder = std::env::temp_dir().join(format!("raise-net-sign-{}", std::process::id()));
+        let file = folder.join("followed");
+        let mut sign = Sign::at(Some(file.clone()));
+        let read = || fs::read_to_string(&file).expect("it is there");
+        for (at, found) in [(1234, "1234\n"), (6233, "1234\n"), (6234, "6234\n")] {
+            sign.leave(Duration::from_millis(at)).expect("it is left");
+            assert_eq!(read(), found, "at {at}");
+        }
+        assert_eq!(fs::metadata(&file).expect("it is there").permissions().mode() & 0o777, 0o600);
+        assert_eq!(fs::read_dir(&folder).expect("the folder").count(), 1, "nothing stays beside it");
+        // One that cannot be left counts as not left, so the next one does not wait.
+        fs::create_dir(folder.join("followed.new")).expect("a folder in its place");
+        assert!(sign.leave(Duration::from_millis(20_000)).is_err());
+        fs::remove_dir(folder.join("followed.new")).expect("it goes");
+        sign.leave(Duration::from_millis(20_001)).expect("it is left");
+        assert_eq!(read(), "20001\n");
+        fs::remove_dir_all(&folder).expect("the folder goes away");
+    }
+
+    #[test]
+    fn a_list_that_cannot_be_made_takes_the_sign_away() {
+        let folder = std::env::temp_dir().join(format!("raise-net-failed-{}", std::process::id()));
+        let file = folder.join("followed");
+        let mut sign = Sign::at(Some(file.clone()));
+        sign.after(Duration::from_millis(1000), true);
+        assert!(file.exists());
+        sign.after(Duration::from_millis(1200), false);
+        assert!(!file.exists(), "nobody is told that all is well");
+        sign.after(Duration::from_millis(1400), false);
+        // The next right one is said at once, although the last sign is not five seconds old.
+        sign.after(Duration::from_millis(1600), true);
+        assert_eq!(fs::read_to_string(&file).expect("it is there"), "1600\n");
+        fs::remove_dir_all(&folder).expect("the folder goes away");
+    }
+
+    #[test]
+    fn only_who_follows_the_list_of_this_server_leaves_a_sign() {
+        assert_eq!(Sign::of(Path::new(OWN)).file.as_deref(), Some(Path::new(FOLLOWED)));
+        assert_eq!(Sign::of(Path::new("/root/net.json")).file, None);
+        assert_eq!(Sign::of(Path::new("net.json")).file, None);
+        let service = include_str!("../raise-net.service");
+        assert!(service.contains(&format!("/raise-net follow {OWN}\n")), "{service}");
+    }
+
+    #[test]
+    fn a_sign_from_before_is_gone_when_a_program_begins() {
+        let folder = std::env::temp_dir().join(format!("raise-net-begin-{}", std::process::id()));
+        let [list, file] = ["net.json", "followed"].map(|name| folder.join(name));
+        let first = Keeper::new(&list, false).expect("the first one");
+        let left = |text: &str| fs::write(&file, text).expect("a sign");
+        let gone = || {
+            (0..200).any(|_| {
+                thread::sleep(Duration::from_millis(10));
+                !file.exists()
+            })
+        };
+        left("1\n");
+        let second = thread::spawn({
+            let (list, file) = (list.clone(), file.clone());
+            move || {
+                let keeper = begin(&list, &mut Sign::at(Some(file.clone()))).expect("its turn comes");
+                (file.exists(), keeper)
+            }
+        });
+        assert!(gone(), "before it has the lock");
+        // The first one still has the lock and goes on with its own.
+        left("2\n");
+        drop(first);
+        let (there, _keeper) = second.join().expect("it begins");
+        assert!(!there, "what the first one left while the second one waited");
+        fs::remove_dir_all(&folder).expect("the folder goes away");
+    }
+
+    #[test]
     fn a_server_without_a_list_is_told_so() {
         let folder = std::env::temp_dir().join(format!("raise-net-reasons-{}", std::process::id()));
         let found = reasons(&folder.join("net.json"));
         assert!(found[0].contains("no program follows"), "{found:?}");
         assert!(found[1].contains("there is no list"), "{found:?}");
         assert!(!folder.exists(), "to ask makes nothing");
+    }
+
+    /// What a program costs is counted for the whole process, so for all tests that run at that moment. The one that runs
+    /// such a program holds this alone.
+    static COUNTED: RwLock<()> = RwLock::new(());
+
+    /// Keeps a processor for so long.
+    fn work(time: Duration) {
+        let from = clock(libc::CLOCK_THREAD_CPUTIME_ID);
+        while clock(libc::CLOCK_THREAD_CPUTIME_ID) - from < time {
+            std::hint::spin_loop();
+        }
+    }
+
+    /// How often `turns` looked and took within this time, when each of both does this and each look finds something new.
+    fn played(time: Duration, look: impl Fn() + Send + 'static, take: impl Fn() + Send + 'static) -> (u32, u32) {
+        let _together = COUNTED.read();
+        let counts = Arc::new([AtomicU32::new(0), AtomicU32::new(0)]);
+        let of_it = Arc::clone(&counts);
+        // It never ends by itself, so it goes with the program of the test.
+        thread::spawn(move || {
+            let messages = Messages::open().expect("a socket");
+            let looked = || {
+                look();
+                of_it[0].fetch_add(1, Ordering::Relaxed)
+            };
+            turns(&messages, looked, || {
+                take();
+                of_it[1].fetch_add(1, Ordering::Relaxed);
+            })
+        });
+        thread::sleep(time);
+        (counts[0].load(Ordering::Relaxed), counts[1].load(Ordering::Relaxed))
+    }
+
+    #[test]
+    fn on_a_slow_server_it_takes_a_fiftieth_of_a_processor() {
+        let [time, look, take] = [4000, 10, 20].map(Duration::from_millis);
+        let (looks, takes) = played(time, move || work(look), move || work(take));
+        // What may be used at once comes on top, the work with which it goes over that, and the first list.
+        let most = time / PART + SAVED / PART + 2 * (look + take);
+        let worked = look * looks + take * takes;
+        assert!(worked <= most, "{looks} looks and {takes} lists took {worked:?} of {time:?}, at most {most:?}");
+        assert!(takes >= 2, "it still goes on: {takes}");
+    }
+
+    #[test]
+    fn on_a_fast_server_a_change_is_seen_as_soon_as_before() {
+        let [time, look, take] = [4000, 1, 2].map(Duration::from_millis);
+        let (_, takes) = played(time, move || work(look), move || work(take));
+        // Each look finds something here, so there is one list for each pause of 200 ms.
+        assert!(takes >= 16, "{takes} lists in {time:?}");
+    }
+
+    #[test]
+    fn many_changes_right_after_a_start_wait_no_longer_than_later() {
+        let [time, look, take] = [2000, 2, 10].map(Duration::from_millis);
+        let (_, takes) = played(time, move || work(look), move || work(take));
+        // Without what it saved there would be one list in 600 ms.
+        assert!(takes >= 7, "{takes} lists in {time:?}");
+    }
+
+    #[test]
+    fn what_the_first_list_costs_holds_nothing_up() {
+        let [time, first, take] = [3000, 200, 1].map(Duration::from_millis);
+        let begun = AtomicU32::new(0);
+        let cost = move || work(if begun.fetch_add(1, Ordering::Relaxed) == 0 { first } else { take });
+        let (_, takes) = played(time, || {}, cost);
+        assert!(takes >= 6, "{takes} lists in {time:?}");
+    }
+
+    #[test]
+    fn to_wait_for_a_processor_is_no_work() {
+        let [time, pause] = [4000, 100].map(Duration::from_millis);
+        let (_, takes) = played(time, move || thread::sleep(pause), move || thread::sleep(pause));
+        // Counted as work, one such look would keep it from the next one for five seconds.
+        assert!(takes >= 6, "{takes} lists in {time:?}");
+    }
+
+    #[test]
+    fn what_a_program_costs_that_it_runs_is_counted() {
+        let _alone = COUNTED.write();
+        let before = worked();
+        known::run("sh", &["-c", "i=0; while [ $i -lt 100000 ]; do i=$((i + 1)); done"], "").expect("it counts");
+        assert!(worked() - before >= Duration::from_millis(5), "{:?}", worked() - before);
     }
 
     #[test]
