@@ -323,7 +323,8 @@ def main():
         good = verdict == "RIGHT"
         if control:
             good = verdict == "WRONG" and any(control in reason for reason in reasons)
-        print(f"{verdict:10} {this.folder.name}: {'; '.join(reasons[:4]) or 'all of it went on'}"
+        right = "refused, as it has to be" if "refused" in this.facts else "all of it went on"
+        print(f"{verdict:10} {this.folder.name}: {'; '.join(reasons[:4]) or right}"
               f"{f' and {len(reasons) - 4} more' if len(reasons) > 4 else ''}")
         print(f"{'':10} {json.dumps(this.facts)}")
         if good and "last_stop_us" in this.facts and not kind.endswith("-late"):
