@@ -730,6 +730,12 @@ fn what_was_flushed_before_an_unplug_is_on_the_next_server(went: Went, frozen: b
     opened_by(&place, Some(HERE));
     let first = Server::boots(&place, "a", None);
     let disk = first.engine.warm(&volume).expect("a volume warms");
+    if went == Went::LinuxCrashedPoolAway {
+        // A disk of which the pool has nothing opens without the pool.
+        disk.write(4096, &pattern(2, 4096)).expect("a write");
+        disk.flush().expect("a flush");
+        assert!(first.engine.settle(Duration::from_secs(60)));
+    }
     place.set_broken(true);
     let before = place.pool.written_bytes();
     disk.write(0, &pattern(1, 4096)).expect("a write");
@@ -749,7 +755,7 @@ fn what_was_flushed_before_an_unplug_is_on_the_next_server(went: Went, frozen: b
     recorded(&chain, None);
     first.ends();
     let written = place.pool.written_bytes();
-    assert_eq!(written, before, "the pool has nothing of the disk yet");
+    assert_eq!(written, before, "the pool has nothing of the block yet");
 
     place.set_broken(went == Went::LinuxCrashedPoolAway);
     let next = match went {
