@@ -1620,9 +1620,13 @@ suite_group() {
   cp "$work/doc.rs" "$repo/virtax/worker/storage/src/lib.rs"
   want 1 'planted' 'suite: a failing example in the documentation of storage' bash "$suite" part storage-rest "$repo"
 
-  want 0 - 'suite: the workflow runs every part' test \
-    "$(sed -n 's/^ *part: \[\(.*\)\]/\1/p' "$here/../../.github/workflows/ci.yml" | tr -d ' ' | tr ',' ' ')" \
-    = "$(bash "$suite" parts | tr '\n' ' ' | sed 's/ $//')"
+  # Each job has a list of its own, and each is held against the script that the job runs.
+  local job
+  for job in suite witness; do
+    want 0 - "$job: the workflow runs every part" test \
+      "$(sed -n "/^  $job:\$/,/^  [a-z]/s/^ *part: \[\(.*\)\]/\1/p" "$here/../../.github/workflows/ci.yml" | tr -d ' ' | tr ',' ' ')" \
+      = "$(bash "$here/$job.sh" parts | tr '\n' ' ' | sed 's/ $//')"
+  done
 
   branch_group
 }
@@ -1798,7 +1802,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=79
+    planned=80
     suite_group
     ;;
   workflow)
