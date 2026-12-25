@@ -1,10 +1,12 @@
 """Runs in the server, as root, with one login for all of it. Puts parts of our build out and in again, and starts raise-watch
 and each of its parts by hand at moments that are not on its beat. Each line begins with the server's CLOCK_MONOTONIC, the
 clock of systemd's own times. A line of a second (U) says too how many MiB this server read from its drives since its
-start, how many it wrote, and how many it has for programs. Usage: beat_in.py <state>..., out of all, no-watch, no-net, hand, parts"""
+start, how many it wrote, and how many it has for programs. Usage: beat_in.py <state>..., out of all, no-watch, no-net, hand, whole,
+day, parts. Which kind each look was says raise-watch itself, in looked.json. A look of another kind than the state wants is WRONG."""
 import fcntl
 import glob
 import hashlib
+import json
 import os
 import random
 import struct
@@ -13,6 +15,7 @@ import sys
 import threading
 import time
 
+LOOKED = "/run/raise/looked.json"
 SCALE = float(os.environ.get("BEAT_SCALE", "1"))
 printing = threading.Lock()
 by_hand = threading.Event()
@@ -35,6 +38,19 @@ def systemd():
     return [int(here[f"ExecMain{x}TimestampMonotonic"]) / 1e6 for x in ("Start", "Exit")], here.get("CPUUsageNSec")
 
 
+def looked():
+    with open(LOOKED) as f:
+        return json.load(f)
+
+
+def plant(**words):
+    """What raise-watch will find written by the look before. Into the same file, so its rights stay."""
+    here = looked() | words
+    with open(LOOKED, "r+") as f:
+        f.write(json.dumps(here))
+        f.truncate()
+
+
 def drives():
     """MiB read and written since the start, and MiB of memory that programs can have."""
     with open("/proc/diskstats") as f:
@@ -47,7 +63,7 @@ def drives():
 
 def ticks():
     """The time each second, for the other side to compare the two clocks. Each 20 s one question to systemd: a look comes each 70 s."""
-    last, second = None, 0
+    last, second, whole = None, 0, looked()["looks"]["whole"]
     while True:
         put("U", drives())
         second += 1
@@ -56,7 +72,12 @@ def ticks():
             (start, end), spent = systemd()
             if start and end >= start and (start, end) != last:
                 last = start, end
-                put("RUN", "timer" if not by_hand.is_set() else "hand-again", f"{start:.4f} {end:.4f}", f"cpu={spent}")
+                now = looked()["looks"]
+                if not by_hand.is_set():
+                    put("RUN", "timer" if now["whole"] == whole else "timer-whole", f"{start:.4f} {end:.4f}", f"cpu={spent}")
+                    if now["whole"] != whole:
+                        put("BECAUSE", now["because"])
+                whole = now["whole"]
             put("RUN", "asking-systemd", f"{began:.4f} {time.monotonic():.4f}")
         time.sleep(1)
 
@@ -138,16 +159,44 @@ def run(name, what):
     began = time.monotonic()
     what()
     ended = time.monotonic()
-    if name == "hand":
-        (began, ended), spent = systemd()
-    put("RUN", name, f"{began:.4f} {ended:.4f}", *([f"cpu={spent}"] if name == "hand" else []))
+    put("RUN", name, f"{began:.4f} {ended:.4f}")
+
+
+def look(kind):
+    """One look by hand at a moment drawn by chance, and whether it was of the kind that is wanted."""
+    time.sleep(random.uniform(8, 16) * SCALE)
+    if kind == "whole":
+        plant(doubt="planted: a look at everything")
+    before = looked()
+    # It ends with 1 when this server is not protected, and that has to be seen here.
+    code = subprocess.run(["systemctl", "start", "raise-watch.service"]).returncode
+    after = looked()
+    (start, end), spent = systemd()
+    more = after["looks"]["whole"] - before["looks"]["whole"]
+    put("RUN", kind, f"{start:.4f} {end:.4f}", f"cpu={spent}", f"part={before['parts']}")
+    if code or (kind != "settle" and (more > 0) != (kind == "whole")):
+        put("WRONG", kind, f"ended with {code}, {more} looks at everything, because {after['looks']['because']}")
+    return more, after
+
+
+def settle():
+    """What another state left behind may ask for one more look at everything, and that one belongs to neither."""
+    for _ in range(6):
+        if not look("settle")[0]:
+            return
+    put("WRONG", "settle", "six looks one after the other were at everything")
 
 
 def state(name):
+    if name in ("all", "hand", "whole", "day", "no-watch"):
+        ctl("stop", "raise-watch.timer")
+        by_hand.set()
+        settle()
     if name == "all":
+        by_hand.clear()
         ctl("start", "raise-watch.timer")
         put("STATE", "all")
-        time.sleep(380 * SCALE)
+        time.sleep(600 * SCALE)
     elif name == "no-watch":
         ctl("stop", "raise-watch.timer")
         put("STATE", "no-watch")
@@ -163,11 +212,22 @@ def state(name):
             put("STATE", f"net-{turn}")
             time.sleep(75 * SCALE)
     elif name == "hand":
-        ctl("stop", "raise-watch.timer")
-        by_hand.set()
         put("STATE", "hand")
         for _ in range(10):
-            run("hand", lambda: subprocess.run(["systemctl", "start", "raise-watch.service"]))
+            look("hand")
+    elif name == "whole":
+        put("STATE", "whole")
+        for _ in range(10):
+            look("whole")
+    elif name == "day":
+        # The look that comes once a day in parts, now. What says that it is over is that the next one has a time again.
+        plant(due_ms=1, parts=0)
+        put("STATE", "day")
+        for _ in range(30):
+            if look("day")[1]["due_ms"] != 1:
+                break
+        else:
+            put("WRONG", "day", "thirty looks, and it has not come to its end")
     elif name == "parts":
         ctl("stop", "raise-watch.timer")
         put("STATE", "parts")
@@ -179,6 +239,8 @@ def state(name):
     by_hand.clear()
 
 
+if not os.path.exists(LOOKED):  # the first look of a start is one at everything, and none was made yet
+    ctl("start", "raise-watch.service")
 threading.Thread(target=ticks, daemon=True).start()
 time.sleep(3)
 for one in sys.argv[1:]:

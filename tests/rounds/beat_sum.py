@@ -7,6 +7,7 @@ import sys
 
 folder, wanted = pathlib.Path(sys.argv[1]), sys.argv[2:]
 NAMES = {"no-net": ["no-net-1", "net-1", "no-net-2", "net-2"]}
+LOOKS = ["timer", "timer-whole", "hand", "whole", "day", "settle", "raise-loaded"]
 missing = []
 
 
@@ -44,10 +45,18 @@ for kind in ["alone"] * ("alone" in wanted) + ["ours"]:
         if not here:
             continue
         states.remove(name)
-        looks = [(s, e) for what, s, e, _ in runs if what in ("timer", "hand", "hand-again", "raise-loaded")]
+        looks = [(s, e) for what, s, e, _ in runs if what in LOOKS]
         alone = [(round(a - start, 1), round(b - a, 2)) for a, b in here if b - a > 1 and not any(a < e + 0.5 and b > s for s, e in looks)]
-        print(f"  {name:12}{end - start:5.0f}{line([b - a for a, b in here])}  | {len(alone)}: {alone[:12]}")
+        kinds = collections.Counter(what for what, s, _, _ in dict.fromkeys(runs) if what in LOOKS and start <= s < end)
+        print(f"  {name:12}{end - start:5.0f}{line([b - a for a, b in here])}  | {len(alone)}: {alone[:12]}"
+              + "".join(f", {count} looks: {what}" for what, count in sorted(kinds.items())))
     missing += [f"{kind}/{x}" for x in states]
+    # A look of another kind than the state wants, and why the timer's look was one at everything.
+    for x in inside:
+        if x[2] in ("WRONG", "BECAUSE"):
+            print("  " + " ".join(x[1:]))
+        if x[2] == "WRONG":
+            missing.append(f"{kind}/{x[3]}")
     seconds = [(float(x[1]), float(x[3]), float(x[5])) for x in inside if x[2] == "U"]
     beside = collections.defaultdict(list)
     for what, start, end, spent in dict.fromkeys(runs):
@@ -61,7 +70,7 @@ for kind in ["alone"] * ("alone" in wanted) + ["ours"]:
         longest = sorted((x[0] for x in all_of_it), reverse=True)
         took = sorted(x[1] for x in all_of_it)
         spent = sorted(x[2] for x in all_of_it if x[2])
-        print(f"  beside {what:15} {len(all_of_it):3} times, it took {took[len(took) // 2]:6.2f} s in the middle"
+        print(f"  beside {what:15} {len(all_of_it):3} times, it took {took[len(took) // 2]:6.2f} s in the middle, {took[-1]:.2f} s at most"
               + (f", {spent[len(spent) // 2]:.2f} s of a processor" if spent else "")
               + f", {max(x[4] for x in all_of_it):.0f} MiB read from the drive at most"
               + f"; longest answer meanwhile: {' '.join(f'{x:.2f}' for x in longest[:12])} s")

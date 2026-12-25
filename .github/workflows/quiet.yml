@@ -1,22 +1,25 @@
-name: beat
+name: quiet
 
-# Only on this branch, and no crash is planted. In the look of run 51684849275 the long pauses of a machine in normal service
-# came each 70 seconds on two computers (jobs 11 and 15), and that is how often raise-watch looks at the server. A match in
-# time is no proof. So here, on one connection: raise-watch on its beat, not at all, and started by hand ten times at moments
-# off its beat, with its start and its end as systemd wrote them down; then each part of it by itself, and as a control nothing
-# at all at moments drawn the same way; then raise-net out and in, twice. Virtax alone on the same computer, before or after.
-# The order turns with the number of the job. Every job counts, and none is repeated.
-# The servers run in a virtual machine themselves, so no time from here is a measurement of our build.
+# Only on this branch, and no crash is planted. The look of run 51697843401 showed that a machine of our build waited for more
+# than a second only while raise-watch looked at everything, which it did each 70 seconds. Since commit f8ffffaf5 a look compares
+# marks, and looks at everything only when something changed. Are the long answers gone with that? One connection to one machine:
+#   all       raise-watch on its beat, ten minutes
+#   hand      ten looks by hand at moments off its beat, and each has to be a quiet one
+#   whole     the control: ten looks at everything by hand. Here the long answers have to be there again, or this computer
+#             cannot show them and its zeros say nothing
+#   day       the look that comes once a day in parts, all of it, a part with each look
+#   no-watch  no look at all
+# Virtax alone on the same computer, before or after. The order turns with the number of the job. Every job counts, and none is
+# repeated. The servers run in a virtual machine themselves, so no time from here is a measurement of our build.
 on:
   push:
-    branches: ['look/beat']
+    branches: ['look/quiet']
 
 permissions:
   contents: read
-  actions: read
 
 env:
-  BUILT_BY: '51659962909'
+  BUILT: f8ffffaf5d801b4e1ec9a392d6111aaaf325562f
   AYW_UP_SECONDS: '1200'
 
 defaults:
@@ -24,13 +27,35 @@ defaults:
     shell: bash
 
 jobs:
-  beat:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ env.BUILT }}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm libc6 libc6-dev libc-bin libc-dev-bin
+      - run: bash tests/ci/tools.sh zig bpf-linker
+      - run: cd virtax && rustup toolchain install && cd ../raise && rustup toolchain install
+      - run: echo "VIRTAX_KERNEL_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"
+      - run: cd virtax/worker/images && GOTOOLCHAIN=local go mod download
+      - run: bash tests/qemu/release.sh HEAD "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          retention-days: 14
+
+  quiet:
+    needs: release
     runs-on: ubuntu-24.04
     timeout-minutes: 175
     strategy:
       fail-fast: false
       max-parallel: 12
-      # Four first, to see that each state is really played. The series comes with a run of its own.
+      # Two that are played are wanted, one of them with an EPYC 7763. GitHub gives what it has.
       matrix:
         try: [1, 2, 3, 4]
     steps:
@@ -54,8 +79,6 @@ jobs:
         with:
           name: release
           path: ${{ runner.temp }}/release
-          run-id: ${{ env.BUILT_BY }}
-          github-token: ${{ github.token }}
       - name: Prepare this computer as ./try does
         if: env.SKIP == ''
         run: |
@@ -74,8 +97,8 @@ jobs:
           AYW_RANGE: '198.18'
           AYW_NET: '88'
         run: |
-          if [ $((${{ matrix.try }} % 2)) = 1 ]; then kinds='alone all hand parts no-watch no-net'
-          else kinds='no-net no-watch parts hand all alone'; fi
+          if [ $((${{ matrix.try }} % 2)) = 1 ]; then kinds='alone all hand whole day no-watch'
+          else kinds='no-watch day whole hand all alone'; fi
           code=0 began=$SECONDS
           sg kvm -c "timeout 9600 bash tests/rounds/beat.sh '$RUNNER_TEMP/package' '$RUNNER_TEMP/new/beat' $kinds" || code=$?
           mv "$RUNNER_TEMP/new/drive.txt" "$RUNNER_TEMP/new/beat/"
@@ -84,8 +107,8 @@ jobs:
           python3 -I tests/rounds/beat_sum.py "$RUNNER_TEMP/new/beat" $kinds > "$RUNNER_TEMP/new/beat/sum.txt" || whole=$?
           cat "$RUNNER_TEMP/new/beat/sum.txt"
           { echo '```'; cat "$RUNNER_TEMP/new/beat/drive.txt" "$RUNNER_TEMP/new/beat/log.txt" "$RUNNER_TEMP/new/beat/sum.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          echo "BEAT|${{ matrix.try }}|$PROCESSOR|$kinds|code $code|$((SECONDS - began)) s" | tee "$RUNNER_TEMP/new/beat/line.txt"
-          echo "::notice title=beat ended with $code::$PROCESSOR, $kinds, $((SECONDS - began)) s"
+          echo "QUIET|${{ matrix.try }}|$PROCESSOR|$kinds|code $code|$((SECONDS - began)) s" | tee "$RUNNER_TEMP/new/beat/line.txt"
+          echo "::notice title=quiet ended with $code::$PROCESSOR, $kinds, $((SECONDS - began)) s"
           # A look that has measured less than all of it is never green.
           if [ "$whole" != 0 ] || [ "$code" != 0 ]; then
             echo "::error title=not every state was played::$(grep -h 'MISSING\|BROKE\|NO MACHINE\|NO ANSWER' "$RUNNER_TEMP/new/beat/sum.txt" "$RUNNER_TEMP/new/beat/log.txt" | head -5 | paste -sd';')"
@@ -101,7 +124,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.keys.outcome == 'success'
         with:
-          name: beat-${{ matrix.try }}
+          name: quiet-${{ matrix.try }}
           path: ${{ runner.temp }}/new/beat
           if-no-files-found: warn
           retention-days: 14
