@@ -201,9 +201,9 @@ class Memory(threading.Thread):
             self.child.kill()
 
 
-# What a server says of itself, a line each: its Linux, whether that is a second one, how many monitors run, its memory, what
-# lies in the kept folders, and all of `raise status` with its code.
-ASKS = ("cat /proc/sys/kernel/random/boot_id; grep -c raise.boot= /proc/cmdline; pgrep -c virtax-vmm; free -m | sed -n 2p; "
+# What a server says of itself, a line each: its Linux, whether that is a second one, its memory, what lies in the kept folders,
+# and all of `raise status` with its code. Its monitors are asked for apart: virtax has some there that wait for a machine.
+ASKS = ("cat /proc/sys/kernel/random/boot_id; grep -c raise.boot= /proc/cmdline; free -m | sed -n 2p; "
         "ls /keep/machines /keep/raise 2>&1 | xargs; [ ! -x /usr/lib/raise/raise ] || /usr/lib/raise/raise status 2>&1; echo $?")
 
 
@@ -277,10 +277,10 @@ class Round(elsewhere.Round):
                 found[key] = dict(error=f"{type(error).__name__}: {error}")
         self.save("stages.jsonl", found)
 
-    @staticmethod
-    def server(n):
+    def server(self, n):
         said = on(n, ASKS).splitlines()
-        return dict(boot=said[0], second=int(said[1]), monitors=int(said[2]), memory=said[3], kept=said[4], status=said[5:-1], code=int(said[-1]))
+        return dict(boot=said[0], second=int(said[1]), monitors=part(n, "monitors", self.machine), memory=said[2], kept=said[3],
+                    status=said[4:-1], code=int(said[-1]))
 
     def answered(self, after, seconds):
         """When the old connection had its next answer after this time."""
@@ -488,14 +488,15 @@ def judge(files):
         elif (look["still"], look["busy"]) != (STILL, BUSY):
             raise ValueError(f"{name}: the machine looked at another amount of its memory")
 
-    # Where it was, by what virtax says and by the monitors that ran. No other machine is on these servers.
+    # Where it was, by what virtax says and by the monitors that had it.
     a, b = meta["a"]["worker"], meta["b"]["worker"]
     for name, worker, has in (("before", a, (1, 0)), ("away", b, (0, 1)), ("restarted", b, (0, 1)), ("home", a, (1, 0))):
         row = stages[name]
         if row["get"].get("on") != worker or row["get"].get("phase") != "running":
             fault("wrong_place", f"{name}: virtax has it on {row['get'].get('on')} and {row['get'].get('phase')}")
-        if (row["a"].get("monitors"), row["b"].get("monitors")) != has:
-            fault("not_once", f"{name}: {row['a'].get('monitors')} and {row['b'].get('monitors')} monitors on the two servers, and not {has}")
+        ran = tuple(len(row[server]["monitors"]) if "monitors" in row[server] else None for server in "ab")
+        if ran != has:
+            fault("not_once", f"{name}: {ran[0]} and {ran[1]} monitors of it on the two servers, and not {has[0]} and {has[1]}")
         if not plain and name in ("away", "restarted") and machine in row["a"].get("kept", machine):
             fault("left_behind", f"{name}: the first server still keeps something of the machine")
     linux = [stages[name]["a"].get("boot") for name in ("before", "away", "restarted")]

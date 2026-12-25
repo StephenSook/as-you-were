@@ -34,7 +34,8 @@ def seen(second, count):
 
 
 def server(boot, monitors, second=0, kept="", ready=True):
-    return dict(boot=boot, second=second, monitors=monitors, memory="", kept=kept, status=STATUS if ready else ["no"], code=int(not ready))
+    had = [dict(pid=900 + n, began=5.0, used=1.0) for n in range(monitors)]
+    return dict(boot=boot, second=second, monitors=had, memory="", kept=kept, status=STATUS if ready else ["no"], code=int(not ready))
 
 
 def good(plain=False):
@@ -144,7 +145,11 @@ def elsewhere_by_word(files):
 
 
 def two_of_it(files):
-    at(files, "away")["a"]["monitors"] = 1
+    at(files, "away")["a"]["monitors"] = at(files, "away")["b"]["monitors"]
+
+
+def nowhere(files):
+    at(files, "home")["a"]["monitors"] = []
 
 
 def folder_left(files):
@@ -210,7 +215,7 @@ def stops(files):
 @pytest.mark.parametrize("change, fault", [
     (broken, "connection_ended"), (second_connection, "connection_ended"), (anew, "started_anew"), (another_run, "started_anew"),
     (backwards, "went_backwards"), (twice, "two_answered"), (wrong_page, "memory_wrong"), (wrong_piece, "memory_wrong"), (mute, "no_answer"),
-    (elsewhere_by_word, "wrong_place"), (two_of_it, "not_once"), (folder_left, "left_behind"), (usual_start, "wrong_linux"),
+    (elsewhere_by_word, "wrong_place"), (two_of_it, "not_once"), (nowhere, "not_once"), (folder_left, "left_behind"), (usual_start, "wrong_linux"),
     (not_restarted, "wrong_linux"), (unprotected, "not_ready"), (code_of_status, "not_ready"), (says_too_much, "not_ready"),
     (own_ended_early, "own_connection"), (own_twice, "own_connection"), (lost, "confirmed_lost"), (lost_from_disk, "confirmed_lost"),
     (torn, "disk_damaged"), (file_changed, "disk_damaged"), (quiet_at_the_end, "silent"), (stops, "stopped")])

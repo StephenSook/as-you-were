@@ -201,7 +201,7 @@ def said(machine):
                 ended=text("/var/lib/virtax/raised/last.json"), own=own)
 
 
-PARTS = dict(facts=facts, watch=watch, mute=mute, unmute=unmute, said=said)
+PARTS = dict(facts=facts, monitors=monitors, watch=watch, mute=mute, unmute=unmute, said=said)
 
 
 # ---- The round, from outside of the servers.
