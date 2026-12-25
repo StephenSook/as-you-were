@@ -923,6 +923,53 @@ async fn a_copy_over_a_log_that_lacks_confirmed_writes_is_not_served_as_empty() 
     staged.down().await;
 }
 
+/// The disk stays here too when the pool has a part of its closed log. A place
+/// the cluster has of it can be on its way back, and says nothing of what will
+/// be there when the disk is let go.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_disk_whose_closed_log_is_in_the_pool_in_part_stays_here_when_its_machine_is_removed() {
+    let mut staged = Staged::up(55).await;
+    until("the new store is known", || !store_of(&staged).0).await;
+    staged.machine("mch-source", SMALL).await;
+    let closed = live_of(&staged, "dsk-mch-source");
+    let mut guest = Guest::new();
+    used(&staged, "dsk-mch-source", &mut guest, |guest, session| {
+        guest.write_on(session, 16);
+        guest.drain(session);
+    })
+    .await;
+    until("the pool has some of it", || known_of(&staged, &closed).1).await;
+
+    staged.stop_storage().await;
+    staged.propose(a_copy()).await;
+    let local = staged.directory.path().join("local");
+    let short = "its log ends after 6 batches, and 8 were answered: 2 are missing";
+    let (identity, _) = virtax_storage::identity::Identity::open(&local).expect("the store");
+    identity
+        .refuse_lacking(&"dsk-mch-source".into(), &closed.as_str().into(), short)
+        .expect("written down");
+    drop(identity);
+    staged.start_storage(false);
+    staged
+        .until_phase("mch-source", model::Phase::Stopped)
+        .await;
+    assert_eq!(known_of(&staged, &closed), (false, true), "in part");
+    let drops = staged.between.drops.load(Ordering::SeqCst);
+    staged.propose(removes("mch-source")).await;
+    until("the copy says why it waits", || {
+        disk_of(&staged, "dsk-copied").waiting.is_some()
+    })
+    .await;
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    let source = volume_of(&staged, "dsk-mch-source");
+    assert_eq!(source.held.as_deref(), Some("worker-0"), "it was let go");
+    assert_eq!(staged.between.drops.load(Ordering::SeqCst), drops);
+    let copy = disk_of(&staged, "dsk-copied");
+    let why = copy.waiting.expect("it says why");
+    assert!(!copy.ready && why.contains(short), "{why}");
+    staged.down().await;
+}
+
 /// The same steps with a disk whose log lacks nothing: `writes` are answered,
 /// the server ends, and the log beneath the disk and its copy is closed here
 /// alone. The machine is removed. Its disk is let go, and the copy has what
