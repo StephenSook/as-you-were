@@ -173,9 +173,9 @@ def judge(looks, crash, anew=False, calm=False):
         silent = later[later.index(there[-1]) + 1:] if there else later
         return "SILENT", (f"none of {MANY * sum(x['tries'] for x in silent)} new connections to the machine was answered "
                           f"{'any more ' if there else ''}from {at(silent[0]['asked_ns'])} to {after(silent[-1])} after the crash")
-    # Until its first answer the machine is on its way back.
+    # Until its first answer the machine is on its way back, also when that look had asked for long.
     back = later.index(there[0])
-    if gaps := silences(later[back:]):
+    if gaps := silences(later[back + 1:]):
         since, until = max(gaps, key=lambda gap: gap[1] - gap[0])
         return "WAS SILENT", (f"the machine was back {after(there[0])} after the crash, and then answered nothing from {at(since)} to {at(until)} after it"
                               + (f", the longest of {len(gaps)} such times" if len(gaps) > 1 else ""))
@@ -183,7 +183,7 @@ def judge(looks, crash, anew=False, calm=False):
     for a, b in zip(chain, chain[1:]):
         if a["said"]["boot"] == b["said"]["boot"] and any(counts(b).get(x, count) < count for x, count in counts(a).items()):
             return "STARTED ANEW", f"the program in the machine had counted further before than {after(b)} after the crash, so it is another one now"
-    if silences(early[early.index(before[0]):early.index(before[-1]) + 1]) or not early[-1]["said"]:
+    if silences(early[early.index(before[0]) + 1:early.index(before[-1]) + 1]) or not early[-1]["said"]:
         return "INCOMPLETE", "the machine was silent before the crash already"
     was = still(before)
     # One look is enough here if each processor has counted by then: the program began in this very machine.

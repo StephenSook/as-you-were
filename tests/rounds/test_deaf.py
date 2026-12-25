@@ -225,12 +225,22 @@ def came_back_late(made):
     made[2].update(asked_ns=made[2]["asked_ns"] - 6 * 10**9, ns=made[2]["ns"] + 24 * 10**9, tries=3, new=[[40000, None, "TimeoutError: timed out"]] * 16)
 
 
+def came_back_while_it_was_asked(made):
+    """The usual comeback of a real server: the look began before it, and its third try got an answer."""
+    made[2].update(asked_ns=made[2]["asked_ns"] - 6 * 10**9, ns=made[2]["ns"] + 22 * 10**9, tries=3)
+
+
 def dying_linux_answered(made):
     came_back_late(made)
     crash, one = made[1]["ns"] + 3 * 10**9 - 10**7, copy.deepcopy(made[1])
     one.update(asked_ns=crash + 3 * 10**8, ns=crash + 4 * 10**8)
     one["said"]["counts"] = [133, 133]
     made.insert(2, one)
+
+
+def slow_to_start(made):
+    """The program in the machine was about to start when the first look began, long before the crash."""
+    made[0]["asked_ns"] -= 15 * 10**9
 
 
 def processor_is_gone(made):
@@ -309,6 +319,8 @@ def moved(made):
     (late_answer_in_the_middle, "WAS SILENT", "and then answered nothing from 52 s to 63 s after it"),
     (came_back_late, "WHOLE", "64 of 64 new connections were answered, which came in on processors 0, 1; it was back "
                               "63 s after the crash at the latest, and 1 looks before that got no answer"),
+    (came_back_while_it_was_asked, "WHOLE", "96 of 96 new connections were answered, which came in on processors 0, 1; it was back 30 s after the crash at the latest"),
+    (slow_to_start, "WHOLE", "96 of 96 new connections were answered"),
     (dying_linux_answered, "WHOLE", "it was back 63 s after the crash at the latest, and 1 looks before that got no answer"),
     (processor_is_gone, "HALF DEAF", "processor 1 of the machine is gone: it had 2 before the crash and 1 8 s after it"),
     (processor_was_gone_for_one_look, "HALF DEAF", "processor 0 of the machine is gone: it had 2 before the crash and 1 63 s after it"),
