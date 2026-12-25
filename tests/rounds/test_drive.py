@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The drive of a virtual server that forgets: what is in its file when its power is gone."""
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import signal
 import socket
@@ -126,6 +127,18 @@ def test_a_part_is_kept_in_any_order_and_the_same_part_for_the_same_seed(tmp_pat
         assert kept[100] == '-' and set(kept[:100]) == set('abc')
         seen.append(kept)
     assert seen[0] == seen[1] != seen[2]
+
+
+def test_a_cut_right_after_an_answer_is_not_slept_through(tmp_path):
+    """The drive goes from its answer into the wait for the next request, and the cut comes between the two."""
+    def ends(number):
+        (tmp_path / str(number)).mkdir()
+        client = Client(tmp_path / str(number), 'all')
+        client.do(WRITE, 0, b'a' * SECTOR)
+        return client.cut(signal.SIGTERM)
+
+    with ThreadPoolExecutor(4) as four:
+        assert set(four.map(ends, range(120))) == {'unflushed=1 kept=1 kept-older=0 share=1.00\n'}
 
 
 def test_a_drive_that_keeps_all_and_one_that_keeps_nothing(tmp_path):
