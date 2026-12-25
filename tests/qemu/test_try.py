@@ -943,9 +943,17 @@ class Halves(unittest.TestCase):
         self.assertEqual(self.start("plain", *build, virtual=True), (0, (1,), "", ""))
 
     def test_none_is_published_yet(self):
-        code, numbers, _, said = self.start()
+        code, numbers, before, after = self.start()
         self.assertEqual((code, numbers), (0, (1,)))
-        self.assertIn("is not published yet", said)
+        # At the beginning too, for whoever waits minutes for a half that does not come.
+        self.assertRegex(before, r"^Only the half with virtax alone runs now\. .* not published yet.*tests/qemu/release\.sh.*\./try --build <folder>")
+        self.assertRegex(after, r"^This was the control alone: our build, on which a machine goes on, is not published yet\.$")
+        # Started anew by itself after the repair, it has said so already.
+        os.environ["AYW_JOINED"] = "1"
+        try:
+            self.assertEqual(self.start()[2:], ("", after))
+        finally:
+            del os.environ["AYW_JOINED"]
         self.assertEqual(self.start("plain"), (0, (1,), "", ""))
         code, said = self.start("ours")
         self.assertEqual(code, 2)

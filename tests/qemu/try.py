@@ -918,8 +918,14 @@ def main(words):
     why = build and wanted != "plain" and doctor.not_kept()
     if wanted == "ours" and why:
         stop(f"./try ours does not run here: {why}. ./try plain does")
-    if why:
-        print(f"Only the first half runs here, with virtax alone. For the one with our build: {why}.\n")
+    # Started anew by itself after the repair (prepare), it has said this already.
+    if wanted or "AYW_JOINED" in os.environ:
+        pass
+    elif why:
+        print(f"Only the half with virtax alone runs here. For the one with our build: {why}.\n")
+    elif not build:
+        print("Only the half with virtax alone runs now. The other one, in which a machine goes on, needs our build, and that is not published yet. "
+              "tests/qemu/release.sh makes it from this source. Unpack it, and ./try --build <folder> runs both.\n")
     numbers = {"plain": (1,), "ours": (2,)}.get(wanted, (1, 2) if build and not why else (1,))
     servers = prepare(yes, memory, numbers)
     name, virtual = doctor.kind()
