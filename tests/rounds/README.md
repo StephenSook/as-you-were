@@ -4,7 +4,7 @@ To ask both judges about one folder yourself, from the root of the repository:
 
     python3 tests/rounds/record.py results/witness-checks/1-panic
 
-It needs Python 3.12 and Go, and no server. Each judge answers with one line: its verdict and its
+It needs Linux, Python 3.12 and Go, and no server. Each judge answers with one line: its verdict and its
 reasons. The folder can be one that was recorded (like this one) or a packed one (results/run-plain).
 It is only read.
 
