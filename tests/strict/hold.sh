@@ -5,9 +5,15 @@
 #   hold.sh run <n> <folder> <out>           one round on server n of tests/qemu/server.sh with the monitor from <folder>:
 #                                            every machine of that server is strict (docs/HOLD.md), nothing ties the gate
 #                                            to a save: an asker opens it. Raw lines into the new folder <out>.
+#                                            Ends with 1 when a step says NOT, and with 75 when the round was not
+#                                            played: no first answer of the machine within a minute, or a step that
+#                                            stayed undecided.
 #   hold.sh run <n> <folder> <out> --not-strict
 #                                            the control: the same round with a machine that has no gate. It has to end
 #                                            with 1 at the step "no echo leaves".
+#   NO_STAND_IN=1 hold.sh run <n> <folder> <out>
+#                                            the control of the round itself: no stand-in is started. It has to end
+#                                            with 75 after about a minute, and with no step.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -39,10 +45,7 @@ run() {
   server up "$n" --fresh --virtax "$build" --files "$over"
   address=$(server show "$n" | sed -n 's/^address=//p')
   server ssh "$n" 'cat > /root/save-cost && chmod 700 /root/save-cost' < "$target/release/save-cost"
-  # The stand-in for a saver while the machine starts: each monitor's gate is opened to wherever frames wait.
-  # shellcheck disable=SC2016 # the server puts these in
-  server ssh "$n" 'for s in /run/virtax/vmm/*.sock; do nohup /root/save-cost pump "$s" 1 1000 > /dev/null 2>&1 & done; sleep 0.3
-    systemctl show virtax-worker -p Environment' > "$out/worker-environment.txt"
+  server ssh "$n" 'systemctl show virtax-worker -p Environment' > "$out/worker-environment.txt"
   # shellcheck disable=SC2016
   read -r machine tcp udp <<< "$(server ssh "$n" 'set -e
     program=$(cat)
@@ -53,6 +56,11 @@ run() {
     udp=$(vx port allocate ports udp --to "$machine:eth0:8081" --json | jq -r .port)
     echo "$machine $tcp $udp"' < "$here/hold_guest.py")"
   [ -n "$udp" ] || { echo 'the machine or its ports are not there' >&2; exit 2; }
+  # The stand-in for a saver until the round takes the gate: each monitor's gate is opened to wherever frames wait.
+  # It starts when the machine is there. The worker makes monitors as it needs them, and one that was made after
+  # the stand-ins has none: its machine then answers nothing, for a reason that is not the monitor's.
+  # shellcheck disable=SC2016 # the server puts these in
+  [ -n "${NO_STAND_IN:-}" ] || server ssh "$n" 'for s in /run/virtax/vmm/*.sock; do nohup /root/save-cost pump "$s" 1 1000 > /dev/null 2>&1 & done; sleep 0.3'
   python3 -I "$here/hold.py" "$address" "$tcp" "$udp" "$out" -- bash "$here/../qemu/server.sh" ssh "$n" | tee "$out/steps.txt" || code=$?
   if [ "$mode" != --not-strict ] && [ "$code" = 0 ]; then
     # What the monitor writes into the machine's memory when frames leave has to be in the module's list of written

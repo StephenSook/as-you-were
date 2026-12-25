@@ -3120,6 +3120,186 @@
     "value": 143.9,
     "worst": 151.7
   },
+  "minute-waits-1-1-after-seven": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 539,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:5",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited at the longest that was sent after the seventh save",
+    "value": 1009.3,
+    "worst": 1009.3
+  },
+  "minute-waits-1-1-back": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:1",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "of the echoes sent in a minute came back, ten a second, one save a second",
+    "value": 600,
+    "worst": 600
+  },
+  "minute-waits-1-1-limit": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 272,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:2",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "bytes was the limit of the machine's send queue when the minute began; worst is the most it reached",
+    "value": 266,
+    "worst": 1148
+  },
+  "minute-waits-1-1-longest": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:3",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited for its answer at the longest, one save a second",
+    "value": 1429.2,
+    "worst": 1429.2
+  },
+  "minute-waits-1-1-middle": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:4",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited for its answer, middle, one save a second",
+    "value": 524.3,
+    "worst": 1429.2
+  },
+  "minute-waits-1-1-with-its-save": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 539,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:6",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "of the echoes sent after the seventh save came back with the first save that began more than 50 ms after them",
+    "value": 539,
+    "worst": 539
+  },
+  "minute-waits-1-2-after-seven": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 539,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from 11ed0a59c> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:11",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited at the longest that was sent after the seventh save",
+    "value": 1003.5,
+    "worst": 1003.5
+  },
+  "minute-waits-1-2-back": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from 11ed0a59c> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:7",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "of the echoes sent in a minute came back, ten a second, one save a second",
+    "value": 600,
+    "worst": 600
+  },
+  "minute-waits-1-2-limit": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 269,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from 11ed0a59c> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:8",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "bytes was the limit of the machine's send queue when the minute began; worst is the most it reached",
+    "value": 266,
+    "worst": 1140
+  },
+  "minute-waits-1-2-longest": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from 11ed0a59c> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:9",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited for its answer at the longest, one save a second",
+    "value": 1598.4,
+    "worst": 1598.4
+  },
+  "minute-waits-1-2-middle": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from 11ed0a59c> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:10",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited for its answer, middle, one save a second",
+    "value": 514.7,
+    "worst": 1598.4
+  },
+  "minute-waits-1-2-with-its-save": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 539,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from 11ed0a59c> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:12",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "of the echoes sent after the seventh save came back with the first save that began more than 50 ms after them",
+    "value": 539,
+    "worst": 539
+  },
+  "minute-waits-1-3-after-seven": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 539,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:17",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited at the longest that was sent after the seventh save",
+    "value": 1010.0,
+    "worst": 1010.0
+  },
+  "minute-waits-1-3-back": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:13",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "of the echoes sent in a minute came back, ten a second, one save a second",
+    "value": 600,
+    "worst": 600
+  },
+  "minute-waits-1-3-limit": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 274,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:14",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "bytes was the limit of the machine's send queue when the minute began; worst is the most it reached",
+    "value": 90,
+    "worst": 1761
+  },
+  "minute-waits-1-3-longest": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:15",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited for its answer at the longest, one save a second",
+    "value": 2934.5,
+    "worst": 2934.5
+  },
+  "minute-waits-1-3-middle": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 600,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:16",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "ms an echo waited for its answer, middle, one save a second",
+    "value": 543.3,
+    "worst": 2934.5
+  },
+  "minute-waits-1-3-with-its-save": {
+    "commit": "5f12f997d054f7e3af7b442d75735e45972badb1",
+    "n": 539,
+    "run": "bash tests/strict/minute.sh run <n> <folder of the monitor built from ee9d613b0> <out>, read again by tests/strict/minute_waits.py",
+    "source_line": "results/strict-minute-waits-1/facts.txt:18",
+    "source_sha256": "124443addf5192e3b52a65fe3a259d6f8f5077436c2c2586ef2d756fcf29d98e",
+    "unit": "of the echoes sent after the seventh save came back with the first save that began more than 50 ms after them",
+    "value": 539,
+    "worst": 539
+  },
   "module-batch-crashes": {
     "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 410,
