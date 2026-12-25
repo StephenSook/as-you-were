@@ -1,0 +1,49 @@
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+virtax-try: with a kept region, 0 tests are skipped (unkept)
+virtax-try: the module, built with its test hooks, is sha256 5e3ef4320b5ed2fd122af3bc23223146bcb09d3fc98239bb35fa0dff14006aca
+virtax-try: the module's source is sha256 3658ac0a0e8740fe05be02bb7edb29ff58092605d77da01eba5df9cec9fe56a9
+SeaBIOS (version 1.16.3-debian-1.16.3-2)
+
+
+iPXE (https://ipxe.org) 00:03.0 CA00 PCI2.10 PnP PMM+BEFCAD80+BEF0AD80 CA00
+Press Ctrl-B to configure iPXE (PCI 00:03.0)...
+
+
+Booting from ROM...virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: region refused: 134217728 bytes at 0x100100000 are not used: it does not start and end on borders of 128 MiB
+virtax-try: region refused: 17592320262144 bytes at 0x100000000 are not used: it is too large
+virtax-try: region refused: 134217728 bytes at 0x100000000 are not used: it has no room for pages beside what tells them apart
+virtax-try: region refused: 134217728 bytes at 0x40000000 are not used: the kernel uses it: its command line does not leave it alone
+virtax-try: region refused: 9663676416 bytes at 0x100000000 are not used: it is not all memory
+virtax-try: region refused: 134217728 bytes at 0xb8000000 are not used: it is not all memory
+virtax-try: loaded: virtax_host 393216 0 - Live 0xffffffffc0600000 (OE)
+virtax-try: the kept region: armed
+crw-------    1 root     root       10, 262 Dec 25 21:17 /dev/virtax-control
+crw-------    1 root     root       10, 265 Dec 25 21:17 /dev/virtax-crash
+crw-------    1 root     root       10, 263 Dec 25 21:17 /dev/virtax-memory
+crw-------    1 root     root       10, 264 Dec 25 21:17 /dev/virtax-storage
+
+running 1 test
+test kept::a_fault_on_a_full_region_fails_and_harms_no_other ... virtax-try: with 2052607 pages taken and none left, a fault ended its process within 69.781576ms
+virtax-try: the kept region's notes and tables agree with its layers and regions
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 108 filtered out; finished in 27.77s
+
+virtax-try: round 1 of 1 passed in 28 s
+virtax-try: the test passed
+virtax-try: unloaded
+[    0.075362] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    0.390064] virtax_host: loading out-of-tree module taints kernel.
+[    0.390072] virtax_host: module verification failed: signature and/or required key missing - tainting kernel
+[    0.391817] virtax_host: the kept region: 134217728 bytes at 0x100100000 are not used: it does not start and end on borders of 128 MiB
+[    0.425635] virtax_host: the kept region: 17592320262144 bytes at 0x100000000 are not used: it is too large
+[    0.454533] virtax_host: the kept region: 134217728 bytes at 0x100000000 are not used: it has no room for pages beside what tells them apart
+[    0.490540] virtax_host: the kept region: 134217728 bytes at 0x40000000 are not used: the kernel uses it: its command line does not leave it alone
+[    0.518732] virtax_host: the kept region: 9663676416 bytes at 0x100000000 are not used: it is not all memory
+[    0.541500] virtax_host: the kept region: 134217728 bytes at 0xb8000000 are not used: it is not all memory
+[    0.594775] virtax_host: machines' pages come from the kept region, 8192 MiB at 0x100000000, 8018 MiB of them for pages
+[    0.595157] virtax_host: a crash switches 6 of 6 registers for performance counters off
+[   28.828546] reboot: Power down
