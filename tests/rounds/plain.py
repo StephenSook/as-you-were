@@ -190,7 +190,7 @@ def judge(folder, seen):
     if meta["looks"] not in {line.split("  ", 1)[1] for line in (folder / "SHA256SUMS").read_text().splitlines()}:
         whole, what = "INCOMPLETE", f"SHA256SUMS does not have {meta['looks']}"
     else:
-        whole, what = deaf.check(folder / meta["looks"], meta["crash_ns"], anew=meta["planted"] == 1 and "ours" not in meta, calm=not meta["planted"])
+        whole, what = deaf.check(folder / meta["looks"], meta["crash_ns"], anew=meta["planted"] == 1 and "ours" not in meta, calm=not meta["planted"], timed=True)
     if whole != "INCOMPLETE":
         shown["whole"] = whole
     elif not code:
@@ -231,7 +231,7 @@ def answered(folder, seen):
         if before >= 20 and waited >= meta["unanswered"] and not any("answer" in x for x in new) and "sysrq triggered crash" in (folder / "console-1.txt").read_text():
             shown = {"ours": ours, "planted": 1, "connection": "silent", "boot": "none", "value": "gone", "seconds": None, "virtax": None}
             return 1, "did not carry on", (f"LOST As You Were: no new connection was answered for {waited:.0f} s after the crash\n"
-                                           f"  {folder.name}: {before} answers before and {late} after the crash was asked for; our build of "
+                                           f"  {folder.name}: over the open connection the machine answered {before} questions before the crash was ordered and {late} after it; our build of "
                                            f"commit {ours['commit'][:12]}, {armed(ours)}"), shown
     if "broke_off" in meta:
         why = "the round broke off" + (f": {meta['broke_off']}" if isinstance(meta["broke_off"], str) else "")
@@ -338,7 +338,8 @@ def answered(folder, seen):
         return incomplete("; ".join(missing))
 
     server = "same" if meta["server_boot_before"] == meta["server_boot_after"] else "different"
-    moment = "the crash was asked for" if planted else "the moment at which nothing was planted"
+    moment, then = ("the crash was ordered", "the order") if planted else ("the moment at which nothing was planted", "it")
+    asked_and_answered = f"over the open connection the machine answered {len(before)} questions before {moment} and {len(late)} after it"
     seconds = (last["ns"] - crash) / 1e9
     shown = {"ours": ours, "planted": planted, "connection": connection, "boot": boot, "value": value, "seconds": seconds, "virtax": release}
     silence = ""
@@ -347,23 +348,23 @@ def answered(folder, seen):
         silence = f"; the old connection got no answer for {waited:.0f} s after the new Linux had answered a new connection"
         if old[-1].get("unconfirmed") == 0:
             silence += ". Its last question had arrived before the crash, so it is not sent again, and the caller learns nothing"
+    # A server with virtax alone cannot be back within SETTLED, so these came from the Linux that was crashing.
+    stopping = " until the server's Linux had stopped" if planted and late and not alive else ""
     said = (f"{'CONTROL' if planted else 'CALM'} plain virtax v{release}: connection {connection}, boot id {boot}, value {value}\n"
-            f"  {folder.name}: {len(before)} answers before and {len(late)} after {moment}; server's boot id {server}; "
-            f"a new connection answered {seconds:.1f} s after it; the machine counts from "
-            f"{answer['count']} (it was at {(before + late)[-1]['count']}){silence}")
+            f"  {folder.name}: {asked_and_answered}{stopping}; "
+            f"the server {'has started anew' if server == 'different' else 'runs the same Linux as before'}; a new connection was answered {seconds:.1f} s after {then}, "
+            + (f"and there the machine counts from {answer['count']} (it had been at {(before + late)[-1]['count']})" if boot == "different" else
+               f"and there the machine counted {answer['count']}") + silence)
     if ours:
         # Linux does not die at once: for a moment it still answers. What it said then has to count like all the rest.
-        pause, dying = 0, len(late)
         times = [x["ns"] for x in old if "answer" in x and x["ns"] >= crash]
-        for place, (a, b) in enumerate(zip([crash, *times], times)):
-            if b - a > pause:
-                pause, dying = b - a, place
+        pause = max((b - a for a, b in zip([crash, *times], times)), default=0)
         shown["pause"] = pause / 1e9
         carried = (connection, boot, value, server) == ("kept", "same", "kept", "different") and planted == 1 and not broken
         said = (f"{'CARRIED ON' if carried else 'LOST'} As You Were on virtax v{release}: connection {connection}, boot id {boot}, value {value}\n"
-                f"  {folder.name}: {len(before)} answers before and {len(late)} after {moment}, {dying} of these before the longest wait, so from the dying Linux; "
-                f"that wait was {pause / 1e9:.1f} s; {'; '.join(broken) or 'the machine counted each question once'}; server's boot id {server}; "
-                f"a new connection answered {seconds:.1f} s after it; our build of commit {ours['commit'][:12]}, {armed(ours)}{silence}")
+                f"  {folder.name}: {asked_and_answered}{f', with a longest silence of {pause / 1e9:.1f} s' if connection == 'kept' else ''}; {'; '.join(broken) or 'it counted each question once'}; "
+                f"the server runs {'another Linux now' if server == 'different' else 'the same Linux as before'}; "
+                f"a new connection was answered {seconds:.1f} s after {then}; our build of commit {ours['commit'][:12]}, {armed(ours)}{silence}")
         return (0, "carried on", said, shown) if carried else (1, "did not carry on", said, shown)
     if planted:
         lost = connection in ("reset", "silent") and (boot, value, server) == ("different", "gone", "different")
@@ -429,9 +430,12 @@ def check(folders):
         counted.setdefault(kind, dict.fromkeys(words[kind[0]] if kind else nothing, 0))[word] += 1
         worst = max(worst, code)
     # Rounds of two releases of virtax, of two builds of ours, or armed in two ways, are never one number. Those without a crash, those of
-    # HALVES and those of UNPLANTED are named only when there are any.
+    # HALVES, those of UNPLANTED and those without a result are named only when there are any.
     for kind, found in sorted(counted.items(), key=lambda x: (x[0] is None, x[0] or ())):
-        name = "show nothing" if not kind else f"with virtax v{kind[1]}" if kind[0] == "alone" else f"with our build of commit {kind[1]}"
+        if not kind and not any(found.values()):
+            continue
+        name = ("have no result, and the line of each says why" if not kind else
+                f"with virtax v{kind[1]}" if kind[0] == "alone" else f"with our build of commit {kind[1]}")
         print(f"{sum(found.values())} rounds {name}: "
               + ", ".join(f"{n} {word}" for word, n in found.items() if n or "calm" not in word and word not in (*HALVES.values(), UNPLANTED)))
     return worst

@@ -29,9 +29,28 @@ esac
 """
 
 
-def programs(port, every):
-    """What runs in the machine, here. In a machine it listens on every address, and here others could reach it as long as the test runs."""
+HUSH = """import os
+import time
+
+
+def hush(mine):
+    while mine and os.path.exists(%(quiet)r) and time.time() > float(open(%(quiet)r).read() or "inf"):
+        time.sleep(1)
+
+
+"""
+
+
+def programs(port, every, quiet=None):
+    """What runs in the machine, here. In a machine it listens on every address, and here others could reach it as long as the test runs.
+    From the second that the file `quiet` names, the connection that brought the value gets no answer any more."""
     deaf, plain = ((HERE / f"{name}_guest.py").read_text() for name in ("deaf", "plain"))
+    if quiet:
+        for old, new in (("            count += 1\n", "            count += 1\n            mine = mine or 'keep' in asked\n            hush(mine)\n"),
+                         ("    global value, count\n", "    global value, count\n    mine = False\n"),
+                         ("def talk(", HUSH % {"quiet": str(quiet)} + "def talk(")):
+            assert plain.count(old) == 1, old
+            plain = plain.replace(old, new)
     program = f"{deaf}beside({every})\n{plain}".replace('("0.0.0.0", 8080)', f'("127.0.0.1", {port})').replace('("0.0.0.0", port)', '("127.0.0.1", port)')
     assert "0.0.0.0" not in program
     return subprocess.Popen(["python3", "-I", "-c", program])
@@ -42,7 +61,7 @@ def free_ports():
         return one.getsockname()[1], other.getsockname()[1]
 
 
-def play(folder, create, ports=(1, 1), up=1, crash="", ours=False, others=()):
+def play(folder, create, ports=(1, 1), up=1, crash="", ours=False, others=(), ask=0):
     """plain.sh with a server that is only this computer, and a vx that knows three commands."""
     for name, text in (("qemu/server.sh", SERVER.replace("case $1 in", f"case $1 in\n{crash}")), ("bin/vx", VX % (create, *ports))):
         path = folder / name
@@ -59,7 +78,7 @@ def play(folder, create, ports=(1, 1), up=1, crash="", ours=False, others=()):
     child = subprocess.Popen(
         ["bash", folder / "rounds/plain.sh", "run", "1", folder / "round", *(["--ours", folder] if ours else [])], stdout=subprocess.PIPE,
         text=True, start_new_session=True, stdin=subprocess.DEVNULL,
-        env=dict(os.environ, PATH=f"{folder / 'bin'}:{os.environ['PATH']}", AYW_UP_SECONDS=str(up), AYW_LOOKS="0 5"))
+        env=dict(os.environ, PATH=f"{folder / 'bin'}:{os.environ['PATH']}", AYW_UP_SECONDS=str(up), AYW_LOOKS="0 5", AYW_ASK_SECONDS=str(ask)))
     try:
         said = child.communicate(timeout=60)[0]
     finally:
@@ -75,6 +94,7 @@ def play(folder, create, ports=(1, 1), up=1, crash="", ours=False, others=()):
     ("echo '{\"id\": \"machine\"}'", "the machine runs, but its program gave no answer within 1 seconds")])
 def test_a_machine_that_never_comes_up(tmp_path, create, why):
     code, said, meta = play(tmp_path, create)
+    assert meta.pop("processor") in Path("/proc/cpuinfo").read_text()
     assert code == 2 and meta == {"broke_off": why}
     assert f"INCOMPLETE round: the round broke off: {why}\n" in said
 
@@ -88,7 +108,7 @@ def test_a_crash_that_fails_leaves_no_caller(tmp_path):
     finally:
         guest.kill()
         guest.wait()
-    assert (code, meta) == (2, {"broke_off": True}), said
+    assert (code, meta["broke_off"], "no_crash" in meta) == (2, True, False), said
     assert json.loads((tmp_path / "round/caller.jsonl").read_text().splitlines()[-1])["end"] == "time is over"
 
 
@@ -185,6 +205,45 @@ def test_a_round_that_is_lost_with_our_build_asks_its_server_once_more(tmp_path,
     assert json.loads(caller.splitlines()[-1])["end"] == "answered"
     # The question that hangs has an end, and it is the last one.
     assert '"phase": "running"' in machine and "33333333-3333-4333-8333-333333333333" in machine and "ended with 124" in machine
+
+
+@pytest.mark.parametrize("asked,last,enough,code,first", [
+    (20, None, 40, 0, "CARRIED ON As You Were on virtax v0.1.19"),
+    (20, 14, 40, 1, "LOST As You Were on virtax v0.1.19: connection broken off"),
+    (0, 14, 40, 0, "CARRIED ON As You Were on virtax v0.1.19"),
+    (20, None, 4000, 0, "CARRIED ON As You Were on virtax v0.1.19")])  # so many answers do not come in 3 s, as 40 may not in 30 s on a slow one
+def test_the_first_caller_is_asked_for_as_long_as_somebody_wants(tmp_path, asked, last, enough, code, first):
+    """A connection that is lost some seconds after the machine came back is found so, although every new one is answered, and
+    without that it is not: the caller is gone by then."""
+    ports = free_ports()
+    (tmp_path / "manifest.json").write_text(json.dumps({"commit": COMMIT}))
+    (tmp_path / "linuxes").write_text("".join(f"{x * 8}-{x * 4}-4{x * 3}-8{x * 3}-{x * 12}\n" for x in "12"))
+    judge, script = ((HERE / name).read_text() for name in ("plain.py", "plain.sh"))
+    assert judge.count("SILENCE = 120e9") == 1 and script.count("seq 125") == 1 and script.count(' 30 40 "$seen"') == 1
+    others = [("rounds/next.sh", "#!/bin/sh\n"), ("bin/vx", KNOWS % ports), ("bin/journalctl", "#!/bin/sh\n"),
+              ("bin/systemctl", "#!/bin/sh\necho /run/systemd/generator/raise-arm.service\n"),
+              ("rounds/plain.py", judge.replace("SILENCE = 120e9", "SILENCE = 3e9")), ("rounds/plain.sh", script.replace("seq 125", "seq 5").replace(' 30 40 "$seen"', f' 3 {enough} "$seen"'))]
+    crash = CRASHES.format(here=tmp_path)
+    if last:  # so many seconds after the crash the machine keeps the first connection open and says nothing on it any more
+        crash = crash.replace("now=", f"echo $(($(date +%s) + {last})) > {tmp_path}/quiet\n    now=", 1)
+    guest = programs(*ports, quiet=tmp_path / "quiet")
+    try:
+        got, said, meta = play(tmp_path, "", ports, 10, crash, True, others, asked)
+    finally:
+        guest.kill()
+        guest.wait()
+    assert (got, meta.get("ask_seconds", 0)) == (code, asked), said
+    assert said.startswith(first), said
+    rows = [json.loads(line) for line in (tmp_path / "round/caller.jsonl").read_text().splitlines()]
+    answered = ([x["ns"] for x in rows if "answer" in x][-1] - meta["crash_ns"]) / 1e9
+    assert 10 < answered < asked if code else answered < last if last else answered >= asked
+
+
+def test_a_time_that_is_no_number_starts_nothing(tmp_path):
+    (tmp_path / "manifest.json").write_text("{}")
+    run = subprocess.run(["bash", HERE / "plain.sh", "run", "1", tmp_path / "round", "--ours", tmp_path], capture_output=True, text=True,
+                         env=dict(os.environ, AYW_SESSION="1", AYW_ASK_SECONDS="10 minutes"))
+    assert (run.returncode, (tmp_path / "round").exists()) == (2, False) and "no number of seconds" in run.stderr
 
 
 def test_an_answer_that_takes_longer_than_a_second_comes_through(tmp_path):
