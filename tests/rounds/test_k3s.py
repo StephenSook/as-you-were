@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What k3s.py makes of the words of Kubernetes, and that it keeps them as they came. No Kubernetes runs here."""
+from contextlib import ExitStack
+import copy
+import json
+
+import pytest
+
+import k3s
+
+AT, LATER = "2026-12-25T20:00:00Z", "2026-12-25T20:05:00Z"
+STARTED = dict(running=dict(startedAt=AT))
+
+
+def node(name):
+    conditions = [dict(type=kind, status=status, lastTransitionTime=AT, lastHeartbeatTime=AT)
+                  for kind, status in (("Ready", "True"), ("MemoryPressure", "False"))]
+    return dict(metadata=dict(uid="node-" + name, name=name), spec={},
+                status=dict(nodeInfo=dict(bootID="boot-" + name), conditions=conditions))
+
+
+def pod(name):
+    container = dict(name=name, containerID="containerd://1", ready=True, restartCount=0, state=STARTED)
+    return dict(metadata=dict(uid="pod-" + name, name=name), spec=dict(nodeName="one"),
+                status=dict(phase="Running", startTime=AT, containerStatuses=[container],
+                            conditions=[dict(type="Ready", status="True", lastTransitionTime=AT)]))
+
+
+def event(uid, count=1):
+    return dict(metadata=dict(uid=uid), type="Warning", reason="Unhealthy", message="no answer", count=count,
+                involvedObject=dict(kind="Pod", name="redis"))
+
+
+@pytest.fixture
+def asked(tmp_path):
+    """The same answers before the crash and at the end. `change` gets those of the end."""
+    def ask(change=lambda later: None):
+        before = dict(nodes=[node("one"), node("two")], pods=[pod("postgres"), pod("redis")], events=[event("old")])
+        later = copy.deepcopy(before)
+        change(later)
+        with (tmp_path / "kube.jsonl").open("w") as f:
+            for when, said in ("before", before), ("later", later):
+                for what, items in said.items():
+                    f.write(json.dumps(dict(when=when, what=what, **(dict(items=items) if items is not None
+                                                                     else dict(ended="RuntimeError")))) + "\n")
+        return k3s.different(tmp_path)
+    return ask
+
+
+def test_nothing_changed(asked):
+    def beat(later):
+        later["nodes"][0]["status"]["conditions"][0]["lastHeartbeatTime"] = LATER
+    same = dict(before=2, as_before=2, gone=[], new=[], changed={})
+    assert asked(beat) == dict(nodes=same, pods=same, new_events=[])
+
+
+def test_a_node_that_was_not_ready_for_a_moment_is_named(asked):
+    def away(later):
+        later["nodes"][1]["status"]["conditions"][0]["lastTransitionTime"] = LATER
+    found = asked(away)["nodes"]
+    assert (found["as_before"], found["changed"]) == (1, dict(two=dict(Ready=[["True", AT], ["True", LATER]])))
+
+
+def test_a_node_with_another_linux_or_a_taint_is_named(asked):
+    def other(later):
+        later["nodes"][0]["status"]["nodeInfo"]["bootID"] = "another"
+        later["nodes"][1]["spec"]["taints"] = [dict(key="node.kubernetes.io/unreachable")]
+    assert asked(other)["nodes"]["changed"] == dict(
+        one=dict(boot=["boot-one", "another"]), two=dict(taints=[[], ["node.kubernetes.io/unreachable"]]))
+
+
+def test_a_container_that_was_started_again_is_named(asked):
+    def again(later):
+        later["pods"][1]["status"]["containerStatuses"][0].update(restartCount=1, containerID="containerd://2")
+    found = asked(again)["pods"]
+    assert found["as_before"] == 1
+    assert found["changed"] == dict(redis=dict(redis=[["containerd://1", True, 0, STARTED],
+                                                      ["containerd://2", True, 1, STARTED]]))
+
+
+def test_a_pod_in_the_place_of_another_is_not_the_same_pod(asked):
+    def replace(later):
+        later["pods"][0]["metadata"].update(uid="another", name="postgres-2")
+    found = asked(replace)["pods"]
+    assert (found["as_before"], found["gone"], found["new"]) == (1, ["postgres"], ["postgres-2"])
+
+
+def test_new_events_are_those_that_are_new_or_came_again(asked):
+    def more(later):
+        later["events"] = [event("old", 2), event("new")]
+    assert [(e["about"], e["count"]) for e in asked(more)["new_events"]] == [("Pod/redis", 2), ("Pod/redis", 1)]
+
+
+def test_no_answer_is_not_the_same_as_no_change(asked):
+    assert asked(lambda later: later.update(dict.fromkeys(later))) == dict.fromkeys(("nodes", "pods", "new_events"), "no answer")
+
+
+def test_a_watch_keeps_each_line_as_it_came_also_when_it_breaks(tmp_path):
+    kubectl = tmp_path / "kubectl"
+    kubectl.write_text("""#!/bin/sh
+echo '{"type": "MODIFIED", "object": {"n": 1}}'
+printf '{"type": "MODI'
+echo 'unexpected EOF' >&2
+exit 1
+""")
+    kubectl.chmod(0o755)
+
+    class Kubernetes:
+        def command(self, tool):
+            return [str(tmp_path / tool)]
+    with ExitStack() as stack:
+        k3s.Watch(stack, Kubernetes(), tmp_path, "pods").thread.join(timeout=10)
+    whole, broken, end = (json.loads(line) for line in (tmp_path / "watch-pods.jsonl").read_text().splitlines())
+    assert (whole["said"], broken["said"]) == (dict(type="MODIFIED", object=dict(n=1)), '{"type": "MODI')
+    assert (end["ended"], end["why"]) == (1, "unexpected EOF\n")
+
+
+def test_a_file_with_the_token_of_the_kubernetes_is_found(tmp_path):
+    cluster = k3s.Cluster(tmp_path)
+    (tmp_path / "one.log").write_text("level=info\n")
+    assert cluster.told(tmp_path) == []
+    (tmp_path / "two.log").write_text(f"--token {cluster.token}\n")
+    assert cluster.told(tmp_path) == [tmp_path / "two.log"]
