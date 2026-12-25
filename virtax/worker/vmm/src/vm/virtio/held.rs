@@ -124,17 +124,19 @@ pub(super) fn begin(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane, se
     sent.set(lane.queue(), lane.next(), queue.next_used());
 }
 
-/// Tells the gate how far frames wait in the ring now. False for a ring that
+/// Tells the gate how far frames wait in the ring now, and answers the
+/// ring's available index as it was read for that. None for a ring that
 /// cannot be followed.
-fn look(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane) -> bool {
+fn look(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane) -> Option<u16> {
     if !ring::reachable(queue, memory) {
-        return false;
+        return None;
     }
-    let waiting = queue
+    let next = queue.next_avail();
+    let available = queue
         .avail_idx(memory, Ordering::Acquire)
-        .map_or(0, |available| available.0.wrapping_sub(queue.next_avail()));
-    lane.seen(waiting);
-    true
+        .map_or(next, |available| available.0);
+    lane.seen(available.wrapping_sub(next));
+    Some(available)
 }
 
 /// One look at the ring: tells the gate how far frames wait, and sends those
@@ -148,9 +150,9 @@ pub(super) fn pass(
     sent: Option<&Sent>,
     frame: &mut Vec<u8>,
 ) -> bool {
-    if !look(queue, memory, lane) {
+    let Some(looked_at) = look(queue, memory, lane) else {
         return false;
-    }
+    };
     let mut took = false;
     let mut pass = ring::Pass::new(stop);
     while let Some(place) = lane.may_send() {
@@ -204,8 +206,16 @@ pub(super) fn pass(
         lane.taken();
         took = true;
     }
-    // So that the machine says when the next frame comes to wait.
-    let _ = queue.enable_notification(memory);
+    // So that the machine says when the next frame comes to wait. It says so only from now on:
+    // a frame that came to wait between the look at the ring and here is told to the gate now,
+    // as no kick may come for it, and none at all where event indexes are agreed.
+    if queue.enable_notification(memory).unwrap_or(false)
+        && queue
+            .avail_idx(memory, Ordering::Acquire)
+            .is_ok_and(|available| available.0 != looked_at)
+    {
+        look(queue, memory, lane);
+    }
     took
 }
 

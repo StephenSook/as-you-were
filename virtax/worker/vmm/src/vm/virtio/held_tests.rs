@@ -4,7 +4,7 @@ use virtio_queue::QueueT;
 use virtio_queue::desc::RawDescriptor;
 use virtio_queue::desc::split::Descriptor as Split;
 use virtio_queue::mock::MockSplitQueue;
-use vm_memory::{Bytes, GuestAddress, GuestMemoryMmap};
+use vm_memory::{Address, Bytes, GuestAddress, GuestMemoryMmap};
 
 use super::{HEADER, begin, pass};
 use crate::hold::{Gate, Way};
@@ -802,4 +802,130 @@ fn a_queue_without_words_starts_as_before() {
     begin(&mut queue, &memory, &lane, None);
 
     assert_eq!((used(&mock), lane.next(), lane.skipped()), (0, 0, 0));
+}
+
+/// A way through which the machine publishes one more frame at the moment
+/// the frame at `when` leaves: after the look at the ring, and before the
+/// machine is told to say the next frame.
+struct Late<'a> {
+    memory: &'a GuestMemoryMmap,
+    table: GuestAddress,
+    ring: GuestAddress,
+    when: u64,
+    more: RawDescriptor,
+    left: Seen,
+}
+
+impl Way for Late<'_> {
+    fn send(&self, owner: u64, queue: u16, place: u64, frame: &[u8]) -> std::io::Result<()> {
+        if place == self.when {
+            // As a driver does: the descriptor, its place in the ring, then the index.
+            let index = self.ring.unchecked_add(2);
+            let available: u16 = self.memory.read_obj(index).expect("the index");
+            let entry = self.table.unchecked_add(u64::from(available) * 16);
+            self.memory.write_obj(self.more, entry).expect("the table");
+            let slot = self.ring.unchecked_add(4 + u64::from(available % SIZE) * 2);
+            self.memory.write_obj(available, slot).expect("the ring");
+            self.memory
+                .write_obj(available + 1, index)
+                .expect("the index");
+        }
+        self.left.send(owner, queue, place, frame)
+    }
+}
+
+/// One frame waits and may leave. As it leaves, the machine publishes a
+/// second one, and no kick and no question of the gate follows.
+fn knows_a_frame_published_as_the_last_one_leaves(event_indexes: bool) {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    mock.add_desc_chains(&[frame(&memory, 0, b"first")], 0)
+        .expect("a frame");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    queue.set_event_idx(event_indexes);
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    let stop = Stop::new().expect("a stop");
+    let way = Late {
+        memory: &memory,
+        table: mock.desc_table_addr(),
+        ring: mock.avail_addr(),
+        when: 0,
+        more: frame(&memory, 1, b"second"),
+        left: Seen::default(),
+    };
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
+    gate.open(1, "eth0", 0, 1).expect("opened to place 1");
+
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
+
+    assert_eq!(way.left.places(), vec![0], "the first frame left");
+    assert_eq!(mock.avail().idx().load(), 2, "the second one was published");
+    assert_eq!(
+        lane.waiting_to(),
+        2,
+        "the gate knows of the frame that came to wait as the first one left, without another kick"
+    );
+    assert_eq!(
+        lane.open_to(),
+        1,
+        "and it does not leave on the opening that was asked before it was made"
+    );
+}
+
+#[test]
+fn a_frame_published_before_the_notice_is_armed_is_seen_without_another_kick_with_event_indexes() {
+    knows_a_frame_published_as_the_last_one_leaves(true);
+}
+
+#[test]
+fn a_frame_published_before_the_notice_is_armed_is_seen_without_another_kick_without_event_indexes()
+{
+    knows_a_frame_published_as_the_last_one_leaves(false);
+}
+
+#[test]
+fn a_ring_in_which_nothing_came_to_wait_is_looked_at_once_in_a_pass() {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    let frames: Vec<RawDescriptor> = (0..3).map(|n| frame(&memory, n, b"x")).collect();
+    mock.add_desc_chains(&frames, 0).expect("the frames");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    queue.set_event_idx(true);
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
+
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
+
+    assert_eq!(lane.waiting_to(), 3);
+    assert_eq!(
+        lane.looks(),
+        1,
+        "frames that wait behind a closed gate are no reason to look twice"
+    );
 }

@@ -24,7 +24,7 @@ What a burst costs (`results/burst-1/sum.txt`, a machine two levels deep on a sh
 
 A place counts the frames of one transmit queue since the machine was made. It is a 64-bit number and never goes back; the ring's own index has 16 bits and wraps. The gate knows for each queue: the place of the next frame, the place up to which frames wait, and the place below which frames may leave.
 
-The gate is closed when it is made, and it never opens by itself. Whoever opens it names its owner number and a place. An opening reaches no frame that came to wait after the monitor looked at the ring for it.
+The gate is closed when it is made, and it never opens by itself. Whoever opens it names its owner number and a place. An opening reaches no frame that came to wait after the monitor looked at the ring for it. The monitor looks at the ring when the machine says that a frame waits, at each question (`Look`), at each opening, and once more after it has sent, if a frame came to wait meanwhile: the machine does not say so again for that one.
 
 ## Owner numbers, and what a new owner sends again
 
