@@ -731,6 +731,7 @@ fn what_was_flushed_before_an_unplug_is_on_the_next_server(went: Went, frozen: b
     let first = Server::boots(&place, "a", None);
     let disk = first.engine.warm(&volume).expect("a volume warms");
     place.set_broken(true);
+    let before = place.pool.written_bytes();
     disk.write(0, &pattern(1, 4096)).expect("a write");
     disk.flush().expect("a flush");
     let mut chain = vec!["v-0".to_owned()];
@@ -746,8 +747,9 @@ fn what_was_flushed_before_an_unplug_is_on_the_next_server(went: Went, frozen: b
         place.record.put("v", SIZE, &frozen, Some(live), open);
     };
     recorded(&chain, None);
-    let _ = first.engine.stop_within(Duration::ZERO);
     first.ends();
+    let written = place.pool.written_bytes();
+    assert_eq!(written, before, "the pool has nothing of the disk yet");
 
     place.set_broken(went == Went::LinuxCrashedPoolAway);
     let next = match went {
@@ -761,13 +763,13 @@ fn what_was_flushed_before_an_unplug_is_on_the_next_server(went: Went, frozen: b
             thread::sleep(Duration::from_millis(5));
         }
     }
-    place.set_broken(false);
     for asked in next.keep.worker_is_back().expect("told") {
         next.engine.agree(&asked).expect("a word");
     }
-    let before = place.record.told().len();
+    place.set_broken(false);
+    let told_before = place.record.told().len();
     next.engine.drop_volume(&volume).expect("let go");
-    for told in &place.record.told()[before..] {
+    for told in &place.record.told()[told_before..] {
         if let Told::Frozen { live, .. } = told {
             chain.push(live.as_str().to_owned());
         }
