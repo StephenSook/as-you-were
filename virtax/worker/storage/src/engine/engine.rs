@@ -1408,8 +1408,15 @@ impl Engine {
             .layers_root
             .join(HELD)
             .join(escaped(name.as_str()));
-        if !held.exists() {
-            return Ok(());
+        match held.try_exists() {
+            Err(source) if self.kept().is_some() => {
+                return Err(EngineError::Io {
+                    what: format!("looking for {}", held.display()),
+                    source,
+                });
+            }
+            Ok(true) => {}
+            Ok(false) | Err(_) => return Ok(()),
         }
         tracing::error!(%volume, layer = %name, "this worker's copy of a live layer is held aside by an open that did not finish; the layer is not opened here until the storage server starts again");
         Err(EngineError::Invalid(format!(
@@ -2405,7 +2412,19 @@ impl Engine {
                     let pool = self.pool_has(name, found);
                     return Err(self.lacks(name, replayed.seq, answered, Some(pool)));
                 }
-                Some(_) => {}
+                // A file of its own log here says that the count is of this
+                // server's own last time: an opening that ends well has the
+                // count written before the layer takes a write, also one after
+                // a take-over (`keeps_answers_of`). A copy that another server
+                // went on behind is not read here (`local_store_fits`).
+                // Without such a file all of the log was read from the pool,
+                // and the count can be old, as in `replayed`: one that ended
+                // there left the record that is read here.
+                Some(_) => {
+                    if let Some(unread) = unread.filter(|_| !store.has_own_log()) {
+                        return Err(unread);
+                    }
+                }
             }
         }
         // What the log goes on behind must be on the drive before it: a server
@@ -2525,17 +2544,14 @@ impl Engine {
             tag(name.as_str()),
         );
         let newest = newest.filter(|checkpoint| checkpoint.at <= end + BLOCK_U64);
-        let replayed = replay(&store, tag(name.as_str()), newest.as_ref())
-            .map_err(EngineError::from)
-            .and_then(|replayed| match unread {
-                // Read from an older checkpoint or from none, the log can be
-                // short or have nothing, and no error would say so.
-                Some(unread) if self.kept().is_some() => match self.answered(name, false)? {
-                    Some(answered) if replayed.seq >= answered => Ok(replayed),
-                    _ => Err(unread),
-                },
-                _ => Ok(replayed),
-            });
+        let replayed = match unread {
+            // Read from an older checkpoint or from none, the log can be short
+            // or have nothing, and no error would say so. What was answered
+            // here does not say it either: another server can have gone on in
+            // the log since.
+            Some(unread) if self.kept().is_some() => Err(unread),
+            _ => replay(&store, tag(name.as_str()), newest.as_ref()).map_err(EngineError::from),
+        };
         let replayed = match replayed {
             Ok(replayed) => replayed,
             Err(error) => {

@@ -856,6 +856,13 @@ impl LayerStore {
         (u64::from(ordinal) + 1).saturating_mul(self.segment) <= self.local_from()
     }
 
+    /// Whether a file of the log that this copy wrote itself is seen here, at
+    /// or after `local_from`.
+    pub fn has_own_log(&self) -> bool {
+        let files = self.ordinal_files();
+        files.into_iter().any(|ordinal| !self.below_local(ordinal))
+    }
+
     /// Removes the files of segments that lie wholly below `local_from` and
     /// keep no fetched chunk, and the files a drop set aside: what a drop
     /// that stopped before deleting left.

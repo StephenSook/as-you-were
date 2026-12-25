@@ -826,7 +826,7 @@ fn not_served(server: &Server, volume: &str) -> Result<String, &'static str> {
 }
 
 /// The store's own file, which has the list of what is refused.
-fn listed(place: &Place) -> String {
+pub(super) fn listed(place: &Place) -> String {
     let store = place.dir.path().join(HERE).join("store");
     std::fs::read_to_string(store).expect("the store's own file")
 }
@@ -1028,7 +1028,7 @@ fn a_copy_asked_for_after_the_first_disk_was_removed_is_not_served_either() {
 
 /// Where the loss of what the pool has begins on the server's drive.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum LostFrom {
+pub(super) enum LostFrom {
     TheMiddle,
     TheFirstBatch,
     TheCheckpoint,
@@ -1047,9 +1047,9 @@ impl LostFrom {
 }
 
 /// The layer's log on the drive has zeros from `at` on.
-fn lost_from(place: &Place, at: u64) {
+pub(super) fn lost_from(place: &Place, at: u64) {
     let layer = place.dir.path().join(HERE).join("layers").join("v-0");
-    for ordinal in at / place.segment..16 {
+    for ordinal in at / place.segment..256 {
         let path = layer.join(ordinal.to_string());
         let Ok(mut log) = std::fs::read(&path) else {
             continue;
@@ -1076,7 +1076,11 @@ fn checkpointed(server: &Server) -> u64 {
 
 /// Writes that were answered and are all in the pool, and the drive lost them
 /// from there on. The layer is `frozen` since, and not whole in the pool.
-fn after_a_loss_of_what_the_pool_has(place: &Place, from: LostFrom, frozen: bool) -> Model {
+pub(super) fn after_a_loss_of_what_the_pool_has(
+    place: &Place,
+    from: LostFrom,
+    frozen: bool,
+) -> Model {
     let volume = VolumeName::from("v");
     let mut all = Model::new(SIZE);
     opened_by(place, Some(HERE));
@@ -2075,6 +2079,119 @@ fn a_disk_with_a_layer_made_whole_elsewhere_is_opened_by_an_order_alone() {
     second.ends();
 }
 
+/// The storage server closes the newest part of a disk's log, the cluster never
+/// hears of it, and the machine writes on. The storage server ends then, and
+/// the one of boot `now` opens the disk. Answers what it reads where the
+/// machine wrote after that. What was written before is there in each case.
+fn what_was_written_after_an_unheard_freeze(now: &str, crashed: Option<&str>) -> Vec<u8> {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    disk.write(0, &pattern(1, 4096)).expect("a write");
+    disk.flush().expect("a flush");
+    let frozen = first.engine.freeze(&volume, LayerName::from("v-1"));
+    frozen.expect("a freeze");
+    disk.write(4096, &pattern(2, 4096)).expect("a write");
+    disk.flush().expect("a flush");
+    drop(disk);
+    first.ends();
+
+    let next = Server::boots(&place, now, crashed);
+    let disk = next.engine.warm(&volume).expect("the disk is served");
+    let mut read = vec![0; 2 * 4096];
+    disk.read(0, &mut read).expect("a read");
+    assert_eq!(read[..4096], pattern(1, 4096));
+    drop(disk);
+    next.ends();
+    read.split_off(4096)
+}
+
+#[test]
+fn a_write_after_a_freeze_that_the_cluster_did_not_hear_of_is_there_after_a_crash_of_linux() {
+    let read = what_was_written_after_an_unheard_freeze("b", Some("a"));
+    assert_eq!(read, pattern(2, 4096));
+}
+
+/// A gap that is known and open: docs/LIMITS.md, "A third one is there too".
+/// This fails once it is closed: then that line goes too.
+#[test]
+fn known_gap_a_write_after_a_freeze_that_the_cluster_did_not_hear_of_is_gone_when_the_storage_server_alone_starts_again()
+ {
+    let read = what_was_written_after_an_unheard_freeze("a", None);
+    assert_eq!(read, [0; 4096]);
+}
+
+/// An opening whose last step failed left this server's copy of a log held
+/// aside, and it has more than the pool. While it cannot be told whether there
+/// is such a copy, the disk is not opened from the pool, and nothing says that
+/// its log is short. The next start puts the copy back.
+#[test]
+fn a_copy_held_aside_that_cannot_be_looked_for_is_not_taken_for_none() {
+    let mut wrong = Vec::new();
+    for crashed in [true, false] {
+        let place = Place::small();
+        let volume = VolumeName::from("v");
+        let mut model = Model::new(SIZE);
+        opened_by(&place, Some(HERE));
+        let first = Server::boots(&place, "a", None);
+        let disk = first.engine.warm(&volume).expect("a volume warms");
+        for block in 0..8 {
+            if block == 3 {
+                assert!(first.engine.settle(Duration::from_secs(60)));
+                place.set_broken(true);
+            }
+            model.write(&disk, block * 4096, &pattern(block + 1, 4096));
+        }
+        disk.flush().expect("a flush");
+        drop(disk);
+        first.ends();
+        place.set_broken(false);
+        let (boot, before) = match crashed {
+            true => ("b", Some("a")),
+            false => {
+                std::fs::remove_dir_all(place.dir.path().join("kept")).expect("kept in memory");
+                ("c", None)
+            }
+        };
+
+        let server = Server::boots(&place, boot, before);
+        let layers = place.dir.path().join(HERE).join("layers");
+        let held = layers.join("%held").join("v-0");
+        std::fs::create_dir_all(layers.join("%held")).expect("a folder");
+        std::fs::rename(layers.join("v-0"), &held).expect("held aside");
+        unreadable(&place, &held);
+        match refused(&server) {
+            Ok(why) if why.contains(&format!("looking for {}", held.display())) => {}
+            other => wrong.push(format!("crashed {crashed}, not looked for: {other:?}")),
+        }
+        if listed(&place).contains("v-0") {
+            wrong.push(format!("crashed {crashed}: {}", listed(&place)));
+        }
+        reads_again(&place, &held);
+        match refused(&server) {
+            Ok(why) if why.contains("is held aside by an open that did not finish") => {}
+            other => wrong.push(format!("crashed {crashed}, looked for: {other:?}")),
+        }
+        server.ends();
+
+        let again = Server::boots(&place, boot, before);
+        match again.engine.warm(&volume) {
+            Ok(disk) => {
+                let mut read = vec![0; 8 * 4096];
+                disk.read(0, &mut read).expect("a read");
+                if read != model.bytes[..8 * 4096] {
+                    wrong.push(format!("crashed {crashed}: opened without all"));
+                }
+            }
+            Err(why) => wrong.push(format!("crashed {crashed}, started again: {why}")),
+        }
+        again.ends();
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 /// How the storage server went away once the unplug of a disk was asked for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Went {
@@ -2085,10 +2202,14 @@ enum Went {
 }
 
 /// A block is flushed, the pool has nothing of it yet, and the disk is
-/// unplugged: the cluster's record has it open nowhere from the ask on, while
-/// this server still holds it. It is let go, and the block is read on another
-/// server. `frozen`: a copy of the disk was asked for after the flush.
-fn what_was_flushed_before_an_unplug_is_on_the_next_server(went: Went, frozen: bool) {
+/// unplugged. The storage server goes away, and the next one lets the disk go.
+/// Whether another server then reads the block. `open`: where the storage
+/// server is told that the disk is open. From the ask for the unplug on the
+/// cluster's record has it open nowhere, and this server as the one that still
+/// holds it. The worker answers with that one (`State::volume` in
+/// worker/bin/src/state.rs), so it is this server until the disk is let go.
+/// `frozen`: a copy of the disk was asked for after the flush.
+fn the_next_server_has_what_was_flushed(went: Went, frozen: bool, open: Option<&str>) -> bool {
     let place = Place::small();
     let volume = VolumeName::from("v");
     opened_by(&place, Some(HERE));
@@ -2116,7 +2237,7 @@ fn what_was_flushed_before_an_unplug_is_on_the_next_server(went: Went, frozen: b
         let frozen: Vec<&str> = frozen.iter().map(String::as_str).collect();
         place.record.put("v", SIZE, &frozen, Some(live), open);
     };
-    recorded(&chain, None);
+    recorded(&chain, open);
     first.ends();
     let written = place.pool.written_bytes();
     assert_eq!(written, before, "the pool has nothing of the block yet");
@@ -2158,8 +2279,13 @@ fn what_was_flushed_before_an_unplug_is_on_the_next_server(went: Went, frozen: b
     let disk = other.warm(&volume).expect("the next server has it");
     let mut read = vec![0; 4096];
     disk.read(0, &mut read).expect("a read");
+    read == pattern(1, 4096)
+}
+
+/// The same with the record as an unplug leaves it.
+fn what_was_flushed_before_an_unplug_is_on_the_next_server(went: Went, frozen: bool) {
     assert!(
-        read == pattern(1, 4096),
+        the_next_server_has_what_was_flushed(went, frozen, Some(HERE)),
         "what was flushed is not on the next server"
     );
 }
@@ -2174,24 +2300,26 @@ fn an_unplugged_disk_with_a_copy_keeps_what_was_flushed_through_a_crash_of_linux
     what_was_flushed_before_an_unplug_is_on_the_next_server(Went::LinuxCrashed, true);
 }
 
-// The next three show a gap that is known and open. docs/LIMITS.md: "A disk
-// that is unplugged from a machine can lose writes that the machine was told
-// are flushed." Each fails once its gap is closed: then that line goes too.
-
 #[test]
-#[should_panic(expected = "what was flushed is not on the next server")]
-fn known_gap_an_unplugged_disk_loses_writes_when_the_storage_server_alone_is_killed() {
+fn an_unplugged_disk_keeps_what_was_flushed_when_the_storage_server_alone_is_killed() {
     what_was_flushed_before_an_unplug_is_on_the_next_server(Went::KilledAlone, false);
 }
 
 #[test]
-#[should_panic(expected = "what was flushed is not on the next server")]
-fn known_gap_an_unplugged_disk_with_a_copy_loses_writes_when_the_storage_server_alone_is_killed() {
+fn an_unplugged_disk_with_a_copy_keeps_what_was_flushed_when_the_storage_server_alone_is_killed() {
     what_was_flushed_before_an_unplug_is_on_the_next_server(Went::KilledAlone, true);
 }
 
 #[test]
-#[should_panic(expected = "what was flushed is not on the next server")]
-fn known_gap_an_unplugged_disk_loses_writes_when_the_pool_is_away_after_a_crash_of_linux() {
+fn an_unplugged_disk_keeps_what_was_flushed_when_the_pool_is_away_after_a_crash_of_linux() {
     what_was_flushed_before_an_unplug_is_on_the_next_server(Went::LinuxCrashedPoolAway, false);
+}
+
+/// A storage server that is told that a disk is open nowhere lets it go as it
+/// is, without what the pool does not have yet. An unplug alone does not lead
+/// there: the worker says that the disk is open here until it is let go.
+#[test]
+fn a_disk_said_to_be_open_nowhere_is_let_go_without_what_the_pool_lacks() {
+    let went = Went::KilledAlone;
+    assert!(!the_next_server_has_what_was_flushed(went, false, None));
 }
