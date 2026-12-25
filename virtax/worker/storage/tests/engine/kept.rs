@@ -1536,6 +1536,56 @@ fn a_sound_disk_is_served_once_its_drive_reads_again() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
+/// A closed layer whose log is all in the pool, and of which the drive has no
+/// more than what a crash leaves of a folder that was being made, lacks
+/// nothing: the disk is served, and it is on no list. It waits when it cannot
+/// be read what is in the folder.
+#[test]
+fn a_closed_layer_that_the_pool_has_is_served_when_its_folder_was_being_made() {
+    let volume = VolumeName::from("v");
+    for half_made in [false, true] {
+        for listed_at_once in [true, false] {
+            let case = format!("half made {half_made}, listed at once {listed_at_once}");
+            let place = Place::small();
+            let mut model = Model::new(SIZE);
+            opened_by(&place, Some(HERE));
+            let first = Server::boots(&place, "a", None);
+            let disk = first.engine.warm(&volume).expect("a volume warms");
+            for block in 0..8 {
+                model.write(&disk, block * 4096, &pattern(block + 1, 4096));
+            }
+            disk.flush().expect("a flush");
+            assert!(first.engine.settle(Duration::from_secs(60)));
+            place.set_broken(true);
+            let frozen = first.engine.freeze(&volume, LayerName::from("v-1"));
+            frozen.expect("frozen");
+            recorded(&place, Lost::TheEndOfAFrozenOne, Some(HERE));
+            drop(disk);
+            first.ends();
+            place.set_broken(false);
+            let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+            std::fs::remove_dir_all(&layer).expect("the layer");
+            std::fs::create_dir(&layer).expect("the folder");
+            if half_made {
+                std::fs::write(layer.join("layer.new"), [1, 2, 3]).expect("half a record");
+            }
+            let second = Server::boots(&place, "b", Some("a"));
+            if !listed_at_once {
+                match unlisted(&place, &layer, || second.engine.warm(&volume)) {
+                    Err(EngineError::Io { .. }) => {}
+                    other => panic!("{case}: {:?}", other.map(|_| "served")),
+                }
+            }
+            match second.engine.warm(&volume) {
+                Ok(disk) => model.check(&disk),
+                Err(why) => panic!("{case}: {why}"),
+            }
+            assert!(!listed(&place).contains("lacking"), "{case}");
+            second.ends();
+        }
+    }
+}
+
 /// What the drive gives of the checkpoints of a log.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Drive {
