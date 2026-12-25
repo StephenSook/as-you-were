@@ -11,7 +11,7 @@ Four tests that our papers name need more than the public computers of a job giv
 | `raise-next.txt` | `files::tests::a_full_disk_has_room_for_every_machine_when_the_spare_file_is_deleted` | root, a file system of its own |
 | `kept.txt` | `a_full_disk_costs_a_machine_its_protection_and_nothing_else` | root, `/dev/kvm`, a small drive in memory |
 
-To run one again, on a computer that nobody needs: `cargo test --locked -- --ignored --exact <test>` in `raise/next`, and `cargo test --locked --package virtax-vmm --test kept -- --ignored --exact <test>` in `virtax/`.
+To run one again, on a computer kept for tests: `cargo test --locked -- --ignored --exact <test>` in `raise/next`, and `cargo test --locked --package virtax-vmm --test kept -- --ignored --exact <test>` in `virtax/`.
 
 ## What this does not show
 
