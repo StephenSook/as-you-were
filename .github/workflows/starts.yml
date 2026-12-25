@@ -1,0 +1,158 @@
+name: starts
+
+# Only on this branch, and no merge waits for it. In four public rounds a machine gave its first answers and then none any more,
+# with no crash ordered: 1 of 63 rounds with virtax alone (run 51476887670, AMD EPYC 7763), and 3 of 30 with our build (run
+# 51678261218 job 44 and run 51684849275 job 5, AMD EPYC 7763, and job 12 of the latter, AMD EPYC 9V74). The last answer came
+# after 26 to about 40 answers, at most 16 seconds after the first one, and it was the first machine on a new server each time.
+# By chance alone 3 of 30 beside 1 of 63 comes about once in ten times. So: is it more often with our build?
+#
+# In each job both sides on one computer by turns (tests/rounds/starts.sh): virtax v0.1.19 alone, and our build of
+# ee9d613b0, whose server says that it is ready and keeps machines before the first one is made. Each start has a new server with
+# 8448 MiB and 4 processors, one machine, made as ./try makes it, and one caller on one connection for 75 seconds, counted from
+# the first answer. No crash is planted. Which side comes first turns with the number of the job. Silent for good is 180 seconds
+# without an answer to an open question. Such a start ends there, all that it left is kept, and the next one goes on.
+#
+# What is taken at a silence, in this order: after 20 seconds only what the kernel of the server has written down anyway. When
+# the 180 seconds are over, whether the server itself still answers. If it does: the first look again, then probes and a ping,
+# and after each step whether the old connection answers again. If it does not: the registers of its processors through QEMU,
+# its console by the magic keys, and last an interrupt that cannot be masked. Nothing that could wake a machine comes earlier.
+#
+# Written down before the first job:
+# - The test is the exact one for two shares, one-sided, with the starts that were really played (starts/decide.py). Below 5
+#   percent: "ours more often". With 110 starts on each side that takes 5 silences to 0, 7 to 1, 9 to 2, 10 to 3 or 12 to 4.
+# - Anything else: "not decided", and never "alike". Then both counts are told, with the highest share each side can still have.
+# - If the real shares are 10 and 1.6 percent, 110 starts on each side find it in 80 of 100 such series. If they are 5 and 1.6
+#   percent, in 24 of 100.
+# - A start without a first answer, or one that broke off, is counted by itself for each side and is not in the test.
+# - Every job on an AMD processor counts, and each line names the processor. Sides that end with unequal numbers stay so. No
+#   job is added because of what came out, and none is repeated.
+# - Whether our hooks are the reason is a second series, and only if this one says "ours more often".
+# - A job begins within 40 minutes after the build is there, or it does not play. It makes no start after 145 minutes, so that
+#   none is cut off in the middle.
+#
+# Beside it, for each second: what each thread of the server's QEMU did. That tells whether the processors of a silent server
+# slept, ran in a circle or waited. In half of the jobs, those of the numbers 2, 3, 6, 7 and so on, starts/numbers.py also
+# counts how often a processor of the server ran under a number that KVM had given for another real processor. The count changes
+# nothing in KVM or in the server, but each run of a processor takes a little longer. So the other half goes without it. Jobs 1
+# to 4 end with a control for that count, in which the server's processors are moved on purpose. It is not a start of this
+# series.
+# All servers run in a virtual machine themselves: no time from here is a measurement of our build.
+on:
+  push:
+    branches: ['look/starts']
+
+permissions:
+  contents: read
+
+env:
+  BUILT: ee9d613b0d00e0ece2affea6af914b19b03e6dee
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      ready: ${{ steps.ready.outputs.ready }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ env.BUILT }}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm libc6 libc6-dev libc-bin libc-dev-bin
+      - run: bash tests/ci/tools.sh zig bpf-linker
+      - run: cd virtax && rustup toolchain install && cd ../raise && rustup toolchain install
+      - run: echo "VIRTAX_KERNEL_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"
+      - run: cd virtax/worker/images && GOTOOLCHAIN=local go mod download
+      - run: bash tests/qemu/release.sh HEAD "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          retention-days: 14
+      - id: ready
+        run: echo "ready=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+  starts:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      # Somewhat more than half of these computers have a processor by Intel, and end after some seconds: our build keeps
+      # machines on processors by AMD only. So of 32 about 14 play.
+      matrix:
+        try: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+    steps:
+      - name: This computer
+        run: |
+          processor=$(sed -n '/^model name/ {s/^[^:]*: //p;q}' /proc/cpuinfo)
+          echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "PROCESSOR=$processor" >> "$GITHUB_ENV"
+          case $processor in
+            *[Ii][Nn][Tt][Ee][Ll]*)
+              echo "SKIP=1" >> "$GITHUB_ENV"
+              echo "::notice title=not of this series::$processor: our build keeps machines on processors by AMD only" ;;
+          esac
+          if [ $(($(date +%s) - ${{ needs.release.outputs.ready }})) -gt 2400 ]; then
+            echo "SKIP=1" >> "$GITHUB_ENV"
+            echo "::notice title=not played::$processor: it began more than 40 minutes after the build was there"
+          fi
+          echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
+      - if: env.SKIP == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.SKIP == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - name: Prepare this computer as ./try does
+        if: env.SKIP == ''
+        run: |
+          mkdir -p "$RUNNER_TEMP/new/starts" "$RUNNER_TEMP/package"
+          tar -xJf "$RUNNER_TEMP"/release/*-x86_64.tar.xz -C "$RUNNER_TEMP/package"
+          # The same line that ./try runs here with --yes, and the program that counts.
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils bpftrace > /dev/null
+          sudo usermod -aG kvm -- "$USER"
+          mkdir -m 700 "$AYW_STATE"
+          sg kvm -c './try doctor'
+      # The last start begins 35 minutes before this step would be cut off. The longest one takes about 30.
+      - name: Eight starts of each side, by turns
+        if: env.SKIP == ''
+        timeout-minutes: 180
+        env:
+          AYW_RANGE: '198.18'
+          AYW_NET: '88'
+          LAST: '8700'
+        run: |
+          first=alone control='' try=${{ matrix.try }}
+          if [ $((try % 2)) = 0 ]; then first=ours; fi
+          if [ "$try" -le 4 ]; then control=control; fi
+          if [ $((try / 2 % 2)) = 1 ]; then export COUNT=1; fi
+          code=0 out=$RUNNER_TEMP/new/starts
+          sg kvm -c "bash tests/rounds/starts.sh '$RUNNER_TEMP/package' '$out' 8 $first $control" || code=$?
+          { echo '```'; grep -E 'START\||SILENT\|' "$out/log.txt"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=$(grep -c 'START|.*|alone|.*|SILENT FOR' "$out/log.txt" || true) alone, $(grep -c 'START|.*|ours|.*|SILENT FOR' "$out/log.txt" || true) ours silent::$PROCESSOR, $(grep -c 'START|' "$out/log.txt") starts, code $code"
+          exit "$code"
+      - name: No key in what is given out
+        id: keys
+        if: always() && env.SKIP == ''
+        run: |
+          for key in "$AYW_STATE/key" "$AYW_STATE"/*/ssh_host_ed25519_key; do
+            if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$RUNNER_TEMP/new/starts"; fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.keys.outcome == 'success'
+        with:
+          name: starts-${{ matrix.try }}
+          path: ${{ runner.temp }}/new/starts
+          if-no-files-found: warn
+          retention-days: 14
