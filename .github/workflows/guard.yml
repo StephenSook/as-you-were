@@ -1,0 +1,90 @@
+name: guard
+
+# Only on this branch. On public computers a machine of our build answers slower before a crash than one of virtax alone, and
+# as fast as that one after its comeback. So something that runs only while the server stands guard slows it there. Here the
+# same fixed work runs in the same machines on one computer again and again (tests/rounds/guard.sh): with virtax alone, with
+# our build and no machine kept, with one kept, with the parts that look around stopped one by one, and after a crash.
+# Every job on an AMD processor counts, and none is repeated. The servers run in a virtual machine themselves: no time from
+# here says what our build costs on a real server, only which part it is on these computers.
+on:
+  push:
+    branches: ['look/guard']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  BUILT_BY: '51659962909'
+  # Longer than ./try waits: here it is asked how slow, not whether it is good enough.
+  AYW_UP_SECONDS: '1800'
+  ANSWERS: '300'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        try: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    steps:
+      - name: This computer
+        run: |
+          processor=$(sed -n '/^model name/ {s/^[^:]*: //p;q}' /proc/cpuinfo)
+          echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "PROCESSOR=$processor" >> "$GITHUB_ENV"
+          case $processor in
+            *[Ii][Nn][Tt][Ee][Ll]*)
+              echo "SKIP=1" >> "$GITHUB_ENV"
+              echo "::notice title=not of this series::$processor: our build keeps machines on processors by AMD only" ;;
+          esac
+          echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
+      - if: env.SKIP == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.SKIP == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          run-id: ${{ env.BUILT_BY }}
+          github-token: ${{ github.token }}
+      - name: Prepare this computer as ./try does, and make the two servers
+        if: env.SKIP == ''
+        run: |
+          mkdir "$RUNNER_TEMP/new" "$RUNNER_TEMP/package"
+          tar -xJf "$RUNNER_TEMP"/release/*-x86_64.tar.xz -C "$RUNNER_TEMP/package"
+          ./try doctor --yes || true # ignored: guard.sh ends with an error where a server cannot start
+      - name: The same work in each state
+        if: env.SKIP == ''
+        env:
+          AYW_RANGE: '198.18'
+          AYW_NET: '88'
+        run: |
+          code=0 began=$SECONDS
+          bash tests/rounds/guard.sh "$RUNNER_TEMP/package" "$RUNNER_TEMP/new/guard" || code=$?
+          python3 -I tests/rounds/guard/sum.py "$RUNNER_TEMP/new/guard" | tee "$RUNNER_TEMP/new/guard/sum.txt"
+          { echo '```'; cat "$RUNNER_TEMP/new/guard/sum.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "GUARD|${{ matrix.try }}|$PROCESSOR|code $code|$((SECONDS - began)) s" | tee "$RUNNER_TEMP/new/guard/line.txt"
+          echo "::notice title=guard ended with $code::$PROCESSOR, $((SECONDS - began)) s"
+      - name: No key in what is given out
+        id: keys
+        if: always() && env.SKIP == ''
+        run: |
+          for key in "$AYW_STATE/key" "$AYW_STATE"/*/ssh_host_ed25519_key; do
+            if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$RUNNER_TEMP/new/guard"; fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.keys.outcome == 'success'
+        with:
+          name: guard-${{ matrix.try }}
+          path: ${{ runner.temp }}/new/guard
+          if-no-files-found: warn
+          retention-days: 14
