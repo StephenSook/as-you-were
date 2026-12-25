@@ -96,8 +96,8 @@ We made them happen in tests and have not seen them on a server in use. This tre
 
 ## Afterwards, and on a day without a crash
 
-- **After a crash the server runs on the second Linux until somebody restarts it.** The machines go on, but nothing waits behind them: `raise status` says NOT PROTECTED, and the server's own programs have less memory. That restart ends what the machines have in memory, as any restart does with virtax. So move them to another server first, or stop them.
-- **On a day without a crash** the memory that is kept and the place of the second Linux are taken from the server for good. And with the folder `/keep` that our installer sets up, a write is confirmed only when it is on the server's own drive, so each one takes longer. `docs/LIMITS.md` has what we measured of both.
+- **After a crash the server runs on the second Linux until somebody restarts it.** Until then nothing waits behind the machines: `raise status` says NOT PROTECTED. The restart ends what they have in memory, so stop them before it. Moving one to another server was not tried.
+- **On a day without a crash** Linux cannot use the memory that is kept. With our installer's folder `/keep` each write takes longer: it is confirmed only when it is on the server's own drive ([measured](docs/LIMITS.md)).
 
 ## The same on virtual servers
 
@@ -144,48 +144,27 @@ On an x86-64 Linux computer with KVM:
 git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
 ```
 
-The build in the right column is not published yet. Until it is, `./try` runs the left column alone, steps 1 to 3 and the table.
+1. It names what this computer lacks, and asks before it repairs it.
+2. It makes a virtual server with virtax v0.1.19 as published, and talks to a machine there from outside.
+3. It makes the server's Linux panic, and shows what became of the machine.
+4. It does the same with our build, once that is published.
+5. It prints a table like the one above.
 
-1. `./try` names everything that this computer lacks, all at once, and asks before it repairs it.
-2. It makes a virtual server with Linux 7.0 and virtax v0.1.19, exactly as its makers publish it. It starts a machine there, and a caller outside talks to it over one connection.
-3. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
-4. It does the same on a second server, with our build of virtax and a second Linux in reserve.
-5. It prints a table like the one above, counted from what has just run on your computer.
-
-`./try ours` runs the half with our build alone, and `./try plain` the one without it.
-
-It asks for 9.4 GB of free memory and 11 GB of disk, and `./try plain` for 5 GB and 8 GB. <!-- not a result: estimates, rounded up, see docs/LIMITS.md -->
-Most of its time goes into making the server, which is done once. On a boxd machine the half with virtax alone took 393 seconds from nothing, with virtax v0.1.18 then. <!-- fact: try-from-nothing-3 -->
-
-`./try check` counts the rounds of the table again from their raw files, also on a Mac or on Windows; for the right column it needs Linux and Go. `./try forget` takes the servers away again and says what it leaves. On a computer that cannot run it, `./try` prints how to rent one that can.
+It asks for 9.4 GB of free memory and 11 GB of disk, and `./try plain`, with virtax alone, for 5 GB and 8 GB. <!-- not a result: estimates, rounded up -->
+`./try check` counts the recorded rounds again. `./try forget` takes the servers away and says what it leaves.
 
 ## A whole cluster crashes at once
 
-Three virtual servers run one virtax cluster, with our build 00354d0e3820 and eight machines on two of them. The Linux of all three panics within one second, while a caller outside talks to every machine.
-
-Without us, virtax's page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says what to do then: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." With As You Were they go on instead of starting again, when it was the server's Linux that crashed.
+Three virtual servers run one virtax cluster with eight machines. All three panic within one second, while a caller outside talks to every machine.
 
 | After the crash | Three runs with As You Were | Three runs of virtax v0.1.19 alone |
 | --- | ---: | ---: |
 | Machines that went on where they were | 24 of 24 | 0 of 24 <!-- fact: cluster-ours-went-on, cluster-plain-old-went-on --> |
 | Writes confirmed until the panic was seen that were on the disk afterwards | 1,431 of 1,431 | 0 of 1,487 <!-- fact: cluster-ours-confirmed-before-on-disk, cluster-plain-old-confirmed-before-on-disk --> |
 
-That virtax alone loses writes there is its documented design. Its page on [disks](https://docs.virtax.dev/concepts/disks) says: "A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk." <!-- not a result: a quote from virtax's page -->
-
-When only one of the servers crashed, its machines went on too: 12 of 12, in three runs. The machines of the other server answered all the time, 2,095 of 2,095 questions, and virtax gave no server up. <!-- fact: one-of-three-ours-went-on, one-of-three-ours-beside-answered, one-of-three-ours-called-dead -->
-
-A machine counts as gone on only if it was not started again, still has two secrets that were only in its memory, and answers on both connections that were open before the crash. Two programs in two languages judge that from the raw files of each run.
-
-What this does not show:
-
-- The servers are virtual ones on one computer. No real server is in these runs.
-- The two kinds of runs were not alike in everything: with our build the servers had more memory and the machines were younger ([what differed](docs/CLUSTER-TEST.md)).
-- The crash is a panic of the servers' Linux that we ordered with `sysrq`. After a hard reset or a power cut the machines start again from their disks, with our build as with virtax alone ([one run of each](results/ways-to-die/README.md)).
-- A fourth server holds the shared storage and stays up.
-
-On a server with the folder `/keep` that our installer sets up, what was confirmed to a machine is safer after a power cut too: a write is on the server's own drive before it is confirmed. In 60 cuts of a virtual server none of 58,182 confirmed blocks was lost. Without `/keep` our build lost some in all 11 cuts, and virtax alone in both of its two. A cut was made by killing the virtual server, which is milder than a pulled plug ([how it was tried](results/disk-power/README.md)). <!-- fact: power-cuts-blocks-lost, power-cuts-blocks-confirmed, power-cuts-not-kept-that-lost, power-cuts-unchanged-that-lost -->
-
-`docs/CLUSTER-TEST.md` has every number, the other six runs of virtax alone, and the command. The files are in `results/cluster-ours`, `results/cluster-plain-old` and `results/one-of-three`.
+That virtax alone loses writes there is its [documented design](https://docs.virtax.dev/concepts/disks).
+When only one of the three crashed, its machines went on too: 12 of 12, in three runs. <!-- fact: one-of-three-ours-went-on -->
+[`docs/CLUSTER-TEST.md`](docs/CLUSTER-TEST.md) has what differed between the two kinds of runs, what a reset or a power cut does, and the command.
 
 ## Without a computer of your own
 
@@ -197,10 +176,18 @@ Until our build is published, a fork runs the half with virtax alone. That it ru
 
 ## What is new
 
-virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`. How it works is in `docs/DESIGN.md`, and who can read and change what in `docs/SECURITY.md`. What virtax would need so that more of this could live beside it is in [`docs/HOOKS.md`](docs/HOOKS.md).
-
-While building this we found that an older write of a disk could land on top of a newer one that was answered already, and [reported it](https://github.com/boxd-sh/virtax/issues/2024). virtax [confirmed it](https://github.com/boxd-sh/virtax/issues/2024#issuecomment-8049487522) and repaired it in [#2035](https://github.com/boxd-sh/virtax/pull/2035). This tree has a repair of its own.
+virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and what changed in it after the commit in `docs/VIRTAX-IMPORT.md`.
+[`docs/HOOKS.md`](docs/HOOKS.md) says what virtax would need so that more of this could live beside it.
 
 ## Limits
 
-`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. Our build keeps machines only on processors by AMD so far: on a computer with one by Intel, `./try` runs the half with virtax alone and says so. The machines carry on only when the server passes the checks of the second Linux, and their connections only when it can put the network back. Connections through virtax's own channel (`vx run`, `vx ssh`) and through `vx host` always end. The servers of `./try` are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.
+What the tests on this page do not show:
+
+- **More than one real server.** That one has an AMD EPYC 4245P. Everything else ran on virtual servers.
+- **A crash that comes by itself.** The panics were ordered. After a hard reset or a power cut the machines start again from their disks, as with virtax alone.
+- **Another processor or another kernel.** Our build keeps machines on processors by AMD, with one build of the kernel: `7.0.0-56-generic` of Ubuntu 24.04. On another one the server is not protected, and `raise status` says so.
+- **A second crash.** After a comeback no second Linux waits until the server is restarted. A crash before that takes the machines.
+
+`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. On a computer with one by Intel it runs the half with virtax alone and says so. The machines carry on only when the server passes the checks of the second Linux, and their connections only when it can put the network back. Connections through virtax's own channel (`vx run`, `vx ssh`) and through `vx host` always end.
+
+[`docs/LIMITS.md`](docs/LIMITS.md) has the whole list, and gets a line with each part that comes in.
