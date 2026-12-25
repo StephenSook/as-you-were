@@ -276,6 +276,8 @@ async fn still(
         .written(&region, Bytes(size))
         .context("written")?
         .map_err(|missing| anyhow::anyhow!("{missing:?}"))?;
+    // Where the queues stood in the state before: what left since is counted from the gate's own places.
+    let mut stood_before: Option<u64> = None;
     for _ in 0..saves {
         let whole = Instant::now();
         let stilled = match gate.still(StillRequest { owner }).await {
@@ -305,11 +307,14 @@ async fn still(
         let standing = stilled.standing.unwrap_or_default();
         let mut upto = Vec::new();
         let (mut nets, mut waiting, mut differ) = (0u32, 0u64, 0u32);
+        let (mut next, mut end) = (0u64, 0u64);
         for device in &state.devices {
             let Some(held) = &device.held else { continue };
             nets += 1;
             for queue in &held.queues {
                 waiting += queue.end.saturating_sub(queue.next);
+                next += queue.next;
+                end += queue.end;
                 let said = standing
                     .lanes
                     .iter()
@@ -332,10 +337,13 @@ async fn still(
                 .map_err(|status| status.message().to_owned()),
             Err(status) => Err(format!("go on: {}", status.message())),
         };
+        // Frames that LEFT since the state before, which is not what the opening after it allowed.
+        let left = stood_before.map_or(0, |before| next.saturating_sub(before));
+        stood_before = Some(next);
         match opened {
             Ok(frames) => writeln!(
                 out,
-                "{{\"still_us\":{still_us},\"pause_us\":{},\"state_us\":{},\"state_bytes\":{},\"written_us\":{written_us},\"runs\":{},\"pages\":{pages},\"go_on_us\":{go_on_us},\"stood_us\":{stood_us},\"nets_with_a_gate\":{nets},\"frames_let_go\":{frames},\"state_and_gate_differ\":{differ},\"steps\":\"{}\"}}",
+                "{{\"still_us\":{still_us},\"pause_us\":{},\"state_us\":{},\"state_bytes\":{},\"written_us\":{written_us},\"runs\":{},\"pages\":{pages},\"go_on_us\":{go_on_us},\"stood_us\":{stood_us},\"nets_with_a_gate\":{nets},\"frames_let_go\":{frames},\"frames_left_since_the_state_before\":{left},\"next\":{next},\"opened_to\":{end},\"state_and_gate_differ\":{differ},\"steps\":\"{}\"}}",
                 stilled.pause_us,
                 stilled.state_us,
                 stilled.state.len(),

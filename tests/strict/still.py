@@ -162,7 +162,17 @@ def main(address, tcp_port, udp_port, out, remote):
     step(answers == list(range(answers[0], answers[0] + 200)), "200 lines on one connection were answered in order")
     step(all(row["state_and_gate_differ"] == 0 for row in whole), "each state says of the queue what the gate said at that instant")
     let_go = sum(row["frames_let_go"] for row in whole)
-    step(let_go >= len(got) + 200, f"the frames left with the instants that hold them: {let_go} let go by {len(whole)} instants in {took:.1f} s")
+    # What LEFT is counted from the gate's own places: where the queues stood in each state, and where they stand
+    # now that the last opening is over. What an opening allowed is another number, and was once taken for it.
+    time.sleep(1)
+    unopened = on_server("/root/still.sh look")
+    with open(f"{out}/look-before-the-pump.jsonl", "w", encoding="utf-8") as f:
+        f.write(unopened)
+    stand = [json.loads(line) for line in unopened.splitlines() if line.strip()]
+    now = sum(lane["next"] for lane in stand)
+    left = now - whole[0]["next"] if whole and stand else -1
+    step(left >= len(got) + 200, f"the frames left with the instants that hold them: {left} left, {let_go} let go, by {len(whole)} instants in {took:.1f} s")
+    step(bool(whole) and bool(stand) and now >= whole[-1]["opened_to"], f"every frame that an instant opened has left by the end: the queues stand at {now}, the last instant opened to {whole[-1]['opened_to'] if whole else None}")
     on_server("/root/still.sh pump")
     time.sleep(1)
     standing = on_server("/root/still.sh look")
