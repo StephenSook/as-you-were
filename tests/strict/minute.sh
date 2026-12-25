@@ -114,7 +114,11 @@ print(json.dumps({"echoes_sent": len(sent), "came_back": len(set(texts)), "came_
   {
     echo 'ok   the machine answers before the minute begins, while the gate is opened again and again'
     step '.echoes_sent > 0 and .came_back == .echoes_sent' "$out/echoes.json" "every echo came back: $(jq -r '"\(.came_back) of \(.echoes_sent)"' "$out/echoes.json")"
-    step '.came_back_twice == 0 and .in_order' "$out/echoes.json" 'each once, and in the order in which they were sent'
+    if jq -e '.came_back == 0' "$out/echoes.json" > /dev/null; then
+      echo '     nothing came back, so nothing is said of once and of the order'
+    else
+      step '.came_back_twice == 0 and .in_order' "$out/echoes.json" 'each once, and in the order in which they were sent'
+    fi
     step ".saves >= $seconds and .broken == 0" "$out/saves.json" "a save a second, and none that broke: $(jq -r '"\(.saves) saves, \(.broken) broken"' "$out/saves.json")"
     step '.gate.waiting_to == .gate.next and .gate.lost == 0' "$out/saves.json" 'at the end no frame waits behind the gate, and none is counted lost'
     echo "     an echo waited $(jq -r '"\(.wait_ms_middle) ms in the middle and \(.wait_ms_longest) ms at the longest"' "$out/echoes.json") for its answer"
