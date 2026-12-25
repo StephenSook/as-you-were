@@ -69,6 +69,31 @@ It was a server just started, with one small machine, and an ordered panic: no h
 
 [`docs/DESIGN.md`](docs/DESIGN.md) names the code of each step. [`docs/INSTALL.md`](docs/INSTALL.md) is for a server of your own.
 
+## Built on virtax
+
+virtax runs the machines, their disks, their network and the cluster. This is what we use of it and what we changed in it:
+
+- **Kernel module**, changed: a machine's pages come from memory that is kept, and in a panic each processor writes down its machine's state ([`c/page.c`](virtax/worker/kernel/c/page.c), [`c/crash.c`](virtax/worker/kernel/c/crash.c)).
+- **Machine monitor**, changed: it writes down each device as it changes, and a new monitor goes on from there ([`keep/record.rs`](virtax/worker/vmm/src/keep/record.rs), [`vm/mod.rs`](virtax/worker/vmm/src/vm/mod.rs)).
+- **Storage server**, changed: with the folder `/keep`, a write is on the server's own drive before it is confirmed, and virtax's list of open disk requests outlives the crash ([`engine/store.rs`](virtax/worker/storage/src/engine/store.rs), [`vhost/inflight.rs`](virtax/worker/storage/src/vhost/inflight.rs)).
+- **Network**, used and changed: `Network::tap` gives a machine its network card, and `Network::carry` takes its connections along in a move. After a crash the same two put both back ([`network.rs`](virtax/worker/network/src/network.rs), called in [`raise/net/src/taps.rs`](raise/net/src/taps.rs)).
+- **Worker**, changed: it finds the machines that run already and takes them back without a start ([`work/raised.rs`](virtax/worker/bin/src/work/raised.rs)).
+- **`vx`**, used to make, move and reach machines, and changed a little: `vx machine back --silent` refuses while the cluster still calls the machine's server alive ([`machine.rs`](virtax/cli/src/machine.rs)).
+
+[`docs/VIRTAX-CALLS.md`](docs/VIRTAX-CALLS.md) goes through the calls and changes one by one, and says what breaks without each.
+
+## Faults we found in virtax
+
+What we build stands on virtax's storage, so we tested that part closely. We reported these three, each with a test that shows it. virtax's makers confirmed each one within hours. Thank you for that, and for the repairs.
+
+| Report | What happens | State |
+| --- | --- | --- |
+| [2024](https://github.com/boxd-sh/virtax/issues/2024) | When small writes to one disk wait together for room in the pool, an older one can land on top of a newer one that was already answered. | Confirmed, and repaired in [#2035](https://github.com/boxd-sh/virtax/pull/2035). It comes with v0.1.21. |
+| [2057](https://github.com/boxd-sh/virtax/issues/2057) | When the cluster misses that a disk was frozen, a write that is flushed after it reads as zeros once the storage server has started again. | Confirmed, and repaired on virtax's main branch in [#2060](https://github.com/boxd-sh/virtax/pull/2060). |
+| [2069](https://github.com/boxd-sh/virtax/issues/2069) | When the pool fails both reads of a disk's checkpoints, the disk opens all the same, and most of its blocks read as zeros. | Confirmed. The repair is to come. |
+
+We made them happen in tests and have not seen them on a server in use. This tree has a repair of its own for 2024.
+
 ## Afterwards, and on a day without a crash
 
 - **After a crash the server runs on the second Linux until somebody restarts it.** The machines go on, but nothing waits behind them: `raise status` says NOT PROTECTED, and the server's own programs have less memory. That restart ends what the machines have in memory, as any restart does with virtax. So move them to another server first, or stop them.
