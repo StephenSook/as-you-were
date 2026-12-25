@@ -43,7 +43,7 @@ and both counters saw it.
 
 **What the times say.** `silent_ms` is the longest time without a line that touches the crash at the caller that asks, and
 `listener_silent_ms` the same at the one that listens. The one asks 50 ms after each line and the other gets a line every 100 ms, so
-up to that much of it is no silence of the machine. Of the time from the panic to the end of the move, most is the loop's own
+up to that much of it is no silence of the machine. Of the time from the panic to the end of the move, about half is the loop's own
 looking: it waits 3 s, waits until the machine has looked at all of its memory once more, which happens every 5 s, and asks the
 crashed server what it says of itself. `after_panic_ms` in `rounds.jsonl` has each step alone.
 
