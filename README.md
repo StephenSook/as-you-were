@@ -16,6 +16,12 @@ We changed virtax v0.1.19 for that. A second Linux is loaded ahead of time, as f
 <!-- end of what draw.py made -->
 
 <!-- made by tests/pictures/draw.py -->
+
+<picture>
+<source media="(max-width: 640px)" srcset="docs/pictures/commit-narrow.svg">
+<img alt="Two sessions of psql in which the same is typed while the Linux of the machine's server panics. With virtax v0.1.19 alone COMMIT gets no answer: the connection is lost 7.49 s after the panic, and psql says that it is not connected to a database. With As You Were COMMIT is answered 1.14 s after the panic, and the row is there, with the same transaction, 732, and the same process, 55." src="docs/pictures/commit.svg"> <!-- not a result: two sessions, read from their recordings -->
+</picture>
+
 <!-- end of what draw.py made -->
 
 The two sessions as they were recorded, on two virtual servers: [with virtax alone](results/psql-pair/plain/psql.cast), [with As You Were](results/psql-pair/ours/psql.cast).
