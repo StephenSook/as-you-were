@@ -590,6 +590,27 @@ Under results/ each run is packed (`1.tar.xz`), and a folder with several of the
 written by `cluster_sum.py` from these files alone. `cluster_sum.py --check <folder>` reads them again
 and compares. Where a run lies there unpacked too, its folder has to be the packed one, byte for byte.
 
+## Away from a crashed server and home again
+
+`three.sh away` lets one of the two workers crash. Its machine goes on there in the second Linux, is moved to the other
+worker with virtax's own live move, waits there until the crashed server was restarted, and is moved home (`away.py`,
+with `away_guest.py` in the machine). `away.py check <folder>` says from the files alone what became of it.
+
+| File | Meaning |
+|---|---|
+| `meta.json` | Both servers with the sums of their programs, the seed, the times that were drawn from it, and when the round began to count. |
+| `steps.jsonl` `moves.jsonl` | When each step came, and each answer of virtax to an order to move, also a refusal. |
+| `old.jsonl` | The one connection from outside: each question and answer with its times. It is never opened again. |
+| `new.jsonl` | The same machine asked on a new connection each time, about three times a second. |
+| `far.jsonl` | What came on the connection that the machine opened itself, as the outside wrote it down. |
+| `stages.jsonl` | At each station: the machine's own look at its memory, what virtax says of it, and what both servers say of themselves, with `raise status`. |
+| `memory-a.jsonl` | The memory of the server that crashes, once a second. |
+| `journal-a-*.txt` `journal-b-*.txt` | What virtax and raise wrote on the two servers until that station. |
+| `lines-running.txt` `lines-started.txt` `blob.json` | The machine's disk: its lines as it runs, and after a start from the disk alone, and the sum of a file from the beginning. |
+| `stopped.txt` `broke_off.txt` | Why the round did not come to its end: after the order to crash, where it counts, or before it. |
+
+`away_sum.py` counts the rounds of a folder, as `elsewhere_sum.py` does.
+
 ## A Postgres and a Redis at work
 
 `stock.py` starts the official container images of Postgres and Redis in two machines and opens psql, redis-cli and
