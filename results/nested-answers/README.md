@@ -23,6 +23,7 @@ Each computer played two halves with virtax 0.1.19: virtax alone, and with our b
 
 <!-- not a result: the table repeats the sums of sum-1.txt and sum-4.txt, and the starts of log-1.txt and log-4.txt -->
 
+- The first answer is counted from the order for the machine. So its time holds the machine's net, `machine create`, its port, and then the caller, who began anew after each try without an answer. A try waited one second, later a tenth of the time that the caller had asked so far. How the time divides between these steps was not written down. <!-- not a result: beat.sh and plain.py in commit c9fcceedf -->
 - On this processor a machine of our build answers about five to eight times more slowly than one of virtax alone, in this place. The order of the halves is not the reason: job 1 played them the other way round. <!-- not a result: 247 to 50 and 479 to 63 ms, from the table -->
 - **We had written down before the run that no answer would take over a second with the new, quiet looks. That did not hold.** Such answers came as installed, and with `raise-watch` off too. So on this processor the looks are not their only cause. <!-- not a result: the prediction stands in commit c9fcceedf of the branch look/quiet -->
 - Beside a look at everything the answers were long in job 4: 24 of the 26 over a second were asked while one ran or just before or after it. In job 1 it was 9 of 29, so there it says little. <!-- not a result: the last numbers of the state whole in sum-4.txt and sum-1.txt -->
