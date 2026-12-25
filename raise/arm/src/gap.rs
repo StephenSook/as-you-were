@@ -69,6 +69,18 @@ pub fn tell(lacks: &[String]) -> Result<(), String> {
     load::write(Path::new(TOLD), text.as_bytes()).map_err(|error| format!("{TOLD}: {error}"))
 }
 
+/// What `tell` left the last time in this start, and when that was.
+pub fn told() -> Option<(u64, Vec<String>)> {
+    #[derive(Deserialize)]
+    struct Told {
+        boot: String,
+        at_ms: u64,
+        lacks: Vec<String>,
+    }
+    let told: Told = serde_json::from_slice(&fs::read(TOLD).ok()?).ok()?;
+    (load::boot().as_ref() == Ok(&told.boot)).then_some((told.at_ms, told.lacks))
+}
+
 /// A second Linux is loaded from now on.
 pub fn ended() -> Result<(), String> {
     change(Gap::ended)

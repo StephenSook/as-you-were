@@ -13,11 +13,13 @@ use raise_first::spare;
 use raise_state::device;
 use serde::Serialize;
 
-use crate::gap;
 use crate::release::{self, Release};
+use crate::{gap, pace};
 
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
-const CHECKS: [&str; 3] = ["/usr/lib/raise/came-up.sh", "/usr/lib/raise/dumps.sh", "/usr/lib/raise/kept.sh"];
+const START: &str = "/usr/lib/raise/came-up.sh";
+const DUMPS: &str = "/usr/lib/raise/dumps.sh";
+const KEPT: &str = "/usr/lib/raise/kept.sh";
 const SIZE: &str = "/usr/lib/raise/size.sh";
 /// These are about machines: whether their state can be read on this processor, and their interrupts.
 const PROCESSOR: &str = "/usr/lib/raise/processor.sh";
@@ -57,10 +59,12 @@ const EARLY: &str = "/run/raise/early";
 /// Loads a second Linux again when there is none.
 pub const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
 /// When its last look was over, in milliseconds since this Linux started, and how old that may be.
-const WATCHED: &str = "/run/raise/watched";
+pub const WATCHED: &str = "/run/raise/watched";
 const UNWATCHED: u64 = 10 * 60_000;
-/// How long another program may take to say whether its part is right. None of them has much to do.
-const PATIENCE: &str = "20";
+/// How many seconds another program may take to say whether its part is right. None of them has much to do. One that runs
+/// behind everything else on this server gets more.
+const PATIENCE: u32 = 20;
+const SLOW_PATIENCE: u32 = 60;
 const WHY: &str = "journalctl -b -u raise-keep.service -u keep.mount";
 /// Why raise/install/keep.sh did not mount the kept disk, and what a person can do. Ordinary memory is there then.
 const REFUSED: &str = "/run/raise/refused";
@@ -104,7 +108,7 @@ pub fn unwatched() -> Option<String> {
 }
 
 /// Why the network would not come back after a crash: the list of it is what a server without machines has to keep.
-fn network() -> Vec<String> {
+pub fn network() -> Vec<String> {
     run(NETWORK, &["status", KNOWN], "raise-net status")
 }
 
@@ -114,7 +118,7 @@ fn system() -> Vec<String> {
     if !Path::new(NEXT).exists() {
         return Vec::new();
     }
-    match bounded(NEXT, &["check"]).output() {
+    match pace::piece(|| bounded(NEXT, &["check"]).output()) {
         Err(error) => vec![format!("{NEXT}: {error}")],
         Ok(output) => cannot(output.status.success(), &output.stdout, &ended(output.status)),
     }
@@ -204,23 +208,54 @@ fn cannot(right: bool, output: &[u8], status: &str) -> Vec<String> {
 
 /// `network` says whether the second Linux that is loaded puts back the network of machines, so that its list counts.
 pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
-    let mut reasons: Vec<String> = CHECKS.iter().flat_map(|check| script(check)).collect();
-    match keeps {
-        Keeps::Machines => {
-            reasons.extend([PROCESSOR, INTERRUPTS].iter().flat_map(|check| script(check)));
-            // Only kvm_amd has it, so a server without the file is fine.
-            if fs::read_to_string(ENCRYPTED).is_ok_and(|text| matches!(text.trim(), "Y" | "1")) {
-                reasons.push(
-                    "KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into(),
-                );
-            }
-        }
-        Keeps::Connections => {}
+    let mut reasons: Vec<String> = checks(keeps, network_too).into_iter().flat_map(|check| check()).collect();
+    reasons.extend(at_once(keeps));
+    reasons.extend(made_together(keeps));
+    reasons
+}
+
+/// What other programs find, each by itself.
+pub fn checks(keeps: Keeps, network_too: bool) -> Vec<fn() -> Vec<String>> {
+    let mut all: Vec<fn() -> Vec<String>> = vec![|| script(START), || script(DUMPS), || script(KEPT)];
+    if keeps == Keeps::Machines {
+        all.extend([(|| script(PROCESSOR)) as fn() -> Vec<String>, || script(INTERRUPTS)]);
     }
     if network_too || keeps == Keeps::Connections {
-        reasons.extend(network());
+        all.push(network);
     }
-    reasons.extend(system());
+    all.push(system);
+    all
+}
+
+/// Those that the hashes of all programs tell.
+pub fn made_together(keeps: Keeps) -> Vec<String> {
+    let release = match Release::open() {
+        Ok(release) => release,
+        Err(error) => return vec![error],
+    };
+    let mut reasons: Vec<String> = release.iter().flat_map(|release| release.strangers(keeps)).collect();
+    reasons.extend(release::running(Path::new("/proc"), release.as_ref()));
+    reasons
+}
+
+/// Those of the reasons that take no other program and no hash to find.
+pub fn at_once(keeps: Keeps) -> Vec<String> {
+    let mut reasons: Vec<String> = if keeps == Keeps::Machines { encrypts() } else { None }.into_iter().collect();
+    reasons.extend(set());
+    reasons.extend(channels());
+    reasons
+}
+
+fn encrypts() -> Option<String> {
+    // Only kvm_amd has it, so a server without the file is fine.
+    fs::read_to_string(ENCRYPTED)
+        .is_ok_and(|text| matches!(text.trim(), "Y" | "1"))
+        .then(|| "KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into())
+}
+
+/// Whether the kept disk is there, the place for the second Linux too, and the kernel's switches are right.
+fn set() -> Vec<String> {
+    let mut reasons = Vec::new();
     if !is_kept() {
         reasons.push(fs::read_to_string(REFUSED).map_or_else(
             |_| format!("no kept disk is mounted on {KEEP}, why is in {WHY}"),
@@ -240,20 +275,16 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
         (_, Err(error)) => reasons.push(format!("{AREAS}: {error}")),
     }
     reasons.extend(goes_on(read));
-    match Release::open() {
-        Ok(release) => {
-            reasons.extend(release.iter().flat_map(|release| release.strangers(keeps)));
-            reasons.extend(release::running(Path::new("/proc"), release.as_ref()));
-        }
-        Err(error) => reasons.push(error),
-    }
-    match fs::read_to_string(CHANNELS) {
-        Ok(channels) => reasons.extend(old_style(&channels)),
-        // This kernel has no such DMA.
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-        Err(error) => reasons.push(format!("{CHANNELS}: {error}")),
-    }
     reasons
+}
+
+fn channels() -> Vec<String> {
+    match fs::read_to_string(CHANNELS) {
+        Ok(channels) => old_style(&channels),
+        // This kernel has no such DMA.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => vec![format!("{CHANNELS}: {error}")],
+    }
 }
 
 /// Since when raise/install/arm.sh makes a second Linux ready, and what it is at. It holds the lock as long as it does.
@@ -384,7 +415,7 @@ fn script(check: &str) -> Vec<String> {
 }
 
 fn run(program: &str, words: &[&str], name: &str) -> Vec<String> {
-    match bounded(program, words).output() {
+    match pace::piece(|| bounded(program, words).output()) {
         Ok(output) if output.status.success() => Vec::new(),
         Ok(output) => said(name, &output.stdout, &ended(output.status)),
         Err(error) => vec![format!("{name}: {error}")],
@@ -394,14 +425,18 @@ fn run(program: &str, words: &[&str], name: &str) -> Vec<String> {
 /// A program that has to answer. One that hangs must not keep everybody waiting who asks about this server.
 fn bounded(program: &str, words: &[&str]) -> Command {
     let mut command = Command::new("timeout");
-    command.args(["--kill-after=2", PATIENCE, program]).args(words);
+    command.args(["--kill-after=2", &patience().to_string(), program]).args(words);
     command
+}
+
+fn patience() -> u32 {
+    if pace::is_slow() { SLOW_PATIENCE } else { PATIENCE }
 }
 
 fn ended(status: ExitStatus) -> String {
     match status.code() {
         // What `timeout` says when it had to end it, with its first signal or with the second one.
-        Some(124 | 137) => format!("no answer in {PATIENCE} s"),
+        Some(124 | 137) => format!("no answer in {} s", patience()),
         Some(127) => "it is not there".into(),
         _ => status.to_string(),
     }
