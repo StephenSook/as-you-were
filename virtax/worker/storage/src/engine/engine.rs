@@ -3427,6 +3427,13 @@ impl Engine {
     }
 
     fn forget_disk(&self, name: &LayerName) -> Result<(), EngineError> {
+        if let Some(identity) = self.shared.identity.get() {
+            let forgotten = identity.forgotten(name);
+            forgotten.map_err(|source| EngineError::Io {
+                what: format!("forgetting that layer {name} lacks something"),
+                source,
+            })?;
+        }
         let known = self
             .layers
             .lock()

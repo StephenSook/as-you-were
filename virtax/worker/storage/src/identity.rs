@@ -27,8 +27,9 @@ struct Kept {
     /// by layer, each with its volume: refused until the volume is dropped.
     behind: BTreeMap<String, String>,
     /// The layers whose log was found here to lack what a machine had been
-    /// told is written: refused until a person lets what is left of it count,
-    /// or each volume that was asked for with it is dropped.
+    /// told is written, each with the volumes that were asked for with it and
+    /// are not dropped: refused until a person lets what is left of it count,
+    /// or the cluster has forgotten the layer.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     lacking: BTreeMap<String, Lacking>,
 }
@@ -167,7 +168,8 @@ impl Identity {
         })
     }
 
-    /// `volume` is dropped here: what of it was refused no longer is.
+    /// `volume` is dropped here: what of it was refused no longer is. A layer
+    /// whose log lacks something stays refused: another volume can have it.
     pub fn dropped(&self, volume: &VolumeName) -> io::Result<()> {
         self.change(|kept| {
             let before = kept.behind.len();
@@ -176,7 +178,6 @@ impl Identity {
             for lacking in kept.lacking.values_mut() {
                 lacked |= lacking.volumes.remove(volume.as_str());
             }
-            kept.lacking.retain(|_, of| !of.volumes.is_empty());
             kept.behind.len() != before || lacked
         })
     }
@@ -272,6 +273,11 @@ impl Identity {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
             _ => {}
         }
+        self.forgotten(layer)
+    }
+
+    /// The cluster has forgotten `layer`: no volume has it any more.
+    pub fn forgotten(&self, layer: &LayerName) -> io::Result<()> {
         self.change(|kept| kept.lacking.remove(layer.as_str()).is_some())
     }
 

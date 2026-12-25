@@ -783,6 +783,12 @@ fn not_served(server: &Server, volume: &str) -> Result<String, &'static str> {
     }
 }
 
+/// The store's own file, which has the list of what is refused.
+fn listed(place: &Place) -> String {
+    let store = place.dir.path().join(HERE).join("store");
+    std::fs::read_to_string(store).expect("the store's own file")
+}
+
 /// Whether a worker was told that the disk is not served, as it `lacks` that.
 fn told_why(place: &Place, lacks: &str) -> bool {
     place
@@ -875,7 +881,8 @@ fn a_disk_whose_log_lacks_what_was_answered_is_not_served_by_itself_again() {
 }
 
 /// The worker hears of such a disk as soon as it is found. Its machine is
-/// removed then: nothing holds the disk here any more.
+/// removed then: nothing holds the disk here any more. This server still does
+/// not serve it by itself, until no disk has the layer.
 #[test]
 fn a_disk_whose_log_lacks_what_was_answered_is_let_go_for_a_removal() {
     for lost in Lost::EACH {
@@ -888,9 +895,17 @@ fn a_disk_whose_log_lacks_what_was_answered_is_let_go_for_a_removal() {
         let removed = server.engine.drop_volume_for(&volume, DropFor::Removal);
         removed.expect("a removal");
         assert!(told_dropped(&place, &volume));
-        let store = place.dir.path().join(HERE).join("store");
-        let kept = std::fs::read_to_string(store).expect("the store's own file");
-        assert!(!kept.contains("v-0"), "{kept}");
+        // Each worker's link is told of the disks that the list names.
+        assert!(!listed(&place).contains("\"v\""), "{}", listed(&place));
+        let server = switched_off(&place, server);
+        let why = refused(&server).expect("a new machine with it");
+        assert!(why.contains(lost.says()), "{lost:?}: {why}");
+        let removed = server.engine.drop_volume_for(&volume, DropFor::Removal);
+        removed.expect("a removal of that one");
+        let layer = LocalLayer::Disk(LayerName::from("v-0"));
+        let refused = server.engine.forget(&[layer]).expect("no disk has it");
+        assert!(refused.is_empty(), "{refused:?}");
+        assert!(!listed(&place).contains("v-0"), "{}", listed(&place));
         server.ends();
     }
 }
@@ -925,11 +940,36 @@ fn a_copy_of_a_disk_whose_log_lacks_what_was_answered_is_not_served_either() {
         let server = switched_off(&place, server);
         let why = not_served(&server, "w").expect("the copy alone");
         assert!(why.contains(lost.says()), "{lost:?}: {why}");
-        let removed = server.engine.drop_volume_for(&copy, DropFor::Removal);
-        removed.expect("a removal of the copy");
-        let store = place.dir.path().join(HERE).join("store");
-        let kept = std::fs::read_to_string(store).expect("the store's own file");
-        assert!(!kept.contains("v-0"), "{kept}");
+        server.ends();
+    }
+}
+
+/// The copy was not asked for before the first disk was removed: this server
+/// still knows that the layer beneath it lacks something.
+#[test]
+fn a_copy_asked_for_after_the_first_disk_was_removed_is_not_served_either() {
+    for (lost, off) in Lost::EACH
+        .into_iter()
+        .filter(|lost| lost.is_of_a_frozen_one())
+        .flat_map(|lost| [(lost, false), (lost, true)])
+    {
+        let place = Place::small();
+        let (mut server, _) = after_a_loss(&place, lost);
+        refused(&server).expect("right after the crash");
+        server.keep.worker_is_back().expect("told");
+        let volume = VolumeName::from("v");
+        let removed = server.engine.drop_volume_for(&volume, DropFor::Removal);
+        removed.expect("a removal");
+        if off {
+            server = switched_off(&place, server);
+        }
+        place
+            .record
+            .put("w", SIZE, &["v-0"], Some("w-0"), Some(HERE));
+        let why = not_served(&server, "w").expect("the copy");
+        assert!(why.contains(lost.says()), "{lost:?}, {off}: {why}");
+        let stopped = server.engine.drop_volume(&VolumeName::from("w"));
+        stopped.expect_err("a stop of its machine");
         server.ends();
     }
 }
