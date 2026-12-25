@@ -101,7 +101,21 @@ We made them happen in tests and have not seen them on a server in use. This tre
 
 ## The same on virtual servers
 
-Everything from here on ran on virtual servers. The numbers of this page are from more than one build of ours: [`docs/NUMBERS.md`](docs/NUMBERS.md) names the build of each. <!-- not a result: a sentence on the setting -->
+<!-- made by tests/pictures/draw.py -->
+
+<picture>
+<source media="(max-width: 640px)" srcset="docs/pictures/silences-narrow.svg">
+<img alt="How long nothing came over each open connection when its server's Linux panicked. With virtax alone 32 lines, 31 of 6,667 to 14,816 ms and one of 68,062 ms, each lost. With As You Were 44 lines of 1,253 to 3,405 ms, and each went on." src="docs/pictures/silences.svg"> <!-- not a result: counted from the raw files -->
+</picture>
+
+<!-- end of what draw.py made -->
+
+**Not in the picture** are our crashes on GitHub's public computers: `./try` wrote their files in another form, and most are not in `results/`.
+With our build the machine carried on in 21 of 22 judged crashes there, and its caller's connection with it. <!-- fact: ours-public-carried-on -->
+One round was lost. The machine went on, but its caller's old connection gave its last answer 19.7 s after the crash. Why is not known. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
+In 20 of 21 rounds that carried on we asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there. <!-- fact: ours-public-asked-shorter, ours-public-last-answer-shortest, ours-public-asked-shorter-longest -->
+Eleven more ended without a verdict. [`results/github-ours`](results/github-ours/README.md) lists all. <!-- fact: ours-public-not-judged -->
+Nor are tests with a planted fault or unfinished programs, after some of which a machine did not go on ([which](docs/pictures/README.md#silences)).
 
 <!-- made by tests/rounds/arms.py readme -->
 
@@ -119,12 +133,8 @@ With our build 35828c8be2ca the open sessions of psql, redis-cli and curl went o
 
 <!-- end of what arms.py made -->
 
-Two programs measured the two columns, both from outside. [`docs/NUMBERS.md`](docs/NUMBERS.md) says what else the table leaves out.
-
-- On the right the servers were newly installed and crashed once. Our test loaded the second Linux there, not the installer's own service.
-- "Kept" means that the open connections answered for another 4.1 to 6.3 s after the machine was back. Then the round ended. <!-- fact: watched-vx-s -->
-- The dash: the program on the right opens a new connection only when the old ones are done, so it does not show how soon one is answered.
-- Before the five came 40 trial crashes while our programs were still being changed, and 9 of them did not pass, three with a fault that we had planted: [`results/vx/orders.txt`](results/vx/orders.txt). <!-- not a result: counts of results/vx/orders.txt -->
+[`docs/NUMBERS.md`](docs/NUMBERS.md) names the build of each number, and what the table leaves out.
+On a boxd machine the machine was back about 4 seconds after the crash in 7 of 7 [practice runs, not counted](docs/NUMBERS.md#on-a-boxd-machine). <!-- not a result: files not published -->
 
 ## Try it
 
@@ -181,14 +191,9 @@ On a server with the folder `/keep` that our installer sets up, what was confirm
 
 1. Fork this repository on GitHub, and allow its workflows under **Actions**.
 2. Choose **try** on the left, then **Run workflow**.
-3. The page of the run ends with one line that says what came out: "./try ended with 0, both halves ran", or why there is no result. On a computer with a processor by Intel or with an AMD EPYC 7763 only the first half runs, and the page says why.
+3. The page of the run ends with a line that says what came out, or why nothing did.
 
-Ten such jobs, with virtax v0.1.18 alone, took between 4.2 and 13.3 minutes. <!-- fact: try-public-shortest, try-public-longest -->
-With our build the machine carried on in 21 of 22 judged crashes on such computers, and its caller's connection with it. <!-- fact: ours-public-carried-on -->
-One round was lost. The machine went on, but its caller's old connection gave its last answer 19.7 s after the crash. Why is not known. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
-In 20 of 21 rounds that carried on we asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there. <!-- fact: ours-public-asked-shorter, ours-public-last-answer-shortest, ours-public-asked-shorter-longest -->
-Eleven more rounds ended without a verdict. On an AMD EPYC 7763 no machine answered within a quarter of an hour in 3 of 10 rounds, and in 2 of 10 it fell silent before a crash was ordered. [`results/github-ours`](results/github-ours/README.md) lists all of them. <!-- fact: ours-public-not-judged, ours-public-7763-no-machine, ours-public-7763-silent-before -->
-Until our build is published, a fork runs the half with virtax alone. The workflow needs no secret and no right but to read. That it runs in a fork was not tried.
+Until our build is published, a fork runs the half with virtax alone. That it runs in a fork was not tried.
 
 ## What is new
 
