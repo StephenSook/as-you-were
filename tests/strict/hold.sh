@@ -12,6 +12,8 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 server() { bash "$here/../qemu/server.sh" "$@"; }
+# shellcheck source=tests/strict/which_monitor.sh
+. "$here/which_monitor.sh"
 target=${CARGO_TARGET_DIR:-$here/../../virtax/target}
 
 build() {
@@ -24,8 +26,9 @@ build() {
 }
 
 run() {
-  local n=$1 build=$2 out=$3 mode=${4:-} address machine tcp udp over sums code=0
+  local n=$1 build=$2 out=$3 mode=${4:-} address machine tcp udp over sums code=0 shown try line
   mkdir "$out"
+  which_monitor "$build/virtax-vmm" "$out"
   # What is laid over the server's files before it starts: the one line that makes its machines strict.
   over=$out/over
   mkdir -p "$over/etc/systemd/system/virtax-worker.service.d"
@@ -55,18 +58,35 @@ run() {
     # What the monitor writes into the machine's memory when frames leave has to be in the module's list of written
     # pages, or a save taken after it would be wrong without a sign. Ten echoes wait; then the machine stands still,
     # the list is emptied, the memory copied, the gate opened, the memory copied again and compared byte by byte.
-    python3 -I -c 'import socket, sys
+    # A page that changed and is not in the list is a fault in every try. The rest of the step counts only when the
+    # machine stood still to the end: the worker lets a machine run again that it finds paused, and then pages
+    # change that no frame wrote. Such a try says nothing and is played again, three times at most.
+    shown=incomplete
+    for try in 1 2 3; do
+      python3 -I -c 'import socket, sys
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 for number in range(10):
     s.sendto(b"w%d" % number, (sys.argv[1], int(sys.argv[2])))' "$address" "$udp"
-    sleep 1
-    # shellcheck disable=SC2016
-    server ssh "$n" 'set -e
-      monitor=$(/root/save-cost busy /run/virtax/vmm/*.sock | cut -d" " -f1)
-      read -r region size <<< "$(/root/save-cost regions | awk "\$3 == \"mapped=true\" { print \$1, \$2 }" | sed -n 1p)"
-      /root/save-cost shown "$monitor" "$region" "$size" 1' | tee "$out/shown.jsonl"
-    jq -e '.frames_waiting > 0 and .frames_left == 0 and .pages_changed > 0 and .changed_and_not_told == 0 and .stood_still_to_the_end' \
-      "$out/shown.jsonl" > /dev/null || { echo 'NOT  every page the monitor wrote is in the list of written pages'; code=1; }
+      sleep 1
+      # shellcheck disable=SC2016
+      server ssh "$n" 'set -e
+        monitor=$(/root/save-cost busy /run/virtax/vmm/*.sock | cut -d" " -f1)
+        read -r region size <<< "$(/root/save-cost regions | awk "\$3 == \"mapped=true\" { print \$1, \$2 }" | sed -n 1p)"
+        /root/save-cost shown "$monitor" "$region" "$size" 1' | tee -a "$out/shown.jsonl"
+      line=$(tail -n 1 "$out/shown.jsonl")
+      if ! jq -e '.changed_and_not_told == 0' <<< "$line" > /dev/null; then shown=not; break; fi
+      if jq -e '.stood_still_to_the_end' <<< "$line" > /dev/null; then
+        shown=not
+        if jq -e '.frames_waiting > 0 and .frames_left == 0 and .pages_changed > 0' <<< "$line" > /dev/null; then shown=ok; fi
+        break
+      fi
+      echo "     try $try: the machine was let run again before the step was over, so it says nothing of the frames' pages"
+    done
+    case $shown in
+      ok) echo 'ok   every page the monitor wrote is in the list of written pages' | tee -a "$out/steps.txt" ;;
+      not) echo 'NOT  every page the monitor wrote is in the list of written pages' | tee -a "$out/steps.txt"; code=1 ;;
+      *) echo 'INCOMPLETE  the machine did not stand still through this step in three tries: nothing is said of it' | tee -a "$out/steps.txt"; code=75 ;;
+    esac
   fi
   server ssh "$n" "vx machine get $machine --json | jq -c '{phase, cpus, memory}'" > "$out/machine-after.json" || true # ignored: a look for the record, not a step
   server ssh "$n" 'uname -r; vx version | head -1; cut -d" " -f1-3 /proc/loadavg' > "$out/server.txt" || true # ignored: a look for the record, not a step

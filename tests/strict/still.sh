@@ -12,11 +12,14 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 server() { bash "$here/../qemu/server.sh" "$@"; }
+# shellcheck source=tests/strict/which_monitor.sh
+. "$here/which_monitor.sh"
 target=${CARGO_TARGET_DIR:-$here/../../virtax/target}
 
 run() {
   local n=$1 build=$2 out=$3 address machine tcp udp over sums code=0
   mkdir "$out"
+  which_monitor "$build/virtax-vmm" "$out"
   over=$out/over
   mkdir -p "$over/etc/systemd/system/virtax-worker.service.d"
   printf '[Service]\nEnvironment=VIRTAX_STRICT_OWNER=1\n' > "$over/etc/systemd/system/virtax-worker.service.d/10-strict.conf"
