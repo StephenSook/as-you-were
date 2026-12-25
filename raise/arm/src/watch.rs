@@ -29,6 +29,8 @@ const ARM: &str = "/usr/lib/raise/arm.sh";
 const THEIRS: &str = "/etc/systemd/system/raise-arm.service";
 /// When raise/install/arm.sh made an image the last time.
 const TRIED: &str = "/run/raise/tried";
+/// Since when that is the one that would be made: from when on it was made, when that came to its end.
+const MADE: &str = "/run/raise/made";
 /// How `arm.sh same` ends while somebody else makes one.
 const BUSY: i32 = 75;
 const OTHER: &str = "somebody else had asked and got another answer";
@@ -89,7 +91,7 @@ struct Looked {
     looks: Looks,
     lacks: Vec<String>,
     marks: Marks,
-    /// What the image was made from the last time. A new one is made at most once in an hour.
+    /// What the image was made from the last time, and nothing when nobody knows. A new one is made at most once in an hour.
     made: String,
     /// Where the kernel has what it holds for a crash. To find it takes reading all of the kernel's names.
     #[serde(default)]
@@ -169,6 +171,11 @@ fn is_its_own(comeback: bool, ended: Option<i32>, lacks: &[String]) -> bool {
     }
 }
 
+/// Whether a new image was compared with the one that is there, or put in its place, and all of that after this moment.
+fn is_since(made: Option<&str>, asked: u64) -> bool {
+    made.and_then(|at| at.trim().parse::<u64>().ok()).is_some_and(|at| at >= asked)
+}
+
 /// The names of what is not as it was.
 fn changed<'a>(before: &'a Marks, now: &'a Marks) -> Vec<&'a str> {
     let names = before.keys().chain(now.keys().filter(|name| !before.contains_key(*name)));
@@ -222,10 +229,14 @@ pub fn watch(comeback: bool) -> ExitCode {
     let boot = load::boot().unwrap_or_default();
     let last = Looked::read(&boot);
     let held = last.as_ref().and_then(|last| last.held).or_else(|| (!comeback).then(kernel::Held::find)?.ok());
+    // In a second Linux there is no image to make, and whoever put another unit in the place of ours makes one too.
+    let is_ours = !comeback && !Path::new(THEIRS).exists();
+    // Before it is asked from what one would be made now.
+    let asked = gap::now();
     let drives = || if comeback { Ok(String::new()) } else { server::drives() };
     let look = |drives| if comeback { crashes(Path::new("/")).into() } else { marks(held.as_ref(), drives) };
     let needed = drives();
-    let made = if comeback { String::new() } else { made_from(Path::new("/"), needed.as_deref().unwrap_or_default()) };
+    let made = if is_ours { made_from(Path::new("/"), needed.as_deref().unwrap_or_default()) } else { String::new() };
     let marks = look(&needed);
     let mut next = last.clone();
     let because = match next.as_mut() {
@@ -241,8 +252,6 @@ pub fn watch(comeback: bool) -> ExitCode {
     if let Some(last) = last {
         keep(&Looked { doubt: Some("the last look at everything did not come to its end".into()), ..last });
     }
-    // When one was made a while ago, it can be too early for the next one.
-    let before = younger(TRIED, HOUR).then(|| written(TRIED));
     // An answer from before this is none of this look, also when it is one that a quiet look gave a moment ago.
     let began = gap::now();
     let done = Command::new("bash").args([ARM, "watch"]).status();
@@ -253,8 +262,8 @@ pub fn watch(comeback: bool) -> ExitCode {
         && is_its_own(comeback, ended, &lacks)
     {
         let now = gap::now();
-        // The image is still made from something else then, and after a start nobody knows from what.
-        let old = before.is_some_and(|before| before == written(TRIED));
+        // It can be too early for a new one, and who makes it can be ended. Then the image is still made from what it was.
+        let old = is_ours && !is_since(fs::read_to_string(MADE).ok().as_deref(), asked);
         let after = look(&drives());
         let next = next.unwrap_or_else(|| Looked { due_ms: day(now, drawn()), ..Looked::default() });
         keep(&Looked {
@@ -329,6 +338,8 @@ fn quiet(last: &mut Looked, marks: &Marks, made: &str, comeback: bool) -> Result
             Part::Other(why) => {
                 // What is loaded is still as good as it was, so nobody is told.
                 last.parts += 1;
+                // The next one is made for this, and not for other drives. Until it is there the looks ask for it.
+                last.made.clear();
                 return Err(found(&why));
             }
             Part::Later => {}
@@ -601,6 +612,14 @@ fn inside(folder: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(all)
 }
 
+/// Whether this folder has that. A file in the place of the folder has nothing.
+fn has(folder: &Path, name: &str) -> io::Result<bool> {
+    match folder.join(name).try_exists() {
+        Err(error) if error.kind() == ErrorKind::NotADirectory => Ok(false),
+        there => there,
+    }
+}
+
 fn last(path: &Path) -> String {
     path.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
@@ -610,12 +629,7 @@ fn machines(folder: &Path) -> String {
     let count = || {
         let mut count = 0;
         for machine in inside(folder)?.iter().filter(|machine| !last(machine).starts_with('.')) {
-            match machine.join("order").try_exists() {
-                // A file here is no machine.
-                Err(error) if error.kind() == ErrorKind::NotADirectory => {}
-                Err(error) => return Err(unread(&error)),
-                Ok(there) => count += usize::from(there),
-            }
+            count += usize::from(has(machine, "order").map_err(|error| unread(&error))?);
         }
         Ok(count.to_string())
     };
@@ -653,9 +667,9 @@ fn made_from(root: &Path, needed: &str) -> String {
     add(&mut hash, drives(root).as_bytes());
     let release = load::release().unwrap_or_default();
     tree(&root.join("lib/modules").join(release).join("modules.dep"), 0, &mut hash);
-    for (folder, has) in [("sys/module", "initstate"), ("sys/class/net", "device")] {
+    for (folder, sign) in [("sys/module", "initstate"), ("sys/class/net", "device")] {
         match inside(&root.join(folder)) {
-            Ok(names) => names.iter().for_each(|name| match name.join(has).try_exists() {
+            Ok(names) => names.iter().for_each(|name| match has(name, sign) {
                 Ok(false) => {}
                 Ok(true) => add(&mut hash, name.as_os_str().as_encoded_bytes()),
                 Err(error) => add(&mut hash, unread(&error).as_bytes()),
@@ -961,10 +975,26 @@ mod tests {
     }
 
     #[test]
+    fn an_image_counts_only_when_all_of_it_was_made_in_this_look() {
+        assert!(is_since(Some("700\n"), 700) && is_since(Some("701\n"), 700));
+        // It was made before, or nobody has said that it was, or who said it was ended in the middle of the word.
+        assert!(!is_since(Some("699\n"), 700) && !is_since(None, 700) && !is_since(Some(""), 700));
+    }
+
+    #[test]
     fn another_drive_in_a_raid_makes_the_image_another_one() {
         let root = server("raid");
         assert_eq!(made_from(&root, "one, two"), made_from(&root, "one, two"));
         assert_ne!(made_from(&root, "one, two"), made_from(&root, "one, three"));
+        // The kernel has files between these folders too, as bonding_masters, and what they say is no driver.
+        let module = root.join("sys/module");
+        fs::create_dir_all(module.join("nvme")).expect("a module");
+        fs::write(module.join("compression"), "zstd").expect("a file");
+        let before = made_from(&root, "");
+        std::thread::sleep(Duration::from_millis(5));
+        assert_eq!(made_from(&root, ""), before);
+        fs::write(module.join("nvme/initstate"), "live").expect("it is loaded");
+        assert_ne!(made_from(&root, ""), before);
         fs::remove_dir_all(root).expect("the folder of this test");
     }
 
