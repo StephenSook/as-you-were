@@ -1,6 +1,6 @@
 # As You Were
 
-When the Linux of a virtax server panics, the machines on it carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.19. What has to hold for it is under [Limits](#limits).
+When the Linux of a virtax server panics, the machines on it carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.19. What has to hold for it, and which connections end all the same, is under [Limits](#limits).
 
 A Postgres transaction, open while the server under it panics:
 
@@ -36,7 +36,7 @@ The Linux of a rented server was made to panic, and a caller on another server t
 | --- | ---: | ---: |
 | Crashes after which the machine went on | 0 of 1 | 3 of 3 <!-- fact: rented-controls-1-went-on-metal-plain-35828c8b, rented-1-went-on-metal-35828c8b-35828c8b --> |
 | Confirmed writes that were on the disk after the crash | 0 of 155 | 1,849 of 1,849 <!-- fact: rented-controls-1-confirmed-before-on-disk-metal-plain-35828c8b, rented-1-confirmed-before-on-disk-metal-35828c8b-35828c8b --> |
-| The open connection was silent for | 68 s, then a new start answered | 2,130 ms, 2,155 ms and 3,405 ms <!-- not a result: the three are rented-1-silence-r-1 to r-3, the 68 s are of one control --> |
+| The open connection was silent for | for good: a new start answered, and the caller stopped asking after 68 s | 2,130 ms, 2,155 ms and 3,405 ms <!-- not a result: the three are rented-1-silence-r-1 to r-3, the 68 s are of one control --> |
 
 Our installer put it on that server and its own service loaded the second Linux. The plan of the three was public before the first one, and all three are shown. Before them came trials with older releases, and five with this one, two of them with a crash. None counts: [`results/rented-1`](results/rented-1/README.md) has them, with what went wrong. In two more controls we took one of our own parts away, and the machine did not go on: [`results/rented-controls-1`](results/rented-controls-1/README.md). <!-- not a result: counts of trials.txt and before.md -->
 
@@ -44,11 +44,35 @@ The 155 and the 1,849 writes say nothing about speed. The caller spoke first in 
 
 One server, one kind of processor (AMD EPYC 4245P), one small machine, a server that had just been started, and a panic that was ordered: no hang, no loss of power, no broken drive.
 
+The open connection was asked for another 8.0 to 9.2 s after the machine was back, and then the test ended. That does not show what comes later. <!-- fact: watched-rented-1-s -->
+
 ## How it works
+
+The numbers in the picture are those of the list below it.
+
+```mermaid
+flowchart TB
+    caller["Caller outside"]
+    subgraph one["First Linux"]
+        direction LR
+        virtax["(1) virtax runs the machines"] --> panic["(2) panic: the processors are saved"]
+    end
+    memory["Memory that stays: the machines and their state"]
+    subgraph two["Second Linux"]
+        direction LR
+        checks["(3) raise-first checks the server"] --> back["(4) raise-next brings storage and network"]
+        back --> monitors["(5) new monitors: machines go on"] --> worker["(6) virtax's worker takes them back"]
+    end
+    caller <--> one
+    one --> memory
+    one -->|"jump"| two
+    memory -->|"same memory"| two
+    caller <-->|"same connection"| two
+```
 
 1. **Before.** The machines' memory lies in a region that this server's Linux does not use for itself. A second Linux is loaded into memory of its own and waits.
 2. **The panic.** Each processor writes down what only it knows of its machine. All but the one that crashed go to sleep in memory that is kept, and that one jumps into the second Linux. No firmware runs and nothing restarts, so what is in memory stays there.
-3. **Silence.** Cards go on writing into memory after their Linux is dead. So before it looks at anything, the second one cuts each card off from memory, or its own kernel has reset the card. When one of its checks of the server fails, no machine goes on: it says why and restarts the server as usual. A machine that fails a check of its own is left out, and the others go on.
+3. **Silence.** Cards go on writing into memory after their Linux is dead. So before it looks at anything, the second one cuts each card off from memory, or its own kernel has reset the card. That the reset stopped it is checked for three kinds of card and taken on trust for two ([`docs/LIMITS.md`](docs/LIMITS.md)). When one of its checks of the server fails, no machine goes on: it says why and restarts the server as usual. A machine that fails a check of its own is left out, and the others go on.
 4. **Back.** It finds each machine's memory again, puts the network and the storage server back, and gives every machine a new monitor over the old memory.
 5. **On.** The machine continues where it stood. Its clock has counted the pause, and its callers' TCP sends again what got no answer. When the network cannot be put back, the machine goes on without the connections that it had.
 6. **The rest.** The server's own system starts beside the running machines, and virtax's worker takes them back without a start.
@@ -85,6 +109,7 @@ With virtax v0.1.18, which came before and is not counted above: connection rese
 Two programs measured the two columns, both from outside. [`docs/NUMBERS.md`](docs/NUMBERS.md) says what else the table leaves out.
 
 - On the right the servers were newly installed and crashed once. Our test loaded the second Linux there, not the installer's own service.
+- "Kept" means that the open connections answered for another 4.1 to 6.3 s after the machine was back. Then the round ended. <!-- fact: watched-vx-s -->
 - The dash: the program on the right opens a new connection only when the old ones are done, so it does not show how soon one is answered.
 - Before the five came 40 trial crashes while our programs were still being changed, and 9 of them did not pass, three with a fault that we had planted: [`results/vx/orders.txt`](results/vx/orders.txt). <!-- not a result: counts of results/vx/orders.txt -->
 
@@ -151,8 +176,10 @@ Until our build is published, a fork runs the half with virtax alone. The workfl
 
 ## What is new
 
-virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`. How it works is in `docs/DESIGN.md`, and who can read and change what in `docs/SECURITY.md`.
+virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`. How it works is in `docs/DESIGN.md`, and who can read and change what in `docs/SECURITY.md`. What virtax would need so that more of this could live beside it is in [`docs/HOOKS.md`](docs/HOOKS.md).
+
+While building this we found that an older write of a disk could land on top of a newer one that was answered already, and [reported it](https://github.com/boxd-sh/virtax/issues/2024). virtax [confirmed it](https://github.com/boxd-sh/virtax/issues/2024#issuecomment-8049487522) and repaired it in [#2035](https://github.com/boxd-sh/virtax/pull/2035). This tree has a repair of its own.
 
 ## Limits
 
-`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. Our build keeps machines only on processors by AMD so far: on a computer with one by Intel, `./try` runs the half with virtax alone and says so. The machines carry on only when the server passes the checks of the second Linux, and their connections only when it can put the network back. Connections through virtax's own channel (`vx run`, `vx ssh`) always end. The servers of `./try` are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.
+`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. Our build keeps machines only on processors by AMD so far: on a computer with one by Intel, `./try` runs the half with virtax alone and says so. The machines carry on only when the server passes the checks of the second Linux, and their connections only when it can put the network back. Connections through virtax's own channel (`vx run`, `vx ssh`) and through `vx host` always end. The servers of `./try` are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.

@@ -1,0 +1,14 @@
+How long the old connections were asked after the machine was back: python3 tests/rounds/watched.py
+
+folder    round  seconds
+rented-1  r-1    9.2
+rented-1  r-2    9.2
+rented-1  r-3    8.0
+vx        h-1    5.2
+vx        h-2    5.3
+vx        h-3    4.1
+vx        h-4    6.3
+vx        h-5    4.7
+
+FACT {"id": "watched-rented-1-s", "value": 9.2, "unit": "seconds from the first answer after the crash to the last one that was asked for; the longest round, and as worst the shortest", "n": 3, "worst": 8.0, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "python3 tests/rounds/watched.py"}
+FACT {"id": "watched-vx-s", "value": 6.3, "unit": "seconds from the first answer after the crash to the last one that was asked for; the longest round, and as worst the shortest", "n": 5, "worst": 4.1, "commit": "00354d0e382012ab06546da6e6a9bf002b944e12", "run": "python3 tests/rounds/watched.py"}

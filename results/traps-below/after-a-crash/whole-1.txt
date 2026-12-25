@@ -1,0 +1,4 @@
+build cbbba1cea8d808b269bed770a8afd162b6cf4797
+played with tests/rounds/traps-crash.sh on a virtual server with four processors, on which nothing pinned their threads
+One line of console.txt is not here: that Ubuntu loaded one of its own AppArmor profiles, seconds after its start. Nothing
+else was taken out of the raw files.

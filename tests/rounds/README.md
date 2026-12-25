@@ -703,6 +703,18 @@ answer that came first, with the counts, what /proc/interrupts has for the timer
 each queue belongs (`to`). `new` has each new connection with its own port, the ms until it was answered or null, and the
 processor on which it came in, or the error.
 
+## The traps of a hardware breakpoint
+
+These have their own form too. In a machine with two processors `traps.py` writes a word that it watches, and counts after
+each turn whether every write trapped.
+
+| Program | What it does | What it shows, and what it does not |
+|---|---|---|
+| `traps.sh` | Counts on one server, without a crash. `traps.py sum` holds the runs of two builds against each other. | Whether a machine on our build misses more than one on plain virtax. |
+| `below.sh` | Two servers with plain virtax at the same time. The threads of their processors run where Linux likes, each on a processor of its own, or are moved on purpose. | Whether traps are lost below a test server. A real server has no KVM below it. |
+| `paused.sh` | One server with one processor and plain virtax. The monitor of a machine is stopped 120 times for 1.3 s, without a crash. | Whether a pause alone makes a machine miss some soon after, as after a crash. The rule stands in [results/traps-below](../../results/traps-below/README.md). |
+| `traps-crash.sh` | One machine, or several at once, on any server with our build, also a real one. Somebody else orders the crash, and it has to fall into the turn in which a machine stood still the longest. | Whether a machine misses a trap from the crash on. Each is judged by itself, but it is one crash: what they went through together says less than as many crashes. With `PLANTED` it has to name the last machine and the turn. |
+
 ## Tests
 
 `stand.py` plays a server on Linux loopback. The guest's program, both connections and all files are

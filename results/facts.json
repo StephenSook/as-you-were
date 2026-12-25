@@ -1630,6 +1630,26 @@
     "value": 63,
     "worst": 63
   },
+  "counted-interrupt": {
+    "commit": "the trees that results/processors names",
+    "n": 10,
+    "run": "the commands in results/processors/README.md",
+    "source_line": "results/processors/README.md:1",
+    "source_sha256": "bde27994bb16e94edc2ca9957ab1a8d125d18acfb98f4a02b1dd685d0a98a1a3",
+    "unit": "of the rounds: a machine with one processor went on after a panic in an interrupt",
+    "value": 10,
+    "worst": 10
+  },
+  "counted-interrupt-bound": {
+    "commit": "the trees that results/processors names",
+    "n": 10,
+    "run": "the commands in results/processors/README.md",
+    "source_line": "results/processors/README.md:1",
+    "source_sha256": "bde27994bb16e94edc2ca9957ab1a8d125d18acfb98f4a02b1dd685d0a98a1a3",
+    "unit": "%",
+    "value": 26,
+    "worst": 26
+  },
   "counted-late-wait-boot": {
     "commit": "not recorded",
     "n": 3,
@@ -1669,6 +1689,36 @@
     "unit": "%",
     "value": 63,
     "worst": 63
+  },
+  "counted-places": {
+    "commit": "the trees that results/processors names",
+    "n": 30,
+    "run": "the commands in results/processors/README.md",
+    "source_line": "results/processors/README.md:1",
+    "source_sha256": "bde27994bb16e94edc2ca9957ab1a8d125d18acfb98f4a02b1dd685d0a98a1a3",
+    "unit": "of the rounds: a machine with one processor went on, crashed at one of 15 places in KVM",
+    "value": 30,
+    "worst": 30
+  },
+  "counted-places-bound": {
+    "commit": "the trees that results/processors names",
+    "n": 30,
+    "run": "the commands in results/processors/README.md",
+    "source_line": "results/processors/README.md:1",
+    "source_sha256": "bde27994bb16e94edc2ca9957ab1a8d125d18acfb98f4a02b1dd685d0a98a1a3",
+    "unit": "%",
+    "value": 9.5,
+    "worst": 78
+  },
+  "counted-places-two": {
+    "commit": "the trees that results/processors names",
+    "n": 30,
+    "run": "the commands in results/processors/README.md",
+    "source_line": "results/processors/README.md:1",
+    "source_sha256": "bde27994bb16e94edc2ca9957ab1a8d125d18acfb98f4a02b1dd685d0a98a1a3",
+    "unit": "of the rounds: a machine with two processors went on, crashed at one of 15 places in KVM",
+    "value": 29,
+    "worst": 29
   },
   "counted-plain-0.1.19": {
     "commit": "tree 0e1ac09c2c8d87093061fd89f1542eb248052533",
@@ -1749,6 +1799,26 @@
     "unit": "%",
     "value": 1.5,
     "worst": 14
+  },
+  "counted-timer-taken": {
+    "commit": "the trees that results/processors names",
+    "n": 10,
+    "run": "the commands in results/processors/README.md",
+    "source_line": "results/processors/README.md:1",
+    "source_sha256": "701970aa30ab94a0764b8cda585f09adf08f85c1eb489dc23e41dc3cfdeb891b",
+    "unit": "of the rounds: a machine with two processors went on, crashed while KVM took the timer's interrupt",
+    "value": 10,
+    "worst": 10
+  },
+  "counted-timer-taken-bound": {
+    "commit": "the trees that results/processors names",
+    "n": 10,
+    "run": "the commands in results/processors/README.md",
+    "source_line": "results/processors/README.md:1",
+    "source_sha256": "701970aa30ab94a0764b8cda585f09adf08f85c1eb489dc23e41dc3cfdeb891b",
+    "unit": "%",
+    "value": 26,
+    "worst": 26
   },
   "daily-look-part-ms": {
     "commit": "f8ffffaf5",
@@ -5635,9 +5705,29 @@
     "n": 10,
     "run": "python3 tests/rounds/below.py count results/traps-below",
     "source_line": "results/traps-below/count.txt:10",
-    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
     "unit": "of the rounds: no trap missed, the server's processors held apart",
     "value": 10,
+    "worst": null
+  },
+  "traps-at-once-after": {
+    "commit": "ee9d613b0d00e0ece2affea6af914b19b03e6dee",
+    "n": 38544,
+    "run": "python3 tests/rounds/below.py count results/traps-below",
+    "source_line": "results/traps-below/count.txt:15",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
+    "unit": "of the turns after the crash: some missed that was not left out on purpose, in one round",
+    "value": 5,
+    "worst": null
+  },
+  "traps-at-once-before": {
+    "commit": "ee9d613b0d00e0ece2affea6af914b19b03e6dee",
+    "n": 9456,
+    "run": "python3 tests/rounds/below.py count results/traps-below",
+    "source_line": "results/traps-below/count.txt:14",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
+    "unit": "of the turns before the crash: some missed that was not left out on purpose, in one round",
+    "value": 61,
     "worst": null
   },
   "traps-below-loose": {
@@ -5645,7 +5735,7 @@
     "n": 1300,
     "run": "python3 tests/rounds/below.py count results/traps-below",
     "source_line": "results/traps-below/count.txt:2",
-    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
     "unit": "of the busy turns of a run missed something, at most",
     "value": 11,
     "worst": null
@@ -5655,29 +5745,39 @@
     "n": 1300,
     "run": "python3 tests/rounds/below.py count results/traps-below",
     "source_line": "results/traps-below/count.txt:7",
-    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
     "unit": "of the busy turns of a run missed something, at most",
     "value": 17,
     "worst": null
   },
   "traps-loose-after-a-crash": {
-    "commit": "tree c068b8363fa8b847ab6b533a67cbc9852f116e40, tree f9b547df4adee7baae7633b2980755d01c8134b5",
-    "n": 3,
+    "commit": "the trees and builds that the where.txt of these series name",
+    "n": 88,
     "run": "python3 tests/rounds/below.py count results/traps-below",
-    "source_line": "results/traps-below/count.txt:12",
-    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
-    "unit": "of these rounds: some missed after the crash",
-    "value": 3,
+    "source_line": "results/traps-below/count.txt:17",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
+    "unit": "of the rounds: some missed after the crash, the server's processors loose",
+    "value": 5,
     "worst": null
   },
-  "traps-loose-after-a-crash-latest": {
-    "commit": "tree c068b8363fa8b847ab6b533a67cbc9852f116e40, tree f9b547df4adee7baae7633b2980755d01c8134b5",
-    "n": 3,
+  "traps-loose-latest-after-a-crash": {
+    "commit": "the trees and builds that the where.txt of these series name",
+    "n": 5,
     "run": "python3 tests/rounds/below.py count results/traps-below",
-    "source_line": "results/traps-below/count.txt:13",
-    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
+    "source_line": "results/traps-below/count.txt:19",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
     "unit": "ms after the comeback, at most",
-    "value": 401,
+    "value": 6077,
+    "worst": null
+  },
+  "traps-loose-soon-after-a-crash": {
+    "commit": "the trees and builds that the where.txt of these series name",
+    "n": 4,
+    "run": "python3 tests/rounds/below.py count results/traps-below",
+    "source_line": "results/traps-below/count.txt:18",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
+    "unit": "ms after the comeback, at most, in these rounds",
+    "value": 407,
     "worst": null
   },
   "try-from-nothing-1": {
@@ -5949,6 +6049,26 @@
     "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.ea1f77ab61c0)",
     "value": 0,
     "worst": null
+  },
+  "watched-rented-1-s": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 3,
+    "run": "python3 tests/rounds/watched.py",
+    "source_line": "results/watched.txt:13",
+    "source_sha256": "148f5e3a49e771bfc3086e942f2db1fb57a10af024305f4c21c68e8ddfda65dd",
+    "unit": "seconds from the first answer after the crash to the last one that was asked for; the longest round, and as worst the shortest",
+    "value": 9.2,
+    "worst": 8.0
+  },
+  "watched-vx-s": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 5,
+    "run": "python3 tests/rounds/watched.py",
+    "source_line": "results/watched.txt:14",
+    "source_sha256": "148f5e3a49e771bfc3086e942f2db1fb57a10af024305f4c21c68e8ddfda65dd",
+    "unit": "seconds from the first answer after the crash to the last one that was asked for; the longest round, and as worst the shortest",
+    "value": 6.3,
+    "worst": 4.1
   },
   "ways-to-die-ours-35828c8be-hang-alarm-s": {
     "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Does a pause alone make a machine miss traps of its breakpoint, as some did soon after the crash of their server? One test
+# server with virtax as published, and nothing of ours. As in our own rig after a crash it has one processor, and the two of
+# the machine share it. The machine's monitor is stopped 120 times for 1.3 s and goes on for 1.7 s each time. No crash is
+# ordered. What the answers mean was written down before the first run: results/traps-below/README.md.
+#
+#   paused.sh <n> <folder>   server n of tests/qemu/server.sh, made anew, and the raw output into the new folder. On the real
+#                            server, as root, with 7 GiB of memory free. It takes about 8 minutes.
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
+usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/paused.sh" >&2; exit 2; }
+[ $# = 2 ] && [ ! -e "$2" ] || usage
+n=$1
+mkdir "$2"
+out=$(cd "$2" && pwd)
+trap 'server down "$n"' EXIT
+
+server up "$n" --fresh --virtax release --mem 6144 --cpus 1
+tar -C "$here" -c traps.py | server ssh "$n" 'mkdir /root/traps && tar -x --no-same-owner -C /root/traps'
+server ssh "$n" 'bash -s' > "$out/log.txt" 2>&1 << 'THERE'
+set -euo pipefail
+cd /root/traps
+net=$(vx network create --name paused --json | jq -r .id)
+disk=$(vx disk copy "$(cat /root/python.disk)" --json | jq -r .id)
+vx disk wait "$disk"
+machine=$(vx machine create "$disk" --name paused --cpus 2 --memory 512M --net "eth0=$net" --wait --json \
+  -- python -I -c 'import time; time.sleep(1e9)' | jq -r .id)
+monitor=$(pgrep -x virtax-vmm)
+[ "$(wc -w <<< "$monitor")" = 1 ]
+{
+  uname -r
+  sed -n 's/^model name.*: //p' /proc/cpuinfo
+  echo "processors of this server: $(nproc)"
+  sha256sum "$(command -v virtax-worker)" "$(command -v virtax-vmm)"
+} > where.txt
+count() { vx machine exec "$machine" -- python -I -c "$(cat traps.py)" count "$1"; }
+
+# How long a turn takes here says how many it takes for 120 times 1.7 s, with a tenth more.
+from=$(date +%s%N)
+count 300 > pace.txt
+turns=$((120 * 1700 * 11 / 10 * 300 * 1000000 / ($(date +%s%N) - from)))
+echo "$turns turns"
+count "$turns" > traps.txt &
+counting=$!
+sleep 2
+for _ in $(seq 120); do
+  kill -STOP "$monitor"
+  sleep 1.3
+  kill -CONT "$monitor"
+  sleep 1.7
+done
+wait "$counting"
+THERE
+server ssh "$n" 'tar -C /root/traps -c where.txt pace.txt traps.txt' < /dev/null | tar -x --no-same-owner -C "$out"
+python3 -I "$here/traps.py" paused "$out/traps.txt" | tee "$out/said.txt"
