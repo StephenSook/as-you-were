@@ -17,6 +17,15 @@ Take a release apart and call these in its folder, as root. The sizes are exampl
 
 The second Linux gets as much memory as it needs for the machines that the region can hold. `--machines` says how many there will be at most, and then it is less. `raise/install/size.sh 32 8` shows the sum.
 
+## A newer release over this one
+
+virtax and our programs of a release belong together. While only one of the two is the new one, `raise status` says no and names what `is of another build`. This way was tried once, on a virtual server with one machine, and is not counted. A cluster was not tried.
+
+1. Stop the machines of this server: `vx machine stop <machine> --wait`. As long as one runs, step 2 changes nothing and says `stop or hibernate its machines`.
+2. Set `url` and `version` in `cluster.toml` to the new release, and call `./virtax-install up cluster.toml` with the `virtax-install` from there.
+3. Take the new release apart and call the installer in its folder, as above and with the same sizes. It loads the new second Linux. Restart the server only if the installer says so.
+4. When `raise status` says yes, start the machines: `vx machine start <machine>`. They start from their disks.
+
 ## What stops the installer
 
 It writes nothing and names the reason when:
