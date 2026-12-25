@@ -925,12 +925,14 @@ def main(words):
             return 2
     if step and not (sys.stdin.isatty() and sys.stdout.isatty()):
         stop("--step waits for Enter: start it in a terminal")
-    if wanted == "ours" and not build:
-        stop("our build is not published yet. One that you have made is taken with --build <folder>, see tests/qemu/release.sh")
     # The half without our build runs wherever it can.
-    why = build and wanted != "plain" and doctor.not_kept()
+    why = wanted != "plain" and doctor.not_kept()
+    if why and not build:
+        why += ". And our build is not published yet"
     if wanted == "ours" and why:
         stop(f"./try ours does not run here: {why}. ./try plain does")
+    if wanted == "ours" and not build:
+        stop("our build is not published yet. One that you have made is taken with --build <folder>, see tests/qemu/release.sh")
     # Started anew by itself after the repair (prepare), it has said this already.
     if wanted or "AYW_JOINED" in os.environ:
         pass

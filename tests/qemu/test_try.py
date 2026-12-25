@@ -1069,6 +1069,17 @@ class Halves(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("our build is not published yet", said)
 
+    def test_both_reasons_when_there_is_no_build_and_none_could_run_here(self):
+        """The way to make one would be no help on such a computer."""
+        code, numbers, before, after = self.start(intel=True)
+        self.assertEqual((code, numbers), (0, (1,)))
+        code, ours = self.start("ours", intel=True)
+        self.assertEqual(code, 2)
+        for said in (before, after, ours):
+            self.assertRegex(said, r"only machines on AMD processors are kept.*a planted one\. .*not published yet")
+            self.assertNotIn("--build", said)
+        self.assertEqual(self.start("plain", intel=True), (0, (1,), "", ""))
+
     def test_a_processor_on_which_our_build_keeps_no_machine(self):
         build = "--build", str(self.folder)
         code, numbers, *said = self.start(*build, intel=True)
