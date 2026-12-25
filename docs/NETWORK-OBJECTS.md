@@ -60,6 +60,7 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   of a cluster are on other servers, which did not crash: their connections come back with every one of these words.
   So do those of a machine that moved to another server before the crash: virtax still sends what the machine opened here
   out through this server (`VIRTAX_LEFT` there, the kernel's translation here), also when none of its machines goes on.
+  Played on virtual servers, with only the outside sending: each byte came in 3 of 3 crashes, and with virtax v0.1.19 alone, whose new Linux ends them with a reset, in 0 of 3 ([the rounds](../results/away-crash/README.md)). <!-- fact: away-crash-ours-59704e324-went-on, away-crash-plain-0.1.19-went-on -->
   An ordinary restart is another matter, with our build as with virtax alone: nothing puts them back then until the machine
   itself sends again, and before that this server can end them with a reset
   ([issue 2172](https://github.com/boxd-sh/virtax/issues/2172)).

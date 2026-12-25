@@ -1,0 +1,6 @@
+written 2026-12-25T22:55:12Z, before l-1b and l-2b were played and before their release was there
+l-1b and l-2b: the rounds l-1 and l-2 once more, with the release of commit 56b716047 (the folder two3a), the same script and the same
+tests. What has to come out is what expected.txt says for l-1 and for l-2, word for word, and besides:
+- l-2b: the program that reads the room gives processor 3 a number below 0 and ends with 1. In l-1b there is no second Linux to ask
+- the names on the console and in `vx machine get` are the same sentence as in l-1 and l-2
+If one of them comes out otherwise, it stays in the list as it is.

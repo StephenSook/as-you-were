@@ -264,8 +264,10 @@ Network after a crash:
   question's options, a loop of up to `MOST_OPTIONS` (64) steps in `virtax/worker/ebpf/src/dhcp.rs`. This is virtax's own
   code; the opening seconds of a comeback are mostly this check, and our build does not make it faster.
 - A machine that moved to another worker still sends the connections it opened before over the card of the first one. When
-  the first one crashes and the machine has been taken away since, those connections are lost. When the first one is
-  restarted in the usual way they are silent for some seconds, and they can end. In the counted rounds on virtual servers
+  the first one crashes our build puts them back, and they are silent for some seconds. With only the outside sending, as in a download,
+  each byte came in 3 of 3 crashes on virtual servers, and with virtax v0.1.19 alone in 0 of 3 (`results/away-crash/README.md`). <!-- fact: away-crash-ours-59704e324-went-on, away-crash-plain-0.1.19-went-on -->
+  A server with many such connections was not tried. Our build does nothing for them when the first one is
+  restarted in the usual way: then they are silent for some seconds, and they can end. In the counted rounds on virtual servers
   they went on in 3 of 3 with our build and in 3 of 3 with virtax alone. <!-- fact: away-ours-59704e324-own-went-on, away-plain-0.1.19-own-went-on -->
   In two of the seven practice rounds before them, both with our build, they were reset (`results/away/README.md`). virtax
   alone does it too: with v0.1.21 as its makers publish it, one was reset in 3 of 3 restarts when the outside was the one that sends <!-- not a result: trials for a report, results/outbound-reset -->

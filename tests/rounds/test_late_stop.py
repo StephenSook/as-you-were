@@ -143,16 +143,22 @@ def test_what_the_page_says_of_the_rounds_before_these():
     assert f"Only {len(quiet)} of the {len(every)} had a quiet machine, and {sum(quiet)} of these did" in page
 
 
+COMMITS = {"l-0": "59704e324", "l-0b": "59704e324", "l-1": "1ffdd662f", "l-2": "1ffdd662f", "l-1b": "56b716047", "l-2b": "56b716047"}
+
+
 @pytest.fixture(scope="module")
 def installed(tmp_path_factory):
     folder = tmp_path_factory.mktemp("installed")
-    with tarfile.open(KEPT / "installed.tar.xz") as packed:
-        packed.extractall(folder, filter="data")
+    for name in ("installed", "installed-again"):
+        with tarfile.open(KEPT / f"{name}.tar.xz") as packed:
+            packed.extractall(folder, filter="data")
+    for path in (folder / "installed-again").iterdir():
+        path.rename(folder / "installed" / path.name)
     return folder / "installed"
 
 
 def test_the_rounds_with_an_installed_build_judged_again(installed):
-    words = {"l-0": "INVALID", "l-0b": "WENT ON", "l-1": "REFUSED", "l-2": "REFUSED"}
+    words = {"l-0": "INVALID", "l-0b": "WENT ON", "l-1": "REFUSED", "l-2": "REFUSED", "l-1b": "REFUSED", "l-2b": "REFUSED"}
     assert sorted(path.name for path in installed.iterdir()) == sorted(words)
     page = " ".join(PAGE.split())
     for name, word in words.items():
@@ -163,6 +169,11 @@ def test_the_rounds_with_an_installed_build_judged_again(installed):
         # Each time and each count that the page gives is one of a round.
         late = re.search(r"processor 3: stopped -(\d+\.\d+) us before the copying", again.stdout)
         assert late is None or f"{float(late[1]) / 1e6:.6f}" in page
+        beside = re.search(r"open connection: (\d+) answers before the panic, (\d+) later than 4 s", again.stdout)
+        assert (beside is None) == (name not in ("l-2", "l-2b"))
+        assert beside is None or f"{beside[1]} answers before the panic and {beside[2]} later than 4 s after it" in page
+        first = re.search(r"the first of these (\d+\.\d) s after it", again.stdout)
+        assert name not in ("l-1", "l-1b") or f"came {first[1]} s after the panic" in page
         for quoted in re.findall(rf"<!-- {name} -->\n+```\n(.*?)```", PAGE, re.S):
             assert all(line in kept for line in quoted.splitlines())
 
@@ -170,15 +181,19 @@ def test_the_rounds_with_an_installed_build_judged_again(installed):
 def test_each_installed_build_is_the_one_that_the_page_names(installed):
     """The programs differ in what reads the record and in its neighbours, and not in what holds a machine."""
     ran = {name: dict(reversed(line.split("  ")) for line in (installed / name / "where.txt").read_text().splitlines()
-                      if re.match("[0-9a-f]{64}  ", line)) for name in ("l-0", "l-0b", "l-1", "l-2")}
-    assert ran["l-0"] == ran["l-0b"] and ran["l-1"] == ran["l-2"]
-    assert ran["l-0"].keys() == ran["l-1"].keys()
-    other = {Path(name).name for name in ran["l-1"] if ran["l-1"][name] != ran["l-0"][name]}
-    assert other == {"raise", "raise-net", "raise-next", "raise-state", "virtax-control"}
-    assert "The two builds differ in `raise`, `raise-net`, `raise-next`, `raise-state` and `virtax-control`" in " ".join(PAGE.split())
+                      if re.match("[0-9a-f]{64}  ", line)) for name in COMMITS}
+    assert ran["l-0"] == ran["l-0b"] and ran["l-1"] == ran["l-2"] and ran["l-1b"] == ran["l-2b"]
+    assert ran["l-0"].keys() == ran["l-1"].keys() == ran["l-1b"].keys()
+
+    def differ(one, two):
+        return {Path(name).name for name in ran[one] if ran[one][name] != ran[two][name]}
+    assert differ("l-0", "l-1") == {"raise", "raise-net", "raise-next", "raise-state", "virtax-control"}
+    assert differ("l-1", "l-1b") == {"raise", "raise-net", "virtax-control"}
+    assert "The one of 56b716047 differs from that of 1ffdd662f in `raise`, `raise-net` and `virtax-control`" in " ".join(PAGE.split())
+    assert "Their two builds differ in `raise`, `raise-net`, `raise-next`, `raise-state` and `virtax-control`" in " ".join(PAGE.split())
     module = {re.search(r"^virtax_host .*$", (installed / name / "where.txt").read_text(), re.M)[0] for name in ran}
     assert len(module) == 1
-    for name, commit in (("l-0", "59704e324"), ("l-0b", "59704e324"), ("l-1", "1ffdd662f"), ("l-2", "1ffdd662f")):
+    for name, commit in COMMITS.items():
         assert f"is of commit {commit}" in (KEPT / f"installed/{name}.txt").read_text()
         assert re.search(rf"\| `{name}` \| {commit} \|", PAGE)
 

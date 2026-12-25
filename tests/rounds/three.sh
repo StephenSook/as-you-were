@@ -9,6 +9,8 @@
 #                                            is down, and comes back there too: there must not be two of it (elsewhere.py)
 #   three.sh away <new folder> [our release] --from <server> --to <server> --seed <n> --settle <s>   one server crashes, its
 #                                            machine moves to another one, the first is restarted, and it moves home (away.py)
+#   three.sh away-crash <new folder> [our release] --from <server> --to <server> --seed <n>   a machine opened a connection
+#                                            on one server and was moved to another. Then the first one crashes (away_crash.py)
 #   three.sh behind <new folder> [options]   one worker crashes again and again: when does it follow the cluster again?
 #
 # The options are those of: cluster.py run (--only N: that server alone crashes, --normal N: server N comes back without a
@@ -130,7 +132,7 @@ round() { # round <folder> <program> <its words...>: in a network without anythi
 }
 
 case ${1:-} in
-  plain | ours | behind | ways | elsewhere | away)
+  plain | ours | behind | ways | elsewhere | away | away-crash)
     kind=$1 folder=${2:-}
     [ -n "$folder" ] && [ ! -e "$folder" ] || usage
     shift 2
@@ -151,8 +153,8 @@ case ${1:-} in
         else
           set -- --from 61 --to 62 --either --plain "$@"
         fi ;;
-      away)
-        program=(away.py run)
+      away | away-crash)
+        program=("${kind/-/_}.py" run)
         if [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; then
           our_release "$1"
           shift
