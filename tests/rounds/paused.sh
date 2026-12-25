@@ -7,7 +7,8 @@
 # end, there is no answer. What the answers mean was written down before the first run: results/traps-below/README.md.
 #
 #   paused.sh <n> <folder>   server n of tests/qemu/server.sh, made anew, and the raw output into the new folder. On the real
-#                            server, as root, with 7 GiB of memory free. It takes about 8 minutes.
+#                            server, as root, with 7 GiB of memory free. It takes about 8 minutes. With PLANTED=<n> the
+#                            machine leaves out a write after each n-th pause, and the answer is whether these were seen.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -21,7 +22,7 @@ trap 'server down "$n"' EXIT
 
 server up "$n" --fresh --virtax release --mem 6144 --cpus 2
 tar -C "$here" -c traps.py | server ssh "$n" 'mkdir /root/traps && tar -x --no-same-owner -C /root/traps'
-server ssh "$n" 'bash -s' > "$out/log.txt" 2>&1 << 'THERE'
+server ssh "$n" "bash -s ${PLANTED:-}" > "$out/log.txt" 2>&1 << 'THERE'
 set -euo pipefail
 cd /root/traps
 net=$(vx network create --name paused --json | jq -r .id)
@@ -48,14 +49,14 @@ ran() {
     case $(cat "$task/comm") in virtax-cpu-*) awk -v "when=$1" '{ print when, substr($2, 2, length($2) - 2), $39, $14 + $15 }' "$task/stat" ;; esac
   done
 }
-count() { vx machine exec "$machine" -- python -I -c "$(cat traps.py)" count "$1"; }
+count() { vx machine exec "$machine" -- python -I -c "$(cat traps.py)" count "$@"; }
 
 # How long a turn takes here says how many it takes for 120 times 1.7 s, with a tenth more.
 from=$(date +%s%N)
 count 300 > pace.txt
 turns=$((120 * 1700 * 11 / 10 * 300 * 1000000 / ($(date +%s%N) - from)))
 echo "$turns turns"
-count "$turns" > traps.txt &
+count "$turns" ${1:+after "$1"} > traps.txt &
 counting=$!
 sleep 2
 ran begin > ran.txt
