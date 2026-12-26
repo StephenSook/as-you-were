@@ -1,4 +1,5 @@
-//! A stand-in monitor gives no state of a machine whose disk is still open.
+//! A stand-in monitor gives no state of a machine whose disk is still open,
+//! and does not wait for answers of a storage server that is gone.
 
 use super::*;
 
@@ -30,4 +31,43 @@ async fn a_machine_whose_disk_is_still_open_is_not_saved() {
     monitor.6.rings.lock().unwrap().clear();
     let saved = save().await.map(drop);
     assert!(saved.is_ok(), "its disk is closed: {saved:?}");
+}
+
+/// The storage server ends under a machine that writes. A pause then waits
+/// for nothing, as in virtax's vmm, where a link that breaks ends the wait for
+/// what is in flight. Served again, the disk has all that was written.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_whose_storage_server_ended_lets_go_of_its_disk_at_once() {
+    let mut bench = Bench::up(22, None).await;
+    let (machine, disk) = ("mch-unserved", "dsk-mch-unserved");
+    bench.machine(machine, "worker-0").await;
+    let writing = Writing::start(machine, disk, &bench.serves());
+    bench.ok("the first writes", writing.until_written(LEG / 4).await);
+    let monitor = {
+        let vmms = bench.sides[0].processes.running.lock().unwrap();
+        let has_it = |vmm: &FakeVmm| {
+            let held = vmm.0.lock().unwrap();
+            held.holding
+                .as_ref()
+                .is_some_and(|(it, _)| it.id == machine)
+        };
+        vmms.values()
+            .find(|(_, vmm)| has_it(vmm))
+            .unwrap()
+            .1
+            .clone()
+    };
+    bench.stop_storage(0).await;
+    let since = std::time::Instant::now();
+    let paused = Vmm::pause(&monitor, Request::new(vmm::PauseRequest {})).await;
+    let took = since.elapsed();
+    assert!(paused.is_ok(), "{paused:?}");
+    assert!(took < Duration::from_secs(5), "the pause took {took:?}");
+    bench.start_storage(0);
+    let _ = Vmm::resume(&monitor, Request::new(vmm::ResumeRequest {})).await;
+    bench.ok("the writes after", writing.until_written(LEG / 4).await);
+    bench.ok("the read back", writing.read_back().await);
+    let said = writing.end_after_links_ended();
+    assert_eq!(said.links_ended, ["worker-0"]);
+    bench.down().await;
 }

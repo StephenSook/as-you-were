@@ -54,7 +54,7 @@ fn write_on(serves: &Serves, volume: &str, end: &AtomicBool, answered: &AtomicU6
     }
     longest = longest.max(at.elapsed());
     let wrong = guest.read_back(&session);
-    guest.disconnect(session);
+    assert!(guest.disconnect(session), "the link is up at the end");
     detach(&runtime, serves, volume, number);
     Saw {
         links_ended,

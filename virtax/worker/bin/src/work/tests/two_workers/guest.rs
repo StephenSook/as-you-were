@@ -209,10 +209,17 @@ impl Guest {
     }
 
     /// Ends `session` as a vmm stops its device for a save: every request in
-    /// flight answered first.
-    pub(super) fn disconnect(&mut self, session: Session) {
-        self.drain(&session);
-        session.frontend.get_vring_base(0).expect("the base");
+    /// flight answered first. Where its storage server ended the link, nothing
+    /// is left to wait for, as in a vmm: false, and what was in flight is for
+    /// [`Self::connect_again`].
+    #[must_use]
+    pub(super) fn disconnect(&mut self, session: Session) -> bool {
+        if !self.drained(&session) {
+            return false;
+        }
+        let base = session.frontend.get_vring_base(0);
+        assert!(base.is_ok() || session.is_down(), "the base: {base:?}");
+        base.is_ok()
     }
 
     fn descriptor(&self, index: u16, at: u64, len: u32, flags: u16, next: u16) {
@@ -291,9 +298,27 @@ impl Guest {
 
     /// Waits until every request in flight is answered.
     pub(super) fn drain(&mut self, session: &Session) {
+        assert!(
+            self.drained(session),
+            "the storage server ended the link with {} in flight",
+            self.in_flight.len()
+        );
+    }
+
+    /// Waits until every request in flight is answered, or the storage server
+    /// has ended the link: whether they are.
+    fn drained(&mut self, session: &Session) -> bool {
         let asked = std::time::Instant::now();
+        let mut looked = asked;
         session.kick.write(1).expect("kicked");
         while !self.in_flight.is_empty() {
+            if looked.elapsed() > Duration::from_millis(100) {
+                if session.is_down() {
+                    self.reap();
+                    return self.in_flight.is_empty();
+                }
+                looked = std::time::Instant::now();
+            }
             assert!(
                 asked.elapsed() < PATIENCE,
                 "the guest's requests are answered: {} in flight",
@@ -302,6 +327,7 @@ impl Guest {
             std::thread::sleep(Duration::from_micros(200));
             self.reap();
         }
+        true
     }
 
     fn read(&mut self, session: &Session, slot: u64) -> [u8; 4096] {

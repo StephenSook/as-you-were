@@ -145,7 +145,7 @@ fn addresses(place: u8) -> [Ipv4Addr; 3] {
     let [_, b, c, _] = virtax_program::testing::loopback().octets();
     // What comes after 200 is used up by the places up to 17.
     let first = match place {
-        18..=21 => 20 + 3 * (place - 18),
+        18..=22 => 20 + 3 * (place - 18),
         place => 200 + 3 * place,
     };
     [0, 1, 2].map(|n| Ipv4Addr::new(127, b, c, first + n))
@@ -827,6 +827,8 @@ struct Said {
     /// Every session in order: the worker, and the writes answered when it
     /// ended.
     sessions: Vec<(String, u64)>,
+    /// The workers whose storage server ended the link under the guest.
+    links_ended: Vec<String>,
     /// The requests answered as failed: through which worker, the write
     /// (none for a read), its status. The guest writes no more after one.
     failed: Vec<(String, Option<u64>, u8)>,
@@ -872,12 +874,22 @@ impl Writing {
                 // The side whose session is open, its attachment, and the
                 // session.
                 let mut open: Option<(usize, u64, guest::Session)> = None;
+                // Its storage server ended the last session, with requests in
+                // flight that the next one does. And since when none is had.
+                let mut broken = false;
+                let mut unserved: Option<std::time::Instant> = None;
                 loop {
                     if asked.lock().unwrap().end {
                         if let Some((side, number, session)) = open.take() {
-                            guest.disconnect(session);
+                            let answered = guest.disconnect(session);
                             sides[side].starts.rings.lock().unwrap().remove(&machine);
-                            detach(&runtime, &sides[side], &volume, number);
+                            match answered {
+                                true => detach(&runtime, &sides[side], &volume, number),
+                                false => {
+                                    let name = sides[side].name.clone();
+                                    said.lock().unwrap().links_ended.push(name);
+                                }
+                            }
                         }
                         return;
                     }
@@ -887,11 +899,18 @@ impl Writing {
                         (Some(_), _) => {
                             // Its vmm there no longer runs it: held still for
                             // a move, or gone. The device stops as a vmm's
-                            // does, every request answered.
+                            // does, every request answered, or at once if its
+                            // storage server is gone.
                             let (side, number, session) = open.take().expect("open");
-                            guest.disconnect(session);
+                            broken = !guest.disconnect(session);
                             sides[side].starts.rings.lock().unwrap().remove(&machine);
-                            detach(&runtime, &sides[side], &volume, number);
+                            match broken {
+                                true => {
+                                    let name = sides[side].name.clone();
+                                    said.lock().unwrap().links_ended.push(name);
+                                }
+                                false => detach(&runtime, &sides[side], &volume, number),
+                            }
                             ended = Some(std::time::Instant::now());
                             said.lock()
                                 .unwrap()
@@ -913,17 +932,39 @@ impl Writing {
                                 sides[now].starts.rings.lock().unwrap().remove(&machine);
                                 continue;
                             }
-                            let number = attach(&runtime, &sides[now], &volume);
+                            // No ring runs while the disk is not served: it
+                            // is said again at the next try.
+                            let number = match try_attach(&runtime, &sides[now], &volume) {
+                                Ok(number) => number,
+                                Err(status) => {
+                                    sides[now].starts.rings.lock().unwrap().remove(&machine);
+                                    let since =
+                                        *unserved.get_or_insert_with(std::time::Instant::now);
+                                    assert!(
+                                        since.elapsed() < PATIENCE,
+                                        "{} serves {volume}: {status}",
+                                        sides[now].name
+                                    );
+                                    std::thread::sleep(Duration::from_millis(20));
+                                    continue;
+                                }
+                            };
+                            unserved = None;
                             let socket = virtax_storage::vhost_socket(
                                 &sides[now].blocks,
                                 &volume.as_str().into(),
                             );
-                            open = Some((now, number, guest.connect(&socket)));
+                            let session = match std::mem::take(&mut broken) {
+                                true => guest.connect_again(&socket),
+                                false => guest.connect(&socket),
+                            };
+                            open = Some((now, number, session));
                             if let Some(ended) = ended.take() {
                                 said.lock().unwrap().gaps.push(ended.elapsed());
                             }
                         }
                         (None, None) => {
+                            unserved = None;
                             std::thread::sleep(Duration::from_millis(1));
                             continue;
                         }
@@ -1054,7 +1095,14 @@ impl Writing {
         }
     }
 
-    fn end(mut self) -> Said {
+    /// Ends the guest, whose storage servers never ended a link under it.
+    fn end(self) -> Said {
+        let said = self.end_after_links_ended();
+        assert!(said.links_ended.is_empty(), "{:?}", said.links_ended);
+        said
+    }
+
+    fn end_after_links_ended(mut self) -> Said {
         self.asked.lock().unwrap().end = true;
         if let Some(thread) = self.thread.take() {
             thread.join().expect("the guest ended");
@@ -1072,20 +1120,28 @@ impl Writing {
     }
 }
 
+fn try_attach(
+    runtime: &tokio::runtime::Handle,
+    side: &Serves,
+    volume: &str,
+) -> Result<u64, tonic::Status> {
+    let attached = runtime.block_on(
+        virtax_storage::storage_client::StorageClient::new(virtax_program::unix_channel(
+            side.blocks.clone(),
+        ))
+        .attach(virtax_storage::AttachRequest {
+            volume: volume.to_owned(),
+            r#as: "boot".to_owned(),
+        }),
+    );
+    attached.map(|answer| answer.into_inner().attachment)
+}
+
 fn attach(runtime: &tokio::runtime::Handle, side: &Serves, volume: &str) -> u64 {
     let since = std::time::Instant::now();
     loop {
-        let attached = runtime.block_on(
-            virtax_storage::storage_client::StorageClient::new(virtax_program::unix_channel(
-                side.blocks.clone(),
-            ))
-            .attach(virtax_storage::AttachRequest {
-                volume: volume.to_owned(),
-                r#as: "boot".to_owned(),
-            }),
-        );
-        match attached {
-            Ok(answer) => return answer.into_inner().attachment,
+        match try_attach(runtime, side, volume) {
+            Ok(number) => return number,
             Err(status) => {
                 assert!(
                     since.elapsed() < PATIENCE,
@@ -2433,7 +2489,7 @@ impl Bench {
             let mut guest = Guest::new();
             let session = guest.connect(&socket);
             let holds = guest.holds(&session);
-            guest.disconnect(session);
+            assert!(guest.disconnect(session), "the copy's link is up");
             detach(&runtime, &side, &copy, number);
             holds
         })
