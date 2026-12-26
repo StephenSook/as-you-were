@@ -1,4 +1,4 @@
-e8de2e9ad25a6deedf53aaeca60c5f1d83594cda70afc4fb2c289a8b1b98381c  ./README.md
+e32ce97f3dfca977aa7408b00872ce8e68ff7e213bf201b30a888cff88706c5a  ./README.md
 0212113c812194a2aac59eb0b32636d056c978620f5842ccc03a02a7f88ce0d4  ./anew-1/load.txt
 77ecb9d6aaae1fb8c9bb001b9ffcf5cb5eee50011ef44341fc99a8fa2fca7eb3  ./anew-1/machine.txt
 f553b80daf80caae735bafcd3105b009dae51a7bcf599cee48b6aaefa516da82  ./anew-1/phases.txt
@@ -1148,6 +1148,15 @@ bbe20a85a27c9e448f9c397e651faa7be096823a6033af9f67dda5cdbf2f70c3  ./network-one-
 c49d15c69fee779326f7a818dda236b67cf88e71ecc101113c01bae84e82a42c  ./network-one-missing/empty.txt
 4d491beecc796273ecee6698679cf9443446ed5d0021a46f4a947d6c0002c4c2  ./network-one-missing/second.txt
 2e42eb08359922de0051b863f9e69fd204fc85d20dede5f3f61a331841a2d681  ./network-one-missing/take.json
+5590152ffc8eadad7b76badbbcd0c273d29714d900e2a3fdc5e5da8aeef1c1d8  ./network-small-built/after.txt
+3f8d2b9e82ca4e364324e43e66194f13a406b407eed958c55fde1328c917aa83  ./network-small-built/before.txt
+21e9c468d40dbe00d467fe5c526729330f7f6afc385f6e7a836e32b43df6acae  ./network-small-built/console.txt
+b432f874e37d563a2df431d716bac24a2af03bf88510da2490f70acabb895a9e  ./network-small-built/counted.txt
+5647946eb4089ab490c694314cf826478a34c6082277cb6c31218c5ac486e239  ./network-small-built/different.txt
+e49c3ed51d4a81b2ef28f27c38de2ea6de792ae560729fb8c11c294646c9c7ec  ./network-small-built/lost.txt
+f35835a64c768bdb4f45a9088a769d67b4ee5f96774ba848c07ef152e737efb8  ./network-small-built/modules.txt
+cc862c41f6d7cb6525067609669181c9179a58bcf1aec2725522bc7abe23b2b5  ./network-small-built/second.txt
+bc8d3a0ca88d65d68c81b50f2d2c25a864e19e08e32c52053c7d9b368be58380  ./network-small-built/take.json
 96a5525e37af956c66952abdb27a0588c136b095fc3d3d846aac390c67bc440d  ./network-small-one-missing/after.txt
 d56317fee4cb045e765af7990afaafde4f9e4fe4b1ca09ecdcfd09e98c58383c  ./network-small-one-missing/before.txt
 72972a9461e31b3636396aca2fc356abc01d008b3eca039dc0ba23831c001078  ./network-small-one-missing/console.txt
@@ -1169,6 +1178,15 @@ cbe9ed27a2fbd04694115c9590f75ad7c5c2a29fe330f152053ba832e4b74f0f  ./network-smal
 16f02768ae2cffd17bc124c7500e700f385e392a7c15961570f492e7dd45356c  ./network-small-other-start/different.txt
 60eb2544b61eb4d1ecf3e55dc75e3681f04f0e07ade00a8e7b2387d255b488c2  ./network-small-other-start/second.txt
 255161b5f7b5a82f57653bf07ea2ac61b915ff130db688259df9ea234b2879fe  ./network-small-other-start/take.json
+649763306a2f63ced34f76a6dda4c112364be290ab6445aa0cf943136f3d0f58  ./network-small-release/after.txt
+e729d3dc8c52314689c1535b01920eee2d9ed107f9aee1fcae06b70c84e836d8  ./network-small-release/before.txt
+0a8b52f71b8368fd7e079aa09f18fcfcc59b3752d54af00452eddda2cfbba963  ./network-small-release/console.txt
+b432f874e37d563a2df431d716bac24a2af03bf88510da2490f70acabb895a9e  ./network-small-release/counted.txt
+5647946eb4089ab490c694314cf826478a34c6082277cb6c31218c5ac486e239  ./network-small-release/different.txt
+e49c3ed51d4a81b2ef28f27c38de2ea6de792ae560729fb8c11c294646c9c7ec  ./network-small-release/lost.txt
+f35835a64c768bdb4f45a9088a769d67b4ee5f96774ba848c07ef152e737efb8  ./network-small-release/modules.txt
+4f5bb040e1cece3f13380f74b92ebdd7ef3f76a80c9bc565a1d0582e5bfbde46  ./network-small-release/second.txt
+9358a197559b80bd8c28fb7fc15b8a0e2e54e6027746456aa065dbcc080f9bd2  ./network-small-release/take.json
 f002a135d3db404a5a5ef43dab6c12fb2df96dd5b7eb24855dc60acab11c9850  ./network-small/after.txt
 df04be6700f02e157b6351dbe7e607ba07962331dd517d0ed1a34610b5b446cf  ./network-small/before.txt
 4d42cd2b33deb748c87708f4b1ef7a0d83d8dbd979a1872fa4c5b4a301d2bb31  ./network-small/console.txt
@@ -1270,6 +1288,8 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./room-small/s
 40722b85b8210cb9b6ed476bafee7b35660810cbe60882297f78af503675c824  ./room-small/told.json
 ddaa96adab38538ae50ba9aaeeee023dc8cc757f4d9d0e607372ad86557ce34f  ./room-small/verdict-in.txt
 dedcc2dc5465026a45b6697e02bfde6731d0cd0cd3450664a3890a4fbf7ad562  ./room-small/verdict-out.txt
+b9694eb24fc67ba6c1b442d03fbaa8c85723f2571de54fea49e3bb36573e91ab  ./settings-back/expected.txt
+be98df1b14a35c2d5da46aa7383b8253bec96c340794929fda2364665e6221c3  ./settings-back/looks.jsonl
 34677cdde216a62ea1c3339877f41a62abeb895a734193c59418df034cda5851  ./tables/maps.json
 eeb2c04d8c8f8f29f870c6b48173fb58c02263c7376691bd0067daf03e141a87  ./tables/tables.txt
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./ways-1/caller-errors.txt
