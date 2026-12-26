@@ -10,6 +10,7 @@ import sys
 
 import pytest
 
+import died
 import page
 
 HERE = Path(__file__).resolve().parent
@@ -38,6 +39,40 @@ def found(case, takeover=True, recovers=True, **more):
 def test_what_a_linux_owes_to_its_machines(case, recovers, takeover):
     said = found(case, takeover, recovers)
     assert page.as_it_should_be(said) and page.words(said).endswith("\nas it should be")
+
+
+REASON = died.REFUSED["hardware"]
+
+
+def refused(case, recovers=True, **more):
+    """A build of ours that lets no machine go on: they start again, as with virtax alone."""
+    return dict(found(case, False, recovers), takeover=True, **dict(dict(refused=[REASON]), **more))
+
+
+@pytest.mark.parametrize("case,recovers", [("kernel", True), ("read", False)])
+def test_a_build_that_refuses_says_why(case, recovers):
+    said = refused(case, recovers)
+    assert page.as_it_should_be(said) and f"let no machine go on: {REASON}" in page.words(said)
+    for edit in (dict(refused=[]), dict(refused=["another"]), dict(refused=[REASON, "another"]), dict(second_linux=True)):
+        wrong = dict(said, **edit)
+        assert not page.as_it_should_be(wrong) and page.words(wrong).endswith("\nNOT as it should be")
+    # Asked without the word: it should have gone on.
+    del said["refused"]
+    assert not page.as_it_should_be(said)
+
+
+def test_a_machine_that_goes_on_is_no_refusal():
+    assert not page.as_it_should_be(dict(found("kernel"), refused=[]))
+    # Its Linux ran on, so there was nothing to refuse.
+    assert not page.as_it_should_be(dict(found("read"), refused=[REASON]))
+
+
+@pytest.mark.parametrize("words", [["kernel"], ["read-panic", "--takeover"]])
+def test_only_our_build_after_an_error_that_ended_linux_refuses(monkeypatch, tmp_path, capsys, words):
+    monkeypatch.setattr("sys.argv", ["page.py", words[0], str(tmp_path / "new"), "--refused", *words[1:]])
+    with pytest.raises(SystemExit) as end:
+        page.main()
+    assert end.value.code == 2 and "--refused is about" in capsys.readouterr().err and not (tmp_path / "new").exists()
 
 
 GIVEN = [dict(has=[], beside=[True] * 16, pages=9, free_mib=900, machines=0),

@@ -85,6 +85,8 @@ def judge(root):
     if told["way"] in died.SAYS and (told["planted"], told["named"]) != died.of_the_fault(
             told["way"], (root / "last-words.txt").read_text()):
         raise ValueError(f"{root}: way.json says something else of the fault than the server's console")
+    if "refused" in told and told["refused"] != died.REFUSAL.findall((root / "next-words.txt").read_text()):
+        raise ValueError(f"{root}: way.json says something else of why no machine went on than the server's console")
     if told["way"] == "twice" and died.of_the_fault("interrupt", (root / "first-words.txt").read_text()) != (True, True):
         raise ValueError(f"{root}: the server's console does not show the first of the two crashes")
     return found

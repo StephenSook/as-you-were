@@ -20,7 +20,7 @@
 
 static char *way = "";
 module_param(way, charp, 0400);
-MODULE_PARM_DESC(way, "interrupt, program, receive, stack, triple or swap");
+MODULE_PARM_DESC(way, "interrupt, program, receive, stack, triple, firmware or swap");
 
 static void wrong_write(struct irq_work *work)
 {
@@ -106,6 +106,9 @@ static int __init die(void)
 		return deeper(0);
 	} else if (!strcmp(way, "triple")) {
 		triple();
+	} else if (!strcmp(way, "firmware")) {
+		/* As __ghes_panic() does, without the error itself. */
+		panic("GHES: Fatal hardware error");
 	} else if (!strcmp(way, "swap")) {
 		return register_kprobe(&swap);
 	}

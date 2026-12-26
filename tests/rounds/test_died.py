@@ -18,7 +18,7 @@ STOPS = Path(__file__).resolve().parents[2] / "results/stop-check/2"
 
 
 def found(way, takeover=True, **more):
-    becomes = died.expected(way, takeover)
+    becomes = died.expected(way, takeover, "refused" in more)
     goes_on = becomes != "again"
     machines = [dict(machine=i, on=on, then_on=on, phase="running", went_on=on == "worker-2" or goes_on,
                      starts=1 if on == "worker-2" or goes_on else 2, old_connections="continuous", marker=True, silent_s=1)
@@ -56,6 +56,45 @@ def test_a_server_that_died_of_something_else_does_not_count(way, takeover, edit
     said = dict(found(way, takeover), **edit)
     assert not died.as_promised(said) and died.words(said).endswith("\nNOT as expected")
     assert ("does not show the planted fault" in died.words(said)) == ("planted" in edit)
+
+
+@pytest.mark.parametrize("way", died.REFUSED)
+def test_a_build_that_refuses_says_why(way):
+    said = found(way, refused=[died.REFUSED[way]])
+    assert died.as_promised(said) and not said["second_linux"] and [m["went_on"] for m in said["machines"]] == [True, False] * 4
+    assert f"let no machine go on: {died.REFUSED[way]}" in died.words(said) and died.words(said).endswith("\nas expected")
+
+
+REASON = died.REFUSED["hardware"]
+
+
+@pytest.mark.parametrize("edit", [dict(refused=[]), dict(refused=["the kept disk is left alone"]), dict(refused=[REASON, "another"]),
+                                  dict(refused=[died.REFUSED["firmware"]]), dict(second_linux=True), dict(named=False)])
+def test_a_refusal_for_another_reason_does_not_count(edit):
+    said = dict(found("hardware", refused=[REASON]), **edit)
+    assert not died.as_promised(said) and died.words(said).endswith("\nNOT as expected")
+    assert ("No second Linux of ours said" in died.words(said)) == (edit == dict(refused=[]))
+
+
+def test_a_machine_that_goes_on_is_no_refusal():
+    """What the build de53afe1b does, asked with the word for a build that refuses, and the other way round."""
+    assert not died.as_promised(dict(found("hardware"), refused=[]))
+    asked_without = found("hardware", refused=[REASON])
+    del asked_without["refused"]
+    assert not died.as_promised(asked_without)
+
+
+@pytest.mark.parametrize("way,words", [("interrupt", ["--takeover"]), ("hardware", [])])
+def test_only_our_build_after_an_error_of_the_hardware_refuses(monkeypatch, tmp_path, capsys, way, words):
+    monkeypatch.setattr("sys.argv", ["died.py", way, str(tmp_path / "new"), "--refused", *words])
+    with pytest.raises(SystemExit) as end:
+        died.main()
+    assert end.value.code == 2 and "--refused is about" in capsys.readouterr().err and not (tmp_path / "new").exists()
+
+
+def test_the_reasons_are_read_from_the_console():
+    text = f"[    0.9] mce: x\nraise-first: NOT GOING ON: {REASON}\nraise-first: nothing goes on; the server starts again\n"
+    assert died.REFUSAL.findall(text) == [REASON]
 
 
 @pytest.mark.parametrize("way", PLANTED)
