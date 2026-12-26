@@ -160,7 +160,7 @@ virtax runs the machines, their disks, their network and the cluster. This is wh
 
 ## Faults we found in virtax
 
-What we build stands on virtax's storage, so we tested that part closely. We reported these five: the four on storage each with a test that shows it, the last with its packets. virtax's makers confirmed all five within hours. Thank you for that, and for the repairs.
+What we build stands on virtax's storage, so we tested that part closely. We reported these six: the four on storage each with a test that shows it, the fifth with its packets, the sixth with a loop that makes it happen. virtax's makers confirmed all six within hours. Thank you for that, and for the repairs.
 
 | Report | What happens | State |
 | --- | --- | --- |
@@ -169,8 +169,9 @@ What we build stands on virtax's storage, so we tested that part closely. We rep
 | [2069](https://github.com/boxd-sh/virtax/issues/2069) | When the pool fails both reads of a disk's checkpoints, the disk opens all the same, and most of its blocks read as zeros. | Repaired on virtax's main branch in [#2073](https://github.com/boxd-sh/virtax/pull/2073), after v0.1.21 |
 | [2164](https://github.com/boxd-sh/virtax/issues/2164) | When virtax's worker starts again and the monitor of a running machine is slow to answer, the worker lets that machine's disk go. | Repaired on virtax's main branch in [#2173](https://github.com/boxd-sh/virtax/pull/2173), after v0.1.21. [The same test](results/silent-monitor-2/README.md) let the disk go in 5 of 5 turns before it, and in none of 5 with it <!-- fact: silent-monitor-before-let-go, silent-monitor-repair-let-go --> |
 | [2172](https://github.com/boxd-sh/virtax/issues/2172) | When a machine was moved away and its old server restarts, that server can reset a connection that the machine had opened to the outside ([the packets](results/outbound-reset/README.md)). | Confirmed. A first repair follows in the release after v0.1.21 |
+| [2199](https://github.com/boxd-sh/virtax/issues/2199) | When a server starts, udev can write another hardware address over the one of the worker's network device. Then the machines of that server get no answer from outside. | Confirmed. The repair follows in the release after v0.1.21. This tree has [one of its own](results/net/README.md#the-hardware-address-of-the-workers-device) |
 
-We made them happen in tests and have not seen them on a server in use. This tree has a repair of its own for 2024, and on a server that keeps machines it holds back 2164. A sixth report of ours, [2062](https://github.com/boxd-sh/virtax/issues/2062), said too much, and we corrected it there: [what is left of it](results/disk-replugged/README.md). The newest one, [2199](https://github.com/boxd-sh/virtax/issues/2199), has no answer yet: when a server starts, udev can write another hardware address over the one of the worker's network device, and then its machines get no answer from outside. This tree has [a repair of its own](results/net/README.md#the-hardware-address-of-the-workers-device) for it.
+We made them happen in tests and have not seen them on a server in use. This tree has a repair of its own for 2024, and on a server that keeps machines it holds back 2164. A seventh report of ours, [2062](https://github.com/boxd-sh/virtax/issues/2062), said too much, and we corrected it there: [what is left of it](results/disk-replugged/README.md).
 
 ## Limits
 

@@ -253,7 +253,7 @@ Network after a crash:
 - In a connected network, the machines of one server can get no answer to any question for a name that they ask their gateway,
   from the start of the worker or of the first such machine on. Their other traffic goes on, and so do the other servers and
   networks. The device that hears these questions is made first and gets its hardware address right after, in our build too,
-  and udev can write another one over it ([our report](https://github.com/boxd-sh/virtax/issues/2199)). A loop that makes the device had it wrong 4 of 180 times. <!-- fact: device-address-names --> That the questions then stay unanswered
+  and udev can write another one over it ([our report](https://github.com/boxd-sh/virtax/issues/2199), confirmed by virtax). A loop that makes the device had it wrong 4 of 180 times. <!-- fact: device-address-names --> That the questions then stay unanswered
   is read in the code and was not tried. `systemctl restart virtax-worker` sets the address again; we tried that once, by
   opening the worker's network again without the worker. The worker's other device gets its address as it is made here
   (`results/net/device-address`), but Linux makes no tap that way.
