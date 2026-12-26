@@ -1,0 +1,4 @@
+# Test programs of virtax with a main of their own (harness = false in their Cargo.toml): they say "test <name> ... ok"
+# for each test and print no summary, so run-one.sh counts these lines and wants every one of them. Tab separated:
+# the program, how many tests it has
+the_computer_s_ssh	2
