@@ -11,6 +11,8 @@
 #                                            machine moves to another one, the first is restarted, and it moves home (away.py)
 #   three.sh away-crash <new folder> [our release] --from <server> --to <server> --seed <n>   a machine opened a connection
 #                                            on one server and was moved to another. Then the first one crashes (away_crash.py)
+#   three.sh move-crash <new folder> <our release> --step <step> [--alone] --from <server> --to <server> --seed <n>
+#                                            both servers, or only the first one, crash in a step of a live move (move_crash.py)
 #   three.sh behind <new folder> [options]   one worker crashes again and again: when does it follow the cluster again?
 #
 # The options are those of: cluster.py run (--only N: that server alone crashes, --normal N: server N comes back without a
@@ -132,7 +134,7 @@ round() { # round <folder> <program> <its words...>: in a network without anythi
 }
 
 case ${1:-} in
-  plain | ours | behind | ways | elsewhere | away | away-crash)
+  plain | ours | behind | ways | elsewhere | away | away-crash | move-crash)
     kind=$1 folder=${2:-}
     [ -n "$folder" ] && [ ! -e "$folder" ] || usage
     shift 2
@@ -161,6 +163,10 @@ case ${1:-} in
         else
           set -- --plain "$@"
         fi ;;
+      move-crash)
+        program=(move_crash.py run)
+        our_release "${1:-}"
+        shift ;;
       ways)
         [ $# -ge 1 ] || usage
         program=(died.py "$1")

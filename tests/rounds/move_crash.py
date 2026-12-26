@@ -1,0 +1,534 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""A machine is on its way from one server to another. In the middle of that both servers crash at once, or only the one it leaves.
+
+Afterwards one copy of the machine has to go on, never two. The crash comes in a wanted step of the move:
+
+  copying   its memory is copied for the first time, and it runs where it was
+  rounds    what it wrote meanwhile is copied again, and it still runs there
+  paused    it is held still, and nothing of its state has left its server yet (about 2 ms)
+  taken     its state was taken and may be on its way, and the cluster has not agreed to the new place yet (some ms)
+  agreed    the cluster has it on the new server, and it does not run there yet (about a tenth of a second)
+  ran       it runs on the new server, and its disk does not take its writes there yet (some ms)
+  resumed   it runs there with its disk
+  none      no crash at all: an ordinary move, to see that the rest of the round works
+
+  move_crash.py run <folder> --step <step> [--alone] --from <server> --to <server> --seed <n> [--desk <server>]
+        One round, with its raw output in the new folder. A server is a number of tests/qemu/server.sh. The machine is moved
+        from `--from` to `--to`. With `--alone` only `--from` crashes. The seed gives how old the machine is at the move.
+        `--desk` is where vx is, as in elsewhere.py.
+  move_crash.py check <folder>...
+        What the raw output shows, counted again from the files.
+
+A crash can miss its step. So the round is one of the step that its files show, whatever it was aimed at: what the monitors had
+written on /keep last before the panic (move_crash_aim.py tells it), what the second Linux of each server says of that, and what
+the cluster says of the machine.
+
+It says PASS when one copy went on by itself and never two, the one connection from outside answered to the end, no page of the
+machine's memory is wrong and each line that it had confirmed is on its disk. It says FAIL with the name of each fault:
+`goes_on_nowhere` when no copy went on, `two_copies` when two ran. INCOMPLETE is a round without a crash in a move. Exit code: 0, 1
+or 2, and 3 when a server died of the computer under it. A machine that goes on nowhere is left alone for a minute. Then it is
+stopped and started from its disk, as an operator would do it, to see whether that has all that was confirmed.
+
+Only for the virtual servers of server.sh: the machine's port is open to everybody who can reach them."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import random
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import away  # noqa: E402
+from away import BUSY, STILL  # noqa: E402
+import elsewhere  # noqa: E402
+from elsewhere import SERVER, Incomplete, is_there, now, on, parsed, part, reach, tree  # noqa: E402
+from move_crash_aim import DOOR  # noqa: E402
+
+# The step: on which server it is seen, by what, and how many ms after that the crash comes.
+STEPS = dict(copying=("a", "round 0", 0), rounds=("a", "round 2", 0), paused=("a", "PAUSED", 0), taken=("a", "HANDED_OUT", 0),
+             agreed=("a", "HANDED_OUT", 40), ran=("b", "RUNNING", 0), resumed=("b", "RUNNING", 300), none=("-", "-", 0))
+# In seconds: how old the machine is when it is moved, and how long nobody touches it once the servers' workers run again.
+AGE, LEFT_ALONE = (5, 15), 60
+PANIC = "Kernel panic - not syncing: sysrq triggered crash"
+FILES = "meta.json", "steps.jsonl", "aim.jsonl", "moves.jsonl", "record.jsonl", "stages.jsonl", "old.jsonl", "new.jsonl", "far.jsonl"
+LATER = ("crash.json", "watch-a.jsonl", "watch-b.jsonl", "operator.jsonl", "reads.json", "started.json", "blob.json", "stopped.txt",
+         "lines-running.txt", "lines-started.txt", "console-a.txt", "console-b.txt")
+BROKE = Incomplete, RuntimeError, ValueError, KeyError, OSError, subprocess.SubprocessError
+
+
+class Heard(threading.Thread):
+    """What the two servers tell of the move, with the time by this computer's clock."""
+
+    def __init__(self, path):
+        super().__init__(daemon=True)
+        self.path, self.rows, self.door = path, [], socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.door.bind(("0.0.0.0", DOOR))
+
+    def run(self):
+        with open(self.path, "w", buffering=1) as out:
+            while True:
+                try:
+                    row = dict(ns=now(), **json.loads(self.door.recv(4096)))
+                except OSError:
+                    return
+                self.rows.append(row)
+                out.write(json.dumps(row) + "\n")
+
+    def has(self, server, **more):
+        return any(row["server"] == server and all(row.get(k) == v for k, v in more.items()) for row in self.rows)
+
+
+class Record(threading.Thread):
+    """What the cluster says of the machine, asked all the time and written down whenever it is something else."""
+
+    def __init__(self, get, path):
+        super().__init__(daemon=True)
+        self.get, self.path, self.over = get, path, threading.Event()
+
+    def run(self):
+        had = None
+        with open(self.path, "w", buffering=1) as out:
+            while not self.over.is_set():
+                asked = now()
+                try:
+                    said = self.get()
+                    said.pop("inside", None)
+                except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as error:
+                    said = dict(error=f"{type(error).__name__}: {error}"[:300])
+                if said != had:
+                    had = said
+                    out.write(json.dumps(dict(ns=now(), asked=asked, said=said)) + "\n")
+                time.sleep(0.2)
+
+
+class Watch(threading.Thread):
+    """Who has the machine on a server, twice a second (`watch` of elsewhere.py). It logs in again when the login ends."""
+
+    def __init__(self, server, machine, path):
+        super().__init__(daemon=True)
+        self.server, self.machine, self.path, self.over, self.child, self.last = server, machine, path, threading.Event(), None, {}
+
+    def run(self):
+        with open(self.path, "w", buffering=1) as out:
+            while not self.over.is_set():
+                self.child = subprocess.Popen(reach(self.server, f"python3 -I - part watch {self.machine}"), stdin=subprocess.PIPE,
+                                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                try:
+                    self.child.stdin.write(Path(elsewhere.__file__).read_text())
+                    self.child.stdin.close()
+                    for line in self.child.stdout:
+                        self.last = dict(ns=now(), **json.loads(line))
+                        out.write(json.dumps(self.last) + "\n")
+                except (OSError, ValueError):
+                    pass  # The server went away, in the middle of a line maybe.
+                self.again()
+                self.child.wait()
+                time.sleep(0.3)
+
+    def again(self):
+        """Its server is gone. The login would find that out seconds later."""
+        if self.child:
+            self.child.kill()
+
+    def close(self):
+        self.over.set()
+        self.again()
+        self.join(10)
+
+
+class Round(away.Round):
+    def __init__(self, folder, args):
+        super().__init__(folder, args)
+        self.step, self.alone, self.age = args.step, args.alone, round(random.Random(args.seed).uniform(*AGE), 1)
+        self.heard = self.record = None
+        self.aims, self.watched = [], {}
+
+    def servers(self):
+        return ("a", self.source), ("b", self.target)
+
+    def console(self, server, *words):
+        return subprocess.run(["bash", str(SERVER), "console", server, *words], capture_output=True, text=True, errors="replace",
+                              timeout=30, check=True).stdout
+
+    def aim(self):
+        """A program in each server that tells of the move and crashes that server when it is time."""
+        outside = on(self.source, 'echo "$SSH_CONNECTION"').split()[0]
+        at = {name: on(server, 'echo "$SSH_CONNECTION"').split()[2] for name, server in self.servers()}
+        seen_on, when, wait = STEPS[self.step]
+        self.heard = Heard(self.folder / "aim.jsonl")
+        self.heard.start()
+        for name, server in self.servers():
+            other = "-" if self.alone else at["b" if name == "a" else "a"]
+            words = [name, self.machine, outside, other, f"'{when}'" if name == seen_on else "-", str(wait)]
+            child = subprocess.Popen(reach(server, "python3 -I - " + " ".join(words)), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                     stderr=(self.folder / f"aim-{name}.txt").open("w"), text=True, start_new_session=True)
+            child.stdin.write((HERE / "move_crash_aim.py").read_text())
+            child.stdin.close()
+            self.aims.append(child)
+        for name, _ in self.servers():
+            self.until(f"the program in server {name} listens", lambda n=name: self.heard.has(n, listens=True), 30)
+        self.until("it reads what is kept of the machine", lambda: self.heard.has("a", saw="RUNNING"), 30)
+
+    def order(self, worker):
+        """The move, in the background: vx waits for its end, and the servers crash before that."""
+        def does():
+            asked = now()
+            try:
+                code, answer = self.vx("machine", "move", self.machine, "--to", worker, seconds=400, fails=True)
+            except subprocess.TimeoutExpired:
+                code, answer = None, "no end within 400 s"
+            self.save("moves.jsonl", dict(name="away", to=worker, asked=asked, answered=now(), code=code, answer=answer))
+        self.moving = threading.Thread(target=does, daemon=True)
+        self.moving.start()
+
+    def run(self):
+        self.begun = int(time.time())
+        a, b = part(self.source, "facts"), part(self.target, "facts")
+        self.meta = dict(utc=time.strftime("%FT%TZ", time.gmtime()), a=a, b=b, step=self.step, alone=self.alone, seed=self.seed, age=self.age,
+                         tree=tree(), leader=self.vx("node", "list")["leader"], load_before=os.getloadavg())
+        if {a["second"], b["second"]} != {"1"}:
+            raise Incomplete("both servers need a second Linux of ours that waits")
+        self.make(a["worker"])
+        self.meta["machine"] = self.machine
+        time.sleep(self.age)
+        self.stage("before")
+        self.aim()
+        self.record = Record(self.get, self.folder / "record.jsonl")
+        self.record.start()
+        for name, server in self.servers():
+            self.watched[name] = Watch(server, self.machine, self.folder / f"watch-{name}.jsonl")
+            self.watched[name].start()
+        sizes = {name: int(self.console(server, "--size")) for name, server in self.servers()}
+        self.note("the order to move")
+        self.order(b["worker"])
+        if self.step == "none":
+            self.moving.join(180)
+            self.until("the machine is moved", lambda: self.on_worker(b["worker"]), 60)
+            self.note("moved")
+        else:
+            self.until("a server panics", lambda: any("panics" in row for row in self.heard.rows), 120)
+        try:
+            self.trip(a, b, sizes)
+        except BROKE as error:
+            # From here on the round counts, whatever ended it.
+            self.save("stopped.txt", f"{error}" if isinstance(error, Incomplete) else f"{type(error).__name__}: {error}")
+
+    def trip(self, a, b, sizes):
+        if self.step != "none":
+            crashed = self.servers()[:1] if self.alone else self.servers()
+            seen = {name: self.until(f"the panic on the console of server {name}",
+                                     lambda n=name, s=server: PANIC in self.console(s, "--from", str(sizes[n])) and now(), 20)
+                    for name, server in crashed}
+            self.save("crash.json", dict(panic_seen_ns=seen, console_from=sizes))
+            self.note("crashed", servers=list(seen))
+            for name, _ in crashed:
+                self.watched[name].again()
+            for (name, _), has in zip(crashed, (a, b)):
+                self.until(f"the worker of server {name} runs in another Linux",
+                           lambda n=name, h=has: self.watched[n].last.get("worker") and self.watched[n].last["boot"] != h["boot"], 400)
+                self.until(f"the cluster hears of the worker of server {name}", lambda h=has: self.health(h["worker"]) == "alive", 240)
+                self.note(f"the worker of server {name} runs again")
+        time.sleep(LEFT_ALONE)
+        self.stage("after")
+        self.journals("after")
+        for name, server in self.servers():
+            (self.folder / f"console-{name}.txt").write_text(self.console(server, "--from", str(sizes[name])))
+            self.save(f"said-{name}.json", part(server, "said", self.machine))
+        self.operate()
+
+    def journals(self, when):
+        """What both servers wrote since the round began, also in a Linux that is gone."""
+        for name, server in self.servers():
+            try:
+                said = on(server, f"journalctl -o short-precise --no-hostname --no-pager --since @{self.begun} -u 'virtax-*' -u 'raise*'; "
+                                  "cat /run/raise/steps.txt 2> /dev/null; dmesg | tail -300", 90)
+            except (RuntimeError, subprocess.TimeoutExpired) as error:
+                said = str(error)
+            (self.folder / f"journal-{name}-{when}.txt").write_text(said)
+
+    def says(self, *words, seconds=100):
+        """An order of the operator, and what vx says to it."""
+        asked = now()
+        code, answer = self.vx("machine", *words, seconds=seconds, fails=True)
+        self.save("operator.jsonl", dict(asked=asked, answered=now(), words=words[:1] + words[2:], code=code, answer=answer))
+        return code
+
+    def operate(self):
+        """What a person does then. A machine that goes on is moved once more. Each one is stopped then and started from its disk."""
+        reads = {}
+        if self.old.ended is None and (self.old.at_ns or 0) > now() - 5e9:
+            reads["running"] = self.lines("lines-running.txt")
+            workers = [self.meta[server]["worker"] for server in "ab"]
+            other = workers[self.get().get("on") == workers[0]]
+            if not self.says("move", self.machine, "--to", other, seconds=170):
+                self.until("the machine is moved once more", lambda: self.on_worker(other), 60)
+                self.answered(now(), 60)
+            self.stage("again")
+        self.old.over.set()
+        self.new.over.set()
+        if self.says("stop", self.machine):
+            self.says("stop", self.machine, "--force")
+        self.until("the machine is stopped", lambda: self.get()["phase"] == "stopped", 90)
+        self.says("start", self.machine)
+        self.save("started.json", self.until("the machine answers after a start from its disk", self.ask, 180))
+        self.save("reads.json", dict(reads, started=self.lines("lines-started.txt")))
+        self.save("blob.json", {name: on(self.desk, f"vx machine exec {self.machine} --no-terminal -- {words}", 60).split()[0]
+                                for name, words in (("has", "sha256sum /blob"), ("want", "cat /blob.sum"))})
+
+    def end(self):
+        for one in self.watched.values():
+            one.close()
+        if self.record:
+            self.record.over.set()
+            self.record.join(60)
+        for child in self.aims:  # An ssh to a server that is gone.
+            child.terminate()
+            child.wait()
+        if self.heard:
+            self.heard.door.close()
+        super().end()
+
+
+def run(folder, args):
+    folder.mkdir()
+    one, broke = Round(folder, args), None
+    one.meta = {}
+    try:
+        one.run()
+    except BROKE as error:
+        broke = f"{type(error).__name__}: {error}"
+    finally:
+        one.end()
+    if broke:
+        (folder / "broke_off.txt").write_text(broke + "\n")
+    sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir()))
+    (folder / "SHA256SUMS").write_text(sums)
+    return check(folder)
+
+
+# ---- What the output shows.
+
+def met(meta, aim, known):
+    """The step in which the crash came, and how many ms after the last thing that was seen of it. `known` is what the cluster
+    said of the machine first after the crash."""
+    fires = [row for row in aim if "panics" in row]
+    if not fires:
+        raise Incomplete("no server crashed in the move")
+    kept = {server: [row for row in aim if row["server"] == server and row.get("saw") in ("STARTING", "RUNNING", "PAUSED", "HANDED_OUT")]
+            for server in "ab"}
+    rounds = [row for row in aim if row["server"] == "a" and str(row.get("saw")).startswith("round ")]
+    own = {row["server"]: row for row in fires}
+
+    def since(row):
+        return round((own[row["server"]]["up_ns"] - row["up_ns"]) / 1e6, 1) if row["server"] in own else None
+    a, b = (kept[server][-1] if kept[server] else dict(server=server, saw="nothing") for server in "ab")
+    there = known.get("on") == meta["b"]["worker"]
+    if b["saw"] == "RUNNING":
+        after = since(b)
+        return "ran" if after is not None and after < 3 else "resumed", after
+    if a["saw"] == "HANDED_OUT":
+        return "agreed" if there else "taken", since(a)
+    if a["saw"] == "PAUSED":
+        return "paused", since(a)
+    if a["saw"] != "RUNNING":
+        raise ValueError(f"the first server kept {a['saw']} of the machine")
+    if not rounds:
+        raise Incomplete("the move had not begun to copy the machine's memory")
+    return "copying" if rounds[-1]["saw"] == "round 0" else "rounds", since(rounds[-1])
+
+
+def second(machine, console):
+    """What the second Linux of a server said of the machine."""
+    for line in console.splitlines():
+        for words in (f"machine {machine} goes on", f"machine {machine} does NOT go on: "):
+            if words in line:
+                return line[line.index(words) + len(f"machine {machine} "):].strip()
+    return None
+
+
+def works(rows, after):
+    """The half seconds in which a monitor of the machine used its processors, each as when it began and ended."""
+    found = []
+    for x, y in zip(rows, rows[1:]):
+        had = {one["pid"]: one["used"] for one in x["monitors"]}
+        if x["ns"] > after and x["boot"] == y["boot"] and any(one["used"] - had.get(one["pid"], one["used"]) >= 0.01 for one in y["monitors"]):
+            found.append((x["ns"], y["ns"]))
+    return found
+
+
+def both(a, b):
+    """The longest time in seconds, without a break, in which both worked."""
+    longest = begun = last = 0
+    for begin, end in sorted((max(x[0], y[0]), min(x[1], y[1])) for x in a for y in b if max(x[0], y[0]) < min(x[1], y[1])):
+        begun = begun if last and begin - last < 0.7e9 else begin
+        last = end
+        longest = max(longest, last - begun)
+    return longest / 1e9
+
+
+def judge(files):
+    """The faults, each with a name and what shows it, what else is worth a line, and the numbers. Raises Incomplete."""
+    faults, notes, numbers = [], [], {}
+
+    def fault(name, why):
+        faults.append((name, why))
+
+    meta, machine, aim = files["meta"], files["meta"]["machine"], files["aim"]
+    old = [row for row in files["old"] if "answer" in row]
+    at, stages = [row["ns"] for row in old], {row["stage"]: row for row in files["stages"]}
+    first = stages["before"]["look"]["boot"]
+    crash = files.get("crash")
+    if meta["step"] == "none":
+        begun, step = files["steps"][0]["ns"], "none"
+    else:
+        if not crash:
+            raise Incomplete(f"no panic was seen: {files.get('stopped', '')}")
+        fired = min(row["ns"] for row in aim if "panics" in row)
+        begun = fired
+        if not any(fired - 1e9 < ns <= fired for ns in at):
+            raise Incomplete("the caller had no answer in the second before the crash")
+        said = [row for row in files["record"] if "error" not in row["said"]]
+        known = next((row["said"] for row in said if row["asked"] > fired), said[-1]["said"])
+        step, numbers["after_ms"] = met(meta, aim, known)
+        seen = crash["panic_seen_ns"].values()
+        numbers["panics_apart_ms"] = round((max(seen) - min(seen)) / 1e6)
+        notes.append(f"the crash of {'both servers' if len(seen) == 2 else 'the first server'} came in the step {step!r}, {numbers['after_ms']} ms after "
+                     f"what shows it; it was aimed at {meta['step']!r}")
+    numbers["step"] = step
+    if "stopped" in files:
+        fault("stopped", files["stopped"].strip())
+
+    # What each server's second Linux did with it. One whose state was given away must never go on where it was.
+    for server in "ab" if crash else "":
+        if server in crash["panic_seen_ns"] and f"console-{server}" in files:
+            word = second(machine, files[f"console-{server}"])
+            kept = next((row["saw"] for row in reversed(aim) if row["server"] == server and row.get("saw") in ("RUNNING", "PAUSED", "HANDED_OUT", "STARTING")), "nothing")
+            notes.append(f"server {server}: last kept as {kept}, and its second Linux says: {word or 'nothing of the machine'}")
+            if server == "a" and kept == "HANDED_OUT" and word == "goes on":
+                fault("two_copies", "the machine went on where its state had been given away")
+
+    # How many of it there were, and where.
+    worked = {server: works(files.get(f"watch-{server}", []), begun) for server in "ab"}
+    if step != "none" and (long := both(worked["a"], worked["b"])) > 1.5:
+        fault("two_copies", f"for {long:.1f} s at a stretch a monitor of the machine worked on each of the two servers")
+    answers = [row["answer"] for row in old] + [row["answer"] for row in files["new"] if "answer" in row]
+    answers += [stages[name]["look"] for name in ("before", "after", "again") if name in stages and "count" in stages[name]["look"]]
+    if len({(one["boot"], one["run"]) for one in answers}) != 1:
+        fault("started_anew", "more than one start of the machine or of its program answered before it was stopped")
+    counts = [one["count"] for one in answers]
+    if len(set(counts)) != len(counts):
+        fault("two_copies", f"{len(counts) - len(set(counts))} numbers of answers were given twice")
+    if any(b["answer"]["count"] <= a["answer"]["count"] or b["answer"]["line"] < a["answer"]["line"] for a, b in zip(old, old[1:])):
+        fault("went_backwards", "a later answer on the connection has a lower number or line")
+    after = stages.get("after")
+    if after:
+        look, get = after["look"].get("look"), after["get"]
+        has = [len(after[server].get("monitors", ())) for server in "ab"]
+        notes.append(f"a minute after the servers worked again virtax has it on {get.get('on')} and {get.get('phase')}, with {has[0]} and {has[1]} monitors"
+                     + (f"; waiting for: {get['waiting']}" if get.get("waiting") else ""))
+        if not look:
+            fault("goes_on_nowhere", f"the machine did not answer: {after['look'].get('error')}")
+        elif look["still_bad"] or look["busy_bad"] or (look["still"], look["busy"]) != (STILL, BUSY):
+            fault("memory_wrong", f"{look['still_bad']} of {STILL} still pieces and {look['busy_bad']} of {BUSY} busy pages")
+        elif ended := [row["error"] for row in files["old"] if "error" in row]:
+            fault("connection_ended", f"{(files['old'][-1]['ns'] - begun) / 1e9:.1f} s after the crash: {ended[0]}")
+        else:
+            numbers["silent_s"] = round(away.longest(at, begun, after["ns"]) / 1e3, 2)
+            notes.append(f"the longest silence on the one connection was {numbers['silent_s']} s")
+
+    # Its disk: each line whole and in its place, and each one that was confirmed.
+    for name in ("running", "started"):
+        if name not in files.get("reads", {}):
+            continue
+        there, wrong = parsed(f"lines-{name}.txt", files[f"lines-{name}"])
+        for why in wrong:
+            fault(*why)
+        heard = [row["answer"] for row in files["old"] + files["new"] if "answer" in row and row["ns"] <= files["reads"][name]]
+        lost = {one["line"] for one in heard if not is_there(one, there)}
+        total = len({one["line"] for one in heard})
+        if lost and not wrong:
+            fault("confirmed_lost", f"lines-{name}.txt lacks {len(lost)} of {total} confirmed lines, the lowest is {min(lost)}")
+        notes.append(f"{'as it runs' if name == 'running' else 'after a start from the disk alone'}: {len(there)} lines, and {total - len(lost)} of {total} "
+                     "that were confirmed outside")
+    if files.get("blob") and files["blob"]["has"] != files["blob"]["want"]:
+        fault("disk_damaged", "a file that was written at the beginning has another sum after a start from the disk")
+    if "started" in files and files["started"]["boot"] == first:
+        raise ValueError("the machine was not started again at the end")
+    for row in files["moves"] + files.get("operator", []):
+        notes.append(f"vx machine {' '.join(row.get('words', ['move']))} ended with {row['code']}" + (f": {row['answer'][-400:]}" if row["code"] else ""))
+    return faults, notes, numbers
+
+
+def read(folder):
+    files = {}
+    for name in (*FILES, *LATER):
+        if not (folder / name).exists() and name in LATER:
+            continue
+        said, (stem, kind) = (folder / name).read_text(errors="replace"), name.rsplit(".", 1)
+        files[stem] = said if kind == "txt" else json.loads(said) if kind == "json" else [json.loads(x) for x in said.splitlines()]
+    return files
+
+
+def look(folder):
+    """What the files of a round say: 0, 1, 2 or 3 as at the top, the names of its faults, all of it in words, and the numbers."""
+    folder = Path(folder)
+    try:
+        for line in (folder / "SHA256SUMS").read_text().splitlines():
+            digest, name = line.split("  ")
+            if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
+                raise Incomplete(f"{name} was changed")
+        if (folder / "faults.txt").read_text().strip():
+            return 3, [], f"INVALID {folder.name}: a server died of the computer under it", {}
+        if (folder / "broke_off.txt").exists():
+            raise Incomplete((folder / "broke_off.txt").read_text().strip())
+        faults, notes, numbers = judge(read(folder))
+    except (Incomplete, OSError, ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
+        return 2, [], f"INCOMPLETE {folder.name}: {error if isinstance(error, Incomplete) else f'{type(error).__name__}: {error}'}", {}
+    names = sorted({name for name, _ in faults})
+    lines = [f"{'FAIL' if faults else 'PASS'} {folder.name}{': ' + ' '.join(names) if faults else ''}"]
+    lines += ["  " + line for line in (*(f"{name}: {why}" for name, why in faults), *notes)]
+    return 1 if faults else 0, names, "\n".join(lines), numbers
+
+
+def check(folder):
+    code, _, words, numbers = look(folder)
+    print(words)
+    if numbers:
+        print("  " + json.dumps(numbers))
+    return code
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    does = p.add_subparsers(dest="what", required=True)
+    r = does.add_parser("run")
+    r.add_argument("folder", type=Path)
+    r.add_argument("--step", choices=STEPS, required=True)
+    r.add_argument("--alone", action="store_true")
+    r.add_argument("--from", dest="source", required=True)
+    r.add_argument("--to", required=True)
+    r.add_argument("--seed", type=int, required=True)
+    r.add_argument("--desk", default="63")
+    r.set_defaults(plain=False, settle=0)
+    c = does.add_parser("check")
+    c.add_argument("folders", nargs="+", type=Path)
+    args = p.parse_args()
+    if args.what == "check":
+        return max(check(folder) for folder in args.folders)
+    if not (args.source.isdigit() and args.to.isdigit() and elsewhere.virtual()):
+        p.error("only virtual servers of tests/qemu/server.sh: the machine's port is open to everybody who can reach them")
+    if args.alone and STEPS[args.step][0] != "a":
+        p.error("--alone crashes the server that the machine leaves, so the step has to be seen there")
+    os.umask(0o077)
+    return run(args.folder, args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
