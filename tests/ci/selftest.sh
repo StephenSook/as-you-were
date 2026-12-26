@@ -1707,6 +1707,11 @@ headers_group() {
   headers_base nowhere
   sed -i "s|^from .*|from file://$at/nowhere\nfrom file://$at/nor-here|" "$at/kernel.txt"
   want 1 'nor-here' 'headers: no place gives the file' "${get[@]}"
+
+  mkdir -p "$work/types/ci" "$work/types/qemu"
+  cp "$here/types.sh" "$here/fetch.sh" "$here/kernel.txt" "$work/types/ci/"
+  grep -v '/linux-image-' "$here/../qemu/packages.txt" > "$work/types/qemu/packages.txt"
+  want 1 'has no linux-image of' 'types: a kernel that the list of packages lacks' bash "$work/types/ci/types.sh"
 }
 
 tools_group() { # a download from one of several places, without the network
