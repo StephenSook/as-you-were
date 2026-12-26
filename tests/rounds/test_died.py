@@ -211,7 +211,7 @@ def test_the_switches_are_set_and_read_back(way):
     sent = []
     said = died.ready_to_die(lambda kind, command, timeout: sent.append(command) or "10 1 0 1\n", way)
     assert said == {"kernel.panic": 10, "kernel.panic_on_oops": 1, "kernel.unknown_nmi_panic": 0, "vm.panic_on_oom": 1}
-    assert ("obj-m := die.o" in sent[0]) == (way not in ("memory", "hardware"))
+    assert ("obj-m := die.o" in sent[0]) == (way not in ("memory", "hardware", "nmi"))
     assert [("vm.panic_on_oom=1" in command) for command in sent].count(True) == (way == "memory")
 
 
@@ -224,7 +224,7 @@ def test_an_error_that_qemu_cannot_make_ends_the_run(monkeypatch, answer):
     assert asked == [("human-monitor-command", {"command-line": died.ERROR})] and "planted by a test: hardware" in said[0]
 
 
-@pytest.mark.parametrize("way", [way for way in PLANTED if way != "hardware"])
+@pytest.mark.parametrize("way", [way for way in PLANTED if way not in ("hardware", "nmi")])
 def test_nobody_waits_for_the_connection_that_dies_with_the_server(monkeypatch, tmp_path, way):
     script = tmp_path / "qemu/server.sh"
     script.parent.mkdir()
