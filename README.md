@@ -64,7 +64,7 @@ If a server check fails or none of its machines can resume, the server restarts.
 - **After recovery** the server runs on the second Linux and `raise status` reports no protection until restart. A second crash or the restart ends the machines still there.
 - **The caller waits about 2 s.** A client or a health check with a shorter time limit gives up before. <!-- not a result: the silences of the table above -->
 - [**Move the machine away**](docs/INSTALL.md#after-a-crash) before restarting and bring it home afterwards. In [3 of 3 virtual runs](results/away/README.md), one machine that wrote little kept its caller's connection throughout. <!-- fact: away-ours-59704e324-went-on -->
-- We ordered the panics on **one real server**, a freshly started AMD EPYC 4245P with one, three or eight small, single-disk machines. The other crash tests used virtual servers.
+- We ordered the panics on **one real server**, a freshly started AMD EPYC 4245P with one, three or eight small, single-disk machines. The other crash tests used virtual servers. We don't know how long the silence is with dozens of machines on one server.
 - **AMD only** with Ubuntu 24.04 kernel `7.0.0-56-generic`. On other kernels `raise status` reports no protection.
 - **AVIC, encrypted machines (SEV), Secure Boot and crash dump tools** must be off. virtax's installer enables AVIC.
 - **Hard resets and power cuts** make machines start again from disk, as with virtax alone.
@@ -87,6 +87,8 @@ We use virtax's guest kernel and first program unchanged. We use `vx` to create,
 | Network | [`Network::tap`](virtax/worker/network/src/network.rs#L948) gives the machine its card. `Network::carry_for` carries connections during a move. After a panic [we call `tap` and `carry`](raise/net/src/taps.rs), the short form of `carry_for`, to restore both. |
 | Worker | [Takes back running machines](virtax/worker/bin/src/work/raised.rs) without starting them again. |
 | [`vx`](virtax/cli/src/machine.rs) | Asks the cluster before [`machine back --silent`](#limits). |
+
+Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in our tree. We changed 31 and removed none. Count them with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
 
 [Each call and what breaks without it](docs/VIRTAX-CALLS.md). Of [six proposed hooks](docs/HOOKS.md), we built [two as separate patches](docs/hooks) and [tried them](results/two-hooks/README.md) on virtax v0.1.19.
 
