@@ -61,7 +61,8 @@ for (const id of ids)
         const words = document.createRange()
         words.selectNodeContents(el)
         const [slab, held] = [el, words].map((one) => one.getBoundingClientRect())
-        return held!.top >= slab!.top + 4 && held!.bottom <= slab!.bottom - 4 && held!.left >= slab!.left + 8 && held!.right <= slab!.right - 8
+        // Both of its lines have room, and the slab has not grown for them.
+        return slab!.height <= 64 && held!.top >= slab!.top && held!.bottom <= slab!.bottom - 4 && held!.left >= slab!.left + 8 && held!.right <= slab!.right - 8
       })
       expect(await fits(), 'the words lie on the slab').toBe(true)
       await button.click()
