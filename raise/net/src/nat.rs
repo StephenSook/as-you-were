@@ -9,7 +9,7 @@ use std::fs;
 #[expect(deprecated, reason = "see `sip`")]
 use std::hash::{Hasher, SipHasher};
 use std::io;
-use std::net::{Ipv4Addr, SocketAddrV4};
+use std::net::Ipv4Addr;
 use std::ops::RangeInclusive;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 
@@ -66,9 +66,6 @@ pub struct Counted {
     pub broken: usize,
     /// The first reason for one that is broken or refused.
     pub why: Option<String>,
-    /// The machine's end and the other one of each TCP connection that was open and is here again.
-    #[serde(skip)]
-    pub open: Vec<[SocketAddrV4; 2]>,
 }
 
 const TCP: u8 = 6;
@@ -121,13 +118,6 @@ impl Connection {
         out.done()
     }
 
-    /// Both ends know of each other, and one of them at least can still have something to say.
-    fn is_open(&self) -> bool {
-        /// From linux/netfilter/nf_conntrack_tcp.h: from ESTABLISHED to LAST_ACK.
-        const OPEN: RangeInclusive<u8> = 3..=6;
-        self.protocol == TCP && OPEN.contains(&self.state)
-    }
-
     fn tuple(&self, out: &mut Message, from: End, to: End) {
         out.nest(1, |out| {
             out.put(1, &from.address);
@@ -138,12 +128,6 @@ impl Connection {
             out.put(2, &from.port);
             out.put(3, &to.port);
         });
-    }
-}
-
-impl From<End> for SocketAddrV4 {
-    fn from(end: End) -> Self {
-        Self::new(end.address.into(), u16::from_be_bytes(end.port))
     }
 }
 
@@ -454,11 +438,7 @@ pub fn carry(
         &wanted,
         |one, number| one.message(number),
         |one, error| {
-            let Some(error) = error else {
-                counted.put += 1;
-                counted.open.extend(one.is_open().then(|| [one.from, one.to].map(SocketAddrV4::from)));
-                return;
-            };
+            let Some(error) = error else { return counted.put += 1 };
             counted.refused += 1;
             left_out.add(one.from.address.into(), "this Linux refused them");
             counted.why.get_or_insert_with(|| format!("{error} for {one:?}"));
@@ -785,15 +765,6 @@ mod tests {
     /// The end of the chain in a row.
     const fn end(row: u64) -> u64 {
         row << 1 | 1
-    }
-
-    #[test]
-    fn a_connection_is_open_from_when_both_ends_know_of_it_until_both_have_ended_it() {
-        // All states that linux/netfilter/nf_conntrack_tcp.h counts.
-        let open = (0..=9).filter(|state| Connection { state: *state, ..one() }.is_open());
-        assert_eq!(open.collect::<Vec<_>>(), [3, 4, 5, 6]);
-        assert!(!Connection { protocol: UDP, ..one() }.is_open());
-        assert_eq!(SocketAddrV4::from(one().from), "10.64.0.2:8080".parse().expect("an address"));
     }
 
     #[test]
