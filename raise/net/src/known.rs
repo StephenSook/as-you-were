@@ -896,7 +896,10 @@ mod tests {
             assert!(matches!(notes, [note] if note.starts_with(&begins)), "{notes:?}");
         }
         let both = with(&["bond0", "enp1s0", "eth0.2063"]).waits();
-        assert!(matches!(&both[..], [one, two] if one.starts_with("bond0, ") && two.starts_with("eth0.2063, ")), "{both:?}");
+        assert!(
+            matches!(&both[..], [one, two] if one.starts_with("bond0, ") && two.starts_with("eth0.2063, ")),
+            "{both:?}"
+        );
         // How much longer is known of two crashes only, and no promise.
         assert!(both.iter().all(|note| note.contains(" again, longer than with a card") && !note.contains("seconds")));
         // A caller that only listens hears nothing more, so both kinds of notes about callers say who has to speak.

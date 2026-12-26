@@ -1463,7 +1463,8 @@ mod tests {
             made
         };
         assert_eq!(outside().whole().map(drop), Ok(()));
-        let cases: [(&str, fn(&mut Made)); 5] = [
+        type Set = fn(&mut Made);
+        let cases: [(&str, Set); 5] = [
             ("in KVM_RUN, at an exit", |made| made.set(record::FPSTATE, FPSTATE_IN_USE, 1)),
             ("in the guest since the copy", |made| made.entry(offset_of!(record::Processor, inside), 1)),
             ("in the guest and out again since the copy", |made| made.entry(offset_of!(record::Processor, left), 700)),
