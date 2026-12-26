@@ -458,7 +458,9 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// Once the cluster told it in a view that follows, it holds for good, also
     /// after the call-off: this worker has reported by then, and the cluster
     /// refuses a switch proposed before its worker's last report. This one
-    /// proposes none for such a machine.
+    /// proposes none for such a machine. The test for it, in
+    /// `real_left_tests.rs`, is
+    /// `no_switch_of_an_earlier_program_is_taken_once_its_worker_knows_that_a_machine_did_not_leave`.
     pub(super) fn never_left(&self, id: &MachineId) -> Option<bool> {
         let Some(records) = &self.raised else {
             return Some(true);

@@ -349,3 +349,113 @@ fn below_the_ninth_rules_no_machine_is_known_as_one_that_did_not_leave() {
         assert_eq!(has_not_left(&agreed, None), rules == NINTH);
     }
 }
+
+/// A worker keeps its answer that a machine did not leave it, and lets what it
+/// holds of the machine run by that after the move is called off, without a
+/// second look. It takes the answer only once a report of its own is applied.
+/// From then on a switch that the program before it proposed is refused. Here
+/// with that switch, its undoing and the call-off in every order, with the
+/// machine running and paused, and with a move of it called off before.
+#[test]
+fn no_switch_of_an_earlier_program_is_taken_once_its_worker_knows_that_a_machine_did_not_leave() {
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    enum Comes {
+        FirstReport,
+        Switch,
+        Undone,
+        CallOff,
+    }
+    // What came of the switch, or why not, and whether the worker knew before.
+    let played = |order: [Comes; 4], phase: model::Phase, before: bool| {
+        let mut agreed = moving();
+        let mut noted = None;
+        if before {
+            done(&mut agreed, report("w1", (1, 3), stayed(1)));
+            noted = Some(last_call_off(&agreed));
+            done(&mut agreed, moves("w2"));
+        }
+        let paused =
+            agreed.update::<virtax_cluster::state::Machines, _>(&String::from("m1"), |machine| {
+                machine.set_wanted(phase);
+                machine.set_phase(phase);
+            });
+        assert!(matches!(paused, Some(Ok(()))));
+        let case = format!("{order:?}, {phase:?}, called off before: {before}");
+        let old = Change::Switch(switch(if before { 3 } else { 2 }));
+        let (mut sequence, mut knows, mut switched) = (0, false, None);
+        for comes in order {
+            match comes {
+                Comes::FirstReport | Comes::CallOff => {
+                    sequence += 1;
+                    let first = Reported::Local(cluster::reported::Local {
+                        layers: vec![live()],
+                        incarnation: 1,
+                        sequence: 2,
+                        ..Default::default()
+                    });
+                    let of_call_off = comes == Comes::CallOff;
+                    let reported = if of_call_off { stayed(2) } else { first };
+                    // ignored: a call-off is refused where the switch was taken.
+                    let _ = apply(&mut agreed, report("w1", (2, sequence), reported));
+                }
+                Comes::Switch => {
+                    let was = agreed.clone();
+                    let why = match apply(&mut agreed, old.clone()) {
+                        Outcome::Done(_) => None,
+                        Outcome::Refused(refusal) => {
+                            assert!(agreed == was, "{case}: a refused one changes nothing");
+                            let not = cluster::NotSwitched::decode(refusal.detail.as_slice());
+                            Some(not.expect("why it did not switch").why)
+                        }
+                    };
+                    assert!(why.is_some() || !knows, "{case}: taken after all");
+                    switched = Some(why);
+                }
+                Comes::Undone => {
+                    let undone = matches!(apply(&mut agreed, back()), Outcome::Done(_));
+                    assert_eq!(undone, switched == Some(None), "{case}");
+                }
+            }
+            let told = agreed.table::<ReportedUpTo>().told("w1");
+            let follows = told.is_some_and(|(incarnation, _)| incarnation == 2);
+            knows |= follows && has_not_left(&agreed, noted.as_deref());
+        }
+        let why = switched.expect("the switch is in each order");
+        let hidden = why.is_none() && knows;
+        assert!(!hidden, "{case}: it left, and nothing says so");
+        (why, knows, agreed)
+    };
+
+    let since = "the worker it leaves has reported since it proposed the switch";
+    let all = [
+        Comes::FirstReport,
+        Comes::Switch,
+        Comes::Undone,
+        Comes::CallOff,
+    ];
+    let (mut taken, mut refused) = (0, 0);
+    for phase in [model::Phase::Running, model::Phase::Paused] {
+        for before in [false, true] {
+            let (why, knows, agreed) = played(all, phase, before);
+            assert_eq!((why.as_deref(), knows), (Some(since), true));
+            assert!(is_on(&agreed, "w1"));
+            assert_eq!(seen(&agreed).moving, None);
+
+            for number in 0..4_usize.pow(4) {
+                let order = [1, 4, 16, 64].map(|place| all[number / place % 4]);
+                if all.iter().any(|one| !order.contains(one)) {
+                    continue;
+                }
+                let at = |one| order.iter().position(|comes| *comes == one);
+                let (why, ..) = played(order, phase, before);
+                let reported = at(Comes::FirstReport).min(at(Comes::CallOff));
+                assert_eq!(why.is_none(), at(Comes::Switch) < reported, "{order:?}");
+                match why {
+                    None => taken += 1,
+                    Some(_) => refused += 1,
+                }
+            }
+        }
+    }
+    assert_eq!((taken, refused), (4 * 8, 4 * 16));
+}
