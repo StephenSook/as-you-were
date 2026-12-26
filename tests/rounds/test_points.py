@@ -551,6 +551,25 @@ def test_a_file_that_the_list_does_not_have_is_noticed_and_so_is_an_empty_list(t
     assert points.look(tmp_path)[0] == 2
 
 
+def test_the_sums_of_the_programs_that_three_sh_lays_beside_a_round_have_to_be_of_that_round(tmp_path):
+    files, laid = ours(), "server 1 virtax-vmm a1\nserver 2 virtax-vmm b1\nserver 3 virtax-control c1\n"
+    files["meta"]["a"]["programs"], files["meta"]["b"]["programs"] = {"virtax-vmm": "a1", "virtax-console": "a2"}, {"virtax-vmm": "b1"}
+    saved(tmp_path, files)
+    beside = tmp_path / "programs.txt"
+    beside.write_text(laid)
+    assert points.look(tmp_path)[0] == 0
+    for other in (laid.replace("b1", "b2"), laid.replace("server 2", "server 3"), laid.replace("virtax-vmm a1", "virtax-worker a1"), ""):
+        beside.write_text(other)
+        assert points.look(tmp_path)[0] == 2 and "programs.txt" in points.look(tmp_path)[2], other
+    beside.write_text("a word\n")
+    assert points.look(tmp_path)[0] == 2
+    beside.unlink()
+    plain = {**good(), "meta": {**files["meta"], "plain": True}}
+    saved(tmp_path, plain)
+    beside.write_text(laid)
+    assert points.look(tmp_path)[0] == 2 and "programs.txt" in points.look(tmp_path)[2]
+
+
 def test_a_number_of_the_pulse_that_is_missing_is_noticed(tmp_path):
     saved(tmp_path, good())
     pulse = tmp_path / "pulse.txt"

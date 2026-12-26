@@ -636,6 +636,7 @@ and `points_sum.py` counts the rounds of a folder.
 | `lines-old.txt` `lines-new.txt` | The machine's file, each line synced to the disk before anybody heard of it: as the first machine has it, which virtax starts again when its server is back, and as the one from the point has it. With our build there is one machine, and only the second file. |
 | `begin.json` `end.json` | What virtax says of the machine and of its public port before the crash, and of the machine that went on and of the port at the end. |
 | `crash.json` `steps.jsonl` `journal-*.txt` | As above. |
+| `programs.txt` | Only with our release: laid there by `three.sh` after the round, so its sum is not in `SHA256SUMS`. It has to say the same of both servers as `meta.json`. |
 
 A Linux that panics says so first and stops its processors after that. So a machine can still answer for some milliseconds, and
 the judge says for how many. The silence begins with the last answer before the first pause of more than half a second. The

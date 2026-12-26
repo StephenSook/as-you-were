@@ -62,6 +62,7 @@ BACK, WATCHED = 120, 60
 # pause of more than QUIET after the panic is the crash's. It has to begin within STOPPED.
 QUIET, STOPPED = 0.5, 1
 BEGUN, OVER = "it counts from here", "the watch is over"
+PROGRAMS = "programs.txt"
 FILES = ("meta.json", "begin.json", "crash.json", "steps.jsonl", "keeper.jsonl", "old.jsonl", "new.jsonl", "looks.jsonl",
          "end.json")
 LINES = "lines-new.txt", "lines-old.txt"
@@ -490,12 +491,21 @@ def read(folder):
     return files
 
 
+def same_programs(text, meta):
+    """three.sh lays the sums of the programs beside a round with our release when it is over, so the round's own list lacks them."""
+    said = {side["worker"]: side["programs"] for side in (meta["a"], meta["b"])}
+    laid = [(f"worker-{n}", name, digest) for _, n, name, digest in map(str.split, text.splitlines())]
+    if meta["plain"] or {who for who, *_ in laid if who in said} != set(said) or \
+            any(said[who].get(name) != digest for who, name, digest in laid if who in said):
+        raise Incomplete(f"{PROGRAMS} is not of this round")
+
+
 def look(folder):
     """What the files of a round say: 0, 1, 2 or 3 as at the top, the names of its faults, all of it in words, and the numbers."""
     folder = Path(folder)
     try:
         sums = dict(reversed(line.split("  ")) for line in (folder / "SHA256SUMS").read_text().splitlines())
-        if other := sums.keys() ^ {p.name for p in folder.iterdir() if p.name != "SHA256SUMS"}:
+        if other := (sums.keys() ^ {p.name for p in folder.iterdir()}) - {"SHA256SUMS", PROGRAMS}:
             raise Incomplete(f"the list of the files and the files differ: {' '.join(sorted(other))}")
         for name, digest in sums.items():
             if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
@@ -504,7 +514,10 @@ def look(folder):
             return 3, [], f"INVALID {folder.name}: a server died of the computer under it", {}
         if (folder / "broke_off.txt").exists():
             raise Incomplete((folder / "broke_off.txt").read_text().strip())
-        faults, numbers = judge(read(folder))
+        files = read(folder)
+        if (folder / PROGRAMS).exists():
+            same_programs((folder / PROGRAMS).read_text(), files["meta"])
+        faults, numbers = judge(files)
     except (Incomplete, *MISSING) as error:
         return 2, [], f"INCOMPLETE {folder.name}: {error if isinstance(error, Incomplete) else f'{type(error).__name__}: {error}'}", {}
     names = sorted({name for name, _ in faults})
