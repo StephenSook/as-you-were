@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """What page.py says of a page of memory that the hardware calls broken. The servers are written down here by hand."""
 from contextlib import ExitStack, nullcontext
+import io
 import json
 import os
 from pathlib import Path
@@ -33,7 +34,16 @@ def found(case, takeover=True, recovers=True, **more):
                      status=page.REPORTS[case].split()[1], processor=1, log=[("1", "b400080000000000")] if panicked else [],
                      ended=None if panicked else [] if case == "found-panic" else [77], marked=None if panicked else True, marked_later=None if panicked else True,
                      its_page=case == "kernel" and takeover, second_linux=takeover if panicked or page.CASES[case] else None,
-                     reset_by_hand_s=None, fill=[] if panicked else looks, still=[m["went_on"] for m in machines], machines=machines), **more)
+                     **(at_once() if case == "read-at-once" else {}),
+                     reset_by_hand_s=None, fill=[] if panicked or case == "read-at-once" else looks,
+                     still=[m["went_on"] for m in machines], machines=machines), **more)
+
+
+def at_once(crash=100, again=112, then="running"):
+    """A server that dies with the program of a machine. virtax starts that machine again by itself, 12 s later. In seconds."""
+    said = [dict(at_ns=90 * page.SEC, phase=then), dict(at_ns=(again + 1) * page.SEC, phase="running", waiting="started again")]
+    return dict(crashed_ns=crash * page.SEC, listened_ns=200 * page.SEC, its_nodes={f"ctl-{n}": said for n in (1, 2, 3)}, its_words=said,
+                its_new_start=[dict(order="none", asked_ns=140 * page.SEC, ran_ns=141 * page.SEC, age_s=141 - again, on="worker-3", said="")])
 
 
 @pytest.mark.parametrize("takeover", [True, False])
@@ -338,42 +348,156 @@ def test_each_new_word_of_virtax_on_the_machine_is_kept(monkeypatch):
     clocks = iter(range(100))
     monkeypatch.setattr(page, "clock", lambda: next(clocks))
     said = []
-    page.listen(Ended("running", "running", None, None, "stopped"), said, Over())
+    its = Ended("running", "running", None, None, "stopped")
+    page.listen(lambda: its.vx("machine", "get", its.machine), said, Over())
     assert said == [dict(at_ns=0, phase="running", wanted="running"), dict(at_ns=2, phase=None), dict(at_ns=4, phase="stopped", wanted="running")]
 
 
+@pytest.mark.parametrize("on", ["worker-2", "worker-3"])
 @pytest.mark.parametrize("runs_after,orders", [(0, []), (1, ["start"]), (3, ["start", "stop --force --wait", "start"]),
                                                (9, ["start", "stop --force --wait", "start"])])
-def test_its_owner_wants_the_machine_back(monkeypatch, runs_after, orders):
-    """What an owner would do, one after the other. Nothing of that is ordered when it runs by itself."""
+def test_its_owner_wants_the_machine_back(monkeypatch, runs_after, orders, on):
+    """What an owner would do, one after the other. Nothing of that is ordered when it runs by itself. In the first round that asked,
+    virtax had started it on the other server, and this test looked for it on one server alone."""
     given = []
 
-    class Rig:
+    class Owner:
         machine = "mch_1"
 
         def desk(self, command, **_):
             given.append(" ".join(command.split("vx machine ")[1].split(" 2>&1")[0].split()))
             return "error: it is running\nit ended with 1\n"
 
-    monkeypatch.setattr(page, "monitors", lambda: {5, 77})
-    monkeypatch.setattr(page, "on_it", lambda name, what, pid, text: 9 if pid == 77 and len(given) >= runs_after else None)
-    monkeypatch.setattr(page, "wait_for", lambda ask, end: (7, True) if ask() else (None, None))
-    steps = page.wanted_back(Rig(), "text")
+    class Server:
+        def __init__(self, number):
+            self.number = number
+
+        def call(self, _, command, **__):
+            assert command == "ps -o etimes= -p 77"
+            return "      5\n"
+
+    monkeypatch.setattr(page, "Rig", Server)
+    monkeypatch.setattr(page, "monitors", lambda rig: {5, 77})
+    monkeypatch.setattr(page, "on_it", lambda name, what, pid, text, rig: (
+        9 if pid == 77 and rig.number == page.WORKERS[on] and len(given) >= runs_after else None))
+    monkeypatch.setattr(page, "wait_for", lambda ask, end: (7, there) if (there := ask()) else (None, None))
+    steps = page.wanted_back(Owner(), "text")
     assert [step["order"] for step in steps] == (orders or ["none"])
     assert given == [order.replace(" ", " mch_1 ", 1) if " " in order else order + " mch_1" for order in orders]
     assert bool(steps[-1]["ran_ns"]) == (runs_after < 9)
+    assert (steps[-1].get("on"), steps[-1].get("age_s")) == ((on, 5) if runs_after < 9 else (None, None))
     assert not orders or steps[0]["said"] == "error: it is running\nit ended with 1"
+
+
+def test_a_control_node_is_asked_by_itself(monkeypatch):
+    asked = []
+    monkeypatch.setattr(page, "address", lambda control: f"http://ctl-{control}")
+    monkeypatch.setattr(page.Rig, "call", lambda self, action, command, **_: asked.append((self.number, command)) or "{}")
+    page.by_itself(2, "mch_1")
+    assert asked == [(str(page.DESK), "VIRTAX_API=http://ctl-2 timeout 5 vx machine get mch_1 --json")]
+
+
+@pytest.mark.parametrize("edit,then,wrong,good", [
+    ({}, "running", 12, True),
+    # It never ran again, and was called running until nobody asked any more.
+    (dict(its_new_start=[dict(order="start", asked_ns=1, ran_ns=None, said="")]), "running", 100, False),
+    (at_once(again=161), "running", 61, False), (at_once(again=160), "running", 60, True),
+    # virtax had written down the end before the crash: that is another question than the one of this round.
+    (at_once(then="stopped"), "stopped", 0, False), (at_once(then=None), None, 0, False)])
+def test_for_how_long_a_machine_without_a_program_is_called_running(edit, then, wrong, good):
+    said = found("read-at-once", **edit)
+    assert page.falsely(said) == {f"ctl-{n}": dict(then=then, wrong_s=wrong) for n in (1, 2, 3)}
+    assert page.as_it_should_be(said) == good
+    text = page.words(said)
+    assert (f'"running" for {float(wrong)} s after that' in text) == (then == "running") != ("does NOT show for how long" in text)
+
+
+def test_one_control_node_is_enough_to_be_wrong():
+    """And from the word "stopped" on it is right, also when the machine never runs again."""
+    said = found("read-at-once")
+    first, _ = said["its_nodes"]["ctl-1"]
+    for at, good in (150, True), (161, False):
+        nodes = dict(said["its_nodes"], **{"ctl-2": [first, dict(at_ns=at * page.SEC, phase="stopped")]})
+        new = dict(said, its_nodes=nodes, its_new_start=[dict(order="start", asked_ns=1, ran_ns=None, said="")])
+        assert page.falsely(new)["ctl-2"] == dict(then="running", wrong_s=at - 100)
+        nodes.update({"ctl-1": nodes["ctl-2"], "ctl-3": nodes["ctl-2"]})
+        assert page.as_it_should_be(new) == good
+    assert not page.as_it_should_be(dict(said, its_nodes={}))
+    assert not page.as_it_should_be(dict(said, marked_later=False)) and not page.as_it_should_be(dict(said, ended=[]))
+
+
+def test_a_server_that_dies_of_the_planted_fault_did_not_die_of_the_error():
+    """The program of the machine can end at the first report. Then this Linux is dead before anybody looks for its panic."""
+    ours, own = "die: planted by a test: interrupt\n", "Kernel panic - not syncing: "
+    assert not page.of_the_hardware(ours + own + "Fatal exception in interrupt\n")
+    assert page.of_the_hardware(own + "Fatal local machine check\n") and not page.of_the_hardware("Memory failure: 0x7: recovery action\n")
+
+
+class Waits:
+    """The connection to the server that waits for the end of a program."""
+
+    def __init__(self, said):
+        self.stdout, self.kill = io.StringIO(said), None
+
+
+def test_the_server_waits_for_the_end_of_a_program(monkeypatch, tmp_path):
+    """The text that it gets is run here, with another program in the place of insmod."""
+    given = []
+    with subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE) as one:
+        monkeypatch.setattr(page.subprocess, "Popen", lambda command, **_: (
+            given.append(command) or Waits("waits\n" if len(given) == 1 else "")))
+        page.dies_with(one.pid)
+        with pytest.raises(RuntimeError, match="nothing on the server waits"):
+            page.dies_with(one.pid)
+        monkeypatch.undo()
+        (tmp_path / "insmod").write_text('#!/bin/sh\necho "dies: $*"\n')
+        (tmp_path / "insmod").chmod(0o755)
+        with subprocess.Popen(["bash", "-c", given[0][-1]], stdout=subprocess.PIPE, text=True,
+                              env=dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}")) as server:
+            assert server.stdout.readline() == "waits\n" and server.poll() is None
+            one.stdin.close()
+            assert server.stdout.read() == "dies: /root/die/die.ko way=interrupt wait=0\n"
+    text = (HERE / "die.c").read_text()
+    assert "static int wait = 200;" in text and "module_param(wait, int, 0400);" in text and "\tmsleep(wait);" in text
+
+
+@pytest.mark.parametrize("ends_at,times", [(1, 1), (2, 2), (99, None)])
+def test_the_read_is_reported_until_the_server_says_that_it_dies(monkeypatch, tmp_path, ends_at, times):
+    said = [page.READ]
+    console = tmp_path / "console.txt"
+    console.write_text("die: planted by a test: an older one\n")
+
+    def report(what, _):
+        said.append(what)
+        if len(said) == ends_at:
+            with console.open("a") as file:
+                file.write("[  9.0] die: planted by a test: interrupt\n")
+
+    monkeypatch.setattr(page.died, "folder_of_the_server", lambda: tmp_path)
+    monkeypatch.setattr(page, "report", report)
+    monkeypatch.setattr(page, "clock", lambda: 7)
+    monkeypatch.setattr(page, "wait_for", lambda ask, end: (7, True) if ask() else (None, None))
+    begun = console.stat().st_size
+    if ends_at == 1:
+        said.clear()
+        report(page.READ, 7)
+    if times:
+        assert page.read_to_the_end(7, begun) == (times, 7) and said == [page.READ] * times
+    else:
+        with pytest.raises(RuntimeError, match="does not end"):
+            page.read_to_the_end(7, begun)
+        assert said == [page.READ] * page.MOST
 
 
 def test_the_words_say_what_its_owner_sees():
     said = found("read-panic", asked_ns=0, crashed_ns=5 * 10**9, its_words=[dict(at_ns=1, phase="running"), dict(at_ns=17 * 10**9, phase="stopped")],
-                 its_new_start=[dict(order="start", asked_ns=60 * 10**9, ran_ns=63 * 10**9, said="it ended with 0")])
+                 its_new_start=[dict(order="start", asked_ns=60 * 10**9, ran_ns=63 * 10**9, age_s=2, on="worker-2", said="it ended with 0")])
     text = page.words(said)
-    assert "running 5.0 s before the crash, stopped 12.0 s after it" in text and "`vx machine start`: it ran 3.0 s later" in text
+    assert "running 5.0 s before the crash, stopped 12.0 s after it" in text and "`vx machine start`: its program ran 3.0 s later on worker-2" in text
     said["its_new_start"][0].update(ran_ns=None)
-    assert "`vx machine start`: it did NOT run" in page.words(said) and page.as_it_should_be(said)
-    said.update(its_words=said["its_words"][:1], its_new_start=[dict(order="none", asked_ns=1, ran_ns=2, said="")])
-    assert "it ran again by itself" in page.words(said) and "stopped" not in page.words(said)
+    assert "`vx machine start`: its program did NOT run on any server" in page.words(said) and page.as_it_should_be(said)
+    said.update(its_words=said["its_words"][:1], its_new_start=[dict(order="none", asked_ns=1, ran_ns=2, age_s=0, on="worker-3", said="")])
+    assert "its program ran again by itself, on worker-3" in page.words(said) and "stopped" not in page.words(said)
     # Without a crash the time is that of the first report.
     assert "running 0.0 s after the first report" in page.words(dict(said, case="read", planted=False, second_linux=None, crashed_ns=None))
 

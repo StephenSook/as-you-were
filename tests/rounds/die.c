@@ -22,6 +22,10 @@ static char *way = "";
 module_param(way, charp, 0400);
 MODULE_PARM_DESC(way, "interrupt, program, receive, stack, triple, firmware or swap");
 
+static int wait = 200;
+module_param(wait, int, 0400);
+MODULE_PARM_DESC(wait, "ms between the words on the console and the fault");
+
 static void wrong_write(struct irq_work *work)
 {
 	static int *nowhere;
@@ -93,7 +97,7 @@ static int __init die(void)
 {
 	pr_emerg("die: planted by a test: %s\n", way);
 	/* After some of these ways nothing is printed any more. */
-	msleep(200);
+	msleep(wait);
 	if (!strcmp(way, "interrupt")) {
 		irq_work_queue(&work);
 		mdelay(1000);

@@ -11,21 +11,24 @@ kernel module and virtax do when they are told, and not a real read of a broken 
                Linux' own word setcpuid=succor,overflow_recov for its command line (AYW_WORDS of three.sh), which Linux calls
                "for TESTING ONLY". Without it the panic is what this shows
   read-panic   the same, and then the server dies of a wrong write in an interrupt (die.c)
+  read-at-once the same, and the server dies in the moment in which that machine's program ends. virtax cannot have written down by
+               then that it ended. For how long do the control nodes call it "running" while its program is nowhere?
   found-panic  an error that no program has read: the hardware found it, and Linux hears of it when it looks. Then the same
                panic. The machine with the page goes on, and is stopped after that
   kernel       the server's own Linux reads the broken page, and dies of that. It has told nobody else of the page by then
 
-In the first three new machines fill the memory that is kept for machines, until next to nothing is left of it. The broken page may be with
-none of them. On a server with virtax alone Linux itself has to have marked it.
+In read, read-panic and found-panic new machines fill the memory that is kept for machines, until next to nothing is left of it.
+The broken page may be with none of them. On a server with virtax alone Linux itself has to have marked it.
 
 virtax promises the memory that is kept for machines once, and a third of it would then stay with none. So on a server of ours
 virtax is told before these three to promise it PROMISED times, and at the end that is taken back. When a machine has ended
-by its own read, it is written down what virtax says of it from then on, whether it comes back by itself, and whether an order
-of its owner brings it back. The verdict does not ask for any of that.
+by its own read, it is written down what virtax says of it from then on, whether it comes back by itself, on which server, and
+whether an order of its owner brings it back. Only the verdict of read-at-once asks for that: each control node may call the
+machine "running" for WORST seconds after the crash while its program is nowhere, and not longer.
 
 With --looks our build has to look at what ended Linux (died.py). After an error of the hardware that ended it no machine goes
-on, as in kernel, or in read on a processor that cannot recover. An error that it survived is no reason, as in read-panic and
-found-panic. The build de53afe1b does not look, and is asked without this word.
+on, as in kernel, or in read on a processor that cannot recover. An error that it survived is no reason, as in read-panic,
+read-at-once and found-panic. The build de53afe1b does not look, and is asked without this word.
 
 Eight machines with a caller each are there all the time, four of them on this server (died.py), and are judged as in any
 round.
@@ -48,7 +51,8 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
 import died
-from cluster import DESK, MACHINES, NO_ROOM, SERVERS, Machine, control_plane, gateways, ready, stop_all, through, up_for, wait_for
+from cluster import (DESK, MACHINES, NO_ROOM, SERVERS, WORKERS, Machine, address, control_plane, gateways, ready, stop_all, through, up_for,
+                     wait_for)
 from died import HIT, SEC, SERVER
 from faults import boot
 from owned import Refused
@@ -56,9 +60,11 @@ from run import locked_server
 from virtax import Rig, session, startup
 from witness import clock, save
 
-CASES = {"read": False, "read-panic": True, "found-panic": True, "kernel": True}  # Does the server die?
+CASES = {"read": False, "read-panic": True, "read-at-once": True, "found-panic": True, "kernel": True}  # Does the server die?
 PROCESSOR, BESIDE = 1, 8
 MOST = 5  # times that the same read is reported. A machine that runs on after that does not end.
+WORST = 60  # s after the crash. Written down before the first round of read-at-once.
+WAITS = 30  # s that a server waits for the end of a program with which it is to die.
 # The bank of registers that reports it, its status, and the state of the processor.
 # Of the status: valid, not repaired, reported, with an address, a read of data that was known to be bad. The state of the
 # processor is good. And: the program can go on where it was, that place is known, and an exception is on its way.
@@ -68,7 +74,7 @@ FOUND = "1 0x8400180000000000 0x0"
 # As the first one, but the processor does not know where the program was. Linux takes that for a read of its own. Not in bank 1:
 # on AMD's families 17h to 1Ah Linux takes such an error there for one of a program, whatever the processor knows (quirk_zen_ifu).
 OWN = "0 0xb400080000000000 0x4"
-REPORTS = {"read": READ, "read-panic": READ, "found-panic": FOUND, "kernel": OWN}
+REPORTS = {"read": READ, "read-panic": READ, "read-at-once": READ, "found-panic": FOUND, "kernel": OWN}
 OWN_READ = "Uncorrected unrecoverable error in kernel context"
 DAMAGED = 57  # The bit of the status that says: the state of the processor is damaged. In a real error it can be set.
 # How Linux writes the status on its console, and with that into the memory that a second Linux finds.
@@ -112,14 +118,14 @@ class More(Machine):
                                  "--net", "eth0=" + net, "--wait", command=("--", "python", "-I", "-c", *self.program))["id"]
 
 
-def on_it(name, *words, timeout=60):
-    """What a program of ours says on the server that is hit."""
-    return json.loads(HIT.call("ssh", shlex.join(["python3", "-I", "-c", (HERE / "next" / name).read_text(), *map(str, words)]),
-                               timeout=timeout))
+def on_it(name, *words, rig=None, timeout=60):
+    """What a program of ours says on the server that is hit, or on another one."""
+    return json.loads((rig or HIT).call("ssh", shlex.join(["python3", "-I", "-c", (HERE / "next" / name).read_text(), *map(str, words)]),
+                                        timeout=timeout))
 
 
-def monitors():
-    return set(map(int, HIT.guests()))
+def monitors(rig=None):
+    return set(map(int, (rig or HIT).guests()))
 
 
 def report(what, page):
@@ -131,6 +137,11 @@ def report(what, page):
 def dealt_with(page):
     """When Linux said what it did about this very page, or that it dies."""
     return re.compile(rb"Memory failure: %#x: recovery action|Kernel panic - not syncing" % page)
+
+
+def of_the_hardware(text):
+    """Did Linux panic because of the error, and not because of the fault that this test planted after it?"""
+    return "Kernel panic" in text.split("die: planted by a test")[0]
 
 
 def marked(page):
@@ -161,6 +172,37 @@ def read_again(page, its):
         times += 1
         time.sleep(1)
     return times
+
+
+def dies_with(pid):
+    """The server dies as soon as this program has ended. It waits for that itself, and gives up after a while."""
+    text = f"""import os, select
+wait = select.poll()
+wait.register(os.pidfd_open({pid}), select.POLLIN)
+print('waits', flush=True)
+if wait.poll({WAITS * 1000}):
+    os.execvp('insmod', ['insmod', '/root/die/die.ko', 'way=interrupt', 'wait=0'])"""
+    waits = subprocess.Popen(["timeout", str(3 * WAITS), HERE.parent / "qemu/server.sh", "ssh", str(HIT.number),
+                              shlex.join(["python3", "-I", "-c", text])], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, text=True)
+    if waits.stdout.readline() != "waits\n":
+        raise RuntimeError("nothing on the server waits for the end of that machine's program")
+    return waits
+
+
+def read_to_the_end(page, begun):
+    """As read_again, for a server that dies with that program. And when it said on its console that it dies."""
+    def dead(wait):
+        return died.alarm(begun, lambda probe, _: wait_for(probe, time.monotonic() + wait), re.compile(rb"die: planted by a test"))
+
+    times = 1
+    while (when := dead(2)) is None:
+        if times == MOST:
+            dead(WAITS)  # By then nothing waits there any more, and the machine can be stopped.
+            raise RuntimeError("the machine with the page does not end")
+        report(READ, page)
+        times += 1
+    return times, when
 
 
 def standing(ask, most=None, wait=time.sleep, looks=60):
@@ -200,35 +242,47 @@ def promise(times):
         raise RuntimeError("no second Linux waits after the new start of virtax's worker")
 
 
-def listen(rig, said, over):
+def listen(ask, said, over):
     """Keeps each word of virtax on a machine that is another one than the word before, with its time."""
     while not over.wait(1):
         at = clock()
         try:
-            row = json.loads(rig.vx("machine", "get", rig.machine, "--json", timeout=6))
-            now = {k: v for k, v in row.items() if k not in ("id", "name", "made", "shape", "labels")}
+            now = {k: v for k, v in json.loads(ask()).items() if k not in ("id", "name", "made", "shape", "labels", "inside")}
         except (RuntimeError, ValueError, subprocess.SubprocessError):
             now = dict(phase=None)
         if not said or now != {k: v for k, v in said[-1].items() if k != "at_ns"}:
             said.append(dict(at_ns=at, **now))
 
 
+def by_itself(control, machine):
+    """What this one control node says of the machine."""
+    return Rig(DESK).call("ssh", f"VIRTAX_API={address(control)} timeout 5 vx machine get {machine} --json", timeout=10)
+
+
+def runs_where(text):
+    """The server on which that machine's program has written its page again, and for how long its monitor has been there. It is
+    looked for on both servers with machines, whatever virtax says: virtax may have chosen another one than before."""
+    for name in sorted(WORKERS, reverse=True):
+        rig = Rig(WORKERS[name])
+        for pid in monitors(rig):
+            if on_it("pages.py", "find", pid, text, rig=rig) is not None:
+                return dict(on=name, age_s=int(rig.call("ssh", f"ps -o etimes= -p {pid}", timeout=10)))
+    return None
+
+
 def wanted_back(rig, text):
     """Does a machine that ended run again, by itself or by an order of its owner? Its program writes the same page again."""
-    def runs():
-        return any(on_it("pages.py", "find", pid, text) is not None for pid in monitors())
-
     asked = clock()
-    ran, _ = wait_for(runs, time.monotonic() + 45)
+    ran, there = wait_for(lambda: runs_where(text), time.monotonic() + 45)
     if ran:
-        return [dict(order="none", asked_ns=asked, ran_ns=ran, said="")]
+        return [dict(order="none", asked_ns=asked, ran_ns=ran, said="", **there)]
     steps = []
     for verb, words in (("start", ""), ("stop", " --force --wait"), ("start", "")):
         asked = clock()
         said = rig.desk("if test -r ./env; then . ./env; fi; "
                         f"timeout 30 vx machine {verb} {rig.machine}{words} 2>&1; echo \"it ended with $?\"", timeout=40)
-        ran, _ = wait_for(runs, time.monotonic() + 30) if verb == "start" else (None, None)
-        steps.append(dict(order=verb + words, asked_ns=asked, ran_ns=ran, said=said.strip()[-600:]))
+        ran, there = wait_for(lambda: runs_where(text), time.monotonic() + 30) if verb == "start" else (None, None)
+        steps.append(dict(order=verb + words, asked_ns=asked, ran_ns=ran, said=said.strip()[-600:], **(there or {})))
         if ran:
             break
     return steps
@@ -266,11 +320,11 @@ def run(args, stack):
     for n in (*SERVERS, DESK):
         stack.enter_context(locked_server(Rig(n)))
     recovers = "succor" in HIT.call("ssh", "grep -m1 ^flags /proc/cpuinfo", timeout=10).split()
-    if args.case in ("read-panic", "kernel") and not recovers:
+    if args.case in ("read-panic", "read-at-once", "kernel") and not recovers:
         raise ValueError("this server's Linux panics on any such error: its processor cannot recover from one")
     died.ready_to_die(HIT.call, "interrupt")
     HIT.call("ssh", "echo 1 > /sys/devices/system/machinecheck/machinecheck0/check_interval", timeout=10)
-    if args.takeover and args.case != "kernel":
+    if args.takeover and args.case not in ("read-at-once", "kernel"):
         stack.callback(promise, None)
         promise(PROMISED)
     rigs = died.made_for(args.takeover)
@@ -307,21 +361,35 @@ def run(args, stack):
     if args.takeover:
         left(True)  # Before anything is broken: can it be asked?
     ended = first_marked = crashed = None
-    times, its_words, over = 1, [], threading.Event()
-    ear = threading.Thread(target=listen, args=(victim, its_words, over), daemon=True)
-    ear.start()
+    at_once = args.case == "read-at-once"
+    times, its_words, its_nodes, over = 1, [], {}, threading.Event()
+    ears = [threading.Thread(target=listen, daemon=True, args=(
+        lambda: victim.vx("machine", "get", victim.machine, "--json", timeout=6), its_words, over))]
+    for n in (1, 2, 3) if at_once else ():
+        its_nodes[f"ctl-{n}"] = []
+        ears.append(threading.Thread(target=listen, daemon=True, args=(
+            lambda n=n: by_itself(n, victim.machine), its_nodes[f"ctl-{n}"], over)))
+    for ear in ears:
+        ear.start()
     stack.callback(over.set)
+    if at_once:
+        time.sleep(4)  # Each control node has said by then what it calls the machine before.
+        stack.callback(dies_with(its).kill)
     with died.dying(event):
         print(f"now server {SERVER}: page {page:#x} of one machine is broken ({args.case})", flush=True)
         report(REPORTS[args.case], page)
         heard = died.alarm(begun, words=dealt_with(page))
-        time.sleep(3)
-        panicked = "Kernel panic" in died.both_words(begun)[0]
+        if not at_once:
+            time.sleep(3)
+        panicked = of_the_hardware(died.both_words(begun)[0])
         if not panicked:
             if args.case in ("read", "read-panic"):
                 times = read_again(page, its)
-            ended, first_marked = sorted((first | {its}) - monitors()), marked(page)
-            if dies:
+            if at_once:
+                times, crashed = read_to_the_end(page, begun)
+            else:
+                ended, first_marked = sorted((first | {its}) - monitors()), marked(page)
+            if dies and not at_once:
                 crashed = clock()
                 died.die("interrupt", HIT.call)
         there, pressed = died.came_back(before) if panicked or dies else (None, None)
@@ -329,6 +397,9 @@ def run(args, stack):
                                              timeout=6).strip() == "active", time.monotonic() + 120)
         second = bool(HIT.second()) if there else None
         event.back = works
+    if at_once and there:
+        # The server died because this program had ended. What became of the others is seen by their callers.
+        ended, first_marked = [its], marked(page)
     results = [ask.result() for ask in asks]
     control_plane(root, "after", seconds=120)
     rows = [died.seen(root, rig, i, w, event.asked, said) for i, (rig, w, said) in enumerate(zip(rigs, witnesses, results))]
@@ -341,8 +412,10 @@ def run(args, stack):
     its_page = len(now) == 1 and on_it("pages.py", "find", now[0], text) == page
     its_new_start = wanted_back(victim, text) if its in (ended or []) else None
     over.set()
-    ear.join(20)
-    if not panicked:
+    for ear in ears:
+        ear.join(20)
+    listened = clock()
+    if not panicked and not at_once:
         if args.case == "found-panic":
             victim.stop()
             victim.until("machine", victim.machine, lambda now: now["phase"] == "stopped")
@@ -350,18 +423,32 @@ def run(args, stack):
     # After all of that each one is asked once more: is it still the start that it was?
     still = [rig.inspection()["boot"] == w.identity["boot"] for rig, w in zip(rigs, witnesses)]
     found = dict(case=args.case, takeover=args.takeover, recovers=recovers, asked_ns=event.asked, load=os.getloadavg()[0],
-                 crashed_ns=crashed, its_words=its_words, its_new_start=its_new_start,
+                 crashed_ns=crashed, its_words=its_words, its_nodes=its_nodes, listened_ns=listened, its_new_start=its_new_start,
                  page=hex(page), times=times, dealt_s=heard and round((heard - event.asked) / SEC, 1), panicked=panicked,
                  named=f"Memory failure: {page:#x}: recovery action" in last, planted="die: planted by a test: interrupt" in last,
                  its_monitor=its, ended=ended, marked=first_marked, marked_later=None if panicked else marked(page),
-                 its_phase=its_phase, its_page=its_page, own_read=OWN_READ in last, status=REPORTS[args.case].split()[1], processor=PROCESSOR,
-                 log=STATUS.findall(last), second_linux=second, reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1),
+                 its_phase=its_phase, its_page=its_page, own_read=OWN_READ in last, status=REPORTS[args.case].split()[1],
+                 processor=PROCESSOR, log=STATUS.findall(last), second_linux=second,
+                 reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1),
                  login_s=there and round((there - event.asked) / SEC, 1), fill=looks, still=still, machines=rows)
     status = died.status_of_the_server(root) if args.takeover else ""
     if args.looks:
         found["looks"] = died.looked(after, status)
     save(root / "page.json", found, "x")
     return found
+
+
+def falsely(found):
+    """For how many seconds after the crash each control node called the machine "running" while its program was nowhere, and
+    what it called it when the server crashed."""
+    said, crashed = {}, found["crashed_ns"]
+    began = min((step["ran_ns"] - step["age_s"] * SEC for step in found["its_new_start"] if step["ran_ns"]), default=found["listened_ns"])
+    for name, rows in found["its_nodes"].items():
+        ends = [row["at_ns"] for row in rows[1:]] + [found["listened_ns"]]
+        wrong = [min(end, began) - max(row["at_ns"], crashed) for row, end in zip(rows, ends) if row["phase"] == "running"]
+        said[name] = dict(then=next((row["phase"] for row in reversed(rows) if row["at_ns"] <= crashed), None),
+                          wrong_s=round(sum(max(0, ns) for ns in wrong) / SEC, 1))
+    return said
 
 
 def as_it_should_be(found):
@@ -383,6 +470,10 @@ def as_it_should_be(found):
         return found["panicked"] and found["own_read"] and found["its_page"] == kept
     if found["panicked"]:  # Only a processor that cannot recover is a reason for that.
         return found["case"] == "read" and not found["recovers"]
+    if found["case"] == "read-at-once":
+        return bool(found["named"] and found["planted"] and found["ended"] == [found["its_monitor"]] and len(found["its_nodes"]) == 3
+                    and (found["marked"] and found["marked_later"] or not found["takeover"])
+                    and all(node["then"] == "running" and node["wrong_s"] <= WORST for node in falsely(found).values()))
     last, waits = found["fill"][-1], found["case"] == "found-panic"
     # Without the whole region given out it is the mark alone that says that nobody gets the page. words() says so.
     small = bool(last.get("refused") and found["second_linux"])
@@ -407,12 +498,17 @@ def of_its_owner(found):
     text = "what virtax said of its machine: " + ", ".join(lines)
     for step in found["its_new_start"]:
         if step["order"] == "none":
-            text += "; it ran again by itself"
+            text += f"; its program ran again by itself, on {step['on']}, for {step['age_s']} s when that was seen"
         elif step["order"] == "start":
-            text += "; `vx machine start`: " + (f"it ran {(step['ran_ns'] - step['asked_ns']) / SEC:.1f} s later" if step["ran_ns"] else
-                                                "it did NOT run within 30 s")
+            text += "; `vx machine start`: " + (
+                f"its program ran {(step['ran_ns'] - step['asked_ns']) / SEC:.1f} s later on {step['on']}" if step["ran_ns"] else
+                "its program did NOT run on any server within 30 s")
         else:
             text += f"; `vx machine {step['order']}`"
+    for name, node in falsely(found).items() if found.get("its_nodes") else ():
+        text += f"\n{name} called it {node['then'] or 'nothing'} when the server crashed" + (
+            f", and \"running\" for {node['wrong_s']} s after that while its program was nowhere" if node["then"] == "running" else
+            ". So this round does NOT show for how long it calls such a machine running")
     return text
 
 
@@ -431,8 +527,10 @@ def words(found):
         others = [pid for pid in found["ended"] if pid != found["its_monitor"]]
         lines.append(f"page {found['page']}, reported {found['times']} times: its machine "
                      + ("ended" if found["its_monitor"] in found["ended"] else "went on")
-                     + (f", and {len(others)} more ended with it" if others else ", and no other one ended with it")
+                     + (", and the server with it" if found["case"] == "read-at-once" else
+                        f", and {len(others)} more ended with it" if others else ", and no other one ended with it")
                      + f"; {'marked' if found['marked'] else 'NOT marked'} as broken")
+    if found["fill"]:
         last = found["fill"][-1]
         lines.append(f"{last['machines']} new machines after it, {last['free_mib']} MiB of the kept region left, "
                      + f"{sum(last['beside'])} of the {len(last['beside'])} pages beside it in use: "
