@@ -397,7 +397,8 @@ fn table(chains: &[String]) -> String {
     format!("table ip {SILENCE} {{\n{}}}\n", chains.concat())
 }
 
-/// Lets no answer out that ends a connection by one of these ports.
+/// Lets no answer out that ends a connection by one of these ports. That a packet is too large ends none, and whoever is not
+/// told of it goes on to send it in vain, for as long as these rules stay.
 fn no_resets(ports: &[RangeInclusive<u16>]) -> String {
     let resets = match ports.iter().map(written).collect::<Vec<_>>().join(", ") {
         none if none.is_empty() => String::new(),
@@ -407,7 +408,7 @@ fn no_resets(ports: &[RangeInclusive<u16>]) -> String {
         "\tchain out {{\n\
          \t\ttype filter hook output priority filter; policy accept;\n\
          {resets}\
-         \t\ticmp type destination-unreachable drop\n\
+         \t\ticmp type destination-unreachable icmp code != frag-needed drop\n\
          \t}}\n"
     )
 }
@@ -708,7 +709,10 @@ mod tests {
         waits.more_ports = true;
         let some = silent(&list, &waits).expect("it can be said").expect("ports wait");
         assert!(some.contains("tcp flags rst tcp sport { 1024-65535 } drop\n") && some.contains(of_ports), "{some}");
-        assert!(silence(&list, &waits).expect("it can be said").contains("sport { 1024-65535 }"));
+        let quiet = silence(&list, &waits).expect("it can be said");
+        assert!(quiet.contains("sport { 1024-65535 }"));
+        // A path with small packets has to be told also where these rules stay, as after a network that was not finished.
+        assert!(quiet.contains("icmp type destination-unreachable icmp code != frag-needed drop\n"), "{quiet}");
 
         // A server by itself does.
         let ports = Table {
