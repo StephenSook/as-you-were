@@ -188,7 +188,7 @@ remember() (
     exec 8> "${SEEN:-}/run/raise/remember.lock" && flock -w 20 8 || return 1
     # First, because all that follows can fail or be ended. Those of an earlier version could be read by everybody, and so
     # could what one that was ended had begun: a file that is there keeps its mode when it is written again.
-    for file in wakes.jsonl went.json; do
+    for file in wakes.jsonl went.json words.json; do
       rm -f "$to/$file.new" || return 1
       # Not where the mode is right already: to set the same one is a change to the file too, and raise-watch looks at
       # everything after each change.
@@ -203,9 +203,11 @@ remember() (
       cat "${files[@]}" | awk '!there[$0]++' > "$to/wakes.jsonl.new" || return 1
       if cmp -s "$to/wakes.jsonl.new" "$to/wakes.jsonl"; then rm "$to/wakes.jsonl.new"; else put wakes.jsonl || return 1; fi
     fi
-    if [ -f "$from/went.json" ] && ! cmp -s "$from/went.json" "$to/went.json"; then
-      cp "$from/went.json" "$to/went.json.new" && put went.json || return 1
-    fi
+    # Each of these is about the newest crash alone.
+    for file in went.json words.json; do
+      [ -f "$from/$file" ] || continue
+      cmp -s "$from/$file" "$to/$file" || { cp "$from/$file" "$to/$file.new" && put "$file"; } || return 1
+    done
   }
   copy || { echo "note: what is known of crashes could not be copied to $to"; return 1; }
 )

@@ -20,6 +20,7 @@ def server(tmp_path):
     (tmp_path / "var/lib/raise/wakes.jsonl").write_text(FIRST)
     (tmp_path / "keep/raise/wakes.jsonl").write_text(SECOND)
     (tmp_path / "keep/raise/went.json").write_text(SECOND)
+    (tmp_path / "keep/raise/words.json").write_text(SECOND)
     return tmp_path
 
 
@@ -44,7 +45,8 @@ def test_the_new_lines_come_behind_the_old_ones(server):
         assert remember(server).wait(60) == 0
         assert (copies / "wakes.jsonl").read_text() == FIRST + SECOND
         assert (copies / "went.json").read_text() == SECOND
-        assert sorted(file.name for file in copies.iterdir()) == ["wakes.jsonl", "went.json"]
+        assert (copies / "words.json").read_text() == SECOND
+        assert sorted(file.name for file in copies.iterdir()) == ["wakes.jsonl", "went.json", "words.json"]
 
 
 @pytest.mark.parametrize("folder", ["var/lib/raise", "keep/raise"])
@@ -78,10 +80,10 @@ def test_only_one_writes_at_a_time(server):
 
 
 def test_the_copies_are_for_root_alone_as_the_kept_ones_are(server):
-    copies = [server / "var/lib/raise" / name for name in ("wakes.jsonl", "went.json")]
+    copies = [server / "var/lib/raise" / name for name in ("wakes.jsonl", "went.json", "words.json")]
     copies[0].chmod(0o644)
     assert remember(server).wait(60) == 0
-    assert [file.stat().st_mode & 0o777 for file in copies] == [0o600, 0o600]
+    assert [file.stat().st_mode & 0o777 for file in copies] == [0o600, 0o600, 0o600]
     # One that an earlier version wrote, and nothing new comes.
     copies[1].chmod(0o644)
     assert remember(server).wait(60) == 0
@@ -91,7 +93,8 @@ def test_the_copies_are_for_root_alone_as_the_kept_ones_are(server):
 def test_nobody_else_reads_them_when_the_copy_fails(server):
     copies = server / "var/lib/raise"
     # What an earlier version wrote, and what it had begun when it was ended.
-    for name in ("wakes.jsonl", "went.json", "wakes.jsonl.new", "went.json.new"):
+    kept = ("wakes.jsonl", "went.json", "words.json")
+    for name in (*kept, *(f"{name}.new" for name in kept)):
         (copies / name).write_text(FIRST)
         (copies / name).chmod(0o644)
     assert remember(server, "sync").wait(60) == 1

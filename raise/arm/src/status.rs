@@ -23,6 +23,7 @@ const OLDER_WAKES: &str = "/var/lib/raise/wakes.jsonl";
 const OLDER_WENT: &str = "/var/lib/raise/went.json";
 /// The last words of the Linux that died last, and for which machine each one died (raise/next).
 const WORDS: &str = "/keep/raise/words.json";
+const OLDER_WORDS: &str = "/var/lib/raise/words.json";
 const CAUSES: &str = "/keep/raise/crashes.jsonl";
 /// Ends a restart that hangs (raise/install/restart.sh).
 const WATCHDOG: &str = "/dev/watchdog0";
@@ -123,8 +124,8 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
     let since = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
     let (wakes, went) =
         remembered([&optional(WAKES)?, &optional(went::FILE)?], [&optional(OLDER_WAKES)?, &optional(OLDER_WENT)?]);
-    let because =
-        |boot: &str| because(boot, &optional(WORDS).unwrap_or_default(), &optional(CAUSES).unwrap_or_default());
+    let [words, older_words, causes] = [WORDS, OLDER_WORDS, CAUSES].map(|path| optional(path).unwrap_or_default());
+    let because = |boot: &str| because(boot, [&words, &older_words], &causes);
     let (crashes, last_crash, asleep, torn) = crashes(&wakes, &went, &optional(LAST)?, because);
     notes.extend(torn);
     if comeback && let Some(apic) = asleep {
@@ -237,9 +238,10 @@ fn remembered(now: [&str; 2], older: [&str; 2]) -> (String, String) {
     (all, if went.trim().is_empty() { older_went } else { went }.to_owned())
 }
 
-/// What is known of why the Linux with this boot id died.
-fn because(boot: &str, words: &str, causes: &str) -> String {
-    let words = serde_json::from_str::<Words>(words).ok().filter(|words| words.boot == boot);
+/// What is known of why the Linux with this boot id died. `words` are those in /keep and those on the drive.
+fn because(boot: &str, words: [&str; 2], causes: &str) -> String {
+    let mut words = words.into_iter().filter_map(|words| serde_json::from_str::<Words>(words).ok());
+    let words = words.find(|words| words.boot == boot);
     let mut lines = causes.lines().rev().filter_map(|line| serde_json::from_str::<Cause>(line).ok());
     let machine = lines.find(|cause| cause.boot == boot).and_then(|cause| cause.machine);
     let mut text = String::new();
@@ -556,17 +558,21 @@ mod tests {
         let words = r#"{"boot":"a","reason":"Kernel panic - not syncing: x","lines":["[    1.000000] y"]}"#;
         let causes =
             "{\"utc\":1,\"boot\":\"a\",\"machine\":\"mch_1\"}\n{\"utc\":2,\"boot\":\"b\",\"machine\":null}\nhalf";
-        let told = crashes(ON, WENT, "", |boot| because(boot, words, causes)).1.expect("a crash");
+        let other = r#"{"boot":"b","reason":"Kernel panic - not syncing: z","lines":[]}"#;
+        // In /keep, or on the drive alone: /keep is empty after a power cut, and can have those of a later crash.
+        for words in [[words, ""], [words, other], ["", words], [other, words], ["half", words]] {
+            let told = crashes(ON, WENT, "", |boot| because(boot, words, causes)).1.expect("a crash");
+            assert_eq!(
+                told.text,
+                "it went on in a second Linux with 1 of 2 machines; db did not go on: it is torn. It died of: Kernel \
+                 panic - not syncing: x. It was at work for machine mch_1 then"
+            );
+        }
         assert_eq!(
-            told.text,
-            "it went on in a second Linux with 1 of 2 machines; db did not go on: it is torn. It died of: Kernel panic - not \
-             syncing: x. It was at work for machine mch_1 then"
-        );
-        assert_eq!(
-            crashes(OFF, "", "", |boot| because(boot, words, causes)).1.expect("a crash").text,
+            crashes(OFF, "", "", |boot| because(boot, [words, words], causes)).1.expect("a crash").text,
             "nothing went on: x; y"
         );
-        assert_eq!(because("a", "", ""), "");
+        assert_eq!(because("a", ["", ""], ""), "");
     }
 
     #[test]
