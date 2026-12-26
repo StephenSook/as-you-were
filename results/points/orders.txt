@@ -80,10 +80,10 @@ What we expect:
   7. With our build: 3 of 3 go on, no answer and no line is gone, the open connection goes on, and the id and the address stay.
      Nothing answers for 1.5 to 4 s.
 
-Four practice rounds were played before: two with a point every 10 s, one with a point every 60 s and one with our build. They
-are in no number. Two things that they showed changed what is counted:
+Six practice rounds were played before: three with a point every 10 s, one with a point every 60 s and two with our build. They
+are in no number. Two things that the first four showed changed what is counted:
   - A Linux that panics says so first and stops its processors after that. So the machine still answered for a moment, for
-    71 ms at the most. The first count took such an answer for the end of the silence. Now the silence is the pause in which
+    76 ms at the most. The first count took such an answer for the end of the silence. Now the silence is the pause in which
     the moment 1 s after the panic lies, and it is said beside it how long at most the machine still answered. What it
     answered in that time counts like all the rest. Where it is not clear which pause the crash made, the round has no
     silence, and that is written beside it.
@@ -92,9 +92,10 @@ are in no number. Two things that they showed changed what is counted:
     answers.
 Then the tests were read once more, and two small things in what is played were put right. A try of the caller with new
 connections ends after one second in all. Before, connecting and asking had a second each. And the machine is asked what it
-remembers when it has answered a question that was asked at least 1 s after the panic was seen. Before, that was 0.5 s.
+remembers when it has answered a question that was asked at least 1 s after the panic was seen. Before, that was 0.5 s. The last
+two practice rounds, one of each half, were played after that, and nothing was changed after them.
 
-The seven expectations above were written before the practice, and none was changed after it. In the practice the open connection
-to the first machine was reset 6.7 s after the panic.
+The seven expectations above were written before the practice, and none was changed after it. In the practice with
+virtax alone the open connection to the first machine was reset 6.7 s after the panic.
 
 The rounds are played in this order: ten-1, ours-1, sixty-1, ours-2, sixty-2, ten-2, sixty-3, ten-3, ours-3.
