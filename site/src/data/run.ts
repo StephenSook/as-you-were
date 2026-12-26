@@ -95,9 +95,8 @@ type Count = Pick<Round, 'folder' | 'kept' | 'version' | 'servers' | 'real' | 'r
 export type Tally = Count & Pick<Run, 'id'> & {
   // Null: nobody measured it.
   longest: Run['longest'] | null
-  // The series that this one is the same crash as, with another build, and the shortest silence in it.
+  // The series that this one is the same crash as, with another build.
   like?: string
-  shortest?: Run['longest']
   // Null: nothing stands beside this series.
   plain: (Count & Pick<Control, 'role' | 'again'>) | null
   // Rounds that were jobs on public computers: whose computers, what the judge says of each lost one and when its last answer came

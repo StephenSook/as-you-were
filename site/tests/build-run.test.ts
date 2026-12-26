@@ -228,7 +228,7 @@ test('the same crash with another build is counted by itself, and only from the 
   expect(next).not.toHaveProperty('samples')
 })
 
-test('the one server crashed once more with another build: the shortest and the longest wait of all its callers', () => {
+test('the one server crashed once more with another build: the longest wait of all its callers', () => {
   const [at, out, list] = [copy(), temp('data'), join(temp('rounds'), 'rounds.json')]
   const named = JSON.parse(readFileSync(samples, 'utf8')) as Named
   const again = (like: string) => writeFileSync(list, JSON.stringify({ 'real-next': { ours: 'rented/r-1', like }, ...named }))
@@ -236,7 +236,7 @@ test('the one server crashed once more with another build: the shortest and the 
   again('real')
   expect(made()).toMatchObject({ status: 0, stderr: '' })
   const next = load(out, 'real-next') as unknown as Tally
-  expect(next).toMatchObject({ like: 'real', servers: 1, real: true, went_on: { value: 2 }, of: { value: 2 }, shortest: { text: '2,100 ms' }, longest: { text: '2,300 ms' }, plain: null })
+  expect(next).toMatchObject({ like: 'real', servers: 1, real: true, went_on: { value: 2 }, of: { value: 2 }, longest: { text: '2,300 ms' }, plain: null })
   expect(next).not.toHaveProperty('samples')
   // A second caller waited longer. Its machine is not counted, and its wait is in a list of the series.
   writeFileSync(join(at, 'rented/longest-wait.txt'), 'The longest wait, ms\n\nround     the judged machine   the third machine\nr-1                    2,100               3,418\nr-2                    2,300               3,447\n')
@@ -247,7 +247,6 @@ test('the one server crashed once more with another build: the shortest and the 
   third(3447)
   expect(made()).toMatchObject({ status: 0, stderr: '' })
   for (const id of ['real', 'real-next']) expect(load(out, id)).toMatchObject({ longest: { text: '3,447 ms', holds: '3,447', path: 'results/rented/longest-wait.txt', line: 5 }, went_on: { value: 2 } })
-  expect(load(out, 'real-next')).toMatchObject({ shortest: { text: '2,100 ms' } })
   third(3446)
   expect(made()).toMatchObject({ status: 1, stderr: expect.stringMatching(/rented-longest-wait-third says 3446 of 2, .* 3447 of 2/) })
   third(3447)

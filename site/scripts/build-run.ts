@@ -450,8 +450,7 @@ function toJobsAlone(name: string, results: Results, sample: boolean): NonNullab
 // The same crash as in the series `like`, once more with another build. The page has only its count.
 function toLike(id: string, name: string, like: Run | Tally, results: Results, sample: boolean): Tally {
   const { silences, ...counts } = isRun(like) && like.servers === 1 ? likeSingle(name, like, results, sample) : likeCluster(name, like, results)
-  const shortest = placed(results, silences.reduce((a, b) => (b.ms < a.ms ? b : a)))
-  return { id, like: like.id, ...results.at(name), real: like.real, servers: like.servers, ...('among' in like ? { among: like.among } : {}), sample, ...counts, shortest, longest: longestOf(results, silences), plain: null }
+  return { id, like: like.id, ...results.at(name), real: like.real, servers: like.servers, ...('among' in like ? { among: like.among } : {}), sample, ...counts, longest: longestOf(results, silences), plain: null }
 }
 
 function likeSingle(name: string, like: Run, results: Results, sample: boolean): Overall & Pick<Tally, 'version'> {
