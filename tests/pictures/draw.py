@@ -1019,14 +1019,16 @@ def separate_pictures():
 
 <picture>
 <source media="(max-width: 640px)" srcset="moving-narrow.svg">
-<img alt="Two host Linux panics, aligned. With virtax v0.1.19 alone, the caller gets answer 672, waits 68,465 ms and later sees a TCP reset. With As You Were, 1,931 ms pass between answers 636 and 637 on the same TCP connection. The VM keeps running." src="moving.svg"> <!-- not a result: read from the raw files of the two rounds by tests/pictures/moving.py -->
+<img alt="Two panics of a real server's Linux, seen by a caller on another server. With virtax v0.1.19 alone the connection is lost: answer 672 is the last, the caller waits 68,465 ms, and a TCP reset comes later. With As You Were, build 59704e324c85, answer 637 comes 1,931 ms after answer 636, on the same TCP connection. The VM keeps running." src="moving.svg"> <!-- not a result: read from the raw files of the two rounds by tests/pictures/moving.py -->
 </picture>
 
 It plays both rounds of [contrast](#contrast) side by side on one clock, wide or [for a narrow screen](moving-narrow.svg). Both are from the same rented server. The dashed line is the panic on the server's console. The grey band is the time in which the caller heard nothing. Both charts have the same scale and begin one second before the picture does.
 
-Each counter shows the last answer that had come at that moment. A screen can skip answers between two of its pictures. The replay stops after 11 seconds and holds the result for 3 seconds. The left caller waited 68,465 ms in all, and the reset came later. [The still](contrast.svg) shows the round on the right to its last answer. <!-- not a result: the window of the replay, and the wait in the files of the plain round -->
+The large words say what became of the caller's connection. The caller runs on another server, and the silence is the time on its clock between two answers. A few answers still came after the panic's line on the console, so the silence begins a little after the dashed line.
 
-Who has asked their system for less motion sees the result and no movement. The picture has no script and loads nothing.
+The small number in each chart is the last answer that had come at that moment. A screen can skip answers between two of its pictures. The replay stops after 11 seconds and holds the result for 5 seconds. The left caller waited 68,465 ms in all, and the reset came later. [The still](contrast.svg) shows the round on the right to its last answer. <!-- not a result: the window of the replay, and the wait in the files of the plain round -->
+
+Who has asked their system for less motion sees the result and no movement. The picture printed by itself is that result too, and a printed page shows the moment at which it was printed. The picture has no script and loads nothing.
 
 `python3 tests/pictures/moving.py` draws both sizes from the raw files, and `--check` compares them byte for byte. `python3 tests/pictures/test_moving_picture.py` reads the times back out of the finished pictures, holds them against the files and tries spoiled copies.
 
