@@ -1,0 +1,110 @@
+Ten crashes of one server with no restart in between, under one machine with two open connections: what is fixed before the
+first of them.
+Written 26 December 2026, 11:29. All times are in UTC, by the clock of the computer that plays.
+
+THE NUMBER
+  10 crashes, one after the other, in one series. The number is not changed afterwards. When the series ends earlier, for whatever
+  reason, the page says after how many of the 10 it ended, and why.
+  NO RESTART IN BETWEEN: from the start of the server to the end of the series it is not restarted, the machine is not moved away, and
+  no second Linux is loaded by hand. After each crash the server has to make itself ready for the next one.
+
+WHEN
+  On 26 December 2026, in one hour in which the computer plays nothing else beside it that is counted. The control comes first, then
+  the trial, then the ten. When that hour cannot be had on this day, the first possible one after it, and the files say which.
+  The pauses of the ten are 563 s together. A crash comes later than its pause says when the server is not protected yet, and how
+  much later stands in the files.
+
+WHAT IS PLAYED
+  chain.sh run <server> <folder> --seed 1 --crashes 10
+  The programs are in tests/chain, tests/hundred and tests/rounds, of commit 5c4e75be2dd4f9c92e61b58af4c5f895aff962e1.
+  The build is 24c403a05e1c308f47c58c5a9a71237ec7caabc5, from its release files. Their release.txt has the SHA-256
+  706090f35ef684400cbabd2694f4e9bfd231e508a017bab391b1e32bb4fcd26e.
+  One virtual server with 8,448 MiB of memory and 4 processors. Other tests may run on the same computer meanwhile, but no build is
+  started there from the control to the end of the ten. The server has the control node, the worker and the way in from outside.
+  One machine with 2 processors and 512 MiB of memory. The disk of the server and all files of the control, the trial and the ten
+  lie on one drive, /pool, and that is not changed in between.
+  In a round the Linux of the server panics, by sysrq on one of its processors. The second Linux runs the machine on. Then
+  `raise grow` gives it the memory and the processors of the dead one and loads the next second Linux. It starts by itself. That
+  Linux is the one that panics in the next round.
+
+THE SEED
+  It is 1. It says for each round the time from the crash before to this one, and the processor that panics. That number is of four,
+  and is taken from as many as the server has then: with three processors, 3 is processor 0. Round, seconds, number:
+
+    1  49 s  0     3  60 s  3     5  70 s  1     7  45 s  3     9  67 s  3
+    2  53 s  0     4  60 s  3     6  48 s  3     8  58 s  0    10  53 s  1
+
+THE TWO CONNECTIONS
+  Each is opened once, before the first crash.
+  asks      the caller sends a number, the machine sends a line back, and 50 ms later the caller sends the next number
+  listens   the caller says nothing, and the machine sends a line every 100 ms
+
+WHAT COUNTS AS HELD
+  A round holds when all of this is so:
+  - one start of the machine's Linux and one start of its program, the same from the first line to the last
+  - the same two connections, neither closed, reset nor opened again
+  - the lines of each connection are numbered: none is missing, none came twice, and none answers another number
+  - each line that came is in the machine's own file as it came. The machine writes a line there, and its disk confirms it, before
+    the line is sent
+  - no page of 80 MiB of its memory was wrong, at any look. It looks every 5 s
+  - the panic has a silence of more than 600 ms of its own, at its time, on both connections
+  - the server calls itself protected again within 240 s of the panic, without help
+  Two programs count: the loop while it plays, and one that uses no line of the first and reads only the raw files. They are those
+  of the hundred crashes (results/hundred). "Held" is said only when both say so.
+  A third one counts afterwards from the raw files: tests/hundred-count/count.py of the branch wip/hundred-third-count, with the
+  SHA-256 d75b104be66be58419581383e87a80e4a01f5f0f6537e083c756aba420b23854. It was written for the hundred, without sight of the other
+  two. Its word is shown as it comes out, also when it says something else.
+
+WHAT IS ASKED OF THE SERVER BESIDE THAT
+  After each crash: how much memory and how many processors it has, which pieces of memory stay away and why, and how long it took
+  until it called itself protected again. "Whole" is said of a round when at most 768 MiB stay away of what it had at its start,
+  each piece has a name, and at most one processor is missing. A server that is not whole is shown as that. It is no loss of the
+  machine, so the series goes on, and the page says both numbers: how many rounds held and in how many the server was whole.
+  EXPECTED, from the five below: 352 of 6,399 MiB stay away after the first crash and 384 after each one from the second on. If it
+  grows further, the page says so. And one processor is missing from the first crash on that is not on the processor with which the
+  server had started. No other processor can start that one again, so it sleeps until the next restart. By the seed the first two
+  crashes are on it. So 4 processors are expected after crash 1 and 2, and 3 of 4 from crash 3 to the end.
+
+WHAT STOPS IT
+  - The first fault. After a crash the caller that asks gets 180 s for its next line, and the one that listens 60 s more. A step of a
+    round that does not come to its end in its time is a fault as well, whether it is ours, virtax's or the test's.
+  - A server that does not call itself protected within 240 s. It is not crashed then, and that is a fault.
+  - The computer under it gets short of memory or of room on that drive. A program writes both down once a second, from before the
+    control to the end of the series (room.txt: the time, and in MiB the memory available, the room on /pool and the room on the
+    first drive). Only this is short: less than 10,240 MiB of memory available, or less than 512,000 MiB free on /pool, in a line
+    from the time of that round. Or the guard of that computer, which ends programs when the first drive gets full, ended one of
+    this test, and its own log has a line for that. Then it is no fault, and that round says nothing. Without such a line the round
+    is a fault, whatever the reason was. The room on the first drive alone excuses nothing.
+    The series is told as far as it came. Then a new one of 10 begins from round 1, with a server started anew and with the next
+    seed, 2 and then 3, whose pauses and processors `chain.py plan` prints. There are three series at most, with the seeds 1, 2
+    and 3. After that it is over, and the page says so. All that began are shown. Rounds of two series are never added up.
+  After a fault nothing begins again by itself, and the server's disk stays as it is until somebody has looked at it.
+
+HOW IT IS SHOWN
+  As it is, whether it breaks in round 1 or in round 9. A second try, if there is one, is a second row beside the first and never
+  replaces it. The programs are not changed between the first round and the last. The waits are shown and not promised.
+
+BEFORE THE SERIES
+  On the same computer, with the same build and each with a server started anew, come a control and a trial. When one of them does not
+  come out as it stands here, the series does not begin, and the page says that.
+  1. The control: two crashes, and before the second one the next second Linux is taken out again. Expected: the first is held as any
+     other. With the second the machine starts anew and both connections are lost.
+  2. The trial: two crashes with the seed 9. Expected: all is held, and the server is whole after both.
+  What counts as a computer that got short holds for these two as well. One that was cut off by that is played again, and both are
+  shown.
+
+WHAT IT DOES NOT SHOW
+  It is a virtual server. It has no cards that have to be reset, no IOMMU at work, and less memory than a real one. Its panics are
+  ordered and none comes from a broken driver. One start of a server is one series and not ten: a fault that comes once in a
+  hundred crashes is most likely not seen here.
+
+WHAT WAS PLAYED BEFORE
+  With this test, one machine and two connections, on 26 December 2026, each time on a server started anew:
+  - 08:54, build d0771c02c5, two crashes planned: BROKE after the first. The machine and both connections held, but the server did not
+    call itself protected again within 240 s, and it was not crashed a second time. The fault was ours, in how the module gives the
+    kernel the place for the next second Linux, and it was repaired.
+  - 09:13, build 5a1ca70aea, two crashes: held. The test itself said no, because it had counted each panic twice. That was repaired.
+  - 11:12, the build of this series, two crashes with the seed 11: held, and whole after both.
+  - 11:15, the build of this series, five crashes with the seed 12: held, and whole after all five. Each time the server was protected
+    again 5.2 to 7.1 s after the panic.
+  The control was not played with this build before.
