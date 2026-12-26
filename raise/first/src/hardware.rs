@@ -134,6 +134,62 @@ mod tests {
         assert_eq!(end(&said(&[bus, "Kernel panic - not syncing: sysrq triggered crash"])), End::Other);
     }
 
+    /// Our installer has Linux end at an Oops, and then it starts the second one before it writes a line of a panic
+    /// (oops_end in arch/x86/kernel/dumpstack.c). These are the lines of our own rounds of 26 December.
+    #[test]
+    fn an_oops_is_an_end_that_is_known() {
+        let null = "BUG: kernel NULL pointer dereference, address: 0000000000000000";
+        let oops = "Oops: Oops: 0002 [#1] SMP NOPTI";
+        let full = "BUG: TASK stack guard page was hit at ffffc9002121ff98 (stack is ffffc90021220000..ffffc90021224000)";
+        for lines in [[null, oops, "CPU: 1"], [full, "Oops: stack guard page: 0000 [#1] SMP NOPTI", "CPU: 1"]] {
+            assert_eq!(end(&said(&lines)), End::Other, "{lines:?}");
+        }
+        // It went on after that one, and ended for the hardware or for an NMI later. Or it fell once more while it ended.
+        let (nmi, check) =
+            ("Kernel panic - not syncing: NMI: Not continuing", "Kernel panic - not syncing: Fatal local machine check");
+        assert!(matches!(end(&said(&[oops, nmi])), End::Unclear(_)));
+        for lines in [[oops, check], [check, oops]] {
+            assert_eq!(end(&said(&lines)), End::Hardware("Fatal local machine check"), "{lines:?}");
+        }
+    }
+
+    /// The words are those of mce_panic in Linux 7.0. They say it too when the count cannot be read.
+    #[test]
+    fn what_cannot_be_read_ends_no_machine() {
+        let other = || Ok(said(&["Oops: Oops: 0002 [#1] SMP NOPTI"]));
+        let check = || Ok(said(&["Kernel panic - not syncing: Fatal machine check from unknown source"]));
+        assert_eq!(judge(Ok(0), other()), Ok(None));
+        for words in [other(), check(), Err("no log".into())] {
+            let why = judge(Ok(1), words).expect_err("a machine check");
+            assert_eq!(why, "an error of the hardware ended the dead Linux (machine check)");
+        }
+        let why = judge(Err("no count".into()), check()).expect_err("its own words");
+        assert_eq!(why, "an error of the hardware ended the dead Linux (Fatal machine check from unknown source)");
+        let begins = "what ended the dead Linux is not known: ";
+        let no_count = "its count of machine checks cannot be read: no count";
+        let no_log = "its log cannot be read: no log";
+        for (count, words, why) in [
+            (Err("no count".into()), other(), no_count.to_owned()),
+            (Ok(0), Err("no log".into()), no_log.to_owned()),
+            (Err("no count".into()), Err("no log".into()), format!("{no_log}; {no_count}")),
+        ] {
+            assert_eq!(judge(count, words), Ok(Some(format!("{begins}{why}"))));
+        }
+    }
+
+    #[test]
+    fn an_error_on_the_bus_that_it_survived_is_not_its_end() {
+        let panic = "Kernel panic - not syncing: NMI: Not continuing";
+        let bus = "NMI: PCI system error (SERR) for reason a1 on CPU 0.";
+        let on = "Dazed and confused, but trying to continue";
+        let unknown = "Uhhuh. NMI received for unknown reason 20 on CPU 0.";
+        // The last line but one can be missing: Linux writes only some of them when there are many.
+        for lines in [&[bus, on, unknown, panic][..], &[bus, unknown, panic], &[bus, on, "eth0: link is up", panic]] {
+            assert!(matches!(end(&said(lines)), End::Unclear(_)), "{lines:?}");
+        }
+        assert_eq!(end(&said(&[unknown, on, bus, panic])), End::Hardware("PCI system error (SERR)"));
+    }
+
     #[test]
     fn an_error_that_did_not_end_it_is_no_reason() {
         let survived = "mce: [Hardware Error]: Machine check events logged";
