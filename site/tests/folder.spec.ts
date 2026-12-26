@@ -55,6 +55,20 @@ test('in a folder of the host the run plays, and its links lead through all page
   await expect.poll(() => heard.wrong).toContain(`asks ${new URL('/evidence/', own).href}`)
 })
 
+test('every link of every page to this host leads into the folder, to a page that is there', async ({ page, baseURL }) => {
+  const own = baseURL!
+  const ways = new Set<string>()
+  for (const path of ['./', './?run=real', './?run=one', 'evidence/', 'count/', 'no-such-page']) {
+    await page.goto(path)
+    const all = await page.locator('[href], [src]').evaluateAll((every) => every.flatMap((el) => ['href', 'src'].flatMap((name) => el.hasAttribute(name) ? new URL(el.getAttribute(name)!, el.baseURI).href : [])))
+    const here = all.filter((to) => new URL(to).origin === new URL(own).origin)
+    expect(here.length, path).toBeGreaterThan(2)
+    expect(here.filter((to) => !to.startsWith(own)), path).toEqual([])
+    for (const to of here) ways.add(to.split('#')[0]!)
+  }
+  for (const to of ways) expect((await page.request.get(to)).status(), to).toBe(200)
+})
+
 for (const path of ['no-such-page', 'evidence/no/such/page', 'count/no-such-page'])
   test(`the page for ${path}, which is not there, has its style and leads to the first page`, async ({ page, baseURL }) => {
     const answer = await page.goto(`./${path}`)
