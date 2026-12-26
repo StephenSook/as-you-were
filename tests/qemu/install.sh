@@ -534,6 +534,11 @@ watched() { # watched <what>: how the service of the timer ends then, and what i
   on 'from=$(date +%s.%6N); systemctl start raise-watch.service > /dev/null 2>&1; echo "$? $(raise loaded > /dev/null; echo $?)" \
     "$(journalctl -b -o cat -u raise-watch.service --since "@$from" | grep -c "^NOT PROTECTED")"'
 }
+reasons() { # the same, with the lines themselves in place of their number
+  # shellcheck disable=SC2016 # it runs over there
+  on 'from=$(date +%s.%6N); systemctl start raise-watch.service > /dev/null 2>&1; echo "$? $(raise loaded > /dev/null; echo $?)"
+    journalctl -b -o cat -u raise-watch.service --since "@$from" | grep "^NOT PROTECTED"'
+}
 check 'the service of the timer ends well, and says nothing' '0 0 0' "$(watched)"
 lacks() { on 'python3 -I -c "import json; print(len(json.load(open(\"/run/raise/server.json\"))[\"lacks\"]))"'; }
 check 'KVM that is loaded anew has forgotten what the module was told' '1 1' \
@@ -613,11 +618,15 @@ check 'beside a unit of a person that takes its place it only looks' '1 1 1' "$(
 on 'rm /etc/systemd/system/raise-arm.service; systemctl daemon-reload'
 check 'and without that one it loads again' '0 0 0' "$(watched)"
 on 'systemctl stop raise-watch.timer; mv /usr/lib/raise/raise-first first; sysctl -q kernel.panic_on_oops=0'
-# Three lines for the two: the program that is gone is named, and that no image can be made without it.
-check 'what does not go away stays the reason, and so does what is missing' '1 1 3' "$(watched)"
+# The program that is gone is named, and that no image can be made without it. A number here would hide a wrong reason.
+these="1 1
+NOT PROTECTED: kernel.panic_on_oops is off: after an error in the kernel only one program ends, and this Linux runs on
+NOT PROTECTED: /usr/lib/raise/raise-first: No such file or directory (os error 2)
+NOT PROTECTED: the second Linux' image cannot be made: install: cannot stat '/usr/lib/raise/raise-first': No such file or directory"
+check 'what does not go away stays the reason, and so does what is missing' "$these" "$(reasons)"
 check 'it is said once' '1 1 0' "$(watched)"
 on 'touch -d "61 minutes ago" /run/raise/told'
-check 'and after an hour once more' '1 1 3' "$(watched)"
+check 'and after an hour once more' "$these" "$(reasons)"
 on 'mv first /usr/lib/raise/raise-first; sysctl -q kernel.panic_on_oops=1; rm /run/raise/tried; systemctl start raise-watch.timer'
 check 'until it is right again' '0 0 0' "$(watched)"
 on 'systemctl stop raise-watch.timer; : > /run/raise/unready/state'
