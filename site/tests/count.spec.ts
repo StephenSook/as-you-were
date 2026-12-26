@@ -194,10 +194,10 @@ test('the first page and the proof lead to it, and it leads back', async ({ page
   // The number that both of them say in words.
   const facts = JSON.parse(readFileSync(join(repo, 'results', 'facts.json'), 'utf8')) as Record<string, { value: number; n: number }>
   expect(facts['hundred-held']).toMatchObject({ value: 100, n: 100 })
-  for (const [path, words] of [['/', 'count a hundred crashes yourself'], ['/evidence/', 'Count the lines in your own browser']] as const) {
+  for (const [path, part, words] of [['/', '.after', 'count a hundred crashes'], ['/', '.close', 'count a hundred crashes'], ['/evidence/', 'section', 'Count the lines in your own browser']] as const) {
     await page.goto(path)
-    // At the end of the road it is out of sight here. road.spec.ts goes there.
-    const link = page.getByRole('link', { name: words, includeHidden: true })
+    // Both of the first page are out of sight here: one comes with the result, and one is at the end of the road. road.spec.ts goes there.
+    const link = page.locator(part).getByRole('link', { name: words, includeHidden: true })
     await expect(link).toHaveCount(1)
     await page.goto(new URL((await link.getAttribute('href'))!, page.url()).href)
     await expect(page.locator('h1')).toHaveText('Did 100 crashes lose a line?')
