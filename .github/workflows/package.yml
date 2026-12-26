@@ -1,0 +1,38 @@
+name: package
+
+# Makes the files of a release (tests/qemu/release.sh) from the commit below the one that starts this, for rounds on a server
+# that has no room to build. It publishes no release: the files belong to the run and are gone after three days.
+on:
+  push:
+    branches: ['package/**']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: bash tests/ci/tools.sh zig bpf-linker
+      # The C library is linked into programs of the second Linux, and glibc.txt has the source of the newest one.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm jq libc6-dev libc6
+      - run: cd virtax && rustup toolchain install && rustup default "$(rustup show active-toolchain | cut -d' ' -f1)"
+      # The worker is built with virtax's image library, which is in Go and may not download at its build.
+      - run: cd virtax/worker/images && GOTOOLCHAIN=local go mod download
+      - run: df -h / /mnt; free -g; nproc; dpkg-query -W libc6-dev
+      # As root, because only root can give the build the same names of folders everywhere.
+      - run: >
+          sudo -E env "PATH=$PATH" "HOME=$HOME" bash -c 'git config --global --add safe.directory "$PWD" &&
+          bash tests/qemu/release.sh "$(git rev-parse HEAD^)" "$RUNNER_TEMP/package"'
+      - run: df -h /
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package/
+          if-no-files-found: error
+          retention-days: 3
