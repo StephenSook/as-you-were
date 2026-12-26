@@ -76,9 +76,10 @@ export const came = (run: Run): string => `Answer ${shown(span(run).after)} afte
 export const whose = (run: Run): string => `${which(run).replace('f', 'F')}: ${came(run).replace('A', 'a')}.`
 
 // How it ended, over all the machines of this series, and how the same crash ended on virtax alone.
-export function outcome({ machine, went_on, of, rounds }: Pick<Run, 'machine' | 'went_on' | 'of' | 'rounds'>): string {
+export function outcome(run: Pick<Run, 'servers' | 'machine' | 'on_server' | 'went_on' | 'of' | 'rounds'>): string {
+  const { machine, went_on, of, rounds } = run
   const all = `${shown(went_on.value)} of ${shown(of.value)}`
-  return machine.of === 1 ? `It went on ${all} times.` : `${all} machines went on, in ${shown(rounds.value)} run${rounds.value === 1 ? '' : 's'}.`
+  return machine.of === 1 ? `${onServer(run) > 1 ? 'This machine' : 'It'} went on ${all} times.` : `${all} machines went on, in ${shown(rounds.value)} run${rounds.value === 1 ? '' : 's'}.`
 }
 export const alone = ({ version, went_on, of }: Pick<Control, 'version' | 'went_on' | 'of'>): string =>
   `virtax ${version.replace('vx ', 'v')} alone: ${shown(went_on.value)} of ${shown(of.value)}.`

@@ -136,10 +136,13 @@ test('the headline speaks of machines only when there were several, and says "al
 })
 
 test('the result is a count over all rounds, says how many rounds that were, and is never a time', () => {
-  const [good, lost] = [{ went_on: counted(24), of: counted(24), rounds: counted(3) }, { went_on: counted(0), of: counted(24) }]
+  const [good, lost] = [{ went_on: counted(24), of: counted(24), rounds: counted(3), servers: 3, on_server: null }, { went_on: counted(0), of: counted(24) }]
   expect(outcome({ machine: { n: 1, of: 8 }, ...good })).toBe('24 of 24 machines went on, in 3 runs.')
-  expect(outcome({ machine: { n: 1, of: 8 }, went_on: counted(8), of: counted(8), rounds: counted(1) })).toBe('8 of 8 machines went on, in 1 run.')
-  expect(outcome({ machine: one, went_on: counted(5), of: counted(5), rounds: counted(5) })).toBe('It went on 5 of 5 times.')
+  expect(outcome({ machine: { n: 1, of: 8 }, ...good, went_on: counted(8), of: counted(8), rounds: counted(1) })).toBe('8 of 8 machines went on, in 1 run.')
+  const single = { servers: 1, machine: one, went_on: counted(5), of: counted(5), rounds: counted(5) }
+  expect(outcome({ ...single, on_server: null })).toBe('It went on 5 of 5 times.')
+  // Where several machines were on the server, one was judged.
+  expect(outcome({ ...single, on_server: { value: 3, text: '', file: '', line: 1 } })).toBe('This machine went on 5 of 5 times.')
   // One that was lost is not hidden by the words.
   expect(outcome({ machine: { n: 1, of: 8 }, ...good, went_on: counted(23) })).toBe('23 of 24 machines went on, in 3 runs.')
   expect(alone({ version: 'vx 0.1.19', ...lost })).toBe('virtax v0.1.19 alone: 0 of 24.')
