@@ -295,3 +295,36 @@ esac
     assert said[2]["error"].startswith(protected.UNREAD) and "yes" in said[2]["error"]
     assert said[3]["error"].endswith("no route to host") and said[4]["error"]
     assert not any(said[number]["protection"] for number in (1, 2, 3, 4))
+
+
+class TwoWorkers(protected.Round):
+    """A round whose vx is a cluster that is made up here: like virtax it starts a machine on the included worker that has most room."""
+    def __init__(self, starts=True):
+        self.machine, self.at, self.starts = "m1", None, starts
+        self.room, self.excluded, self.steps = {"worker-3": 1, "worker-2": 3}, set(), []
+
+    def step(self, what):
+        self.steps.append(what)
+
+    def vx(self, kind, word, name, **_):
+        if word in ("exclude", "include"):
+            (self.excluded.add if word == "exclude" else self.excluded.discard)(name)
+        elif word == "start":
+            if not self.starts:
+                raise RuntimeError("no worker has room for the machine")
+            self.at = max(self.room.keys() - self.excluded, key=self.room.get)
+        return {"on": self.at, "phase": "running"} if word == "get" else {}
+
+
+def test_a_machine_that_is_started_again_runs_where_it_was_though_another_worker_has_more_room():
+    one = TwoWorkers()
+    before = protected.now()
+    assert before <= one.start_again("worker-3", "worker-2") <= protected.now()
+    assert (one.at, one.excluded, one.steps) == ("worker-3", set(), ["the start is ordered"])
+
+
+def test_the_other_worker_takes_machines_again_also_when_the_start_was_refused():
+    one = TwoWorkers(starts=False)
+    with pytest.raises(RuntimeError):
+        one.start_again("worker-3", "worker-2")
+    assert one.excluded == set()

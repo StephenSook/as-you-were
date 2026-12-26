@@ -145,6 +145,19 @@ class Round(elsewhere.Round):
                               "python", "-I", "-c", "import time; time.sleep(1e6)")["id"]
         self.made.append(("machine", "remove", self.beside))
 
+    def start_again(self, worker, other):
+        """Starts the stopped machine on the worker that it was on, and says when that was ordered. virtax picks a worker for each
+        machine that is started, so the other one is given none until this one runs."""
+        self.vx("node", "exclude", other)
+        try:
+            self.step("the start is ordered")
+            begun = now()
+            self.vx("machine", "start", self.machine)
+            self.until("the machine runs again where it was", lambda: self.on_worker(worker), 60)
+        finally:
+            self.vx("node", "include", other)
+        return begun
+
     def run(self):
         source, target = part(self.source, "facts"), part(self.target, "facts")
         leader = self.vx("node", "list")["leader"]
@@ -180,9 +193,7 @@ class Round(elsewhere.Round):
         self.vx("machine", "stop", self.machine)
         self.until("the machine is stopped", lambda: self.get()["phase"] == "stopped", 60)
         self.said([YES], 1, begun)
-        self.step("the start is ordered")
-        begun = now()
-        self.vx("machine", "start", self.machine)
+        begun = self.start_again(worker, source["worker"])
         self.said([YES], 2, begun)
         self.until("the machine answers again", lambda: (self.caller.at_ns or 0) > begun, 60)
         self.stage("started again", worker)
