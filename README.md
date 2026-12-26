@@ -112,7 +112,7 @@ All but the first two rows are virtual servers. In the two rows of the cluster a
 
 **The round that was lost:** on one of GitHub's computers the machine went on, but its caller's old connection gave its last answer 19.7 s after the crash. We do not know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after --> In the rounds there an old connection was asked until 20.8 s after the crash at the longest, so a loss that comes later would not have shown. <!-- fact: ours-public-last-answer-longest --> On the real server one old connection was asked for ten minutes after each of the three crashes, and it [answered to the end](results/rented-2/README.md) in all three. <!-- not a result: old.txt of the three rounds in results/rented-2 -->
 
-What was played on the release itself before it was used is in [`results/release-gates`](results/release-gates/README.md). [`docs/NUMBERS.md`](docs/NUMBERS.md) names the build of each number and the rounds without a verdict, and [`tests/facts.py`](tests/facts.py) holds the numbers of these pages against the result files.
+What was played on the release itself before it was used is in [`results/release-gates`](results/release-gates/README.md). [`docs/NUMBERS.md`](docs/NUMBERS.md) names the build of each number and the rounds without a verdict, and [`tests/facts.py`](tests/facts.py) holds the numbers of these pages against the result files. [`CLAIMS.md`](CLAIMS.md) has our main claims, each with its code, its test and its result file, and [`results/README.md`](results/README.md) says what each folder of raw files is.
 
 <!-- made by tests/pictures/draw.py -->
 
