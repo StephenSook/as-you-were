@@ -312,8 +312,11 @@
   line-height: 18px;
 }
 
-.space .rail a:hover .step-name {
-  text-decoration: underline;
+/* A finger does not hover, and what it touched last would stay underlined. */
+@media (hover: hover) {
+  .space .rail a:hover .step-name {
+    text-decoration: underline;
+  }
 }
 
 /* A phone has no room for lanes. The items of a step lie one after the other over the whole road. */
