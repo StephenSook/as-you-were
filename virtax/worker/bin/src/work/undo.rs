@@ -40,7 +40,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     /// nowhere any more. Then every disk of the machine is taken back as it
     /// was let go (a Release still under way included; a disk never let go
     /// is unchanged), each net's packets come here again, and the other
-    /// worker is told to forget it: true, and it may run on here.
+    /// worker is told to forget it: true, and it may run on here. A machine
+    /// that has not settled here is ended instead, false.
     pub(super) async fn undo_half_switch(
         &mut self,
         id: &MachineId,
@@ -68,9 +69,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 "this worker cannot follow the cluster and was not told where the cluster has it: nothing is taken back"
             );
         };
-        let (on, moving) = match placement {
-            Placement::On { on, moving } => (on, moving.filter(|to| *to != node)),
-            Placement::Gone => (None, None),
+        let (on, moving, settled) = match placement {
+            Placement::On {
+                on,
+                moving,
+                settled,
+            } => (on, moving.filter(|to| *to != node), settled),
+            Placement::Gone => (None, None, false),
         };
         if on.as_ref() == Some(&node)
             && let Some(to) = moving
@@ -81,6 +86,12 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         }
         if on.as_ref() != Some(&node) {
             tracing::info!(%id, on = ?on, "a machine paused here whose switch was cut short is on another worker now: it is the still copy, and nothing is taken back");
+            return Ok(false);
+        }
+        // A second Linux brought back what stands here: its memory is old, and
+        // the machine is to start from its disks.
+        if !settled {
+            self.give_up_outlived(id).await?;
             return Ok(false);
         }
         let disks: Vec<VolumeName> = wanted
@@ -116,5 +127,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         crate::waiting::over(id, crate::waiting::Source::Moved);
         tracing::info!(%id, disks = disks.len(), "a switch cut short is undone: its disks are taken back and its packets come here; it runs on here");
         Ok(true)
+    }
+
+    /// Ends what a second Linux brought back here of `id`, which may have been on
+    /// another worker since: its disks would then be newer than its memory.
+    pub(super) async fn give_up_outlived(&mut self, id: &MachineId) -> anyhow::Result<()> {
+        tracing::warn!(%id, "a machine held here for a move when this server's Linux ended is this worker's, and the cluster does not tell that it was on no other one since: its disks may be newer than its memory here, so what is here of it is ended and never runs");
+        super::lock(&self.stay).remove(id);
+        self.give_up_machine(id, super::Leaving::Leaves).await
     }
 }

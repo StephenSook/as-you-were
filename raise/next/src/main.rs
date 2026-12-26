@@ -220,7 +220,9 @@ fn next() -> Result<(), String> {
         return without_machines(&steps);
     }
     let boot = read("/proc/sys/kernel/random/boot_id")?;
-    let files = Files { folder: files::FOLDER.into(), from: order.boot.clone(), boot };
+    let handed_out = |machine: &&String| machines::handed_out(&Path::new(MACHINES).join(machine));
+    let handed_out = kept.iter().filter(handed_out).cloned().collect();
+    let files = Files { folder: files::FOLDER.into(), from: order.boot.clone(), boot, handed_out };
     // Before anything can go wrong with one of them, and without it none may go on.
     kept.iter().try_for_each(|machine| files.write(machine, None, Some(&programs::socket(machine))))?;
     steps.done(&format!("the worker is told of {} machines", kept.len()));
@@ -329,8 +331,6 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Arc
     let written = |number| record.as_ref().is_ok_and(|record| state::only(record, number).is_ok());
     let taps_of = |machine: &String| (machine.clone(), machines::taps_of(&Path::new(MACHINES).join(machine), written));
     let taps: BTreeMap<_, _> = kept.iter().map(taps_of).collect();
-    let handed_out = |machine: &&String| machines::handed_out(&Path::new(MACHINES).join(machine));
-    let elsewhere: BTreeSet<_> = kept.iter().filter(handed_out).cloned().collect();
     // Its name leads to nothing any more once this program has gone over to the server's own drive.
     let program = File::open(NET).map_err(|error| format!("{NET}: {error}"));
     let all: Vec<_> = taps.values().flatten().cloned().collect();
@@ -394,7 +394,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Arc
     })?;
     // One that ran again and was ended is not among them: to start the server again would bring nothing back.
     let all_refused = refused.len() == kept.len();
-    let left = unanswered(&refused, &taps, &elsewhere);
+    let left = unanswered(&refused, &taps, &files.handed_out);
     if back && !left.is_empty() && !all_refused {
         let done = program.and_then(|program| end(&program, &left));
         steps.done(&done.map_or_else(|why| why, |()| format!("the connections over {} are ended", left.join(", "))));

@@ -330,6 +330,7 @@ async fn giving_up_a_machine_returns_once_its_layers_are_given_up() {
             strict_start: false,
             over: None,
             vmm: None,
+            called_off: None,
         },
     );
     memory.0.lock().unwrap().gives_up_takes = Some(Duration::from_millis(300));
@@ -456,6 +457,7 @@ async fn a_layer_a_coming_machine_needs_is_not_forgotten_while_its_regions_are_m
                     gently: None,
                     held_still_at_most: None,
                     arriving: None,
+                    called_off: Default::default(),
                 },
             );
         })

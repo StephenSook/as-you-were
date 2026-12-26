@@ -59,11 +59,8 @@ impl View {
     pub(super) fn has_settled(&self, node: &NodeName, id: &MachineId) -> bool {
         let agreed = self.agreed.machines.get(id);
         self.followed.is_some()
-            && agreed.is_some_and(|machine| {
-                machine.on.as_ref() == Some(node)
-                    && machine.arriving.is_none()
-                    && matches!(machine.phase, Phase::Running | Phase::Paused)
-            })
+            && agreed
+                .is_some_and(|machine| machine.on.as_ref() == Some(node) && machine.has_settled())
     }
 
     /// Whether the cluster agreed that `id` is over on `node`: there is no such

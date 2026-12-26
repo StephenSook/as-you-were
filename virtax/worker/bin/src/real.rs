@@ -6,7 +6,7 @@ use std::time::Duration;
 use tokio::sync::watch;
 use virtax_cluster::proto::{self as cluster, ChainLayer, chain_layer, segment, stored_layer_name};
 use virtax_cluster::state::{
-    ByHidden, Carried, Images, Makings, Points, PoolSizes, Pools, ReportedUpTo,
+    ByHidden, CallOff, CallsOff, Carried, Images, Makings, Points, PoolSizes, Pools, ReportedUpTo,
     Taken as PointsTaken,
 };
 use virtax_cluster::{Common, Usage};
@@ -16,9 +16,9 @@ use crate::cluster::Cluster;
 use crate::names::*;
 use crate::reported::{self, Reporting};
 use crate::state::{
-    self, AnyLayer, Boot, Change, Disk, InterruptController, Kept, Layer, LayerIs, Machine,
-    MemoryLayer, Most, Net, Phase, Placed, Places, Point, Refused, Region, Shape, Source, State,
-    Step, Stretch, Taken, Volume,
+    self, AnyLayer, Boot, CalledOff, Change, Disk, InterruptController, Kept, Layer, LayerIs,
+    Machine, MemoryLayer, Most, Net, Phase, Placed, Places, Point, Refused, Region, Shape, Source,
+    State, Step, Stretch, Taken, Volume,
 };
 
 /// How many of this worker's reports may be on their way before the writes of
@@ -1864,9 +1864,12 @@ fn answered_placement(
     match outcome {
         Outcome::Done(answer) => {
             let placed = answer.decode::<cluster::Placed>().ok()?;
+            let settled = placed.arriving.is_none()
+                && matches!(phase(placed.phase), Phase::Running | Phase::Paused);
             (placed.id == machine.0).then(|| crate::cluster::Placement::On {
                 on: placed.on.map(NodeName::from),
                 moving: placed.moving.map(NodeName::from),
+                settled,
             })
         }
         Outcome::Refused(refusal) => {
@@ -3129,6 +3132,25 @@ fn taken_place(segment: &cluster::Segment) -> Option<(Placed, Option<AnyLayer>)>
     ))
 }
 
+/// What was called off of `machine` last, or `Unknown` where that does not tell
+/// whether the machine was on another worker since.
+fn last_call_off(agreed: &Agreed, machine: &str) -> CalledOff {
+    // Below the ninth rules the cluster's word does not tell it.
+    if !virtax_cluster::rules::ninth(agreed) {
+        return CalledOff::Unknown;
+    }
+    let calls = agreed.table::<CallsOff>();
+    match calls.get(&machine.to_owned()).map(CallOff::off) {
+        None => CalledOff::Never,
+        Some(off) => match &off.at {
+            // The report was given its time once, so no other one has both.
+            Some(at) => CalledOff::At(format!("{}: {}.{:09}", off.times, at.seconds, at.nanos)),
+            // A word without a time never counts as the same.
+            None => CalledOff::Unknown,
+        },
+    }
+}
+
 fn machine_of(
     agreed: &Agreed,
     placed: &cluster::Placed,
@@ -3159,6 +3181,7 @@ fn machine_of(
             .arriving
             .as_ref()
             .map(|arriving| NodeName::from(arriving.from.as_str())),
+        called_off: last_call_off(agreed, &placed.id),
         begin: begin(placed, secrets),
         regions: agreed
             .table::<virtax_cluster::state::Regions>()
@@ -3558,6 +3581,10 @@ mod unnamed_tests;
 #[cfg(test)]
 #[path = "real_held_tests.rs"]
 mod held_tests;
+
+#[cfg(test)]
+#[path = "real_left_tests.rs"]
+mod left_tests;
 
 #[cfg(test)]
 #[allow(deprecated, reason = "tests build and read agreed states whole")]

@@ -39,6 +39,8 @@ pub enum Placement {
     On {
         on: Option<NodeName>,
         moving: Option<NodeName>,
+        /// Whether it has settled there ([`Machine::has_settled`]).
+        settled: bool,
     },
     /// No longer in the cluster.
     Gone,
@@ -51,6 +53,7 @@ impl Placement {
             Some(found) => Self::On {
                 on: found.on.clone(),
                 moving: found.moving.clone(),
+                settled: found.has_settled(),
             },
             None => Self::Gone,
         }

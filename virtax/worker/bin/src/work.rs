@@ -512,6 +512,10 @@ pub struct HeldMachine {
     /// without waiting for any other ([`known`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vmm: Option<(RegionName, PathBuf)>,
+    /// The call-off of the machine that the cluster had last while it was here
+    /// ([`Machine::has_not_left`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub called_off: Option<String>,
 }
 
 impl HeldMachine {
@@ -1255,6 +1259,9 @@ struct Shared<C, P> {
     announcing_at_most: Duration,
     untapped: Mutex<Option<virtax_network::TapName>>,
     called_off: Mutex<BTreeMap<MachineId, PointId>>,
+    /// The machines that came back held and that were on no other worker since
+    /// their state was handed out: see [`Shared::never_left`].
+    stay: Mutex<BTreeSet<MachineId>>,
     bringing: Mutex<BTreeMap<MemoryLayerName, Instant>>,
     merge_failed: Mutex<BTreeMap<MachineId, Instant>>,
     receiving: tokio::sync::Mutex<BTreeMap<MachineId, Receiving>>,
@@ -3170,6 +3177,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 announcing_at_most: ANNOUNCING_AT_MOST,
                 untapped: Mutex::default(),
                 called_off: Mutex::default(),
+                stay: Mutex::default(),
                 bringing: Mutex::default(),
                 merge_failed: Mutex::default(),
                 receiving: tokio::sync::Mutex::default(),
@@ -8294,6 +8302,19 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     ) -> anyhow::Result<()> {
         if wanted.wanted == Phase::Stopped && !self.holds_volumes_for(id) {
             self.arriving(id, false);
+        }
+        let held = |running: &Running| running.phase == Phase::Paused;
+        if wanted.wanted != Phase::Stopped && self.running.as_ref().is_some_and(held) {
+            match self.never_left(id) {
+                Some(true) => {}
+                Some(false) => return self.give_up_outlived(id).await,
+                None => anyhow::bail!(
+                    "it stands still: whether it was on another worker since is not known yet"
+                ),
+            }
+        }
+        if self.running.is_some() {
+            self.notes_the_call_off(id);
         }
         let behind: Vec<(VolumeName, LayerName)> = {
             let behind = self.behind();

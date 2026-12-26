@@ -219,6 +219,26 @@ pub struct Most {
     pub memory: u64,
 }
 
+/// What the cluster has of the last thing of a machine that was called off. A
+/// machine that goes to another worker, stops or is hibernated loses it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CalledOff {
+    #[default]
+    Never,
+    /// A worker called it off, at a time that no other call-off has.
+    At(String),
+    /// It does not tell whether the machine was on another worker since.
+    Unknown,
+}
+
+impl CalledOff {
+    /// What the cluster has once a call-off is agreed now.
+    fn now() -> Self {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        Self::At(format!("{:?}", now.unwrap_or_default()))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Machine {
     pub shape: Shape,
@@ -246,6 +266,8 @@ pub struct Machine {
     /// workers: moved here, not yet run or paused on the worker it is on.
     #[serde(default)]
     pub arriving: Option<NodeName>,
+    #[serde(default)]
+    pub called_off: CalledOff,
     /// An arm64 machine's interrupt controller, from what it needs of a
     /// worker (the cluster's Needs): gic-v3 unless it needs a gic-v2, and
     /// gic-v3 for an x86-64 machine, whose vmm takes no other.
@@ -267,6 +289,26 @@ impl Machine {
             cpus: self.shape.cpus,
             memory: self.shape.memory,
         })
+    }
+
+    /// Whether the worker that it is on has said that it runs there, or stands
+    /// there paused. One that a switch or a start brought there has not
+    /// settled before that.
+    pub fn has_settled(&self) -> bool {
+        self.arriving.is_none() && matches!(self.phase, Phase::Running | Phase::Paused)
+    }
+
+    /// Whether the machine is on `node`, and was on no other worker since the
+    /// cluster had `noted` as its last call-off, or since it began to run here.
+    /// Every other way back here goes over a stop or a hibernation, or has it
+    /// arrive, until this worker says that it runs.
+    pub fn has_not_left(&self, node: &NodeName, noted: Option<&str>) -> bool {
+        let same = match &self.called_off {
+            CalledOff::Never => true,
+            CalledOff::At(at) => noted == Some(at.as_str()),
+            CalledOff::Unknown => false,
+        };
+        self.on.as_ref() == Some(node) && self.has_settled() && same
     }
 }
 
@@ -664,6 +706,7 @@ impl State {
             found.moving = None;
             found.from = None;
             found.arriving = Some(switch.from.clone());
+            found.called_off = CalledOff::Never;
             found.regions.clear();
         }
         self.forget_unreferenced_memory();
@@ -1592,13 +1635,11 @@ impl State {
                 machine,
                 doing: Doing::Move,
                 ..
-            } => {
-                self.machines
-                    .get_mut(machine)
-                    .ok_or_else(|| Refused::NoSuchMachine(machine.clone()))?
-                    .moving = None;
-                Ok(())
-            }
+            } => self
+                .machines
+                .get_mut(machine)
+                .ok_or_else(|| Refused::NoSuchMachine(machine.clone()))
+                .map(|found| (found.moving, found.called_off) = (None, CalledOff::now())),
             Change::Stayed {
                 machine,
                 doing: Doing::Hibernation,
@@ -2240,6 +2281,7 @@ mod tests {
             gently: None,
             held_still_at_most: None,
             arriving: None,
+            called_off: Default::default(),
             begin: None,
         }
     }

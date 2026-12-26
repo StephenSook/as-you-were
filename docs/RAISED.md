@@ -23,6 +23,7 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 | `owner` | `null`. A number is an owner's number, which this worker does not know: it does not take that machine back |
 | `until` | what frees the machine for a start from its disks when it did not come back: `stop`, a person stops it; `reset`, a person stops it and the server has gone through its firmware |
 | `why` | why it was not brought back, in words for a person; `null` while that is not known |
+| `handed_out` | `true` when the machine's state had been handed out for a move before its Linux ended, so that it may have run on another server since. Else the field is left out |
 | `socket` | the socket of the monitor it is brought back in, by its whole path, or `null`. It has to lie in the folder where the worker looks for its monitors, `/run/virtax/vmm`, with a name like `vmm-<any word>.sock`; with `null` the worker ends a monitor there that has no machine yet, or uses it for another one |
 
 ## Who writes it, and when
@@ -37,6 +38,8 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 |---|---|
 | the machine runs, and it is the one of the file | takes it back: no start, no question to the machine, the monitor counts its starts on. The file goes once the cluster has agreed that the machine runs on this server |
 | the machine runs, and the cluster has it on another server by now | ends it, writes that into its log, and takes the file away. The other server speaks for the machine, so nothing is told to the cluster. That this worker has said before that the machine runs here changes nothing: only what the cluster agreed counts |
+| the machine stands still, its file has `handed_out`, the cluster has it on this server, and tells that it was on no other server since | leaves it still until the cluster has agreed that the move is called off. Then it goes on. If the move was agreed first, it is ended |
+| the same, or no monitor has it any more, and the cluster has it on this server but does not tell that | ends it, because its disks may be newer than the memory that came back here, and takes the file away. The machine then starts from its disks, as one that was brought back (`vx machine back`) or stopped and started here. One with the label `recovery=strict` that was brought back stands still until it was stopped |
 | the monitor ended the machine because its storage server refused one of its disks, and the cluster still has it here | does not start it from its disks, also not after a restart of the worker. Its `waiting` text says why, until a person stops it. This is so with and without a file |
 | the machine runs, and something does not fit | leaves it running and does nothing for it but a stop, and with `until` at `reset` not even that before the reset. To whoever asks whether the machine runs here it says that it cannot tell |
 | the machine runs, and the worker before had written down that it is over for good and had not ended it yet | ends it. It stands still until a person stops it. This is so with and without a file |
@@ -51,9 +54,13 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 | no monitor | does not start the machine: not later, not after a restart of the worker or of the control, not when it is asked to hibernate or to move it |
 | no monitor, and the server's firmware started the Linux of now after the one that `boot` names | the comeback ended with that Linux and nothing is left of the machine. One with mode `keep` and without the label is started from its disks, as without a file, and its `waiting` text says so with the reason; so is one with `until` `reset`, since no processor of before runs any more. One with mode `strict` or the label waits until a person stops it. One that was only on its way to this server is left to the server that it comes from |
 
+That a machine was on no other server since its state was handed out shows by two things together. It is `running` or `paused` here and does not arrive: a stop, a hibernation and a move back to this server all show there until this worker says that it runs. And the last call-off that the cluster has of the machine is none, or the one that this worker had written into its own record while the machine was here. An agreed move takes that word away, and one that is undone leaves another one, also when the machine is ordered to move again (`last_off` in `virtax/cluster/src/apply.rs`). A call-off is told from another one by its time. A word without a time never counts as the same.
+
+So some machines are ended though they were nowhere else: one whose move was undone before, and that was not moved, stopped or hibernated since; one whose server crashes in the moment after a call-off, before the worker has written that down; and each one in a cluster that is below the ninth rules, whose word does not tell it.
+
 "The one of the file" means: the mode is one of the two, `boot` is this Linux, `from` is another one, `owner` and `why` are `null`, `socket` is `null` or the one of the monitor that has it, and each memory region that the worker's own record had for the machine is in the host module under its name with the layer it had, and is no other machine's.
 
-In every row but the first two and the last the reason is the machine's `waiting` text, together with what a person can do. The machine stays `running` for the cluster, on this server, with its disks held here. So no other server starts it.
+In every row but the first four and the last the reason is the machine's `waiting` text, together with what a person can do. The machine stays `running` for the cluster, on this server, with its disks held here. So no other server starts it.
 
 A person who stops the machine gives up what it had in its memory. When the cluster has the stop, the worker takes the file away, and with it what is kept of the machine, and a later start is an ordinary one from the disks. With `until` at `reset` the stop waits until the server was restarted through its firmware. A file that does not read counts as `reset`.
 
