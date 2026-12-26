@@ -35,10 +35,22 @@ const rad = (degrees: number): number => (degrees * Math.PI) / 180
 // True when the page may move: someone wants motion, and the screen is high enough for the first screen.
 const roomy = (): boolean => !matchMedia('(prefers-reduced-motion: reduce)').matches && innerHeight >= 560
 
+// The parts of the road that a reader can be at.
+const parts = '.road h2, .road .step, .road .close'
+
 // Takes the page into space while the screen has room for it. A reader who zooms in, or turns the phone, has a low screen all of
 // a sudden. There the page lies flat and scrolls as any other, as when it is opened so.
 export function space(run: Run, scene: Scene): void {
-  let up = roomy() ? rise(run, scene, false) : undefined
+  let up = roomy() ? rise(run, scene) : undefined
+  // Which part of the flat road is read. When the resize is heard, everything lies elsewhere already.
+  let read = -1
+  addEventListener('scroll', () => {
+    if (up) return
+    const all = [...document.querySelectorAll(parts)]
+    // The last part ends with the page, so it may never come up that far.
+    const done = window.scrollY + innerHeight > document.documentElement.scrollHeight - 2
+    read = done ? all.length - 1 : all.findLastIndex((el) => el.getBoundingClientRect().top < innerHeight / 4)
+  }, { passive: true })
   let width = innerWidth
   let height = innerHeight
   addEventListener('resize', () => {
@@ -47,7 +59,7 @@ export function space(run: Run, scene: Scene): void {
     width = innerWidth
     height = innerHeight
     if (up && roomy()) return up.measure()
-    if (!up && roomy()) return void (up = rise(run, scene, true))
+    if (!up && roomy()) return void (up = rise(run, scene, read))
     up?.leave()
     up = undefined
     scene.measure()
@@ -55,8 +67,8 @@ export function space(run: Run, scene: Scene): void {
   })
 }
 
-// `again`: the reader has been on the flat page, and stays at the step that is read there.
-function rise(run: Run, scene: Scene, again: boolean): { measure(): void; leave(): void } {
+// `read`: the reader comes from the flat page, and stays at the part of the road that is read there. -1 is above the road.
+function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave(): void } {
   const root = document.documentElement
   const world = document.querySelector<HTMLElement>('.world')!
   const sheet = document.querySelector<HTMLElement>('[data-tilt]')!
@@ -340,11 +352,14 @@ function rise(run: Run, scene: Scene, again: boolean): { measure(): void; leave(
     wake()
   }, { signal })
 
-  const read = again ? steps.findLastIndex((step) => step.getBoundingClientRect().top < innerHeight / 2) : -1
+  const reading = read === undefined ? undefined : document.querySelectorAll<HTMLElement>(parts)[read]
   world.append(rail)
   measure()
-  if (read >= 0) window.scrollTo(0, place(read))
-  // A link to an event opens at that event.
+  if (reading) {
+    const i = steps.indexOf(reading)
+    window.scrollTo(0, i >= 0 ? place(i) : reading.matches('.close') ? document.documentElement.scrollHeight : Math.ceil(to()))
+  }
+  // A link to an event opens at that event, but only once: the reader may have gone on since.
   let opened = -1
   const open = (): void => {
     const linked = target(location.hash)
@@ -352,7 +367,7 @@ function rise(run: Run, scene: Scene, again: boolean): { measure(): void; leave(
     window.scrollTo(0, place(linked))
     opened = window.scrollY
   }
-  open()
+  if (read === undefined) open()
   // The letters can come after the page. Every length on the road follows from them. WebKit sends no "loadingdone", and a
   // letter that is asked for later is not in this "ready", so both are heard.
   const lettered = (): void => {
@@ -370,8 +385,7 @@ function rise(run: Run, scene: Scene, again: boolean): { measure(): void; leave(
     halt()
     cancelAnimationFrame(frame)
     clearTimeout(rest)
-    const names = ['h2', '.step', '.close'].join()
-    const here = at < to() ? -1 : [...road.querySelectorAll<HTMLElement>(names)].findLastIndex((el) => parseFloat(el.style.top) <= line + gone(at) + eye)
+    const here = at < to() ? -1 : [...document.querySelectorAll<HTMLElement>(parts)].findLastIndex((el) => parseFloat(el.style.top) <= line + gone(at) + eye)
     const focus = [...links, ...road.querySelectorAll('a')].indexOf(document.activeElement as HTMLAnchorElement)
     marks.remove()
     rail.remove()
@@ -383,7 +397,7 @@ function rise(run: Run, scene: Scene, again: boolean): { measure(): void; leave(
     ] as [HTMLElement, ...string[]][]) for (const name of set) el.style.removeProperty(name)
     scene.scrub(null)
     if (focus >= 0) flat.querySelectorAll('a')[focus]!.focus({ preventScroll: true })
-    if (here >= 0) flat.querySelectorAll(names)[here]!.scrollIntoView()
+    if (here >= 0) document.querySelectorAll(parts)[here]!.scrollIntoView()
     else window.scrollTo(0, 0)
   }
   return { measure, leave }

@@ -78,21 +78,49 @@ for (const [what, before, high, low] of [
     }
   })
 
-test('zoomed in on the road the reader stays at the same step, and the focus on the same link', async ({ page }) => {
-  await open(page, tall)
-  await page.evaluate(() => document.querySelectorAll<HTMLElement>('.rail a')[2]!.click())
-  await page.waitForTimeout(1000)
-  await still(page)
-  const step = page.locator('.road .step').nth(2)
-  await expect(step).toHaveAttribute('data-now', '')
-  await step.locator('.events a').first().focus()
-  await still(page)
-  await page.setViewportSize(zoomed)
-  await expect(step.locator('h3')).toBeInViewport()
-  await expect(step.locator('.events a').first()).toBeFocused()
-  await page.setViewportSize(tall)
-  await still(page)
-  await expect(step).toHaveAttribute('data-now', '')
-  await expect(step.locator('h3')).toBeInViewport()
-  await expect(step.locator('.events a').first()).toBeFocused()
+for (const n of [0, 1, 2, 3])
+  test(`zoomed in on the road the reader stays at step ${n + 1}, and the focus on its link`, async ({ page }) => {
+    await open(page, tall)
+    // Some browsers keep the place by themselves when the page changes its height. Not all of them do.
+    await page.evaluate(() => document.documentElement.style.setProperty('overflow-anchor', 'none'))
+    // To the step, by its link to another one, and back by hand: the address names a step that the reader has left.
+    const drive = async (at: number): Promise<number> => {
+      await page.evaluate((i) => document.querySelectorAll<HTMLElement>('.rail a')[i]!.click(), at)
+      await page.waitForTimeout(1000)
+      await still(page)
+      return page.evaluate(() => window.scrollY)
+    }
+    const y = await drive(n)
+    await drive((n + 2) % 4)
+    await page.evaluate((to) => window.scrollTo(0, to), y)
+    await still(page)
+    const step = page.locator('.road .step').nth(n)
+    await expect(step).toHaveAttribute('data-now', '')
+    await step.locator('.events a').first().focus()
+    await still(page)
+    for (const size of [zoomed, tall]) {
+      await page.setViewportSize(size)
+      await still(page)
+      if (size === tall) await expect(step).toHaveAttribute('data-now', '')
+      await expect(step.locator('h3')).toBeInViewport()
+      await expect(step.locator('.events a').first()).toBeFocused()
+    }
+  })
+
+test('a reader at the end of the road, or above it, is there again on the tall screen', async ({ page }) => {
+  // So low the page is flat, and at its end the last part begins further down than where reading is looked for.
+  const low = { width: 1024, height: 550 }
+  await open(page, low)
+  const end = page.locator('.close')
+  for (const there of [true, false]) {
+    await page.evaluate((down) => scrollTo(0, down ? document.documentElement.scrollHeight : 0), there)
+    await still(page)
+    await page.setViewportSize({ width: 1024, height: 900 })
+    await still(page)
+    if (there) await expect(end.locator('a')).toBeInViewport({ ratio: 0.99 })
+    else expect(await page.evaluate(() => scrollY)).toBe(0)
+    await page.setViewportSize(low)
+    await still(page)
+    if (there) await expect(end).toBeInViewport()
+  }
 })
