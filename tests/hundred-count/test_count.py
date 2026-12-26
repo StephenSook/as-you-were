@@ -200,6 +200,48 @@ def test_last_second(copy):
     changed(copy, "less than one second after last panic", "NOT KNOWN")
 
 
+def test_asks_ends_early_even_with_matching_disk_and_packets(copy):
+    # A complete prefix, several seconds after the last order.
+    path = copy / "asks.txt"
+    rows = path.read_bytes().splitlines(keepends=True)
+    limit = len(rows)-200
+    path.write_bytes(b"".join(rows[:limit]))
+    path = copy / "numbers.txt.gz"
+    lines = gzip.decompress(path.read_bytes()).splitlines(keepends=True)
+    path.write_bytes(gzip.compress(b"".join(
+        row for row in lines if not row[:1].isdigit() or int(row.split()[0]) <= limit)))
+    path = copy / "asks.pcap"
+    header, *body = frames(path)
+    incoming = [i for i, p in enumerate(body)
+                if p[31] == 2 and struct.unpack_from("<I", p, 12)[0] > len(p)-16]
+    assert len(incoming) == len(rows)
+    path.write_bytes(header + b"".join(body[:incoming[limit-1]+2]))
+    changed(copy, "streams end far apart", "NOT KNOWN")
+
+
+def test_jump_in_both_copies_of_uptime(copy):
+    # Preserve row lengths and order. An upward step need not reverse.
+    for name, col in (("asks.txt", 7), ("numbers.txt.gz", 4)):
+        path = copy / name
+        raw = path.read_bytes()
+        rows = (gzip.decompress(raw) if name.endswith("gz") else raw).splitlines()
+        for i, row in enumerate(rows):
+            fields = row.split()
+            if fields[0].isdigit() and int(fields[col-4]) >= 3000:
+                s, fraction = fields[col].split(b".")
+                fields[col] = number(int(s)+2) + b"." + fraction
+                rows[i] = b" ".join(fields)
+        data = b"\n".join(rows)+b"\n"
+        path.write_bytes(gzip.compress(data) if name.endswith("gz") else data)
+    changed(copy, "asks unexplained uptime jump", "NOT KNOWN")
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_empty_evidence(copy, name):
+    (copy / name).write_bytes(b"")
+    changed(copy, "Uncertain", "NOT KNOWN")
+
+
 def test_wrap_and_hole_filled_out_of_order():
     direction = count.Direction()
     direction.add(0xfffffff0, 0, 2, 0)

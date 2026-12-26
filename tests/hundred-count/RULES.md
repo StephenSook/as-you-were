@@ -96,3 +96,15 @@ The files alone cannot prove that a host died or that a new host took over.
   sides. Otherwise a connection lost during the first panic looks as if
   it was never exposed. A final start on disk has no caller timestamp.
   Bound it by the preceding matched line instead of inventing a time.
+* A test removed the last 200 asks from all three copies. The remaining
+  histories still agreed. Require both last numbered replies and the
+  listener stop to fall within one second of one another. The observed
+  clean runs end within 111 ms. A wider spread leaves the end uncertain.
+  Require an acknowledgement covering the final answer on asks. A clean
+  cut can otherwise remove its final packet without changing byte totals.
+  On listens the recorder ends at the eight-byte stop reply itself.
+* A trustworthy offset needs at least two pairs and at least half the
+  replies matched by byte position. Allow a 99th percentile residual of
+  5 ms. The four measured residuals on each stream were below 0.1 ms.
+  The extra margin allows caller scheduling delays. A poor alignment
+  cannot support a positive verdict about the time of a pause.

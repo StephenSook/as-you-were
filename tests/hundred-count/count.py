@@ -731,6 +731,12 @@ def analyze(folder):
     for c in callers:
         c.read(folder / (c.name + ".txt"))
     read_disk(folder / "numbers.txt.gz", callers, report)
+    if all(c.times for c in callers) and callers[1].status == "stopped":
+        ends = [c.times[-1] for c in callers] + [callers[1].end]
+        spread = max(ends) - min(ends)
+        print(f"Final numbered replies and listener stop span {ms(spread)} ms")
+        if spread > SECOND:
+            report.unsure("streams end far apart", f"spread={ms(spread)} ms")
     captures = [Capture(c) for c in callers]
     timings = []
     for cap in captures:
