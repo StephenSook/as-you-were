@@ -209,3 +209,5 @@ On a processor by Intel only the half with virtax alone runs, and `./try` says s
 ## What is new
 
 virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and what changed in it after the commit in [`docs/VIRTAX-IMPORT.md`](docs/VIRTAX-IMPORT.md).
+
+Which licence holds for which part stands in [`LICENSE`](LICENSE).
