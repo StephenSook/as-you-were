@@ -75,4 +75,14 @@ disk     21:02  Nothing crashed. INCOMPLETE, as it has to be. 10,461 lines were 
 Before each of these that came as far as the order, three marks written on server-a were on server-b within 0.1 s, and the longest standstill of
 the recorder in the 30 s before was 0.20 s.
 
+THE END OF THE PRACTICE, with the plan of commit 5a92d2f94 and server-b recording the console:
+
+p-3  disk  Third start: WHOLE. `raise status` was asked at 21:12:06 and said yes, the order was given at 21:12:07.
+p-4  eight First start: WHOLE. `raise status` was asked at 21:17:22 and said yes, the order was given at 21:17:23. The six machines that count
+           traps missed nothing.
+
+All four crashes of the practice are whole. The order goes to the judges on server-b. They play three cases, one of them the panic, in an order
+that the seed of the round draws, and the crash is held for the time that order.txt names. So the panic itself was let through 19, 31, 21 and
+24 s after `raise status` had been asked (hold.txt has the moment).
+
 Each start that was not begun is listed here with its time and its reason, for the practice and for the hundred.
