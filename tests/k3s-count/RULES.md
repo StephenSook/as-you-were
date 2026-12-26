@@ -59,4 +59,32 @@ below. A conclusion covers only what the recorder could see.
 
 ## Changes after inspection
 
-None yet.
+* **Change to the curl test.** The client called curl sends Redis CLIENT ID
+  and numbered PINGs. It gives no download evidence. Test its actual work
+  for continuity (same connection and ID, complete replies with the right
+  byte lengths in sequence). Say download unknown. If transfer evidence is
+  supplied, also require completion and check each supplied length or sum.
+  A short PING reply and a short synthetic transfer are separate tests.
+* **Timing clarification.** The order precedes some successful replies.
+  psql.txt has rounded seconds since BEGIN and separate console annotations.
+  Cross-check against the timed session. Also measure across the panic mark
+  where unambiguous, plus the largest interval between successful repeated
+  probes. Show the silence up to an error separately. A missing reply after
+  the panic does not give a finite recovery time for that client.
+* **Watch and API clarification.** A final -15 with empty reason at or after
+  the last query is consistent with stopping the recorder. Require initial
+  objects and no break through that point. Do not claim an idle stream was
+  live at every instant. "answered" can contain errors. Count items replies,
+  not phase names. Require attempts in the later batch to conclude LOST.
+* **Missing data clarification.** The first recordings have no old.json.
+  For a positive continuity verdict, allow this only in the legacy format
+  with neither settings nor lease questions. The supplied newer format
+  without that test can still establish a restart or a control. Future
+  rounds are promised all three. Without a file manifest a perfectly
+  stripped copy looks like an older recording. Require all
+  three query batches. Treat partial lines and conflicting copies as defects.
+* **Scope.** A reboot event and a changed bootID can coexist with Ready=True.
+  Record the separate verdicts. A same-named holder need not be the same
+  Linux start. A later renewal shows progress between samples, not continuous
+  service. Recovery describes the recorded return. The files cannot exclude
+  human intervention or prove the physical layout.
