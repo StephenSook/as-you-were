@@ -18,7 +18,7 @@ second_ready() {
   if [ -n "${SMALL:-}" ]; then
     image=/root/small/second.img
     on 'rm -rf /root/small; mkdir /root/small'
-    for file in "$SMALL" "$repo"/raise/{net/image.sh,image/build.sh,image/devices} "$repo/tests/rounds/small.sh"; do
+    for file in "$SMALL" "$repo"/raise/{net/image.sh,image/build.sh,image/devices,install/role.sh} "$repo/tests/rounds/small.sh"; do
       on "cat > '/root/small/${file##*/}'" < "$file"
     done
     on 'bash -s' << 'IMAGE' || return 1
