@@ -186,6 +186,11 @@ virtax takes a saved point while a machine is paused. Suppose the machine confir
 
 **When you do not need this.** If your program already runs on several servers at once, and callers may connect again, use that. This is for the machine that runs once.
 
+## Earlier work
+
+The idea is older than this project. [Otherworld](https://doi.org/10.1145/1755913.1755933) (2010) restarted the kernel after a crash and restored its programs. [ReHype](https://doi.org/10.1145/1952682.1952692) (2011) booted a new hypervisor and kept the state of the running machines. <!-- not a result: the years of two papers -->
+We brought it to virtax on Linux and KVM. Its module, monitor, storage server, network and worker each hold a part of a running machine, and each of them has to hand its part on.
+
 ## How it is built
 
 | Part | What it does |
