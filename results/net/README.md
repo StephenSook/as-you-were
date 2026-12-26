@@ -560,7 +560,8 @@ All four rounds together:
 
 `device-address`, 24 December between 20:24 and 20:50 UTC. A machine's packets to the outside are handed to the device
 `virtax-net0`, addressed to the gateway. Linux drops them there when the device has another address. virtax v0.1.19 makes the
-device and sets its address right after, and udev gives a new device without a set address one of its own. `loop.rs.txt` calls
+device and sets its address right after, and udev gives a new device without a set address one of its own. We reported that with
+other rounds, on v0.1.21, in [2199](https://github.com/boxd-sh/virtax/issues/2199). `loop.rs.txt` calls
 the worker's own `Network::open` again and again on a virtual server with udev running and virtax stopped, waits until udev is
 done, and writes down the address that the device has in the end. `before` is the commit before the repair, `after` has the
 address in the message that makes the device. `counts.txt` is counted from the raw lines by `count.py.txt`.
