@@ -127,6 +127,27 @@ test('the same crash with another build has a row of its own under that build', 
   await expect(page.locator('tbody', { has: row }).locator('.build')).toHaveText(`My build ${next.version.split('+')[1]!}`)
 })
 
+test('the page begins with what is proved, and leads to the counts, the limits and the changes', async ({ page }) => {
+  await page.goto('/evidence/')
+  await expect(page.locator('h1')).toHaveText('An open Postgres transaction committed after the panic.')
+  const ways = page.locator('header nav a')
+  await expect(ways).toHaveText(['Counts', 'Limits', 'Changes', 'A hundred crashes'])
+  for (const name of ['Counts', 'Limits', 'Changes']) {
+    const way = ways.filter({ hasText: name })
+    await way.click()
+    await expect(page.locator((await way.getAttribute('href'))!)).toBeInViewport()
+  }
+  await expect(ways.last()).toHaveAttribute('href', '../count/')
+
+  // The first limits can be read without opening the list, and each is a sentence of the file.
+  const first = await page.locator('section:has(> #limits) > ul > li').allTextContents()
+  const file = readFileSync(join(repo, 'docs', 'LIMITS.md'), 'utf8')
+  const own = file.slice(file.indexOf('## What to know first'), file.indexOf('\n## ', file.indexOf('## What to know first') + 1))
+  expect(first.length).toBe(own.match(/^- /gm)!.length)
+  expect(first.length).toBeGreaterThan(5)
+  for (const said of first) expect(own).toContain(`- **${said}**`)
+})
+
 test('the open transaction is the first thing on the page: line for line as in its file, and the same moment on the same height', async ({ page, run }) => {
   const talk = run('session') as unknown as Session
   await page.goto('/evidence/')

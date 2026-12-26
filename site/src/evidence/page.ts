@@ -76,6 +76,10 @@ export type Evidence = {
 // Its own words, so that nobody takes the lost writes for a fault. docs/CLUSTER-TEST.md has the same sentence.
 const design = '"<a href="https://docs.virtax.dev/concepts/disks">A worker that fails without warning loses what it hadn\'t pushed, at most 2 GiB per disk.</a>"'
 
+// The limits that a reader has to know before anything else, each in the words with which its paragraph begins in docs/LIMITS.md.
+export const firstLimits = (markdown: string): string[] =>
+  [...(/^## What to know first$([^]*?)(?=^## |$(?![^]))/m.exec(markdown)?.[1] ?? '').matchAll(/^- \*\*(.+?)\*\*/gm)].map(([, said]) => said!)
+
 // The judges look at one machine. With several on the server, the page may not leave the others out.
 function beside(run: Run, repo: string): string {
   const { on_server: all } = run
@@ -132,12 +136,20 @@ ${e.changed.map((file) => `<li><code>${escape(file)}</code></li>`).join('\n')}
 </details>`
   return `<main class="evidence"${sample ? ' data-sample' : ''}>
 ${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
+<header>
 <p class="name"><a href="../">As You Were</a></p>
-<h1>The proof</h1>
+<nav aria-label="On this page">
+<a href="#counts">Counts</a>
+<a href="#limits">Limits</a>
+<a href="#changes">Changes</a>
+<a href="../count/">A hundred crashes</a>
+</nav>
+</header>
+<h1>${e.session ? 'An open Postgres transaction committed after the panic.' : 'The proof'}</h1>
 <p class="lead">Each number in a table is a link. It leads to the line of the raw file that holds it.</p>
 ${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}
 <section>
-<h2>What I counted</h2>
+<h2 id="counts">What I counted</h2>
 <p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing.</p>
 ${buildsIn(e.series).size > 1 ? '<p>My rounds are from more than one build. The table has the name of the build over its rows.</p>\n' : ''}${countsHtml(e.series, e.repo)}
 ${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
@@ -147,7 +159,10 @@ ${e.series.some((one) => one.real) ? '' : '<p>All of this ran on virtual servers
 ${e.series.filter(isRun).map((run) => crash(run, e.repo)).join('\n\n')}
 
 <section>
-<h2>Limits</h2>
+<h2 id="limits">Limits</h2>
+<ul>
+${firstLimits(e.limits).map((said) => `<li>${words(said, e.file)}</li>`).join('\n')}
+</ul>
 <p>What this does not do, and what it costs. The list is the one of the repository.</p>
 <details>
 <summary>All limits</summary>
@@ -161,7 +176,7 @@ ${plainHtml(e.limits, e.file)}
 </section>
 
 <section>
-<h2>What I changed in virtax</h2>
+<h2 id="changes">What I changed in virtax</h2>
 ${changed}
 </section>
 ${e.tryCommand ? `\n<section>\n<h2>Run it yourself</h2>\n<p>On a Linux computer with KVM. The <a href="${e.repo}#try-it">README</a> says what it needs, and what it runs today.</p>\n<pre><code>${escape(e.tryCommand)}</code></pre>\n</section>` : ''}

@@ -36,6 +36,31 @@
   text-decoration: none;
 }
 
+/* The name, and across from it the ways to what stands far down. */
+.evidence > header:has(nav) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.evidence nav {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: clamp(12px, 2vw, 24px);
+  font: var(--type-label) var(--type-text);
+}
+
+.evidence nav a {
+  padding-block: var(--s-12);
+}
+
+@media (max-width: 640px) {
+  .evidence nav {
+    font-size: 14px;
+  }
+}
+
 .evidence h1,
 .evidence h2 {
   font-family: var(--type-display);
@@ -45,10 +70,11 @@
 
 .evidence h1 {
   margin-block: var(--s-48) var(--s-16);
-  font-size: clamp(64px, 11vw, 144px);
+  font-size: clamp(44px, 7vw, 96px);
   font-weight: 900;
   font-stretch: 62%;
-  line-height: 0.9;
+  line-height: 0.95;
+  text-wrap: balance;
 }
 
 .evidence h2 {
