@@ -180,7 +180,8 @@ test('what the number is can be read between the servers and the button on every
   for (const path of ['/', '/?run=real']) {
     await page.goto(path)
     await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
-    for (const [width, height] of screens) {
+    // The last ones are phones on their side, where the servers stand low.
+    for (const [width, height] of [...screens, [844, 390], [715, 560], [667, 375]] as const) {
       await page.setViewportSize({ width, height })
       const { words, rows, feet, button, size } = await page.evaluate(() => {
         const text = document.createRange()

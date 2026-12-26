@@ -341,6 +341,17 @@
   }
 }
 
+/* A phone on its side: the servers stand low, and there is room for two lines and not for three. */
+@media (min-width: 641px) and (max-width: 900px) and (max-height: 660px) and (orientation: landscape) {
+  .intro {
+    font-size: 14px;
+  }
+
+  .intro span {
+    display: inline;
+  }
+}
+
 .stage[data-pressed] .intro {
   display: none;
 }
