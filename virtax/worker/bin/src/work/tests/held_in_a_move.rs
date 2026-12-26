@@ -125,6 +125,16 @@ async fn does_what_is_wanted(host: &Host, working: &Working, wanted: Phase, case
     }
 }
 
+/// One that is still to move starts here and is sent. It runs here for a few
+/// milliseconds only, so what is waited for is that the other worker has it.
+async fn starts_and_moves(host: &Host, case: &str) {
+    soon(&format!("{case}: it moves"), || {
+        host.wake();
+        host.local.state().machines[&host.machine].on == Some(OTHER.into())
+    })
+    .await;
+}
+
 /// While this worker does not follow the cluster nothing is done. Then the move
 /// is called off, also of one whose owner paused it, and only one that is
 /// wanted running runs.
@@ -275,7 +285,10 @@ async fn it_never_runs_when_the_machine_was_on_the_other_worker_and_is_here_agai
         assert_eq!(ran, Ok(false), "{case}");
         assert!(!host.file().exists(), "{case}");
         assert_ne!(host.socket(), older, "{case}");
-        does_what_is_wanted(&host, &working, wanted, &case).await;
+        match again {
+            Again::UndoneAndMoves => starts_and_moves(&host, &case).await,
+            _ => does_what_is_wanted(&host, &working, wanted, &case).await,
+        }
         working.end().await;
         host.end();
     }
@@ -341,7 +354,10 @@ async fn it_goes_on_after_an_earlier_call_off_when_that_is_the_last_one_still() 
             !host.file().exists()
         })
         .await;
-        does_what_is_wanted(&host, &working, wanted, &case).await;
+        match (now, moves) {
+            ("since", true) => starts_and_moves(&host, &case).await,
+            _ => does_what_is_wanted(&host, &working, wanted, &case).await,
+        }
         let starts = if now == "before" { 1 } else { 2 };
         assert_eq!(host.starts(), starts, "{case}");
         working.end().await;
