@@ -714,7 +714,8 @@ static const char *virtax_keep_refused(const struct virtax_keep_head *head)
 {
 	if (!IS_ALIGNED(keep_at, VIRTAX_KEEP_BORDER) || !IS_ALIGNED(keep_size, VIRTAX_KEEP_BORDER))
 		return "it does not start and end on borders of 128 MiB";
-	if (keep_at + keep_size < keep_at || keep_size >> PAGE_SHIFT > 1ULL << 32 || keep_room > keep_size)
+	/* The kernel counts the bits of a bitmap, and there is one for each page, in an int. */
+	if (keep_at + keep_size < keep_at || keep_size >> PAGE_SHIFT > INT_MAX || keep_room > keep_size)
 		return "it is too large";
 	if (head->pages >= keep_size)
 		return "it has no room for pages beside what tells them apart";
