@@ -205,7 +205,7 @@ class Machine(Rig):
         """What virtax has of the worker's memory, in bytes. A new machine needs that much free there."""
         rows = json.loads(super().vx("node", "list", "--json", timeout=10))["members"]
         row, = (row for row in rows if row["name"] == self.made_on)
-        return {name: row.get(name) for name in ("health", "placement", "memoryTotal", "memoryInUse", "memoryGiven")}
+        return {name: row.get(name) for name in ("health", "placement", "memoryTotal", "memoryInUse", "memoryGiven", "overcommit")}
 
     def until(self, kind, ident, there, timeout=60):
         """Asks again and again. When eight machines are made at once, `vx` itself sometimes waits until its time is
@@ -395,13 +395,13 @@ def ready(root, args):
         rig, normal, crashes = Rig(n), n - 59 == args.normal, args.only in (None, n - 59)
         if normal:
             rig.call("ssh", "kexec -p -u", timeout=20)
-        loaded, uptime, _, expire, writeback = rig.call(
+        loaded, uptime, _, expire, writeback, _, memory, _ = rig.call(
             "ssh", "cat /sys/kernel/kexec_crash_loaded /proc/uptime; sysctl -n vm.dirty_expire_centisecs "
-            "vm.dirty_writeback_centisecs", timeout=10).split()
+            "vm.dirty_writeback_centisecs; grep ^MemTotal: /proc/meminfo", timeout=10).split()
         if (loaded == "1") != (args.takeover and not normal):
             raise ValueError(f"server {n - 59} says of a second Linux: {loaded}")
         save(root / "servers.jsonl", dict(server=n - 59, crash=crashes, second_linux=loaded == "1", uptime_s=float(uptime),
-             dirty_expire_cs=int(expire), dirty_writeback_cs=int(writeback),
+             dirty_expire_cs=int(expire), dirty_writeback_cs=int(writeback), memory_kib=int(memory),
              line=rig.call("ssh", "cat /proc/cmdline", timeout=10).strip()))
 
 

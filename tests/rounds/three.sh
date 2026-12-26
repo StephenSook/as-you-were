@@ -29,6 +29,9 @@
 #                           The ones with our release have a folder of their own
 # AYW_NET                   the number of their network (160)
 # AYW_RIG=metal             the same on four rented servers, see tests/metal/cluster.sh. They have a network already
+# WORKER_MEM, REGION, OVERCOMMIT   only with our release: the memory of a server with a worker in MiB (8704), the part of it
+#                           that is kept for machines in GiB (3), and virtax's setting of that name (its own). docs/INSTALL.md
+#                           says how they belong together. Servers of other sizes need another AYW_STATE
 # THEN                      a program to run at the end, while the servers are still there. It is told how the run ended:
 #                           0 is as planned
 set -euo pipefail
@@ -67,11 +70,12 @@ if not clean:
 PY
 }
 
-# With our release each worker has 3 GiB for the memory of its machines, 1 GiB for the kept disk and 2 GiB for the second
+# With our release each worker has REGION for the memory of its machines, 1 GiB for the kept disk and 2 GiB for the second
 # Linux, and server 1, which has no machines, the last two. What is left is for the Linux that runs.
 up() {
   if [ -n "${OURS:-}" ]; then
-    "$cluster" up 3 --virtax "$OURS" --worker-mem 8704 --control-mem 5632
+    "$cluster" up 3 --virtax "$OURS" --worker-mem "${WORKER_MEM:-8704}" --control-mem 5632 \
+      ${OVERCOMMIT:+--overcommit "$OVERCOMMIT"}
   else
     "$cluster" up 3
   fi
@@ -179,6 +183,8 @@ case ${1:-} in
     export OURS AYW_STATE=${AYW_STATE:-$HOME/.local/state/as-you-were-three${OURS:+-ours}}
     made=$AYW_STATE/cluster-$AYW_NET/prepared
     release=$([ -z "${OURS:-}" ] || sha256sum < "$OURS/manifest.json")
+    [ -z "${OURS:-}" ] || [ -z "${WORKER_MEM:-}${REGION:-}${OVERCOMMIT:-}" ] ||
+      release+=" sizes ${WORKER_MEM:-8704} ${REGION:-3} ${OVERCOMMIT:-}"
     if [ ! -e "$made" ]; then
       (
         trap '"$cluster" down' EXIT
@@ -188,7 +194,7 @@ case ${1:-} in
       )
       echo "$release" > "$made"
     elif [ "$(cat "$made")" != "$release" ]; then
-      echo "the servers in $AYW_STATE were made with another virtax: name another AYW_STATE" >&2
+      echo "the servers in $AYW_STATE were made with another virtax, or with other sizes: name another AYW_STATE" >&2
       exit 2
     fi
     apart=(unshare --net --mount --propagation private)

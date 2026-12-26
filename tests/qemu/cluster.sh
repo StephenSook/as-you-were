@@ -4,6 +4,8 @@
 #       --virtax release|<dir>      virtax as its makers publish it, or our build: see image.sh for what <dir> holds
 #       --worker-mem <MiB>          memory of a server with a worker (5120)
 #       --control-mem <MiB>         memory of server 1, which has none (2048)
+#       --overcommit <ratio>        how much virtax may promise the machines of a worker, for each byte that its Linux has.
+#                                   Without it virtax decides
 #   cluster.sh check      show local services, pool, leader and each member
 #   cluster.sh crash 1 2 3   plant three panics and record how each server comes back. Or one: crash 2. Or each at a time of
 #                            its own, in seconds after the first one: crash 2@0 1@1.5 3@20
@@ -172,6 +174,7 @@ blocks = ["$(at 60)/32"]
 only = [{ from = 10000, to = 32000 }]
 [cluster.worker]
 outside = "$card"
+${overcommit:+overcommit = $overcommit}
 [cluster.worker.storage]
 local = "/var/lib/virtax/storage"
 [cluster.worker.storage.target]
@@ -279,7 +282,7 @@ SHELL
 
 known_hosts() { cat "$AYW_STATE"/ayw"$AYW_NET"-6[012]/known_hosts; }
 
-worker_mem=5120 control_mem=2048
+worker_mem=5120 control_mem=2048 overcommit=''
 # The test servers reach this computer's loopback at an address of their own.
 release_at=10.0.2.2 served_at=127.0.0.1
 up() {
@@ -290,6 +293,7 @@ up() {
       --virtax) virtax=$2 ;;
       --worker-mem) worker_mem=$2 ;;
       --control-mem) control_mem=$2 ;;
+      --overcommit) overcommit=$2 ;;
       *) die "up 3 has no $1" ;;
     esac
     shift 2
