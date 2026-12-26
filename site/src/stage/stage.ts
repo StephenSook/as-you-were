@@ -3,7 +3,7 @@
 import type { Run } from '../data/run.ts'
 import { type Camera, sheet } from './light.ts'
 import { onBeam } from './recovery.ts'
-import { came, labelHtml, says, shown, span, waits, whose, wordOf } from './render.ts'
+import { came, labelHtml, says, shown, span, waits, whose, wordAt } from './render.ts'
 import { type ServerNow, type State, stateAt } from './state.ts'
 
 export type Scene = {
@@ -55,12 +55,12 @@ export function mount(stage: HTMLElement, run: Run): Scene {
   }
 
   const parts = { fall: '--fall', up: '--up', gone: '--gone', next: '--next' } as const
-  const dress = (el: HTMLElement, now: ServerNow, was: ServerNow | undefined): void => {
+  const dress = (el: HTMLElement, n: number, now: ServerNow, was: ServerNow | undefined): void => {
     for (const [name, property] of Object.entries(parts) as [keyof typeof parts, string][])
       if (now[name] !== was?.[name]) el.style.setProperty(property, String(Math.round(now[name] * 1e4) / 1e4))
     if (now.state !== was?.state) el.dataset.state = now.state
     if (now.panic !== was?.panic) el.querySelector('.panic')!.textContent = now.panic
-    if (now.said !== was?.said) el.querySelector('.does')!.textContent = wordOf(run, now.said).replace('. ', '.\n')
+    if (now.said !== was?.said) el.querySelector('.does')!.textContent = wordAt(run, now.said, n).replace('. ', '.\n')
     el.toggleAttribute('data-hit', now.hit)
     el.toggleAttribute('data-full', now.full)
     el.toggleAttribute('data-protected', now.protected)
@@ -79,7 +79,7 @@ export function mount(stage: HTMLElement, run: Run): Scene {
     }
     if (now.light !== last?.light) light(now.light)
     if (now.recovery !== last?.recovery || now.silent !== last?.silent) recovery?.(now.recovery, now.silent)
-    servers.forEach((el, i) => dress(el, now.servers[i]!, last?.servers[i]))
+    servers.forEach((el, i) => dress(el, i + 1, now.servers[i]!, last?.servers[i]))
     last = now
   }
 
@@ -102,7 +102,7 @@ export function mount(stage: HTMLElement, run: Run): Scene {
       after = now - time
       show()
       const news = run.events.findLast((e) => e.t_ms > before && e.t_ms <= time)
-      if (news) said.textContent = `${news.server > 0 ? `Server ${news.server}: ` : ''}${says(run, news)}`
+      if (news) said.textContent = `${news.server > 0 ? `Server ${news.server}: ` : ''}${news.step === 'panic' ? wordAt(run, news.step, news.server) : says(run, news)}`
       if (now < end + tail) frame = requestAnimationFrame(tick)
       else done?.()
     }

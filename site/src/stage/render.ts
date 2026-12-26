@@ -39,6 +39,12 @@ export const pressHtml = ({ servers, sample }: Pick<Run, 'servers' | 'sample'>):
 const homeOf = ({ events }: Pick<Run, 'events'>, machine: number): number | undefined =>
   events.find((e) => e.step === 'machine_runs' && e.machine === machine)?.server
 
+// A server that has no machine. Without a word of any server about its machines nothing is known of that.
+export const bare = ({ events }: Pick<Run, 'events'>, server: number): boolean => {
+  const homes = events.flatMap((e) => (e.step === 'machine_runs' && e.server > 0 ? [e.server] : []))
+  return homes.length > 0 && !homes.includes(server)
+}
+
 // Which one of the recorded runs and machines is shown, and of which build of mine. It is a rule from before the runs, not a choice.
 const which = (run: Pick<Run, 'machine' | 'version' | 'events'>): string => {
   const { of, n } = run.machine
@@ -109,6 +115,9 @@ export const word: Record<Step | 'start', string> = {
 
 export const wordOf = ({ machine }: Pick<Run, 'machine'>, step: Step | 'start'): string =>
   step === 'machine_runs' && machine.of === 1 ? 'The machine runs again' : word[step]
+// The same for one server: no memory of a machine stands in a bare one.
+export const wordAt = (run: Pick<Run, 'machine' | 'events'>, step: Step | 'start', server: number): string =>
+  step === 'panic' && bare(run, server) ? 'Crashed. No machine here.' : wordOf(run, step)
 
 // The second Linux can be seen from outside only after the machines run on it: then it did not wake just now.
 export const seenLate = (run: Pick<Run, 'events'>, e: RunEvent): boolean =>
@@ -167,11 +176,11 @@ function side(n: number, servers: number, digits: number): 'left' | 'right' {
   return places.some((at) => at > from && at < from + 0.5 / beam) ? 'right' : 'left'
 }
 
-function server(n: number, servers: number, digits: number): string {
+function server(run: Run, n: number, digits: number): string {
+  const { servers } = run
   return `<li class="server" data-server="${n}" data-state="running" data-side="${side(n, servers, digits)}">
 <div class="floor"><i class="shade"></i><i class="under"></i>${cracks}</div>
-<div class="bar"></div>
-<div class="block second">${box({ left: '', right: '', front: `<i class="rise">${plain}</i>`, top: '<i class="slits"></i>' })}</div>
+${bare(run, n) ? '' : '<div class="bar"></div>\n'}<div class="block second">${box({ left: '', right: '', front: `<i class="rise">${plain}</i>`, top: '<i class="slits"></i>' })}</div>
 <div class="next">${box({ top: '', left: '', right: '', front: '' })}</div>
 <div class="block first">${box({ front, left: '', right: '', top: '<i class="slits"></i>', back: '<span class="panic"></span>' })}</div>
 <p class="word"><span class="which">Server ${n}</span> <span class="does">${word.start}</span></p>
@@ -250,7 +259,7 @@ ${`<i class="deep" data-n="${shown(first)}" aria-hidden="true"></i>`.repeat(DEPT
 <div class="beam">${box({ top: '', left: '', right: '', front: recoveryHtml(run) })}</div>
 </div>
 <ol class="servers">
-${Array.from({ length: run.servers }, (_, i) => server(i + 1, run.servers, digits)).join('\n')}
+${Array.from({ length: run.servers }, (_, i) => server(run, i + 1, digits)).join('\n')}
 </ol>
 </div></div>
 <p class="intro">${intro(run)}</p>

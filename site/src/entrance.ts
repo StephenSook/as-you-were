@@ -1,4 +1,4 @@
-// The entrance. The memory of each server is lit from the start and never moves. The servers come down around it, one blow
+// The entrance. The memory of the machines is lit from the start and never moves. The servers come down around it, one blow
 // for each word of the name. Then the count lands on the memory, and that blow lets the light out over the ground.
 // It ends in exactly the stage that the style sheets draw: every value it set is taken away again.
 import gsap from 'gsap'

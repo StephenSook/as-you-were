@@ -35,7 +35,10 @@ test('three servers stand, and after the press the count goes on at the run\'s o
   const { before, after } = aroundPause(data)
   await page.goto('/')
   await expect(page.locator('.server')).toHaveCount(data.servers)
-  await expect(page.locator('.server[data-state="running"] > .bar')).toHaveCount(3)
+  await expect(page.locator('.server[data-state="running"]')).toHaveCount(3)
+  // The light in a server is the memory of its machines, and server 1 has none.
+  await expect(page.locator('.server[data-state="running"] > .bar')).toHaveCount(2)
+  await expect(page.locator('.server[data-server="1"] > .bar')).toHaveCount(0)
   await expect(page.locator('h1')).toHaveText('Crash all three servers. The work goes on.')
   await expect(page.locator('.label')).toHaveText('Made-up sample of 3 servers. Not a run.')
   // Of a made-up run no button says that it was recorded.
@@ -71,20 +74,20 @@ test('while a server is down its memory bar stays lit and still', async ({ page 
     const bars = [...document.querySelectorAll('.server > .bar')]
     const first = bars.map(place)
     document.querySelector<HTMLElement>('.crash')!.click()
-    const looks: { down: number; opacity: string; moving: number; same: boolean }[] = []
+    const looks: { down: string; opacity: string; moving: number; same: boolean }[] = []
     const until = performance.now() + 3000
     while (performance.now() < until) {
       await new Promise(requestAnimationFrame)
       bars.forEach((bar, i) => {
         if (bar.parentElement!.dataset.state !== 'down') return
-        looks.push({ down: i, opacity: getComputedStyle(bar).opacity, moving: bar.getAnimations().length, same: place(bar) === first[i] })
+        looks.push({ down: bar.parentElement!.dataset.server!, opacity: getComputedStyle(bar).opacity, moving: bar.getAnimations().length, same: place(bar) === first[i] })
       })
     }
     return looks
   })
   await page.clock.runFor(3100)
   const looks = await watched
-  expect(new Set(looks.map((look) => look.down)).size).toBe(3)
+  expect([...new Set(looks.map((look) => look.down))].sort()).toEqual(['2', '3'])
   expect(looks.length).toBeGreaterThan(80)
   expect(looks.filter((look) => look.opacity !== '1' || look.moving !== 0 || !look.same)).toEqual([])
 })
@@ -113,8 +116,8 @@ test('at the crash the light of the page goes into the memory, and it comes out 
       return getComputedStyle(probe).color
     })
   })
-  const bar = (await page.locator('.server[data-server="1"] > .bar').boundingBox())!
-  // The four corners of the screen, and the floor beside the foot of the first memory.
+  const bar = (await page.locator('.server[data-server="2"] > .bar').boundingBox())!
+  // The four corners of the screen, and the floor beside the foot of a memory.
   const corners: [number, number][] = [[3, 90], [1436, 90], [3, 895], [1436, 895]]
   const foot: [number, number] = [bar.x - 60, bar.y + bar.height - 12]
   expect(await floor(page, [...corners, foot])).toEqual([teal, teal, teal, teal, teal])

@@ -230,7 +230,8 @@
   height: var(--carry);
 }
 
-/* The memory. It has no transition and no animation: it stays where it is and as bright as it is.
+/* The memory of the machines. A server without one has none. It has no transition and no animation: it stays where it is and as
+   bright as it is.
    It stands on the ground and reaches up to the beam. */
 .bar {
   position: absolute;
