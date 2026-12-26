@@ -4010,6 +4010,16 @@
     "value": 35,
     "worst": 35
   },
+  "module-crash-cases-release": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 56,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
+    "source_line": "results/module/crashes-de53afe1b.txt:120",
+    "source_sha256": "d1c399f4381be34f16cfe33f6da99fd170779d8799473bacf6ddf20656b0a685",
+    "unit": "of 56 crash cases came back as they must with the module of the release, kept region of 1 GiB",
+    "value": 56,
+    "worst": 56
+  },
   "module-crash-merges": {
     "commit": "5e1aba520975b51b66cc6669e8061c3161160074",
     "n": 748,

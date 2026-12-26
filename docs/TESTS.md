@@ -117,7 +117,7 @@ An uncounted machine on the rented server [answered for ten minutes](../results/
 
 | What was checked | On what | What that does not show |
 |---|---|---|
-| Memory module: finds its layers, regions and pages again | QEMU servers, no machine running on them: 390 of 390 and 1000 of 1000 crashes (`results/module`) | a running machine after the crash <!-- fact: module-crash-steps, module-crash-busy --> |
+| Memory module: finds its layers, regions and pages again | QEMU servers, no machine running on them: 390 of 390 and 1000 of 1000 crashes with older builds (`results/module`), and 56 of 56 cases with the release (`results/module/crashes-de53afe1b.txt`) | a running machine after the crash <!-- fact: module-crash-steps, module-crash-busy, module-crash-cases-release --> |
 | Monitor: a machine goes on | the five counted crashes, 5 of 5 (`results/vx`); 200 of 200 stops made each access once (`results/stops`), and 200 of 200 again on the build before the release (`results/stops-59704e324`) | a machine that sleeps at the crash <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, counted-stops --> |
 | Storage: confirmed writes stay | the cluster runs, shared pool: 1,414 of 1,414 writes confirmed before the crash (`results/three-59704e324`) | lost power, a lying drive, a crash of the pool <!-- fact: three-59704e324-all-confirmed-before-on-disk --> |
 | Network: objects and connections are back | virtual servers: callers without a machine 3 of 3, objects 3 of 3 (`results/net`) | real network cards <!-- fact: counted-callers, counted-network-objects --> |
@@ -127,6 +127,8 @@ An uncounted machine on the rented server [answered for ten minutes](../results/
 | Gate: answers of a strict machine wait | one virtual server, virtax v0.1.18 (`results/hold-1`, `results/still-2`) | nothing opens it by itself; no receiver outside the server; two known ways past it when the machine resets its card (`docs/HOLD.md`, "Known gaps") |
 | Cluster: its servers crash at once | three virtual servers, 24 of 24 machines (`results/three-59704e324`) | real servers; the pool server crashing <!-- fact: three-59704e324-all-went-on --> |
 | Models: take-over by another server | searches inside small bounds (`models/results`) | that the code is right; that take-over is not in this tree |
+
+**Five of the module's 56 cases failed when they were first played with the release.** They load the module after a crash and asked whether it leaves the whole crash record as it was. Since 23 December the module takes two places of that record for the next crash when it starts, and what goes on with the machines has copied the record before that. The test now names those two places word by word, and every other word that changed is still an error. We checked it with two faults planted in the module: it named the right word both times. The release itself was not changed. `results/module/crashes-de53afe1b.txt` has the rounds that failed too. <!-- fact: module-crash-cases-release -->
 
 ## Tests we kept from virtax
 
