@@ -33,7 +33,7 @@ We published the [plan](results/rented-2/before.md) before the first panic and s
 
 We left out the kept disk once and the processor record once. `raise status` warned us before both panics. The machine resumed in [0 of 2 controls](results/rented-controls-2/README.md). <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 -->
 
-**Count again** with [`./try check`](docs/NUMBERS.md#the-other-ways-to-call-try). For just the eight crashes in this comparison, run `python tests/second-count/count.py --table`. <!-- not a result: rounds listed in tests/second-count/README.md -->
+**Count again** with [`./try check`](docs/NUMBERS.md#the-other-ways-to-call-try). For just the eight crashes in this comparison, run `python3 tests/second-count/count.py --table`. <!-- not a result: rounds listed in tests/second-count/README.md -->
 
 Two judges, one in Python and one in Go, agreed on which machines resumed. So did a [third count](tests/second-count/README.md), written without sight of either. It counts blocks for the whole round. The table counts writes confirmed before the panic.
 

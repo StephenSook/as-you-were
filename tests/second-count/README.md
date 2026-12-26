@@ -10,7 +10,7 @@ five points changed. The end of [RULES.md](RULES.md) records each change and why
 
 From the repository root, with Python 3.12 and its standard library, run
 
-    python tests/second-count/count.py --table
+    python3 tests/second-count/count.py --table
 
 The rows follow the original order, r1 to r8.
 
