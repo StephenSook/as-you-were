@@ -310,7 +310,7 @@ test('the words of the panic stay on their server and clear of the glow, on ever
   test.slow()
   await page.clock.install({ time: 0 })
   for (const path of ['/', '/?run=one'])
-    for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 1024], [390, 844], [360, 740]] as const) {
+    for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [844, 390], [768, 1024], [390, 844], [375, 667], [360, 740], [320, 568]] as const) {
       await page.setViewportSize({ width, height })
       await page.clock.resume()
       await page.goto(path)
