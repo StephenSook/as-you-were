@@ -351,6 +351,20 @@ fn device_of(pin: &str) -> String {
     pin.replace(':', ".")
 }
 
+/// All of them, in the order of their names.
+fn devices_in(folder: &Path) -> Result<Vec<String>, String> {
+    if !folder.exists() {
+        return Ok(Vec::new());
+    }
+    let failed = |error: std::io::Error| format!("{}: {error}", folder.display());
+    let pins = fs::read_dir(folder).map_err(failed)?;
+    let mut devices = pins
+        .map(|pin| Ok(device_of(&pin.map_err(failed)?.file_name().to_string_lossy())))
+        .collect::<Result<Vec<_>, String>>()?;
+    devices.sort();
+    Ok(devices)
+}
+
 impl Node {
     fn take(pins: &Path, tables: &[&str], flows: &[&str], outside: Option<Outside>) -> Result<Self, String> {
         let config = Table::read(pins, names::CONFIG)?;
@@ -361,15 +375,7 @@ impl Node {
         let config = unsafe { std::ptr::read_unaligned(value.as_ptr().cast::<Config>()) };
         let mask = u32::from_be_bytes(config.mask);
         let first = Ipv4Addr::from(u32::from_be_bytes(config.gateway) & mask);
-        let folder = pins.join("edges");
-        let mut edges = Vec::new();
-        if folder.exists() {
-            for pin in fs::read_dir(&folder).map_err(|error| format!("{}: {error}", folder.display()))? {
-                let pin = pin.map_err(|error| format!("{}: {error}", folder.display()))?;
-                edges.push(device_of(&pin.file_name().to_string_lossy()));
-            }
-        }
-        edges.sort();
+        let edges = devices_in(&pins.join("edges"))?;
         let answered = Table::read(pins, names::ANSWERED_FROM)?;
         Ok(Self {
             addresses: format!("{first}/{}", mask.leading_ones()),
@@ -865,6 +871,17 @@ mod tests {
         pin(&single, names::SINGLE_NODE_PORTS);
         assert_eq!(of(), Ok(Networks { worker: Some(&pins), ingress: Some(&own), alone: true }));
         fs::remove_dir_all(&root).expect("the folder goes away");
+    }
+
+    #[test]
+    fn the_devices_of_an_ingress_node_are_read_from_their_pins() {
+        let folder = std::env::temp_dir().join(format!("raise-net-edges-{}", std::process::id()));
+        assert_eq!(devices_in(&folder), Ok(Vec::new()));
+        for pin in ["lan:1", "enp1s0"] {
+            fs::create_dir_all(folder.join(pin)).expect("a name in it");
+        }
+        assert_eq!(devices_in(&folder), Ok(vec!["enp1s0".to_owned(), "lan.1".to_owned()]));
+        fs::remove_dir_all(&folder).expect("the folder goes away");
     }
 
     #[test]
