@@ -21,7 +21,7 @@ Going back to [virtax's last saved point](DESIGN.md#why-not-virtaxs-saved-points
 3. **While the caller waits**, a card can still write to memory. The second Linux disables PCI bus mastering or relies on the card's reset.
 4. **To resume**, it brings back storage and networking and gives the machine a new monitor over its old memory. TCP sends unanswered data again. The server's own system starts alongside the running machines.
 
-If a server check fails or none of its machines can resume, the server restarts. If others resume, someone must stop a [refused machine](RAISED.md) before it can start from disk.
+If a server check fails or none of its machines can resume, the server restarts. It stays up when its only machine is held down [for crashing it again and again](#whole-again). If others resume, someone must stop a [refused machine](RAISED.md) before it can start from disk.
 
 **What was hard**
 

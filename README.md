@@ -59,7 +59,7 @@ Recordings of the two sessions, [with virtax alone](results/psql-pair/plain/psql
 
 </details>
 
-After a recovery the server is not protected again until it restarts. The crashes in the table and the Postgres test ran on the build before the release, which misses [a processor that stops too late](results/late-stop/README.md). The release checks for it. [All limits](#limits)
+After a recovery the server makes itself ready for the next crash, without a restart. We tried that [on virtual servers](results/again/README.md), not on a real one. The crashes in the table and the Postgres test ran on the build before the release, which misses [a processor that stops too late](results/late-stop/README.md). The release checks for it. [All limits](#limits)
 
 ## How it works
 
@@ -184,7 +184,7 @@ Waiting for the drive may explain the slower writes. We [didn't measure that wai
 
 ## Limits
 
-- **After recovery** the server runs on the second Linux and `raise status` reports no protection until restart. A second crash or the restart ends the machines still there.
+- **After recovery** the server takes the old Linux's memory and loads the next second Linux. Until then `raise status` reports no protection, and a second crash ends the machines. Some servers cannot do this. `raise status` says why, and the restart that they need ends the machines still there.
 - **The caller waits.** On the real server, with both builds, it was 3,450 ms at the longest and 1,860 ms at the shortest. A client or a health check with a shorter time limit gives up before. <!-- fact: rented-3-longest-wait-third, rented-3-longest-wait-judged, rented-2-longest-wait-third, rented-2-longest-wait-judged -->
 - [**Move the machine away**](docs/INSTALL.md#after-a-crash) before restarting and bring it home afterwards. In [3 of 3 virtual runs](results/away/README.md), one machine that wrote little kept its caller's connection throughout. <!-- fact: away-ours-59704e324-went-on -->
 - With `vx machine back --silent` just after a panic, **a machine can run twice** until its server hears from the cluster. Our [`vx`](virtax/cli/src/machine.rs) refuses while the cluster calls the server alive, but proceeds without an answer.

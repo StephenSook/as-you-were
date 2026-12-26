@@ -100,7 +100,7 @@ S9 goes on from S3. S23 and S24 are two parts of it. The whole would be a server
 
 ### Not in this release
 
-After a comeback the server has less than before, and nothing waits behind its second Linux, until it is started anew (P3, P4). A second server that takes over the machines of a dead one out of its memory is not in it either: P6 to P9 and P11 are parts of that.
+P3 and P4 ran with an earlier build of ours, which grew back in another way. They say nothing of what this one does after a comeback ([`results/again`](results/again/README.md)). A second server that takes over the machines of a dead one out of its memory is not in it either: P6 to P9 and P11 are parts of that.
 
 | id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
