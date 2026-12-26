@@ -548,10 +548,12 @@ const elsewhere: Record<string, string> = {
   'away-ours-59704e324-went-on': 'the machine was moved after the crash',
 }
 type Facts = Record<string, { value: number; n: number; unit: string; source_line: string }>
-// A sentence can say it in words when all of them went on: "after our three crashes", "after each of the 3 crashes", "in one Postgres test".
+// A sentence can say it in words when all of them went on: "after our three crashes", "after each of the 3 crashes", "in one Postgres test",
+// "an open Postgres transaction committed".
 const inWords = (line: string, { value, n }: { value: number; n: number }): boolean =>
-  value === n && new RegExp(`\\b(${['no', 'one', 'two', 'three'][n] ?? n}|each of the ${n}) (crash(es)?|Postgres tests?)\\b`).test(line)
-function differences(readme: string, facts: Facts, series: (Run | Tally | Session)[], own: string[]): string[] {
+  value === n && (new RegExp(`\\b(${['no', 'one', 'two', 'three'][n] ?? n}|each of the ${n}) (crash(es)?|Postgres tests?)\\b`).test(line) ||
+    (n === 1 && /^An open \[Postgres transaction\]\([^)]*\) committed after /.test(line)))
+function differences(readme: string, facts: Facts, series: Series[], own: string[]): string[] {
   const found: string[] = []
   // In facts.json a count can also be the one of the machines that were lost.
   const onPage = new Map<string, string>()
