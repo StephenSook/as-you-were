@@ -34,8 +34,10 @@ pub const ENDED: &str = "VIRTAX_RAISED_ENDED";
 const BOOT: &str = "/proc/sys/kernel/random/boot_id";
 /// Which loader started this Linux; only x86 tells.
 const LOADER: &str = "/proc/sys/kernel/bootloader_type";
-/// What `LOADER` says, shifted, of a Linux that another Linux started.
-const BY_KEXEC: u32 = 0xd;
+/// The loaders that the firmware starts, by their numbers there
+/// (Documentation/arch/x86/boot.rst): Linux's own part for UEFI, Syslinux,
+/// iPXE, ELILO, GRUB, U-Boot, QEMU and OVMF. A loader without a number says 15.
+const BY_FIRMWARE: [u32; 8] = [0x2, 0x3, 0x4, 0x5, 0x7, 0x8, 0xb, 0x12];
 /// How the name of a file ends while it is taken away.
 const ASIDE: &str = "taking";
 /// How the name of this worker's own note ends that the vmm of a file was
@@ -263,12 +265,13 @@ impl Records {
     }
 }
 
-/// Whether what `LOADER` says is a loader of the firmware's.
+/// Whether what `LOADER` says is a loader of the firmware's. One that is not
+/// known here is none.
 fn by_firmware(loader: &str) -> bool {
     loader
         .trim()
         .parse::<u32>()
-        .is_ok_and(|loader| loader != 0 && loader >> 4 != BY_KEXEC)
+        .is_ok_and(|loader| BY_FIRMWARE.contains(&(loader >> 4)))
 }
 
 /// Each region of `machine` with its own layer, as the record has them.
@@ -1255,13 +1258,16 @@ fn process_of(inode: &str) -> Option<u32> {
 mod tests {
     use super::*;
 
-    /// 33 is GRUB of version 2 on a server with firmware, 208 what kexec
-    /// puts there.
+    /// 33 is what Linux's own part for UEFI puts there, 114 is GRUB 2, 208
+    /// kexec, and 255 a loader without a number. Nobody has 96, and 256 is
+    /// kept free.
     #[test]
     fn only_a_loader_of_the_firmware_shows_that_no_processor_runs_on() {
         assert!(by_firmware("33\n"));
         assert!(by_firmware("114\n"));
-        for other in ["208\n", "209", "0", "", "x"] {
+        for other in [
+            "208\n", "209", "255\n", "240", "96", "256", "0", "7", "", "x",
+        ] {
             assert!(!by_firmware(other), "{other:?}");
         }
     }
