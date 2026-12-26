@@ -342,6 +342,9 @@ def again(root, checker, into):
         sessions = stock.again(root, checker, into)
     finally:
         stock.CHECKS = checks
+    # Asked by itself, stock_judge.py would want a start of Postgres that these rounds do not have.
+    sessions = sessions.replace("the rounds of stock.py say", "the sessions in the rounds of k3s.py say")
+    sessions = sessions.replace("tests/rounds/stock_judge.py", "tests/rounds/k3s_judge.py")
     orders, _ = stock.listed(root, stock.RUN)
     runs = {}
     for path in sorted(root.iterdir()):

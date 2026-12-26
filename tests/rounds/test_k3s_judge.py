@@ -411,6 +411,7 @@ def test_series_and_check(tmp_path, monkeypatch):
         assert stock.CHECKS == checks
         target = root / "again.txt"
         assert counts(target.read_text()) == {"k3s-went-on-plain": (0, 1), "k3s-kubernetes-saw-nothing-plain": (1, 1)}
+        assert "stock" not in target.read_text()  # Only k3s_judge.py says the same again.
         judge.main(root, True)
         target.write_text("different\n")
         with pytest.raises(SystemExit, match="differs"):
