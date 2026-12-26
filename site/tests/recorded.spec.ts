@@ -347,8 +347,10 @@ test('every link to a file leads to lines that git holds, and they hold what the
       // For one server it was counted how often virtax alone lost the machine, and the page says how often it went on.
       const waited = /^about (\d+\.\d) s$|^([\d,]+) ms$/.exec(text)
       if (waited) {
-        // The longest wait. The rows have it in seconds or in ms, and the page says what the row says.
-        const [, s, ms] = /silent for ([\d.]+) s\b|"silence_ms": ?(\d+)/.exec(lines)!
+        // The longest wait. The rows have it in seconds or in ms, and the page says what the row says. Where a series has a table
+        // of its waits, the longest one of a crash is the last number of its row.
+        const [, s, plain, last] = /silent for ([\d.]+) s\b|"silence_ms": ?(\d+)|^\S+(?: +[\d,]+)* +([\d,]+)$/.exec(lines)!
+        const ms = plain ?? last?.replaceAll(',', '')
         expect([s, ms], href).toEqual([waited[1], waited[2]?.replaceAll(',', '')])
         waits += 1
         continue
