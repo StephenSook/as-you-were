@@ -566,8 +566,8 @@ mod tests {
         }
 
         async fn silent(&self) -> BTreeMap<u32, String> {
-            let told = unprotected(&self.0.join("proc"), &self.0, &self.0.join("written"));
-            let told = told.await.expect("the folder reads");
+            let (processes, written) = (self.0.join("proc"), self.0.join("written"));
+            let told = unprotected(&processes, &self.0, &written).await.expect("the folder reads");
             assert_eq!(told.without, BTreeMap::new(), "a monitor is no machine");
             told.silent
         }
