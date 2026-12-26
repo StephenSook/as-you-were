@@ -85,6 +85,8 @@ def other(key, value):
 
 
 OTHER = "way.json says something else of a machine"
+# A judge that reads the console too says this, before the page is asked.
+CONSOLE = (AssertionError, ValueError), "way.json says something else of the fault|"
 ENDED = "raise-first: an error of the hardware ended the dead Linux (machine check)"
 # In each of these one line of a file is another one: the file, a word of the line (of several it is the last one), the
 # other line, and what says so.
@@ -95,7 +97,7 @@ CHANGED = {
     "a question of its caller": ("3/caller.jsonl", '"nonce"', other("nonce", "0" * 64), Violation, "chain_or_challenge"),
     "the word on the console": (
         "last-words.txt", "Kernel panic", lambda line: line.replace("Fatal local machine check", "sysrq"),
-        AssertionError, "not syncing: sysrq"),
+        CONSOLE[0], CONSOLE[1] + "not syncing: sysrq"),
     "the status of the processor": (
         "last-words.txt", "Bank 1", lambda line: line.replace(": b2", ": 82"), AssertionError, "Bank 1: 82"),
     "a word of ours on the hardware": (
