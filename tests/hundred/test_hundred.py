@@ -392,6 +392,18 @@ def test_the_time_of_day_is_the_next_one():
     assert 0 < at - time.time() <= 86400 and time.strftime("%H:%M", time.gmtime(at)) == "05:40"
 
 
+@pytest.mark.parametrize("last", ["goes on", "still waits for its disks after 1000 ms, and nothing here waits with it: boot, data"])
+def test_a_machine_that_runs_has_one_of_two_last_words(last):
+    before = "[    1.2] raise-next:   1031 ms machine mch_1 runs, and waits for its disks: boot, data\r\n"
+    assert loop.RUNS.search(before) is None
+    assert loop.RUNS.search(before + f"[    2.2] raise-next:   2031 ms machine mch_1 {last}\r\n")[1] == "2031"
+
+
+@pytest.mark.parametrize("last", ["does NOT go on: it ran again, and was ended: x", "is back, and stands still as it did"])
+def test_a_machine_that_does_not_run_has_other_words(last):
+    assert loop.RUNS.search(f"raise-next:   1031 ms machine mch_1 {last}\r\n") is None
+
+
 def test_what_is_read_of_a_server_is_what_it_says(monkeypatch):
     said = "\n".join([loop.YES, loop.NONE, "0", "4c5615c3-2a84-457d-a6dc-5d35cbcca6c9", "Mem:            1768         877         700           1         300         891", "7040 926"])
     monkeypatch.setattr(loop, "on", lambda *_: said + "\n")

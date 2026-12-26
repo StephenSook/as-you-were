@@ -50,6 +50,8 @@ from packets import Capture, way  # noqa: E402
 YES = "protected against a crash of this server's Linux: yes"
 NONE = "this server keeps machines: 0 now"
 PANIC = "Kernel panic - not syncing: sysrq triggered crash"
+# The last words of the second Linux about a machine that runs (`told` in raise/next/src/main.rs), and when it said them.
+RUNS = re.compile(r"(\d+) ms machine \S+ (?:goes on|still waits for its disks)")
 PAUSES, PROCESSORS = (90, 110), 2  # s from one crash to the next, and how many processors each of the two servers has
 # In seconds: until the caller that asks has its next line after a crash, and from then until the one that listens has one.
 ANSWERS, SPEAKS = dict(run=180, control=60), 60
@@ -374,7 +376,9 @@ class Loop(elsewhere.Round):
             return panic, round(silent), round(quiet), None, {}
         self.until("the crashed server has another Linux", lambda: self.boot_of(n) != boot, 180)
         took = dict(answers=round((back - panic) / 1e6), speaks=round((speaks - panic) / 1e6), login=round((now() - panic) / 1e6))
-        said = self.until("its console says that the machine goes on", lambda: re.search(r"(\d+) ms machine \S+ goes on", self.console(n, begin).decode(errors="replace")), 60)
+        # This is the time until each disk of the machine is attached, or until the starter stopped waiting for that. The build de53afe1b
+        # said "goes on" as soon as the machine ran. So the two times are never set side by side without that word.
+        said = self.until("its console says that the machine runs", lambda: RUNS.search(self.console(n, begin).decode(errors="replace")), 60)
         return panic, round(silent), round(quiet), int(said[1]), took
 
     def round(self, number, due, processor):
