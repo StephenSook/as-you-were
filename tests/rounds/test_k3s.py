@@ -210,6 +210,13 @@ def test_the_third_count_gets_each_case_as_it_was_written(tmp_path, given, capsy
     assert "1-plain-panic: no kube.jsonl" in capsys.readouterr().err
 
 
+def test_the_third_count_gets_no_crash_that_was_not_ordered(tmp_path, given, capsys):
+    """It would take one without an order for a round in which nothing was to happen, and say CALM."""
+    given.main([a_run(tmp_path / "1-ours", orders=0)], tmp_path / "out")
+    assert [p.name for p in (tmp_path / "out").iterdir()] == ["1-ours-live"]
+    assert "1-ours 1-panic: no order to crash" in capsys.readouterr().err
+
+
 def test_the_third_count_gets_no_round_with_two_orders(tmp_path, given):
     with pytest.raises(SystemExit, match="1-ours 1-panic: 2 orders to crash"):
         given.main([a_run(tmp_path / "1-ours", orders=2)], tmp_path / "out")

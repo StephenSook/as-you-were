@@ -1,7 +1,8 @@
 """given.py <run folder or .tar.xz> ... <new folder>: lays out what count.py reads, one folder for each case of each run.
 
-count.py was written from folders of this form. Nothing is counted or left out here. Each file is a copy, byte for byte, and
-order.json says when the server was told to crash (asked_ns of the step "panic"), or null where it was not."""
+count.py was written from folders of this form. Nothing is counted here. Each file is a copy, byte for byte, and order.json
+says when the server was told to crash (asked_ns of the step "panic"), or null in the case in which nothing was to happen. A
+crash that was planned and not ordered gets no folder, because count.py would take it for that case. It is named here."""
 import json
 import shutil
 import sys
@@ -21,6 +22,9 @@ def lay_out(run, out, name):
         asked = [s["data"]["asked_ns"] for s in steps if s["step"] == "panic"]
         if len(asked) > 1:
             raise SystemExit(f"{name} {case}: {len(asked)} orders to crash")
+        if not asked and not case.endswith("-live"):
+            print(f"{name} {case}: no order to crash", file=sys.stderr)
+            continue
         to = out / f"{name}-{case.split('-', 1)[1]}"
         to.mkdir()
         for path in [folder / f for f in CLIENTS] + [run / "settings.json"]:
