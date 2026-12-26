@@ -86,6 +86,10 @@ impl SecondLinux {
     /// What the file says is lacking now.
     fn said(&self) -> anyhow::Result<Vec<String>> {
         let file = self.says.display();
+        anyhow::ensure!(
+            self.says.try_exists().unwrap_or(true),
+            "nothing has looked at that on this server since its Linux started (no {file})"
+        );
         let says: Says = serde_json::from_str(&read(&self.says)?)
             .with_context(|| format!("{file} does not read"))?;
         anyhow::ensure!(
@@ -211,7 +215,11 @@ mod tests {
         let other = says(OTHER, 1_000_000, "[]");
         let without_time = format!(r#"{{"boot":"{HERE}","lacks":[]}}"#);
         for (says, up, why) in [
-            (None, "1000.00 7.00\n", "says does not read"),
+            (
+                None,
+                "1000.00 7.00\n",
+                "nothing has looked at that on this server since its Linux started",
+            ),
             (Some(""), "1000.00 7.00\n", "says does not read"),
             (Some(&*without_time), "1000.00 7.00\n", "says does not read"),
             (
