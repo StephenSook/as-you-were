@@ -1,8 +1,8 @@
 # Three more crashes of the rented server, with two machines beside the judged one
 
-Played on 25 December 2026 as `before.md` says, which was public before the first order to crash, with the seeds of `order.txt`, the release and judges of `what.txt`, and after the uncounted trials of `trials.txt`. All rounds that were ordered are here.
+Played on 25 December 2026 as `before.md` says, which was public before the first order to crash, with the seeds of `order.txt`, the package and the judges of `what.txt`, and after the uncounted trials of `trials.txt`. All rounds that were ordered are here.
 
-**What was done.** The release was installed on the server from its package with its own installer. Its own unit loaded the second Linux at each start. In each round three machines made with `vx` ran on the server. The first counted, wrote each number to its disk and answered a caller on another server, over connections that stayed open. It alone is judged. Then the running kernel was made to panic. The judges asked whether the same machine went on with the same connections, the same memory and every confirmed write.
+**What was done.** The build is 59704e324, the one before the release. It was installed on the server from its package with its own installer. Its own unit loaded the second Linux at each start. In each round three machines made with `vx` ran on the server. The first counted, wrote each number to its disk and answered a caller on another server, over connections that stayed open. It alone is judged. Then the running kernel was made to panic. The judges asked whether the same machine went on with the same connections, the same memory and every confirmed write.
 
 | Round | Both judges | The caller heard nothing for | After the order to crash a new connection was answered in | Second machine, new connections | Third machine, one old connection | Its longest wait | Its last answer after the order to crash | Its confirmed writes on the disk |
 |---|---|---|---|---|---|---|---|---|
