@@ -105,7 +105,7 @@ The files that the hooks name as taken out hold 7,718 of the 29,078 lines of cod
 - **How far the storage server's log has come.** The count is written after the batch and before the answer, under the log's lock (`engine/layer.rs`, `mark.reached`). A count from outside would come too early or too late.
 - **Whether the worker may act yet.** Before a step that cannot be undone, ours asks whether its view follows the cluster ([`work/known.rs`](../virtax/worker/bin/src/work/known.rs)). Only the worker knows its view.
 
-The network needs no hook. `raise-net` calls virtax's own library from outside (`Network::tap`, `Network::carry`), which was open to that before we came. We are thankful for it, and would like to use the other parts in the same way. One call there is ours, `Network::open_in_haste`, and only saves time.
+The network needs no hook. `raise-net` calls virtax's own library from outside (`Network::tap`, `Network::carry`), which was open to that before we came. We are thankful for it, and would like to use the other parts in the same way. One call there is ours, `Network::open_in_haste`, and only saves time. In `Network::tap` we changed the order: the program is at the tap before anything else changes there.
 
 ## Which would be of use without us
 

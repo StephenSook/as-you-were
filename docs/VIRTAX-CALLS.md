@@ -4,7 +4,7 @@ One line per virtax function that is called or changed on the path of a crash: f
 
 - `virtax/worker/kernel/c/main.c`, start and end of the module: call `virtax_still_start` and `virtax_still_end`. Without them the crash path writes down nothing and the server counts as not protected.
 - `virtax/worker/kernel/c/main.c`, start and end of the module: call `virtax_crash_start` and `virtax_crash_end` (`c/crash.c`). Without them the machines' processors, interrupt controllers and clocks die with the server's Linux.
-- `virtax/worker/kernel/c/page.c`, `virtax_page_new` and `virtax_page_put`: every page of a machine comes from the kept region and goes back to it. Without this a second Linux finds no machine's memory.
+- `virtax/worker/kernel/c/page.c`, `virtax_page_new` and `virtax_page_put`: where a server has a kept region, every page of a machine comes from it and goes back to it. Without this a second Linux finds no machine's memory.
 - `virtax/worker/kernel/c/store.c`, `virtax_store_offer`, `_lay`, `_set`, `_unzero`, `_take` and `_free`: a page gets its note before it can be found in its layer, and loses it when no layer has it. Without this a page is there and its place is not known.
 - `virtax/worker/kernel/zig/Region.zig`, `create` and `destroy`, `zig/freeze.zig`, `region`, `zig/control.zig`, `importLayer`, `receiveLayer` and `mapRegion`, `zig/storage.zig`, `virtax_storage_finish`, and `zig/Layer.zig`, `unlist`: each writes the change into the kept region's tables before it counts. Without this a second Linux finds pages and does not know whose they are.
 - `virtax/worker/kernel/c/main.c`, `virtax_host_init`: a second Linux makes layers, regions and memories again from the tables and the notes before the module's devices are there (`zig/Keep.zig`, `virtax_keep_find`). A region comes back under the name, size, own layer, memory and place in it that it had, and a name given before the crash is never given to another region. One that does not come back is listed as refused, with the reason; it has no name there only where its own table entry is damaged. Until it has found all and the module's devices and thread are there, it only reads the tables and the notes (`virtax_keep_leave` in `c/keep.h`, `virtax_keep_take_over` in `c/main.c`): where that Linux crashes on the way, has too little memory or cannot start the module, the next one finds the same. While the notes count alone, a checksum over them is in the region's head (`settled`), so that one lost in that time is not taken for a free page. virtax's worker compares what the module lists with what it remembers (`virtax/worker/bin/src/work.rs`, `take_up`). Shown by: `worker/kernel/try/crash 7.0.0-56-generic names note-gone struct-page-gone layer-damaged region-damaged layer-of-a-file`, `note-gone-once-settled note-moved-once-settled` for a note lost in that time, `steps@250^all struct-page-lost-and-crashed-again^all` for a second crash at each step of finding them, `memory-fails steps-without-memory@250` for each request for memory that fails there, and `start-fails steps-without-start@250` for each step of the module's start that fails after it.
@@ -33,7 +33,7 @@ In the storage server all of it is on only where `VIRTAX_KEEP_STORAGE` names a f
 
 - `storage/src/keep.rs` stands between the engine and the worker (`engine::Cluster`): it keeps each answer about an open disk before the engine uses it. `lib.rs` `serve` puts it there. `Engine` calls it in `warm_as_once`, `take_over_once`, `freeze`, `grow`, `release` and `resume`, and in `drop_volume_for`, `give_up_volume` and `let_go_removed` before a disk leaves what it has open. Without it a disk waits for a worker after a crash.
 
-- `worker/vmm/src/vm/vcpu.rs`, `run`: every access of a processor to a device goes through `Buses::access`, which numbers it. Without the number a new monitor cannot tell an access that was made from one that was not.
+- `worker/vmm/src/vm/vcpu.rs`, `run`: for a machine that is kept, every access of a processor to a device goes through `Buses::numbered`, which gives it a number. Without the number a new monitor cannot tell an access that was made from one that was not.
 - `worker/vmm/src/vm/pci.rs` (`Root`), `serial.rs` (`Port`), `hotplug.rs`, `processors.rs`, `virtio/mem.rs` (`Plugged`), `arch/x86_64/legacy.rs` (`Clock`), `virtio/vsock/connections.rs`: each writes its state down where it changes, under its own lock. Without one of them its device comes back as it was at the start.
 - `worker/vmm/src/vm/mod.rs`, `Prepared::restore`: a machine that comes back is not told, its processors' open accesses are carried out before one of them runs, each queue is called once, and a disk whose storage server is missing does not stop it.
 - `worker/vmm/src/vm/arch/x86_64/state.rs`, `restore_processor`, `processor_as` and `restore_chips`: after a crash the machine's time counter goes on from the crash (`crashed.rs`, field `crashed_at` of the state) and does not start again where it stood. Without it the machine's date is behind by the pause.
@@ -60,32 +60,32 @@ In the storage server all of it is on only where `VIRTAX_KEEP_STORAGE` names a f
 
 Network after a crash (`raise/net`), changed:
 
-- `Network::open_in_haste`, `worker/network/src/network.rs:343`, is new. It does what `Network::open` does: it makes the devices,
+- `Network::open_in_haste`, `worker/network/src/network.rs`, is new. It does what `Network::open` does: it makes the devices,
   loads the maps and the packet programs and pins them, once for the worker and once for the ingress node. Only the kernel's
   check of each program waits until something attaches that program. Without it the machines stand still while programs are
   checked that this server attaches nowhere. `Network::open` and all that virtax' own services do stays as it was.
 - `Network::apply`: virtax's worker calls it from its first pass on, with the routes of the view that it has then. Ours,
   where machines are brought back, calls it only once that view follows the cluster (`route` in
   `worker/bin/src/work.rs`). Until then the ways stay that the worker before it wrote, or `raise-net` after a crash.
-- `Network::take_the_taps`, `worker/network/src/network.rs:498`: virtax's worker calls it once after its start, for all taps
+- `Network::take_the_taps`, `worker/network/src/network.rs`: virtax's worker calls it once after its start, for all taps
   at once. Ours calls it at each pass with the taps that it does not have yet, and only with those that the routes that
   were put in last lead to (`worker/bin/src/work/found.rs`). Where machines are brought back, it asks only once its view
   follows the cluster, not while the worker is held up, and only by routes of such a view. Until then a tap keeps what
   `raise-net` or `raise-next` put at it. An older view can have a machine here that another server has by now, and then two would have one address. A
   running machine's tap that has no program yet is set up by `Network::tap` now. Before, it was passed over without a
   word, and a machine that came back without its network stayed so.
-- `Network::tap`, `worker/network/src/network.rs:938`: puts the entry and the program at a tap before it changes anything else
+- `Network::tap`, `worker/network/src/network.rs`: puts the entry and the program at a tap before it changes anything else
   there, and takes away the door that `raise-next` put at it (`DOORS` in `worker/network/maps/src/lib.rs`) as its last step.
   Before, the server's own Linux heard a machine that already ran on the tap until the program was there, and for good when
   the program was refused.
 
-Network after a crash (`raise/net`), called and not changed:
+Network after a crash (`raise/net`), called:
 
 - `virtax-ingress single-node up`, `ingress/bin/src/single_node.rs:255`: makes namespace, veth, addresses, forwarding, rules
   and the hand-over of public ports. Without it nothing from outside reaches the ingress node.
-- `Network::tap`, `worker/network/src/network.rs:938`: makes a machine's tap under its name, with its program and its entry.
+- `Network::tap`, changed as said above: makes a machine's tap under its name, with its program and its entry.
   Without it the monitor has no card to give the machine.
-- `Network::carry`, `worker/network/src/network.rs:1887`: puts the connections of machines back into the maps of the packet
+- `Network::carry`, `worker/network/src/network.rs`: puts the connections of machines back into the maps of the packet
   programs, as virtax does when a machine moves to another server. It works out times again for the clock of this Linux.
 - `port_span` and `masquerade_span`, `worker/network/src/single_node.rs:344` and `:357`: the ports for connections to the
   outside, worked out as the worker does. With other ports an answer could arrive on a port that belongs to a caller.
@@ -97,7 +97,7 @@ The crash and the kept memory:
 - After a guest reset, `virtax/control/bin/src/cluster.rs:328-337` reads the elected leader and members. Check new Linux boot IDs and running workers separately because the member state can predate a reset.
 - The plain cluster control requests two processors per guest and checks placement on each worker. `virtax/cluster/src/apply/place.rs:180-196` checks processor count per machine and free memory per worker.
 - `virtax/sdk/rust/src/machine.rs:576-580,743-751` names the boot disk in the machine shape. The one-disk test records that ID separately from the marker read from the filesystem.
-- After recording all eight outcomes, request the stops together by label and ID. `virtax/worker/bin/src/work.rs:36,11038-11051` waits up to ten seconds per busy region before another attempt. Waiting for one guest can delay the stop of the guest still using that region.
+- After recording all eight outcomes, request the stops together by label and ID. `give_up_machine` in `virtax/worker/bin/src/work.rs` waits up to ten seconds per busy region before another attempt. Waiting for one guest can delay the stop of the guest still using that region.
 - `storage/src/vhost/queue.rs` `run` asks `Gate::takes_new` before it takes a request. Without it a ring could read a change that another ring left open, answer it, and lose what came after when the change is done again. The gate gives each request of the disk a number that the table keeps, and does again what was open in that order. Without it a read on one ring could see half of a write on another that was taken before it.
 
 - `storage/src/lib.rs` `serve` takes the local store by `alone.rs` before anything else, and its last push does not wait after a crash while no worker came. Without the first, the storage server of the comeback and the one of the unit write to the same disks; without the second, the change from one to the other takes up to `push_before_stop_seconds`. The one that takes over opens its pools (`pools::look`) and looks at what is kept before it tells the other one to stop. Without that, one that cannot serve leaves the machines without disks.
