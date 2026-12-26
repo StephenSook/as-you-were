@@ -229,13 +229,22 @@ def test_one_change(tmp_path, verdict, reason, change):
 
 def test_all_that_kubernetes_saw_is_told_also_when_an_answer_is_missing(tmp_path):
     r = played()
-    no_answer(r.lines[5])
+    for line in r.lines[4:8]:
+        no_answer(line)
+    r.events.append(warning("Rebooted"))
     r.container.update(restartCount=1)
     ready(r.node).update(lastTransitionTime=LATER)
     ready(r.seen["said"]["object"]).update(status="False")
     out = save(tmp_path, r)
     assert (out["verdict"], out["reasons"]) == ("FAIL", ["nodes_changed", "node_in_watch", "pods_changed"])
-    assert (out["nodes"], out["pods"]) == ("1/2", "2/3")
+    assert (out["nodes"], out["pods"], out["warnings"]) == ("1/2", "2/3", 1)
+
+
+@pytest.mark.parametrize("look,told", [(2, None), (6, 0), (10, None)])
+def test_new_warnings_need_the_look_before_and_the_last_one(tmp_path, look, told):
+    r = played()
+    no_answer(r.lines[look])
+    assert save(tmp_path, r)["warnings"] == told
 
 
 @pytest.mark.parametrize("ends", [True, False])

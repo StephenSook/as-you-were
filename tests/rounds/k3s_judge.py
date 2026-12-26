@@ -157,9 +157,11 @@ def reported(looks):
 
 
 def warnings(looks):
+    """New ones. A Kubernetes that is still starting gives no answer to the look in the middle, and the last one has them all."""
+    need({("before", "events"), ("later", "events")} <= looks.keys())
     found = []
     for when in LOOKS:
-        events = looks[when, "events"]
+        events = looks.get((when, "events"), {})
         need(all(e["type"] in ("Normal", "Warning") for e in events.values()))
         found.append({uid for uid, e in events.items() if e["type"] == "Warning"})
     return len((found[1] | found[2]) - found[0])
