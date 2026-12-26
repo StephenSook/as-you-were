@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { panicStays } from './panic.ts'
 import { contrast } from '../scripts/tokens.ts'
 import { aroundPause, expect, shown, test } from './serve.ts'
 
@@ -305,30 +306,9 @@ test('the beam and the number keep clear of the edges of every screen', async ({
     }
 })
 
-// The words of the panic lie on the side of the fallen server. Its upper part is lit by the memory, and there they cannot be read.
 test('the words of the panic stay on their server and clear of the glow, on every screen', async ({ page }) => {
   test.slow()
-  await page.clock.install({ time: 0 })
-  for (const path of ['/', '/?run=one'])
-    for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [844, 390], [768, 1024], [390, 844], [375, 667], [360, 740], [320, 568]] as const) {
-      await page.setViewportSize({ width, height })
-      await page.clock.resume()
-      await page.goto(path)
-      await page.clock.runFor(5000)
-      // Else it goes on while the test looks, and on a slow computer the panic is over by then.
-      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
-      await page.locator('.crash').click()
-      await page.clock.runFor(900)
-      const place = await page.locator('.panic').first().evaluate((el) => {
-        const face = (el as HTMLElement).offsetParent as HTMLElement
-        const long = new DOMMatrixReadOnly(getComputedStyle(el).transform).d
-        const top = (el as HTMLElement).offsetTop
-        return { top: top / face.offsetHeight, bottom: (top + (el as HTMLElement).offsetHeight * long) / face.offsetHeight, lines: el.textContent!.length }
-      })
-      expect(place.lines).toBeGreaterThan(10)
-      expect.soft(place.top, `${path} at ${width}: top`).toBeGreaterThan(0.2)
-      expect.soft(place.bottom, `${path} at ${width}: bottom`).toBeLessThan(0.97)
-    }
+  await panicStays(page, ['/', '/?run=one'], [[1920, 1080], [1440, 900], [1280, 720], [768, 1024], [390, 844], [360, 740]])
 })
 
 // One server has the whole picture for itself, so the camera stands near it. Standing or fallen it touches no words.

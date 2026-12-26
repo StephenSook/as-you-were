@@ -7,6 +7,7 @@ import type { Session, Tally, Watched } from '../src/data/run.ts'
 import { span } from '../src/stage/render.ts'
 import { aroundPause, emptiest, expect, named, openAt, recorded, rest, said, shown, sources, still, test } from './serve.ts'
 import { numbersIn, unknown } from './numbers.ts'
+import { panicStays } from './panic.ts'
 
 test.use({ built: recorded })
 test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other one')
@@ -174,6 +175,12 @@ test('the line at the foot keeps clear of the button, of the result, of the way 
     }
     await page.setViewportSize({ width: 1440, height: 900 })
   }
+})
+
+// The band of the sample takes height from the servers, so the lowest screens are looked at here, on the page that people see.
+test('the words of the panic stay on their server on the lowest screens too', async ({ page }) => {
+  test.slow()
+  await panicStays(page, ['/', '/?run=one', '/?run=real'], [[1440, 900], [844, 390], [667, 375], [390, 844], [375, 667], [360, 740], [320, 568]])
 })
 
 test('what the number is can be read between the servers and the button on every screen', async ({ page }) => {
