@@ -7,6 +7,8 @@ When a virtax server crashes, the machines on it should carry on where they were
 - [Ten crashes of one virtual server with no restart in between](https://github.com/StephenSook/as-you-were/blob/suite/again-1/results/again/README.md). The machine ran on each time, on the same two connections. <!-- not a result: the page behind the link has the files -->
 - [The plan for 100 crashes of a rented server](https://github.com/StephenSook/as-you-were/blob/wip/many/results/rented-4/before.md), public before the first one. What comes out goes on this page, whatever it is. <!-- not a result: a plan -->
 
+**No custom kernel.** The server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file in `/boot`. Our kernel code is in virtax's own kernel module. The installer sets memory aside for the machines and for the second Linux, which takes a restart, and Secure Boot has to be off. So far only one kernel build is accepted, `7.0.0-56-generic` of Ubuntu 24.04. More are being tried. [How it is installed](https://github.com/StephenSook/as-you-were/blob/suite/again-1/docs/INSTALL.md) <!-- not a result: what the installer does, and a limit -->
+
 The table below is older: its right column stays empty until the release.
 
 ## What a crash does
