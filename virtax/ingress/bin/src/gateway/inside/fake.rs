@@ -6,8 +6,8 @@ use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Component, Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 use bytes::Bytes;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
@@ -20,8 +20,8 @@ use virtax_machine::MachineId;
 
 use super::{
     AcceptFailed, Arrived, Connection, ConnectionId, Contents, Entry, EntryType, Exec, ExecFailed,
-    Exited, FileFailed, FilePath, JoinFailed, ListenFailed, Place, Signal, Size, TunnelFailed,
-    Typed, Unreachable, Written,
+    Exited, FileFailed, FilePath, Held, Holding, JoinFailed, ListenFailed, Opening, Place, Signal,
+    Size, Streamed, TunnelFailed, Typed, Unreachable, Written,
 };
 use crate::state::Learned;
 
@@ -43,6 +43,15 @@ pub struct Fake {
     waiting: Mutex<HashMap<ConnectionId, Waiting>>,
     made: AtomicU64,
     kept: Mutex<HashMap<String, Kept>>,
+    /// Whether its init knows `Open`, as one from before it does not.
+    opens: bool,
+    /// Whether its init knows `set`, as one from before it does not.
+    sets: bool,
+    /// The size a file read is grown to just before it is read, as a
+    /// program in the machine might write it between a stat and a read.
+    grows: Option<u64>,
+    /// The most bytes one read has given.
+    largest_read: AtomicU64,
 }
 
 /// A command started with keep and a name: what it wrote while nobody had
@@ -51,7 +60,13 @@ pub struct Fake {
 struct Kept {
     machine: MachineId,
     input: mpsc::Sender<Typed>,
+    /// How many bytes of what was typed went to the command's input.
+    read: std::sync::Arc<std::sync::atomic::AtomicU64>,
     held: Vec<Written>,
+    /// Where in all the command wrote what is held begins, and how much it
+    /// wrote.
+    held_from: u64,
+    wrote: u64,
     holder: Option<Holder>,
     ended: Option<Exited>,
 }
@@ -64,10 +79,15 @@ struct Holder {
 
 impl Kept {
     fn hold(&mut self, said: Written) {
+        if self.held.is_empty() {
+            self.held_from = self.wrote - written_len(&said) as u64;
+        }
         self.held.push(said);
         let mut size: usize = self.held.iter().map(written_len).sum();
         while size > KEPT && !self.held.is_empty() {
-            size -= written_len(&self.held.remove(0));
+            let gone = written_len(&self.held.remove(0));
+            size -= gone;
+            self.held_from += gone as u64;
         }
     }
 
@@ -81,19 +101,28 @@ impl Kept {
 fn written_len(said: &Written) -> usize {
     match said {
         Written::Output(bytes) | Written::Errors(bytes) => bytes.len(),
-        Written::Exited(_) | Written::Taken | Written::Unavailable => 0,
+        Written::Exited(_)
+        | Written::Taken
+        | Written::Unavailable
+        | Written::Joined(_)
+        | Written::Missed(_) => 0,
     }
 }
 
 fn typing_into(
     mut typed: mpsc::Receiver<Typed>,
     input: mpsc::Sender<Typed>,
+    read: std::sync::Arc<std::sync::atomic::AtomicU64>,
 ) -> tokio::task::AbortHandle {
     tokio::spawn(async move {
         while let Some(said) = typed.recv().await {
-            if input.send(said).await.is_err() {
+            let Ok(permit) = input.reserve().await else {
                 return;
+            };
+            if let Typed::Chunk(bytes) = &said {
+                read.fetch_add(bytes.len() as u64, std::sync::atomic::Ordering::SeqCst);
             }
+            permit.send(said);
         }
     })
     .abort_handle()
@@ -120,7 +149,77 @@ impl Fake {
             waiting: Mutex::new(HashMap::new()),
             made: AtomicU64::new(0),
             kept: Mutex::new(HashMap::new()),
+            opens: true,
+            sets: true,
+            grows: None,
+            largest_read: AtomicU64::new(0),
         }
+    }
+
+    /// The fake with every file grown to `size` just before it is read.
+    #[cfg(test)]
+    pub fn growing_to(mut self, size: u64) -> Self {
+        self.grows = Some(size);
+        self
+    }
+
+    /// The most bytes one read has given.
+    #[cfg(test)]
+    pub fn largest_read(&self) -> u64 {
+        self.largest_read.load(Ordering::Acquire)
+    }
+
+    /// The fake as an init of a build before `Open`.
+    #[cfg(test)]
+    pub fn without_open(mut self) -> Self {
+        self.opens = false;
+        self
+    }
+
+    /// The regular file at `path`, its entry and the file opened.
+    async fn regular(&self, path: &FilePath) -> Result<(Entry, std::fs::File), FileFailed> {
+        let place = self.place(path)?;
+        let file = std::fs::File::open(&place).map_err(|error| failure(path, error))?;
+        let entry = self.entry(path, &place).await?;
+        match entry.target {
+            Some(EntryType::File) => Ok((entry, file)),
+            Some(EntryType::Directory) => Err(FileFailed::IsDirectory(path.clone())),
+            _ => Err(FileFailed::NotRegular(path.clone())),
+        }
+    }
+
+    pub async fn open(&self, path: FilePath) -> Result<Opening, FileFailed> {
+        if !self.opens {
+            return Ok(Opening::Unknown);
+        }
+        let (entry, file) = self.regular(&path).await?;
+        Ok(Opening::Held(Box::new(Held {
+            entry,
+            holding: Holding::Fake(Arc::new(file), path),
+        })))
+    }
+
+    pub async fn stream(&self, path: FilePath) -> Result<Streamed, FileFailed> {
+        let (entry, file) = self.regular(&path).await?;
+        let (send, bytes) = mpsc::channel(4);
+        tokio::task::spawn_blocking(move || {
+            use std::io::Read;
+            let mut file = file;
+            let mut buffer = vec![0u8; CHUNK];
+            loop {
+                let said = match file.read(&mut buffer) {
+                    Ok(0) => return,
+                    Ok(count) => Ok(Bytes::copy_from_slice(&buffer[..count])),
+                    Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+                    Err(error) => Err(failure(&path, error)),
+                };
+                let failed = said.is_err();
+                if send.blocking_send(said).is_err() || failed {
+                    return;
+                }
+            }
+        });
+        Ok(Streamed { entry, bytes })
     }
 
     /// Follows the machines' workers in this node's view: when a machine
@@ -169,9 +268,9 @@ impl Fake {
         &self,
         machine: &MachineId,
         name: &str,
+        had: u64,
         typed: mpsc::Receiver<Typed>,
     ) -> Result<mpsc::Receiver<Written>, JoinFailed> {
-        let (written, out) = mpsc::channel(4096);
         let mut kept = self
             .kept
             .lock()
@@ -182,9 +281,22 @@ impl Fake {
         else {
             return Err(JoinFailed::NoSuchExec(name.to_owned()));
         };
+        // As init's: room for what it gives at once, and as many again as a
+        // caller that reads keeps up with.
+        let (written, out) = mpsc::channel(command.held.len() + 66);
         if let Some(before) = command.holder.take() {
             before.typing.abort();
             let _ = before.written.try_send(Written::Taken);
+        }
+        let read = command.read.load(std::sync::atomic::Ordering::SeqCst);
+        let _ = written.try_send(Written::Joined(read));
+        let from = if command.held.is_empty() {
+            command.wrote
+        } else {
+            command.held_from
+        };
+        if had < from {
+            let _ = written.try_send(Written::Missed(from - had));
         }
         for said in command.held.drain(..) {
             let _ = written.try_send(said);
@@ -196,7 +308,7 @@ impl Fake {
         }
         command.holder = Some(Holder {
             written,
-            typing: typing_into(typed, command.input.clone()),
+            typing: typing_into(typed, command.input.clone(), command.read.clone()),
         });
         Ok(out)
     }
@@ -207,30 +319,59 @@ impl Fake {
         let fake = std::sync::Arc::clone(self);
         tokio::spawn(async move {
             while let Some(written) = said.recv().await {
-                let mut kept = fake
-                    .kept
-                    .lock()
-                    .expect("the kept commands are not poisoned");
-                let Some(command) = kept.get_mut(&name) else {
-                    return;
-                };
-                let sent = match &command.holder {
-                    Some(holder) => holder.written.try_send(written.clone()).is_ok(),
-                    None => false,
-                };
-                match (written, sent) {
-                    (Written::Exited(_), true) => {
-                        kept.remove(&name);
+                {
+                    let mut kept = fake
+                        .kept
+                        .lock()
+                        .expect("the kept commands are not poisoned");
+                    let Some(command) = kept.get_mut(&name) else {
                         return;
+                    };
+                    command.wrote += written_len(&written) as u64;
+                }
+                // Handed to whoever has the command as init does, waiting
+                // while they read.
+                loop {
+                    let to = {
+                        let mut kept = fake
+                            .kept
+                            .lock()
+                            .expect("the kept commands are not poisoned");
+                        let Some(command) = kept.get_mut(&name) else {
+                            return;
+                        };
+                        match &command.holder {
+                            Some(holder) => holder.written.clone(),
+                            None => {
+                                match written {
+                                    Written::Exited(exited) => command.ended = Some(exited),
+                                    other => command.hold(other),
+                                }
+                                break;
+                            }
+                        }
+                    };
+                    let sent = to.send(written.clone()).await.is_ok();
+                    let mut kept = fake
+                        .kept
+                        .lock()
+                        .expect("the kept commands are not poisoned");
+                    let Some(command) = kept.get_mut(&name) else {
+                        return;
+                    };
+                    if sent {
+                        if matches!(written, Written::Exited(_)) {
+                            kept.remove(&name);
+                            return;
+                        }
+                        break;
                     }
-                    (Written::Exited(exited), false) => {
+                    if command
+                        .holder
+                        .as_ref()
+                        .is_some_and(|holder| holder.written.same_channel(&to))
+                    {
                         command.let_go();
-                        command.ended = Some(exited);
-                    }
-                    (_, true) => {}
-                    (other, false) => {
-                        command.let_go();
-                        command.hold(other);
                     }
                 }
             }
@@ -257,6 +398,7 @@ impl Fake {
         let (input, inside) = mpsc::channel(64);
         let said = self.run(exec, inside)?;
         let (written, out) = mpsc::channel(4096);
+        let read = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
         self.kept
             .lock()
             .expect("the kept commands are not poisoned")
@@ -265,10 +407,13 @@ impl Fake {
                 Kept {
                     machine: machine.clone(),
                     input: input.clone(),
+                    read: read.clone(),
                     held: Vec::new(),
+                    held_from: 0,
+                    wrote: 0,
                     holder: Some(Holder {
                         written,
-                        typing: typing_into(typed, input),
+                        typing: typing_into(typed, input, read),
                     }),
                     ended: None,
                 },
@@ -544,6 +689,15 @@ impl Fake {
             _ => return Err(FileFailed::NotRegular(path)),
         }
         let failed = |error| failure(&path, error);
+        if let Some(size) = self.grows {
+            let grown = std::fs::OpenOptions::new()
+                .write(true)
+                .open(&place)
+                .map_err(failed)?;
+            if grown.metadata().map_err(failed)?.len() < size {
+                grown.set_len(size).map_err(failed)?;
+            }
+        }
         let mut file = tokio::fs::File::open(&place).await.map_err(failed)?;
         let start = offset.unwrap_or(0);
         file.seek(std::io::SeekFrom::Start(start))
@@ -555,6 +709,10 @@ impl Fake {
             .read_to_end(&mut bytes)
             .await
             .map_err(failed)?;
+        self.largest_read.fetch_max(
+            u64::try_from(bytes.len()).unwrap_or(u64::MAX),
+            Ordering::AcqRel,
+        );
         Ok(Contents {
             entry,
             bytes: bytes.into(),
@@ -628,20 +786,75 @@ impl Fake {
         self.entry(&path, &place).await
     }
 
-    pub async fn list(&self, path: FilePath) -> Result<Vec<Entry>, FileFailed> {
+    /// As init browses: the directory opened now, and read a page at a time
+    /// as each is asked.
+    pub async fn browse(
+        self: &std::sync::Arc<Self>,
+        path: FilePath,
+    ) -> Result<Browsing, FileFailed> {
+        let place = self.place(&path)?;
+        let directory = tokio::fs::read_dir(&place)
+            .await
+            .map_err(|error| failure(&path, error))?;
+        Ok(Browsing {
+            fake: std::sync::Arc::clone(self),
+            path,
+            directory: Some(directory),
+        })
+    }
+
+    /// The fake as an init of a build before `set`.
+    #[cfg(test)]
+    pub fn without_set(mut self) -> Self {
+        self.sets = false;
+        self
+    }
+
+    /// As init's `set`, on the fake's files as this process's user.
+    pub async fn set(
+        &self,
+        path: FilePath,
+        settings: super::Settings,
+    ) -> Result<Entry, FileFailed> {
+        if !self.sets {
+            return Err(FileFailed::Unsupported);
+        }
         let place = self.place(&path)?;
         let failed = |error| failure(&path, error);
-        let mut directory = tokio::fs::read_dir(&place).await.map_err(failed)?;
-        let mut entries = Vec::new();
-        while let Some(found) = directory.next_entry().await.map_err(failed)? {
-            let mut inner = path.clone();
-            if inner.last() != Some(&b'/') {
-                inner.push(b'/');
+        if let Some(size) = settings.size {
+            let metadata = tokio::fs::metadata(&place).await.map_err(failed)?;
+            if metadata.is_dir() {
+                return Err(FileFailed::IsDirectory(path));
             }
-            inner.extend_from_slice(found.file_name().as_bytes());
-            entries.push(self.entry(&inner, &found.path()).await?);
+            if !metadata.is_file() {
+                return Err(FileFailed::NotRegular(path));
+            }
+            let file = std::fs::OpenOptions::new()
+                .write(true)
+                .open(&place)
+                .map_err(failed)?;
+            file.set_len(size).map_err(failed)?;
         }
-        Ok(entries)
+        if let Some(mode) = settings.mode {
+            tokio::fs::set_permissions(&place, std::fs::Permissions::from_mode(mode & 0o7777))
+                .await
+                .map_err(failed)?;
+        }
+        if settings.uid.is_some() || settings.gid.is_some() {
+            std::os::unix::fs::chown(&place, settings.uid, settings.gid).map_err(failed)?;
+        }
+        if settings.accessed.is_some() || settings.modified.is_some() {
+            let mut times = std::fs::FileTimes::new();
+            if let Some(at) = settings.accessed {
+                times = times.set_accessed(at);
+            }
+            if let Some(at) = settings.modified {
+                times = times.set_modified(at);
+            }
+            let file = std::fs::File::open(&place).map_err(failed)?;
+            file.set_times(times).map_err(failed)?;
+        }
+        self.entry(&path, &place).await
     }
 
     pub async fn mkdir(&self, path: FilePath, mode: Option<u32>) -> Result<Entry, FileFailed> {
@@ -989,4 +1202,65 @@ async fn run_on_terminal(
         Err(_) => Exited::Code(-1),
     };
     let _ = written.send(Written::Exited(ended)).await;
+}
+
+/// At most `length` bytes of the fake's opened `file` from `offset`.
+pub(super) async fn piece(
+    file: Arc<std::fs::File>,
+    path: &FilePath,
+    offset: u64,
+    length: u32,
+) -> Result<Bytes, FileFailed> {
+    let length = usize::try_from(length).unwrap_or(usize::MAX);
+    let read = tokio::task::spawn_blocking(move || {
+        use std::os::unix::fs::FileExt;
+        let mut bytes = vec![0u8; length];
+        let mut filled = 0;
+        while filled < length {
+            match file.read_at(&mut bytes[filled..], offset.saturating_add(filled as u64)) {
+                Ok(0) => break,
+                Ok(count) => filled += count,
+                Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+                Err(error) => return Err(error),
+            }
+        }
+        bytes.truncate(filled);
+        Ok(Bytes::from(bytes))
+    })
+    .await
+    .map_err(|error| FileFailed::Unreachable(error.to_string()))?;
+    read.map_err(|error| failure(path, error))
+}
+
+/// A directory the fake browses: read a page at a time, as asked.
+pub struct Browsing {
+    fake: std::sync::Arc<Fake>,
+    path: FilePath,
+    directory: Option<tokio::fs::ReadDir>,
+}
+
+impl Browsing {
+    pub async fn page(&mut self, most: usize) -> Result<Vec<Entry>, FileFailed> {
+        let mut entries = Vec::new();
+        while entries.len() < most {
+            let Some(directory) = self.directory.as_mut() else {
+                break;
+            };
+            let Some(found) = directory
+                .next_entry()
+                .await
+                .map_err(|error| failure(&self.path, error))?
+            else {
+                self.directory = None;
+                break;
+            };
+            let mut inner = self.path.clone();
+            if inner.last() != Some(&b'/') {
+                inner.push(b'/');
+            }
+            inner.extend_from_slice(found.file_name().as_bytes());
+            entries.push(self.fake.entry(&inner, &found.path()).await?);
+        }
+        Ok(entries)
+    }
 }

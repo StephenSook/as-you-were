@@ -35,13 +35,16 @@ struct Held {
     boots: u64,
     vm: Option<Vm>,
     assets: Option<Shown>,
-    channel: Option<(u64, tonic::transport::Channel)>,
+    /// The connections to init the run's calls are made on.
+    connections: crate::call::Connections,
     prepared: Option<(Prepared, mpsc::UnboundedReceiver<Ending>)>,
     /// The machine ended itself and its disks are being let go: it is not
     /// yet stopped, and nothing more may be done with it until it is.
     ending: bool,
     /// Why the machine's last run ended by itself, until it boots again.
     why_ended: Option<String>,
+    /// Whether that end was a fault.
+    faulted: bool,
 }
 
 enum Holding {
@@ -57,7 +60,7 @@ struct Shared {
     /// for that without holding `holding`.
     ended: std::sync::Condvar,
     changes: watch::Sender<proto::HoldingAnswer>,
-    out: mpsc::UnboundedSender<Vec<u8>>,
+    out: crate::vm::serial::Output,
     runs: std::sync::atomic::AtomicU64,
     telemetry: Option<virtax_program::telemetry::VmmSink>,
 }
@@ -111,10 +114,12 @@ fn stopped_by(held: &mut Held, ending: Ending) {
         Ending::PowerOff => {
             tracing::info!(machine = %held.machine.id, "the machine powered itself off");
             held.why_ended = Some(String::from(SWITCHED_OFF));
+            held.faulted = false;
         }
         Ending::Crash(reason) => {
             tracing::error!(machine = %held.machine.id, %reason, "the machine crashed");
             held.why_ended = Some(reason);
+            held.faulted = true;
         }
     }
     held.phase = Phase::Stopped;
@@ -142,6 +147,7 @@ fn busy(held: &Held) -> proto::Busy {
         lost: held.vm.as_ref().map_or_else(Vec::new, Vm::lost),
         reset: held.vm.as_ref().map_or_else(Vec::new, Vm::reset),
         why_ended: held.why_ended.clone(),
+        faulted: held.faulted,
     }
 }
 
@@ -572,14 +578,11 @@ impl Orders {
         stopping: CancellationToken,
         telemetry: Option<virtax_program::telemetry::VmmSink>,
     ) -> Self {
-        let (out, mut written) = mpsc::unbounded_channel::<Vec<u8>>();
+        let (out, mut written) = crate::vm::serial::output();
         let (console, _) = broadcast::channel(CONSOLE_BACKLOG);
         let forwarding = console.clone();
         tokio::spawn(async move {
-            while let Some(mut bytes) = written.recv().await {
-                while let Ok(more) = written.try_recv() {
-                    bytes.extend_from_slice(&more);
-                }
+            while let Some(bytes) = written.recv().await {
                 let _ = forwarding.send(bytes);
             }
         });
@@ -719,11 +722,13 @@ impl Shared {
             .memory
             .clone()
             .map_or(Backing::Plain, Backing::Module);
+        let storage = self.storage.for_machine(&held.machine.id);
+        self.out.serves(&held.machine.id);
         let setup = Setup {
             machine: &held.machine,
             fittings: &held.fittings,
             memory: &memory,
-            storage: &self.storage,
+            storage: &storage,
             assets,
             out: self.out.clone(),
             endings,
@@ -741,7 +746,11 @@ impl Shared {
                     bytes = saved.0.len(),
                     "the machine's state is read"
                 );
-                start(setup, Beginning::Carry(&state))?
+                let carried =
+                    crate::vm::Differing::of(&held.machine, &state).carried(&held.machine);
+                let vm = start(setup, Beginning::Carry(&state))?;
+                held.machine = carried;
+                vm
             }
         };
         self.install(held, vm, ended);
@@ -768,11 +777,13 @@ impl Shared {
             .memory
             .clone()
             .map_or(Backing::Plain, Backing::Module);
+        let storage = self.storage.for_machine(&held.machine.id);
+        self.out.serves(&held.machine.id);
         let setup = Setup {
             machine: &held.machine,
             fittings: &held.fittings,
             memory: &memory,
-            storage: &self.storage,
+            storage: &storage,
             assets,
             out: self.out.clone(),
             endings,
@@ -846,6 +857,7 @@ impl Shared {
         held.run = run;
         held.boots += 1;
         held.why_ended = None;
+        held.faulted = false;
         sized(held);
         let runtime = tokio::runtime::Handle::current();
         let shared = self.clone();
@@ -998,19 +1010,64 @@ fn broken(status: &Status) -> bool {
     )
 }
 
+/// What a stream this vmm answers carries, until the vmm stops: then it is
+/// finished when its machine had stopped (or there was none), and cut, an
+/// unavailable failure, when the vmm lets go of a machine that runs on (a
+/// move, a hibernation, the worker's stop), so that its caller opens it
+/// again where the machine is.
 fn until_stopped<T: Send + 'static>(
     answers: impl Stream<Item = Result<T, Status>> + Send + 'static,
     stopping: &CancellationToken,
+    shared: &Arc<Shared>,
 ) -> Answers<T> {
-    let stopping = stopping.clone();
-    let stopped = tokio_stream::once(()).then(move |()| {
-        let stopping = stopping.clone();
-        async move {
-            stopping.cancelled().await;
-            None
+    Box::pin(UntilStopped {
+        answers: Box::pin(answers),
+        stop: Some(Box::pin(stopping.clone().cancelled_owned())),
+        shared: Arc::clone(shared),
+    })
+}
+
+/// A stream until its vmm stops; see [`until_stopped`].
+struct UntilStopped<T> {
+    answers: Answers<T>,
+    /// The vmm's stop, until it has come; then the stream has ended or
+    /// failed and gives nothing more.
+    stop: Option<Pin<Box<tokio_util::sync::WaitForCancellationFutureOwned>>>,
+    shared: Arc<Shared>,
+}
+
+impl<T> Stream for UntilStopped<T> {
+    type Item = Result<T, Status>;
+
+    fn poll_next(
+        mut self: Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Self::Item>> {
+        let Some(stop) = self.stop.as_mut() else {
+            return std::task::Poll::Ready(None);
+        };
+        if std::future::Future::poll(stop.as_mut(), cx).is_ready() {
+            self.stop = None;
+            let finished = machine_stopped(&lock(&self.shared.holding));
+            return std::task::Poll::Ready((!finished).then(|| Err(let_go_running())));
         }
-    });
-    Box::pin(answers.map(Some).merge(stopped).map_while(|answer| answer))
+        self.answers.as_mut().poll_next(cx)
+    }
+}
+
+/// Whether what this vmm holds has no machine running on: none, or one that
+/// stopped or is ending itself.
+fn machine_stopped(holding: &Holding) -> bool {
+    match holding {
+        Holding::Spare => true,
+        Holding::Busy(held) => held.ending || held.phase == Phase::Stopped,
+    }
+}
+
+/// What a stream ends with when its vmm lets go of a machine that runs on:
+/// unavailable, with no detail of its own, as a connection that broke.
+fn let_go_running() -> Status {
+    Status::unavailable("the machine runs on elsewhere; ask again where it is")
 }
 
 #[tonic::async_trait]
@@ -1134,10 +1191,11 @@ impl vmm_server::Vmm for Orders {
                 boots: 0,
                 vm: None,
                 assets,
-                channel: None,
+                connections: crate::call::Connections::default(),
                 prepared: None,
                 ending: false,
                 why_ended: None,
+                faulted: false,
             };
             if let Some(sink) = &shared.telemetry {
                 sink.set_machine(Some(held.machine.id.as_str().to_owned()));
@@ -1371,7 +1429,14 @@ impl vmm_server::Vmm for Orders {
             let (Phase::Running, Some(vm)) = (held.phase, &held.vm) else {
                 return Err(wrong_phase(held.phase));
             };
-            vm.pause();
+            // A processor whose thread ended leaves the machine ending: its
+            // state is never taken, and it runs on as before until its end
+            // stops or restarts it.
+            if vm.pause() == crate::vm::vcpu::Paused::Ended {
+                tracing::info!(machine = %held.machine.id, "the machine is not paused: one of its processors ended, and the machine with it");
+                let _ = vm.resume();
+                return Err(ending());
+            }
             held.phase = Phase::Paused;
             let reply = busy(held);
             shared.publish(&holding);
@@ -1489,7 +1554,11 @@ impl vmm_server::Vmm for Orders {
                 }),
             })
         });
-        Ok(Response::new(until_stopped(stream, &self.stopping)))
+        Ok(Response::new(until_stopped(
+            stream,
+            &self.stopping,
+            &self.shared,
+        )))
     }
 
     async fn console(
@@ -1529,15 +1598,28 @@ impl vmm_server::Vmm for Orders {
         });
         let stream = BroadcastStream::new(self.console.subscribe())
             .filter_map(|written| written.ok().map(|bytes| Ok(proto::Characters { bytes })));
-        Ok(Response::new(until_stopped(stream, &self.stopping)))
+        Ok(Response::new(until_stopped(
+            stream,
+            &self.stopping,
+            &self.shared,
+        )))
     }
 
     async fn call(
         &self,
         request: Request<Streaming<proto::CallRequest>>,
     ) -> Result<Response<Answers<proto::Characters>>, Status> {
+        let parent = request
+            .extensions()
+            .get::<virtax_program::telemetry::grpc::ExtractedContext>()
+            .map(|cx| cx.0.clone());
+        let mut said = request.into_inner();
+        let first = said.message().await?.ok_or_else(|| {
+            Status::invalid_argument("a call names its method in its first message")
+        })?;
+        let own = crate::call::on_its_own(&first.method);
         let (run, channel) = self
-            .blocking(|shared| {
+            .blocking(move |shared| {
                 let mut holding = lock(&shared.holding);
                 let Holding::Busy(held) = &mut *holding else {
                     return Err(unoccupied());
@@ -1548,22 +1630,16 @@ impl vmm_server::Vmm for Orders {
                 let (Phase::Running, Some(vm)) = (held.phase, &held.vm) else {
                     return Err(wrong_phase(held.phase));
                 };
-                let channel = match &held.channel {
-                    Some((run, channel)) if *run == held.run => channel.clone(),
-                    _ => {
-                        let channel = crate::call::channel(vm.connector());
-                        held.channel = Some((held.run, channel.clone()));
-                        channel
-                    }
-                };
-                Ok((held.run, channel))
+                let run = held.run;
+                let connector = vm.connector();
+                let channel = held
+                    .connections
+                    .of(own, run, || crate::call::channel(connector));
+                Ok((run, channel))
             })
             .await?;
-        let parent = request
-            .extensions()
-            .get::<virtax_program::telemetry::grpc::ExtractedContext>()
-            .map(|cx| cx.0.clone());
-        let called = crate::call::call_with_parent(channel, request.into_inner(), parent).await;
+        let said = tokio_stream::once(Ok(first)).chain(said);
+        let called = crate::call::call_with_parent(channel, said, parent).await;
         if let Err(status) = &called
             && broken(status)
         {
@@ -1572,10 +1648,9 @@ impl vmm_server::Vmm for Orders {
                 .blocking(move |shared| {
                     let mut holding = lock(&shared.holding);
                     if let Holding::Busy(held) = &mut *holding
-                        && held.channel.as_ref().is_some_and(|(of, _)| *of == run)
+                        && held.connections.broke(own, run)
                     {
-                        tracing::info!(%status, "the connection to init failed; the next call opens a new one");
-                        held.channel = None;
+                        tracing::info!(%status, ended = own, "the connection to init failed; the next call opens a new one");
                     }
                     Ok(())
                 })
@@ -1745,13 +1820,17 @@ impl vmm_server::Vmm for Orders {
                     }
                     let file = file.map(virtax_machine::HostFile::from);
                     if let Some(vm) = running {
-                        vm.plug_block(&block, file.as_ref(), &shared.storage)
-                            .map_err(|error| {
-                                Status::unavailable(format!(
-                                    "cannot plug the block {}: {error:#}",
-                                    block.name
-                                ))
-                            })?;
+                        vm.plug_block(
+                            &block,
+                            file.as_ref(),
+                            &shared.storage.for_machine(&held.machine.id),
+                        )
+                        .map_err(|error| {
+                            Status::unavailable(format!(
+                                "cannot plug the block {}: {error:#}",
+                                block.name
+                            ))
+                        })?;
                     }
                     if let Some(file) = file {
                         held.fittings.files.insert(block.name.clone(), file);

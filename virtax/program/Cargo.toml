@@ -9,7 +9,7 @@ publish.workspace = true
 [dependencies]
 getrandom = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
-http-body = { workspace = true, optional = true }
+http-body.workspace = true
 hyper-util.workspace = true
 nix = { workspace = true, optional = true }
 opentelemetry = { workspace = true, optional = true }
@@ -31,6 +31,7 @@ tracing.workspace = true
 tracing-opentelemetry = { workspace = true, optional = true }
 tracing-subscriber.workspace = true
 url = { workspace = true, optional = true }
+x509-parser = { workspace = true, optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
@@ -41,11 +42,11 @@ socket2.workspace = true
 
 [features]
 testing = ["dep:nix", "nix/signal"]
+pair = ["dep:rustls", "dep:x509-parser"]
 config = ["dep:http", "dep:serde", "dep:url"]
 otel-vmm = [
     "dep:getrandom",
     "dep:http",
-    "dep:http-body",
     "dep:opentelemetry",
     "dep:opentelemetry-appender-tracing",
     "dep:opentelemetry-proto",

@@ -29,6 +29,9 @@ use virtax_program::testing::{Running, loopback};
 #[path = "hosts/waking.rs"]
 mod waking;
 
+#[path = "hosts/changed.rs"]
+mod changed;
+
 const PATIENCE: Duration = Duration::from_secs(20);
 const PAUSE: Duration = Duration::from_millis(50);
 
@@ -247,7 +250,10 @@ async fn echo_upgraded(at: Ipv4Addr) -> u16 {
                     hyper::service::service_fn(|mut request: Request<Incoming>| async move {
                         let upgrade = hyper::upgrade::on(&mut request);
                         tokio::spawn(async move {
-                            let upgraded = TokioIo::new(upgrade.await.unwrap());
+                            let Ok(upgraded) = upgrade.await else {
+                                return;
+                            };
+                            let upgraded = TokioIo::new(upgraded);
                             let (mut read, mut write) = tokio::io::split(upgraded);
                             let _ = tokio::io::copy(&mut read, &mut write).await;
                         });
@@ -399,6 +405,7 @@ async fn get(send: &mut SendRequest<Empty<Bytes>>, host: &str, path: &str) -> (S
         .header("x-forwarded-for", "192.0.2.7")
         .body(Empty::new())
         .unwrap();
+    send.ready().await.unwrap();
     let response = send.send_request(request).await.unwrap();
     let status = response.status();
     let body = response.into_body().collect().await.unwrap().to_bytes();
@@ -805,7 +812,10 @@ async fn console(at: Ipv4Addr) {
                         if request.headers().contains_key("upgrade") {
                             let upgrade = hyper::upgrade::on(&mut request);
                             tokio::spawn(async move {
-                                let upgraded = TokioIo::new(upgrade.await.unwrap());
+                                let Ok(upgraded) = upgrade.await else {
+                                    return;
+                                };
+                                let upgraded = TokioIo::new(upgraded);
                                 let (mut read, mut write) = tokio::io::split(upgraded);
                                 let _ = tokio::io::copy(&mut read, &mut write).await;
                             });
@@ -1028,5 +1038,45 @@ async fn the_handshake_ends_at_once_and_a_control_node_that_starts_late_is_waite
     let (status, body) = get(&mut send, "console.example.test", "/late").await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert!(body.starts_with("console\n/late\n"), "{body}");
+    ingress.stop().await;
+}
+
+#[path = "hosts/names.rs"]
+mod names;
+
+#[path = "hosts/bench.rs"]
+mod bench;
+
+/// The console is asked for by its own name only, checked as a machine's
+/// host is: another name is answered 421, one that is not a name 400, and
+/// the console is sent the name as checked, its port kept in Host and
+/// X-Forwarded-Host alike, as its same-origin check compares Origin with them.
+#[tokio::test]
+async fn the_console_is_asked_for_by_its_own_name_only() {
+    let at = address(93);
+    let control = address(94);
+    console(control).await;
+    let made = certificate(&["console.example.test", "other.example.test"]);
+    let state = own_names(
+        &["console.example.test"],
+        &made,
+        &own_name("console", "console.example.test", ""),
+    );
+    let ingress = Ingress::with_control(at, control, &state).await;
+    let mut send = http(tls(at, "console.example.test", &[]).await.unwrap()).await;
+    let (status, _) = get(&mut send, "other.example.test", "/").await;
+    assert_eq!(status, StatusCode::MISDIRECTED_REQUEST);
+    let mut send = http(tls(at, "console.example.test", &[]).await.unwrap()).await;
+    let (status, _) = get(&mut send, "user@console.example.test", "/").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let mut send = http(tls(at, "console.example.test", &[]).await.unwrap()).await;
+    let (status, body) = get(&mut send, "console.example.test:8443", "/").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let lines: Vec<&str> = body.lines().collect();
+    assert!(lines.contains(&"host: console.example.test:8443"), "{body}");
+    assert!(
+        lines.contains(&"x-forwarded-host: console.example.test:8443"),
+        "{body}"
+    );
     ingress.stop().await;
 }

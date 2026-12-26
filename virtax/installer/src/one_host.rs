@@ -307,6 +307,11 @@ impl Prefix {
         self.first <= other.last() && other.first <= self.last()
     }
 
+    /// Whether every address of this block is in `other`.
+    pub(crate) fn within(self, other: Self) -> bool {
+        self.length >= other.length && other.contains(Ipv4Addr::from(self.first))
+    }
+
     pub(crate) fn contains(self, address: Ipv4Addr) -> bool {
         self.meets(Self::new(address, 32))
     }
@@ -660,6 +665,10 @@ pub(crate) fn local_port_range(said: &str) -> Option<(u16, u16)> {
 
 /// What each host of the file is given of a single node's network, once per host as ssh reaches it: on a single node
 /// its host the set-up's arguments, on any other cluster every host none (the file removed).
+/// The network namespace a single node's ingress node runs in, as
+/// install-node.sh's drop-in for virtax-ingress.service names it.
+pub(crate) const INGRESS_NAMESPACE: &str = "vx-ingress";
+
 pub(crate) fn single_node_files(spec: &ClusterSpec) -> Vec<(String, Option<String>)> {
     let mut targets: Vec<&str> = nodes(spec).into_iter().map(|(_, _, ssh)| ssh).collect();
     targets.sort_unstable();

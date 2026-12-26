@@ -5,6 +5,7 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use crate::passed::{FailingCodec, Passed, failing, pass_on};
 use bytes::{Buf, BufMut, Bytes};
 use serde::Deserialize;
 use tokio::sync::watch;
@@ -60,15 +61,25 @@ struct Manifest {
     hooks: Vec<Moment>,
 }
 
+/// What a guest service is configured with: its config, and the machine it
+/// runs in. A machine started from a point of another is another machine,
+/// and its services are configured again, as for a config changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Given {
+    machine: String,
+    config: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Order {
-    Run { config: String },
+    Run(Given),
     Stop,
 }
 
 struct Kept {
     orders: watch::Sender<Order>,
     pid: watch::Receiver<Option<i32>>,
+    configured: watch::Receiver<Option<Given>>,
     keeper: JoinHandle<bool>,
 }
 
@@ -106,6 +117,10 @@ pub struct Services {
     places: Arc<Places>,
     children: Arc<Children>,
     kept: Mutex<BTreeMap<String, Kept>>,
+    /// The keepers of services let go and still ending: a stop waits for
+    /// them too, so that no service runs on once the machine's services are
+    /// stopped (its disks are let go next).
+    leaving: Mutex<Vec<(String, JoinHandle<bool>)>>,
 }
 
 fn config_text(service: &UsesService) -> String {
@@ -121,6 +136,7 @@ impl Services {
             }),
             children,
             kept: Mutex::new(BTreeMap::new()),
+            leaving: Mutex::new(Vec::new()),
         }
     }
 
@@ -149,7 +165,10 @@ impl Services {
                     service.name.clone(),
                     Running {
                         pid,
-                        configured: Some(service.config.clone()),
+                        configured: Some(Given {
+                            machine: machine.to_owned(),
+                            config: service.config.clone(),
+                        }),
                     },
                 ))
             })
@@ -169,15 +188,20 @@ impl Services {
             .filter(|name| !wanted.iter().any(|service| &service.service == *name))
             .cloned()
             .collect();
+        let mut leaving = self.leaving.lock().unwrap_or_else(PoisonError::into_inner);
+        leaving.retain(|(_, keeper)| !keeper.is_finished());
         for name in gone {
             if let Some(service) = kept.remove(&name) {
                 let _ = service.orders.send(Order::Stop);
+                leaving.push((name, service.keeper));
             }
         }
+        drop(leaving);
         for service in wanted {
-            let order = Order::Run {
+            let order = Order::Run(Given {
+                machine: machine.to_owned(),
                 config: config_text(service),
-            };
+            });
             if let Some(known) = kept.get(&service.service) {
                 known.orders.send_if_modified(|current| {
                     let changed = *current != order;
@@ -188,13 +212,14 @@ impl Services {
             }
             let (orders, ordered) = watch::channel(order);
             let (told_pid, pid) = watch::channel(None);
+            let (told_configured, configured) = watch::channel(None);
             let keeper = Keeper {
                 name: service.service.clone(),
-                machine: machine.to_owned(),
                 places: Arc::clone(&self.places),
                 children: Arc::clone(&self.children),
                 orders: ordered,
                 pid: told_pid,
+                configured: told_configured,
             };
             let running = running.get(&service.service).cloned();
             kept.insert(
@@ -202,6 +227,7 @@ impl Services {
                 Kept {
                     orders,
                     pid,
+                    configured,
                     keeper: tokio::spawn(keeper.keep(running)),
                 },
             );
@@ -211,12 +237,15 @@ impl Services {
     pub async fn stop(&self) -> Vec<String> {
         let keepers: Vec<(String, JoinHandle<bool>)> = {
             let mut kept = self.kept();
+            let leaving =
+                std::mem::take(&mut *self.leaving.lock().unwrap_or_else(PoisonError::into_inner));
             std::mem::take(&mut *kept)
                 .into_iter()
                 .map(|(name, service)| {
                     let _ = service.orders.send(Order::Stop);
                     (name, service.keeper)
                 })
+                .chain(leaving)
                 .collect()
         };
         let mut left = Vec::new();
@@ -232,7 +261,7 @@ impl Services {
         self.kept()
             .iter()
             .filter_map(|(name, service)| {
-                let Order::Run { config } = service.orders.borrow().clone() else {
+                let Order::Run(Given { config, .. }) = service.orders.borrow().clone() else {
                     return None;
                 };
                 let pid = *service.pid.borrow();
@@ -259,12 +288,18 @@ impl Services {
             return Err(no_such_service(first.service));
         }
         let socket = self.places.socket(&first.service);
-        let messages = tokio_stream::iter(first.said)
-            .chain(
-                said.map_while(Result::ok)
-                    .filter_map(|request| request.said),
-            )
-            .map(|chunk| Bytes::from(chunk.bytes));
+        // What the caller says goes on to the service until it ends where the
+        // caller ended it; a stream that fails fails the call to the service.
+        let (send, receive) = tokio::sync::mpsc::channel(16);
+        if let Some(chunk) = first.said {
+            let _ = send.send(Passed::Message(Bytes::from(chunk.bytes))).await;
+        }
+        let mut failed = pass_on(
+            said,
+            |request: CallRequest| request.said.map(|chunk| Bytes::from(chunk.bytes)),
+            send,
+        );
+        let messages = tokio_stream::wrappers::ReceiverStream::new(receive);
         let channel = listening(&first.service, socket).await?;
         let mut client = tonic::client::Grpc::new(channel)
             .max_decoding_message_size(usize::MAX)
@@ -275,18 +310,29 @@ impl Services {
                 first.service
             ))
         })?;
-        let (mut metadata, answers, _) = client
-            .streaming(tonic::Request::new(messages), path, Raw)
-            .await?
-            .into_parts();
+        let called = client
+            .streaming(tonic::Request::new(messages), path, FailingCodec(Raw))
+            .await;
+        let (mut metadata, answers, _) = match called {
+            Ok(called) => called.into_parts(),
+            Err(_) if let Some(said) = failed.now() => {
+                let answers: BoxStream<Chunk> = Box::pin(tokio_stream::iter([Err(said)]));
+                return Ok(Response::new(answers));
+            }
+            Err(status) => return Err(status),
+        };
         for header in OF_THE_BODY {
             metadata.remove(header);
         }
-        let answers: BoxStream<Chunk> = Box::pin(answers.map(|answer| {
-            answer.map(|bytes| Chunk {
-                bytes: bytes.to_vec(),
-            })
-        }));
+        let answers: BoxStream<Chunk> = Box::pin(failing(
+            answers.map(|answer| {
+                answer.map(|bytes| Chunk {
+                    bytes: bytes.to_vec(),
+                    ended: false,
+                })
+            }),
+            failed,
+        ));
         Ok(Response::from_parts(
             metadata,
             answers,
@@ -294,10 +340,24 @@ impl Services {
         ))
     }
 
+    /// Tells each guest service that asks for `moment` of it. After a start
+    /// from a point, each is told only once it is configured with what it
+    /// is to have now, this machine's own id among it, within the same wait
+    /// as the hook's.
     pub async fn told(&self, moment: Hook) -> ToldAnswer {
-        let names: Vec<String> = self.kept().keys().cloned().collect();
+        let kept: Vec<(String, Order, watch::Receiver<Option<Given>>)> = self
+            .kept()
+            .iter()
+            .map(|(name, kept)| {
+                (
+                    name.clone(),
+                    kept.orders.borrow().clone(),
+                    kept.configured.clone(),
+                )
+            })
+            .collect();
         let mut telling = tokio::task::JoinSet::new();
-        for name in names {
+        for (name, order, mut configured) in kept {
             let asked = self
                 .places
                 .read(&name)
@@ -307,16 +367,34 @@ impl Services {
             }
             let socket = self.places.socket(&name);
             telling.spawn(async move {
+                let until = tokio::time::Instant::now() + HOOK_WAIT;
+                if moment == Hook::AfterStartFromPoint
+                    && let Order::Run(given) = order
+                {
+                    let ready = tokio::time::timeout_at(
+                        until,
+                        configured.wait_for(|configured| configured.as_ref() == Some(&given)),
+                    )
+                    .await;
+                    if !matches!(ready, Ok(Ok(_))) {
+                        tracing::warn!(service = %name, ?moment, "a guest service was not configured in time with this machine's id, so it is not told");
+                        return None;
+                    }
+                }
                 let mut client = GuestClient::new(virtax_guest_program::unix_channel(socket));
-                let told = tokio::time::timeout(
-                    HOOK_WAIT,
+                let told = tokio::time::timeout_at(
+                    until,
                     client.hook(HookRequest {
                         moment: moment.into(),
                     }),
                 )
                 .await;
                 match told {
-                    Ok(Ok(_)) => Some(name),
+                    Ok(Ok(answer)) if answer.get_ref().done => Some(name),
+                    Ok(Ok(_)) => {
+                        tracing::warn!(service = %name, ?moment, "a guest service could not do what a hook asks");
+                        None
+                    }
                     Ok(Err(status)) => {
                         tracing::warn!(service = %name, ?moment, %status, "a guest service failed a hook");
                         None
@@ -362,7 +440,7 @@ fn method(named: &str) -> Result<PathAndQuery, Status> {
 #[derive(Debug, Clone)]
 struct Running {
     pid: i32,
-    configured: Option<String>,
+    configured: Option<Given>,
 }
 
 enum Outcome {
@@ -372,11 +450,13 @@ enum Outcome {
 
 struct Keeper {
     name: String,
-    machine: String,
     places: Arc<Places>,
     children: Arc<Children>,
     orders: watch::Receiver<Order>,
     pid: watch::Sender<Option<i32>>,
+    /// What the running service was last configured with: none while it
+    /// does not run, or runs not yet configured.
+    configured: watch::Sender<Option<Given>>,
 }
 
 impl Keeper {
@@ -405,6 +485,7 @@ impl Keeper {
                     self.pid.send_replace(Some(current.pid));
                     let outcome = self.watch(current).await;
                     self.pid.send_replace(None);
+                    self.configured.send_replace(None);
                     match outcome {
                         Outcome::Stopped { whole } => return whole,
                         Outcome::Ended => {}
@@ -469,6 +550,7 @@ impl Keeper {
         let children = Arc::clone(&self.children);
         let mut ended = Box::pin(async move { children.wait(pid).await });
         let mut configured = running.configured;
+        self.configured.send_replace(configured.clone());
         let mut why = if configured.is_some() {
             Why::ConfigChanged
         } else {
@@ -476,22 +558,23 @@ impl Keeper {
         };
         loop {
             let order = self.orders.borrow_and_update().clone();
-            let config = match order {
-                Order::Run { config } => config,
+            let given = match order {
+                Order::Run(given) => given,
                 Order::Stop => {
                     return Outcome::Stopped {
                         whole: self.end(pid, ended).await,
                     };
                 }
             };
-            if configured.as_ref() != Some(&config) {
+            if configured.as_ref() != Some(&given) {
                 tokio::select! {
                     status = &mut ended => {
                         tracing::warn!(service = %self.name, status, "a guest service ended");
                         return Outcome::Ended;
                     }
-                    () = configure(&self.places, &self.name, &self.machine, &config, why) => {
-                        configured = Some(config);
+                    () = configure(&self.places, &self.name, &given, why) => {
+                        configured = Some(given);
+                        self.configured.send_replace(configured.clone());
                         why = Why::ConfigChanged;
                         continue;
                     }
@@ -527,17 +610,23 @@ impl Keeper {
     }
 }
 
-async fn configure(places: &Places, name: &str, machine: &str, config: &str, why: Why) {
+async fn configure(places: &Places, name: &str, given: &Given, why: Why) {
     let mut client = GuestClient::new(virtax_guest_program::unix_channel(places.socket(name)));
     loop {
         let request = ConfigureRequest {
-            config: config.to_owned(),
-            machine: machine.to_owned(),
+            config: given.config.clone(),
+            machine: given.machine.clone(),
             why: why.into(),
         };
         match client.configure(request).await {
-            Ok(_) => {
+            Ok(answer) if answer.get_ref().configured => {
                 tracing::info!(service = %name, ?why, "a guest service is configured");
+                return;
+            }
+            // As a config refused: given again when the config changes or
+            // the service starts again, and never said to be taken.
+            Ok(_) => {
+                tracing::warn!(service = %name, ?why, "a guest service could not take its config");
                 return;
             }
             Err(status) if status.code() == Code::Unavailable => {
@@ -552,7 +641,7 @@ async fn configure(places: &Places, name: &str, machine: &str, config: &str, why
 }
 
 #[derive(Debug, Clone, Copy, Default)]
-struct Raw;
+pub(crate) struct Raw;
 
 /// The headers of a guest service's answer that speak of its body, its
 /// length or how it is encoded: init's own answer is another body, each
@@ -703,6 +792,8 @@ mod tests {
             assert!(!named_well(bad), "{bad:?}");
         }
     }
+    use std::os::unix::fs::PermissionsExt;
+
     use prost::Message;
     use tonic::Request;
     use virtax_init_proto::init::guest_server::{Guest, GuestServer};
@@ -711,8 +802,14 @@ mod tests {
 
     use super::*;
 
+    /// The stand-in guest service: what it was told, and whether it can do
+    /// what it is asked (one named `unable` answers each configure and each
+    /// hook that it could not).
     #[derive(Clone, Default)]
-    struct Fake(Arc<Mutex<Vec<String>>>);
+    struct Fake(Arc<Mutex<Vec<String>>>, Unable);
+
+    #[derive(Clone, Copy, Default)]
+    struct Unable(bool);
 
     #[tonic::async_trait]
     impl Guest for Fake {
@@ -727,7 +824,9 @@ mod tests {
                 request.why().as_str_name(),
                 request.config
             ));
-            Ok(Response::new(ConfigureAnswer { configured: true }))
+            Ok(Response::new(ConfigureAnswer {
+                configured: !self.1.0,
+            }))
         }
 
         async fn hook(
@@ -736,7 +835,7 @@ mod tests {
         ) -> Result<Response<HookAnswer>, Status> {
             let moment = request.into_inner().moment().as_str_name();
             self.0.lock().unwrap().push(moment.to_owned());
-            Ok(Response::new(HookAnswer { done: true }))
+            Ok(Response::new(HookAnswer { done: !self.1.0 }))
         }
     }
 
@@ -771,8 +870,9 @@ mod tests {
             return;
         };
         let runtime = tokio::runtime::Runtime::new().unwrap();
+        let unable = Path::new(&at).file_stem() == Some(std::ffi::OsStr::new("unable"));
         runtime.block_on(async {
-            let fake = Fake::default();
+            let fake = Fake(Arc::default(), Unable(unable));
             let router = tonic::transport::Server::builder()
                 .add_service(GuestServer::new(fake.clone()))
                 .add_service(RootServer::new(fake));
@@ -815,6 +915,7 @@ mod tests {
             method: "/virtax.init.Root/Which".to_owned(),
             said: Some(Chunk {
                 bytes: WhichRequest {}.encode_to_vec(),
+                ended: false,
             }),
         };
         let mut answers = services
@@ -843,6 +944,110 @@ mod tests {
             );
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
+    }
+
+    /// What init logs, from every thread of this test process: kept by one
+    /// subscriber set once for the whole process.
+    fn logged() -> Arc<Mutex<Vec<u8>>> {
+        static KEPT: std::sync::OnceLock<Arc<Mutex<Vec<u8>>>> = std::sync::OnceLock::new();
+        #[derive(Clone)]
+        struct Into(Arc<Mutex<Vec<u8>>>);
+        impl std::io::Write for Into {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        Arc::clone(KEPT.get_or_init(|| {
+            let kept = Arc::new(Mutex::new(Vec::new()));
+            let writer = Into(Arc::clone(&kept));
+            let subscriber = tracing_subscriber::fmt()
+                .with_writer(move || writer.clone())
+                .with_ansi(false)
+                .finish();
+            let _ = tracing::subscriber::set_global_default(subscriber);
+            kept
+        }))
+    }
+
+    /// Issue 2198: a guest service that answers that it could not do what a
+    /// moment asks is not among those that answered; one that answers that
+    /// it could not take its config is never said to be configured.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_guest_service_that_could_not_is_neither_answered_nor_configured() {
+        let logs = logged();
+        let place = tempfile::tempdir().unwrap();
+        let files = place.path().join("services");
+        let sockets = place.path().join("sockets");
+        give(&files, "unable", &["before-capture"]);
+        give(&files, "able", &["before-capture"]);
+        let services = Services::new(&files, &sockets, Children::start([]));
+        services.keep(
+            &[
+                uses("unable", Some(r#"{"a":1}"#)),
+                uses("able", Some(r#"{"a":1}"#)),
+            ],
+            "mac-1",
+        );
+        until(&services, "unable", r#"mac-1 WHY_STARTED {"a":1}"#).await;
+        until(&services, "able", r#"mac-1 WHY_STARTED {"a":1}"#).await;
+        let told = services.told(Hook::BeforeCapture).await;
+        assert_eq!(
+            told.answered,
+            ["able"],
+            "only the service that did it answered"
+        );
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        let logs = String::from_utf8_lossy(&logs.lock().unwrap()).into_owned();
+        let configured = |service: &str| {
+            logs.lines().any(|line| {
+                line.contains("a guest service is configured")
+                    && line.contains(&format!("service={service}"))
+            })
+        };
+        assert!(configured("able"), "{logs}");
+        assert!(
+            !configured("unable"),
+            "said configured though it could not: {logs}"
+        );
+        services.keep(&[], "mac-1");
+    }
+
+    /// Issue 2352: a machine started from a point of another has its own id,
+    /// and its guest services, running already in the point's memory, are
+    /// configured again with it before they are told of the start from the
+    /// point; the same machine again (a wake, a move) configures nothing.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_machine_from_a_point_configures_its_services_with_its_own_id_before_the_hook() {
+        let place = tempfile::tempdir().unwrap();
+        let files = place.path().join("services");
+        let sockets = place.path().join("sockets");
+        give(&files, "fake", &["after-start-from-point"]);
+        let services = Services::new(&files, &sockets, Children::start([]));
+        services.keep(&[uses("fake", Some(r#"{"a":1}"#))], "mac-1");
+        until(&services, "fake", r#"mac-1 WHY_STARTED {"a":1}"#).await;
+
+        services.keep(&[uses("fake", Some(r#"{"a":1}"#))], "mac-2");
+        let told = services.told(Hook::AfterStartFromPoint).await;
+        assert_eq!(told.answered, ["fake"]);
+        assert_eq!(
+            call(&services, "fake").await.unwrap(),
+            "mac-1 WHY_STARTED {\"a\":1}\nmac-2 WHY_CONFIG_CHANGED {\"a\":1}\nHOOK_AFTER_START_FROM_POINT",
+            "configured with its own id, then told"
+        );
+
+        services.keep(&[uses("fake", Some(r#"{"a":1}"#))], "mac-2");
+        services.keep(&[uses("fake", Some(r#"{"a":2}"#))], "mac-2");
+        until(
+            &services,
+            "fake",
+            "mac-1 WHY_STARTED {\"a\":1}\nmac-2 WHY_CONFIG_CHANGED {\"a\":1}\nHOOK_AFTER_START_FROM_POINT\nmac-2 WHY_CONFIG_CHANGED {\"a\":2}",
+        )
+        .await;
+        services.keep(&[], "mac-2");
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -896,6 +1101,7 @@ mod tests {
                 method: "/virtax.init.Root/Which".to_owned(),
                 said: Some(Chunk {
                     bytes: WhichRequest {}.encode_to_vec(),
+                    ended: false,
                 }),
             })]))
             .await
@@ -936,7 +1142,10 @@ mod tests {
             .call(tokio_stream::iter([Ok(CallRequest {
                 service: "fake".to_owned(),
                 method: "/virtax.init.Root/Nothing".to_owned(),
-                said: Some(Chunk { bytes: Vec::new() }),
+                said: Some(Chunk {
+                    bytes: Vec::new(),
+                    ended: false,
+                }),
             })]))
             .await;
         let unimplemented = match wrong {
@@ -968,5 +1177,76 @@ mod tests {
         services.stop().await;
         assert!(!sockets.join("fake.sock").exists());
         assert!(!sockets.join("quiet.sock").exists());
+    }
+
+    /// A service let go is still ending when the machine's services are
+    /// stopped: the stop waits for it too, so none runs on when the disks
+    /// are let go next. The service takes a second to end on SIGTERM. In a
+    /// process of its own: init's children are reaped with waitpid(-1).
+    #[test]
+    fn a_stop_waits_for_a_service_let_go_that_is_still_ending() {
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "services::tests::inside_a_stop_waits_for_a_service_let_go",
+                "--ignored",
+                "--test-threads=1",
+            ])
+            .env("VIRTAX_INIT_TEST_LET_GO", "1")
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .expect("the test's own program runs");
+        let mut said = String::new();
+        std::io::Read::read_to_string(child.stdout.as_mut().unwrap(), &mut said).unwrap();
+        let _ = child.wait();
+        assert!(said.contains("test result: ok. 1 passed"), "{said}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "run in a process of its own by a_stop_waits_for_a_service_let_go_that_is_still_ending"]
+    async fn inside_a_stop_waits_for_a_service_let_go() {
+        if std::env::var_os("VIRTAX_INIT_TEST_LET_GO").is_none() {
+            return;
+        }
+        let place = tempfile::tempdir().unwrap();
+        let files = place.path().join("services");
+        let sockets = place.path().join("sockets");
+        let program = files.join("slow").join("bin/slow");
+        std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+        std::fs::write(
+            &program,
+            "#!/bin/sh\ntrap 'sleep 1; exit 0' TERM\nwhile :; do sleep 0.1; done\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::write(
+            files.join("slow.json"),
+            serde_json::json!({ "command": ["bin/slow"] }).to_string(),
+        )
+        .unwrap();
+        let services = Services::new(&files, &sockets, Children::start([]));
+        services.keep(&[uses("slow", None)], "mac-1");
+        let mut pid = services.kept()["slow"].pid.clone();
+        let pid = tokio::time::timeout(Duration::from_secs(20), async {
+            loop {
+                let started = *pid.borrow_and_update();
+                if let Some(pid) = started {
+                    return pid;
+                }
+                pid.changed().await.unwrap();
+            }
+        })
+        .await
+        .expect("the service starts");
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        services.keep(&[], "mac-1");
+        let left = services.stop().await;
+        assert!(left.is_empty(), "{left:?}");
+        // SAFETY: kill with signal 0 only asks whether the process is there.
+        let there = unsafe { libc::kill(pid, 0) } == 0;
+        assert!(
+            !there,
+            "the service let go still ran when the stop was answered"
+        );
     }
 }

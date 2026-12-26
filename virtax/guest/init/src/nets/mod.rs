@@ -40,6 +40,10 @@ impl Known {
 
     /// Whether `error`, from [`Known::set`], is a net with no interface in
     /// the machine: its device has not come within the patience.
+    pub fn superseded(error: &Unset) -> bool {
+        matches!(error, Unset::Superseded)
+    }
+
     pub fn no_interface(error: &Unset) -> Option<&str> {
         match error {
             Unset::NoInterface(net) => Some(net),
@@ -97,6 +101,8 @@ pub enum Unset {
     Gateway { net: String, gateway: String },
     #[error("the net {net} is the way to {route}, which is not an IPv4 block")]
     Route { net: String, route: String },
+    #[error("a newer telling came before the nets were set")]
+    Superseded,
     #[error("the machine has no interface for the net {0}")]
     NoInterface(String),
     #[error("cannot set the net {net}: {error}")]
@@ -218,14 +224,27 @@ fn choose(
         .collect();
     let mut claimed: Vec<u32> = Vec::new();
     let mut chosen: Vec<(usize, Interface)> = Vec::new();
+    // Every net set before keeps its interface first, wherever it is in the
+    // telling; then a net takes the one its hardware address is on, unless a
+    // net kept it: no interface is ever given to two nets.
     for (at, net) in wanted.iter().enumerate() {
-        let remembered = known
-            .get(&net.net)
-            .and_then(|index| ours.iter().find(|interface| interface.index == *index));
+        let remembered = known.get(&net.net).and_then(|index| {
+            ours.iter()
+                .find(|interface| interface.index == *index && !claimed.contains(index))
+        });
+        if let Some(interface) = remembered {
+            claimed.push(interface.index);
+            chosen.push((at, (*interface).clone()));
+        }
+    }
+    for (at, net) in wanted.iter().enumerate() {
+        if chosen.iter().any(|(chosen, _)| *chosen == at) {
+            continue;
+        }
         let matching = ours.iter().find(|interface| {
             interface.mac == mac(net.address) && !claimed.contains(&interface.index)
         });
-        if let Some(interface) = remembered.or(matching) {
+        if let Some(interface) = matching {
             claimed.push(interface.index);
             chosen.push((at, (*interface).clone()));
         }
@@ -299,13 +318,21 @@ fn apply(
         netlink.alone(index, net.address)?;
     }
     netlink.link(index, true)?;
-    route(netlink, net, index, way)
+    route(netlink, net, was, index, way)
 }
 
 /// The routes of `net` out through the interface `out`: its own, or the
 /// master the machine made it a port of, which holds the net's address then
-/// and on which the gateway is found.
-fn route(netlink: &mut Netlink, net: &Wanted, out: u32, way: Way) -> io::Result<()> {
+/// and on which the gateway is found. A block it was the way to (`was`) and
+/// is no longer goes from the main table: init's route there, out through
+/// `out`, and no other.
+fn route(
+    netlink: &mut Netlink,
+    net: &Wanted,
+    was: Option<&Wanted>,
+    out: u32,
+    way: Way,
+) -> io::Result<()> {
     match way {
         Way::First => {
             netlink.on_link(out, net.gateway, Table::Main)?;
@@ -318,6 +345,14 @@ fn route(netlink: &mut Netlink, net: &Wanted, out: u32, way: Way) -> io::Result<
             }
             if free(&own, (Ipv4Addr::UNSPECIFIED, 0), &net.net) {
                 netlink.through(out, net.gateway, Table::Own(table))?;
+            }
+            for gone in was
+                .map(|was| was.routes.as_slice())
+                .unwrap_or_default()
+                .iter()
+                .filter(|route| !net.routes.contains(route))
+            {
+                netlink.drop_route(Table::Main, *gone, out)?;
             }
             let main = netlink.routes(Table::Main)?;
             for route in &net.routes {
@@ -513,7 +548,19 @@ impl Known {
         settle_rules(&mut netlink, &staying).map_err(Unset::Rules)
     }
 
+    #[cfg(test)]
     pub fn set(&mut self, settings: &[NetSettings]) -> Result<(), Unset> {
+        self.set_unless(settings, &|| false)
+    }
+
+    /// Sets the nets as `settings` say, unless `newer` says a newer telling
+    /// has come while a net waits for its device: then nothing is set, for
+    /// that telling says the whole truth and this one no longer does.
+    pub fn set_unless(
+        &mut self,
+        settings: &[NetSettings],
+        newer: &dyn Fn() -> bool,
+    ) -> Result<(), Unset> {
         self.forget_gone(settings)?;
         if settings.is_empty() {
             return Ok(());
@@ -530,8 +577,15 @@ impl Known {
             let before = before
                 .get_or_insert_with(|| found.iter().map(|interface| interface.index).collect());
             let late = started.elapsed() >= self.patience;
+            // Before every look, the one that takes a card by order once the
+            // patience is over among them: a newer telling says the whole
+            // truth, and this one sets nothing more.
+            if newer() {
+                return Err(Unset::Superseded);
+            }
             match choose(&self.interfaces, &wanted, &found, late, before) {
                 Ok(chosen) => break (found, chosen),
+                Err(Unset::NoInterface(_)) if newer() => return Err(Unset::Superseded),
                 Err(Unset::NoInterface(net)) if !late => {
                     if !waited {
                         tracing::info!(%net, "the net has no interface in the machine yet; waiting for its device");
@@ -596,10 +650,12 @@ impl Known {
                 tracing::info!(net = %net.net, interface = %interface.name, master, "the net's interface is a port of the machine's own; init leaves it as the machine set it");
                 self.masters.insert(net.net.clone(), master);
                 if let Way::Later(table) = way {
-                    route(&mut netlink, &net, master, way).map_err(|error| Unset::Io {
-                        net: net.net.clone(),
-                        error,
-                    })?;
+                    route(&mut netlink, &net, self.set.get(&net.net), master, way).map_err(
+                        |error| Unset::Io {
+                            net: net.net.clone(),
+                            error,
+                        },
+                    )?;
                     rules.push(Rule {
                         from: net.address,
                         table,
@@ -655,6 +711,8 @@ impl Known {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
 
     fn wanted(net: &str, address: &str) -> Wanted {
@@ -753,6 +811,35 @@ mod tests {
         let known = BTreeMap::from([("a".to_owned(), 2)]);
         let chosen = choose(&known, &[wanted("a", "10.64.0.2")], &interfaces, false, &[]).unwrap();
         assert_eq!(chosen[0].1.name, "eth0");
+    }
+
+    /// A net keeps the interface it was set on, whichever comes first in the
+    /// telling: another net given its old address (whose hardware address the
+    /// interface still has) takes another, never the same.
+    #[test]
+    fn a_remembered_interface_is_never_taken_by_two_nets() {
+        let interfaces = [
+            interface(2, "eth0", mac("10.64.0.2".parse().unwrap())),
+            interface(3, "eth1", [2, 0, 9, 9, 9, 9]),
+        ];
+        let known = BTreeMap::from([("a".to_owned(), 2)]);
+        let chosen = choose(
+            &known,
+            &[wanted("b", "10.64.0.2"), wanted("a", "10.64.0.7")],
+            &interfaces,
+            true,
+            &[],
+        )
+        .unwrap();
+        let on = |net: &str| {
+            chosen
+                .iter()
+                .find(|(wanted, _)| wanted.net == net)
+                .map(|(_, interface)| interface.name.clone())
+                .unwrap()
+        };
+        assert_eq!(on("a"), "eth0", "the net set on eth0 keeps it");
+        assert_eq!(on("b"), "eth1", "the other takes another");
     }
 
     #[test]
@@ -1093,6 +1180,40 @@ mod tests {
             .expect("the same nets again are fine");
         assert_eq!(ip_routes(&[]), expected);
         assert_eq!(rules_from("10.64.1.2").len(), 1);
+    }
+
+    #[test]
+    #[ignore = "run inside a net namespace of its own by a_block_a_net_is_no_longer_the_way_to_goes_in_a_namespace_of_its_own"]
+    fn inside_a_block_a_net_is_no_longer_the_way_to_goes() {
+        two_interfaces();
+        let mut known = known();
+        let side = |routes: &[&str]| net("side", "10.64.1.2", routes);
+        known
+            .set(&[main_net(), side(&["10.200.0.0/16", "10.201.0.0/16"])])
+            .expect("the nets are set");
+        let name = interface_of("10.64.1.2");
+        assert!(ip_routes(&[]).contains("10.201.0.0/16"));
+        known
+            .set(&[main_net(), side(&["10.200.0.0/16"])])
+            .expect("the nets are set again with one block fewer");
+        let routes = ip_routes(&[]);
+        assert!(
+            !routes.contains("10.201.0.0/16"),
+            "a block the net is no longer the way to goes: {routes}"
+        );
+        assert!(routes.contains(&format!(
+            "10.200.0.0/16 via 10.64.0.1 dev {name} proto 118 onlink"
+        )));
+    }
+
+    #[test]
+    fn a_block_a_net_is_no_longer_the_way_to_goes_in_a_namespace_of_its_own() {
+        assert!(
+            passes_inside_a_namespace_of_its_own(
+                "nets::tests::inside_a_block_a_net_is_no_longer_the_way_to_goes"
+            ),
+            "the test failed inside a namespace of its own"
+        );
     }
 
     #[test]
@@ -1725,6 +1846,98 @@ mod tests {
         assert!(
             passes_inside_a_namespace_of_its_own(
                 "nets::tests::inside_a_port_s_net_taken_away_leaves_no_route_of_init_s_through_its_master"
+            ),
+            "the test failed inside a namespace of its own"
+        );
+    }
+
+    /// Issue 2050: a telling waits for net B's card while a newer telling
+    /// comes and sets net A on A's card, which came during that wait. The
+    /// older telling gives up as the newer one comes, sets nothing, and A's
+    /// card keeps A's address and hardware address, also after the older
+    /// wait's patience. (Before, the older one took A's card by order when
+    /// its patience ran out, and set B's address and hardware address on it.)
+    #[test]
+    #[ignore = "run inside a net namespace of its own by an_older_telling_gives_up_as_a_newer_one_comes_and_sets_nothing_in_a_namespace_of_its_own"]
+    fn inside_an_older_telling_gives_up_as_a_newer_one_comes_and_sets_nothing() {
+        let state = the_machine_s_nets(Duration::from_secs(2));
+        let newer = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let mut older = state.clone();
+        let waiting = std::thread::spawn({
+            let newer = Arc::clone(&newer);
+            move || {
+                older.set_unless(&[net("eth0", "10.64.1.2", &[])], &|| {
+                    newer.load(std::sync::atomic::Ordering::SeqCst)
+                })
+            }
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        tap("vxa", "10.64.0.2");
+        newer.store(true, std::sync::atomic::Ordering::SeqCst);
+        let mut newest = state.clone();
+        newest
+            .set(&[net("eth0", "10.64.0.2", &[])])
+            .expect("the newer telling sets its net");
+        let gave_up = waiting.join().unwrap();
+        assert!(
+            matches!(gave_up, Err(Unset::Superseded)),
+            "the older telling gave up: {gave_up:?}"
+        );
+        std::thread::sleep(Duration::from_secs(2));
+        let now = addresses_of("vxa");
+        assert!(
+            now.contains("10.64.0.2/32") && !now.contains("10.64.1.2"),
+            "{now}"
+        );
+        assert!(
+            link_of("vxa").contains("02:00:0a:40:00:02"),
+            "{}",
+            link_of("vxa")
+        );
+    }
+
+    #[test]
+    fn an_older_telling_gives_up_as_a_newer_one_comes_and_sets_nothing_in_a_namespace_of_its_own() {
+        assert!(
+            passes_inside_a_namespace_of_its_own(
+                "nets::tests::inside_an_older_telling_gives_up_as_a_newer_one_comes_and_sets_nothing"
+            ),
+            "the test failed inside a namespace of its own"
+        );
+    }
+
+    /// The last look, once the patience is over, takes a card by order: a
+    /// newer telling that came by then makes the older one give up before
+    /// that look, not set its address on the newer net's card.
+    #[test]
+    #[ignore = "run inside a net namespace of its own by a_newer_telling_by_the_last_look_takes_no_card_by_order_in_a_namespace_of_its_own"]
+    fn inside_a_newer_telling_by_the_last_look_takes_no_card_by_order() {
+        let patience = Duration::from_millis(500);
+        let mut older = the_machine_s_nets(patience);
+        let since = std::time::Instant::now();
+        let coming = std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_millis(100));
+            tap("vxa", "10.64.0.2");
+            ip("link set vxa up");
+        });
+        // The newer telling comes just as the patience runs out.
+        let done = older.set_unless(&[net("eth0", "10.64.1.2", &[])], &|| {
+            since.elapsed() >= patience
+        });
+        coming.join().unwrap();
+        assert!(matches!(done, Err(Unset::Superseded)), "{done:?}");
+        assert!(
+            !addresses_of("vxa").contains("10.64.1.2"),
+            "{}",
+            addresses_of("vxa")
+        );
+    }
+
+    #[test]
+    fn a_newer_telling_by_the_last_look_takes_no_card_by_order_in_a_namespace_of_its_own() {
+        assert!(
+            passes_inside_a_namespace_of_its_own(
+                "nets::tests::inside_a_newer_telling_by_the_last_look_takes_no_card_by_order"
             ),
             "the test failed inside a namespace of its own"
         );
