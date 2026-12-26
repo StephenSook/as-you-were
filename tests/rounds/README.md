@@ -664,6 +664,9 @@ which is outside of every repository. They name what lies on the server and are 
 
 asks the judge again and prints a line for each disk.
 
+The rounds that count are in `results/three-disks`, with their plan. `disks_page.py` makes the tables of their page from the raw
+files, and `test_disks_played.py` judges the rounds again and holds the page against them.
+
 ## A crash after an ordinary restart
 
     bash tests/rounds/next.sh ready <n> <build>
