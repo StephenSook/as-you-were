@@ -165,7 +165,7 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 
 | Folder | What it shows | Our build | Counts |
 | --- | --- | --- | --- |
-| [`module`](module/) | The tests of our kernel module: a crash at each of its steps, and what it costs | several | counted |
+| [`module`](module/) | The tests of our kernel module: a crash at each of its steps, and what it costs. With the release: `crash-steps-de53afe1b.txt` has a crash at each step, and `crashes-de53afe1b.txt` 56 cases, and the five that failed first because the test was older than the module | several, and de53afe1b208 | counted |
 | [`state-4`](state-4/) | Is what we read of a machine what virtax itself saves of it? Compared byte by byte, with a control | tree f7d24abf13b8 | counted |
 | [`state-1`](state-1/) | The same, played before it | tree 3a6c821898a0 | counted |
 | [`state-2`](state-2/) | The same, played before it | tree 2cc31b57274d | counted |
