@@ -90,12 +90,21 @@ fn an_old_answer_says_how_large_the_region_is_and_not_what_it_has_free() {
 fn before_the_module_has_answered_no_machine_is_taken() {
     let now = Instant::now();
     let yet = known(None, now);
-    for meminfo in [meminfo(2048, 1024), meminfo(64_000, 60_000)] {
-        assert_eq!(left(&meminfo, yet), 0);
+    for total in [2048, 64_000] {
+        assert_eq!(
+            told(&meminfo(total, total / 2), yet),
+            (Some(total * MIB), Some(total * MIB), Some(0)),
+            "all of it is in use, and none could be reclaimed"
+        );
     }
     assert_eq!(
         promises_with(Overcommit::default(), false, yet),
         Overcommit::Times(1.0)
+    );
+    assert_eq!(
+        promises_with(Overcommit::Times(3.5), true, yet),
+        Overcommit::Times(3.5),
+        "a ratio that is written stands"
     );
     // With the answer it is as on any host: here there is no region.
     let answered = known(

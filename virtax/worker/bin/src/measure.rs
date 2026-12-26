@@ -158,7 +158,8 @@ fn holds(heard: Heard, now: Instant) -> Option<Region> {
 /// Asks the module again and again, and is back when it has answered once.
 /// The question waits while the module does something long, such as writing a
 /// layer to a file, and the report that says that this worker is there must
-/// not wait with it. So it has a thread of its own.
+/// not wait with it. So it has a thread of its own. Without that thread
+/// nothing is ever heard, and the host gets no new machine.
 fn ask_on_own_thread() {
     let (first, came) = std::sync::mpsc::channel();
     let asks = std::thread::Builder::new()
@@ -175,10 +176,10 @@ fn ask_on_own_thread() {
         Ok(_) => {
             let _ = came.recv_timeout(DEADLINE);
         }
-        Err(error) => {
-            tracing::warn!(%error, "the host module is asked for its kept region once and not again");
-            hear();
-        }
+        Err(error) => tracing::warn!(
+            %error,
+            "the host module is not asked for its kept region, so this worker takes no new machine until it is started again"
+        ),
     }
 }
 
