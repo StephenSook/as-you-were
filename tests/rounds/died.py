@@ -127,6 +127,8 @@ def status_of_the_server(root):
     """What `raise status` says there after all is over. Its exit code says whether the server is protected, which it is not."""
     text = HIT.call("ssh", "/usr/lib/raise/raise status 2>&1; true", timeout=60)
     (root / "raise-status.txt").write_text(text)
+    # Its own line of each wake, with the microseconds that the look at the end of the first Linux took.
+    (root / "wakes.jsonl").write_text(HIT.call("ssh", "cat /keep/raise/wakes.jsonl 2> /dev/null; true", timeout=60))
     return text
 
 
