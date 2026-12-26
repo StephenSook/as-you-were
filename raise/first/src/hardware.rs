@@ -80,8 +80,8 @@ pub enum End<'a> {
 
 pub fn end(words: &[Word]) -> End<'_> {
     // Linux survives no panic. So each one in its log is about its end, also when it fell once more while it ended.
-    let panics = words.iter().enumerate().filter_map(|(at, word)| Some((&words[..at], word.text.strip_prefix(PANIC)?)));
-    if let Some(how) = panics.clone().find_map(|(before, end)| hardware(before, end)) {
+    let mut panics = words.iter().enumerate().filter_map(|(at, word)| Some((&words[..at], word.text.strip_prefix(PANIC)?)));
+    if let Some(how) = panics.find_map(|(before, end)| hardware(before, end)) {
         return End::Hardware(how);
     }
     match words.iter().rfind(|word| [PANIC, OOPS].iter().any(|begin| word.text.starts_with(begin))) {
