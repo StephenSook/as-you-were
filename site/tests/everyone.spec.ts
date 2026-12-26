@@ -4,7 +4,7 @@ import { aroundPause, expect, openAt, rest, shown, still, test } from './serve.t
 
 test('a screen reader gets the count before and after the crash once, and not the running number', async ({ page, browser, baseURL, run }) => {
   const { before, after } = aroundPause(run('three'))
-  const sentence = `Count before the crash: ${shown(before)}. First count after: ${shown(after)}.`
+  const sentence = `Last count before the silence: ${shown(before)}. First count after: ${shown(after)}.`
   const plain = await browser.newContext({ javaScriptEnabled: false, baseURL })
   for (const view of [page, await plain.newPage()]) {
     await view.goto('/')

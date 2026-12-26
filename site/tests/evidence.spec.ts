@@ -241,7 +241,7 @@ test('virtax alone has its own chart on the same scale, its line ends at the cra
     const [time, { text, broke }] = [shown(plain.lost.t_ms), plain.lost]
     await expect(figure.locator('.console')).toContainText(broke
       ? `The connection broke at ${time} ms: ${text}. The machine started again: ${plain.again.text}.`
-      : `The connection stayed open, and no answer came on it any more. At ${time} ms the caller stopped waiting, because a new start of the machine had answered on another one: ${text}. The programs that judge the round say: ${plain.again.text}.`)
+      : `No answer came on the connection any more. At ${time} ms the caller stopped waiting, because a new start of the machine had answered on another one: ${text}. The programs that judge the round say: ${plain.again.text}.`)
 
     // Both charts have the same scale, in time and in count, so that they can be compared.
     const span = async (of: string, axis: 't' | 'y') => {

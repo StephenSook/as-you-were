@@ -261,7 +261,7 @@ ${run.sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <p class="name">${mark}<span>As</span> <span>You</span> <span>Were</span></p>
 ${about}
 <h1>${headline(run).replace(/([.,]) /, '$1 <br>')}</h1>
-<p class="heard">Count before the crash: ${shown(before)}. First count after: ${shown(after)}.</p>
+<p class="heard">Last count before the silence: ${shown(before)}. First count after: ${shown(after)}.</p>
 <div class="view"><div class="room" data-servers="${run.servers}" style="--n:${run.servers}">
 <div class="load" style="--digits:${digits};--commas:${Math.floor((digits - 1) / 3)}">
 <div class="number">

@@ -164,9 +164,9 @@ for (const id of ['three', 'one'])
       const dashes = page.locator('.close .dashes')
       await expect(dashes).toHaveCount(2)
       const last = shown(data.plain.samples.at(-1)![1])
-      await expect(dashes.nth(1)).toHaveAttribute('aria-label', `Answers of the machine around the crash. ${last} is the last one before it, and no other one comes.`)
+      await expect(dashes.nth(1)).toHaveAttribute('aria-label', `Answers of the machine around the crash. ${last} is the last one before the silence, and no other one comes.`)
       const { before, after } = aroundPause(data)
-      await expect(dashes.nth(0)).toHaveAttribute('aria-label', `Answers of the machine around the crash. ${shown(before)} is the last one before it, and ${shown(after)} the next one after it.`)
+      await expect(dashes.nth(0)).toHaveAttribute('aria-label', `Answers of the machine around the crash. ${shown(before)} is the last one before the silence, and ${shown(after)} the next one after it.`)
       // All of it is on the screen at once, below the servers. Measured by its box: the share that WebKit gives for something in space is wrong.
       const feet = await page.locator('.server > .bar').first().evaluate((el) => el.getBoundingClientRect().bottom)
       const rail = size.width < 900 ? (await page.locator('.rail').boundingBox())!.y : size.height

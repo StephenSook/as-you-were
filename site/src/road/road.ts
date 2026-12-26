@@ -65,7 +65,7 @@ function answers(run: Run, of: Run | Control): string {
   const dash = gaps[Math.floor(gaps.length / 2)]! * 0.5
   const last = rows.findIndex(({ t }, i) => run === of ? t === run.silences[0]![0] : i === rows.length - 1)
   const next = rows[last + 1]
-  const said = `Answers of the machine around the crash. ${shown(rows[last]!.count)} is the last one before it, ${next ? `and ${shown(next.count)} the next one after it` : 'and no other one comes'}.`
+  const said = `Answers of the machine around the crash. ${shown(rows[last]!.count)} is the last one before the silence, ${next ? `and ${shown(next.count)} the next one after it` : 'and no other one comes'}.`
   return `<svg class="dashes" role="img" aria-label="${said}" viewBox="0 0 ${to - from} 1" preserveAspectRatio="none"><path d="${rows.map(({ t }) => `M${t - from} 0h${dash}v1h-${dash}z`).join('')}"/></svg>`
 }
 
