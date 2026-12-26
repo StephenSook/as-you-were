@@ -49,7 +49,7 @@ What our second Linux does when the hardware ended the first one, and how it kno
 
 - The words are those of Linux 7.0. Another version can have others. Then only the count of machine checks is left.
 - An error that Linux got over is no reason. When Linux ends for something else later, the machines go on. In one round the machine that had read its own broken page had been ended before the panic. It did not come back, and the four others went on. That round broke off in our test before it had a verdict. `raise grow` takes nothing after such a crash, so that server is not protected and may get no new machine until it is restarted.
-- When Linux itself reads a broken page of a machine, that is a machine check like any other, and nothing should go on. This is from reading our code and that of Linux: the one round of it has no verdict, because our test reported the error in a way that did not end Linux.
+- When Linux itself reads a broken page of a machine's kept memory, for whatever work, it may not get over the error. Then Linux ends and nothing goes on: all machines of that server start from their disks, not only the one whose page it was. This is from reading our code and that of Linux. We tried machines that read such a page themselves. Of Linux reading one there is no round with a verdict: in the one that we played, our test reported the error in a way that did not end Linux.
 - On a server that keeps connections and no machine, the refusal was not played yet.
 - The look took 0.49 to 0.57 ms before anything goes on, on virtual servers with other work beside them (`looked_us` in `/keep/raise/wakes.jsonl`). <!-- not a result: rounds that share a computer with builds -->
 
