@@ -121,7 +121,7 @@ fn without_a_region_the_ratio_is_the_one_of_the_configuration() {
 fn a_ratio_is_written_only_where_the_file_has_it() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("worker.toml");
-    let mut write = |text: &str| {
+    let write = |text: &str| {
         std::fs::write(&path, text).unwrap();
         ratio_written(&path)
     };
