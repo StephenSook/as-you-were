@@ -29,6 +29,10 @@ const WATCHDOG: &str = "/dev/watchdog0";
 /// Where virtax's monitors keep what a machine is made of, a folder each. That of one that ended stays, without the file.
 const MACHINES: &str = "/keep/machines";
 const ORDER: &str = "order";
+/// How came-up.sh begins when this Linux was not started with our words yet. What is missing besides is most often missing
+/// for that reason, and its own way out does not work before that start.
+const NOT_YET: [&str; 2] =
+    ["the server was not restarted since the installation", "the first start with kept memory was not made"];
 /// The processors that this Linux knows, whether they run or not.
 const PRESENT: &str = "/sys/devices/system/cpu/present";
 
@@ -113,6 +117,8 @@ struct Cause {
 
 /// `why` has every reason against protection, and `notes` what a person should know besides.
 pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Result<Status, String> {
+    let (why, later) = first(why);
+    notes.extend(later);
     let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
     let since = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
     let (wakes, went) =
@@ -176,6 +182,16 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
         looks,
         notes,
     })
+}
+
+/// That reason alone when it is one of them, and a note about the others.
+fn first(why: Vec<String>) -> (Vec<String>, Option<String>) {
+    let Some(at) = why.iter().position(|why| NOT_YET.iter().any(|not_yet| why.starts_with(not_yet))) else {
+        return (why, None);
+    };
+    let others = why.len() - 1;
+    let later = format!("raise loaded names {others} more, which may go with that start");
+    (vec![why[at].clone()], (others > 0).then_some(later))
 }
 
 /// Linux left the processor with this APIC id out, and does not know it (`still::asleep`).
@@ -476,6 +492,23 @@ mod tests {
             assert_eq!(notes.len(), 1);
             assert!(notes[0].starts_with(&format!("{LAST} tells of a crash that {WAKES} does not know")), "{notes:?}");
         }
+    }
+
+    #[test]
+    fn before_the_first_start_that_start_is_the_way_out() {
+        let check = include_str!("../../install/came-up.sh");
+        for not_yet in NOT_YET {
+            assert_eq!(check.matches(&format!("NOT PROTECTED: {not_yet}: ")).count(), 1, "{not_yet}");
+            let reason = format!("{not_yet}: do that");
+            let all = ["the module has no kept region: off".to_owned(), reason.clone(), "x: raise arm".into()];
+            let (why, later) = first(all.to_vec());
+            assert_eq!(why, [&*reason]);
+            assert_eq!(later.as_deref(), Some("raise loaded names 2 more, which may go with that start"));
+            assert_eq!(first(why.clone()), (why, None));
+        }
+        let others = vec!["this start is without kept memory: restart the server".to_owned(), "x".into()];
+        assert_eq!(first(others.clone()), (others, None));
+        assert_eq!(first(Vec::new()), (Vec::new(), None));
     }
 
     #[test]

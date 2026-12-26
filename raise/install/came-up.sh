@@ -98,7 +98,7 @@ case ${1:-} in
       if [ -e "$lib/came-up" ]; then
         if [ "$(state)" = ok ]; then echo 'NOT PROTECTED: this start is without kept memory: restart the server'
         else echo 'NOT PROTECTED: this start is without kept memory, and the next one can be too: call install.sh once more, then restart the server'; fi
-      elif [ "$(state)" = try ]; then echo 'NOT PROTECTED: the server was not restarted since the installation'
+      elif [ "$(state)" = try ]; then echo 'NOT PROTECTED: the server was not restarted since the installation: restart it'
       elif [ "$(state)" = start ]; then echo "NOT PROTECTED: the first start with kept memory was not made: $lib/start.sh"
       else echo 'NOT PROTECTED: the start with kept memory did not come up, and this one is without it: install.sh tries once more'; fi
       exit 1
