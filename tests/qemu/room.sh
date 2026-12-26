@@ -140,7 +140,8 @@ takes 'every machine went on over the crash' cmp "$out/start-4.txt" "$out/start-
 make $each
 look "after the crash, one more: $([ -n "$made" ] && echo made || echo no room)" "$(refused)"
 [ -z "$made" ] || machines+=("$made")
-for machine in "${machines[@]}"; do on "vx machine stop $machine --force --wait" > /dev/null; done
+# Their disks go as well: a disk that is new may not take the last half of the pool, so one more machine would wait for room there.
+for machine in "${machines[@]}"; do on "vx machine stop $machine --force --wait && vx machine remove $machine --disks boot" > /dev/null; done
 restart
 machines=()
 make $each
