@@ -20,6 +20,22 @@ pub fn checks<M: Memory>(memory: M, told: &str, places: &Places<{ NAMES.len() }>
     Dead::new(memory, told, &places.build, beginning)?.u32(count)
 }
 
+/// Whether anything may go on after that count and with that end of the log. The error is the reason why not. Else there
+/// can be a word for a person: why nothing says what ended the dead Linux.
+pub fn judge(count: Result<u32, String>, words: Result<Vec<Word>, String>) -> Result<Option<String>, String> {
+    let ended = |how: &str| Err(format!("an error of the hardware ended the dead Linux ({how})"));
+    if count? > 0 {
+        return ended("machine check");
+    }
+    let why = match words.as_deref().map(end) {
+        Ok(End::Hardware(how)) => return ended(how),
+        Ok(End::Unclear(why)) => why.into(),
+        Ok(End::Other) => return Ok(None),
+        Err(error) => format!("its log cannot be read: {error}"),
+    };
+    Ok(Some(format!("what ended the dead Linux is not known: {why}")))
+}
+
 const PANIC: &str = "Kernel panic - not syncing: ";
 /// How a panic for the hardware begins, in Linux 7.0.
 const ENDS: [&str; 5] = [

@@ -9,7 +9,7 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::Path;
 use std::process::Command;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use raise_dead::{Vmcore, words};
 use raise_first::keeps::{self, Keeps};
@@ -95,6 +95,8 @@ struct Wake {
     went_on: bool,
     /// Why nothing says what ended the dead Linux, so that a person looks at the hardware.
     unclear: Option<String>,
+    /// How long it took to look at that.
+    looked_us: Option<u128>,
     /// Why the machines may not go on; empty when they may.
     reasons: Vec<String>,
 }
@@ -329,23 +331,18 @@ fn same_processor(wake: &mut Wake) -> Result<(), String> {
 /// Nothing goes on after an error of the hardware that ended the dead Linux, no machine and no connection. When it is not
 /// known what ended it, they go on, and `raise status` says so afterwards.
 fn no_error_of_the_hardware(wake: &mut Wake) -> Result<(), String> {
-    let ended = |how: &str| Err(format!("an error of the hardware ended the dead Linux ({how})"));
-    let places = counted::Places::read(&read(HARDWARE)?, hardware::NAMES)?;
-    let (memory, told) = Vmcore::open()?;
-    if hardware::checks(memory, &told, &places)? > 0 {
-        return ended("machine check");
-    }
-    let why = match words::last() {
-        Ok(words) => match hardware::end(&words) {
-            hardware::End::Hardware(how) => return ended(how),
-            hardware::End::Unclear(why) => why.into(),
-            hardware::End::Other => return Ok(()),
-        },
-        Err(error) => format!("its log cannot be read: {error}"),
+    let begun = Instant::now();
+    let count = || {
+        let places = counted::Places::read(&read(HARDWARE)?, hardware::NAMES)?;
+        let (memory, told) = Vmcore::open()?;
+        hardware::checks(memory, &told, &places)
     };
-    let unclear = format!("what ended the dead Linux is not known: {why}");
-    say(&unclear);
-    wake.unclear = Some(unclear);
+    let judged = hardware::judge(count(), words::last());
+    wake.looked_us = Some(begun.elapsed().as_micros());
+    wake.unclear = judged?;
+    if let Some(unclear) = &wake.unclear {
+        say(unclear);
+    }
     Ok(())
 }
 
