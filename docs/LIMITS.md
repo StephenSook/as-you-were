@@ -16,12 +16,13 @@ What this does not do, and what it costs. First what to know before anything els
 
 ## Where `raise status` says yes and should say no
 
-Four cases in the release that we know of. We found them by reading our own code on 25 December, after the build had its name, and did not play them. None of them holds for the servers of our tests. The refusals that are missing are being written, and until a build has them, look for yourself: <!-- not a result: found by reading -->
+Five cases in the release that we know of. We found them by reading our own code on 25 and 26 December, after the build had its name, and did not play them. None of them holds for the servers of our tests. The refusals that are missing are being written, and until a build has them, look for yourself: <!-- not a result: found by reading -->
 
 - **A network card with virtual functions (SR-IOV) that this server's own drivers use.** Linux switches them off while it looks for its cards. So the second Linux misses a card that is on its list, and then no machine goes on.
 - **A processor that offers something else than when the second Linux was loaded,** as after new microcode in a running server. The second Linux compares that and refuses every machine. `raise status` does not compare it before.
 - **The file `/usr/lib/systemd/system-generators/raise` is gone.** Everything that `raise` adds to systemd hangs on it. After a crash the machines go on, but virtax's own programs start without our settings, also without the one that keeps a refused machine from being started from its disk.
 - **A program in `/usr/lib/raise` is there and empty.** It is packed into a new second Linux without a word.
+- **An image of the second Linux that somebody put together by hand and that has no first program (`/init`).** It is loaded, also beside the list of a release, and after a crash nothing of ours starts. The images that `raise/image/build.sh` makes have one.
 
 ## The whole list
 
