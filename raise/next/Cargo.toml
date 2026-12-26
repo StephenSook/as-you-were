@@ -12,6 +12,7 @@ publish = false
 [dependencies]
 libc = "0.2"
 prost = "0.14"
+raise-dead = { path = "../dead" }
 raise-first = { path = "../first" }
 raise-state = { path = "../state" }
 serde = { version = "1", features = ["derive"] }

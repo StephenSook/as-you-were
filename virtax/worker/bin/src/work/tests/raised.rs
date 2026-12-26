@@ -433,8 +433,17 @@ impl Host {
     /// Has the host say that its second Linux lacks `lacks`, and its kernel
     /// whether any is loaded.
     pub(super) fn is_ready(&self, lacks: &[&str], loaded: bool) {
+        self.says(lacks, loaded, false);
+    }
+
+    /// The same of a host that only a restart makes ready again.
+    pub(super) fn needs_a_restart(&self, lacks: &[&str]) {
+        self.says(lacks, false, true);
+    }
+
+    fn says(&self, lacks: &[&str], loaded: bool, restart: bool) {
         let second = self.second_linux();
-        let says = serde_json::json!({"boot": second.boot, "at_ms": 1000, "lacks": lacks});
+        let says = serde_json::json!({"boot": second.boot, "at_ms": 1000, "lacks": lacks, "restart": restart});
         std::fs::write(second.up, "1.00 1.00\n").unwrap();
         std::fs::write(second.loaded, if loaded { "1\n" } else { "0\n" }).unwrap();
         // Whole, in place of the one before.

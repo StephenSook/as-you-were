@@ -4,6 +4,7 @@
 use std::ffi::CString;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Write};
+use std::num::TryFromIntError;
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
@@ -44,6 +45,8 @@ const STRANGE: &str =
 const NETWORK: &str = "bin/raise-net";
 /// What of the image goes on after the checks.
 const NEXT: &str = "next";
+/// The first program that Linux starts from an image.
+const FIRST: &str = "init";
 
 const UNLOAD: libc::c_ulong = 1;
 const ON_CRASH: libc::c_ulong = 2;
@@ -195,12 +198,56 @@ fn held() -> Result<Vec<(Range, Vec<u8>)>, String> {
     (0..count)
         .map(|number| {
             let piece = first + number * size;
-            let (at, bytes) = (memory.long(piece + at)?, memory.long(piece + filled)?);
-            let content = memory.physical(at, usize::try_from(bytes).map_err(|error| error.to_string())?)?;
+            let (at, bytes, most) =
+                (memory.long(piece + at)?, memory.long(piece + filled)?, memory.long(piece + whole)?);
+            let read = |bytes| {
+                memory.physical(at, usize::try_from(bytes).map_err(|error: TryFromIntError| error.to_string())?)
+            };
+            // The kernel makes its list longer when memory comes, and goes on naming the size that it had at the load.
+            let content = if at == list { whole_list(most, read)? } else { read(bytes)? };
             let sha256 = (at != list).then(|| sha256(&content));
             Ok((Range { at, bytes, sha256 }, content))
         })
         .collect()
+}
+
+/// The memory that the second Linux would find of this one, as the kernel has it in the list for it: address and bytes.
+pub fn listed() -> Result<Vec<(u64, u64)>, String> {
+    let held = held()?;
+    let list = held.iter().find(|(range, _)| range.sha256.is_none()).ok_or("the kernel holds no list of memory")?;
+    pieces(&list.1).ok_or("the kernel's list of memory is cut off".into())
+}
+
+/// The kernel's list as long as its own head says, but not longer than its place.
+fn whole_list(most: u64, read: impl Fn(u64) -> Result<Vec<u8>, String>) -> Result<Vec<u8>, String> {
+    let head = read(HEAD)?;
+    let entries = || Some((head.get(32..)?.first_chunk()?, head.get(56..)?.first_chunk()?));
+    let (first, count) = entries().ok_or("the kernel's list of memory has no head")?;
+    let end = u64::from_le_bytes(*first).saturating_add(u64::from(u16::from_le_bytes(*count)) * ENTRY as u64);
+    if end > most {
+        return Err(format!("the kernel's list of memory says that it has {end} bytes, and its place has {most}"));
+    }
+    read(end.max(HEAD))
+}
+
+/// The head of an ELF file of 64 bits, and an entry in its list of pieces.
+const HEAD: u64 = 64;
+const ENTRY: usize = 56;
+
+/// The pieces of memory in an ELF file of 64 bits.
+fn pieces(list: &[u8]) -> Option<Vec<(u64, u64)>> {
+    const MEMORY: u32 = 1;
+    let first = usize::try_from(u64::from_le_bytes(*list.get(32..)?.first_chunk()?)).ok()?;
+    let count = u16::from_le_bytes(*list.get(56..)?.first_chunk()?);
+    let mut pieces = Vec::new();
+    for number in 0..usize::from(count) {
+        let entry = list.get(first + number * ENTRY..)?.first_chunk::<ENTRY>()?;
+        let long = |at: usize| Some(u64::from_le_bytes(*entry[at..].first_chunk()?));
+        if entry[..4] == MEMORY.to_le_bytes() {
+            pieces.push((long(24)?, long(40)?));
+        }
+    }
+    Some(pieces)
 }
 
 fn ranges() -> Result<Vec<Range>, String> {
@@ -325,6 +372,9 @@ fn read(plan: Plan) -> Result<New, String> {
     } = plan;
     let image_bytes = read_file(image)?;
     let image_sha256 = sha256(&image_bytes);
+    if let Some(name) = archive::files(&image_bytes).and_then(|files| keeps::older(files.into_keys())) {
+        return Err(format!("{} has a {name} of its own, which would count and not the one of now", image.display()));
+    }
     let mut initramfs_bytes = front.to_vec();
     initramfs_bytes.extend(image_bytes);
     let Some(made_for) = archive::find(&initramfs_bytes, keeps::FILE) else {
@@ -336,12 +386,24 @@ fn read(plan: Plan) -> Result<New, String> {
     if build.is_some_and(|build| !has_build(&initramfs_bytes, &build)) {
         return Err(format!("{} does not have the build of {} that runs here", image.display(), host::NAME));
     }
-    if archive::find(&initramfs_bytes, NEXT).is_none() {
-        return Err(format!("{} has no {NEXT}, so nothing would go on after the checks", image.display()));
+    let has = |name: &str, so: &str| {
+        if archive::is_program(&initramfs_bytes, name) {
+            return Ok(());
+        }
+        Err(match archive::find(&initramfs_bytes, name) {
+            Some(_) => format!("{name} in {} is empty or without the right to run, {so}", image.display()),
+            None => format!("{} has no {name}, {so}", image.display()),
+        })
+    };
+    has(FIRST, "so nothing would start there")?;
+    has(NEXT, "so nothing would go on after the checks")?;
+    if archive::find(&initramfs_bytes, keeps::DRIVES).is_none_or(|drives| !tells(drives)) {
+        let without = "so the server's own drives would not be found";
+        return Err(format!("{} has no {} that can be read, {without}", image.display(), keeps::DRIVES));
     }
-    let network = archive::find(&initramfs_bytes, NETWORK).is_some();
-    if keeps == Keeps::Connections && !network {
-        return Err(format!("{} has no {NETWORK}, and this server keeps nothing but connections", image.display()));
+    let network = has(NETWORK, "and this server keeps nothing but connections");
+    if keeps == Keeps::Connections {
+        network.clone()?;
     }
     let strangers = release.map(|release| release.image(&initramfs_bytes, keeps)).unwrap_or_default();
     if !strangers.is_empty() {
@@ -368,10 +430,16 @@ fn read(plan: Plan) -> Result<New, String> {
         gone,
         reach,
         watchdogs,
-        network,
+        network: network.is_ok(),
         boot,
     };
     Ok(New { kernel: kernel_bytes, initramfs: initramfs_bytes, record })
+}
+
+/// Whether something is said of at least one drive.
+fn tells(drives: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(drives)
+        .is_ok_and(|drives| drives["mounts"].as_array().is_some_and(|mounts| !mounts.is_empty()))
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>, String> {
@@ -584,7 +652,13 @@ pub fn offered(abilities: &[String]) -> String {
 
 /// New microcode in a running server can do this. A record without the hash is of an older version of this program.
 fn offers_other(then: Option<&str>, now: &[String]) -> Option<String> {
-    (then != Some(offered(now).as_str())).then(|| {
+    let Some(then) = then else {
+        return Some(
+            "an older raise loaded the second Linux and did not write down what the processor and KVM offered: raise arm"
+                .into(),
+        );
+    };
+    (then != offered(now)).then(|| {
         "the processor and KVM offer something else to machines than when the second Linux was loaded, and none would go \
          on: raise arm"
             .into()
@@ -629,11 +703,129 @@ mod tests {
     }
 
     #[test]
+    fn a_list_that_grew_is_read_to_its_end() {
+        // Its place, as the kernel leaves it when it had written seven pieces at the load and forty after it.
+        let mut place = vec![0; 1 << 16];
+        place[32] = 64;
+        place[56] = 40;
+        for number in 0..40_u64 {
+            let entry = &mut place[64 + usize::try_from(number).expect("small") * ENTRY..];
+            entry[0] = 1;
+            entry[24..32].copy_from_slice(&(number << 27).to_le_bytes());
+            entry[40..48].copy_from_slice(&(1_u64 << 27).to_le_bytes());
+        }
+        let read = |bytes: u64| Ok(place[..usize::try_from(bytes).expect("small")].to_vec());
+        assert_eq!(pieces(&read(64 + 7 * 56).expect("read")), None);
+        let all = pieces(&whole_list(1 << 16, read).expect("read")).expect("whole");
+        assert_eq!((all.len(), all[39]), (40, (39 << 27, 1 << 27)));
+        // The last byte still counts, and the one behind the place does not.
+        assert!(whole_list(64 + 40 * 56, read).is_ok());
+        let words = "the kernel's list of memory says that it has 2304 bytes, and its place has 2303";
+        assert_eq!(whole_list(64 + 40 * 56 - 1, read), Err(words.into()));
+    }
+
+    #[test]
+    fn the_list_of_memory_is_read() {
+        let mut list = vec![0; 64 + 3 * 56];
+        list[32..40].copy_from_slice(&64u64.to_le_bytes());
+        list[56..58].copy_from_slice(&3u16.to_le_bytes());
+        // The first one is about the processors and no memory.
+        for (number, kind, at, bytes) in [(0, 4u32, 7u64, 7u64), (1, 1, 0x1000, 0x2000), (2, 1, 1 << 32, 1 << 27)] {
+            let entry = 64 + number * 56;
+            list[entry..entry + 4].copy_from_slice(&kind.to_le_bytes());
+            list[entry + 24..entry + 32].copy_from_slice(&at.to_le_bytes());
+            list[entry + 40..entry + 48].copy_from_slice(&bytes.to_le_bytes());
+        }
+        assert_eq!(pieces(&list), Some(vec![(0x1000, 0x2000), (1 << 32, 1 << 27)]));
+        list.pop();
+        assert_eq!(pieces(&list), None);
+        assert_eq!(pieces(&[]), None);
+    }
+
+    #[test]
     fn the_module_in_the_image_is_the_one_that_runs() {
         let image = archive::pack(&[("modules/virtax_host.ko", b"a module of build 1234 for tests")]);
         assert!(has_build(&image, b"build 1234"));
         assert!(!has_build(&image, b"build 1235"));
         assert!(!has_build(&archive::pack(&[("modules/other.ko", b"build 1234")]), b"build 1234"));
+    }
+
+    /// What `read` says of an image with these files, on a server that keeps connections.
+    fn of_image(name: &str, files: &[(&str, &[u8])]) -> Result<(), String> {
+        of_packed(name, &archive::pack_as(0o755, files))
+    }
+
+    fn of_packed(name: &str, packed: &[u8]) -> Result<(), String> {
+        let folder = std::env::temp_dir().join(format!("raise-image-{name}-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        let image = folder.join("image");
+        fs::write(&image, packed).expect("an image");
+        let read = read(Plan {
+            keeps: Keeps::Connections,
+            kernel: Path::new("/a kernel"),
+            kernel_bytes: Vec::new(),
+            image: &image,
+            front: &archive::pack(&[("raise/cards", b"a card"), ("raise/counted", b"places")]),
+            line: "",
+            kvm: Vec::new(),
+            abilities: None,
+            module: Vec::new(),
+            build: None,
+            release: None,
+            switches: Default::default(),
+            cards: Vec::new(),
+            reach: Vec::new(),
+            watchdogs: Vec::new(),
+        });
+        fs::remove_dir_all(&folder).expect("removed");
+        read.map(drop).map_err(|why| why.replace(&*image.to_string_lossy(), "the image"))
+    }
+
+    #[test]
+    fn an_image_that_was_made_by_hand_has_to_have_each_program_and_nothing_of_this_server() {
+        let keeps = format!("{}\n", Keeps::Connections.name());
+        let drives = br#"{"mounts": [{"at": "/", "kind": "ext4", "id": "a"}], "cards": [], "drivers": []}"#;
+        // As raise/install/arm.sh has it made.
+        let whole: Vec<(&str, &[u8])> = vec![
+            (keeps::FILE, keeps.as_bytes()),
+            (FIRST, b"first"),
+            (NEXT, b"next"),
+            (NETWORK, b"network"),
+            (keeps::DRIVES, drives),
+        ];
+        assert_eq!(of_image("whole", &whole), Ok(()));
+        for (name, says) in [
+            (FIRST, "the image has no init, so nothing would start there"),
+            (NEXT, "the image has no next, so nothing would go on after the checks"),
+            (NETWORK, "the image has no bin/raise-net, and this server keeps nothing but connections"),
+        ] {
+            let without: Vec<_> = whole.iter().copied().filter(|(file, _)| *file != name).collect();
+            assert_eq!(of_image("without", &without), Err(says.into()));
+            // A folder of that name is no program.
+            let inside = format!("{name}/a");
+            let folder: Vec<_> = without.iter().copied().chain([(&*inside, &b"a"[..])]).collect();
+            assert_eq!(of_image("folder", &folder), Err(says.into()));
+            // Nor is an empty one, or one that no program may start.
+            let so = says.split_once(", ").expect("what follows from it").1;
+            let says = format!("{name} in the image is empty or without the right to run, {so}");
+            for (rights, content) in [(0o755, &b""[..]), (0o644, b"a program")] {
+                let last = archive::pack_as(rights, &[(name, content)]);
+                let packed = [archive::pack_as(0o755, &whole), last].concat();
+                assert_eq!(of_packed("bad", &packed), Err(says.clone()));
+            }
+        }
+        let without: Vec<_> = whole.iter().copied().filter(|(file, _)| *file != keeps::DRIVES).collect();
+        let says = "the image has no raise/next.json that can be read, so the server's own drives would not be found";
+        assert_eq!(of_image("no drives", &without), Err(says.into()));
+        for bad in [&b""[..], &drives[..drives.len() - 1], b"{}", br#"{"mounts": []}"#] {
+            let bad: Vec<_> = without.iter().copied().chain([(keeps::DRIVES, bad)]).collect();
+            assert_eq!(of_image("bad drives", &bad), Err(says.into()));
+        }
+        for name in ["raise/counted", "raise/host", "raise/kvm"] {
+            let older: Vec<_> = whole.iter().copied().chain([(name, &b"of another day"[..])]).collect();
+            let says = format!("the image has a {name} of its own, which would count and not the one of now");
+            assert_eq!(of_image("older", &older), Err(says));
+        }
     }
 
     #[test]
@@ -644,8 +836,9 @@ mod tests {
         assert_eq!(offers_other(Some(&then), &list("0a201205")), None);
         let why = offers_other(Some(&then), &list("0a20120e")).expect("other microcode");
         assert!(why.contains("offer something else"), "{why}");
-        // An older raise wrote none down, and then nothing says that they are the same.
-        assert!(offers_other(None, &list("0a201205")).is_some());
+        // An older raise wrote none down. Then nobody knows whether they are the same, and the reason says no more.
+        let why = offers_other(None, &list("0a201205")).expect("an older record");
+        assert!(why.starts_with("an older raise loaded the second Linux") && why.ends_with("raise arm"), "{why}");
     }
 
     #[test]

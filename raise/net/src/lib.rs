@@ -13,6 +13,7 @@ pub mod last;
 pub mod left;
 pub mod living;
 pub mod nat;
+pub mod nudge;
 pub mod rows;
 pub mod shape;
 pub mod tables;

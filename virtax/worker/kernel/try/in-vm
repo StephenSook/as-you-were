@@ -61,7 +61,7 @@ if [ "$keep" -ne 0 ]; then
     # Regions the module must not use, and what it says of each.
     cat >"$initramfs/refused" <<REFUSED
 keep_at=0x100100000 keep_size=0x8000000|does not start and end on borders
-keep_at=0x100000000 keep_size=0x100008000000|is too large
+keep_at=0x100000000 keep_size=0x80000000000|is too large
 keep_at=0x100000000 keep_size=0x8000000 keep_room=0x7000000|has no room for pages
 keep_at=0x40000000 keep_size=0x8000000|the kernel uses it
 keep_at=0x100000000 keep_size=$(((keep + 1024) << 20))|is not all memory

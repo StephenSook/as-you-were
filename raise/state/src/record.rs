@@ -80,7 +80,8 @@ pub struct Host {
     pub parts: u64,
     pub address: u64,
     pub r#where: [u8; 96],
-    gap: [u8; 24],
+    pub guilty: u32,
+    gap: [u8; 20],
     pub xsave: [u8; 3904],
 }
 
@@ -268,6 +269,13 @@ impl<'a> Record<'a> {
         (host.written != 0).then_some(host)
     }
 
+    /// The machine whose guest or monitor the processor was at work for that crashed, by the number that the monitor
+    /// gave it. None also when an interrupt crashed that only happened to come there.
+    pub fn guilty(&self) -> Option<u64> {
+        let place = self.host(self.head.crashed)?.guilty.checked_sub(1)?;
+        self.machines().find(|(at, _)| *at == place).map(|(_, machine)| machine.machine)
+    }
+
     pub fn machines(&self) -> impl Iterator<Item = (u32, Machine)> + '_ {
         (0..self.head.machines_count).filter_map(|at| {
             let entry = self.entry(self.head.machines, self.head.machine_size, at);
@@ -381,7 +389,7 @@ pub(crate) mod tests {
             hosts_count host_size machines_count machine_size processors_count processor_size machine_at processor_at
             khz crashed counter realtime monotonic base flags reserved parts supervisor_parts part_size part_at
             part_flags);
-        same!("virtax_crash_host", Host, written processor counter flags pkru debug parts address r#where xsave);
+        same!("virtax_crash_host", Host, written processor counter flags pkru debug parts address r#where guilty xsave);
         same!("virtax_crash_machine", Machine, machine used whole size);
         same!("virtax_crash_processor", Processor, used machine id whole host inside entries runtime pkru_in debug_in
             debug pkru stepping taken_in taken ended ended_in nmis_in nmis reserved back_in left old_in offer size);
@@ -440,6 +448,47 @@ pub(crate) mod tests {
         put(&mut raw, offset_of!(Head, processor_size), 4096);
         raw[4096..].copy_from_slice(names.as_bytes());
         raw
+    }
+
+    #[test]
+    fn a_crash_is_a_machines_only_when_the_record_says_so() {
+        let end = u32::try_from(empty().len()).expect("small");
+        let host = size_of::<Host>() as u32;
+        assert!(size_of::<Machine>() <= 64);
+        // Two processors of the server and three places for machines, the last two in use.
+        let guilty = |crashed: u32, of: [u32; 2]| {
+            let mut raw = empty();
+            raw.resize(raw.len() + 2 * host as usize + 3 * 64, 0);
+            for (at, value) in [
+                (offset_of!(Head, crashed), crashed),
+                (offset_of!(Head, hosts), end),
+                (offset_of!(Head, hosts_count), 2),
+                (offset_of!(Head, host_size), host),
+                (offset_of!(Head, machines), end + 2 * host),
+                (offset_of!(Head, machines_count), 3),
+                (offset_of!(Head, machine_size), 64),
+            ] {
+                put(&mut raw, at, value);
+            }
+            for (at, guilty) in of.into_iter().enumerate() {
+                let entry = end as usize + at * host as usize;
+                put(&mut raw, entry + offset_of!(Host, written), 1);
+                put(&mut raw, entry + offset_of!(Host, guilty), guilty);
+            }
+            for at in 1..3 {
+                let entry = (end + 2 * host + at * 64) as usize;
+                put(&mut raw, entry + offset_of!(Machine, machine), 70 + at);
+                put(&mut raw, entry + offset_of!(Machine, used), 1);
+            }
+            Record::any(&raw).unwrap_or_else(|why| panic!("{why}")).guilty()
+        };
+        assert_eq!(guilty(0, [2, 3]), Some(71));
+        assert_eq!(guilty(1, [2, 3]), Some(72));
+        // No machine, a place that is not in use, one past the end, and a processor that the server does not have.
+        assert_eq!(guilty(0, [0, 3]), None);
+        assert_eq!(guilty(0, [1, 3]), None);
+        assert_eq!(guilty(0, [4, 3]), None);
+        assert_eq!(guilty(2, [2, 3]), None);
     }
 
     #[test]

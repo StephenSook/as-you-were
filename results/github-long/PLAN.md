@@ -50,9 +50,9 @@ The files of every round that was lost, fell silent or has no verdict are kept h
 
 Without a loss this still does not show that there is none. A fault that comes once in 22 crashes stays hidden in 6 of 100 series of 60, because (21/22)^60 is 0.06. With 20 it would be 39 of 100.
 
-## Ready to start (the hand-in build)
+## Ready to start (the release)
 
-Fixed for the build that is handed in, commit 59704e324c8510093f8a6c4f6685b693088d2d46. The series runs on the branch `try/release`, and only after the release is published. The commit there has `tests/qemu/release.txt`, which names the release and the SHA-256 of its files, and `./try` loads exactly those. The release's own tag cannot be used: it is the commit from which the build was made, so it cannot name the release, and a run there plays nothing and says that it is not published yet. The first text of this page named the tag. That was changed on 25 December 2026, before any round. Before the trial the full id of the commit on `try/release` is written here, and the branch is not moved until the series is over.
+Fixed for the release, commit de53afe1b208c09a2c00ff13f55d13dd59431939. Until 26 December 2026 this page named the build before it, 59704e324c8510093f8a6c4f6685b693088d2d46. No round had been played. The series runs on the branch `try/release`, and only after the release is published. The commit there has `tests/qemu/release.txt`, which names the release and the SHA-256 of its files, and `./try` loads exactly those. The release's own tag cannot be used: it is the commit from which the build was made, so it cannot name the release, and a run there plays nothing and says that it is not published yet. The first text of this page named the tag. That was changed on 25 December 2026, before any round. Before the trial the full id of the commit on `try/release` is written here, and the branch is not moved until the series is over.
 
 It starts by hand, with the workflow `try.yml` dispatched on that branch, in this order:
 

@@ -447,6 +447,7 @@ void notrace virtax_crash_save(unsigned int cpu, struct pt_regs *regs)
 	host = virtax_crash_host_of(cpu);
 	host->counter = rdtsc_ordered();
 	host->processor = VIRTAX_CRASH_NOBODY;
+	host->guilty = 0;
 	host->flags = 0;
 	if (cpu_feature_enabled(X86_FEATURE_OSPKE)) {
 		host->pkru = rdpkru();
@@ -456,9 +457,14 @@ void notrace virtax_crash_save(unsigned int cpu, struct pt_regs *regs)
 	get_debugreg(host->debug[1], 1);
 	get_debugreg(host->debug[2], 2);
 	get_debugreg(host->debug[3], 3);
-	hash_for_each_rcu(virtax_crash_processors, bucket, kept, node)
+	hash_for_each_rcu(virtax_crash_processors, bucket, kept, node) {
 		if (READ_ONCE(kept->thread) == current)
 			host->processor = kept->at;
+		/* A machine's processors, its monitor's other threads and vhost's all have the monitor's memory. */
+		if (!regs && in_task() && current->mm &&
+		    virtax_crash_try(kept->machine->kvm, AT_KVM_MM) == (unsigned long)current->mm)
+			host->guilty = kept->machine->at + 1;
+	}
 	if (host->processor != VIRTAX_CRASH_NOBODY)
 		virtax_crash_registers(host);
 	if (regs)

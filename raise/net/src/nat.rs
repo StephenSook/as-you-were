@@ -9,7 +9,7 @@ use std::fs;
 #[expect(deprecated, reason = "see `sip`")]
 use std::hash::{Hasher, SipHasher};
 use std::io;
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, SocketAddrV4};
 use std::ops::RangeInclusive;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 
@@ -66,6 +66,9 @@ pub struct Counted {
     pub broken: usize,
     /// The first reason for one that is broken or refused.
     pub why: Option<String>,
+    /// The machine's end and the other one of each TCP connection that was open and is here again.
+    #[serde(skip)]
+    pub open: Vec<[SocketAddrV4; 2]>,
 }
 
 const TCP: u8 = 6;
@@ -78,6 +81,9 @@ const DYING: u32 = 1 << 9;
 /// From linux/netfilter/nf_conntrack_tcp.h: do not judge packets by their numbers. The new kernel has not seen the
 /// numbers that this connection is at, and a packet that it holds for wrong would leave untranslated.
 const LIBERAL: u8 = 0x08;
+/// Seconds that every entry gets at least. Its time runs from here on, but no packet can come before the cards are found,
+/// and `ground::wait` gives them ten seconds: one that ended meanwhile would be missing when the next packet comes.
+const LEAST: u32 = 20;
 
 impl Connection {
     /// The message that makes this entry (IPCTNL_MSG_CT_NEW). The kernel is told the answers' way without the
@@ -87,7 +93,7 @@ impl Connection {
         out.nest(1, |out| self.tuple(out, self.from, self.to));
         out.nest(2, |out| self.tuple(out, self.to, self.from));
         out.put(3, &(self.status & (SEEN_REPLY | ASSURED) | CONFIRMED).to_be_bytes());
-        out.put(7, &self.left.to_be_bytes());
+        out.put(7, &self.left.max(LEAST).to_be_bytes());
         if self.mark != 0 {
             out.put(8, &self.mark.to_be_bytes());
         }
@@ -115,6 +121,13 @@ impl Connection {
         out.done()
     }
 
+    /// Both ends know of each other, and one of them at least can still have something to say.
+    fn is_open(&self) -> bool {
+        /// From linux/netfilter/nf_conntrack_tcp.h: from ESTABLISHED to LAST_ACK.
+        const OPEN: RangeInclusive<u8> = 3..=6;
+        self.protocol == TCP && OPEN.contains(&self.state)
+    }
+
     fn tuple(&self, out: &mut Message, from: End, to: End) {
         out.nest(1, |out| {
             out.put(1, &from.address);
@@ -125,6 +138,12 @@ impl Connection {
             out.put(2, &from.port);
             out.put(3, &to.port);
         });
+    }
+}
+
+impl From<End> for SocketAddrV4 {
+    fn from(end: End) -> Self {
+        Self::new(end.address.into(), u16::from_be_bytes(end.port))
     }
 }
 
@@ -435,7 +454,11 @@ pub fn carry(
         &wanted,
         |one, number| one.message(number),
         |one, error| {
-            let Some(error) = error else { return counted.put += 1 };
+            let Some(error) = error else {
+                counted.put += 1;
+                counted.open.extend(one.is_open().then(|| [one.from, one.to].map(SocketAddrV4::from)));
+                return;
+            };
             counted.refused += 1;
             left_out.add(one.from.address.into(), "this Linux refused them");
             counted.why.get_or_insert_with(|| format!("{error} for {one:?}"));
@@ -765,6 +788,15 @@ mod tests {
     }
 
     #[test]
+    fn a_connection_is_open_from_when_both_ends_know_of_it_until_both_have_ended_it() {
+        // All states that linux/netfilter/nf_conntrack_tcp.h counts.
+        let open = (0..=9).filter(|state| Connection { state: *state, ..one() }.is_open());
+        assert_eq!(open.collect::<Vec<_>>(), [3, 4, 5, 6]);
+        assert!(!Connection { protocol: UDP, ..one() }.is_open());
+        assert_eq!(SocketAddrV4::from(one().from), "10.64.0.2:8080".parse().expect("an address"));
+    }
+
+    #[test]
     fn a_dead_kernels_table_is_read_once_for_each_connection() {
         // Row 0 leads to the way there of entry 0 and then of entry 1, row 2 to their ways back.
         let rows = [entry(0) + THERE, end(1), entry(1) + BACK, end(3)];
@@ -952,6 +984,13 @@ mod tests {
         assert!(has(&[6, 0, 1, 0, 0x80, 1, 0, 0, 6, 0, 2, 0, 0x80, 1]));
         // Judged by no number from now on, on either side.
         assert!(has(&[6, 0, 4, 0, 0x2f, 0xff]) && has(&[6, 0, 5, 0, 0x2b, 0xff]));
+    }
+
+    #[test]
+    fn a_connection_does_not_end_while_the_cards_are_looked_for() {
+        let of = |left| Connection { left, ..one() }.message(1);
+        assert_eq!(of(1), of(LEAST));
+        assert_ne!(of(LEAST), of(LEAST + 1));
     }
 
     #[test]

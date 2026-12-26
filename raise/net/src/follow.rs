@@ -45,7 +45,7 @@ const SIGN_EACH: Duration = LOOK_AT_ALL;
 pub struct Keeper {
     file: PathBuf,
     /// Open for as long as this one writes.
-    _alone: File,
+    alone: File,
     /// Where things lie in the kernel. To ask for it takes most of the time, so it is kept also when a list fails.
     kernel: Option<Shape>,
 }
@@ -66,7 +66,7 @@ impl Keeper {
         }
         match fs::set_permissions(file, fs::Permissions::from_mode(known::OWNERS)) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(format!("{}: {error}", file.display())),
-            _ => Ok(Self { file: file.to_owned(), _alone: alone, kernel: None }),
+            _ => Ok(Self { file: file.to_owned(), alone, kernel: None }),
         }
     }
 
@@ -86,6 +86,16 @@ impl Keeper {
         }
         now.number += 1;
         now.write(&self.file).map(|()| Some(now))
+    }
+}
+
+impl Drop for Keeper {
+    /// To close the file is not enough: a program that another thread is just starting has it too until it is loaded.
+    fn drop(&mut self) {
+        let mut asked = whole(libc::F_UNLCK);
+        // SAFETY: the file is open, and the kernel reads one such structure.
+        // ignored: then it is free as soon as the last one that has it is loaded or ends
+        let _ = unsafe { libc::fcntl(self.alone.as_raw_fd(), libc::F_OFD_SETLK, &raw mut asked) };
     }
 }
 
@@ -260,17 +270,19 @@ impl Share {
 /// What `raise-net status` says, line by line, and whether it ends with 0. Only a reason keeps a second Linux from being
 /// loaded, and without one all machines are lost for certain. So what comes back later than the rest is a note.
 pub fn status(file: &Path, left_out: &Path) -> (Vec<String>, bool) {
-    let reasons = reasons(file);
-    let right = reasons.is_empty();
-    let mut lines: Vec<String> = reasons.iter().map(|why| format!("NOT PROTECTED: {why}")).collect();
     // `reasons` says when there is no list.
-    lines.extend(notes(file).unwrap_or_default());
+    told(&reasons(file), notes(file).unwrap_or_default(), left::said(left_out))
+}
+
+fn told(reasons: &[String], notes: Vec<String>, left: Result<Vec<String>, String>) -> (Vec<String>, bool) {
+    let mut lines: Vec<String> = reasons.iter().map(|why| format!("NOT PROTECTED: {why}")).collect();
+    lines.extend(notes);
     // This is over and says nothing about the next crash.
-    match left::said(left_out) {
+    match left {
         Ok(left) => lines.extend(left.iter().map(|line| format!("LEFT OUT: {line}"))),
         Err(why) => lines.push(format!("LEFT OUT: it cannot be known: {why}")),
     }
-    (lines, right)
+    (lines, reasons.is_empty())
 }
 
 /// What a person should know of this list although it is no reason. It only reads the file.
@@ -291,17 +303,7 @@ fn reasons(file: &Path) -> Vec<String> {
         let last = Known::read(file).map_err(|why| format!("there is no list of the network: {why}"))?;
         Known::now(last.kernel.clone()).map(|now| last.lacks(&now))
     };
-    // What changed a moment ago is about to be written, on a slow server some seconds later. So only what is still missing
-    // after that counts, and without a program that writes it there is nothing to wait for.
-    let mut missing = lacks();
-    for pause in [2 * LOOK, MOST] {
-        if kept != Ok(true) || missing.as_ref().map_or(true, Vec::is_empty) {
-            break;
-        }
-        thread::sleep(pause);
-        missing = lacks();
-    }
-    match missing {
+    match settled(kept == Ok(true), lacks, thread::sleep) {
         Ok(missing) => found.extend(missing),
         Err(why) => {
             found.push(why);
@@ -316,6 +318,22 @@ fn reasons(file: &Path) -> Vec<String> {
         ));
     }
     found
+}
+
+/// What changed a moment ago is about to be written, on a slow server some seconds later. So only what is still missing
+/// after that counts, and without a program that writes it there is nothing to wait for.
+fn settled(
+    is_kept: bool,
+    lacks: impl Fn() -> Result<Vec<String>, String>,
+    rest: impl Fn(Duration),
+) -> Result<Vec<String>, String> {
+    let (mut missing, mut waited) = (lacks(), Duration::ZERO);
+    while is_kept && waited < MOST && missing.as_ref().is_ok_and(|missing| !missing.is_empty()) {
+        rest(2 * LOOK);
+        waited += 2 * LOOK;
+        missing = lacks();
+    }
+    missing
 }
 
 /// Whether a program that may write the list is there. To ask makes nothing, and what cannot be asked is not kept.
@@ -429,12 +447,41 @@ impl Messages {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::{Arc, RwLock};
 
     use super::*;
     use crate::known::Card;
     use crate::known::made_up::a_list;
+
+    /// After a comeback a person asks while the list is written. It has to be seen soon after it is there.
+    #[test]
+    fn who_asks_waits_for_the_list_and_not_much_longer() {
+        let asked = |right: u64, is_kept: bool| {
+            let at = Cell::new(Duration::ZERO);
+            let lacks = || {
+                Ok(if at.get() < Duration::from_millis(right) {
+                    vec!["tap7 is not in it".to_owned()]
+                } else {
+                    Vec::new()
+                })
+            };
+            let found = settled(is_kept, lacks, |pause| at.set(at.get() + pause)).expect("it can be read");
+            (found.len(), at.get())
+        };
+        assert_eq!(asked(0, true), (0, Duration::ZERO));
+        for right in [300, 500, 2_700, 9_900] {
+            let (missing, waited) = asked(right, true);
+            assert_eq!(missing, 0, "{right} ms");
+            assert!(waited < Duration::from_millis(right) + 2 * LOOK, "right after {right} ms, seen after {waited:?}");
+        }
+        // One that stays wrong is said, and not before a slow server had its time.
+        let (missing, waited) = asked(60_000, true);
+        assert_eq!(missing, 1);
+        assert!((MOST..MOST + 4 * LOOK).contains(&waited), "{waited:?}");
+        assert_eq!(asked(500, false), (1, Duration::ZERO));
+    }
 
     #[test]
     fn one_program_at_a_time_writes_the_list() {
@@ -448,6 +495,19 @@ mod tests {
         drop(first);
         assert_eq!(is_kept(&file), Ok(false));
         assert!(Keeper::new(&file, false).is_ok());
+        fs::remove_dir_all(&folder).expect("the folder goes away");
+    }
+
+    #[test]
+    fn a_program_that_is_just_started_does_not_keep_the_list() {
+        let folder = std::env::temp_dir().join(format!("raise-net-started-{}", std::process::id()));
+        let file = folder.join("net.json");
+        let first = Keeper::new(&file, false).expect("the first one");
+        let as_a_child_has_it = first.alone.try_clone().expect("the same open file");
+        drop(first);
+        assert_eq!(is_kept(&file), Ok(false));
+        assert!(Keeper::new(&file, false).is_ok());
+        drop(as_a_child_has_it);
         fs::remove_dir_all(&folder).expect("the folder goes away");
     }
 
@@ -558,6 +618,18 @@ mod tests {
     }
 
     #[test]
+    fn only_a_reason_makes_the_status_a_no() {
+        let one = |text: &str| vec![text.to_owned()];
+        assert_eq!(told(&[], Vec::new(), Ok(Vec::new())), (Vec::new(), true));
+        let (lines, right) = told(&[], one("NOTE: later"), Ok(one("a machine")));
+        assert_eq!((&lines[..], right), (&["NOTE: later".to_owned(), "LEFT OUT: a machine".to_owned()][..], true));
+        let (lines, right) = told(&[], Vec::new(), Err("no right to read".to_owned()));
+        assert_eq!((&lines[..], right), (&["LEFT OUT: it cannot be known: no right to read".to_owned()][..], true));
+        let (lines, right) = told(&one("no list"), one("NOTE: later"), Ok(Vec::new()));
+        assert_eq!((&lines[..], right), (&["NOT PROTECTED: no list".to_owned(), "NOTE: later".to_owned()][..], false));
+    }
+
+    #[test]
     fn a_node_on_a_device_that_is_no_card_is_a_note_and_no_reason() {
         let folder = std::env::temp_dir().join(format!("raise-net-devices-{}", std::process::id()));
         fs::create_dir_all(&folder).expect("a folder");
@@ -588,7 +660,7 @@ mod tests {
         let one = &new(said("198.51.100.7/24 brd +", "enp1s0"))[..];
         assert!(matches!(one, [note] if note.starts_with("NOTE: 192.0.2.7, this server's address")), "{one:?}");
         // The callers come in on one.
-        let one = &new(said("192.0.2.7/24 brd +", "enp1s0:2063"))[..];
+        let one = &new(said("192.0.2.7/24 brd +", "enp1s0.2063"))[..];
         assert!(matches!(one, [note] if note.starts_with("NOTE: enp1s0.2063, on which")), "{one:?}");
         fs::remove_dir_all(&folder).expect("the folder goes away");
     }

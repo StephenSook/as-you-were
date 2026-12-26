@@ -72,6 +72,21 @@ A drawing in three columns: before, the panic, after. On top a caller has one co
 
 From [`docs/DESIGN.md`](../DESIGN.md). The program looks for the code of each step before it draws.
 
+## moving
+
+<picture>
+<source media="(max-width: 640px)" srcset="moving-narrow.svg">
+<img alt="Two host Linux panics, aligned. With virtax v0.1.19 alone, the caller gets answer 672, waits 68,465 ms and later sees a TCP reset. With As You Were, 1,931 ms pass between answers 636 and 637 on the same TCP connection. The VM keeps running." src="moving.svg"> <!-- not a result: read from the raw files of the two rounds by tests/pictures/moving.py -->
+</picture>
+
+It plays both rounds of [contrast](#contrast) side by side on one clock, wide or [for a narrow screen](moving-narrow.svg). Both are from the same rented server. The dashed line is the panic on the server's console. The grey band is the time in which the caller heard nothing. Both charts have the same scale and begin one second before the picture does.
+
+Each counter shows the last answer that had come at that moment. A screen can skip answers between two of its pictures. The replay stops after 11 seconds and holds the result for 3 seconds. The left caller waited 68,465 ms in all, and the reset came later. [The still](contrast.svg) shows the round on the right to its last answer. <!-- not a result: the window of the replay, and the wait in the files of the plain round -->
+
+Who has asked their system for less motion sees the result and no movement. The picture has no script and loads nothing.
+
+`python3 tests/pictures/moving.py` draws both sizes from the raw files, and `--check` compares them byte for byte. `python3 tests/pictures/test_moving_picture.py` reads the times back out of the finished pictures, holds them against the files and tries spoiled copies.
+
 ## two-seconds
 
 ![two-seconds, told in words below](two-seconds.svg)
@@ -79,6 +94,16 @@ From [`docs/DESIGN.md`](../DESIGN.md). The program looks for the code of each st
 The bars are the three crashes of `results/rented-2`, from the caller's last answer to its next one. <!-- not a result: what the picture shows --> The start of the second Linux takes the longest part, the wait for the network the next. Between them virtax's worker is told of the machines, the drives come up and the storage server starts.
 
 From [`results/rented-2/two-seconds.txt`](../../results/rented-2/two-seconds.txt). A program of its own makes it, wide and narrow: `python3 tests/pictures/two_seconds.py`.
+
+## kubernetes
+
+![kubernetes, told in words below](kubernetes.svg)
+
+A small Kubernetes in two machines of one virtual server whose Linux crashed, once with each build. With virtax alone both nodes started again and Kubernetes mended itself: each of its three containers was started a second time, the open transaction of `psql` and the counter in the memory of Redis were gone, and so were the rows of the last seconds. With As You Were both nodes are in the Linux that they had, each container is the one from before, `psql` committed its transaction, and Redis counted on without a gap.
+
+These are the topmost round of each kind in the list of orders. How often it went so stands in [`results/k3s`](../../results/k3s/README.md). That the rows of the last seconds are gone with virtax alone is how virtax is meant to work: its flush waits neither for the worker's own disk nor for the pool.
+
+From `results/k3s/1-plain` and `results/k3s/1-ours` (`events.jsonl`, `kube.jsonl`, `clients.jsonl`, `old.json`), with `orders.jsonl`. A program of its own makes it, wide, [narrow](kubernetes-narrow.svg) and as PNG: `python3 tests/pictures/kubernetes.py results/k3s`.
 
 ## hundred
 

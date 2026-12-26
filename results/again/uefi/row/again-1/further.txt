@@ -1,0 +1,70 @@
+machines can be kept on Linux 7.0.0-56-generic
+door: ok: owner, group and mode: 0 0 600
+door: ok: somebody else: open Permission denied
+door: ok: root without the right to administer: Operation not permitted:
+door: ok: nothing: Invalid argument: the piece is not in whole blocks of memory
+door: ok: half a block: Invalid argument: the piece is not in whole blocks of memory
+door: ok: a block that begins in the middle: Invalid argument: the piece is not in whole blocks of memory
+door: ok: more than there are addresses: Invalid argument: the piece is not in whole blocks of memory
+door: ok: the kept region: Invalid argument: something that the kernel knows lies in the piece (/proc/iomem)
+door: ok: the kept disk: Invalid argument: something that the kernel knows lies in the piece (/proc/iomem)
+door: ok: the end of the kept region and what comes after it: Invalid argument: something that the kernel knows lies in the piece (/proc/iomem)
+door: ok: this Linux' own memory: Invalid argument: something that the kernel knows lies in the piece (/proc/iomem)
+door: ok: something else than there is: Invalid argument: it does not say what the piece is for
+door: ok: half a page as a hole: Invalid argument: a hole is not in whole pages
+door: ok: a hole before the piece: Invalid argument: the holes are not in order, or not in the piece
+door: ok: a hole over its end: Invalid argument: the holes are not in order, or not in the piece
+door: ok: a hole that goes round: Invalid argument: the holes are not in order, or not in the piece
+door: ok: two holes on each other: Invalid argument: the holes are not in order, or not in the piece
+door: ok: a place with a hole: Invalid argument: a place for a second Linux has no holes
+door: ok: a low part that begins a page later: Invalid argument: the low part is not in whole steps of 16 MiB
+door: ok: a low part without its last page: Invalid argument: the low part is not in whole steps of 16 MiB
+door: ok: a low part where this Linux has no memory at all: Invalid argument: the low part ends above all memory that this Linux has
+door: ok: a low part in the kept region: Invalid argument: something that the kernel knows lies in the piece (/proc/iomem)
+door: ok: a low part with a hole: Invalid argument: a place for a second Linux has no holes
+door: ok: a low part and no address: Invalid argument: this is not where the kernel looks for the place of a second Linux
+door: ok: no address: Invalid argument: this is not where the kernel looks for the place of a second Linux
+door: ok: an address that is none: Invalid argument: this is not where the kernel looks for the place of a second Linux
+door: ok: another thing of the kernel: Invalid argument: this is not where the kernel looks for the place of a second Linux
+door: 0 wrong
+before: 3 pieces that nobody may get, 1970516 kB
+written: 4095 bytes of that page, from 0x0 on, not all zeros
+too early: NOT PROTECTED: this Linux is the second one, awake since a crash, and none waits behind it: raise grow makes a place for one, or says why not
+card 0000:00:05.0 (1234:11e8) has no driver here and never had the bus in the dead Linux: nothing to forget
+card 0000:00:06.0 (8086:25ab) has no driver here and never had the bus in the dead Linux: nothing to forget
+loaded: Linux 7.0.0-56-generic and /root/still/second.img, 7 cards that can write
+line: memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=197881dc110b7b13@0x101000000 raise.boot=01f85a4c-b1c3-4107-8521-913de698ff06
+note: the image has no bin/raise-net, so after a crash machines come back without their network
+note: /usr/lib/raise/release is not there, so nothing says whether these programs were made together
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+this Linux has 3332 MiB and 3 processors, before it had 1924 MiB; the dead one had 4115 more
+0 pieces with 0 bytes stay away because they are in use
+126 MiB at 0x0 stay away: this Linux woke in a part of it
+80 MiB at 0x60000000 stay away: this Linux woke in a part of it
+48 MiB at 0x70000000 stay away: this Linux woke in a part of it
+123 MiB at 0x78000000 stay away: Reserved is in it
+80 MiB at 0x208000000 stay away: this Linux woke in a part of it
+16 MiB at 0x278000000 stay away: this Linux woke in a part of it
+378 ms: looked
+378 ms: marked
+473 ms: place
+473 ms: enough
+730 ms: loaded
+775 ms: memory
+930 ms: checked
+lists: 26 times, the longest 3154 us, together 34218 us
+once more: it was done already since this Linux started:
+wrote: raise grow: kept keep: 4 pages, the lists of the file system of /keep
+wrote: raise grow: kept keep: 1 pages, a file in /keep
+wrote: raise grow: kept keep: 14 pages, the journal of the file system of /keep
+held: what the next Linux writes over: pages 1, changed 0, written over 0, given 0
+held: kept region: pages 262144, changed 0, written over 0, given 0
+held: kept keep: pages 262144, changed 19, written over 0, given 0
+held: no memory of this server: pages 0, changed 0, written over 0, given 0
+came: 26 blocks of 128 MiB, pages 360448, written over 352608
+memory: before 1970516 kB, after 3412308 kB
+nodes: 1, blocks of another node than before 0
+lists: memory 5799675 kB, place 2228224 kB
+marked: 1 pages for the next Linux to write over
+processors 3, the next place:50000000-5fffffff : Crash kernel 190000000-207ffffff : Crash kernel

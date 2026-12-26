@@ -14,6 +14,8 @@ use std::os::unix::fs::{DirBuilderExt, FileExt, OpenOptionsExt};
 use std::path::Path;
 use std::ptr::NonNull;
 
+pub mod words;
+
 /// The beginning of the kernel's code. It is moved at every start, so it tells one start from another.
 const BEGINNING: &str = "_stext";
 
@@ -48,6 +50,17 @@ const PAGE: u64 = 4096;
 const LARGE: u64 = 2 << 20;
 const HUGE: u64 = 1 << 30;
 
+/// What the kernel that `told` is about says of itself under this name.
+fn word<'a>(told: &'a str, name: &str) -> Option<&'a str> {
+    told.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix('='))
+}
+
+/// Where the code of the kernel that `told` is about began.
+pub fn beginning(told: &str) -> Result<u64, String> {
+    let begins = word(told, &format!("SYMBOL({BEGINNING})")).and_then(|text| u64::from_str_radix(text, 16).ok());
+    begins.ok_or(format!("the dead kernel does not tell its {BEGINNING}"))
+}
+
 /// The dead Linux' kernel: its memory by the addresses that it used itself.
 pub struct Dead<M> {
     memory: M,
@@ -59,11 +72,16 @@ pub struct Dead<M> {
 }
 
 impl<M: Memory> Dead<M> {
+    /// The kernel that `told` is about, whichever it is: for what it describes there itself.
+    pub fn any(memory: M, told: &str) -> Result<Self, String> {
+        Self::new(memory, told, word(told, "BUILD-ID").unwrap_or_default(), beginning(told)?)
+    }
+
     /// `told` is what the dead kernel left for readers of its memory (vmcoreinfo). It has to be the kernel with this
     /// build id (in hexadecimal digits), in the start in which its code began at this address: what is known about
     /// another one says nothing about the places in this one.
     pub fn new(memory: M, told: &str, known_build: &str, beginning: u64) -> Result<Self, String> {
-        let word = |name: &str| told.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix('='));
+        let word = |name: &str| word(told, name);
         let missing = |name: &str| format!("the dead kernel does not tell its {name}");
         let address = |name: &str| {
             let found = word(name).and_then(|text| u64::from_str_radix(text, 16).ok());
@@ -179,6 +197,13 @@ pub fn give_away(what: &str) -> Result<(), String> {
     mark(Path::new(GIVEN), what)
 }
 
+/// Whether a card of this kind, the first two bytes of its class, writes nothing into memory of its own: a bridge that only
+/// passes on what others send (include/linux/pci_ids.h:58 to 67), or the IOMMU, which writes its own log. Memory of another
+/// computer can lie behind the bridges after those, and a switch between graphics cards is an "other" one as well.
+pub fn passes_on(kind: u32) -> bool {
+    matches!(kind, 0x0600..=0x0607 | 0x0806)
+}
+
 /// A card that no driver of this Linux has taken still works with the dead one's tables. The first program took the bus
 /// from it, but anybody may have given it back. `raise old` takes it away again.
 fn silent(cards: &Path) -> Result<(), String> {
@@ -187,8 +212,7 @@ fn silent(cards: &Path) -> Result<(), String> {
         let failed = |error: &dyn std::fmt::Display| format!("{}: {error}", card.display());
         let class = std::fs::read_to_string(card.join("class")).map_err(|error| failed(&error))?;
         let kind = u32::from_str_radix(class.trim().trim_start_matches("0x"), 16).map_err(|error| failed(&error))? >> 8;
-        // A bridge only passes on what others send, and the IOMMU writes its own log.
-        if card.join("driver").exists() || kind >> 8 == 0x06 || kind == 0x0806 {
+        if card.join("driver").exists() || passes_on(kind) {
             continue;
         }
         let mut command = [0; 2];
@@ -281,6 +305,11 @@ impl Vmcore {
         file.read_exact_at(&mut notes, at).map_err(failed)?;
         let told = told(&notes).ok_or(format!("{name}: the dead kernel left nothing for its readers"))?;
         Ok((Self { file, parts, mapped: RefCell::default() }, told))
+    }
+
+    /// What was memory for the dead Linux: address and bytes of each piece.
+    pub fn memory(&self) -> impl Iterator<Item = (u64, u64)> {
+        self.parts.iter().map(|part| (part.physical, part.length))
     }
 
     /// Whether this Linux still keeps out of the dead one's memory. Once some of it was given away it may hold anything,
@@ -607,6 +636,12 @@ mod tests {
         card("0000:03:00.0", "0x030000\n", 7, false);
         let why = silent(&cards).expect_err("it may write");
         assert!(why.starts_with("card 0000:03:00.0 has no driver here"), "{why}");
+        std::fs::remove_dir_all(cards.join("0000:03:00.0")).expect("removed");
+        // Behind this kind of bridge is another computer, and the power management of an old chipset has it too.
+        card("0000:00:01.3", "0x068000\n", 3, false);
+        assert_eq!(silent(&cards), Ok(()));
+        card("0000:03:00.0", "0x068000\n", 7, false);
+        assert!(silent(&cards).is_err_and(|why| why.starts_with("card 0000:03:00.0 has no driver here")));
         // One that does not tell is no answer.
         std::fs::remove_file(cards.join("0000:03:00.0/config")).expect("removed");
         assert!(silent(&cards).is_err());

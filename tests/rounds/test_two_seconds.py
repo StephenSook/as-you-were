@@ -13,6 +13,7 @@ import two_seconds
 
 ROOT = Path(__file__).resolve().parents[2]
 SERIES = ROOT / "results/rented-2"
+NEWER = ROOT / "results/rented-3"
 ROUNDS = ("b-1", "b-2", "b-3")
 
 
@@ -35,15 +36,16 @@ def later(folder, ms):
     change(folder / "kept.txt", r'"after_ms":(\d+)', lambda match: f'"after_ms":{int(match[1]) + ms}')
 
 
-def test_the_kept_table_is_what_the_files_say():
-    run = subprocess.run([sys.executable, "-I", ROOT / "tests/rounds/two_seconds.py", SERIES], capture_output=True, text=True)
-    assert run.returncode == 0 and run.stdout == (SERIES / "two-seconds.txt").read_text(), run.stderr
+@pytest.mark.parametrize("series", (SERIES, NEWER))
+def test_the_kept_table_is_what_the_files_say(series):
+    run = subprocess.run([sys.executable, "-I", ROOT / "tests/rounds/two_seconds.py", series], capture_output=True, text=True)
+    assert run.returncode == 0 and run.stdout == (series / "two-seconds.txt").read_text(), run.stderr
 
 
-@pytest.mark.parametrize("name", ROUNDS)
+@pytest.mark.parametrize("name", [*(SERIES / name for name in ROUNDS), *(NEWER / f"e-{number}" for number in (1, 2, 3))], ids=lambda path: path.name)
 def test_the_parts_are_the_silence_that_the_judges_found(name):
-    found = two_seconds.look(SERIES / name)
-    judged, = (json.loads(line) for line in (SERIES / name / "judged/rounds.jsonl").read_text().splitlines() if '"case":"panic"' in line)
+    found = two_seconds.look(name)
+    judged, = (json.loads(line) for line in (name / "judged/rounds.jsonl").read_text().splitlines() if '"case":"panic"' in line)
     assert found["silence"] == judged["silence_ms"] and list(found["parts"]) == list(two_seconds.ROWS)
     exact = sum(least for part, (least, most) in found["parts"].items() if least == most)
     (stop, longest_stop), (answer, longest_answer) = found["parts"]["stop"], found["parts"]["answer"]
@@ -73,6 +75,12 @@ def test_a_clock_of_the_server_that_is_off_does_not_fit_the_pings(copy, ms):
     later(copy, ms)
     with pytest.raises(two_seconds.Missing, match="the clocks do not fit"):
         two_seconds.look(copy)
+
+
+def test_a_ping_that_was_lost_before_the_stop_does_not_bound_it():
+    """In e-1 pings were lost while the machine still sent. A packet of it came 205 ms after the last answer."""
+    least, most = two_seconds.look(NEWER / "e-1")["parts"]["stop"]
+    assert (least, most) == (205, 252)
 
 
 def test_another_silence_than_the_judges_is_an_error(copy):

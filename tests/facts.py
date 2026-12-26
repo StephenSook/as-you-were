@@ -15,7 +15,7 @@ WANTED = ('id', 'value', 'unit', 'n', 'worst', 'commit', 'run')
 ROOT, TARGET = Path('results'), Path('results/facts.json')
 ROUNDS = Path(__file__).with_name('rounds')
 # Who counts the crashes of a folder and writes its again.txt.
-COUNTS = {'stock': 'stock_judge.py'}
+COUNTS = {'stock': 'stock_judge.py', 'k3s': 'k3s_judge.py'}
 
 
 def read():

@@ -10,6 +10,7 @@ We published the [plan](../results/rented-2/before.md) before we ordered any cra
 
 | What ran | Machine went on | What changed |
 | --- | --- | --- |
+| [The release, de53afe1b208](../results/rented-3/README.md) | 3 of 3 <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1 --> | The caller kept its connection. Other seeds, one day later. |
 | [As You Were, build 59704e324c85](../results/rented-2/README.md) | 3 of 3 <!-- fact: rented-2-went-on-metal-59704e32-59704e32 --> | The caller kept its connection. |
 | [virtax v0.1.19 alone](../results/rented-controls-2/README.md) | 0 of 3 <!-- fact: rented-controls-2-went-on-metal-plain-59704e32 --> | The machine started again from disk. The caller needed a new connection. |
 | [Our build with a part missing](../results/rented-controls-2/README.md) | 0 of 2 <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 --> | We left out the kept disk once and the record of the processors once. `raise status` warned us before both crashes. |
@@ -19,7 +20,7 @@ Our script stopped the [initial control](../results/rented-controls-2/README.md)
 
 The [front page](../README.md#on-a-real-server) counts writes confirmed before the kernel reported the panic. The [independent count](../tests/second-count/README.md) compares the final file length with the blocks expected for the whole round. The counts agree on which machines went on.
 
-On a machine beside the one we judged, an old connection [kept answering for ten minutes](../results/rented-2/README.md) after the crash in all three runs. We did not count that machine. <!-- not a result: old.txt of the three rounds in results/rented-2 -->
+On a machine beside the one we judged, an old connection [kept answering for ten minutes](../results/rented-2/README.md) after the crash in all three runs. It did so again in [the three runs](../results/rented-3/README.md) with the release. We did not count that machine. <!-- not a result: old.txt of the rounds in results/rented-2 and results/rented-3 -->
 
 ### How we counted the crashes
 
@@ -47,7 +48,9 @@ We timed a CPUID exit and return [without a crash](../results/rented-cost-1/READ
 
 We crashed the server four times while the machines counted hardware breakpoints. [32 of 32 machines went on](../results/rented-traps-1/README.md). In the runs without a planted fault, 24 of 24 missed no breakpoint. <!-- fact: rented-traps-1-went-on, rented-traps-1-whole -->
 
-In the last run we left out four writes in one machine on purpose. The test found those four and nothing else. <!-- not a result: planted omissions in results/rented-traps-1 -->
+With the release we did this [once more](../results/rented-traps-2/README.md): 8 of 8 went on, and 8 of 8 missed no breakpoint. <!-- fact: rented-traps-2-went-on, rented-traps-2-whole -->
+
+In the last of the four runs we left out four writes in one machine on purpose. The test found those four and nothing else. <!-- not a result: planted omissions in results/rented-traps-1 -->
 
 ## Virtual servers
 
@@ -71,6 +74,7 @@ The computer may explain the difference. On the same computer the older build wa
 | Test | With As You Were | Control |
 | --- | --- | --- |
 | [Open sessions](../results/stock/) of `psql`, `redis-cli` and `curl` | All three went on after 3 of 3 crashes with build 35828c8be2ca <!-- fact: stock-went-on-ours --> | virtax v0.1.19 alone, 0 of 3 <!-- fact: stock-went-on-plain --> |
+| [A small Kubernetes](../results/k3s/README.md) (K3s) in two machines of the server that crashes | The open sessions of its users went on in 3 of 3 rounds with build de53afe1b, and Kubernetes saw no change of a node or a pod in 3 of 3. <!-- fact: k3s-went-on-ours, k3s-kubernetes-saw-nothing-ours --> | virtax v0.1.19 alone, 0 of 3 and 0 of 3. Kubernetes got well by itself, but what was open or in memory was gone. <!-- fact: k3s-went-on-plain, k3s-kubernetes-saw-nothing-plain --> |
 | [A processor hangs](../results/ways-to-die/) | Linux's watchdog turned the hang into a panic after about half a minute. In two runs with build 00354d0e3820, 8 of 8 machines went on. The longest silence was 31.6 s. <!-- fact: ways-to-die-ours-hang-went-on, ways-to-die-ours-hang-silent-s --> | |
 | [Three disks](../results/three-disks/README.md) in one machine, seven writers | 3 of 3 rounds passed with build de53afe1b. Of 81,987 confirmed lines, 81,987 were on their own disk. <!-- fact: three-disks-went-on, three-disks-lines-kept --> | virtax v0.1.19 alone, one crash: both machines and all seven connections were lost. <!-- not a result: the one control round, kept beside the three --> |
 | [Power cut](../results/disk-forgets-2/README.md) on drives that forget some or all unflushed writes | Of 328,119 confirmed blocks, none were lost in 60 cuts. The machine starts again from disk. <!-- fact: forgets-2-blocks-lost, forgets-2-blocks-confirmed --> | Without the flush the storage server refused the disk in 10 of 10 cuts. <!-- fact: forgets-2-no-flush-that-lack --> |
@@ -114,10 +118,10 @@ An uncounted machine on the rented server [answered for ten minutes](../results/
 | What was checked | On what | What that does not show |
 |---|---|---|
 | Memory module: finds its layers, regions and pages again | QEMU servers, no machine running on them: 390 of 390 and 1000 of 1000 crashes (`results/module`) | a running machine after the crash <!-- fact: module-crash-steps, module-crash-busy --> |
-| Monitor: a machine goes on | the five counted crashes, 5 of 5 (`results/vx`); 200 of 200 stops made each access once (`results/stops`), and 200 of 200 again on the handed-in build (`results/stops-59704e324`) | a machine that sleeps at the crash <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, counted-stops --> |
+| Monitor: a machine goes on | the five counted crashes, 5 of 5 (`results/vx`); 200 of 200 stops made each access once (`results/stops`), and 200 of 200 again on the build before the release (`results/stops-59704e324`) | a machine that sleeps at the crash <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, counted-stops --> |
 | Storage: confirmed writes stay | the cluster runs, shared pool: 1,414 of 1,414 writes confirmed before the crash (`results/three-59704e324`) | lost power, a lying drive, a crash of the pool <!-- fact: three-59704e324-all-confirmed-before-on-disk --> |
 | Network: objects and connections are back | virtual servers: callers without a machine 3 of 3, objects 3 of 3 (`results/net`) | real network cards <!-- fact: counted-callers, counted-network-objects --> |
-| Second Linux: starts at the crash and takes over | the five counted crashes, 5 of 5 (`results/vx`), and on a real server, loaded by the installed service, 3 of 3 (`results/rented-2`), AMD processors | a processor by Intel; a server that was left alone from the installation to the crash <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, rented-2-went-on-metal-59704e32-59704e32 --> |
+| Second Linux: starts at the crash and takes over | the five counted crashes, 5 of 5 (`results/vx`), and on a real server, loaded by the installed service, 3 of 3 (`results/rented-2`) and 3 of 3 (`results/rented-3`), AMD processors | a processor by Intel; a server that was left alone from the installation to the crash <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, rented-2-went-on-metal-59704e32-59704e32, rented-3-went-on-metal-de53afe1-de53afe1 --> |
 | Worker: what came back is not started again | seen inside whole rounds (`results/vx`), and once each with four kinds of machines on virtual servers: virtax's worker started again three times, a crash after that, and a crash of a new server (`results/worker-restarts`, not counted) | how often it goes well when the worker was started again before; that on a real server <!-- not a result: what an uncounted round did --> |
 | A machine that was made larger while it ran keeps its size, its memory and its counts | one crash of a virtual server, not counted (`results/resized`) | how often; a crash in the middle of such a change; a machine that was made smaller <!-- not a result: one uncounted round --> |
 | Gate: answers of a strict machine wait | one virtual server, virtax v0.1.18 (`results/hold-1`, `results/still-2`) | nothing opens it by itself; no receiver outside the server; two known ways past it when the machine resets its card (`docs/HOLD.md`, "Known gaps") |

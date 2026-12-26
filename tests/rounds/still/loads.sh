@@ -280,6 +280,10 @@ open("/root/other.img", "wb").write(image.replace(note, note[:-1] + bytes([note[
 # The same with another name for the program that goes on after the checks.
 assert b"next\0" in image
 open("/root/ends.img", "wb").write(image.replace(b"next\0", b"nexx\0"))
+# The same with the list of the server's drives, and one that would lie over what is said at the load.
+assert image.count(b"raise/next.json\0") == 1
+open("/root/lost.img", "wb").write(image.replace(b"raise/next.json\0", b"raisf/next.json\0"))
+open("/root/older.img", "wb").write(image.replace(b"raise/next.json\0", b"raise/next.jsom\0"))
 PY
 refuses 'an image with another build of our kernel module' 'does not have the build of virtax_host' --image /root/other.img
 : > /root/empty.img
@@ -287,6 +291,8 @@ head -c 3000000 second.img > /root/cut.img
 refuses 'an image that is empty' 'empty.img is empty, cut off, or not made by' --image /root/empty.img
 refuses 'an image of which only the beginning is there' 'cut.img is empty, cut off, or not made by' --image /root/cut.img
 refuses 'an image that has nothing to go on with' 'has no next, so nothing would go on after the checks' --image /root/ends.img
+refuses 'an image that does not know the drives' "has no raise/next.json that can be read, so the server's own drives" --image /root/lost.img
+refuses 'an image with an older word of this server' 'has a raise/next.jsom of its own, which would count' --image /root/older.img
 ./raise loaded > /dev/null
 check 'after all these it is still the usual one' 0 $?
 ./raise disarm > said

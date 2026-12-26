@@ -9,8 +9,10 @@ it told the other processors to stop, and each step of the comeback was written 
 (`after_ms`, by the first program of the second Linux) and in steps.txt. Both files are in kept.txt of a round.
 
 The caller does not see that stop. It lies between the last sign of life that came from the server (an answer, a packet or
-the answer to a ping) and the first ping that was never answered. So the first and the last part of a silence are given as "at least"
-and "at most", and all others to the millisecond. Together they are the silence, always. That proves nothing about the two clocks, so
+the answer to a ping) and the first ping that was never answered. The processor that crashes says its last words before it
+stops the others. If the server takes in its packets on that one, a ping is lost while the machine still sends. Then the
+latest moment for the stop comes from the first ping that was heard again: the server hears nothing before its cards are up.
+So the first and the last part of a silence are given as "at least" and "at most", and all others to the millisecond. Together they are the silence, always. That proves nothing about the two clocks, so
 these are compared by something else: the server hears pings again when the step of its network ends. Where the two do not say the
 same, this program ends with an error, as it does when a step is missing.
 
@@ -104,14 +106,16 @@ def look(folder):
     if abs(after[1] - came[back]) > NEAR:
         raise Missing(f"the first packet came at {came[back]:.0f} ms and the first answer to a ping at {after[1]:.0f}")
     each = (after[0] - before[0]) / (after[2] - before[2])  # ms from one ping to the next
+    up = took["cards up"] + took["silence ended"]  # the last two steps of its network
     least = max(0, math.floor(max(came[back - 1], before[1]) - last))
     most = math.ceil(before[0] + each - last)
+    if least > most:
+        most = math.ceil(after[0] - last - since["network"] + up)
     if not least <= most <= silence - since["goes"]:
         raise Missing(f"the stop lies {least} to {most} ms after the last answer, and {silence - since['goes']} ms are left for it")
 
-    # The server hears nothing before its cards are up, which is one of the last two steps of its network, and hears again soon after.
+    # The server hears nothing before its cards are up, and hears again soon after.
     first, lost = after[0] - last, after[0] - each - last
-    up = took["cards up"] + took["silence ended"]
     if lost > most + since["network"] or first < least + since["network"] - up:
         raise Missing(f"the clocks do not fit: the network is there {least + since['network']} to {most + since['network']} ms after "
                       f"the last answer, and the first ping that the server heard was sent {first:.0f} ms after it")

@@ -624,6 +624,7 @@ the same judges as any other round. What the rounds have in common lies beside t
 | `last-words.txt` | Only of `three.sh ways` with a planted fault: what the server's console showed from the order on, up to the next Linux. |
 | `next-words.txt` | Beside it: what the next Linux wrote there after that, ours or the server's own. Empty when there was none. |
 | `first-words.txt` | Only with the way `twice`: the same as `last-words.txt`, for the first of its two crashes. |
+| `mixed.jsonl` | Only of `three.sh mixed`, which has none of the other files and in which nothing crashes. A line for each of the four mixes of builds (`mixed.py` says which): what virtax and the servers say of their memory without machines (`empty`) and when there was room for no more (`full`), how many machines each worker got (`machines`), and what is not as it has to be (`wrong`). |
 | `faults.json` | 0 for each server that did not die by itself, 3 for one that did. |
 
 Under results/ each run is packed (`1.tar.xz`), and a folder with several of them has a `summary.txt`,
@@ -709,6 +710,32 @@ asks for less. If the region is smaller, `stock.py` orders no crash and ends wit
 count either, also when it had its crash already: both stay in `again.txt` with the reason, and a new pair with another number is
 played. An order to crash that was given all the same counts as one after which the sessions did not go on.
 
+## A small Kubernetes
+
+`k3s.py` runs K3s, as its makers publish it, in two machines of one virtual server. `one` is server and agent, `two` is an
+agent. Postgres is a pod on `one` and Redis a pod on `two`, each with a Service in front, and the clients of `stock.py` reach
+each by way of the other node. Then the server's Linux crashes, and Kubernetes itself is asked what it saw. Each round has the
+files of `stock.py`, and these in its folder of the clients:
+
+- `kube.jsonl`: all nodes, pods, events and leases as Kubernetes gives them, asked before the crash (`before`), as soon as
+  the clients had their answers after it (`answered`), and 75 s later (`later`). A lease is what a node renews to say that it
+  is there. Without that a node would be Ready only because Kubernetes still waits for it.
+- `watch-nodes.jsonl`, `watch-pods.jsonl`: two requests that were open before the crash, in which Kubernetes tells of each
+  change. Each line is kept as it came, with its time by the clock of the witness, also when the request breaks off.
+- `said.json`: what is different at the end.
+- `old.json`: whether a row is there at the end that Postgres had committed a minute before the clients began. Both machines
+  write everything to their disks after it, and then nothing is asked for that minute, so that the server's Linux has it on
+  its own disk too. A Kubernetes that has just been made would not start again from its disks otherwise.
+- `settings.json`, in the folder of the run: the configuration of the Kubernetes that ran, asked of its own programs. How long
+  it waits for a silent node stands there (`NodeMonitorGracePeriod`), and how long a lease holds (`nodeLeaseDurationSeconds`).
+
+`k3s.json` says what has to be shown. `k3s_judge.py` reads it from these files and asks `stock_judge.py` about the open
+sessions, so a round has two answers: did the sessions go on, and did Kubernetes see anything.
+
+    python3 tests/rounds/k3s_judge.py results/k3s
+
+It needs `kubectl` and the clients of `stock.py` on the computer that watches, and a server made with `REGION=6`.
+
 ## A machine with three disks
 
 `disks.py` starts two machines on one server. The first one has its boot disk, a second disk that it was made with, and a
@@ -768,7 +795,7 @@ These have their own form and no judge of the list above. Only `port.sh`, `opene
 
 | Program | What it does | What it shows, and what it does not |
 |---|---|---|
-| `network.sh` | A real crash, and `raise-net put` in the second Linux. | Every network object is there as before, and `put` calls no connection lost, broken, unfit, refused or without room: its answer stands in the line of the verdict. With `LATE` something of virtax changes between the last list and the crash. Whether a connection goes on is not looked at. |
+| `network.sh` | A real crash, and `raise-net put` in the second Linux. | Every network object is there as before, and `put` calls no connection lost, broken, unfit, refused or without room: its answer stands in the line of the verdict. With `LATE` something of virtax changes between the last list and the crash. With `LATE_CARD` the server's card is found only after some seconds: meanwhile a caller of a machine's port is told nothing, and the packet programs are loaded. Whether a connection goes on is not looked at. |
 | `port.sh` `opened.sh` | A crash round of `run.py` with a second machine beside its own, which holds many connections with a caller outside: opened by the caller through a public port (`port.sh`), or by the machine (`opened.sh`). On each only one side speaks. | Each connection goes on with every number, whether the machine or the caller has to speak first after the crash, also those opened in the last 5 ms before it, and UDP answers that were under way arrive. A round without such a late one is INCOMPLETE. So that there is one, the crash happens on a processor that is drawn for it and that runs nothing else then: what the last milliseconds are like when a machine or the packets of the card were on it, these rounds do not show. `LEAVE_OUT` plants a missing table, and the round then has to fail. |
 | `asked.sh` | A crash with one caller outside, who asks one thing, hears the answer, and then neither side says anything for 5 s. | The way to the machine is still open then, after udev of the server's own system has looked at the devices that the second Linux made, and also after it was told to look at them once more. In the rounds above some machine always speaks, and whatever it says opens a way again. Virtax's own start does so too: it is held up for 10 s here (PLANTED), as late as it comes on a real server. The machine answers with a word that it made up before the crash; how it goes on otherwise is not looked at. |
 | `signal.sh` | A crash while the server's network thread stands at one of the five steps (`signal/places`) between a packet in a machine's memory and the machine's processor. The machine is silent before that, and for 30 s after the comeback nothing else is sent to it. | Whether the machine sees the packet by itself, although the word of it may be lost with the server's Linux: at the comeback the monitor raises the interrupt of each queue once. The control is a monitor that leaves this out. What becomes of a packet that the machine itself was sending is not looked at. One round for each step, with and without the repair, is in `results/signal`. |

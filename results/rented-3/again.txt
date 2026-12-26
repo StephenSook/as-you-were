@@ -1,0 +1,18 @@
+What both judges say of these crashes today: python3 tests/rounds/again.py results/rented-3
+
+round  judge.py    recheck.go  went on  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons
+e-1    PASS        PASS        yes      1406       1406         3367        56                        crash_survived
+e-2    PASS        PASS        yes      333        333          2036        -                         crash_survived
+e-3    PASS        PASS        yes      1498       1498         1860        47                        crash_survived
+A run of before form 6 whose files were not put here is not seen by this.
+
+FACT {"id": "rented-3-silence-e-1", "value": 3367, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 tests/rounds/again.py results/rented-3"}
+FACT {"id": "rented-3-later-e-1", "value": 56, "unit": "ms, the longest wait for work after the comeback", "n": 1, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 tests/rounds/again.py results/rented-3"}
+FACT {"id": "rented-3-new-e-1", "value": 2540, "unit": "ms from the order to crash to an answer on a new connection", "n": 1, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 tests/rounds/again.py results/rented-3"}
+FACT {"id": "rented-3-silence-e-2", "value": 2036, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 tests/rounds/again.py results/rented-3"}
+FACT {"id": "rented-3-new-e-2", "value": 2529, "unit": "ms from the order to crash to an answer on a new connection", "n": 1, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 tests/rounds/again.py results/rented-3"}
+FACT {"id": "rented-3-silence-e-3", "value": 1860, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 tests/rounds/again.py results/rented-3"}
+FACT {"id": "rented-3-later-e-3", "value": 47, "unit": "ms, the longest wait for work after the comeback", "n": 1, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 tests/rounds/again.py results/rented-3"}
+FACT {"id": "rented-3-new-e-3", "value": 2529, "unit": "ms from the order to crash to an answer on a new connection", "n": 1, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 tests/rounds/again.py results/rented-3"}
+FACT {"id": "rented-3-went-on-metal-de53afe1-de53afe1", "value": 3, "unit": "crashes of a real server after which the machine went on, as both judges say (vx 0.1.19+ayw.de53afe1b208)", "n": 3, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 tests/rounds/again.py results/rented-3"}
+FACT {"id": "rented-3-confirmed-before-on-disk-metal-de53afe1-de53afe1", "value": 1388, "unit": "writes", "n": 1388, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 tests/rounds/again.py results/rented-3"}

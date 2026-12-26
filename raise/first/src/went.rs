@@ -2,7 +2,9 @@
 //! the checks found stands in another file, and is written before anything goes on.
 
 use std::collections::BTreeMap;
+use std::fs;
 use std::io::{self, Read};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +19,11 @@ const MOST: usize = 4000;
 /// What the steps say when the network is back, and when there was none to bring back.
 pub const NETWORK: &str = "the network is there";
 pub const NO_NETWORK: &str = "there is no list of the network";
+/// The file without which nothing in a machine's folder is a machine (docs/KEPT.md). The folder of one that ended stays,
+/// and so does the one of a machine that was never kept: they are not here to go on, and virtax starts what is to run.
+pub const ORDER: &str = "order";
+/// What the steps say, after its name, of a machine that an earlier crash had ended.
+const DOWN: &str = "was down before this crash and stays down: ";
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Went {
@@ -63,6 +70,20 @@ impl Went {
         self.machines = living;
     }
 
+    /// Every machine that was kept is counted, also one that the steps do not name: that they say nothing of it is what a
+    /// person has to hear then.
+    pub fn whole(&mut self, kept: Vec<String>, steps: &str) {
+        for machine in kept {
+            if !self.machines.contains(&machine) && !self.refused.contains_key(&machine) {
+                let start = format!("machine {machine} {DOWN}");
+                let down = steps.lines().filter_map(step).find_map(|step| step.strip_prefix(&*start));
+                let why =
+                    down.map_or("nothing is known of it".into(), |why| format!("it was down before this crash: {why}"));
+                self.refused.insert(machine, why);
+            }
+        }
+    }
+
     /// In one line for a person.
     pub fn text(&self) -> String {
         if let Some(why) = &self.ended {
@@ -81,6 +102,27 @@ impl Went {
         }
         text
     }
+}
+
+/// The names of all machines that were kept. A name that begins with a dot is none (docs/KEPT.md).
+pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
+    let failed = |error: io::Error| format!("{}: {error}", folder.display());
+    let mut names = Vec::new();
+    let entries = match fs::read_dir(folder) {
+        // The monitor of a kept machine makes it, and none ran here yet.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(names),
+        entries => entries.map_err(failed)?,
+    };
+    for entry in entries {
+        let entry = entry.map_err(failed)?;
+        let name = entry.file_name();
+        let name = name.to_str().ok_or_else(|| format!("{name:?} is no name of a machine"))?;
+        if !name.starts_with('.') && entry.path().join(ORDER).exists() {
+            names.push(name.to_owned());
+        }
+    }
+    names.sort();
+    Ok(names)
 }
 
 /// Why it ended. Its own words come before how it ended, because they say more. When it was killed there are none, and
@@ -182,6 +224,50 @@ mod tests {
             went.refused.into_iter().collect::<Vec<_>>(),
             [("web-1".into(), "it ran again, and then it ended".into())]
         );
+    }
+
+    #[test]
+    fn a_kept_machine_that_the_steps_do_not_name_is_counted_and_named() {
+        let kept = || ["db", "lost", "web-1", "web-2", "web-4"].map(String::from).to_vec();
+        let steps =
+            format!("   690 ms machine web-4 was down before this crash and stays down: its tap is not there\n{STEPS}");
+        let mut went = Went::read(&steps);
+        went.whole(kept(), &steps);
+        assert_eq!(
+            went.text(),
+            "it went on in a second Linux with 2 of 5 machines; lost did not go on: nothing is known of it; web-2 did not \
+             go on: its monitor ended: exit status: 1; web-4 did not go on: it was down before this crash: its tap is not \
+             there"
+        );
+        // The steps can end in the middle. What the monitors say of a machine counts, and the others are named all the same.
+        let mut went = Went::read("  1034 ms machine web-1 goes on\n");
+        went.only(vec!["db".into()]);
+        went.whole(kept(), "  1034 ms machine web-1 goes on\n");
+        assert_eq!((went.machines.len(), went.refused.len()), (1, 4));
+        assert_eq!(went.refused["web-1"], "it ran again, and then it ended");
+        assert_eq!(went.refused["web-4"], "nothing is known of it");
+        // The name of one machine can be the beginning of another one's.
+        let steps = "   690 ms machine web-10 was down before this crash and stays down: it is torn\n";
+        let mut went = Went::read(steps);
+        went.whole(vec!["web-1".into()], steps);
+        assert_eq!(went.refused["web-1"], "nothing is known of it");
+        let mut none = Went::read("");
+        none.whole(vec![], "");
+        assert_eq!(none, Went::default());
+    }
+
+    #[test]
+    fn only_the_folders_of_machines_are_machines() {
+        let folder = std::env::temp_dir().join(format!("raise-first-machines-{}", std::process::id()));
+        for name in ["two", "one", ".assets", "ended"] {
+            fs::create_dir_all(folder.join(name)).expect("a folder");
+            fs::write(folder.join(name).join(if name == "ended" { "access" } else { ORDER }), "").expect("a file");
+        }
+        fs::write(folder.join("note"), "").expect("a file");
+        assert_eq!(kept(&folder), Ok(vec!["one".into(), "two".into()]));
+        assert!(kept(&folder.join("note")).is_err_and(|why| why.contains("raise-first-machines")));
+        fs::remove_dir_all(&folder).expect("removed");
+        assert_eq!(kept(&folder), Ok(vec![]));
     }
 
     #[test]

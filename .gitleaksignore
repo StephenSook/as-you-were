@@ -113,6 +113,18 @@ results/rented-2/b-2/judged/2-restart/meta.json:generic-api-key:1
 results/rented-2/b-3/judged/3-live/meta.json:generic-api-key:1
 results/rented-2/b-3/judged/3-panic/meta.json:generic-api-key:1
 results/rented-2/b-3/judged/3-restart/meta.json:generic-api-key:1
+results/rented-3/e-1/judged/1-live/meta.json:generic-api-key:1
+results/rented-3/e-1/judged/1-panic/meta.json:generic-api-key:1
+results/rented-3/e-1/judged/1-restart/meta.json:generic-api-key:1
+results/rented-3/e-2/judged/2-live/meta.json:generic-api-key:1
+results/rented-3/e-2/judged/2-panic/meta.json:generic-api-key:1
+results/rented-3/e-2/judged/2-restart/meta.json:generic-api-key:1
+results/rented-3/e-3/judged/3-live/meta.json:generic-api-key:1
+results/rented-3/e-3/judged/3-panic/meta.json:generic-api-key:1
+results/rented-3/e-3/judged/3-restart/meta.json:generic-api-key:1
+results/rented-3/first-3/first-3/judged/1-live/meta.json:generic-api-key:1
+results/rented-3/first-3/first-3/judged/1-panic/meta.json:generic-api-key:1
+results/rented-3/first-3/first-3/judged/1-restart/meta.json:generic-api-key:1
 results/rented-controls-2/d-makers-1/judged/1-live/meta.json:generic-api-key:1
 results/rented-controls-2/d-makers-1/judged/1-panic/meta.json:generic-api-key:1
 results/rented-controls-2/d-makers-1/judged/1-restart/meta.json:generic-api-key:1
@@ -352,3 +364,21 @@ results/hundred/hundred-1/console-B.txt:generic-api-key:59940
 results/hundred/hundred-1/console-B.txt:generic-api-key:59962
 results/hundred/hundred-1/console-B.txt:generic-api-key:61173
 results/hundred/hundred-1/console-B.txt:generic-api-key:61195
+# In the rounds with a small Kubernetes: K3s says "no subnet found for key: FLANNEL_SUBNET in file", and that key is the name of a
+# setting. Each of the lines was compared with that sentence. The two in meta.json are the sums of our scripts named apic.sh.
+results/k3s/1-ours/1-live-clients/one.log:generic-api-key:871
+results/k3s/1-ours/1-live-clients/two.log:generic-api-key:262
+results/k3s/1-ours/1-live/meta.json:generic-api-key:1
+results/k3s/1-ours/1-panic-clients/one.log:generic-api-key:871
+results/k3s/1-ours/1-panic-clients/two.log:generic-api-key:262
+results/k3s/1-ours/1-panic/meta.json:generic-api-key:1
+results/k3s/1-ours/one.log:generic-api-key:871
+results/k3s/1-ours/two.log:generic-api-key:262
+results/k3s/1-plain/1-live-clients/one.log:generic-api-key:864
+results/k3s/1-plain/1-live-clients/two.log:generic-api-key:264
+results/k3s/1-plain/1-live/meta.json:generic-api-key:1
+results/k3s/1-plain/1-panic-clients/one.log:generic-api-key:520
+results/k3s/1-plain/1-panic-clients/two.log:generic-api-key:77
+results/k3s/1-plain/1-panic/meta.json:generic-api-key:1
+results/k3s/1-plain/one.log:generic-api-key:864
+results/k3s/1-plain/two.log:generic-api-key:264

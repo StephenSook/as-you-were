@@ -965,7 +965,8 @@ async fn run_loaded(
                 },
             )
             .await?;
-            real.overcommits(own.overcommit);
+            let written = flags.config.as_deref().is_some_and(measure::ratio_written);
+            real.overcommits(own.overcommit, written);
             let network = match flags.network {
                 true => Some(Networked {
                     said: endpoint.as_ref().map(|configured| {

@@ -1,0 +1,1 @@
+WENT ON: 6521 answers on one connection, 439 of them before the order; last answer 611.6 s after the order to crash, silent for 3.42 s until 3.75 s after the order, longest silence after that 0.10 s; all 652 confirmed writes are in its file

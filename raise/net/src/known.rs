@@ -199,20 +199,19 @@ impl Known {
     /// as after a restart of itself, when this server's own system has made the device again. A server alone has a pair of
     /// its own for both.
     pub fn waits(&self) -> Vec<String> {
-        const UNTIL: &str =
-            "until this server's own system has made that device again, some seconds longer than with a card";
+        const UNTIL: &str = "until this server's own system has made that device again, longer than with a card";
+        // `put` ends there before it brings the connections back, and virtax learns of one from the caller's next packet.
+        const FROM_CALLERS: &str = ". An open connection then comes back when its caller sends something";
         let mut found = Vec::new();
         if self.alone.is_some() {
             return found;
         }
         let callers = "After a crash callers wait";
-        // A pin has no dot in its name, so virtax writes a colon there (edge_pin in virtax/worker/network/src/network.rs).
-        let mut edges = self.ingress.iter().flat_map(|node| &node.edges);
-        if let Some(edge) = edges.find(|edge| !self.cards.iter().any(|card| card.name == **edge)) {
-            let edge = edge.replace(':', ".");
+        let edges = self.ingress.iter().flat_map(|node| &node.edges);
+        for edge in edges.filter(|edge| !self.cards.iter().any(|card| card.name == **edge)) {
             found.push(format!(
                 "{edge}, on which the ingress node takes its callers, is no card with an IPv4 address (a bond, a bridge \
-                 or a VLAN is none). {callers} {UNTIL}"
+                 or a VLAN is none). {callers} {UNTIL}{FROM_CALLERS}"
             ));
         }
         let on_a_card = |at: Ipv4Addr| {
@@ -221,11 +220,11 @@ impl Known {
         };
         let machines = "After a crash the machines go on, and their network, to the outside too, waits";
         // The routes to machines have it as their source, and Linux takes none with a source that it does not have yet.
-        for (node, wait) in [(&self.worker, machines), (&self.ingress, callers)] {
+        for (node, wait, then) in [(&self.worker, machines, ""), (&self.ingress, callers, FROM_CALLERS)] {
             if let Some(at) = node.as_ref().map(|node| node.underlay).filter(|at| !on_a_card(*at)) {
                 found.push(format!(
                     "{at}, this server's address in the cluster, is on no card (a bond, a bridge or a VLAN is none). \
-                     {wait} {UNTIL}"
+                     {wait} {UNTIL}{then}"
                 ));
             }
         }
@@ -346,6 +345,26 @@ impl Known {
     }
 }
 
+/// The device on which an ingress node takes its callers, by the name of its pin. A pin has no dot in its name, so virtax
+/// writes a colon there (edge_pin in virtax/worker/network/src/network.rs), which Linux takes in no name of a device.
+fn device_of(pin: &str) -> String {
+    pin.replace(':', ".")
+}
+
+/// All of them, in the order of their names.
+fn devices_in(folder: &Path) -> Result<Vec<String>, String> {
+    if !folder.exists() {
+        return Ok(Vec::new());
+    }
+    let failed = |error: std::io::Error| format!("{}: {error}", folder.display());
+    let pins = fs::read_dir(folder).map_err(failed)?;
+    let mut devices = pins
+        .map(|pin| Ok(device_of(&pin.map_err(failed)?.file_name().to_string_lossy())))
+        .collect::<Result<Vec<_>, String>>()?;
+    devices.sort();
+    Ok(devices)
+}
+
 impl Node {
     fn take(pins: &Path, tables: &[&str], flows: &[&str], outside: Option<Outside>) -> Result<Self, String> {
         let config = Table::read(pins, names::CONFIG)?;
@@ -356,15 +375,7 @@ impl Node {
         let config = unsafe { std::ptr::read_unaligned(value.as_ptr().cast::<Config>()) };
         let mask = u32::from_be_bytes(config.mask);
         let first = Ipv4Addr::from(u32::from_be_bytes(config.gateway) & mask);
-        let folder = pins.join("edges");
-        let mut edges = Vec::new();
-        if folder.exists() {
-            for pin in fs::read_dir(&folder).map_err(|error| format!("{}: {error}", folder.display()))? {
-                let pin = pin.map_err(|error| format!("{}: {error}", folder.display()))?;
-                edges.push(pin.file_name().to_string_lossy().into_owned());
-            }
-        }
-        edges.sort();
+        let edges = devices_in(&pins.join("edges"))?;
         let answered = Table::read(pins, names::ANSWERED_FROM)?;
         Ok(Self {
             addresses: format!("{first}/{}", mask.leading_ones()),
@@ -863,6 +874,17 @@ mod tests {
     }
 
     #[test]
+    fn the_devices_of_an_ingress_node_are_read_from_their_pins() {
+        let folder = std::env::temp_dir().join(format!("raise-net-edges-{}", std::process::id()));
+        assert_eq!(devices_in(&folder), Ok(Vec::new()));
+        for pin in ["lan:1", "enp1s0"] {
+            fs::create_dir_all(folder.join(pin)).expect("a name in it");
+        }
+        assert_eq!(devices_in(&folder), Ok(vec!["enp1s0".to_owned(), "lan.1".to_owned()]));
+        fs::remove_dir_all(&folder).expect("the folder goes away");
+    }
+
+    #[test]
     fn a_node_on_a_device_that_is_not_put_back_waits_for_it() {
         let card = |name: &str, address: &str| Card {
             name: name.to_owned(),
@@ -881,12 +903,25 @@ mod tests {
             list
         };
         assert!(with(&["enp1s0", "enp2s0"]).waits().is_empty());
-        // As virtax pins them: a bond, a bridge, and a VLAN with a colon in the place of the dot.
-        for (pin, name) in [("bond0", "bond0"), ("br0", "br0"), ("eth0:2063", "eth0.2063")] {
-            let notes = &with(&["enp1s0", pin]).waits()[..];
+        // A card can have a dot in its own name, and the pin of it has none.
+        let mut dotted = with(&[&device_of("lan:1")]);
+        dotted.cards.push(card("lan.1", "203.0.113.7/24 brd +"));
+        assert!(dotted.waits().is_empty());
+        for name in ["bond0", "br0", "eth0.2063"] {
+            let notes = &with(&["enp1s0", name]).waits()[..];
             let begins = format!("{name}, on which the ingress node takes its callers, is no card");
             assert!(matches!(notes, [note] if note.starts_with(&begins)), "{notes:?}");
         }
+        let both = with(&["bond0", "enp1s0", "eth0.2063"]).waits();
+        assert!(
+            matches!(&both[..], [one, two] if one.starts_with("bond0, ") && two.starts_with("eth0.2063, ")),
+            "{both:?}"
+        );
+        // How much longer is known of two crashes only, and no promise.
+        assert!(both.iter().all(|note| note.contains(" again, longer than with a card") && !note.contains("seconds")));
+        // A caller that only listens hears nothing more, so both kinds of notes about callers say who has to speak.
+        let speaks = "when its caller sends something";
+        assert!(both.iter().all(|note| note.ends_with(speaks)));
         // The address in the cluster is on a bond, so no card has it.
         list.cards[1].addresses.clear();
         let begins = "192.0.2.7, this server's address in the cluster, is on no card";
@@ -898,8 +933,10 @@ mod tests {
         // A server of a cluster has one of the two nodes, and only a worker has machines.
         list.worker.take();
         assert_eq!(waits(&list), [1, 0]);
+        assert!(list.waits()[0].ends_with(speaks));
         std::mem::swap(&mut list.worker, &mut list.ingress);
         assert_eq!(waits(&list), [1, 1]);
+        assert!(!list.waits()[0].contains(speaks));
         // Of a server alone the ingress node and that address are on a pair that raise-net makes again.
         let mut alone = with(&["vx-ing0"]);
         alone.cards.clear();

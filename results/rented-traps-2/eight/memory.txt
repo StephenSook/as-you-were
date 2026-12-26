@@ -1,0 +1,3 @@
+[    0.167912] server-a kernel: Memory: 2937668K/3211000K available (23301K kernel code, 4946K rwdata, 16664K rodata, 5448K init, 5708K bss, 258764K reserved, 0K cma-reserved)
+[    0.529204] server-a kernel: virtax_host: machines' pages come from the kept region, 8192 MiB at 0x100000000, 8018 MiB of them for pages
+[    0.529297] server-a kernel: virtax_host: found 8 regions, 8 layers and 231291 pages of the kernel that crashed again in 23840 us; 0 regions are refused, 0 pages were in no layer any more

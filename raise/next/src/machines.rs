@@ -1,8 +1,10 @@
 //! The machines that were kept, each one brought back on its own: one that cannot go on is named with its reason and
 //! holds up none of the others.
 
+use crate::cause::Cause;
 use crate::{programs, whole};
 use prost::Message;
+use raise_first::went::ORDER;
 use raise_state::record::Record;
 use raise_state::room::Room;
 use raise_state::state;
@@ -26,32 +28,8 @@ use virtax_vmm::proto::saved;
 use virtax_vmm::vmm_client::VmmClient;
 use virtax_vmm::{HoldingRequest, RestoreRequest};
 
-/// The file without which nothing in a machine's folder is a machine (docs/KEPT.md). The folder of one that ended stays,
-/// and so does the one of a machine that was never kept: they are not here to go on, and virtax starts what is to run.
-const ORDER: &str = "order";
 /// How many bytes the reason of one machine may have.
 const REASON: usize = 700;
-
-/// The names of all machines that were kept. A name that begins with a dot is none (docs/KEPT.md).
-pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
-    let failed = |error: std::io::Error| format!("{}: {error}", folder.display());
-    let mut names = Vec::new();
-    let entries = match fs::read_dir(folder) {
-        // The monitor of a kept machine makes it, and none ran here yet.
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(names),
-        entries => entries.map_err(failed)?,
-    };
-    for entry in entries {
-        let entry = entry.map_err(failed)?;
-        let name = entry.file_name();
-        let name = name.to_str().ok_or_else(|| format!("{name:?} is no name of a machine"))?;
-        if !name.starts_with('.') && entry.path().join(ORDER).exists() {
-            names.push(name.to_owned());
-        }
-    }
-    names.sort();
-    Ok(names)
-}
 
 /// The taps of a machine's network, or none when its monitor had written down that it cannot go on, or when the crash
 /// wrote nothing down about it. `written` says that by the number that the record has for a machine: the folder of one
@@ -184,6 +162,7 @@ pub struct Way {
     /// The room of the crash path, and the number of the record in it that counts.
     pub room: Arc<Room>,
     pub number: u64,
+    pub cause: Arc<Cause>,
     /// How long one step of a machine may take. The network has patience of its own.
     pub patience: Duration,
     /// Whether it is over with the network, and how long a machine waits for that word.
@@ -206,6 +185,7 @@ async fn bring(machine: String, way: Way) -> Result<(), String> {
     let begun = async {
         let directory = Path::new(programs::MACHINES).join(&machine);
         let kept = load(&directory, After::Panic).map_err(|why| why.to_string())?;
+        way.cause.may_go_on(&machine, kept.crash)?;
         let record = Record::read(&way.room, way.number)?;
         let left = state::machine(&record, kept.crash).map_err(|why| why.to_string())?;
         // The reader has virtax's messages from the same file, but not the same types.
@@ -484,20 +464,6 @@ fn lacks(said: Result<Protection, String>, there: bool) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn only_the_folders_of_machines_are_machines() {
-        let folder = std::env::temp_dir().join(format!("raise-next-machines-{}", std::process::id()));
-        for name in ["two", "one", ".assets", "ended"] {
-            fs::create_dir_all(folder.join(name)).expect("a folder");
-            fs::write(folder.join(name).join(if name == "ended" { "access" } else { ORDER }), "").expect("a file");
-        }
-        fs::write(folder.join("note"), "").expect("a file");
-        assert_eq!(kept(&folder), Ok(vec!["one".into(), "two".into()]));
-        assert!(kept(&folder.join("note")).is_err_and(|why| why.contains("raise-next-machines")));
-        fs::remove_dir_all(&folder).expect("removed");
-        assert_eq!(kept(&folder), Ok(vec![]));
-    }
 
     #[test]
     fn a_monitor_is_ready_when_somebody_listens_and_not_when_its_socket_has_a_name() {

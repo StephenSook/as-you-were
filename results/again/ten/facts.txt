@@ -1,0 +1,7 @@
+FACT {"id": "again-held", "value": 10, "unit": "rounds held", "n": 10, "worst": null, "commit": "7a78a00dbe7d4a6004e0444825434afce309d002", "run": "ten"}
+FACT {"id": "again-whole", "value": 10, "unit": "rounds whole again", "n": 10, "worst": null, "commit": "7a78a00dbe7d4a6004e0444825434afce309d002", "run": "ten"}
+FACT {"id": "again-asks-silent-s", "value": 1.7255, "unit": "seconds", "n": 10, "worst": 1.773, "commit": "7a78a00dbe7d4a6004e0444825434afce309d002", "run": "ten"}
+FACT {"id": "again-listens-silent-s", "value": 1.1315, "unit": "seconds", "n": 10, "worst": 1.206, "commit": "7a78a00dbe7d4a6004e0444825434afce309d002", "run": "ten"}
+FACT {"id": "again-protected-s", "value": 5.159, "unit": "seconds", "n": 10, "worst": 7.769, "commit": "7a78a00dbe7d4a6004e0444825434afce309d002", "run": "ten"}
+FACT {"id": "again-away-mib", "value": 255.7, "unit": "MiB", "n": 10, "worst": 351.7, "commit": "7a78a00dbe7d4a6004e0444825434afce309d002", "run": "ten"}
+FACT {"id": "again-processors", "value": 3, "unit": "processors", "n": 10, "worst": null, "commit": "7a78a00dbe7d4a6004e0444825434afce309d002", "run": "ten"}

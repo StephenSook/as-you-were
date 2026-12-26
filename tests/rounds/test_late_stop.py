@@ -19,8 +19,9 @@ COUNT = ROOT / "tests/rounds/cpu/count.py"
 KEPT = ROOT / "results/late-stop"
 PAGE = (KEPT / "README.md").read_text()
 # The crashes of rented real servers in which a second Linux came up.
-REAL = ("metal/age", "metal/long-stay/stay-1", "rented-1/r-?", "rented-2/b-?", "rented-commit-1", "rented-controls-1/c-no-*",
-        "rented-controls-2/d-no-*", "rented-traps-1/across-*")
+REAL = ("metal/age", "metal/long-stay/stay-1", "rented-1/r-?", "rented-2/b-?", "rented-3/e-?",
+        "rented-3/first-3/first-3", "rented-commit-1", "rented-controls-1/c-no-*",
+        "rented-controls-2/d-no-*", "rented-traps-1/across-*", "rented-traps-2/eight")
 
 
 def said(folder):

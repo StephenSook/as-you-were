@@ -56,6 +56,12 @@ const KEEPER: &str = "/keep/raise/net.lock";
 const DEEP: usize = 6;
 /// Without this program systemd has none of our units after its next look at them (raise/install/generator.sh).
 const HANGS_IN: &str = "usr/lib/systemd/system-generators/raise";
+/// systemd looks into these folders before that one, and one of the same name there takes its place.
+const INSTEAD: [&str; 3] = [
+    "run/systemd/system-generators/raise",
+    "etc/systemd/system-generators/raise",
+    "usr/local/lib/systemd/system-generators/raise",
+];
 /// Units that a program made for this start. Each login puts one there too, and that is no service.
 const TRANSIENT: &str = "run/systemd/transient";
 const SERVICE: &str = ".service";
@@ -163,10 +169,10 @@ fn outdated(told: Option<&gap::Told>, lacks: &[String], now: u64) -> Option<&'st
 
 /// Whether this answer is the one that the look at everything ended with. Others give theirs at any time, and one of them can
 /// have begun long before.
-fn is_its_own(comeback: bool, ended: Option<i32>, lacks: &[String]) -> bool {
+fn is_its_own(alone: bool, ended: Option<i32>, lacks: &[String]) -> bool {
     match ended {
-        // In a second Linux it ends well with the reason that there is none behind it.
-        Some(0) => comeback || lacks.is_empty(),
+        // In a second Linux that is alone it ends well with the reason that there is none behind it.
+        Some(0) => alone || lacks.is_empty(),
         Some(1) => !lacks.is_empty(),
         // It was ended by somebody, or did not begin.
         _ => false,
@@ -221,7 +227,9 @@ fn day(now: u64, drawn: u64) -> u64 {
     now + DAY / 2 + drawn % (DAY / 2)
 }
 
-pub fn watch(comeback: bool) -> ExitCode {
+/// `alone` is a second Linux that has no place yet for the next one. There nothing can be loaded, and nothing is looked at
+/// but what is known of crashes. One that has a place is a server as any other, and its first look finds all marks new.
+pub fn watch(alone: bool) -> ExitCode {
     let usual = Share::now();
     Share::LAST.set();
     // First: with this look somebody looks again, and what comes later can take minutes.
@@ -230,20 +238,20 @@ pub fn watch(comeback: bool) -> ExitCode {
     }
     let boot = load::boot().unwrap_or_default();
     let last = Looked::read(&boot);
-    let held = last.as_ref().and_then(|last| last.held).or_else(|| (!comeback).then(kernel::Held::find)?.ok());
-    // In a second Linux there is no image to make, and whoever put another unit in the place of ours makes one too.
-    let is_ours = !comeback && !Path::new(THEIRS).exists();
+    let held = last.as_ref().and_then(|last| last.held).or_else(|| (!alone).then(kernel::Held::find)?.ok());
+    // One that is alone has no image to make, and whoever put another unit in the place of ours makes one too.
+    let is_ours = !alone && !Path::new(THEIRS).exists();
     // Before it is asked from what one would be made now.
     let asked = gap::now();
-    let drives = || if comeback { Ok(String::new()) } else { server::drives() };
-    let look = |drives| if comeback { crashes(Path::new("/")).into() } else { marks(held.as_ref(), drives) };
+    let drives = || if alone { Ok(String::new()) } else { server::drives() };
+    let look = |drives| if alone { crashes(Path::new("/")).into() } else { marks(held.as_ref(), drives) };
     let needed = drives();
     let made = if is_ours { made_from(Path::new("/"), needed.as_deref().unwrap_or_default()) } else { String::new() };
     let marks = look(&needed);
     let mut next = last.clone();
     let because = match next.as_mut() {
         None => "it was the first time since the start".into(),
-        Some(next) => match quiet(next, &marks, &made, comeback) {
+        Some(next) => match quiet(next, &marks, &made, alone) {
             Ok(done) => return done,
             Err(because) => because,
         },
@@ -261,7 +269,7 @@ pub fn watch(comeback: bool) -> ExitCode {
     // Else it did not come to its end, or somebody else has said something else since.
     if let Some((at_ms, lacks)) = gap::told()
         && at_ms > began
-        && is_its_own(comeback, ended, &lacks)
+        && is_its_own(alone, ended, &lacks)
     {
         let now = gap::now();
         // It can be too early for a new one, and who makes it can be ended. Then the image is still made from what it was.
@@ -271,8 +279,8 @@ pub fn watch(comeback: bool) -> ExitCode {
         keep(&Looked {
             boot,
             at_ms: now,
-            // In a second Linux the reason stays, and nothing can be done about it there.
-            again_ms: (!lacks.is_empty() && !comeback).then_some(now + AGAIN),
+            // One that is alone keeps its reason, and nothing can be done about it here.
+            again_ms: (!lacks.is_empty() && !alone).then_some(now + AGAIN),
             // The look itself took some time, and what it found is of one moment in that.
             doubt: doubt(&marks, &after, &lacks, |name| stands(name, &after, &lacks)),
             looks: next.looks.one_more(now, because),
@@ -294,14 +302,11 @@ pub fn watch(comeback: bool) -> ExitCode {
 }
 
 /// How this look ends when a whole one is not needed, or why one is.
-fn quiet(last: &mut Looked, marks: &Marks, made: &str, comeback: bool) -> Result<ExitCode, String> {
+fn quiet(last: &mut Looked, marks: &Marks, made: &str, alone: bool) -> Result<ExitCode, String> {
     let now = gap::now();
     let right = last.lacks.is_empty();
     if let Some(doubt) = last.doubt.take() {
         return Err(doubt);
-    }
-    if comeback && right {
-        return Err("a second Linux with one of its own behind it has no marks".into());
     }
     let changed = changed(&last.marks, marks);
     if let Some(name) = changed.iter().find(|name| !stands(name, marks, &last.lacks)) {
@@ -353,7 +358,7 @@ fn quiet(last: &mut Looked, marks: &Marks, made: &str, comeback: bool) -> Result
         last.marks = marks.clone();
         keep(last);
     }
-    Ok(if comeback || right { ExitCode::SUCCESS } else { ExitCode::FAILURE })
+    Ok(if alone || right { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
 /// One part of the look that comes once a day. Together they are the whole look and a new image. What one of them finds,
@@ -382,7 +387,7 @@ fn part(number: usize) -> Part {
         Err(why) => return Part::Wrong(vec![why]),
     };
     let keeps = kept(&record);
-    let mut checks = server::checks(keeps, record.network);
+    let mut checks = server::checks(keeps, record.network, server::System::Runs);
     if keeps == Keeps::Machines {
         checks.push(server::too_many);
     }
@@ -564,7 +569,8 @@ fn files(root: &Path) -> Marks {
                 "usr/lib/systemd/system",
                 "run/systemd/generator",
                 HANGS_IN,
-            ]) + &named(TRANSIENT, |name| name.contains(SERVICE)),
+            ]) + &of(&INSTEAD)
+                + &named(TRANSIENT, |name| name.contains(SERVICE)),
         ),
         ("the rules of udev", of(&["etc/udev/rules.d", "usr/lib/udev/rules.d"])),
         ("the programs of virtax", named("usr/local/bin", |name| name.starts_with("virtax"))),
@@ -653,11 +659,12 @@ fn drives(root: &Path) -> String {
     mounts.map(|line| format!("{line}\n")).collect()
 }
 
-/// These two are copied to the server's own drive by `arm.sh remember`.
+/// What `raise status` says of a crash comes from these. The kept disk can be made anew, so `arm.sh remember` copies what
+/// has to outlive it to the server's own drive.
 fn crashes(root: &Path) -> [(String, String); 1] {
     let mut hash = Sha256::new();
     for folder in ["keep/raise", "var/lib/raise"] {
-        for file in ["wakes.jsonl", "went.json"] {
+        for file in ["wakes.jsonl", "went.json", "words.json", "crashes.jsonl"] {
             tree(&root.join(folder).join(file), 0, &mut hash);
         }
     }
@@ -864,10 +871,34 @@ mod tests {
             ["the units of systemd"]
         );
         assert_eq!(seen(&root, |root| fs::remove_file(root.join(HANGS_IN)).expect("gone")), ["the units of systemd"]);
+        for other in INSTEAD {
+            let folder = root.join(other).parent().expect("a folder").to_owned();
+            assert_eq!(seen(&root, |_| fs::create_dir_all(&folder).expect("a folder")), [""; 0]);
+            // A link to nothing hides ours too: that is how systemd is told to leave one out.
+            assert_eq!(
+                seen(&root, |root| symlink("/dev/null", root.join(other)).expect("a link")),
+                ["the units of systemd"]
+            );
+        }
         assert_eq!(
             seen(&root, |root| symlink("/nowhere", root.join("usr/local/bin/virtax-vmm")).expect("a link")),
             ["the programs of virtax"]
         );
+        fs::remove_dir_all(root).expect("the folder of this test");
+    }
+
+    #[test]
+    fn a_new_word_on_a_crash_is_seen() {
+        let root = server("crashes");
+        for folder in ["keep/raise", "var/lib/raise"] {
+            fs::create_dir_all(root.join(folder)).expect(folder);
+            for file in ["wakes.jsonl", "went.json", "words.json", "crashes.jsonl"] {
+                let before = crashes(&root);
+                assert_eq!(crashes(&root), before);
+                fs::write(root.join(folder).join(file), "{}").expect(file);
+                assert_ne!(crashes(&root), before, "{folder}/{file}");
+            }
+        }
         fs::remove_dir_all(root).expect("the folder of this test");
     }
 
