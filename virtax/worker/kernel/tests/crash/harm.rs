@@ -433,11 +433,27 @@ fn found(refused: &[&str]) -> String {
     )
 }
 
-/// Fails unless loading the module left what the crash path wrote down.
+/// Fails unless loading the module left what the crash path wrote down, but for the two places that a module takes for
+/// the next crash as it starts: where the processors answer the stop, and the word that says that a record is there.
+/// What goes on with the machines has copied the room before it loads the module.
 pub(crate) fn room_is_left() {
     unload();
-    assert_eq!(Kept::open().room_changed(), 0, "words of the room changed");
+    let changed = Kept::open().room_changed();
     load();
+    let taken: Vec<_> = (0..STILL_STAND).step_by(8).chain([STILL_ROOM]).collect();
+    let other = |from: &[usize], than: &[usize]| {
+        let mut other = from
+            .iter()
+            .copied()
+            .filter(|at| than.binary_search(at).is_err());
+        (other.next(), other.count())
+    };
+    let (more, fewer) = (other(&changed, &taken), other(&taken, &changed));
+    assert_eq!(
+        (more, fewer),
+        ((None, 0), (None, 0)),
+        "words of the room that changed and may not, and that a module takes and has not: the first, and how many follow"
+    );
 }
 
 const INDEX_BITS: u32 = 40;
@@ -448,6 +464,10 @@ const TABLES: usize = 32;
 const NOTES: usize = 48;
 const ROOM: usize = 64;
 const ROOM_SIZE: usize = 72;
+/// In the room, by c/still.h: where the place for stopped processors begins, which this module leaves alone when others
+/// may stand there, and where the crash path's record begins.
+const STILL_STAND: usize = 96 << 10;
+const STILL_ROOM: usize = 128 << 10;
 const STRUCTS: usize = 80;
 const STRUCTS_SIZE: usize = 88;
 const PAGES_AT: usize = 96;
@@ -649,11 +669,14 @@ impl Kept {
         }
     }
 
-    fn room_changed(&self) -> usize {
-        assert!(self.room().count() > 0, "there is a room");
+    /// Where in the room the words are that no longer have what `write_room` wrote.
+    fn room_changed(&self) -> Vec<usize> {
+        assert!(self.room().count() > STILL_ROOM / 8, "there is a room");
+        let from = self.part(ROOM);
         self.room()
             .filter(|at| self.read(*at) != !(*at as u64))
-            .count()
+            .map(|at| at - from)
+            .collect()
     }
 
     fn is_used(&self) -> u32 {

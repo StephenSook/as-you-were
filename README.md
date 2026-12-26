@@ -63,6 +63,8 @@ After a recovery the server is not protected again until it restarts. The crashe
 
 ## How it works
 
+**No spare server, no copy.** The machine's memory stays where it is, in a part of the server's memory that the server's own Linux leaves alone. There is no second copy of it, and no other server has to stand by to run the machine.
+
 **Processors.** KVM's copy of a register can be stale. So each processor saves its live registers while the kernel is failing, and one of them jumps into the second Linux with `kexec`. If any processor does not report that it stopped, no machine is brought back.
 
 **Disk.** A drive can finish a write just before the panic, while the machine still waits for the answer. We keep the list of open requests. The storage server can repeat the write and publish one answer.
@@ -171,6 +173,8 @@ We published the [plan](results/rented-2/before.md) before the first panic and s
 
 We left out the kept disk once and the processor record once. `raise status` warned us before both panics. The machine resumed in [0 of 2 controls](results/rented-controls-2/README.md). <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 -->
 
+We also planted other faults to see whether our checks notice them. [The table](docs/PLANTED.md) begins with those that they missed.
+
 [Plan and independent count](docs/TESTS.md#how-we-counted-the-crashes) | [More tests, including a lost connection](#more-tests) | [Evidence for the main claims](CLAIMS.md)
 
 ## On a day without a crash
@@ -208,7 +212,13 @@ Waiting for the drive may explain the slower writes. We [didn't measure that wai
 git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
 ```
 
-On x86-64 Linux with KVM. [What it does and what it needs](docs/NUMBERS.md#try-it) | [Install on your server](docs/INSTALL.md) | [Server console](docs/pictures/README.md#console)
+On x86-64 Linux with KVM. [What it does and what it needs](docs/NUMBERS.md#try-it) | [On a boxd machine](docs/NUMBERS.md#on-a-boxd-machine) | [Install on your server](docs/INSTALL.md) | [Server console](docs/pictures/README.md#console)
+
+Without a server, count [crashes of the rented one](tests/second-count/README.md) again from their saved packets, on any computer with Python 3.12:
+
+```sh
+python3 tests/second-count/count.py --table
+```
 
 ## What is new
 
