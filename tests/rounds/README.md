@@ -639,8 +639,9 @@ and `points_sum.py` counts the rounds of a folder.
 | `programs.txt` | Only with our release: laid there by `three.sh` after the round, so its sum is not in `SHA256SUMS`. It has to say the same of both servers as `meta.json`. |
 
 A Linux that panics says so first and stops its processors after that. So a machine can still answer for some milliseconds, and
-the judge says for how many. The silence begins with the last answer before the first pause of more than half a second. The
-pauses that a point makes are compared with those from the step "it counts from here" on, when the machine has long started.
+the judge says for how many at most. The silence is the pause in which the moment 1 s after the panic was seen lies. Where there
+is none, or two that it could be, the round has no silence and says so. The pauses that a point makes are compared with those from
+the step "it counts from here" on, when the machine has long started.
 
 ## A crash of the server that a machine left
 

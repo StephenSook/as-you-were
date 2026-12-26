@@ -58,11 +58,14 @@ from elsewhere import SERVER, Incomplete, Listens, now, on, part, tree  # noqa: 
 
 # In seconds: how long the machine has to go on, and how long after the crash the callers go on in any case.
 BACK, WATCHED = 120, 60
-# A Linux that panics says so first and stops its processors after that. So a machine can answer for a moment longer. The first
-# pause of more than QUIET after the panic is the crash's. It has to begin within STOPPED.
+# A Linux that panics says so first and stops its processors after that. So a machine can answer for a moment longer. The crash's
+# silence is the pause STOPPED after the panic was seen. One that is no longer than QUIET says nothing of a crash.
 QUIET, STOPPED = 0.5, 1
 BEGUN, OVER = "it counts from here", "the watch is over"
 PROGRAMS = "programs.txt"
+# What three.sh finds on the three servers, the desk first.
+THERE = {(n, f"virtax-{name}") for n, names in enumerate(("control ingress", "control worker vmm", "control worker vmm"), 1)
+         for name in names.split()}
 FILES = ("meta.json", "begin.json", "crash.json", "steps.jsonl", "keeper.jsonl", "old.jsonl", "new.jsonl", "looks.jsonl",
          "end.json")
 LINES = "lines-new.txt", "lines-old.txt"
@@ -123,8 +126,9 @@ class Pulse(threading.Thread):
 
 
 def ask(at, question, seconds):
+    until = time.monotonic() + seconds
     with socket.create_connection(at, seconds) as s, s.makefile("rw") as f:
-        s.settimeout(seconds)
+        s.settimeout(max(0.001, until - time.monotonic()))
         f.write(json.dumps(question) + "\n")
         f.flush()
         return json.loads(f.readline())
@@ -228,7 +232,7 @@ class Round(away.Round):
             raise Incomplete(f"the server did not crash: {said.stderr.strip()[-300:]}")
         self.save("steps.jsonl", dict(ns=crashed, what="crashed"))
         copy = self.from_a_point() if self.plain else None
-        self.until("the machine answers again", lambda: self.new.last["asked"] > crashed + QUIET * 1e9, BACK)
+        self.until("the machine answers again", lambda: self.new.last["asked"] > crashed + STOPPED * 1e9, BACK)
         self.look("after")
         time.sleep(max(0, WATCHED - (now() - crashed) / 1e9))
         self.note(OVER)
@@ -294,15 +298,16 @@ def chains(lines):
     return found
 
 
-def pauses(pulse, windows, end):
-    """The longest pause in the pulse that touches each of these windows, and the longest one that touches none, in ms."""
-    gaps = [(a, b) for a, b in zip(pulse, pulse[1:]) if b <= end]
-    touch = [[g for g in gaps if g[1] >= begin and g[0] <= stop] for begin, stop in windows]
+def pauses(pulse, windows, begin, end):
+    """The longest pause in the pulse that touches each of these windows, and the longest one that touches none, in ms. One that
+    began before `begin` counts in full for a window, and otherwise from `begin` on."""
+    gaps = [(a, b) for a, b in zip(pulse, pulse[1:]) if begin < b <= end]
+    touch = [[g for g in gaps if g[1] >= opens and g[0] <= stop] for opens, stop in windows]
     if not all(touch) or not gaps or gaps[-1][1] < end - 1e9:
         raise Incomplete("the pulse was not there all the time until the crash")
     inside = {g for found in touch for g in found}
     longest = lambda some: round(max(b - a for a, b in some) / 1e6, 1)  # noqa: E731
-    return [longest(found) for found in touch], longest([g for g in gaps if g not in inside])
+    return [longest(found) for found in touch], longest([(max(a, begin), b) for a, b in gaps if (a, b) not in inside])
 
 
 class Case:
@@ -314,9 +319,12 @@ class Case:
         # The panic came after `panic`, and it had been seen by `seen`. The last answer before the silence came at `last`.
         self.asked, self.panic, self.seen = int(crash["asked_ns"]), int(crash["panic_after_ns"]), self.steps["crashed"]
         rows = {who: [row for row in files[who] if "answer" in row] for who in ("old", "new")}
-        came = sorted(row["ns"] for had in rows.values() for row in had)
-        came = [ns for ns in came if ns <= self.seen][-1:] + [ns for ns in came if ns > self.seen]
-        self.last = next((a for a, b in zip(came, [*came[1:], float("inf")]) if b - a > QUIET * 1e9), self.seen)
+        came, still = sorted(row["ns"] for had in rows.values() for row in had), self.seen + STOPPED * 1e9
+        self.last = max((ns for ns in came if ns <= still), default=self.seen)
+        # Two pauses, or none: then it cannot be said which one the crash made.
+        others = [b - a for a, b in zip(came, came[1:]) if self.panic < b <= still]
+        self.answers_on = min((ns for ns in came if ns > still), default=float("inf")) - self.last <= QUIET * 1e9 or \
+            max(others, default=0) > QUIET * 1e9
         self.before = {who: [row for row in had if row["ns"] <= self.last] for who, had in rows.items()}
         self.after = {who: [row for row in had if row["ns"] > self.last] for who, had in rows.items()}
         self.runs = {row["answer"]["run"] for had in self.before.values() for row in had}
@@ -342,8 +350,10 @@ class Case:
         if self.at.get("lost", self.panic) < self.panic:
             yield "lost_before", "the program took the machine for lost before the crash"
         self.numbers["answered_on_ms"] = round(max(0, self.last - self.panic) / 1e6, 1)
-        if self.last > self.seen + STOPPED * 1e9:
-            yield "answered_on", f"the machine answered for {self.numbers['answered_on_ms'] / 1000} s after the panic without a pause"
+        if self.answers_on:
+            yield "answered_on", f"within {STOPPED} s after the panic was seen the machine did not stop, or it answered again"
+        if any(row.get("asked", 0) > row["ns"] for who in ("old", "new") for row in self.files[who]):
+            yield "wrong_times", "an answer came before its question"
 
     def cost(self):
         """What the points cost before the crash, as a caller sees it."""
@@ -352,8 +362,7 @@ class Case:
         pulse, windows = self.files["pulse"], [(at["asked"], at["ready"]) for at in self.whole.values()]
         if pulse[0] > self.steps[BEGUN]:
             raise Incomplete("the pulse began too late")
-        pulse = [ns for ns in pulse if ns >= self.steps[BEGUN]]
-        still, other = pauses(pulse, windows, self.asked)
+        still, other = pauses(pulse, windows, self.steps[BEGUN], self.asked)
         self.numbers.update(still_ms=still, otherwise_most_ms=other)
         if still:
             took = [self.seconds(*window) for window in windows]
@@ -371,6 +380,12 @@ class Case:
             return
         if wrong := sum(len(had) - len(right[who]) for who, had in self.after.items()):
             yield "started_anew", f"{wrong} answers came from a machine that began anew"
+        if self.answers_on:
+            return
+        begun = sorted(row["asked"] for row in self.files["new"] if "asked" in row)
+        slept = max((b - a for a, b in zip(begun, begun[1:]) if b > self.last and a < self.first["ns"]), default=0)
+        if slept > QUIET * 1e9:
+            yield "caller_slept", f"for {slept / 1e9:.2f} s of the silence nobody began to ask, so it may have been shorter"
         self.numbers["silent_s"] = self.seconds(max(had[-1]["ns"] for had in self.before.values()), self.first["ns"])
         for who, had in right.items():
             if had:
@@ -393,9 +408,14 @@ class Case:
             point_age_s=self.seconds(self.points[used]["asked"], self.panic), noticed_s=self.seconds(self.panic, self.at["lost"]),
             started_s=self.seconds(self.at["lost"], self.at["runs"]), routed_s=self.seconds(self.at["runs"], self.at["routed"]),
             after_notice_s=self.seconds(self.at["lost"], self.first["ns"]))
+        if self.first["ns"] < self.at["lost"]:  # Then it is not known what ended the silence.
+            for key in ("silent_s", "old_silent_s", "new_silent_s", "first_took_s", "after_notice_s"):
+                self.numbers.pop(key, None)
 
     def memory(self):
         looks = {row["when"]: row["answer"] for row in self.files["looks"]}
+        if next(row["ns"] for row in self.files["looks"] if row["when"] == "after") < self.first["ns"]:
+            yield "looked_early", "the machine was asked what it remembers before it had answered again"
         if {one["run"] for one in looks.values()} != self.runs or looks["after"]["still"] != looks["before"]["still"]:
             yield "wrong_memory", "the memory that never changes is another one after the crash"
         knows = looks["after"]["knows"]
@@ -426,9 +446,11 @@ class Case:
                 yield "old_disk", f"the first machine's own disk has all lines up to {whole(old)}, and a caller had heard of {last}"
 
     def connection(self):
-        """The connection that was open at the crash. Both halves are watched for the same time, and what comes later counts for
+        """The connection that was open at the crash. Each round is watched for the same time, and what comes later counts for
         nothing: then the round itself tidies up."""
-        over = self.steps[OVER]
+        over = self.seen + WATCHED * 1e9
+        if self.steps[OVER] < over:
+            raise Incomplete(f"nobody watched for {WATCHED} s")
         end = next((row for row in self.files["old"] if "error" in row and row["ns"] <= over), None)
         said = [row["ns"] for row in self.after["old"] if row["ns"] <= over]
         self.numbers["old_went_on"] = False
@@ -494,9 +516,9 @@ def read(folder):
 def same_programs(text, meta):
     """three.sh lays the sums of the programs beside a round with our release when it is over, so the round's own list lacks them."""
     said = {side["worker"]: side["programs"] for side in (meta["a"], meta["b"])}
-    laid = [(f"worker-{n}", name, digest) for _, n, name, digest in map(str.split, text.splitlines())]
-    if meta["plain"] or {who for who, *_ in laid if who in said} != set(said) or \
-            any(said[who].get(name) != digest for who, name, digest in laid if who in said):
+    laid = [(int(n), name, digest) for _, n, name, digest in map(str.split, text.splitlines())]
+    if meta["plain"] or sorted(one[:2] for one in laid) != sorted(THERE) or \
+            any(said[f"worker-{n}"].get(name) != digest for n, name, digest in laid if n > 1):
         raise Incomplete(f"{PROGRAMS} is not of this round")
 
 

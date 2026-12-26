@@ -70,15 +70,15 @@ def good():
     q_old, q_new = (120 - BEGIN) * 20, (120 - BEGIN) * 5
     again = next(row["q"] for row in new if row["ns"] > CRASH * S and "answer" in row)
     knows = dict(old=[[1, q_old]], new=[[1, q_new], [again, again + 3]], keeper=[[1, 90]], look=[[0, 0]])
-    looks = [dict(when="before", answer=said(0, BEGIN + 1, look=dict(knows={}, still="s"))),
-             dict(when="after", answer=said(0, CRASH, look=dict(knows=knows, still="s")))]
+    looks = [dict(when="before", ns=BEGIN * S, answer=said(0, BEGIN + 1, look=dict(knows={}, still="s"))),
+             dict(when="after", ns=130 * S, answer=said(0, CRASH, look=dict(knows=knows, still="s")))]
     ends = {which: dict(machine=dict(id=f"mch_{n}", on=f"worker-{n}", shape=dict(devices=[dict(name="boot"), dict(name="eth0", address=f"10.64.0.{n}")])),
                         port=dict(address="192.0.2.1", port=4000, to=dict(machine=f"mch_{n}", net="eth0", port=8080)))
             for which, n in (("begin", 1), ("end", 2))}
     return dict(
         meta=dict(every=10, plain=True, a=dict(worker="worker-1"), b=dict(worker="worker-2")),
         crash=dict(asked_ns=str(CRASH * S), panic_after_ns=str(CRASH * S + 1), panic="sysrq triggered crash"),
-        steps=[dict(what=points.BEGUN, ns=(BEGIN + 1) * S), dict(what="ordered", ns=CRASH * S - 1), dict(what="crashed", ns=SEEN), dict(what=points.OVER, ns=(CRASH + 60) * S)],
+        steps=[dict(what=points.BEGUN, ns=(BEGIN + 1) * S), dict(what="ordered", ns=CRASH * S - 1), dict(what="crashed", ns=SEEN), dict(what=points.OVER, ns=SEEN + 60 * S)],
         keeper=keeper, old=old, new=new, looks=looks, pulse=pulse, **ends,
         **{"lines-old": points.lines_of(OLD), "lines-new": points.lines_of(NEW)})
 
@@ -94,12 +94,11 @@ def ours():
     for n in range(1, 60 * 20):
         old.append(dict(ns=round((back + n / 20) * S), asked=round((back + n / 20 - 0.001) * S), answer=dict(last, q=asked + n)))
     files["old"] = [dict(ns=1, local=7), *old]
-    new = [row for row in files["new"] if row["ns"] < CRASH * S or row["ns"] > back * S]
+    new = files["new"]
     for row in new:
         if row["ns"] > back * S:
             row.pop("error", None)
             row["answer"] = dict(last, q=row["q"])
-    files["new"] = new
     files["pulse"] = [round((BEGIN + n * 0.005) * S) for n in range((CRASH - BEGIN) * 200)]
     files["looks"][1]["answer"]["knows"] = dict(old=[[1, asked + 9]], new=[[1, new[-1]["q"]]])
     files["end"] = copy.deepcopy(files["begin"])
@@ -245,7 +244,7 @@ def test_our_half_can_lose_too():
     assert numbers["old_went_on"] is False and numbers["old_ended_s"] == 1
     files["old"].pop()
     numbers = points.judge(files)[1]
-    assert numbers["old_waited_s"] == 60 and not numbers["old_went_on"] and "old_ended_s" not in numbers
+    assert numbers["old_waited_s"] == 60.06 and not numbers["old_went_on"] and "old_ended_s" not in numbers
     files["new"] = [row for row in files["new"] if row["ns"] < CRASH * S]
     assert faults(files) == {"not_back"}
 
@@ -254,7 +253,7 @@ def test_what_the_round_itself_ends_after_the_watch_is_not_told_as_an_end():
     files = good()
     files["old"][-1] = dict(ns=(CRASH + 61) * S, error="ConnectionResetError")
     numbers = points.judge(files)[1]
-    assert numbers["old_waited_s"] == 60 and "old_ended_s" not in numbers
+    assert numbers["old_waited_s"] == 60.06 and "old_ended_s" not in numbers
 
 
 def test_an_answer_after_the_watch_does_not_make_a_connection_go_on():
@@ -294,10 +293,76 @@ def test_a_machine_that_answers_for_a_moment_after_the_panic_has_not_come_back(m
     assert numbers["answers_gone"] == (99 + 25 + 2 if made is good else 0)
 
 
-def test_a_machine_that_answers_on_and_on_after_the_panic_shows():
+def test_a_machine_that_answers_on_and_on_after_the_panic_shows_and_has_no_silence():
     files = good()
     answered_on(files, *(n / 5 for n in range(1, 7)))
-    assert "answered_on" in faults(files)
+    found, numbers = points.judge(files)
+    assert "answered_on" in {name for name, _ in found} and "silent_s" not in numbers and numbers["went_on"]
+
+
+def test_a_round_with_two_pauses_has_no_silence():
+    files = ours()
+    # Nothing came for 0.7 s, and then the last word, 40 ms after the panic was seen.
+    for who in ("old", "new"):
+        files[who] = [row for row in files[who] if not (CRASH - 0.7) * S < row["ns"] < SEEN]
+    answered_on(files, 0.04)
+    found, numbers = points.judge(files)
+    assert [name for name, _ in found] == ["answered_on"] and "silent_s" not in numbers and numbers["answered_on_ms"] == 100
+
+
+def test_a_machine_that_is_back_within_a_second_cannot_be_measured_and_is_not_called_lost():
+    files, back = ours(), CRASH + 0.2
+    last = [row for row in files["new"] if row["ns"] < CRASH * S][-1]
+    files["new"] = [row for row in files["new"] if row["ns"] < CRASH * S]
+    files["new"] += [dict(last, ns=round((back + n / 5) * S), asked=round((back + n / 5 - 0.01) * S)) for n in range(100)]
+    found, numbers = points.judge(files)
+    assert "answered_on" in {name for name, _ in found} and numbers["went_on"] and "silent_s" not in numbers
+
+
+def test_a_caller_that_slept_makes_no_silence_longer_unseen():
+    for asleep, late in (((CRASH + 1, CRASH + 2), 0), ((CRASH + 1, CRASH + 4), 0.5)):
+        files = ours()
+        files["old"] = [row for row in files["old"] if row["ns"] < CRASH * S or row["ns"] > (asleep[1] + late) * S]
+        files["new"] = [row for row in files["new"] if not asleep[0] * S < row["ns"] < (asleep[1] + late) * S]
+        assert faults(files) == {"caller_slept"}
+
+
+def test_a_caller_that_slept_after_the_silence_changes_nothing():
+    files = ours()
+    files["new"] = [row for row in files["new"] if not (CRASH + 4) * S < row["ns"] < (CRASH + 6) * S]
+    assert faults(files) == set()
+
+
+def test_an_answer_that_came_before_its_question_shows():
+    files = good()
+    files["new"][-1]["asked"] = files["new"][-1]["ns"] + 1
+    assert faults(files) == {"wrong_times"}
+
+
+def test_a_machine_that_was_asked_for_its_memory_too_early_shows():
+    files = ours()
+    files["looks"][1]["ns"] = round((CRASH + 0.8) * S)
+    assert faults(files) == {"looked_early"}
+
+
+@pytest.mark.parametrize("made", [good, ours])
+def test_the_open_connection_is_watched_for_60_s_and_no_longer(made):
+    files = made()
+    files["steps"][-1]["ns"] += 10 * S
+    files["old"] = [row for row in files["old"] if "error" not in row]
+    files["old"].append(dict(ns=SEEN + 65 * S, error="ConnectionResetError: [Errno 104] Connection reset by peer"))
+    numbers = points.judge(files)[1]
+    assert "old_ended_s" not in numbers and numbers["old_went_on"] == (made is ours)
+    files["steps"][-1]["ns"] = SEEN + 59 * S
+    assert "no_connection" in faults(files)
+
+
+def test_a_pause_that_the_count_begins_in_counts_from_there_and_in_full_for_a_point():
+    files = good()
+    files["pulse"] = [ns for ns in files["pulse"] if not (BEGIN + 0.7) * S < ns < (BEGIN + 1.4) * S]
+    assert 395 <= points.judge(files)[1]["otherwise_most_ms"] <= 405
+    files["steps"][0]["ns"] = (POINTS[0] + 0.115) * S
+    assert points.judge(files)[1]["still_ms"][0] == 30
 
 
 def test_a_pause_before_the_count_begins_is_not_told_as_one_of_the_machine():
@@ -430,8 +495,15 @@ def looked_at_another(files):
 
 
 def answered_too_early(files):
-    row = next(row for row in files["new"] if row["ns"] > (CRASH + 1) * S)
+    row = next(row for row in files["new"] if row["ns"] > (CRASH + 1.1) * S)
     row["answer"] = dict(files["new"][0]["answer"], q=row["q"])
+
+
+def test_an_answer_before_the_program_acted_leaves_no_time_that_nobody_can_explain():
+    files = good()
+    answered_too_early(files)
+    numbers = points.judge(files)[1]
+    assert not {"silent_s", "new_silent_s", "old_silent_s", "first_took_s", "after_notice_s"} & numbers.keys() and numbers["went_on"]
 
 
 def ended_before(files):
@@ -489,9 +561,9 @@ def test_an_answer_of_a_new_start_ends_no_silence():
 
 def test_a_connection_that_answered_once_more_and_ended_did_not_go_on():
     files = good()
-    files["old"].insert(-1, dict(files["old"][-2], ns=(CRASH + 1) * S, asked=round((CRASH + 0.9) * S)))
+    files["old"].insert(-1, dict(files["old"][-2], ns=round((CRASH + 1.1) * S), asked=CRASH * S))
     numbers = points.judge(files)[1]
-    assert numbers["old_went_on"] is False and numbers["old_silent_s"] == 1.05 and numbers["old_ended_s"] == 3.5
+    assert numbers["old_went_on"] is False and "old_silent_s" not in numbers and numbers["old_ended_s"] == 3.5
 
 
 def test_a_machine_that_started_twice_before_the_crash_shows():
@@ -552,13 +624,16 @@ def test_a_file_that_the_list_does_not_have_is_noticed_and_so_is_an_empty_list(t
 
 
 def test_the_sums_of_the_programs_that_three_sh_lays_beside_a_round_have_to_be_of_that_round(tmp_path):
-    files, laid = ours(), "server 1 virtax-vmm a1\nserver 2 virtax-vmm b1\nserver 3 virtax-control c1\n"
-    files["meta"]["a"]["programs"], files["meta"]["b"]["programs"] = {"virtax-vmm": "a1", "virtax-console": "a2"}, {"virtax-vmm": "b1"}
+    files, has = ours(), {f"virtax-{name}": f"{name}-1" for name in ("control", "worker", "vmm", "console")}
+    files["meta"].update(a=dict(worker="worker-2", programs=has), b=dict(worker="worker-3", programs=has))
+    files["begin"]["machine"]["on"] = files["end"]["machine"]["on"] = "worker-2"
+    laid = "".join(f"server {n} {name} {name[7:]}-1\n" for n, name in sorted(points.THERE))
     saved(tmp_path, files)
     beside = tmp_path / "programs.txt"
     beside.write_text(laid)
     assert points.look(tmp_path)[0] == 0
-    for other in (laid.replace("b1", "b2"), laid.replace("server 2", "server 3"), laid.replace("virtax-vmm a1", "virtax-worker a1"), ""):
+    rows = laid.splitlines(True)
+    for other in (laid.replace("vmm-1", "vmm-2"), laid.replace("server 2", "server 3"), "".join(rows[:-1]), laid + rows[-1], ""):
         beside.write_text(other)
         assert points.look(tmp_path)[0] == 2 and "programs.txt" in points.look(tmp_path)[2], other
     beside.write_text("a word\n")
