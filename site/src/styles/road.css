@@ -66,6 +66,16 @@
   line-height: 1;
 }
 
+/* A second and shorter wait, right after the long one. */
+.silence:has(.then) p:first-child {
+  padding-bottom: var(--s-8);
+}
+
+.silence .then {
+  padding-top: 0;
+  font-size: clamp(20px, 2.4vw, 32px);
+}
+
 .kind {
   font: var(--type-label) var(--type-text);
 }

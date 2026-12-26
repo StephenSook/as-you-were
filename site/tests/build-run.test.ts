@@ -92,7 +92,7 @@ test('three servers that crash together become one run on the clock of the machi
   expect(made.status).toBe(0)
   expect(readdirSync(out).sort()).toEqual(['kubernetes.json', 'one-of-three.json', 'one.json', 'public.json', 'real.json', 'session.json', 'three-next.json', 'three.json'])
   const run = load(out, 'three')
-  expect(run).toMatchObject({ id: 'three', servers: 3, real: false, sample: true, machine: { n: 1, of: 2 }, pause_ms: 1200, silences: [[4000, 5200]], folder: 'site/tests/rounds/sample/cluster-ours/1' })
+  expect(run).toMatchObject({ id: 'three', servers: 3, real: false, sample: true, machine: { n: 1, of: 2 }, pause_ms: 1200, silences: [[4000, 5200]], then_ms: null, folder: 'site/tests/rounds/sample/cluster-ours/1' })
   expect(run.events.map((e) => [e.step, e.t_ms, e.server])).toEqual([
     ['panic', 4003, 1], ['panic', 4011, 2], ['panic', 4019, 3],
     ['second_linux', 4612, 1], ['second_linux', 4636, 2], ['second_linux', 4660, 3],
@@ -556,7 +556,7 @@ test('two answers in one millisecond, a slow caller and one that rests are taken
   put(join(at, 'cluster-ours/1/1-panic'), talked(count(1200, 4000, 5200, 10_000).filter(({ t }) => t! <= 5200 || t! >= 5900).map((row) => (row.t === 5900 ? { asked: 5202, t: 5900, count: 0 } : row))
     .map((row, i, all) => (row.count === 0 ? { ...row, count: all[i - 1]!.count + 1 } : row))))
   expect(build('--results', at, '--rounds', samples, '--out', out).stderr).toBe('')
-  expect(load(out, 'three')).toMatchObject({ silences: [[4000, 5200], [5200, 5900]], pause_ms: 1200 })
+  expect(load(out, 'three')).toMatchObject({ silences: [[4000, 5200], [5200, 5900]], pause_ms: 1200, then_ms: 700 })
 })
 
 // How often a machine went on stands in the README, in docs/TESTS.md, where its other tests are, and on the page. Each such count of

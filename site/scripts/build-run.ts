@@ -293,6 +293,9 @@ function toRun(id: string, name: string, results: Results, sample: boolean, plai
     silences.push([t0, t1])
   }
   const pause_ms = Math.max(...silences.map(([from, to]) => to - from))
+  const back = silences.find(([from, to]) => to - from === pause_ms)![1]
+  const more = silences.find(([from]) => from === back)
+  const then_ms = more ? more[1] - more[0] : null
   if (judged.silence_ms !== pause_ms) throw new Refused(`the judges say that the silence was ${String(judged.silence_ms)} ms, and the answers say ${pause_ms} ms`)
   if (judged.confirmed !== samples.at(-1)![1]) throw new Refused(`the judges count ${judged.confirmed} confirmed writes, and the last answer is ${samples.at(-1)![1]}`)
   if (judged.on_disk !== judged.confirmed) throw new Refused(`${String(judged.on_disk)} of ${judged.confirmed} confirmed writes are on the disk`)
@@ -308,7 +311,7 @@ function toRun(id: string, name: string, results: Results, sample: boolean, plai
     recovery = recoveryOf(results.lines(file), name, raw.commit, silences.find(([a, b]) => b - a === pause_ms)!)
     results.at(file)
   }
-  return { id, storage: run.servers > 1 ? results.storage() : null, caller: run.real ? results.caller(name) : null, ...results.at(name), ...run, pause_ms, silences, recovery, ...counts, longest, plain }
+  return { id, storage: run.servers > 1 ? results.storage() : null, caller: run.real ? results.caller(name) : null, ...results.at(name), ...run, pause_ms, silences, then_ms, recovery, ...counts, longest, plain }
 }
 
 function toControl(name: string, results: Results, sample: boolean): Control {

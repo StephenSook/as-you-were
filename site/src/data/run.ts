@@ -84,6 +84,8 @@ export type Run = Round & {
   pause_ms: number
   // [last answer before, first answer after] for each time in which the caller asked and got no answer.
   silences: [number, number][]
+  // The longest of them, `pause_ms`, ends with an answer. How long the caller waited for the one after that, when that was a silence too.
+  then_ms: number | null
   recovery?: Recovery[]
   // The longest silence of all machines in all rounds, in ms and in the unit of the row that has it, and the words of that row.
   longest: { ms: number; text: string; holds: string } & Omit<Counted, 'value' | 'unit'>

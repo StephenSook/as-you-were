@@ -69,11 +69,11 @@ function answers(run: Run, of: Run | Control): string {
   return `<svg class="dashes" role="img" aria-label="${said}" viewBox="0 0 ${to - from} 1" preserveAspectRatio="none"><path d="${rows.map(({ t }) => `M${t - from} 0h${dash}v1h-${dash}z`).join('')}"/></svg>`
 }
 
-// The steps with the pause between them, where nothing happens but that no answer comes.
+// The steps with the pause between them, where nothing happens but that no answer comes. The caller can have to wait once more after it.
 function stepsHtml(run: Run, repo: string, all: RunEvent[][]): string {
   const [, end] = run.silences.find(([a, b]) => b - a === run.pause_ms)!
   const after = all.findIndex(([e]) => e!.t_ms >= end)
-  return all.map((events, i) => (i === after ? `<li class="silence"><p>No answer for ${shown(run.pause_ms)} ms.</p></li>\n` : '') + step(run, repo, events)).join('\n')
+  return all.map((events, i) => (i === after ? `<li class="silence"><p>No answer for ${shown(run.pause_ms)} ms.</p>${run.then_ms ? `<p class="then">The next one took ${shown(run.then_ms)} ms more.</p>` : ''}</li>\n` : '') + step(run, repo, events)).join('\n')
 }
 
 // What a small screen has no room for on the stage. It is not about this run.

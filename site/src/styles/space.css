@@ -180,6 +180,10 @@
   white-space: nowrap;
 }
 
+.space .silence .then {
+  font-size: calc(var(--road) * 0.048);
+}
+
 /* Upright on the screen: way.ts says how much each of them must lean on the ground. */
 .space :is(.w, h3 .kind, .events > li, .close a) {
   transform: skewX(var(--lean, 0deg));
