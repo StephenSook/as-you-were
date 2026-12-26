@@ -57,7 +57,7 @@ The calls, in this order, over gRPC on the socket:
 3. Start the program and wait until the socket is there: it listens from the moment it is.
 4. `Keeping.Keep{directory, back: ComeBack{exits, run: kept.run}, or_unprotected: false}`.
 5. `Vmm.Prepare(kept.prepare)`. It opens and maps everything, and nothing of the machine runs.
-6. `Vmm.Restore{state, paused: Some(kept.paused)}`. Its answer is the word that the machine runs: `Busy{phase: RUNNING}` comes after every processor was let go, and `PAUSED` for a machine that was held. Nothing has to be called after it.
+6. `Vmm.Restore{state, paused: Some(kept.paused)}`. Its answer is the word that the machine runs: `Busy{phase: RUNNING}` comes after every processor was let go, and `PAUSED` for a machine that was held. Nothing has to be called after it. A machine whose state had been handed out (`Kept::handed_out`: `Vmm.Save` was answered, and no `Vmm.Resume` since) may run somewhere else. It always comes back held, and a `Restore` that does not ask for that is refused with `FAILED_PRECONDITION`. Until `Vmm.Resume` none of its devices takes anything from a queue, so no frame leaves and nothing is asked of a disk. Whether it runs elsewhere the monitor cannot tell: virtax's worker lets it run once the cluster has agreed that its move is called off.
 7. If somebody wants to know: `Keeping.Protection{}` says since when a next crash is survived, and `Vmm.Changes{}` is a stream of `Busy`, one now and one for each change.
 
 What can go wrong is always the status of one of these calls, never an exit code. The program goes on listening after a refused call. The starter then ends it with SIGTERM and leaves the machine's directory as it is.
@@ -97,7 +97,7 @@ A caller of `Keep` decides that by `or_unprotected`. With it, the machine is one
 
 A machine comes back once from what is kept: the new monitor writes on in the same files. The exits it was given count until its processors are handed over for the next crash, which is before any of them runs; after that they are refused (`RanOn`). If the monitor ends in between, the same exits may be given to another one, with what `load` says then: `access` names what was carried out for them already, and that is not done a second time.
 
-`Refused` says why a machine cannot go on: `Nothing`, `Starting`, `HandedOut` (it may run somewhere else), `Ended` (it had switched itself off or asked for a restart), `NotProtected` with every reason, `Unreadable`, `Held` (another monitor that lives keeps its machine there), `RanOn` (another monitor went on with it, or began to, since it was read), `NotItsExits` (a processor is missing or there twice, or an access has not the bytes or the size it says). The last two come only when a monitor takes the machine up.
+`Refused` says why a machine cannot go on: `Nothing`, `Starting`, `Ended` (it had switched itself off or asked for a restart), `NotProtected` with every reason, `Unreadable`, `Held` (another monitor that lives keeps its machine there), `RanOn` (another monitor went on with it, or began to, since it was read), `NotItsExits` (a processor is missing or there twice, or an access has not the bytes or the size it says). The last two come only when a monitor takes the machine up.
 
 A monitor holds its machine's directory with a lock (`flock` on the directory itself) for as long as it lives. The kernel takes the lock back when the monitor ends, in any way. A second monitor that is told to keep a machine there, or to go on with it, waits two seconds for that and then refuses, and changes nothing.
 
