@@ -1,7 +1,10 @@
 down 0
-15:57:15 a new server
-server 2: starting
-server 2: it is up at 192.168.94.12, virtax: virtax-ours-5d543e33ecc5
+05:15:48 a new server
+server 3: installing, a minute or two
+│ Waiting for the disk dsk_21fa7149ba13017c58a9…
+server 3: installed, after 38 s
+server 3: starting
+server 3: it is up at 192.168.94.13, virtax: virtax-ours-dff93f59b415
 ok    keeps         machines
 ok    kernel        7.0.0-56-generic (wanted: 7.0.0-*-generic of Ubuntu)
 ok    options       missing: none
@@ -11,7 +14,7 @@ ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run 
 ok    /dev/kvm      there
 ok    processor     AMD EPYC 4345P 8-Core Processor
 ok    encryption    not switched on (wanted: off, the second Linux has another key)
-ok    virtax        0.1.19+ayw.5d543e33ecc5 (wanted: 0.1.19, or our build of it)
+ok    virtax        0.1.19+ayw.dff93f59b415 (wanted: 0.1.19, or our build of it)
 ok    one build     virtax and these programs were made together
 ok    crash dumps   as it has to be
 ok    interrupts    as it has to be
@@ -27,22 +30,22 @@ At the next start 1 GiB at 0x100000000 and 1 GiB at 0x140000000 are kept, and 18
 Restart this server now. The kept disk is made then.
 If that start does not come up, press reset once: the start after it is as before the installation.
 starts without room for the second Linux: 0
-15:57:37 the server gets its second Linux ready by itself
+05:16:49 the server gets its second Linux ready by itself
 loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
 note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
 note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
 protected against a crash of this server's Linux: yes
 protected against the loss of the whole server: no
 this server keeps machines: 0 now
-Linux 7.0.0-56-generic started 2026-12-25T15:57:29Z, in the usual way
-since then it was 8.2 s without a second Linux
+Linux 7.0.0-56-generic started 2026-12-26T05:16:41Z, in the usual way
+since then it was 12.3 s without a second Linux
 no crash is written down
 note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
 note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
-15:57:39 server 2 is ready and keeps machines
+05:16:55 server 3 is ready and keeps machines
 ready 0
-│ Creating machine mch_8f060a8cef20955da476
-│ Creating machine mch_14aa2457f69578adda13
+│ Creating machine mch_b25b0e03d8958b561301
+│ Creating machine mch_24423d6ebd09e15b8ef0
 ok    both machines are kept, and no other word is there of them
 ok    planted: what is kept of one is gone, and raise status names it
 ok    with it back all is well
@@ -69,37 +72,28 @@ ok    and all of the refused disk is as it was
 == PLANTED: the ordinary memory is full
 dd: error writing '/keep/full': No space left on device
 ordinary-memory   1048576 1048576         0 100% /keep
-to ask for a further machine took 0 s: mch_24b3c20b3feefc847cd0
-the storage server refused it while waiting for its disks to be ready: marking how much of layer lyr_246f77ee91757de69fc2 is answered: No space left on device (os error 28): No space left on device (os error 28)
+to ask for a further machine took 0 s: mch_b17dc61a1129031430ff
+the storage server refused it while waiting for its disks to be ready: marking how much of layer lyr_2d32c5dc253d7ccb14ae is answered: No space left on device (os error 28): No space left on device (os error 28)
 ok    a further machine is refused by name, or says what it lacks
 ok    the one that runs goes on
 ok    and with room again the other one runs too
 == a person throws the refused disk away
 the old one was thrown away as asked: a new file system on /dev/pmem0
 the kept disk was refused at this start and is in order now. The next start has it: systemctl reboot
-│ Stopping machine mch_14aa2457f69578adda13
+│ Stopping machine mch_24423d6ebd09e15b8ef0
 │ Waiting for: this server's Linux ended and the machine was not brought back. It has the label recovery=strict, so it is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks
-The machine mch_14aa2457f69578adda13 is stopped.
-Starting machine mch_14aa2457f69578adda13
+The machine mch_24423d6ebd09e15b8ef0 is stopped.
+Starting machine mch_24423d6ebd09e15b8ef0
 ok    both machines run and are kept
 ok    no service failed
 protected against a crash of this server's Linux: yes
 protected against the loss of the whole server: no
 this server keeps machines: 3 now
-Linux 7.0.0-56-generic started 2026-12-25T15:59:32Z, in the usual way
-since then it was 8.8 s without a second Linux
+Linux 7.0.0-56-generic started 2026-12-26T05:18:50Z, in the usual way
+since then it was 8.0 s without a second Linux
 no crash is written down
 note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
 note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
 0
 27 right, 0 failed
 refused 0
-down 0
-began 15:57:15 UTC, ended 15:59:53
-read: 116 lines of the journal from 15:57:15 to now
-killed for want of memory: 0
-/proc could not be read: 0
-upgrades of Ubuntu: 0
-ssh or the journal stopped: 0
-ended by the guard of the drive: 0
-/proc is mounted so many times: 1

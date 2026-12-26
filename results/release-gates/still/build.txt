@@ -84,8 +84,8 @@ Skipping BTF generation for virtax_host.ko due to unavailability of vmlinux
 make[2]: Leaving directory '/root/still/kernel'
 make[1]: Leaving directory '/usr/src/linux-headers-7.0.0-56-generic'
 make: Leaving directory '/root/still/kernel'
-raise-first.img: 13559808 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 13469aa77a6242a3c8dc0d33aefb96b8ec968895852cf89663abf272481ff9c8
-first-go-on-anyway.img: 13559296 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 158a95f4b156b15aa5bce62b59bde978bbcbe2d40939c01db1e06ecf99e2befc
-first-leave-cards.img: 13523456 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 d750bc967b61bef1a50962fb0142599b382f195160e22a568365accf1e0f4be0
-first-move-root.img: 13559296 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 5c8c309c57819bb8d9b07da82a16f78642c0bef24380d87cbd975b67ae19b103
+raise-first.img: 13559808 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 bc0f333fa11b0a0de5785eb98df4db59789c44b81108a0a0ac2ac983ed608328
+first-go-on-anyway.img: 13559296 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 fd860ddbc8fa503275cd09a799ce25735857edaec6c5ff37801e3073a4d0fdfd
+first-leave-cards.img: 13523456 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 93d091122e913477ad580ca2ef0393f8a19f495f5c5d5cba8f7be8e8084ca4b9
+first-move-root.img: 13559296 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 d2e945eed86cf8fa6d7dd74e4ef12020bbe5bcdeee82aa035e1540479c151201
 7.0.0-56-generic SMP preempt mod_unload modversions 

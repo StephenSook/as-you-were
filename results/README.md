@@ -24,7 +24,8 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 | [`away`](away/) | After a comeback the machine is moved to another server and home again: 3 of 3, and 3 of 3 with virtax v0.1.19 alone, where nothing crashed | counted |
 | [`away-crash`](away-crash/) | A machine is moved away in the middle of a download, and the server that it left crashes: each byte came in 3 of 3, and in 0 of 3 with virtax v0.1.19 alone. Only the outside sends | counted |
 | [`psql-pair`](psql-pair/) | The two recorded sessions of `psql` on the front page, one with virtax v0.1.19 alone | not counted |
-| [`release-gates`](release-gates/) | What was played on the release before it was used | not counted |
+| [`release-gates-59704e324`](release-gates-59704e324/) | What was played on the release before it was used | not counted |
+| [`release-gates`](release-gates/) | The same for the release of de53afe1b208, which came after it | not counted |
 | [`tests-by-hand`](tests-by-hand/) | Four tests that no job can run, run by hand | not counted |
 | [`left`](left/) | What the callers of a machine hear that cannot come back. The first of the two rounds is WRONG and stays | not counted |
 | [`stops-59704e324`](stops-59704e324/) | An access to a device is made once, although its monitor was stopped in the middle: 200 of 200. No server crashed in it | counted |
