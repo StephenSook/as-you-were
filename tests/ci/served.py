@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 # Does a public address serve the files that were built, byte for byte?
-#   served.py list <folder>        prints the SHA-256 and the path of each file in it
+#   served.py list <folder> <base> prints the SHA-256 and the path of each file in it. It stops when a page names
+#                                  something on the same host outside <base>, the folder that the site has there
 #   served.py ask <address> <list> gets each of them from the address, without a login, and compares
 # A page is asked at the address that a link has: evidence/index.html at evidence/.
 # At the end it asks for a page that is not there. The answer has to be 404 with our own page for it.
 import hashlib
+import re
 import sys
 import time
 import urllib.error
@@ -19,6 +21,15 @@ TRIES, PAUSE_S, WAIT_S = 20, 15, 30
 def listed(folder):
     files = sorted(p for p in Path(folder).rglob('*') if p.is_file())
     return [(hashlib.sha256(p.read_bytes()).hexdigest(), p.relative_to(folder).as_posix()) for p in files]
+
+
+def outside(folder, base):
+    found = []
+    for page in sorted(Path(folder).rglob('*.html')):
+        for name in re.findall(r'(?:href|src|srcset)=["\'](/[^"\']*)', page.read_text(encoding='utf-8')):
+            if not name.startswith('//') and not name.startswith(base):
+                found.append(f'{page.relative_to(folder).as_posix()} names {name}, outside {base}')
+    return found
 
 
 def address(base, path):
@@ -67,10 +78,12 @@ def read(name):
 
 
 def main(args):
-    if len(args) == 2 and args[0] == 'list':
-        files = listed(args[1])
+    if len(args) == 3 and args[0] == 'list':
+        files, wrong = listed(args[1]), outside(args[1], args[2])
         if not files:
             sys.exit(f'served: no file in {args[1]}')
+        if wrong:
+            sys.exit('\n'.join(f'served: {one}' for one in wrong))
         for digest, path in files:
             print(f'{digest}  {path}')
         return 0
@@ -88,7 +101,7 @@ def main(args):
         for fault in found:
             print(f'served: {fault}')
         return 1
-    sys.exit('usage: served.py list <folder> | served.py ask <address> <list>')
+    sys.exit('usage: served.py list <folder> <base> | served.py ask <address> <list>')
 
 
 if __name__ == '__main__':

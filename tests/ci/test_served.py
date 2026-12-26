@@ -63,14 +63,23 @@ class Served(unittest.TestCase):
         self.assertEqual(len(found), len(PAGES) + 1)
 
     def test_the_list_has_each_file_and_its_sum(self):
-        out = subprocess.run([sys.executable, served.__file__, 'list', str(self.folder)], capture_output=True, text=True)
+        out = subprocess.run([sys.executable, served.__file__, 'list', str(self.folder), '/page/'], capture_output=True, text=True)
         self.assertEqual(out.returncode, 0)
         self.assertEqual(len(out.stdout.splitlines()), len(PAGES))
         self.assertIn(hashlib.sha256(b'proof').hexdigest() + '  evidence/index.html', out.stdout.splitlines())
 
+    def test_a_link_out_of_the_folder_of_the_site_stops_it(self):
+        page = self.folder / '404.html'
+        page.write_text('<a href="/page/">x</a><script src="/page/a.js"></script><a href="//else.org/">y</a>', encoding='utf-8')
+        self.assertEqual(served.outside(self.folder, '/page/'), [])
+        page.write_text('<a href="/">x</a>', encoding='utf-8')
+        self.assertEqual(served.outside(self.folder, '/page/'), ['404.html names /, outside /page/'])
+        out = subprocess.run([sys.executable, served.__file__, 'list', str(self.folder), '/page/'], capture_output=True, text=True)
+        self.assertEqual((out.returncode, out.stdout), (1, ''))
+
     def test_an_empty_folder_and_a_list_without_a_first_page_are_refused(self):
         with tempfile.TemporaryDirectory() as empty:
-            out = subprocess.run([sys.executable, served.__file__, 'list', empty], capture_output=True, text=True)
+            out = subprocess.run([sys.executable, served.__file__, 'list', empty, '/page/'], capture_output=True, text=True)
             self.assertEqual((out.returncode, out.stdout), (1, ''))
             some = Path(empty) / 'list.txt'
             some.write_text('00  evidence/index.html\n', encoding='utf-8')

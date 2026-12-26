@@ -32,7 +32,7 @@ jobs:
         working-directory: site
       - run: npm run publish-check
         working-directory: site
-      - run: python3 tests/ci/served.py list site/dist > served.txt
+      - run: python3 tests/ci/served.py list site/dist "/${GITHUB_REPOSITORY#*/}/" > served.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: served
