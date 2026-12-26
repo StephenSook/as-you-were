@@ -1,0 +1,93 @@
+   944 ms the worker is told of 3 machines
+   944 ms this program's place among those that are ended when memory runs out: -999
+  1281 ms the server's own drives are there
+  1288 ms the storage server is started
+  1839 ms the network is there
+  1849 ms machine mch_ef7b6519a814c257b2f8 goes on
+  1849 ms machine mch_bdf3d516168eab8aa905 goes on
+  1849 ms machine mch_6572139d6a16cd9583bd goes on
+  1849 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+cat: /var/lib/virtax/raised/last.json: No such file or directory
+1.207s raise-watchdog.service
+1.197s systemd-networkd.service
+1.163s snapd.seeded.service
+1.151s udisks2.service
+1.143s rsyslog.service
+1.139s polkit.service
+1.133s systemd-logind.service
+1.055s virtax-worker.service
+ 316ms systemd-sysctl.service
+ 308ms boot-efi.mount
+ 126ms systemd-modules-load.service
+ 122ms apport.service
+ 109ms dev-md0.device
+  97ms dev-pmem0.device
+  93ms snapd.service
+  89ms ufw.service
+  53ms user@0.service
+  48ms snapd.apparmor.service
+  38ms ModemManager.service
+  36ms systemd-udev-trigger.service
+  34ms systemd-resolved.service
+  31ms virtax-single-node.service
+  31ms systemd-udevd.service
+  27ms lvm2-monitor.service
+  26ms raise-remember.service
+  26ms systemd-journal-flush.service
+  24ms grub-common.service
+  24ms apparmor.service
+  24ms smartmontools.service
+  23ms systemd-journald.service
+== /keep/raise/went.json
+{"boot":"c448eec3-fd7d-4f3e-93d9-6de4f62080f4","ended":null,"machines":["mch_ef7b6519a814c257b2f8","mch_bdf3d516168eab8aa905","mch_6572139d6a16cd9583bd"],"refused":{},"network":true}
+
+== /keep/raise/net.lock
+
+== /keep/raise/net.json
+{"boot":"cd223fc7-b1d0-49c5-b07c-9e51d450832b","number":26,"cards":[{"name":"enp1s0f0np0","hardware":"(hardware address)","mtu":1500,"addresses":["(address)/23 brd +"],"routes":["default via (address) dev enp1s0f0np0 proto static","169.254.0.0/16 via (address) dev enp1s0f0np0 proto static","169.254.1.1 via (address) dev enp1s0f0np0 proto static"]}],"alone":{"up":["--card","enp1s0f0np0","--address","(address)","--worker-at","10.255.255.249","--ingress-at","10.255.255.250","--control-at","10.255.255.251","--prefix","29","--public-ports","30000-32767"],"namespace":"vx-ingress","hardware":"5a:ff:8d:16:f3:c3","ports":{"name":"VIRTAX_SINGLE_NODE_PORTS","id":1,"key":4,"value":1,"most":131072,"entries":["327b0600 01","ca750600 01"]}},"worker":{"addresses":"10.64.0.0/10","gateway":"10.64.0.1","this":"10.255.255.249","underlay":"10.255.255.249","mtu":1450,"name_servers":["10.64.0.1"],"outside":{"card":"enp1s0f0np0","ports":{"start":32768,"end":65535}},"edges":[],"answered_from":[],"tables":[{"name":"VIRTAX_NETS","id":37,"key":4,"value":24,"most":262144,"entries":["0a400002 a175f254a5c44b96f9320000000000000800000001000000","0a400003 143f727d0f682b70f9320000000000000900000001000000"]},{"name":"VIRTAX_EGRESS","id":44,"key":4,"value":516,"most":262144,"entries":["0a400002 010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000","0a400003 010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"]},{"name":"VIRTAX_HOSTS","id":57,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff901000000","0afffffa 0afffffa03000000"]},{"name":"VIRTAX_UNDER","id":59,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff901000000","0afffffa 0afffffa03000000"]},{"name":"VIRTAX_SERVICES","id":58,"key":4,"value":1,"most":256,"entries":["0a400001 01"]},{"name":"VIRTAX_NODES","id":13,"key":4,"value":1,"most":4096,"entries":["0a400001 02","0afffff9 03","0afffffa 01","0afffffb 03","0affffff 02","7f000001 02","d88097a0 02","d88097ff 02"]}],"flows":[{"name":"VIRTAX_FLOWS","id":31,"key":16,"value":4,"most":262144},{"name":"VIRTAX_ANSWERS","id":50,"key":16,"value":8,"most":262144},{"name":"VIRTAX_OPENED","id":62,"key":16,"value":8,"most":262144},{"name":"VIRTAX_LEFT","id":11,"key":16,"value":16,"most":65536}]},"ingress":{"addresses":"10.64.0.0/10","gateway":"10.64.0.1","this":"10.255.255.250","underlay":"10.255.255.250","mtu":1450,"name_servers":[],"outside":null,"edges":["vx-ing0"],"answered_from":[],"tables":[{"name":"VIRTAX_NETS","id":39,"key":4,"value":24,"most":262144,"entries":["0a400002 a175f254a5c44b96fa320000000000000afffff902000000","0a400003 143f727d0f682b70fa320000000000000afffff902000000"]},{"name":"VIRTAX_EGRESS","id":35,"key":4,"value":516,"most":262144,"entries":["0a400002 010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000","0a400003 010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+== /keep/raise/wakes.jsonl
+{"boot":"c448eec3-fd7d-4f3e-93d9-6de4f62080f4","utc":1798278809,"keeps":"machines","after_ms":833,"processors":12,"asleep":0,"cards":["0000:01:00.0 off the bus, until then the dead Linux' IOMMU tables held it","0000:01:00.1 off the bus, until then the dead Linux' IOMMU tables held it","0000:02:00.0 off the bus, until then the dead Linux' IOMMU tables held it","0000:03:00.0 off the bus, until then the dead Linux' IOMMU tables held it","0000:06:00.0 off the bus, until then the dead Linux' IOMMU tables held it","0000:07:00.0 off the bus, until then it could write anywhere","0000:07:00.2 off the bus, until then the dead Linux' IOMMU tables held it","0000:07:00.3 reset by xhci_hcd, a part of this kernel, until then the dead Linux' IOMMU tables held it","0000:07:00.4 reset by xhci_hcd, a part of this kernel, until then the dead Linux' IOMMU tables held it"],"differences":[],"counter_khz":3892679,"found":{"regions":3,"layers":3,"bytes":407093248},"went_on":true,"reasons":[]}
+
+== /run/raise/server.json
+{"at_ms":74098,"boot":"cd223fc7-b1d0-49c5-b07c-9e51d450832b","lacks":["this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits"]}
+== /run/raise/server.lock
+
+== /run/raise/followed
+70453
+
+== /run/raise/remember.lock
+
+== /run/raise/storage.txt
+2026-12-26T09:53:30.043398Z  WARN virtax_storage::keep: this Linux was started by a crash: disks are served from what was kept, until a worker opens the link crashed=c448eec3-fd7d-4f3e-93d9-6de4f62080f4 now="cd223fc7-b1d0-49c5-b07c-9e51d450832b" ours=true
+2026-12-26T09:53:30.043843Z  INFO virtax_storage: the local store is the one this server had store="342802cacc1e9d9ce789d970b2eb1960" fresh=false
+2026-12-26T09:53:30.044780Z  INFO virtax_storage::pools: pool volume pool=local size=68719476736 took_ms=0
+2026-12-26T09:53:30.047138Z  INFO virtax_guest_program: listening at=/run/virtax/storage/blocks.sock
+2026-12-26T09:53:30.047307Z  INFO virtax_guest_program: listening at=/run/virtax/storage/link.sock
+2026-12-26T09:53:30.056957Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_7d8bdd8da93ec7df5f14 end=67112960 batches=101 from=4096 pushed=1392640
+2026-12-26T09:53:30.057119Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_22b4ac90cc46e63529bf layers=32 extents=363 took=11.125573ms
+2026-12-26T09:53:30.058099Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_d8ce58818268c72f4e54 end=67112960 batches=228 from=4096 pushed=2469888
+2026-12-26T09:53:30.058215Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_c46a3fbe7066e4430104 layers=32 extents=444 took=12.223183ms
+2026-12-26T09:53:30.069589Z  INFO virtax_storage::engine::engine: a layer's log was read back from this worker's disk layer=lyr_b5d445ea2da2b441d787 end=67112960 batches=2089 from=4096 pushed=27951104
+2026-12-26T09:53:30.069719Z  INFO virtax_storage::engine::engine: a volume is warm volume=dsk_50c8eeb1f3e1ef340da4 layers=32 extents=2324 took=23.727066ms
+2026-12-26T09:53:30.593312Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_22b4ac90cc46e63529bf pid=252 attachment=1798278810045812419
+2026-12-26T09:53:30.593323Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_22b4ac90cc46e63529bf live=Some(LayerName("lyr_7d8bdd8da93ec7df5f14"))
+2026-12-26T09:53:30.594451Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_c46a3fbe7066e4430104 pid=254 attachment=1798278810045812420
+2026-12-26T09:53:30.594464Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_c46a3fbe7066e4430104 live=Some(LayerName("lyr_d8ce58818268c72f4e54"))
+2026-12-26T09:53:30.594527Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::blocks: attached volume=dsk_50c8eeb1f3e1ef340da4 pid=253 attachment=1798278810045812421
+2026-12-26T09:53:30.594534Z  INFO grpc.server{otel.name=virtax.storage.Storage/Attach otel.kind="server" rpc.system="grpc" rpc.service="virtax.storage.Storage" rpc.method="Attach"}: virtax_storage::link: a vmm attached a volume nothing was told of since this storage server started: it is told warm volume=dsk_50c8eeb1f3e1ef340da4 live=Some(LayerName("lyr_b5d445ea2da2b441d787"))
+2026-12-26T09:53:30.595549Z  INFO virtax_storage::blocks: the vmm connected volume=dsk_c46a3fbe7066e4430104 pid.[
+== /run/raise/net.txt
+raise-net: 48 keys of virtax' tables are as they were, 0 of the list were gone, and 0 wait for virtax (0 because the list and the crashed Linux do not say the same, 0 because what the crashed Linux had cannot be read)
+{"keys":{"different":0,"gone":0,"same":48,"unread":0,"why":null},"led":[{"away":0,"broken":0,"kept":232,"lost":null,"map":"worker: VIRTAX_FLOWS","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_ANSWERS","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":1,"lost":null,"map":"worker: VIRTAX_OPENED","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_LEFT","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":232,"lost":null,"map":"ingress: VIRTAX_ENTERED","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"ingress: VIRTAX_FLOWS","no_room":0,"over":0,"unfit":0,"why":null}],"number":140,"opened":{"away":0,"broken":0,"not_a_machines":389,"other_kinds":0,"over":0,"put":1,"refused":0,"unfit":0,"why":null},"put":"/keep/raise/net.json","settings_refused":[],"steps_us":[["a Linux without a network of virtax",6],["the right list",28],["tables of the end",6155],["modules",485087],["silence, and cards named",1914],["settings",355],["host and namespace",29204],["connections of machines to the outside",1148],["connections of callers read",4472],["taps, programs and tables",348848],["cards up",2978],["silence ended",8634],["worker: opened",128834],["worker: taps",218030],["worker: connections",267],["worker: routes, and closed",616],["worker: tables",1074],["ingress: opened",172346],["ingress: taps",0],["ingress: connections",136],["ingress: routes, and closed",692],["ingress: tables",32]],"taps":3,"us":889097}
+
+== /run/raise/steps.txt
+   944 ms the worker is told of 3 machines
+   944 ms this program's place among those that are ended when memory runs out: -999
+  1281 ms the server's own drives are there
+  1288 ms the storage server is started
+  1839 ms the network is there
+  1849 ms machine mch_ef7b6519a814c257b2f8 goes on
+  1849 ms machine mch_bdf3d516168eab8aa905 goes on
+  1849 ms machine mch_6572139d6a16cd9583bd goes on
+  1849 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+

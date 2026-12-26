@@ -1,0 +1,12 @@
+The longest wait of a connection that was open when the server's Linux crashed, ms
+
+round     the judged machine   the third machine
+e-1                    3,367               3,430
+e-2                    2,036               3,450
+e-3                    1,860               3,401
+
+FACT {"id": "rented-3-old-wait-e-1", "value": 3430, "n": 1, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 tests/rounds/longest_wait.py results/rented-3", "unit": "ms that the caller of a third machine, over one old connection, heard nothing"}
+FACT {"id": "rented-3-old-wait-e-2", "value": 3450, "n": 1, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 tests/rounds/longest_wait.py results/rented-3", "unit": "ms that the caller of a third machine, over one old connection, heard nothing"}
+FACT {"id": "rented-3-old-wait-e-3", "value": 3401, "n": 1, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 tests/rounds/longest_wait.py results/rented-3", "unit": "ms that the caller of a third machine, over one old connection, heard nothing"}
+FACT {"id": "rented-3-longest-wait-judged", "value": 3367, "n": 3, "worst": 1860, "unit": "ms that the caller of the judged machine heard nothing, the longest of the rounds, worst: the shortest", "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 tests/rounds/longest_wait.py results/rented-3"}
+FACT {"id": "rented-3-longest-wait-third", "value": 3450, "n": 3, "worst": 3401, "unit": "ms that the caller of a third machine, over one old connection, heard nothing, the longest of the rounds, worst: the shortest", "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 tests/rounds/longest_wait.py results/rented-3"}

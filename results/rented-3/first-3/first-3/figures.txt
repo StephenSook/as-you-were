@@ -1,0 +1,24 @@
+first-3 panic PASS crash_survived silence_ms 1887 resent 8 confirmed 1513
+first-3 live PASS no_crash_continuous silence_ms None resent 0 confirmed 6
+first-3 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 2
+   raise-first: all 12 processors of the dead Linux stopped, 833 ms ago; processor 7 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 3 regions and 3 layers of the dead Linux again, with 407093248 bytes
+   raise-next:    944 ms the worker is told of 3 machines
+   raise-next:    944 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1281 ms the server's own drives are there
+   raise-next:   1288 ms the storage server is started
+   raise-next:   1839 ms the network is there
+   raise-next:   1849 ms machine mch_ef7b6519a814c257b2f8 goes on
+   raise-next:   1849 ms machine mch_bdf3d516168eab8aa905 goes on
+   raise-next:   1849 ms machine mch_6572139d6a16cd9583bd goes on
+   raise-next:   1849 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-first: it went on in a second Linux with 3 of 3 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1884.5 ms, after answer 662 of 1513
+   second ruler, uncounted: 4100 pings answered, the longest silence 1896 ms, after number 472 at 1798278808.211
+test: 5 right
+first-3 1-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+first-3 1-panic {"clocks": "fit", "exchanges": 1513, "room_ms": 4.3, "before_hole": [2829.5, 2833.5], "after_hole": [2828.4, 2835.2], "hole_ms": 1884.5}
+first-3 1-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
