@@ -1,0 +1,13 @@
+These scripts check the repository and test whether GitHub reports a failure when something breaks.
+
+| Open | What turns red |
+| --- | --- |
+| [workflow.py](workflow.py) | `text` fails if a job in the workflow is missing from [jobs.txt](jobs.txt) or listed twice. |
+| [green.py](green.py) | `text` fails if a step can hide an error without a listed reason. |
+| [controls.sh](controls.sh) | `text` fails if the judge counts too few [recorded controls](../../results/crash-controls-1). |
+| [suite.sh](suite.sh) | A `suite` job turns red if a virtax test program ends without its summary. |
+| [selftest.sh](selftest.sh) | The job running a check fails if the check accepts a planted fault. |
+
+The other files check builds, licenses, history and secrets, or compare tests with unchanged virtax.
+
+Run `python3 tests/ci/workflow.py` from the repository root. GitHub's [text job](../../.github/workflows/ci.yml) runs the same check.

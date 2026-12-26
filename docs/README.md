@@ -9,3 +9,4 @@ Begin with [DESIGN.md](DESIGN.md), which says how it works and where the code of
 - **What lies on a server:** [KEPT.md](KEPT.md) and [RAISED.md](RAISED.md) describe the files, [NETWORK-OBJECTS.md](NETWORK-OBJECTS.md) the parts of a server's network.
 - **Not finished:** [HOLD.md](HOLD.md) is in work, [TAIL.md](TAIL.md) is planned, and the test in [METAL-CLUSTER.md](METAL-CLUSTER.md) was not played yet.
 - **The checks:** [CI-SEEN-RED.md](CI-SEEN-RED.md) lists checks that were seen to fail. The [pictures](pictures/README.md) are made from raw files.
+- [Virtual servers](../tests/qemu/) and [rented servers](../tests/metal/) run the crash tests. See also [mirrored drives](../tests/raid/), [delayed replies](../tests/strict/), [virtax patches](../tests/hooks/), [models](../models/), [Git hooks](../tools/) and [GitHub checks](../tests/ci/).
