@@ -542,6 +542,18 @@ The names that the caller can write besides those above: `guest_error` `oversize
 `malformed_reply` `original_connection_lost` `reconnected` `reconnect` `extra_reply`
 `shell_challenge` `missing_reply` `missing_boundary` `missing_transcript` `missing_devices`.
 
+## At which step a crash was played
+
+`barriers` in `cases.json` is a list of the moments at which a crash can hit our way through it: right before and right after
+each step that writes something down or hands it on. `state` says what became of each of them.
+
+- `built`: a program in this folder crashes the server there, at a random time.
+- `shown`: another test did it. `how` says which one and what died there: the server's Linux, or only the program that was
+  at work. `by` names the file under `results/` and the lines in it that say so.
+- `open`: no test aims at it. `left` says what is missing. A crash at a random time can have hit it, and no file would show that.
+
+`test_rounds.py` counts the lines of each `by` again, so none of them can point at nothing.
+
 ## Rounds of the memory alone
 
 `layers.sh` is a round of another kind. It has no caller and no connection, and no machine runs on. It
@@ -606,6 +618,12 @@ the same judges as any other round. What the rounds have in common lies beside t
 | `N-live.jsonl` | Only with `--only`: how a machine beside the crash answered on new connections meanwhile, one line for each look. |
 | `programs.txt` | Only with our release: the SHA-256 of virtax's programs on each server, compared with the release's manifest.json. |
 | `way.json` | Only of `three.sh ways`: how the one server died, and what became of its machines. |
+| `alone.json` | Only of `died_alone.py`: how server 1 died, which keeps connections and no machine, whether our second Linux went on there, and what it said. `loader.txt` beside it is what the loader said when it did not find Linux's count of machine checks. |
+| `raise-status.txt` | Only with `--looks` (died.py), and of page.py with our build: what `raise status` said after all was over. |
+| `wakes.jsonl` | Beside it: the server's own `/keep/raise/wakes.jsonl` (docs/RAISED.md), empty when that file is gone. |
+| `last-words.txt` | Only of `three.sh ways` with a planted fault: what the server's console showed from the order on, up to the next Linux. |
+| `next-words.txt` | Beside it: what the next Linux wrote there after that, ours or the server's own. Empty when there was none. |
+| `first-words.txt` | Only with the way `twice`: the same as `last-words.txt`, for the first of its two crashes. |
 | `mixed.jsonl` | Only of `three.sh mixed`, which has none of the other files and in which nothing crashes. A line for each of the four mixes of builds (`mixed.py` says which): what virtax and the servers say of their memory without machines (`empty`) and when there was room for no more (`full`), how many machines each worker got (`machines`), and what is not as it has to be (`wrong`). |
 | `faults.json` | 0 for each server that did not die by itself, 3 for one that did. |
 
