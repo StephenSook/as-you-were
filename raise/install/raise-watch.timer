@@ -2,6 +2,8 @@
 Description=Whether a second Linux waits for a crash of this one, each minute
 
 [Timer]
-OnBootSec=2min
+# After raise-arm.service, however long that takes. A Linux that woke after a crash has none, and until this first look the
+# worker does not know that raise grow made the server ready again.
+OnBootSec=10s
 OnUnitInactiveSec=1min
 AccuracySec=10s

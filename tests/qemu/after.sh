@@ -71,6 +71,13 @@ if [ "${ON:-1}" = 0 ]; then
 else
   check 'the processor that stays out is named' 1 "$(grep -c "^note: $((of - 1)) of $of processors run: " "$out/status.txt" || true)" # ignored: 0 is an answer
 fi
+# The memory of the dead Linux is there only once, and whoever calls it again must not take it a second time.
+there='sha256sum /run/raise/left.json /run/raise/load.json /proc/iomem; cat /sys/kernel/kexec_crash_loaded /proc/sys/kernel/random/boot_id'
+before=$(on "$there")
+# shellcheck disable=SC2016 # for the server's own shell
+codes=$(on 'raise grow > /dev/null & one=$!; raise grow > /dev/null & two=$!
+  systemctl start raise-watch.service; look=$?; wait $one; one=$?; wait $two; echo "$one $? $look"')
+check 'two more calls of raise grow at once, beside a look, change nothing' "0 0 0 $before" "$codes $(on "$there")"
 cat "$out/status.txt"
 echo "$bad failed"
 [ "$bad" = 0 ]
