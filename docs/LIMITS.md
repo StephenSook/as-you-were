@@ -29,7 +29,9 @@ In these cases the release, commit de53afe1b, says yes and should say no. We fou
 - **A watchdog runs that has a driver of the old kind,** one that is not in `/sys/class/watchdog`. It can restart the server in the middle of a comeback.
 - **virtax's kernel module does not have a running machine on its list, and the machine's monitor says that it does.** After a crash that machine starts again from its disk.
 - **A drive of a RAID1 could not write a block, and Linux has not noted that yet:** it is "faulty" and "in_sync" at once for a moment. The second Linux may then start from an old copy.
-- **Linux gives an error for the list of watchdogs, or for whether KVM encrypts machines.** The release takes both for "none".
+- **Linux gives an error for the list of watchdogs, or for whether KVM encrypts machines.** The release takes both for "none". So it does when `sed`, `sort` or `nproc` fails while it lists the units that save a crash dump, or counts the processors.
+- **Somebody has put a file `raise` into `system-generators` under `/run`, `/etc` or `/usr/local/lib` of systemd.** systemd takes that one in place of ours, and after a crash virtax's own programs start without our settings.
+- **A card calls itself a bridge and does more than pass on what others send.** The line on cards further down says which.
 - **The server has an IOMMU that is in neither list of the firmware,** as `virtio-iommu` in a virtual server. This is about the yes after a comeback: `raise grow` has taken memory by then that such an IOMMU may still use.
 
 Five more have a line of their own further down, because `raise status` cannot ask for them or only has a note: a watchdog that the firmware has armed, a drive that needs longer than 60 s, a card that was taken away and is still in the server, an old copy of a RAID1 that comes alone, and time counters that Linux did not measure. <!-- not a result: a limit in the program -->
