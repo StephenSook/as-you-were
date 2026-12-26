@@ -79,7 +79,7 @@ If a server check fails or none of its machines can resume, the server restarts.
 - For **`virtio-pci` and `uhci_hcd`** (old USB controllers), we trust that the second Linux's reset stopped the card.
 - **Connections through virtax's own channel** (`vx run`, `vx ssh`) and `vx host` end.
 
-[Full limits](docs/LIMITS.md) include [when `raise status` wrongly says yes](docs/LIMITS.md#where-raise-status-says-yes-and-should-say-no) and [a processor that stops too late](results/late-stop/README.md).
+[Full limits](docs/LIMITS.md) include [when `raise status` wrongly says yes](docs/LIMITS.md#where-raise-status-says-yes-and-should-say-no). The real-server rounds above ran on the build before the release, which misses [a processor that stops too late](results/late-stop/README.md).
 
 ## Built on virtax
 
