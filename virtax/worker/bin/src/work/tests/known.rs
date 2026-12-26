@@ -154,9 +154,9 @@ async fn an_older_view_lets_no_paused_machine_run() {
 /// cluster, which has it on another worker, has not refused that yet. Until
 /// then the worker's view shows its own word as if it were agreed. It counts
 /// for nothing: the machine is ended while the word is on its way still, and
-/// the storage server is told whose the disk is. A paused one is not let run
-/// for it: it is kept as it is, as any paused copy of a machine that another
-/// worker has, until that worker says that it runs there.
+/// the storage server is told whose the disk is. So is a paused one. What came
+/// back of it is from before the crash, and the other worker may have written
+/// its disk since: it is no still copy, which could go on here later.
 #[tokio::test]
 async fn a_workers_own_word_does_not_make_a_machine_its_own() {
     for paused in [false, true] {
@@ -186,24 +186,59 @@ async fn a_workers_own_word_does_not_make_a_machine_its_own() {
             panic!("it knows the disk");
         };
         assert_eq!(answered.volume.unwrap().open.as_deref(), Some("worker-1"));
-        if !paused {
-            soon("it is ended", || host.processes.count() == 0).await;
-            soon("the file is gone", || !host.file().exists()).await;
-        }
+        soon("it is ended", || host.processes.count() == 0).await;
+        soon("the file is gone", || !host.file().exists()).await;
         for refused in [false, true] {
             if refused {
                 host.local.refuses_what_it_said();
             }
             working.passes(10, &host).await;
-            let is = (paused, host.in_its_vmm());
-            let still = Some(i32::from(machine::Phase::Paused));
-            assert_eq!(is, (paused, still.filter(|_| paused)), "refused: {refused}");
-            assert_eq!(host.starts(), 1);
+            let case = format!("paused: {paused}, refused: {refused}");
+            assert_eq!(host.in_its_vmm(), None, "{case}");
+            assert_eq!(host.starts(), 1, "{case}");
             assert!(!working.is_reached(&host));
         }
         working.end().await;
         host.end();
     }
+}
+
+/// A person paused the machine before the server's Linux ended. While the
+/// server was down it was brought to another worker, which does not say that it
+/// runs there, and then it is this worker's again. What came back of it here is
+/// from before the crash and never goes on: it starts from its disks.
+#[tokio::test]
+async fn a_paused_machine_that_was_elsewhere_since_the_crash_starts_from_its_disks() {
+    let host = Host::new("paused-and-elsewhere").await;
+    let working = host.work(BEFORE);
+    host.wants(Phase::Paused).await;
+    want(&host.local, phase_of(&host.machine.0, Phase::Paused)).await;
+    working.end().await;
+    let older = host.socket();
+    host.write(&host.record());
+    host.is_given_to("worker-1");
+    let working = host.work(NOW);
+    working.passes(10, &host).await;
+    host.local
+        .change(|state| {
+            let machine = state.machines.get_mut(&host.machine).unwrap();
+            machine.on = Some("worker-0".into());
+            (machine.wanted, machine.phase) = (Phase::Running, Phase::Stopped);
+            let volume = VolumeName::from(host.volume());
+            let disk = state.volumes.get_mut(&volume).unwrap();
+            (disk.open, disk.held) = (None, None);
+        })
+        .unwrap();
+    let running = Some(i32::from(machine::Phase::Running));
+    soon("it runs here", || {
+        host.wake();
+        (host.in_its_vmm(), host.phase()) == (running, Phase::Running)
+    })
+    .await;
+    assert_ne!(host.socket(), older, "it is not what came back");
+    assert_eq!(host.starts(), 2);
+    working.end().await;
+    host.end();
 }
 
 /// The cluster had only just given the machine to this worker as its Linux

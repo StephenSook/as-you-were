@@ -345,6 +345,7 @@ impl Host {
             until: Until::Stop,
             why: None,
             socket: None,
+            handed_out: false,
         }
     }
 
@@ -3090,6 +3091,7 @@ async fn the_files_shown_to_whoever_writes_them_are_read_as_they_are_meant() {
         until: Until::Stop,
         why: None,
         socket: Some("/run/virtax/vmm/vmm-7f3a.sock".into()),
+        handed_out: false,
     };
     assert_eq!(comes_back, meant);
     let refused = Record {
@@ -3098,6 +3100,7 @@ async fn the_files_shown_to_whoever_writes_them_are_read_as_they_are_meant() {
         until: Until::Reset,
         why: Some("processor 3 did not stop".into()),
         socket: None,
+        handed_out: true,
         ..meant
     };
     assert_eq!(read("mch_refused.json"), refused);

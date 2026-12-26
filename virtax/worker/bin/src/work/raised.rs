@@ -22,7 +22,7 @@ use super::{Cluster, Held, HeldMachine, HeldRegion, Listed, Processes, Shared, W
 use super::{durable, holding, lock, runs, whose};
 use crate::memory::Memory;
 use crate::names::{MachineId, MemoryLayerName, NodeName, RegionName};
-use crate::state::Phase;
+use crate::state::{CalledOff, Phase};
 use crate::waiting;
 
 /// The environment variable that names the folder of the files.
@@ -76,6 +76,10 @@ pub struct Record {
     pub why: Option<String>,
     /// The socket of the vmm it is brought back in.
     pub socket: Option<PathBuf>,
+    /// Whether its state was handed out for a move before its Linux ended, so
+    /// that it may have run on another worker since.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub handed_out: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -90,6 +94,10 @@ impl Entry {
             Self::Read(record) => record.until,
             Self::Unreadable(_) => Until::Reset,
         }
+    }
+
+    fn handed_out(&self) -> bool {
+        matches!(self, Self::Read(record) if record.handed_out)
     }
 }
 
@@ -433,6 +441,82 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         self.not_started(id).or_else(|| self.stands_still(id))
     }
 
+    /// Whether `id` may have come back here after this server's Linux ended,
+    /// and where it belongs is not agreed since: it has its file still.
+    pub(super) fn may_have_come_back(&self, id: &MachineId) -> bool {
+        self.raised
+            .as_ref()
+            .is_some_and(|records| match records.entry(id) {
+                Ok(_) => true,
+                Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+            })
+    }
+
+    /// Whether `id` was on no other worker since its state was handed out for a
+    /// move, before this server's Linux ended. Only then may what came back of it
+    /// run: otherwise it may be older than the disks, and is ended. `None` while
+    /// that is not known: this worker does not follow the cluster, or the
+    /// cluster has it elsewhere.
+    ///
+    /// Once the cluster told it in a view that follows, it holds for good, also
+    /// after the call-off: this worker has reported by then, and the cluster
+    /// refuses a switch proposed before its worker's last report. This one
+    /// proposes none for such a machine. The test for it, in
+    /// `real_left_tests.rs`, is
+    /// `no_switch_of_an_earlier_program_is_taken_once_its_worker_knows_that_a_machine_did_not_leave`.
+    pub(super) fn never_left(&self, id: &MachineId) -> Option<bool> {
+        let Some(records) = &self.raised else {
+            return Some(true);
+        };
+        match records.entry(id) {
+            Ok(entry) if !entry.handed_out() => return Some(true),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(true),
+            Err(_) => return None,
+            Ok(_) => self.followed(u64::MAX)?,
+        };
+        // Without this worker's own word, which may be a call-off that is not
+        // agreed.
+        let (node, agreed) = (self.node(), self.parts.cluster.agreed());
+        let held = lock(&self.held).0.get(id).cloned();
+        let noted = held.and_then(|held| held.called_off);
+        let mut stay = lock(&self.stay);
+        if stay.contains(id) {
+            return Some(true);
+        }
+        let machine = agreed.machines.get(id)?;
+        let never = machine.has_not_left(&node, noted.as_deref());
+        if never {
+            stay.insert(id.clone());
+        }
+        (machine.on.as_ref() == Some(&node)).then_some(never)
+    }
+
+    /// Writes down the last call-off of `id`, which runs here or stands here
+    /// paused. After a crash in its next move it tells that no switch came in
+    /// between: a switch takes the cluster's word of it away. Not while the
+    /// machine has its file, since it may then be one that left.
+    pub(super) fn notes_the_call_off(&self, id: &MachineId) {
+        if self.raised.is_none() || self.followed(u64::MAX).is_none() || self.may_have_come_back(id)
+        {
+            return;
+        }
+        let agreed = self.parts.cluster.agreed();
+        let here = agreed
+            .machines
+            .get(id)
+            .filter(|machine| machine.on.as_ref() == Some(&self.node()) && machine.has_settled());
+        let Some(CalledOff::At(at)) = here.map(|machine| &machine.called_off) else {
+            return;
+        };
+        let anew = lock(&self.held).0.get_mut(id).is_some_and(|held| {
+            let before = held.called_off.replace(at.clone());
+            before.as_ref() != Some(at)
+        });
+        if anew {
+            self.keep_held(durable::Keeping::Synced);
+        }
+    }
+
     /// Why `id` is not to be started here, as its file says now.
     pub(super) fn not_started(&self, id: &MachineId) -> Option<String> {
         let records = self.raised.as_ref()?;
@@ -597,7 +681,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 match one {
                     // Where it belongs the cluster has agreed only then. Until
                     // then the file is what tells that it came back.
-                    Ok(()) if !view.has_settled(&node, id) => {
+                    Ok(())
+                        if !view.has_settled(&node, id)
+                            || self.stands_in_a_move(id, &view)
+                            || (self.phase_of(id) == Some(Phase::Paused)
+                                && self.shared.never_left(id) != Some(true)) =>
+                    {
                         if let Some(judged) = judged {
                             self.raised.taken_back.insert(id.clone(), judged);
                         }
@@ -659,6 +748,20 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 alone.insert(id.clone(), why);
                 if !free {
                     untold.insert(id.clone());
+                }
+                continue;
+            }
+            // Its move was undone, or it was over on the other worker and is
+            // to start here. The first is no word of a person that a machine
+            // which stands still without its memory may start without it. One
+            // that is to move again starts here first: it has no memory to send.
+            let returns = here(id).is_some_and(|machine| {
+                !machine.has_settled() || !self.shared.parts.cluster.kept_strictly(id)
+            });
+            if free && returns && self.shared.never_left(id) == Some(false) {
+                tracing::warn!(%id, "a machine that this server's Linux held for a move when it ended is this worker's, and may have been on another one since: what it had in its memory here is given up, and it may be started from its disks");
+                if let Err(why) = self.give_up_the_file(&records, id, entry, known) {
+                    alone.insert(id.clone(), why);
                 }
                 continue;
             }
@@ -942,6 +1045,14 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         slot.running = None;
         slot.seen = None;
         false
+    }
+
+    /// Whether `id` stands still here while the cluster has it on its way to
+    /// another worker: whether it moved is agreed only with the next word.
+    fn stands_in_a_move(&self, id: &MachineId, view: &View) -> bool {
+        let machine = view.state.machines.get(id);
+        let to = machine.and_then(|machine| machine.moving.as_ref());
+        to.is_some_and(|to| *to != self.shared.node()) && self.phase_of(id) == Some(Phase::Paused)
     }
 
     /// Whether the machine found running as `id` is the one `entry` means,

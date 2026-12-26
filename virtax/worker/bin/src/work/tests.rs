@@ -430,6 +430,7 @@ mod giving_up;
 mod gone;
 mod handover;
 mod held;
+mod held_in_a_move;
 mod hibernation;
 mod known;
 mod lacking;
@@ -4135,6 +4136,7 @@ async fn init_is_told_the_nets_after_each_start_and_again_only_when_what_it_is_t
                     gently: None,
                     held_still_at_most: None,
                     arriving: None,
+                    called_off: Default::default(),
                     begin: Some(begin_of("n", &[])),
                 },
             );
@@ -4387,6 +4389,7 @@ fn a_running_machine_the_state_places_elsewhere_by_mistake_is_kept() {
         gently: None,
         held_still_at_most: None,
         arriving: None,
+        called_off: Default::default(),
     };
     state
         .machines
@@ -7693,6 +7696,7 @@ fn a_move_carries_each_net_with_its_own_scope_and_never_guesses_one() {
         gently: None,
         held_still_at_most: None,
         arriving: None,
+        called_off: Default::default(),
     };
     let id = MachineId::from("m");
     let nets = crate::work::nets_with_scopes("vx-", &id, &machine);

@@ -180,6 +180,7 @@ mod tests {
                 gently: None,
                 held_still_at_most: None,
                 arriving: None,
+                called_off: Default::default(),
                 interrupt_controller: InterruptController::default(),
             };
             state.machines.insert((*id).into(), machine);

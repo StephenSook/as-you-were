@@ -2,6 +2,7 @@
 //! before anything can go wrong with the machine, and only the worker takes it away.
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -18,6 +19,8 @@ struct Record<'a> {
     until: &'a str,
     why: Option<&'a str>,
     socket: Option<&'a Path>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    handed_out: bool,
 }
 
 /// What counts of a file that was written after an earlier crash.
@@ -32,6 +35,8 @@ pub struct Files {
     /// The boot id of the Linux that died, and of this one.
     pub from: String,
     pub boot: String,
+    /// The machines whose state was handed out for a move, so that they may have run on another server since.
+    pub handed_out: BTreeSet<String>,
 }
 
 impl Files {
@@ -47,7 +52,8 @@ impl Files {
     /// machine that does not go on.
     pub fn write(&self, machine: &str, why: Option<&str>, socket: Option<&Path>) -> Result<(), String> {
         let (from, boot) = (&*self.from, &*self.boot);
-        let record = Record { machine, mode: "keep", from, boot, owner: None, until: "stop", why, socket };
+        let handed_out = self.handed_out.contains(machine);
+        let record = Record { machine, mode: "keep", from, boot, owner: None, until: "stop", why, socket, handed_out };
         let path = self.folder.join(format!("{machine}.json"));
         let write = || -> std::io::Result<()> {
             fs::create_dir_all(&self.folder)?;
@@ -76,7 +82,8 @@ mod tests {
         let written = |name: &str| read(&fs::read_to_string(folder.join(format!("{name}.json"))).expect("a file"));
         let example = read(EXAMPLE);
         let field = |name: &str| example[name].as_str().expect("a text").to_owned();
-        let files = Files { folder: folder.clone(), from: field("from"), boot: field("boot") };
+        let handed_out = ["two".to_owned()].into();
+        let files = Files { folder: folder.clone(), from: field("from"), boot: field("boot"), handed_out };
         files.write(&field("machine"), None, Some(Path::new(&field("socket")))).expect("written");
         assert_eq!(written(&field("machine")), example);
 
@@ -84,6 +91,7 @@ mod tests {
         let two = written("two");
         assert_eq!((two["why"].as_str(), two["until"].as_str()), (Some("its tap is \"down\""), Some("stop")));
         assert_eq!(two["socket"], "/run/virtax/vmm/two.sock");
+        assert_eq!(two["handed_out"], true);
         // The worker reads every file that ends with .json, so nothing half written has that ending.
         assert_eq!(fs::read_dir(&folder).expect("the folder").count(), 2);
         fs::remove_dir_all(folder).expect("removed");
@@ -92,7 +100,12 @@ mod tests {
     #[test]
     fn a_machine_that_was_down_when_the_server_crashed_again_stays_down() {
         let folder = std::env::temp_dir().join(format!("raise-next-down-{}", std::process::id()));
-        let linux = |from: &str, boot: &str| Files { folder: folder.clone(), from: from.into(), boot: boot.into() };
+        let linux = |from: &str, boot: &str| Files {
+            folder: folder.clone(),
+            from: from.into(),
+            boot: boot.into(),
+            handed_out: [].into(),
+        };
         let (second, third) = (linux("a", "b"), linux("b", "c"));
         assert_eq!(third.stayed_down("one"), None);
         second.write("one", Some("its tap is not there"), None).expect("written");
@@ -129,7 +142,7 @@ mod tests {
         for piece in [1 << 20, 4096] {
             while full.write_all(&vec![1; piece]).is_ok() {}
         }
-        let files = Files { folder: disk.join("worker"), from: "a".into(), boot: "b".into() };
+        let files = Files { folder: disk.join("worker"), from: "a".into(), boot: "b".into(), handed_out: [].into() };
         let write = |machine: &&str| files.write(machine, None, Some(Path::new("/run/one.sock")));
         let machines = ["one", "two", "three"];
         let first = machines.iter().try_for_each(write);
@@ -148,7 +161,7 @@ mod tests {
 
     #[test]
     fn a_folder_that_takes_nothing_is_named() {
-        let files = Files { folder: "/proc/none".into(), from: "a".into(), boot: "b".into() };
+        let files = Files { folder: "/proc/none".into(), from: "a".into(), boot: "b".into(), handed_out: [].into() };
         assert!(files.write("one", None, None).is_err_and(|why| why.starts_with("/proc/none/one.json: ")));
     }
 }

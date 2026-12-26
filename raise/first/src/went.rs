@@ -25,6 +25,11 @@ pub const ORDER: &str = "order";
 /// What the steps say, after its name, of a machine that an earlier crash had ended.
 const DOWN: &str = "was down before this crash and stays down: ";
 const UNNAMED: &str = "no step after the crash names it";
+/// What the steps say of a machine, behind its name.
+const ON: &str = "goes on";
+const STILL: &str = "is back, and stands still";
+const WAITS: &str = "runs, and waits for its disks: ";
+const NOT: &str = "does NOT go on: ";
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Went {
@@ -35,6 +40,9 @@ pub struct Went {
     /// The machines that go on, and why others do not.
     pub machines: Vec<String>,
     pub refused: BTreeMap<String, String>,
+    /// Which disks the ones that run still waited for at the last word about them. What they ask of those waits too.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub waits: BTreeMap<String, String>,
     /// Whether the network came back. None when nothing says it.
     pub network: Option<bool>,
 }
@@ -47,12 +55,20 @@ impl Went {
             if step == NETWORK {
                 went.network = Some(true);
             } else if let Some((name, why)) = step.strip_prefix("machine ").and_then(|rest| rest.split_once(' ')) {
-                match why.strip_prefix("does NOT go on: ") {
-                    Some(why) => {
-                        went.refused.insert(name.into(), why.into());
-                    }
-                    None if why == "goes on" => went.machines.push(name.into()),
-                    None => {}
+                let (why_not, waits) = (why.strip_prefix(NOT), why.strip_prefix(WAITS));
+                if why_not.is_none() && waits.is_none() && why != ON && !why.starts_with(STILL) {
+                    continue;
+                }
+                // There can be a line before this one about the same machine, and the newest counts.
+                went.machines.retain(|machine| machine != name);
+                went.waits.remove(name);
+                if let Some(why) = why_not {
+                    went.refused.insert(name.into(), why.into());
+                    continue;
+                }
+                went.machines.push(name.into());
+                if let Some(disks) = waits {
+                    went.waits.insert(name.into(), disks.into());
                 }
             }
         }
@@ -68,6 +84,7 @@ impl Went {
             self.refused.insert(gone.clone(), "it ran again, and then it ended".into());
         }
         self.refused.retain(|machine, _| !living.contains(machine));
+        self.waits.retain(|machine, _| living.contains(machine));
         self.machines = living;
     }
 
@@ -99,6 +116,9 @@ impl Went {
         };
         for (machine, why) in &self.refused {
             text.push_str(&format!("; {machine} did not go on: {why}"));
+        }
+        for (machine, disks) in &self.waits {
+            text.push_str(&format!("; {machine} still waited for its disks: {disks}"));
         }
         if self.network == Some(false) {
             text.push_str("; the network did not come back with it");
@@ -194,6 +214,31 @@ mod tests {
             "it went on in a second Linux with 2 of 3 machines; web-2 did not go on: its monitor ended: exit status: 1"
         );
         assert_eq!(last(STEPS), Some("12 processors run"));
+    }
+
+    #[test]
+    fn the_newest_word_about_a_machine_counts() {
+        let steps = "  1030 ms machine web-1 runs, and waits for its disks: boot, data\n  \
+            1031 ms machine web-2 runs, and waits for its disks: boot\n  \
+            1032 ms machine web-3 runs, and waits for its disks: boot\n  \
+            1033 ms machine db is back, and stands still as it did\n  \
+            1040 ms machine web-2 goes on\n  \
+            1041 ms machine web-3 does NOT go on: it ran again, and was ended: it is another server's\n  \
+            2030 ms machine web-1 still waits for its disks after 1000 ms, and nothing here waits with it: data\n  \
+            2031 ms the network is there\n";
+        let mut went = Went::read(steps);
+        assert_eq!(went.machines, ["web-1", "db", "web-2"]);
+        assert_eq!(went.refused["web-3"], "it ran again, and was ended: it is another server's");
+        assert_eq!(went.waits.iter().collect::<Vec<_>>(), [(&"web-1".to_owned(), &"boot, data".to_owned())]);
+        assert_eq!(
+            went.text(),
+            "it went on in a second Linux with 3 of 4 machines; web-3 did not go on: it ran again, and was ended: it \
+             is another server's; web-1 still waited for its disks: boot, data"
+        );
+        let written = serde_json::to_string(&went).expect("written");
+        assert_eq!(serde_json::from_str::<Went>(&written).expect("read"), went);
+        went.only(vec!["db".into()]);
+        assert!(went.waits.is_empty() && !serde_json::to_string(&went).expect("written").contains("waits"));
     }
 
     #[test]

@@ -634,7 +634,9 @@ def judge(files):
             fault("not_refused", "vx knows --now, and gave the machine away without it right after the last word of its server")
     crashed, moved = int(files["crash"]["asked_ns"]), files["tries"][-1]["began"]
     seen, first, reads = files["to"], files["from"], files["reads"]
-    came = [line for line in told["steps"] if f"machine {machine} goes on" in line]
+    # It ran there also when its monitor ended it because its disk was given away.
+    ran = re.compile(rf"machine {re.escape(machine)} (goes on|runs, and waits|does NOT go on: it ran again)")
+    came = [line for line in told["steps"] if ran.search(line)]
     if not came and not plain and not alive:
         raise Incomplete(f"the machine did not come back on the target, so there were never two of it: {told['steps'][-1:]}")
     works = [one for one in seen if one["worker"] is not None]

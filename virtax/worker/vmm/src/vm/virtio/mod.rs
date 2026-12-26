@@ -340,6 +340,9 @@ pub struct Transport {
     label: Label,
     stale: bool,
     held: Option<Positions>,
+    /// Whether its queues do not start by themselves in the state that it
+    /// comes back in, and did not start in it yet.
+    stands: bool,
     /// Whether the device's backend was lost and could not be had back: the
     /// machine must not run on with it as if it answered.
     lost: bool,
@@ -483,6 +486,7 @@ impl Transport {
             label,
             stale: false,
             held: None,
+            stands: false,
             lost: false,
             unusable: false,
             config,
@@ -801,6 +805,7 @@ impl Transport {
     fn needs_reset(&mut self, error: &anyhow::Error) {
         tracing::warn!(error = format!("{error:#}"), device = %self.label.name, "a device's queues cannot be taken up again; it needs a reset by its driver");
         self.held = None;
+        self.stands = false;
         self.lost = false;
         self.unusable = true;
         self.status |= NEEDS_RESET;
@@ -866,8 +871,13 @@ impl Transport {
         let Some(positions) = self.held.take() else {
             return;
         };
-        match self.start(Activated::AfterPause, &positions) {
+        let activated = match self.stands {
+            true => Activated::FromState,
+            false => Activated::AfterPause,
+        };
+        match self.start(activated, &positions) {
             Ok(()) => {
+                self.stands = false;
                 self.lost = false;
                 if self.label.kind == saved::Kind::Block {
                     self.announce();
@@ -1105,8 +1115,12 @@ impl Transport {
         }
         self.unusable = self.status & (DRIVER_OK | NEEDS_RESET) == DRIVER_OK | NEEDS_RESET
             && self.queues_from(Activated::FromState, &positions).is_err();
+        let stands = std::mem::take(&mut self.stands);
         if self.backend.away() {
             self.lost = true;
+        } else if self.running() && stands {
+            self.held = Some(positions);
+            self.stands = true;
         } else if self.running() {
             match self.start(Activated::FromState, &positions) {
                 Ok(()) => {}
@@ -1155,6 +1169,10 @@ impl Function for Transport {
 
     fn join(&mut self) -> anyhow::Result<()> {
         self.backend.join()
+    }
+
+    fn stand(&mut self) {
+        self.stands = true;
     }
 
     fn ending(&mut self) -> Ending {

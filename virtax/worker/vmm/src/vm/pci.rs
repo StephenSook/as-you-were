@@ -99,6 +99,9 @@ pub trait Function: Send {
     /// the driver is told so.
     fn give_up(&mut self) {}
     fn restore(&mut self, device: &saved::Device) -> anyhow::Result<()>;
+    /// The state that comes finds the function at work, perhaps: it stands
+    /// still in it until it is thawed.
+    fn stand(&mut self) {}
     /// The function is put in `slot`, which may not be the one it was made
     /// in: what it is known by there (its messages' device) follows it.
     fn relocate(&mut self, _slot: usize) {}
@@ -764,6 +767,11 @@ impl Root {
 
     pub fn quiesce(&mut self) -> anyhow::Result<()> {
         self.functions().try_for_each(|function| function.quiesce())
+    }
+
+    /// See [`Function::stand`].
+    pub fn stand(&mut self) {
+        self.functions().for_each(|function| function.stand());
     }
 
     pub fn thaw(&mut self) {

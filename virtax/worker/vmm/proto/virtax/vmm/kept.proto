@@ -130,7 +130,8 @@ enum Phase {
   RUNNING = 1;
   // Held by an order: it comes back held.
   PAUSED = 2;
-  // Its state was handed out, so it may run somewhere else.
+  // Its state was handed out, so it may run somewhere else: it comes back
+  // held, and nothing of it moves before it is let run.
   HANDED_OUT = 3;
 }
 

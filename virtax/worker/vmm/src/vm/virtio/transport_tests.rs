@@ -592,6 +592,36 @@ fn a_block_whose_link_broke_while_the_machine_wrote_asks_again_exactly_what_was_
     );
 }
 
+/// A device of a machine that may run somewhere else is not started by its
+/// state: what its queues held then, a frame to send as well, stays there. It
+/// starts from the state, and not as after a pause, once the machine is let
+/// run.
+#[test]
+#[ignore = "needs /dev/kvm"]
+fn a_device_that_stands_starts_from_its_state_only_when_the_machine_is_let_run() {
+    let memory = memory();
+    let (mut device, _) = remembering(&memory, false);
+    started(&mut device, 0x1000);
+    memory.write_obj(7u16, GuestAddress(0x2002)).unwrap();
+    memory.write_obj(4u16, GuestAddress(0x3002)).unwrap();
+    let saved = device.save().expect("saved");
+
+    let (mut back, starts) = remembering(&memory, false);
+    crate::vm::pci::Function::stand(&mut back);
+    back.restore(&saved).expect("restored");
+    assert!(starts.lock().unwrap().is_empty(), "nothing is started");
+    let again = back.save().expect("its state can be taken again");
+    assert_eq!(again.transport, saved.transport);
+    assert!(starts.lock().unwrap().is_empty(), "nor by that");
+    back.thaw();
+    back.quiesce().expect("paused");
+    back.thaw();
+    assert_eq!(
+        *starts.lock().unwrap(),
+        [(Activated::FromState, 4, 4), (Activated::AfterPause, 4, 4)]
+    );
+}
+
 /// A device whose reset leaves an ending that takes a while: what a thread
 /// of the device does as it ends.
 struct Slowly {

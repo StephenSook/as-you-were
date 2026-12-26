@@ -139,6 +139,7 @@ async fn goes_on_beside_a_late_vmm(place: u8, back: bool) {
             until: crate::work::raised::Until::Stop,
             why: None,
             socket,
+            handed_out: false,
         };
         std::fs::write(&file, serde_json::to_vec(&record).unwrap()).unwrap();
     }
