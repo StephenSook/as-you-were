@@ -66,7 +66,7 @@ boot() { on 'cat /proc/sys/kernel/random/boot_id' 2> /dev/null; }
 again() { # again <boot id>: waits for the next Linux and for virtax on it
   local now=''
   for _ in $(seq 180); do
-    now=$(boot || true) && [ -n "$now" ] && [ "$now" != "$1" ] && break
+    now=$(boot) && [ -n "$now" ] && [ "$now" != "$1" ] && break
     sleep 1
   done
   [ -n "$now" ] && [ "$now" != "$1" ] || { echo 'the server does not come back'; return 1; }
@@ -112,11 +112,13 @@ if [ $(((${#machines[@]} + 2) * each)) -lt $((region * 1024)) ]; then
 fi
 
 same > "$out/start-3.txt"
+# Each machine writes all the memory that its Linux has free but 32 MiB, and keeps it.
+all="import re, time; free = int(re.search('MemAvailable: *([0-9]+)', open('/proc/meminfo').read())[1]); x = bytearray(b'x') * ((free << 10) - (32 << 20)); time.sleep(86400)"
 for machine in "${machines[@]}"; do
-  on "systemd-run --quiet --collect vx machine exec $machine -- python3 -I -c 'import time; x = bytearray(b\"x\") * (352 << 20); time.sleep(86400)'"
+  on "systemd-run --quiet --collect vx machine exec $machine -- python3 -I -c \"$all\""
 done
 sleep 45
-look 'each machine has written 352 MiB'
+look 'each machine has written its memory'
 same > "$out/start-4.txt"
 takes 'every machine answers with its memory written' cmp "$out/start-3.txt" "$out/start-4.txt"
 was=$(boot)
