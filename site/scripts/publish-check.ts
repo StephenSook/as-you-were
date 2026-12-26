@@ -1,7 +1,10 @@
-// Stops a publish of the made-up sample, and of a page that names the address of a computer. Run it on the built folder before anything goes to a public address.
+// Stops a publish of the made-up sample, of a page that names the address of a computer, and of another recording than the one that the page counts. Run it on the built folder before anything goes to a public address.
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { gunzipSync } from 'node:zlib'
+import recording from '../src/count/recording.json' with { type: 'json' }
 
 function files(dir: string, ends: string, under = ''): string[] {
   if (!existsSync(join(dir, under))) return []
@@ -19,6 +22,16 @@ function marked(value: unknown): boolean {
 
 // The address of a computer: no page and no file of a run needs one. The computer's own ones, 127.x and 0.0.0.0, name nobody.
 const address = /(?<![\d.])(?!127\.|0\.0\.0\.0)(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.]*\d)|(?<![\w:])[23][0-9a-f]{3}:(?:[0-9a-f]{0,4}:){2,6}[0-9a-f]{0,4}(?![\w:])/i
+
+// The SHA-256 of a file as it is unpacked, or why there is none.
+function hashOf(file: string): string {
+  try {
+    const bytes = readFileSync(file)
+    return createHash('sha256').update(file.endsWith('.gz') ? gunzipSync(bytes) : bytes).digest('hex')
+  } catch (error) {
+    return String(error)
+  }
+}
 
 export function faults(dir: string): { faults: string[]; runs: number; pages: number } {
   const found: string[] = []
@@ -39,6 +52,13 @@ export function faults(dir: string): { faults: string[]; runs: number; pages: nu
   if (runs === 0) found.push('no run file in data/')
   for (const name of pages) {
     if (/data-sample|sample-flag/.test(readFileSync(join(dir, name), 'utf8'))) found.push(`${name} was built from sample data`)
+  }
+  // The page that counts the hundred crashes stops at any other recording, so it would be there and could not count.
+  if (!pages.includes('count/index.html')) found.push('no page count/')
+  for (const [name, known] of Object.entries(recording)) {
+    const file = `hundred/${name}.txt${name === 'panics' ? '' : '.gz'}`
+    if (!existsSync(join(dir, file))) found.push(`${file} is missing`)
+    else if (hashOf(join(dir, file)) !== known) found.push(`${file} is not the recording that src/count/recording.json names`)
   }
   return { faults: found, runs, pages: pages.length }
 }

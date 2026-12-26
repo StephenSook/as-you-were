@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import type { Run } from '../src/data/run.ts'
 import { dist, expect, test } from './serve.ts'
 
@@ -57,6 +58,24 @@ test('the sample build is not for publishing, and a build without any sample is'
     expect(check(clean).stderr, name).toContain('holds the address of a computer')
     writeFileSync(page, was)
   }
+
+  // The recording of the hundred crashes is there, whole, and the one that the page counts.
+  for (const [name, plant, fault] of [
+    ['panics.txt', (was: Buffer) => Buffer.from(String(was).replace(' B', ' A')), 'is not the recording'],
+    ['asks.txt.gz', () => gzipSync('another'), 'is not the recording'],
+    ['listens.txt.gz', (was: Buffer) => was.subarray(0, 1000), 'is not the recording'],
+    ['asks.txt.gz', () => null, 'is missing'],
+  ] as const) {
+    const file = join(clean, 'hundred', name)
+    const was = readFileSync(file)
+    const planted = plant(was)
+    if (planted) writeFileSync(file, planted)
+    else rmSync(file)
+    expect(check(clean), `${name} ${fault}`).toMatchObject({ status: 1, stderr: expect.stringContaining(`hundred/${name} ${fault}`) })
+    writeFileSync(file, was)
+  }
+  rmSync(join(clean, 'count'), { recursive: true })
+  expect(check(clean)).toMatchObject({ status: 1, stderr: 'not for publishing: no page count/\n' })
 
   // An empty folder is not a pass.
   rmSync(join(clean, 'data'), { recursive: true })
