@@ -424,7 +424,18 @@ html:not(.js) .crash,
 }
 
 .after a {
+  display: inline-block;
   margin-left: var(--s-12);
+}
+
+.after .spare a {
+  margin-left: 0;
+}
+
+@media (max-width: 1099px) {
+  .after .spare {
+    display: none;
+  }
 }
 
 /* The first server still lies there, with the cracks around it. The result then stands on the slab of the button. */

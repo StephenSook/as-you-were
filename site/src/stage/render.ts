@@ -203,7 +203,8 @@ function recoveryHtml({ recovery }: Run): string {
 }
 
 export function stageHtml(run: Run, has: { proof: boolean; also: string }): string {
-  const proof = has.proof ? ' <a href="evidence/">See the proof</a>' : ''
+  // A phone has no room for the second way here. The end of the road has it too.
+  const proof = has.proof ? ' <a href="evidence/">See the proof</a><span class="spare">, or <a href="count/">count a hundred crashes</a></span>' : ''
   const { first, last, before, after } = span(run)
   // The number fills its beam at one height, whatever its length: the style sheet picks the width of the digits.
   const digits = String(last).length

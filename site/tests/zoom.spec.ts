@@ -42,8 +42,8 @@ test('zoomed in to 200 percent the page scrolls to the result and to the proof, 
   await page.evaluate(() => scrollTo(0, 0))
   await page.evaluate(() => (document.activeElement as HTMLElement).blur())
   for (let i = 0; i < 5 && !(await page.evaluate(() => document.activeElement!.matches('.after a'))); i++) await page.keyboard.press('Tab')
-  await expect(result.locator('a')).toBeFocused()
-  await expect(result.locator('a')).toBeInViewport({ ratio: 1 })
+  await expect(result.locator('a').first()).toBeFocused()
+  await expect(result.locator('a').first()).toBeInViewport({ ratio: 1 })
 })
 
 const drive = async (page: Page): Promise<void> => {
