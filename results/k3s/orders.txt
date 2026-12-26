@@ -26,25 +26,30 @@ Without this wait it did not get up again with virtax alone (trial-4), and that 
 
 What counts: tests/rounds/k3s_judge.py decides from the files alone, by the bars in tests/rounds/k3s.json and stock.json. It
 gives two numbers, and one is never told as the other: in how many rounds the open sessions went on, and in how many
-Kubernetes saw no change of a node or a pod. A third program, tests/k3s-count/count.py, was written without sight of that
-judge. It reads the same files, and its words are shown beside those of the judge, also where they differ.
+Kubernetes saw no change of a node or a pod. A round that fails is not in that number, and one whose files say too little is
+not in it either. The table tells the two apart (FAIL, INCOMPLETE). A third program, tests/k3s-count/count.py, was written
+without sight of that judge. It reads copies of the same files, and its words are shown beside those of the judge, also where
+they differ.
 
 What is no proof: that a node is Ready. This Kubernetes waits 50 s for a silent node before it says so (k3s.py asks the one
-that runs, and settings.json keeps the answer), and a pause of two seconds is far below that. With virtax alone the nodes were
-Ready again in time too. So the judge compares the boot of each node, and of each container its ID, its start and its number
-of restarts. And it asks for the lease that each node renews about every 10 s: that has to go on after the crash. Silence is
-no proof either: two requests stay open in which Kubernetes tells of each change of a node or a pod, and one that is cut off
-is silent too. So the time that Kubernetes gives for the last change of Ready has to be the same at the end as before.
+that runs, and settings.json keeps the answer), and a pause of two seconds is far below that. With virtax alone the nodes
+were Ready again in time too. So the judge compares the boot of each node, and of each container its ID, its start and its
+number of restarts. And it asks for the lease that each node renews about every 10 s: that has to go on after the crash.
+Silence is no proof either: two requests are open before the crash in which Kubernetes tells of each change of a node or a
+pod, and one that is cut off is silent too. So the time that Kubernetes gives for the last change of Ready has to be the same
+at the end as before.
 
-What is told and decides nothing: whether the row is there at the end that was committed a minute before the clients began.
-It stands in a column of its own, "old row". What was committed in the last seconds before the crash is another question.
-With virtax alone that is not safe yet when it is answered, as its page on writes and flushes says of a flush: "It waits
-neither for the worker's own disk nor for the pool." This is how virtax is meant to work, not a defect.
+What is told and decides nothing for the judge: whether the row is there at the end that was committed a minute before the
+clients began. It stands in a column of its own, "old row". The third program does not say WENT ON without it. What was
+committed in the last seconds before the crash is another question. With virtax alone that is not safe yet when it is
+answered, as its page on writes and flushes says of a flush: "It waits neither for the worker's own disk nor for the pool."
+This is how virtax is meant to work, not a defect.
 
 From the order to crash on, a round counts, whatever ends it. stock.json names two exceptions, both for a round of virtax
 alone: when the computer under its server ran out of memory, and when the round of ours in its pair got no order to crash
 because its kept region was too small. Each round is played once. One that did not get as far as the order, or that is taken
-out by an exception, stays in this list with its reason and is not replaced.
+out by an exception, stays in this list with its reason and is not replaced. stock.json would play a new pair then, and this
+list does not.
 
 What was played before, and is in no number:
   trial-1, trial-2, trial-5: ended before Kubernetes ran, by faults of the test. No crash.
@@ -72,7 +77,7 @@ iptables-restore ends with "RULE_APPEND failed (No such file or directory)" at a
 
 Other work runs on the other half of the computer's processors. So the times are those of a busy computer and no measurement.
 
-The list was written at 05:10. Tests of commit 7912741bda99892fe1174287a4a2366dc221fcf8.
+The list was written at 05:36. Tests of commit 86f03e8fe395e35459195d61f3bc6159623083fe.
 Those called ours are with our build
 de53afe1b208c09a2c00ff13f55d13dd59431939.
 The SHA-256 of its release.txt is
