@@ -102,6 +102,9 @@ echo '== needs'
 out=$(on "sudo bash tree/raise/install/preflight.sh $sizes")
 echo "$out"
 check 'the server has what is needed' 'failures: 0' "$(tail -1 <<< "$out")"
+check 'what is left for its own Linux is enough for these machines' 0 "$(grep -c '^note  own memory' <<< "$out")"
+check 'with a region of 4 GiB it is not, and that is said' 1 \
+  "$(on 'sudo bash tree/raise/install/preflight.sh --region 4 --keep 1' | grep -c '^note  own memory .* are left for this server')"
 check 'and the dump tool is named' 1 "$(grep -c '^note .*kdump-tools.service .*udev rule' <<< "$out")"
 out=$(on "sed 's/\\bsvm\\b/vmx/' /proc/cpuinfo > intel; sudo unshare -m sh -c 'mount --bind intel /proc/cpuinfo && bash tree/raise/install/preflight.sh $sizes'")
 check 'one by Intel is refused, with the reason' '1 failures: 1' \
