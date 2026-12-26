@@ -43,10 +43,11 @@ const PANIC: &str = "Kernel panic - not syncing: ";
 /// The other line that can be the last one: Linux may end at an Oops, and then it writes no line of a panic
 /// (arch/x86/kernel/dumpstack.c).
 const OOPS: &str = "Oops: ";
-/// A machine check says so itself, but for two of its ends (arch/x86/kernel/cpu/mce/core.c).
+/// A machine check says so itself, but for three of its ends (arch/x86/kernel/cpu/mce/core.c).
 const CHECK: &str = "achine check";
 /// How the other panics for the hardware begin, in Linux 7.0.
-const ENDS: [&str; 7] = [
+const ENDS: [&str; 8] = [
+    "Timeout: Not all CPUs entered broadcast exception handler",
     "Failed kernel mode recovery",
     "MCA architectural violation",
     // The firmware found an error and calls it fatal (drivers/acpi/apei/ghes.c).
