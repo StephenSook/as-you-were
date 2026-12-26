@@ -224,9 +224,11 @@ fn a_crash_finds_the_last_committed_freeze_before_the_worker_returns() {
     let freezes: Vec<_> = place.record.told()[before..]
         .iter()
         .filter_map(|told| match told {
-            Told::Frozen { volume: of, live, top } if *of == volume => {
-                Some((live.clone(), top.clone()))
-            }
+            Told::Frozen {
+                volume: of,
+                live,
+                top,
+            } if *of == volume => Some((live.clone(), top.clone())),
             _ => None,
         })
         .collect();
@@ -636,20 +638,83 @@ fn a_disk_whose_log_ends_before_the_pools_after_lost_power_is_refused() {
         std::fs::File::create(word).expect(&why);
         for life in ["c", "d"] {
             let next = Server::boots(&place, life, None);
-            if frozen {
-                // The choice between two ends cannot make a truncated
-                // snapshot whole. A second open must still refuse it.
-                let result = next.engine.warm(&volume).map(|_| ());
-                let why = result.expect_err("short of the frozen end").to_string();
-                assert!(why.contains("before its frozen end"), "{why}");
-                assert!(!place.record.whole(&AnyLayer::Disk(LayerName::from("v-0"))));
-                next.ends();
-                continue;
-            }
             let disk = next.engine.warm(&volume).expect("the drive's end counts");
             left.check(&disk);
             left.write(&disk, 0, &pattern(9, 4096));
-            assert!(next.engine.settle(Duration::from_secs(60)));
+            if frozen {
+                never_whole(&place, &next);
+            } else {
+                assert!(next.engine.settle(Duration::from_secs(60)));
+            }
+            drop(disk);
+            next.ends();
+        }
+    }
+}
+
+/// The frozen layer `v-0`, which lacks its end, is not given out as whole.
+fn never_whole(place: &Place, server: &Server) {
+    assert!(!server.engine.settle(Duration::from_secs(1)));
+    assert!(!place.record.whole(&AnyLayer::Disk(LayerName::from("v-0"))));
+}
+
+/// The end of a frozen layer was on the drive, as its record says, and is not
+/// read back after lost power, when nothing else says how much was answered.
+/// Its machine would go on with older bytes under newer ones, so a person says
+/// it first, and not only once.
+#[test]
+fn a_disk_with_a_layer_short_of_its_frozen_end_is_opened_by_a_persons_word() {
+    for lost in ["the end", "all but what the pool has"] {
+        let place = Place::small();
+        let volume = VolumeName::from("v");
+        let mut left = Model::new(SIZE);
+        opened_by(&place, Some(HERE));
+        let first = Server::boots(&place, "a", None);
+        let disk = first.engine.warm(&volume).expect("a volume warms");
+        for block in 0..8 {
+            if block == 3 {
+                assert!(first.engine.settle(Duration::from_secs(60)));
+                place.set_broken(true);
+            }
+            let data = pattern(block + 1, 4096);
+            disk.write(block * 4096, &data).expect("a write");
+            if block < if lost == "the end" { 7 } else { 3 } {
+                left.wrote(block * 4096, &data);
+            }
+        }
+        let live = LayerName::from("v-1");
+        first.engine.freeze(&volume, live).expect("frozen");
+        left.write(&disk, 32 * 4096, &pattern(9, 4096));
+        disk.flush().expect("a flush");
+        drop(disk);
+        first.ends();
+        place.set_broken(false);
+        let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+        match lost {
+            "the end" => cut_log(&layer, 2),
+            _ => std::fs::remove_file(layer.join("0")).expect("the log"),
+        }
+
+        let mut word = String::new();
+        for life in ["b", "c"] {
+            let next = Server::boots(&place, life, None);
+            let why = match next.engine.warm(&volume) {
+                Err(why @ EngineError::Refused { .. }) => why.to_string(),
+                other => panic!("{lost} lost, life {life}: {:?}", other.map(|_| "served")),
+            };
+            for part in ["volume v", "layer v-0", "was frozen at byte"] {
+                assert!(why.contains(part), "no {part}: {why}");
+            }
+            word = why.rsplit('\'').nth(1).expect(&why).to_owned();
+            next.ends();
+        }
+        std::fs::File::create(&word).expect(&word);
+        for life in ["d", "e"] {
+            let next = Server::boots(&place, life, None);
+            let disk = next.engine.warm(&volume).expect("opened by the word");
+            left.check(&disk);
+            left.write(&disk, 0, &pattern(10, 4096));
+            never_whole(&place, &next);
             drop(disk);
             next.ends();
         }

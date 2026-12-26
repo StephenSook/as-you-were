@@ -84,7 +84,7 @@ pub enum Refusal {
     #[error("{left} bytes are left for what a crash must not lose, and {needed} are needed")]
     NoRoom { left: u64, needed: u64 },
     #[error(
-        "the log of its layer {layer} ends after {drive} batches on this server's drive and after {pool} in the pool, and nothing tells which end is the true one. To choose the drive's end, still subject to the recorded frozen end, touch '{}'",
+        "the log of its layer {layer} ends after {drive} batches on this server's drive and after {pool} in the pool, and nothing tells which end is the true one. To open it with what the drive has: touch '{}'",
         word.display()
     )]
     TwoEnds {
@@ -94,6 +94,27 @@ pub enum Refusal {
         /// The file that says that the drive's end counts.
         word: PathBuf,
     },
+    #[error(
+        "its layer {layer} was frozen at byte {frozen_at} of its log, and the log reads back to byte {ends} alone: what was written between is not here. To open it without that: touch '{}'",
+        word.display()
+    )]
+    ShortOfFrozen {
+        layer: String,
+        ends: u64,
+        frozen_at: u64,
+        /// The file that says that it is opened without it.
+        word: PathBuf,
+    },
+}
+
+impl Refusal {
+    /// The file by which a person has the disk opened all the same.
+    pub fn word(&self) -> Option<&Path> {
+        match self {
+            Self::TwoEnds { word, .. } | Self::ShortOfFrozen { word, .. } => Some(word),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, PartialEq, prost::Message)]

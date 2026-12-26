@@ -798,7 +798,7 @@ impl Engine {
             self.forget_empty_slot(volume);
         }
         warmed.map_err(|error| match error {
-            EngineError::TwoEnds(why) => EngineError::Refused {
+            EngineError::LayerRefused(why) => EngineError::Refused {
                 volume: volume.clone(),
                 why,
             },
@@ -1984,12 +1984,17 @@ impl Engine {
             tracing::error!(layer = %name, reached, frozen_at, "a frozen layer reaches less than where its freeze recorded it ends: it is never told whole");
             layer.short_of_frozen();
             if self.kept().is_some() {
-                // Do not make a shorter answer mark, even if the operator
-                // chose the drive over an ambiguous pool tail.
-                return Err(EngineError::NotAsAnswered {
-                    layer: name.clone(),
-                    why: format!("its log ends at {reached}, before its frozen end {frozen_at}"),
-                });
+                // A copy set aside took the record with it, and the next
+                // opening has to know as well.
+                if super::layer::recorded_frozen_at(layer.store.dir(), name.as_str()).is_none() {
+                    super::layer::frozen_at(&layer, frozen_at)?;
+                }
+                unless_said(crate::keep::Refusal::ShortOfFrozen {
+                    layer: name.to_string(),
+                    ends: reached,
+                    frozen_at,
+                    word: layer.store.dir().join(OWN_END),
+                })?;
             }
         }
         self.keeps_answers_of(&layer)?;
@@ -2634,19 +2639,12 @@ impl Engine {
         if pooled.seq == own.seq {
             return Ok(());
         }
-        let ends = crate::keep::Refusal::TwoEnds {
+        unless_said(crate::keep::Refusal::TwoEnds {
             layer: name.to_string(),
             drive: own.seq,
             pool: pooled.seq,
-            word: store.dir().join("own-end"),
-        };
-        match &ends {
-            crate::keep::Refusal::TwoEnds { word, .. } if word.exists() => {
-                tracing::warn!(why = %ends, "the drive's end is taken, as that file says");
-                Ok(())
-            }
-            _ => Err(EngineError::TwoEnds(ends)),
-        }
+            word: store.dir().join(OWN_END),
+        })
     }
 
     fn replayed(
@@ -4219,6 +4217,10 @@ pub struct Marks(Vec<(Arc<Layer>, u64)>);
 /// pool that stops answering costs a stop this much and no more.
 pub const STOP_WAITS_MOST: Duration = Duration::from_secs(10);
 
+/// The file in a layer's folder by which a person says that its log counts as
+/// far as it reads back here.
+const OWN_END: &str = "own-end";
+
 /// How many of the disks kept through a crash are opened at once ahead of
 /// their machines: each reads its log back, which takes a processor's time.
 const OPENED_AT_ONCE: usize = 8;
@@ -4319,6 +4321,16 @@ fn short_of_left(
         "the pool has live layer {} of volume {volume} up to batch {read}, and the worker that had it left it at batch {} (at {})",
         left.layer, left.sequence, left.end
     )))
+}
+
+/// Refuses with `why`, unless a person made the file it names, by which what
+/// is here of the layer counts.
+fn unless_said(why: crate::keep::Refusal) -> Result<(), EngineError> {
+    if why.word().is_some_and(Path::exists) {
+        tracing::warn!(%why, "the end that is here is taken, as that file says");
+        return Ok(());
+    }
+    Err(EngineError::LayerRefused(why))
 }
 
 /// An error when layer `name` `has` fewer batches than a machine was told are

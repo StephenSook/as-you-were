@@ -95,7 +95,7 @@ pub enum EngineError {
     NotAsAnswered { layer: LayerName, why: String },
     /// Which volume that is of is said by who opens it.
     #[error("{0}")]
-    TwoEnds(crate::keep::Refusal),
+    LayerRefused(crate::keep::Refusal),
     #[error("volume {0} has no live layer")]
     NoLiveLayer(VolumeName),
     #[error("{0} is not whole in the pool")]
