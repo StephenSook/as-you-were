@@ -49,6 +49,20 @@ def test_what_a_machine_that_began_again_is_called(tmp_path, change, word):
     assert late_release.judge(tmp_path).startswith(word + " ")
 
 
+@pytest.mark.parametrize("why, look, word", [
+    ("processor 1: its registers were in a processor that did not write them down", "TOO LATE", "REFUSED"),
+    # The other reason says that it stopped before the look was over, and then the round has not played what it was to play.
+    ("processor 1: the server's processor 3 stopped only when the copying had begun", "TOO LATE", "WRONG"),
+    ("processor 1: its registers were in a processor that did not write them down", "", "INCOMPLETE"),
+])
+def test_a_processor_that_stops_after_the_look(tmp_path, why, look, word):
+    said = f"raise-next: machine mch_1 does NOT go on: {why}"
+    a_round(tmp_path, **{**BEGUN_AGAIN, "said": [(3.0, said)], "waiting": said})
+    (tmp_path / "unseen.txt").write_text("it stops after the look, after 1450 ms\n")
+    (tmp_path / "look.txt").write_text(f"processor 3: stopped -238441.676 us before the copying, had a machine's, number 1, {look}\n")
+    assert late_release.judge(tmp_path).startswith(word + " ")
+
+
 def test_what_a_machine_that_went_on_is_called(tmp_path, capsys):
     a_round(tmp_path, **WENT_ON)
     assert late_release.judge(tmp_path) == (

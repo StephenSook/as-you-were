@@ -90,6 +90,7 @@ Points 2 and 10 are about the measurement. **Both say PASS for the five counted 
 - Also: `results/state-4`: our reading against virtax's own save
 
 **8. Every confirmed write is on the disk.**
+- [One write across a host panic](ONE-WRITE.md) follows the bytes, the queue answer and the virtual processor.
 - Code: `virtax/worker/storage/src/keep.rs::saved`, `virtax/worker/storage/src/vhost/inflight.rs::recover`, `virtax/worker/storage/src/engine/engine.rs::refuse_short`, `virtax/worker/storage/src/engine/store.rs::write_through`
 - Red without it: `virtax/worker/storage/src/vhost/ordering.rs::replay_cannot_overwrite_an_answered_b`, `virtax/worker/storage/tests/engine/kept.rs::a_disk_whose_log_ends_before_what_was_answered_is_refused`, `tests/rounds/disk.sh::written`, and `tests/ci/flushed.sh`, which reads from the kernel that each write into the log is on the drive before its answer
 - Also: `results/disk-kept`, and on the handed-in build `results/disk-kept-59704e324`; `results/disk-list-thrown-away` and `results/disk-list-thrown-away-2`, without the list of open requests: in most of these rounds some stay unanswered
