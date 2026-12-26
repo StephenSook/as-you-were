@@ -160,6 +160,8 @@ class Series:
         self.seen = set()
         self.count = self.last = self.duplicates = self.reversals = self.steps = 0
         self.high = self.bad = self.checks = self.check = 0
+        self.peak6 = 0
+        self.first6 = None
         self.prev_up = self.prev_check_up = None
         self.periods = []
 
@@ -185,6 +187,9 @@ class Series:
         if self.prev_up is not None and up < self.prev_up:
             self.report.lost(when, self.name + " uptime reversed", where)
         if progress != self.check:
+            if self.first6 is None:
+                self.first6 = n
+            self.peak6 = max(progress, self.peak6)
             if self.prev_check_up is not None:
                 self.periods.append(up - self.prev_check_up)
             if progress < self.check or progress - self.check > 1 + (up - (self.prev_up or 0)) // SECOND:
@@ -207,7 +212,8 @@ class Series:
         print(f"{self.name} rows={self.count} highest={self.high} missing={missing}"
               f" duplicate={self.duplicates} reversed={self.reversals} non-unit steps={self.steps}")
         period = f" median step interval={ms(median(self.periods))} ms" if self.periods else ""
-        print(f"  field 6 ends at {self.check}, changes={self.checks}{period},"
+        first = f" first nonzero #{self.first6}" if self.first6 else ""
+        print(f"  field 6 max={self.peak6}{first}, changes={self.checks}{period},"
               f" field 7 max={self.bad}")
         if not self.count:
             self.report.unsure(self.name + " empty")
@@ -220,6 +226,7 @@ class Caller:
         self.series = Series(name, report)
         self.identity = Identity(name, report)
         self.sent, self.times, self.numbers, self.up, self.ends = (array("q") for _ in range(5))
+        self.request_ends = array("q")
         self.rows = Counter()
         self.status = "EOF"
         self.end = self.out_bytes = self.echo_errors = 0
@@ -252,6 +259,7 @@ class Caller:
                 row = b" ".join(fields)
                 self.rows[row] += 1
                 self.out_bytes += len(parts[2]) + 1
+                self.request_ends.append(self.out_bytes)
                 self.ends.append((self.ends[-1] if self.ends else 0) + len(row) + 1)
                 self.sent.append(sent)
                 self.times.append(received)
@@ -339,7 +347,13 @@ def read_disk(path, callers, report):
     boots = identity.boots.union(*(c.identity.boots for c in callers))
     programs = identity.programs.union(*(c.identity.programs for c in callers))
     print(f"Combined Linux ids={len(boots)} program ids={len(programs)}")
-    print("Memory uses field 7 as errors. Field 6 looks periodic. Neither meaning is proven.")
+    histories = series + [c.series for c in callers]
+    if any(s.count for s in histories):
+        progress = max(s.peak6 for s in histories)
+        bad = max(s.bad for s in histories)
+        print(f"Wrong page reported in field 7={yes(bad)} (max {bad})."
+              f" If both fields count errors={yes(progress or bad)} (field 6 max {progress}).")
+        print("Verdict treats field 6 as progress and field 7 as errors. The fields have no labels.")
 
 
 # Classic pcap. The recorder saved IP and TCP headers but usually no payload.
@@ -456,6 +470,8 @@ class Capture:
         self.name, self.report = caller.name, caller.report
         self.dirs = (Direction(), Direction())
         self.raw, self.fresh, self.ends = (array("q") for _ in range(3))
+        self.request_offsets = array("q")
+        self.controls = []
         self.pair = None
         self.first = self.end = self.count = self.omitted = 0
         self.resets = self.changes = self.extra = self.openings = 0
@@ -463,7 +479,6 @@ class Capture:
         self.shake = 0
         self.offset = None
         self.error = 0
-        self.complete = False
         self.events = {}
 
     def fault(self, when, reason, detail):
@@ -472,6 +487,7 @@ class Capture:
 
     def read(self, path):
         tx, rx = self.dirs
+        request = 0
         try:
             for t, src, dst, seq, ack, flags, size, omitted in packets(path):
                 self.count += 1
@@ -531,7 +547,14 @@ class Capture:
                     if fresh:
                         self.fresh.append(t)
                         self.ends.append(end)
-            self.complete = True
+                elif size and fresh:
+                    if self.name == "listens":
+                        self.controls.append(fresh)
+                    else:
+                        while request < len(self.c.sent) and self.c.request_ends[request] < end:
+                            request += 1
+                        if request < len(self.c.sent) and self.c.request_ends[request] == end:
+                            self.request_offsets.append(t - self.c.sent[request])
         except READ_ERRORS as e:
             self.report.unsure(f"bad {path.name}", f"near packet {self.count+1} ({e})")
         if self.shake != 3:
@@ -609,6 +632,15 @@ class Capture:
                   f" repeated data packets={d.repeats} holes={len(d.holes)} missing bytes={missing}")
         print(f"  incoming data packets={len(self.raw)} with new bytes={len(self.fresh)}"
               f" text bytes={self.expected} capture omitted={self.omitted} bytes")
+        if self.request_offsets and self.offset is not None:
+            delays = [x + self.offset for x in self.request_offsets]
+            print(f"  request packet ends matched={len(delays)}/{len(self.c.sent)}"
+                  f" packet minus send median={ms(median(delays))} ms")
+        if self.controls:
+            print(f"  listener sent data, new spans={len(self.controls)},"
+                  f" first sizes in bytes={self.controls[:8]}")
+        if self.name == "listens" and self.c.status == "stopped":
+            print("  incoming text length includes 8 bytes for stopped and its newline")
         if self.reset is not None and rx.last_data is not None:
             print(f"  first RST minus last data={ms(self.reset - rx.last_data)} ms")
         if self.close is not None and rx.last_data is not None:
@@ -644,6 +676,7 @@ class Timing:
     def __init__(self, label, times, end, orders, offset=0, uncertainty=0):
         self.label = label
         self.matches = []
+        self.ordinary = {}
         self.normal = 0
         self.outside = None
         if not times or offset is None:
@@ -673,6 +706,10 @@ class Timing:
             self.matches.append(best)
             if best:
                 used.add(best.i)
+            else:
+                j = bisect_right(times, lo)
+                if 0 < j < len(times):
+                    self.ordinary[n] = f"gap across order start={ms(gaps[j-1])} ms"
         free = (j for j in range(len(gaps)) if j not in used)
         longest = max(free, key=gaps.__getitem__, default=None)
         if longest is not None:
@@ -681,7 +718,7 @@ class Timing:
     def describe(self, n):
         g = self.matches[n]
         if not g:
-            return "no distinct pause or insufficient coverage"
+            return "no distinct pause, " + self.ordinary.get(n, "insufficient coverage")
         length = (">=" if g.censored else "") + ms(g.length)
         return (f"{length} ms after observation {g.i+1}, start {g.offset/MS:+.3f} ms,"
                 f" at order={g.onset}" + (" (no return observed)" if g.censored else ""))
@@ -696,13 +733,16 @@ class Timing:
               f" min/median/max={stats} outside={self.outside or 'n/a'}")
 
 
-def elapsed(c, i, j, normal):
-    caller = c.times[j] - c.times[i]
-    guest = c.up[j] - c.up[i]
+def compare_clocks(caller, guest, normal):
     delta = guest - caller
     tolerance = MS + normal + abs(caller) / 10000
-    return (f"#{c.numbers[i]}..{c.numbers[j]} guest={ms(guest)} caller={ms(caller)}"
+    return (f"guest={ms(guest)} caller={ms(caller)}"
             f" difference={delta/MS:+.3f} ms in step={yes(abs(delta) <= tolerance)}")
+
+
+def elapsed(c, i, j, normal):
+    clocks = compare_clocks(c.times[j]-c.times[i], c.up[j]-c.up[i], normal)
+    return f"#{c.numbers[i]}..{c.numbers[j]} {clocks}"
 
 
 def clock_checks(c, normal):
@@ -756,6 +796,13 @@ def analyze(folder):
             print(f"  last reply minus final order end={ms(tail)} ms")
             if tail < SECOND:
                 report.unsure(c.name + " less than one second after last panic")
+    if all(c.times for c in callers):
+        first = min(callers, key=lambda c: c.times[0])
+        last = max(callers, key=lambda c: c.times[-1])
+        clocks = compare_clocks(last.times[-1] - first.times[0], last.up[-1] - first.up[0],
+                                max(group[0].normal for group in timings))
+        print(f"All observed replies, {first.name} #{first.numbers[0]} to"
+              f" {last.name} #{last.numbers[-1]} {clocks}")
     print("Gap starts are relative to order start. Packet gaps include repeated data.")
     print("Uptime allowance is one normal spacing plus 1 ms plus 100 ppm.")
     entered = survived = 0
@@ -767,7 +814,7 @@ def analyze(folder):
         print(f"Panic {n+1} {p.server} {p.start}..{p.end} ns ({ms(p.end-p.start)} ms)"
               f" both open on entry={yes(both)} both replied across={yes(covered)}")
         if not covered:
-            report.unsure(f"panic {n+1} lacks continuous two-way evidence")
+            report.unsure(f"panic {n+1} lacks replies across both connections")
         for c, (lines, wire, fresh) in zip(callers, timings):
             print(f"  {c.name} lines {lines.describe(n)}")
             print(f"  {c.name} packets {wire.describe(n)}")
@@ -776,9 +823,13 @@ def analyze(folder):
             g = lines.matches[n]
             if not g or not wire.matches[n]:
                 report.unsure(f"panic {n+1} {c.name} pause unconfirmed")
+            elif g.censored or wire.matches[n].censored:
+                report.unsure(f"panic {n+1} {c.name} return time unknown")
             if g and not g.censored:
                 j = g.i+1
                 print(f"  uptime {elapsed(c, g.i, j, lines.normal)}")
+                if j+1 < len(c.times) and abs(c.up[j]-c.up[g.i]-g.length) > lines.normal + MS:
+                    print(f"  next interval {elapsed(c, j, j+1, lines.normal)}")
                 later = bisect_left(c.times, c.times[j]+SECOND)
                 if later < len(c.times) and (n+1 == len(report.orders)
                                              or c.times[later] < report.orders[n+1].start):
