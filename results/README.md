@@ -43,6 +43,8 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 | [`vx`](vx/) | The five crashes in the table on the front page: 5 of 5 went on. `orders.txt` lists the trials before them | 00354d0e3820 | counted |
 | [`stock`](stock/) | Open sessions of `psql`, `redis-cli` and `curl` through a crash: 3 of 3, and 0 of 3 with virtax v0.1.19 alone | 35828c8be2ca | counted |
 | [`restarted`](restarted/) | An ordinary restart, and then a crash: 3 of 3. Two other builds beside it for comparison | 35828c8be2ca | counted |
+| [`resized`](resized/) | A machine is made larger while it runs, and then its server crashes: it went on with its new size | de53afe1b208 | not counted |
+| [`first-crash`](first-crash/) | Whether the first crash of a virtual server takes longer: its QEMU takes more memory then, and the silence was not 3 s | de53afe1b208 | not counted |
 | [`new-worker`](new-worker/) | A crash right after virtax's worker was started again | 35828c8be2ca | not counted |
 | [`worker-restarts`](worker-restarts/) | The worker started again three times, and two crashes with four kinds of machines | b4b3af32e | not counted |
 | [`late-monitor`](late-monitor/) | A monitor that listens late, planted: the older build loses the machine, the newer one does not | 22907e04d, 00354d0e3820 | not counted |

@@ -1,0 +1,47 @@
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 2 now
+Linux 7.0.0-56-generic started 2026-12-26T07:14:39Z, in the usual way
+since then it was 6.2 s without a second Linux
+comebacks written down: 2; the last crash 2026-12-26T07:14:07Z: it went on in a second Linux with 2 of 2 machines
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+raise status ends with 0
+raise loaded ends with 0
+{"protected":true,"why":[],"levels":[{"against":"a crash of this server's Linux","protected":true,"why":[]},{"against":"the loss of the whole server","protected":false,"why":["no copy of it in another server is known here"]}],"keeps":"machines","machines":["mch_49346cb3b1926a5327b6","mch_d8f3d3482ae99f7321d3"],"unprotected":{},"silent":{},"region":{"left":359047168,"may_take":342269952},"short":null,"kernel":"7.0.0-56-generic","boot":"5c169c94-ddf9-4655-8a64-4b2f362c6c42","server_started":1798269279,"comeback":false,"without_ms":6281,"crashes":2,"last_crash":{"utc":1798269247,"text":"it went on in a second Linux with 2 of 2 machines"},"looks":null,"notes":["no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it","kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed"]}
+359047168 342269952
+/keep/machines:
+total 8
+drwxr-xr-x 2 root root 4096 Dec 26 07:15 mch_49346cb3b1926a5327b6
+drwxr-xr-x 2 root root 4096 Dec 26 07:15 mch_d8f3d3482ae99f7321d3
+
+/keep/machines/mch_49346cb3b1926a5327b6:
+total 32388
+-rw-r--r-- 1 root root    20416 Dec 26 07:15 access
+-rw-r--r-- 3 root root 79695872 Dec 26 07:15 asset-2339e4269e65b5e938b345ca4e69216cf240e03061484094fa62f32f3b4b223f
+-rw-r--r-- 3 root root 16745472 Dec 26 07:15 asset-272533abfd9e03c438644331abd9390ddfda771116cf53d9ecd40c7c2d48ce50
+-rw-r--r-- 1 root root  1052672 Dec 26 07:15 devices
+-rw-r--r-- 1 root root  1052672 Dec 26 07:15 hotplug
+-rw-r--r-- 1 root root  1052672 Dec 26 07:15 order
+-rw-r--r-- 1 root root    69632 Dec 26 07:15 plugged
+-rw-r--r-- 1 root root  1052672 Dec 26 07:15 processors
+-rw-r--r-- 1 root root  1052672 Dec 26 07:15 serial
+
+/keep/machines/mch_d8f3d3482ae99f7321d3:
+total 32320
+-rw-r--r-- 1 root root    20416 Dec 26 07:15 access
+-rw-r--r-- 3 root root 79695872 Dec 26 07:15 asset-2339e4269e65b5e938b345ca4e69216cf240e03061484094fa62f32f3b4b223f
+-rw-r--r-- 3 root root 16745472 Dec 26 07:15 asset-272533abfd9e03c438644331abd9390ddfda771116cf53d9ecd40c7c2d48ce50
+-rw-r--r-- 1 root root  1052672 Dec 26 07:15 devices
+-rw-r--r-- 1 root root  1052672 Dec 26 07:15 hotplug
+-rw-r--r-- 1 root root  1052672 Dec 26 07:15 order
+-rw-r--r-- 1 root root  1052672 Dec 26 07:15 processors
+-rw-r--r-- 1 root root  1052672 Dec 26 07:15 serial
+
+/keep/raise:
+total 32796
+-rw------- 1 root root    18975 Dec 26 07:15 net.json
+-rw------- 1 root root        0 Dec 26 07:07 net.lock
+-rw------- 1 root root 33554432 Dec 26 07:14 spare
+-rw------- 1 root root     1390 Dec 26 07:14 wakes.jsonl
+-rw-r--r-- 1 root root      156 Dec 26 07:14 went.json
