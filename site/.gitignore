@@ -2,6 +2,7 @@
 public/data/
 public/hundred/
 dist-recorded/
+dist-folder/
 test-results/
 playwright-report/
 
