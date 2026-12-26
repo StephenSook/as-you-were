@@ -4,10 +4,15 @@ each Linux that runs on it, and this puts their answers together. What became of
 for judge.py and recheck.go.
 
     whole.py look                       in the server: what this Linux has and says of itself, as JSON
-    whole.py judge <folder> <crashes>   the folder has one such answer of each Linux, whatever its file is called"""
+    whole.py judge <folder> <crashes>   the folder has one such answer of each Linux, whatever its file is called
+    whole.py judge <folder> <crashes> <program>
+                                        the same for answers from before `look` read the worker's program: this is that program,
+                                        by the SHA-256 that meta.json beside the folder has of it"""
+import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 
@@ -24,11 +29,30 @@ LARGE = 10 * 1024
 EDGES = 8
 # What the worker says of the server's memory and what Linux says of it are asked a moment apart.
 NEAR = 0.01
+# A worker that can say this asks the module for the kept region, and tells what machines can have of it as the server's
+# memory. One that cannot tells what Linux has. So the program says which of the two numbers is right.
+ASKS = b"the host module is not asked for its kept region"
 
 
 def said(*command):
     done = subprocess.run(command, capture_output=True, text=True, timeout=20)
     return done.returncode, done.stdout + done.stderr
+
+
+def tells_region(program):
+    return ASKS in Path(program).read_bytes()
+
+
+def for_machines(line):
+    """What the module gives machines of the kept region that the kernel's `line` names, in bytes, and None without one: all but
+    its own part in front (virtax_keep_lay_out in virtax/worker/kernel/c/keep.c). That is a page and 12 MiB of tables with 8
+    bytes for each page of the region, then 16 MiB for what a crash writes down, then 64 bytes for each page."""
+    kept = re.search(r"\bmemmap=(\d+)M\$", line)
+    if not kept:
+        return None
+    size, step = int(kept[1]) * MIB, 2 * MIB
+    pages = size // 4096
+    return size - sum(-(-part // step) * step for part in (4096 + 12 * MIB + 8 * pages, 16 * MIB, 64 * pages))
 
 
 def ways():
@@ -57,6 +81,7 @@ def look():
         grown=json.loads(RECORD.read_text()) if RECORD.exists() else None,
         loaded=said("/usr/lib/raise/raise", "loaded"),
         worker=dict(cpus=workers[0]["cpus"], memory=workers[0]["memoryTotal"]) if len(workers) == 1 else None,
+        tells_region=tells_region(shutil.which("virtax-worker") or "/usr/local/bin/virtax-worker"),
         ways=ways(),
     )))
 
@@ -123,14 +148,29 @@ def wrong(first, linux, sizes):
         found.append(f"{extra} bytes are its memory that were none of the first Linux")
     if linux["processors"] < first["processors"] - 1:
         found.append(f"it has {linux['processors']} of {first['processors']} processors")
-    if not worker or worker["cpus"] != linux["processors"] or abs(worker["memory"] / 1024 / linux["total_kb"] - 1) > NEAR:
-        found.append(f"the worker tells of another server: {worker}")
+    region = for_machines(linux["line"]) if linux.get("tells_region") else None
+    has = f"the region has {region} bytes for machines" if region else f"Linux has {linux['total_kb']} KiB"
+    if not worker or worker["cpus"] != linux["processors"] or (
+            worker["memory"] != region if region else abs(worker["memory"] / 1024 / linux["total_kb"] - 1) > NEAR):
+        found.append(f"the worker tells of another server: {worker}, and {has}")
     return found, away
 
 
-def judge(folder, crashes):
+def by_program(folder, linuxes, program):
+    """The answers with what the worker's `program` tells, when it is the one that ran there."""
+    ran = json.loads((folder.parent / "meta.json").read_text())["server"]["programs"]["virtax-worker"]
+    if hashlib.sha256(Path(program).read_bytes()).hexdigest() != ran:
+        raise ValueError(f"{program} is not the worker's program that ran there")
+    if any("tells_region" in linux for linux in linuxes):
+        raise ValueError("the answers say themselves what the worker's program tells")
+    return [linux | dict(tells_region=tells_region(program)) for linux in linuxes]
+
+
+def judge(folder, crashes, program=None):
     try:
         linuxes = [json.loads(path.read_text()) for path in sorted(folder.glob("*.json"))]
+        if program:
+            linuxes = by_program(folder, linuxes, program)
         first, *others = row(linuxes)
         sizes = {linux["boot"]: linux["block"] for linux in linuxes}
     except (OSError, ValueError, KeyError, TypeError) as error:
@@ -161,7 +201,7 @@ def judge(folder, crashes):
 if __name__ == "__main__":
     if sys.argv[1:] == ["look"]:
         look()
-    elif len(sys.argv) == 4 and sys.argv[1] == "judge":
-        sys.exit(judge(Path(sys.argv[2]), int(sys.argv[3])))
+    elif len(sys.argv) in (4, 5) and sys.argv[1] == "judge":
+        sys.exit(judge(Path(sys.argv[2]), int(sys.argv[3]), *sys.argv[4:]))
     else:
         sys.exit(__doc__)
