@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """What page.py says of a page of memory that the hardware calls broken. The servers are written down here by hand."""
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 import json
 import os
 from pathlib import Path
@@ -29,7 +29,7 @@ def found(case, takeover=True, recovers=True, **more):
     return dict(dict(case=case, takeover=takeover, recovers=recovers, load=1.0, page="0x140abc", times=2, panicked=panicked,
                      named=not panicked, planted=page.CASES[case] and not panicked, own_read=case == "kernel", its_monitor=77,
                      status=page.REPORTS[case].split()[0], processor=1, log=[("1", "b400080000000000")] if panicked else [],
-                     ended=None if panicked else [] if case == "found-panic" else [77], marked=None if panicked else True,
+                     ended=None if panicked else [] if case == "found-panic" else [77], marked=None if panicked else True, marked_later=None if panicked else True,
                      its_page=case == "kernel" and takeover, second_linux=takeover if panicked or page.CASES[case] else None,
                      reset_by_hand_s=None, fill=[] if panicked else looks, still=[m["went_on"] for m in machines], machines=machines), **more)
 
@@ -87,11 +87,21 @@ GIVEN = [dict(has=[], beside=[True] * 16, pages=9, free_mib=900, machines=0),
 FEW = [dict(has=[], beside=[False] * 16, pages=9, free_mib=900, machines=0),
        dict(has=[], beside=[True] * 8 + [False] * 8, pages=99, free_mib=200, machines=2)]
 
+SMALL = [dict(has=[], beside=[False] * 16, pages=9, free_mib=900, machines=0, refused="768 MiB: RuntimeError")]
+
+
+def test_a_server_that_takes_no_more_machines_after_a_crash():
+    said = found("read-panic", fill=SMALL)
+    assert page.as_it_should_be(said) and "does NOT show whether one would get it" in page.words(said)
+    assert "At the end it was NOT marked" in page.words(found("read-panic", marked_later=False))
+
 
 @pytest.mark.parametrize("case,takeover,edit", [
     ("read", True, dict(fill=GIVEN)), ("read-panic", True, dict(fill=GIVEN)), ("found-panic", True, dict(fill=GIVEN)),
     ("read", True, dict(fill=FEW)), ("read", False, dict(fill=GIVEN[:1])),
     ("read", True, dict(ended=[77, 78])), ("read", True, dict(ended=[])), ("found-panic", True, dict(ended=[77])),
+    ("read-panic", True, dict(marked_later=False)), ("read", True, dict(fill=SMALL)), ("read-panic", True, dict(fill=SMALL, marked=False)),
+    ("read-panic", True, dict(fill=SMALL, marked_later=False)),
     ("read", True, dict(marked=False)), ("read", False, dict(marked=False)), ("read", True, dict(named=False)),
     ("read-panic", True, dict(planted=False)), ("read", True, dict(planted=True)),
     ("read", True, dict(panicked=True, second_linux=True)), ("found-panic", True, dict(second_linux=False)),
@@ -218,6 +228,23 @@ def test_the_region_is_filled_until_the_page_has_an_owner_or_little_is_left(monk
     assert [look["machines"] for look in looks] == list(range(machines + 1)) and bool(looks[-1]["has"]) == bool(gives_at)
     assert gives_at or looks[-1]["free_mib"] - page.SPARE < page.LEAST
     assert len(set(made)) == len(made)
+
+
+def test_the_filling_ends_when_no_machine_comes_up(monkeypatch):
+    class More:
+        def __init__(self, memory, *program):
+            pass
+
+        def create(self, owner):
+            raise RuntimeError("ssh failed (1)")
+
+    monkeypatch.setattr(page, "More", More)
+    monkeypatch.setattr(page, "session", nullcontext)
+    monkeypatch.setattr(page, "standing", lambda ask, most=None: 900)
+    monkeypatch.setattr(page, "monitors", lambda: {1})
+    monkeypatch.setattr(page, "on_it", lambda *_: dict(has=[], beside=[False] * 16, pages=1))
+    look, = page.fill(ExitStack(), "read-1", 7, True)
+    assert look["refused"] == "768 MiB: RuntimeError" and look["free_mib"] == 900 and look["machines"] == 0
 
 
 def monitor(proc, pid, memory, comm="virtax-vmm", vcpu=True):

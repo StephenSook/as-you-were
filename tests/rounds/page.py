@@ -35,6 +35,7 @@ from pathlib import Path
 import re
 import secrets
 import shlex
+import subprocess
 import sys
 import time
 
@@ -157,7 +158,8 @@ def standing(ask, most=None, wait=time.sleep, looks=60):
 
 
 def fill(stack, name, page, takeover):
-    """New machines take what is left, one after the other. Ends as soon as one of all machines has the page."""
+    """New machines take what is left, one after the other. Ends as soon as one of all machines has the page, or when virtax
+    gives this server no more machines: after a crash its Linux can be too small for one more, whatever the region has left."""
     looks, before, most = [], monitors(), None
     while True:
         free = standing(lambda: left(takeover), most)
@@ -170,7 +172,12 @@ def fill(stack, name, page, takeover):
             return looks
         rig = More(size, FULL)
         owner = stack.enter_context(session(f"{name}-{MACHINES + 1 + len(looks)}"))
-        rig.create(owner)
+        try:
+            rig.create(owner)
+        except (RuntimeError, subprocess.TimeoutExpired) as error:
+            looks[-1]["refused"] = f"{size} MiB: {type(error).__name__}"
+            print(f"no further machine of {size} MiB came up there", flush=True)
+            return looks
         if free is None:
             time.sleep(15)
         else:
@@ -262,8 +269,9 @@ def run(args, stack):
                  its_phase=its_phase, its_page=its_page, own_read=OWN_READ in last, status=REPORTS[args.case].split()[0], processor=PROCESSOR,
                  log=STATUS.findall(last), second_linux=second, reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1),
                  login_s=there and round((there - event.asked) / SEC, 1), fill=looks, still=still, machines=rows)
+    status = died.status_of_the_server(root) if args.takeover else ""
     if args.looks:
-        found["looks"] = died.looked(after, died.status_of_the_server(root))
+        found["looks"] = died.looked(after, status)
     save(root / "page.json", found, "x")
     return found
 
@@ -288,10 +296,14 @@ def as_it_should_be(found):
     if found["panicked"]:  # Only a processor that cannot recover is a reason for that.
         return found["case"] == "read" and not found["recovers"]
     last, waits = found["fill"][-1], found["case"] == "found-panic"
+    # Without the whole region given out it is the mark alone that says that nobody gets the page. words() says so.
+    small = bool(last.get("refused") and found["second_linux"])
     return bool(found["named"] and found["planted"] == dies and found["ended"] == ([] if waits else [found["its_monitor"]])
-                and found["marked"] and len(found["fill"]) > 1 and not any(look["has"] for look in found["fill"])
+                and found["marked"] and (found["marked_later"] or not found["takeover"])
+                and not any(look["has"] for look in found["fill"])
                 # Whoever gives pages out was there: most of those beside it have an owner.
-                and (last["free_mib"] is None or sum(last["beside"]) > BESIDE))
+                and (small or not last.get("refused") and len(found["fill"]) > 1
+                     and (last["free_mib"] is None or sum(last["beside"]) > BESIDE)))
 
 
 def words(found):
@@ -314,7 +326,11 @@ def words(found):
         last = found["fill"][-1]
         lines.append(f"{last['machines']} new machines after it, {last['free_mib']} MiB of the kept region left, "
                      + f"{sum(last['beside'])} of the {len(last['beside'])} pages beside it in use: "
-                     + ("the broken page was GIVEN to a machine again" if last["has"] else "no machine has the broken page"))
+                     + ("the broken page was GIVEN to a machine again" if last["has"] else "no machine has the broken page")
+                     + (". The server took no more machines, so this does NOT show whether one would get it"
+                        if last.get("refused") else "")
+                     + ("" if found["marked_later"] == found["marked"] else
+                        f". At the end it was {'marked' if found['marked_later'] else 'NOT marked'}"))
     if (looks := found.get("looks")) is not None:
         lines.append(died.of_what_it_said(looks))
     for m, still in zip(found["machines"], found["still"]):
