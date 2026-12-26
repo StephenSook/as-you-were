@@ -2,9 +2,11 @@
 
 The installer sets memory aside that a crash of this server's Linux leaves alone, and loads a second Linux that waits in it. After a crash that one starts, finds the machines in the kept memory and lets them go on. virtax has to run on the server before.
 
-What it does was tried on virtual servers (`tests/qemu/install.sh`). `docs/LIMITS.md` says what was not.
+What it does was tried on virtual servers (`tests/qemu/install.sh`), and it put the release on our one real server (`results/rented-2/trials.txt`). `docs/LIMITS.md` says what was not.
 
 ## How to install
+
+To make a release yourself, call `bash tests/qemu/release.sh <commit> <folder>`. What it needs stands at the top of that file.
 
 Take a release apart and call these in its folder, as root. The sizes are examples in GiB. <!-- not a result: examples of sizes -->
 
