@@ -78,7 +78,7 @@ It costs something on every day. We measured that on the same server, one build 
 4. **Back.** It puts network and storage back, and gives every machine a new monitor over its old memory. The machine goes on where it stood, and its callers' TCP sends again what got no answer.
 5. **The rest.** The server's own system starts beside the running machines, and virtax's worker takes them back without a start.
 
-When a check of the server fails on the way, no machine goes on, and the server restarts as it would have. When a check of one machine fails, that one is refused with the reason, virtax starts it again from its disk, and the others go on. [`docs/DESIGN.md`](docs/DESIGN.md) names the code of each step.
+When a check of the server fails on the way, no machine goes on, and the server restarts as it would have. When a check of one machine fails, that one is refused with the reason and the others go on. It then waits until a person stops it, and can start from its disk after that ([more](docs/RAISED.md)). When there is no other machine, the server restarts as well, and virtax starts the machine from its disk. [`docs/DESIGN.md`](docs/DESIGN.md) names the code of each step.
 
 ## For virtax's engineers
 
