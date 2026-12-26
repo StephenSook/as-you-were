@@ -202,6 +202,15 @@ total=$((($(sed -n 's/^MemTotal: *\([0-9]*\) kB/\1/p' /proc/meminfo) + place / 1
 # Firmware and the kernel's own tables have taken some already, so half a GiB is forgiven.
 want=$(((region + keep) * 1024 + second + 2048 - 512))
 need memory "wants $((region + keep)) GiB for the kept areas, $second MiB for the second Linux and 2 GiB for this one; has $((total / 1024)) GiB" test "$total" -ge "$want"
+# After a crash the next second Linux needs a place in what the dead one leaves. Not all of that comes back (docs/LIMITS.md), and
+# how much is missing hangs on where Linux put itself. By a calculation with servers of many sizes each start had room from here on.
+again() {
+  local left=$((total - (region + keep) * 1024 - 2 * second)) least=$((second - 1280))
+  [ "$least" -ge 1280 ] || least=1280
+  [ "$left" -ge "$least" ] ||
+    printf 'note  %-13s %s\n' 'next crash' "a first crash is protected. After it this server may have no room for the next second Linux until it is restarted: $((left > 0 ? left : 0)) MiB are left beside the kept areas and the places of two second Linuxes, and from $least MiB on there should always be room. raise status says after a crash how it is"
+}
+again
 # Each machine takes a little of the server's own Linux too, and virtax's worker gives a machine no place without it (BESIDE, SPARE
 # and PAGES in virtax/worker/bin/src/measure.rs). 800 MiB is what that Linux and virtax's programs had taken without a machine.
 if [ "$keeps" = machines ]; then

@@ -73,6 +73,19 @@ def answer(tmp_path, function, **words):
                           env=os.environ | {"SEEN": str(tmp_path)} | words, capture_output=True, text=True).stdout.strip()
 
 
+@pytest.mark.parametrize("total, region, keep, second, left", [
+    # Both were played with a crash: the one with 7680 MiB had no room after it, and the one with 8960 had.
+    (7680, 2, 1, 1952, "704 MiB"), (8960, 2, 1, 1952, None),
+    (3 * 1024 + 2 * 1952 + 1280, 2, 1, 1952, None), (3 * 1024 + 2 * 1952 + 1279, 2, 1, 1952, "1279 MiB"),
+    # Less than nothing is none. And a large second Linux asks for more.
+    (6144, 2, 1, 1952, "0 MiB"), (18 * 1024 + 2 * 3200 + 1920, 16, 2, 3200, None),
+    (18 * 1024 + 2 * 3200 + 1919, 16, 2, 3200, "1919 MiB"),
+])
+def test_a_small_server_is_told_that_one_crash_may_be_all(tmp_path, total, region, keep, second, left):
+    said = answer(tmp_path, "again", total=str(total), region=str(region), keep=str(keep), second=str(second))
+    assert (f"until it is restarted: {left} are left" in said) if left else said == ""
+
+
 @pytest.mark.parametrize("files, said", [
     ({"lockdown": "[none] integrity confidentiality\n", "lsm": "x"}, "[none]"),
     ({"lockdown": "none [integrity] confidentiality\n", "lsm": "x"}, "[integrity]"),
