@@ -9,12 +9,14 @@ Every folder here is one series of rounds with its raw files, and each stands on
 | measured | A time or a cost. Nothing passes or fails. |
 | not counted | A trial, a single look or a fault made on purpose. It says that something can happen, and not how often. |
 
-Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](three-59704e324/) the three servers, and [`tests/rounds/README.md`](../tests/rounds/README.md) says how to ask the judges about a folder again. [`docs/NUMBERS.md`](../docs/NUMBERS.md) goes the other way, from each number on the front page to its folder.
+Where to begin: [`rented-3`](rented-3/) is the real server with the release, [`rented-2`](rented-2/) the same server beside virtax alone, [`three-59704e324`](three-59704e324/) the three servers, and [`tests/rounds/README.md`](../tests/rounds/README.md) says how to ask the judges about a folder again. [`docs/NUMBERS.md`](../docs/NUMBERS.md) goes the other way, from each number on the front page to its folder.
 
 ## The release, de53afe1b208
 
 | Folder | What it shows | Counts |
 | --- | --- | --- |
+| [`rented-3`](rented-3/) | The Linux of the rented real server panics: the machine went on in 3 of 3 crashes. `longest-wait.txt` says how long two callers waited, and `first-3` is one more round that is not counted | counted |
+| [`rented-traps-2`](rented-traps-2/) | The same server with eight machines, one crash: 8 of 8 went on and missed no trap | counted |
 | [`three-disks`](three-disks/) | A machine with three disks and seven writers through three crashes, one in each round: 3 of 3 passed, and each confirmed line was on its own disk | counted |
 | [`resized`](resized/) | A machine is made larger while it runs, and then its server crashes: it went on with its new size | not counted |
 | [`first-crash`](first-crash/) | Whether the first crash of a virtual server takes longer: its QEMU takes more memory then, and the silence was not 3 s | not counted |

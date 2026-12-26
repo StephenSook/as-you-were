@@ -8,8 +8,9 @@ The build of a release is made once. Rounds were played while we built, so the n
 | --- | --- | --- | --- |
 | The picture of the two sessions of `psql` | 59704e324c85 | v0.1.19 | `results/psql-pair` |
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
-| The real server, and the picture at the top | 59704e324c85 | v0.1.19 | `results/rented-2`, `results/rented-controls-2` |
-| That server with eight machines on it | 59704e324c85 | - | `results/rented-traps-1` |
+| The real server with the build that is handed in, and with eight machines on it | de53afe1b208 | - | `results/rented-3`, `results/rented-traps-2` |
+| The real server beside virtax alone, and the picture at the top | 59704e324c85 | v0.1.19 | `results/rented-2`, `results/rented-controls-2` |
+| That server with eight machines on it, before that | 59704e324c85 | - | `results/rented-traps-1` |
 | One COMMIT on that server | 59704e324c85 | - | `results/rented-commit-1` |
 | The same server with an earlier build | 35828c8be2ca | v0.1.19 | `results/rented-1`, `results/rented-controls-1` |
 | What it costs on a day without a crash | 59704e324c85 | v0.1.19 | `results/rented-cost-1` |
@@ -42,7 +43,7 @@ Waiting for the drive may explain the slower writes. We [didn't measure that wai
 
 ## What is in the two seconds of silence
 
-In the three counted crashes of the rented server with 59704e324c85 (`results/rented-2`) the caller heard nothing for about two seconds. `tests/rounds/two_seconds.py` takes them apart from the files of the rounds. Each line begins where the one above it ends. <!-- not a result: what the table shows -->
+In the three counted crashes of the rented server with 59704e324c85 (`results/rented-2`) the caller heard nothing for 1,931, 2,029 and 2,019 ms. `tests/rounds/two_seconds.py` takes them apart from the files of the rounds. Each line begins where the one above it ends. <!-- not a result: what the table shows -->
 
 | What happens | b-1 | b-2 | b-3 |
 | --- | ---: | ---: | ---: |
@@ -61,6 +62,29 @@ In the three counted crashes of the rented server with 59704e324c85 (`results/re
 - **The last line.** The server heard a ping again as soon as its network was there, but its answer to that ping took 91, 166 and 129 ms. What it waited for is not in the files. We think that it was the caller's hardware address: a switch passes nothing in the first moment after a card came up, so the first question for it is lost (`raise/net/src/ground.rs::ask_often`). That is from reading the code. <!-- not a result: rented-2-b-1-within-waited and those of b-2 and b-3 -->
 - **Two clocks.** The caller's clock measures the silence. The steps are timed by the server's processor, whose counter runs on from one Linux into the next. The caller does not see the stop, so the first and the last line of the table give the shortest and the longest that fits. Both clocks can say when the network came back: the one by the steps, the other by the first ping that the server heard again. In all three rounds the two agree to less than 30 ms. <!-- not a result: the last lines of results/rented-2/two-seconds.txt -->
 - **The cluster.** The crashes of three servers at once (`results/three-59704e324`) cannot be taken apart like this. There the test kept the start of the second kernel's console and none of the steps after it. <!-- not a result: what those files hold -->
+
+## How long callers wait with the build that is handed in
+
+The same server crashed three more times with de53afe1b208 (`results/rented-3`). Two callers are told here. One asks the machine that is judged, and the other a third machine, ten times a second over one connection from before the crash.
+
+| What the callers heard nothing for | e-1 | e-2 | e-3 |
+| --- | ---: | ---: | ---: |
+| The caller of the judged machine | 3,367 ms | 2,036 ms | 1,860 ms <!-- fact: rented-3-silence-e-1, rented-3-silence-e-2, rented-3-silence-e-3 --> |
+| The caller of the third machine | 3,430 ms | 3,450 ms | 3,401 ms <!-- fact: rented-3-old-wait-e-1, rented-3-old-wait-e-2, rented-3-old-wait-e-3 --> |
+
+The first line taken apart, by the same program as above:
+
+| What happens | e-1 | e-2 | e-3 |
+| --- | ---: | ---: | ---: |
+| From the last answer until the crash path tells the other processors to stop | 205 to 252 ms | 121 to 143 ms | 0 to 12 ms <!-- fact: rented-3-e-1-within-stop, rented-3-e-2-within-stop, rented-3-e-3-within-stop --> |
+| Until the first program of the second Linux runs | 838 ms | 836 ms | 817 ms <!-- fact: rented-3-e-1-within-linux, rented-3-e-2-within-linux, rented-3-e-3-within-linux --> |
+| Until the machine goes on | 1,023 ms | 1,024 ms | 1,020 ms <!-- not a result: the five steps between them in two-seconds.txt, added up --> |
+| Until its first answer is at the caller | 1,254 to 1,301 ms | 33 to 55 ms | 11 to 23 ms <!-- fact: rented-3-e-1-within-answer, rented-3-e-2-within-answer, rented-3-e-3-within-answer --> |
+| Together: the silence that the judges found | 3,367 ms | 2,036 ms | 1,860 ms <!-- fact: rented-3-silence-e-1, rented-3-silence-e-2, rented-3-silence-e-3 --> |
+
+- **The server was equally fast in all three.** From the stop of the processors until the machine went on it took 1,837 to 1,861 ms. <!-- not a result: two lines of the table added up -->
+- **TCP makes the long waits.** It repeats a lost question after pauses that double. In e-1 the caller repeated its question 0.21, 0.42, 0.84 and 1.68 s after the last answer, and all four came to a server that was not back yet. Its next repeat, at 3.35 s, was answered. The third machine's caller has one question open at a time. We think that its waits ended in the same way, but its packets were not recorded. <!-- not a result: read out of packets.pcap of e-1 -->
+- **Before the stop.** In e-1 and e-2 the caller got no more answers for a tenth or two of a second before the processors were told to stop. We read from the times that this was most likely the processor that crashed. It first writes its last words to the serial console, and what it had to do for the machine's packets waits. We did not look for it in the server. <!-- not a result: read from the times of packets and pings -->
 
 ## The first crash of a virtual server
 

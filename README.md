@@ -33,6 +33,10 @@ A second Linux waits in memory of its own on that server and takes over. The mac
 
 </details>
 
+With [the build that we hand in](results/rented-3/README.md), `de53afe1b208`, the machine went on in 3 of 3 more crashes of that server. <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1 -->
+Its caller heard nothing for 3,367, 2,036 and 1,860 ms. <!-- fact: rented-3-silence-e-1, rented-3-silence-e-2, rented-3-silence-e-3 -->
+A second caller, on one old connection to another machine, heard nothing for up to 3,450 ms. <!-- fact: rented-3-longest-wait-third --> [Why these differ](docs/NUMBERS.md#how-long-callers-wait-with-the-build-that-is-handed-in)
+
 The writes span a few seconds. By [design](https://docs.virtax.dev/internals/storage#writes-and-flushes), a virtax flush can return before the write reaches the drive. [Older writes survived](results/rented-controls-2/README.md) in a longer test. With `/keep`, we wait for the drive. [What that costs](#on-a-day-without-a-crash)
 
 In [one Postgres test on that server](results/rented-commit-1/README.md), our program sent `COMMIT` one second after the order to crash. The same process answered 1.781 s later in the same transaction. <!-- fact: rented-commit-1-waited-s, rented-commit-1-sent-after-order-s, rented-commit-1-went-on -->
@@ -110,6 +114,7 @@ It was silent for 3.057 s at the longest. Both servers were virtual, on one comp
 </picture>
 
 We crashed the **rented server** four times with [eight machines at once](results/rented-traps-1/README.md). Across those runs 32 of 32 machines resumed. Without a planted fault, 24 of 24 missed no hardware breakpoint. <!-- fact: rented-traps-1-went-on, rented-traps-1-whole -->
+With the build that we hand in, [one more such crash](results/rented-traps-2/README.md): 8 of 8 resumed and missed none. <!-- fact: rented-traps-2-went-on, rented-traps-2-whole -->
 
 On [GitHub's virtual servers](results/github-ours/README.md), our earlier build `9f075e0ac7ff` kept the machine and connection after 21 of 22 judged crashes. Another 11 ended without a verdict. <!-- fact: ours-public-carried-on --> <!-- fact: ours-public-not-judged -->
 In the lost round the machine went on, but [the connection stopped answering](docs/TESTS.md#how-long-the-machines-and-connections-lasted) 19.7 s after the crash. We don't know why. We could have missed a later loss. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
@@ -175,7 +180,7 @@ Waiting for the drive may explain the slower writes. We [didn't measure that wai
 ## Limits
 
 - **After recovery** the server runs on the second Linux and `raise status` reports no protection until restart. A second crash or the restart ends the machines still there.
-- **The caller waits about 2 s.** A client or a health check with a shorter time limit gives up before. <!-- not a result: the silences of the table above -->
+- **The caller waits.** On the real server it was 3,450 ms at the longest and 1,860 ms at the shortest. A client or a health check with a shorter time limit gives up before. <!-- fact: rented-3-longest-wait-third, rented-3-longest-wait-judged -->
 - [**Move the machine away**](docs/INSTALL.md#after-a-crash) before restarting and bring it home afterwards. In [3 of 3 virtual runs](results/away/README.md), one machine that wrote little kept its caller's connection throughout. <!-- fact: away-ours-59704e324-went-on -->
 - With `vx machine back --silent` just after a panic, **a machine can run twice** until its server hears from the cluster. Our [`vx`](virtax/cli/src/machine.rs) refuses while the cluster calls the server alive, but proceeds without an answer.
 - **Hard resets and power cuts** make machines start again from disk, as with virtax alone.
