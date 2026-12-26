@@ -1,5 +1,6 @@
 """Does grown.py name who wrote a page, and does it say UNKNOWN when it cannot? The memory here is a file with a small kept region."""
 
+import importlib.util
 import json
 import struct
 import sys
@@ -7,9 +8,11 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "still"))
+# Its folder has a count.py, as tests/second-count has one, so the folder does not go where Python looks for programs.
 sys.dont_write_bytecode = True  # still.sh copies every file that lies there
-import grown  # noqa: E402
+spec = importlib.util.spec_from_file_location("grown", Path(__file__).resolve().parent / "still/grown.py")
+grown = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(grown)
 
 PAGE = grown.PAGE
 START = 1 << 20
