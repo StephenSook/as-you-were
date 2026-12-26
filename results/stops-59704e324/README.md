@@ -1,6 +1,6 @@
-# The stops in the middle of an access, asked again on the build that is handed in
+# The stops in the middle of an access, asked again on the build 59704e324c85
 
-25 December 2026. `results/stops` asked the same of the tree a64ffef5e2b3 on 23 December. The code that it asks about has changed since then (`virtax/worker/vmm/src/keep/access.rs` and its neighbours), so the whole series ran again. `orders.txt` has the list and the rule. It was committed before the first stop.
+25 December 2026. The release's `virtax/` is that of this build byte for byte. `results/stops` asked the same of the tree a64ffef5e2b3 on 23 December. The code that it asks about has changed since then (`virtax/worker/vmm/src/keep/access.rs` and its neighbours), so the whole series ran again. `orders.txt` has the list and the rule. It was committed before the first stop.
 
 A debugger (bpftrace) stops a machine's monitor at exactly one of two places: when KVM has given it the access, or when it has made the access and KVM has not gone on. The monitor ends there, a new one goes on, and the test counts how often the device got the access.
 

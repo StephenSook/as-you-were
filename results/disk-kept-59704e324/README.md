@@ -1,6 +1,6 @@
-# The disk rounds, asked again on the build that is handed in
+# The disk rounds, asked again on the build 59704e324c85
 
-25 December 2026. `results/disk-kept` asked the same of the tree 39995fde18ce on 24 December. The storage server has changed since then, and so have `tests/rounds/disk.sh` and `disk_judge.py`, so all 28 rounds ran again, and each control once more. The list and the rule are in `../stops-59704e324/orders.txt` (D1 and D2). They were committed before the first round.
+25 December 2026. The release's `virtax/` is that of this build byte for byte. `results/disk-kept` asked the same of the tree 39995fde18ce on 24 December. The storage server has changed since then, and so have `tests/rounds/disk.sh` and `disk_judge.py`, so all 28 rounds ran again, and each control once more. The list and the rule are in `../stops-59704e324/orders.txt` (D1 and D2). They were committed before the first round.
 
 In each round the Linux under a real storage server crashes while a disk of a machine is written, and it starts again. The caller counts what it was told is written and is not there afterwards.
 

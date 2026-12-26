@@ -9,7 +9,7 @@ What this project says it does, and how far each sentence is shown. Only a PROVE
 
 `python3 tests/claims.py` checks all tables on every change, and each number in a PROVEN sentence against `results/facts.json`, which `python3 tests/facts.py` makes from the result files. The same holds for a measured number in `README.md`, in `docs/` or in the page. Each sentence names the kind of server and how many rounds there were. The headings and the sentences say which build it was.
 
-## Shown on a real server, with the release 59704e324c85
+## Shown on a real server, with 59704e324c85, the build before the release
 
 | id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
@@ -27,7 +27,7 @@ What this project says it does, and how far each sentence is shown. Only a PROVE
 | S27 | In the three crashes of S8 the caller of the machine heard nothing for about two seconds. Of these, 785 to 813 ms passed until the first program of the second Linux ran, and another 1,037 to 1,062 ms until the drives, the network and the machine were back. <!-- fact: rented-2-went-on-metal-59704e32-59704e32, rented-2-within-linux, rented-2-within-back --> | raise/first/src/main.rs | The first program of the second Linux. | tests/rounds/test_two_seconds.py::test_the_kept_table_is_what_the_files_say | results/rented-2/two-seconds.txt | PROVEN |
 | S15 | It costs something on a day without a crash. On the real server a synced write took 1.8 times as long as with virtax v0.1.19 alone, and each exit of a processor out of its machine 1.06 times. <!-- fact: rented-cost-1-write-ratio, rented-cost-1-exit-ratio --> | virtax/worker/storage/src/engine/store.rs | fn write_through( | tests/rounds/test_claimed.py::test_the_costs_are_reckoned_again | results/rented-cost-1/facts.txt | PROVEN |
 
-## Shown on virtual servers, with the release 59704e324c85
+## Shown on virtual servers, with 59704e324c85, the build before the release
 
 | id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
@@ -46,7 +46,7 @@ What this project says it does, and how far each sentence is shown. Only a PROVE
 | S20 | When a processor of a virtual server hangs, Linux's own watchdog makes a panic of it, and the machines go on: 8 of 8 in the two runs with the last form of the test, with the build 00354d0e3820. <!-- fact: ways-to-die-ours-hang-went-on --> | raise/install/panic.conf | kernel.hardlockup_panic = 1 | tests/rounds/test_died_sum.py::test_the_recorded_runs_say_what_their_summary_says | results/ways-to-die/ours/summary.txt | PROVEN |
 | S21 | On GitHub's public computers, with `./try` and the build 9f075e0ac7ff, the machine and its caller's connection went on after 21 of 22 judged crashes. After the other one the old connection was lost. An old connection was asked until 20.8 s after the crash at the longest, and 11 of 33 rounds ended without a verdict. <!-- fact: ours-public-carried-on, ours-public-not-judged, ours-public-last-answer-longest --> | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_arms.py::test_the_facts_of_the_rounds_on_public_computers_are_counted_from_their_list | results/github-ours/all-rounds.txt | PROVEN |
 
-## A check that came after 59704e324c85
+## A check that the release has and 59704e324c85 has not
 
 | id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|

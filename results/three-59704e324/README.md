@@ -1,4 +1,4 @@
-# Three servers crash, and one of three, with the build that is handed in
+# Three servers crash, and one of three, with the build 59704e324c85
 
 Three virtual servers run one virtax cluster, and two of them have four machines each. These six runs repeat those of [cluster-ours](../cluster-ours/README.md) and [one-of-three](../one-of-three/README.md) with the build 59704e324c85. They are counted by themselves, and the older numbers stay as they are.
 

@@ -144,10 +144,10 @@ The same on two virtual servers, with and without our changes:
 
 Recordings of the two sessions, [with virtax alone](results/psql-pair/plain/psql.cast) and [with As You Were](results/psql-pair/ours/psql.cast).
 
-**Virtual cluster.** When all three nodes panicked within one second, 24 of 24 machines went on with the release. With virtax alone, 0 of 24 did. The fourth server, with shared storage, stayed up. [The controls ran on another computer](docs/TESTS.md#a-cluster-of-three). <!-- fact: three-59704e324-all-went-on, cluster-plain-old-went-on -->
+**Virtual cluster.** When all three nodes panicked within one second, 24 of 24 machines went on with the build `59704e324c85`. With virtax alone, 0 of 24 did. The fourth server, with shared storage, stayed up. [The controls ran on another computer](docs/TESTS.md#a-cluster-of-three). <!-- fact: three-59704e324-all-went-on, cluster-plain-old-went-on -->
 
 **A hundred crashes in a row.** One machine went through [100 crashes of its servers](results/hundred/README.md), and virtax moved it to the other server after each. All 100 held, with one start and the same two connections. <!-- fact: hundred-held -->
-It was silent for 3.057 s at the longest. Both servers were virtual, on one computer, with a newer build, `56b716047fa7`. <!-- fact: hundred-listens-silent-s -->
+It was silent for 3.057 s at the longest. Both servers were virtual, on one computer, with an earlier build, `56b716047fa7`. <!-- fact: hundred-listens-silent-s -->
 
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/hundred-strip-narrow.svg">

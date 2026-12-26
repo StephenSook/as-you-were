@@ -1,19 +1,19 @@
 # A processor that stops too late
 
-**In the release, commit 59704e324, a machine can go on after a crash with a state that is made of two moments, and nothing
+**In the build before the release, commit 59704e324, a machine can go on after a crash with a state that is made of two moments, and nothing
 says so.** It takes a processor of the server that runs one of the machine's, does not hear the order to stop for a second, and
 stops just while its machine is being written down. We found this on 25 December 2026 by reading our own code. Then we made it
 happen on purpose, before the repair and after it, on the same day.
 
 | Folder | What reads the state | Crashes | The machine |
 |---|---|---|---|
-| [`before`](before) | as in the release | 3 | went on in all three, as if all were well. In one of them its own Linux broke |
+| [`before`](before) | as in 59704e324 | 3 | went on in all three, as if all were well. In one of them its own Linux broke |
 | [`after`](after) | with the check that was missing | 3 | refused in all three, with the number of the processor |
 | [`ordinary.tar.xz`](ordinary.tar.xz) | with that check, and nothing is late | 20 | went on in all 20, none was refused |
 | [`installed`](installed) | both, each as the installer puts it onto a server | 7 | with the check refused in all five crashes, in one of them for its missing registers. Without it taken for whole. One crash does not count |
 
-The check is not in the release 59704e324. The two builds with it that were installed here are those of commit 1ffdd662f and of
-commit 56b716047.
+The release, de53afe1b, has the check, and 59704e324 has not. The two builds with it that were installed here are those of commit
+1ffdd662f and of commit 56b716047, and the release has the same check.
 
 ## How it comes about
 
@@ -29,7 +29,7 @@ commit 56b716047.
 
 So this is about a processor that was in the machine and stops between step 2 and step 4. Which check catches which late stop:
 
-| Such a processor stops | What refuses the machine | The reason that it gives | In the release |
+| Such a processor stops | What refuses the machine | The reason that it gives | In 59704e324 |
 |---|---|---|---|
 | after the copying began, and before the look of step 4 is over | the new check: it compares the two times | "stopped only when the copying had begun" | no |
 | after that look, and before the second Linux reads the answers | its registers are missing in the record | "its registers were in a processor that did not write them down" | yes |
@@ -57,7 +57,7 @@ Its machine has two, both busy, each on a processor of the server of its own.
   have not measured how long that is.
 
 The module of the kernel, the monitor and the worker are byte for byte the same in both folders, those of the release.
-`where.txt` in each folder has the sums, and the tree that the rest was built from. In `before` that is the release with the
+`where.txt` in each folder has the sums, and the tree that the rest was built from. In `before` that is 59704e324 with the
 new test and nothing else. In `after` it has the check, and five other new refusals of `raise arm` and its neighbours that do
 not touch this one.
 

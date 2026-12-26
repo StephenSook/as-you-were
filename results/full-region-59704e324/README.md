@@ -1,6 +1,6 @@
 # A program that needs a page when the kept region is full
 
-25 December 2026, four rounds of one test on the build that is handed in: `virtax/worker/kernel/tests/memory/kept.rs::a_fault_on_a_full_region_fails_and_harms_no_other`. It needs root and our module with a kept region, so no run on GitHub plays it. `results/module/suite.txt` has it for older commits. `results/full-region` is another thing: two whole machines on a region that is too small for both.
+25 December 2026, four rounds of one test on the build 59704e324c85, whose `virtax/` is that of the release byte for byte: `virtax/worker/kernel/tests/memory/kept.rs::a_fault_on_a_full_region_fails_and_harms_no_other`. It needs root and our module with a kept region, so no run on GitHub plays it. `results/module/suite.txt` has it for older commits. `results/full-region` is another thing: two whole machines on a region that is too small for both.
 
 It passed 4 of 4 times. `../stops-59704e324/orders.txt` has the rule, part C. It was committed before.
 

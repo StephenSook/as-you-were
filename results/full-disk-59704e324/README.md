@@ -1,6 +1,6 @@
 # A full disk costs a machine its protection and nothing else
 
-25 December 2026, three rounds of one test on the build that is handed in: `virtax/worker/vmm/tests/kept.rs::a_full_disk_costs_a_machine_its_protection_and_nothing_else`. docs/DESIGN.md names it for "`/keep` is full". It needs KVM and root, so no run on GitHub plays it, and before this there was no kept result of it.
+25 December 2026, three rounds of one test on the build 59704e324c85, whose `virtax/` is that of the release byte for byte: `virtax/worker/vmm/tests/kept.rs::a_full_disk_costs_a_machine_its_protection_and_nothing_else`. docs/DESIGN.md names it for "`/keep` is full". It needs KVM and root, so no run on GitHub plays it, and before this there was no kept result of it.
 
 It passed 3 of 3 times (`1.txt`, `2.txt`, `3.txt`). `../stops-59704e324/orders.txt` has the rule, part B. It was committed before.
 

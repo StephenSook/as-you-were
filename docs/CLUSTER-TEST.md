@@ -2,11 +2,11 @@
 
 Three servers run one virtax cluster, with eight machines on two of them. A caller outside talks to each machine over TCP. Then all three servers crash with one order. This page says what became of the machines, who decides about it, and how to do it again. <!-- not a result: the set-up of the test -->
 
-With our build all machines went on, in each of six runs: three with the release 59704e324c85, and three before them with the build 00354d0e3820. With virtax alone none went on, in nine. The servers are virtual ones on one computer, and the crash is a panic of their Linux, not a loss of power.
+With our build all machines went on, in each of six runs: three with the build 59704e324c85, and three before them with the build 00354d0e3820. With virtax alone none went on, in nine. The servers are virtual ones on one computer, and the crash is a panic of their Linux, not a loss of power.
 
 **How long the callers waited.** With the release the silences are about twice as long as in the runs before it. A silence is the longest time without an answer that a caller saw on its one connection, and the middle value is the mean of the two in the middle.
 
-| | With the release 59704e324c85 | With 00354d0e3820, before it |
+| | With 59704e324c85 | With 00354d0e3820, before it |
 | --- | --- | --- |
 | The whole cluster crashes | 2.7 to 5.6 s, 3.3 in the middle | 1.4 to 2.3 s, 1.6 in the middle <!-- fact: three-59704e324-all-silent-s, cluster-ours-silent-s --> |
 | One server alone crashes | 3.3 to 5.2 s, 3.8 in the middle | 1.3 to 2.4 s, 2.2 in the middle <!-- fact: three-59704e324-one-silent-s, one-of-three-ours-silent-s --> |
@@ -15,7 +15,7 @@ With our build all machines went on, in each of six runs: three with the release
 
 **It seems to be the computer and not the build.** Both builds were run again on the computer of the release, twice each, and there the older build waited as long. These four runs are uncounted, so they point there and do not prove it. The numbers are the middle of the eight silences when the whole cluster crashed:
 
-| On the computer of the release | 59704e324c85 | 00354d0e3820 |
+| On the computer of the later build | 59704e324c85 | 00354d0e3820 |
 | --- | ---: | ---: |
 | Pair 1, while other work was built beside it. Load 15.7 and 23.9 | 3.5 s | 3.5 s <!-- not a result: uncounted runs, results/two-builds --> |
 | Pair 2, with nothing beside it. Load 1.8 in both | 3.0 s | 3.4 s <!-- not a result: uncounted runs, results/two-builds --> |
@@ -47,11 +47,11 @@ Two programs in two languages judge each round from its files alone (`judge.py` 
 
 ## With our build: what the crash does
 
-On each of the three servers our build is installed, and a second Linux waits there. The machines, the crash, the callers and the judges are the ones described above. Three runs were made with the build 00354d0e3820 ([their order and its times](../results/cluster-ours/orders.txt)), and the same again with the release 59704e324c85, on another computer ([the list](../results/three-59704e324/orders.txt)). Both lists were written before the first of their runs began, and all runs of both are here. In each run one machine had been moved from the other worker before the crash, and one had been made from a point of another machine. <!-- not a result: how the runs were made -->
+On each of the three servers our build is installed, and a second Linux waits there. The machines, the crash, the callers and the judges are the ones described above. Three runs were made with the build 00354d0e3820 ([their order and its times](../results/cluster-ours/orders.txt)), and the same again with the build 59704e324c85, on another computer ([the list](../results/three-59704e324/orders.txt)). Both lists were written before the first of their runs began, and all runs of both are here. In each run one machine had been moved from the other worker before the crash, and one had been made from a point of another machine. <!-- not a result: how the runs were made -->
 
 The control in the last column is the kind "Old" of the next section. It is the one in which plain virtax keeps most.
 
-| What was looked at after the crash | Three runs with the release 59704e324c85 | Three runs with 00354d0e3820 | Three runs of plain virtax |
+| What was looked at after the crash | Three runs with 59704e324c85 | Three runs with 00354d0e3820 | Three runs of plain virtax |
 | --- | ---: | ---: | ---: |
 | Machines that went on | 24 of 24 | 24 of 24 | 0 of 24 <!-- fact: three-59704e324-all-went-on, cluster-ours-went-on, cluster-plain-old-went-on --> |
 | Writes confirmed until the panic was seen that were on the disk afterwards | 1,414 of 1,414 | 1,431 of 1,431 | 0 of 1,487 <!-- fact: three-59704e324-all-confirmed-before-on-disk, cluster-ours-confirmed-before-on-disk, cluster-plain-old-confirmed-before-on-disk --> |
@@ -83,7 +83,7 @@ The files: [three runs with the release](../results/three-59704e324/all/summary.
 
 This happens far more often than a crash of all three. Server 2 or server 3 crashes by itself, with its four machines. The two others stay up, and with them the four machines of the other worker. A caller asks each of those four on new connections during the whole time, one question after the other. Three runs with the release ([the list](../results/three-59704e324/orders.txt)), three with the build before it and one of plain virtax are recorded ([the order, and how the server was chosen](../results/one-of-three/orders.txt)). <!-- not a result: how the runs were made -->
 
-| What was looked at | Three runs with the release 59704e324c85 | Three runs with 00354d0e3820 | One run of plain virtax |
+| What was looked at | Three runs with 59704e324c85 | Three runs with 00354d0e3820 | One run of plain virtax |
 | --- | ---: | ---: | ---: |
 | Machines of the crashed server that went on | 12 of 12 | 12 of 12 | 0 of 4 <!-- fact: three-59704e324-one-went-on, one-of-three-ours-went-on, one-of-three-plain-went-on --> |
 | Their writes confirmed until the panic was seen that were on the disk afterwards | 592 of 592 | 670 of 670 | 0 of 238 <!-- fact: three-59704e324-one-confirmed-before-on-disk, one-of-three-ours-confirmed-before-on-disk, one-of-three-plain-confirmed-before-on-disk --> |

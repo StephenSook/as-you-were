@@ -1,6 +1,6 @@
 # What is in each folder
 
-Every folder here is one series of rounds with its raw files, and each stands once in the tables below. The build that is handed in comes first, then the others by what they show. A build of ours is named by its commit, and "virtax alone" is virtax as its makers publish it, with nothing of ours.
+Every folder here is one series of rounds with its raw files, and each stands once in the tables below. The release comes first, then the build before it, then the others by what they show. A build of ours is named by its commit, and "virtax alone" is virtax as its makers publish it, with nothing of ours.
 
 | Word | What it says |
 | --- | --- |
@@ -11,7 +11,19 @@ Every folder here is one series of rounds with its raw files, and each stands on
 
 Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](three-59704e324/) the three servers, and [`tests/rounds/README.md`](../tests/rounds/README.md) says how to ask the judges about a folder again. [`docs/NUMBERS.md`](../docs/NUMBERS.md) goes the other way, from each number on the front page to its folder.
 
-## The build that is handed in, 59704e324c85
+## The release, de53afe1b208
+
+| Folder | What it shows | Counts |
+| --- | --- | --- |
+| [`three-disks`](three-disks/) | A machine with three disks and seven writers through three crashes, one in each round: 3 of 3 passed, and each confirmed line was on its own disk | counted |
+| [`resized`](resized/) | A machine is made larger while it runs, and then its server crashes: it went on with its new size | not counted |
+| [`first-crash`](first-crash/) | Whether the first crash of a virtual server takes longer: its QEMU takes more memory then, and the silence was not 3 s | not counted |
+| [`unlike-halves`](unlike-halves/) | Four crashes of a virtual server whose processor has two halves with unlike caches. After a crash on the other half than the one where the second Linux was loaded no machine went on, with the build 59704e324 and with 56b716047 (one crash each); with the repair the machine went on (one crash). After one on the same half both machines went on | not counted |
+| [`release-gates`](release-gates/) | What was played on the release before it was used | not counted |
+
+Its `virtax/` is that of the build in the next table byte for byte, and its `raise/` has further checks.
+
+## The build before it, 59704e324c85
 
 | Folder | What it shows | Counts |
 | --- | --- | --- |
@@ -24,8 +36,7 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 | [`away`](away/) | After a comeback the machine is moved to another server and home again: 3 of 3, and 3 of 3 with virtax v0.1.19 alone, where nothing crashed | counted |
 | [`away-crash`](away-crash/) | A machine is moved away in the middle of a download, and the server that it left crashes: each byte came in 3 of 3, and in 0 of 3 with virtax v0.1.19 alone. Only the outside sends | counted |
 | [`psql-pair`](psql-pair/) | The two recorded sessions of `psql` on the front page, one with virtax v0.1.19 alone | not counted |
-| [`release-gates-59704e324`](release-gates-59704e324/) | What was played on the release before it was used | not counted |
-| [`release-gates`](release-gates/) | The same for the release of de53afe1b208, which came after it | not counted |
+| [`release-gates-59704e324`](release-gates-59704e324/) | The same for this build | not counted |
 | [`tests-by-hand`](tests-by-hand/) | Four tests that no job can run, run by hand | not counted |
 | [`left`](left/) | What the callers of a machine hear that cannot come back. The first of the two rounds is WRONG and stays | not counted |
 | [`stops-59704e324`](stops-59704e324/) | An access to a device is made once, although its monitor was stopped in the middle: 200 of 200. No server crashed in it | counted |
@@ -33,7 +44,6 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 | [`full-disk-59704e324`](full-disk-59704e324/) | The kept disk is full when a machine starts: the machine runs, and the lack of room is named. 3 of 3 runs of one test, without a crash | counted |
 | [`full-region-59704e324`](full-region-59704e324/) | A program needs one more page when the kept memory is full: it is ended, and what was written there before stays. 4 of 4 runs of one test, without a crash | counted |
 | [`late-stop`](late-stop/) | A fault of this build, made to happen on purpose: a machine goes on with a state from two moments. In `installed` are seven crashes with installed builds, six of them with a late stop: this build took the machine for whole (one crash), and two later ones, 1ffdd662f and 56b716047, refused it (two and three crashes). The seventh does not count | not counted |
-| [`unlike-halves`](unlike-halves/) | Four crashes of a virtual server whose processor has two halves with unlike caches. After a crash on the other half than the one where the second Linux was loaded no machine went on, with the build 59704e324 and with 56b716047 (one crash each); with the repair the machine went on (one crash). After one on the same half both machines went on | not counted |
 | [`two-builds`](two-builds/) | Why callers of the cluster waited longer than with the build before: it seems to be the computer | not counted |
 
 ## One virtual server crashes
@@ -41,12 +51,9 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 | Folder | What it shows | Our build | Counts |
 | --- | --- | --- | --- |
 | [`hundred`](hundred/) | One machine on two virtual servers through 100 crashes in a row, moved to the other server after each: 100 of 100 held, with one start and two open connections | 56b716047 | counted |
-| [`three-disks`](three-disks/) | A machine with three disks and seven writers through three crashes, one in each round: 3 of 3 passed, and each confirmed line was on its own disk | de53afe1b | counted |
 | [`vx`](vx/) | The five crashes in the table on the front page: 5 of 5 went on. `orders.txt` lists the trials before them | 00354d0e3820 | counted |
 | [`stock`](stock/) | Open sessions of `psql`, `redis-cli` and `curl` through a crash: 3 of 3, and 0 of 3 with virtax v0.1.19 alone | 35828c8be2ca | counted |
 | [`restarted`](restarted/) | An ordinary restart, and then a crash: 3 of 3. Two other builds beside it for comparison | 35828c8be2ca | counted |
-| [`resized`](resized/) | A machine is made larger while it runs, and then its server crashes: it went on with its new size | de53afe1b208 | not counted |
-| [`first-crash`](first-crash/) | Whether the first crash of a virtual server takes longer: its QEMU takes more memory then, and the silence was not 3 s | de53afe1b208 | not counted |
 | [`new-worker`](new-worker/) | A crash right after virtax's worker was started again | 35828c8be2ca | not counted |
 | [`worker-restarts`](worker-restarts/) | The worker started again three times, and two crashes with four kinds of machines | b4b3af32e | not counted |
 | [`late-monitor`](late-monitor/) | A monitor that listens late, planted: the older build loses the machine, the newer one does not | 22907e04d, 00354d0e3820 | not counted |

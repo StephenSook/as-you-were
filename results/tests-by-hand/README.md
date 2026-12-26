@@ -1,6 +1,6 @@
 # The tests that no job runs, run by hand
 
-25 December 2026, in a virtual server on an AMD EPYC 4345P, as root, on the code of `virtax/` and `raise/` that is handed in (`where.txt`). It is a test server of `tests/qemu/server.sh` without virtax, with 4 GiB and 4 processors.
+25 December 2026, in a virtual server on an AMD EPYC 4345P, as root, on the code of the build that `where.txt` names, the one before the release. It is a test server of `tests/qemu/server.sh` without virtax, with 4 GiB and 4 processors.
 
 Four tests that our papers name need more than the public computers of a job give: root and a network, a drive or a machine of their own. Each was run by its name, and each passed. The files are of one run of each, and a run just before it had passed too.
 
