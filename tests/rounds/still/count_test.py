@@ -156,6 +156,9 @@ wrote: since: kept region: 64 pages, the stand-in of this test
 wrote: since: kept region: 4 pages, the module's lists about that stand-in
 """
 USUAL = "busy: 60 s, drive 10000 MiB, network 3000 MiB there and back, 0 pieces wrong\n"
+# With UEFI the third Linux writes into a page that raise grow keeps for it.
+MARKED = "held: what the next Linux writes over: pages 1, changed 0, written over 0, given 0\nmarked: 1 pages for the next Linux to write over\n"
+ZEROS = "written: 16 bytes of that page, from 0xf98 on, all zeros\n"
 HOLE = "127 MiB at 0x40000000 stay away: a part of it was no memory of the dead Linux\n"
 NOTHING = FURTHER.replace("came: 30 blocks of 128 MiB, pages 1250000, written over 1200000", "came: 0 blocks of 128 MiB, pages 0, written over 0").replace("after 5900000", "after 900000")
 TAKEN_TOO = FURTHER.replace("page tables: pages 9, changed 0, written over 0, given 0", "page tables: pages 9, changed 9, written over 9, given 9")
@@ -185,7 +188,7 @@ def reason(wake, boot="b1", why=None):
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1), third=None, hole=False, busy=None, mounts=None, usual=USUAL, writers=1):
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1), third=None, hole=False, busy=None, mounts=None, usual=USUAL, writers=1, uefi=False):
     """The word that count.py has for this round."""
     if last is None:
         last = "" if OWN in console or kind in ("stranger", "stuck") or not wake or not wake["processors"] else reason(wake)
@@ -203,7 +206,7 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         for name, text in ("load.json", at_load), ("crash.load.json", at_crash), ("held.txt", held):
             (to / name).write_text(text)
         khz, measured = clock
-        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": processors[1], "processors": 4, "boot": "b1", "khz": khz, "hole": hole, "loaded_by": loaded_by, "load": 0 if busy is None else 60, "writers": writers}))
+        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": processors[1], "processors": 4, "boot": "b1", "khz": khz, "hole": hole, "loaded_by": loaded_by, "load": 0 if busy is None else 60, "writers": writers, "uefi": uefi}))
         (to / "busy.txt").write_text(busy or "")
         (to / "measured.txt").write_text(measured)
         (to / "console.txt").write_text(console)
@@ -279,6 +282,11 @@ MEMORY = (
 )
 SMALL = "MemTotal:         894800 kB\n"
 NONE_TAKEN = 2 * (SMALL + "NOT PROTECTED: the dead Linux died of a machine check, and which memory is broken is not known here\n") + SMALL
+
+
+def uefi(second=FURTHER + MARKED, then=FURTHER + ZEROS + MARKED):
+    """A round `again` on a server with UEFI."""
+    return (*third(then)[:11], second, FIRST, OWN_LOAD, (1, 1), then, False, None, None, USUAL, 1, True)
 
 
 def broken(console=MEMORY, further=NONE_TAKEN):
@@ -429,6 +437,11 @@ CASES = [
      third(FURTHER.replace("wrote: raise grow: table of devices: 3 pages, the entry of a card that this Linux has a driver for\n", ""))),
     ("the third Linux takes what was never memory", "WRONG", third(FURTHER.replace("server: pages 1, changed 0, written over 0, given 0", "server: pages 256, changed 0, written over 256, given 256"))),
     ("it takes nothing", "WRONG", third(NOTHING)),
+    ("a third Linux on a server with UEFI", "as it has to be", uefi()),
+    ("raise grow does not know the page that it writes over", "WRONG", uefi(second=FURTHER)),
+    ("that page was given to somebody", "WRONG", uefi(second=FURTHER + MARKED.replace("written over 0, given 0", "written over 1, given 1"))),
+    ("it wrote nothing there", "WRONG", uefi(then=FURTHER + "written: 0 bytes of that page\n" + MARKED)),
+    ("that page has other bytes too", "WRONG", uefi(then=FURTHER + ZEROS.replace("16 bytes", "17 bytes").replace("all", "not all") + MARKED)),
     ("a hole that the second Linux had named already", "as it has to be", third(FURTHER + HOLE.replace("away:", "away since an earlier crash:"))),
     ("it finds a hole where the second Linux had all", "WRONG", third(FURTHER + HOLE)),
     ("it takes what devices use", "WRONG", third(TAKEN_TOO)),

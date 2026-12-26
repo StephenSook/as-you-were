@@ -136,3 +136,26 @@ def test_the_table_of_an_iommu(memory, tmp_path, capsys, monkeypatch, driver, wh
 def test_a_piece_that_has_no_writer(memory, tmp_path, capsys):
     lines = said(tmp_path, capsys, lambda: memory.write(GIVEN, b"x"), "page tables of 0000:00:06.0", START + GIVEN, 2 * PAGE)
     assert lines == ["since: page tables: pages 2, changed 1", "wrote: since: page tables: 1 pages, UNKNOWN"]
+
+
+def test_what_the_next_linux_wrote_over(memory, tmp_path, capsys, monkeypatch):
+    at = START + 5 * PAGE
+    piece = {"at": at, "bytes": PAGE, "what": "what the next Linux writes over"}
+    file = tmp_path / "held"
+    file.write_text(json.dumps({"held": [piece | grown.seen(piece), {"at": START, "bytes": PAGE, "what": "ring of commands", "hashes": []}]}))
+    monkeypatch.setattr(grown, "MARK", tmp_path / "mark")
+    monkeypatch.setattr(type(grown.MARK), "write_text", lambda path, text: memory.write(int(text, 16) - START, b"\xcc" * PAGE) if path == grown.MARK else path.write_bytes(text.encode()))
+    grown.mark(file)
+    grown.marked(file)
+    memory.write(5 * PAGE + 0xF98, bytes(16))
+    grown.marked(file)
+    memory.write(5 * PAGE + 8, b"x")
+    grown.marked(file)
+    assert capsys.readouterr().out.splitlines() == [
+        "marked: 1 pages for the next Linux to write over",
+        "written: 0 bytes of that page",
+        "written: 16 bytes of that page, from 0xf98 on, all zeros",
+        "written: 17 bytes of that page, from 0x8 on, not all zeros",
+    ]
+    # And who compares it later finds the mark, not what was there before.
+    assert json.loads(file.read_text())["held"][0]["hashes"] == [grown.short(b"\xcc" * PAGE)]

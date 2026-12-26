@@ -80,7 +80,8 @@
 # server, for virtax's control node (the one after n).
 #
 # CPUS is the number of processors (4, as `less` needs it). UEFI names the folder with OVMF_CODE_4M.fd and
-# OVMF_VARS_4M.fd (Ubuntu's package ovmf): the server starts with that firmware.
+# OVMF_VARS_4M.fd (Ubuntu's package ovmf): the server starts with that firmware. In twice the second Linux fills the page then
+# that the third one writes over at its start, and the third one has to find 16 zeros there and nothing else.
 #
 # No real machine runs in these rounds: a small program (still/look.c) stands where they would go on.
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
@@ -367,8 +368,8 @@ round() { # round <kind> <number>
   # What the dead Linux could still write to its disk about programs that died before the crash.
   # ignored: in most kinds none died.
   on "journalctl -k -o cat _BOOT_ID=${boot//-/} | grep segfault" > "$to/segfaults.txt" || true
-  printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"hole":%s,"loaded_by":"%s","load":%s,"writers":1,"utc":"%s"}\n' \
-    "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$hole" "$loaded_by" "${LOAD:-0}" "$(date -u +%FT%TZ)" > "$to/round.json"
+  printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"hole":%s,"loaded_by":"%s","load":%s,"uefi":%s,"writers":1,"utc":"%s"}\n' \
+    "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$hole" "$loaded_by" "${LOAD:-0}" "$([ -n "${UEFI:-}" ] && echo true || echo false)" "$(date -u +%FT%TZ)" > "$to/round.json"
   # ignored: whatever becomes of this Linux then, it is given what is not its own.
   [ "$kind" != CONTROL-grow ] || on 'bash /root/still/server.sh further raise-take-used' > "$to/further.txt" 2>&1 || true
   if [ "$kind" = memory ]; then

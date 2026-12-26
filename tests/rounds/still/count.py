@@ -249,6 +249,18 @@ def grown_wrong(text, first, writers):
     return wrong, seen + f", {sum(numbers[0] for numbers in held.values())} pages held back in {len(held)} kinds"
 
 
+def written_wrong(text, third):
+    """Linux writes zeros into one page at its start when the server has UEFI. `text` is what the second one said, and `third`."""
+    kept = r"^held: what the next Linux writes over: pages 1, changed 0, written over 0, given 0$"
+    found = {
+        "raise grow did not keep the page that the next Linux writes over": re.search(kept, text, re.M)
+        and "\nmarked: 1 pages for the next Linux to write over\n" in text,
+        "the third Linux did not write its 16 zeros there, or more than these": re.search(
+            r"^written: 16 bytes of that page, from 0x[0-9a-f]+ on, all zeros$", third, re.M),
+    }
+    return [what for what, right in found.items() if not right]
+
+
 # So much a second has to go there and back, or the load was none: at least this part of what the same load got from the same
 # drive and card before the first crash, and in MiB. A card that QEMU plays is slow, and how slow depends on the computer below.
 # Before the crash it runs as long as after it: the computer below takes the first seconds into its own memory.
@@ -415,6 +427,9 @@ def judge(folder):
             third += [f"at {at} is a hole that the second Linux did not have" for at in HOLE.findall(text)]
             missing += [f"in the third Linux {what}" for what in third]
             more += then.replace(", memory", ", in the third Linux memory")
+            if meta.get("uefi"):
+                missing += written_wrong((folder / "further.txt").read_text(), text)
+                more += ", with UEFI"
         seen += more + "".join(f", {what}" for what in missing)
 
     if kind == "memory":

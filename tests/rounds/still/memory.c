@@ -4,7 +4,9 @@
  *  - /dev/still-memory reads any memory by its address, also pages that Linux
  *    set aside, which neither /dev/mem nor /proc/kcore shows;
  *  - "echo <MiB> > /sys/module/memory/parameters/fill" writes 0xcc over every
- *    page that can be had but for so many MiB, and gives all of them back.
+ *    page that can be had but for so many MiB, and gives all of them back;
+ *  - "echo <address> > /sys/module/memory/parameters/mark" writes 0xcc over
+ *    that page, which has to be one that nobody has.
  * What nobody was to get has no such page afterwards.
  */
 #include <linux/io.h>
@@ -87,6 +89,26 @@ static int fill_set(const char *text, const struct kernel_param *kp)
 	pr_info("memory: %lu pages written over\n", written);
 	return 0;
 }
+
+static int mark_set(const char *text, const struct kernel_param *kp)
+{
+	unsigned long long at;
+	void *map;
+	int error = kstrtoull(text, 0, &at);
+
+	if (error)
+		return error;
+	map = PAGE_ALIGNED(at) ? memremap(at, PAGE_SIZE, MEMREMAP_WB) : NULL;
+	if (!map)
+		return -EINVAL;
+	memset(map, 0xcc, PAGE_SIZE);
+	memunmap(map);
+	return 0;
+}
+
+static const struct kernel_param_ops mark_ops = { .set = mark_set };
+module_param_cb(mark, &mark_ops, NULL, 0200);
+MODULE_PARM_DESC(mark, "writes over the page at this address");
 
 static const struct kernel_param_ops fill_ops = { .set = fill_set };
 module_param_cb(fill, &fill_ops, NULL, 0200);

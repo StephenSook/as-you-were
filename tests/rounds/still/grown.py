@@ -9,6 +9,8 @@
   grown.py anew <file> <new file>   the same pages as they are now, and who wrote those that are not as they were in <file>:
                            the stand-in for a machine that region.c made since then, this Linux, or UNKNOWN
   grown.py held <file>     only the same pages again, some time later
+  grown.py mark <file>     fills the page that the next Linux writes over at its start. Nobody else has it
+  grown.py marked <file>   what of that page is not as the Linux before filled it
   grown.py lists           how much memory the server has, and how much of it the next second Linux
 """
 
@@ -30,6 +32,9 @@ NODES = Path("/sys/devices/system/node")
 OFFLINE, RESERVED = 23, 32
 FILLED = b"\xcc" * PAGE
 MEMORY = "/dev/still-memory"
+MARK = Path("/sys/module/memory/parameters/mark")
+# As `raise old` calls it, on a server with UEFI.
+WRITES = "what the next Linux writes over"
 # As virtax/worker/kernel/c/keep.h has it: the head of the kept region, a layer's two slots, a region's two, and a note.
 HEAD = struct.Struct("<QII11Q2I")
 MAGIC, VERSION = 0x3150454B58545256, 4
@@ -280,6 +285,26 @@ def anew(file, new):
         wrote("since", piece, changed)
 
 
+def mark(file):
+    known = json.loads(Path(file).read_text())
+    for piece in known["held"]:
+        if piece["what"] == WRITES:
+            for at in range(piece["at"], piece["at"] + piece["bytes"], PAGE):
+                MARK.write_text(hex(at))
+            piece |= seen(piece)
+            print(f"marked: {piece['hashes'].count(short(FILLED))} pages for the next Linux to write over")
+    Path(file).write_text(json.dumps(known))
+
+
+def marked(file):
+    for piece in json.loads(Path(file).read_text())["held"]:
+        if piece["what"] == WRITES:
+            text = b"".join(pages(piece["at"], piece["bytes"]))
+            gone = [(at, byte) for at, byte in enumerate(text) if byte != FILLED[0]]
+            what = f", from {gone[0][0]:#x} on, {'not ' if any(byte for _, byte in gone) else ''}all zeros" if gone else ""
+            print(f"written: {len(gone)} bytes of that page{what}")
+
+
 def held(file):
     tell(look("under load", json.loads(Path(file).read_text())["held"]))
 
@@ -317,4 +342,4 @@ def after(file, ram):
 
 
 if __name__ == "__main__":
-    {"ram": ram, "before": before, "after": after, "anew": anew, "held": held, "lists": lists}[sys.argv[1]](*sys.argv[2:])
+    {"ram": ram, "before": before, "after": after, "anew": anew, "held": held, "mark": mark, "marked": marked, "lists": lists}[sys.argv[1]](*sys.argv[2:])

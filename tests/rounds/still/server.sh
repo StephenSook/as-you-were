@@ -199,6 +199,7 @@ PY
     # ignored: count.py reads what it says.
     python3 -I plant/door.py refuses || true
     ./raise old | tee /dev/stderr | python3 -I plant/grown.py before grown.json
+    python3 -I plant/grown.py marked grown.json
     echo "too early: $(./raise arm --image second.img | head -n 1)"
     python3 -I plant/lists.py begin
     ./"${2:-raise}" grow --image second.img
@@ -208,6 +209,7 @@ PY
     # Over everything that this Linux has got. The rest stays for the programs that run.
     echo 64 > /sys/module/memory/parameters/fill
     python3 -I plant/grown.py after grown.json ram.json
+    python3 -I plant/grown.py mark grown.json
     echo "processors $(nproc), the next place:$(grep 'Crash kernel' /proc/iomem | xargs echo)"
     ;;
   broken) # broken program <step> | broken kernel <function>:<which call of it> | broken skipped <the same> | broken after -
