@@ -166,9 +166,9 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
     *changes = true;
     let modules = watch.step("modules", ground::prepare)?;
     watch.steps.extend(modules);
-    // A device takes its settings from these when it is made. What is of the cards alone is refused here: they have no names
-    // yet, and get it with them.
-    drop(watch.step("settings of every device", || Ok(ground::set(&known.settings)))?);
+    // A device takes its settings from these when it is made. The cards get their own once they have their names, and then
+    // it is told what this kernel refuses.
+    drop(watch.step("settings of every device", || Ok(ground::set(&ground::of_no_card(&known.settings))))?);
     let (pins, single) = (Path::new(PIN_DIRECTORY), Path::new(SINGLE_NODE_PIN_DIRECTORY));
     let single = known.alone.as_ref().map(|_| single);
     // Whoever is first makes the maps in it that both use: here the machines' network, elsewhere virtax-ingress.

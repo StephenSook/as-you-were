@@ -127,6 +127,15 @@ pub fn settings<'a>(cards: impl Iterator<Item = &'a str>) -> Result<Vec<(String,
     Ok(found)
 }
 
+/// Those that are not one card's own. Before the cards have their names, the name of one can be another one's here.
+pub fn of_no_card(settings: &[(String, String)]) -> Vec<(String, String)> {
+    let mine = |place: &str| match place.strip_prefix("ipv4/conf/") {
+        Some(device) => ["all/", "default/", "lo/"].iter().any(|all| device.starts_with(all)),
+        None => true,
+    };
+    settings.iter().filter(|(place, _)| mine(place)).cloned().collect()
+}
+
 /// Gives this kernel those settings that it has otherwise. What it refuses is told and no reason to stop.
 pub fn set(settings: &[(String, String)]) -> Vec<String> {
     set_in(Path::new(SETTINGS), settings)
@@ -237,6 +246,23 @@ mod tests {
         assert_eq!(asked, 3);
         assert_eq!(wait_for(Duration::ZERO, || Ok(false)), Ok(()));
         assert_eq!(wait(|| Err("no".to_owned())), Err("no".to_owned()));
+    }
+
+    #[test]
+    fn what_is_one_cards_own_is_told_apart() {
+        let all = [
+            "core/default_qdisc",
+            "ipv4/ip_forward",
+            "ipv4/conf/all/rp_filter",
+            "ipv4/conf/default/rp_filter",
+            "ipv4/conf/lo/rp_filter",
+            "ipv4/conf/eth0/rp_filter",
+            "ipv4/conf/lo1/rp_filter",
+            "netfilter/nf_conntrack_max",
+        ]
+        .map(|place| (place.to_owned(), "1".to_owned()));
+        let left = of_no_card(&all);
+        assert_eq!(left, [&all[..5], &all[7..]].concat());
     }
 
     #[test]
