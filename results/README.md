@@ -9,7 +9,7 @@ Every folder here is one series of rounds with its raw files, and each stands on
 | measured | A time or a cost. Nothing passes or fails. |
 | not counted | A trial, a single look or a fault made on purpose. It says that something can happen, and not how often. |
 
-Where to begin: [`rented-3`](rented-3/) is the real server with the release, [`rented-2`](rented-2/) the same server beside virtax alone, [`three-59704e324`](three-59704e324/) the three servers, and [`tests/rounds/README.md`](../tests/rounds/README.md) says how to ask the judges about a folder again. [`docs/NUMBERS.md`](../docs/NUMBERS.md) goes the other way, from each number on the front page to its folder.
+Which of these ran on a real server and which on virtual ones stands in [`WHERE.md`](WHERE.md). Where to begin: [`rented-3`](rented-3/) is the real server with the release, [`rented-2`](rented-2/) the same server beside virtax alone, [`three-59704e324`](three-59704e324/) the three servers, and [`tests/rounds/README.md`](../tests/rounds/README.md) says how to ask the judges about a folder again. [`docs/NUMBERS.md`](../docs/NUMBERS.md) goes the other way, from each number on the front page to its folder.
 
 ## The release, de53afe1b208
 
@@ -19,7 +19,7 @@ Where to begin: [`rented-3`](rented-3/) is the real server with the release, [`r
 | [`rented-traps-2`](rented-traps-2/) | The same server with eight machines, one crash: 8 of 8 went on and missed no trap | counted |
 | [`three-disks`](three-disks/) | A machine with three disks and seven writers through three crashes, one in each round: 3 of 3 passed, and each confirmed line was on its own disk | counted |
 | [`k3s`](k3s/) | A server crashes under a small Kubernetes in two of its machines. The open sessions of its users went on in 3 of 3 rounds, and Kubernetes saw no change of a node or a pod in 3 of 3. With virtax v0.1.19 alone 0 of 3 and 0 of 3 | counted |
-| [`resized`](resized/) | A machine is made larger while it runs, and then its server crashes: it went on with its new size | not counted |
+| [`resized`](resized/) | A machine is made larger while it runs, and its server crashes some seconds later (two rounds) or 0.1 s after the order (one): it went on with its new size | not counted |
 | [`first-crash`](first-crash/) | Whether the first crash of a virtual server takes longer: its QEMU takes more memory then, and the silence was not 3 s | not counted |
 | [`unlike-halves`](unlike-halves/) | Four crashes of a virtual server whose processor has two halves with unlike caches. After a crash on the other half than the one where the second Linux was loaded no machine went on, with the build 59704e324 and with 56b716047 (one crash each); with the repair the machine went on (one crash). After one on the same half both machines went on | not counted |
 | [`again`](again/) | One virtual server with one machine crashes ten times in a row and is not restarted in between, with 7a78a00db, a build after the release: the machine went on with the same two connections in 10 of 10 crashes, and the server was protected again after each | counted |
@@ -245,5 +245,6 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 | [`facts.json`](facts.json) | Each number that a text may give, with its raw file and that file's hash. Made by `tests/facts.py` |
 | [`import.txt`](import.txt) | The proof that virtax came in unchanged. Made by `tests/import.sh` |
 | [`watched.txt`](watched.txt) | How long the old connections of each series were watched after the machine was back |
+| [`WHERE.md`](WHERE.md) | Where each series ran: on a real server, on virtual ones, or on none. `tests/rounds/test_where.py` holds each row against the files |
 | [`ten-github.txt`](ten-github.txt) | Ten jobs of `./try` on computers of GitHub with virtax v0.1.18 alone |
 | [`ten-github-2.txt`](ten-github-2.txt) | Ten later jobs, which recorded the packets and the console too |

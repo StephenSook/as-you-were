@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """What resize.py makes of a round, on made ones: each fault has to be named. And what results/resized says of the played one."""
 import copy
+import ctypes
+import errno
 import json
 from pathlib import Path
 import re
+from types import SimpleNamespace
 
 import pytest
 
@@ -150,6 +153,38 @@ def test_the_guest_is_a_program():
     assert {"look", "count", "fill", "check", "let go", "spoil"} == set(re.findall(r'case "([a-z ]+)":', text))
 
 
+@pytest.mark.parametrize("says, right", [(0, True), (errno.EINVAL, True), (errno.ENOMEM, False)])
+def test_the_guest_fills_its_memory_on_a_linux_without_huge_pages(says, right):
+    """Such a Linux answers EINVAL to the word that asks for none. The part of the guest that fills memory runs here."""
+    text = (Path(resize.__file__).parent / "resize_guest.py").read_text(encoding="utf-8")
+    guest = {}
+    exec(text[:text.index("def text(")] + text[text.index("def word("):text.index("# A slot for each processor")], guest)
+
+    def madvise(*_):
+        ctypes.set_errno(says)
+        return -1 if says else 0
+    guest["libc"] = SimpleNamespace(madvise=madvise)
+    if not right:
+        with pytest.raises(OSError, match="madvise"):
+            guest["Area"](1)
+        return
+    area = guest["Area"](1)
+    assert area.check() == []
+    area.memory[7 * 4096 + 100] ^= 1
+    assert [page for page, _ in area.check()] == [7]
+
+
+@pytest.mark.parametrize("said", [{"fill failed": "OSError(22, 'madvise')"}, {}])
+def test_a_machine_that_cannot_fill_its_memory_ends_the_round_before_the_crash(said, monkeypatch):
+    nothing = lambda *_: None
+    caller = resize.Caller(SimpleNamespace(say=nothing), "machine-1", "mch", SimpleNamespace(settimeout=nothing, setsockopt=nothing))
+    monkeypatch.setattr(resize.Caller, "ask", lambda self, do, **_: {"said": said})
+    monkeypatch.setattr(resize.time, "monotonic", iter(range(0, 1000, 40)).__next__)
+    monkeypatch.setattr(resize.time, "sleep", lambda _: None)
+    with pytest.raises(SystemExit, match="machine-1 did not fill its memory"):
+        caller.fill(32)
+
+
 def test_what_the_played_round_says(capsys):
     assert resize.judge(RESULTS) == "WENT ON both machines, each with the size that it had"
     assert capsys.readouterr().out in (RESULTS / "README.md").read_text(encoding="utf-8")
@@ -165,3 +200,18 @@ def test_a_wrong_page_in_the_played_round(tmp_path):
         (tmp_path / f"{name}.txt").write_text("".join(f"{asked} {answered} {json.dumps(answer)}\n" for asked, answered, answer in rows))
     (tmp_path / "console.txt").write_text((RESULTS / "console.txt").read_text(encoding="utf-8"), encoding="utf-8")
     assert resize.judge(tmp_path).startswith("WRONG machine-1: 1 pages are wrong")
+
+
+@pytest.mark.parametrize("folder", ["after", "during"])
+def test_what_the_two_later_rounds_say(folder, capsys):
+    last = resize.judge(RESULTS / folder)
+    assert last.startswith("WENT ON both machines")
+    assert capsys.readouterr().out + last + "\n" == (RESULTS / folder / "verdict.txt").read_text(encoding="utf-8")
+    silent = [f"{int(line.split('silent for ')[1].split(' ms')[0]) / 1000:.3f} s" for line in (RESULTS / folder / "verdict.txt").read_text(encoding="utf-8").splitlines() if "silent for" in line]
+    assert f"| {', '.join(silent)} | [`{folder}`]({folder}/) " in (RESULTS / "README.md").read_text(encoding="utf-8")
+
+
+def test_the_crash_of_during_came_0_1_s_after_the_order():
+    began, answer, crashed = (RESULTS / "during" / "order.txt").read_text(encoding="utf-8").splitlines()
+    assert answer.endswith("has 3 processors and 640 MiB of memory.")
+    assert 0.1 <= float(crashed) - float(began) < 0.15

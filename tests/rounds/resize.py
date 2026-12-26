@@ -152,11 +152,13 @@ class Round:
         (self.folder / name).write_text(text + "\n", encoding="utf-8")
 
     def make(self, name, size):
+        # The program comes on the standard input. It is read first, so that no other command can take a part of it.
         machine = self.on(f"""set -e -o pipefail
+          program=$(cat)
           net=$(vx network create --json | jq -r .id)
           disk=$(vx disk copy "$(cat /root/python.disk)" --json | jq -r .id)
           vx disk wait "$disk" > /dev/null 2>&1
-          vx machine create "$disk" {size} --net "eth0=$net" --wait --json -- python -I -W ignore -c "$(cat)" | jq -r .id""",
+          vx machine create "$disk" {size} --net "eth0=$net" --wait --json -- python -I -W ignore -c "$program" | jq -r .id""",
                           (HERE / "resize_guest.py").read_text(encoding="utf-8"))
         port = self.on(f"vx port allocate ports tcp --to {machine}:eth0:8082 --json | jq -r .port")
         self.say(name, machine, size)
@@ -310,7 +312,9 @@ class Caller(threading.Thread):
     def fill(self, mib):
         areas = sum(what.startswith("filled ") for what in self.ask("look")["said"])
         self.ask("fill", mib=mib)
-        self.until(f"{mib} MiB are full of the pattern", lambda look: f"filled {areas}" in look["said"], 60)
+        said = self.until(f"{mib} MiB are full of the pattern", lambda look: {f"filled {areas}", "fill failed"} & look["said"].keys(), 60)["said"]
+        if f"filled {areas}" not in said:
+            sys.exit(f"{self.name} did not fill its memory: {said.get('fill failed')}")
         self.ask("count")
 
     def check(self, number):

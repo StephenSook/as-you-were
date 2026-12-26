@@ -3,6 +3,7 @@
 # pages lies, and keeps a process on each processor that counts and writes each number into the next page of a ring. So a page
 # that was lost, given twice or put back in another place is found, and so is a processor that lost what it had just written.
 import ctypes
+import errno
 import json
 import mmap
 import os
@@ -53,8 +54,9 @@ class Area:
     def __init__(self, mib):
         self.pages = mib << 8
         self.memory = mmap.mmap(-1, mib << 20, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS)
+        # A Linux that was built without huge pages does not know this word, and gives none either.
         no_huge_pages = 15
-        if libc.madvise(ctypes.c_void_p(self.at()), ctypes.c_size_t(mib << 20), no_huge_pages):
+        if libc.madvise(ctypes.c_void_p(self.at()), ctypes.c_size_t(mib << 20), no_huge_pages) and ctypes.get_errno() != errno.EINVAL:
             raise OSError(ctypes.get_errno(), "madvise")
         for page in range(self.pages):
             self.memory[page * PAGE:(page + 1) * PAGE] = struct.pack("<Q", word(page)) * WORDS
