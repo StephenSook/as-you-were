@@ -10,7 +10,8 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [[ $# -ge 1 && $1 =~ ^[1-9]$ ]] || { sed -n '5s/^# *//p' "$0" >&2; exit 2; }
 n=$1 out=${2:-$(mktemp -d)} passed=0 bad=0 spare=/keep/raise/spare
 mkdir -p "$out"
-on() { bash "${SERVER:-$here/server.sh}" ssh "$n" "$1" < /dev/null; }
+# A quarter of an hour is longer than all that is asked here takes. Without it one call that never comes back holds the test.
+on() { timeout 900 bash "${SERVER:-$here/server.sh}" ssh "$n" "$1" < /dev/null; }
 check() { # check <what> <wanted> <got>: two empty answers are no agreement
   if [ -n "$2" ] && [ "$2" = "$3" ]; then echo "ok    $1"; passed=$((passed + 1)); else echo "FAIL  $1: wanted $2, got $3"; bad=$((bad + 1)); fi
 }

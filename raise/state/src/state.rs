@@ -330,6 +330,13 @@ impl<'a> Processor<'a> {
             return Err("its vector registers are not where they are looked for".into());
         }
         let host = record.host(entry.host).filter(|host| host.processor == at);
+        // Linux waits a second for the server's processors and then goes on without those that gave no answer. When this
+        // one stopped only after that, the guest may have run on from the registers that were copied. Otherwise its stop
+        // comes first: the one that crashed has seen it before it looks at the counter. A late one that ran nothing of the
+        // machine's does no harm: it had no time, and takes the order to stop before it does anything else.
+        if host.as_ref().is_some_and(|host| host.counter > record.head.counter) {
+            return Err(format!("the server's processor {} stopped only when the copying had begun", entry.host));
+        }
         let hyperv = if vcpu.get(VCPU_HYPERV) == 0 {
             None
         } else {
@@ -932,6 +939,7 @@ mod tests {
     use super::*;
     use crate::names::{ALL, Name, Places, tests::made_up};
     use record::{Head, NOBODY, NOT_RUN, OFFER_TAKEN};
+    use zerocopy::FromBytes;
 
     const STANDS: u32 = 1;
     const TIMER: u32 = 236;
@@ -1047,6 +1055,31 @@ mod tests {
             machine(&Record::any(&self.raw)?, 0).map_err(|why| why.to_string())
         }
 
+        /// The guest's registers were in the server's processor 1. That one stopped, and the copying began, when the
+        /// counter stood there.
+        fn on_a_host(stopped: u32, copied: u32) -> Self {
+            const SIZE: usize = size_of::<record::Host>();
+            let mut made = Self::new();
+            let hosts = made.raw.len();
+            made.raw.resize(hosts + 2 * SIZE, 0);
+            for (at, value) in [
+                (offset_of!(Head, state), record::WHOLE),
+                (offset_of!(Head, hosts), hosts as u32),
+                (offset_of!(Head, hosts_count), 2),
+                (offset_of!(Head, host_size), SIZE as u32),
+                (offset_of!(Head, counter), copied),
+                (hosts + SIZE + offset_of!(record::Host, written), 1),
+                (hosts + SIZE + offset_of!(record::Host, counter), stopped),
+            ] {
+                made.word(at, value);
+            }
+            made.entry(offset_of!(record::Processor, host), 1);
+            made.set(record::VMCB, VMCB_EXIT, NOT_RUN);
+            let loaded = made.names.at(FPSTATE_LOADED).at as usize + 4;
+            made.word(made.processor[record::FPSTATE] + loaded, (record::LOADED >> 32) as u32);
+            made
+        }
+
         fn word(&mut self, at: usize, value: u32) {
             self.raw[at..at + 4].copy_from_slice(&value.to_le_bytes());
         }
@@ -1068,8 +1101,8 @@ mod tests {
             self.word(self.processor[record::APIC] + at, bit);
         }
 
-        /// How far KVM and the guest had come.
-        fn phase(&self) -> Phase {
+        /// Reads the processor, and asks `what` of it.
+        fn ask<T>(&self, what: impl FnOnce(&mut Processor<'_>) -> T) -> T {
             let record = Record::any(&self.raw).expect("a whole record");
             let (at, entry) = record.machines().next().expect("its machine");
             let piece = |piece, name| record.of_machine(at, &entry, piece, name).expect("a whole piece");
@@ -1080,29 +1113,25 @@ mod tests {
                 clock: 0,
             };
             let (at, entry) = record.processors(at).next().expect("its processor");
-            Processor::find(&record, &machine, at, entry).expect("a whole processor").phase
+            what(&mut Processor::find(&record, &machine, at, entry).expect("a whole processor"))
+        }
+
+        /// How far KVM and the guest had come.
+        fn phase(&self) -> Phase {
+            self.ask(|processor| processor.phase)
         }
 
         /// Which interrupts are in service after the comeback, and what is on its way.
         fn local(&self) -> Result<(Vec<u32>, kvm::kvm_vcpu_events), String> {
-            let record = Record::any(&self.raw).expect("a whole record");
-            let (at, entry) = record.machines().next().expect("its machine");
-            let piece = |piece, name| record.of_machine(at, &entry, piece, name).expect("a whole piece");
-            let machine = Shared {
-                kvm: piece(record::KVM, KVM),
-                ioapic: piece(record::IOAPIC, IOAPIC),
-                pic: piece(record::PIC, PIC),
-                clock: 0,
-            };
-            let (at, entry) = record.processors(at).next().expect("its processor");
-            let mut processor = Processor::find(&record, &machine, at, entry).expect("a whole processor");
-            let (mut sregs, mut events) = Default::default();
-            processor.local(&mut sregs, &mut events)?;
-            let service = (0..256).filter(|vector| {
-                let (at, bit) = apic::bit(apic::SERVICE, *vector);
-                processor.register(at) & bit != 0
-            });
-            Ok((service.collect(), events))
+            self.ask(|processor| {
+                let (mut sregs, mut events) = Default::default();
+                processor.local(&mut sregs, &mut events)?;
+                let service = (0..256).filter(|vector| {
+                    let (at, bit) = apic::bit(apic::SERVICE, *vector);
+                    processor.register(at) & bit != 0
+                });
+                Ok((service.collect(), events))
+            })
         }
 
         fn service(&self) -> Vec<u32> {
@@ -1119,6 +1148,77 @@ mod tests {
             made.set(record::VMCB, VMCB_EXIT, if not_run { NOT_RUN } else { 0x61 });
             made
         }
+    }
+
+    /// What the new KVM gets of a timer.
+    #[derive(Debug, PartialEq, Eq)]
+    struct Timer {
+        count: u32,
+        left: u32,
+        waits: bool,
+        deadline: u64,
+    }
+
+    const ONCE: u32 = 0;
+    const AGAIN: u32 = 1 << 17;
+    const DEADLINE: u32 = 2 << 17;
+    const MASKED: u32 = 1 << 16;
+
+    /// Its timer has a count of 500 ticks of 2 ns, or a deadline, and is due at 1000 ns. The server stops at `now`.
+    fn timer(kind: u32, now: u32, fired: bool) -> Timer {
+        let mut made = Made::new();
+        made.word(offset_of!(Head, monotonic), now);
+        made.shared(KVM_BUS_NS, 1);
+        let count = if kind & DEADLINE == 0 { 500 } else { 0 };
+        for (at, value) in [(apic::TIMER, kind | TIMER), (apic::COUNT, count)] {
+            made.word(made.processor[record::APIC] + at, value);
+        }
+        for (name, value) in [
+            (LAPIC_DIVIDE, 2),
+            (LAPIC_PERIOD, 2 * count),
+            (LAPIC_TARGET, 1000),
+            (LAPIC_DEADLINE, 7_000_000),
+            (LAPIC_FIRED, fired.into()),
+        ] {
+            made.set(record::LAPIC, name, value);
+        }
+        made.ask(|processor| {
+            processor.timer();
+            let (waiting, bit) = apic::bit(apic::WAITING, TIMER);
+            Timer {
+                count: processor.register(apic::COUNT),
+                left: processor.register(apic::LEFT),
+                waits: processor.register(waiting) & bit != 0,
+                deadline: processor.deadline(),
+            }
+        })
+    }
+
+    #[test]
+    fn a_timer_that_runs_keeps_what_is_left_of_it() {
+        for kind in [ONCE, AGAIN] {
+            assert_eq!(timer(kind, 400, false), Timer { count: 500, left: 300, waits: false, deadline: 0 });
+        }
+        assert_eq!(timer(DEADLINE, 400, false), Timer { count: 0, left: 0, waits: false, deadline: 7_000_000 });
+    }
+
+    /// With a count and nothing left of it KVM lets it fire at once, and with a deadline that is over as well.
+    #[test]
+    fn a_timer_that_was_due_and_had_not_fired_is_left_to_kvm() {
+        for kind in [ONCE, AGAIN] {
+            assert_eq!(timer(kind, 1500, false), Timer { count: 500, left: 0, waits: false, deadline: 0 });
+        }
+        assert_eq!(timer(DEADLINE, 1500, false), Timer { count: 0, left: 0, waits: false, deadline: 7_000_000 });
+    }
+
+    #[test]
+    fn a_timer_that_had_fired_is_an_interrupt_that_waits() {
+        for kind in [ONCE, AGAIN] {
+            assert_eq!(timer(kind, 1500, true), Timer { count: 500, left: 0, waits: true, deadline: 0 });
+            assert!(!timer(kind | MASKED, 1500, true).waits);
+        }
+        // KVM lets this one fire again by its deadline.
+        assert_eq!(timer(DEADLINE, 1500, true), Timer { count: 0, left: 0, waits: false, deadline: 7_000_000 });
     }
 
     #[test]
@@ -1300,11 +1400,93 @@ mod tests {
     }
 
     #[test]
-    fn one_that_can_run_machines_of_its_own_is_refused() {
-        let mut made = Made::new();
-        assert_eq!(made.whole().map(|machine| machine.state.cpus), Ok(1));
-        made.set(record::SVM, VCPU_EFER, 1 << 12);
-        assert!(made.whole().is_err_and(|why| why.contains("machines of its own")));
+    fn what_cannot_be_carried_over_is_refused_by_name() {
+        const CR4_SHADOW_STACKS: u32 = 1 << 23;
+        const CR4_SMAP: u32 = 1 << 21;
+        let old_in = offset_of!(record::Processor, old_in);
+        type Set<'a> = &'a dyn Fn(&mut Made);
+        let cases: [(Set, Option<&str>); 14] = [
+            (&|_| {}, None),
+            (&|made| made.set(record::SVM, VCPU_EFER, 1 << 12), Some("it can run machines of its own")),
+            (&|made| made.set(record::SVM, VCPU_EFER, 1 << 11), None),
+            (&|made| made.set(record::SVM, SVM_VMCB, 1), Some("it was running a machine of its own")),
+            (&|made| made.set(record::SVM, VCPU_ENCRYPTED, 1), Some("its state is encrypted")),
+            (&|made| made.set(record::VMCB, VMCB_EXIT, EXIT_SHUTDOWN), Some("it was shutting down")),
+            (&|made| made.set(record::VMCB, VMCB_EXIT, 0x78), None),
+            // Its last entry is the fifth one.
+            (&|made| made.entry(old_in, 5), Some("an interrupt of the old controller")),
+            (&|made| made.entry(old_in, 4), None),
+            (&|made| made.set(record::SVM, VCPU_CR4, CR4_SHADOW_STACKS), Some("it uses shadow stacks")),
+            (&|made| made.set(record::SVM, VCPU_CR4, CR4_SMAP), None),
+            (&|made| made.set(record::LAPIC, LAPIC_EVENTS, 3), Some("another processor was starting it")),
+            (&|made| made.set(record::LAPIC, LAPIC_EVENTS, 1), None),
+            (&|made| made.set(record::LAPIC, LAPIC_EVENTS, 2), None),
+        ];
+        for (at, (set, why)) in cases.into_iter().enumerate() {
+            let mut made = Made::new();
+            set(&mut made);
+            let said = made.whole().map(drop).err();
+            match why {
+                Some(why) => assert!(said.as_ref().is_some_and(|said| said.contains(why)), "case {at}: {said:?}"),
+                None => assert_eq!(said, None, "case {at}"),
+            }
+        }
+    }
+
+    #[test]
+    fn a_processor_that_stopped_only_during_the_copying_is_named() {
+        assert_eq!(Made::on_a_host(6_999, 7_000).whole().map(drop), Ok(()));
+        let said = Made::on_a_host(7_001, 7_000).whole().map(drop).expect_err("two moments are no state");
+        assert!(said.starts_with("processor 0: the server's processor 1 stopped only"), "{said}");
+        // Whatever ran there was not this machine's.
+        let mut other = Made::on_a_host(7_001, 7_000);
+        other.entry(offset_of!(record::Processor, host), NOBODY);
+        let loaded = other.names.at(FPSTATE_LOADED).at as usize + 4;
+        other.word(other.processor[record::FPSTATE] + loaded, 0);
+        assert_eq!(other.whole().map(drop), Ok(()));
+    }
+
+    #[test]
+    fn ticks_are_as_many_nanoseconds_as_kvm_says() {
+        // From kvm_get_time_scale and pvclock_scale_delta of Linux 7.0.0-56, compiled alone.
+        for (ticks, khz, wanted) in [
+            (86_399_999_999_999, 2_994_372, 28_854_130_347_444),
+            (1, 2_994_372, 0),
+            (123_456_789_012, 800_000, 154_320_986_265),
+            (999_999_999_999, 1_000_000, 999_999_999_999),
+            (7_777_777_777_777, 500_000, 15_555_555_555_554),
+            (3, 1_500_000, 1),
+            (987_654_321_987_654, 4_500_000, 219_478_738_187_539),
+            (u64::MAX, 2_600_000, 7_094_901_564_829_073_407),
+        ] {
+            assert_eq!(nanoseconds(ticks, khz), wanted, "{ticks} ticks of {khz} kHz");
+        }
+    }
+
+    #[test]
+    fn the_clock_is_what_kvm_would_have_answered_at_the_stop() {
+        let clock = |common: u32| {
+            let mut made = Made::new();
+            made.shared(KVM_MASTER_CLOCK, common);
+            for (name, value) in [(KVM_CLOCK_OFFSET, 7), (KVM_MASTER_TSC, 4_000), (KVM_MASTER_NS, 500)] {
+                made.shared(name, value);
+            }
+            for (at, value) in [
+                (offset_of!(Head, counter), 10_000),
+                (offset_of!(Head, realtime), 70_000),
+                (offset_of!(Head, base), 900),
+            ] {
+                made.word(at, value);
+            }
+            let chips = made.whole().expect("a whole machine").state.chips.expect("its chips");
+            let clock = kvm::kvm_clock_data::read_from_bytes(&chips.clock).expect("a clock");
+            (clock.clock, clock.flags, clock.realtime, clock.host_tsc)
+        };
+        // All processors count alike: from the last common moment on, 6000 ticks of 2 GHz.
+        let known = kvm::KVM_CLOCK_TSC_STABLE | kvm::KVM_CLOCK_REALTIME | kvm::KVM_CLOCK_HOST_TSC;
+        assert_eq!(clock(1), (3_000 + 500 + 7, known, 70_000, 10_000));
+        // They do not: Linux's own clock, and nothing to set the guest's counters by.
+        assert_eq!(clock(0), (900 + 7, 0, 0, 0));
     }
 
     #[test]

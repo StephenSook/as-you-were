@@ -123,10 +123,10 @@ def reason(wake, boot="b1", why=None):
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines"):
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", mounts=None):
     """The word that count.py has for this round."""
     if last is None:
-        last = "" if OWN in console or kind in ("stranger", "stuck") or not wake["processors"] else reason(wake)
+        last = "" if OWN in console or kind in ("stranger", "stuck") or not wake or not wake["processors"] else reason(wake)
     with tempfile.TemporaryDirectory() as folder:
         to = Path(folder) / f"{kind}-1"
         to.mkdir()
@@ -136,7 +136,9 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": 1, "processors": 4, "boot": "b1", "khz": khz}))
         (to / "measured.txt").write_text(measured)
         (to / "console.txt").write_text(console)
-        (to / "wake.jsonl").write_text(json.dumps(wake) + "\n")
+        (to / "wake.jsonl").write_text(json.dumps(wake) + "\n" if wake else "")
+        if mounts is not None:
+            (to / "mounts.txt").write_text(mounts)
         (to / "segfaults.txt").write_text(segfaults)
         (to / "system.txt").write_text(system)
         (to / "restart.txt").write_text(system)
@@ -173,7 +175,15 @@ def alive(wake, said):
 
 
 ALIVE = "processor 2 (APIC 2) did not answer the stop"
+ALONE = f"raise-first: NOT GOING ON: {ALIVE}\nraise-first: NOT GOING ON: the kept disk is left alone, so the reasons are on the console only\n"
+ROOM = "raise-first: 32 MiB of the kept disk are free for what is written now\n"
+BESIDE = LOOK.replace(" 0 of 917210", " 12 of 917210").replace("counted 0", "counted 99")
 WROTE = LOOK3.replace(" 0 of 917210", " 12 of 917210").replace("counted 0", "counted 99")
+
+def opened(kind, console, mounts, wake=None, modes="700 700\n"):
+    """A round that has also counted how often the kept disk was mounted: before the crash, and after the second Linux."""
+    return kind, PANIC + console, wake, "", "", "", "", None, modes, (KHZ, ""), "machines", mounts
+
 
 TOLD = {
     "protected": False,
@@ -284,6 +294,22 @@ CASES = [
     ("disks of another boot, and it goes on", "WRONG", ("disks", PANIC + LOOK)),
     ("a deaf processor", "as it has to be", ("deaf", PANIC, alive(WAKE, ALIVE))),
     ("another one is named as deaf", "WRONG", ("deaf", PANIC, alive(WAKE, ALIVE.replace("2", "1")))),
+    ("a deaf processor, and the kept disk is left alone", "as it has to be", opened("deaf", ALONE, "2\n2\n")),
+    ("and so is the list of an older crash", "as it has to be", opened("deaf", ALONE, "2\n2\n", modes="700 700 600\n")),
+    ("where somebody has mounted it all the same", "WRONG", opened("deaf", ALONE, "2\n3\n")),
+    ("where room was made on it", "WRONG", opened("deaf", ROOM + ALONE, "2\n2\n")),
+    ("where the reason was written there", "WRONG", opened("deaf", ALONE, "2\n2\n", alive(WAKE, ALIVE), "700 700 600\n")),
+    ("where it was opened as before", "WRONG", opened("deaf", ROOM + ALONE.splitlines()[0], "2\n3\n", alive(WAKE, ALIVE), "700 700 600\n")),
+    ("where another processor is named", "WRONG", opened("deaf", ALONE.replace("processor 2", "processor 1"), "2\n2\n")),
+    ("where no reason is named", "WRONG", opened("deaf", ALONE.splitlines()[1], "2\n2\n")),
+    ("where nothing says that it is left alone", "INCOMPLETE", opened("deaf", ALONE.splitlines()[0], "2\n2\n")),
+    ("where nobody counted", "INCOMPLETE", opened("deaf", ALONE, "2\n")),
+    ("where others can read it", "WRONG", opened("deaf", ALONE, "2\n2\n", modes="755 700\n")),
+    ("one that hears it late", "as it has to be", opened("late", ALONE, "2\n2\n")),
+    ("a round that is right opens it once", "as it has to be", opened("whole", LOOK, "2\n3\n", WAKE, "700 700 600\n")),
+    ("a count that does not see that", "WRONG", opened("whole", LOOK, "2\n2\n", WAKE, "700 700 600\n")),
+    ("the check taken out, and it opens the disk", "as it has to be", opened("CONTROL-deaf", BESIDE, "2\n3\n", {**alive(WAKE, ALIVE), "went_on": True}, "700 700 600\n")),
+    ("the check taken out, and it does not", "WRONG", opened("CONTROL-deaf", BESIDE, "2\n2\n", {**alive(WAKE, ALIVE), "went_on": True}, "700 700 600\n")),
     ("a server without machines", "as it has to be", callers("whole", LOOK3)),
     ("where the machines go on", "WRONG", callers("whole", LOOK)),
     ("one that is judged as one with machines", "WRONG", callers("whole", LOOK3, {**CALLERS, "keeps": "machines"})),

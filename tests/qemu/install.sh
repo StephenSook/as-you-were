@@ -163,10 +163,12 @@ check 'a unit that we do not know and that reads the dead memory is named, and n
 check 'one that keeps away from a second Linux is not' 0 "$(grep -c planted-needed <<< "$out")"
 on 'rm /etc/systemd/system/planted-dumps.service; systemctl daemon-reload'
 check 'the refusals wrote nothing' "$before" "$(state)"
-on 'mkdir /var/lib/raise'
+on 'mkdir /var/lib/raise /var/lib/raise.removed; echo theirs > /var/lib/raise.removed/backup'
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
 check 'an installation that ended before it wrote anything down can be taken back, and the dump tool keeps its second Linux' '0 1' \
   "$rc $(on 'cat /sys/kernel/kexec_crash_loaded')"
+beside() { on 'cat /var/lib/raise.removed/backup; ls -d /var/lib/raise* | wc -l' | xargs; }
+check 'and a folder of somebody else beside it stays, and is the only one' 'theirs 1' "$(beside)"
 
 echo '== a kernel that comes or goes while the boot menu is made'
 grub=$(on 'sudo cat /boot/grub/grub.cfg' | sha256sum)
@@ -182,8 +184,13 @@ on 'rm /etc/grub.d/43_planted; rm -f /boot/vmlinuz-7.0.0-1-planted'
 out=$(on 'python3 -I -c "import fcntl, time; lock = open(\"/var/lib/dpkg/lock-frontend\", \"w\"); fcntl.lockf(lock, fcntl.LOCK_EX); time.sleep(30)" & sleep 1
   bash tree/raise/install/install.sh '"$sizes"' > /dev/null; echo "$?"; kill -0 $! 2> /dev/null && echo early || echo after')
 check 'while packages change the installer waits' '0 after' "$(xargs <<< "$out")"
+# A file of ours that stays ends the removal while it cleans up. One of somebody else does not matter to it.
+on 'chattr +i /var/lib/raise/before/cmdline /var/lib/raise.removed/backup'
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
-check 'that one is taken back too' 0 $rc
+check 'that one is taken back too, up to a file that does not go away, and what is left is named' '1 1 1' \
+  "$rc $(grep -c '^Removed\.' <<< "$out") $(on "test -s $(sed -n 's/^Something of what .* needs it: //p' <<< "$out")/state/before/cmdline && echo 1")"
+out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
+check 'and a second call has nothing to do' '0 1' "$rc $(grep -c '^Nothing of ours is installed' <<< "$out")"
 
 echo '== first call'
 cmdline=$(on 'cat /proc/cmdline')
@@ -192,8 +199,19 @@ out=$(install "$sizes"); rc=$?
 echo "$out"
 check 'install' 0 $rc
 check 'without the programs it says that nothing is loaded' 1 "$(grep -c '^The programs are not here' <<< "$out")"
+# A folder of the same drive, one of ours itself, and a drive.
+for mounted in '/usr/lib/raise/theirs --bind theirs' '/var/lib/raise --bind /var/lib/raise' '/var/lib/raise/theirs -t tmpfs none'; do
+  at=${mounted%% *}
+  on "mkdir -p $at theirs; mount ${mounted#* } $at; echo theirs > $at/file"
+  before=$(state)
+  out=$(remove); rc=$?
+  check "what somebody mounted at $at stays, and nothing is taken back" \
+    "1 Something is mounted at $at, and what is on it is not ours: umount it first. Nothing was changed. $before" "$rc $(tail -n 1 <<< "$out") $(state)"
+  on "rm -f $at/file; umount $at; [ $at = /var/lib/raise ] || rmdir $at"
+done
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
-check 'before the restart it can be taken back' 0 $rc
+check 'before the restart it can be taken back, and neither what the removal before it left nor the folder of somebody else is touched' \
+  '0 theirs 2' "$rc $(beside)"
 # What is loaded is the dump tool's own again.
 check 'and the server is as it was' 'none 1' \
   "$(diff <(cat <<< "$usual") <(whole) || true; echo none) $(on 'cat /sys/kernel/kexec_crash_loaded')" # ignored: the check shows what differs.
@@ -340,10 +358,11 @@ check 'no unit waits for itself in a circle' '0 1' \
   "$(on 'sudo journalctl -b -o cat | grep -c "ordering cycle"; sudo journalctl -b -o cat | grep -c "Finished raise-keep"' | xargs)"
 # The generator with the line of a second Linux, and with that of this one.
 # shellcheck disable=SC2016 # it runs over there
-check 'only the second Linux waits for any card, and not for long, and only a usual one says that it came up' '1 0 0 0 1' "$(on 'cd /run; mkdir gen-second gen-now; sed "s/$/ raise.boot=x/" /proc/cmdline > second.line
+check 'only the second Linux waits for any card, and not for long, has a watchdog for its restart and copies what is known of the crash, and only a usual one says that it came up' '1 0 0 0 1 2 0' "$(on 'cd /run; mkdir gen-second gen-now; sed "s/$/ raise.boot=x/" /proc/cmdline > second.line
   unshare -m sh -c "mount --bind second.line /proc/cmdline; /usr/lib/systemd/system-generators/raise /run/gen-second"; /usr/lib/systemd/system-generators/raise /run/gen-now
   for made in gen-second gen-now; do grep -hc -- "--any .*--timeout=15" $made/systemd-networkd-wait-online.service.d/raise.conf 2> /dev/null || echo 0; done
-  ls gen-now/systemd-networkd-wait-online.service.d 2> /dev/null | wc -l; for made in gen-second gen-now; do find $made -name raise-came-up.service -path "*wants*" | wc -l; done; rm -r gen-second gen-now second.line' | xargs)"
+  ls gen-now/systemd-networkd-wait-online.service.d 2> /dev/null | wc -l; for made in gen-second gen-now; do find $made -name raise-came-up.service -path "*wants*" | wc -l; done
+  for made in gen-second gen-now; do find $made -path "*wants*" \( -name raise-watchdog.service -o -name raise-remember.service \) | wc -l; done; rm -r gen-second gen-now second.line' | xargs)"
 # shellcheck disable=SC2016 # it runs over there
 check 'in a second Linux the minute timer says that none waits behind it, and its service does not fail' '0 1' \
   "$(on 'sed "s/$/ raise.boot=x/" /proc/cmdline > second.line
@@ -400,7 +419,8 @@ in_menu() { # in_menu <MiB>: whether the boot menu asks for so much, in one piec
   [ $(($(grep -oE '[0-9]+M' <<< "$words" | tr -d M | paste -sd+))) = "$1" ] && on "sed -n '/raise_now}\" = 1 /,/^fi/p' /boot/grub/grub.cfg | grep -c 'set raise=.* $words '"
 }
 check 'these machines are few enough' '. 0' "$(on 'bash /usr/lib/raise/size.sh check'). $?"
-on 'mkdir /keep/machines/many-{1..20} /keep/machines/.none; touch /keep/machines/.none/order'
+# The worker takes away what is kept of machines that it does not know.
+on 'systemctl stop virtax-worker; mkdir /keep/machines/many-{1..20} /keep/machines/.none; touch /keep/machines/.none/order'
 check 'folders of machines that ended do not count' '. 0' "$(on 'bash /usr/lib/raise/size.sh check'). $?"
 on 'touch /keep/machines/many-{1..20}/order'
 out=$(on 'bash /usr/lib/raise/size.sh check'); rc=$?
@@ -409,7 +429,7 @@ check 'with twenty more the reason is said, with the sum' '1 1' \
   "$rc $(grep -c "^NOT PROTECTED: the second Linux has $second MiB, and with 2[0-9] machines it needs [0-9]* MiB: 576 for" <<< "$out")"
 check 'a small one is better than none, so it is loaded all the same, and raise status says what that means' '0 1 1 1' \
   "$(on 'raise arm > /dev/null; echo $?; cat /sys/kernel/kexec_crash_loaded; raise status > said; echo $?; grep -c "^NOT PROTECTED: .*some of these machines may end because it runs out of memory$" said' | xargs)"
-on 'rm -r /keep/machines/many-{1..20} /keep/machines/.none'
+on 'rm -r /keep/machines/many-{1..20} /keep/machines/.none; systemctl start virtax-worker'
 more=$(bash raise/install/size.sh 1 1 24 4)
 more=${more%% *}
 out=$(install "$sizes --machines 24"); rc=$?
@@ -530,6 +550,13 @@ check 'without one it says that the second Linux is being made ready' \
 on 'echo $(($(cat /sys/module/kvm/parameters/halt_poll_ns) + 1)) > /sys/module/kvm/parameters/halt_poll_ns'
 check 'another setting of KVM' 1 "$(on 'raise loaded | grep -c "^NOT PROTECTED: .*kvm.halt_poll_ns"')"
 check 'is in the next one' '0 0 0' "$(watched)"
+# The first program of the second Linux goes on only when each card of its list is there. The image is the same without this one.
+on 'echo 1 > /sys/bus/pci/devices/0000:00:1f.2/remove'
+check 'a card that is gone' 1 "$(on 'raise loaded | grep -c "^NOT PROTECTED: card 0000:00:1f.2 (.*) was there when the second Linux was loaded"')"
+listed_card() { on 'jq "[.cards[] | select(startswith(\"0000:00:1f.2 \"))] | length" /run/raise/load.json'; }
+check 'is not in the next list' '0 0 0 0' "$(watched) $(listed_card)"
+on 'echo 1 > /sys/bus/pci/rescan'
+check 'and when it is back it is in it again' '0 0 0 1' "$(watched) $(listed_card)"
 on 'mkdir away; mount --bind away /usr/share/virtax'
 check 'a system on a drive that would not come back' 1 "$(on 'raise loaded | grep -c "^NOT PROTECTED: raise-next: .*/usr/share/virtax"')"
 on 'umount /usr/share/virtax; rmdir away'
@@ -558,6 +585,18 @@ check 'and what the module says counts beside it' 1 "$(on 'raise loaded | grep -
 # What was loaded is for the KVM that was there before.
 on 'rm /run/raise/unready/*; bash /usr/lib/raise/arm.sh state; raise arm > /dev/null'
 check 'without them all is well' 0 "$(on 'raise loaded > said; echo $?')"
+# shellcheck disable=SC2016 # it runs over there
+on 'cp /usr/lib/raise/raise-next next; printf "#!/bin/sh\n[ \"\$1\" != unprotected ] || exit 1\nexec %s \"\$@\"\n" "$PWD/next" > other; chmod 755 other; mount --bind other /usr/lib/raise/raise-next
+  sed "s/^.*  raise-next$/$(sha256sum < other | cut -c1-64)  raise-next/" /usr/lib/raise/release > listed; mount --bind listed /usr/lib/raise/release'
+# shellcheck disable=SC2016 # it runs over there
+check 'when the monitors cannot be asked the first line is no plain yes, and the server is protected as before' \
+  "0 protected against a crash of this server's Linux: yes, but whether each machine is protected is not known 0" \
+  "$(on 'raise status > said; echo $? $(head -1 said); raise loaded > said; echo $?' | xargs -d '\n')"
+on 'umount /usr/lib/raise/release'
+# shellcheck disable=SC2016 # it runs over there
+check 'without its sum in the list that program is one of another build' '1 1' \
+  "$(on 'raise loaded > said; echo $?; grep -c "^NOT PROTECTED: /usr/lib/raise/raise-next on the drive is of another build" said' | xargs)"
+on 'umount /usr/lib/raise/raise-next; rm other next listed'
 # Its clock is 1000 seconds ahead there, and nothing else is.
 check 'when nobody has looked for long, that is one too' '1 1' \
   "$(on 'unshare --time --boottime 1000 --fork raise loaded > said; echo $?; grep -c "^NOT PROTECTED: nobody looks any more whether a second Linux waits, not for 1[0-9] minutes: " said' | xargs)"
@@ -585,6 +624,12 @@ check 'nor one of which only the beginning was made' 'ended with 1 same' "$(xarg
 out=$(on 'mv /usr/lib/raise/units/raise-watch.timer timer; systemctl daemon-reload; raise loaded > said; echo $?; grep -c "^NOT PROTECTED: /usr/lib/raise/units/raise-watch.timer is not there: call install.sh once more" said
   mv timer /usr/lib/raise/units/raise-watch.timer; systemctl daemon-reload; raise loaded > /dev/null; echo $?')
 check 'without the timer nothing would look any more, and that is a reason' '1 1 0' "$(xargs <<< "$out")"
+# The clock is 1000 seconds ahead for the second look, as above.
+# shellcheck disable=SC2016 # it runs over there
+out=$(on 'at=/usr/lib/systemd/system-generators/raise; mv $at hangs; raise loaded > said; echo $?; grep -c "^NOT PROTECTED: $at is not there, or is no program: call install.sh once more" said
+  systemctl daemon-reload; ls /run/systemd/generator | grep -c raise; unshare --time --boottime 1000 --fork raise loaded | grep -c "^NOT PROTECTED: nobody looks any more whether a second Linux waits, not for "
+  mv hangs $at; systemctl daemon-reload; raise loaded > /dev/null; echo $?')
+check 'without what hangs our units in systemd forgets them at its next look, and both are reasons' '1 1 0 1 0' "$(xargs <<< "$out")"
 on 'printf "sleep 100\\n" > slow; mount --bind slow /usr/lib/raise/role.sh'
 # shellcheck disable=SC2016 # it runs over there
 check 'when nothing says what this server keeps, that is a reason, and holds up nobody for long' '1 1 yes' \
@@ -646,7 +691,21 @@ away > /dev/null
 on 'raise disarm; bash /usr/lib/raise/arm.sh now' > /dev/null
 check 'and a second Linux is loaded from it' '0 1' "$(armed)"
 check 'when /boot has its drive nothing is said or done' '0 0' "$(on 'bash /usr/lib/raise/boot.sh > said; echo $?; wc -l < said' | xargs)"
-on 'systemctl start raise-watch.timer'
+# And this one does not come back.
+on 'umount -R /boot; systemctl mask --runtime --quiet boot.mount'
+before=$(units) files=$(state)
+out=$(remove); rc=$?
+check 'nothing is taken back while the boot menu is out of reach' '1 /boot has no drive: systemctl status boot.mount. Nothing was changed.' "$rc $(tail -n 1 <<< "$out")"
+check '  and all is as before' "$before $files" "$(units) $(state)"
+on 'systemctl unmask --runtime --quiet boot.mount; systemctl start boot.mount'
+# Without its line in /etc/fstab systemd does not know that there is such a drive, as on a server that never had one.
+on 'umount -R /boot; cp -p /etc/fstab fstab; sed -i "\|[[:space:]]/boot[[:space:]]|d" /etc/fstab; systemctl daemon-reload'
+check 'planted: systemd knows no drive of /boot' not-found "$(on 'systemctl show --property LoadState --value boot.mount')"
+before=$(units) files=$(state)
+out=$(remove); rc=$?
+check 'and nothing is taken back then either' '1 /boot is not mounted, and it was before the installation: mount /boot. Nothing was changed.' "$rc $(tail -n 1 <<< "$out")"
+check '  and all is as before' "$before $files" "$(units) $(state)"
+on 'cp -p fstab /etc/fstab; systemctl daemon-reload; systemctl start boot.mount raise-watch.timer'
 
 echo '== a drive that udev cannot read for a moment'
 # So it is after a crash, while the check of that file system still writes. Planted by the switch with which udev leaves out
@@ -764,6 +823,22 @@ check 'planted: a device that needs long is not there yet, and the kept disk is'
 on 'rm /etc/udev/rules.d/99-planted.rules'
 check 'the same file system' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep' | tr -s ' ')"
 check 'the mark is still there' here "$(on 'cat /keep/mark')"
+
+echo '== a drive that hangs while the second Linux starts'
+# Planted: what is copied goes to a drive of its own, and that one is held. This is a usual start, so the units are not there.
+# shellcheck disable=SC2016 # it runs over there
+check 'the watchdog is ready without it, and the copy is given up' '0 active timeout' "$(on 'systemctl stop raise-watch.timer raise-watch.service
+  truncate -s 64M held; mkfs.ext4 -q held; mount -o loop held /var/lib/raise; echo planted > /keep/raise/wakes.jsonl
+  cp /usr/lib/raise/units/raise-watchdog.service /usr/lib/raise/units/raise-remember.service /run/systemd/system; systemctl daemon-reload
+  fsfreeze --freeze /var/lib/raise; systemctl start --no-block raise-remember; timeout 20 systemctl start raise-watchdog; echo $?
+  systemctl show --property ActiveState --value raise-watchdog
+  for _ in $(seq 90); do [ "$(systemctl show --property ActiveState --value raise-remember)" = activating ] || break; sleep 1; done
+  systemctl show --property Result --value raise-remember; fsfreeze --unfreeze /var/lib/raise' | xargs)"
+# The watchdog is in use from now on, so a restart comes next.
+# shellcheck disable=SC2016 # it runs over there
+on 'systemctl stop raise-watchdog raise-remember; systemctl reset-failed raise-remember; rm -f /run/finalrd/raise.finalrd /keep/raise/wakes.jsonl
+  rm /run/systemd/system/raise-watchdog.service /run/systemd/system/raise-remember.service; systemctl daemon-reload
+  for _ in $(seq 10); do umount /var/lib/raise && break; sleep 1; done; rm held'
 
 echo '== a start without kept memory, chosen in the boot menu'
 on 'grub-reboot raise-without'
@@ -929,6 +1004,11 @@ check 'virtax runs all the same, with ordinary memory in the place of the kept d
 check 'and the disk is still untouched' "$bad" "$(sums)"
 check 'raise status says why, and the way out' '1 1' \
   "$(on 'raise status > said; echo $?; grep -c "^NOT PROTECTED: the kept disk /dev/pmem0 was refused because it is damaged: its start is gone.*/keep.sh new" said' | xargs)"
+one=$(state)
+out=$(remove); rc=$?
+check 'the removal refuses then: whether machines wait for a person is written on that disk' '1 1 1' \
+  "$rc $(grep -c '^Whether machines wait .* the kept disk is not mounted: the kept disk /dev/pmem0 was refused because .*its start is gone' <<< "$out") $(grep -c 'grub-reboot raise-without .* Nothing was changed\.$' <<< "$out")"
+check '  and all is as before' "$one" "$(state)"
 wake=$(on 'bash /usr/lib/raise/arm.sh now > /dev/null; echo $?; cat /sys/kernel/kexec_crash_loaded /proc/sys/kernel/random/boot_id' | xargs)
 check 'no second Linux can be loaded, so none finds what lies on that disk from before' '1 0' "${wake% *}"
 on '(sleep 1; echo c > /proc/sysrq-trigger) > /dev/null 2>&1 &'
@@ -988,16 +1068,28 @@ check 'the start after these has the kept disk again' "/keep ext4 $disk 0" "$(on
 check 'and a second Linux waits' '0 1' "$(armed)"
 
 echo '== the way back'
+on 'mkdir /var/lib/raise/theirs; mount -t tmpfs none /var/lib/raise/theirs; echo theirs > /var/lib/raise/theirs/file; raise status | head -n 1 > was'
+before=$(units) files=$(state)
+out=$(remove); rc=$?
+check 'not while a drive of somebody is mounted there, and the second Linux stays loaded' "1 1 $before $files 0 1 none" \
+  "$rc $(grep -c '^Something is mounted at /var/lib/raise/theirs, .* Nothing was changed\.$' <<< "$out") $(units) $(state) $(armed) $(on 'raise status | head -n 1 | diff was - && echo none')"
+on 'umount /var/lib/raise/theirs; rmdir /var/lib/raise/theirs'
 one=$(state)
 # A worker that runs takes the file of a machine away that the cluster does not have.
 on 'systemctl stop virtax-worker && touch /keep/worker/m-1.json'
 out=$(remove); rc=$?
 check 'not while a machine waits for a person' '1 1' "$rc $(grep -c 'wait for a person: m-1 ' <<< "$out")"
 check 'and nothing is changed' "$one" "$(state)"
-on 'rm /keep/worker/m-1.json && systemctl start virtax-worker; echo {} > /var/lib/virtax/raised/last.json'
+# A folder that is there and does not read says nothing of who waits in it.
+# shellcheck disable=SC2016 # it runs over there
+out=$(on 'mkdir broken; printf "#!/bin/sh\\necho \"find: planted: Input/output error\" >&2; exit 1\\n" > broken/find; chmod 755 broken/find
+  PATH=$PWD/broken:$PATH bash tree/raise/install/remove.sh 2>&1; echo $?; rm -r broken')
+check 'not when that cannot be read' 'Whether machines wait for a person after a crash cannot be seen: find: planted: Input/output error. Nothing was changed. 1' "$(xargs <<< "$out")"
+check '  and nothing is changed' "$one" "$(state)"
+on 'rm /keep/worker/m-1.json && systemctl start virtax-worker; echo {} > /var/lib/virtax/raised/last.json; umount -R /boot'
 out=$(remove); rc=$?
 echo "$out"
-check 'removal, which names what it cannot take away yet' '0 1 1' "$rc $(grep -c 'Restart this server now' <<< "$out") $(grep -c 'rmdir /keep$' <<< "$out")"
+check 'removal, which gives /boot its drive first and names what it cannot take away yet' '0 1 1 1' "$rc $(grep -c '^/boot had no drive .* has it again$' <<< "$out") $(grep -c 'Restart this server now' <<< "$out") $(grep -c 'rmdir /keep$' <<< "$out")"
 restart
 check 'only the empty folder is left' 'yes gone' "$(on 'rmdir /keep && echo yes; [ -e /var/lib/virtax/raised/last.json ] || echo gone' | xargs)"
 check 'the server is alive' yes "$(alive)"
@@ -1048,6 +1140,20 @@ check 'there is no second first start' '1 1' "$rc $(grep -c 'has the kept memory
 restart
 check 'and every start through GRUB has it' 1 "$(on "grep -cF 'crashkernel=${second}M panic=10' /proc/cmdline")"
 check 'virtax runs' yes "$(alive)"
+# udev reads an array behind our rules, with a rule of its own, and that one can be planted without its read.
+array() { # array: our tag on the array of /boot after udev has looked at it, its names, and whether /boot is still there
+  # shellcheck disable=SC2016 # it runs over there
+  on 'drive=$(findmnt -n -o SOURCE /boot); label=$(e2label "$drive") uuid=$(blkid -s UUID -o value "$drive")
+    udevadm trigger --action=change --settle "$drive"; sleep 1; udevadm info -q property "$drive" | grep -c raise-second-look
+    ls "/dev/disk/by-label/$label" "/dev/disk/by-uuid/$uuid" 2> /dev/null | wc -l; findmnt -n /boot | wc -l' | xargs
+}
+check 'udev reads the array as it does without us, and nothing says that our rules have helped' '0 2 1' "$(array)"
+on 'mkdir -p /run/udev/rules.d; sed "/^IMPORT{builtin}=\"blkid\"/d" /usr/lib/udev/rules.d/63-md-raid-arrays.rules > /run/udev/rules.d/63-md-raid-arrays.rules
+  udevadm control --reload'
+check 'planted: udev does not read it, and with our rules its names stay, and /boot' '0 2 1' "$(array)"
+on 'mv /etc/udev/rules.d/61-raise-names.rules /root/; udevadm control --reload'
+check 'without them all are gone' '0 0 0' "$(array)"
+on 'mv /root/61-raise-names.rules /etc/udev/rules.d/; rm /run/udev/rules.d/63-md-raid-arrays.rules; udevadm control --reload; bash /usr/lib/raise/boot.sh' > /dev/null
 out=$(install "$sizes --machines 24"); rc=$?
 check 'another size is a try here too' '0 1 start' "$rc $(grep -c 'with /usr/lib/raise/start.sh, because GRUB' <<< "$out") $(tried)"
 restart

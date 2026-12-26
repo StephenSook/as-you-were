@@ -2,7 +2,9 @@
 import json
 import pathlib
 import re
+import shutil
 import subprocess
+import threading
 
 import pytest
 
@@ -47,3 +49,54 @@ def test_without_a_number_of_machines_it_is_what_the_region_holds():
 @pytest.mark.parametrize("wrong", [[], ["1"], ["1", "x"], ["1", "1", "-1"], ["1", "08"], ["1", "1", "1", "1", "1"]])
 def test_a_wrong_number_is_refused(wrong):
     assert subprocess.run(["bash", str(SIZE), *wrong], capture_output=True).returncode == 2
+
+
+def check(server, mib):
+    """What `size.sh check` says on a server with this folder of machines, whose second Linux has so many MiB."""
+    areas = server / "areas"
+    areas.write_text(f"REGION_SIZE=0x40000000 KEEP_SIZE=0x40000000 SECOND_MIB={mib}\n")
+    text = SIZE.read_text()
+    for path, here in (("/keep/machines", server / "machines"), ("/var/lib/raise/areas", areas)):
+        assert path in text
+        text = text.replace(path, str(here))
+    return subprocess.run(["bash", "-c", text, "size.sh", "check"], capture_output=True, text=True)
+
+
+def machine(server, name, order=True):
+    folder = server / "machines" / name
+    folder.mkdir(parents=True)
+    if order:
+        (folder / "order").touch()
+
+
+def test_only_machines_that_are_kept_now_are_counted(tmp_path):
+    assert "with 0 machines" in check(tmp_path, 1).stdout, "a server without that folder"
+    for name in ("a", "b"):
+        machine(tmp_path, name)
+    machine(tmp_path, "ended", order=False)
+    machine(tmp_path, ".assets")
+    asked = check(tmp_path, 1)
+    assert asked.returncode == 1 and asked.stdout.startswith("NOT PROTECTED: ") and "with 2 machines" in asked.stdout
+
+
+def test_a_machine_that_goes_away_meanwhile_is_no_error(tmp_path):
+    # So many that some of those that come and go do so between the look at the list and that at each one.
+    for number in range(2000):
+        machine(tmp_path, f"m{number}")
+    over = threading.Event()
+
+    def come_and_go():
+        while not over.is_set():
+            for number in range(50):
+                machine(tmp_path, f"x{number}")
+            for number in range(50):
+                shutil.rmtree(tmp_path / "machines" / f"x{number}")
+
+    beside = threading.Thread(target=come_and_go)
+    beside.start()
+    try:
+        ends = [check(tmp_path, 999999) for _ in range(30)]
+    finally:
+        over.set()
+        beside.join()
+    assert [(end.returncode, end.stdout, end.stderr) for end in ends] == [(0, "", "")] * 30

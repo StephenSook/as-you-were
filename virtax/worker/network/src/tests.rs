@@ -1,4 +1,5 @@
 mod boundary;
+mod device;
 mod edge;
 mod flows_cost;
 mod geneve;
@@ -71,7 +72,12 @@ fn mount_bpf() {
 
 fn dummies() -> bool {
     let mut netlink = Netlink::open().expect("a netlink socket");
-    let made = netlink.make("vx-probe", crate::netlink::Kind::Dummy);
+    let made = netlink.make(
+        "vx-probe",
+        crate::netlink::Kind::Dummy {
+            hardware: maps::hardware(GATEWAY.octets()),
+        },
+    );
     if let Some(index) = system::index("vx-probe") {
         netlink.remove(index).expect("the probe removed");
     }

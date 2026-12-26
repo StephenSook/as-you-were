@@ -38,18 +38,20 @@ use virtax_host_module::Control;
 use virtax_machine::Bytes;
 
 const USAGE: &str = "usage: raise-next check\n\
-                     Whether this server's own system could be brought back in the second Linux: nothing, or one line that \
-                     says why not.\n\
+                     Whether this server's own system could be brought back in the second Linux: one line with what \
+                     that has to know of its drives, or one that says why not.\n\
                      usage: raise-next image <folder>\n\
                      It puts this program and what it has to know of this server into a folder for the image of the \
                      second Linux\n(raise/image/build.sh --add <folder>), and prints the drivers that the image needs \
                      for it.\n\
                      usage: raise-next unprotected\n\
                      The machines that run in this server and that a crash would end, one in a line, with a tab before \
-                     the reason.\n\
+                     the reason. Then \"monitor\" and the process of each one that does not say which machine it \
+                     has, and why.\n\
                      usage: raise-next region\n\
                      How many bytes the kept region has left, and how many its machines may still take of it. Nothing \
                      where no region is kept.";
+const PROCESSES: &str = "/proc";
 /// Brings the network back (raise/net), and what it goes by. Its two outputs go into the file.
 const NET: &str = "/bin/raise-net";
 const NET_FILE: &str = "/keep/raise/net.json";
@@ -93,7 +95,7 @@ fn main() -> ExitCode {
         (Some("next"), []) => next(),
         (Some("next"), ["living"]) => living(),
         (Some("mount"), []) => mount(),
-        (_, ["check"]) => describe().map(|_| ()),
+        (_, ["check"]) => check(),
         (_, ["unprotected"]) => unprotected(),
         (_, ["region"]) => region(),
         (_, ["image", folder]) => image(Path::new(folder)),
@@ -141,8 +143,11 @@ fn living() -> Result<(), String> {
 fn unprotected() -> Result<(), String> {
     let mut runtime = tokio::runtime::Builder::new_current_thread();
     let runtime = runtime.enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
-    let machines = runtime.block_on(machines::unprotected(Path::new(programs::MONITORS), Path::new(MACHINES)))?;
-    machines.iter().for_each(|(machine, why)| println!("{machine}\t{}", why.replace(['\n', '\t'], " ")));
+    let told = runtime.block_on(machines::unprotected(Path::new(PROCESSES), Path::new(MACHINES)))?;
+    // It goes to a terminal, and a line is one of them.
+    let line = |who: &str, why: &str| println!("{who}\t{}", why.replace(char::is_control, " "));
+    told.without.iter().for_each(|(machine, why)| line(machine, why));
+    told.silent.iter().for_each(|(process, why)| line(&format!("monitor {process}"), why));
     Ok(())
 }
 
@@ -175,6 +180,13 @@ fn mount() -> Result<(), String> {
 fn describe() -> Result<Setting, String> {
     let mounts = read("/proc/self/mountinfo")?;
     drive::describe(&mounts, &drive::NEEDED, Path::new("/sys"), Path::new("/dev"))
+}
+
+/// raise-watch asks for it each minute. With another answer the image has to be made anew.
+fn check() -> Result<(), String> {
+    let setting = serde_json::to_string(&describe()?).map_err(|error| error.to_string())?;
+    println!("{setting}");
+    Ok(())
 }
 
 /// On the running server.

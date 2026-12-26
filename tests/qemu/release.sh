@@ -29,6 +29,15 @@ if [ $# != 2 ]; then
   sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/release.sh" >&2
   exit 2
 fi
+# The names of folders get into the programs, also where no word below takes them out: virtax gives its own words for the
+# programs in the kernel, and cargo makes names of parts from where these lie. So every build has its folders under the same
+# names, in a view of the files that nobody else sees.
+if [ "${AYW_VIEW:-}" != own ]; then
+  if unshare --mount true 2> /dev/null; then
+    AYW_VIEW=own exec unshare --mount bash "$here/release.sh" "$@"
+  fi
+  say 'only root can give this build a view of its own, so the names of its folders will be in eight programs'
+fi
 repo=$(cd "$here/../.." && pwd)
 for tool in git cargo zig bpf-linker rpmbuild dpkg-deb xz readelf jq; do
   command -v "$tool" > /dev/null || die "$tool is missing: virtax/setup gets zig, bpf-linker and Rust, the others are Ubuntu's"
@@ -44,8 +53,16 @@ if [ -n "${AYW_WORK:-}" ]; then
   work=$(cd "$AYW_WORK" && pwd)
   rm -rf -- "$work/tree" "$work/parts"
 else
-  work=$(mktemp -d)
-  trap 'rm -rf -- "$work"' EXIT
+  work=$(mktemp -d) made=$work
+  trap 'rm -rf -- "$made"' EXIT
+fi
+if [ "${AYW_VIEW:-}" = own ]; then
+  export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}
+  for what in work CARGO_HOME RUSTUP_HOME; do
+    mkdir -p "/run/as-you-were/$what" "${!what}"
+    mount --bind "${!what}" "/run/as-you-were/$what"
+    printf -v "$what" %s "/run/as-you-were/$what"
+  done
 fi
 tree=$work/tree
 mkdir "$tree"

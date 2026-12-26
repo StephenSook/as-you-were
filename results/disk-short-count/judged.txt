@@ -1,0 +1,39 @@
+as said  the count was raised by three, and by nothing else (209, 212)
+as said  came-crash: the list on the drive names the disk, in these words: its log ends after 209 batches, and 212 were answered: 3 are missing. 
+as said  came-restart: the list on the drive names the disk, in these words: its log ends after 209 batches, and 212 were answered: 3 are missing. 
+as said  twelve openings were tried (12)
+as said  after crash, opening 1: refused, not opened, stopped again (refused 2, opened 0, ordered 0, compared 0, phase stopped)
+as said  after crash, opening 2: refused, not opened, stopped again (refused 2, opened 0, ordered 0, compared 0, phase stopped)
+as said  after crash, opening 3: refused, not opened, stopped again (refused 2, opened 0, ordered 0, compared 0, phase stopped)
+as said  after compared, opening 1: refused, not opened, stopped again (refused 0, opened 0, ordered 1, compared 3, phase stopped)
+as said  after compared, opening 2: refused, not opened, stopped again (refused 0, opened 0, ordered 1, compared 3, phase stopped)
+as said  after compared, opening 3: refused, not opened, stopped again (refused 0, opened 0, ordered 1, compared 3, phase stopped)
+as said  after restart, opening 1: refused, not opened, stopped again (refused 2, opened 0, ordered 0, compared 0, phase stopped)
+as said  after restart, opening 2: refused, not opened, stopped again (refused 2, opened 0, ordered 0, compared 0, phase stopped)
+as said  after restart, opening 3: refused, not opened, stopped again (refused 2, opened 0, ordered 0, compared 0, phase stopped)
+as said  after storage, opening 1: refused, not opened, stopped again (refused 2, opened 0, ordered 0, compared 0, phase stopped)
+as said  after storage, opening 2: refused, not opened, stopped again (refused 2, opened 0, ordered 0, compared 0, phase stopped)
+as said  after storage, opening 3: refused, not opened, stopped again (refused 2, opened 0, ordered 0, compared 0, phase stopped)
+as said  list emptied by hand, 1: the storage server compared the log with the count again and wrote the disk down again (compared 3, entries before the machine is started: 0)
+as said  list emptied by hand, 2: the storage server compared the log with the count again and wrote the disk down again (compared 3, entries before the machine is started: 0)
+as said  list emptied by hand, 3: the storage server compared the log with the count again and wrote the disk down again (compared 3, entries before the machine is started: 0)
+as said  the same look finds the other disk opened, in both Linuxes, and in the second one ordered ({'crash': (20, 0), 'restart': (9, 1)})
+as said  right after the crash the storage server compared by itself and refused, before a person did anything (1 lines)
+refused by the storage server's own comparison of log and count: compared 1, compared 2, compared 3 and once as it came up after the crash
+refused by the worker, by the list, the storage server not asked: crash 1, crash 2, crash 3, restart 1, restart 2, restart 3, storage 1, storage 2, storage 3
+the reason shown to a person at each opening: crash 1: yes, crash 2: '', crash 3: '', compared 1: yes, compared 2: yes, compared 3: yes, restart 1: yes, restart 2: '', restart 3: '', storage 1: '', storage 2: '', storage 3: ''
+as said  the hurt machine never answered after the crash 
+as said  the other one ran on through the crash: its program did not begin anew (19 s before, 37 s after)
+as said  asked twice a second or less from the second Linux on, it answered each time (71 asked, 0 missed)
+as said  and it wrote on (854)
+as said  after the usual restart it came from its disk ((0, 2))
+as said  from its first answer there it ran on and answered each time, through the restart of the storage server and the removal (100 asked, 0 missed)
+as said  and it wrote on after: storage (232)
+as said  and it wrote on after: remove (145)
+as said  the storage server is another program after its restart (('884', '2497'))
+as said  remove of the machine says 0 
+as said  remove of the disk says 0 
+as said  machines left with its name: 0 
+as said  disks left with its name: 0 
+as said  the other machine is still in the list 
+0 not as said

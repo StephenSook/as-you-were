@@ -276,6 +276,12 @@ impl Drop for Drained {
     }
 }
 
+/// For a test: the next thread that has written a batch with the write of
+/// another in it panics before it answers that one.
+#[cfg(feature = "testing")]
+pub static PANICS_BEFORE_IT_ANSWERS: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 enum Owned {
     Data { sector: u64, data: Vec<u8> },
     Zero { sector: u64, sectors: u64 },
@@ -1915,6 +1921,13 @@ impl Layer {
         } else {
             Err(AppendError::Sealed)
         };
+        #[cfg(feature = "testing")]
+        if appended.is_ok()
+            && drained.queued.len() > usize::from(queued_mine)
+            && PANICS_BEFORE_IT_ANSWERS.swap(false, std::sync::atomic::Ordering::AcqRel)
+        {
+            panic!("this thread ends before it answers for its batch");
+        }
         drained.answer(&Outcome::of(&appended));
         drop(log);
         self.changed.notify_all();
@@ -3051,11 +3064,13 @@ const SETTLE_MOST: usize = 16;
 /// until the writer's next open or take-over, and a running writer reads its
 /// slots only at open: a move of its volume fails until its worker's storage
 /// server is started again, and a rolling restart onto this build settles
-/// them all.
+/// them all. With `all_read`, a choice that cannot be read now is no reason to
+/// take another: the read's error is the answer, and nothing is settled.
 pub fn settle_checkpoint_slots(
     found: &mut super::place::Found,
     segment: u64,
     layer: &AnyLayer,
+    all_read: bool,
 ) -> Result<Vec<Settled>, EngineError> {
     if found.checkpoint_twice.is_empty() {
         return Ok(Vec::new());
@@ -3115,9 +3130,18 @@ pub fn settle_checkpoint_slots(
                     (*index, place)
                 })
                 .collect();
-            let Some(read) = decoded(layer_tag, slot, |from, into| {
-                layout.read(&chosen, from, into).ok()
-            }) else {
+            let unread = std::cell::RefCell::new(None);
+            let read = decoded(layer_tag, slot, |from, into| {
+                let read = layout.read(&chosen, from, into);
+                read.map_err(|error| unread.replace(Some(error))).ok()
+            });
+            match unread.into_inner() {
+                // No place for it: it was never written.
+                None | Some(EngineError::Invalid(_)) => {}
+                Some(error) if all_read => return Err(error),
+                Some(_) => {}
+            }
+            let Some(read) = read else {
                 continue;
             };
             match &best {
@@ -3182,11 +3206,33 @@ pub fn newest_checkpoint(
     segment: u64,
     layer_tag: u64,
 ) -> Option<Checkpoint> {
+    newest_checkpoint_read(dir, pooled, segment, layer_tag).0
+}
+
+/// As [`newest_checkpoint`], with why one of them could not be read, if so:
+/// there can be a newer one then.
+pub fn newest_checkpoint_read(
+    dir: Option<&Path>,
+    pooled: &BTreeMap<u32, PoolPlace>,
+    segment: u64,
+    layer_tag: u64,
+) -> (Option<Checkpoint>, Option<EngineError>) {
     let mut found = Vec::new();
+    let unread = std::cell::RefCell::new(None);
     if let Some(dir) = dir {
         for slot in 0..2u8 {
-            let Ok(stream) = fs::read(local_slot(dir, slot)) else {
-                continue;
+            let path = local_slot(dir, slot);
+            let stream = match fs::read(&path) {
+                Ok(stream) => stream,
+                Err(source) => {
+                    if source.kind() != std::io::ErrorKind::NotFound {
+                        let what = format!("reading {}", path.display());
+                        unread
+                            .borrow_mut()
+                            .get_or_insert(EngineError::Io { what, source });
+                    }
+                    continue;
+                }
             };
             found.extend(decoded(layer_tag, slot, |from, into| {
                 let from = usize::try_from(from).ok()?;
@@ -3201,10 +3247,19 @@ pub fn newest_checkpoint(
             continue;
         }
         found.extend(decoded(layer_tag, slot as u8, |from, into| {
-            layout.read(places, from, into).ok()
+            let read = layout.read(places, from, into);
+            read.map_err(|error| match error {
+                // No place for it: it was never written.
+                EngineError::Invalid(_) => {}
+                error => {
+                    unread.borrow_mut().get_or_insert(error);
+                }
+            })
+            .ok()
         }));
     }
-    found.into_iter().max_by_key(|checkpoint| checkpoint.seq)
+    let newest = found.into_iter().max_by_key(|checkpoint| checkpoint.seq);
+    (newest, unread.into_inner())
 }
 
 /// Takes a snapshot of the map once the log has grown enough since the last

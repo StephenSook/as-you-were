@@ -115,7 +115,7 @@ is_back() { # is_back <case>: what has to be right in each second Linux
 
 whole() { # a crash and the second Linux after it, with both drives
   server
-  check "$layout" 'check 0: nothing' "$(said check)"
+  check "$layout" 'check 0: {"mounts":[{' "$(said check)"
   image || return 0
   crash with
   check "$layout" 'mount 0: nothing' "$(mounted)"
@@ -160,7 +160,7 @@ for layout in "${cases[@]}"; do
   case $layout in
     plain)
       server
-      check plain 'check 0: nothing' "$(said check)"
+      check plain 'check 0: {"mounts":[{' "$(said check)"
       image || continue
       crash with
       check plain 'mount 0: nothing' "$(mounted)"

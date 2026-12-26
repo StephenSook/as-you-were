@@ -1,0 +1,9 @@
+QUIET|4|AMD EPYC 7763 64-Core Processor|no-watch day whole hand all alone|code 0|3199 s
+300 writes of 4 KiB at the end, each on the drive before the next: middle 0.36 ms, 9 of 10 under 0.42 ms, longest 1.83 ms
+300 writes of 4 KiB in place, each on the drive before the next: middle 0.09 ms, 9 of 10 under 0.11 ms, longest 0.41 ms
+07:09:58 ours: the server is ready after 236 s, a machine is asked for
+07:24:30 ours: first answer after 872 s
+07:51:46 ours: done after 2508 s
+07:52:59 alone: the server is ready after 73 s, a machine is asked for
+07:55:19 alone: first answer after 140 s
+07:59:21 alone: done after 382 s

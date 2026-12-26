@@ -1,0 +1,14 @@
+Written by hand on 24 December 2026, from what was typed and read in that hour. Times are UTC.
+
+This run had an earlier form of the script, whose lines read otherwise ("the machine confirms writes again"). Its fifth
+turn (pause and resume: yes) is not in plays.txt, because the script waited on and was stopped by hand:
+18:43:51  the storage server said "attached", "the vmm attaches again: the same link is served under a new number" and
+          "the vmm connected". From then on the machine confirmed no line.
+18:51:49  the monitor had 22 threads: one runtime thread in unix_stream_read_generic, 11 runtime threads, the processor
+          thread and the thread "link-<disk>" in a futex, the others in poll or vhost. Only their names and what they
+          waited in were taken then; the kernel stacks in kept/ are of 18:53:31, 31 s after the restart below.
+18:52:59  systemctl restart virtax-storage, by hand.
+18:54:41  the machine confirmed lines again. It said: longest wait of one line 652585.1 ms.
+18:56     vx machine stop, vx machine start. Read in the machine then: lines 52898, not a number 0, 1 to 51834 and
+          1 to 1064. The last count told before the stop: 50272.
+So this run has 3 turns with the pause and the resume, of which 1 hung, and 2 controls.

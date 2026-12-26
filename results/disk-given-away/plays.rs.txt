@@ -1,0 +1,110 @@
+struct TryPool {
+    pool: Arc<dyn PoolIo>,
+    marked: Mutex<Option<Instant>>,
+    headers: Mutex<Vec<u128>>,
+    others: Mutex<Vec<u128>>,
+}
+impl TryPool {
+    fn see(&self, data: &[u8]) {
+        let marked = *self.marked.lock().unwrap();
+        if let Some(marked) = marked {
+            let after = marked.elapsed().as_micros();
+            match SegmentHeader::decode(data) {
+                Ok(_) => self.headers.lock().unwrap().push(after),
+                Err(_) => self.others.lock().unwrap().push(after),
+            };
+        }
+    }
+}
+impl Through for TryPool {
+    fn inner(&self) -> &dyn PoolIo {
+        &*self.pool
+    }
+    fn write(&self, at: u64, data: &[u8]) -> Result<(), PoolFailure> {
+        self.see(data);
+        self.pool.write(at, data)
+    }
+    fn write_then(&self, at: u64, data: Arc<[u8]>, done: WriteDone) {
+        self.see(&data);
+        self.pool.write_then(at, data, done);
+    }
+}
+through!(TryPool);
+
+#[test]
+fn try_how_often() {
+  for ms in [0, 5] {
+    super::TRY_GRANT_MS.store(ms, Ordering::SeqCst);
+    let plays: u64 = 120;
+    let (mut headers, mut others, mut twice, mut wrong, mut good) = (0, 0, 0, 0, 0);
+    let (mut at_headers, mut at_others) = (Vec::new(), Vec::new());
+    for play in 0..plays {
+        let place = Place::small();
+        let pool = Arc::new(TryPool {
+            pool: place.base(),
+            marked: Mutex::new(None),
+            headers: Mutex::new(Vec::new()),
+            others: Mutex::new(Vec::new()),
+        });
+        let (second, disk) = back(&place, &pool, &mut Model::new(SIZE));
+        let mut model = Model::new(SIZE);
+        let there = std::thread::scope(|scope| {
+            let writer = scope.spawn(move || {
+                let mut at = 0;
+                while disk.write(16 * MIB + at % (8 * MIB), &pattern(70, 64 << 10)).is_ok() {
+                    at += 64 << 10;
+                    if at % MIB == 0 && disk.flush().is_err() {
+                        break;
+                    }
+                }
+            });
+            thread::sleep(Duration::from_micros(20_000 + (play * 7919) % 40_000));
+            opened_by(&place, Some(THERE));
+            second.engine.mark_elsewhere(&v());
+            *pool.marked.lock().unwrap() = Some(Instant::now());
+            let there = place.worker(THERE);
+            if let Ok(theirs) = there.warm(&v()) {
+                for at in 0..6 {
+                    model.write(&theirs, (8 + at) * MIB, &pattern(90 + at, MIB as usize));
+                }
+                theirs.flush().expect("a flush");
+                settle(&there);
+            }
+            writer.join().unwrap();
+            there
+        });
+        second.engine.give_up_elsewhere(&v(), IN_TIME).expect("given up");
+        assert!(there.stop());
+        second.ends();
+        let (h, o) = (pool.headers.lock().unwrap().clone(), pool.others.lock().unwrap().clone());
+        headers += u64::from(!h.is_empty());
+        others += u64::from(!o.is_empty());
+        at_headers.extend(h);
+        at_others.extend(o);
+        opened_by(&place, Some("worker-2"));
+        let last = place.worker("worker-2");
+        match last.warm(&v()) {
+            Ok(disk) => {
+                let mut read = vec![0; (6 * MIB) as usize];
+                disk.read(8 * MIB, &mut read).expect("a read");
+                let range = (8 * MIB) as usize..(14 * MIB) as usize;
+                match read == model.bytes[range] {
+                    true => good += 1,
+                    false => wrong += 1,
+                }
+            }
+            Err(error) => {
+                if twice == 0 {
+                    println!("play {play}: {error:?}");
+                }
+                twice += 1;
+            }
+        }
+        assert!(last.stop());
+    }
+    at_headers.sort();
+    at_others.sort();
+    println!("TIMES us after the mark, headers {at_headers:?}, others {at_others:?}");
+    println!("RESULT grant {ms} ms, plays {plays}: header begun after the mark in {headers}, anything else in {others}; at the end: not opened {twice}, opened with other bytes {wrong}, right {good}");
+  }
+}

@@ -12,13 +12,15 @@ use raise_first::host;
 use raise_first::keeps::Keeps;
 use sha2::{Digest, Sha256};
 
-use crate::archive;
+use crate::{archive, pace};
 
 /// The programs of the release that was installed: a line for each, `<sha256>  <name>`. For virtax's module, which each
 /// server builds for its own kernel, it is the hash of what it is made from.
 pub const LIST: &str = "/usr/lib/raise/release";
 /// Where the second Linux starts virtax's programs from.
 const PROGRAMS: &str = "/usr/local/bin";
+/// Where ours are, from which a new image is made.
+const OURS: &str = "/usr/lib/raise";
 /// The one that carries the connections of a server without machines.
 const INGRESS: &str = "virtax-ingress";
 /// A list that leaves one of these out says too little.
@@ -63,19 +65,28 @@ impl Release {
         (self.0.get(name).map(String::as_str) != Some(sha256)).then(|| format!("{what} is of another build"))
     }
 
-    /// The programs that run, and those that the second Linux would start.
+    /// The programs that run, those that the second Linux would start, and those from which its image is made.
     pub fn strangers(&self, keeps: Keeps) -> Vec<String> {
         let mut reasons = Vec::new();
         match sha256(Path::new("/proc/self/exe")) {
             Ok(own) => reasons.extend(self.other("raise", "raise itself", &own)),
             Err(error) => reasons.push(format!("raise itself: {error}")),
         }
-        for name in self.0.keys().filter(|name| name.starts_with("virtax-")) {
-            let file = Path::new(PROGRAMS).join(name);
+        reasons.extend(self.on_drive(Path::new(PROGRAMS), "virtax-", |name| needed(name, keeps)));
+        // Whoever needs one of ours that is not there says so.
+        reasons.extend(self.on_drive(Path::new(OURS), "raise-", |_| false));
+        reasons
+    }
+
+    /// The same for the programs in one folder whose names begin like that.
+    fn on_drive(&self, folder: &Path, begin: &str, needed: impl Fn(&str) -> bool) -> Vec<String> {
+        let mut reasons = Vec::new();
+        for name in self.0.keys().filter(|name| name.starts_with(begin)) {
+            let file = folder.join(name);
             match sha256(&file) {
                 Ok(there) => reasons.extend(self.other(name, &format!("{} on the drive", file.display()), &there)),
                 // A release has programs too that not every server needs.
-                Err(error) if error.kind() == io::ErrorKind::NotFound && !needed(name, keeps) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound && !needed(name) => {}
                 Err(error) => reasons.push(format!("{}: {error}", file.display())),
             }
         }
@@ -94,9 +105,8 @@ impl Release {
                 "next" => "raise-next",
                 other => other.rsplit('/').next().unwrap_or_default(),
             };
-            // A folder has no content.
-            if self.0.contains_key(name) && !content.is_empty() {
-                reasons.extend(self.other(name, &format!("{name} in the image"), &crate::load::sha256(content)));
+            if self.0.contains_key(name) {
+                reasons.extend(self.other(name, &format!("{name} in the image"), &pace::sha256(content)));
             }
         }
         if keeps == Keeps::Connections {
@@ -121,10 +131,10 @@ fn needed(name: &str, keeps: Keeps) -> bool {
 
 /// The programs of virtax that run. One that was started before an update runs on as what it was, so it is not enough
 /// to look at the drive.
-pub fn running(release: Option<&Release>) -> Vec<String> {
-    let all = match fs::read_dir("/proc") {
+pub fn running(processes: &Path, release: Option<&Release>) -> Vec<String> {
+    let all = match fs::read_dir(processes) {
         Ok(all) => all,
-        Err(error) => return vec![format!("/proc: {error}")],
+        Err(error) => return vec![format!("{}: {error}", processes.display())],
     };
     let (mut reasons, mut right) = (Vec::new(), BTreeSet::new());
     for process in all.flatten() {
@@ -133,13 +143,12 @@ pub fn running(release: Option<&Release>) -> Vec<String> {
         let Ok(path) = fs::read_link(&exe) else { continue };
         let path = path.to_string_lossy().into_owned();
         let name = path.strip_suffix(" (deleted)").unwrap_or(&path).rsplit('/').next().unwrap_or_default();
-        if !name.starts_with("virtax-") {
+        if !name.starts_with("virtax-") || by_another(&process.path()) {
             continue;
         }
         // Many monitors run from one file.
-        let Ok(found) = fs::metadata(&exe) else { continue };
-        let place = (found.dev(), found.ino());
-        if right.contains(&place) {
+        let place = fs::metadata(&exe).ok().map(|found| (found.dev(), found.ino()));
+        if place.is_some_and(|place| right.contains(&place)) {
             continue;
         }
         let words = fs::read_to_string(process.path().join("cmdline")).unwrap_or_default();
@@ -151,7 +160,7 @@ pub fn running(release: Option<&Release>) -> Vec<String> {
             None => fs::read(&exe).map(|program| ignorant(name, &what, &program)),
         };
         match judged {
-            Ok(None) => drop(right.insert(place)),
+            Ok(None) => right.extend(place),
             Ok(Some(reason)) => reasons.push(reason),
             // It ended while we looked.
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
@@ -159,6 +168,16 @@ pub fn running(release: Option<&Release>) -> Vec<String> {
         }
     }
     reasons
+}
+
+/// Whether it says that another user than root runs it. All of virtax's run as root, and any user can give a program one of
+/// their names too. One that says nothing may be virtax's.
+pub fn by_another(process: &Path) -> bool {
+    let status = fs::read(process.join("status")).unwrap_or_default();
+    // The name of the process stands there too, and its user can take any bytes for that.
+    let status = String::from_utf8_lossy(&status);
+    let users = status.lines().find_map(|line| line.strip_prefix("Uid:"));
+    users.is_some_and(|users| users.split_whitespace().any(|user| user != "0"))
 }
 
 /// The reason, when a program does not have a word that it needs for machines that come back.
@@ -190,9 +209,13 @@ fn made_from(module: &[u8]) -> Option<&str> {
 fn sha256(path: &Path) -> io::Result<String> {
     let (mut file, mut hash, mut part) = (File::open(path)?, Sha256::new(), vec![0; 1 << 20]);
     loop {
-        match file.read(&mut part)? {
-            0 => return Ok(hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect()),
-            size => hash.update(&part[..size]),
+        let size = pace::piece(|| {
+            let size = file.read(&mut part)?;
+            hash.update(&part[..size]);
+            Ok::<usize, io::Error>(size)
+        })?;
+        if size == 0 {
+            return Ok(pace::hex(hash));
         }
     }
 }
@@ -235,9 +258,40 @@ mod tests {
     }
 
     #[test]
+    fn what_another_user_runs_is_not_judged_and_what_cannot_be_looked_at_is() {
+        let folder = std::env::temp_dir().join(format!("raise-running-{}", std::process::id()));
+        let process = |number: u32, status: Option<&[u8]>| {
+            let process = folder.join("proc").join(number.to_string());
+            fs::create_dir_all(&process).expect("a folder");
+            // Each is a file of its own, or the second one would not be read again.
+            let program = folder.join(number.to_string()).join("virtax-vmm");
+            fs::create_dir(program.parent().expect("a folder")).expect("a folder");
+            fs::write(&program, "an older one").expect("a program");
+            std::os::unix::fs::symlink(program, process.join("exe")).expect("a link");
+            if let Some(status) = status {
+                fs::write(process.join("status"), status).expect("a status");
+            }
+            process
+        };
+        process(1, Some(b"Name:\tvirtax-vmm\nUid:\t0\t0\t0\t0\nGid:\t0\t0\t0\t0\n"));
+        process(2, Some(b"Name:\tvirtax-vmm\nUid:\t1000\t1000\t1000\t1000\nGid:\t0\t0\t0\t0\n"));
+        process(3, Some(b"Name:\tvirtax-vmm\nUid:\t1000\t0\t0\t0\n"));
+        process(4, None);
+        // A user can give a process any bytes for a name.
+        process(5, Some(b"Name:\t\xff\nUid:\t1000\t1000\t1000\t1000\n"));
+        // It has ended.
+        fs::remove_file(process(6, None).join("exe")).expect("removed");
+        let release = Release::read(&list("")).expect("a list");
+        let mut said = running(&folder.join("proc"), Some(&release));
+        said.sort();
+        assert_eq!(said, [1, 4].map(|number| format!("the monitor, process {number}, is of another build")));
+        fs::remove_dir_all(&folder).expect("removed");
+    }
+
+    #[test]
     fn the_image_is_looked_into() {
         let first = b"the first program";
-        let sum = crate::load::sha256(first);
+        let sum = pace::sha256(first);
         let source = "ab".repeat(32);
         let text = list("raise-net").replace(&format!("{:064x}  raise-first", 2), &format!("{sum}  raise-first"));
         let text = text.replace(&format!("{:064x}  {}", 5, host::NAME), &format!("{source}  {}", host::NAME));
@@ -245,7 +299,7 @@ mod tests {
         let name = format!("modules/{}.ko", host::NAME);
         let order = format!("modules/{}", host::NAME);
         let network = b"the network's program";
-        let text = format!("{}  raise-net\n{text}", crate::load::sha256(network));
+        let text = format!("{}  raise-net\n{text}", pace::sha256(network));
         let release = Release::read(&text).expect("a list");
         let with = |first: &[u8], module: &str, network: &[u8]| {
             archive::pack(&[
@@ -261,6 +315,11 @@ mod tests {
         assert_eq!(judged(image(first, &module)), [""; 0]);
         assert_eq!(judged(image(b"older", &module)), ["raise-first in the image is of another build"]);
         assert_eq!(judged(with(first, &module, b"older")), ["raise-net in the image is of another build"]);
+        // One that is there and empty is no folder.
+        assert_eq!(judged(with(first, &module, b"")), ["raise-net in the image is of another build"]);
+        assert_eq!(judged(image(b"", &module)), ["raise-first in the image is of another build"]);
+        let folder = archive::pack(&[("raise-net/a", b"a file in a folder of that name")]);
+        assert_eq!(judged([image(first, &module), folder].concat()), [""; 0]);
         let other = module.replace("ab", "ac");
         assert_eq!(judged(image(first, &other)), ["the kernel module is of another build"]);
         assert!(judged(image(first, "license=GPL\0"))[0].contains("does not say"));
@@ -269,6 +328,33 @@ mod tests {
         assert_eq!(release.image(&bare(first), Keeps::Connections), [""; 0]);
         assert_eq!(release.image(&bare(b"older"), Keeps::Connections).len(), 1);
         assert_eq!(judged(bare(first)).len(), 1);
+    }
+
+    #[test]
+    fn a_program_of_ours_on_the_drive_is_looked_at_too() {
+        let root = std::env::temp_dir().join(format!("raise-strangers-{}", std::process::id()));
+        fs::create_dir_all(&root).expect("a folder");
+        let ours = ["raise-first", "raise-net", "raise-next", "raise-state"];
+        let right = pace::sha256(b"right");
+        let names: BTreeSet<&str> = NEEDED.into_iter().chain(ours).collect();
+        let text: String = names.iter().map(|name| format!("{right}  {name}\n")).collect();
+        let release = Release::read(&text).expect("a list");
+        for name in ours.iter().chain(&["raise-other", "virtax-vmm"]) {
+            fs::write(root.join(name), "right").expect("a program");
+        }
+        let said = || release.on_drive(&root, "raise-", |_| false);
+        assert_eq!(said(), [""; 0]);
+        for name in ours {
+            for wrong in ["", "older"] {
+                fs::write(root.join(name), wrong).expect("a program");
+                assert_eq!(said(), [format!("{} on the drive is of another build", root.join(name).display())]);
+            }
+            fs::write(root.join(name), "right").expect("a program");
+        }
+        // Who needs one that is not there says so.
+        fs::remove_file(root.join("raise-net")).expect("removed");
+        assert_eq!(said(), [""; 0]);
+        fs::remove_dir_all(&root).expect("removed");
     }
 
     #[test]

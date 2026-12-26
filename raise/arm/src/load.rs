@@ -18,7 +18,8 @@ use sha2::{Digest, Sha256};
 
 use crate::archive;
 use crate::gap;
-use crate::kernel::{Memory, Types, address};
+use crate::kernel::{Held, Memory, Types, address};
+use crate::pace::{self, sha256};
 use crate::release::Release;
 
 pub const RECORD: &str = "/run/raise/load.json";
@@ -76,12 +77,19 @@ pub struct Record {
     pub ranges: Vec<Range>,
     /// Every setting of KVM's modules, as `kvm_amd.avic=N`.
     pub kvm: Vec<String>,
+    /// The hash of what the processor and KVM offered to machines then. The second Linux compares the list itself, and gives
+    /// back no machine when it is another one.
+    #[serde(default)]
+    pub abilities: Option<String>,
     /// The words with which virtax's module loads again, as `virtax_host.keep_at=N`.
     pub module: Vec<String>,
     /// The words of the running Linux' own command line that change the processor.
     pub switches: Vec<String>,
     /// The cards that could write then, as `raise_first::devices::list` has them: these the second Linux will stop.
     pub cards: Vec<String>,
+    /// Lines of the lists before this one, of cards that were taken away from this Linux since.
+    #[serde(default)]
+    pub gone: Vec<String>,
     /// Which cards nothing but the second Linux will hold back, in words for a person.
     pub reach: Vec<String>,
     /// The drivers of the watchdogs that were there then: these it will take over.
@@ -147,10 +155,6 @@ fn count(list: &str) -> usize {
     spans.sum()
 }
 
-pub fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
 /// The part of a kernel file that goes into memory: what follows its code for the old way of starting.
 fn payload(kernel: &[u8]) -> Result<&[u8], String> {
     if kernel.get(0x202..0x206) != Some(b"HdrS") {
@@ -201,6 +205,26 @@ fn held() -> Result<Vec<(Range, Vec<u8>)>, String> {
 
 fn ranges() -> Result<Vec<Range>, String> {
     Ok(held()?.into_iter().map(|(range, _)| range).collect())
+}
+
+/// A piece of this size is hashed at each look.
+const SMALL: u64 = 1 << 20;
+
+/// What tells the second Linux that is loaded from any other one, without reading the whole of it: what the kernel knows of
+/// it, and its small pieces. One of them checks the others after a crash and has the hashes of all of them in it.
+pub fn mark(held: &Held, ranges: &[Range]) -> Result<String, String> {
+    let memory = Memory::open()?;
+    let image = memory.long(held.pointer)?;
+    if image == 0 {
+        return Ok("none".into());
+    }
+    let mut hash = Sha256::new();
+    hash.update(image.to_le_bytes());
+    hash.update(memory.at(image, held.bytes)?);
+    for range in ranges.iter().filter(|range| range.sha256.is_some() && range.bytes <= SMALL) {
+        hash.update(memory.physical(range.at, range.bytes as usize)?);
+    }
+    Ok(pace::hex(hash))
 }
 
 fn call(kernel: i32, initramfs: i32, line: &CString, flags: libc::c_ulong) -> io::Result<()> {
@@ -254,6 +278,7 @@ pub struct Plan<'a> {
     pub front: &'a [u8],
     pub line: &'a str,
     pub kvm: Vec<String>,
+    pub abilities: Option<String>,
     pub module: Vec<String>,
     /// The note of the build of that module, which the image has to have. None on a server without it.
     pub build: Option<Vec<u8>>,
@@ -289,6 +314,7 @@ fn read(plan: Plan) -> Result<New, String> {
         front,
         line,
         kvm,
+        abilities,
         module,
         build,
         release,
@@ -323,6 +349,10 @@ fn read(plan: Plan) -> Result<New, String> {
     }
     let source =
         |path: &Path, bytes: &[u8]| Source { path: path.to_owned(), sha256: sha256(bytes), bytes: bytes.len() as u64 };
+    let boot = boot()?;
+    // Without the list from before nothing is known of them, and what is loaded does not depend on it.
+    let last = record().ok().filter(|last| last.boot == boot);
+    let gone = last.map(|last| taken_away(&[&last.cards, &last.gone], Path::new(devices::PCI))).unwrap_or_default();
     let record = Record {
         keeps: keeps.name().into(),
         kernel: source(kernel, &kernel_bytes),
@@ -331,13 +361,15 @@ fn read(plan: Plan) -> Result<New, String> {
         line: line.to_owned(),
         ranges: Vec::new(),
         kvm,
+        abilities,
         module,
         switches,
         cards,
+        gone,
         reach,
         watchdogs,
         network,
-        boot: boot()?,
+        boot,
     };
     Ok(New { kernel: kernel_bytes, initramfs: initramfs_bytes, record })
 }
@@ -421,6 +453,21 @@ pub fn record() -> Result<Record, String> {
 
 /// Why a crash now would not wake exactly the Linux of this record; empty when it would.
 pub fn check(record: &Record) -> Vec<String> {
+    let mut reasons = own(record);
+    reasons.extend(whole(record));
+    reasons.extend(cards(record));
+    reasons
+}
+
+/// The same without the bytes of what is loaded, which `mark` stands for.
+pub fn at_once(record: &Record) -> Vec<String> {
+    let mut reasons = own(record);
+    reasons.extend(cards(record));
+    reasons
+}
+
+/// Whether this Linux, its module and its KVM are the ones that it was loaded for.
+fn own(record: &Record) -> Vec<String> {
     let mut reasons = Vec::new();
     let machines = record.keeps == Keeps::Machines.name();
     match boot() {
@@ -438,7 +485,17 @@ pub fn check(record: &Record) -> Vec<String> {
             Ok(now) => reasons.extend(changed(&record.kvm, &now)),
             Err(error) => reasons.push(error),
         }
+        match processor::abilities() {
+            Ok(now) => reasons.extend(offers_other(record.abilities.as_deref(), &now)),
+            Err(error) => reasons.push(error),
+        }
     }
+    reasons
+}
+
+/// Whether the kernel holds each byte of it, and the image on the drive is the one that it was made from.
+pub fn whole(record: &Record) -> Vec<String> {
+    let mut reasons = Vec::new();
     match ranges() {
         Ok(held) if !is_ours(&record.initramfs.sha256, &held) => reasons.push(STRANGE.into()),
         Ok(held) if held != record.ranges => {
@@ -457,17 +514,25 @@ pub fn check(record: &Record) -> Vec<String> {
         }
         Err(error) => reasons.push(error),
     }
+    reasons
+}
+
+/// Whether it knows each card and each watchdog that is there now.
+fn cards(record: &Record) -> Vec<String> {
+    let mut reasons = Vec::new();
     match devices::writers(Path::new(devices::PCI)) {
         Ok(now) => reasons.extend(new_cards(&record.cards, &now)),
         Err(error) => reasons.push(error),
     }
+    reasons.extend(gone_cards(&record.cards, Path::new(devices::PCI)));
     let (now, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
     reasons.extend(strikes);
     reasons.extend(new_watchdogs(&record.watchdogs, &now));
     reasons
 }
 
-/// The second Linux stops only the cards that it was told about, and does not go on when it finds another one.
+/// The second Linux stops only the cards that it was told about, and does not go on when it finds another one, unless a
+/// driver of its own kernel has stopped that one for sure.
 fn new_cards(then: &[String], now: &[Card]) -> Vec<String> {
     let told = |card: &Card| then.iter().any(|line| line.starts_with(&format!("{} {} ", card.at, card.id)));
     now.iter()
@@ -480,12 +545,50 @@ fn new_cards(then: &[String], now: &[Card]) -> Vec<String> {
         .collect()
 }
 
+/// It stops each card of its list, and does not go on when one of them is not there: nobody can say then that it is quiet.
+fn gone_cards(then: &[String], pci: &Path) -> Vec<String> {
+    then.iter()
+        .filter_map(|line| {
+            let mut words = line.split(' ');
+            let (at, id) = (words.next()?, words.next()?);
+            let there = pci.join(at).join("config").exists();
+            (!there)
+                .then(|| format!("card {at} ({id}) was there when the second Linux was loaded, and is not any more"))
+        })
+        .collect()
+}
+
+/// The lines of these lists whose card this Linux does not have any more. The second Linux finds one that is still in the
+/// server, and does not go on when it writes, unless a driver of its own kernel shows that it stopped.
+pub fn taken_away(lists: &[&[String]], pci: &Path) -> Vec<String> {
+    let gone = lists.iter().copied().flatten().filter(|line| {
+        let mut words = line.split(' ');
+        let there = words.next().is_none_or(|at| pci.join(at).join("config").exists());
+        !there && !words.nth(1).is_some_and(devices::stops)
+    });
+    gone.cloned().collect()
+}
+
 /// A watchdog that it was not told about would restart the server with the machines on it.
 fn new_watchdogs(then: &[String], now: &[&str]) -> Vec<String> {
     now.iter()
         .filter(|driver| !then.iter().any(|told| told == *driver))
         .map(|driver| format!("the watchdog of {driver} came only after the second Linux was loaded"))
         .collect()
+}
+
+/// The hash of such a list, as the record has it.
+pub fn offered(abilities: &[String]) -> String {
+    sha256(abilities.join("\n").as_bytes())
+}
+
+/// New microcode in a running server can do this. A record without the hash is of an older version of this program.
+fn offers_other(then: Option<&str>, now: &[String]) -> Option<String> {
+    (then != Some(offered(now).as_str())).then(|| {
+        "the processor and KVM offer something else to machines than when the second Linux was loaded, and none would go \
+         on: raise arm"
+            .into()
+    })
 }
 
 fn changed(then: &[String], now: &[String]) -> Option<String> {
@@ -534,6 +637,18 @@ mod tests {
     }
 
     #[test]
+    fn a_processor_that_offers_something_else_is_a_reason() {
+        let list =
+            |microcode: &str| ["cpuid 00000001 0 0 00a20f12".to_owned(), format!("ability 0000008b {microcode}")];
+        let then = offered(&list("0a201205"));
+        assert_eq!(offers_other(Some(&then), &list("0a201205")), None);
+        let why = offers_other(Some(&then), &list("0a20120e")).expect("other microcode");
+        assert!(why.contains("offer something else"), "{why}");
+        // An older raise wrote none down, and then nothing says that they are the same.
+        assert!(offers_other(None, &list("0a201205")).is_some());
+    }
+
+    #[test]
     fn processors_are_counted() {
         for (list, wanted) in [("0\n", 1), ("0-3\n", 4), ("0-3,6,8-9\n", 7), ("\n", 0)] {
             assert_eq!(count(list), wanted, "{list}");
@@ -549,6 +664,31 @@ mod tests {
             new_watchdogs(&told, &["hpwdt", "iTCO_wdt"]),
             ["the watchdog of hpwdt came only after the second Linux was loaded"]
         );
+    }
+
+    #[test]
+    fn a_card_of_the_list_that_is_gone_is_named() -> std::io::Result<()> {
+        let pci = std::env::temp_dir().join(format!("raise-gone-{}", std::process::id()));
+        fs::create_dir_all(pci.join("0000:00:1f.2"))?;
+        fs::write(pci.join("0000:00:1f.2/config"), [])?;
+        let told = ["0000:00:1f.2 8086:2922 ahci free".to_owned(), "0000:01:00.0 1af4:1041 virtio-pci held".to_owned()];
+        assert_eq!(
+            gone_cards(&told, &pci),
+            ["card 0000:01:00.0 (1af4:1041) was there when the second Linux was loaded, and is not any more"]
+        );
+        // Also when the list was made anew without it, until it is back. A driver of the second Linux resets the second one.
+        let kept = |line: &str| vec![line.to_owned()];
+        let usb = kept("0000:00:14.0 8086:a36d xhci_hcd free");
+        let gone = kept("0000:02:00.0 8086:159b ice held");
+        assert_eq!(taken_away(&[&told[..1], &usb, &gone], &pci), gone);
+        fs::create_dir_all(pci.join("0000:02:00.0"))?;
+        fs::write(pci.join("0000:02:00.0/config"), [])?;
+        assert_eq!(taken_away(&[&told[..1], &gone], &pci), Vec::<String>::new());
+        // Only the other three of these drivers show that such a card has stopped.
+        let drivers = ["ehci-pci", "ohci-pci", "uhci_hcd", "virtio-pci", "xhci_hcd"];
+        let old = drivers.map(|driver| format!("0000:03:00.0 1af4:1041 {driver} free"));
+        assert_eq!(taken_away(&[&old], &pci), [&*old[2], &*old[3]]);
+        fs::remove_dir_all(&pci)
     }
 
     #[test]

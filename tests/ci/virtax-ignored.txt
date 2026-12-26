@@ -300,6 +300,7 @@ virtax-network	virtax/worker/network/src/tests/boundary.rs	nothing_unwrapped_fro
 virtax-network	virtax/worker/network/src/tests/boundary.rs	the_fabrics_own_passes_by_either_link_with_this_endpoint_as_source	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/boundary.rs	the_fabrics_tunnel_carries_both_ways_whatever_the_hosts_check_of_the_way_back	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/boundary.rs	what_the_endpoint_sends_never_leaves_by_the_card_when_its_way_is_gone	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
+virtax-network	virtax/worker/network/src/tests/device.rs	the_workers_device_is_never_seen_without_its_hardware_address	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/edge.rs	a_network_waits_a_moment_for_the_one_it_replaces_to_let_go	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/edge.rs	a_second_network_over_one_pin_directory_is_refused_and_the_edge_stays	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/edge.rs	an_edge_runs_back_out_before_from_other_hosts_and_at_the_edge_on_its_card_with_the_same_maps	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
@@ -660,6 +661,7 @@ virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_from_a_state_goes_on
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_goes_on_wherever_its_vmm_and_its_storage_server_end	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_that_restarts_itself_before_its_disk_is_there_has_it	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_whose_disk_is_another_server_s_ends_at_once	not run	needs what tests/rounds/monitor.sh gives it
+virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_whose_disk_is_refused_after_the_crash_ends_and_says_why	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_whose_size_changes_as_all_ends_gets_that_size	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	each_queue_is_called_when_its_machine_comes_back	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	the_checks_find_a_machine_that_goes_on_from_less	not run	needs what tests/rounds/monitor.sh gives it
@@ -723,6 +725,7 @@ virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_tap_of_no_machi
 virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_tap_that_could_not_be_taken_is_asked_for_again	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_tap_that_has_a_program_keeps_it_until_the_view_follows	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_view_that_does_not_follow_opens_no_tap	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_way_that_an_older_view_lacks_stays	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_worker_that_is_held_up_later_opens_no_tap	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_worker_that_takes_no_machine_back_takes_the_tap_also_when_held_up	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_the_tap_of_a_machine_that_belongs_elsewhere_is_left	root	needs root: ./check runs it with sudo

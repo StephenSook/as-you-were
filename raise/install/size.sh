@@ -35,9 +35,11 @@ fi
 # shellcheck source=/dev/null
 . /var/lib/raise/areas
 # A machine that ended leaves its folder, without this file, and a name that begins with a dot is no machine. A server that
-# keeps connections has no such folders.
-machines=0
-[ ! -d /keep/machines ] || machines=$(find /keep/machines -mindepth 2 -maxdepth 2 -name order ! -path '*/.*/order' | wc -l)
+# keeps connections has no such folders. The worker takes some away while this looks, which ends find with an error.
+[ ! -d /keep/machines ] || ls /keep/machines > /dev/null || { echo 'NOT PROTECTED: /keep/machines cannot be read'; exit 1; }
+shopt -s nullglob
+kept=(/keep/machines/*/order)
+machines=${#kept[@]}
 least=$(need $((REGION_SIZE >> 30)) $((KEEP_SIZE >> 30)) "$machines")
 if [ "$SECOND_MIB" -lt "${least%% *}" ]; then
   echo "NOT PROTECTED: the second Linux has $SECOND_MIB MiB, and with $machines machines it needs $least: call install.sh with --machines $machines and restart this server. Until then it is loaded as it is, and after a crash some of these machines may end because it runs out of memory"

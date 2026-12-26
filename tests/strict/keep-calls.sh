@@ -14,6 +14,8 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 server() { bash "$here/../qemu/server.sh" "$@"; }
+# shellcheck source=tests/strict/which_monitor.sh
+. "$here/which_monitor.sh"
 target=${CARGO_TARGET_DIR:-$here/../../virtax/target}
 
 round() { # round <n> <out> <name> <virtax> [strict]
@@ -55,6 +57,7 @@ for _ in range(300):
 run() {
   local n=$1 build=$2 out=$3 code=0 sums
   mkdir "$out"
+  which_monitor "$build/virtax-vmm" "$out"
   round "$n" "$out" virtax release
   round "$n" "$out" ours "$build"
   round "$n" "$out" strict "$build" strict

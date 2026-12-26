@@ -1,0 +1,36 @@
+server 3: it runs: down first, then up with --fresh
+ok    keeps         machines
+ok    kernel        7.0.0-56-generic (wanted: 7.0.0-*-generic of Ubuntu)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   not there (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 4345P 8-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.67ab234ab6cf (wanted: 0.1.19, or our build of it)
+note  one build     virtax-control: of another build than these programs. Nothing is loaded before the virtax of this release is installed
+ok    crash dumps   as it has to be
+ok    interrupts    as it has to be
+ok    own system    its drive can be brought back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB notes on ext2 that a start failed
+ok    memory        wants 2 GiB for the kept areas, 1824 MiB for the second Linux and 2 GiB for this one; has 7 GiB
+ok    its place     1824 MiB were asked for the second Linux, the kernel has set aside 2080 MiB (crashkernel=1824M)
+ok    second Linux  1824 MiB (at least 1824 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 4 for a region of 1 GiB + 128 for 4 machines + 256 to spare)
+failures: 0
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+The kept areas are in force and /keep is mounted.
+Job for raise-arm.service failed because the control process exited with error code.
+See "systemctl status raise-arm.service" and "journalctl -xeu raise-arm.service" for details.
+protected against a crash of this server's Linux: no
+protected against the loss of the whole server: no
+NOT PROTECTED: the second Linux was loaded from another image than /usr/lib/raise/second-7.0.0-56-generic.img
+NOT PROTECTED: /usr/local/bin/virtax-control on the drive is of another build
+NOT PROTECTED: virtax-control, process 892, is of another build
+this server keeps machines: 2 now
+Linux 7.0.0-56-generic started 2026-12-24T20:39:23Z, in the usual way
+since then it was 6.9 s without a second Linux
+comebacks written down: 2; the last crash 2026-12-24T20:39:21Z: nothing went on: card 0000:00:03.0 (1b36:000d) may write into memory and is not on the list of the loader
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed

@@ -1,0 +1,6 @@
+u_str ESTAB 0      0                                                           * 14732            * 14733 users:(("virtax-vmm",pid=1345,fd=24))                                                                      
+u_str ESTAB 0      0                   /run/virtax/vmm/vmm.18f444cc2d3ef6b9.sock 10843            * 8014  users:(("virtax-vmm",pid=1345,fd=10))                                                                      
+u_str ESTAB 0      0                                                           * 10830            * 10831 users:(("virtax-vmm",pid=1345,fd=8),("virtax-vmm",pid=1345,fd=6))                                          
+u_str ESTAB 0      0                                                           * 14733            * 14732 users:(("virtax-vmm",pid=1345,fd=69),("virtax-vmm",pid=1345,fd=23))                                        
+u_str ESTAB 0      0                                                           * 10831            * 10830 users:(("virtax-vmm",pid=1345,fd=7))                                                                       
+u_str ESTAB 0      0                                                           * 15771            * 0     users:(("virtax-vmm",pid=1345,fd=21),("virtax-vmm",pid=1345,fd=20))                                        

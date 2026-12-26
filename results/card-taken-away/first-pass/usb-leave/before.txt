@@ -1,0 +1,13 @@
+vx 0.1.19+ayw.8348f9ecafb0, built from 8348f9ecafb02b53d173bc008bdd50d264b02185.
+usb leave: card 0000:00:03.0, xhci_hcd, command 0507
+{"cards":["0000:00:01.0 1af4:1000 virtio-pci free","0000:00:02.0 1af4:1000 virtio-pci free","0000:00:03.0 1b36:000d xhci_hcd free","0000:00:04.0 8086:10d3 e1000e free","0000:00:05.0 1af4:1001 virtio-pci free","0000:00:06.0 1af4:1001 virtio-pci free","0000:00:1f.2 8086:2922 ahci free"],"gone":[]}
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 1 now
+Linux 7.0.0-56-generic started 2026-12-24T21:18:19Z, in the usual way
+since then it was 13.3 s without a second Linux
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+raise status ended with 0
+crash at 2026-12-24T21:18:40Z

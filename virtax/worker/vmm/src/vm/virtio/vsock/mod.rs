@@ -1101,6 +1101,8 @@ mod tests {
         assert_eq!(refused, Some(io::ErrorKind::ConnectionRefused));
     }
 
+    mod begins;
+
     /// The guest is told of every buffer the device used, however the
     /// device's passes fall: here a pass that fills every buffer the ring
     /// holds, while the guest gives it more, ends on its budget, and the next

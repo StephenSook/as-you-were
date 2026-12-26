@@ -61,18 +61,24 @@ def test_a_firmware_that_does_not_answer_is_not_taken_for_an_open_one(tmp_path, 
     assert answer(tmp_path, "secure_boot").split(",")[0] == said
 
 
-def test_the_programs_of_virtax_that_another_build_made_are_named(tmp_path):
+@pytest.mark.parametrize("keeps, needed", [("machines", ["virtax-vmm", "virtax-worker"]), ("connections", ["virtax-ingress"])])
+def test_the_programs_of_virtax_that_another_build_made_are_named_and_those_that_are_missing(tmp_path, keeps, needed):
     here, ours = tmp_path / "usr/local/bin", tmp_path / "ours"
     here.mkdir(parents=True)
     ours.mkdir()
     listed = {"raise": b"r", "virtax-ingress": b"i", "virtax-vmm": b"v", "virtax-worker": b"w", "virtax_host": b"h"}
     (ours / "release").write_text("".join(f"{hashlib.sha256(text).hexdigest()}  {name}\n" for name, text in listed.items()))
-    # Not every server has all of them, and what is not virtax's comes with the installation.
-    for name, text in {"virtax-vmm": b"v", "virtax-worker": b"older", "raise": b"older"}.items():
-        (here / name).write_bytes(text)
-    assert answer(tmp_path, "strangers", programs=str(ours)) == "virtax-worker"
-    (here / "virtax-worker").write_bytes(b"w")
-    assert answer(tmp_path, "strangers", programs=str(ours)) == ""
+    # Not every server needs all of them, and what is not virtax's comes with the installation.
+    def said():
+        return answer(tmp_path, "strangers", programs=str(ours), keeps=keeps).splitlines()
+
+    assert said() == [f"{name}: not there" for name in needed]
+    for name in needed:
+        (here / name).write_bytes(listed[name])
+    (here / "raise").write_bytes(b"older")
+    assert said() == []
+    (here / needed[-1]).write_bytes(b"older")
+    assert said() == [f"{needed[-1]}: of another build than these programs"]
 
 
 @pytest.mark.parametrize("flags, reason", [

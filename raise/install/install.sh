@@ -167,7 +167,7 @@ mkdir -p "${hangs%/*}"
 write "$hangs" 644 < "$here/watchdog.conf"
 mkdir -p "${last%/*}"
 [ -L "$last" ] || ln -s "$lib/restart.sh" "$last"
-for unit in keep.mount raise-{keep,came-up,watchdog,arm,watch}.service raise-watch.timer; do
+for unit in keep.mount raise-{keep,came-up,watchdog,remember,arm,watch}.service raise-watch.timer; do
   text=$(sed "s/@KEEP_SIZE@/$((KEEP_SIZE))/" "$here/$unit") || { echo "$unit could not be made, so the old one stays"; exit 1; }
   write "$lib/units/$unit" 644 <<< "$text"
 done

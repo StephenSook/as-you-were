@@ -1,0 +1,13 @@
+# Linked in by generator.sh, only in a Linux that woke up after a crash. What is known of the crash goes to the server's own
+# drive as soon as that can be, because somebody may restart the server at once.
+[Unit]
+Description=What is known of the crash, on the server's own drive
+RequiresMountsFor=/var/lib/raise
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/raise/arm.sh remember
+# A unit of this type has no limit by itself, and a drive can hang. The start goes on then, and raise-watch.timer tries again.
+TimeoutStartSec=60
+TimeoutStopSec=5

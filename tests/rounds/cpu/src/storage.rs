@@ -5,6 +5,7 @@ use prost::Message;
 use raise_first::disks;
 use std::ffi::CString;
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
@@ -132,7 +133,8 @@ pub async fn start(
         &[("VIRTAX_KEEP_STORAGE", text(&tables)?)],
     );
     let since = Instant::now();
-    while !(blocks.exists() && link.exists()) {
+    // A socket has its name a moment before anybody listens at it.
+    while !(blocks.exists() && UnixStream::connect(&link).is_ok()) {
         if let Some(status) = running.exited() {
             return Err(format!("the storage server ended: {status}"));
         }

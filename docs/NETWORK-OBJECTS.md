@@ -14,6 +14,11 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
 
 - It writes the list again when the kernel tells of a change of a device, an address, a route or a rule, when virtax' tables
   are not what they were (looked at every 200 ms), and when a setting has changed (every 5 s). <!-- not a result: intervals set in raise/net/src/follow.rs -->
+  On a slow server it looks less often, so that it takes about a fiftieth of one processor. The pause is never longer than 10 s, so it is more where one look and one list cost more than 0.2 s. <!-- not a result: limits set in raise/net/src/follow.rs -->
+- Each time that it found the list right or wrote a new one, it leaves the time from before it looked in `/run/raise/followed`,
+  in milliseconds since this Linux started, and at most once in 5 s. <!-- not a result: an interval set in raise/net/src/follow.rs --> That says that the list is up to date, and not that a second
+  Linux could read this server's memory. Only the program that follows `/keep/raise/net.json` leaves it. It takes the sign away
+  when it begins and when it cannot make the list right.
 - The list is exchanged whole, so a crash finds the old one or the new one. In it are the boot id of its start and its
   number in that start. `put` refuses the list of another start than the one that crashed. Which one that was is read in the
   dead Linux' memory, or else in `RAISE_BOOT`, which `raise-first` sets. Where neither says it, the list is refused too.
@@ -45,7 +50,9 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   when everything is in the list. Only root can read the list and the file beside it, because it says where things lie in
   the kernel's memory; anybody else who asks gets `NOT PROTECTED` with that reason. That a program follows is told by its
   lock for writing on the file beside the list, and no other lock counts. `raise-net take <file>` writes the list once, for
-  a server where the unit does not run.
+  a server where the unit does not run. A line `NOTE: <words>` names a node that is on a bond, a bridge or a VLAN: it comes
+  back, but only with virtax itself. It does not make `status` end with 1. `raise-net notes <file>` prints these lines
+  alone, and `raise status` shows them.
 - `raise-net put <file> <tap>...` puts connections back only for the machines of this server with these taps: those that
   were kept and are about to go on. All machines keep their nets and public ports. Without a tap everyone's connections
   come back. `--none` in place of the taps says that no machine of this server goes on. The machines behind an ingress node
@@ -117,7 +124,7 @@ All of it follows from `/etc/virtax/single-node.env`. A second run keeps what is
 | Object | Made by | Content from |
 |---|---|---|
 | Tunnel `virtax-net-tun` (geneve, port 6082, hardware address by lot, `rp_filter=0`) | `worker/network/src/network.rs:30`, `:339-340` | settings |
-| `virtax-net0` (dummy, no ARP, hardware address `02:00:` + gateway, the gateway /32) | `network.rs:31`, `:341-346` | settings |
+| `virtax-net0` (dummy, no ARP, hardware address `02:00:` + gateway, the gateway /32) | `network.rs:31`, `:374-378` | settings |
 | Programs `from_other_hosts` (tunnel, incoming), `from_this_host` (`virtax-net0`, outgoing) | `network.rs:320-456` | settings |
 | 30 pinned maps | `network.rs:34-70` | see part 6 |
 | nft table `ip virtax-net`: set `nets`, masquerade of the machines' connections by the **name** of the card | `worker/network/src/outside.rs:13-48` | the rule: settings; the set: the machines |
@@ -147,7 +154,9 @@ this second network loses every connection through a public port: the answers of
 | Its address in the nft set `nets` | `outside.rs:36` | the machines |
 | Entry in `VIRTAX_PUBLIC` and `VIRTAX_SEGMENTS` of the ingress node for each public port | `network.rs:1279` | the cluster's state |
 
-A machine's frames to its gateway do not depend on the hardware address of the tap. The tap carries the program `at_the_machine` at `tc` ingress, set last (`network.rs:993` attaches it before the tap is brought up, and it stays through any later change of the device). Linux runs the `tc` ingress program as a frame comes in, before it reaches `ip_rcv_core`, where the kernel drops a frame whose destination hardware address is not the device's own (`PACKET_OTHERHOST`). The program ends every frame of the machine with one of two answers (`worker/ebpf/src/decision.rs`, `Decision::conclude`): it sends it on to another device (`bpf_redirect`, `bpf_redirect_peer`: the gateway device, a peer, the tunnel) or it drops it (`TC_ACT_SHOT`); it never lets a frame fall through to the host's own stack (no `TC_ACT_OK` in the program). A redirected frame leaves before `ip_rcv_core`, a dropped one is freed, so the kernel's address check never acts on it. The tap's own hardware address is therefore not on the path: whatever a race with udev leaves on the tap after a crash, the machine's frames still go on. The connections of the age trial all went on with none wrong and none backwards, which is this. It is virtax's own code.
+A machine's frames to its gateway do not depend on the hardware address of the tap. The tap carries the program `at_the_machine` at `tc` ingress, set last (`network.rs:982` attaches it before the tap is brought up, and it stays through any later change of the device). Linux runs the `tc` ingress program as a frame comes in, before it reaches `ip_rcv_core`, where the kernel drops a frame whose destination hardware address is not the device's own (`PACKET_OTHERHOST`). The program ends every frame of the machine with one of two answers (`worker/ebpf/src/decision.rs`, `Decision::conclude`): it sends it on to another device (`bpf_redirect`, `bpf_redirect_peer`: the gateway device, a peer, the tunnel) or it drops it (`TC_ACT_SHOT`); it never lets a frame fall through to the host's own stack (no `TC_ACT_OK` in the program). A redirected frame leaves the tap before `ip_rcv_core`, a dropped one is freed, so the kernel's check of the tap's address never acts on it. The tap's own hardware address is therefore not on the path: whatever a race with udev leaves on the tap, the machine's frames still go on. The connections of the age trial all went on with none wrong and none backwards, which is this. It is virtax's own code.
+
+The hardware address of `virtax-net0` is on that path. What a machine sends to its gateway or through it to the outside is handed to this device as if it had come in there (`Decision::Host`, `bpf_redirect` with `BPF_F_INGRESS`), addressed to the gateway. There Linux does compare, and drops it when the device has another address. virtax as published makes the device and sets its address a moment later. udev also gives a new device an address when it has only the kernel's random one, and when its look falls between the two, it writes its own over the right one. Then no machine of that worker opens a connection to the outside, and nothing says so (`results/net/device-address`). Here the address is in the message that makes the device (`netlink.rs`, `make`), so udev finds it set and leaves it alone. After a crash this could not happen before either, as long as the network came back early: `put` makes the device when no udev runs yet, and the worker takes the one that is there. When `raise-next` has no network to bring back, or cannot (`raise/next/src/main.rs`), the worker makes the device later and beside udev, as after any start, and there the old order had the same gap.
 
 ## 6. What only the dead Linux had
 

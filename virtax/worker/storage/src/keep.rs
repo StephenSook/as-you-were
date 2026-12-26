@@ -84,37 +84,15 @@ pub enum Refusal {
     #[error("{left} bytes are left for what a crash must not lose, and {needed} are needed")]
     NoRoom { left: u64, needed: u64 },
     #[error(
-        "the log of its layer {layer} ends after {drive} batches on this server's drive and after {pool} in the pool, and nothing tells which end is the true one. To open it with what the drive has: touch '{}'",
-        word.display()
+        "the log of its layer {layer} ends after {drive} batches on this server's drive and after {pool} in the pool, and nothing tells which end is the true one. Nothing was deleted: what the drive has is in '{}'",
+        folder.display()
     )]
     TwoEnds {
         layer: String,
         drive: u64,
         pool: u64,
-        /// The file that says that the drive's end counts.
-        word: PathBuf,
+        folder: PathBuf,
     },
-    #[error(
-        "its layer {layer} was frozen at byte {frozen_at} of its log, and the log reads back to byte {ends} alone: what was written between is not here. To open it without that: touch '{}'",
-        word.display()
-    )]
-    ShortOfFrozen {
-        layer: String,
-        ends: u64,
-        frozen_at: u64,
-        /// The file that says that it is opened without it.
-        word: PathBuf,
-    },
-}
-
-impl Refusal {
-    /// The file by which a person has the disk opened all the same.
-    pub fn word(&self) -> Option<&Path> {
-        match self {
-            Self::TwoEnds { word, .. } | Self::ShortOfFrozen { word, .. } => Some(word),
-            _ => None,
-        }
-    }
 }
 
 #[derive(Clone, PartialEq, prost::Message)]
@@ -1062,13 +1040,15 @@ impl Keep {
     /// mark. One that is `whole` in the pool can have lost its mark by that.
     pub fn answered(&self, layer: &LayerName, whole: bool) -> Result<Option<u64>, EngineError> {
         let any = AnyLayer::Disk(layer.clone());
-        let (mut kept, mut ours) = (false, false);
+        let (mut kept, mut ours, mut nowhere) = (false, false, false);
         for held in self.records().held.values() {
             let has = held.record.has(&any);
             kept |= has;
             ours |= has && held.word.is_none();
+            // No server has written to it since.
+            nowhere |= has && held.word == Some(Refusal::Gone);
         }
-        if kept && !ours {
+        if kept && !ours && !nowhere {
             return Ok(None);
         }
         let unsure = |why: &str| EngineError::NotAsAnswered {
@@ -1595,7 +1575,10 @@ impl Keep {
         held.lost = held.open && held.unsure;
         // First: a crash in between has it refused either way.
         let layers: Vec<LayerName> = held.record.layers().cloned().collect();
-        self.unmark_all(records, layers.iter());
+        // One that is open nowhere can be opened here again.
+        if answer.is_none() || held.word != Some(Refusal::Gone) {
+            self.unmark_all(records, layers.iter());
+        }
         let held = records.held.get_mut(volume).expect("held above");
         self.settle(volume, held)?;
         held.unsure = false;

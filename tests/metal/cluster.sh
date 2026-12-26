@@ -23,18 +23,23 @@ control() { where "$(($1 + 59))" 3 || die "cluster.txt has no address for the co
 there() { srv ssh "$1" true 2> /dev/null; }
 only_ours() { :; }
 
-# Each machine also opens a connection to its caller, who runs here, and that one comes from server 1. Many rented servers let
-# in nothing but logins, and then no round begins. So this is asked before anything is installed.
+# Each machine also opens a connection to its caller, who runs here, and that one comes from the server that the machine is on.
+# Many rented servers let in nothing but logins, and then no round begins. So this is asked before anything is installed.
 fresh() {
-  local here
-  here=$(ip -o route get "$(at 60)" | sed -n 's/.* src \([0-9.]*\) .*/\1/p')
-  python3 -I - "$server" "$here" <<'PY' || die "server 60 cannot open a connection to $here, where the callers are. Let in there what comes from $(at 60), for example: ufw allow from $(at 60)"
+  local here n
+  for n in 61 62; do
+    here=$(ip -o route get "$(at "$n")" | sed -n 's/.* src \([0-9.]*\) .*/\1/p')
+    knock "$n" "$here" || die "server $n cannot open a connection to $here, where the callers are. Let in there what comes from $(at "$n"), for example: ufw allow from $(at "$n")"
+  done
+}
+knock() { # knock <server> <address here>: whether it can open a connection to that
+  python3 -I - "$server" "$@" <<'PY'
 import socket, subprocess, sys
-server, here = sys.argv[1:]
+server, n, here = sys.argv[1:]
 with socket.create_server((here, 0)) as listener:
     listener.settimeout(10)
     knock = f"timeout 8 bash -c 'exec 3<> /dev/tcp/{here}/{listener.getsockname()[1]}'"
-    asked = subprocess.Popen([server, "ssh", "60", knock], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    asked = subprocess.Popen([server, "ssh", n, knock], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         listener.accept()[0].close()
     except TimeoutError:

@@ -967,6 +967,16 @@ pub(super) async fn hand_over_shaped(
         )
     };
     let chunks = taken.lock().unwrap().clone();
+    if let Some(shared) = &saved {
+        let moving = crate::work::written::Target::Move;
+        super::raised::soon("the list of a move that is over goes", || {
+            !shared.written.lists(&id, moving)
+        })
+        .await;
+        let stays = local.state().machines[&id].on != Some("worker-1".into());
+        let lists = shared.written.lists(&id, saving);
+        assert_eq!(lists, stays, "the save's list goes with the machine only");
+    }
     let saves = saved.map(|shared| shared.written.left_for(&id, saving));
     Handed {
         saves,

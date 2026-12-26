@@ -1,0 +1,10 @@
+# The starts before the series, to find a rate that is slow enough and to try the scripts. None is counted.
+cal-1M: limit 1000000: lines of the program 1, init started it 1 times, tries given up 2
+cal-1M-no-disk: limit 1000000: lines of the program 0, init started it 0 times, tries given up 0 (no result: the disk was gone, no machine was made)
+cal-700k: limit 700000: lines of the program 1, init started it 2 times, tries given up 3
+cal-800k: limit 800000: lines of the program 1, init started it 2 times, tries given up 3
+cal-800k-warm: limit 800000: lines of the program 1, init started it 1 times, tries given up 0 (no result: the server had the whole image in its memory and read nothing)
+cal-door: cal-door|limit 800000|the machine is stopped|the port was in use: 1 lines in its log|starts by init's log: unknown, its log went with the machine|the worker gave up 3 tries
+cal-fast: limit 0: init started it 1 times, tries given up 0
+x1-plain: x1-plain|limit 800000|/started has 2 lines|init says it started the program 2 times|the worker gave up 3 tries|the machine is running (after the first twenty, to try the scripts for our build with virtax alone)
+o1-play-1-slow, o1-play-1-fast: no result. The first two starts for our build had no server, because its disk was not made yet. The series was begun anew as o2.

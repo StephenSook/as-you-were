@@ -26,6 +26,7 @@ struct Coming {
     working: tokio::task::JoinHandle<anyhow::Result<()>>,
     shared: Arc<crate::work::Shared<Local, FakeProcesses>>,
     steps: Arc<durable::recording::Recording>,
+    raised: Option<crate::work::raised::Records>,
 }
 
 async fn coming() -> Coming {
@@ -178,7 +179,9 @@ async fn coming_to(
         network,
         nets: nets(),
     };
-    let worker = Worker::taking_back(raised, parts).unwrap().answering(asked);
+    let worker = Worker::taking_back(raised.clone(), parts)
+        .unwrap()
+        .answering(asked);
     let steps = Arc::new(durable::recording::Recording::default());
     local.written_with(steps.clone());
     let worker = worker.with_steps(steps.clone());
@@ -234,6 +237,7 @@ async fn coming_to(
         working,
         shared,
         steps,
+        raised,
     }
 }
 

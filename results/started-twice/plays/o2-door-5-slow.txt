@@ -1,0 +1,49 @@
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+08:05:25 server 2 is ready and keeps machines
+ayw91-2
+error: unexpected argument '--version' found
+dsk_150e483e636fbf74616e
+│ Waiting for the disk dsk_94c3c4c0ad898af0fd5a…
+08:05:25.671441326 order
+08:05:25.860578258 made mch_875c5fe22adfebe18250
+08:06:59.419166414 over: [  103.666875] ayw91-2 virtax-worker[1169]: 2026-12-25T08:06:58.688212Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_875c5fe22adfebe18250 began="mch_875c5fe22adfebe18250" 
+read since the order: [619, 94132736, 1483, 215703552] (reads, bytes, writes, bytes)
+RESULT o2-door-5-slow|limit 800000|the machine is running|the port was in use: 0 lines in its log|starts by init's log: 1|the worker gave up 3 tries
+[   59.834917] virtax-init: INFO the command runs pid=62 command=["python", "-I", "-c", "# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\n
+[   62.987708] ayw91-2 virtax-worker[1169]: 2026-12-25T08:06:18.009045Z  INFO virtax_worker::inside: init did not answer the first begin; trying again: init did not answer within 20s machine=mch_875c5fe22adfebe18250
+[   83.040168] ayw91-2 virtax-worker[1169]: 2026-12-25T08:06:38.061508Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_875c5fe22adfebe18250 tries=2
+[  103.142220] ayw91-2 virtax-worker[1169]: 2026-12-25T08:06:58.163530Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_875c5fe22adfebe18250 tries=3
+[  103.666875] ayw91-2 virtax-worker[1169]: 2026-12-25T08:06:58.688212Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_875c5fe22adfebe18250 began="mch_875c5fe22adfebe18250" tries=4 took_ms=60680
+08:06:59 running
+08:07:01 running
+08:07:03 running
+08:07:05 running
+08:07:07 running
+08:07:09 running
+08:07:11 running
+08:07:13 running
+08:07:15 running
+08:07:17 running
+08:07:19 running
+08:07:21 running
+08:07:23 running
+08:07:25 running
+08:07:27 running
+08:07:29 running
+08:07:31 running
+08:07:33 running
+08:07:35 running
+08:07:37 running
+08:07:39 running
+08:07:41 running
+08:07:43 running
+08:07:45 running
+08:07:47 running
+08:07:49 running
+08:07:51 running
+08:07:53 running
+08:07:55 running
+08:07:57 running
+=== followed

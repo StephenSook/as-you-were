@@ -1,0 +1,30 @@
+server 2: starting
+server 2: it is up at 192.168.91.12, virtax: virtax-0.1.19
+ayw91-2
+error: unexpected argument '--version' found
+dsk_10ee802f0aea386798ef
+│ Waiting for the disk dsk_a12a68cfa627369bd21b…
+06:57:35.202705359 order
+06:57:35.442759560 made mch_1556a76642c631912c35
+06:59:15.939513459 over: [  109.633596] ayw91-2 virtax-worker[932]: 2026-12-25T06:59:14.414823Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_1556a76642c631912c35 began="mch_1556a76642c631912c35" t
+read since the order: [114, 84545536, 1518, 92045824] (reads, bytes, writes, bytes)
+RESULT d1-4-slow|limit 800000|the machine is stopped|the port was in use: 1 lines in its log|starts by init's log: unknown, its log went with the machine|the worker gave up 3 tries
+[   45.191686] ayw91-2 virtax-worker[932]: 2026-12-25T06:58:09.972676Z  INFO virtax_worker::inside: init did not answer the first begin; trying again: code: 'The service is currently unavailable', message: "the machine's vsock driver is not running" machine=mc
+[   65.245101] ayw91-2 virtax-worker[932]: 2026-12-25T06:58:30.026316Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_1556a76642c631912c35 tries=2
+[   85.347480] ayw91-2 virtax-worker[932]: 2026-12-25T06:58:50.128648Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_1556a76642c631912c35 tries=3
+[  105.549524] ayw91-2 virtax-worker[932]: 2026-12-25T06:59:10.330613Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_1556a76642c631912c35 tries=4
+[  109.633596] ayw91-2 virtax-worker[932]: 2026-12-25T06:59:14.414823Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_1556a76642c631912c35 began="mch_1556a76642c631912c35" tries=5 took_ms=74491
+06:59:15 running
+06:59:17 running
+06:59:19 running
+06:59:21 running
+06:59:23 running
+06:59:25 stopped
+=== followed
+Traceback (most recent call last):
+  File "<string>", line 25, in <module>
+  File "/usr/local/lib/python3.12/socket.py", line 950, in create_server
+    raise error(err.errno, msg) from None
+OSError: [Errno 98] Address in use (while attempting to bind on address ('0.0.0.0', 8080))
+error: the machine cannot do this in the phase it is in
+  phase: stopped

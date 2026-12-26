@@ -4,6 +4,9 @@ use std::fs::{self, File};
 use std::os::unix::fs::FileExt;
 
 use raise_first::counted::{NAMES as COUNTED, Places};
+use serde::{Deserialize, Serialize};
+
+use crate::pace;
 
 const TYPES: &str = "/sys/kernel/btf/vmlinux";
 const MEMORY: &str = "/proc/kcore";
@@ -37,7 +40,29 @@ impl Types {
         self.find(of, member).ok_or(format!("this kernel's types have no {member} in struct {of}"))
     }
 
+    /// How many bytes a structure has.
+    fn size(&self, of: &str) -> Result<usize, String> {
+        self.each(of, |raw, at, _| word(raw, at + 8)).ok_or(format!("this kernel's types have no struct {of}"))
+    }
+
     fn find(&self, of: &str, member: &str) -> Option<usize> {
+        self.each(of, |raw, at, named| {
+            let info = word(raw, at + 4)?;
+            let (count, bits) = (info & 0xffff, info >> 31 == 1);
+            (0..count).map(|entry| at + 12 + 12 * entry).find_map(|entry| {
+                let offset = word(raw, entry + 8)?;
+                let offset = if bits { offset & 0xff_ffff } else { offset };
+                (named(entry, member)? && offset % 8 == 0).then_some(offset / 8)
+            })
+        })
+    }
+
+    /// Asks the structure of this name, which is given by its place in the types.
+    fn each(
+        &self,
+        of: &str,
+        ask: impl Fn(&[u8], usize, &dyn Fn(usize, &str) -> Option<bool>) -> Option<usize>,
+    ) -> Option<usize> {
         let raw = self.raw.as_slice();
         if number(raw, 0)? != 0xeb9f_u16.to_le_bytes() {
             return None;
@@ -53,16 +78,11 @@ impl Types {
         while at < end {
             let info = word(raw, at + 4)?;
             let count = info & 0xffff;
-            let (kind, bits) = (info >> 24 & 0x1f, info >> 31 == 1);
-            let body = at + 12;
+            let kind = info >> 24 & 0x1f;
             if kind == 4 && named(at, of)? {
-                return (0..count).map(|entry| body + 12 * entry).find_map(|entry| {
-                    let offset = word(raw, entry + 8)?;
-                    let offset = if bits { offset & 0xff_ffff } else { offset };
-                    (named(entry, member)? && offset % 8 == 0).then_some(offset / 8)
-                });
+                return ask(raw, at, &named);
             }
-            at = body
+            at += 12
                 + match kind {
                     1 | 14 | 17 => 4,
                     3 => 12,
@@ -88,6 +108,20 @@ pub fn address(name: &str) -> Result<u64, String> {
         Some(0) => Err(format!("{NAMES} hides where {name} is: this needs root")),
         Some(at) => Ok(at),
         None => Err(format!("this kernel has no {name}")),
+    }
+}
+
+/// Where the kernel has what it knows of the second Linux. Neither changes as long as this Linux runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Held {
+    /// Of the pointer to it.
+    pub pointer: u64,
+    pub bytes: usize,
+}
+
+impl Held {
+    pub fn find() -> Result<Held, String> {
+        Ok(Held { pointer: address("kexec_crash_image")?, bytes: Types::open()?.size("kimage")? })
     }
 }
 
@@ -192,9 +226,12 @@ impl Memory {
             })
             .ok_or(format!("{MEMORY} does not show {size} bytes at {address:#x}"))?;
         let mut bytes = vec![0; size];
-        self.file
-            .read_exact_at(&mut bytes, part.file_at + (address - start(part)))
-            .map_err(|error| format!("{MEMORY} at {address:#x}: {error}"))?;
+        let mut at = part.file_at + (address - start(part));
+        for piece in bytes.chunks_mut(pace::PIECE) {
+            pace::piece(|| self.file.read_exact_at(piece, at))
+                .map_err(|error| format!("{MEMORY} at {address:#x}: {error}"))?;
+            at += piece.len() as u64;
+        }
         Ok(bytes)
     }
 }
@@ -227,6 +264,8 @@ mod tests {
         assert_eq!(types.offset("wanted", "a"), Ok(8));
         assert_eq!(types.offset("wanted", "b"), Ok(16));
         assert_eq!(types.offset("other", "a"), Ok(0));
+        assert_eq!((types.size("other"), types.size("wanted")), (Ok(8), Ok(24)));
+        assert!(types.size("want").is_err());
         for (of, member) in [("wanted", "bits"), ("wanted", "c"), ("want", "a"), ("other", "b")] {
             assert!(types.offset(of, member).expect_err(member).contains(member), "{of}.{member}");
         }

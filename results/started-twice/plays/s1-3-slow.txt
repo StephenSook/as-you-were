@@ -1,0 +1,17 @@
+server 2: starting
+server 2: it is up at 192.168.91.12, virtax: virtax-0.1.19
+ayw91-2
+error: unexpected argument '--version' found
+dsk_10ee802f0aea386798ef
+│ Waiting for the disk dsk_444407e3359f3fd5c6cd…
+06:36:00.886449971 order
+06:36:01.114504378 made mch_592be9189697c0b5bb11
+06:37:33.809467592 over: [  101.087047] ayw91-2 virtax-worker[906]: 2026-12-25T06:37:32.828538Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_592be9189697c0b5bb11 began="mch_592be9189697c0b5bb11" t
+read since the order: [122, 74752000, 1275, 70066688] (reads, bytes, writes, bytes)
+RESULT s1-3-slow|limit 800000|/started has 2 lines|init says it started the program 2 times|the worker gave up 2 tries|the machine is running
+[   67.097276] virtax-init: INFO the command runs pid=64 command=["sh", "-c", "cat /proc/sys/kernel/random/uuid >> /started; exec sleep 3000"]
+[   67.097654] virtax-init: INFO the command runs pid=66 command=["sh", "-c", "cat /proc/sys/kernel/random/uuid >> /started; exec sleep 3000"]
+[   43.202183] ayw91-2 virtax-worker[906]: 2026-12-25T06:36:34.943666Z  INFO virtax_worker::inside: init did not answer the first begin; trying again: code: 'The service is currently unavailable', message: "the machine's vsock driver is not running" machine=mc
+[   63.254130] ayw91-2 virtax-worker[906]: 2026-12-25T06:36:54.995596Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_592be9189697c0b5bb11 tries=2
+[   83.355897] ayw91-2 virtax-worker[906]: 2026-12-25T06:37:15.097350Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_592be9189697c0b5bb11 tries=3
+[  101.087047] ayw91-2 virtax-worker[906]: 2026-12-25T06:37:32.828538Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_592be9189697c0b5bb11 began="mch_592be9189697c0b5bb11" tries=4 took_ms=67900

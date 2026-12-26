@@ -1,0 +1,18 @@
+7.0.0-56-generic
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+iproute2 6.1.0-1ubuntu6.4
+udev 255.4-1ubuntu8.19
+
+
+[Match]
+OriginalName=*
+
+[Link]
+NamePolicy=keep kernel database onboard slot path
+AlternativeNamesPolicy=database onboard slot path
+MACAddressPolicy=persistent
+7a65f24c9be059b91620fa2577d139d727870c9069dc0f70e77c2c37e33f5a47  loop-before
+c63936f293bf963dfd871cbf8e3a21413a0f12a2d7f9235f3ddd3df406ddae63  loop-after
+d4ad562dcf4b50059d5b1275b497a0e688da11e591f932982a3378fc52bb9a3f  loop-heal
+07408b644ef5ae8242109b4f03263dbfa8e88b63444e385c43d8ae492ae53acd  nettest-red
+1790d7ceabc62c87abb2ae9be080c9cb0282795bec7f18a1715c39b877861ddb  nettest-green

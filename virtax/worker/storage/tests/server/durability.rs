@@ -23,7 +23,7 @@ use super::*;
 pub(super) const NAME: &str = "round";
 const BLOCK: u64 = 4096;
 const GIB: u64 = 1 << 30;
-const READ: u32 = 0;
+pub(super) const READ: u32 = 0;
 pub(super) const WRITE: u32 = 1;
 const FLUSH: u32 = 4;
 
@@ -262,6 +262,41 @@ impl Machine {
             self.put(base + SEEN, seen + 1);
         }
         (written, wrong)
+    }
+
+    /// Hands a write over in every slot, each to a block of its own from
+    /// `from` on; answers the block after the last.
+    pub(super) fn write_in_every_slot(&self, from: u64) -> u64 {
+        let slots = (0..OPEN).flat_map(|slot| (0..RINGS).map(move |ring| (ring, slot)));
+        let mut block = from;
+        for (ring, slot) in slots {
+            self.hand(ring, slot, WRITE, block, 1);
+            block += 1;
+        }
+        block
+    }
+
+    /// What the machine was told and has not seen yet, whatever it is: of each
+    /// request its block and its status.
+    pub(super) fn told(&self) -> Vec<(u64, u8)> {
+        let mut told = Vec::new();
+        for ring in 0..RINGS {
+            let base = ring * RING;
+            let used = At(base + USED + 2);
+            let used: u16 = self.memory.load(used, Ordering::Acquire).unwrap();
+            while self.get(base + SEEN) as u16 != used {
+                let seen = self.get(base + SEEN);
+                let place = At(base + USED + 4 + 8 * (seen % u64::from(SIZE)));
+                let slot = (self.memory.read_obj::<u32>(place).unwrap() / 3) as u16;
+                let status = At(base + STATUS + u64::from(slot));
+                let asked = Self::asked(ring, slot);
+                let block = self.get(asked + 8);
+                told.push((block, self.memory.read_obj(status).unwrap()));
+                self.put(asked, 0);
+                self.put(base + SEEN, seen + 1);
+            }
+        }
+        told
     }
 
     /// One request, answered: how long it took, and whether what a read

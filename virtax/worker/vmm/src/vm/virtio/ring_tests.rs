@@ -2,7 +2,7 @@ use virtio_queue::QueueT;
 use virtio_queue::mock::MockSplitQueue;
 use vm_memory::{Bytes, GuestAddress, GuestMemoryMmap};
 
-use super::reachable;
+use super::{available, reachable};
 
 #[test]
 fn a_ring_that_says_more_requests_wait_than_it_holds_is_broken_until_set_up_again() {
@@ -175,4 +175,36 @@ fn a_pass_takes_at_most_its_queue_s_places_and_none_once_told_to_stop() {
         "a pass told to stop takes no more"
     );
     assert!(!pass.spent(), "a pass that stops has not spent its budget");
+}
+
+#[test]
+fn the_index_that_is_answered_is_the_one_that_was_checked() {
+    let memory = GuestMemoryMmap::<()>::from_ranges(&[(GuestAddress(0), 0x10000)]).unwrap();
+    let mock = MockSplitQueue::new(&memory, 16);
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().unwrap();
+    let index = GuestAddress(mock.avail_addr().0 + 2);
+    assert_eq!(available(&mut queue, &memory), Some(0), "an empty ring");
+
+    memory.write_obj(3u16, index).unwrap();
+    assert_eq!(available(&mut queue, &memory), Some(3));
+
+    // From a queue that stands at 65,530 the index goes around: six frames wait.
+    queue.set_next_avail(65_530);
+    memory.write_obj(0u16, index).unwrap();
+    assert_eq!(available(&mut queue, &memory), Some(0));
+
+    memory.write_obj(65_535u16, index).unwrap();
+    queue.set_next_avail(0);
+    assert_eq!(
+        available(&mut queue, &memory),
+        None,
+        "an index out of reach is answered to nobody"
+    );
+    assert!(!queue.ready());
+    memory.write_obj(1u16, index).unwrap();
+    assert_eq!(
+        available(&mut queue, &memory),
+        None,
+        "nor is any index of a queue that takes nothing more"
+    );
 }

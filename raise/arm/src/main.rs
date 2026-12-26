@@ -10,9 +10,11 @@ mod gap;
 mod kernel;
 mod line;
 mod load;
+mod pace;
 mod release;
 mod server;
 mod status;
+mod watch;
 
 use std::collections::HashSet;
 use std::fs;
@@ -28,7 +30,7 @@ use raise_first::{host, iommu, processor, spare, watchdogs};
 use crate::line::Told;
 use crate::release::Release;
 
-const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise loaded\n       raise status [--json]\n       raise disarm\n       raise processor\n       raise old\n       raise read <build id> <address of _stext> <address> <bytes>";
+const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise loaded\n       raise status [--json]\n       raise watch\n       raise disarm\n       raise processor\n       raise old\n       raise read <build id> <address of _stext> <address> <bytes>";
 /// Written by the installer.
 const AREAS: &str = "/var/lib/raise/areas";
 
@@ -61,6 +63,9 @@ fn main() -> ExitCode {
         && matches!(format, [] | ["--json"])
     {
         return show(!format.is_empty());
+    }
+    if words[..] == ["watch"] {
+        return watch::watch(comeback());
     }
     if let ["read", build, beginning, at, bytes] = words[..] {
         return match read_dead(build, beginning, at, bytes) {
@@ -169,6 +174,7 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
         front: &front,
         line: &line,
         kvm: own.kvm,
+        abilities: own.abilities,
         module: own.module,
         build: own.build,
         release: Release::open().map_err(one)?,
@@ -201,6 +207,7 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
 struct Own {
     files: Vec<(&'static str, String)>,
     kvm: Vec<String>,
+    abilities: Option<String>,
     module: Vec<String>,
     build: Option<Vec<u8>>,
 }
@@ -208,9 +215,11 @@ struct Own {
 /// Their processor and KVM have to be the same after a crash, and virtax's module has to find them again.
 fn for_machines() -> Result<Own, String> {
     let module = host::settings(Path::new(host::SYS))?;
+    let (kvm, abilities) = (processor::settings(Path::new(processor::MODULES))?, processor::abilities()?);
     Ok(Own {
-        files: vec![("raise/kvm", processor()?), ("raise/host", module.join("\n"))],
-        kvm: processor::settings(Path::new(processor::MODULES))?,
+        files: vec![("raise/kvm", [&kvm[..], &abilities].concat().join("\n")), ("raise/host", module.join("\n"))],
+        kvm,
+        abilities: Some(load::offered(&abilities)),
         module,
         build: Some(host::build(Path::new(host::SYS))?),
     })
@@ -238,6 +247,11 @@ fn beside(record: &load::Record) -> Vec<String> {
             .push(format!("{} is not there, so nothing says whether these programs were made together", release::LIST));
     }
     notes.extend(record.reach.iter().cloned());
+    for card in load::taken_away(&[&record.gone], Path::new(devices::PCI)) {
+        notes.push(format!(
+            "this card was taken away from this Linux: {card}. If it is still in the server and writes after a crash, no machine goes on: echo 1 > /sys/bus/pci/rescan"
+        ));
+    }
     notes.extend(server::notes());
     notes
 }

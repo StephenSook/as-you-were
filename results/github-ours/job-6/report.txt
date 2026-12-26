@@ -1,0 +1,34 @@
+One round of ./try
+
+What ran
+  at             2026-12-24T20:46:35Z
+  as-you-were    commit 9f075e0ac7ffd765628d4a9860c14946d06af507, tree e95072cdb24684323714b4cf385084d016383b23
+  virtax         vx 0.1.19+ayw.9f075e0ac7ff, built from 9f075e0ac7ffd765628d4a9860c14946d06af507.
+  server         Linux 7.0.0-56-generic, processor AMD EPYC 9V74 80-Core Processor
+
+What it was made from (SHA-256)
+  0c944ad0ab64542f2aac2e277321a6bc89537ca82146df8689453d505725647b  base-eb10fe4b529f.qcow2: Ubuntu 24.04 with Linux 7.0
+  bab0a70d61d5b9fbd822a4f04b256ba43a94dbc540922c040bdb0aebb7c7a18b  manifest.json of our build, commit 9f075e0ac7ffd765628d4a9860c14946d06af507: it names every file with its hash
+  177936fe58057e4002139ad91097735218948c67977692e5927db4bfcc59ac05  manifest.json
+  1c9a5688a5922f893b51cc4a084860c445983044d46c9b2f5db161d41c0546b2  virtax-guest-x86_64.tar.gz
+  1ecc0c0da7949e7498915348aed669ba062bc42ed4e79c47600b7f9282791874  virtax-host-dkms_0.1.19_all.deb
+  9fa414a5d63e4fe48225230ea908914ca34619ef5aaca1e48a1bffd9499771c4  virtax-install-linux-x86_64
+  1f06a7d1880ffc5af10077960dbc47aaac3f66aec374107ee8f39139f5d12738  virtax-server-linux-x86_64.tar.gz
+  35f9487cbcbf395872c7928c2d453637c234dcfc4b2b291fada2a5ab9cf49dd6  vx-linux-x86_64.tar.gz
+
+What came out
+  CARRIED ON As You Were on virtax v0.1.19: connection kept, boot id same, value kept
+    ours-20261224T204053Z: 51 answers before and 113 after the crash was asked for, 6 of these before the longest wait, so from the dying Linux; that wait was 2.9 s; the machine counted each question once; server's boot id different; a new connection answered 4.3 s after it; our build of commit 9f075e0ac7ff, armed by what its installer put there
+  1 rounds with our build of commit 9f075e0ac7ff, armed by what its installer put there: 1 carried on, 0 did not carry on
+  0 rounds show nothing: 0 incomplete, 0 invalid
+
+What was counted (SHA-256)
+  ef71649314d7675ab8b64a4c1f783a59841508c5bdabcdda116120f868dbda73  after.jsonl
+  3cc5a65212129583702104366eba4ebf9616b0846ada5d7450f85d0206d994f9  caller.jsonl
+  4eccca19f16926f7211959ae4f504d9ee849f8208f1a09eec6414ee5749d72ed  start.jsonl
+  f5aa9750667bb3a36a4c6133d76b76b30c776171811cfae8e19a26c27f3ad777  console-1.txt
+  e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  faults.txt
+  ac3c59c23277dbbe622e3027e6411838da0464346076fea48865e32f233c6e45  meta.json
+
+How to count it again, on any computer with Python
+  ./try check /home/runner/work/_temp/new/state/ours-20261224T204053Z

@@ -5177,6 +5177,8 @@ mod restarted;
 #[path = "engine/power_loss.rs"]
 mod power_loss;
 
+#[path = "engine/pool_reads.rs"]
+mod pool_reads;
 struct CrashingAtFrozen {
     inner: Arc<View>,
     armed: Arc<AtomicBool>,

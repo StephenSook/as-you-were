@@ -1,0 +1,36 @@
+alone: state   s  answers  middle ms  9 of 10  99 of 100  longest s  over 1 s  | over 1 s and no look of raise-watch at that time
+  alone         240    3113      16.88     62.9    140.8       0.22         0  | 0: []
+  processor=0 of the server moved 2577 times to another real processor in 240 s
+  processor=1 of the server moved 3725 times to another real processor in 240 s
+  processor=2 of the server moved 4153 times to another real processor in 240 s
+  processor=3 of the server moved 2116 times to another real processor in 240 s
+  memory that programs could still have, MiB: 0 to 0
+ours: state   s  answers  middle ms  9 of 10  99 of 100  longest s  over 1 s  | over 1 s and no look of raise-watch at that time
+  no-net-1       75     731      35.82    110.1    254.4       0.32         0  | 0: []
+  net-1          75     665      42.88    144.1    268.1       0.65         0  | 0: []
+  no-net-2       75     641      44.81    145.6    337.8       0.45         0  | 0: []
+  net-2          75     687      38.70    131.2    359.9       0.44         0  | 0: []
+  no-watch      380    3482      40.03    127.1    280.6       0.46         0  | 0: []
+  parts         501    4115      47.28    157.8    329.3       1.82         3  | 0: []
+  hand          153    1193      45.31    149.9    495.3       2.83         5  | 0: []
+  all           380    3106      48.34    155.7    322.5       2.57         3  | 0: []
+  beside 60-programs       4 times, it took   0.35 s in the middle, 0 MiB read from the drive at most; longest answer meanwhile: 0.38 0.23 0.21 0.11 s
+  beside asking-systemd   85 times, it took   0.03 s in the middle, 0 MiB read from the drive at most; longest answer meanwhile: 2.57 0.81 0.71 0.44 0.38 0.38 0.37 0.33 0.32 0.32 0.30 0.30 s
+  beside bpf-reads         4 times, it took   0.35 s in the middle, 0 MiB read from the drive at most; longest answer meanwhile: 0.48 0.33 0.23 0.17 s
+  beside cards             4 times, it took   0.33 s in the middle, 0 MiB read from the drive at most; longest answer meanwhile: 0.34 0.24 0.22 0.20 s
+  beside hand             10 times, it took   2.69 s in the middle, 2.59 s of a processor, 0 MiB read from the drive at most; longest answer meanwhile: 2.83 1.88 1.87 1.85 1.32 0.99 0.61 0.50 0.38 0.36 s
+  beside hand-again        5 times, it took   2.81 s in the middle, 2.72 s of a processor, 0 MiB read from the drive at most; longest answer meanwhile: 2.83 1.88 1.87 1.85 0.99 s
+  beside hashes            4 times, it took   0.43 s in the middle, 0 MiB read from the drive at most; longest answer meanwhile: 0.71 0.39 0.32 0.23 s
+  beside kernel-names      4 times, it took   0.23 s in the middle, 0 MiB read from the drive at most; longest answer meanwhile: 0.34 0.33 0.24 0.11 s
+  beside module            4 times, it took   0.07 s in the middle, 0 MiB read from the drive at most; longest answer meanwhile: 0.14 0.12 0.11 0.09 s
+  beside nothing           4 times, it took   2.00 s in the middle, 0 MiB read from the drive at most; longest answer meanwhile: 0.30 0.25 0.19 0.15 s
+  beside raise-loaded      4 times, it took   2.39 s in the middle, 0 MiB read from the drive at most; longest answer meanwhile: 1.82 1.34 1.10 0.80 s
+  beside second-linux      4 times, it took   0.33 s in the middle, 0 MiB read from the drive at most; longest answer meanwhile: 0.57 0.47 0.17 0.14 s
+  beside systemd-unit      4 times, it took   0.14 s in the middle, 0 MiB read from the drive at most; longest answer meanwhile: 0.37 0.32 0.12 0.10 s
+  beside timer             6 times, it took   2.25 s in the middle, 2.13 s of a processor, 0 MiB read from the drive at most; longest answer meanwhile: 2.57 1.18 1.02 0.73 0.61 0.60 s
+  from one look of the timer to the next, s: 67.8 63.9 66.1 70.0 65.2
+  processor=0 of the server moved 15079 times to another real processor in 1712 s
+  processor=1 of the server moved 17556 times to another real processor in 1712 s
+  processor=2 of the server moved 17275 times to another real processor in 1712 s
+  processor=3 of the server moved 13434 times to another real processor in 1712 s
+  memory that programs could still have, MiB: 2855 to 2989

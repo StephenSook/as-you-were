@@ -1,0 +1,9 @@
+# Where signal.sh lets the server's network thread stand still, from the ring of the machine's card to the machine's
+# processor. Each is the first instruction of a function, so no offset belongs to one build of a kernel.
+#
+# <name> <function>                      what has been done, and what has not
+ring     eventfd_signal_mask             the packet is in the machine's ring, and no word of it has gone out
+word     irqfd_wakeup                    the word is written, and KVM has not read it
+read     kvm_arch_set_irq_inatomic       KVM has read it, so it is gone, and no interrupt waits anywhere
+apic     __apic_accept_irq               it is on its way to one processor, and that one's controller knows nothing
+waits    svm_complete_interrupt_delivery  it waits in the controller, and the processor was not woken

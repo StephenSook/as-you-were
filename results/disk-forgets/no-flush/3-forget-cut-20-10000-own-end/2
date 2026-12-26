@@ -1,0 +1,16 @@
+
+running 1 test
+DID power
+DID server
+DID worker
+WARNED message=the drive's end is taken, as that file says why=the log of its layer round-live ends after 1395 batches on this server's drive and after 1801 in the pool, and nothing tells which end is the true one. To open it with what the drive has, as plain virtax does: touch '/data/local/layers/round-live/own-end'
+DID attach
+CHECK blocks=1817 lost=422
+DID check:0:1817:1
+LIFE ended
+WARNED message=cannot remove a volume's socket path=/tmp/.tmphNXUEN/vhost/a97b0931730e83fbf9284ff00a4c5f7a.sock error=No such file or directory (os error 2)
+test durability::disk_round ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 62 filtered out; finished in 0.30s
+
+[    1.267337] reboot: Power down

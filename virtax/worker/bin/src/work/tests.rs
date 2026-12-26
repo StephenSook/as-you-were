@@ -3039,6 +3039,7 @@ impl FakeStorage {
                         told(wire::told::Told::Behind(wire::TellBehind {
                             volume: volume.clone(),
                             live: live.clone(),
+                            ..Default::default()
                         }))
                     })
                     .collect()
@@ -3079,6 +3080,7 @@ impl StorageLink for FakeStorage {
                 .send(told(wire::told::Told::Behind(wire::TellBehind {
                     volume,
                     live,
+                    ..Default::default()
                 })))
                 .await
                 .map_err(|_| Status::internal("the fake storage server cannot talk"))?;

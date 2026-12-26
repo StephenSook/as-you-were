@@ -134,6 +134,12 @@ impl Written {
         }
     }
 
+    /// Whether `target` has a list of `id`.
+    #[cfg(test)]
+    pub(super) fn lists(&self, id: &MachineId, target: Target) -> bool {
+        lock(&self.of(id)).contains_key(&target)
+    }
+
     /// What `target` had still to bring over of a machine as it was forgotten,
     /// or else has now; or why that is not known.
     #[cfg(test)]

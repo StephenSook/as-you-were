@@ -1,0 +1,13 @@
+
+running 1 test
+DID power
+DID server
+DID worker
+WARNED message=a volume is refused why=volume round is not served: the log of its layer round-live ends after 3723 batches on this server's drive and after 4146 in the pool, and nothing tells which end is the true one. Nothing was deleted: what the drive has is in '/data/local/layers/round-live'
+REFUSED FailedPrecondition: volume round is not served: the log of its layer round-live ends after 3723 batches on this server's drive and after 4146 in the pool, and nothing tells which end is the true one. Nothing was deleted: what the drive has is in '/data/local/layers/round-live'
+LIFE ended
+test durability::disk_round ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 64 filtered out; finished in 0.42s
+
+[    1.397093] reboot: Power down

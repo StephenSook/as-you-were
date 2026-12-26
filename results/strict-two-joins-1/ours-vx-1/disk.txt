@@ -1,0 +1,5 @@
+the last count the machine told before its stop: 17901
+phase after the stop: stopped
+phase after the start: running
+lines 22204 not a number 0 runs of following numbers [(1, 21162), (1, 1042)]
+4

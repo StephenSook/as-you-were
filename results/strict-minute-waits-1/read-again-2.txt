@@ -1,0 +1,24 @@
+60 bursts, 65 saves; burst 1 is save 2; each burst has a save of its own that let go at least as many frames as the burst has echoes: True; saves that let frames go and no echo came: [1]
+the machine stood 2.0 to 3.3 ms in a save; Linux 6.18.66
+save: at s, frames let go, echoes sent since the save before, stood ms | byte limit and bytes under way in the machine just before it
+   1:  -0.01    3    0    3.2 | limit 266 under way 49
+   2:   0.99    5   10    2.2 | limit 266 under way 286
+   3:   2.00   12   10    2.1 | limit 552 under way 588
+   4:   3.00   14   11    2.5 | limit 1140 under way 637
+   5:   4.01   11   10    2.3 | limit 1140 under way 441
+   6:   5.01   11   10    2.1 | limit 1140 under way 462
+   7:   6.01   10   10    3.3 | limit 1140 under way 392
+   8:   7.02   10   10    2.3 | limit 1140 under way 392
+the ten longest waits: echo, sent at s, waited ms, came with save, saves it waited over (number: stood ms, frames let go)
+    4    0.40   1598.4   3  over 1: 2: 2.2 ms, 5
+    5    0.50   1498.4   3  over 1: 2: 2.2 ms, 5
+   16    1.60   1402.6   4  over 1: 3: 2.1 ms, 12
+    6    0.60   1398.4   3  over 1: 2: 2.2 ms, 5
+   17    1.70   1302.7   4  over 1: 3: 2.1 ms, 12
+    7    0.70   1298.4   3  over 1: 2: 2.2 ms, 5
+   18    1.80   1202.7   4  over 1: 3: 2.1 ms, 12
+    8    0.80   1198.4   3  over 1: 2: 2.2 ms, 5
+   19    1.90   1102.7   4  over 1: 3: 2.1 ms, 12
+    9    0.90   1098.4   3  over 1: 2: 2.2 ms, 5
+after the seventh save the longest wait is 1003.5 ms (echo 281); echoes there that waited over a save: 0 of 539
+byte limit in the machine: first 266, least 266, most 1140, last 1140

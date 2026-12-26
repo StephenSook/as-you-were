@@ -1,0 +1,9 @@
+now, AMD EPYC 7763 64-Core Processor, ours: late 35 of 40, alone 0 of 40 (by chance 1.1e-15 percent); middle 600 s, alone 140.5 s, 4.27 times (3.74 to 4.72; by chance 1.5e-12 percent): SLOWER
+now, AMD EPYC 9V45 96-Core Processor, ours: late 0 of 40, alone 0 of 40 (by chance 1e+02 percent); middle 55 s, alone 28 s, 1.96 times (1.72 to 2.18; by chance 9.4e-11 percent): SLOWER
+now, AMD EPYC 9V74 80-Core Processor, ours: late 1 of 88, alone 0 of 88 (by chance 50 percent); middle 151 s, alone 55.5 s, 2.72 times (2.33 to 3.36; by chance 9.9e-26 percent): SLOWER
+before, AMD EPYC 7763 64-Core Processor, ours: late 31 of 32, alone 0 of 32 (by chance 1.8e-15 percent); middle 600 s, alone 157 s, 3.82 times (3.16 to 4.11; by chance 2.8e-11 percent): SLOWER
+before, AMD EPYC 9V45 96-Core Processor, ours: late 0 of 32, alone 0 of 32 (by chance 1e+02 percent); middle 65.5 s, alone 32.5 s, 2.02 times (1.72 to 2.47; by chance 2.6e-05 percent): SLOWER
+before, AMD EPYC 9V74 80-Core Processor, ours: late 1 of 80, alone 0 of 80 (by chance 50 percent); middle 136.5 s, alone 63.5 s, 2.15 times (1.81 to 2.75; by chance 2.4e-23 percent): SLOWER
+AMD EPYC 7763 64-Core Processor, ours: 3.82 times before, 4.27 times now: NOT DECIDED which of the two is slower
+AMD EPYC 9V45 96-Core Processor, ours: 2.02 times before, 1.96 times now: NOT DECIDED which of the two is slower
+AMD EPYC 9V74 80-Core Processor, ours: 2.15 times before, 2.72 times now: NOT DECIDED which of the two is slower

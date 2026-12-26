@@ -13,11 +13,13 @@ use raise_first::spare;
 use raise_state::device;
 use serde::Serialize;
 
-use crate::gap;
 use crate::release::{self, Release};
+use crate::{gap, pace};
 
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
-const CHECKS: [&str; 3] = ["/usr/lib/raise/came-up.sh", "/usr/lib/raise/dumps.sh", "/usr/lib/raise/kept.sh"];
+const START: &str = "/usr/lib/raise/came-up.sh";
+const DUMPS: &str = "/usr/lib/raise/dumps.sh";
+const KEPT: &str = "/usr/lib/raise/kept.sh";
 const SIZE: &str = "/usr/lib/raise/size.sh";
 /// These are about machines: whether their state can be read on this processor, and their interrupts.
 const PROCESSOR: &str = "/usr/lib/raise/processor.sh";
@@ -29,6 +31,8 @@ const NETWORK: &str = "/usr/lib/raise/raise-net";
 const KNOWN: &str = "/keep/raise/net.json";
 /// Brings back this server's own system in the second Linux, and says whether it can.
 const NEXT: &str = "/usr/lib/raise/raise-next";
+/// Stands there before the number of a process, in the place of a machine's name, which never has a space.
+const MONITOR: &str = "monitor ";
 /// Whether the kernel runs other parts' work after a crash before it starts the second Linux.
 const LATE: &str = "/sys/module/kernel/parameters/crash_kexec_post_notifiers";
 /// Whether KVM can encrypt machines, which needs a processor beside the main one that the second Linux does not start.
@@ -54,11 +58,15 @@ const MAKING: &str = "/run/raise/making";
 const EARLY: &str = "/run/raise/early";
 /// Loads a second Linux again when there is none.
 pub const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
+/// Where the installer puts that unit, from where raise/install/generator.sh hangs it in.
+const TIMER: &str = "/usr/lib/raise/units/raise-watch.timer";
 /// When its last look was over, in milliseconds since this Linux started, and how old that may be.
-const WATCHED: &str = "/run/raise/watched";
+pub const WATCHED: &str = "/run/raise/watched";
 const UNWATCHED: u64 = 10 * 60_000;
-/// How long another program may take to say whether its part is right. None of them has much to do.
-const PATIENCE: &str = "20";
+/// How many seconds another program may take to say whether its part is right. None of them has much to do. One that runs
+/// behind everything else on this server gets more.
+const PATIENCE: u32 = 20;
+const SLOW_PATIENCE: u32 = 60;
 const WHY: &str = "journalctl -b -u raise-keep.service -u keep.mount";
 /// Why raise/install/keep.sh did not mount the kept disk, and what a person can do. Ordinary memory is there then.
 const REFUSED: &str = "/run/raise/refused";
@@ -92,29 +100,59 @@ pub fn untold() -> Option<String> {
 /// Why nobody would notice when this server is no longer protected. raise-watch looks each minute, and a look can take
 /// some while when it has to make a new image.
 pub fn unwatched() -> Option<String> {
-    let watched = fs::read_to_string(WATCHED).ok().and_then(|text| text.trim().parse().ok());
-    let ago = gap::now().saturating_sub(watched.unwrap_or(0));
-    // A server that the installer did not make has no such timer, and whoever loads something there looks after it.
-    (Path::new(WATCH).exists() && ago > UNWATCHED && making().is_none()).then(|| {
+    last_look(Path::new("/"), gap::now()).filter(|_| making().is_none())
+}
+
+fn last_look(root: &Path, now: u64) -> Option<String> {
+    let at = |file: &str| root.join(file.trim_start_matches('/'));
+    let watched = fs::read_to_string(at(WATCHED)).ok().and_then(|text| text.trim().parse().ok());
+    let ago = now.saturating_sub(watched.unwrap_or(0));
+    // A server that the installer did not make has no such timer, and whoever loads something there looks after it. One
+    // that it made has lost the timer when systemd does not have it, but only once something is set aside: the first
+    // start after the installation brings both.
+    let lost = || at(TIMER).exists() && !fs::read_to_string(at(PLACE)).is_ok_and(|place| place.trim() == "0");
+    (ago > UNWATCHED && (at(WATCH).exists() || lost())).then(|| {
         let last = watched.map_or("not once since the start".into(), |_| format!("not for {} minutes", ago / 60_000));
-        format!("nobody looks any more whether a second Linux waits, {last}: systemctl restart raise-watch.timer")
+        format!(
+            "nobody looks any more whether a second Linux waits, {last}: systemctl daemon-reload && systemctl restart \
+             raise-watch.timer"
+        )
     })
 }
 
 /// Why the network would not come back after a crash: the list of it is what a server without machines has to keep.
-fn network() -> Vec<String> {
+pub fn network() -> Vec<String> {
     run(NETWORK, &["status", KNOWN], "raise-net status")
 }
 
-/// Why this server's own system would not come back beside the machines. A server without the program has another one in
-/// its image, which nobody can ask here, or none, and then `load` refuses the image.
+/// What of the network comes back later than the rest after a crash. When raise-net does not answer here, it does not in
+/// `network` either, and that is a reason.
+fn later() -> Vec<String> {
+    let output = pace::piece(|| bounded(NETWORK, &["notes", KNOWN]).output());
+    output.ok().filter(|output| output.status.success()).map_or_else(Vec::new, |output| noted(&output.stdout))
+}
+
+fn noted(output: &[u8]) -> Vec<String> {
+    String::from_utf8_lossy(output).lines().filter_map(|line| line.strip_prefix("NOTE: ")).map(str::to_owned).collect()
+}
+
+/// Why this server's own system would not come back beside the machines.
 fn system() -> Vec<String> {
+    drives().err().unwrap_or_default()
+}
+
+/// What the second Linux has to know of the drives of this server's own system, as raise-next would write it into a new
+/// image, or why it could not bring them back. A server without the program has another one in its image, which nobody can
+/// ask here, or none, and then `load` refuses the image.
+pub fn drives() -> Result<String, Vec<String>> {
     if !Path::new(NEXT).exists() {
-        return Vec::new();
+        return Ok(String::new());
     }
-    match bounded(NEXT, &["check"]).output() {
-        Err(error) => vec![format!("{NEXT}: {error}")],
-        Ok(output) => cannot(output.status.success(), &output.stdout, &ended(output.status)),
+    let output =
+        pace::piece(|| bounded(NEXT, &["check"]).output()).map_err(|error| vec![format!("{NEXT}: {error}")])?;
+    match cannot(output.status.success(), &output.stdout, &ended(output.status)) {
+        reasons if reasons.is_empty() => Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
+        reasons => Err(reasons),
     }
 }
 
@@ -131,10 +169,28 @@ fn ask(what: &str) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// The machines that run here and that a crash would end, each with the reason, though this server itself is protected.
-pub fn unprotected() -> Result<BTreeMap<String, String>, String> {
-    let told = ask("unprotected")?;
-    Ok(told.lines().filter_map(|line| line.split_once('\t')).map(|(name, why)| (name.into(), why.into())).collect())
+/// The machines that run here and that a crash would end though this server itself is protected, and why.
+pub type Without = BTreeMap<String, String>;
+/// The monitors that do not say which machine they have, by their processes, and why. Some of them have none.
+pub type Silent = BTreeMap<u32, String>;
+
+pub fn unprotected() -> Result<(Without, Silent), String> {
+    told(&ask("unprotected")?)
+}
+
+fn told(said: &str) -> Result<(Without, Silent), String> {
+    let (mut without, mut silent) = (Without::new(), Silent::new());
+    for line in said.lines() {
+        let (who, why) = line.split_once('\t').ok_or_else(|| format!("raise-next says {line}"))?;
+        match who.strip_prefix(MONITOR) {
+            None => drop(without.insert(who.into(), why.into())),
+            Some(process) => {
+                let process = process.parse().map_err(|_| format!("raise-next says {line}"))?;
+                silent.insert(process, why.into());
+            }
+        }
+    }
+    Ok((without, silent))
 }
 
 /// How many bytes the kept region has left, and how many its machines may still take of it.
@@ -184,23 +240,54 @@ fn cannot(right: bool, output: &[u8], status: &str) -> Vec<String> {
 
 /// `network` says whether the second Linux that is loaded puts back the network of machines, so that its list counts.
 pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
-    let mut reasons: Vec<String> = CHECKS.iter().flat_map(|check| script(check)).collect();
-    match keeps {
-        Keeps::Machines => {
-            reasons.extend([PROCESSOR, INTERRUPTS].iter().flat_map(|check| script(check)));
-            // Only kvm_amd has it, so a server without the file is fine.
-            if fs::read_to_string(ENCRYPTED).is_ok_and(|text| matches!(text.trim(), "Y" | "1")) {
-                reasons.push(
-                    "KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into(),
-                );
-            }
-        }
-        Keeps::Connections => {}
+    let mut reasons: Vec<String> = checks(keeps, network_too).into_iter().flat_map(|check| check()).collect();
+    reasons.extend(at_once(keeps));
+    reasons.extend(made_together(keeps));
+    reasons
+}
+
+/// What other programs find, each by itself.
+pub fn checks(keeps: Keeps, network_too: bool) -> Vec<fn() -> Vec<String>> {
+    let mut all: Vec<fn() -> Vec<String>> = vec![|| script(START), || script(DUMPS), || script(KEPT)];
+    if keeps == Keeps::Machines {
+        all.extend([(|| script(PROCESSOR)) as fn() -> Vec<String>, || script(INTERRUPTS)]);
     }
     if network_too || keeps == Keeps::Connections {
-        reasons.extend(network());
+        all.push(network);
     }
-    reasons.extend(system());
+    all.push(system);
+    all
+}
+
+/// Those that the hashes of all programs tell.
+pub fn made_together(keeps: Keeps) -> Vec<String> {
+    let release = match Release::open() {
+        Ok(release) => release,
+        Err(error) => return vec![error],
+    };
+    let mut reasons: Vec<String> = release.iter().flat_map(|release| release.strangers(keeps)).collect();
+    reasons.extend(release::running(Path::new("/proc"), release.as_ref()));
+    reasons
+}
+
+/// Those of the reasons that take no other program and no hash to find.
+pub fn at_once(keeps: Keeps) -> Vec<String> {
+    let mut reasons: Vec<String> = if keeps == Keeps::Machines { encrypts() } else { None }.into_iter().collect();
+    reasons.extend(set());
+    reasons.extend(channels());
+    reasons
+}
+
+fn encrypts() -> Option<String> {
+    // Only kvm_amd has it, so a server without the file is fine.
+    fs::read_to_string(ENCRYPTED)
+        .is_ok_and(|text| matches!(text.trim(), "Y" | "1"))
+        .then(|| "KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into())
+}
+
+/// Whether the kept disk is there, the place for the second Linux too, and the kernel's switches are right.
+fn set() -> Vec<String> {
+    let mut reasons = Vec::new();
     if !is_kept() {
         reasons.push(fs::read_to_string(REFUSED).map_or_else(
             |_| format!("no kept disk is mounted on {KEEP}, why is in {WHY}"),
@@ -220,20 +307,16 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
         (_, Err(error)) => reasons.push(format!("{AREAS}: {error}")),
     }
     reasons.extend(goes_on(read));
-    match Release::open() {
-        Ok(release) => {
-            reasons.extend(release.iter().flat_map(|release| release.strangers(keeps)));
-            reasons.extend(release::running(release.as_ref()));
-        }
-        Err(error) => reasons.push(error),
-    }
-    match fs::read_to_string(CHANNELS) {
-        Ok(channels) => reasons.extend(old_style(&channels)),
-        // This kernel has no such DMA.
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-        Err(error) => reasons.push(format!("{CHANNELS}: {error}")),
-    }
     reasons
+}
+
+fn channels() -> Vec<String> {
+    match fs::read_to_string(CHANNELS) {
+        Ok(channels) => old_style(&channels),
+        // This kernel has no such DMA.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => vec![format!("{CHANNELS}: {error}")],
+    }
 }
 
 /// Since when raise/install/arm.sh makes a second Linux ready, and what it is at. It holds the lock as long as it does.
@@ -272,6 +355,7 @@ pub fn notes() -> Vec<String> {
                 .into()
         });
     }
+    notes.extend(later());
     notes
 }
 
@@ -364,7 +448,7 @@ fn script(check: &str) -> Vec<String> {
 }
 
 fn run(program: &str, words: &[&str], name: &str) -> Vec<String> {
-    match bounded(program, words).output() {
+    match pace::piece(|| bounded(program, words).output()) {
         Ok(output) if output.status.success() => Vec::new(),
         Ok(output) => said(name, &output.stdout, &ended(output.status)),
         Err(error) => vec![format!("{name}: {error}")],
@@ -374,14 +458,18 @@ fn run(program: &str, words: &[&str], name: &str) -> Vec<String> {
 /// A program that has to answer. One that hangs must not keep everybody waiting who asks about this server.
 fn bounded(program: &str, words: &[&str]) -> Command {
     let mut command = Command::new("timeout");
-    command.args(["--kill-after=2", PATIENCE, program]).args(words);
+    command.args(["--kill-after=2", &patience().to_string(), program]).args(words);
     command
+}
+
+fn patience() -> u32 {
+    if pace::is_slow() { SLOW_PATIENCE } else { PATIENCE }
 }
 
 fn ended(status: ExitStatus) -> String {
     match status.code() {
         // What `timeout` says when it had to end it, with its first signal or with the second one.
-        Some(124 | 137) => format!("no answer in {PATIENCE} s"),
+        Some(124 | 137) => format!("no answer in {} s", patience()),
         Some(127) => "it is not there".into(),
         _ => status.to_string(),
     }
@@ -402,6 +490,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_a_note_of_the_network_is_a_note() {
+        let output = b"NOTE: 192.0.2.7 waits\nLEFT OUT: tap7\nNOT PROTECTED: a reason\n";
+        assert_eq!(noted(output), ["192.0.2.7 waits"]);
+        // And it is no reason, whatever else fails.
+        assert_eq!(said("raise-net status", output, "exit status: 1"), ["a reason"]);
+    }
+
+    #[test]
     fn machines_that_do_not_fit_are_said_with_both_numbers() {
         let short = |left: u64, may_take: u64| Region { left, may_take }.short();
         assert_eq!(short(976 << 20, 976 << 20), None);
@@ -418,6 +514,34 @@ mod tests {
         assert!(reason.contains("no single free piece of 512 MiB"), "{reason}");
         assert!(too_small("536870912\n", "KEEP_ID=1\n").is_some());
         assert!(too_small("", "SECOND_MIB=512\n").is_some());
+    }
+
+    #[test]
+    fn a_timer_that_systemd_has_lost_is_missed() {
+        let root = std::env::temp_dir().join(format!("raise-unwatched-{}", std::process::id()));
+        let put = |file: &str, text: &str| {
+            let file = root.join(file.trim_start_matches('/'));
+            fs::create_dir_all(file.parent().expect("a folder")).expect("a folder");
+            fs::write(file, text).expect("a file");
+        };
+        let now = 2 * UNWATCHED;
+        let last = |now| last_look(&root, now);
+        // Nothing here is the installer's.
+        put(PLACE, "1073741824\n");
+        assert_eq!(last(now), None);
+        // Its unit is there, and systemd does not have it: what hangs it in is gone.
+        put(TIMER, "[Timer]\n");
+        assert!(last(now).expect("nobody looks").contains("not once since the start: systemctl daemon-reload"));
+        put(WATCHED, &format!("{UNWATCHED}\n"));
+        assert_eq!(last(now), None);
+        assert!(last(now + 1).expect("nobody looks").contains("not for 10 minutes"));
+        // Before the restart that the installer asks for there is no such timer yet, and nothing is set aside.
+        put(PLACE, "0\n");
+        assert_eq!(last(now + 1), None);
+        // One that systemd has counts as before.
+        put(WATCH, "[Timer]\n");
+        assert!(last(now + 1).is_some());
+        fs::remove_dir_all(&root).expect("removed");
     }
 
     #[test]
@@ -457,6 +581,16 @@ mod tests {
         assert!(kept("/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep ext4 rw,sync,dax=always 0 0\n"));
         assert!(!kept("/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep2 ext4 rw 0 0\n/dev/vda2 /keep ext4 rw 0 0\n"));
         assert!(!kept(""));
+    }
+
+    #[test]
+    fn a_monitor_that_says_nothing_is_no_machine() {
+        let (without, silent) = told("web-1\tno room\nmonitor 12\tno answer\n").expect("it reads");
+        assert_eq!(without, Without::from([("web-1".into(), "no room".into())]));
+        assert_eq!(silent, Silent::from([(12, "no answer".into())]));
+        assert_eq!(told(""), Ok((Without::new(), Silent::new())));
+        assert_eq!(told("web-1"), Err("raise-next says web-1".into()));
+        assert!(told("monitor x\tno answer").is_err());
     }
 
     #[test]

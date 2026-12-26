@@ -1,6 +1,7 @@
 //! raise-net take <file>: keeps what the network of this virtax server is made of.
 //! raise-net follow <file>: does so again after each change, for as long as it runs.
 //! raise-net status <file>: says NOT PROTECTED with each thing that is not in the file, and ends with 1 then.
+//! raise-net notes <file>: says what would come back later than the rest. status says that too.
 //! raise-net put <file> [<tap>...]: makes it again in a Linux that has nothing of it. With taps only the machines that
 //! have them get their connections back.
 //! raise-net end <file> <tap>...: takes the connections of a machine away that did not go on after all.
@@ -91,15 +92,17 @@ fn main() -> ExitCode {
         })
         .map(|never| match never {}),
         ["status", file] => {
-            let reasons = follow::reasons(Path::new(file));
-            reasons.iter().for_each(|why| println!("NOT PROTECTED: {why}"));
-            // This is over and says nothing about the next crash.
-            match left::said(Path::new(left::FILE)) {
-                Ok(lines) => lines.iter().for_each(|line| println!("LEFT OUT: {line}")),
-                Err(why) => println!("LEFT OUT: it cannot be known: {why}"),
-            }
-            return if reasons.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+            let (lines, right) = follow::status(Path::new(file), Path::new(left::FILE));
+            lines.iter().for_each(|line| println!("{line}"));
+            return if right { ExitCode::SUCCESS } else { ExitCode::FAILURE };
         }
+        ["notes", file] => match follow::notes(Path::new(file)) {
+            Ok(lines) => {
+                lines.iter().for_each(|line| println!("{line}"));
+                return ExitCode::SUCCESS;
+            }
+            Err(why) => Err(why),
+        },
         ["put", file, ref back @ ..] => Known::read(Path::new(file)).and_then(|known| {
             let done = taps::put(&known, left::back(back))?;
             say(&done.left_out);
@@ -121,7 +124,7 @@ fn main() -> ExitCode {
         ["end", file, _, ..] => end(file, &words[2..].iter().map(String::as_str).collect::<Vec<_>>()),
         ["nat", file, block] => nat(file, block)
             .map(|counted| serde_json::json!({ "nat": file, "counted": counted, "us": started.elapsed().as_micros() })),
-        _ => Err("use: raise-net take|follow|status <file> | raise-net put <file> [--none|<tap>...] | raise-net end <file> <tap>... | \
+        _ => Err("use: raise-net take|follow|status|notes <file> | raise-net put <file> [--none|<tap>...] | raise-net end <file> <tap>... | \
                   raise-net nat <file> <block>".to_owned()),
     };
     match done {

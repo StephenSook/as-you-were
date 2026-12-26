@@ -37,7 +37,7 @@ struct Held {
     boots: u64,
     vm: Option<Vm>,
     assets: Option<Shown>,
-    channel: Option<(u64, tonic::transport::Channel)>,
+    init: crate::call::ToInit,
     prepared: Option<(Prepared, mpsc::UnboundedReceiver<Ending>)>,
     /// The machine ended itself and its disks are being let go: it is not
     /// yet stopped, and nothing more may be done with it until it is.
@@ -1077,7 +1077,11 @@ impl Shared {
                 Vm::start_gated(setup, Beginning::Carry(&state), paused, keep, gate)?
             }
         };
-        self.install(held, vm, ended);
+        let init = match state {
+            None => crate::call::ToInit::booted(),
+            Some(_) => crate::call::ToInit::carried_on(),
+        };
+        self.install(held, vm, ended, init);
         Ok(())
     }
 
@@ -1154,7 +1158,7 @@ impl Shared {
                 if let Some(kept) = &mut held.kept {
                     kept.back = None;
                 }
-                self.install(held, vm, ended);
+                self.install(held, vm, ended, crate::call::ToInit::carried_on());
                 Ok(())
             }
             Err(NotRestored::NotAsBuilt(shape)) => Err(not_as_built(&shape)),
@@ -1162,12 +1166,14 @@ impl Shared {
         }
     }
 
-    /// Makes `vm` the machine `held` runs, and follows its size and its end.
+    /// Makes `vm` the machine `held` runs, reached by `init`, and follows its
+    /// size and its end.
     fn install(
         self: &Arc<Self>,
         held: &mut Held,
         vm: Vm,
         mut ended: mpsc::UnboundedReceiver<Ending>,
+        init: crate::call::ToInit,
     ) {
         let run = self.runs.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
         // A machine that is made now does not stand still for a save, whatever one before it did.
@@ -1191,6 +1197,7 @@ impl Shared {
         held.vm = Some(vm);
         held.ended = None;
         held.run = run;
+        held.init = init;
         held.boots += 1;
         held.why_ended = None;
         sized(held);
@@ -1503,7 +1510,7 @@ impl vmm_server::Vmm for Orders {
                 boots: 0,
                 vm: None,
                 assets,
-                channel: None,
+                init: crate::call::ToInit::booted(),
                 prepared: None,
                 ending: false,
                 why_ended: None,
@@ -1976,7 +1983,7 @@ impl vmm_server::Vmm for Orders {
         } else {
             None
         };
-        let (run, channel) = self
+        let (run, channel, begins) = self
             .blocking(|shared| {
                 let mut holding = lock(&shared.holding);
                 let Holding::Busy(held) = &mut *holding else {
@@ -1988,23 +1995,16 @@ impl vmm_server::Vmm for Orders {
                 let (Phase::Running, Some(vm)) = (held.phase, &held.vm) else {
                     return Err(wrong_phase(held.phase));
                 };
-                let channel = match &held.channel {
-                    Some((run, channel)) if *run == held.run => channel.clone(),
-                    _ => {
-                        let channel = crate::call::channel(vm.connector());
-                        held.channel = Some((held.run, channel.clone()));
-                        channel
-                    }
-                };
-                Ok((held.run, channel))
+                let channel = held.init.channel(|| vm.connector());
+                Ok((held.run, channel, held.init.begins()))
             })
             .await?;
         let called = match first {
             Some(first) => {
                 let said = tokio_stream::once(Ok(first)).chain(said);
-                crate::call::call_with_parent(channel, said, parent).await
+                crate::call::call_with_parent(channel, said, parent, &begins).await
             }
-            None => crate::call::call_with_parent(channel, said, parent).await,
+            None => crate::call::call_with_parent(channel, said, parent, &begins).await,
         };
         if let Err(status) = &called
             && broken(status)
@@ -2014,10 +2014,10 @@ impl vmm_server::Vmm for Orders {
                 .blocking(move |shared| {
                     let mut holding = lock(&shared.holding);
                     if let Holding::Busy(held) = &mut *holding
-                        && held.channel.as_ref().is_some_and(|(of, _)| *of == run)
+                        && held.run == run
+                        && held.init.broke()
                     {
                         tracing::info!(%status, "the connection to init failed; the next call opens a new one");
-                        held.channel = None;
                     }
                     Ok(())
                 })

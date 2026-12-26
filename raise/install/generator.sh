@@ -22,8 +22,10 @@ if [ -e "$lib/raise" ]; then
   ln -s ../raise-watch.timer timers.target.wants/
 fi
 if grep -q 'raise\.boot=' /proc/cmdline; then
-  ln -s "$lib/units/raise-watchdog.service" raise-watchdog.service
-  ln -s ../raise-watchdog.service multi-user.target.wants/
+  for unit in raise-watchdog.service raise-remember.service; do
+    ln -s "$lib/units/$unit" "$unit"
+    ln -s "../$unit" multi-user.target.wants/
+  done
   # Behind the one of netplan, which has another name for the same.
   mkdir -p systemd-networkd-wait-online.service.d
   ln -s "$lib/units/any-card.conf" systemd-networkd-wait-online.service.d/raise.conf

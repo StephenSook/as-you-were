@@ -1,0 +1,13 @@
+1 forget-cut-5-10000-own-end: blocks=446 lost=425 unanswered=0 twice=0: LOST
+2 some-131-cut-5-10000-own-end: blocks=448 lost=423 unanswered=0 twice=0: LOST
+3 forget-cut-20-10000-own-end: blocks=1817 lost=422 unanswered=0 twice=0: LOST
+4 some-132-cut-20-10000-own-end: blocks=1826 lost=424 unanswered=0 twice=0: LOST
+5 forget-cut-45-10000-own-end: blocks=4126 lost=417 unanswered=0 twice=0: LOST
+6 some-133-cut-45-10000-own-end: blocks=4076 lost=407 unanswered=0 twice=0: LOST
+7 forget-cut-5-500-own-end: blocks=3620 lost=3466 unanswered=0 twice=0: LOST
+8 some-134-cut-5-500-own-end: blocks=3632 lost=3480 unanswered=0 twice=0: LOST
+9 forget-cut-20-500-own-end: blocks=13937 lost=2283 unanswered=0 twice=0: LOST
+10 some-135-cut-20-500-own-end: blocks=13858 lost=2204 unanswered=0 twice=0: LOST
+11 forget-cut-5-10000: blocks=0 lost=0 unanswered=0 twice=0: REFUSED, and must not be: volume round is not served: the log of its layer round-live ends after 23 batches on this server's drive and after 422 in the pool, and nothing tells which end is the true one. To open it with what the drive has, as plain virtax does: touch '/data/local/layers/round-live/own-end'
+12 forget-cut-20-500: blocks=0 lost=0 unanswered=0 twice=0: REFUSED, and must not be: volume round is not served: the log of its layer round-live ends after 14995 batches on this server's drive and after 17091 in the pool, and nothing tells which end is the true one. To open it with what the drive has, as plain virtax does: touch '/data/local/layers/round-live/own-end'
+a control, broken by unflushed: something went wrong in 12 of 12 rounds

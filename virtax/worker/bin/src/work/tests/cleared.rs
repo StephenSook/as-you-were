@@ -178,6 +178,24 @@ async fn nothing_kept_goes_while_the_files_do_not_read() {
     host.end();
 }
 
+/// Of the machine whose file does not read it is not known whether it may come,
+/// so what is kept of it stays. What is kept of the others goes.
+#[tokio::test]
+async fn a_file_that_does_not_read_holds_the_folder_of_its_own_machine() {
+    let host = Host::new("kept-and-one-unread").await;
+    let (own, other) = (keep(&host, "unread"), keep(&host, "over"));
+    let file = host.folder().join("unread.json");
+    std::fs::write(&file, "{").unwrap();
+    let working = host.work(NOW);
+    soon("the other one goes", || !other.exists()).await;
+    working.passes(10, &host).await;
+    assert!(own.join("order").exists() && own.join("memory").exists());
+    std::fs::remove_file(&file).unwrap();
+    soon("it goes too", || !own.exists()).await;
+    working.end().await;
+    host.end();
+}
+
 /// A folder is named after its machine. Where the order in it names another
 /// one it is not known whose that is, and it stays.
 #[tokio::test]

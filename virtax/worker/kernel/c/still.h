@@ -76,6 +76,8 @@ void *virtax_keep_room(u64 *size);
 void virtax_crash_save(unsigned int cpu, struct pt_regs *regs);
 
 #ifdef CONFIG_X86_64
+/* The addresses of functions of the kernel (NAME) and of its modules (MODULE:NAME), in the order of their names. */
+int virtax_find_functions(const char *const *names, unsigned long *at, unsigned int count);
 void virtax_still_start(void);
 void virtax_still_end(void);
 #else

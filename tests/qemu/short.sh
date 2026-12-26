@@ -11,7 +11,8 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [[ $# -le 2 && ${1:-} =~ ^[1-9]$ && ${2:-crash} = crash ]] || { sed -n '6s/^# *//p' "$0" >&2; exit 2; }
 n=$1 crash=${2:-} bad=0
-on() { bash "${SERVER:-$here/server.sh}" ssh "$n" "$@" < /dev/null; }
+# A quarter of an hour is longer than all that is asked here takes. Without it one call that never comes back holds the test.
+on() { timeout 900 bash "${SERVER:-$here/server.sh}" ssh "$n" "$@" < /dev/null; }
 check() { # check <what> <wanted> <got>
   if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: wanted $2, got $3"; bad=$((bad + 1)); fi
 }
@@ -44,7 +45,7 @@ check 'and no strict machine is kept from starting by it' '[]' "$(on 'jq -c .lac
 echo '      both write 640 MiB now and keep them'
 start=$(on "vx machine exec $one -- cat /proc/sys/kernel/random/boot_id")
 on "for machine in $one $two; do
-    systemd-run --quiet --collect timeout 600 vx machine exec \$machine -- python3 -c 'import time; x = bytearray(b\"x\") * (640 << 20); time.sleep(600)'
+    systemd-run --quiet --collect timeout 600 vx machine exec \$machine -- python3 -I -c 'import time; x = bytearray(b\"x\") * (640 << 20); time.sleep(600)'
   done"
 for _ in $(seq 60); do
   left=$(field .region.left)

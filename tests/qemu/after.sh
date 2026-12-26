@@ -12,7 +12,9 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [[ $# -ge 2 && $1 =~ ^[1-9]$ && $2 =~ ^[1-9][0-9]*$ && ${ON:-1} =~ ^[0-9]+$ ]] || { sed -n '6s/^# *//p' "$0" >&2; exit 2; }
 n=$1 minutes=$2 out=${3:-$(mktemp -d)} bad=0
 mkdir -p "$out"
-on() { bash "${SERVER:-$here/server.sh}" ssh "$n" "$@" < /dev/null; }
+# As long as the server is let run, and a quarter of an hour: longer than all that is asked here takes. Without it one call
+# that never comes back holds the test.
+on() { timeout $((minutes * 60 + 900)) bash "${SERVER:-$here/server.sh}" ssh "$n" "$@" < /dev/null; }
 boot() { on 'cat /proc/sys/kernel/random/boot_id'; }
 inside() { on "vx machine exec $machine -- cat /proc/sys/kernel/random/boot_id"; }
 check() { # check <what> <wanted> <got>

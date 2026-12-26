@@ -356,6 +356,20 @@ def up_for(seconds):
         time.sleep(min(seconds - least, 5))
 
 
+def gateways():
+    """Can the machines of each worker get out? They send all that leaves the cluster to the hardware address of their
+    gateway. virtax gives it to `virtax-net0` a moment after it made that, and udev sometimes puts its own one there. Then
+    Linux drops what they send without a word, and their callers wait for them until the round breaks off. Nothing is put
+    right here: that would be another server than the one that virtax made."""
+    for n in WORKERS.values():
+        device = json.loads(Rig(n).call("ssh", "ip -j address show dev virtax-net0", timeout=10))[0]
+        own = next(row["local"] for row in device["addr_info"] if row["family"] == "inet")
+        wanted = "02:00:" + ":".join(f"{int(part):02x}" for part in own.split("."))
+        if device["address"] != wanted:
+            raise ValueError(f"server {n - 59}: virtax-net0 has the hardware address {device['address']}, and its machines send "
+                             f"to {wanted}. None of them can open a connection to its caller, so no round begins")
+
+
 def ready(root, args):
     """Is a second Linux ready on each server? `--normal N` takes the one of server N away before the crash: that is a
     server whose second Linux does not come up."""
@@ -414,6 +428,7 @@ def crash_all(root, args, stack):
     pool = stack.enter_context(ThreadPoolExecutor(MACHINES))
     stack.callback(stop_all, rigs, pool)
     up_for(args.create_at)
+    gateways()
 
     def create(rig, owner):
         rig.takeover = args.takeover

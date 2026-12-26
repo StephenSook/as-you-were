@@ -19,7 +19,7 @@ use super::*;
 use crate::real::{Fitted, Real};
 
 mod at_once;
-mod guest;
+pub(super) mod guest;
 mod late;
 mod record;
 mod still;

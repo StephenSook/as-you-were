@@ -29,7 +29,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
-from cluster import DESK, GIVEN_UP, MACHINES, SERVERS, Machine, control_plane, ready, stop_all, through, up_for, wait_for
+from cluster import DESK, GIVEN_UP, MACHINES, SERVERS, Machine, control_plane, gateways, ready, stop_all, through, up_for, wait_for
 from faults import boot
 from run import locked_server
 from virtax import Rig, session, startup
@@ -184,6 +184,7 @@ def run(args, stack):
     owners = [stack.enter_context(session(f"{root.name}-{i + 1}")) for i in range(MACHINES)]
     pool = stack.enter_context(ThreadPoolExecutor(MACHINES))
     stack.callback(stop_all, rigs, pool)
+    gateways()
     with startup(), ThreadPoolExecutor(4) as some:
         list(some.map(lambda rig, owner: rig.create(owner), rigs, owners))
     print("eight machines run", flush=True)

@@ -58,6 +58,9 @@ const MONITORS: &str = "/run/virtax/vmm";
 /// One line for each time a second Linux woke up.
 const WAKES: &str = "/keep/raise/wakes.jsonl";
 
+/// Said beside the reason when not every processor is known to stand still.
+const ALONE: &str = "the kept disk is left alone, so the reasons are on the console only";
+
 /// Set only in the controls of tests/rounds/still.sh.
 const ANYWAY: bool = cfg!(feature = "control-go-on-anyway");
 const LEAVE_CARDS: bool = cfg!(feature = "control-leave-cards");
@@ -106,7 +109,8 @@ fn main() {
     wake.keeps = keeps.as_ref().map_or("", |keeps| keeps.name());
     let begun = begin(&mut wake, machines);
     let wound = take_watchdogs();
-    let kept = keep_disk();
+    // Mounting it writes there already, and a processor that still runs can be at work in it.
+    let kept = if wake.stopped || ANYWAY { keep_disk() } else { Err(ALONE.into()) };
     if kept.is_ok() {
         // Before anything is written there: on a full disk the first file would end every machine.
         match spare::give_back(Path::new(spare::FILE)) {

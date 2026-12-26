@@ -12,3 +12,7 @@ virtax-install	-	endpoint_host_tests::as_root_a_link_whose_card_is_missing_holds
 # tree on that release, and in none of 80 runs of each tree on a machine of our own.
 # A tree on an older release does not have this test: chance.yml counts no run of it there and ends red, which says nothing.
 virtax-worker	--bin virtax-worker	work::tests::two_workers::a_move_undone_is_followed_at_once_by_a_move_to_the_same_worker_that_is_expected	user
+# Red by its own clock, on unchanged virtax v0.1.19 as well: it begins to count how far the lost node is behind only once that
+# node is up again, and ends as soon as the leader says that it does not follow. When the leader said so before, it has counted
+# nothing. With 8 s of wait at that place 5 of 5 were red, with 4 s none of 5, without any 1 of 25.
+virtax-cluster	--test answering	a_follower_that_stops_answering_while_the_leader_waits_is_brought_up_to_date_once_back	user

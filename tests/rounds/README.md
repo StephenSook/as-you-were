@@ -519,7 +519,7 @@ fields `reasons`, `confirmed`, `on_disk`, `waited_ms`, `silence_ms`, `met_by`, `
 
 | File | Meaning |
 |---|---|
-| `guest-console.log` | The lines of the guest that the host's end of its serial port showed, written when they were heard. |
+| `guest-console.log` | The guest's own word for each line, written once the caller had heard that line at the host's end of its serial port. What the port showed is not kept itself, so the judges see that the caller heard it and cannot look again. |
 | `console-N.log` | From the console of server N: the line with the name of the round, the planted crash, each later start of a kernel with its crash record, and each later crash. Nothing else of the console is kept. |
 | `console-scan.log` | Written after the round: `checked`, or the lines of a server that died by itself. |
 
@@ -647,14 +647,15 @@ wrong in it.
 
 ## The network alone
 
-These have their own form and no judge of the list above. Only `port.sh`, `opened.sh`, `asked.sh` and `late.sh` have a
-machine that goes on after a crash.
+These have their own form and no judge of the list above. Only `port.sh`, `opened.sh`, `asked.sh`, `late.sh` and
+`signal.sh` have a machine that goes on after a crash.
 
 | Program | What it does | What it shows, and what it does not |
 |---|---|---|
 | `network.sh` | A real crash, and `raise-net put` in the second Linux. | Every network object is there as before, and `put` calls no connection lost, broken, unfit, refused or without room: its answer stands in the line of the verdict. With `LATE` something of virtax changes between the last list and the crash. Whether a connection goes on is not looked at. |
 | `port.sh` `opened.sh` | A crash round of `run.py` with a second machine beside its own, which holds many connections with a caller outside: opened by the caller through a public port (`port.sh`), or by the machine (`opened.sh`). On each only one side speaks. | Each connection goes on with every number, whether the machine or the caller has to speak first after the crash, also those opened in the last 5 ms before it, and UDP answers that were under way arrive. A round without such a late one is INCOMPLETE. So that there is one, the crash happens on a processor that is drawn for it and that runs nothing else then: what the last milliseconds are like when a machine or the packets of the card were on it, these rounds do not show. `LEAVE_OUT` plants a missing table, and the round then has to fail. |
 | `asked.sh` | A crash with one caller outside, who asks one thing, hears the answer, and then neither side says anything for 5 s. | The way to the machine is still open then, after udev of the server's own system has looked at the devices that the second Linux made, and also after it was told to look at them once more. In the rounds above some machine always speaks, and whatever it says opens a way again. Virtax's own start does so too: it is held up for 10 s here (PLANTED), as late as it comes on a real server. The machine answers with a word that it made up before the crash; how it goes on otherwise is not looked at. |
+| `signal.sh` | A crash while the server's network thread stands at one of the five steps (`signal/places`) between a packet in a machine's memory and the machine's processor. The machine is silent before that, and for 30 s after the comeback nothing else is sent to it. | Whether the machine sees the packet by itself, although the word of it may be lost with the server's Linux: at the comeback the monitor raises the interrupt of each queue once. The control is a monitor that leaves this out. What becomes of a packet that the machine itself was sending is not looked at. |
 | `switch.sh` | The round of `port.sh` with a switch before the server that passes nothing for the first 300 ms after the server's card came up (`SWITCH`), as a real one does for a while. The caller is the server's router here and keeps its hardware address through the crash. | The first packet comes at most 200 ms after the switch opened, and the connections go on as `port.sh` asks for. How long a real switch stays closed it does not show. |
 | `late.sh` | The last list of the network and the dead Linux' memory do not agree when the server crashes: a public port came after the list (`LATE=port`) or was led to another machine (`moved`), a machine came after it (`machine`), a machine's entry was changed in the moment of the crash (`damaged`), or the tables of virtax cannot be found in that memory (`unread`). With `gone` both agree, and one of two machines cannot go on. With `unfinished` both agree too, and `raise-net put` is ended with all that it has started, as soon as the server's card has its name (`ENDED_AT=card`), the way to the ingress node is there (`host`), a machine's tap is (`tap`), or all is but the cards are not up (`all`); then it is asked for once more. With `left` the server has lost another machine before: that could not go on after a crash of its own, and virtax still has it when the server is started again in the ordinary way. | Every machine goes on, as the same start of itself. Each one that is in doubt is named and has no network, no machine gets a packet of another, and callers hear nothing, and are neither refused nor led to another machine, until virtax itself leads them again. How long that takes is measured. An unfinished `put` is not begun again: the second one is refused and leaves devices, addresses, routes, rules and pins as they were. What stands in the tables of virtax is not compared. With `left` virtax has the machine that went on, and it goes on through the stop of the lost one too. With a `raise-net` that believes the list alone `moved` fails: the callers of that port reach the other machine. |
 | `names.sh` | A server with virtax as its makers publish it and three machines is started again, in the ordinary way or by a reset. Virtax counts the names of the machines' memory from 1 again then. | It has no verdict. It says whether two machines have one name in the worker's record when all run again, how a stop of each ends, and whether the others run on. |
@@ -664,6 +665,48 @@ machine that goes on after a crash.
 Whether connections go on through a crash is shown by the rounds with a caller above, which count what a real machine
 answers. `raise-net put` ends with 0 also when it had to leave connections out, because machines without some of them are
 better than none. So a round that looks at `put` alone has to read its answer, as `network.sh` does.
+
+## Each processor and each queue
+
+A caller on one connection does not see it when one processor of the machine stands still, or one queue of its card: the
+others do the work. `deaf.py` asks each of them, so that this is seen. In the machine a program
+(`deaf_guest.py`) counts on each processor with a sleep of 100 ms, so it needs that processor's own timer. From outside
+come 16 new connections for each processor, all at once and each from another port. `plain.sh` has it in every round, and
+what it finds is a verdict of its own there. It says:
+
+- `WHOLE`: each processor went on counting, new connections are answered, and it is the same start of the machine (its boot id).
+- `STARTED ANEW`: after the crash another start of the machine answers, or of the program in it. With virtax alone that has
+  to be so, and `plain.sh` asks only whether the new one is whole.
+- `SILENT`: at the last look no new connection was answered, for half a minute.
+- `WAS SILENT`: it had answered again after the crash, and later nothing was answered for 10 s or more. Until its first answer
+  the machine is on its way back, and `WHOLE` says how long that took at the most.
+- `HALF DEAF`: a processor's count stood still for 5 s while the machine answered, or a processor of the machine is gone, or at
+  two looks one after the other some of the new connections got no answer within 10 s and others did.
+- `INCOMPLETE`: nothing was asked before or after the crash, or too little to say it, or the machine was not whole before, or
+  the file was broken off in the middle of a line.
+
+What stood still or was silent between two looks and went on before the second one is not seen: ask often.
+
+The caller from before the crash goes on for some seconds after it only. With `AYW_ASK_SECONDS`, or `./try ours --ask <seconds>`,
+`plain.sh` lets it ask until at least so long after the crash. `how_long.py <seconds> <folder>...` lists when its last answer came, and counts
+the rounds that went on for so long, were lost, fell silent without a crash or have no verdict, all of them and by processor.
+
+Beside a round of `run.py` it stands alone. It needs only Python, the address and the port, logs in nowhere while the round
+runs, and changes nothing about that round's judges. **Give it a second machine on the same server.** The round starts its
+own machine anew soon after the crash, as its last case, and there that would be found. So what `deaf.py` says is true of
+that second machine, and not of the one that the judges of the round look at:
+
+    vx machine exec <machine> --no-terminal -- python3 -I -c "$(python3 -I tests/rounds/deaf.py program)"
+    vx port allocate ports tcp --to <machine>:eth0:8081
+    python3 -I tests/rounds/deaf.py ask <address> <port> deaf.jsonl each 10
+    python3 -I tests/rounds/deaf.py check deaf.jsonl <when the server crashed, in ns of CLOCK_MONOTONIC_RAW>
+
+The program goes on by itself in the machine. The third command runs from before the crash until some looks after it, and
+SIGTERM ends it. When the order to crash was given is `asked_ns` in the `events.jsonl` of the crash round, on the clock of
+the computer that ran `run.py`, so `deaf.py` has to ask from that one. Each line of `deaf.jsonl` is one look: `said` is the
+answer that came first, with the counts, what /proc/interrupts has for the timers and the queues, and to which processor
+each queue belongs (`to`). `new` has each new connection with its own port, the ms until it was answered or null, and the
+processor on which it came in, or the error.
 
 ## Tests
 

@@ -14,11 +14,17 @@ import sys
 
 COUNTS = ('blocks', 'lost', 'unanswered', 'twice')
 HEADS = ('DID ', 'FLUSHED ', 'CHECK ', 'SETTLE ', 'FORGOTTEN ', 'PACED', 'CONFIRMED ', 'CUT ', 'NOT STARTED ',
-         'NOT SERVED ', 'REFUSED ', 'planting a panic of this Linux ', 'LIFE ')
+         'DRIVE ', 'PROBE ', 'NOT SERVED ', 'REFUSED ', 'planting a panic of this Linux ', 'LIFE ')
 # A virtual server that died by itself, seen on this kind of host, says nothing about the disk.
 DIED = re.compile(r'segfault at .* error (44|46)|exitcode=0x0000008b')
 CHANGED = r"NOT STARTED .* is not what it was when this server last served its disks: .*"
-SHORT = r'REFUSED .*: its log ends after (\d+) batches, and (\d+) were answered'
+# In the rounds of before it ended there.
+SHORT = (r'REFUSED .*: its log ends after (\d+) batches, and (\d+) were answered'
+         r'(?:: (\d+) are missing\. '
+         r'(?:That is what the pool has|The pool has \d+|How many the pool has could not be read: .*)'
+         r"\. Nothing was deleted: (?:all that this server's drive has of it is in '.*'"
+         r"|this server's drive has nothing of it)\. "
+         r'This build does not open the disk here again)?')
 # The server's own drive does not have what the disk's log says that it has.
 UNREAD = re.compile(r'^WARNED .* cause=reading layer \S+ locally: ', re.M)
 # The words of the refusal that such a round has to end in.
@@ -30,13 +36,28 @@ REFUSALS = {
     'short-pool': CHANGED + r' has \d+ bytes of \d+\..*',
     'other-pool': CHANGED + r' is another file\..*',
 }
-GOOD = ('nothing lost', 'refused, as it must be')
+PROBED = 'the drive is what it is said to be'
+GOOD = ('nothing lost', 'refused, as it must be', PROBED)
 WRONG = ('LOST', 'SERVED')
 # A control whose fault another check of the server finds: it refuses the disk in these words, where
 # the disk would be served.
 FOUND = {
     'answer-once': 'its mark is missing',
     'unprotected-cached': 'nothing tells which end is the true one',
+    'unflushed': 'nothing tells which end is the true one',
+}
+
+
+# The drives that a scenario runs on, before its name. Those of drive.py have a word there.
+DRIVE = re.compile(r'(?:(forget|keep|some)(?:(?<=some)-\d+)?-)?(.+)')
+# How many sectors of 512 bytes probe writes, once with a flush, and twice elsewhere without.
+SECTORS = 2048
+# What such a drive has of the second kind after the power cut: the newest content, and the one before it.
+KEEPS = {
+    None: lambda newest, older: newest == SECTORS,
+    'keep': lambda newest, older: newest == SECTORS,
+    'forget': lambda newest, older: newest == older == 0,
+    'some': lambda newest, older: newest and older and newest + older < SECTORS,
 }
 
 
@@ -45,8 +66,8 @@ class Stuck(Exception):
 
 
 class Life:
-    def __init__(self, text):
-        self.text = text
+    def __init__(self, text, drive=None):
+        self.text, self.drive = text, drive
         said = (line.rstrip('\r') for line in text.split('\n'))
         self.lines = deque(line for line in said if line.startswith(HEADS))
 
@@ -57,10 +78,15 @@ class Life:
             raise Stuck(line)
         return [int(number) for number in found.groups()]
 
+    def power_goes(self):
+        self.says(r'CUT after \d+ s')
+        for which in ('data', 'pool') if self.drive else ():
+            self.says(rf'DRIVE {which} unflushed=\d+ kept=\d+ kept-older=\d+(?: share=[\d.]+)?')
+
     def does(self, step, counts):
         """Takes what a step says, and adds what it counted."""
         name, *numbers = step.split(':')
-        if name in ('plain', 'unprotected'):
+        if name in ('plain', 'unprotected', 'own-end'):
             return
         if name in ('panic', 'storm'):
             when = 'now' if name == 'panic' else f'after {numbers[0]} confirmed writes'
@@ -72,7 +98,17 @@ class Life:
             self.says('PACED')
             while self.lines and self.lines[0].startswith('CONFIRMED '):
                 self.lines.popleft()
-            self.says(r'CUT after \d+ s')
+            self.power_goes()
+            return
+        if name == 'probe' and numbers == ['write']:
+            self.says(f'PROBE wrote flushed={SECTORS} unflushed={SECTORS} cache=write back')
+            self.says('PACED')
+            self.power_goes()
+            return
+        if name == 'probe':
+            flushed, newest, older = self.says(r'PROBE read flushed=(\d+) unflushed=(\d+) older=(\d+)')
+            if flushed != SECTORS or not KEEPS[self.drive](newest, older):
+                raise Stuck(f'not such a drive: flushed={flushed} unflushed={newest} older={older}')
             return
         if name == 'write':
             self.says(f'FLUSHED blocks={int(numbers[1]) - int(numbers[0])}')
@@ -102,15 +138,36 @@ def confirmed(text):
     return max((int(found) for found in re.findall(r'^CONFIRMED (\d+)\.', text, re.M)), default=0)
 
 
+def short_by(said):
+    """How many batches a refusal says that a log lacks: none, unless its numbers agree with each other."""
+    found = re.fullmatch(SHORT, said)
+    if not found:
+        return 0
+    lacks = int(found[2]) - int(found[1])
+    return lacks if lacks > 0 and int(found[3] or lacks) == lacks else 0
+
+
+def went_missing(counts):
+    return counts['lost'] or counts['unanswered'] or counts['twice']
+
+
 def judge(scenario, plan, texts):
-    """What a round counted, and what that means."""
+    """What a round counted, and what that means. Of one whose virtual server died by itself only what had
+    gone wrong before that counts."""
+    for number, text in enumerate(texts):
+        if died := DIED.search(text):
+            counts, said = judge_lives(scenario, plan, [*texts[:number], text[:died.start()]])
+            return (counts, said) if said.startswith(WRONG) else (Counter(), 'INVALID')
+    return judge_lives(scenario, plan, texts)
+
+
+def judge_lives(scenario, plan, texts):
+    drive, scenario = DRIVE.fullmatch(scenario).groups()
     counts, wanted, blocks = Counter(), REFUSALS.get(scenario), 0
-    if any(DIED.search(text) for text in texts):
-        return counts, 'INVALID'
     for number, steps in enumerate(plan, 1):
         if number > len(texts):
-            return counts, f'NOT SHOWN: life {number} did not run'
-        life, last = Life(texts[number - 1]), number == len(plan)
+            return counts, 'LOST' if went_missing(counts) else f'NOT SHOWN: life {number} did not run'
+        life, last = Life(texts[number - 1], drive), number == len(plan)
         served = False
         for step in steps.replace('CONFIRMED', str(blocks)).split(',') + ['the end'] * last:
             try:
@@ -119,14 +176,14 @@ def judge(scenario, plan, texts):
                 else:
                     life.does(step, counts)
             except Stuck as stuck:
-                said = str(stuck)
-                if last and wanted and not served and re.fullmatch(wanted, said):
-                    return counts, 'refused, as it must be'
-                short = re.fullmatch(SHORT, said)
-                if short and int(short[1]) < int(short[2]):
-                    return counts, f'LOST, {int(short[2]) - int(short[1])} batches of its log'
-                if counts['lost'] or counts['unanswered'] or counts['twice']:
+                said, short = str(stuck), short_by(str(stuck))
+                # What an earlier check found lost stays lost, however good the refusal after it is.
+                if went_missing(counts):
                     return counts, 'LOST'
+                if last and wanted and not served and re.fullmatch(wanted, said) and (short or wanted != SHORT):
+                    return counts, 'refused, as it must be'
+                if short:
+                    return counts, f'LOST, {short} batches of its log'
                 if said.startswith('NOT SERVED ') and UNREAD.search(life.text):
                     return counts, 'LOST, the whole disk'
                 if served and last and wanted:
@@ -142,8 +199,10 @@ def judge(scenario, plan, texts):
                 return counts, f'NOT SHOWN: life {number} confirmed nothing'
         if last and wanted:
             return counts, 'SERVED, and must not be'
-    if counts['lost'] or counts['unanswered'] or counts['twice']:
+    if went_missing(counts):
         return counts, 'LOST'
+    if scenario == 'probe':
+        return counts, PROBED
     if not counts['blocks']:
         return counts, 'NOT SHOWN: no block was read'
     return counts, 'nothing lost'
@@ -151,7 +210,7 @@ def judge(scenario, plan, texts):
 
 def is_control(scenario):
     """In these the list of open requests is thrown away, or the storage server keeps nothing."""
-    return scenario == 'storm-used-index' or scenario.endswith('-plain')
+    return DRIVE.fullmatch(scenario)[2] == 'storm-used-index' or scenario.endswith('-plain')
 
 
 def read(folder):

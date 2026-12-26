@@ -1001,6 +1001,29 @@ async fn the_next_worker_goes_on_with_a_strict_start() {
     }
 }
 
+/// A strict machine that was seen protected at its start is over that start:
+/// what it lacks from the next look on ends it no more.
+#[tokio::test]
+async fn a_strict_machine_seen_protected_once_runs_on() {
+    let mut host = stopped("seen-protected", true).await;
+    host.within = Duration::from_secs(1);
+    let working = host.work(BEFORE);
+    host.wants(Phase::Running).await;
+    soon("it runs", || host.phase() == Phase::Running).await;
+    host.keeping(|keeping| keeping.lacks = vec!["the module is gone".into()]);
+    soon("it says so", || {
+        host.wake();
+        shows(&host).contains("the module is gone")
+    })
+    .await;
+    tokio::time::sleep(host.within * 2).await;
+    working.passes(5, &host).await;
+    assert_eq!((host.processes.count(), refused(&host)), (1, String::new()));
+    assert_eq!((host.phase(), host.starts()), (Phase::Running, 2));
+    working.end().await;
+    host.end();
+}
+
 /// The next worker lets a strict machine run that it found held at its start,
 /// and the vmm never answers that. The start has its time and no more, and a
 /// person's stop does not wait for that time.

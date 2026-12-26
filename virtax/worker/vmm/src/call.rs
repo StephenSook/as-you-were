@@ -1,4 +1,7 @@
 use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use bytes::{Buf, BufMut, Bytes};
 use hyper_util::rt::TokioIo;
@@ -60,13 +63,115 @@ impl Decoder for Raw {
 /// How often the connection to init is pinged, and how long an answer may
 /// take, so that a connection the machine dropped without a word is found
 /// dead and the next call opens a new one.
-const PING: std::time::Duration = std::time::Duration::from_secs(5);
+const PING: Duration = Duration::from_secs(5);
+/// How long an answer to a ping may take while a machine that has just
+/// booted begins: a computer with much to do can leave it standing still for
+/// longer than [`PING`], and a begin that is cut off then may start the
+/// machine's command twice ([`Begins`]).
+const PING_WHILE_IT_BEGINS: Duration = Duration::from_secs(120);
+
+const BEGIN: &str = "/virtax.init.Init/Begin";
+
+/// The begins sent to init in one run of a machine. Init starts the machine's
+/// command in its first begin and counts the start only at that begin's end:
+/// a begin cut off in between leaves a start that init does not know of, and
+/// the next one starts the command again. So a begin on its way is never cut
+/// off here, also when its caller goes away, and the next one is sent only
+/// once it has ended: at most one of them is on its way.
+#[derive(Clone)]
+pub struct Begins {
+    turn: Arc<tokio::sync::Mutex<()>>,
+    done: Arc<AtomicBool>,
+}
+
+impl Begins {
+    fn new(done: bool) -> Self {
+        Self {
+            turn: Arc::default(),
+            done: Arc::new(AtomicBool::new(done)),
+        }
+    }
+
+    /// Sends one begin in a task of its own once it is its turn.
+    async fn send<T: Send + 'static>(
+        &self,
+        begin: impl Future<Output = Result<T, Status>> + Send + 'static,
+    ) -> Result<T, Status> {
+        use tracing::Instrument;
+        let turn = Arc::clone(&self.turn).lock_owned().await;
+        let done = Arc::clone(&self.done);
+        let sent = async move {
+            let _turn = turn;
+            let answer = begin.await;
+            if answer.is_ok() {
+                done.store(true, Ordering::Release);
+            }
+            answer
+        };
+        tokio::spawn(sent.in_current_span())
+            .await
+            .map_err(|error| Status::internal(format!("the begin failed: {error}")))?
+    }
+}
+
+/// The way to init in one run of a machine.
+pub struct ToInit {
+    begins: Begins,
+    /// The connection the next call takes, and how long its pings may take.
+    channel: Option<(Duration, Channel)>,
+}
+
+impl ToInit {
+    /// Of a machine that boots: its first begin starts its command.
+    pub fn booted() -> Self {
+        Self {
+            begins: Begins::new(false),
+            channel: None,
+        }
+    }
+
+    /// Of a machine that goes on from where it was: its command runs already.
+    pub fn carried_on() -> Self {
+        Self {
+            begins: Begins::new(true),
+            channel: None,
+        }
+    }
+
+    pub fn begins(&self) -> Begins {
+        self.begins.clone()
+    }
+
+    pub fn channel(&mut self, connector: impl FnOnce() -> Connector) -> Channel {
+        let ping = match self.begins.done.load(Ordering::Acquire) {
+            true => PING,
+            false => PING_WHILE_IT_BEGINS,
+        };
+        if let Some((of, channel)) = &self.channel
+            && *of == ping
+        {
+            return channel.clone();
+        }
+        let channel = answering_within(ping, connector());
+        self.channel = Some((ping, channel.clone()));
+        channel
+    }
+
+    /// Gives up the connection, if there is one: the next call opens another.
+    pub fn broke(&mut self) -> bool {
+        self.channel.take().is_some()
+    }
+}
 
 pub fn channel(connector: Connector) -> Channel {
+    answering_within(PING, connector)
+}
+
+fn answering_within(ping: Duration, connector: Connector) -> Channel {
     Endpoint::from_static("http://machine")
         .max_frame_size(FRAME)
         .http2_keep_alive_interval(PING)
-        .keep_alive_timeout(PING)
+        .keep_alive_timeout(ping)
         .keep_alive_while_idle(true)
         .connect_with_connector_lazy(tower::service_fn(move |_: Uri| {
             let connector = connector.clone();
@@ -99,13 +204,14 @@ pub async fn call(
     channel: Channel,
     said: impl Stream<Item = Result<CallRequest, Status>> + Send + 'static,
 ) -> Result<Response<Answers>, Status> {
-    call_with_parent(channel, said, None).await
+    call_with_parent(channel, said, None, &Begins::new(true)).await
 }
 
 pub async fn call_with_parent(
     channel: Channel,
     said: impl Stream<Item = Result<CallRequest, Status>> + Send + 'static,
     parent: Option<opentelemetry::Context>,
+    begins: &Begins,
 ) -> Result<Response<Answers>, Status> {
     use tracing::Instrument;
     use tracing_opentelemetry::OpenTelemetrySpanExt;
@@ -119,6 +225,7 @@ pub async fn call_with_parent(
             Status::invalid_argument("a call names its method in its first message")
         })?;
     let path = method(&first.method)?;
+    let begin = first.method == BEGIN;
     let span = match classify_guest_method(&first.method) {
         GuestCallKind::Traced => {
             let (service, op) = split_grpc_path(&first.method);
@@ -157,6 +264,12 @@ pub async fn call_with_parent(
             .await?
             .into_parts();
         Ok::<_, Status>((metadata, answers))
+    };
+    let run = async {
+        match begin {
+            true => begins.send(run).await,
+            false => run.await,
+        }
     };
     let called = match &span {
         Some(span) => run.instrument(span.clone()).await,

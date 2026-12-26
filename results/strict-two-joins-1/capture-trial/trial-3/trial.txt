@@ -1,0 +1,10 @@
+20:00:54 captured machine mch_8f071f5b4c4e3bcddb2f and control mch_5bd580bd3f0b64a47d5a on worker-2 confirm writes; they say (count, longest ms, ago ms, slow): 2264 0.0 2.8 - | 2312 0.0 25.2 429:126
+20:00:57 seen away 2038 ms after the order to crash; the capture was ordered 0 ms after that, and 819 ms before worker-2 answered a ping again; the command had ended by then: yes
+20:00:57 the crash command ended 0: {"server":2,"back":"second_linux"} 
+20:01:07 captured machine went on: yes, 8130 ms after worker-2 answered a ping again; it says (count, longest ms, ago ms, slow count:ms):   phase: paused; phase running
+20:01:08 control machine went on: yes, 8678 ms after worker-2 answered a ping again; it says: 3810 202.9 10.3 3117:194,3118:132,3141:101,3783:167,3788:203,3789:105; phase running; way: by-itself
+20:01:08 lines on worker-2 since its comeback: "attaches again": 0 in the journal, 0 in the monitors files;"came to be held": 0 in the journal, 0 in the monitors files;"cannot be had": 0 in the journal, 0 in the monitors files;"did not answer the detach": 0 in the journal, 0 in the monitors files;"is joined again at its resume": 0 in the journal, 0 in the monitors files;"a block is joined to the storage server": 0 in the journal, 4 in the monitors files;monitor files: 4;since: 2026-12-24 20:00:56;
+20:01:09 the capture command ended 0 (); point pnt_b18ac03db9239ee14853; became ready: yes (The point pnt_b18ac03db9239ee14853 is ready.)
+20:01:48 captured machine: count told before the crash 2264, last count told before the stop 4100; on its disk after stop and start: lines 7558 not-a-number 0 runs 1-6324 1-1234
+20:01:57 control machine: count told before the crash 2312, last count told before the stop 4257; on its disk after stop and start: lines 9989 not-a-number 0 runs 1-8727 1-1262
+20:01:57 in the capture (counted apart): lines 4806 not-a-number 0 runs 1-4806; the machine from the point says: 4883 1483.2 0.3 2600:1483,3113:220,3114:163,3131:101,3768:142
