@@ -729,8 +729,9 @@
 
 @media (min-width: 641px) and (max-width: 900px) and (max-height: 660px) and (orientation: landscape) {
   .panic {
+    inset-inline: 4%;
     line-height: 1.1;
-    transform: scaleY(1.05);
+    transform: none;
   }
 }
 
