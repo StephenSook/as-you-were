@@ -84,7 +84,7 @@ We use virtax's guest kernel and first program unchanged. We use `vx` to create,
 | Kernel module | Allocates [pages](virtax/worker/kernel/c/page.c) from kept memory and [saves processor state](virtax/worker/kernel/c/crash.c). We hook KVM's `kvm_entry` and `kvm_exit`. |
 | Monitor | [Records changes](virtax/worker/vmm/src/keep/record.rs) to each device so the [new monitor](virtax/worker/vmm/src/vm/mod.rs) can pick up where it stopped. |
 | Storage | With `/keep`, [waits for the local drive](virtax/worker/storage/src/engine/store.rs) before confirming writes. The [list of open requests](virtax/worker/storage/src/vhost/inflight.rs) survives the panic. |
-| Network | [`Network::tap`](virtax/worker/network/src/network.rs) gives the machine its card. `Network::carry_for` carries connections during a move. After a panic [we call `tap` and `carry`](raise/net/src/taps.rs), the short form of `carry_for`, to restore both. |
+| Network | [`Network::tap`](virtax/worker/network/src/network.rs#L948) gives the machine its card. `Network::carry_for` carries connections during a move. After a panic [we call `tap` and `carry`](raise/net/src/taps.rs), the short form of `carry_for`, to restore both. |
 | Worker | [Takes back running machines](virtax/worker/bin/src/work/raised.rs) without starting them again. |
 | [`vx`](virtax/cli/src/machine.rs) | Asks the cluster before [`machine back --silent`](#limits). |
 
