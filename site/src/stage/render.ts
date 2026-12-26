@@ -213,11 +213,11 @@ export function otherHtml(runs: Run[]): string {
   return `<p class="other">${way('to-real', `evidence/#${real.id}`, real, 'A crash of the', 'real server')}${way('to-first', './', first, ...back)}</p>`
 }
 
-const often = ({ unchanged, of }: Pick<Watched, 'unchanged' | 'of'>): string => `${shown(unchanged.value)} of ${shown(of.value)}`
+const often = ({ unchanged, of }: Pick<Watched, 'unchanged' | 'of'>): string => `${shown(unchanged.value)} of ${shown(of.value)} crash${of.value === 1 ? '' : 'es'}`
 
 // What a small Kubernetes saw, beside the headline of a wide screen. The others have it in two lines under the stage.
 export const alsoHtml = (watched: Watched): string =>
-  `<p class="also"><a href="evidence/#${watched.id}" data-tally="${watched.id}"><span>Kubernetes on virtual servers:</span> <span>no change of a node or a pod</span> <span>in ${often(watched)}. virtax alone: ${often(watched.plain)}</span></a></p>`
+  `<p class="also"><a href="evidence/#${watched.id}" data-tally="${watched.id}"><span>Kubernetes on virtual servers:</span> <span>no change of a node or a pod</span> <span>in ${often(watched)}.</span> <span>virtax alone: ${often(watched.plain)}</span></a></p>`
 export const watchedHtml = (watched: Watched): string =>
   `<p class="watched"><a href="evidence/#${watched.id}" data-tally="${watched.id}"><span>Kubernetes on virtual servers: no change of a node or a pod</span> <span>in ${often(watched)}. virtax alone: ${often(watched.plain)}</span></a></p>`
 

@@ -8,7 +8,7 @@ import { expect, recorded, shown, still, test } from './serve.ts'
 test.use({ built: recorded })
 test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other one')
 
-const often = ({ unchanged, of }: Pick<Watched, 'unchanged' | 'of'>): string => `${shown(unchanged.value)} of ${shown(of.value)}`
+const often = ({ unchanged, of }: Pick<Watched, 'unchanged' | 'of'>): string => `${shown(unchanged.value)} of ${shown(of.value)} crash${of.value === 1 ? '' : 'es'}`
 
 // The letters of each line, and not the room that it has.
 const boxes = (page: Page, names: string[]) => page.evaluate((all) => all.map((name) => {

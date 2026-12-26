@@ -244,6 +244,8 @@
   right: var(--s-24);
   top: calc(var(--band) + var(--s-24));
   font: var(--type-label) var(--type-text);
+  /* Four rows. */
+  line-height: 19px;
   text-align: right;
   white-space: nowrap;
 }

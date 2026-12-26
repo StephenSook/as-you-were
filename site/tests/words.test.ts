@@ -30,10 +30,10 @@ test('the second button says what the run is that it opens, and has no count, fo
 
 test('across from the name stands what a Kubernetes saw, and on a small screen the same in two lines', () => {
   const watched = { id: 'k', unchanged: counted(4), went_on: counted(3), of: counted(5), plain: { version: 'vx 0.1.19', unchanged: counted(1), went_on: counted(0), of: counted(6) } } as Watched
-  for (const [html, rows] of [[alsoHtml(watched), 3], [watchedHtml(watched), 2]] as const) {
+  for (const [html, rows] of [[alsoHtml(watched), 4], [watchedHtml(watched), 2]] as const) {
     expect(html).toContain('<a href="evidence/#k" data-tally="k">')
     expect(html.match(/<span>/g)).toHaveLength(rows)
-    expect(html.replace(/<[^>]*>/g, '')).toBe('Kubernetes on virtual servers: no change of a node or a pod in 4 of 5. virtax alone: 1 of 6')
+    expect(html.replace(/<[^>]*>/g, '')).toBe('Kubernetes on virtual servers: no change of a node or a pod in 4 of 5 crashes. virtax alone: 1 of 6 crashes')
   }
 })
 
