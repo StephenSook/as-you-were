@@ -13,10 +13,12 @@ Afterwards one copy of the machine has to go on, never two. The crash comes in a
   resumed   it runs there with its disk
   none      no crash at all: an ordinary move, to see that the rest of the round works
 
-  move_crash.py run <folder> --step <step> [--alone] --from <server> --to <server> --seed <n> [--desk <server>]
+  move_crash.py run <folder> --step <step> [--alone] [--empty] --from <server> --to <server> --seed <n> [--desk <server>]
         One round, with its raw output in the new folder. A server is a number of tests/qemu/server.sh. The machine is moved
-        from `--from` to `--to`. With `--alone` only `--from` crashes. The seed gives how old the machine is at the move.
-        `--desk` is where vx is, as in elsewhere.py.
+        from `--from` to `--to`. With `--alone` only `--from` crashes. A second machine runs on each of the two servers and is
+        not moved: a second Linux in which no machine goes on starts its server again, and with one that goes on it stays.
+        `--empty` leaves them out. The seed gives how old the machine is at the move. `--desk` is where vx is, as in
+        elsewhere.py.
   move_crash.py check <folder>...
         What the raw output shows, counted again from the files.
 
@@ -26,9 +28,10 @@ the cluster says of the machine.
 
 It says PASS when one copy went on by itself and never two, the one connection from outside answered to the end, no page of the
 machine's memory is wrong and each line that it had confirmed is on its disk. It says FAIL with the name of each fault:
-`goes_on_nowhere` when no copy went on, `two_copies` when two ran. INCOMPLETE is a round without a crash in a move. Exit code: 0, 1
-or 2, and 3 when a server died of the computer under it. A machine that goes on nowhere is left alone for a minute. Then it is
-stopped and started from its disk, as an operator would do it, to see whether that has all that was confirmed.
+`goes_on_nowhere` when no copy went on (also when virtax started it again from its disk), `two_copies` when two ran. INCOMPLETE is a round without a crash in a move. Exit code: 0, 1
+or 2, and 3 when a server died of the computer under it. Nothing is done for a minute. Then the machine is stopped and started
+from its disk, as an operator would do it, to see whether that has all that was confirmed. When it does not start so, both servers
+are restarted first.
 
 Only for the virtual servers of server.sh: the machine's port is open to everybody who can reach them."""
 import argparse
@@ -37,6 +40,7 @@ import json
 import os
 from pathlib import Path
 import random
+import secrets
 import socket
 import subprocess
 import sys
@@ -57,9 +61,10 @@ STEPS = dict(copying=("a", "round 0", 0), rounds=("a", "round 2", 0), paused=("a
 # In seconds: how old the machine is when it is moved, and how long nobody touches it once the servers' workers run again.
 AGE, LEFT_ALONE = (5, 15), 60
 PANIC = "Kernel panic - not syncing: sysrq triggered crash"
+BESIDE = {"a": "the machine beside it on the first server", "b": "the machine beside it on the other server"}
 FILES = "meta.json", "steps.jsonl", "aim.jsonl", "moves.jsonl", "record.jsonl", "stages.jsonl", "old.jsonl", "new.jsonl", "far.jsonl"
 LATER = ("crash.json", "watch-a.jsonl", "watch-b.jsonl", "operator.jsonl", "reads.json", "started.json", "blob.json", "stopped.txt",
-         "lines-running.txt", "lines-started.txt", "console-a.txt", "console-b.txt")
+         "lines-running.txt", "lines-started.txt", "console-a.txt", "console-b.txt", "beside-a.jsonl", "beside-b.jsonl")
 BROKE = Incomplete, RuntimeError, ValueError, KeyError, OSError, subprocess.SubprocessError
 
 
@@ -148,7 +153,39 @@ class Round(away.Round):
         super().__init__(folder, args)
         self.step, self.alone, self.age = args.step, args.alone, round(random.Random(args.seed).uniform(*AGE), 1)
         self.heard = self.record = None
-        self.aims, self.watched = [], {}
+        self.aims, self.watched, self.empty, self.beside = [], {}, args.empty, []
+
+    def neighbour(self, name, worker):
+        """Another machine, which stays where it is, and a caller of it with one connection."""
+        source, called = on(self.desk, "cat python.disk").strip(), f"beside-{name}-{secrets.token_hex(4)}"
+        disk = self.vx("disk", "copy", source, "--name", called)["id"]
+        self.made.append(("disk", "remove", disk))
+        self.until("its disk is ready", lambda: self.vx("disk", "get", disk)["ready"], 120)
+        net = self.vx("network", "create", "--name", called)["id"]
+        self.made.append(("network", "remove", net))
+        machine = self.vx("machine", "create", disk, "--name", called, "--cpus", "1", "--memory", "512M", "--net", f"eth0={net}", "--on", worker,
+                          "--", "python", "-I", "-c", (HERE / "elsewhere_guest.py").read_text())["id"]
+        self.made.append(("machine", "remove", machine))
+        port = self.vx("port", "allocate", "ports", "tcp", "--to", f"{machine}:eth0:8080")
+        self.made.append(("port", "release", port["id"]))
+        self.until("it runs", lambda: self.vx("machine", "get", machine).get("phase") == "running", 120)
+
+        def opened():
+            with socket.create_connection((port["address"], port["port"]), 3):
+                return True
+        self.until("it can be reached", opened, 90)
+        caller = away.Old(port["address"], port["port"], self.folder / f"beside-{name}.jsonl")
+        caller.start()
+        self.beside.append(caller)
+        self.until("it answers and writes", lambda: (caller.last or {}).get("line", 0) >= 5, 60)
+        return machine
+
+    def undo(self, kind, word, which):
+        """As in elsewhere.py, but it stops that machine itself, which may be one of the others."""
+        if kind == "machine" and self.vx("machine", "get", which)["phase"] != "stopped":
+            self.vx("machine", "stop", which, "--force")
+            self.until("the machine is stopped", lambda: self.vx("machine", "get", which)["phase"] == "stopped", 60)
+        self.vx(kind, word, which)
 
     def servers(self):
         return ("a", self.source), ("b", self.target)
@@ -191,10 +228,12 @@ class Round(away.Round):
     def run(self):
         self.begun = int(time.time())
         a, b = part(self.source, "facts"), part(self.target, "facts")
-        self.meta = dict(utc=time.strftime("%FT%TZ", time.gmtime()), a=a, b=b, step=self.step, alone=self.alone, seed=self.seed, age=self.age,
+        self.meta = dict(utc=time.strftime("%FT%TZ", time.gmtime()), a=a, b=b, step=self.step, alone=self.alone, empty=self.empty, seed=self.seed, age=self.age,
                          tree=tree(), leader=self.vx("node", "list")["leader"], load_before=os.getloadavg())
         if {a["second"], b["second"]} != {"1"}:
             raise Incomplete("both servers need a second Linux of ours that waits")
+        if not self.empty:
+            self.meta["beside"] = {name: self.neighbour(name, has["worker"]) for name, has in (("a", a), ("b", b))}
         self.make(a["worker"])
         self.meta["machine"] = self.machine
         time.sleep(self.age)
@@ -275,9 +314,17 @@ class Round(away.Round):
         self.new.over.set()
         if self.says("stop", self.machine):
             self.says("stop", self.machine, "--force")
-        self.until("the machine is stopped", lambda: self.get()["phase"] == "stopped", 90)
         self.says("start", self.machine)
-        self.save("started.json", self.until("the machine answers after a start from its disk", self.ask, 180))
+        try:
+            self.save("started.json", self.until("the machine answers after a start from its disk", self.ask, 90))
+        except Incomplete:
+            self.stage("not started")
+            for one in self.beside:
+                one.over.set()
+            for _, server in self.servers():
+                subprocess.run(reach(server, "systemctl reboot"), capture_output=True, timeout=60)
+            self.note("both servers are restarted")
+            self.save("started.json", self.until("the machine answers after a restart of both servers", self.ask, 400))
         self.save("reads.json", dict(reads, started=self.lines("lines-started.txt")))
         self.save("blob.json", {name: on(self.desk, f"vx machine exec {self.machine} --no-terminal -- {words}", 60).split()[0]
                                 for name, words in (("has", "sha256sum /blob"), ("want", "cat /blob.sum"))})
@@ -288,6 +335,9 @@ class Round(away.Round):
         if self.record:
             self.record.over.set()
             self.record.join(60)
+        for one in self.beside:
+            one.over.set()
+            one.join(5)
         for child in self.aims:  # An ssh to a server that is gone.
             child.terminate()
             child.wait()
@@ -420,9 +470,9 @@ def judge(files):
         fault("two_copies", f"for {long:.1f} s at a stretch a monitor of the machine worked on each of the two servers")
     answers = [row["answer"] for row in old] + [row["answer"] for row in files["new"] if "answer" in row]
     answers += [stages[name]["look"] for name in ("before", "after", "again") if name in stages and "count" in stages[name]["look"]]
-    if len({(one["boot"], one["run"]) for one in answers}) != 1:
-        fault("started_anew", "more than one start of the machine or of its program answered before it was stopped")
-    counts = [one["count"] for one in answers]
+    if len({one["run"] for one in answers if one["boot"] == first}) != 1:
+        fault("started_anew", "more than one run of the machine's program answered in the same start of the machine")
+    counts = [(one["boot"], one["count"]) for one in answers]
     if len(set(counts)) != len(counts):
         fault("two_copies", f"{len(counts) - len(set(counts))} numbers of answers were given twice")
     if any(b["answer"]["count"] <= a["answer"]["count"] or b["answer"]["line"] < a["answer"]["line"] for a, b in zip(old, old[1:])):
@@ -433,15 +483,30 @@ def judge(files):
         has = [len(after[server].get("monitors", ())) for server in "ab"]
         notes.append(f"a minute after the servers worked again virtax has it on {get.get('on')} and {get.get('phase')}, with {has[0]} and {has[1]} monitors"
                      + (f"; waiting for: {get['waiting']}" if get.get("waiting") else ""))
+        anew = [row["ns"] for row in files["new"] if "answer" in row and row["answer"]["boot"] != first]
         if not look:
             fault("goes_on_nowhere", f"the machine did not answer: {after['look'].get('error')}")
+        elif after["look"]["boot"] != first:
+            fault("goes_on_nowhere", "what it had in its memory is gone. virtax started it again from its disk, and that one answered "
+                                     f"{(min(anew) - begun) / 1e9:.1f} s after the crash")
         elif look["still_bad"] or look["busy_bad"] or (look["still"], look["busy"]) != (STILL, BUSY):
             fault("memory_wrong", f"{look['still_bad']} of {STILL} still pieces and {look['busy_bad']} of {BUSY} busy pages")
         elif ended := [row["error"] for row in files["old"] if "error" in row]:
             fault("connection_ended", f"{(files['old'][-1]['ns'] - begun) / 1e9:.1f} s after the crash: {ended[0]}")
+        elif (silent := away.longest(at, begun, after["ns"])) is None:
+            fault("connection_ended", "the machine went on, and no answer came on the one connection any more")
         else:
-            numbers["silent_s"] = round(away.longest(at, begun, after["ns"]) / 1e3, 2)
+            numbers["silent_s"] = round(silent / 1e3, 2)
             notes.append(f"the longest silence on the one connection was {numbers['silent_s']} s")
+
+    for server in meta.get("beside", {}):
+        rows = [row for row in files[f"beside-{server}"] if "answer" in row]
+        later = [row for row in rows if after and row["ns"] > after["ns"] - 5e9]
+        if len({(row["answer"]["boot"], row["answer"]["run"]) for row in rows}) != 1 or after and not later:
+            fault("neighbour_lost", f"{BESIDE[server]} did not go on")
+        elif after:
+            silent = away.longest([row["ns"] for row in rows], begun, after["ns"] - 5e9)
+            notes.append(f"{BESIDE[server]} went on, its caller had no answer for {silent / 1e3:.2f} s at most")
 
     # Its disk: each line whole and in its place, and each one that was confirmed.
     for name in ("running", "started"):
@@ -512,6 +577,7 @@ def main():
     r.add_argument("folder", type=Path)
     r.add_argument("--step", choices=STEPS, required=True)
     r.add_argument("--alone", action="store_true")
+    r.add_argument("--empty", action="store_true")
     r.add_argument("--from", dest="source", required=True)
     r.add_argument("--to", required=True)
     r.add_argument("--seed", type=int, required=True)

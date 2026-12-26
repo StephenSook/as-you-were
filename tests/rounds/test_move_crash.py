@@ -104,3 +104,34 @@ def test_the_words_of_the_second_linux_are_found():
     assert move_crash.second("mch_1", console) == "goes on"
     assert move_crash.second("mch_2", console) == "does NOT go on: the machine's state was handed out"
     assert move_crash.second("mch_3", console) is None
+
+
+def files(*new, second="does NOT go on: the machine's state was handed out"):
+    """What a round leaves whose crash came while the state was given away. The machine answered before it, and `new` after it."""
+    def one(boot, count, line):
+        return dict(boot=boot, run=boot, count=count, line=line, mark="m")
+    meta = dict(META, machine="mch_1", step="taken", alone=False)
+    look = dict(one("one", 5, 1), look=dict(still=move_crash.STILL, still_bad=0, busy=move_crash.BUSY, busy_bad=0))
+    s = 10 ** 9
+    return dict(meta=meta, aim=[dict(row, ns=100 * s) for row in rows(("a", 1, dict(saw="HANDED_OUT")), ("a", 2, dict(panics="as wanted")))],
+                old=[dict(ns=99 * s + s // 2, asked=99 * s, answer=one("one", 6, 1)), dict(ns=199 * s, asked=199 * s, answer=one("one", 98, 9))], new=[dict(ns=at * s, answer=one(*said)) for at, *said in new],
+                stages=[dict(stage="before", ns=90 * s, look=look),
+                        dict(stage="after", ns=200 * s, look=dict(look, **one(*new[-1][1:])) | dict(count=99), get=dict(on="worker-1", phase="running"), a={}, b={})],
+                crash=dict(panic_seen_ns=dict(a=100 * s)), record=[dict(asked=101 * s, said=dict(on="worker-1"))], moves=[],
+                **{"console-a": f"raise-next: machine mch_1 {second}\n"})
+
+
+def test_a_machine_that_is_started_from_its_disk_did_not_go_on():
+    faults, _, numbers = move_crash.judge(files((120, "two", 1, 7)))
+    assert [name for name, _ in faults] == ["goes_on_nowhere"] and "20.0 s after the crash" in faults[0][1]
+    assert numbers["step"] == "taken"
+
+
+def test_one_that_goes_on_where_its_state_was_given_away_is_a_second_copy():
+    faults, _, _ = move_crash.judge(files((101, "one", 7, 1), second="goes on"))
+    assert "two_copies" in [name for name, _ in faults]
+
+
+def test_an_answer_that_is_given_twice_is_a_second_copy():
+    faults, _, _ = move_crash.judge(files((101, "one", 6, 1)))
+    assert "two_copies" in [name for name, _ in faults]
