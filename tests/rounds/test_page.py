@@ -34,13 +34,28 @@ def found(case, takeover=True, recovers=True, **more):
                      status=page.REPORTS[case].split()[1], processor=1, log=[("1", "b400080000000000")] if panicked else [],
                      ended=None if panicked else [] if case == "found-panic" else [77], marked=None if panicked else True, marked_later=None if panicked else True,
                      its_page=case == "kernel" and takeover, second_linux=takeover if panicked or page.CASES[case] else None,
-                     **(at_once() if case == "read-at-once" else {}),
+                     **((given_up() if takeover else at_once()) if case == "read-at-once" else {}),
                      reset_by_hand_s=None, fill=[] if panicked or case == "read-at-once" else looks,
                      still=[m["went_on"] for m in machines], machines=machines), **more)
 
 
+def given_up(crash=100, then="running", why=17, stop=121, again=125, **first):
+    """A server of ours that dies with the program of a machine, as in read-at-once-1. In seconds."""
+    says = page.WHY + ": the crash wrote nothing down about machine 0x3a. It is not started from its disks by itself"
+    rows = [(-10, then, {}), *([(why, "running", dict(waiting=says))] if why else []), (stop, "stopped", {}), (again - 1, "running", {})]
+    said = [dict(at_ns=(crash + at) * page.SEC, phase=phase, **more) for at, phase, more in rows]
+    steps = [dict(order="start", asked_ns=(crash + 89) * page.SEC, ran_ns=None, said="error: the machine cannot do this in the phase it "
+                  "is in\n  phase: running\nit ended with 4") | first,
+             dict(order="stop --force --wait", asked_ns=(crash + stop) * page.SEC, ran_ns=None, said="it ended with 0"),
+             # virtax had started that monitor before the crash, and put the machine into it two minutes after the crash.
+             dict(order="start", asked_ns=(crash + stop + 1) * page.SEC, ran_ns=(crash + again) * page.SEC, age_s=208, on="worker-2",
+                  said="it ended with 0")]
+    return dict(crashed_ns=crash * page.SEC, listened_ns=(crash + 130) * page.SEC, its_nodes={f"ctl-{n}": said for n in (1, 2, 3)},
+                its_words=said, its_new_start=steps)
+
+
 def at_once(crash=100, again=112, then="running"):
-    """A server that dies with the program of a machine. virtax starts that machine again by itself, 12 s later. In seconds."""
+    """A server with virtax alone that does so. It starts again, and virtax starts that machine from its disks. In seconds."""
     said = [dict(at_ns=90 * page.SEC, phase=then), dict(at_ns=(again + 1) * page.SEC, phase="running", waiting="started again")]
     return dict(crashed_ns=crash * page.SEC, listened_ns=200 * page.SEC, its_nodes={f"ctl-{n}": said for n in (1, 2, 3)}, its_words=said,
                 its_new_start=[dict(order="none", asked_ns=110 * page.SEC, ran_ns=again * page.SEC, age_s=0, on="worker-3", said="")])
@@ -405,41 +420,60 @@ def test_a_control_node_is_asked_by_itself(monkeypatch):
     # virtax had written down the end before the crash: that is another question than the one of this round.
     (at_once(then="stopped"), "stopped", 0, False), (at_once(then=None), None, 0, False)])
 def test_for_how_long_a_machine_without_a_program_is_called_running(edit, then, wrong, good):
-    said = found("read-at-once", **edit)
-    assert page.falsely(said) == {f"ctl-{n}": dict(then=then, wrong_s=wrong) for n in (1, 2, 3)}
+    said = found("read-at-once", takeover=False, **edit)
+    assert page.falsely(said) == {f"ctl-{n}": dict(then=then, wrong_s=wrong, why_s=None) for n in (1, 2, 3)}
     assert page.as_it_should_be(said) == good
     text = page.words(said)
-    assert (f'"running" for {float(wrong)} s after that' in text) == (then == "running") != ("does NOT show for how long" in text)
+    assert (f'"running" for {float(wrong)} s after that' in text) == (then == "running") != ("does NOT show what it says" in text)
 
 
 def test_a_monitor_that_waited_for_a_machine_does_not_make_its_program_older():
-    """read-at-once-1: virtax had started that monitor before the crash, and put the machine into it two minutes after the crash. The
-    count took its age for the time that the machine had run, and so no node had called it running without a program."""
-    refused = "error: the machine cannot do this in the phase it is in\n  phase: running\nit ended with 4"
-    said = found("read-at-once", its_new_start=[
-        dict(order="start", asked_ns=189 * page.SEC, ran_ns=None, said=refused),
-        dict(order="stop --force --wait", asked_ns=221 * page.SEC, ran_ns=None, said="it ended with 0"),
-        dict(order="start", asked_ns=222 * page.SEC, ran_ns=225 * page.SEC, age_s=208, on="worker-2", said="it ended with 0")])
-    why = "it ran when this server's Linux ended and did not come back"
-    before, after = dict(at_ns=90 * page.SEC, phase="running"), dict(at_ns=117 * page.SEC, phase="running", waiting=why)
-    ends = [dict(at_ns=at * page.SEC, phase=phase) for at, phase in ((221, "stopped"), (224, "running"))]
-    said.update(listened_ns=230 * page.SEC, its_nodes=dict.fromkeys(said["its_nodes"], [before, after, *ends]))
-    assert page.falsely(said) == {f"ctl-{n}": dict(then="running", wrong_s=122) for n in (1, 2, 3)}
+    """read-at-once-1: the count took the age of that monitor for the time that the machine had run, 208 s, and so no node had called
+    it running without a program."""
+    said = found("read-at-once")
+    assert page.falsely(said) == {f"ctl-{n}": dict(then="running", wrong_s=122, why_s=17) for n in (1, 2, 3)}
     text = page.words(said)
-    assert not page.as_it_should_be(said) and '"running" for 122.0 s after that' in text
+    assert '"running" for 122.0 s after that while its program was nowhere, and said why it does not run from 17.0 s on' in text
+    assert "`vx machine start`: refused (the machine cannot do this in the phase it is in); `vx machine stop --force --wait`; " \
+           "`vx machine start`: its program ran 3.0 s later on worker-2" in text
+
+
+@pytest.mark.parametrize("edit,good", [
+    ({}, True), (dict(why=60), True), (dict(why=61), False), (dict(why=None), False),
+    # The moment was missed: virtax had written down the end before the crash.
+    (dict(then="stopped"), False), (dict(then=None), False),
+    # A start that is taken before its owner gave up what the machine had in its memory.
+    (dict(said="it ended with 0"), False), (dict(said="it ended with 0", ran_ns=190 * page.SEC, on="worker-3"), False)])
+def test_a_machine_that_did_not_come_back_waits_for_its_owner(edit, good):
+    said = found("read-at-once", **given_up(**edit))
+    assert page.as_it_should_be(said) == good
+    assert good or page.words(said).endswith("\nNOT as it should be")
+
+
+def test_a_machine_that_did_not_come_back_is_there_after_a_stop_and_a_start():
+    said = found("read-at-once")
+    first, stop, last = said["its_new_start"]
+    for steps in ([first, stop], [first, stop, dict(last, ran_ns=None)], [first, dict(stop, said="it ended with 1"), last],
+                  [dict(order="none", asked_ns=1, ran_ns=112 * page.SEC, age_s=1, on="worker-3", said="")]):
+        assert not page.as_it_should_be(dict(said, its_new_start=steps))
+    # And one node that does not say why is enough.
+    silent = [row for row in said["its_nodes"]["ctl-2"] if "waiting" not in row]
+    new = dict(said, its_nodes=dict(said["its_nodes"], **{"ctl-2": silent}))
+    assert page.as_it_should_be(said) and not page.as_it_should_be(new) and "without a word why" in page.words(new)
 
 
 def test_one_control_node_is_enough_to_be_wrong():
     """And from the word "stopped" on it is right, also when the machine never runs again."""
-    said = found("read-at-once")
+    said = found("read-at-once", takeover=False)
     first, _ = said["its_nodes"]["ctl-1"]
     for at, good in (150, True), (161, False):
         nodes = dict(said["its_nodes"], **{"ctl-2": [first, dict(at_ns=at * page.SEC, phase="stopped")]})
         new = dict(said, its_nodes=nodes, its_new_start=[dict(order="start", asked_ns=1, ran_ns=None, said="")])
-        assert page.falsely(new)["ctl-2"] == dict(then="running", wrong_s=at - 100)
+        assert page.falsely(new)["ctl-2"] == dict(then="running", wrong_s=at - 100, why_s=None)
         nodes.update({"ctl-1": nodes["ctl-2"], "ctl-3": nodes["ctl-2"]})
         assert page.as_it_should_be(new) == good
     assert not page.as_it_should_be(dict(said, its_nodes={}))
+    said = found("read-at-once")
     assert not page.as_it_should_be(dict(said, marked_later=False)) and not page.as_it_should_be(dict(said, ended=[]))
 
 

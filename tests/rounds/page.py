@@ -12,7 +12,7 @@ kernel module and virtax do when they are told, and not a real read of a broken 
                "for TESTING ONLY". Without it the panic is what this shows
   read-panic   the same, and then the server dies of a wrong write in an interrupt (die.c)
   read-at-once the same, and the server dies in the moment in which that machine's program ends. virtax cannot have written down by
-               then that it ended. For how long do the control nodes call it "running" while its program is nowhere?
+               then that it ended. What do the control nodes say of it after that, and what can its owner do?
   found-panic  an error that no program has read: the hardware found it, and Linux hears of it when it looks. Then the same
                panic. The machine with the page goes on, and is stopped after that
   kernel       the server's own Linux reads the broken page, and dies of that. It has told nobody else of the page by then
@@ -23,8 +23,15 @@ The broken page may be with none of them. On a server with virtax alone Linux it
 virtax promises the memory that is kept for machines once, and a third of it would then stay with none. So on a server of ours
 virtax is told before these three to promise it PROMISED times, and at the end that is taken back. When a machine has ended
 by its own read, it is written down what virtax says of it from then on, whether it comes back by itself, on which server, and
-whether an order of its owner brings it back. Only the verdict of read-at-once asks for that: each control node may call the
-machine "running" for WORST seconds after the crash while its program is nowhere, and not longer.
+whether an order of its owner brings it back. Only the verdict of read-at-once asks for that. On a server of ours each control node
+has to say within WORST seconds after the crash why the machine does not run (WHY, in the field `waiting`). It is not started from
+its disks by itself, and `vx machine start` is refused. Once its owner has stopped it, `vx machine start` makes it work again.
+
+  That was written at 20:21 UTC on 26 December 2026, after the first round of read-at-once and before the second. For the first one
+  we had expected that virtax starts the machine again by itself, so that the word "running" is true again after WORST seconds. We
+  had read the wrong part of virtax's worker (work/again.rs). A machine that our second Linux did not bring back is one for
+  work/raised.rs, which waits for its owner, and docs/LIMITS.md says so. Its phase stays "running" until that stop. How long that
+  was is written down and is no part of the verdict any more. On a server with virtax alone the first expectation still stands.
 
 With --looks our build has to look at what ended Linux (died.py). After an error of the hardware that ended it no machine goes
 on, as in kernel, or in read on a processor that cannot recover. An error that it survived is no reason, as in read-panic,
@@ -63,7 +70,8 @@ from witness import clock, save
 CASES = {"read": False, "read-panic": True, "read-at-once": True, "found-panic": True, "kernel": True}  # Does the server die?
 PROCESSOR, BESIDE = 1, 8
 MOST = 5  # times that the same read is reported. A machine that runs on after that does not end.
-WORST = 60  # s after the crash. Written down before the first round of read-at-once.
+WORST = 60  # s after the crash. Written down before the first round of read-at-once, and the same for the second.
+WHY = "it ran when this server's Linux ended and did not come back"  # The words of virtax/worker/bin/src/work/raised.rs.
 WAITS = 30  # s that a server waits for the end of a program with which it is to die.
 # The bank of registers that reports it, its status, and the state of the processor.
 # Of the status: valid, not repaired, reported, with an address, a read of data that was known to be bad. The state of the
@@ -439,17 +447,32 @@ def run(args, stack):
 
 
 def falsely(found):
-    """For how many seconds after the crash each control node called the machine "running" while its program was nowhere, and
-    what it called it when the server crashed. The program is there again when it was seen, and not since its monitor was started:
-    virtax has monitors that wait for a machine, and such a one can be older than the crash."""
+    """For how many seconds after the crash each control node called the machine "running" while its program was nowhere, from which
+    second on it said why it does not run, and what it called it when the server crashed. The program is there again when it was
+    seen, and not since its monitor was started: virtax has monitors that wait for a machine, and one can be older than the crash."""
     said, crashed = {}, found["crashed_ns"]
     began = min((step["ran_ns"] for step in found["its_new_start"] if step["ran_ns"]), default=found["listened_ns"])
     for name, rows in found["its_nodes"].items():
         ends = [row["at_ns"] for row in rows[1:]] + [found["listened_ns"]]
         wrong = [min(end, began) - max(row["at_ns"], crashed) for row, end in zip(rows, ends) if row["phase"] == "running"]
         said[name] = dict(then=next((row["phase"] for row in reversed(rows) if row["at_ns"] <= crashed), None),
-                          wrong_s=round(sum(max(0, ns) for ns in wrong) / SEC, 1))
+                          wrong_s=round(sum(max(0, ns) for ns in wrong) / SEC, 1),
+                          why_s=next((round((row["at_ns"] - crashed) / SEC, 1) for row in rows
+                                      if row["at_ns"] > crashed and WHY in row.get("waiting", "")), None))
     return said
+
+
+def refused(step):
+    return re.search(r"it ended with [1-9]\d*$", step["said"]) is not None
+
+
+def waited_for_its_owner(found):
+    """The machine did not run again by itself nor by a start, and it did after a stop and a start."""
+    steps = found["its_new_start"]
+    if [step["order"] for step in steps] != ["start", "stop --force --wait", "start"]:
+        return False
+    first, stop, last = steps
+    return refused(first) and not first["ran_ns"] and stop["said"].endswith("it ended with 0") and bool(last["ran_ns"])
 
 
 def as_it_should_be(found):
@@ -474,7 +497,9 @@ def as_it_should_be(found):
     if found["case"] == "read-at-once":
         return bool(found["named"] and found["planted"] and found["ended"] == [found["its_monitor"]] and len(found["its_nodes"]) == 3
                     and (found["marked"] and found["marked_later"] or not found["takeover"])
-                    and all(node["then"] == "running" and node["wrong_s"] <= WORST for node in falsely(found).values()))
+                    and (waited_for_its_owner(found) or not found["takeover"])
+                    and all(node["then"] == "running" and (node["why_s"] is not None and node["why_s"] <= WORST if found["takeover"]
+                                                           else node["wrong_s"] <= WORST) for node in falsely(found).values()))
     last, waits = found["fill"][-1], found["case"] == "found-panic"
     # Without the whole region given out it is the mark alone that says that nobody gets the page. words() says so.
     small = bool(last.get("refused") and found["second_linux"])
@@ -503,13 +528,15 @@ def of_its_owner(found):
         elif step["order"] == "start":
             text += "; `vx machine start`: " + (
                 f"its program ran {(step['ran_ns'] - step['asked_ns']) / SEC:.1f} s later on {step['on']}" if step["ran_ns"] else
+                "refused (" + step["said"].splitlines()[0].removeprefix("error: ") + ")" if refused(step) else
                 "its program did NOT run on any server within 30 s")
         else:
             text += f"; `vx machine {step['order']}`"
     for name, node in falsely(found).items() if found.get("its_nodes") else ():
         text += f"\n{name} called it {node['then'] or 'nothing'} when the server crashed" + (
-            f", and \"running\" for {node['wrong_s']} s after that while its program was nowhere" if node["then"] == "running" else
-            ". So this round does NOT show for how long it calls such a machine running")
+            f", and \"running\" for {node['wrong_s']} s after that while its program was nowhere, "
+            + (f"and said why it does not run from {node['why_s']} s on" if node["why_s"] is not None else "without a word why")
+            if node["then"] == "running" else ". So this round does NOT show what it says of such a machine")
     return text
 
 
