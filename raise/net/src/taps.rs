@@ -163,7 +163,8 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
     let (known, waits) = (&known, &waits);
     let mut left_out = LeftOut::new(&list.taps, &waits.unnamed, back);
     *changes = true;
-    watch.step("modules", ground::prepare)?;
+    let modules = watch.step("modules", ground::prepare)?;
+    watch.steps.extend(modules);
     // A card that has its name is brought up by the server's own system, also when all this is ended in the middle. So the
     // silence comes first. But the names do not wait for it for ever: without them that system waits for its cards, also
     // when nft hangs. Every card that gets its name is taken down for it, and goes up only when all is there.

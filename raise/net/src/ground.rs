@@ -32,10 +32,13 @@ const ASKED: &str = "/run/raise/net-asked.json";
 /// A driver finds its card in a thread of its own, some of them only after they have waited for it.
 const CARD_COMES: Duration = Duration::from_secs(10);
 
-pub fn prepare() -> Result<(), String> {
-    load(Path::new(MODULES))?;
+/// Says how many microseconds each module took. On a server with real cards that is most of the time until the network is
+/// there, and the driver of a card is nearly all of it.
+pub fn prepare() -> Result<Vec<(String, u128)>, String> {
+    let took = load(Path::new(MODULES))?;
     standard_input()?;
-    pins()
+    pins()?;
+    Ok(took)
 }
 
 /// `nft -f -` opens this name. udev makes it, and there is no udev in the small root.
@@ -46,13 +49,15 @@ fn standard_input() -> Result<(), String> {
     }
 }
 
-fn load(list: &Path) -> Result<(), String> {
+fn load(list: &Path) -> Result<Vec<(String, u128)>, String> {
     let failed = |path: &Path, error: io::Error| format!("{}: {error}", path.display());
     let names = match fs::read_to_string(list) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         names => names.map_err(|error| failed(list, error))?,
     };
+    let mut took = Vec::new();
     for line in names.lines() {
+        let from = Instant::now();
         let (name, words) = line.split_once(' ').unwrap_or((line, ""));
         let path = list.with_file_name(name);
         let words = CString::new(words).map_err(|_| format!("{line:?} is no line of {}", list.display()))?;
@@ -64,8 +69,9 @@ fn load(list: &Path) -> Result<(), String> {
                 return Err(failed(&path, error));
             }
         }
+        took.push((format!("module {}", name.trim_end_matches(".ko")), from.elapsed().as_micros()));
     }
-    Ok(())
+    Ok(took)
 }
 
 /// Packet programs and maps are pinned in a file system of the kernel's own, and virtax expects it to be there.
@@ -211,7 +217,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("raise-net-{}", std::process::id()));
         fs::create_dir(&folder).expect("a folder");
         let list = folder.join("raise-net");
-        assert_eq!(load(&list), Ok(()));
+        assert_eq!(load(&list), Ok(vec![]));
         fs::write(&list, "missing.ko one=1 two=2\n").expect("a list");
         let why = load(&list).expect_err("the module is not there");
         assert!(why.contains("missing.ko: No such file"), "{why}");
