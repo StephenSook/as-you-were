@@ -1,16 +1,18 @@
 """The usual restart of a server after crashes, with UEFI (tests/rounds/uefi): does the counter see what is wrong, and does the page say what it counts?"""
 
+import importlib.util
 import lzma
 import re
-import sys
 from pathlib import Path
 
 import pytest
 
 HERE = Path(__file__).resolve().parent
 PAGE = HERE.parents[1] / "results/again/restart"
-sys.path.insert(0, str(HERE / "uefi"))
-import count  # noqa: E402
+# Under a name of its own: two more folders have a count.py.
+spec = importlib.util.spec_from_file_location("uefi_count", HERE / "uefi/count.py")
+count = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(count)
 
 RESET = '10:00:{:02}.000 event RESET {{"guest": true, "reason": "guest-reset"}}, 0.000 s ago\n'
 BY_HAND = '10:00:{:02}.000 event RESET {{"guest": false, "reason": "host-qmp-system-reset"}}, 0.160 s ago\n'
