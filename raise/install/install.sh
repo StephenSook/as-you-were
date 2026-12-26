@@ -132,16 +132,16 @@ if [ ! -d "$state/before" ]; then
 fi
 
 changed=0
-write() { # write <file> <mode>: from standard input, and only when it differs
+write() { # write <file> <mode>: from standard input, and only when it or its mode differs
   local new
   new=$(mktemp "$state/new.XXXXXX")
   cat > "$new"
   # The program before the pipe can have failed, and nobody hears of that.
   [ -s "$new" ] || { rm "$new"; echo "nothing was made for $1, so it stays as it is"; exit 1; }
-  if cmp -s "$new" "$1"; then rm "$new"; else
+  if cmp -s "$new" "$1" && [ "$(stat -c %a "$1")" = "$2" ]; then rm "$new"; else
     chmod "$2" "$new"
     sync "$new"
-    mv "$new" "$1"
+    mv -T "$new" "$1" # not into it, when somebody has made a folder there
     changed=1
   fi
 }
@@ -157,7 +157,7 @@ if [ -e "$lib/came-up" ] && [ ! -s "$lib/came-up" ]; then write "$lib/came-up" 6
 good=''
 [ ! -e "$lib/came-up" ] || good=$(cat "$lib/came-up")
 write "$lib/line" 644 <<< "$line"
-for script in apic arm boot came-up dumps keep kept names processor restart role size start watchdog; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
+for script in apic arm boot came-up dumps generator keep kept names processor restart role size start watchdog; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
 mkdir -p /etc/udev/rules.d
 write /etc/udev/rules.d/61-raise-names.rules 644 < "$here/names.rules"
 # The Linux that runs has taken the memory of the kept disk for itself when it does not know of it.
