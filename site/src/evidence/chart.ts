@@ -57,6 +57,8 @@ ${before(left)}${end(right)}<text class="value next" x="${at(x(right.t) + 12)}" 
   const edge = holes[0]?.[0] ?? last
   const id = `${beside.id}-${name}`
 
+  // The word "panic" keeps clear of the line, which can be high or low at the crash.
+  const risen = y(edge.count) < (plot.top + plot.bottom) / 2
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="${id}-title ${id}-desc" data-${name}="${beside.id}" data-silences="${silences.map((one) => one.join('-')).join(' ')}" data-t0="${from}" data-t1="${to}" data-y0="${low}" data-y1="${high}">
 <title id="${id}-title">${control ? 'Virtax alone: the' : 'The'} count that the caller saw, around the crash</title>
 <desc id="${id}-desc">The count rose from ${shown(first.count)} at ${shown(first.t)} ms to ${shown(edge.count)} at ${shown(edge.t)} ms. ${said.join(' ')}${control ? '' : ` It reached ${shown(last.count)} at ${shown(last.t)} ms.`}</desc>
@@ -67,7 +69,7 @@ ${high === own.high ? `<text class="tick" x="${plot.left - 12}" y="${at(y(high) 
 ${ticks.map((t) => `<text class="tick${marks.includes(t) ? '' : ' edge'}" x="${at(x(t))}" y="${plot.bottom + 26}" text-anchor="${t === last.t ? 'end' : 'middle'}">${shown(t)} ms</text>`).join('\n')}
 ${drawn.join('\n')}
 ${panics.map((e) => `<line class="panic" x1="${at(x(e.t_ms))}" x2="${at(x(e.t_ms))}" y1="${plot.top}" y2="${plot.bottom}"><title>Server ${e.server}: panic at ${shown(e.t_ms)} ms</title></line>`).join('\n')}
-<text class="note word" x="${at(x(panics[0]!.t_ms) - 8)}" y="${plot.top + 16}" text-anchor="end">panic</text>
+<text class="note word" x="${at(x(panics[0]!.t_ms) - 8)}" y="${risen ? plot.bottom - 12 : plot.top + 16}" text-anchor="end">panic</text>
 <path class="count" d="${d}"/>
 <g class="probe" hidden><line y1="${plot.top}" y2="${plot.bottom}"/><circle r="5"/></g>
 </svg>`
