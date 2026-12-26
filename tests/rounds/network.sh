@@ -13,7 +13,9 @@
 #   start  the list is of another start of the server
 # RAISE_NET   the program (default: raise/net/target/x86_64-unknown-linux-gnu/release/raise-net)
 # SERVER      tests/qemu/server.sh
-# SMALL       when set, the second Linux starts from raise's own image, which has only what raise/net/image.sh put into it
+# SMALL       when set, the second Linux starts from raise's own image, which has only what raise/net/image.sh put into it.
+#             If a card of the server has a module as its driver (up <n> --qemu "-netdev user,id=more,restrict=on
+#             -device e1000e,netdev=more"), the round also asks that the image loads it as image.sh says
 # LATE        a command that changes something of virtax, run here after the list was taken: the crash comes before the list
 #             can have it
 # OUT         folder for the results
@@ -49,6 +51,19 @@ if [ -e /root/leave-out.all ]; then echo 'PLANTED: nothing is put back'; else ba
 python3 -I /root/objects.py take > /root/objects.after
 exit "${put:-0}"
 ROUND
+if [ -n "${SMALL:-}" ]; then
+  on 'sed "s/-/_/g" /root/small/net/modules/raise-net' > "$out/modules.txt"
+  # shellcheck disable=SC2016 # for the server's own shell
+  on 'for card in /sys/class/net/*/device; do
+    [ ! -e "$card/driver/module" ] || [ -e "${card%/device}/phydev" ] || basename "$(readlink -f "$card/driver/module")"
+  done | sort -u' > "$out/cards.txt"
+  while read -r driver; do
+    grep -qE "^$driver\.ko( .*)? async_probe$" "$out/modules.txt" || { echo "FAIL the kernel looks for the card of $driver inside its loading"; exit 1; }
+  done < "$out/cards.txt"
+  # Any other module after such a driver would wait until its card is found.
+  if sed '1,/ async_probe$/d' "$out/modules.txt" | grep -v ' async_probe$'; then echo 'FAIL these modules wait for a card'; exit 1; fi
+  say "drivers of cards that are modules: $(paste -sd' ' "$out/cards.txt")"
+fi
 on "rm -f /root/leave-out.*; ${left_out:+touch /root/leave-out.$left_out;} python3 -I /root/objects.py take > /root/objects.before && raise-net take /root/known.json" > "$out/take.json"
 if [ -n "${LATE:-}" ]; then
   bash -c "$LATE" > "$out/late.txt" 2>&1 < /dev/null
