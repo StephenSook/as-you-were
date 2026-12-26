@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # What does a server look like some minutes after a crash? Its Linux dies of a planted panic with a machine of virtax in
-# it. Minutes later the machine has to be the same start as before, no service of the second Linux may have failed, and
-# `raise status` has to say what a person should know there.
+# it. Minutes later the machine has to be the same start as before, no service of the second Linux may have failed, the
+# next second Linux has to wait, and `raise status` has to say what a person should know there.
 #
 #   after.sh <n> <minutes> [<result folder>]
 #
@@ -60,9 +60,12 @@ rc=0
 on 'raise status' > "$out/status.txt" || rc=$?
 on 'journalctl -b -o cat -u raise-watch' > "$out/watch.txt"
 for file in steps net; do on "cat /run/raise/$file.txt" > "$out/$file.txt"; done
-check 'raise status says that no other second Linux waits' '1 1' "$rc $(grep -c '^NOT PROTECTED: this Linux is the second one, awake since a crash' "$out/status.txt" || true)" # ignored: 0 is an answer
-check 'the minute timer wrote it down' yes "$([ ! -s "$out/watch.txt" ] || echo yes)"
-check 'it says that this Linux is a smaller one until the next start' 1 "$(grep -cE "^note: until the next start this server's own Linux has [1-9][0-9]* MiB of memory, " "$out/status.txt" || true)" # ignored: 0 is an answer
+check 'raise status says that the next second Linux waits' '0 1' "$rc $(grep -c "^protected against a crash of this server's Linux: yes" "$out/status.txt" || true)" # ignored: 0 is an answer
+check 'the minute timer found nothing wrong' '' "$(grep 'NOT PROTECTED' "$out/watch.txt" || true)" # ignored: nothing is the right answer
+# The first one of a start is one, and what the server's own system still did then can ask for another.
+looks=$(on 'jq -r .looks.whole /run/raise/looked.json')
+check 'raise-watch has looked at everything three times at most' yes "$([ "$looks" -le 3 ] && echo yes || echo "$looks times")"
+check 'it says what stays away until the next start' 1 "$(grep -cE "^note: until the next start this server's drives and cards take fewer requests at a time, and [1-9][0-9]* MiB of its memory stay away" "$out/status.txt" || true)" # ignored: 0 is an answer
 if [ "${ON:-1}" = 0 ]; then
   check 'all processors run' "$of" "$(on nproc)"
 else
