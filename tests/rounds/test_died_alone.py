@@ -71,6 +71,7 @@ class Alone:
 def test_it_is_restarted_after_each_crash_that_it_went_on_from(tmp_path, monkeypatch):
     server = Alone(60)
     monkeypatch.setenv("ALONE", str(tmp_path / "alone-1"))
+    monkeypatch.setattr(died, "HIT", server)  # main sets it for good, and the tests after this one need the old one.
     monkeypatch.setattr(died_alone, "Rig", lambda number: server)
     monkeypatch.setattr(died_alone, "boot", lambda rig: rig.start)
     monkeypatch.setattr(died, "boot", lambda rig: rig.start)
