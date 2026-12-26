@@ -80,5 +80,6 @@ test('an unknown path answers 404 with one line and a link to the first page', a
   expect(answer!.status()).toBe(404)
   const lines = (await page.locator('body').innerText()).split('\n').filter((line) => line.trim() !== '')
   expect(lines.length).toBe(1)
+  await expect(page.locator('h1')).toHaveText('This page does not exist.')
   await expect(page.locator('a[href="/"]')).toBeVisible()
 })

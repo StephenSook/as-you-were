@@ -76,6 +76,12 @@ a {
   font: var(--type-lead) var(--type-text);
 }
 
+.plain h1 {
+  display: inline;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
 .plain :focus-visible {
   outline-color: var(--frost);
   box-shadow: 0 0 0 6px var(--ink);
