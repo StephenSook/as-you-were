@@ -79,3 +79,19 @@ From [`docs/DESIGN.md`](../DESIGN.md). The program looks for the code of each st
 The bars are the three crashes of `results/rented-2`, from the caller's last answer to its next one. <!-- not a result: what the picture shows --> The start of the second Linux takes the longest part, the wait for the network the next. Between them virtax's worker is told of the machines, the drives come up and the storage server starts.
 
 From [`results/rented-2/two-seconds.txt`](../../results/rented-2/two-seconds.txt). A program of its own makes it, wide and narrow: `python3 tests/pictures/two_seconds.py`.
+
+## hundred
+
+![hundred, told in words below](hundred.svg)
+
+The virtual machine started once. Both TCP connections stayed open through 100 crashes. Two virtual servers on one computer took turns crashing. After each crash, virtax moved the machine to the other server as planned. <!-- fact: hundred-held -->
+
+Each pair of bars shows the time between two lines at one crash, in milliseconds. On the left the caller asks for each line. On the right it only listens. Both waits were longest at crash 2. The caller waited 2,937 ms on the left and 3,057 ms on the right. <!-- fact: hundred-asks-silent-s, hundred-listens-silent-s -->
+
+The [strip](hundred-strip.svg) shows the same pairs without the table of times. On a narrow screen see the [full picture](hundred-narrow.svg) or the [strip](hundred-strip-narrow.svg).
+
+The bars leave out the controls, the trial and the waits during moves and restarts. The times say how long the caller went without a line. They give no limit for the next crash.
+
+From [`results/hundred/hundred-1`](../../results/hundred/hundred-1) (`panics.txt`, `asks.txt.xz`, `listens.txt.xz`, `numbers.txt.xz`, `asks.pcap.xz` and `listens.pcap.xz`). The build and date come from [`orders.txt`](../../results/hundred/orders.txt), with the first crash checked against `rounds.txt` and the [series report](../../results/hundred/README.md). The tests compare the bars with `rounds.txt` and the counts with `second-count.txt`.
+
+A program of its own makes both pictures, wide and narrow. Run `python3 tests/pictures/hundred.py` to draw them or `python3 tests/pictures/hundred.py --check` to compare them byte for byte.

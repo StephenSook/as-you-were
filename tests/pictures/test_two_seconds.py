@@ -120,7 +120,7 @@ class TwoSeconds(unittest.TestCase):
 
 
 def measure(folder):
-    # Like test_hundred, wait for the embedded fonts, then measure the actual SVG text.
+    # Like test_hundred_picture, wait for the embedded fonts, then measure the actual SVG text.
     page = folder / "test.html"
     script = """
     <script>
