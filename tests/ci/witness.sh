@@ -2,7 +2,7 @@
 # The tests of the judges and of what they judge with, in parts that run side by side.
 # witness.sh part <name>; witness.sh parts names the parts.
 #   crash, plain   the files named here: they take the longest
-#   rest           every other test below tests/rounds, plus tests/pictures, tests/second-count and tests/hundred
+#   rest           every other test below tests/rounds, plus tests/pictures, tests/second-count, tests/k3s-count and tests/hundred
 #   root           those of tests/qemu, on a throwaway machine: they make a network namespace and look at what is left of it
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -25,6 +25,8 @@ case ${2:-} in
   rest)
     named=("${crash[@]}" "${plain[@]}")
     python3 -m pytest -q tests/rounds tests/pictures tests/second-count "${named[@]/#/--ignore=tests/rounds/}"
+    # Two files of one name cannot be read in one call.
+    python3 -m pytest -q tests/k3s-count
     python3 -m pytest -q tests/hundred
     ;;
   root)
