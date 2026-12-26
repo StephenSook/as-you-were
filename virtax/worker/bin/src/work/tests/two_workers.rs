@@ -808,6 +808,8 @@ struct Asked {
     paused: bool,
     /// Write at [`WRITES_PER_SECOND_MOVING`]: the machine moves.
     moving: bool,
+    /// Open no disk again whose storage server ended the link.
+    stays_away: bool,
     /// End.
     end: bool,
 }
@@ -918,6 +920,10 @@ impl Writing {
                                 .push((sides[side].name.clone(), guest.answered));
                             continue;
                         }
+                        (None, Some(_)) if broken && asked.lock().unwrap().stays_away => {
+                            std::thread::sleep(Duration::from_millis(1));
+                            continue;
+                        }
                         (None, Some(now)) => {
                             // Said started before it is, and asked again: a
                             // pause between the two waits for this ring, or
@@ -1024,6 +1030,12 @@ impl Writing {
     /// Has the guest write at [`WRITES_PER_SECOND_MOVING`] while `moving`.
     fn moving(&self, moving: bool) {
         self.asked.lock().unwrap().moving = moving;
+    }
+
+    /// Has the guest never ask again for a disk whose storage server ended
+    /// the link: a disk that nobody asks for stays closed.
+    fn stays_away(&self) {
+        self.asked.lock().unwrap().stays_away = true;
     }
 
     /// The writes answered so far.
@@ -3077,6 +3089,8 @@ async fn a_machine_whose_disk_cannot_be_had_back_is_ended_by_a_stop_by_force_and
     bench.machine(machine, "worker-0").await;
     let writing = Writing::start(machine, disk, &bench.serves());
     bench.ok("the first writes", writing.until_written(LEG / 4).await);
+    // Asked for, the disk would be opened from what the pool has of it.
+    writing.stays_away();
     bench.stop_storage(0).await;
     bench.lose_copy(0, &format!("{disk}-live"));
     bench.capture(machine, "pnt-lost-a").await;

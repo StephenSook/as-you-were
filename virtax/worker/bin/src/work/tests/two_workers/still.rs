@@ -35,9 +35,17 @@ async fn a_machine_whose_disk_is_still_open_is_not_saved() {
 
 /// The storage server ends under a machine that writes. A pause then waits
 /// for nothing, as in virtax's vmm, where a link that breaks ends the wait for
-/// what is in flight. Served again, the disk has all that was written.
+/// what is in flight. Served again, the disk has all that was written, also
+/// where the server's own copy of the layer is gone: it had stopped as told,
+/// so the pool has every write that was answered.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_machine_whose_storage_server_ended_lets_go_of_its_disk_at_once() {
+    for copy_gone in [false, true] {
+        lets_go_of_its_disk_at_once(copy_gone).await;
+    }
+}
+
+async fn lets_go_of_its_disk_at_once(copy_gone: bool) {
     let mut bench = Bench::up(22, None).await;
     let (machine, disk) = ("mch-unserved", "dsk-mch-unserved");
     bench.machine(machine, "worker-0").await;
@@ -63,6 +71,9 @@ async fn a_machine_whose_storage_server_ended_lets_go_of_its_disk_at_once() {
     let took = since.elapsed();
     assert!(paused.is_ok(), "{paused:?}");
     assert!(took < Duration::from_secs(5), "the pause took {took:?}");
+    if copy_gone {
+        bench.lose_copy(0, &format!("{disk}-live"));
+    }
     bench.start_storage(0);
     let _ = Vmm::resume(&monitor, Request::new(vmm::ResumeRequest {})).await;
     bench.ok("the writes after", writing.until_written(LEG / 4).await);
