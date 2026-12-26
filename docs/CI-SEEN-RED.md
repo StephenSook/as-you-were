@@ -1,6 +1,6 @@
 # Checks that were seen to fail
 
-A check that has never been red may be unable to be red. Each check has a self-test (`tests/ci/selftest.sh`) that plants a fault and wants exit code 1 with its reason. This page lists red runs that happened on GitHub.
+A check that has never been red may be unable to be red. Each check has a self-test (`tests/ci/selftest.sh`) that plants a fault and wants exit code 1 with its reason. This page lists some of the red runs on GitHub, those that taught us something. It is not all of them: on 26 December 2026 `ci` had been red 223 times on the branches we worked on, and never on `main`. One of those runs was of a build that we count, 00354d0e3: only its job `claims` was red ([51512119296](https://github.com/StephenSook/as-you-were/actions/runs/51512119296)). <!-- not a result: counted by GitHub -->
 
 | When | Commit | Run | What was red | Why |
 |------|--------|-----|--------------|-----|
