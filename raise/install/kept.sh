@@ -33,8 +33,19 @@ for unit in keep.mount raise-{keep,came-up,watchdog,remember,arm,watch,net}.serv
 done
 # Without it systemd has none of them after its next look at the units, and starts virtax's services without our folders.
 generator=/usr/lib/systemd/system-generators/raise
-if [ ! -s "$generator" ] || [ ! -x "$generator" ]; then
+if [ -d "$generator" ]; then
+  echo "NOT PROTECTED: $generator is a folder: remove it and call install.sh once more"
+  bad=1
+elif [ ! -s "$generator" ] || [ ! -x "$generator" ]; then
   echo "NOT PROTECTED: $generator is not there, or is no program: call install.sh once more"
   bad=1
 fi
+# In these folders systemd looks first. One of the same name there, or a link to nothing, takes the place of ours.
+for folder in /run /etc /usr/local/lib; do
+  other=$folder/systemd/system-generators/raise
+  if [ -e "$other" ] || [ -L "$other" ]; then
+    echo "NOT PROTECTED: systemd takes $other in the place of $generator: remove it"
+    bad=1
+  fi
+done
 exit "$bad"

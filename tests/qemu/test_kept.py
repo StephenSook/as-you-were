@@ -31,13 +31,17 @@ def asked(root):
     """What kept.sh says of a server whose files are below this folder."""
     text = (INSTALL / "kept.sh").read_text()
     assert "/usr/lib/raise/units/" in text
-    (root / "kept.sh").write_text(text.replace("/usr/lib/", f"{root}/usr/lib/"))
+    first = "in /run /etc /usr/local/lib;"
+    assert first in text
+    text = text.replace("/usr/lib/", f"{root}/usr/lib/").replace(first, first.replace(" /", f" {root}/"))
+    (root / "kept.sh").write_text(text)
     path = f"{root}/bin:{os.environ['PATH']}"
     done = subprocess.run(["bash", root / "kept.sh", "check"], capture_output=True, text=True, env={**os.environ, "PATH": path})
     return done.returncode, done.stdout.splitlines()
 
 
-def test_a_server_without_what_hangs_the_units_in_is_not_protected(tmp_path):
+def whole(tmp_path):
+    """A server of which kept.sh has nothing to say. Returns the program that hangs our units in."""
     units, generator = tmp_path / "usr/lib/raise/units", tmp_path / "usr/lib/systemd/system-generators/raise"
     for folder in (units, generator.parent, tmp_path / "bin"):
         folder.mkdir(parents=True)
@@ -50,6 +54,11 @@ def test_a_server_without_what_hangs_the_units_in_is_not_protected(tmp_path):
     generator.write_text("#!/bin/sh\n")
     generator.chmod(0o755)
     assert asked(tmp_path) == (0, [])
+    return generator
+
+
+def test_a_server_without_what_hangs_the_units_in_is_not_protected(tmp_path):
+    generator = whole(tmp_path)
     wanted = (1, [f"NOT PROTECTED: {generator} is not there, or is no program: call install.sh once more"])
     generator.chmod(0o644)
     assert asked(tmp_path) == wanted
@@ -58,3 +67,18 @@ def test_a_server_without_what_hangs_the_units_in_is_not_protected(tmp_path):
     assert asked(tmp_path) == wanted
     generator.unlink()
     assert asked(tmp_path) == wanted
+    generator.mkdir()
+    assert asked(tmp_path) == (1, [f"NOT PROTECTED: {generator} is a folder: remove it and call install.sh once more"])
+
+
+def test_a_server_whose_systemd_takes_another_generator_is_not_protected(tmp_path):
+    generator = whole(tmp_path)
+    for folder in ("run", "etc", "usr/local/lib"):
+        other = tmp_path / folder / "systemd/system-generators/raise"
+        other.parent.mkdir(parents=True)
+        # So a mask is made, and one that points nowhere is there as well.
+        for target in ("/dev/null", tmp_path / "nothing"):
+            other.symlink_to(target)
+            assert asked(tmp_path) == (1, [f"NOT PROTECTED: systemd takes {other} in the place of {generator}: remove it"])
+            other.unlink()
+    assert asked(tmp_path) == (0, [])
