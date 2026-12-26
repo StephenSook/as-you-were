@@ -1,4 +1,36 @@
-# What the two K3s nodes and their clients did
+# A third count of the rounds with K3s
+
+What the rounds with a small Kubernetes ask, and what counts there, is in `results/k3s/orders.txt`. Two programs of
+[tests/rounds](../rounds/README.md) decide it: `k3s_judge.py` for Kubernetes and `stock_judge.py` for the open sessions.
+This is a third program. It was written without sight of those two, of their words, or of what the four recordings below were.
+It was finished before the first counted round, and it is not changed once those have begun. Its word is shown as it comes out,
+also where it differs from that of the judges.
+
+The SHA-256 of `count.py` is `98b7cf93b077e40a0446af62188498f4e54c284518baca91f8354fac326df1b4`.
+
+The four recordings are from trials, with letters in place of their names:
+
+* `a` is the crash of trial-3, with our build 59704e324. It has no leases, settings or old row, because they were not asked for yet.
+* `b` is the crash of trial-6 and `c` that of trial-7, both with virtax v0.1.19 alone.
+* `e` is the case of trial-7 in which nothing crashes.
+
+This program says WENT ON, STARTED AGAIN, STARTED AGAIN and CALM of them. That is right for all four.
+
+Its writer missed a download by curl. None is meant: the client is the program curl, and it holds one connection to Redis
+open (`telnet://`), over which it sends a numbered PING and gets the number back.
+
+It reads a folder for each case. `given.py`, which is not from its writer, lays such folders out from a round and
+changes nothing in the files:
+
+```text
+python tests/k3s-count/given.py results/k3s/[0-9]* <new folder>
+python tests/k3s-count/count.py <new folder>/*
+```
+
+All below is by the writer of `count.py`. The commits came here from a folder of their own. On the way two sentences of
+[RULES.md](RULES.md) were put in other words, with the same meaning. `count.py` is byte for byte as it was.
+
+## What the two nodes and their clients did
 
 Use Python 3.12. The counter uses only the standard library.
 Give it one or more folders. Keep the recordings out of Git.
@@ -8,9 +40,7 @@ python count.py rounds/a rounds/b rounds/c rounds/e
 python -m pytest -q test_count.py
 ```
 
-Only the tests need pytest. On this PC the local test install is in
-`.pytest_cache/runner`. In PowerShell, set `$env:PYTHONPATH = "$PWD/.pytest_cache/runner"`
-before the test command to use it. Tests work on temporary copies.
+Only the tests need pytest, and the four recordings beside them in `rounds`. Tests work on temporary copies.
 
 I committed RULES.md before opening the recordings. I did not seek or use
 the other program's results. I documented the changes after inspection
@@ -25,7 +55,7 @@ Kubernetes shows Ready. Both boot IDs changed in b and c despite Ready.
 Both lost the recent tables, even with a hostPath at the data mount in c.
 These four rounds have no old.json, so the older commit remains unknown.
 
-## Where the description differs
+### Where the description differs
 
 * psql.txt has rounded seconds since BEGIN, added prompts and console notes.
   The program checks it against clients.jsonl. It is a second view of that data.

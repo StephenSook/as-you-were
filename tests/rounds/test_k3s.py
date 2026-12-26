@@ -2,13 +2,18 @@
 """What k3s.py makes of the words of Kubernetes, and that it keeps them as they came. No Kubernetes runs here."""
 from contextlib import ExitStack
 import copy
+import hashlib
+import importlib.util
 import json
+from pathlib import Path
+import tarfile
 
 import pytest
 
 import k3s
 import k3s_judge
 
+THIRD = Path(__file__).parent.parent / "k3s-count"
 AT, LATER = "2026-12-25T20:00:00Z", "2026-12-25T20:05:00Z"
 STARTED = dict(running=dict(startedAt=AT))
 
@@ -163,3 +168,48 @@ def test_a_file_with_the_token_of_the_kubernetes_is_found(tmp_path):
     assert cluster.told(tmp_path) == []
     (tmp_path / "two.log").write_text(f"--token {cluster.token}\n")
     assert cluster.told(tmp_path) == [tmp_path / "two.log"]
+
+
+def test_the_program_of_the_third_count_is_the_one_that_its_page_names():
+    """It was written before the first round, so it must not change after it."""
+    assert hashlib.sha256((THIRD / "count.py").read_bytes()).hexdigest() in (THIRD / "README.md").read_text()
+
+
+@pytest.fixture
+def given():
+    spec = importlib.util.spec_from_file_location("given", THIRD / "given.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def a_run(root, orders=1):
+    root.mkdir(parents=True)
+    (root / "settings.json").write_bytes(b'{"a": 1}\n')
+    for case, asked in ("live", []), ("panic", [7_000] * orders):
+        (root / f"1-{case}").mkdir()
+        steps = [dict(step="dispatch", data={})] + [dict(step="panic", data=dict(asked_ns=ns)) for ns in asked]
+        (root / f"1-{case}" / "events.jsonl").write_text("".join(json.dumps(s) + "\n" for s in steps))
+        (root / f"1-{case}-clients").mkdir()
+        for name in "clients.jsonl", "old.json", "verdict.json":
+            (root / f"1-{case}-clients" / name).write_bytes(f"{case} {name}\r\n".encode())
+    return root
+
+
+def test_the_third_count_gets_each_case_as_it_was_written(tmp_path, given, capsys):
+    a_run(tmp_path / "1-ours")
+    with tarfile.open(tmp_path / "1-plain.tar.xz", "w:xz") as packed:
+        packed.add(a_run(tmp_path / "there" / "1-plain"), "1-plain")
+    given.main([tmp_path / "1-ours", tmp_path / "1-plain.tar.xz"], tmp_path / "out")
+    for run in "1-ours", "1-plain":
+        for case, asked in ("live", None), ("panic", 7_000):
+            folder = tmp_path / "out" / f"{run}-{case}"
+            assert sorted(p.name for p in folder.iterdir()) == ["clients.jsonl", "old.json", "order.json", "settings.json"]
+            assert json.loads((folder / "order.json").read_text()) == dict(asked_ns=asked)
+            assert (folder / "clients.jsonl").read_bytes() == f"{case} clients.jsonl\r\n".encode()
+    assert "1-plain-panic: no kube.jsonl" in capsys.readouterr().err
+
+
+def test_the_third_count_gets_no_round_with_two_orders(tmp_path, given):
+    with pytest.raises(SystemExit, match="1-ours 1-panic: 2 orders to crash"):
+        given.main([a_run(tmp_path / "1-ours", orders=2)], tmp_path / "out")
