@@ -12,7 +12,7 @@ What this does not do, and what it costs. First what to know before anything els
 - **Some things have to be off.** Secure Boot or a locked kernel, encrypted machines (`sev`), interrupt controllers that the processor runs itself (`avic`), and tools that save a crash dump.
 - **The kept memory can be promised to more machines than fit.** When it is full, a machine that needs one more page stands still and is shown as running, until another one gives memory back.
 - **A machine's own pages have no checksum.** If the dying Linux wrote into them before it stopped, nothing here sees it.
-- **On real hardware it was tried on one server.** One kind of processor (an AMD EPYC 4245P), one to eight small machines at a time, panics that were ordered. Everything else ran on virtual servers. That is not a rate of how often it works.
+- **On real hardware it was tried on one server.** One kind of processor (an AMD EPYC 4245P), one to eight small machines at a time, panics that were ordered. Everything else ran on virtual servers. Every machine that we crashed, on any server, had one disk: more than one was not tried. That is not a rate of how often it works.
 
 ## Where `raise status` says yes and should say no
 

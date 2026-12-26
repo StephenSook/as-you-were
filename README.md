@@ -178,7 +178,7 @@ We made them happen in tests and have not seen them on a server in use. This tre
 ## Limits
 
 - **After a comeback nothing waits behind the machines.** The server runs on the second Linux until somebody restarts it, and `raise status` says NOT PROTECTED until then. A second crash takes the machines, and so does the restart. The way out is another server: in 3 of 3 rounds on virtual servers the machine was moved there first, and home after the restart, on one open connection ([how](docs/INSTALL.md#after-a-crash)). <!-- fact: away-ours-59704e324-went-on -->
-- **One real server, and each panic was ordered.** It was an AMD EPYC 4245P that had just been started, with one, three or eight small machines on it. Everything else ran on virtual servers.
+- **One real server, and each panic was ordered.** It was an AMD EPYC 4245P that had just been started, with one, three or eight small machines on it, each with one disk. Everything else ran on virtual servers.
 - **Processors by AMD and one build of the kernel:** `7.0.0-56-generic` of Ubuntu 24.04. On another one the server is not protected, and `raise status` says so.
 - **After a hard reset or a power cut** the machines start again from their disks, as with virtax alone.
 - **For cards of two drivers**, `virtio-pci` and `uhci_hcd` (old USB controllers), it is taken on trust that the reset of the second Linux stopped them.
