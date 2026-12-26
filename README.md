@@ -4,6 +4,8 @@ When the host kernel of a virtax server panics, its machines fall silent for a f
 
 We changed virtax v0.1.19 for that. A second Linux is loaded ahead of time, as for a crash dump, and waits in memory of its own. At the panic it takes over by `kexec`, and no firmware runs. It writes no dump: it gives each machine a new monitor over the memory that is still there.
 
+For a server that fails, [virtax's own runbook](https://docs.virtax.dev/setup/worker-failure) says: "you bring the worker back, and it starts its machines again." After a panic this spares them that start, and with it the loss of all that was only in their memory.
+
 | To see | Look here |
 | --- | --- |
 | what it does with virtax | [Built on virtax](#built-on-virtax), and call by call in [`docs/VIRTAX-CALLS.md`](docs/VIRTAX-CALLS.md) |
