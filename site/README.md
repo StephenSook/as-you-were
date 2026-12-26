@@ -14,7 +14,7 @@ Node 22.18 or newer, and Python 3 as `python3`.
 | `npm run build` | reads the rounds that `rounds.json` names, writes `public/data/` and `public/hundred/`, builds `dist/`. Stops when one of them is missing or cannot be trusted |
 | `npm run publish-check` | stops when `dist/` holds sample data, the address of a computer, or another recording than the one that `count/` counts. Run it before every publish, after `npm run build`: the tests leave the sample in `dist/` |
 | `npm run build:sample` | the same build from the made-up rounds in `tests/rounds/sample/`. The page then says "Sample data. Not a run." in large letters |
-| `npm test` | all tests, the pages in Chromium. The page tests build three pages first: `dist/` from the sample, on which most tests run, `dist-recorded/` from the recorded rounds, which `recorded.spec.ts` looks at, and `dist-folder/`, the same for a folder of the host, which `folder.spec.ts` looks at. `npm test -- tokens` runs one group |
+| `npm test` | all tests, the pages in Chromium. The page tests build three pages first: `dist/` from the sample, on which most tests run, `dist-recorded/` from the recorded rounds, which `recorded.spec.ts`, `moving.spec.ts` and `kubernetes.spec.ts` look at, and `dist-folder/`, the same for a folder of the host, which `folder.spec.ts` and `ways.spec.ts` look at. `npm test -- tokens` runs one group |
 | `BROWSERS=all npm test` | the pages in Firefox and WebKit too. Install them with `npx playwright install firefox webkit`. On Windows WebKit has to run on a Linux, `playwright.config.ts` says how |
 | `npm run tokens` | writes `src/styles/tokens.css` again after a change in `tokens/tokens.json` |
 
