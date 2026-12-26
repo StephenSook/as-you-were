@@ -1,0 +1,70 @@
+since: table of devices: pages 512, changed 1
+wrote: since: table of devices: 1 pages, the entry of a card that this Linux has a driver for
+since: ring of commands: pages 2, changed 2
+wrote: since: ring of commands: 2 pages, commands of this Linux to its IOMMU
+since: log of events: pages 2, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 2, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: kept region: pages 262144, changed 0
+since: kept keep: pages 262144, changed 16
+wrote: since: kept keep: 4 pages, the lists of the file system of /keep
+wrote: since: kept keep: 1 pages, a file in /keep
+wrote: since: kept keep: 11 pages, the journal of the file system of /keep
+busy: 60 s, drive 5995 MiB, network 379 MiB there and back, 0 pieces wrong
+kernel: 0 lines about a refused access, a drive or a card
+wrote: under load: ring of commands: 2 pages, commands of this Linux to its IOMMU
+held: table of devices: pages 512, changed 0, written over 0, given 0
+held: ring of commands: pages 2, changed 2, written over 0, given 0
+held: log of events: pages 2, changed 0, written over 0, given 0
+held: page tables: pages 30, changed 0, written over 0, given 0
+held: kept region: pages 262144, changed 0, written over 0, given 0
+held: kept keep: pages 262144, changed 0, written over 0, given 0
+how: processors 3, clock tsc, ways to the drive 4, card 0000:00:05.0, its addresses DMA, in use 0 of the bounce buffers
+how: [    0.058903] AMD-Vi: Force device table to maximum size
+how: [    0.059094] AMD-Vi: Using global IVHD EFR:0x0, EFR2:0x0
+how: [    0.059100] AMD-Vi: Re-using command buffer from the previous kernel
+how: [    0.059135] AMD-Vi: [Firmware Bug]: : IOAPIC[0] not in IVRS table
+how: [    0.059139] AMD-Vi: [Firmware Bug]: : No southbridge IOAPIC found
+how: [    0.059140] AMD-Vi: Disabling interrupt remapping
+how: [    0.167473] iommu: Default domain type: Translated
+how: [    0.167475] iommu: DMA domain TLB invalidation policy: lazy mode
+how: [    0.171082] clocksource: Switched to clocksource kvm-clock
+how: [    0.185586] AMD-Vi: Translation is already enabled - trying to reuse translation structures
+how: [    0.185619] AMD-Vi: Reused DEV table from previous kernel.
+how: [    0.193175] AMD-Vi: Re-using event buffer from the previous kernel
+how: [    0.193292] AMD-Vi: Using strict mode due to virtualization
+how: [    0.193577] AMD-Vi: Extended features (0x29d3, 0x0): PreF PPR GT IA GA HE
+how: [    0.193912] PCI-DMA: Using software bounce buffering for IO (SWIOTLB)
+how: [    0.193982] clocksource: Switched to clocksource tsc
+how: one processor makes 645 MiB of random bytes a second and asks 6936914 times
+how: 1 readers of 1024 KiB: 351.5 MiB a second; user 8 %, system 88 %, softirq 4 %
+how: 4 readers of 1024 KiB: 445.2 MiB a second; user 12 %, system 81 %, softirq 6 %
+how: 1 readers of 4 KiB: 7.7 MiB a second; user 12 %, system 83 %, softirq 5 %
+how: 4 readers of 4 KiB: 18.5 MiB a second; user 10 %, system 84 %, softirq 5 %

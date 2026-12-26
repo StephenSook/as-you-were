@@ -1,0 +1,88 @@
+machines can be kept on Linux 7.0.0-56-generic
+door: ok: owner, group and mode: 0 0 600
+door: ok: somebody else: open Permission denied
+door: ok: root without the right to administer: Operation not permitted:
+door: ok: nothing: Invalid argument: the piece is not in whole blocks of memory
+door: ok: half a block: Invalid argument: the piece is not in whole blocks of memory
+door: ok: a block that begins in the middle: Invalid argument: the piece is not in whole blocks of memory
+door: ok: more than there are addresses: Invalid argument: the piece is not in whole blocks of memory
+door: ok: the kept region: Invalid argument: something that the kernel knows lies in the piece (/proc/iomem)
+door: ok: the kept disk: Invalid argument: something that the kernel knows lies in the piece (/proc/iomem)
+door: ok: the end of the kept region and what comes after it: Invalid argument: something that the kernel knows lies in the piece (/proc/iomem)
+door: ok: this Linux' own memory: Invalid argument: something that the kernel knows lies in the piece (/proc/iomem)
+door: ok: something else than there is: Invalid argument: it does not say what the piece is for
+door: ok: half a page as a hole: Invalid argument: a hole is not in whole pages
+door: ok: a hole before the piece: Invalid argument: the holes are not in order, or not in the piece
+door: ok: a hole over its end: Invalid argument: the holes are not in order, or not in the piece
+door: ok: a hole that goes round: Invalid argument: the holes are not in order, or not in the piece
+door: ok: two holes on each other: Invalid argument: the holes are not in order, or not in the piece
+door: ok: a place with a hole: Invalid argument: a place for a second Linux has no holes
+door: ok: no address: Invalid argument: this is not where the kernel looks for the place of a second Linux
+door: ok: an address that is none: Invalid argument: this is not where the kernel looks for the place of a second Linux
+door: ok: another thing of the kernel: Invalid argument: this is not where the kernel looks for the place of a second Linux
+door: 0 wrong
+0x4287a000 4096 page tables of 0000:00:04.0
+0x18036a000 8192 ring of commands
+0x180bec000 8192 log of events
+0x18132b000 4096 page tables of 0000:00:00.0
+0x181331000 4096 page tables of 0000:00:01.0
+0x181334000 4096 page tables of 0000:00:02.0
+0x18133d000 4096 page tables of 0000:00:06.0
+0x181340000 4096 page tables of 0000:00:07.0
+0x181342000 4096 page tables of 0000:00:08.0
+0x181346000 4096 page tables of 0000:00:09.0
+0x181349000 4096 page tables of 0000:00:1f.0, 0000:00:1f.3
+0x181c36000 4096 page tables of 0000:00:04.0
+0x185721000 4096 page tables of 0000:00:1f.0, 0000:00:1f.3
+0x185daa000 4096 page tables of 0000:00:04.0
+0x185e46000 4096 page tables of 0000:00:04.0
+0x185fc1000 4096 page tables of 0000:00:04.0
+0x187a0a000 4096 page tables of 0000:00:04.0
+0x1895b6000 4096 page tables of 0000:00:1f.0, 0000:00:1f.3
+0x18e4a2000 4096 page tables of 0000:00:04.0
+0x18e691000 4096 page tables of 0000:00:04.0
+0x18ed73000 4096 page tables of 0000:00:04.0
+0x18ed93000 8192 page tables of 0000:00:04.0
+0x18ed96000 4096 page tables of 0000:00:04.0
+0x18ed98000 4096 page tables of 0000:00:04.0
+0x18ed9a000 4096 page tables of 0000:00:04.0
+0x18ed9d000 4096 page tables of 0000:00:04.0
+0x18eda4000 4096 page tables of 0000:00:04.0
+27 areas with 122880 bytes
+before: 29 pieces that nobody may get, 1167704 kB
+card 0000:00:06.0 (1234:11e8) has no driver here and never had the bus in the dead Linux: nothing to forget
+card 0000:00:07.0 (8086:25ab) has no driver here and never had the bus in the dead Linux: nothing to forget
+loaded: Linux 7.0.0-56-generic and /root/still/second.img, 7 cards that can write
+line: memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled iommu=soft reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=52ae932908f5c3ae@0x101000000 raise.boot=ed4cb831-3af8-44b9-8079-0ec860f223cb
+note: the image has no bin/raise-net, so after a crash machines come back without their network
+note: /usr/lib/raise/release is not there, so nothing says whether these programs were made together
+note: card 0000:00:01.0 (1af4:1000, virtio-pci) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: card 0000:00:02.0 (1af4:1000, virtio-pci) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: card 0000:00:08.0 (1af4:1001, virtio-pci) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: card 0000:00:09.0 (1af4:1001, virtio-pci) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+this Linux has 2676 MiB and 3 processors, before it had 1140 MiB; the dead one had 2729 more
+27 pieces with 122880 bytes stay away because they are in use
+127 MiB at 0x0 stay away since an earlier crash: this Linux woke in a part of it
+15 MiB at 0x78000000 stay away since an earlier crash: this Linux woke in a part of it
+112 MiB at 0x78000000 stay away: Reserved is in it
+795 ms: looked
+796 ms: marked
+1082 ms: place
+1082 ms: enough
+3032 ms: loaded
+3110 ms: memory
+3523 ms: checked
+lists: 20 times, the longest 8876 us, together 43442 us
+once more: it was done already since this Linux started:
+held: page tables: pages 26, changed 0, written over 0, given 0
+held: ring of commands: pages 2, changed 0, written over 0, given 0
+held: log of events: pages 2, changed 0, written over 0, given 0
+held: kept region: pages 262144, changed 0, written over 0, given 0
+held: kept keep: pages 262144, changed 4, written over 0, given 0
+held: no memory of this server: pages 0, changed 0, written over 0, given 0
+came: 20 blocks of 128 MiB, pages 393186, written over 392034
+memory: before 1167704 kB, after 2740448 kB
+nodes: 1, blocks of another node than before 0
+lists: memory 3931898 kB, place 1048576 kB
+processors 3, the next place:68000000-77ffffff : Crash kernel 190000000-1bfffffff : Crash kernel

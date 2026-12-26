@@ -1,0 +1,9 @@
+loaded: /boot/vmlinuz-7.0.0-56-generic and /root/still/second.img, as written down
+note: the image has no bin/raise-net, so after a crash machines come back without their network
+note: /usr/lib/raise/release is not there, so nothing says whether these programs were made together
+note: card 0000:00:01.0 (1af4:1000, virtio-pci) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: card 0000:00:02.0 (1af4:1000, virtio-pci) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: card 0000:00:08.0 (1af4:1001, virtio-pci) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: card 0000:00:09.0 (1af4:1001, virtio-pci) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+ends with 0

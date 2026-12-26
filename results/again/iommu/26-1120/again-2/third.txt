@@ -1,0 +1,74 @@
+machines can be kept on Linux 7.0.0-56-generic
+door: ok: owner, group and mode: 0 0 600
+door: ok: somebody else: open Permission denied
+door: ok: root without the right to administer: Operation not permitted:
+door: ok: nothing: Invalid argument: the piece is not in whole blocks of memory
+door: ok: half a block: Invalid argument: the piece is not in whole blocks of memory
+door: ok: a block that begins in the middle: Invalid argument: the piece is not in whole blocks of memory
+door: ok: more than there are addresses: Invalid argument: the piece is not in whole blocks of memory
+door: ok: the kept region: Invalid argument: something that the kernel knows lies in the piece (/proc/iomem)
+door: ok: the kept disk: Invalid argument: something that the kernel knows lies in the piece (/proc/iomem)
+door: ok: the end of the kept region and what comes after it: Invalid argument: something that the kernel knows lies in the piece (/proc/iomem)
+door: ok: this Linux' own memory: Invalid argument: something that the kernel knows lies in the piece (/proc/iomem)
+door: ok: something else than there is: Invalid argument: it does not say what the piece is for
+door: ok: half a page as a hole: Invalid argument: a hole is not in whole pages
+door: ok: a hole before the piece: Invalid argument: the holes are not in order, or not in the piece
+door: ok: a hole over its end: Invalid argument: the holes are not in order, or not in the piece
+door: ok: a hole that goes round: Invalid argument: the holes are not in order, or not in the piece
+door: ok: two holes on each other: Invalid argument: the holes are not in order, or not in the piece
+door: ok: a place with a hole: Invalid argument: a place for a second Linux has no holes
+door: ok: a low part that begins a page later: Invalid argument: the low part is not in whole steps of 16 MiB
+door: ok: a low part without its last page: Invalid argument: the low part is not in whole steps of 16 MiB
+door: ok: a low part where this Linux has no memory at all: Invalid argument: the low part ends above all memory that this Linux has
+door: ok: a low part in the kept region: Invalid argument: something that the kernel knows lies in the piece (/proc/iomem)
+door: ok: a low part with a hole: Invalid argument: a place for a second Linux has no holes
+door: ok: a low part and no address: Invalid argument: this is not where the kernel looks for the place of a second Linux
+door: ok: no address: Invalid argument: this is not where the kernel looks for the place of a second Linux
+door: ok: an address that is none: Invalid argument: this is not where the kernel looks for the place of a second Linux
+door: ok: another thing of the kernel: Invalid argument: this is not where the kernel looks for the place of a second Linux
+door: 0 wrong
+0x180360000 8192 ring of commands
+0x181246000 8192 log of events
+0x181a5c000 4096 page tables of 0000:00:00.0
+0x181a5f000 4096 page tables of 0000:00:01.0
+0x181a63000 4096 page tables of 0000:00:02.0
+0x181a6b000 4096 page tables of 0000:00:06.0
+0x181a6f000 4096 page tables of 0000:00:07.0
+0x181a71000 4096 page tables of 0000:00:08.0
+0x181a74000 4096 page tables of 0000:00:09.0
+0x181a77000 4096 page tables of 0000:00:1f.0, 0000:00:1f.3
+0x1894a8000 4096 page tables of 0000:00:1f.0, 0000:00:1f.3
+0x18952f000 4096 page tables of 0000:00:1f.0, 0000:00:1f.3
+0x20f532000 4096 page tables of 0000:00:04.0
+0x212c59000 4096 page tables of 0000:00:04.0
+0x219a7f000 4096 page tables of 0000:00:04.0
+0x232951000 4096 page tables of 0000:00:04.0
+0x235815000 4096 page tables of 0000:00:04.0
+0x235a8a000 4096 page tables of 0000:00:04.0
+0x235bf6000 4096 page tables of 0000:00:04.0
+0x237598000 4096 page tables of 0000:00:04.0
+0x23759e000 4096 page tables of 0000:00:04.0
+0x2375a0000 4096 page tables of 0000:00:04.0
+0x2375c7000 4096 page tables of 0000:00:04.0
+0x237a9e000 4096 page tables of 0000:00:04.0
+0x237aa2000 4096 page tables of 0000:00:04.0
+0x237aa4000 4096 page tables of 0000:00:04.0
+0x237ab4000 4096 page tables of 0000:00:04.0
+0x239a33000 4096 page tables of 0000:00:04.0
+0x239a8c000 4096 page tables of 0000:00:04.0
+29 areas with 126976 bytes
+before: 31 pieces that nobody may get, 1812824 kB
+too early: NOT PROTECTED: this Linux is the second one, awake since a crash, and none waits behind it: raise grow makes a place for one, or says why not
+card 0000:00:06.0 (1234:11e8) has no driver here and never had the bus in the dead Linux: nothing to forget
+card 0000:00:07.0 (8086:25ab) has no driver here and never had the bus in the dead Linux: nothing to forget
+this Linux has 5610 MiB and 3 processors, before it had 1770 MiB; the dead one had 3929 more
+29 pieces with 126976 bytes stay away because they are in use
+127 MiB at 0x0 stay away since an earlier crash: this Linux woke in a part of it
+15 MiB at 0x78000000 stay away since an earlier crash: this Linux woke in a part of it
+16 MiB at 0x278000000 stay away since an earlier crash: this Linux woke in a part of it
+112 MiB at 0x78000000 stay away: Reserved is in it
+112 MiB at 0x278000000 stay away: a part of it was no memory of the dead Linux
+322 ms: looked
+322 ms: marked
+338 ms: memory
+NOT PROTECTED: nowhere are 1824 MiB free in one piece or two for the next second Linux

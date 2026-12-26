@@ -1,0 +1,4 @@
+memory: 2972444 kB, processors 4
+lists: memory 4193763 kB, place 1032192 kB
+door: module loaded True, device not there
+machines can be kept on Linux 7.0.0-56-generic

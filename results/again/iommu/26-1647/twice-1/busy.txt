@@ -1,0 +1,19 @@
+busy: 60 s, drive 11855 MiB, network 409 MiB there and back, 0 pieces wrong
+how: processors 4, clock tsc, ways to the drive 5, card 0000:00:05.0, its addresses DMA, in use 0 of the bounce buffers
+how: [    0.229921] AMD-Vi: Force device table to maximum size
+how: [    0.230984] AMD-Vi: Using global IVHD EFR:0x0, EFR2:0x0
+how: [    0.232099] AMD-Vi: [Firmware Bug]: : IOAPIC[0] not in IVRS table
+how: [    0.233220] AMD-Vi: [Firmware Bug]: : No southbridge IOAPIC found
+how: [    0.234339] AMD-Vi: Disabling interrupt remapping
+how: [    0.390904] iommu: Default domain type: Translated
+how: [    0.390979] iommu: DMA domain TLB invalidation policy: lazy mode
+how: [    0.580876] clocksource: Switched to clocksource kvm-clock
+how: [    0.611882] AMD-Vi: Using strict mode due to virtualization
+how: [    0.615025] AMD-Vi: Extended features (0x29d3, 0x0): PreF PPR GT IA GA HE
+how: [    0.615676] PCI-DMA: Using software bounce buffering for IO (SWIOTLB)
+how: [    0.616507] clocksource: Switched to clocksource tsc
+how: one processor makes 736 MiB of random bytes a second and asks 7268613 times
+how: 1 readers of 1024 KiB: 338.0 MiB a second; user 9 %, system 85 %, iowait 1 %, softirq 4 %
+how: 4 readers of 1024 KiB: 571.2 MiB a second; user 10 %, system 85 %, softirq 4 %
+how: 1 readers of 4 KiB: 5.0 MiB a second; user 12 %, system 81 %, iowait 1 %, softirq 5 %
+how: 4 readers of 4 KiB: 17.4 MiB a second; user 11 %, system 83 %, iowait 1 %, softirq 5 %
