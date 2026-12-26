@@ -409,7 +409,7 @@ def test_for_how_long_a_machine_without_a_program_is_called_running(edit, then, 
     assert page.falsely(said) == {f"ctl-{n}": dict(then=then, wrong_s=wrong) for n in (1, 2, 3)}
     assert page.as_it_should_be(said) == good
     text = page.words(said)
-    assert (f'"running" for {wrong} s after that' in text) == (then == "running") != ("does NOT show for how long" in text)
+    assert (f'"running" for {float(wrong)} s after that' in text) == (then == "running") != ("does NOT show for how long" in text)
 
 
 def test_one_control_node_is_enough_to_be_wrong():
@@ -436,8 +436,9 @@ class Waits:
 def test_the_server_waits_for_the_end_of_a_program(monkeypatch, tmp_path):
     """The text that it gets is run here, with another program in the place of insmod."""
     given = []
-    monkeypatch.setattr(page.subprocess, "Popen", lambda command, **_: given.append(command) or Waits("waits\n" if len(given) == 1 else ""))
     with subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE) as one:
+        monkeypatch.setattr(page.subprocess, "Popen", lambda command, **_: (
+            given.append(command) or Waits("waits\n" if len(given) == 1 else "")))
         page.dies_with(one.pid)
         with pytest.raises(RuntimeError, match="nothing on the server waits"):
             page.dies_with(one.pid)
