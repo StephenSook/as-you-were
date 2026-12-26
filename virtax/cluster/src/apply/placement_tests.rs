@@ -426,6 +426,25 @@ fn with_the_ratio_disabled_only_the_memory_in_use_keeps_a_machine_out() {
     no_room(make(&mut state, 1).remove(0));
 }
 
+/// A worker whose machines have their memory in a region of 32 GiB, beside a
+/// Linux of 16 GiB: it tells the whole, all but what a machine can get as in
+/// use, and a ratio under 1. A leader of any build places by these.
+#[test]
+fn a_ratio_below_one_promises_no_more_than_the_region_that_the_whole_has_in_it() {
+    let whole = 48 << 30;
+    let mut state = State::default();
+    worker(&mut state, "w", 64, whole);
+    overcommit(&mut state, "w", proto::overcommit::Most::Times(0.6667));
+    in_use(&mut state, "w", 64, whole, 16 << 30);
+    let made = make(&mut state, 32);
+    assert!(
+        made.iter()
+            .all(|outcome| matches!(outcome, Outcome::Done(_))),
+        "32 GiB given, twice what the Linux beside the region has"
+    );
+    no_room(make(&mut state, 1).remove(0));
+}
+
 #[test]
 fn memory_in_use_that_leaves_no_room_refuses_though_little_is_given() {
     let mut state = one_worker(None);

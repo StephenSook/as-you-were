@@ -81,6 +81,28 @@ fn memory_in_use_is_recorded_only_when_it_moves_by_more_than_a_little() {
     );
 }
 
+/// The Linux that goes on after a crash has less memory of its own, and the
+/// one after the restart has more again.
+#[test]
+fn memory_in_use_is_recorded_with_each_size_that_is_new() {
+    let after = crate::proto::Usage {
+        memory_total: 34 * GIB,
+        ..usage(Some(4 * GIB))
+    };
+    let before = crate::proto::Member {
+        memory_total: Some(35 * GIB),
+        memory_reclaimable: Some(GIB),
+        ..member(Some(5 * GIB))
+    };
+    let told = capacity_told(&before, None, &Default::default(), "w", &after).unwrap();
+    assert_eq!(told.memory_total, 34 * GIB);
+    assert_eq!(
+        told.memory_in_use,
+        Some(4 * GIB),
+        "though it moved by no more than 1 GiB: what is free is the difference of the two"
+    );
+}
+
 #[test]
 fn a_worker_s_ratio_is_recorded_when_it_says_another() {
     let four = crate::proto::Overcommit {
