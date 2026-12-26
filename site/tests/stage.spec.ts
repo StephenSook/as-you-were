@@ -196,6 +196,32 @@ for (const servers of [1, 3])
     }
   })
 
+test('at the name stands what this is, clear of the name, the headline and the number on every screen', async ({ page }) => {
+  test.slow()
+  for (const path of ['/', '/?run=one', '/?run=real']) {
+    await page.goto(path)
+    await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
+    for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1100, 700], [1024, 768], [768, 1024], [641, 900], [414, 896], [390, 844], [375, 667], [360, 740], [320, 568]] as const) {
+      await page.setViewportSize({ width, height })
+      const at = `${path} at ${width} x ${height}`
+      await expect(page.locator('.about')).toHaveText(width > 640 ? 'a change to virtax, which runs virtual machines' : 'a change to virtax', { useInnerText: true })
+      const [about, ...others] = await page.evaluate(() => ['.about', '.name', 'h1', '.count', '.beam'].map((what) => {
+        // The letters themselves: a line can be as wide as the screen.
+        const words = document.createRange()
+        words.selectNodeContents(document.querySelector(`.stage ${what}`)!)
+        const { left, right, top, bottom } = words.getBoundingClientRect()
+        return { what, left, right, top, bottom }
+      }))
+      expect.soft(about!.left, at).toBeGreaterThanOrEqual(8)
+      expect.soft(about!.right, at).toBeLessThanOrEqual(width - 8)
+      for (const other of others) {
+        const apart = about!.left - other.right >= 12 || other.left - about!.right >= 12 || about!.top >= other.bottom - 1 || about!.bottom <= other.top + 1
+        expect.soft(apart, `${other.what}, ${at}: ${JSON.stringify({ about, other })}`).toBe(true)
+      }
+    }
+  }
+})
+
 // A browser can know where something is and still paint it elsewhere, or not at all. So this looks at the picture: where the
 // layout says that the cracks and the words of the panic are, the picture changes when they are taken away.
 test('the cracks and the words of the panic are in the picture, at their own place', { tag: '@picture' }, async ({ page }) => {

@@ -229,6 +229,15 @@
   margin-top: 0;
 }
 
+/* What it is, beside the name. */
+.about {
+  align-self: flex-end;
+  height: 22px;
+  margin: calc(-22px - var(--under)) 0 var(--under);
+  font: 600 15px / 22px var(--type-text);
+  white-space: nowrap;
+}
+
 /* What Kubernetes saw. Only a wide screen has room for it, across from the name. */
 .also {
   position: absolute;
@@ -276,6 +285,20 @@
     left: var(--s-24);
     top: calc(var(--band) + var(--s-24));
     margin: 0;
+  }
+
+  /* Two rows under the name, so that the headline keeps its width. */
+  .about {
+    position: absolute;
+    left: var(--s-24);
+    top: calc(var(--band) + var(--s-24) + 26px);
+    height: auto;
+    margin: 0;
+    text-align: left;
+  }
+
+  .about > span {
+    display: block;
   }
 
   /* It leaves the notes beside it a gap that can be seen. */
@@ -709,6 +732,15 @@ html:not(.js) .crash,
     font-size: 18px;
   }
 
+  .about {
+    font-size: 14px;
+    letter-spacing: -0.01em;
+  }
+
+  .about .spare {
+    display: none;
+  }
+
   .other {
     font-size: 14px;
   }
@@ -797,6 +829,10 @@ html:not(.js) .crash,
   .mark {
     height: 12px;
     margin-right: 6px;
+  }
+
+  .about {
+    font-size: 12px;
   }
 
   .label {

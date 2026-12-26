@@ -39,7 +39,7 @@ for (const [path, id] of [['/', 'three'], ['/?run=real', 'real']] as const)
           await expect(page.locator('.after')).toBeVisible({ timeout: plays })
           await expect(page.locator('.count')).toHaveText(shown(run(id).samples.at(-1)![1]), { timeout: 15_000 })
         }
-        const [way, ...others] = await boxes(page, ['.also a', '.stage h1', '.stage .count', '.stage .beam', '.stage .name', '.stage .act'])
+        const [way, ...others] = await boxes(page, ['.also a', '.stage h1', '.stage .count', '.stage .beam', '.stage .name', '.stage .about', '.stage .act'])
         const at = `${when} the crash at ${width} x ${height}`
         expect.soft(way!.left, at).toBeGreaterThanOrEqual(0)
         expect.soft(way!.right, at).toBeLessThanOrEqual(width - 8)

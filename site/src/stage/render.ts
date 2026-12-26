@@ -177,6 +177,8 @@ const DEPTH = 7
 
 // The mark is the three memories.
 const mark = '<svg class="mark" viewBox="0 0 39 26" aria-hidden="true"><path fill="currentColor" d="M0 26 9 0h7L7 26zM11.5 26l9-26h7l-9 26zM23 26 32 0h7l-9 26z"/></svg>'
+// What it is, in small letters at its name. A phone has room for the first part of it.
+const about = '<p class="about"><span>a change to virtax<span class="spare">,</span></span> <span class="spare">which runs virtual machines</span></p>'
 const burst = '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--coral)" d="m16 0 3 8 8-3-3 8 8 3-8 3 3 8-8-3-3 8-3-8-8 3 3-8-8-3 8-3-3-8 8 3z"/></svg>'
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M4.5 12.5l7.5 7.5 7.5-7.5" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>'
 
@@ -220,6 +222,7 @@ export function stageHtml(run: Run, has: { proof: boolean; other: string; also: 
   return `<section class="stage" id="stage" data-run="${escape(run.id)}" data-servers="${run.servers}"${run.real ? ' data-real' : ''}${run.sample ? ' data-sample' : ''}>
 ${run.sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <p class="name">${mark}<span>As</span> <span>You</span> <span>Were</span></p>
+${about}
 <h1>${headline(run).replace(/([.,]) /, '$1 <br>')}</h1>
 <p class="heard">Count before the crash: ${shown(before)}. First count after: ${shown(after)}.</p>
 <div class="view"><div class="room" data-servers="${run.servers}" style="--n:${run.servers}">
