@@ -40,11 +40,12 @@ fn span(at: u64, bytes: u64) -> Span {
     Span { at, bytes }
 }
 
-fn server(chance: &mut Chance) -> Server {
+/// A small one has little more memory than the kept region and two places.
+fn server(chance: &mut Chance, small: bool) -> Server {
     let mut first = vec![span(0x1000, 0x9_f000)];
     let mut firmware = vec![span(0xfeff_c000, 0x4000)];
     // Below 4 GiB: up to three pieces of the firmware's in it, and one behind it.
-    let end = chance.within(1500, 3500) * MIB + chance.below(256) * PAGE;
+    let end = chance.within(1500, if small { 2500 } else { 3500 }) * MIB + chance.below(256) * PAGE;
     let mut at = MIB;
     for _ in 0..chance.below(4) {
         let piece = span(at + chance.within(1, 1000) * MIB + chance.below(256) * PAGE, chance.within(1, 4096) * PAGE);
@@ -63,11 +64,16 @@ fn server(chance: &mut Chance) -> Server {
     let gib = [(8, 40), (50, 80), (80, 300)][chance.below(3) as usize];
     let gib = chance.within(gib.0, gib.1);
     let odd = if chance.below(4) == 0 { chance.below(4096) * PAGE } else { 0 };
-    let top = BELOW_4G + gib * GIB + chance.below(8) * 128 * MIB + odd;
-    let second = chance.within(4, 23) * 128 * MIB - chance.below(2) * 64 * MIB;
+    let mut top = BELOW_4G + gib * GIB + chance.below(8) * 128 * MIB + odd;
+    let mut second = chance.within(4, 23) * 128 * MIB - chance.below(2) * 64 * MIB;
     let begin = BELOW_4G + chance.below(3) * GIB;
-    let kept = span(begin, chance.within(1, gib / 3) * GIB);
-    first.extend([span(BELOW_4G, begin - BELOW_4G), span(kept.end(), top - kept.end())]);
+    let mut kept = span(begin, chance.within(1, gib / 3) * GIB);
+    if small {
+        second = chance.within(24, 36) * 64 * MIB;
+        kept = span(BELOW_4G, chance.within(1, 3) * GIB);
+        top = kept.end() + second + (320 + 64 * chance.below(12)) * MIB;
+    }
+    first.extend([span(BELOW_4G, kept.at - BELOW_4G), span(kept.end(), top - kept.end())]);
     // The kernel takes the highest place that nothing is in. The piece behind the kept one is always large enough for it.
     let place = span((top - second) / LOW_ALIGN * LOW_ALIGN - chance.below(20) * LOW_ALIGN, second);
 
@@ -103,6 +109,8 @@ struct Met {
     whole_again: u32,
     /// The low part comes out of what an earlier Linux had left.
     low_of_spare: u32,
+    /// The low part is whole blocks and a piece beside them that stays away.
+    low_beside: u32,
     without_a_place: u32,
 }
 
@@ -174,6 +182,8 @@ fn crashes(server: &Server, chance: &mut Chance, met: &mut Met) -> Result<(), St
         met.in_large_blocks += u32::from(size > 128 * MIB);
         met.whole_again += u32::from(!common(&blocks, &spare).is_empty());
         met.low_of_spare += u32::from(!common(plan.low.as_slice(), &spare).is_empty());
+        let in_blocks = |low: &Span| low.at.is_multiple_of(size) && low.bytes.is_multiple_of(size);
+        met.low_beside += u32::from(plan.low.iter().any(|low| low.bytes > LOW && !in_blocks(low)));
 
         // As raise/arm writes it down.
         named += plan.left.iter().map(|left| left.bytes).sum::<u64>();
@@ -200,19 +210,31 @@ fn crashes(server: &Server, chance: &mut Chance, met: &mut Met) -> Result<(), St
     Ok(())
 }
 
-#[test]
-fn whatever_the_memory_is_a_plan_gives_nothing_twice_and_names_what_stays_away() {
-    let (mut chance, mut met, mut wrong) = (Chance(0x9e37_79b9_7f4a_7c15), Met::default(), Vec::new());
+/// Many servers, and what happened on them.
+fn all(seed: u64, small: bool) -> Met {
+    let (mut chance, mut met, mut wrong) = (Chance(seed), Met::default(), Vec::new());
     for number in 0..SERVERS {
-        let server = server(&mut chance);
+        let server = server(&mut chance, small);
         if let Err(why) = crashes(&server, &mut chance, &mut met) {
             wrong.push(format!("server {number}, crash {why}\n{server:x?}"));
         }
     }
     println!("{met:?}");
     assert!(wrong.is_empty(), "{} of {SERVERS} servers, the first one: {}", wrong.len(), wrong[0]);
+    met
+}
+
+#[test]
+fn whatever_the_memory_is_a_plan_gives_nothing_twice_and_names_what_stays_away() {
+    let met = all(0x9e37_79b9_7f4a_7c15, false);
     // All that this is about came up often enough.
     assert!(met.plans > 10_000 && met.in_large_blocks > 2_000, "{met:?}");
     assert!(met.whole_again > 200 && met.low_of_spare > 200, "{met:?}");
     assert!(met.without_a_place < 20, "{met:?}");
+}
+
+#[test]
+fn a_small_server_too() {
+    let met = all(0x2545_f491_4f6c_dd1d, true);
+    assert!(met.plans > 1_000 && met.low_beside > 100, "{met:?}");
 }
