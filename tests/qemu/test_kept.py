@@ -51,8 +51,10 @@ def whole(tmp_path):
     for name, says in (("systemctl", "0"), ("stat", "root 700")):
         (tmp_path / "bin" / name).write_text(f"#!/bin/sh\necho '{says}'\n")
         (tmp_path / "bin" / name).chmod(0o755)
-    generator.write_text("#!/bin/sh\n")
-    generator.chmod(0o755)
+    # The installer writes it twice, and this is held against the other one.
+    for file in (generator, tmp_path / "usr/lib/raise/generator.sh"):
+        file.write_text("#!/bin/sh\n")
+        file.chmod(0o755)
     assert asked(tmp_path) == (0, [])
     return generator
 
@@ -69,6 +71,21 @@ def test_a_server_without_what_hangs_the_units_in_is_not_protected(tmp_path):
     assert asked(tmp_path) == wanted
     generator.mkdir()
     assert asked(tmp_path) == (1, [f"NOT PROTECTED: {generator} is a folder: remove it and call install.sh once more"])
+
+
+def test_another_program_in_its_place_is_seen(tmp_path):
+    generator = whole(tmp_path)
+    generator.write_text("#!/bin/sh\nexit 0\n")
+    wanted = (1, [f"NOT PROTECTED: {generator} is not the one that install.sh wrote: call it once more"])
+    assert asked(tmp_path) == wanted
+    (tmp_path / "usr/lib/raise/generator.sh").unlink()
+    assert asked(tmp_path) == wanted
+
+
+def test_the_installer_writes_both():
+    text = (INSTALL / "install.sh").read_text()
+    assert re.search(r"^for script in .* generator .*; do write \"\$lib/\$script\.sh\" 755 ", text, re.M)
+    assert 'write "$generator" 755 < "$here/generator.sh"' in text
 
 
 def test_a_server_whose_systemd_takes_another_generator_is_not_protected(tmp_path):

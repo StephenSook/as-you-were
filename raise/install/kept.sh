@@ -39,6 +39,9 @@ if [ -d "$generator" ]; then
 elif [ ! -s "$generator" ] || [ ! -x "$generator" ]; then
   echo "NOT PROTECTED: $generator is not there, or is no program: call install.sh once more"
   bad=1
+elif ! cmp -s /usr/lib/raise/generator.sh "$generator"; then
+  echo "NOT PROTECTED: $generator is not the one that install.sh wrote: call it once more"
+  bad=1
 fi
 # In these folders systemd looks first. One of the same name there, or a link to nothing, takes the place of ours.
 for folder in /run /etc /usr/local/lib; do
