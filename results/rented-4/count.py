@@ -12,7 +12,7 @@ from pathlib import Path
 
 PLACES = (50, 100)
 LATE = "answer_read_late"
-STILL, SAID = 1.5, 0.5  # seconds: how long the line of the computer in between stood still, and when that began at the latest
+STILL, SAID = 1.5, 0.5  # seconds: how long the recorder of the console stood still, and when that began at the latest
 
 
 def text(path):
@@ -40,8 +40,8 @@ def judged(folder):
 
 
 def stood_still(folder):
-    """Did no small question of the computer in between come to server-b while the line of the panic had to come? Both
-    times are of server-b's clock."""
+    """Did the program on server-b that records the console write no time while the line of the panic had to come? In
+    p-1 and p-2 the times are those of the small questions of a third computer. All of them are of server-b's clock."""
     try:
         order = float(text(folder / "hold.txt").splitlines()[-1])
         came = sorted(float(line.split()[4]) for line in text(folder / "line-gaps.txt").splitlines())
