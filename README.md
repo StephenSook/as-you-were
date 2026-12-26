@@ -9,13 +9,13 @@ We made a rented virtax server's own Linux panic, the one under all its machines
 
 The caller's clock, on the other server, measured both silences. Raw files: [virtax alone](results/rented-controls-2/README.md) | [As You Were](results/rented-2/README.md)
 
-**What a panic costs today.** It ends all machines on that server. virtax starts them again from their disks, so what was only in memory is gone, such as an open transaction or a half-finished job, and their callers' connections break.
+**What a panic costs today.** It ends all machines on that server. virtax starts them again from their disks, so what was only in memory is gone, such as an open transaction or a half-finished job, and their callers' connections break. With our changes an open [Postgres transaction](results/rented-commit-1/README.md) committed after such a panic. <!-- fact: rented-commit-1-went-on -->
 
 virtax's page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." With our changes a second Linux waits in memory of its own on that server and takes over, and the machine is not started again. A live move can't help here: the Linux that would send the machine has crashed.
 
 **No custom kernel.** The server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file in `/boot`. Our kernel code is in [virtax's own module](virtax/worker/kernel). The installer sets memory aside for the machines and for the second Linux, which takes a restart. So far machines are protected on [one kernel build](#limits) only. <!-- not a result: what the installer does, and a limit -->
 
-An open [Postgres transaction](results/rented-commit-1/README.md) committed after such a panic. On virtual servers a small [Kubernetes](results/k3s/README.md) saw no change of a node or a pod in 3 of 3 crashes, and with virtax alone in 0 of 3. <!-- fact: rented-commit-1-went-on, k3s-kubernetes-saw-nothing-ours, k3s-kubernetes-saw-nothing-plain -->
+On virtual servers a small [Kubernetes](results/k3s/README.md) saw no change of a node or a pod in 3 of 3 crashes, and with virtax alone in 0 of 3. <!-- fact: k3s-kubernetes-saw-nothing-ours, k3s-kubernetes-saw-nothing-plain -->
 
 [How it works and what was hard](#how-it-works) | [Changes to virtax](#built-on-virtax) | [Seven faults we found in it](#faults-we-found-in-virtax) | [More tests](#more-tests) | [How we tested](#how-it-was-tested) | [Cost](#on-a-day-without-a-crash) | [Limits](#limits) | [Try it](#try-it)
 
@@ -65,7 +65,7 @@ Recordings of the two sessions, [with virtax alone](results/psql-pair/plain/psql
 
 </details>
 
-After a recovery the server is not protected again until it restarts. The crashes in the table and the Postgres test ran on the build before the release, which misses [a processor that stops too late](results/late-stop/README.md). The release checks for it. [All limits](#limits)
+After a recovery the server is not protected again until it restarts. To keep the machine running through that restart, [move it to another server first](docs/INSTALL.md#after-a-crash), and home afterwards. The crashes in the table and the Postgres test ran on the build before the release, which misses [a processor that stops too late](results/late-stop/README.md). The release checks for it. [All limits](#limits)
 
 ## How it works
 
