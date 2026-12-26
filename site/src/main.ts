@@ -9,7 +9,7 @@ import { loadRun } from './data/run.ts'
 import { enter } from './entrance.ts'
 import { roadHtml } from './road/road.ts'
 import { stageHtml } from './stage/render.ts'
-import { roomy, space } from './space/tilt.ts'
+import { space } from './space/tilt.ts'
 import { mount } from './stage/stage.ts'
 
 // Says above the stage what went wrong. The words are set as text, so a run id from the address cannot be markup.
@@ -70,7 +70,7 @@ async function open(): Promise<void> {
   const real = stage.querySelector<HTMLAnchorElement>('.also .to-real')
   if (real) real.href = `./?run=${real.dataset.tally!}`
   const scene = mount(stage, run)
-  if (roomy()) space(run, scene)
+  space(run, scene)
   await enter(stage, scene)
   scene.start()
 }

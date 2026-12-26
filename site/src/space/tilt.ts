@@ -32,13 +32,41 @@ const smooth = (n: number): number => n * n * (3 - 2 * n)
 
 const rad = (degrees: number): number => (degrees * Math.PI) / 180
 
+// True when the page may move: someone wants motion, and the screen is high enough for the first screen.
+const roomy = (): boolean => !matchMedia('(prefers-reduced-motion: reduce)').matches && innerHeight >= 560
+
+// Takes the page into space while the screen has room for it. A reader who zooms in, or turns the phone, has a low screen all of
+// a sudden. There the page lies flat and scrolls as any other, as when it is opened so.
 export function space(run: Run, scene: Scene): void {
+  let up = roomy() ? rise(run, scene, false) : undefined
+  let width = innerWidth
+  let height = innerHeight
+  addEventListener('resize', () => {
+    // The bar of a phone's browser comes and goes: that alone is no new screen.
+    if (innerWidth === width && Math.abs(innerHeight - height) < 120) return
+    width = innerWidth
+    height = innerHeight
+    if (up && roomy()) return up.measure()
+    if (!up && roomy()) return void (up = rise(run, scene, true))
+    up?.leave()
+    up = undefined
+    scene.measure()
+    scene.aim({ back: 0, lift: 0, turn: 0 })
+  })
+}
+
+// `again`: the reader has been on the flat page, and stays at the step that is read there.
+function rise(run: Run, scene: Scene, again: boolean): { measure(): void; leave(): void } {
   const root = document.documentElement
   const world = document.querySelector<HTMLElement>('.world')!
   const sheet = document.querySelector<HTMLElement>('[data-tilt]')!
   const stage = document.querySelector<HTMLElement>('.stage')!
   const room = stage.querySelector<HTMLElement>('.room')!
   const road = document.querySelector<HTMLElement>('.road')!
+  // The road as it lies on the flat page. On the ground each part of it gets a place of its own.
+  const flat = road.cloneNode(true) as HTMLElement
+  const over = new AbortController()
+  const { signal } = over
   const rail = road.querySelector<HTMLElement>('.rail')!
   const heading = road.querySelector<HTMLElement>('h2')!
   const steps = [...road.querySelectorAll<HTMLElement>('.step')]
@@ -257,16 +285,16 @@ export function space(run: Run, scene: Scene): void {
     hint = 0
     wake()
     wait()
-  }, { passive: true })
-  addEventListener('wheel', halt, { passive: true })
-  addEventListener('keydown', halt)
-  addEventListener('touchstart', () => ((touched = true), halt()), { passive: true })
-  for (const name of ['touchend', 'touchcancel'] as const) addEventListener(name, () => ((touched = false), wait()), { passive: true })
+  }, { passive: true, signal })
+  addEventListener('wheel', halt, { passive: true, signal })
+  addEventListener('keydown', halt, { signal })
+  addEventListener('touchstart', () => ((touched = true), halt()), { passive: true, signal })
+  for (const name of ['touchend', 'touchcancel'] as const) addEventListener(name, () => ((touched = false), wait()), { passive: true, signal })
 
   stage.querySelector('.down')!.addEventListener('click', (click) => {
     click.preventDefault()
     go(Math.ceil(to()), 900)
-  })
+  }, { signal })
   // A link of the rail, a link in the address, or the focus of the keyboard: drive to the step.
   rail.addEventListener('click', (click) => {
     const link = (click.target as Element).closest('a')
@@ -293,7 +321,7 @@ export function space(run: Run, scene: Scene): void {
   })
   stage.addEventListener('focusin', (focus) => {
     if (byKey(focus) && window.scrollY > 0) go(0, 500)
-  })
+  }, { signal })
 
   // The room turns a little with the pointer. From the press to the end of the run the camera is still.
   if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
@@ -301,19 +329,21 @@ export function space(run: Run, scene: Scene): void {
       if (stage.dataset.pressed !== undefined && stage.dataset.played === undefined) return
       look = (0.5 - move.clientX / innerWidth) * 7
       wake()
-    }, { passive: true })
+    }, { passive: true, signal })
     stage.querySelector('.crash')!.addEventListener('click', () => {
       look = yaw
-    })
+    }, { signal })
   }
 
   stage.addEventListener('played', () => {
     hint = performance.now() + HINT_AFTER_MS
     wake()
-  })
+  }, { signal })
 
+  const read = again ? steps.findLastIndex((step) => step.getBoundingClientRect().top < innerHeight / 2) : -1
   world.append(rail)
   measure()
+  if (read >= 0) window.scrollTo(0, place(read))
   // A link to an event opens at that event.
   let opened = -1
   const open = (): void => {
@@ -326,22 +356,35 @@ export function space(run: Run, scene: Scene): void {
   // The letters can come after the page. Every length on the road follows from them. WebKit sends no "loadingdone", and a
   // letter that is asked for later is not in this "ready", so both are heard.
   const lettered = (): void => {
+    if (signal.aborted) return
     const waiting = window.scrollY === opened
     measure()
     if (waiting) open()
   }
   void document.fonts.ready.then(lettered)
-  document.fonts.addEventListener('loadingdone', lettered)
-  let width = innerWidth
-  let height = innerHeight
-  addEventListener('resize', () => {
-    // The bar of a phone's browser comes and goes: that alone is no new screen.
-    if (innerWidth === width && Math.abs(innerHeight - height) < 120) return
-    width = innerWidth
-    height = innerHeight
-    measure()
-  })
-}
+  document.fonts.addEventListener('loadingdone', lettered, { signal })
 
-// True when the page may move: someone wants motion, and the screen is high enough for the first screen.
-export const roomy = (): boolean => !matchMedia('(prefers-reduced-motion: reduce)').matches && innerHeight >= 560
+  // Takes back all that was set here. The reader stays at what was read, and the focus where it was.
+  function leave(): void {
+    over.abort()
+    halt()
+    cancelAnimationFrame(frame)
+    clearTimeout(rest)
+    const names = ['h2', '.step', '.close'].join()
+    const here = at < to() ? -1 : [...road.querySelectorAll<HTMLElement>(names)].findLastIndex((el) => parseFloat(el.style.top) <= line + gone(at) + eye)
+    const focus = [...links, ...road.querySelectorAll('a')].indexOf(document.activeElement as HTMLAnchorElement)
+    marks.remove()
+    rail.remove()
+    road.replaceWith(flat)
+    root.classList.remove('space', 'tipped', 'away')
+    for (const [el, ...set] of [
+      [document.body, 'height'], [sheet, 'transform'], [world, 'perspective-origin', '--tipped', '--flat', '--late'],
+      [stage, '--nudge'], [room, '--tip', '--gone'],
+    ] as [HTMLElement, ...string[]][]) for (const name of set) el.style.removeProperty(name)
+    scene.scrub(null)
+    if (focus >= 0) flat.querySelectorAll('a')[focus]!.focus({ preventScroll: true })
+    if (here >= 0) flat.querySelectorAll(names)[here]!.scrollIntoView()
+    else window.scrollTo(0, 0)
+  }
+  return { measure, leave }
+}
