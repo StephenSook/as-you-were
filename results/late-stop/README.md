@@ -10,7 +10,7 @@ happen on purpose, before the repair and after it, on the same day.
 | [`before`](before) | as in the release | 3 | went on in all three, as if all were well. In one of them its own Linux broke |
 | [`after`](after) | with the check that was missing | 3 | refused in all three, with the number of the processor |
 | [`ordinary.tar.xz`](ordinary.tar.xz) | with that check, and nothing is late | 20 | went on in all 20, none was refused |
-| [`installed`](installed) | both, each as the installer puts it onto a server | 6 | with the check refused in all four crashes, without it taken for whole. One crash does not count |
+| [`installed`](installed) | both, each as the installer puts it onto a server | 7 | with the check refused in all five crashes, in one of them for its missing registers. Without it taken for whole. One crash does not count |
 
 The check is not in the release 59704e324. The two builds with it that were installed here are those of commit 1ffdd662f and of
 commit 56b716047.

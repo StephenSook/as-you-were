@@ -17,7 +17,7 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 | --- | --- | --- |
 | [`rented-2`](rented-2/) | The Linux of a rented real server panics: the machine went on in 3 of 3 crashes. The picture at the top of the front page is made from this folder and the next, and `two-seconds.txt` in this one says where the time of the silence went | counted |
 | [`rented-controls-2`](rented-controls-2/) | The same server with virtax v0.1.19 alone (went on in 0 of 3) and with a part of ours left out (0 of 2) | control |
-| [`rented-traps-1`](rented-traps-1/) | The same server with eight machines, four crashes: 32 of 32 went on. In a fifth, faults were planted | counted |
+| [`rented-traps-1`](rented-traps-1/) | The same server with eight machines, four crashes: 32 of 32 went on. The fourth is the control: four writes were left out on purpose, and the answer named them | counted |
 | [`rented-commit-1`](rented-commit-1/) | One COMMIT of Postgres on that server, one crash, recorded | not counted |
 | [`rented-cost-1`](rented-cost-1/) | What it costs on that server on a day without a crash, beside virtax v0.1.19 alone | measured |
 | [`three-59704e324`](three-59704e324/) | Three virtual servers, three runs of each kind. All three crash: 24 of 24 machines went on. One crashes: 12 of 12 | counted |
