@@ -10,7 +10,7 @@ have in common: the crash, the control plane before and after it, and how each s
                             --new worker-2: after the crash one more machine is made there, and it has to answer"""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack, nullcontext
+from contextlib import ExitStack, nullcontext, suppress
 import json
 import os
 from pathlib import Path
@@ -26,6 +26,7 @@ from cluster_crash import planned
 import cluster_judge
 from faults import boot, catalog, new_seeds, schedule
 from judge import totals
+from owned import Refused
 from run import counted, key_scan, locked_server
 from virtax import DRIVERS, Rig, session, startup
 from witness import Missing, clock, inspect, save
@@ -194,9 +195,17 @@ class Machine(Rig):
             except RuntimeError as exc:
                 # A worker that is alive takes a machine only when its way to the others is open as well, which is some
                 # seconds after its start. Until then virtax refuses, and has made nothing.
-                if args[:2] != ("machine", "create") or str(exc.__cause__) != NO_ROOM or time.monotonic() > end:
+                if args[:2] != ("machine", "create") or str(exc.__cause__) != NO_ROOM:
                     raise
+                if time.monotonic() > end:
+                    raise Refused(f"virtax had no room for it on {self.made_on} for {timeout} s") from exc
             time.sleep(1)
+
+    def room(self):
+        """What virtax has of the worker's memory, in bytes. A new machine needs that much free there."""
+        rows = json.loads(super().vx("node", "list", "--json", timeout=10))["members"]
+        row, = (row for row in rows if row["name"] == self.made_on)
+        return {name: row.get(name) for name in ("health", "placement", "memoryTotal", "memoryInUse", "memoryGiven")}
 
     def until(self, kind, ident, there, timeout=60):
         """Asks again and again. When eight machines are made at once, `vx` itself sometimes waits until its time is
@@ -433,11 +442,14 @@ def one_more(root, args, trial, rigs, bounds, keys, stack):
     rigs.append(rig)  # So it is stopped with them.
     rig.takeover = args.takeover
     try:
+        row.update(room=rig.room(), asked_ns=clock())
         rig.create(owner)
         rig.arrive()
         row.update(id=rig.machine, ready_ns=clock())
-    except (RuntimeError, ValueError, KeyError, TimeoutError, OSError, subprocess.SubprocessError) as exc:
+    except (Refused, RuntimeError, ValueError, KeyError, TimeoutError, OSError, subprocess.SubprocessError) as exc:
         row.update(error=f"{type(exc).__name__}: {exc}"[:300])
+        with suppress(RuntimeError, ValueError, KeyError, OSError, subprocess.SubprocessError):
+            row.update(room_after=rig.room())
     save(root / "new.jsonl", row)
     if row["error"]:
         print("no new machine:", row["error"], flush=True)

@@ -1,4 +1,5 @@
 """The parts of the three-server test that need no server: whose network it is, and when three crashes count as one."""
+import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 import json
@@ -381,6 +382,34 @@ def test_a_worker_that_takes_no_machine_yet_is_asked_again(monkeypatch):
         with pytest.raises(RuntimeError):
             cluster.Machine(0).vx(*args)
         assert len(said) == 1
+
+
+def test_a_new_machine_for_which_there_is_no_room(tmp_path, monkeypatch):
+    """It is asked for as long as virtax may need, and then the row says what virtax had of that worker. Nothing is looked
+    for afterwards, because nothing was made."""
+    said, now = [], iter(range(0, 9000, 25))
+
+    def vx(self, *args, timeout=60):
+        said.append(args[:2])
+        if args[:2] == ("machine", "create"):
+            raise RuntimeError("vx machine create") from RuntimeError(cluster.NO_ROOM)
+        return json.dumps(dict(members=[dict(name="worker-2", memoryTotal=1), dict(name="worker-3", memoryTotal=5, at="there")]))
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cluster.Rig, "vx", vx)
+    monkeypatch.setattr(cluster.Rig, "create", lambda self, owner: self.make(owner, "machine", "create", "d-1", "--wait"))
+    monkeypatch.setattr(cluster.time, "monotonic", lambda: next(now))
+    monkeypatch.setattr(cluster.time, "sleep", lambda seconds: None)
+    root = tmp_path / "run-1"
+    root.mkdir()
+    with ExitStack() as stack:
+        rigs, args = [], argparse.Namespace(new="worker-3", takeover=True)
+        assert cluster.one_more(root, args, dict(round=17), rigs, {}, None, stack) is None
+    row = json.loads((root / "new.jsonl").read_text())
+    room = dict(health=None, placement=None, memoryTotal=5, memoryInUse=None, memoryGiven=None)
+    assert row["error"] == "Refused: virtax had no room for it on worker-3 for 60 s" and row["id"] is None
+    assert row["room"] == row["room_after"] == room and len(rigs) == 1
+    assert set(said) == {("node", "list"), ("machine", "create")} and said.count(("machine", "create")) == 3
 
 
 @pytest.mark.parametrize("all_went_on", [True, False])
