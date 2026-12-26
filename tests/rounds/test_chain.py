@@ -10,7 +10,7 @@ import pytest
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "chain"))
 import chain  # noqa: E402
-import page  # noqa: E402
+import row_page  # noqa: E402
 
 SHELL = HERE.parent / "chain/chain.sh"
 
@@ -77,7 +77,7 @@ def test_the_page_has_each_crash_and_the_name_of_all_that_stays_away(tmp_path):
     (tmp_path / "rounds.jsonl").write_text("".join(json.dumps(one) + "\n" for one in rounds))
     (tmp_path / "looks").mkdir()
     (tmp_path / "looks/0.json").write_text(json.dumps(dict(memory=[[0, 4 << 30]], place=[[3 << 30, 5 << 30]], processors=4)))
-    text = page.page(tmp_path)
+    text = row_page.page(tmp_path)
     for line in ["the server had 5,120 MiB, the place of the second Linux with it, and 4 processors.",
                  "| 1 | 09:31:49 | 1 of 4 | 1,501 | 1,200 | 7.1 | 3 | 352 | yes |",
                  "| 2 | 09:32:49 | 1 of 4 | 1,502 | 1,200 | 15.6 | 3 | not known | no: one thing; another |",
