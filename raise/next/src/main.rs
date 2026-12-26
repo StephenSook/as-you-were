@@ -344,7 +344,8 @@ fn later(rest: Rest, steps: &Steps) {
     });
     steps.done(&processors::count(run, asleep.len(), left_out));
     match words::keep(&std::env::var(BOOT).unwrap_or_default()) {
-        Ok(Some(reason)) => steps.done(&format!("the dead Linux said: {reason}")),
+        // Not the words: whoever counts panics on this console would count each one twice.
+        Ok(Some(_)) => steps.done("what the dead Linux died of is kept"),
         Ok(None) => steps.done("the dead Linux said nothing of a panic"),
         Err(why) => steps.done(&format!("the last words of the dead Linux cannot be read: {why}")),
     }
