@@ -121,10 +121,12 @@ struct Plain {
 
 impl Plain {
     fn half(&self, len: usize) -> usize {
-        match self.whole {
+        let half = match self.whole {
             true => (len / 2).next_multiple_of(SECTOR),
             false => len / 2 / SECTOR * SECTOR + SECTOR / 2,
-        }
+        };
+        // A header that is read as the memory goes says "read" and asks for nothing.
+        half.min(len)
     }
 
     fn wait(&self) {
@@ -165,8 +167,11 @@ impl Block for Plain {
         self.write_zeroes(at, len)
     }
 
+    /// No power fails here, and a real sync can wait long for the drive of the
+    /// computer that runs the test.
     fn flush(&self) -> std::io::Result<()> {
-        self.file.sync_data()
+        self.wait();
+        Ok(())
     }
 }
 
@@ -180,6 +185,12 @@ fn server_that_is_killed() {
     let [seed, rings, whole, cut, number] = words[..] else {
         panic!("{words:?}");
     };
+    // Else a request whose thread ends would only stay open.
+    let says = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |why| {
+        says(why);
+        std::process::abort();
+    }));
     let mut random = Random(seed.parse().unwrap());
     let rings: u16 = rings.parse().unwrap();
     let cut = Cut::read(cut, number.parse().unwrap());
@@ -773,6 +784,8 @@ struct Monitor<'a> {
     kills: usize,
     ends: usize,
     kind: Ends,
+    /// The link it speaks over, for `play` to end if the server says no more.
+    speaks: &'a Mutex<Option<UnixStream>>,
     counted: &'a mut Counted,
 }
 
@@ -857,6 +870,7 @@ impl Monitor<'_> {
                 let open = self.open().0;
                 let early = open.iter().any(|(ring, _, _)| idle.contains(ring));
                 self.counted.early += usize::from(early);
+                *self.speaks.lock().unwrap() = None;
                 *link = None;
             } else {
                 let ring = run[self.random.below(run.len())];
@@ -877,7 +891,7 @@ impl Monitor<'_> {
         let Ok(stream) = UnixStream::connect(self.kept.join("socket")) else {
             return Ok(None);
         };
-        stream.set_read_timeout(Some(PATIENCE))?;
+        *self.speaks.lock().unwrap() = Some(stream.try_clone()?);
         let rings = self.kicks.len();
         let mut frontend = Frontend::from_stream(stream, rings as u64);
         frontend.set_owner()?;
@@ -1024,6 +1038,7 @@ fn play(
         free: vec![(0..SLOTS).collect(); rings],
         random: Random(random.next()),
     };
+    let speaks = Mutex::new(None);
     let monitor = Monitor {
         kept: kept.path(),
         whole,
@@ -1036,6 +1051,7 @@ fn play(
         ends: random.below(9),
         kind,
         random,
+        speaks: &speaks,
         counted,
     };
     let done = AtomicBool::new(false);
@@ -1043,6 +1059,16 @@ fn play(
         let monitor = scope.spawn(|| monitor.run(&done));
         let worked = machine.work(&kicks, || monitor.is_finished());
         done.store(true, Ordering::SeqCst);
+        let asked = Instant::now();
+        while !monitor.is_finished() {
+            // Its wait for a word of the server has no end of its own.
+            if asked.elapsed() > 3 * PATIENCE
+                && let Some(link) = speaks.lock().unwrap().take()
+            {
+                let _ = link.shutdown(std::net::Shutdown::Both);
+            }
+            std::thread::sleep(Duration::from_micros(200));
+        }
         let ended = monitor.join().unwrap();
         worked.and(ended)
     })?;
