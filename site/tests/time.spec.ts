@@ -124,30 +124,34 @@ test('from the crash to the first answer the count stands, however far one scrol
   expect(counts[i + 1]!.y - counts[i]!.y).toBeGreaterThan(await page.evaluate(() => innerHeight))
 })
 
+const down = (page: Page): Promise<number[]> => page.evaluate(async () => {
+  const counts: number[] = []
+  for (let y = 0; y < innerHeight * 1.5; y += 12) {
+    window.scrollTo(0, y)
+    await new Promise(requestAnimationFrame)
+    counts.push(Number(document.querySelector('.count')!.textContent!.replaceAll(',', '')))
+  }
+  return counts
+})
+
 test('scrolling on never takes the count back to before the number at which the stage stood', async ({ page, run }) => {
-  const data = run('three')
-  const { standing, last } = span(data)
+  const { standing } = span(run('three'))
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await expect(page.locator('.crash')).toBeEnabled()
   await expect(page.locator('.count')).toHaveText(shown(standing), { timeout: 5000 })
-  const down = () => page.evaluate(async () => {
-    const counts: number[] = []
-    for (let y = 0; y < innerHeight * 1.5; y += 12) {
-      window.scrollTo(0, y)
-      await new Promise(requestAnimationFrame)
-      counts.push(Number(document.querySelector('.count')!.textContent!.replaceAll(',', '')))
-    }
-    return counts
-  })
-  const first = await down()
+  const first = await down(page)
   expect(first).toEqual([...first].sort((a, b) => a - b))
   expect(first[0]).toBe(standing)
-  // After the run the road shows it again: back to that number, and no farther.
-  await page.evaluate(() => scrollTo(0, 0))
+})
+
+test('after the run the road shows it again: back to the number at which the stage stood, and no farther', async ({ page, run }) => {
+  const { standing, last } = span(run('three'))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
   await page.locator('.crash').click()
   await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
-  const again = await down()
+  const again = await down(page)
   expect(again[0]).toBe(last)
   expect(Math.min(...again)).toBe(standing)
 })
