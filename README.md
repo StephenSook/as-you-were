@@ -140,6 +140,9 @@ Recordings of the two sessions, [with virtax alone](results/psql-pair/plain/psql
 
 **Virtual cluster.** When all three nodes panicked within one second, 24 of 24 machines went on with the release. With virtax alone, 0 of 24 did. The fourth server, with shared storage, stayed up. [The controls ran on another computer](docs/TESTS.md#a-cluster-of-three). <!-- fact: three-59704e324-all-went-on, cluster-plain-old-went-on -->
 
+**A hundred crashes in a row.** One machine went through [100 crashes of its servers](results/hundred/README.md), and virtax moved it to the other server after each. All 100 held, with one start and the same two connections. <!-- fact: hundred-held -->
+It was silent for 3.1 s at the longest. Both servers were virtual, on one computer, with a newer build, `56b716047fa7`. <!-- fact: hundred-listens-silent-s -->
+
 **One lost connection.** On [GitHub's virtual servers](results/github-ours/README.md), our earlier build `9f075e0ac7ff` kept the machine and connection after 21 of 22 judged crashes. Another 11 ended without a verdict. <!-- fact: ours-public-carried-on --> <!-- fact: ours-public-not-judged -->
 In the lost round the machine went on, but the connection gave its last answer 19.7 s after the crash. We don't know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
 In the rounds that passed, the latest recorded answer came 20.8 s after the crash. We could have missed a later loss. <!-- fact: ours-public-last-answer-longest -->

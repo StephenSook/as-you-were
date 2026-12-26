@@ -38,6 +38,7 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 
 | Folder | What it shows | Our build | Counts |
 | --- | --- | --- | --- |
+| [`hundred`](hundred/) | One machine on two virtual servers through 100 crashes in a row, moved to the other server after each: 100 of 100 held, with one start and two open connections | 56b716047 | counted |
 | [`vx`](vx/) | The five crashes in the table on the front page: 5 of 5 went on. `orders.txt` lists the trials before them | 00354d0e3820 | counted |
 | [`stock`](stock/) | Open sessions of `psql`, `redis-cli` and `curl` through a crash: 3 of 3, and 0 of 3 with virtax v0.1.19 alone | 35828c8be2ca | counted |
 | [`restarted`](restarted/) | An ordinary restart, and then a crash: 3 of 3. Two other builds beside it for comparison | 35828c8be2ca | counted |

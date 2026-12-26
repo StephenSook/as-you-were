@@ -3400,6 +3400,36 @@
     "value": 41798.4,
     "worst": 42533.6
   },
+  "hundred-asks-silent-s": {
+    "commit": "56b716047fa7d9220ab708bf66078172541d99a5",
+    "n": 100,
+    "run": "hundred-1",
+    "source_line": "results/hundred/hundred-1/facts.txt:2",
+    "source_sha256": "8bd7e9403db38dd53bb49bb5b2e78f31bd22458aee3aa5135e7c22a114913dd1",
+    "unit": "seconds",
+    "value": 1.75,
+    "worst": 2.937
+  },
+  "hundred-held": {
+    "commit": "56b716047fa7d9220ab708bf66078172541d99a5",
+    "n": 100,
+    "run": "hundred-1",
+    "source_line": "results/hundred/hundred-1/facts.txt:1",
+    "source_sha256": "8bd7e9403db38dd53bb49bb5b2e78f31bd22458aee3aa5135e7c22a114913dd1",
+    "unit": "rounds",
+    "value": 100,
+    "worst": null
+  },
+  "hundred-listens-silent-s": {
+    "commit": "56b716047fa7d9220ab708bf66078172541d99a5",
+    "n": 100,
+    "run": "hundred-1",
+    "source_line": "results/hundred/hundred-1/facts.txt:3",
+    "source_sha256": "8bd7e9403db38dd53bb49bb5b2e78f31bd22458aee3aa5135e7c22a114913dd1",
+    "unit": "seconds",
+    "value": 1.6365,
+    "worst": 3.057
+  },
   "idle-with-shadow-stacks": {
     "commit": "46222b001c55f2c40e92127cd78466d0d8324805",
     "n": 3,
