@@ -6,7 +6,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | --- | ---: |
 | [A real server](#a-real-server) | 10 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 17 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 107 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 109 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -59,6 +59,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 
 | Folder | Evidence | File | Find |
 | --- | --- | --- | --- |
+| [`again`](again/) | One virtual server crashed ten times with no restart. | [README.md](again/README.md) | `One virtual server` |
 | [`away`](away/) | Both ends of the move shared one computer. | [README.md](away/README.md) | `virtual servers on one computer` |
 | [`away-crash`](away-crash/) | One computer hosted both servers during the download. | [README.md](away-crash/README.md) | `virtual servers of one computer` |
 | [`bench-paired`](bench-paired/) | The paired runs used QEMU on an EPYC 4345P. | [meta.json](bench-paired/meta.json) | `"rig":"qemu"` |
@@ -101,6 +102,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`full-kept-disk`](full-kept-disk/) | The full disk crash ran in QEMU on an EPYC 4345P. | [README.md](full-kept-disk/README.md) | `QEMU 8.2.2` |
 | [`full-region`](full-region/) | QEMU hosted the memory test on an EPYC 4345P. | [README.md](full-region/README.md) | `QEMU 8.2.2` |
 | [`full-region-59704e324`](full-region-59704e324/) | A virtual server on an EPYC 4345P ran the memory test. | [README.md](full-region-59704e324/README.md) | `virtual server` |
+| [`hardware-refusal`](hardware-refusal/) | QEMU reported the fault to one server of a virtual cluster. | [README.md](hardware-refusal/README.md) | `rounds on virtual servers` |
 | [`hooks`](hooks/) | QEMU hosted the kernel hooks on an EPYC 4345P. | [README.md](hooks/README.md) | `QEMU 8.2.2` |
 | [`hundred`](hundred/) | The two virtual servers shared one computer. | [README.md](hundred/README.md) | `two virtual servers` |
 | [`idle`](idle/) | QEMU ran the idle servers on an EPYC 4345P. | [README.md](idle/README.md) | `QEMU 8.2.2` |
