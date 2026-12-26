@@ -630,6 +630,40 @@ asks for less. If the region is smaller, `stock.py` orders no crash and ends wit
 count either, also when it had its crash already: both stay in `again.txt` with the reason, and a new pair with another number is
 played. An order to crash that was given all the same counts as one after which the sessions did not go on.
 
+## A machine with three disks
+
+`disks.py` starts two machines on one server. The first one has its boot disk, a second disk that it was made with, and a
+third one that `vx machine plug` gives it while it runs. The other one has only its boot disk, as in every other round. The
+outside witness of this page has a round of its own with each of them, and both rounds are about the same crash.
+
+Beside its usual program the first machine runs `disks_guest.py`: two writers on the boot disk, two on the second disk and
+three on the third, with lines of 4, 8 and 32 KiB. Each line is flushed before its number is said to this computer, and the
+next one is begun at once, so something is open on each disk when the server dies. The seven connections are opened once.
+After the round the machine is stopped and removed, so its memory is gone and its disks are free. Another machine has the three
+as blocks, mounts none of them, and all that is in them goes to the server, where `disks_look.py` puts them together and asks
+e2fsprogs.
+
+PASS needs, beside a PASS of `judge.py` for both machines: every connection has each number once and in order and brought at
+least 20 new ones after the crash; on each disk a line was begun before the server died and confirmed after it; each disk has exactly the lines
+that were confirmed, compared by their hash; no line of another disk is anywhere on it, also outside of every file; `e2fsck`
+finds nothing to repair; and the machine's own Linux names no error of a disk. With virtax alone both machines are gone, and
+what is on their disks then is not asked.
+
+- `heard-<disk>-<writer>.txt`: first who answered, then each number with the time at which it came, in ms by the clock of the
+  witness, and how many microseconds its line took in the machine.
+- `machine-before.json` and `machine-after.json`: which disks virtax says that the machine has, and whether it waits for something.
+- `disk-<disk>.json`: what was found on the disk. `tags` counts the beginnings of lines by the disk that they name.
+- `dmesg.txt` and `mounts.txt`: what the machine's Linux says after the crash.
+- `key-scan.json`: whether a key of the server is in any file of the run. With another word than `checked` there is no PASS, and
+  `disks.py` ends with 3 however the run ended: the folder stays private.
+
+The server's journal, its steps after the crash and the list of what it keeps go into `after-<run>/` beside the server's own keys,
+which is outside of every repository. They name what lies on the server and are not for others.
+
+    python3 tests/rounds/disks_judge.py results/disks-1
+
+asks the judge again and prints a line for each disk.
+
 ## A crash after an ordinary restart
 
     bash tests/rounds/next.sh ready <n> <build>
