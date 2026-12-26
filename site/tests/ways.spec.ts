@@ -43,7 +43,7 @@ for (const path of ['./', './?run=real'])
       const found = await page.locator(all).evaluateAll((every) => every.map((el) => ({
         what: `${el.tagName} "${(el.textContent!.trim() || el.getAttribute('aria-label'))!.replace(/\s+/g, ' ')}" ${el.getAttribute('href') ?? ''}`,
         href: el.getAttribute('href'),
-        part: el.matches('.crash') ? 'crash' : el.closest('.rail') ? 'rail' : el.closest('.close') ? 'close' : el.closest('.watched') ? 'top' : el.closest('.road') ? 'road' : el.closest('.after') || el.matches('.recovery') ? 'after' : 'stage',
+        part: el.matches('.crash') ? 'crash' : el.closest('.rail') ? 'rail' : el.closest('.close') ? 'close' : el.closest('.notes') ? 'top' : el.closest('.road') ? 'road' : el.closest('.after') || el.matches('.recovery') ? 'after' : 'stage',
         seen: el.getClientRects().length > 0,
       })))
       expect(found.length).toBeGreaterThan(15)

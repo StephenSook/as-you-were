@@ -60,11 +60,11 @@ async function open(): Promise<void> {
   }
   if (run.id !== built) {
     const proof = stage.querySelector('.after a') !== null
-    const [other, also] = ['.other', '.also'].map((part) => stage.querySelector(part)?.outerHTML ?? '') as [string, string]
-    stage.outerHTML = stageHtml(run, { proof, other, also })
+    const [kernel, other, also] = ['.kernel', '.other', '.also'].map((part) => stage.querySelector(part)?.outerHTML ?? '') as [string, string, string]
+    stage.outerHTML = stageHtml(run, { proof, kernel, other, also })
     stage = document.querySelector<HTMLElement>('.stage')!
     const road = document.querySelector<HTMLElement>('.road')
-    if (road) road.outerHTML = roadHtml(run, road.dataset.repo!, { proof, watched: road.querySelector('.watched')?.outerHTML ?? '' })
+    if (road) road.outerHTML = roadHtml(run, road.dataset.repo!, { proof, notes: road.querySelector('.notes')?.outerHTML ?? '' })
     document.documentElement.toggleAttribute('data-sample', run.sample)
   }
   // With scripts the real server falls here too. The link has the name of its run.

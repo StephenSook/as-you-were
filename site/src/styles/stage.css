@@ -445,6 +445,22 @@ html:not(.js) .crash,
   display: none;
 }
 
+/* On the other side of the button, until it is pressed: the result needs that room. */
+.act .kernel {
+  grid-area: 1 / 1;
+  justify-self: end;
+  max-width: 436px;
+  margin: 0;
+  padding: 0 var(--s-24) var(--shape-edge);
+  font: 600 15px / 18px var(--type-text);
+  text-align: left;
+}
+
+html:not(.js) .act .kernel,
+.stage:is([data-pressed], [data-played]) .kernel {
+  display: none;
+}
+
 /* The second button is the outline of a slab. It leads to another run. */
 .other {
   grid-area: 1 / 3;
@@ -506,6 +522,10 @@ html:not(.js) .crash,
 
 @media (max-width: 1099px) {
   .after .spare {
+    display: none;
+  }
+
+  .act .kernel {
     display: none;
   }
 

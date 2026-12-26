@@ -213,7 +213,12 @@ function recoveryHtml({ recovery }: Run): string {
 </button>`
 }
 
-export function stageHtml(run: Run, has: { proof: boolean; other: string; also: string }): string {
+// What the owner of a server asks first, with the limit of it. It says the same beside the button of a wide screen and, on the
+// others, under the stage.
+export const kernelHtml = (accepted: number): string =>
+  `<p class="kernel"><span>No custom kernel: the server keeps its Ubuntu kernel,</span> <span>and the second Linux starts from that same kernel file.</span> <a href="evidence/#limits">So far ${words[accepted] ?? shown(accepted)} kernel build${accepted === 1 ? ' is' : 's are'} accepted.</a></p>`
+
+export function stageHtml(run: Run, has: { proof: boolean; kernel: string; other: string; also: string }): string {
   // A phone has no room for the second way here. The end of the road has it too.
   const proof = has.proof ? ' <a href="evidence/">See the proof</a><span class="spare">, or <a href="count/">count a hundred crashes</a></span>' : ''
   const { first, last, before, after } = span(run)
@@ -241,6 +246,7 @@ ${Array.from({ length: run.servers }, (_, i) => server(i + 1, run.servers, digit
 <div class="act">
 ${pressHtml(run)}
 <p class="after">${outcome(run)} <span class="alone">${alone(run.plain)}${proof}</span></p>
+${has.kernel}
 ${has.other}
 </div>
 <p class="label">${labelHtml(run)}</p>

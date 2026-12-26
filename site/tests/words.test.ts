@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Counted, Run, Watched } from '../src/data/run.ts'
 import { plainHtml } from '../src/evidence/page.ts'
-import { alone, alsoHtml, crashOf, headline, intro, label, otherHtml, outcome, pressHtml, says, waits, watchedHtml, whose, wordOf } from '../src/stage/render.ts'
+import { kernelsIn } from '../src/data/kernels.ts'
+import { alone, alsoHtml, crashOf, headline, intro, kernelHtml, label, otherHtml, outcome, pressHtml, says, waits, watchedHtml, whose, wordOf } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
   date_utc: '2026-12-20', servers: 3, real: false, cpu: 'AMD EPYC Processor', machine: { n: 1, of: 8 }, sample: false, samples: [] as Run['samples'],
@@ -42,6 +43,22 @@ test('over the button stands who counts, and that the second Linux is in the ser
   expect(said({})).toBe(`${number}When a server's Linux panics, a second Linux in the same server takes over. Its machines keep their memory.`)
   expect(said({ servers: 1, machine: one })).toBe(`${number}When the server's Linux panics, a second Linux in the same server takes over. The machine keeps its memory.`)
   expect(said({ servers: 1 })).toMatch(/When the server's .* Its machines keep their memory\.$/)
+})
+
+test('how many builds of the kernel are accepted is counted in the source, and a list of another form stops the build', () => {
+  const file = readFileSync(new URL('../../raise/state/src/kernels.rs', import.meta.url), 'utf8')
+  const now = kernelsIn(file)
+  for (const { release, line } of now) expect(file.split('\n')[line - 1]).toContain(`"${release}"`)
+  const said = (count: number): string => kernelHtml(count).replace(/<[^>]*>/g, '')
+  const always = 'No custom kernel: the server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file. '
+  expect(said(1)).toBe(`${always}So far one kernel build is accepted.`)
+  expect(said(3)).toBe(`${always}So far three kernel builds are accepted.`)
+  expect(kernelHtml(now.length)).toContain('<a href="evidence/#limits">')
+  // One more build in the list, as rustfmt sets two of them. What stands behind the list does not count.
+  const id = '"0123456789abcdef0123456789abcdef01234567",'
+  const list = (...releases: string[]): string => `const TRIED: &[[&str; 4]] = &[\n${releases.map((one) => `    [\n        // Ubuntu 24.04, linux-image-9.9.9-9-generic.\n        "${one}",\n        ${id}\n        ${id}\n        ${id}\n    ],\n`).join('')}];\n\nlet other = "7.0.0-57-generic";\n`
+  expect(kernelsIn(list('7.0.0-56-generic', '6.8.0-90-generic'))).toEqual([{ release: '7.0.0-56-generic', line: 4 }, { release: '6.8.0-90-generic', line: 11 }])
+  for (const other of ['', list(), list('7.0.0-56-generic', '7.0.0-56-generic'), list('7.0.0-56-generic').replace('TRIED', 'KNOWN')]) expect(() => kernelsIn(other)).toThrow(/kernels\.rs/)
 })
 
 test('a recorded run says when it was, on what, and that the crash was on purpose', () => {

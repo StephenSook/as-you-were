@@ -4,12 +4,13 @@ import { join, relative } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { keptIn } from './scripts/build-run.ts'
 import { isCounted, isRun, isSession, isWatched, type Series } from './src/data/run.ts'
+import { type Kernel, kernelsIn } from './src/data/kernels.ts'
 import { escape } from './src/data/link.ts'
 import { kubernetes } from './src/evidence/kubernetes.ts'
 import { drawn, still, stillOf } from './src/evidence/moving.ts'
 import { evidenceHtml } from './src/evidence/page.ts'
-import { roadHtml } from './src/road/road.ts'
-import { alsoHtml, otherHtml, stageHtml, watchedHtml } from './src/stage/render.ts'
+import { notesHtml, roadHtml } from './src/road/road.ts'
+import { alsoHtml, kernelHtml, otherHtml, stageHtml, watchedHtml } from './src/stage/render.ts'
 
 const site = import.meta.dirname
 const repository = (JSON.parse(readFileSync(join(site, 'package.json'), 'utf8')) as { repository: string }).repository
@@ -28,6 +29,12 @@ function inRepository(file: string, from: string): string {
   const [name, kept] = [relative(root, file).replaceAll('\\', '/'), keptIn(root)(file)]
   if (!kept) throw new Error(`${from} links to ${name}, and git does not hold it as it is`)
   return `${repository}/${statSync(file).isDirectory() ? 'tree' : 'blob'}/${kept}/${name}`
+}
+
+// The builds of the kernel that are accepted, each with the line that says so.
+function kernels(): (Kernel & { href: string })[] {
+  const file = join(root, 'raise', 'state', 'src', 'kernels.rs')
+  return kernelsIn(readFileSync(file, 'utf8')).map((one) => ({ ...one, href: `${inRepository(file, 'the page of proof')}#L${one.line}` }))
 }
 
 // A file that docs/LIMITS.md links to, or a part of it.
@@ -64,6 +71,7 @@ function runPages(): Plugin {
           repo: repository,
           limits: readFileSync(join(root, 'docs', 'LIMITS.md'), 'utf8'),
           file: fromDocs,
+          kernels: kernels(),
           moving: { wide: picture(drawn.wide), narrow: picture(drawn.narrow) },
           kubernetes: { wide: picture(kubernetes.wide), narrow: picture(kubernetes.narrow) },
           changed: changedInVirtax(),
@@ -72,9 +80,10 @@ function runPages(): Plugin {
       }
       const proof = existsSync(join(site, 'evidence', 'index.html'))
       const watched = proof ? series.find(isWatched) : undefined
+      const kernel = proof ? kernelHtml(kernels().length) : ''
       return page
-        .replace('<!--stage-->', () => stageHtml(first, { proof, other: proof ? otherHtml(series.filter(isRun)) : '', also: watched ? alsoHtml(watched) : '' }))
-        .replace('<!--road-->', () => roadHtml(first, repository, { proof, watched: watched ? watchedHtml(watched) : '' }))
+        .replace('<!--stage-->', () => stageHtml(first, { proof, kernel, other: proof ? otherHtml(series.filter(isRun)) : '', also: watched ? alsoHtml(watched) : '' }))
+        .replace('<!--road-->', () => roadHtml(first, repository, { proof, notes: proof ? notesHtml(kernel, watched ? watchedHtml(watched) : '') : '' }))
     },
   }
 }

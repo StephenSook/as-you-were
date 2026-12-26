@@ -132,7 +132,7 @@
 }
 
 .space .road h2,
-.space .watched,
+.space .notes,
 .space .step,
 .space .silence,
 .space .close {
@@ -154,7 +154,7 @@
 
 /* In the middle of the road, and on a phone wider than it. The box is as wide as its words: when it was narrower, Chromium
    sometimes left out the letters beside it. */
-.space .watched {
+.space .notes {
   left: calc(var(--left) + var(--road) / 2);
   width: max-content;
   translate: -50% 0;
@@ -164,7 +164,7 @@
 }
 
 /* The dashes beside the road end before its words. */
-.space .watched a {
+.space .notes :is(a, .kernel span) {
   padding-inline: 0.4em;
   background: var(--teal);
 }

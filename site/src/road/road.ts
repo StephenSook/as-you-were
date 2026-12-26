@@ -76,10 +76,13 @@ function stepsHtml(run: Run, repo: string, all: RunEvent[][]): string {
   return all.map((events, i) => (i === after ? `<li class="silence"><p>No answer for ${shown(run.pause_ms)} ms.</p></li>\n` : '') + step(run, repo, events)).join('\n')
 }
 
-export function roadHtml(run: Run, repo: string, has: { proof: boolean; watched: string }): string {
+// What a small screen has no room for on the stage. It is not about this run.
+export const notesHtml = (...notes: string[]): string => `<div class="notes">\n${notes.filter(Boolean).join('\n')}\n</div>`
+
+export function roadHtml(run: Run, repo: string, has: { proof: boolean; notes: string }): string {
   const all = steps(run)
   return `<section class="road" id="run" data-repo="${escape(repo)}">
-${has.watched}
+${has.notes}
 <h2>Same run, event by event</h2>
 <nav class="rail" aria-label="Steps of the run"><ol>
 ${all.map(([e]) => `<li><a href="#${id(e!)}"><span class="step-name">${nameOf(run, e!)}</span> <span class="t" data-t="${e!.t_ms}">${shown(e!.t_ms)} ms</span></a></li>`).join('\n')}

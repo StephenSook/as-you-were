@@ -70,14 +70,14 @@ test('a screen without that room has them in two lines, the first ones under the
       await page.locator('.down').click()
       await expect.poll(() => page.evaluate(() => scrollY), { message: at }).toBeGreaterThan(100)
       await still(page)
-      const [line, heading] = await boxes(page, ['.watched a', '.road h2'])
+      const [line, notes, heading] = await boxes(page, ['.watched a', '.notes', '.road h2'])
       const feet = await page.locator('.server .second .front').first().evaluate((el) => el.getBoundingClientRect().bottom)
       expect.soft(line!.left, at).toBeGreaterThanOrEqual(8)
       expect.soft(line!.right, at).toBeLessThanOrEqual(width - 8)
-      expect.soft(line!.top, `${at}, the servers`).toBeGreaterThan(feet)
-      expect.soft(line!.bottom, `${at}, the heading`).toBeLessThanOrEqual(heading!.top + 1)
-      // About in the middle between the two, so that nobody takes it for a part of the heading.
-      const share = ((line!.top + line!.bottom) / 2 - feet) / (heading!.top - feet)
+      expect.soft(notes!.top, `${at}, the servers`).toBeGreaterThan(feet)
+      expect.soft(notes!.bottom, `${at}, the heading`).toBeLessThanOrEqual(heading!.top + 1)
+      // With the words on the kernel about in the middle between the two, so that nobody takes them for a part of the heading.
+      const share = ((notes!.top + notes!.bottom) / 2 - feet) / (heading!.top - feet)
       expect.soft(share, `${at}, the middle`).toBeGreaterThan(0.35)
       expect.soft(share, `${at}, the middle`).toBeLessThan(0.65)
       expect.soft(heading!.bottom, at).toBeLessThanOrEqual(height)
@@ -85,20 +85,20 @@ test('a screen without that room has them in two lines, the first ones under the
       expect(rows).toHaveLength(2)
       for (const row of rows) expect.soft(row.bottom - row.top, `${at}, two lines`).toBeLessThan(30)
       expect.soft(rows[1]!.top, `${at}, two lines`).toBeGreaterThanOrEqual(rows[0]!.bottom - 3)
-      expect.soft(Number(await page.locator('.watched').evaluate((el) => getComputedStyle(el).opacity)), at).toBe(1)
+      expect.soft(Number(await page.locator('.notes').evaluate((el) => getComputedStyle(el).opacity)), at).toBe(1)
       // Its box holds all of the words, or a browser may draw a part of them only.
-      const [whole, part] = await page.locator('.watched').evaluate((el) => {
+      const [whole, part] = await page.locator('.notes').evaluate((el) => {
         const words = document.createRange()
         words.selectNodeContents(el)
         return [el, words].map((one) => one.getBoundingClientRect())
       })
       expect.soft(whole!.left, `${at}, all of it`).toBeLessThanOrEqual(part!.left + 0.5)
       expect.soft(whole!.right, `${at}, all of it`).toBeGreaterThanOrEqual(part!.right - 0.5)
-      // Without that line every part of the run lies where it lies with it.
+      // Without the notes every part of the run lies where it lies with it.
       const places = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.road h2, .step, .silence, .close')].map((el) => el.style.top))
       const before = await places()
       expect(before.length).toBeGreaterThan(5)
-      await page.locator('.watched').evaluate((el) => el.remove())
+      await page.locator('.notes').evaluate((el) => el.remove())
       await page.setViewportSize({ width: width - 1, height })
       await page.setViewportSize({ width, height })
       await still(page)
