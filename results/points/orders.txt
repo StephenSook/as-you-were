@@ -1,0 +1,85 @@
+How these nine rounds were ordered. 26 December 2026, times in UTC, by the clock of the computer that plays them.
+
+What is asked: a person has virtax alone and takes points of a machine. Then the Linux of its server panics, and the machine is
+started again from its last point. What is lost, how long does nothing answer, what does the open connection say, and what
+did the points cost while nothing was wrong? And what does the same machine with the same callers say with our build?
+
+A point is made for copies of a machine and for going back to an earlier state. It is not made for a crash, so none of this is
+a fault of virtax. After a crash its own page (docs.virtax.dev/setup/worker-failure) has another way: "Its machines can't be
+started on another worker, so you bring the worker back, and it starts its machines again." That is a start from the disk, which
+keeps every synced write and no memory. Whoever knows virtax will ask why a saved point is not enough, and we had answered
+that in words only.
+
+What is played: tests/rounds/three.sh points, on virtual servers of one computer.
+  - Six rounds with virtax v0.1.21 as its makers publish it, their newest release on this day. Nothing of ours runs in the servers
+    or beside virtax. They are played from a branch that differs from this one in one file: tests/qemu/virtax.txt names that
+    release and the sum of its files. A panicked Linux stands still by itself, so the server is told before to start again 10 s
+    after a panic, as in our other rounds with virtax alone.
+  - Three rounds with our build de53afe1b208 and its second Linux. It is made from virtax v0.1.19, so the two halves are not of
+    the same release of virtax. No points are taken there, and no new machine is made.
+  - The machine, its three callers and the program that counts are the same in all nine. The servers have the same processors and
+    the same Linux. With our build each has 3.5 GiB of memory more, which is set aside for the second Linux and the kept disk.
+    And with points one more program asks the machine five times a second, see below.
+
+How the points are used: as virtax's own pages say (docs.virtax.dev, build/fork and build/rollback), and by a program, since no
+hand is as quick (tests/rounds/points_keeper.py). What stands in quotes was read there on 26 December 2026.
+  - The points lie in the pool that all servers share: "A ready point can be used by any worker, and it outlives the worker it
+    was captured on." So the new machine starts on another worker at once. The program does not wait until the crashed server is
+    back, or until the cluster calls it dead, which it does when it has heard nothing "for 30 seconds".
+  - The new machine needs a copy of the point's disk. It is made as soon as the point is ready and not after the crash.
+  - The program asks the machine five times a second and acts when no answer came for 2 s. A shorter time would take a busy
+    machine for a lost one. That time is ours and not virtax's, so the page gives the silence with it and without it.
+  - The public port is routed to the new machine, so a caller finds it at the same place.
+  - Each point is pinned to the other worker as soon as it is ready, so that a start from it need not read the pool: "The call
+    answers at once, and each worker fetches what it lacks from the pool by itself." The program does not wait until all is there.
+  - The server that crashes never has the control node that leads: a cluster without a leader would answer later. That is so in
+    all nine rounds.
+
+Two better ways are not played here. A person who changes their own program can have it hold each answer back until a point has
+it. Then nothing that a caller was told is lost, and every answer waits for a point. And a person can start a machine from each
+point at once and leave it running beside the first one. Then only the port has to be routed after a crash. What is lost stays
+the same, and the second machine costs as much as the first and does its work a second time.
+
+How often: every 60 s in three rounds, as somebody would who wants a point at all times and little else to change, and every 10 s
+in three, as somebody would who wants to lose as little as possible and still wants each point to be ready well before the
+next one. The crash comes at a sixth, at half and at five sixths of the time from one point to the next. These
+are three chosen moments and no average. With our build it comes as long after the begin as in the rounds with a point every 10 s.
+
+The machine: 1 GiB of memory, of which about 300 MiB are in use. It writes a few bytes into about 1000 of its pages each second,
+which are 4 MiB. It also writes up to 20 lines a second to its disk and has each one synced before a caller hears of it.
+
+What is counted, from the files alone (points.py check):
+  - answers that callers had and that the machine does not know of any more
+  - lines that were synced, up to the last one that a caller had heard of, and that are not on the machine's disk any more, and
+    how many of them are still on the disk of the first machine
+  - the time from the last answer before the crash to the first one with the memory of before, whichever caller gets it, and the
+    same for each caller. The one with new connections begins a try every 0.1 s, also while others still wait, and each has a
+    second. So a try that hangs makes no silence longer
+  - what became of the connection that was open at the crash, in the 60 s after it
+  - the longest pause between two of the numbers that the machine sends every 5 ms, while each point was taken and at any other
+    time before the crash. A caller measures it, so what the network does in between is in it too
+
+From the panic on, a round counts, whatever ends it. What cannot be said of it is written beside the numbers that hold. Each is
+played once. One that did not get that far, or whose server died of the computer under it, stays in this list with its reason and
+is not replaced. These are virtual servers on a busy computer: the times say which half is quicker here, and are no measurement
+of virtax.
+
+What we expect:
+  1. With points: 6 of 6 go on from the last point, with the memory that they had then.
+  2. All answers and all synced lines since that point are unknown to that machine: those of about 2, 5 and 8 s with a point
+     every 10 s, and of about 10, 30 and 50 s with one every 60 s. The lines are not lost for good. They are still on the first
+     machine's own disk, and virtax starts that machine again when its server is back. So a person can have the memory of the
+     point or every synced line, and not both. virtax says of the machine from the point: "The replacement has nothing written
+     after the point."
+  3. Nothing answers for 3 to 6 s. The program needs a little more than 2 s of that until it acts, so it is 1 to 4 s without them.
+  4. The open connection does not go on. virtax says so of a port that is routed again: "New connections go to the new machine,
+     and a connection that was already open stops working." We do not know whether it is reset or waits.
+  5. Each point holds the machine still for less than 0.2 s, as a caller sees it. virtax says: "The machine is paused briefly".
+  6. "The replacement has a new id and a new address." The public port stays.
+  7. With our build: 3 of 3 go on, no answer and no line is gone, the open connection goes on, and the id and the address stay.
+     Nothing answers for 1.5 to 4 s.
+
+One practice round of each kind is played before. They are in no number, and what they changed is written here before the first
+round.
+
+The rounds are played in this order: ten-1, ours-1, sixty-1, ours-2, sixty-2, ten-2, sixty-3, ten-3, ours-3.
