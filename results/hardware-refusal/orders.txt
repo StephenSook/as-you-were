@@ -1,0 +1,39 @@
+How the rounds of a build that looks at what ended Linux were ordered. 26 December 2026, times in UTC, by the clock of the computer that ran them.
+Uncounted: a round whose end is not the expected one stays here as it came out.
+
+The list, written at 15:43:41.416 with the tests of commit 70cda7a75d81bd3d6365bba883a9f2cfe20f842f, before its first round began.
+ours is the build of commit 305660564f171b7e54ece55b94c999b2de14f8e0, installed from its own release files (release.txt has the SHA-256 ecf4fca9630140d5170019d527d13d1bd5e04776b4c1dfd50b4bde6bbafc992d).
+red is the release of commit de53afe1b208c09a2c00ff13f55d13dd59431939, asked in the same way. With -words, server 3's Linux has setcpuid=succor,overflow_recov on its command line.
+All servers have their disks on the second drive of this computer (KIOXIA KCD8XPUG1T92, xfs).
+
+  red/hardware-1           ways NEW hardware   release --looks expected: NOT as expected: the build de53afe1b lets the four machines go on and says nothing of the hardware
+  ours/hardware-1          ways NEW hardware   release --looks expected: our second Linux lets nothing go on and says why. The server starts again, and its machines start anew from their disks
+  ours/firmware-1          ways NEW firmware   release --looks expected: our second Linux lets nothing go on and says why. The server starts again, and its machines start anew from their disks
+  ours/nmi-1               ways NEW nmi        release --looks expected: our second Linux goes on with the four machines, and says that a person should look at the hardware
+  ours/interrupt-1         ways NEW interrupt  release --looks expected: our second Linux goes on with the four machines, and says nothing of the hardware
+  ours/stack-1             ways NEW stack      release --looks expected: our second Linux goes on with the four machines, and says nothing of the hardware
+  ours-words/kernel-1      page NEW kernel     release --looks expected: our second Linux lets nothing go on and says why. The server starts again, and its machines start anew from their disks
+  ours-words/read-panic-1  page NEW read-panic release --looks expected: an error that Linux survived, and then another panic: our second Linux goes on, and says nothing of the hardware
+  ours/hardware-2          ways NEW hardware   release --looks expected: our second Linux lets nothing go on and says why. The server starts again, and its machines start anew from their disks
+After the last one, on the same servers (tests/rounds/died_alone.py, folder ours/alone-1): server 1, which keeps connections and no machine, dies of a wrong write in an interrupt, expected: our second Linux goes on. Then of the same, after a loader that did not find Linux's count of machine checks, expected: it loads and says so, and after the crash all goes on and a person is told to look at the hardware. Then of the same error of the hardware, expected: it lets nothing go on and says why.
+
+Before the first round, over at 15:45:05: tests/qemu/package.sh of the build's own commit installed it from its archive on a new server, and ended with 0 (package.log).
+  15:45:05 red/hardware-1 begins, load 38.34 46.37 47.07, 36 GB of memory free, builds beside it: 2
+  15:48:07 red/hardware-1 ended with 1
+  15:48:07 ours/hardware-1 begins, load 7.89 29.29 40.36, 40 GB of memory free, builds beside it: 2
+  15:53:29 ours/hardware-1 ended with 0
+  15:53:29 ours/firmware-1 begins, load 57.75 38.89 39.74, 36 GB of memory free, builds beside it: 2
+  15:56:37 ours/firmware-1 ended with 0
+  15:56:38 ours/nmi-1 begins, load 59.45 55.33 46.40, 40 GB of memory free, builds beside it: 2
+  15:59:43 ours/nmi-1 ended with 0
+  15:59:44 ours/interrupt-1 begins, load 43.25 55.76 48.67, 37 GB of memory free, builds beside it: 2
+  16:02:46 ours/interrupt-1 ended with 0
+  16:02:46 ours/stack-1 begins, load 6.07 32.88 41.06, 40 GB of memory free, builds beside it: 2
+  16:05:51 ours/stack-1 ended with 0
+  16:05:51 ours-words/kernel-1 begins, load 18.18 28.47 37.94, 45 GB of memory free, builds beside it: 2
+  16:10:24 ours-words/kernel-1 ended with 1
+  16:10:24 ours-words/read-panic-1 begins, load 73.78 46.04 41.63, 41 GB of memory free, builds beside it: 2
+  16:14:52 ours-words/read-panic-1 ended with 1
+  16:14:52 ours/hardware-2 begins, load 6.28 23.17 33.19, 46 GB of memory free, builds beside it: 2
+  16:21:09 ours/hardware-2 ended with 1
+the list is over at 16:21:09

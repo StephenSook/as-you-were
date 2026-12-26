@@ -15,6 +15,8 @@ When a processor finds an error that cannot be repaired, it tells Linux in a mac
 
 **This is a fault of the release and not a success.** "Processor Context Corrupt" says that the state of the processor is damaged. A machine that it worked for can be damaged with it. Our second Linux does not look at why the first one ended, so it goes on with the machines as after any other panic. They should start again from their disks. We had expected that they go on when we ordered the rounds, and only the status in the log showed us that they should not.
 
+**A later build looks at it.** After the same error it lets nothing go on, and `raise status` says why ([its rounds](../hardware-refusal/README.md)).
+
 **What the test looked at in each of the four machines.** It had not started again. Two connections that were open before went on with each number in its order. Two secrets in its memory were the same, one in a program and one in a file in memory. A line on its disk was there. The test found nothing wrong. <!-- not a result: what the caller of each round checks, tests/rounds/README.md -->
 
 **What this does not show.**
