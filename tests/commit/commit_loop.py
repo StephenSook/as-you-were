@@ -22,8 +22,8 @@ The next round goes on from there. So the database lives through a crash and a s
 
 Before the first round the machine and the server write out what they have in memory (sync). The image of Postgres writes at its
 first start who may log in (pg_hba.conf), and leaves it to Linux when that gets to the disk. A crash in the first half minute can
-take that line away, and then nobody can ask that Postgres anything. In our trial it did. The rows come later, and no round has a
-sync.
+take that line away, and then nobody can ask that Postgres anything. In our trial it did. That sync is over before the first row is
+written, no round has one, and times.json of each round has its time: the judge looks that it was before the row.
 
   ours    the server holds a second Linux of ours: tests/rounds/next.sh ready <n> <build>
   early   the same, and a control: that session tells Postgres to answer COMMIT before the row is on its disk
@@ -198,6 +198,7 @@ class Loop:
             raise ValueError("this Postgres does not wait for its disk")
         self.ask("COPY (SELECT 1) TO PROGRAM 'sync'")
         rig.call("ssh", "sync", timeout=60)
+        self.synced = clock()
 
     def ask(self, question):
         """By a psql of its own. Rows that were put into one line come back as a list."""
@@ -299,7 +300,8 @@ class Loop:
             book.ask("the server", "second", "is this a second Linux?", self.second)
         (folder / "console.txt.gz").write_bytes(gzip.compress(console.text))
         self.from_the_drive(book, folder)
-        save(folder / "times.json", dict(trigger.found, **console.found, pause_s=round(pause, 3), load=load), "x")
+        save(folder / "times.json", dict(trigger.found, **console.found, synced_ns=self.synced, pause_s=round(pause, 3),
+                                         load=load), "x")
         judged = Round(folder, self.args.kind, self.rows)
         answers, at, self.rows = judged.answers(), judged.times, judged.left()
         print(f"round {n}: " + ", ".join(f"{name}: {'yes' if so else 'NO'}" for name, so in answers.items())

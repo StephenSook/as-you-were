@@ -290,12 +290,12 @@ def test_a_round_that_begins_with_other_rows_than_the_last_one_left_is_no_round(
         judge.series(tmp_path / "out")
 
 
-@pytest.mark.parametrize("name", ["answer_ns", "ordered_ns", "kept_ns", "next_not_yet_ns"])
+@pytest.mark.parametrize("name", ["synced_ns", "answer_ns", "ordered_ns", "kept_ns", "next_not_yet_ns"])
 def test_a_time_that_is_missing_or_out_of_order_is_no_crash_that_counts(play, tmp_path, name):
     play("ours", rounds=1)
     path = tmp_path / "out/1/times.json"
     times = json.loads(path.read_text())
-    for other in ({k: v for k, v in times.items() if k != name}, {**times, name: 1 if name != "answer_ns" else 1 << 62}):
+    for other in ({k: v for k, v in times.items() if k != name}, {**times, name: 1 << 62 if name in ("synced_ns", "answer_ns") else 1}):
         path.write_text(json.dumps(other))
         assert judge.series(tmp_path / "out")[1] == [{**ALL, "crash": False}]
 

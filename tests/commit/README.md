@@ -7,9 +7,9 @@ server's Linux panics right after the answer has passed the caller's network car
 transaction that it had open during the crash.
 
 **Is the row on the drive?** Our second Linux has the memory of the machine, so the first question alone would also be answered well
-by a row that was never written. Therefore the server's drive is put aside at the crash, before the next Linux begins. When the first
-question is answered, QEMU is ended, and the server starts from that drive alone. Postgres starts anew there, finds that it was not
-shut down and recovers. It has to have each row that was confirmed and no other. The next round goes on from there.
+by a row that was never written. Therefore the server's drive is put aside at the crash, before the next Linux begins. When the
+first question is answered, QEMU is ended, and the server starts from that drive alone. Postgres starts anew there, finds that it
+was not shut down and recovers. It has to have each row that was confirmed and no other. The next round goes on from there.
 
 | File | What it is |
 |---|---|
@@ -40,7 +40,8 @@ there: Linux writes out by itself what it has in memory.
 
 Before the first round the machine and the server write out once what they have in memory. The image writes who may log in at its
 first start and does not wait for its disk. In our trial that line was gone after the crash, and Postgres refused every question.
-That is no fault of a build: nothing had said that this line was written. The rows come later, and no round has such a step.
+That is no fault of a build: nothing had said that this line was written. The first row comes after that step, no round has one,
+and the judge looks at both times. So it cannot be what kept a row.
 
 **What this does not show.** The crash is one of Linux and no loss of power: what the server had handed to its drive counts as
 written, also what the drive had not yet put away for good. [`results/disk-power`](../../results/disk-power) is about that. The
