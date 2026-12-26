@@ -798,6 +798,10 @@ mod tests {
                 let setting = Setting::read(&drive::under(&folder, Path::new(SETTING))).expect("a setting");
                 assert_eq!(setting.mounts[0].at, Path::new("/"));
                 assert!(!setting.cards.is_empty());
+                // `raise arm` takes no image without this one, and none with another one beside it.
+                let said =
+                    fs::read_dir(folder.join("raise")).expect("a folder").map(|file| file.expect("a file").path());
+                assert_eq!(said.collect::<Vec<_>>(), [folder.join(raise_first::keeps::DRIVES)]);
                 assert_eq!(fs::read_link(folder.join("mount")).expect("a link"), Path::new("next"));
                 assert_eq!(fs::metadata(folder.join("next")).expect("a program").permissions().mode() & 0o777, 0o755);
                 fs::remove_dir_all(folder).expect("removed");

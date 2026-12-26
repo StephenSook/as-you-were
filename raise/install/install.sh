@@ -48,7 +48,13 @@ for file in "${files[@]}"; do
   [ -f "$file" ] || { echo "$file is missing: call install.sh in a whole copy of this repository. Nothing was changed."; exit 1; }
 done
 # A list from another day would say that all is right, or that nothing is. It has the module too, which is no file here.
-if [ -n "$programs" ] && ! (cd "$programs" && sha256sum --check --quiet --ignore-missing release > /dev/null 2>&1); then
+# And one without a program of ours could not say that it is gone from the drive.
+listed() {
+  local program
+  (cd "$programs" && sha256sum --check --quiet --ignore-missing release > /dev/null 2>&1) || return 1
+  for program in "${ours[@]}"; do grep -q "  $program\$" "$programs/release" || return 1; done
+}
+if [ -n "$programs" ] && ! listed; then
   echo "$programs/release is not the list of what is in that folder (list.sh). Nothing was changed."
   exit 1
 fi

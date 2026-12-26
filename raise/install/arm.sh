@@ -34,8 +34,9 @@ no_place() {
 }
 fail() { # fail <where it is written down> <reason>: a line for each
   # In one step, so that nobody finds a file without the reason in it.
-  echo "${2//NOT PROTECTED: /}" | tee "$unready.new"
-  mv "$unready.new" "$unready/$1"
+  # Under a name of its own: the start of the worker does not wait for the one that makes an image.
+  echo "${2//NOT PROTECTED: /}" | tee "$unready.new.$$"
+  mv "$unready.new.$$" "$unready/$1"
   exit 1
 }
 
@@ -102,7 +103,11 @@ now() {
   # The list is right only when virtax has made its network, some time after its services have started.
   doing 'virtax has not made all of its network yet'
   until said=$(timeout -k 2 20 "$lib/raise-net" status /keep/raise/net.json); do
-    [ "$SECONDS" -lt "$end" ] || fail image "${said:-NOT PROTECTED: raise-net status does not say what is wrong}"
+    if [ "$SECONDS" -ge "$end" ]; then
+      # It says besides what it left out and what a person should know, and those are no reasons.
+      said=$(sed -n '/^NOT PROTECTED: /p' <<< "$said")
+      fail image "${said:-NOT PROTECTED: raise-net status does not say what is wrong}"
+    fi
     sleep 1
   done
   doing 'its image is made'
@@ -163,8 +168,8 @@ over() {
   local ended=$?
   watched
   if [ "$ended" != 0 ] && "$lib/raise" loaded > /dev/null; then
-    echo "the second Linux' image was not made anew: what makes it ended with $ended and gave no reason" > "$unready.new"
-    mv "$unready.new" "$unready/image"
+    echo "the second Linux' image was not made anew: what makes it ended with $ended and gave no reason" > "$unready.new.$$"
+    mv "$unready.new.$$" "$unready/image"
   fi
   # ignored: these are the reasons that watch compares its own with, and this was a look as well.
   "$lib/raise" loaded > "$tried" || true
@@ -184,7 +189,7 @@ remember() (
     exec 8> "${SEEN:-}/run/raise/remember.lock" && flock -w 20 8 || return 1
     # First, because all that follows can fail or be ended. Those of an earlier version could be read by everybody, and so
     # could what one that was ended had begun: a file that is there keeps its mode when it is written again.
-    for file in wakes.jsonl went.json; do
+    for file in wakes.jsonl went.json words.json; do
       rm -f "$to/$file.new" || return 1
       # Not where the mode is right already: to set the same one is a change to the file too, and raise-watch looks at
       # everything after each change.
@@ -196,12 +201,16 @@ remember() (
       names=$(ls -A "$to") || return 1
       files=("$from/wakes.jsonl")
       [[ $'\n'$names$'\n' != *$'\nwakes.jsonl\n'* ]] || files=("$to/wakes.jsonl" "${files[@]}")
-      cat "${files[@]}" | awk '!there[$0]++' > "$to/wakes.jsonl.new" || return 1
+      # Each file ends with a line of its own, also one that was cut off there.
+      for file in "${files[@]}"; do cat "$file" || exit 1; echo; done |
+        awk '$0 != "" && !there[$0]++' > "$to/wakes.jsonl.new" || return 1
       if cmp -s "$to/wakes.jsonl.new" "$to/wakes.jsonl"; then rm "$to/wakes.jsonl.new"; else put wakes.jsonl || return 1; fi
     fi
-    if [ -f "$from/went.json" ] && ! cmp -s "$from/went.json" "$to/went.json"; then
-      cp "$from/went.json" "$to/went.json.new" && put went.json || return 1
-    fi
+    # Each of these is about the newest crash alone. One without a word in it says nothing about it.
+    for file in went.json words.json; do
+      [ -s "$from/$file" ] || continue
+      cmp -s "$from/$file" "$to/$file" || { cp "$from/$file" "$to/$file.new" && put "$file"; } || return 1
+    done
   }
   copy || { echo "note: what is known of crashes could not be copied to $to"; return 1; }
 )

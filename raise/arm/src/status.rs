@@ -23,12 +23,17 @@ const OLDER_WAKES: &str = "/var/lib/raise/wakes.jsonl";
 const OLDER_WENT: &str = "/var/lib/raise/went.json";
 /// The last words of the Linux that died last, and for which machine each one died (raise/next).
 const WORDS: &str = "/keep/raise/words.json";
+const OLDER_WORDS: &str = "/var/lib/raise/words.json";
 const CAUSES: &str = "/keep/raise/crashes.jsonl";
 /// Ends a restart that hangs (raise/install/restart.sh).
 const WATCHDOG: &str = "/dev/watchdog0";
 /// Where virtax's monitors keep what a machine is made of, a folder each. That of one that ended stays, without the file.
 const MACHINES: &str = "/keep/machines";
 const ORDER: &str = "order";
+/// How came-up.sh begins when this Linux was not started with our words yet. What is missing besides is most often missing
+/// for that reason, and its own way out does not work before that start.
+const NOT_YET: [&str; 2] =
+    ["the server was not restarted since the installation", "the first start with kept memory was not made"];
 /// The processors that this Linux knows, whether they run or not.
 const PRESENT: &str = "/sys/devices/system/cpu/present";
 
@@ -113,12 +118,15 @@ struct Cause {
 
 /// `why` has every reason against protection, and `notes` what a person should know besides.
 pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Result<Status, String> {
+    let (why, later) = first(why);
+    notes.extend(later);
     let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
     let since = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
     let (wakes, went) =
         remembered([&optional(WAKES)?, &optional(went::FILE)?], [&optional(OLDER_WAKES)?, &optional(OLDER_WENT)?]);
-    let because =
-        |boot: &str| because(boot, &optional(WORDS).unwrap_or_default(), &optional(CAUSES).unwrap_or_default());
+    let ([words, older_words, causes], unread) = last_words([WORDS, OLDER_WORDS], CAUSES);
+    notes.extend(unread);
+    let because = |boot: &str| because(boot, [&words, &older_words], &causes);
     let (crashes, last_crash, asleep, torn) = crashes(&wakes, &went, &optional(LAST)?, because);
     notes.extend(torn);
     if comeback && let Some(apic) = asleep {
@@ -178,6 +186,16 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
     })
 }
 
+/// That reason alone when it is one of them, and a note about the others.
+fn first(why: Vec<String>) -> (Vec<String>, Option<String>) {
+    let Some(at) = why.iter().position(|why| NOT_YET.iter().any(|not_yet| why.starts_with(not_yet))) else {
+        return (why, None);
+    };
+    let others = why.len() - 1;
+    let later = format!("raise loaded names {others} more, which may go with that start");
+    (vec![why[at].clone()], (others > 0).then_some(later))
+}
+
 /// Linux left the processor with this APIC id out, and does not know it (`still::asleep`).
 fn left_out(running: usize, present: usize, apic: u32) -> String {
     format!(
@@ -221,9 +239,32 @@ fn remembered(now: [&str; 2], older: [&str; 2]) -> (String, String) {
     (all, if went.trim().is_empty() { older_went } else { went }.to_owned())
 }
 
-/// What is known of why the Linux with this boot id died.
-fn because(boot: &str, words: &str, causes: &str) -> String {
-    let words = serde_json::from_str::<Words>(words).ok().filter(|words| words.boot == boot);
+/// What the files say of why each Linux died, and which of them do not read. The crash is told without them too.
+fn last_words(words: [&str; 2], causes: &str) -> ([String; 3], Vec<String>) {
+    let mut unread = Vec::new();
+    let mut no = |why: String| unread.push(format!("{why}, so why this server's Linux died may not be known here"));
+    let texts = [words[0], words[1], causes].map(|path| {
+        optional(path).unwrap_or_else(|why| {
+            no(why);
+            String::new()
+        })
+    });
+    for (path, text) in words.iter().zip(&texts).filter(|(_, text)| !text.trim().is_empty()) {
+        if let Err(error) = serde_json::from_str::<Words>(text) {
+            no(format!("{path} does not read: {error}"));
+        }
+    }
+    // Of the causes only the newest line is of the crash that is told.
+    if let Some(Err(error)) = texts[2].lines().last().map(serde_json::from_str::<Cause>) {
+        no(format!("{causes} does not read to its end: {error}"));
+    }
+    (texts, unread)
+}
+
+/// What is known of why the Linux with this boot id died. `words` are those in /keep and those on the drive.
+fn because(boot: &str, words: [&str; 2], causes: &str) -> String {
+    let mut words = words.into_iter().filter_map(|words| serde_json::from_str::<Words>(words).ok());
+    let words = words.find(|words| words.boot == boot);
     let mut lines = causes.lines().rev().filter_map(|line| serde_json::from_str::<Cause>(line).ok());
     let machine = lines.find(|cause| cause.boot == boot).and_then(|cause| cause.machine);
     let mut text = String::new();
@@ -479,6 +520,23 @@ mod tests {
     }
 
     #[test]
+    fn before_the_first_start_that_start_is_the_way_out() {
+        let check = include_str!("../../install/came-up.sh");
+        for not_yet in NOT_YET {
+            assert_eq!(check.matches(&format!("NOT PROTECTED: {not_yet}: ")).count(), 1, "{not_yet}");
+            let reason = format!("{not_yet}: do that");
+            let all = ["the module has no kept region: off".to_owned(), reason.clone(), "x: raise arm".into()];
+            let (why, later) = first(all.to_vec());
+            assert_eq!(why, [&*reason]);
+            assert_eq!(later.as_deref(), Some("raise loaded names 2 more, which may go with that start"));
+            assert_eq!(first(why.clone()), (why, None));
+        }
+        let others = vec!["this start is without kept memory: restart the server".to_owned(), "x".into()];
+        assert_eq!(first(others.clone()), (others, None));
+        assert_eq!(first(Vec::new()), (Vec::new(), None));
+    }
+
+    #[test]
     fn a_processor_that_linux_left_out_is_counted() {
         let said =
             "1 of 2 processors run: the one that this server started with (APIC id 0) stays out until the next start";
@@ -519,21 +577,55 @@ mod tests {
     }
 
     #[test]
+    fn a_file_on_why_a_linux_died_that_does_not_read_is_named() {
+        let folder = std::env::temp_dir().join(format!("raise-last-words-{}", std::process::id()));
+        fs::create_dir_all(folder.join("a folder")).expect("a folder");
+        let write = |name: &str, text: &str| {
+            fs::write(folder.join(name), text).expect("written");
+            folder.join(name).to_string_lossy().into_owned()
+        };
+        let whole = r#"{"boot":"a","reason":"x","lines":[]}"#;
+        let cause = "{\"utc\":1,\"boot\":\"a\",\"machine\":\"mch_1\"}\n";
+        let (good, half, empty) = (write("good", whole), write("half", &whole[..20]), write("empty", "\n"));
+        let (causes, torn) = (write("causes", cause), write("torn", &format!("{cause}{{\"utc\":2")));
+        let none = folder.join("none").to_string_lossy().into_owned();
+        let other = folder.join("a folder").to_string_lossy().into_owned();
+        let named = |words: [&str; 2], causes: &str| -> Vec<String> {
+            let (_, unread) = last_words(words, causes);
+            assert!(unread.iter().all(|note| note.ends_with("so why this server's Linux died may not be known here")));
+            let of =
+                |note: &str| [&half, &other, &torn].into_iter().find(|path| note.starts_with(path.as_str())).cloned();
+            unread.iter().map(|note| of(note).expect("one of these")).collect()
+        };
+        assert_eq!(last_words([&good, &none], &causes), ([whole.into(), String::new(), cause.into()], vec![]));
+        assert_eq!(named([&none, &empty], &none), Vec::<String>::new());
+        assert_eq!(named([&half, &good], &causes), std::slice::from_ref(&half));
+        assert_eq!(named([&good, &other], &causes), std::slice::from_ref(&other));
+        assert_eq!(named([&good, &none], &torn), std::slice::from_ref(&torn));
+        assert_eq!(named([&other, &half], &other), [other.clone(), other.clone(), half.clone()]);
+        fs::remove_dir_all(folder).expect("removed");
+    }
+
+    #[test]
     fn a_crash_is_told_with_its_own_cause_and_no_other() {
         let words = r#"{"boot":"a","reason":"Kernel panic - not syncing: x","lines":["[    1.000000] y"]}"#;
         let causes =
             "{\"utc\":1,\"boot\":\"a\",\"machine\":\"mch_1\"}\n{\"utc\":2,\"boot\":\"b\",\"machine\":null}\nhalf";
-        let told = crashes(ON, WENT, "", |boot| because(boot, words, causes)).1.expect("a crash");
+        let other = r#"{"boot":"b","reason":"Kernel panic - not syncing: z","lines":[]}"#;
+        // In /keep, or on the drive alone: /keep is empty after a power cut, and can have those of a later crash.
+        for words in [[words, ""], [words, other], ["", words], [other, words], ["half", words]] {
+            let told = crashes(ON, WENT, "", |boot| because(boot, words, causes)).1.expect("a crash");
+            assert_eq!(
+                told.text,
+                "it went on in a second Linux with 1 of 2 machines; db did not go on: it is torn. It died of: Kernel \
+                 panic - not syncing: x. It was at work for machine mch_1 then"
+            );
+        }
         assert_eq!(
-            told.text,
-            "it went on in a second Linux with 1 of 2 machines; db did not go on: it is torn. It died of: Kernel panic - not \
-             syncing: x. It was at work for machine mch_1 then"
-        );
-        assert_eq!(
-            crashes(OFF, "", "", |boot| because(boot, words, causes)).1.expect("a crash").text,
+            crashes(OFF, "", "", |boot| because(boot, [words, words], causes)).1.expect("a crash").text,
             "nothing went on: x; y"
         );
-        assert_eq!(because("a", "", ""), "");
+        assert_eq!(because("a", ["", ""], ""), "");
     }
 
     #[test]

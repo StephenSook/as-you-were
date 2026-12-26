@@ -20,6 +20,7 @@ def server(tmp_path):
     (tmp_path / "var/lib/raise/wakes.jsonl").write_text(FIRST)
     (tmp_path / "keep/raise/wakes.jsonl").write_text(SECOND)
     (tmp_path / "keep/raise/went.json").write_text(SECOND)
+    (tmp_path / "keep/raise/words.json").write_text(SECOND)
     return tmp_path
 
 
@@ -44,7 +45,25 @@ def test_the_new_lines_come_behind_the_old_ones(server):
         assert remember(server).wait(60) == 0
         assert (copies / "wakes.jsonl").read_text() == FIRST + SECOND
         assert (copies / "went.json").read_text() == SECOND
-        assert sorted(file.name for file in copies.iterdir()) == ["wakes.jsonl", "went.json"]
+        assert (copies / "words.json").read_text() == SECOND
+        assert sorted(file.name for file in copies.iterdir()) == ["wakes.jsonl", "went.json", "words.json"]
+
+
+def test_a_line_that_was_cut_off_takes_no_other_with_it(server):
+    (server / "var/lib/raise/wakes.jsonl").write_text(FIRST + '{"boot": "to')
+    (server / "keep/raise/wakes.jsonl").write_text(SECOND.rstrip())
+    for _ in range(2):
+        assert remember(server).wait(60) == 0
+        assert (server / "var/lib/raise/wakes.jsonl").read_text() == FIRST + '{"boot": "to\n' + SECOND
+
+
+@pytest.mark.parametrize("file", ["went.json", "words.json"])
+def test_an_empty_file_does_not_replace_what_is_known(server, file):
+    held = server / "var/lib/raise" / file
+    held.write_text(FIRST)
+    (server / "keep/raise" / file).write_text("")
+    assert remember(server).wait(60) == 0
+    assert held.read_text() == FIRST
 
 
 @pytest.mark.parametrize("folder", ["var/lib/raise", "keep/raise"])
@@ -62,8 +81,17 @@ def test_a_history_that_cannot_be_read_is_not_replaced(server, folder):
 
 @pytest.mark.parametrize("program", ["ls", "grep", "cat", "awk", "cmp", "cp", "rm", "chmod", "sync", "mv", "flock"])
 def test_a_program_that_fails_loses_nothing(server, program):
-    remember(server, program).wait(60)
-    assert (server / "var/lib/raise/wakes.jsonl").read_text().startswith(FIRST)
+    copies = server / "var/lib/raise"
+    # The history is as it has to be already, so that those behind it get their turn.
+    (copies / "wakes.jsonl").write_text(FIRST + SECOND)
+    for name in ("went.json", "words.json"):
+        (copies / name).write_text(FIRST)
+    ended = remember(server, program).wait(60)
+    assert (copies / "wakes.jsonl").read_text() == FIRST + SECOND
+    now = {(copies / name).read_text() for name in ("went.json", "words.json")}
+    assert now <= {FIRST, SECOND}
+    # `grep` is not asked any more, and without `cmp` a file is replaced by the same one.
+    assert ended == (0 if program in ("grep", "cmp") else 1)
 
 
 def test_only_one_writes_at_a_time(server):
@@ -78,10 +106,10 @@ def test_only_one_writes_at_a_time(server):
 
 
 def test_the_copies_are_for_root_alone_as_the_kept_ones_are(server):
-    copies = [server / "var/lib/raise" / name for name in ("wakes.jsonl", "went.json")]
+    copies = [server / "var/lib/raise" / name for name in ("wakes.jsonl", "went.json", "words.json")]
     copies[0].chmod(0o644)
     assert remember(server).wait(60) == 0
-    assert [file.stat().st_mode & 0o777 for file in copies] == [0o600, 0o600]
+    assert [file.stat().st_mode & 0o777 for file in copies] == [0o600, 0o600, 0o600]
     # One that an earlier version wrote, and nothing new comes.
     copies[1].chmod(0o644)
     assert remember(server).wait(60) == 0
@@ -91,9 +119,25 @@ def test_the_copies_are_for_root_alone_as_the_kept_ones_are(server):
 def test_nobody_else_reads_them_when_the_copy_fails(server):
     copies = server / "var/lib/raise"
     # What an earlier version wrote, and what it had begun when it was ended.
-    for name in ("wakes.jsonl", "went.json", "wakes.jsonl.new", "went.json.new"):
+    kept = ("wakes.jsonl", "went.json", "words.json")
+    for name in (*kept, *(f"{name}.new" for name in kept)):
         (copies / name).write_text(FIRST)
         (copies / name).chmod(0o644)
     assert remember(server, "sync").wait(60) == 1
     assert {file.name: file.stat().st_mode & 0o777 for file in copies.iterdir() if file.stat().st_mode & 0o077} == {}
     assert (copies / "wakes.jsonl").read_text() == FIRST
+
+
+@pytest.mark.parametrize("told, reasons", [
+    ("LEFT OUT: a\nNOT PROTECTED: b\nNOTE: c\nNOT PROTECTED: d\n", "NOT PROTECTED: b\nNOT PROTECTED: d\n"),
+    ("NOTE: c\n", "NOT PROTECTED: raise-net status does not say what is wrong\n"),
+])
+def test_only_the_reasons_of_the_network_are_written_down(tmp_path, told, reasons):
+    program = tmp_path / "raise-net"
+    (tmp_path / "told").write_text(told)
+    program.write_text(f"#!/bin/sh\ncat {tmp_path}/told\nexit 1\n")
+    program.chmod(0o755)
+    loop = re.search(r"^  until said=.*?^  done$", ARM.read_text(), re.M | re.S).group()
+    text = f'fail() {{ echo "$2"; exit 1; }}\nlib={tmp_path} end=0\n{loop}'
+    done = subprocess.run(["bash", "-euo", "pipefail", "-c", text], capture_output=True, text=True, timeout=60)
+    assert (done.returncode, done.stdout) == (1, reasons)

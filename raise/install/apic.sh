@@ -57,3 +57,5 @@ case ${1:-} in
   on) rm -f "$ours" ;;
   *) echo 'usage: apic.sh check | off | on'; exit 2 ;;
 esac
+# raise reads this last line: a file that is cut off would end with 0 too, and then it is not there.
+[ "$1" != check ] || [ -z "${RAISE_LOOKED:-}" ] || echo "$RAISE_LOOKED"

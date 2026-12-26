@@ -219,7 +219,9 @@ out=$(install "$sizes --programs tree/programs"); rc=$?
 check 'a call with the programs' '0 0' "$rc $(grep -c 'are not here' <<< "$out")"
 check 'brings the list of what was made together' 1 "$(on 'cmp tree/programs/release /usr/lib/raise/release && grep -c "  raise-net$" /usr/lib/raise/release')"
 check 'and raise is found by its name, and names the one of the dump tool' 1 \
-  "$(on 'raise status | grep -c "^NOT PROTECTED: the kernel holds a second Linux that raise has not loaded"')"
+  "$(on 'raise loaded | grep -c "^NOT PROTECTED: the kernel holds a second Linux that raise has not loaded"')"
+check 'raise status names only the way out that works now' '1 1 1' \
+  "$(on 'raise status > said; grep -c "^NOT PROTECTED: " said; grep -cx "NOT PROTECTED: the server was not restarted since the installation: restart it" said; grep -c "^note: raise loaded names .* more, which may go with that start$" said' | xargs)"
 check 'nothing of it runs before there is a place for its list' 'inactive inactive' "$(on 'systemctl is-active raise-net raise-arm' | xargs)"
 check 'it asks for a restart' 1 "$(grep -c 'Restart this server' <<< "$out")"
 check 'the old boot menu is saved' "$grub" "$(on 'sudo cat /var/lib/raise/before/grub.cfg' | sha256sum)"

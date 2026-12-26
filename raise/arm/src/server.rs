@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::Path;
-use std::process::{Command, ExitStatus};
+use std::process::{Command, ExitStatus, Output};
 use std::thread;
 use std::time::Duration;
 
@@ -20,6 +20,9 @@ use crate::{gap, pace};
 
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
 /// All but the first ask systemd.
+/// Then their last line is the word that LOOKED names for them: a script that is empty or cut off ends with 0 too.
+const LOOKED: &str = "RAISE_LOOKED";
+const WORD: &str = "looked at all of it";
 const START: &str = "/usr/lib/raise/came-up.sh";
 const DUMPS: &str = "/usr/lib/raise/dumps.sh";
 const KEPT: &str = "/usr/lib/raise/kept.sh";
@@ -72,6 +75,8 @@ const EARLY: &str = "/run/raise/early";
 pub const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
 /// Where the installer puts that unit, from where raise/install/generator.sh hangs it in.
 const TIMER: &str = "/usr/lib/raise/units/raise-watch.timer";
+/// Hangs all our units in at each start, and at each `systemctl daemon-reload`. kept.sh says so when it is gone.
+const GENERATOR: &str = "/usr/lib/systemd/system-generators/raise";
 /// When its last look was over, in milliseconds since this Linux started, and how old that may be.
 pub const WATCHED: &str = "/run/raise/watched";
 const UNWATCHED: u64 = 10 * 60_000;
@@ -136,10 +141,12 @@ fn last_look(root: &Path, now: u64) -> Option<String> {
     let lost = || at(TIMER).exists() && !fs::read_to_string(at(PLACE)).is_ok_and(|place| place.trim() == "0");
     (ago > UNWATCHED && (at(WATCH).exists() || lost())).then(|| {
         let last = watched.map_or("not once since the start".into(), |_| format!("not for {} minutes", ago / 60_000));
-        format!(
-            "nobody looks any more whether a second Linux waits, {last}: systemctl daemon-reload && systemctl restart \
-             raise-watch.timer"
-        )
+        let way_out = if at(GENERATOR).exists() {
+            "systemctl daemon-reload && systemctl restart raise-watch.timer"
+        } else {
+            "call install.sh once more"
+        };
+        format!("nobody looks any more whether a second Linux waits, {last}: {way_out}")
     })
 }
 
@@ -519,11 +526,25 @@ fn kept(mounts: &str) -> bool {
 }
 
 fn script(check: &str) -> Vec<String> {
-    run("bash", &[check, "check"], &format!("{check} check"))
+    let name = format!("{check} check");
+    match pace::piece(|| bounded("bash", &[check, "check"]).env(LOOKED, WORD).output()) {
+        Ok(output) if output.status.success() && !to_its_end(&output.stdout) => {
+            vec![format!("{name} did not come to its end, so the file is not whole: call install.sh once more")]
+        }
+        done => judged(&name, done),
+    }
+}
+
+fn to_its_end(output: &[u8]) -> bool {
+    String::from_utf8_lossy(output).lines().last() == Some(WORD)
 }
 
 fn run(program: &str, words: &[&str], name: &str) -> Vec<String> {
-    match pace::piece(|| bounded(program, words).output()) {
+    judged(name, pace::piece(|| bounded(program, words).output()))
+}
+
+fn judged(name: &str, done: io::Result<Output>) -> Vec<String> {
+    match done {
         Ok(output) if output.status.success() => Vec::new(),
         Ok(output) => said(name, &output.stdout, &ended(output.status)),
         Err(error) => vec![format!("{name}: {error}")],
@@ -624,6 +645,8 @@ mod tests {
         assert_eq!(last(now), None);
         // Its unit is there, and systemd does not have it: what hangs it in is gone.
         put(TIMER, "[Timer]\n");
+        assert!(last(now).expect("nobody looks").ends_with("not once since the start: call install.sh once more"));
+        put(GENERATOR, "#!/bin/sh\n");
         assert!(last(now).expect("nobody looks").contains("not once since the start: systemctl daemon-reload"));
         put(WATCHED, &format!("{UNWATCHED}\n"));
         assert_eq!(last(now), None);
@@ -684,6 +707,25 @@ mod tests {
         assert_eq!(told(""), Ok((Without::new(), Silent::new())));
         assert_eq!(told("web-1"), Err("raise-next says web-1".into()));
         assert!(told("monitor x\tno answer").is_err());
+    }
+
+    #[test]
+    fn a_check_that_is_not_whole_is_a_reason() {
+        let file = std::env::temp_dir().join(format!("raise-check-{}.sh", std::process::id()));
+        let check = file.to_str().expect("a path");
+        let last = "[ -z \"${RAISE_LOOKED:-}\" ] || echo \"$RAISE_LOOKED\"\n";
+        let said = |text: &str| {
+            fs::write(&file, text).expect("a script");
+            script(check)
+        };
+        assert_eq!(said(&format!("bad=0\n{last}")), [""; 0]);
+        let reason =
+            format!("{check} check did not come to its end, so the file is not whole: call install.sh once more");
+        for text in ["", "bad=0\n", "echo all is well\n"] {
+            assert_eq!(said(text), [&*reason], "{text}");
+        }
+        assert_eq!(said("echo 'NOT PROTECTED: a'; exit 1"), ["a"]);
+        fs::remove_file(&file).expect("removed");
     }
 
     #[test]
