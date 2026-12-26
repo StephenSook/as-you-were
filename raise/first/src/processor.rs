@@ -62,18 +62,7 @@ pub fn maker(list: &str) -> Option<&'static str> {
 pub fn abilities() -> Result<Vec<String>, String> {
     let failed = |error: io::Error| format!("/dev/kvm: {error}");
     let kvm = File::options().read(true).write(true).open("/dev/kvm").map_err(failed)?;
-    let mut all = Vec::new();
-    for entry in cpuid(&kvm).map_err(failed)?.as_chunks::<10>().0 {
-        let [leaf, part, flags, mut eax, mut ebx, mut ecx, mut edx, ..] = *entry;
-        // These name the processor that was asked, and any of them may be the one that wakes up.
-        match leaf {
-            1 => ebx &= 0x00ff_ffff,
-            0xb | 0x1f => edx = 0,
-            0x8000_001e | 0x8000_0026 => (eax, ebx, ecx, edx) = (0, 0, 0, 0),
-            _ => {}
-        }
-        all.push(format!("cpuid {leaf:08x} {part:x} {flags:x} {eax:08x} {ebx:08x} {ecx:08x} {edx:08x}"));
-    }
+    let mut all = offered(&cpuid(&kvm).map_err(failed)?);
     for index in registers(&kvm, GET_MSR_INDEX_LIST).map_err(failed)? {
         all.push(format!("register {index:08x}"));
     }
@@ -82,6 +71,26 @@ pub fn abilities() -> Result<Vec<String>, String> {
         all.push(format!("ability {index:08x} {}", value.map_or("unreadable".into(), |value| format!("{value:016x}"))));
     }
     Ok(all)
+}
+
+/// The CPUID entries of KVM as lines, ten words for each. What names the processor that was asked is left out, because any
+/// of them may be the one that wakes up. So are its caches: the two halves of one processor can have unlike ones, and they
+/// are nothing that a machine needs from KVM. It gets its own list back, with the caches that it was told of at its start.
+fn offered(entries: &[u32]) -> Vec<String> {
+    let mut all = Vec::new();
+    for entry in entries.as_chunks::<10>().0 {
+        let [leaf, part, flags, mut eax, mut ebx, mut ecx, mut edx, ..] = *entry;
+        match leaf {
+            1 => ebx &= 0x00ff_ffff,
+            0xb | 0x1f => edx = 0,
+            0x8000_001e | 0x8000_0026 => (eax, ebx, ecx, edx) = (0, 0, 0, 0),
+            // Leaves that do nothing but describe caches and what is remembered of addresses.
+            2 | 4 | 0x8000_0005 | 0x8000_0006 | 0x8000_001d => continue,
+            _ => {}
+        }
+        all.push(format!("cpuid {leaf:08x} {part:x} {flags:x} {eax:08x} {ebx:08x} {ecx:08x} {edx:08x}"));
+    }
+    all
 }
 
 /// How fast the time counter runs, in kHz, as KVM reckons with it for the clocks of machines: what this Linux has
@@ -212,6 +221,47 @@ mod tests {
         // Leaves without a number say nothing, and AMD's processors have none.
         assert_eq!(near(5, says(0x15, [2, 250, 0])), Ok(5));
         assert_eq!(near(5, |_| None), Ok(5));
+    }
+
+    /// Some of what a processor of one half of a Ryzen 9 9950X3D says of itself. One half has 96 MiB of the third cache, the
+    /// other one 32: the last word of 80000006 and the third one of 8000001d.3 are all that KVM hands on and that differs.
+    fn half(third: u32, sets: u32) -> Vec<u32> {
+        [
+            [1, 0, 0, 0x00b4_0f40, 0x0020_0800, 0x7ed8_320b, 0x178b_fbff],
+            [7, 0, 1, 1, 0xf1bf_97ab, 0x1940_5fce, 0x1000_0110],
+            [0x8000_0006, 0, 0, 0x4080_2040, 0x6080_4040, 0x0400_8140, third],
+            [0x8000_001d, 2, 1, 0x4143, 0x03c0_003f, 0x3ff, 2],
+            [0x8000_001d, 3, 1, 0x0003_c163, 0x03c0_003f, sets, 1],
+        ]
+        .iter()
+        .flat_map(|words| words.iter().copied().chain([0; 3]))
+        .collect()
+    }
+
+    #[test]
+    fn halves_of_a_processor_with_unlike_caches_offer_the_same() {
+        let (large, small) = (offered(&half(0x0600_9140, 0x0001_7fff)), offered(&half(0x0200_9140, 0x7fff)));
+        assert_eq!(large, small);
+        // What is no cache is still in the list.
+        assert!(
+            matches!(&large[..], [one, seven] if one.contains("7ed8320b") && seven.contains("f1bf97ab")),
+            "{large:?}"
+        );
+    }
+
+    #[test]
+    fn a_lost_ability_is_a_difference() {
+        let all = half(0x0600_9140, 0x0001_7fff);
+        let said = |now: &[u32]| differences(&offered(&all).join("\n"), &offered(now).join("\n"));
+        assert_eq!(said(&all), [""; 0]);
+        // AVX2 is one bit of this word.
+        let mut without = all.clone();
+        without[14] &= !(1 << 5);
+        let one = said(&without);
+        assert!(matches!(&one[..], [then, now] if then.contains("f1bf97ab") && now.contains("f1bf978b")), "{one:?}");
+        // A whole leaf is gone.
+        let one = said(&[&all[..10], &all[20..]].concat());
+        assert!(matches!(&one[..], [then] if then.starts_with("only before the crash: cpuid 00000007")), "{one:?}");
     }
 
     #[test]
