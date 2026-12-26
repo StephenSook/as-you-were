@@ -56,6 +56,8 @@ class Memory:
 def memory(tmp_path, monkeypatch):
     memory = Memory(tmp_path / "memory")
     monkeypatch.setattr(grown, "MEMORY", str(memory.path))
+    monkeypatch.setattr(grown, "BOOT", tmp_path / "boot", raising=False)
+    (tmp_path / "boot").write_text("aa5c6597-a05b-4e76-bd17-72b5076b8f40\n")
     return memory
 
 
@@ -78,6 +80,15 @@ def test_a_stand_in_and_the_four_pages_about_it(memory, tmp_path, capsys):
         "wrote: since: kept region: 4 pages, the module's lists about that stand-in",
         "wrote: since: kept region: 64 pages, the stand-in of this test",
     ]
+
+
+def test_a_stand_in_where_the_one_of_an_earlier_linux_was(memory, tmp_path, capsys, monkeypatch):
+    """A restart leaves the kept memory as it is, and the module gives out the same pages again."""
+    monkeypatch.setattr(grown, "BOOT", tmp_path / "boot")
+    for boot in "aa5c6597-a05b-4e76-bd17-72b5076b8f40\n", "0b1c2d3e-a05b-4e76-bd17-72b5076b8f40\n":
+        grown.BOOT.write_text(boot)
+        lines = said(tmp_path, capsys, memory.stand_in)
+        assert "wrote: since: kept region: 64 pages, the stand-in of this test" in lines, boot
 
 
 @pytest.mark.parametrize("at, part", [(0, "head"), (TABLES + 9 * PAGE, "tables"), (NOTES + PAGE, "notes"), (ROOM, "room"), (STRUCTS, "structs"),

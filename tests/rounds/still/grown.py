@@ -37,8 +37,8 @@ LAYER, LAYERS = 2 * 1024, 4096
 REGION, REGIONS = 2 * 512, 1024
 DEPTH, CHAIN = 160, 168
 INDEX = 40
-# As region.c fills it.
-SEED = 0x5EED
+# region.c fills it with other bytes in each Linux: the first word of this is where they begin.
+BOOT = Path("/proc/sys/kernel/random/boot_id")
 
 
 def pages(at, size):
@@ -163,9 +163,9 @@ def look(when, pieces):
 
 def filled(page):
     """What plant.h puts into this page of the stand-in."""
-    words = []
+    words, seed = [], int(BOOT.read_text().split("-")[0], 16)
     for word in range(PAGE // 8):
-        x = SEED + (page * 512 + word) * 0x9E3779B97F4A7C15 & (1 << 64) - 1
+        x = seed + (page * 512 + word) * 0x9E3779B97F4A7C15 & (1 << 64) - 1
         x = (x ^ x >> 30) * 0xBF58476D1CE4E5B9 & (1 << 64) - 1
         words.append(x ^ x >> 27)
     return struct.pack("<512Q", *words)

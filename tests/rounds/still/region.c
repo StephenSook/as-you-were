@@ -3,7 +3,9 @@
  * A region of kept memory as virtax's module gives it to a machine: made and
  * filled before the crash, found and read again by the second Linux. Its layer
  * has the boot id of the Linux that made it in its name, so that what an older
- * one left there cannot stand in for it.
+ * one left there cannot stand in for it. Its bytes are others in each Linux too:
+ * a restart leaves this memory as it is, and the same pages may be given out
+ * again.
  *
  * The requests are those of virtax/worker/kernel/zig/abi.zig.
  */
@@ -21,7 +23,7 @@
 #define CONTROL "/dev/virtax-control"
 #define PAGE 4096
 #define PAGES 64
-#define SEED 0x5eedULL
+#define OWN "still-"
 
 typedef unsigned long long word;
 typedef char name[64];
@@ -70,6 +72,12 @@ struct regions {
 
 static word pages[PAGES][PAGE / sizeof(word)];
 
+/* The first word of the boot id in the name of a region's own layer. */
+static word seed(const char *own)
+{
+	return strncmp(own, OWN, strlen(OWN)) ? 0 : strtoull(own + strlen(OWN), NULL, 16);
+}
+
 static int control(void)
 {
 	int file = open(CONTROL, O_RDWR | O_CLOEXEC);
@@ -89,14 +97,14 @@ int region_make(void)
 
 	if (file < 0 || !boot || fscanf(boot, "%39s", id) != 1)
 		return 1;
-	snprintf(create.own, sizeof(create.own), "still-%s", id);
+	snprintf(create.own, sizeof(create.own), OWN "%s", id);
 	if (ioctl(file, CREATE, &create) || create.failure) {
 		printf("region: FAILED to make one: %s, %u\n", strerror(errno), create.failure);
 		return 1;
 	}
 	for (int page = 0; page < PAGES; page++)
 		for (int at = 0; at < PAGE / (int)sizeof(word); at++)
-			pages[page][at] = plant_word(SEED, page, at);
+			pages[page][at] = plant_word(seed(create.own), page, at);
 	memcpy(write.region, create.made.region, sizeof(name));
 	if (ioctl(file, WRITE, &write) || write.failure || write.written != sizeof(pages)) {
 		printf("region: FAILED to fill it: %s, %u\n", strerror(errno), write.failure);
@@ -117,7 +125,7 @@ void region_look(void)
 
 	while (line && fscanf(line, "%127s", text) == 1)
 		if (!strncmp(text, "raise.boot=", 11))
-			snprintf(wanted, sizeof(wanted), "still-%.64s", text + 11);
+			snprintf(wanted, sizeof(wanted), OWN "%.64s", text + 11);
 	if (file < 0)
 		return;
 	if (ioctl(file, REGIONS, &regions)) {
@@ -138,7 +146,7 @@ void region_look(void)
 		for (int page = 0; page < PAGES; page++) {
 			int at = 0;
 
-			while (at < PAGE / (int)sizeof(word) && pages[page][at] == plant_word(SEED, page, at))
+			while (at < PAGE / (int)sizeof(word) && pages[page][at] == plant_word(seed(list[number].own), page, at))
 				at++;
 			whole += at == PAGE / (int)sizeof(word);
 		}
