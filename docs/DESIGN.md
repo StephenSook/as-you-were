@@ -8,6 +8,28 @@ A failed server check forces a restart. A power cut loses the memory.
 
 ![One connection across the pause and the change of kernel.](pictures/how.svg)
 
+## When Linux panics
+
+When the Linux of a virtax server panics, the machines on it can carry on where they were, with the same memory and the same open connections. A second Linux waits in memory of its own and takes over.
+
+For a server that fails, [virtax's own runbook](https://docs.virtax.dev/setup/worker-failure) says: "you bring the worker back, and it starts its machines again." After a panic this spares them that start.
+
+Going back to [virtax's last saved point](DESIGN.md#why-not-virtaxs-saved-points) can undo work the machine has already confirmed. A live move and [Linux Live Update](https://docs.kernel.org/core-api/liveupdate.html) need a working kernel. We keep the machine's memory in place.
+
+1. **Before the panic**, `raise` loads a second Linux into memory of its own. Neither kernel uses the machine's pages for itself. The monitor records device state as it changes.
+2. **At the panic**, each processor saves what it holds of the machine. One jumps into the second Linux by `kexec`. No firmware runs.
+3. **While the caller waits**, a card can still write to memory. The second Linux disables PCI bus mastering or relies on the card's reset.
+4. **To resume**, it brings back storage and networking and gives the machine a new monitor over its old memory. TCP sends unanswered data again. The server's own system starts alongside the running machines.
+
+If a server check fails or none of its machines can resume, the server restarts. If others resume, someone must stop a [refused machine](RAISED.md) before it can start from disk.
+
+**What was hard**
+
+- The processors are inside the machines when the kernel dies. Their state has to be saved by a kernel that has just failed, and the second Linux has to know that each one has stopped.
+- A device can have done its work while the machine still waits for the answer. The monitor saves the answer beside the device's new state, so the new monitor gives it back and does not do the work twice.
+- A disk request can be half done. The storage server keeps the list of open requests through the panic and finishes those that are not done.
+- The network has to come back without a reset. Until it does, the second Linux keeps the server silent.
+
 ## How a comeback goes
 
 [The rented server](TESTS.md#what-we-timed) timed the handover from the stop order. The caller timed the gap between replies.
@@ -225,3 +247,5 @@ Both judges reported success for the five counted virtual server crashes and the
 - The module recovered memory in 410 of 410 crashes during or between batches of returned pages. <!-- fact: module-batch-crashes --> The stop checks (`tests/rounds/still.sh`) of that commit's release gave the expected outcome in 12 of 12 runs. <!-- not a result: counted in results/release-gates/still.txt -->
 
 </details>
+
+[How it works and what was hard](../README.md#how-it-works) | [Changes to virtax](../README.md#built-on-virtax) | [Six faults we found in it](../README.md#faults-we-found-in-virtax) | [More tests](../README.md#more-tests) | [How we tested](../README.md#how-it-was-tested) | [Cost](../README.md#on-a-day-without-a-crash) | [Limits](../README.md#limits) | [Try it](../README.md#try-it)

@@ -22,7 +22,23 @@ The build of a release is made once. Rounds were played while we built, so the n
 
 ## The writes on the real server
 
+[The comparison on the real server](../README.md#on-a-real-server)
+
+The last row is about writes of a few seconds. In virtax, [by design](https://docs.virtax.dev/internals/storage#writes-and-flushes), a flush can return before the write reaches the drive, and [older writes survived](../results/rented-controls-2/README.md) in one longer test.
+
 The 1,044 writes with virtax alone and the 920 with our build say nothing about speed. The three seeds are the same on both sides, so in each pair the same side spoke first. In the pair where the caller did, there are about four times as many writes as in the pair that crashed as early and where the machine did. The two numbers count what was confirmed before the kernel said that it dies. How long a write takes was measured apart, in `results/rented-cost-1`. <!-- not a result: `first` in judged/rounds.jsonl -->
+
+## On a day without a crash
+
+We published the [plan](../results/rented-cost-1/before.md) first. On the rented server, we measured our build, virtax alone, then ours again.
+
+- **Synced writes** of 4096 bytes took **1.8 times as long** as with virtax alone. Median times were 258 and 228 microseconds against 130 microseconds. <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio, rented-cost-1-write-before-us, rented-cost-1-write-after-us, rented-cost-1-write-makers-us -->
+- **Slow writes.** With our build, 67 of 36,000 took over a millisecond. With virtax alone, none of 18,000 did. Our longest took 43 milliseconds. <!-- fact: rented-cost-1-write-over-1-ms, rented-cost-1-write-longest-ms, rented-cost-1-write-makers-over-1-ms -->
+- **A CPUID exit and return** took **1.06 times as long**. We timed only that kind of exit. <!-- fact: rented-cost-1-exit-ratio -->
+- **Replies** took about 1 percent longer in our test. We can't rule out a slowdown of about 7 percent. <!-- not a result: rounded from results/rented-cost-1/number.txt -->
+- **Memory.** We reserved 13,120 MiB of 32 GiB at boot, including 10 GiB of kept memory and 2,880 MiB for the second Linux. <!-- not a result: server settings in server.txt -->
+
+Waiting for the drive may explain the slower writes. We [didn't measure that wait separately](../results/rented-cost-1/README.md).
 
 ## What is in the two seconds of silence
 
@@ -116,6 +132,22 @@ On an AMD EPYC 7763 no machine answered within a quarter of an hour in 3 of 10 r
 ## On a boxd machine
 
 With virtax v0.1.18 alone, `./try` took 393 seconds there from nothing. Most of that goes into making the server, which is done once. <!-- fact: try-from-nothing-3 -->
+
+## Try it
+
+Use x86-64 Linux with KVM. On Intel, only the test with virtax alone runs.
+
+```sh
+git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
+```
+
+`./try` talks to a machine from outside its virtual server, then makes the server's Linux panic. It runs virtax v0.1.19 first. Once we publish our build, it repeats the test and prints both results.
+
+Allow 9.4 GB of free memory and 11 GB of disk. For virtax alone, run `./try plain` instead. It asks for 5 GB of memory and 8 GB of disk. <!-- not a result: estimates rounded up -->
+
+`./try` asks before fixing missing requirements. `./try forget` removes the servers and lists [what stays](NUMBERS.md#what-try-forget-leaves).
+
+In a fork, enable **Actions**, choose **try**, then **Run workflow**. We haven't tested that route.
 
 ## The other ways to call `./try`
 

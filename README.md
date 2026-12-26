@@ -1,24 +1,18 @@
 # As You Were
 
-When the Linux of a virtax server panics, the machines on it can carry on where they were, with the same memory and the same open connections. A second Linux waits in memory of its own and takes over.
+We made Linux panic on a rented virtax server. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.**
 
-For a server that fails, [virtax's own runbook](https://docs.virtax.dev/setup/worker-failure) says: "you bring the worker back, and it starts its machines again." After a panic this spares them that start.
+A second Linux waits in memory of its own on that server and takes over. The machine is not started again.
 
 [How it works and what was hard](#how-it-works) | [Changes to virtax](#built-on-virtax) | [Six faults we found in it](#faults-we-found-in-virtax) | [More tests](#more-tests) | [How we tested](#how-it-was-tested) | [Cost](#on-a-day-without-a-crash) | [Limits](#limits) | [Try it](#try-it)
 
 ## On a real server
 
-We rented a server and made its Linux panic, while a caller on another server talked to a machine on it.
-
-| After the panic | [virtax v0.1.19 alone](results/rented-controls-2/README.md) | [As You Were, release 59704e324c85](results/rented-2/README.md) |
+| After the panic | [virtax v0.1.19 alone](results/rented-controls-2/README.md) | [As You Were, build 59704e324c85](results/rented-2/README.md) |
 | --- | --- | --- |
 | Machine went on | 0 of 3 crashes. It restarted from disk | 3 of 3 crashes <!-- fact: rented-controls-2-went-on-metal-plain-59704e32, rented-2-went-on-metal-59704e32-59704e32 --> |
 | Caller's connection | Lost. A new one got an answer after 65 to 68 s <!-- not a result: new_connection_ms of the three controls --> | Kept, and silent for [1,931, 2,029 and 2,019 ms](docs/NUMBERS.md#what-is-in-the-two-seconds-of-silence) <!-- not a result: rented-2-silence-b-1 to b-3 --> |
 | Confirmed writes found on disk | 0 of 1,044 | 920 of 920 <!-- fact: rented-controls-2-confirmed-before-on-disk-metal-plain-59704e32, rented-2-confirmed-before-on-disk-metal-59704e32-59704e32 --> |
-
-The last row is about writes of a few seconds. In virtax, [by design](https://docs.virtax.dev/internals/storage#writes-and-flushes), a flush can return before the write reaches the drive, and [older writes survived](results/rented-controls-2/README.md) in one longer test.
-
-After a recovery the server is not protected again until it restarts. [All limits](#limits)
 
 <!-- made by tests/pictures/draw.py -->
 
@@ -29,25 +23,37 @@ After a recovery the server is not protected again until it restarts. [All limit
 
 <!-- end of what draw.py made -->
 
+The writes span a few seconds. By [design](https://docs.virtax.dev/internals/storage#writes-and-flushes), a virtax flush can return before the write reaches the drive. [Older writes survived](results/rented-controls-2/README.md) in a longer test. With `/keep`, we wait for the drive. [What that costs](#on-a-day-without-a-crash)
+
+In [one Postgres test on that server](results/rented-commit-1/README.md), our program sent `COMMIT` one second after the order to crash. The same process answered 1.781 s later in the same transaction. <!-- fact: rented-commit-1-waited-s, rented-commit-1-sent-after-order-s, rented-commit-1-went-on -->
+
+<details>
+<summary>Two psql sessions on virtual servers, with and without our changes</summary>
+
+<!-- made by tests/pictures/draw.py -->
+
+<picture>
+<source media="(max-width: 640px)" srcset="docs/pictures/commit-narrow.svg">
+<img alt="Two sessions of psql in which the same is typed while the Linux of the machine's server panics. With virtax v0.1.19 alone COMMIT gets no answer: the connection is lost 7.49 s after the panic, and psql says that it is not connected to a database. With As You Were COMMIT is answered 1.14 s after the panic, and the row is there, with the same transaction, 732, and the same process, 55." src="docs/pictures/commit.svg"> <!-- not a result: two sessions, read from their recordings -->
+</picture>
+
+<!-- end of what draw.py made -->
+
+Recordings of the two sessions, [with virtax alone](results/psql-pair/plain/psql.cast) and [with As You Were](results/psql-pair/ours/psql.cast).
+
+</details>
+
+After a recovery the server is not protected again until it restarts. These crashes ran on the build before the release, which misses [a processor that stops too late](results/late-stop/README.md). [All limits](#limits)
+
 ## How it works
 
-Going back to [virtax's last saved point](docs/DESIGN.md#why-not-virtaxs-saved-points) can undo work the machine has already confirmed. A live move and [Linux Live Update](https://docs.kernel.org/core-api/liveupdate.html) need a working kernel. We keep the machine's memory in place.
+**Processors.** KVM's copy of a register can be stale. So each processor saves its live registers while the kernel is failing, and one of them jumps into the second Linux with `kexec`. If any processor does not report that it stopped, no machine is brought back.
 
-1. **Before the panic**, `raise` loads a second Linux into memory of its own. Neither kernel uses the machine's pages for itself. The monitor records device state as it changes.
-2. **At the panic**, each processor saves what it holds of the machine. One jumps into the second Linux by `kexec`. No firmware runs.
-3. **While the caller waits**, a card can still write to memory. The second Linux disables PCI bus mastering or relies on the card's reset.
-4. **To resume**, it brings back storage and networking and gives the machine a new monitor over its old memory. TCP sends unanswered data again. The server's own system starts alongside the running machines.
+**Disk.** A drive can finish a write just before the panic, while the machine still waits for the answer. We keep the list of open requests. The storage server can repeat the write and publish one answer.
 
-If a server check fails or none of its machines can resume, the server restarts. If others resume, someone must stop a [refused machine](docs/RAISED.md) before it can start from disk.
+**Network.** The machine's TCP state stays in memory. We hold back resets while we rebuild the way to the caller.
 
-**What was hard**
-
-- The processors are inside the machines when the kernel dies. Their state has to be saved by a kernel that has just failed, and the second Linux has to know that each one has stopped.
-- A device can have done its work while the machine still waits for the answer. The monitor saves the answer beside the device's new state, so the new monitor gives it back and does not do the work twice.
-- A disk request can be half done. The storage server keeps the list of open requests through the panic and finishes those that are not done.
-- The network has to come back without a reset. Until it does, the second Linux keeps the server silent.
-
-[Diagram](docs/pictures/how.svg) | [Code by step](docs/DESIGN.md#how-a-comeback-goes) | [One write across a panic](docs/ONE-WRITE.md)
+[Diagram](docs/pictures/how.svg) | [Code by step](docs/DESIGN.md#how-a-comeback-goes) | [One write across a panic](docs/ONE-WRITE.md) | [What can stop recovery](docs/DESIGN.md#when-linux-panics)
 
 ## Built on virtax
 
@@ -83,23 +89,6 @@ On servers that keep machines, our worker keeps the disk while the monitor is si
 
 ## More tests
 
-We crashed the **rented server** four times with [eight machines at once](results/rented-traps-1/README.md). Across those runs 32 of 32 machines resumed. Without a planted fault, 24 of 24 missed no hardware breakpoint. <!-- fact: rented-traps-1-went-on, rented-traps-1-whole -->
-
-In [one Postgres test on that server](results/rented-commit-1/README.md), our program sent `COMMIT` one second after the order to crash. The same process answered 1.781 s later in the same transaction. <!-- fact: rented-commit-1-waited-s, rented-commit-1-sent-after-order-s, rented-commit-1-went-on -->
-
-The same on two virtual servers, with and without our changes:
-
-<!-- made by tests/pictures/draw.py -->
-
-<picture>
-<source media="(max-width: 640px)" srcset="docs/pictures/commit-narrow.svg">
-<img alt="Two sessions of psql in which the same is typed while the Linux of the machine's server panics. With virtax v0.1.19 alone COMMIT gets no answer: the connection is lost 7.49 s after the panic, and psql says that it is not connected to a database. With As You Were COMMIT is answered 1.14 s after the panic, and the row is there, with the same transaction, 732, and the same process, 55." src="docs/pictures/commit.svg"> <!-- not a result: two sessions, read from their recordings -->
-</picture>
-
-<!-- end of what draw.py made -->
-
-Recordings of the two sessions, [with virtax alone](results/psql-pair/plain/psql.cast) and [with As You Were](results/psql-pair/ours/psql.cast).
-
 **Virtual cluster.** When all three nodes panicked within one second, 24 of 24 machines went on with the build `59704e324c85`. With virtax alone, 0 of 24 did. The fourth server, with shared storage, stayed up. [The controls ran on another computer](docs/TESTS.md#a-cluster-of-three). <!-- fact: three-59704e324-all-went-on, cluster-plain-old-went-on -->
 
 **A hundred crashes in a row.** One machine went through [100 crashes of its servers](results/hundred/README.md), and virtax moved it to the other server after each. All 100 held, with one start and the same two connections. <!-- fact: hundred-held -->
@@ -110,13 +99,9 @@ It was silent for 3.057 s at the longest. Both servers were virtual, on one comp
 <img alt="Two bars for each of 100 crashes, one for the connection that asks and one for the one that only listens: how long no line came. The longest are at crash 2, with 2.937 s and 3.057 s. Both connections stayed open." src="docs/pictures/hundred-strip.svg"> <!-- fact: hundred-held, hundred-asks-silent-s, hundred-listens-silent-s -->
 </picture>
 
-**One lost connection.** On [GitHub's virtual servers](results/github-ours/README.md), our earlier build `9f075e0ac7ff` kept the machine and connection after 21 of 22 judged crashes. Another 11 ended without a verdict. <!-- fact: ours-public-carried-on --> <!-- fact: ours-public-not-judged -->
-In the lost round the machine went on, but the connection gave its last answer 19.7 s after the crash. We don't know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
-In the rounds that passed, the latest recorded answer came 20.8 s after the crash. We could have missed a later loss. <!-- fact: ours-public-last-answer-longest -->
+We crashed the **rented server** four times with [eight machines at once](results/rented-traps-1/README.md). Across those runs 32 of 32 machines resumed. Without a planted fault, 24 of 24 missed no hardware breakpoint. <!-- fact: rented-traps-1-went-on, rented-traps-1-whole -->
 
-An uncounted machine on the rented server [answered for ten minutes](results/rented-2/README.md) on one connection in all three runs. <!-- not a result: old.txt in results/rented-2 -->
-
-**A processor that hangs.** Linux's own watchdog makes a panic of it after about half a minute. In two runs on virtual servers 8 of 8 machines then went on, silent for 31.6 s at the longest. <!-- fact: ways-to-die-ours-hang-went-on, ways-to-die-ours-hang-silent-s -->
+On GitHub's virtual servers with an earlier build, [one connection stopped answering](docs/TESTS.md#how-long-the-machines-and-connections-lasted) after the machine resumed. We don't know why. We could have missed a later loss.
 
 [Test tables and controls](docs/TESTS.md) | [Builds and raw files](docs/NUMBERS.md) | [Power cuts on virtual servers](results/disk-forgets-2/README.md) | [All pictures](docs/pictures/README.md)
 
@@ -161,68 +146,50 @@ With our build 35828c8be2ca the open sessions of psql, redis-cli and curl went o
 
 ## How it was tested
 
-We published the [plan](results/rented-2/before.md) before the first panic and show all six runs. Both builds used the same three seeds. With virtax alone we ordered the panic 4 to 7 s after the caller started. The machine we judged wrote each number to disk and answered a caller on another server. <!-- fact: rented-controls-2-short-s -->
+We published the [plan](results/rented-2/before.md) before the first panic and show all six runs, with the same three seeds for both builds. The machine in the table wrote each number to disk and answered a caller on another server. Two judges, one in Python and one in Go, agreed on which machines resumed.
 
 We left out the kept disk once and the processor record once. `raise status` warned us before both panics. The machine resumed in [0 of 2 controls](results/rented-controls-2/README.md). <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 -->
 
-**Count again** from the raw files, on [any computer](docs/NUMBERS.md#the-other-ways-to-call-try) with Git and Python:
-
-```sh
-git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try check
-```
-
-For just the eight crashes in this comparison, run `python3 tests/second-count/count.py --table` in the same folder. <!-- not a result: rounds listed in tests/second-count/README.md -->
-
-Two judges, one in Python and one in Go, agreed on which machines resumed. So did a [third count](tests/second-count/README.md), written without sight of either. It counts blocks for the whole round. The table counts writes confirmed before the panic.
-
-[More tests, including a lost connection](#more-tests) | [Evidence for the main claims](CLAIMS.md)
+[Plan and independent count](docs/TESTS.md#how-we-counted-the-crashes) | [More tests, including a lost connection](#more-tests) | [Evidence for the main claims](CLAIMS.md)
 
 ## On a day without a crash
 
-We published the [plan](results/rented-cost-1/before.md) first. On the rented server, we measured our build, virtax alone, then ours again.
-
 - **Synced writes** of 4096 bytes took **1.8 times as long** as with virtax alone. Median times were 258 and 228 microseconds against 130 microseconds. <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio, rented-cost-1-write-before-us, rented-cost-1-write-after-us, rented-cost-1-write-makers-us -->
-- **Slow writes.** With our build, 67 of 36,000 took over a millisecond. With virtax alone, none of 18,000 did. Our longest took 43 milliseconds. <!-- fact: rented-cost-1-write-over-1-ms, rented-cost-1-write-longest-ms, rented-cost-1-write-makers-over-1-ms -->
-- **A CPUID exit and return** took **1.06 times as long**. We timed only that kind of exit. <!-- fact: rented-cost-1-exit-ratio -->
-- **Replies** took about 1 percent longer in our test. We can't rule out a slowdown of about 7 percent. <!-- not a result: rounded from results/rented-cost-1/number.txt -->
 - **Memory.** We reserved 13,120 MiB of 32 GiB at boot, including 10 GiB of kept memory and 2,880 MiB for the second Linux. <!-- not a result: server settings in server.txt -->
 
 Waiting for the drive may explain the slower writes. We [didn't measure that wait separately](results/rented-cost-1/README.md).
+
+[Slow writes, replies and the cost of a CPUID exit](docs/NUMBERS.md#on-a-day-without-a-crash)
 
 ## Limits
 
 - **After recovery** the server runs on the second Linux and `raise status` reports no protection until restart. A second crash or the restart ends the machines still there.
 - **The caller waits about 2 s.** A client or a health check with a shorter time limit gives up before. <!-- not a result: the silences of the table above -->
 - [**Move the machine away**](docs/INSTALL.md#after-a-crash) before restarting and bring it home afterwards. In [3 of 3 virtual runs](results/away/README.md), one machine that wrote little kept its caller's connection throughout. <!-- fact: away-ours-59704e324-went-on -->
+- With `vx machine back --silent` just after a panic, **a machine can run twice** until its server hears from the cluster. Our [`vx`](virtax/cli/src/machine.rs) refuses while the cluster calls the server alive, but proceeds without an answer.
+- **Hard resets and power cuts** make machines start again from disk, as with virtax alone.
+- **Connections through virtax's own channel** (`vx run`, `vx ssh`) and `vx host` end.
+
+**Where we tested**
+
 - We ordered the panics on **one real server**, a freshly started AMD EPYC 4245P with one, three or eight small, single-disk machines. The other crash tests used virtual servers. There, a machine with three disks [went through 3 of 3 crashes](results/three-disks/README.md). We don't know how long the silence is with dozens of machines on one server. <!-- fact: three-disks-went-on -->
 - **AMD only** with Ubuntu 24.04 kernel `7.0.0-56-generic`. On other kernels `raise status` reports no protection.
 - **AVIC, encrypted machines (SEV), Secure Boot and crash dump tools** must be off. virtax's installer enables AVIC.
-- **Hard resets and power cuts** make machines start again from disk, as with virtax alone.
-- With `vx machine back --silent` just after a panic, **a machine can run twice** until its server hears from the cluster. Our [`vx`](virtax/cli/src/machine.rs) refuses while the cluster calls the server alive, but proceeds without an answer.
 - **We based this on virtax v0.1.19.** We still have [faults fixed in v0.1.20 and v0.1.21](docs/LIMITS.md#the-whole-list), released on 24 and 25 December. <!-- not a result: dates of releases -->
 - For **`virtio-pci` and `uhci_hcd`** (old USB controllers), we trust that the second Linux's reset stopped the card.
-- **Connections through virtax's own channel** (`vx run`, `vx ssh`) and `vx host` end.
 
-[Full limits](docs/LIMITS.md) include [when `raise status` wrongly says yes](docs/LIMITS.md#where-raise-status-says-yes-and-should-say-no). The real-server rounds above ran on the build before the release, which misses [a processor that stops too late](results/late-stop/README.md).
+[Full limits](docs/LIMITS.md) include [when `raise status` wrongly says yes](docs/LIMITS.md#where-raise-status-says-yes-and-should-say-no).
 
 ## Try it
-
-Use x86-64 Linux with KVM. On Intel, only the test with virtax alone runs.
 
 ```sh
 git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
 ```
 
-`./try` talks to a machine from outside its virtual server, then makes the server's Linux panic. It runs virtax v0.1.19 first. Once we publish our build, it repeats the test and prints both results.
-
-Allow 9.4 GB of free memory and 11 GB of disk. For virtax alone, run `./try plain` instead. It asks for 5 GB of memory and 8 GB of disk. <!-- not a result: estimates rounded up -->
-
-`./try` asks before fixing missing requirements. `./try forget` removes the servers and lists [what stays](docs/NUMBERS.md#what-try-forget-leaves).
-
-In a fork, enable **Actions**, choose **try**, then **Run workflow**. We haven't tested that route.
-
-[Install on your server](docs/INSTALL.md) | [Server console](docs/pictures/README.md#console)
+On x86-64 Linux with KVM. [What it does and what it needs](docs/NUMBERS.md#try-it) | [Install on your server](docs/INSTALL.md) | [Server console](docs/pictures/README.md#console)
 
 ## What is new
+
+A live move needs a working kernel. Going back to a saved point can undo work the machine already confirmed. We keep its memory in place and give it a new monitor.
 
 Our work since 23 December 2026 includes everything outside `virtax/` and our changes to the [virtax import](docs/VIRTAX-IMPORT.md). [Licences](LICENSE).

@@ -4,6 +4,8 @@
 
 ## The rented server
 
+We rented a server and made its Linux panic, while a caller on another server talked to a machine on it.
+
 We published the [plan](../results/rented-2/before.md) before we ordered any crash. We used the same three seeds for our build and for virtax alone. The judges followed one machine. They looked for the same memory, open connections and writes confirmed before the panic. <!-- not a result: test setup -->
 
 | What ran | Machine went on | What changed |
@@ -18,6 +20,22 @@ Our script stopped the [initial control](../results/rented-controls-2/README.md)
 The [front page](../README.md#on-a-real-server) counts writes confirmed before the kernel reported the panic. The [independent count](../tests/second-count/README.md) compares the final file length with the blocks expected for the whole round. The counts agree on which machines went on.
 
 On a machine beside the one we judged, an old connection [kept answering for ten minutes](../results/rented-2/README.md) after the crash in all three runs. We did not count that machine. <!-- not a result: old.txt of the three rounds in results/rented-2 -->
+
+### How we counted the crashes
+
+We published the [plan](../results/rented-2/before.md) before the first panic and show all six runs. Both builds used the same three seeds. With virtax alone we ordered the panic 4 to 7 s after the caller started. The machine we judged wrote each number to disk and answered a caller on another server. <!-- fact: rented-controls-2-short-s -->
+
+We left out the kept disk once and the processor record once. `raise status` warned us before both panics. The machine resumed in [0 of 2 controls](../results/rented-controls-2/README.md). <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 -->
+
+**Count again** from the raw files, on [any computer](NUMBERS.md#the-other-ways-to-call-try) with Git and Python:
+
+```sh
+git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try check
+```
+
+For just the eight crashes in this comparison, run `python3 tests/second-count/count.py --table` in the same folder. <!-- not a result: rounds listed in tests/second-count/README.md -->
+
+Two judges, one in Python and one in Go, agreed on which machines resumed. So did a [third count](../tests/second-count/README.md), written without sight of either. It counts blocks for the whole round. The table counts writes confirmed before the panic.
 
 ### What we timed
 
@@ -35,9 +53,9 @@ In the last run we left out four writes in one machine on purpose. The test foun
 
 ### A cluster of three
 
-A fourth server held the shared storage and stayed up. The [release runs](../results/three-59704e324/README.md) used a different computer from the earlier runs and their controls. Each of our builds had three runs of each kind. The table counts machines on the servers that panicked. <!-- not a result: cluster test setup -->
+A fourth server held the shared storage and stayed up. The [runs on the build before release](../results/three-59704e324/README.md) used a different computer from the earlier runs and their controls. Each of our builds had three runs of each kind. The table counts machines on the servers that panicked. <!-- not a result: cluster test setup -->
 
-| What crashed | Release 59704e324c85 | Earlier build 00354d0e3820 | virtax v0.1.19 alone |
+| What crashed | Build 59704e324c85 | Earlier build 00354d0e3820 | virtax v0.1.19 alone |
 | --- | --- | --- | --- |
 | [All three within one second](CLUSTER-TEST.md#with-our-build-what-the-crash-does) | 24 of 24 | 24 of 24 | 0 of 24 <!-- fact: three-59704e324-all-went-on, cluster-ours-went-on, cluster-plain-old-went-on --> |
 | [One of the three](CLUSTER-TEST.md#when-one-server-crashes-and-the-others-stay-up) | 12 of 12 | 12 of 12 | 0 of 4 in one run <!-- fact: three-59704e324-one-went-on, one-of-three-ours-went-on, one-of-three-plain-went-on --> |
@@ -71,6 +89,26 @@ In the rounds that passed, the latest answer we recorded was 20.8 s after the cr
 
 [Tests on the release before we used it](../results/release-gates/README.md) and [the program that checks the figures](../tests/facts.py).
 
+## How long the machines and connections lasted
+
+**Virtual cluster.** When all three nodes panicked within one second, 24 of 24 machines went on with the build `59704e324c85`. With virtax alone, 0 of 24 did. The fourth server, with shared storage, stayed up. [The controls ran on another computer](TESTS.md#a-cluster-of-three). <!-- fact: three-59704e324-all-went-on, cluster-plain-old-went-on -->
+
+**A hundred crashes in a row.** One machine went through [100 crashes of its servers](../results/hundred/README.md), and virtax moved it to the other server after each. All 100 held, with one start and the same two connections. <!-- fact: hundred-held -->
+It was silent for 3.057 s at the longest. Both servers were virtual, on one computer, with an earlier build, `56b716047fa7`. <!-- fact: hundred-listens-silent-s -->
+
+<picture>
+<source media="(max-width: 640px)" srcset="pictures/hundred-strip-narrow.svg">
+<img alt="Two bars for each of 100 crashes, one for the connection that asks and one for the one that only listens: how long no line came. The longest are at crash 2, with 2.937 s and 3.057 s. Both connections stayed open." src="pictures/hundred-strip.svg"> <!-- fact: hundred-held, hundred-asks-silent-s, hundred-listens-silent-s -->
+</picture>
+
+**One lost connection.** On [GitHub's virtual servers](../results/github-ours/README.md), our earlier build `9f075e0ac7ff` kept the machine and connection after 21 of 22 judged crashes. Another 11 ended without a verdict. <!-- fact: ours-public-carried-on --> <!-- fact: ours-public-not-judged -->
+In the lost round the machine went on, but the connection gave its last answer 19.7 s after the crash. We don't know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
+In the rounds that passed, the latest recorded answer came 20.8 s after the crash. We could have missed a later loss. <!-- fact: ours-public-last-answer-longest -->
+
+An uncounted machine on the rented server [answered for ten minutes](../results/rented-2/README.md) on one connection in all three runs. <!-- not a result: old.txt in results/rented-2 -->
+
+**A processor that hangs.** Linux's own watchdog makes a panic of it after about half a minute. In two runs on virtual servers 8 of 8 machines then went on, silent for 31.6 s at the longest. <!-- fact: ways-to-die-ours-hang-went-on, ways-to-die-ours-hang-silent-s -->
+
 ## Measured, and only built
 
 | What was checked | On what | What that does not show |
@@ -85,6 +123,10 @@ In the rounds that passed, the latest answer we recorded was 20.8 s after the cr
 | Gate: answers of a strict machine wait | one virtual server, virtax v0.1.18 (`results/hold-1`, `results/still-2`) | nothing opens it by itself; no receiver outside the server; two known ways past it when the machine resets its card (`docs/HOLD.md`, "Known gaps") |
 | Cluster: its servers crash at once | three virtual servers, 24 of 24 machines (`results/three-59704e324`) | real servers; the pool server crashing <!-- fact: three-59704e324-all-went-on --> |
 | Models: take-over by another server | searches inside small bounds (`models/results`) | that the code is right; that take-over is not in this tree |
+
+## Tests we kept from virtax
+
+Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in our tree. We changed 31 and removed none. Count them in a clone with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
 
 ## What N of N shows
 
