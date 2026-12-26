@@ -131,6 +131,26 @@ for (const [reason, cases] of Object.entries(planted))
       expect({ first: result.first, faults: result.faults }).toEqual({ first: { ...first, reason }, faults })
     })
 
+test('each strange line is counted once in the sum that the page shows, also with two reasons', () => {
+  const sums = (asks: string[]) => count(small({ asks })).asks
+  for (const asks of [
+    [line(2, t), line(1, t + long)],
+    [one, line(2, t + long, { asked: 1 })],
+    [one, two, line(3, t + long - 1)],
+    [line(2, t), line(1, t + long, { due: 2 })],
+  ]) expect(sums(asks), asks.join('\n')).toMatchObject({ twice: 0, order: 1 })
+  expect(sums([one, two, line(2, t + long + 1), line(2, t + long + 2)])).toMatchObject({ lines: 4, missing: 0, twice: 2, order: 0 })
+  expect(sums([one, line(2, t + long, { wrong: 1 })])).toMatchObject({ twice: 0, order: 0 })
+})
+
+test('faults of one kind are all counted, and the first of them is named', () => {
+  const late = goodbye(5, t + long + 1)
+  expect(count(small({ listens: [one, two, late] }))).toMatchObject({ faults: 2, first: { file: 'listens', line: 3, reason: 'is missing' }, counts: { missing: 2 }, malformed: 0 })
+  expect(count(small({ asks: [one, 'no line', two, 'none'] }))).toMatchObject({ faults: 2, first: { file: 'asks', line: 2 }, malformed: 2 })
+  const [b, c] = ['b', 'c'].map((letter) => id.replace('a', letter))
+  expect(count(small({ asks: [one, line(2, t + long, { machine: b }), line(3, t + long + 1, { machine: c })] }))).toMatchObject({ faults: 2, starts: 3 })
+})
+
 test('a silence of 600 ms is none, and one ns more is one, on a clock of 15 digits', () => {
   const after = (ns: number) => count(small({ asks: [one, line(2, t + ns)] }))
   expect(after(600_000_000).first?.reason).toBe('has no long silence on asks')
@@ -143,6 +163,10 @@ test('a last line can come within a second after a panic, and a long wait elsewh
   expect(late(1_000_000_000)).toMatchObject({ faults: 0, asks: { gaps: [long], others: { longest: 500_000_002, long: 0 } } })
   expect(late(1_000_000_002)).toMatchObject({ faults: 1, first: { file: 'panics', line: 1, reason: 'has no long silence on asks' }, asks: { others: { longest: long, long: 1 } } })
   expect(count(small({ asks: [one, two, line(3, t + 3 * long)] }))).toMatchObject({ faults: 0, asks: { others: { longest: 2 * long, long: 1 } } })
+  // A long wait that ended before the panic is not its silence.
+  const three = [one, two, line(3, t + 3 * long)]
+  expect(count({ asks: three.join('\n'), listens: [...three, goodbye(4, t + 3 * long + 1)].join('\n'), panics: `${t + long + 1} ${t + long + 2} A` }))
+    .toMatchObject({ faults: 0, asks: { gaps: [2 * long], others: { longest: long, long: 1 } } })
 })
 
 test('the recording is packed only when it is the one that is named, and then unpacks to the same bytes', () => {
