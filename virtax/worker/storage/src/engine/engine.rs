@@ -3357,10 +3357,10 @@ impl Engine {
     fn refuse_outdated(&self, volume: &super::cluster::Volume) -> Result<(), EngineError> {
         // Only an order opens it again, once what is here of it is forgotten:
         // a machine from before the crash that comes for it finds it refused.
-        if self.kept().is_some_and(|keep| keep.is_old(&volume.name)) {
+        if let Some(why) = self.kept().and_then(|keep| keep.is_old(&volume.name)) {
             return Err(EngineError::Refused {
                 volume: volume.name.clone(),
-                why: crate::keep::Refusal::Old,
+                why,
             });
         }
         let chain = &volume.chain;
