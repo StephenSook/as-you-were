@@ -1,6 +1,7 @@
 """What died.py says of a server that died of something else than a panic. The machines are written down here by hand."""
 from contextlib import nullcontext
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -11,14 +12,20 @@ from witness import save
 import work
 
 SEC = died.SEC
+PLANTED = sorted(died.SAYS)
+STOPS = Path(__file__).resolve().parents[2] / "results/stop-check/2"
 
 
 def found(way, takeover=True, **more):
-    goes_on = takeover and died.WAYS[way]
+    becomes = died.expected(way, takeover)
+    goes_on = becomes != "again"
     machines = [dict(machine=i, on=on, then_on=on, phase="running", went_on=on == "worker-2" or goes_on,
                      starts=1 if on == "worker-2" or goes_on else 2, old_connections="continuous", marker=True, silent_s=1)
                 for i, on in enumerate(["worker-2", "worker-3"] * 4)]
-    return dict(dict(way=way, takeover=takeover, second_linux=goes_on, load=1.0, login_s=9.0, worker_s=11.0,
+    if way in died.SAYS:
+        no_word = way == "triple" or way == "stack" and takeover
+        more = dict(dict(planted=True, said_s=None if no_word else 0.0, lived=becomes == "lives"), **more)
+    return dict(dict(way=way, takeover=takeover, second_linux=becomes == "second", load=1.0, login_s=9.0, worker_s=11.0,
                      leader=["ctl-1", "ctl-2"], guests=[{"worker-2": 4, "worker-3": 4}] * 2, machines=machines), **more)
 
 
@@ -26,7 +33,75 @@ def found(way, takeover=True, **more):
 @pytest.mark.parametrize("takeover", [True, False])
 def test_as_the_limits_say(way, takeover):
     said = found(way, takeover)
-    assert died.as_promised(said) and died.words(said).endswith("\nas docs/LIMITS.md says")
+    assert died.as_promised(said)
+    assert died.words(said).endswith("\nas expected" if way in PLANTED else "\nas docs/LIMITS.md says")
+
+
+def test_what_becomes_of_a_server():
+    """Only a wrong write in a program's call is nothing that a server as Ubuntu sets it up dies of."""
+    assert {way for way in died.WAYS if died.expected(way, False) != "again"} == {"program"}
+    assert {way for way in died.WAYS if died.expected(way, True) == "again"} == {"reset", "off", "triple"}
+    assert "its Linux ran on after" in died.words(found("program", False)) and "login" not in died.words(found("program", False))
+
+
+@pytest.mark.parametrize("way,takeover,edit", [
+    ("interrupt", True, dict(planted=False)), ("interrupt", False, dict(said_s=None)), ("hardware", True, dict(said_s=None)),
+    ("stack", False, dict(said_s=None)), ("triple", True, dict(planted=False)), ("program", False, dict(lived=False)),
+    ("receive", False, dict(lived=True)), ("memory", True, dict(second_linux=False)), ("triple", True, dict(second_linux=True)),
+    ("program", True, dict(second_linux=False, lived=True))])
+def test_a_server_that_died_of_something_else_does_not_count(way, takeover, edit):
+    said = dict(found(way, takeover), **edit)
+    assert not died.as_promised(said) and died.words(said).endswith("\nNOT as expected")
+    assert ("does not show the planted fault" in died.words(said)) == ("planted" in edit)
+
+
+@pytest.mark.parametrize("folder,of", [("oops-1", "interrupt"), ("oops-2", "interrupt"), ("program-1", "program"), ("program-2", "program")])
+def test_linux_own_words_name_the_fault(folder, of):
+    """The consoles of rounds in which the same faults were planted without a machine of virtax."""
+    console = (STOPS / folder / "console.txt").read_bytes()
+    assert [way for way in PLANTED if died.SAYS[way] and died.SAYS[way].search(console)] == [of]
+
+
+@pytest.mark.parametrize("way", PLANTED)
+def test_the_switches_are_set_and_read_back(way):
+    sent = []
+    said = died.ready_to_die(lambda kind, command, timeout: sent.append(command) or "10 1 0 1\n", way)
+    assert said == {"kernel.panic": 10, "kernel.panic_on_oops": 1, "kernel.unknown_nmi_panic": 0, "vm.panic_on_oom": 1}
+    assert ("obj-m := die.o" in sent[0]) == (way not in ("memory", "hardware"))
+    assert [("vm.panic_on_oom=1" in command) for command in sent].count(True) == (way == "memory")
+
+
+@pytest.mark.parametrize("answer", ["", "MCE injection not supported"])
+def test_an_error_that_qemu_cannot_make_ends_the_run(monkeypatch, answer):
+    asked, said = [], []
+    monkeypatch.setattr(died, "qmp", lambda command, arguments: asked.append((command, arguments)) or answer)
+    with pytest.raises(RuntimeError, match="does not make such an error") if answer else nullcontext():
+        died.die("hardware", lambda kind, command, timeout: said.append(command))
+    assert asked == [("human-monitor-command", {"command-line": died.ERROR})] and "planted by a test: hardware" in said[0]
+
+
+@pytest.mark.parametrize("way", [way for way in PLANTED if way != "hardware"])
+def test_nobody_waits_for_the_connection_that_dies_with_the_server(monkeypatch, tmp_path, way):
+    script = tmp_path / "qemu/server.sh"
+    script.parent.mkdir()
+    script.write_text(f'#!/bin/sh\necho "$3" > {tmp_path}/order\nexec sleep 30\n')
+    script.chmod(0o755)
+    monkeypatch.setattr(died, "HERE", tmp_path / "rounds")
+    began = died.clock()
+    order = died.die(way, lambda *a, **k: "")
+    try:
+        assert died.clock() - began < 5 * SEC and order.poll() is None
+        while not (tmp_path / "order").exists() or not (tmp_path / "order").read_text().endswith("\n"):
+            assert died.clock() - began < 20 * SEC
+        assert ("held.append" if way == "memory" else f"die.ko way={way}\n") in (tmp_path / "order").read_text()
+    finally:
+        order.terminate()
+        order.wait()
+
+
+def test_the_module_knows_each_way_that_is_asked_of_it():
+    text = (Path(died.__file__).parent / "die.c").read_text()
+    assert {way for way in PLANTED if f'!strcmp(way, "{way}")' in text} == set(PLANTED) - {"memory", "hardware"}
 
 
 def test_nobody_waits_for_the_connection_that_hangs_with_the_server(monkeypatch, tmp_path):

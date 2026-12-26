@@ -1,8 +1,22 @@
-"""Server 3 of the cluster dies in one of the ways that are not a panic, with four machines on it and four on server 2.
+"""Server 3 of the cluster dies in another way than by a panic on order, with four machines on it and four on server 2.
 
-  reset    the computer under it presses reset
-  hang     one of its processors stands still with its interrupts off, and Linux' own watchdog has to find it
-  off      the computer under it switches it off in an instant, and on again after 45 seconds, when virtax has given it up
+  reset      the computer under it presses reset
+  hang       one of its processors stands still with its interrupts off, and Linux' own watchdog has to find it
+  off        the computer under it switches it off in an instant, and on again after 45 seconds, when virtax has given it up
+
+And through a fault that die.c plants, or this file:
+
+  interrupt  a wrong write in an interrupt
+  program    a wrong write in a program's call to the kernel. Ubuntu's Linux ends only that program then and runs on, so with
+             virtax alone the server does not die. Our installer has it end the whole Linux (raise/install/panic.conf)
+  receive    a wrong write while Linux empties a network card, with a packet from outside in its hands
+  memory     a program uses up all memory, on a server that is set to panic then (vm.panic_on_oom, which Ubuntu leaves off)
+  stack      a function in the kernel that calls itself, until its stack is full
+  triple     a processor that has no place for its exceptions any more: it gives up, and the computer starts again
+  hardware   the processor reports an error of its own that nobody can repair. QEMU makes that, and no module is in it
+
+In these a server starts again by itself 10 s after its Linux has ended (kernel.panic), with our build and without. Ubuntu
+leaves that at 0, and then the server stands still until somebody presses reset.
 
 A server that nobody hears of within 90 seconds gets a reset, as a person would do it, and that is written down. Not
 later: the program in each machine ends a connection on which nobody asked for 150 seconds (work.py).
@@ -21,6 +35,7 @@ from contextlib import ExitStack, contextmanager
 import json
 import os
 from pathlib import Path
+import re
 import socket
 import subprocess
 import sys
@@ -39,7 +54,22 @@ HIT, SERVER = Rig(62), 3
 PATIENCE = 90  # s without a sign of life, then somebody presses reset
 SEC = 10**9
 # Does a machine of the dead server go on, with a second Linux of ours there? Without one it never does.
-WAYS = dict(reset=False, hang=True, off=False)
+WAYS = dict(reset=False, hang=True, off=False, interrupt=True, program=True, receive=True, memory=True, stack=True,
+            triple=False, hardware=True)
+HUNG = re.compile(b"detected hard LOCKUP")
+WRONG = b"BUG: kernel NULL pointer dereference"
+# What Linux itself writes on its console when it dies of the planted fault, and of no other. A triple fault leaves no word.
+SAYS = dict(interrupt=re.compile(WRONG + b".*<IRQ>.*sysvec_irq_work", re.DOTALL),
+            program=re.compile(WRONG + b"(?:(?!<IRQ>).)*do_init_module", re.DOTALL),
+            receive=re.compile(WRONG + b".*net_rx_action", re.DOTALL),
+            memory=re.compile(b"Kernel panic - not syncing: Out of memory: system-wide panic_on_oom is enabled"),
+            stack=re.compile(b"stack guard page was hit"), triple=None,
+            hardware=re.compile(b"Kernel panic - not syncing: Fatal local machine check"))
+SWITCHES = ("kernel.panic", "kernel.panic_on_oops", "kernel.unknown_nmi_panic", "vm.panic_on_oom")
+FILL = "held = []\nwhile True: held.append(b'1' * (16 << 20))"
+# Processor 1, its bank 1. Of the status: valid, not repaired, reported, and the state of the processor is damaged. Then: an
+# exception is on its way, and where the program was is known.
+ERROR = "mce 1 1 0xb200000000000000 0x7 0x0 0x0"
 HANG = """#include <linux/module.h>
 #include <linux/irqflags.h>
 static int __init hang(void) { local_irq_disable(); for (;;) cpu_relax(); return 0; }
@@ -53,37 +83,54 @@ def folder_of_the_server():
     return Path(os.environ["AYW_STATE"]).absolute() / f"ayw{os.environ['AYW_NET']}-{HIT.number}"
 
 
-def qmp(command):
+def expected(way, takeover):
+    """What becomes of the server: a second Linux goes on with the machines, it starts again as a computer does, or it lives."""
+    if way == "program" and not takeover:
+        return "lives"
+    return "second" if takeover and WAYS[way] else "again"
+
+
+def qmp(command, arguments=None):
     with socket.socket(socket.AF_UNIX) as s:
         s.settimeout(10)
         s.connect(str(folder_of_the_server() / "qmp"))
         f = s.makefile("rw")
         f.readline()
-        for word in ("qmp_capabilities", command):
-            f.write(json.dumps({"execute": word}) + "\n")
+        for order in ({"execute": "qmp_capabilities"}, {"execute": command, "arguments": arguments or {}}):
+            f.write(json.dumps(order) + "\n")
             f.flush()
             while "return" not in (said := json.loads(f.readline() or '{"error": "it ended"}')):
                 if "error" in said:
                     raise RuntimeError(said["error"])
+        return said["return"]
 
 
 def reset():
     qmp("system_reset")
 
 
-def ready_to_hang(call, stray_nmi=False):
-    """Makes the module on the server itself. The watchdog that sees such a hang is on where Linux runs on a real
-    computer. In a virtual one Linux leaves it off by default, so it is switched on here."""
-    call("ssh", f"""set -e; mkdir -p hang; cd hang
-cat > hang.c <<'C'
-{HANG}
+def make_module(call, name, source):
+    """On the server itself, in /root/<name>."""
+    call("ssh", f"""set -e; mkdir -p {name}; cd {name}
+cat > {name}.c <<'C'
+{source}
 C
-echo 'obj-m := hang.o' > Makefile
+echo 'obj-m := {name}.o' > Makefile
 make -s -C /lib/modules/$(uname -r)/build M=$PWD modules > make.txt 2>&1 || {{ cat make.txt; exit 1; }}""", timeout=180)
-    # These servers end their Linux on an NMI from outside (server.sh), which Ubuntu does not. This Linux and the next one
-    # get what Ubuntu has, unless it is about that.
-    call("ssh", f"echo kernel.unknown_nmi_panic={stray_nmi:d} > /etc/sysctl.d/99-z-of-this-round.conf; "
-         f"sysctl -q --system; test $(sysctl -n kernel.unknown_nmi_panic) = {stray_nmi:d}", timeout=20)
+
+
+def at_an_unknown_nmi(call, panics):
+    """These servers end their Linux on an NMI from outside (server.sh), which Ubuntu does not. This Linux and the next one
+    get what Ubuntu has, unless it is about that."""
+    call("ssh", f"echo kernel.unknown_nmi_panic={panics:d} > /etc/sysctl.d/99-z-of-this-round.conf; "
+         f"sysctl -q --system; test $(sysctl -n kernel.unknown_nmi_panic) = {panics:d}", timeout=20)
+
+
+def ready_to_hang(call, stray_nmi=False):
+    """The watchdog that sees such a hang is on where Linux runs on a real computer. In a virtual one Linux leaves it off by
+    default, so it is switched on here."""
+    make_module(call, "hang", HANG)
+    at_an_unknown_nmi(call, stray_nmi)
     if call("ssh", "cd /proc/sys/kernel; echo 1 > nmi_watchdog; cat nmi_watchdog", timeout=10).strip() != "1":
         raise RuntimeError("this server has no watchdog that sees it")
 
@@ -95,12 +142,38 @@ def hang():
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def alarm(begun, wait=wait_for):
-    """When Linux said on its console that a processor hangs, however it goes on after that."""
+def ready_to_die(call, way):
+    """Gives back the switches that decide what this server's Linux does when the fault comes."""
+    if way not in ("memory", "hardware"):
+        make_module(call, "die", (HERE / "die.c").read_text())
+    at_an_unknown_nmi(call, False)
+    call("ssh", "sysctl -qw kernel.panic=10" + (" vm.panic_on_oom=1" if way == "memory" else ""), timeout=10)
+    said = call("ssh", "sysctl -n " + " ".join(SWITCHES), timeout=10).split()
+    return dict(zip(SWITCHES, map(int, said), strict=True))
+
+
+def die(way, call):
+    """Plants the fault. The server says so on its console before, in the words of die.c."""
+    order = f"timeout 3 insmod /root/die/die.ko way={way}"
+    if way in ("memory", "hardware"):
+        call("ssh", f"echo '<0>die: planted by a test: {way}' > /dev/kmsg", timeout=10)
+        order = f'exec python3 -I -c "{FILL}"'
+    if way == "hardware":
+        if said := qmp("human-monitor-command", {"command-line": ERROR}):
+            raise RuntimeError(f"QEMU does not make such an error: {said}")
+        return None
+    # Nobody waits for this connection either.
+    return subprocess.Popen(["timeout", "60", HERE.parent / "qemu/server.sh", "ssh", str(HIT.number), order],
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def alarm(begun, wait=wait_for, words=HUNG):
+    """When Linux said on its console that a processor hangs, or that it dies of the planted fault, however it goes on after
+    that."""
     def said():
         with (folder_of_the_server() / "console.txt").open("rb") as f:
             f.seek(begun)
-            return b"detected hard LOCKUP" in f.read()
+            return bool(words.search(f.read()))
     return wait(said, time.monotonic() + PATIENCE)[0]
 
 
@@ -178,8 +251,11 @@ def run(args, stack):
     if args.way != "off":  # server.sh starts it anew, and does not while somebody holds it.
         for n in (*SERVERS, DESK):
             stack.enter_context(locked_server(Rig(n)))
+    switches, lives = None, expected(args.way, args.takeover) == "lives"
     if args.way == "hang":
         ready_to_hang(HIT.call, args.stray_nmi)
+    elif args.way in SAYS:
+        switches = ready_to_die(HIT.call, args.way)
     rigs = made_for(args.takeover)
     owners = [stack.enter_context(session(f"{root.name}-{i + 1}")) for i in range(MACHINES)]
     pool = stack.enter_context(ThreadPoolExecutor(MACHINES))
@@ -201,25 +277,31 @@ def run(args, stack):
     asks = [pool.submit(w.check) for w in witnesses]
     event.beside.wait(timeout=120)
     begun, heard = (folder_of_the_server() / "console.txt").stat().st_size, None
+    its_words = HUNG if args.way == "hang" else SAYS.get(args.way)
     with dying(event):
         print(f"now server {SERVER}: {args.way}", flush=True)
-        {"reset": reset, "hang": hang, "off": off}[args.way]()
-        if args.way == "hang":
-            heard = stack.enter_context(ThreadPoolExecutor(1)).submit(alarm, begun)
-        there, pressed = came_back(before)
+        {"reset": reset, "hang": hang, "off": off}.get(args.way, lambda: die(args.way, HIT.call))()
+        if its_words:
+            heard = stack.enter_context(ThreadPoolExecutor(1)).submit(alarm, begun, words=its_words)
+        if lives:
+            heard.result()
+        there, pressed = (None, None) if lives else came_back(before)
         # ignored: the word it says is looked at, whatever the exit code
         works, _ = wait_for(lambda: HIT.call("ssh", "systemctl is-active virtax-worker || true",
                                              timeout=6).strip() == "active", time.monotonic() + 120)
-        second = bool(HIT.second()) if there else None
+        second = bool(HIT.second()) if there or lives else None
         event.back = works
     results = [ask.result() for ask in asks]
     heard = heard and heard.result()
     control_plane(root, "after", seconds=120)
     rows = [seen(root, rig, i, w, event.asked, said) for i, (rig, w, said) in enumerate(zip(rigs, witnesses, results))]
     control = [json.loads(line) for line in (root / "control.jsonl").read_text().splitlines()]
+    heard = heard and round((heard - event.asked) / SEC, 1)
+    more = dict(alarm_s=heard) if args.way not in SAYS else dict(
+        said_s=heard, switches=switches, lived=boot(HIT) == before,
+        planted=alarm(begun, words=re.compile(f"die: planted by a test: {args.way}".encode())) is not None)
     found = dict(way=args.way, takeover=args.takeover, stray_nmi=args.stray_nmi, asked_ns=event.asked, second_linux=second, load=os.getloadavg()[0],
-                 reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1),
-                 alarm_s=heard and round((heard - event.asked) / SEC, 1),
+                 reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1), **more,
                  login_s=there and round((there - event.asked) / SEC, 1),
                  worker_s=works and round((works - event.asked) / SEC, 1),
                  leader=[row["said"]["ctl-1"] and row["said"]["ctl-1"]["leader"] for row in control],
@@ -230,28 +312,39 @@ def run(args, stack):
 
 def as_promised(found):
     """Is it what docs/LIMITS.md says? A machine of the other server never stops, and nothing runs twice."""
-    goes_on = found["takeover"] and WAYS[found["way"]]
+    way, becomes = found["way"], expected(found["way"], found["takeover"])
+    goes_on = becomes != "again"
     mine = [m for m in found["machines"] if m["on"] == "worker-3"]
     if found["takeover"] and found.get("reset_by_hand_s"):
         return False
+    if way in SAYS:
+        # On a full stack Linux puts its words off, and with a second Linux nothing prints them any more.
+        silent = SAYS[way] is None or way == "stack" and becomes == "second"
+        if not found["planted"] or found["said_s"] is None and not silent or found["lived"] != (becomes == "lives"):
+            return False
     return (all(m["went_on"] and m["starts"] == 1 for m in found["machines"] if m["on"] != "worker-3")
             and all(m["went_on"] == goes_on and m["phase"] == "running" for m in mine)
-            and bool(found["second_linux"]) == goes_on
+            and bool(found["second_linux"]) == (becomes == "second")
             and None not in found["leader"] and sum(found["guests"][1].values()) == len(found["machines"]))
 
 
 def words(found):
     lines = [f"{found['way']} of server {SERVER}, " + ("with" if found["takeover"] else "without") + " a second Linux of ours: "
-             + ("that one came up" if found["second_linux"] else "the server started again as a computer does")
+             + ("that one came up" if found["second_linux"] else "its Linux ran on" if found.get("lived") else
+                "the server started again as a computer does")
              + (f" after Linux' alarm at {found['alarm_s']} s" if found.get("alarm_s") else "")
+             + (f" after Linux' words of the fault at {found['said_s']} s" if found.get("said_s") is not None else "")
              + (f" after a reset by hand at {found['reset_by_hand_s']} s" if found.get("reset_by_hand_s") else "")
-             + f", login after {found['login_s']} s, virtax's worker after {found['worker_s']} s, load {found['load']:.0f}"]
+             + ("" if found.get("lived") else
+                f", login after {found['login_s']} s, virtax's worker after {found['worker_s']} s") + f", load {found['load']:.0f}"]
+    if not found.get("planted", True):
+        lines[0] += ". Its console does not show the planted fault"
     for m in found["machines"]:
         lines.append(f"machine {m['machine']} on {m['on']}, then on {m['then_on']}: "
                      + ("went on" if m["went_on"] else f"started again ({m['old_connections']})" if m["starts"] > 1 else
                         f"did not start again, but its old connections ended ({m['old_connections']})")
                      + f"; no answer for at most {m['silent_s']} s; marker on its disk {m['marker']}")
-    lines.append("as docs/LIMITS.md says" if as_promised(found) else "NOT as docs/LIMITS.md says")
+    lines.append(("as " if as_promised(found) else "NOT as ") + ("expected" if found["way"] in SAYS else "docs/LIMITS.md says"))
     return "\n".join(lines)
 
 

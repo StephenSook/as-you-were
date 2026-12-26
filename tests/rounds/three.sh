@@ -4,7 +4,7 @@
 #
 #   three.sh plain <new folder> [options]    virtax as its makers publish it. Every machine is lost: the control
 #   three.sh ours <new folder> <our release> [options]   our build with a second Linux on each server. All goes on
-#   three.sh ways <new folder> <way> [our release]   server 3 dies by a reset, a hang or without power (died.py)
+#   three.sh ways <new folder> <way> [our release]   server 3 dies in one of the ways that died.py names, as by a reset
 #   three.sh elsewhere <new folder> [our release] [--cut] [--alive] [--late]   a machine is given to another server while its own one
 #                                            is down, and comes back there too: there must not be two of it (elsewhere.py)
 #   three.sh away <new folder> [our release] --from <server> --to <server> --seed <n> --settle <s>   one server crashes, its
