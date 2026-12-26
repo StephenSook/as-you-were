@@ -26,7 +26,7 @@ import points  # noqa: E402
 
 UNITS = dict(point_age_s="seconds", answers_gone="answers", writes_gone="lines", writes_on_old_disk="lines", silent_s="seconds",
              new_silent_s="seconds", first_took_s="seconds", after_notice_s="seconds", noticed_s="seconds", started_s="seconds", routed_s="seconds", old_silent_s="seconds",
-             old_ended_s="seconds", old_waited_s="seconds", otherwise_most_ms="ms", points_failed="points")
+             old_ended_s="seconds", old_waited_s="seconds", answered_on_ms="ms", otherwise_most_ms="ms", points_failed="points")
 
 
 def numbers(name, found, commit):

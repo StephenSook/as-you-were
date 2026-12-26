@@ -51,6 +51,7 @@ def test_rounds_with_the_same_time_between_points_are_counted_together(series):
     assert had["10s-answers-gone"] == (124, 1, 124) and had["60s-writes-gone"] == (49, 1, 49)
     assert had["10s-still-ms"] == (30, 6, 30) and had["60s-still-ms"] == (30, 3, 30)
     assert had["10s-connection-went-on"] == (0, 2, None) and had["10s-after-notice-s"] == (1.2, 1, 1.2)
+    assert had["60s-answered-on-ms"][1:] == (1, had["60s-answered-on-ms"][0])
     assert "NOT BACK a-2: not_back" in text and "COUNTED a-3" in text
 
 
