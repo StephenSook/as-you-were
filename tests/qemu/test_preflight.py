@@ -17,6 +17,29 @@ def release():
     return re.search(r"^version (\S+)$", (ROOT / "tests/qemu/virtax.txt").read_text(), re.M).group(1)
 
 
+def test_the_list_of_a_folder_has_each_program_of_ours(tmp_path):
+    install = (ROOT / "raise/install/install.sh").read_text()
+    ours = re.search(r"^ours=\((.*)\)$", install, re.M)
+    asks = re.search(r"^listed\(\) \{\n.*?^\}$", install, re.M | re.S)
+
+    def listed(names):
+        lines = (f"{hashlib.sha256(name.encode()).hexdigest()}  {name}\n" for name in names)
+        (tmp_path / "release").write_text("".join(lines))
+        text = f"set -euo pipefail\nprograms=$1\n{ours[0]}\n{asks[0]}\nlisted"
+        return subprocess.run(["bash", "-c", text, "-", tmp_path], check=False).returncode == 0
+
+    programs = ours[1].split()
+    assert len(programs) == 5
+    for name in programs:
+        (tmp_path / name).write_text(name)
+    # Not all of virtax's lie in that folder, and the list has them too.
+    assert listed([*programs, "virtax-worker"])
+    for name in programs:
+        assert not listed([other for other in programs if other != name] + ["virtax-worker", f"{name}-more"]), name
+    (tmp_path / "raise-net").write_text("another one")
+    assert not listed(programs)
+
+
 @pytest.mark.parametrize("version, fits", [
     ("{}", True), ("{}+ayw.0123456789ab", True), ("", False), ("0.0.1", False), ("{}1", False), ("1{}", False),
     ("{}+ayw.0123456789abc", False), ("{}+other", False), ("{}\n0.0.1", False),

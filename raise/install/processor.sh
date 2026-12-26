@@ -15,3 +15,5 @@ fi
 missing=
 for flag in constant_tsc nonstop_tsc xsave; do [[ $flags == *" $flag "* ]] || missing+=" $flag"; done
 [ -z "$missing" ] || { echo "NOT PROTECTED: the processor has no$missing: ${model:-no name}"; exit 1; }
+# raise reads this last line: a file that is cut off would end with 0 too, and then it is not there.
+[ -z "${RAISE_LOOKED:-}" ] || echo "$RAISE_LOOKED"

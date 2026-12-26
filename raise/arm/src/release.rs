@@ -72,21 +72,20 @@ impl Release {
             Ok(own) => reasons.extend(self.other("raise", "raise itself", &own)),
             Err(error) => reasons.push(format!("raise itself: {error}")),
         }
-        reasons.extend(self.on_drive(Path::new(PROGRAMS), "virtax-", |name| needed(name, keeps)));
-        // Whoever needs one of ours that is not there says so.
-        reasons.extend(self.on_drive(Path::new(OURS), "raise-", |_| false));
+        reasons.extend(self.on_drive(Path::new(PROGRAMS), "virtax-", keeps));
+        reasons.extend(self.on_drive(Path::new(OURS), "raise-", keeps));
         reasons
     }
 
     /// The same for the programs in one folder whose names begin like that.
-    fn on_drive(&self, folder: &Path, begin: &str, needed: impl Fn(&str) -> bool) -> Vec<String> {
+    fn on_drive(&self, folder: &Path, begin: &str, keeps: Keeps) -> Vec<String> {
         let mut reasons = Vec::new();
         for name in self.0.keys().filter(|name| name.starts_with(begin)) {
             let file = folder.join(name);
             match sha256(&file) {
                 Ok(there) => reasons.extend(self.other(name, &format!("{} on the drive", file.display()), &there)),
                 // A release has programs too that not every server needs.
-                Err(error) if error.kind() == io::ErrorKind::NotFound && !needed(name) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound && !needed(name, keeps) => {}
                 Err(error) => reasons.push(format!("{}: {error}", file.display())),
             }
         }
@@ -121,11 +120,12 @@ impl Release {
     }
 }
 
-/// Whether a server has to have this program of virtax.
+/// Whether a server has to have this program of virtax or of ours. The one for the network says so itself, where it is
+/// asked for.
 fn needed(name: &str, keeps: Keeps) -> bool {
     match keeps {
-        Keeps::Machines => NEEDED.contains(&name),
-        Keeps::Connections => name == INGRESS,
+        Keeps::Machines => NEEDED.contains(&name) || ["raise-next", "raise-state"].contains(&name),
+        Keeps::Connections => [INGRESS, "raise-first", "raise-next"].contains(&name),
     }
 }
 
@@ -299,7 +299,7 @@ mod tests {
         let name = format!("modules/{}.ko", host::NAME);
         let order = format!("modules/{}", host::NAME);
         let network = b"the network's program";
-        let text = format!("{}  raise-net\n{text}", pace::sha256(network));
+        let text = format!("{}  raise-net\n{:064x}  raise-next\n{text}", pace::sha256(network), 9);
         let release = Release::read(&text).expect("a list");
         let with = |first: &[u8], module: &str, network: &[u8]| {
             archive::pack(&[
@@ -320,6 +320,10 @@ mod tests {
         assert_eq!(judged(image(b"", &module)), ["raise-first in the image is of another build"]);
         let folder = archive::pack(&[("raise-net/a", b"a file in a folder of that name")]);
         assert_eq!(judged([image(first, &module), folder].concat()), [""; 0]);
+        // Linux unpacks an archive behind the first one over it, so a program in there is the one that would run.
+        let behind = |name: &str| [image(first, &module), archive::pack(&[(name, b"planted")])].concat();
+        assert_eq!(judged(behind("init")), ["raise-first in the image is of another build"]);
+        assert_eq!(judged(behind("next")), ["raise-next in the image is of another build"]);
         let other = module.replace("ab", "ac");
         assert_eq!(judged(image(first, &other)), ["the kernel module is of another build"]);
         assert!(judged(image(first, "license=GPL\0"))[0].contains("does not say"));
@@ -342,7 +346,8 @@ mod tests {
         for name in ours.iter().chain(&["raise-other", "virtax-vmm"]) {
             fs::write(root.join(name), "right").expect("a program");
         }
-        let said = || release.on_drive(&root, "raise-", |_| false);
+        let kept = |keeps| release.on_drive(&root, "raise-", keeps);
+        let said = || kept(Keeps::Machines);
         assert_eq!(said(), [""; 0]);
         for name in ours {
             for wrong in ["", "older"] {
@@ -351,7 +356,15 @@ mod tests {
             }
             fs::write(root.join(name), "right").expect("a program");
         }
-        // Who needs one that is not there says so.
+        // Without it the next image could not be made, and nothing would say so before that.
+        for (name, connections_too) in [("raise-first", true), ("raise-next", true), ("raise-state", false)] {
+            fs::remove_file(root.join(name)).expect("removed");
+            let reason = format!("{}: No such file or directory (os error 2)", root.join(name).display());
+            assert_eq!(said(), [&*reason]);
+            assert_eq!(kept(Keeps::Connections).len(), usize::from(connections_too), "{name}");
+            fs::write(root.join(name), "right").expect("a program");
+        }
+        // Who asks this one says that it is not there.
         fs::remove_file(root.join("raise-net")).expect("removed");
         assert_eq!(said(), [""; 0]);
         fs::remove_dir_all(&root).expect("removed");

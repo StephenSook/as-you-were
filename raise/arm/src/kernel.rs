@@ -125,11 +125,16 @@ impl Held {
     }
 }
 
+/// This kernel's build id.
+pub fn build() -> Result<String, String> {
+    let notes = fs::read(NOTES).map_err(|error| format!("{NOTES}: {error}"))?;
+    build_id(&notes).ok_or(format!("{NOTES} names no build of this kernel"))
+}
+
 /// Where this kernel will count its processors when it stops them for a crash. What stands there now has to fit to
 /// what it is said to be: nothing was asked yet, nobody is missing, and as many run as Linux says elsewhere.
 pub fn counted(running: usize) -> Result<Places, String> {
-    let notes = fs::read(NOTES).map_err(|error| format!("{NOTES}: {error}"))?;
-    let build = build_id(&notes).ok_or(format!("{NOTES} names no build of this kernel"))?;
+    let build = build()?;
     let mut at = [0; COUNTED.len()];
     for (at, name) in at.iter_mut().zip(COUNTED) {
         *at = address(name)?;

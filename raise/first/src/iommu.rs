@@ -27,6 +27,10 @@ const CONTROL: u64 = 0x18;
 /// Rings that the IOMMU reads or writes: their registers have the size in the same bits.
 const RINGS: [(u64, &str); 4] =
     [(0x08, "ring of commands"), (0x10, "log of events"), (0x38, "log of page requests"), (0xe0, "log of interrupts")];
+/// With SNP, the page into which it writes that a command is done. Linux after a crash goes on with the dead one's page.
+/// Without SNP it is the begin of a range that the firmware set, so it is left out whatever the features say: Linux takes
+/// them from the firmware's list, and that may say something else than the register.
+const DONE: u64 = 0x20;
 /// Where it writes how far the log of interrupts is.
 const LOG_END: u64 = 0xe8;
 
@@ -51,7 +55,7 @@ pub fn areas(dead: &dyn Memory) -> Result<Vec<Area>, String> {
     };
     let mut all = Vec::new();
     for (at, segment) in units(&list)? {
-        all.extend(of_one(&|register| self::register(at + register), dead, segment)?);
+        all.extend(of_one(&|register| self::register(at + register), &outside, dead, segment)?);
     }
     Ok(join(all))
 }
@@ -80,25 +84,38 @@ fn units(list: &[u8]) -> Result<BTreeSet<(u64, u16)>, String> {
 
 /// One register of a device, by its physical address.
 fn register(at: u64) -> Result<u64, String> {
-    let failed = |error: io::Error| format!("register {at:#x}: {error}");
+    Ok(outside(at, 1).map_err(|error| format!("register {error}"))?[0])
+}
+
+/// Words that are neither the dead Linux' memory nor this one's own: the kernel refuses to show its own here.
+fn outside(at: u64, count: usize) -> Result<Vec<u64>, String> {
+    let failed = |error: io::Error| format!("{at:#x}: {error}");
     let file = File::open("/dev/mem").map_err(failed)?;
-    let page = libc::off_t::try_from(at & !(PAGE - 1)).map_err(|error| format!("register {at:#x}: {error}"))?;
-    let size = PAGE as usize;
+    let page = libc::off_t::try_from(at & !(PAGE - 1)).map_err(|error| format!("{at:#x}: {error}"))?;
+    let from = (at % PAGE) as usize;
+    let size = (from + count * 8).next_multiple_of(PAGE as usize);
     // SAFETY: a new mapping, only for reading; the kernel refuses a place that may not be mapped.
     let map =
         unsafe { libc::mmap(std::ptr::null_mut(), size, libc::PROT_READ, libc::MAP_SHARED, file.as_raw_fd(), page) };
     if map == libc::MAP_FAILED {
         return Err(failed(io::Error::last_os_error()));
     }
-    // SAFETY: inside the page mapped above, and every register here lies on a border of eight bytes.
-    let value = unsafe { map.cast::<u8>().add((at % PAGE) as usize).cast::<u64>().read_volatile() };
+    // SAFETY: inside what is mapped above, and everything that is read here lies on a border of eight bytes.
+    let word = |number: usize| unsafe { map.cast::<u8>().add(from + number * 8).cast::<u64>().read_volatile() };
+    let words = (0..count).map(word).collect();
     // SAFETY: the mapping made above, of which nothing is used any more.
     unsafe { libc::munmap(map, size) };
-    Ok(value)
+    Ok(words)
 }
 
-/// What one IOMMU uses. What does not lie in the dead Linux' memory is this Linux' own and left out.
-fn of_one(register: &dyn Fn(u64) -> Result<u64, String>, dead: &dyn Memory, segment: u16) -> Result<Vec<Area>, String> {
+/// What one IOMMU uses. What does not lie in the dead Linux' memory is this Linux' own, or it is from a Linux before the
+/// dead one, which never got it: left out both.
+fn of_one(
+    register: &dyn Fn(u64) -> Result<u64, String>,
+    outside: &dyn Fn(u64, usize) -> Result<Vec<u64>, String>,
+    dead: &dyn Memory,
+    segment: u16,
+) -> Result<Vec<Area>, String> {
     let control = register(CONTROL)?;
     if control & 1 == 0 {
         return Ok(Vec::new());
@@ -110,6 +127,10 @@ fn of_one(register: &dyn Fn(u64) -> Result<u64, String>, dead: &dyn Memory, segm
     let mut add = |at: u64, bytes: u64, what: String| {
         if dead.has(at, bytes) {
             areas.push(Area { at, bytes, what });
+        } else {
+            // The dead one may have had a part of it.
+            let pages = (at..at + bytes).step_by(PAGE as usize).filter(|page| dead.has(*page, PAGE));
+            areas.extend(pages.map(|at| Area { at, bytes: PAGE, what: what.clone() }));
         }
     };
     for (ring, what) in RINGS {
@@ -118,22 +139,28 @@ fn of_one(register: &dyn Fn(u64) -> Result<u64, String>, dead: &dyn Memory, segm
             add(value & PLACE, (16 << (value >> 56 & 15)).max(PAGE), what.into());
         }
     }
-    let end = register(LOG_END)? & PLACE;
-    if end != 0 {
-        add(end, PAGE, "end of the log of interrupts".into());
+    for (place, what) in [(DONE, "page for finished commands"), (LOG_END, "end of the log of interrupts")] {
+        let page = register(place)? & PLACE;
+        if page != 0 {
+            add(page, PAGE, what.into());
+        }
     }
 
     let value = register(DEVICES)?;
     let (table, bytes) = (value & PLACE, ((value & 511) + 1) * PAGE);
-    if !dead.has(table, bytes) {
-        // A copy in this Linux' own memory still names the dead one's page tables, and nobody may read it from here.
-        return Err(format!("the IOMMU's table of devices at {table:#x} is not in the dead Linux' memory"));
-    }
+    let words = usize::try_from(bytes / 8).map_err(|error| error.to_string())?;
+    let entries = if dead.has(table, bytes) {
+        dead.words(table, words)?
+    } else {
+        // Each second Linux goes on with the table that it finds. A copy in this Linux' own memory cannot be read.
+        outside(table, words).map_err(|error| {
+            format!("the IOMMU's table of devices is not in the dead Linux' memory and cannot be read: {error}")
+        })?
+    };
     add(table, bytes, "table of devices".into());
 
     // Several devices may share the same tables.
     let (mut pages, mut interrupts) = (BTreeMap::new(), BTreeMap::new());
-    let entries = dead.words(table, usize::try_from(bytes / 8).map_err(|error| error.to_string())?)?;
     for (number, entry) in entries.as_chunks::<4>().0.iter().enumerate() {
         let name = || format!("{segment:04x}:{:02x}:{:02x}.{}", number >> 8, number >> 3 & 31, number & 7);
         if entry[0] & 3 == 3 {
@@ -219,6 +246,8 @@ mod tests {
     const SIZE: usize = 0x10_0000;
     /// Where its table of devices is: for the devices of the first two buses.
     const TABLE: u64 = FROM;
+    /// A table that the dead Linux had found and never got.
+    const OLDER: u64 = 0x7200_0000;
 
     /// An entry of a page table, at this place from the start of the memory, with the level of what it names.
     fn entry(place: u64, level: u64) -> u64 {
@@ -255,6 +284,7 @@ mod tests {
                 (0x08, ring(0x8000)),
                 (0x10, ring(0xa000)),
                 (0x38, 0),
+                (DONE, 0),
                 (0xe0, 0),
                 (LOG_END, 0),
             ]);
@@ -275,7 +305,15 @@ mod tests {
         }
 
         fn areas(&self) -> Result<Vec<String>, String> {
-            let areas = of_one(&|at| self.registers.get(&at).copied().ok_or("no register".into()), self, 0)?;
+            let register = |at| self.registers.get(&at).copied().ok_or("no register".into());
+            // From a Linux before the dead one: the first device has page tables of the dead one, the second its own.
+            let older = |at, count| {
+                let mut words = vec![0; count];
+                words[0] = entry(0x20000, 1) | 2;
+                words[4] = 0x7100_0203;
+                if at == OLDER { Ok(words) } else { Err(format!("{at:#x}: not permitted")) }
+            };
+            let areas = of_one(&register, &older, self, 0)?;
             Ok(join(areas).iter().map(|area| format!("{:#x} {:#x} {}", area.at, area.bytes, area.what)).collect())
         }
     }
@@ -291,6 +329,18 @@ mod tests {
         assert_eq!(tables.areas().expect("areas"), ALWAYS);
         tables.register(CONTROL, 0);
         assert_eq!(tables.areas(), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn the_page_that_says_how_far_the_commands_are_stays_away() {
+        let mut tables = Tables::new();
+        tables.register(DONE, FROM + 0x3_0000);
+        let areas = tables.areas().expect("areas");
+        assert_eq!(areas[..3], ALWAYS);
+        assert_eq!(areas[3..], ["0x130000 0x1000 page for finished commands"]);
+        // One of this Linux' own, or of a Linux before the dead one.
+        tables.register(DONE, 0x7000_0000);
+        assert_eq!(tables.areas().expect("areas"), ALWAYS);
     }
 
     #[test]
@@ -321,6 +371,24 @@ mod tests {
     }
 
     #[test]
+    fn a_table_from_before_the_dead_linux_is_read_where_it_is() {
+        let mut tables = Tables::new();
+        tables.register(DEVICES, OLDER | 3);
+        assert_eq!(
+            tables.areas().expect("areas"),
+            [ALWAYS[1], ALWAYS[2], "0x120000 0x1000 page tables of 0000:00:00.0"]
+        );
+        // The dead one had only the first half of it.
+        tables.register(DEVICES, (FROM + SIZE as u64 - 0x2000) | 3);
+        assert!(tables.areas().is_err());
+        let halves = |at, _| Ok(vec![0; if at == FROM + SIZE as u64 - 0x2000 { 0x800 } else { 0 }]);
+        let register = |at| tables.registers.get(&at).copied().ok_or("no register".into());
+        let areas = join(of_one(&register, &halves, &tables, 0).expect("areas"));
+        let table = areas.iter().find(|area| area.what == "table of devices").expect("its part");
+        assert_eq!((table.at, table.bytes), (FROM + SIZE as u64 - 0x2000, 0x2000));
+    }
+
+    #[test]
     fn what_cannot_be_read_is_an_error() {
         let broken = |change: &dyn Fn(&mut Tables)| {
             let mut tables = Tables::new();
@@ -337,7 +405,10 @@ mod tests {
         assert!(broken(&|tables| tables.device(0x21, 0, 0xe03)).contains("seven levels"));
         assert!(broken(&|tables| tables.register(CONTROL, (1 << 34) | 1)).contains("several pieces"));
         let why = broken(&|tables| tables.register(DEVICES, 0x7000_0003));
-        assert!(why.contains("0x70000000 is not in the dead Linux' memory"), "{why}");
+        assert!(
+            why.ends_with("is not in the dead Linux' memory and cannot be read: 0x70000000: not permitted"),
+            "{why}"
+        );
         assert_eq!(broken(&|tables| tables.registers.retain(|at, _| *at != 0x10)), "no register");
     }
 

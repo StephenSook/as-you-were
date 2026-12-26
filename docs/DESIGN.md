@@ -48,7 +48,9 @@ If a server check fails or none of its machines can resume, the server restarts.
    - **Storage.** [`raise/next/src/main.rs::before_machines`](../raise/next/src/main.rs#L308) lets local storage start before the network is ready. For a remote pool, it waits for the network attempt to finish.
    - **Monitors.** In parallel, [`raise/next/src/machines.rs::go_on`](../raise/next/src/machines.rs#L199) combines saved device state with KVM's processor and interrupt controller state. It sends `Keep` with the exits to a new monitor, then `Prepare` once the taps are up.
    - **Resume.** [`raise/next/src/machines.rs::bring`](../raise/next/src/machines.rs#L204) waits for the network and storage startup attempts to finish or the wait to expire. It then sends `Restore`. The machine can run while its disk reconnects. The drives, network and machine came back in **another 1,037 to 1,062 ms**. <!-- fact: rented-2-within-back -->
-7. **Start the server's own system.** [`raise/first/src/main.rs::go_on`](../raise/first/src/main.rs#L389) switches to `/sbin/init` beside the running machines. The worker takes them back through `virtax/worker/bin/src/work/raised.rs::take_back`.
+   - **For the next crash.** `raise/next/src/ready.rs::again` tells the module anew where KVM keeps the processors.
+7. **Make the server whole again.** The second Linux woke in the small piece that was set aside for it, and that piece is used up. `raise/arm/src/grow.rs::grow` takes the dead Linux' memory and loads the next second Linux. See [Whole again](#whole-again).
+8. **Start the server's own system.** [`raise/first/src/main.rs::go_on`](../raise/first/src/main.rs#L389) switches to `/sbin/init` beside the running machines. The worker takes them back through `virtax/worker/bin/src/work/raised.rs::take_back`.
 
 **When replies resume.** The [caller](../README.md#on-a-real-server) saw gaps of **1,931, 2,029 and 2,019 ms** on the open connection. <!-- not a result: rented-2-silence-b-1 to b-3 -->
 
@@ -155,6 +157,29 @@ The monitor locks the machine's directory and checks the [records](KEPT.md) agai
 - **Code** [`virtax/worker/vmm/src/keep/held.rs::hold`](../virtax/worker/vmm/src/keep/held.rs#L70) and `virtax/worker/bin/src/work/raised.rs::take_back`
 - **Test** [`virtax/worker/vmm/src/keep/tests.rs::what_was_read_before_another_vmm_wrote_is_not_gone_on_with`](../virtax/worker/vmm/src/keep/tests.rs#L479) and `virtax/worker/bin/src/work/tests/raised.rs::a_machine_that_came_back_is_taken_back_without_a_start`
 
+### Whole again
+
+1. **What may be taken** (`raise/first/src/grow.rs::plan`). Not the kept region and the kept disk, and nothing that a device may still use: the IOMMU's old table of devices, its rings and its page tables. Their addresses are read from the IOMMU itself. A card without a driver loses the bus, is reset, and is looked at once more, because its driver may give it the bus back before it resets it. One that the kernel cannot reset gets its driver first, while all that it could still write to is the dead Linux'. A card that can only name low addresses gets its data copied by the kernel; on a kernel that would not do that, the server names the card as the reason (`raise/first/src/devices.rs::narrow`). A processor that never woke in this Linux still runs the dead one's code, and with some processors the hardware or the firmware keeps memory of its own there (`raise/first/src/holders.rs`). If one of these cannot be told, nothing is taken.
+2. **A note** that the dead Linux' memory is no longer what it was. From then on no program reads it (`raise/dead/src/lib.rs::give_away`).
+3. **The place for the next second Linux.** It comes first, because later all memory is in use. It is one piece, or two where no piece is large enough: the kernel gives both to the Linux that wakes there (`raise/first/src/grow.rs::place`). Nothing is loaded into the low one, so it is only written down and need not be a whole block.
+4. **As much memory as loading needs**, and then the next second Linux is loaded.
+5. **The rest**, block by block, each to the kernel's own way of adding memory (`virtax/worker/kernel/c/next.c::virtax_next_take`).
+6. **A look at the end:** what the kernel holds is what was loaded, and its list names all of the memory (`raise/arm/src/grow.rs::forgotten`).
+
+The server says that it is not protected until the last step is done. Its own system waits for that, but not longer than a minute (`raise/next/src/grow.rs`): if the kernel is stuck there, somebody still has to be able to log in. Some cards get their driver only from that system, and may write from then on. So the list of cards for the next second Linux also has those that this one was told of itself (`raise/first/src/devices.rs::told_before`).
+
+The place has to look like the one the kernel sets aside at a start: memory that is online, with pages that are reserved. Memory that was added but is offline does not do: `/proc/kcore` shows only zeros of it, so there would be no way to check whether the kernel really holds what it was given.
+
+The kernel looks for that place in a struct of its own, `crashk_res`, and offers it to no module. `raise grow` takes the address from `/proc/kallsyms`. The module does not trust an address that it is given: before it writes there, it reads the struct in a way that cannot fault, and goes on only if it is the entry that the kernel calls `Crash kernel`, of that very kind, and empty (`virtax/worker/kernel/c/next.c::virtax_next_resource_wrong`). On a kernel without that name, or with another struct there, no place is made. The server then still takes the memory, says "not protected" with the reason, and a second crash restarts it.
+
+Who can ask the module for this: `/dev/virtax-next` is there only in a Linux that woke after a crash. Only root can open it, and each call asks for the right to administer the system (`CAP_SYS_ADMIN`) as well (`tests/rounds/still/door.py`).
+
+A server that goes on after each crash would also go on crashing. So the crash path writes down for which machine the crashed processor was at work: the kernel's code ran there for that machine's monitor, and no interrupt had only happened to come (`virtax/worker/kernel/c/crash.c`, `guilty`). The third such crash within ten minutes for one machine, and that machine stays down with the reason in `vx machine get`, while the others go on (`raise/next/src/cause.rs::may_go_on`). It stays down also when the server crashes again (`raise/next/src/files.rs::stayed_down`). A crash of which no machine is known to be the cause counts for none. On a server that can keep machines each crash after which a second Linux goes on has a line in `/keep/raise/crashes.jsonl`, which holds the last 100. <!-- not a result: what the program does -->
+
+What the dead Linux said last is still in its memory. Before that is given away, the end of its log is read out of it by the description that every kernel leaves for such readers (`raise/dead/src/words.rs::last`). It is kept in `/keep/raise/words.json`, for root alone, and `raise status` shows the line that says what it died of.
+
+One processor may be missing at the end. The one that a server starts with cannot be started a second time by another processor. When the crash was on another one, it sleeps until the server is restarted.
+
 ## The bad moments
 
 A **pause** ends with a reply on the same connection. **End** means the caller loses that connection.
@@ -174,7 +199,9 @@ A **pause** ends with a reply on the same connection. **End** means the caller l
 | Two processors panic together | We rely on Linux to admit one to the crash path and stop the other. | Pause if it does | Not tested |
 | A processor fails to stop | No machine resumes. `/keep` stays closed. | End | `tests/rounds/still.sh::deaf` |
 | A card keeps writing | A failed bus check blocks all machines. | Pause or end | `tests/rounds/still.sh::stuck` |
-| Another panic during or after recovery | No spare kernel waits. The server restarts. | End | Not tested with a machine. `tests/rounds/still.sh::twice` panics twice without one, with a stand-in that loads a next kernel. |
+| Another panic while machines come back, or before the next second Linux is loaded | None waits yet. The server restarts, and it had said "not protected". | End | `tests/rounds/still.sh::steps`, a crash after each step of `raise grow`, without a machine. The network alone: `results/net/callers-twice-1` |
+| Another panic while the rest of the memory comes | With each block the kernel writes its list for the next second Linux anew. In that moment nothing would start it. Else the next one wakes. | Pause or end | `tests/rounds/still/steps.txt` names each place and what has to follow |
+| Another panic after that | The next second Linux wakes, as the first one did. | Pause | `tests/rounds/still.sh::again`, without a machine. Not tested with one |
 | The kept region fills | A new machine must fit. Running machines wait when they need another page. | Pause until space returns | `tests/qemu/short.sh` and `virtax/worker/kernel/tests/memory/kept.rs::a_fault_on_a_full_region_fails_and_harms_no_other` for an ordinary process: `results/module/suite.txt`, `results/full-region-59704e324` |
 | A machine starts while `/keep` is full | It runs and is called not protected. | No change | `virtax/worker/vmm/tests/kept.rs::a_full_disk_costs_a_machine_its_protection_and_nothing_else`, run by hand: `results/tests-by-hand` and `results/full-disk-59704e324` |
 | Panic with `/keep` full | [`raise/first/src/spare.rs::give_back`](../raise/first/src/spare.rs#L42) frees the space reserved for recovery if the spare file exists. | Pause if recovery succeeds | `tests/qemu/full.sh`, `results/full-kept-disk`, and [`raise/next/src/files.rs::a_full_disk_has_room_for_every_machine_when_the_spare_file_is_deleted`](../raise/next/src/files.rs#L79), run by hand: `results/tests-by-hand` |

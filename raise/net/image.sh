@@ -52,30 +52,46 @@ for holder in /sys/module/nf_tables/holders/*; do
   [ ! -e "$holder" ] || modules+=("$(basename "$holder")")
 done
 # The driver of each card. Some leave a part of the card to a driver of its own (phydev).
+cards=()
 for card in /sys/class/net/*/device; do
-  for driver in "$card/driver/module" "${card%/device}/phydev/driver/module"; do
-    [ ! -e "$driver" ] || modules+=("$(basename "$(readlink -f "$driver")")")
+  part=${card%/device}/phydev
+  for driver in "$card/driver/module" "$part/driver/module"; do
+    [ -e "$driver" ] || continue
+    name=$(basename "$(readlink -f "$driver")")
+    if [ -e "$part" ]; then modules+=("$name"); else cards+=("$name"); fi
   done
 done
 # How a card queues its packets.
 queue=sch_$(cat /proc/sys/net/core/default_qdisc)
 if modprobe --quiet --dry-run "$queue"; then modules+=("$queue"); fi
-modprobe --all --show-depends --ignore-install "${modules[@]}" | while read -r kind path words; do
-  [ "$kind" = insmod ] || continue
-  name=$(basename "${path%%.ko*}").ko
-  if [ ! -e "$out/modules/$name" ]; then
-    case $path in
-      *.zst) zstd -q -f -d -o "$out/modules/$name" "$path" ;;
-      *.xz) xz -d -c "$path" > "$out/modules/$name" ;;
-      *.gz) gzip -d -c "$path" > "$out/modules/$name" ;;
-      *) cp "$path" "$out/modules/$name" ;;
-    esac
-    echo "$name${words:+ $words}" >> "$out/modules/raise-net"
-  fi
-  modinfo -F firmware "$path" | while read -r file; do
-    for file in "/lib/firmware/$file"{,.zst,.xz}; do
-      [ ! -e "$file" ] || install -D -m 644 "$file" "$out$file"
+put() { # put <one more word for each, or nothing> <module ...>: these and what they need, in the order of loading
+  local more=$1 kind path words name file
+  shift
+  modprobe --all --show-depends --ignore-install "$@" | while read -r kind path words; do
+    [ "$kind" = insmod ] || continue
+    words+=${more:+${words:+ }$more}
+    name=$(basename "${path%%.ko*}").ko
+    if [ ! -e "$out/modules/$name" ]; then
+      case $path in
+        *.zst) zstd -q -f -d -o "$out/modules/$name" "$path" ;;
+        *.xz) xz -d -c "$path" > "$out/modules/$name" ;;
+        *.gz) gzip -d -c "$path" > "$out/modules/$name" ;;
+        *) cp "$path" "$out/modules/$name" ;;
+      esac
+      echo "$name${words:+ $words}" >> "$out/modules/raise-net"
+    fi
+    modinfo -F firmware "$path" | while read -r file; do
+      for file in "/lib/firmware/$file"{,.zst,.xz}; do
+        [ ! -e "$file" ] || install -D -m 644 "$file" "$out$file"
+      done
     done
   done
-done
+}
+put '' "${modules[@]}"
+# The kernel looks for these cards beside everything else, and for two ports of one beside each other. Without this word,
+# which it knows for every module, it does so inside the loading, one after the other, and all that time machines stand
+# still. They come last, because a module without the word waits until all cards are found. A driver that leaves a part of
+# its card to another one is not among them: it may ask for a module while it looks, and the kernel wants none asked for
+# beside the rest.
+[ ${#cards[@]} = 0 ] || put async_probe "${cards[@]}"
 echo "$out: $(du -sb "$out" | cut -f1) bytes, modules $(tr '\n' ',' < "$out/modules/raise-net")"

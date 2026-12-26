@@ -269,3 +269,5 @@ jobs:
       - run: bash tests/ci/module.sh
       - run: bash tests/ci/selftest.sh module
       - run: bash tests/ci/selftest.sh headers
+      # The names that raise reads out of a server's memory, in the types of the same kernel.
+      - run: bash tests/ci/types.sh

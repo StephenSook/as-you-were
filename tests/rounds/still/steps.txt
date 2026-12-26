@@ -1,0 +1,22 @@
+# At which places in the middle of `raise grow` the server crashes a second time, and how that has to end (still.sh steps).
+# program: after a step of raise/arm/src/grow.rs. kernel: in a function of the kernel, at the n-th call of it.
+# after: when `raise grow` is done. skipped: the same, and from the n-th call on that function of the kernel did nothing.
+# back: the next second Linux goes on. restarted: none was loaded yet, or nothing could start it in that moment. Then
+# the server has to have said that it is not protected. It says that it is only at the end, when nothing went wrong.
+#
+# step          who     where                               ends
+looked          program looked                              restarted
+marked          program marked                              restarted
+place-half      kernel  online_pages:2                      restarted
+place-named     kernel  insert_resource:1                   restarted
+place           program place                               restarted
+enough          program enough                              restarted
+loading         kernel  machine_kexec_prepare:1             restarted
+loaded          program loaded                              back
+list            kernel  arch_crash_handle_hotplug_event:1   restarted
+list-later      kernel  arch_crash_handle_hotplug_event:5   restarted
+memory-half     kernel  virtax_next_give:12                 back
+memory          program memory                              back
+checked         program checked                             back
+unlisted        skipped arch_crash_handle_hotplug_event:5   back
+end             after   -                                   back

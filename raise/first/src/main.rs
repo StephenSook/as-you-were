@@ -6,8 +6,7 @@ mod sys;
 
 use std::cell::Cell;
 use std::fs::{self, OpenOptions};
-use std::io::{Read, Write};
-use std::os::unix::fs::OpenOptionsExt;
+use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -178,6 +177,16 @@ fn main() {
     sys::restart()
 }
 
+/// The loader's lists for `raise grow`: which cards there were, and what earlier ones left of the memory. A server's
+/// first Linux has left nothing.
+fn hand_on() -> std::io::Result<()> {
+    fs::create_dir_all("/run/raise")?;
+    [CARDS, "/raise/left.json"]
+        .into_iter()
+        .filter(|name| Path::new(name).exists())
+        .try_for_each(|name| fs::copy(name, format!("/run{name}")).map(drop))
+}
+
 /// Every check that needs nothing but memory and the bus, the most urgent one first.
 fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
     sys::own_root()?;
@@ -194,7 +203,12 @@ fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
         sys::mount(kind, to, kind, 0, options)?;
     }
     consoles::open();
-    for line in named::lines(kernel_log().iter().map(String::as_str)) {
+    // Without it nothing is taken from the machines.
+    let log = named::log().unwrap_or_else(|error| {
+        say(&error);
+        Vec::new()
+    });
+    for line in named::lines(log.iter().map(String::as_str)) {
         consoles::say(&line);
     }
 
@@ -208,6 +222,10 @@ fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
     wake.quiet = !LEAVE_CARDS && list.is_ok() && quiet.reasons.is_empty();
     wake.cards = quiet.said;
     wake.reasons.extend(quiet.reasons);
+    // Without it `raise grow` takes nothing, and says so.
+    if let Err(error) = hand_on() {
+        say(&format!("the loader's lists cannot be handed on: {error}"));
+    }
     wake.reasons.extend(list.err());
 
     let line = read("/proc/cmdline")?;
@@ -254,24 +272,6 @@ fn counted_out(wake: &mut Wake) -> Result<(), String> {
 
 fn read(path: &str) -> Result<String, String> {
     fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))
-}
-
-/// The kernel's own log so far, a record each. An empty one takes nothing from the machines.
-fn kernel_log() -> Vec<String> {
-    let mut log = match OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open("/dev/kmsg") {
-        Ok(log) => log,
-        Err(error) => {
-            say(&format!("/dev/kmsg: {error}"));
-            return Vec::new();
-        }
-    };
-    // One read gives one record, and there is an error at the end of them.
-    let mut record = vec![0; 8192];
-    std::iter::from_fn(|| match log.read(&mut record) {
-        Ok(size @ 1..) => Some(String::from_utf8_lossy(&record[..size]).into_owned()),
-        _ => None,
-    })
-    .collect()
 }
 
 /// Loads a driver of this image and what it needs, each module with the settings that `settings` has for it.

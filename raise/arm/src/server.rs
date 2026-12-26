@@ -4,11 +4,13 @@ use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::Path;
-use std::process::{Command, ExitStatus};
+use std::process::{Command, ExitStatus, Output};
 use std::thread;
 use std::time::Duration;
 
-use raise_first::keeps::Keeps;
+use serde::Deserialize;
+
+use raise_first::keeps::{self, Keeps};
 use raise_first::spare;
 use raise_state::device;
 use serde::Serialize;
@@ -17,6 +19,10 @@ use crate::release::{self, Release};
 use crate::{gap, pace};
 
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
+/// All but the first ask systemd.
+/// Then their last line is the word that LOOKED names for them: a script that is empty or cut off ends with 0 too.
+const LOOKED: &str = "RAISE_LOOKED";
+const WORD: &str = "looked at all of it";
 const START: &str = "/usr/lib/raise/came-up.sh";
 const DUMPS: &str = "/usr/lib/raise/dumps.sh";
 const KEPT: &str = "/usr/lib/raise/kept.sh";
@@ -41,6 +47,15 @@ const ENCRYPTED: &str = "/sys/module/kvm_amd/parameters/sev";
 const CHANNELS: &str = "/proc/dma";
 const JOINS: &str = "4: cascade";
 
+/// Makes a watchdog's driver ready for a restart that hangs, in a Linux that woke after a crash.
+const WATCHDOG: &str = "/usr/lib/raise/watchdog.sh";
+/// The machines whose processors a crash would write down, a line each.
+const WRITTEN: &str = "/sys/module/virtax_host/parameters/crash_kept";
+/// All that are kept, a folder with an order for each, and the files of those that stay down after a crash with the reason.
+const MACHINES: &str = "/keep/machines";
+const ORDER: &str = "order";
+const DOWN: &str = "/keep/worker";
+
 /// How many bytes the kernel has set aside for the second Linux, and how many MiB the installer asked for.
 const PLACE: &str = "/sys/kernel/kexec_crash_size";
 const AREAS: &str = "/var/lib/raise/areas";
@@ -60,6 +75,8 @@ const EARLY: &str = "/run/raise/early";
 pub const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
 /// Where the installer puts that unit, from where raise/install/generator.sh hangs it in.
 const TIMER: &str = "/usr/lib/raise/units/raise-watch.timer";
+/// Hangs all our units in at each start, and at each `systemctl daemon-reload`. kept.sh says so when it is gone.
+const GENERATOR: &str = "/usr/lib/systemd/system-generators/raise";
 /// When its last look was over, in milliseconds since this Linux started, and how old that may be.
 pub const WATCHED: &str = "/run/raise/watched";
 const UNWATCHED: u64 = 10 * 60_000;
@@ -71,8 +88,19 @@ const WHY: &str = "journalctl -b -u raise-keep.service -u keep.mount";
 /// Why raise/install/keep.sh did not mount the kept disk, and what a person can do. Ordinary memory is there then.
 const REFUSED: &str = "/run/raise/refused";
 
+/// Whether the server's own system runs. Before it does, in a Linux that woke after a crash, nobody can ask systemd.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum System {
+    Runs,
+    Comes,
+}
+
 /// What of this server has to live on. Nothing is loaded when nobody can tell: the wrong half would be kept.
-pub fn keeps() -> Result<Keeps, String> {
+pub fn keeps(system: System) -> Result<Keeps, String> {
+    if system == System::Comes {
+        // The first program goes by what the dead Linux was protected for.
+        return Keeps::read(&std::env::var(keeps::VARIABLE).map_err(|error| format!("{}: {error}", keeps::VARIABLE))?);
+    }
     let said = bounded("bash", &[ROLE]).output().map_err(|error| format!("{ROLE}: {error}"))?;
     if said.status.success() {
         return Keeps::read(&String::from_utf8_lossy(&said.stdout));
@@ -113,10 +141,12 @@ fn last_look(root: &Path, now: u64) -> Option<String> {
     let lost = || at(TIMER).exists() && !fs::read_to_string(at(PLACE)).is_ok_and(|place| place.trim() == "0");
     (ago > UNWATCHED && (at(WATCH).exists() || lost())).then(|| {
         let last = watched.map_or("not once since the start".into(), |_| format!("not for {} minutes", ago / 60_000));
-        format!(
-            "nobody looks any more whether a second Linux waits, {last}: systemctl daemon-reload && systemctl restart \
-             raise-watch.timer"
-        )
+        let way_out = if at(GENERATOR).exists() {
+            "systemctl daemon-reload && systemctl restart raise-watch.timer"
+        } else {
+            "call install.sh once more"
+        };
+        format!("nobody looks any more whether a second Linux waits, {last}: {way_out}")
     })
 }
 
@@ -238,21 +268,26 @@ fn cannot(right: bool, output: &[u8], status: &str) -> Vec<String> {
     }
 }
 
-/// `network` says whether the second Linux that is loaded puts back the network of machines, so that its list counts.
-pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
-    let mut reasons: Vec<String> = checks(keeps, network_too).into_iter().flat_map(|check| check()).collect();
+/// `network_too` says whether the second Linux that is loaded puts back the network of machines, so that its list
+/// counts.
+pub fn reasons(keeps: Keeps, network_too: bool, when: System) -> Vec<String> {
+    let mut reasons: Vec<String> = checks(keeps, network_too, when).into_iter().flat_map(|check| check()).collect();
     reasons.extend(at_once(keeps));
     reasons.extend(made_together(keeps));
     reasons
 }
 
-/// What other programs find, each by itself.
-pub fn checks(keeps: Keeps, network_too: bool) -> Vec<fn() -> Vec<String>> {
-    let mut all: Vec<fn() -> Vec<String>> = vec![|| script(START), || script(DUMPS), || script(KEPT)];
+/// What other programs find, each by itself. What systemd or one of its services has to answer is left out before they
+/// run: `raise loaded` asks for it as soon as they do.
+pub fn checks(keeps: Keeps, network_too: bool, when: System) -> Vec<fn() -> Vec<String>> {
+    let mut all: Vec<fn() -> Vec<String>> = vec![|| script(START)];
+    if when == System::Runs {
+        all.extend([(|| script(DUMPS)) as fn() -> Vec<String>, || script(KEPT)]);
+    }
     if keeps == Keeps::Machines {
         all.extend([(|| script(PROCESSOR)) as fn() -> Vec<String>, || script(INTERRUPTS)]);
     }
-    if network_too || keeps == Keeps::Connections {
+    if when == System::Runs && (network_too || keeps == Keeps::Connections) {
         all.push(network);
     }
     all.push(system);
@@ -359,6 +394,53 @@ pub fn notes() -> Vec<String> {
     notes
 }
 
+/// How many machines are kept here and how many of them a crash would write down. A monitor asks for that again and again
+/// while its machine runs, so just after a start it can be missing for a moment.
+pub fn written_down() -> Result<(usize, usize), String> {
+    let written = fs::read_to_string(WRITTEN).map_err(|error| format!("{WRITTEN}: {error}"))?;
+    let kept = up(Path::new(MACHINES), Path::new(DOWN)).map_err(|error| format!("{MACHINES}: {error}"))?;
+    Ok((kept, written.lines().count()))
+}
+
+fn up(machines: &Path, down: &Path) -> io::Result<usize> {
+    #[derive(Deserialize)]
+    struct Down {
+        why: Option<String>,
+    }
+    let folders = match fs::read_dir(machines) {
+        // The first machine makes it.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        folders => folders?,
+    };
+    let is_down = |name: &str| {
+        let file = fs::read(down.join(format!("{name}.json"))).ok();
+        file.and_then(|file| serde_json::from_slice::<Down>(&file).ok()).is_some_and(|down| down.why.is_some())
+    };
+    let mut count = 0;
+    for folder in folders {
+        let folder = folder?;
+        let up = folder.path().join(ORDER).exists() && !is_down(&folder.file_name().to_string_lossy());
+        count += usize::from(up);
+    }
+    Ok(count)
+}
+
+/// Before the server's own system starts nobody has set these yet. It sets them again, from the installer's file.
+pub fn switch_on() -> Vec<String> {
+    // One that came only after the next second Linux is loaded would be unknown to that.
+    // ignored: a server without a watchdog says so later.
+    let _ = Command::new("bash").arg(WATCHDOG).output();
+    let set = |name: &&str| {
+        let path = format!("{SWITCHES}/{name}");
+        match fs::write(&path, "1") {
+            // A server without the counter that sees a processor hang has no such switch.
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Some(format!("{path}: {error}")),
+            _ => None,
+        }
+    };
+    ["panic_on_oops", "hardlockup_panic"].iter().filter_map(set).collect()
+}
+
 fn read(name: &str) -> Option<String> {
     Some(fs::read_to_string(format!("{SWITCHES}/{name}")).ok()?.trim().to_owned())
 }
@@ -444,11 +526,25 @@ fn kept(mounts: &str) -> bool {
 }
 
 fn script(check: &str) -> Vec<String> {
-    run("bash", &[check, "check"], &format!("{check} check"))
+    let name = format!("{check} check");
+    match pace::piece(|| bounded("bash", &[check, "check"]).env(LOOKED, WORD).output()) {
+        Ok(output) if output.status.success() && !to_its_end(&output.stdout) => {
+            vec![format!("{name} did not come to its end, so the file is not whole: call install.sh once more")]
+        }
+        done => judged(&name, done),
+    }
+}
+
+fn to_its_end(output: &[u8]) -> bool {
+    String::from_utf8_lossy(output).lines().last() == Some(WORD)
 }
 
 fn run(program: &str, words: &[&str], name: &str) -> Vec<String> {
-    match pace::piece(|| bounded(program, words).output()) {
+    judged(name, pace::piece(|| bounded(program, words).output()))
+}
+
+fn judged(name: &str, done: io::Result<Output>) -> Vec<String> {
+    match done {
         Ok(output) if output.status.success() => Vec::new(),
         Ok(output) => said(name, &output.stdout, &ended(output.status)),
         Err(error) => vec![format!("{name}: {error}")],
@@ -506,6 +602,24 @@ mod tests {
     }
 
     #[test]
+    fn a_machine_that_ended_or_stays_down_is_none_that_a_crash_has_to_write_down() {
+        let folder = std::env::temp_dir().join(format!("raise-up-{}", std::process::id()));
+        let (machines, down) = (folder.join("machines"), folder.join("worker"));
+        assert_eq!(up(&machines, &down).ok(), Some(0));
+        fs::create_dir_all(&down).expect("a folder");
+        for name in ["runs", "came-back", "stays-down", "ended"] {
+            fs::create_dir_all(machines.join(name)).expect("a folder");
+            if name != "ended" {
+                fs::write(machines.join(name).join(ORDER), "").expect("a file");
+            }
+        }
+        fs::write(down.join("came-back.json"), "{\"machine\":\"came-back\",\"why\":null}").expect("a file");
+        fs::write(down.join("stays-down.json"), "{\"machine\":\"stays-down\",\"why\":\"so\"}").expect("a file");
+        assert_eq!(up(&machines, &down).ok(), Some(2));
+        fs::remove_dir_all(folder).expect("removed");
+    }
+
+    #[test]
     fn a_small_place_is_named_with_both_sizes() {
         assert_eq!(too_small("536870912\n", "KEEP_ID=1\nSECOND_MIB=512\n"), None);
         let reason = too_small("268435456\n", "SECOND_MIB=512\n").expect("too small");
@@ -531,6 +645,8 @@ mod tests {
         assert_eq!(last(now), None);
         // Its unit is there, and systemd does not have it: what hangs it in is gone.
         put(TIMER, "[Timer]\n");
+        assert!(last(now).expect("nobody looks").ends_with("not once since the start: call install.sh once more"));
+        put(GENERATOR, "#!/bin/sh\n");
         assert!(last(now).expect("nobody looks").contains("not once since the start: systemctl daemon-reload"));
         put(WATCHED, &format!("{UNWATCHED}\n"));
         assert_eq!(last(now), None);
@@ -591,6 +707,25 @@ mod tests {
         assert_eq!(told(""), Ok((Without::new(), Silent::new())));
         assert_eq!(told("web-1"), Err("raise-next says web-1".into()));
         assert!(told("monitor x\tno answer").is_err());
+    }
+
+    #[test]
+    fn a_check_that_is_not_whole_is_a_reason() {
+        let file = std::env::temp_dir().join(format!("raise-check-{}.sh", std::process::id()));
+        let check = file.to_str().expect("a path");
+        let last = "[ -z \"${RAISE_LOOKED:-}\" ] || echo \"$RAISE_LOOKED\"\n";
+        let said = |text: &str| {
+            fs::write(&file, text).expect("a script");
+            script(check)
+        };
+        assert_eq!(said(&format!("bad=0\n{last}")), [""; 0]);
+        let reason =
+            format!("{check} check did not come to its end, so the file is not whole: call install.sh once more");
+        for text in ["", "bad=0\n", "echo all is well\n"] {
+            assert_eq!(said(text), [&*reason], "{text}");
+        }
+        assert_eq!(said("echo 'NOT PROTECTED: a'; exit 1"), ["a"]);
+        fs::remove_file(&file).expect("removed");
     }
 
     #[test]
