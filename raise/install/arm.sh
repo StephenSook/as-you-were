@@ -34,8 +34,9 @@ no_place() {
 }
 fail() { # fail <where it is written down> <reason>: a line for each
   # In one step, so that nobody finds a file without the reason in it.
-  echo "${2//NOT PROTECTED: /}" | tee "$unready.new"
-  mv "$unready.new" "$unready/$1"
+  # Under a name of its own: the start of the worker does not wait for the one that makes an image.
+  echo "${2//NOT PROTECTED: /}" | tee "$unready.new.$$"
+  mv "$unready.new.$$" "$unready/$1"
   exit 1
 }
 
@@ -167,8 +168,8 @@ over() {
   local ended=$?
   watched
   if [ "$ended" != 0 ] && "$lib/raise" loaded > /dev/null; then
-    echo "the second Linux' image was not made anew: what makes it ended with $ended and gave no reason" > "$unready.new"
-    mv "$unready.new" "$unready/image"
+    echo "the second Linux' image was not made anew: what makes it ended with $ended and gave no reason" > "$unready.new.$$"
+    mv "$unready.new.$$" "$unready/image"
   fi
   # ignored: these are the reasons that watch compares its own with, and this was a look as well.
   "$lib/raise" loaded > "$tried" || true
@@ -200,12 +201,14 @@ remember() (
       names=$(ls -A "$to") || return 1
       files=("$from/wakes.jsonl")
       [[ $'\n'$names$'\n' != *$'\nwakes.jsonl\n'* ]] || files=("$to/wakes.jsonl" "${files[@]}")
-      cat "${files[@]}" | awk '!there[$0]++' > "$to/wakes.jsonl.new" || return 1
+      # Each file ends with a line of its own, also one that was cut off there.
+      for file in "${files[@]}"; do cat "$file" || exit 1; echo; done |
+        awk '$0 != "" && !there[$0]++' > "$to/wakes.jsonl.new" || return 1
       if cmp -s "$to/wakes.jsonl.new" "$to/wakes.jsonl"; then rm "$to/wakes.jsonl.new"; else put wakes.jsonl || return 1; fi
     fi
-    # Each of these is about the newest crash alone.
+    # Each of these is about the newest crash alone. One without a word in it says nothing about it.
     for file in went.json words.json; do
-      [ -f "$from/$file" ] || continue
+      [ -s "$from/$file" ] || continue
       cmp -s "$from/$file" "$to/$file" || { cp "$from/$file" "$to/$file.new" && put "$file"; } || return 1
     done
   }

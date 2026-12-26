@@ -49,6 +49,23 @@ def test_the_new_lines_come_behind_the_old_ones(server):
         assert sorted(file.name for file in copies.iterdir()) == ["wakes.jsonl", "went.json", "words.json"]
 
 
+def test_a_line_that_was_cut_off_takes_no_other_with_it(server):
+    (server / "var/lib/raise/wakes.jsonl").write_text(FIRST + '{"boot": "to')
+    (server / "keep/raise/wakes.jsonl").write_text(SECOND.rstrip())
+    for _ in range(2):
+        assert remember(server).wait(60) == 0
+        assert (server / "var/lib/raise/wakes.jsonl").read_text() == FIRST + '{"boot": "to\n' + SECOND
+
+
+@pytest.mark.parametrize("file", ["went.json", "words.json"])
+def test_an_empty_file_does_not_replace_what_is_known(server, file):
+    held = server / "var/lib/raise" / file
+    held.write_text(FIRST)
+    (server / "keep/raise" / file).write_text("")
+    assert remember(server).wait(60) == 0
+    assert held.read_text() == FIRST
+
+
 @pytest.mark.parametrize("folder", ["var/lib/raise", "keep/raise"])
 def test_a_history_that_cannot_be_read_is_not_replaced(server, folder):
     # The kernel answers a read of this one with an error, as a drive does with a bad block.
@@ -64,8 +81,17 @@ def test_a_history_that_cannot_be_read_is_not_replaced(server, folder):
 
 @pytest.mark.parametrize("program", ["ls", "grep", "cat", "awk", "cmp", "cp", "rm", "chmod", "sync", "mv", "flock"])
 def test_a_program_that_fails_loses_nothing(server, program):
-    remember(server, program).wait(60)
-    assert (server / "var/lib/raise/wakes.jsonl").read_text().startswith(FIRST)
+    copies = server / "var/lib/raise"
+    # The history is as it has to be already, so that those behind it get their turn.
+    (copies / "wakes.jsonl").write_text(FIRST + SECOND)
+    for name in ("went.json", "words.json"):
+        (copies / name).write_text(FIRST)
+    ended = remember(server, program).wait(60)
+    assert (copies / "wakes.jsonl").read_text() == FIRST + SECOND
+    now = {(copies / name).read_text() for name in ("went.json", "words.json")}
+    assert now <= {FIRST, SECOND}
+    # `grep` is not asked any more, and without `cmp` a file is replaced by the same one.
+    assert ended == (0 if program in ("grep", "cmp") else 1)
 
 
 def test_only_one_writes_at_a_time(server):
