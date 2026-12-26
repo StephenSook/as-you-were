@@ -112,7 +112,8 @@ export function span(run: Run): { lead: number; from: number; to: number; first:
   // The press comes before all of it. A panic has the time at which it was asked for, and answers can come after that.
   const from = Math.max(run.samples[0]![0], Math.min(run.samples[at - 1]![0], panic - 1))
   const lead = Math.max(run.samples[0]![0], from - LEAD_MS)
-  const to = Math.max(run.events.at(-1)!.t_ms, Math.min(run.samples.at(-1)![0], run.samples[at]![0] + 5000))
+  // To the last answer, as the road does, so that both end with the same number.
+  const to = Math.max(run.events.at(-1)!.t_ms, run.samples.at(-1)![0])
   const countAt = (time: number) => run.samples.findLast(([t]) => t <= time)![1]
   return { lead, from, to, first: countAt(lead), standing: countAt(from), before: run.samples[at - 1]![1], after: run.samples[at]![1], last: countAt(to) }
 }

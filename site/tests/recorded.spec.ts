@@ -80,9 +80,11 @@ for (const id of ids)
       expect(line.bottom).toBeLessThanOrEqual(size.height)
       expect(line.right).toBeLessThanOrEqual(down.left)
 
-      // The end of the road holds the same result, below the servers.
+      // The end of the road holds the same result, below the servers, and the same number.
+      await expect(beam).toHaveText(shown(data.samples.at(-1)![1]))
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
       await still(page)
+      await expect(beam).toHaveText(shown(data.samples.at(-1)![1]))
       const feet = await page.locator('.server > .bar').first().evaluate((el) => el.getBoundingClientRect().bottom)
       for (const part of await page.locator('.close > *').all()) {
         const box = (await part.boundingBox())!
