@@ -124,7 +124,8 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
     let since = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
     let (wakes, went) =
         remembered([&optional(WAKES)?, &optional(went::FILE)?], [&optional(OLDER_WAKES)?, &optional(OLDER_WENT)?]);
-    let [words, older_words, causes] = [WORDS, OLDER_WORDS, CAUSES].map(|path| optional(path).unwrap_or_default());
+    let ([words, older_words, causes], unread) = last_words([WORDS, OLDER_WORDS], CAUSES);
+    notes.extend(unread);
     let because = |boot: &str| because(boot, [&words, &older_words], &causes);
     let (crashes, last_crash, asleep, torn) = crashes(&wakes, &went, &optional(LAST)?, because);
     notes.extend(torn);
@@ -236,6 +237,28 @@ fn remembered(now: [&str; 2], older: [&str; 2]) -> (String, String) {
     let all = gone.chain(wakes.lines()).map(|line| format!("{line}\n")).collect();
     // Of another crash than the last line it does not count, whichever it is (`crashes`).
     (all, if went.trim().is_empty() { older_went } else { went }.to_owned())
+}
+
+/// What the files say of why each Linux died, and which of them do not read. The crash is told without them too.
+fn last_words(words: [&str; 2], causes: &str) -> ([String; 3], Vec<String>) {
+    let mut unread = Vec::new();
+    let mut no = |why: String| unread.push(format!("{why}, so why this server's Linux died may not be known here"));
+    let texts = [words[0], words[1], causes].map(|path| {
+        optional(path).unwrap_or_else(|why| {
+            no(why);
+            String::new()
+        })
+    });
+    for (path, text) in words.iter().zip(&texts).filter(|(_, text)| !text.trim().is_empty()) {
+        if let Err(error) = serde_json::from_str::<Words>(text) {
+            no(format!("{path} does not read: {error}"));
+        }
+    }
+    // Of the causes only the newest line is of the crash that is told.
+    if let Some(Err(error)) = texts[2].lines().last().map(serde_json::from_str::<Cause>) {
+        no(format!("{causes} does not read to its end: {error}"));
+    }
+    (texts, unread)
 }
 
 /// What is known of why the Linux with this boot id died. `words` are those in /keep and those on the drive.
@@ -551,6 +574,36 @@ mod tests {
         assert_eq!((count, crash), (2, None));
         let named: Vec<_> = torn.iter().filter_map(|note| note.split(' ').next()).collect();
         assert_eq!(named, [WAKES, went::FILE, LAST]);
+    }
+
+    #[test]
+    fn a_file_on_why_a_linux_died_that_does_not_read_is_named() {
+        let folder = std::env::temp_dir().join(format!("raise-last-words-{}", std::process::id()));
+        fs::create_dir_all(folder.join("a folder")).expect("a folder");
+        let write = |name: &str, text: &str| {
+            fs::write(folder.join(name), text).expect("written");
+            folder.join(name).to_string_lossy().into_owned()
+        };
+        let whole = r#"{"boot":"a","reason":"x","lines":[]}"#;
+        let cause = "{\"utc\":1,\"boot\":\"a\",\"machine\":\"mch_1\"}\n";
+        let (good, half, empty) = (write("good", whole), write("half", &whole[..20]), write("empty", "\n"));
+        let (causes, torn) = (write("causes", cause), write("torn", &format!("{cause}{{\"utc\":2")));
+        let none = folder.join("none").to_string_lossy().into_owned();
+        let other = folder.join("a folder").to_string_lossy().into_owned();
+        let named = |words: [&str; 2], causes: &str| -> Vec<String> {
+            let (_, unread) = last_words(words, causes);
+            assert!(unread.iter().all(|note| note.ends_with("so why this server's Linux died may not be known here")));
+            let of =
+                |note: &str| [&half, &other, &torn].into_iter().find(|path| note.starts_with(path.as_str())).cloned();
+            unread.iter().map(|note| of(note).expect("one of these")).collect()
+        };
+        assert_eq!(last_words([&good, &none], &causes), ([whole.into(), String::new(), cause.into()], vec![]));
+        assert_eq!(named([&none, &empty], &none), Vec::<String>::new());
+        assert_eq!(named([&half, &good], &causes), std::slice::from_ref(&half));
+        assert_eq!(named([&good, &other], &causes), std::slice::from_ref(&other));
+        assert_eq!(named([&good, &none], &torn), std::slice::from_ref(&torn));
+        assert_eq!(named([&other, &half], &other), [other.clone(), other.clone(), half.clone()]);
+        fs::remove_dir_all(folder).expect("removed");
     }
 
     #[test]
