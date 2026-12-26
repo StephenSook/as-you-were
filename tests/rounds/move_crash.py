@@ -76,6 +76,7 @@ STEPS = dict(copying=("a", "round 0", 0), rounds=("a", "round 1", 0), paused=("a
 AGE, LEFT_ALONE = (5, 15), 60
 CUT = 45  # So long the first server has no network, in seconds.
 NO_NETWORK, NETWORK = "server a has no network", "server a has its network again"
+TO_START = "the machine is to start on the server that it left"
 LET_GO = 2  # The disk is let go so long after the state was taken, in ms, by the worker's own log of an ordinary move.
 PANIC = "Kernel panic - not syncing: sysrq triggered crash"
 BESIDE = {"a": "the machine beside it on the first server", "b": "the machine beside it on the other server"}
@@ -347,8 +348,8 @@ class Round(away.Round):
             raise Incomplete("the machine could not be stopped where it went")
         self.until("the machine is stopped where it went", lambda: self.get().get("phase") == "stopped", 20)
         self.until("the machine may start", lambda: not self.says("start", self.machine), 10)
-        self.until("the machine is to start on the server that it left", lambda: self.get().get("on") == worker, 10)
-        self.note("the machine is to start on the server that it left")
+        self.until(TO_START, lambda: self.get().get("on") == worker, 10)
+        self.note(TO_START)
 
     def include(self):
         while self.others:
@@ -556,13 +557,14 @@ def both(a, b):
     return longest / 1e9
 
 
-def given_back(files, worker):
-    """When the machine was stopped on the server it went to, for an order to start on the one that it left."""
+def given_back(files):
+    """When the machine was stopped on the server it went to, for an order to start on the one that it left. The round writes TO_START
+    down once the cluster has said so, and lets that server have its network only then."""
     cut = next((row["ns"] for row in files["steps"] if row["what"] == NETWORK), 0)
     stop = next((row["asked"] for row in files.get("operator", []) if row["words"][0] == "stop" and row["code"] == 0), cut)
     rows = [row for row in files["record"] if stop < row["asked"] and row["ns"] < cut]
     stopped = next((row["ns"] for row in rows if row["said"].get("phase") == "stopped"), None)
-    if not stopped or not any(row["said"].get("on") == worker and row["said"].get("wanted") == "running" for row in rows if row["ns"] > stopped):
+    if not stopped or not any(row["what"] == TO_START and stopped < row["ns"] < cut for row in files["steps"]):
         raise Incomplete("the machine was not given back while its server had no network")
     return stopped
 
@@ -597,7 +599,7 @@ def judge(files):
         notes.append(f"the crash of {'both servers' if len(seen) == 2 else 'the first server'} came in the step {step!r}, {numbers['after_ms']} ms after "
                      f"what shows it; it was aimed at {meta['step']!r}")
     numbers["step"] = step
-    stopped = given_back(files, meta["a"]["worker"]) if meta.get("returned") else None
+    stopped = given_back(files) if meta.get("returned") else None
     if "stopped" in files:
         fault("stopped", files["stopped"].strip())
 

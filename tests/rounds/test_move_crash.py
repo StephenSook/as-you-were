@@ -221,16 +221,18 @@ def test_one_that_worked_while_its_server_heard_nothing_is_seen(used, wrong):
 
 def returned(*new, used=(0.4, 0.4, 0.4), there=True, before=True):
     """A round in which the machine ran on the other server, was stopped there at 112 s, and is to start where it was from 114 s on.
-    That server has no network from 101 s to 116 s. `used` is what the monitor of the old copy had used from 117 s on."""
+    That server has no network from 101 s to 116 s. `used` is what the monitor of the old copy had used from 117 s on. What the
+    cluster says of the machine is written down when the answer is there, and that can be after 116 s."""
     has, s = files(*new, second="is back, and stands still as it did" if there else "does NOT go on: the machine's state was handed out"), 10 ** 9
     has["old"] = [dict(has["old"][0]), dict(ns=102 * s, asked=101 * s, answer=dict(has["old"][0]["answer"], count=7, line=2))]
     has["new"] = [dict(one, asked=one["ns"] - s // 100) for one in has["new"]]
     has["meta"] = dict(has["meta"], step="agreed", alone=True, cut=True, returned=True)
     says = [(99, dict(MOVES, phase="running", wanted="running")), (101, dict(MOVED, phase="running", wanted="running")),
-            (111, dict(phase="stopped", wanted="stopped")), (113 if before else 118, dict(STAYS, phase="stopped", wanted="running"))]
+            (111, dict(phase="stopped", wanted="stopped")), (115.9 if before else 118, dict(STAYS, phase="stopped", wanted="running"))]
     has["record"] = [dict(row, ns=row["asked"] + s // 5) for row in record(*says)]
     has["operator"] = [dict(words=[word], asked=at * s, answered=at * s, code=0, answer="") for word, at in (("stop", 104), ("start", 112))]
-    has["steps"] = [dict(ns=101 * s, what=move_crash.NO_NETWORK), dict(ns=116 * s, what=move_crash.NETWORK)]
+    has["steps"] = [dict(ns=101 * s, what=move_crash.NO_NETWORK), dict(ns=(115.99 if before else 118) * s, what=move_crash.TO_START),
+                    dict(ns=116 * s, what=move_crash.NETWORK)]
     has["watch-a"] = watched("one", 90, [n * 0.1 for n in range(20)]) + watched("two", 117, used)
     return has
 
