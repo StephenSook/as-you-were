@@ -1,0 +1,7 @@
+v1       off away 1.663 s, told 857, goes on 1596 ms; 201 ms not 0.105, 201 ms not 0.105, 301 ms STUCK 0.105, 351 ms STUCK 0.104, 401 ms STUCK 0.105; middle of the stuck 0.105 s
+v2       on  away 1.571 s, told 830, goes on 1539 ms; 201 ms not 0.200, 201 ms not 0.201, 301 ms STUCK 0.100, 351 ms STUCK 0.100, 401 ms not 0.198; middle of the stuck 0.100 s
+v3       off away 1.565 s, told 837, goes on 1525 ms; 201 ms not 1.605, 201 ms not 1.601, 301 ms STUCK 0.600, 351 ms STUCK 1.000, 401 ms STUCK 1.404; middle of the stuck 1.000 s
+v4       on  away 1.647 s, told 854, goes on 1610 ms; 201 ms not 0.106, 201 ms not 0.106, 301 ms STUCK 0.106, 351 ms STUCK 0.105, 401 ms STUCK 0.106; middle of the stuck 0.106 s
+v5       off away 1.596 s, told 856, goes on 1548 ms; 201 ms not 0.100, 201 ms not 0.103, 301 ms STUCK 0.103, 351 ms STUCK 0.003, 401 ms STUCK 0.102; middle of the stuck 0.102 s
+v6       on  away 1.538 s, told 788, goes on 1498 ms; 201 ms not 0.103, 201 ms not 0.011, 301 ms STUCK 0.010, 351 ms STUCK 0.100, 401 ms not 0.105; middle of the stuck 0.055 s
+NOT SHOWN: without it 0.102 to 1.000 s in 3 rounds, with it 0.055 to 0.106 s in 3: they are not 0.2 s apart

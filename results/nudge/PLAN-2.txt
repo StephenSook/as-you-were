@@ -1,0 +1,52 @@
+THE SECOND TURN, set before its first round. There is no third one.
+
+THE QUESTION
+Does `raise-net nudge` shorten, after a crash, the wait of a far end that is stuck in TCP's back-off?
+The first turn (PLAN.txt) could not answer: in five of its six rounds no far end was stuck. Its rounds count for nothing here. They
+only gave the numbers in the rule below, and that is said here so that nobody takes the rule for a finding.
+
+WHO IS STUCK is decided by what was there before the program could act
+- The moment is the line "the worker is told of its machines" in the second Linux. At that time there is no network yet, and
+  nothing of raise-net has begun.
+- Up to there the packets of a far end say what it has unanswered and when it repeated. TCP doubles its wait each time, so they also
+  say when its next repeats are due. In the first turn that was right within 0.05 s for nearly all.
+- STUCK: something is unanswered, and none of the next repeats is due between 0.45 and 1.2 s after that moment. In that time
+  the network comes, and a repeat that falls into it may reach the machine without any help.
+- Only the five far ends whose machine speaks by itself are looked at. A silent machine gives the program no number, so its far end
+  cannot be helped. That is so by design, and known before.
+- answer.py decides this. The function gets no packet from after the moment and refuses one. The test that changes the end of a
+  round and looks whether the word "stuck" changes is answer_test.py.
+
+THE FAR ENDS are chosen so that some are stuck in nearly every round
+In the first turn all five had Linux's shortest wait before a repeat, 200 ms, so they stood in step: all stuck or none, and that
+in 3 of 12 rounds. Now two have 200 ms, and one each 300, 350 and 400 ms, as callers have that are 100 to 200 ms away. It is the
+same in each round, with the switch on and off. By the times of the first turn one with 350 ms is stuck nearly always, one with
+200 ms in about one round of four, and one with 250 ms never. So a gain that is seen here is one for far ends that are stuck. It says
+nothing about how often they are, and that is said beside it.
+
+THE ROUNDS
+- First one trial with the switch off, told and not counted: the first crash after a virtual server's own start can be slow.
+- Then off, on, off, on, ... with the same build `tip` (raise-net 8cc315d45942) until three of each kind have a stuck far end, at
+  most 24. Whether more is played is decided by answer.py from who was stuck, never from how long they waited.
+- Every round is told, also those with nobody stuck. None is left out for what it shows. All that have a stuck one count, also when
+  one kind has more than three.
+- A round in which the crash itself did not take place is told and is no round.
+
+THE MEASURE
+- For each stuck far end: the time from when the machine answers a caller again (a question by UDP every 10 ms, answered by the
+  machine) until the last thing that the far end had said before that is confirmed by the machine's program.
+- The number of a round is the middle one of its stuck far ends.
+- The machine speaks every 0.1 s, so up to 0.1 s of each number is only that.
+
+THE ANSWER
+SHOWN, if every round with it has a smaller number than every round without it, and the largest with it is at least 0.2 s smaller
+than the smallest without it. By chance alone three against three stand so in one of 20 cases, also without the 0.2 s.
+NOT SHOWN in every other case: when they are not so far apart, when 24 rounds or the 20 minutes are over without three of each, or
+when the turn breaks off.
+- Harm once in any round, with a lost connection, a reset, an error, a note that stays or a new connection of nginx: it is told
+  first. If it came with the switch on, the answer is NOT SHOWN, whatever the times say.
+- The time that the machine was away is told for each round, off and on. It decides nothing here.
+
+WHAT FOLLOWS (the coordinator's decision)
+SHOWN: the piece stays in, off by default, and the worst case stands beside the switch.
+NOT SHOWN: it leaves the release, its lines leave the page, and the raw files stay with a short note of what was tried.

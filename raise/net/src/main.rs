@@ -5,8 +5,6 @@
 //! raise-net put <file> [<tap>...]: makes it again in a Linux that has nothing of it. With taps only the machines that
 //! have them get their connections back.
 //! raise-net end <file> <tap>...: takes the connections of a machine away that did not go on after all.
-//! raise-net nudge <file>: lets the far ends of the connections in it repeat at once. put leaves it behind when the switch
-//! (nudge.rs) says so.
 //! raise-net nat <file> <block>: only gives this kernel those connections of the dead one that this block opened.
 
 use std::net::Ipv4Addr;
@@ -19,7 +17,6 @@ use raise_net::ground;
 use raise_net::known::{Known, Look};
 use raise_net::left::{self, LeftOut};
 use raise_net::nat::{self, Counted};
-use raise_net::nudge;
 use raise_net::taps;
 
 fn nat(file: &str, block: &str) -> Result<Counted, String> {
@@ -42,15 +39,6 @@ fn say(lines: &[String]) {
     lines.iter().for_each(|line| eprintln!("LEFT OUT: {line}"));
     if let Err(why) = left::say(Path::new(left::FILE), lines) {
         eprintln!("raise-net: {why}");
-    }
-}
-
-/// Lets a program listen from now on, if the switch says so. The network is there without it too.
-fn nudge(connections: &[nudge::Connection]) {
-    let done = nudge::switch(Path::new(nudge::SWITCH));
-    let done = done.and_then(|on| if on && !connections.is_empty() { nudge::start(connections) } else { Ok(()) });
-    if let Err(why) = done {
-        eprintln!("raise-net: no far end is told that its machine is back: {why}");
     }
 }
 
@@ -119,7 +107,6 @@ fn main() -> ExitCode {
             let done = taps::put(&known, left::back(back))?;
             say(&done.left_out);
             eprintln!("raise-net: {}", done.keys);
-            nudge(&done.back);
             let or_lost =
                 |done: Result<serde_json::Value, String>| done.unwrap_or_else(|why| serde_json::json!({ "lost": why }));
             Ok(serde_json::json!({
@@ -135,8 +122,6 @@ fn main() -> ExitCode {
             }))
         }),
         ["end", file, _, ..] => end(file, &words[2..].iter().map(String::as_str).collect::<Vec<_>>()),
-        ["nudge", file] => nudge::run(Path::new(file))
-            .map(|counted| serde_json::json!({ "nudge": counted, "us": started.elapsed().as_micros() })),
         ["nat", file, block] => nat(file, block)
             .map(|counted| serde_json::json!({ "nat": file, "counted": counted, "us": started.elapsed().as_micros() })),
         _ => Err("use: raise-net take|follow|status|notes <file> | raise-net put <file> [--none|<tap>...] | raise-net end <file> <tap>... | \

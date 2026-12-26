@@ -120,11 +120,6 @@ Network after a crash:
 - The packet programs' own maps are read the same way (`raise/net/src/hash.rs`): the kernel's list of maps by number
   (`map_idr`), the rows of a hash map, and the hash that kernel 7.0 works out from a key (`jhash2`). An entry whose hash is
   not that of its key is taken for damaged, so a kernel with another hash gives no connections back and never wrong ones.
-- For a "host unreachable" that quotes the oldest number that it has unanswered, Linux takes one doubling of its wait back,
-  if it has repeated that piece at least once and no program is just at work in the connection, and leaves an open
-  connection open (RFC 6069). The note that `SO_ERROR` gives of it goes with the next ACK whose number and time stamp are
-  not old ones. `raise-net nudge` rests on these. With another system nothing is gained. No test of this repository shows
-  it yet.
 - The clock of the dead kernel is taken from its last tick (`timekeeper_data`). The packet programs read it in between, so
   a time up to a minute after that is believed.
 
