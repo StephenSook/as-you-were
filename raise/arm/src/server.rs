@@ -75,6 +75,8 @@ const EARLY: &str = "/run/raise/early";
 pub const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
 /// Where the installer puts that unit, from where raise/install/generator.sh hangs it in.
 const TIMER: &str = "/usr/lib/raise/units/raise-watch.timer";
+/// Hangs all our units in at each start, and at each `systemctl daemon-reload`. kept.sh says so when it is gone.
+const GENERATOR: &str = "/usr/lib/systemd/system-generators/raise";
 /// When its last look was over, in milliseconds since this Linux started, and how old that may be.
 pub const WATCHED: &str = "/run/raise/watched";
 const UNWATCHED: u64 = 10 * 60_000;
@@ -139,10 +141,12 @@ fn last_look(root: &Path, now: u64) -> Option<String> {
     let lost = || at(TIMER).exists() && !fs::read_to_string(at(PLACE)).is_ok_and(|place| place.trim() == "0");
     (ago > UNWATCHED && (at(WATCH).exists() || lost())).then(|| {
         let last = watched.map_or("not once since the start".into(), |_| format!("not for {} minutes", ago / 60_000));
-        format!(
-            "nobody looks any more whether a second Linux waits, {last}: systemctl daemon-reload && systemctl restart \
-             raise-watch.timer"
-        )
+        let way_out = if at(GENERATOR).exists() {
+            "systemctl daemon-reload && systemctl restart raise-watch.timer"
+        } else {
+            "call install.sh once more"
+        };
+        format!("nobody looks any more whether a second Linux waits, {last}: {way_out}")
     })
 }
 
@@ -641,6 +645,8 @@ mod tests {
         assert_eq!(last(now), None);
         // Its unit is there, and systemd does not have it: what hangs it in is gone.
         put(TIMER, "[Timer]\n");
+        assert!(last(now).expect("nobody looks").ends_with("not once since the start: call install.sh once more"));
+        put(GENERATOR, "#!/bin/sh\n");
         assert!(last(now).expect("nobody looks").contains("not once since the start: systemctl daemon-reload"));
         put(WATCHED, &format!("{UNWATCHED}\n"));
         assert_eq!(last(now), None);
