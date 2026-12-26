@@ -23,6 +23,7 @@ from witness import save
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "results/witness-checks"
+COUNTER = ROOT / "tests/hundred/count.py"
 
 
 def test_tamper(played, tmp_path, checker):
@@ -220,12 +221,21 @@ def of_a_run(run):
     return judged
 
 
+def of_a_loop(run):
+    """Crashes one after the other have no case and no judge of a single round. Their counter says the same again."""
+    again = subprocess.run([sys.executable, "-I", str(COUNTER), str(run)], capture_output=True, text=True)
+    assert again.stdout and again.stdout == (run / "second-count.txt").read_text(encoding="utf-8"), run
+    return COUNTER.name
+
+
 def of_all(results, checker):
     """Each folder with rows or a verdict that is not set aside, and who says the same of it today. One that no judge takes
     is an error."""
     def having(name):
         return [p.parent for p in sorted(results.rglob(name)) if "superseded" not in p.relative_to(results).parts]
-    judged = {folder: who for run in having("rounds.jsonl") for folder, who in of_a_run(run).items()}
+    judged = {}
+    for run in having("rounds.jsonl"):
+        judged |= {run: of_a_loop(run)} if (run / "second-count.txt").exists() else of_a_run(run)
     for p in having("verdict.json"):
         said = json.loads((p / "verdict.json").read_text())
         if p.name.startswith("run-"):
@@ -244,7 +254,8 @@ def of_all(results, checker):
 def test_every_counted_verdict_is_ours(checker, tmp_path):
     """A folder of results says only what the present judge says too, or it is set aside."""
     results = ROOT / "results"
-    assert set(of_all(results, checker).values()) == {"judge.py", "stock_judge.py", "cluster_judge.py", "both judges"}
+    assert set(of_all(results, checker).values()) == {
+        "judge.py", "stock_judge.py", "cluster_judge.py", "both judges", "count.py"}
     stock = stock_judge.unpacked(results / "stock", tmp_path)
     assert len(stock) > 5 and all(len(of_a_run(run)) == 4 for run in stock.values())
 
