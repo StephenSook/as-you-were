@@ -132,8 +132,37 @@ def each(folder, read):
             pass
 
 
-def monitors(machine, proc=Path("/proc")):
-    """The monitors here that have this machine: when each began (in seconds of this Linux) and the processor time it used."""
+def guest(pid, proc=Path("/proc")):
+    """The processor time that the machine itself had in this monitor, as Linux takes it at its ticks, in steps of 10 ms."""
+    return int((proc / str(pid) / "stat").read_text().rsplit(")", 1)[1].split()[40]) / os.sysconf("SC_CLK_TCK")
+
+
+def counter(pid, files, proc=Path("/proc"), sys=Path("/sys")):
+    """KVM's folder of the machine that this monitor has, and how often a processor of it was let in, which ends in one exit each time.
+    The folder is named after the THREAD that made the machine, which can have ended since, and after the number of its open file. In
+    it each processor has the number of the thread that runs it, and 0 until one did. No folder and no count when none is surely its."""
+    if "anon_inode:kvm-vm" not in files.values():
+        return None, 0  # It has not made the machine yet.
+    threads, own, idle = {at.name for at in (proc / str(pid) / "task").iterdir()}, [], []
+    for folder in (sys / "kernel/debug/kvm").glob("[0-9]*-[0-9]*"):
+        maker, file = folder.name.split("-")
+        ours, runs = files.get(file) == "anon_inode:kvm-vm", {text(at).strip() for at in folder.glob("vcpu*/pid")}
+        if runs & threads or ours and maker in threads:
+            own.append(folder)
+        elif ours and runs <= {"0"}:
+            idle.append(folder)
+    if not own and idle:
+        return idle[0].name if len(idle) == 1 else None, 0  # Whichever is its, no processor of it was ever told to run.
+    try:
+        [one] = own
+        return one.name, int(text(one / "exits"))
+    except ValueError:
+        return None, None
+
+
+def monitors(machine, proc=Path("/proc"), sys=Path("/sys")):
+    """The monitors here that have this machine: when each began (in seconds of this Linux), the processor time it used, what the machine
+    itself ran of it, and how many frames its network cards sent."""
     try:
         cards = set(json.loads(text("/var/lib/virtax/worker/held.json") or "{}").get(machine, {}).get("taps", []))
     except ValueError:
@@ -145,28 +174,100 @@ def monitors(machine, proc=Path("/proc")):
             if not words[0].endswith(b"/virtax-vmm"):
                 continue
             ways = b" ".join(words).decode(errors="replace") + (folder / "maps").read_text()
-            ways += " ".join(each(folder / "fd", os.readlink))
+            files = dict(each(folder / "fd", lambda at: (at.name, os.readlink(at))))
+            ways += " ".join(files.values())
             has = {line.split()[-1] for info in each(folder / "fdinfo", Path.read_text) for line in info.splitlines()
                    if line.startswith("iff:")}
             if machine not in ways and not cards & has:
                 continue
+            kvm, exits = counter(folder.name, files, proc, sys)
+            more = dict(guest=guest(folder.name, proc), exits=exits, kvm=kvm)
+            sent = [int(text(at) or 0) for name in has if (at := sys / "class/net" / name / "statistics/rx_packets").exists()]
             stat = (folder / "stat").read_text().rsplit(")", 1)[1].split()
         except (FileNotFoundError, ProcessLookupError):
             continue
         if stat[0] != "Z":
-            found.append(dict(pid=int(folder.name), began=int(stat[19]) / hertz, used=(int(stat[11]) + int(stat[12])) / hertz))
+            found.append(dict(pid=int(folder.name), began=int(stat[19]) / hertz, used=(int(stat[11]) + int(stat[12])) / hertz, **more,
+                              sent=sum(sent) if sent else None))
     return sorted(found, key=lambda one: one["began"])
 
 
+class Counts(threading.Thread):
+    """Reads every 20 ms what the machines of this server ran, beside the looks, which take much longer. So the count of a monitor that
+    has ended is known to its last 20 ms, and so is when its machine ran first: `still` is when it was last seen not to have run yet,
+    and `ran` when it was first seen that it had."""
+
+    def __init__(self, machine, proc=Path("/proc"), sys=Path("/sys")):
+        super().__init__(daemon=True)
+        self.machine, self.proc, self.sys, self.held = machine, proc, sys, threading.Lock()
+        self.folders, self.known = {}, {}
+
+    def run(self):
+        while True:
+            self.read()
+            time.sleep(0.02)
+
+    def read(self):
+        with self.held:
+            here = {folder.name: text(folder / "exits") for folder in (self.sys / "kernel/debug/kvm").glob("[0-9]*-[0-9]*")}
+            up = time.clock_gettime(time.CLOCK_BOOTTIME)
+            for name, one in self.folders.items():
+                one["here"] = name in here
+            for name, said in here.items():
+                one = self.folders.setdefault(name, dict(exits=None, still=None, ran=None, here=True, looked=False))
+                if said.strip():  # Else it is taken away at this moment. What was read of it before stays, and so does the highest.
+                    one["exits"] = max(int(said), one["exits"] or 0)
+                    if not one["exits"]:
+                        one["still"] = up
+                    elif not one["ran"]:
+                        one["ran"] = up
+            for pid, one in self.known.items():
+                try:
+                    one["guest"] = max(one["guest"], guest(pid, self.proc))
+                except (OSError, IndexError):
+                    pass  # It has ended.
+
+    def look(self):
+        """The monitors of the machine, those that have ended since the last look, and how often KVM let in what came and went between."""
+        self.read()
+        with self.held:
+            before = {name for name, one in self.folders.items() if one["here"]}
+        here = monitors(self.machine, self.proc, self.sys)
+        self.read()
+        with self.held:
+            old, self.known = self.known, {}
+            for one in here:
+                had = old.pop(one["pid"], None) or dict(kvm=None, exits=None, guest=0)
+                one["kvm"] = one["kvm"] or had["kvm"]
+                self.known[one["pid"]] = one
+                self.best(one, had)
+            gone = [self.best(one, one) for one in old.values()]
+            strays = [dict(kvm=name, exits=one["exits"]) for name, one in self.folders.items()
+                      if one["exits"] and not one["here"] and not one["looked"] and name not in [had["kvm"] for had in (*here, *gone)]]
+            for name in before:  # What has not run yet may still be made ready for a machine, and which one is not known then.
+                self.folders[name]["looked"] |= self.folders[name]["here"] and bool(self.folders[name]["exits"])
+            self.folders = {name: one for name, one in self.folders.items() if one["here"] or name in [had["kvm"] for had in here]}
+            return [dict(one) for one in here], [{name: one[name] for name in ("pid", "guest", "exits", "still", "ran", "kvm")} for one in gone], strays
+
+    def best(self, one, had):
+        """The highest that was ever read of this monitor."""
+        read = self.folders.get(one["kvm"], dict(exits=None, still=None, ran=None))
+        one["exits"] = max((count for count in (one["exits"], had["exits"], read["exits"]) if count is not None), default=None)
+        one.update(guest=max(one["guest"], had["guest"]), **{name: read[name] or had.get(name) for name in ("still", "ran")})
+        return one
+
+
 def watch(machine):
-    """Twice a second: who has the machine here, and since when this server's worker runs."""
-    boot = text("/proc/sys/kernel/random/boot_id").strip()
+    """Twice a second: who has the machine here, what it ran, and since when this server's worker runs."""
+    boot, counts, login = text("/proc/sys/kernel/random/boot_id").strip(), Counts(machine), time.clock_gettime(time.CLOCK_BOOTTIME)
+    counts.start()
     while True:
         said = dict(line.split("=", 1) for line in shell(
             "systemctl", "show", "--property=ActiveState,ActiveEnterTimestampMonotonic", "virtax-worker").splitlines())
         since = int(said.get("ActiveEnterTimestampMonotonic", 0)) / 1e6 if said.get("ActiveState") == "active" else None
-        print(json.dumps(dict(boot=boot, up=time.clock_gettime(time.CLOCK_BOOTTIME), worker=since, monitors=monitors(machine))),
-              flush=True)
+        here, gone, strays = counts.look()
+        print(json.dumps(dict(boot=boot, up=time.clock_gettime(time.CLOCK_BOOTTIME), worker=since, monitors=here, gone=gone, strays=strays,
+                              login=login)), flush=True)  # What it knows of monitors that have ended begins at its login.
         time.sleep(0.5)
 
 

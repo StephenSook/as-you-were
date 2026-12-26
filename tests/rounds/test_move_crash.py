@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """How move_crash.py finds the step in which a crash came, and how it tells one copy of a machine from two."""
+import itertools
+import json
 from pathlib import Path
 import re
+import socket
 import subprocess
 import sys
 import tarfile
@@ -54,7 +57,7 @@ def test_the_phases_are_those_of_the_monitor():
     assert [(name.strip(), int(number.strip(" ;"))) for name, number in names] == [(name, at) for at, name in enumerate(aim.PHASES)]
 
 
-META = dict(a=dict(worker="worker-1"), b=dict(worker="worker-2"))
+META = dict(a=dict(worker="worker-1", boot="one"), b=dict(worker="worker-2", boot="other"))
 
 
 def rows(*said):
@@ -90,9 +93,12 @@ def test_without_a_crash_there_is_no_step():
         move_crash.met(META, rows(("a", 1, dict(saw="RUNNING"))), dict(on="worker-1"))
 
 
-def watched(boot, begin, used):
-    """A server's rows, twice a second, with the processor time that the monitor of the machine had used at each."""
-    return [dict(ns=int((begin + at / 2) * 1e9), boot=boot, monitors=[] if one is None else [dict(pid=7, used=one)]) for at, one in enumerate(used)]
+def watched(boot, begin, used, guest=None, pid=7):
+    """A server's rows, twice a second, with the processor time that the monitor of the machine had used at each. `guest` is how much of
+    it was the machine's own, with KVM's count of it. The rows of the first rounds have neither."""
+    more = itertools.repeat({}) if guest is None else (dict(guest=one, exits=round(one * 1000)) for one in guest)
+    return [dict(ns=int((begin + at / 2) * 1e9), boot=boot, monitors=[] if one is None else [dict(pid=pid, used=one, **has)])
+            for (at, one), has in zip(enumerate(used), more)]
 
 
 def test_two_that_work_at_once_are_seen():
@@ -108,6 +114,30 @@ def test_one_that_is_held_still_is_no_second_copy():
 def test_one_after_the_other_are_not_two():
     a, b = watched("a", 10, [1, 1.1, 1.2, None, None, None]), watched("b", 10.2, [None, None, None, 0.1, 0.2, 0.3])
     assert move_crash.both(move_crash.works(a, 0), move_crash.works(b, 0)) == 0
+
+
+def test_what_a_monitor_does_for_itself_is_no_second_copy():
+    a, b = watched("a", 10, [1, 1.1, 1.2, 1.3, 1.4, 1.5], [0] * 6), watched("b", 10.2, [3, 3.1, 3.2, 3.3, 3.4, 3.5], [2, 2.1, 2.2, 2.3, 2.4, 2.5])
+    assert move_crash.both(move_crash.works(a, 0), move_crash.works(b, 0)) == 0
+
+
+def test_the_time_of_a_word_of_the_servers_is_taken_when_it_comes(monkeypatch, tmp_path):
+    """It was taken when the word before it had come, and the crash seemed up to 0.2 s earlier than it was."""
+    monkeypatch.setattr(move_crash, "DOOR", 0)
+    monkeypatch.setattr(move_crash, "now", time.monotonic_ns)
+    heard = move_crash.Heard(tmp_path / "aim.jsonl")
+    heard.start()
+    at = heard.door.getsockname()[1]
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as out:
+        for n in range(2):
+            time.sleep(0.2)
+            told = time.monotonic_ns()
+            out.sendto(json.dumps(dict(server="a", n=n)).encode(), ("127.0.0.1", at))
+            for _ in range(100):
+                if heard.has("a", n=n):
+                    break
+                time.sleep(0.01)
+            assert heard.rows[n]["ns"] >= told
 
 
 def test_the_words_of_the_second_linux_are_found():
@@ -245,6 +275,289 @@ def test_the_clock_of_a_server_is_read_in_one_connection(monkeypatch):
     assert clock["server"] == "60" and clock["asked"] < clock["answered"] and abs(clock["unix_ns"] - time.time_ns()) < 5 * 10 ** 9
 
 
+WORK = [n / 10 for n in range(1, 7)]
+CALLED_OFF, AGREED = ((106, MOVES), (109, STAYS)), ((100, MOVED),)
+
+
+def counted(*said, a=0, b=0, then=0, came=110, second="is back, and stands still as it did"):
+    """A round whose servers tell what the machine itself ran, up to its last stage at 200 s. The monitor on server a has work of its own
+    from 105 s on, when that server is looked at again after its crash, and the one on server b all the time. The machine had run for
+    `a` seconds in the one from there on, for `then` more in each half second after 110 s, and for `b` seconds in the other."""
+    has = dict(still((came, "one", 7, 1)), record=record((97, STAYS), (98, MOVES), *said))
+    has["console-a"] = f"raise-next: machine mch_1 {second}\n"
+    own = [n / 10 for n in range(1, 206)]
+    has["watch-a"] = watched("one", 97, WORK, WORK) + watched("two", 105, own[:191], [a + max(0, n - 10) * then for n in range(191)])
+    has["watch-b"] = watched("other", 99, own[:203], [b] * 203)
+    return has
+
+
+def without(rows, begin, end, **more):
+    """The looks as they are, but the machine's monitor is not there from `begin` to `end`."""
+    return [dict(row, monitors=[], **more) if begin * 10 ** 9 <= row["ns"] < end * 10 ** 9 else row for row in rows]
+
+
+NOT_CHOSEN = "which the cluster did not choose, had run for 0.00 s, and KVM counted"
+
+
+@pytest.mark.parametrize("has, wrong, note", [
+    (counted(*AGREED, b=9), [], f"on server a, {NOT_CHOSEN} 0 exits of it"),
+    (counted(*AGREED, a=0.001, b=9), ["two_copies"], f"on server a, {NOT_CHOSEN} 1 exits of it"),
+    (counted(*CALLED_OFF, then=0.1), [], f"on server b, {NOT_CHOSEN} 0 exits of it"),
+    (counted(*CALLED_OFF, then=0.1, b=0.001), ["two_copies"], f"on server b, {NOT_CHOSEN} 1 exits of it"),
+    (counted(*CALLED_OFF, then=0.1), [], "on server a, while the cluster still had it on its way, had run for 0.00 s"),
+    (counted(*CALLED_OFF, a=0.001), ["ran_before_the_word"], "on server a, while the cluster still had it on its way, had run for 0.00 s, and KVM counted 1 exits of it")])
+def test_a_copy_that_ran_where_the_cluster_did_not_want_it_is_seen_however_short_it_was(has, wrong, note):
+    faults, notes, _ = move_crash.judge(has)
+    assert [name for name, _ in faults] == wrong
+    assert any(note in one for one in (*notes, *(why for _, why in faults)))
+
+
+def test_what_a_monitor_had_counted_last_before_it_ended_is_looked_at_too():
+    has = counted(*AGREED)
+    has["watch-a"] = without(has["watch-a"], 108, 300)
+    has["watch-a"][12].update(gone=[dict(pid=7, up=1, guest=0.0, exits=3)])
+    assert [name for name, _ in move_crash.judge(has)[0]] == ["two_copies"]
+
+
+def test_a_copy_whose_last_counts_nothing_told_is_not_said_to_have_stood_still():
+    has = counted(*AGREED)
+    has["watch-a"] = without(has["watch-a"], 108, 300)
+    with pytest.raises(move_crash.Incomplete, match="at its end on server a"):
+        move_crash.judge(has)
+
+
+def test_a_machine_that_was_not_given_away_may_run_until_virtax_moves_it():
+    def moved(then, ends=300):
+        has = counted((120, MOVED), a=3, second="goes on")
+        has["aim"][:1] = [dict(has["aim"][0], saw=saw) for saw in ("RUNNING", "round 1")]
+        for n, row in enumerate(has["watch-a"][6:]):  # From 105 s on, twice a second.
+            row["monitors"][0]["exits"] += min(n, then)
+        last = next((row for row in has["watch-a"] if row["ns"] >= ends * 10 ** 9), None)
+        if last:  # Its monitor ends there, and that look tells what it had counted at its end.
+            last["gone"] = [dict(last["monitors"][0], up=1)]
+            has["watch-a"] = without(has["watch-a"], ends, 300)
+        return [name for name, _ in move_crash.judge(has)[0]]
+    assert moved(30) == [] and moved(40) == ["two_copies"]
+    assert [moved(30, 120 + n / 2) for n in range(-1, 3)] == [[]] * 4
+
+
+@pytest.mark.parametrize("a, b, ends, wrong", [(113, 300, 300, []), (105, 300, 300, ["two_copies"]), (113, 115, 300, ["two_copies"]), (113, 101, 110, ["two_copies"])])
+def test_a_machine_that_the_cluster_brought_back_may_run_there_from_then_on(a, b, ends, wrong):
+    """The other server could not run it, and virtax asked for it back at the first one. Had it run there, what goes on is an old copy."""
+    has, s = counted((99.5, MOVED), (112, STAYS)), 10 ** 9
+    for server, begins, last in ("a", a, 300), ("b", b, ends):
+        for row in has[f"watch-{server}"]:
+            for one in row["monitors"] if row["ns"] > 100 * s else ():
+                one["exits"] = max(0, min(row["ns"], last * s) - begins * s) // 10 ** 6
+    assert list({name for name, _ in move_crash.judge(has)[0]}) == wrong
+
+
+@pytest.mark.parametrize("kept, words, wrong", [
+    ("STARTING", "does NOT go on: the machine was still being started", False), ("RUNNING", "does NOT go on: its memory is not whole", True),
+    ("STARTING", "goes on", True), ("STARTING", "does NOT go on: it ran again, and was ended: it is on its way", True)])
+def test_what_ran_on_the_other_server_is_not_brought_back_from_there(kept, words, wrong):
+    """Both servers crash. Whether it ran on the other one in between, only that one's own words tell."""
+    has, s = counted((99.5, MOVED), (112, STAYS)), 10 ** 9
+    has["aim"].insert(1, dict(has["aim"][0], server="b", saw=kept))
+    has["crash"]["panic_seen_ns"]["b"] = 100 * s
+    has["console-b"] = f"raise-next: machine mch_1 {words}\n"
+    has["watch-b"] = [row for row in has["watch-b"] if row["ns"] < 100 * s] + [
+        dict(row, boot="its second", monitors=[]) for row in has["watch-b"] if row["ns"] > 104 * s]
+    for row in has["watch-a"]:
+        row["monitors"][0]["exits"] = max(0, row["ns"] - 113 * s) // 10 ** 6 if row["ns"] > 100 * s else row["monitors"][0]["exits"]
+    assert [name for name, _ in move_crash.judge(has)[0]] == ["two_copies"] * wrong
+
+
+@pytest.mark.parametrize("a, b, wrong", [(119.6, 119.8, []), (300, 119.8, ["two_copies"]), (119.6, 115, ["two_copies"])])
+def test_a_machine_that_stayed_may_be_moved_by_virtax_later(a, b, wrong):
+    has, s = counted((108, MOVES), (109, STAYS), (117, MOVES), (120, MOVED)), 10 ** 9
+    for row in has["watch-a"]:
+        if row["ns"] > 100 * s:
+            row["monitors"][0]["exits"] = max(0, min(row["ns"], 119.6 * s if a < 300 else 300 * s) - 111 * s) // 10 ** 6
+        if row["ns"] > a * s:
+            row["gone"] = [dict(row["monitors"][0], up=1)] if row["ns"] <= (a + 0.5) * s else []
+            row["monitors"] = []
+    for row in has["watch-b"]:
+        for one in row["monitors"] if row["ns"] > 100 * s else ():
+            one["exits"] = max(0, row["ns"] - b * s) // 10 ** 6
+    assert list({name for name, _ in move_crash.judge(has)[0]}) == wrong
+
+
+def test_a_copy_that_was_looked_at_late_after_the_word_is_not_said_to_have_stopped_then():
+    """It had run rightly until the word. What it did from there to the next look is in the count from which it is judged."""
+    has = counted((120, MOVED), a=3, second="goes on")
+    has["aim"][:1] = [dict(has["aim"][0], saw=saw) for saw in ("RUNNING", "round 1")]
+    assert move_crash.judge(has)[0] == []
+    has["watch-a"] = [row for row in has["watch-a"] if not 120 * 10 ** 9 <= row["ns"] < 122 * 10 ** 9]
+    with pytest.raises(move_crash.Incomplete, match="server a was not looked at in the 1.8 s after the cluster's word"):
+        move_crash.judge(has)
+
+
+def test_a_word_of_the_cluster_that_came_after_the_round_leaves_it_open():
+    has = counted((150, MOVED))
+    has["stages"][-1]["ns"] = 140 * 10 ** 9
+    with pytest.raises(move_crash.Incomplete, match="only when the round was over"):
+        move_crash.judge(has)
+
+
+@pytest.mark.parametrize("told", [99.5, 100.4])
+def test_the_old_server_lets_nothing_run_that_had_moved_before_the_crash(told):
+    """The last word of its monitor before the crash was not heard, so only what the second Linux says shows it. The cluster's answer that
+    shows the move can come after the crash, but no second Linux lets a machine run in the first second."""
+    has = counted((told, MOVED), second="goes on")
+    has["aim"][0].update(saw="PAUSED")
+    assert "the machine was let run where its state had been given away" in " ".join(why for _, why in move_crash.judge(has)[0])
+
+
+@pytest.mark.parametrize("told", [True, False])
+def test_a_copy_that_had_run_when_it_was_first_looked_at_is_not_said_to_have_waited(told):
+    has, s = counted(*CALLED_OFF), 10 ** 9
+    has["watch-a"] = [row for row in has["watch-a"] if row["ns"] < 100 * s or row["ns"] >= 110 * s]
+    for row in has["watch-a"][6:]:
+        row.update(up=row["ns"] / s - 90)
+        row["monitors"][0].update(exits=5000, ran=20, still=None)
+    if told:
+        has["events"] = dict(clock=dict(server="60", asked=150 * s, answered=150 * s, unix_ns=1147 * s), events=[EVENTS[1]])
+    with pytest.raises(move_crash.Incomplete, match="had run already when it was first looked at"):
+        move_crash.judge(has)
+
+
+def test_a_new_login_in_the_middle_forgets_what_came_and_went():
+    has = counted(*AGREED)
+    for n, row in enumerate(has["watch-a"]):
+        row["login"] = 1 if n < 40 else 2
+    with pytest.raises(move_crash.Incomplete, match="server a was not looked at all the time"):
+        move_crash.judge(has)
+
+
+def test_a_server_that_says_nothing_of_a_machine_that_it_kept_shows_nothing():
+    has = counted(*AGREED)
+    has["watch-a"] = without(has["watch-a"], 105, 300)
+    has["console-a"] = "raise-next: no machine goes on\n"
+    with pytest.raises(move_crash.Incomplete, match="no monitor of it was seen on server a"):
+        move_crash.judge(has)
+    has["aim"].insert(1, dict(has["aim"][0], saw="nothing kept"))  # It had been told to forget it.
+    assert move_crash.judge(has)[0] == []
+
+
+def test_a_copy_of_which_nothing_was_seen_is_not_said_to_have_stood_still():
+    has = counted(*AGREED)
+    has["watch-a"] = without(has["watch-a"], 105, 300)
+    with pytest.raises(move_crash.Incomplete, match="no monitor of it was seen on server a"):
+        move_crash.judge(has)
+    has = counted(*CALLED_OFF)
+    has["watch-b"] = without(has["watch-b"], 100, 300)
+    faults, notes, _ = move_crash.judge(has)
+    assert faults == [] and "no monitor of it was seen on server b after the crash" in " ".join(notes)
+
+
+@pytest.mark.parametrize("server, said, begin, end", [
+    ("a", AGREED, 105, 300), ("b", CALLED_OFF, 100, 300), ("b", CALLED_OFF, 120, 127), ("a", AGREED, 190, 300)])
+def test_a_server_that_was_not_looked_at_shows_nothing(server, said, begin, end):
+    has, s = counted(*said), 10 ** 9
+    has[f"watch-{server}"] = [row for row in has[f"watch-{server}"] if not begin * s <= row["ns"] < end * s]
+    with pytest.raises(move_crash.Incomplete, match=f"server {server} was not looked at"):
+        move_crash.judge(has)
+
+
+def test_the_last_looks_of_the_linux_that_crashed_are_not_taken_for_the_copy_after_it():
+    has = counted(*AGREED, b=9)
+    has["watch-a"][5]["ns"] = 100 * 10 ** 9 + 5
+    faults, notes, _ = move_crash.judge(has)
+    assert faults == [] and any(NOT_CHOSEN in note for note in notes)
+
+
+@pytest.mark.parametrize("words", ["goes on", "does NOT go on: it ran again, and was ended"])
+def test_the_second_linux_of_the_other_server_lets_nothing_run_that_the_cluster_did_not_choose(words):
+    has = counted(*CALLED_OFF)
+    has["crash"]["panic_seen_ns"]["b"] = 100 * 10 ** 9
+    has["console-b"] = f"raise-next: machine mch_1 {words}\n"
+    has["watch-b"] = [dict(row, boot="new") if row["ns"] > 100 * 10 ** 9 else row for row in has["watch-b"]]
+    assert [name for name, _ in move_crash.judge(has)[0]] == ["two_copies"]
+
+
+def test_a_state_that_was_given_away_after_the_last_word_before_the_crash_is_seen_by_what_came_back():
+    has = counted(*CALLED_OFF, a=0.001)
+    has["aim"][0].update(saw="PAUSED")
+    assert [name for name, _ in move_crash.judge(has)[0]] == ["ran_before_the_word"]
+
+
+def test_two_that_run_on_one_server_are_two_copies():
+    has = counted(*CALLED_OFF, then=0.1)
+    for row in has["watch-a"][30:]:
+        row["monitors"].append(dict(row["monitors"][0], pid=8))
+    assert [name for name, _ in move_crash.judge(has)[0]] == ["two_copies"]
+    has = counted(*CALLED_OFF, then=0.1)  # One ends and the next one begins within the same half second.
+    has["watch-a"][30]["monitors"].append(dict(pid=8, used=0, guest=0, exits=0))
+    has["watch-a"][31]["monitors"].append(dict(has["watch-a"][31]["monitors"][0], pid=8))
+    for row in has["watch-a"][32:]:
+        row["monitors"][0]["pid"] = 8
+    has["watch-a"][32].update(gone=[dict(has["watch-a"][31]["monitors"][0])])
+    assert move_crash.judge(has)[0] == []
+
+
+@pytest.mark.parametrize("ran, wrong", [(107.8, ["ran_before_the_word"]), (107.95, ["ran_before_the_word"]), (108.2, ["ran_before_the_word"]), (108.45, []), (109, [])])
+def test_when_the_copy_ran_first_is_held_against_the_time_of_the_clusters_word(ran, wrong):
+    has, s = counted(*CALLED_OFF), 10 ** 9
+    has["events"] = dict(clock=dict(server="60", asked=150 * s, answered=150 * s, unix_ns=1147 * s), events=[EVENTS[1]])  # At 108.5 s.
+    for row in has["watch-a"][6:]:
+        row.update(up=row["ns"] / s - 90)
+        if row["ns"] / s > ran:
+            row["monitors"][0].update(exits=5, ran=ran - 90, still=ran - 90.02)
+    faults, notes, _ = move_crash.judge(has)
+    assert [name for name, _ in faults] == wrong
+    assert any(f"{ran - 100:.2f} s after the crash" in one for one in (*notes, *(why for _, why in faults)))
+
+
+@pytest.mark.parametrize("ran, wrong", [(17.95, []), (17.85, ["ran_before_the_word"])])
+def test_the_clocks_are_not_better_than_a_tenth_of_a_second(ran, wrong):
+    has, s = counted(*CALLED_OFF), 10 ** 9  # The cluster was last heard to have it on its way at 108 s.
+    for row in has["watch-a"][6:]:
+        row.update(up=row["ns"] / s - 90)
+        if row["ns"] / s >= 108:
+            row["monitors"][0].update(exits=5, ran=ran, still=ran - 0.02)
+    assert [name for name, _ in move_crash.judge(has)[0]] == wrong
+
+
+def test_a_copy_that_ran_in_a_time_in_which_the_cluster_said_nothing_is_not_said_to_have_waited():
+    """The cluster did not answer from the crash until 109 s. Its history tells when it called the move off. Without that nothing does."""
+    has, s = counted((101, dict(error="no leader")), (109, STAYS), then=0.1), 10 ** 9
+    for row in has["watch-a"][6:]:
+        row.update(up=row["ns"] / s - 90)
+        if row["ns"] / s > 108:
+            row["monitors"][0].update(exits=5, ran=18.2, still=18.1)
+    with pytest.raises(move_crash.Incomplete, match="when the cluster called the move off in the 9.2 s around that is not known"):
+        move_crash.judge(has)
+    has["events"] = dict(clock=dict(server="60", asked=150 * s, answered=150 * s, unix_ns=1147 * s), events=[event(9, "18:25.1", "machine-called-off", doing="move")])
+    faults, notes, _ = move_crash.judge(has)
+    assert faults == [] and "8.20 s after the crash, and it had not 100 ms before that; by its history the cluster called the move off 8.10 s" in " ".join(notes)
+    assert "server a was not looked at before the cluster's word that the machine stays" in " ".join(notes)
+
+
+def test_a_machine_that_nobody_could_look_at_in_time_is_told():
+    has = counted(*CALLED_OFF, then=0.1)
+    has["watch-a"][20].update(strays=[dict(kvm="9-8", exits=4)])
+    assert move_crash.judge(has)[0] == []  # The copy on server a is the one that the cluster chose.
+    has = counted(*AGREED)
+    has["watch-a"][20].update(strays=[dict(kvm="9-8", exits=4)])
+    with pytest.raises(move_crash.Incomplete, match="came and went"):
+        move_crash.judge(has)
+
+
+@pytest.mark.parametrize("server, at, count", [("a", 0, None), ("a", 8, None), ("b", 4, None), ("a", 5, 100)])
+def test_where_the_counts_are_missing_or_stand_still_before_the_crash_the_round_shows_nothing(server, at, count):
+    has = counted(*(CALLED_OFF if server == "b" else AGREED))
+    has[f"watch-{server}"][at]["monitors"][0].update(exits=count)
+    with pytest.raises(move_crash.Incomplete):
+        move_crash.judge(has)
+
+
+def test_a_fault_is_said_also_where_the_counts_are_missing():
+    has = counted(*CALLED_OFF, came=103)
+    has["watch-a"][8]["monitors"][0].update(exits=None)
+    assert [name for name, _ in move_crash.judge(has)[0]] == ["ran_before_the_word"]
+
+
 def test_an_answer_from_where_it_moved_to_is_not_too_early():
     has = dict(still((102, "one", 7, 1)), record=record((99, MOVES), (103, MOVED)))
     assert move_crash.judge(has)[0] == []
@@ -256,6 +569,24 @@ def held(*new, phase="paused", **more):
     has["stages"].insert(1, dict(stage="held", ns=170 * s, look={}, get=dict(on="worker-1", phase=phase, **more)))
     return dict(has, record=record((101, MOVES), (105, STAYS)), new=[dict(one, asked=one["ns"] - s // 100) for one in has["new"]],
                 operator=[dict(words=["pause"], asked=95 * s, answered=96 * s, code=0, answer=""), dict(words=["resume"], asked=175 * s, answered=176 * s, code=0, answer="")])
+
+
+@pytest.mark.parametrize("server", "ab")
+@pytest.mark.parametrize("ran, wrong", [(0, []), (0.001, ["ran_while_paused"])])
+def test_what_its_owner_paused_did_not_run_for_a_moment(ran, wrong, server):
+    """Neither where it was, nor where it went when the cluster agreed to the move."""
+    has, s = held((177, "one", 7, 1)), 10 ** 9
+    has["old"][0].update(ns=94 * s, asked=93 * s)
+    paused, runs = watched("two", 101, [1] * 149, [0] * 20 + [ran] * 129), watched("two", 175.5, WORK, WORK)
+    has["watch-a"] = watched("one", 90, WORK, WORK) + (paused + runs if server == "a" else watched("two", 101, [1] * 198, [0] * 198))
+    has["watch-b"] = watched("other", 97, [1] * 206, [0] * 206) if server == "a" else [dict(row, boot="other") for row in paused + runs]
+    if server == "b":
+        has["record"] = record((99, STAYS), (99.5, MOVES), (101, MOVED))
+        for name in ("held", "after"):
+            next(row for row in has["stages"] if row["stage"] == name)["get"]["on"] = "worker-2"
+    faults, notes, _ = move_crash.judge(has)
+    assert [name for name, _ in faults] == wrong
+    assert any(f"on server {server}, while its owner had it paused, had run for 0.00 s" in one for one in (*notes, *(why for _, why in faults)))
 
 
 def test_what_its_owner_paused_stays_paused():
@@ -310,6 +641,14 @@ def test_what_was_left_of_a_machine_that_ran_elsewhere_is_not_let_run():
     (["old_copy_ran", "old_copy_ran", "two_copies"], returned((119, "one", 7, 7)))])
 def test_an_old_copy_that_runs_is_seen(wrong, has):
     assert sorted(name for name, _ in move_crash.judge(has)[0]) == wrong
+
+
+@pytest.mark.parametrize("ran, wrong", [(0, []), (0.001, ["old_copy_ran"])])
+def test_the_old_copy_is_told_from_the_new_start_of_the_machine(ran, wrong):
+    has = returned((119, "two", 1, 7))
+    has["watch-a"] = watched("one", 90, WORK, WORK) + watched("two", 117, [0.4, 0.4], [ran] * 2) + watched("two", 118, range(1, 165), range(1, 165), pid=8)
+    has["watch-a"][8].update(gone=[dict(pid=7, up=1, guest=ran, exits=round(ran * 1000))])
+    assert [name for name, _ in move_crash.judge(has)[0]] == wrong
 
 
 @pytest.mark.parametrize("more", [dict(there=False), dict(before=False)])
