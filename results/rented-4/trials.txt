@@ -1,0 +1,29 @@
+Trials on server-a with the build of what.txt, de53afe1b, before the first crash of this page. None of them counts.
+
+26 December 2026, UTC. In each but the one at 12:48 the machines were made, the load ran, and everything that has to be so before an order to crash was so. Then nothing was
+ordered, and the scripts read what was there as after a crash. Each had to come out as INCOMPLETE, because nothing stood still, and each did.
+
+idle     11:19  Nothing crashed. No load beside the judges. Only the way to the order was tried.
+net      11:22  Nothing crashed. INCOMPLETE, as it has to be: the longest silence was not at the time that was given.
+disk     11:25  Nothing crashed. INCOMPLETE, as it has to be. 14,880 lines were confirmed.
+eight    11:29  Nothing crashed. INCOMPLETE, as it has to be. The six machines that count traps made their 18,000 turns and missed nothing.
+eight    11:38  Nothing crashed. The same with an old connection beside it.
+eight    12:48  Not begun. A test of our own script ran beside it and wrote into the same temporary file, so the state of the server was read as
+                empty, and the script stopped. Each run has files of its own now.
+eight    12:53  Nothing crashed. As at 11:29, after a change: the end of the test that counts traps runs on the server without a login of ours.
+
+Between 12:47 and 13:26 the computer outside, which records the console of server-a, lost its login there 35 times, once every 61 s, and heard
+nothing for 1.7 to 4.8 s each time. The cause was a limit in our own recorder. It is gone since 13:28, and before each order the script looks whether
+the login stands. So the whole way was tried once more with the changed recorder, with a new login on the console before it:
+
+idle     14:15  Nothing crashed. Only the way to the order was tried.
+net      14:17  Nothing crashed. INCOMPLETE, as it has to be.
+eight    14:20  Nothing crashed. INCOMPLETE, as it has to be. The six machines that count traps made their 18,000 turns and missed nothing.
+
+Before each of these three, three marks written on server-a were on server-b within 0.1 s, by way of the recorder.
+
+A trial on a copy of round e-1 of results/rented-3, on no server: the line of the panic was moved to a later moment. 3.28 s later both judges said
+PASS. 3.30 s later both said INCOMPLETE, answer_read_late.
+
+What these trials do not show: the drawn wait before the order, the questions of the old connection after the crash, and the way back. These come
+after the order. The four crashes for practice try them.
