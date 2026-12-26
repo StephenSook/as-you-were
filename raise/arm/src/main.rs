@@ -476,6 +476,7 @@ fn reasons() -> (Vec<String>, Option<load::Record>) {
             reasons.extend(server::reasons(keeps, record.as_ref().is_some_and(|record| record.network), System::Runs));
             reasons.extend(server::too_many());
             reasons.extend(server::no_room());
+            reasons.extend(server::worn());
             // Only the module knows whether it was told. A reason that arm.sh wrote down about that says the same.
             let said = fs::read_to_string(UNREADY[0]).is_ok_and(|text| !text.trim().is_empty());
             let untold = if said { None } else { server::untold() };

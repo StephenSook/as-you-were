@@ -43,6 +43,8 @@ const MONITOR: &str = "monitor ";
 const LATE: &str = "/sys/module/kernel/parameters/crash_kexec_post_notifiers";
 /// Whether KVM can encrypt machines, which needs a processor beside the main one that the second Linux does not start.
 const ENCRYPTED: &str = "/sys/module/kvm_amd/parameters/sev";
+/// The clocks that Linux would go by.
+const CLOCKS: &str = "/sys/devices/system/clocksource/clocksource0/available_clocksource";
 /// The channels of old-style DMA that somebody uses, a line each. The kernel itself has the one that joins the two chips.
 const CHANNELS: &str = "/proc/dma";
 const JOINS: &str = "4: cascade";
@@ -64,6 +66,8 @@ const SWITCHES: &str = "/proc/sys/kernel";
 
 /// Where the second Linux finds what was written down for it, and writes down what it did.
 const KEEP: &str = "/keep";
+/// What ext4 says of each file system, a folder with the name of its drive.
+const EXT4: &str = "/sys/fs/ext4";
 /// The installer's words for the kernel, and the last ones with which a start came up (raise/install/came-up.sh).
 const LINE: &str = "/usr/lib/raise/line";
 const CAME_UP: &str = "/usr/lib/raise/came-up";
@@ -307,17 +311,39 @@ pub fn made_together(keeps: Keeps) -> Vec<String> {
 
 /// Those of the reasons that take no other program and no hash to find.
 pub fn at_once(keeps: Keeps) -> Vec<String> {
-    let mut reasons: Vec<String> = if keeps == Keeps::Machines { encrypts() } else { None }.into_iter().collect();
+    let mut reasons: Vec<String> =
+        if keeps == Keeps::Machines { encrypts(Path::new(ENCRYPTED)) } else { None }.into_iter().collect();
     reasons.extend(set());
     reasons.extend(channels());
+    if keeps == Keeps::Machines {
+        reasons.extend(counts(Path::new(CLOCKS)));
+    }
     reasons
 }
 
-fn encrypts() -> Option<String> {
-    // Only kvm_amd has it, so a server without the file is fine.
-    fs::read_to_string(ENCRYPTED)
-        .is_ok_and(|text| matches!(text.trim(), "Y" | "1"))
-        .then(|| "KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into())
+/// Linux holds the time counters of the processors against another clock while it runs, and takes them off this list when
+/// they do not agree. How long a machine stood goes by them, and whether a processor stopped too late. In the first second
+/// of a start the counter has another name (arch/x86/kernel/tsc.c).
+fn counts(clocks: &Path) -> Option<String> {
+    match fs::read_to_string(clocks) {
+        Ok(list) if list.split_whitespace().any(|clock| matches!(clock, "tsc" | "tsc-early")) => None,
+        Ok(_) => Some(
+            "Linux does not trust the time counters of the processors here, and machines go on by them after a crash: \
+             journalctl -k -g tsc says why"
+                .into(),
+        ),
+        Err(error) => Some(format!("{}: {error}", clocks.display())),
+    }
+}
+
+fn encrypts(file: &Path) -> Option<String> {
+    match fs::read_to_string(file) {
+        Ok(text) if matches!(text.trim(), "N" | "0") => None,
+        Ok(_) => Some("KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into()),
+        // Only kvm_amd has it, so a server without the file is fine.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => Some(format!("whether KVM can encrypt machines here is not known: {}: {error}", file.display())),
+    }
 }
 
 /// Whether the kept disk is there, the place for the second Linux too, and the kernel's switches are right.
@@ -515,16 +541,44 @@ fn old_style(channels: &str) -> Vec<String> {
 
 /// Whether /keep is the kept disk and not a folder or ordinary memory.
 pub fn is_kept() -> bool {
-    fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts))
+    fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts).is_some())
 }
 
-fn kept(mounts: &str) -> bool {
-    mounts.lines().any(|line| {
+/// The name of the kept disk, and the words that it is mounted with.
+fn kept(mounts: &str) -> Option<(&str, &str)> {
+    mounts.lines().find_map(|line| {
         let mut words = line.split(' ');
-        words.next().is_some_and(|device| device.starts_with("/dev/pmem"))
-            && words.next() == Some(KEEP)
-            && words.next() == Some("ext4")
+        let device = words.next()?.strip_prefix("/dev/").filter(|device| device.starts_with("pmem"))?;
+        (words.next() == Some(KEEP) && words.next() == Some("ext4")).then_some((device, words.next()?))
     })
+}
+
+/// Whether the kept disk still takes what is written, and whether its file system found an error in itself. Neither keeps
+/// `raise arm` from loading a second Linux: some machines may still go on, and without it none. Without that disk there is
+/// another reason.
+pub fn worn() -> Vec<String> {
+    let Ok(mounts) = fs::read_to_string("/proc/self/mounts") else { return Vec::new() };
+    kept(&mounts).map_or_else(Vec::new, |(device, words)| wrong(Path::new(EXT4), device, words))
+}
+
+fn wrong(ext4: &Path, device: &str, words: &str) -> Vec<String> {
+    let again = "restart this server, which looks at all of it";
+    let mut reasons = Vec::new();
+    // ext4 closes itself after some errors, and only these words say so (fs/ext4/super.c, _ext4_show_options).
+    if let Some(word) = words.split(',').find(|word| matches!(*word, "ro" | "emergency_ro" | "shutdown")) {
+        reasons.push(format!(
+            "{KEEP} takes nothing new any more ({word}), so a crash would find old things there: {again}"
+        ));
+    }
+    let file = ext4.join(device).join("errors_count");
+    match fs::read_to_string(&file) {
+        Ok(count) if count.trim() == "0" => {}
+        Ok(count) => reasons.push(format!("ext4 has found {} errors in {KEEP}: {again}", count.trim())),
+        Err(error) => {
+            reasons.push(format!("whether {KEEP} is in order is not known: {}: {error}", file.display()));
+        }
+    }
+    reasons
 }
 
 fn script(check: &str) -> Vec<String> {
@@ -695,10 +749,66 @@ mod tests {
     }
 
     #[test]
+    fn a_switch_of_kvm_that_does_not_read_is_not_taken_for_off() {
+        let file = std::env::temp_dir().join(format!("raise-arm-sev-{}", std::process::id()));
+        assert_eq!(encrypts(&file), None, "only kvm_amd has it");
+        for (says, fine) in [("N\n", true), ("0\n", true), ("Y\n", false), ("1\n", false), ("", false)] {
+            fs::write(&file, says).expect("written");
+            assert_eq!(encrypts(&file).is_none(), fine, "{says:?}");
+        }
+        fs::remove_file(&file).expect("removed");
+        fs::create_dir(&file).expect("a folder");
+        let unread = encrypts(&file);
+        fs::remove_dir(&file).expect("removed");
+        assert!(unread.as_ref().is_some_and(|why| why.contains("is not known")), "{unread:?}");
+    }
+
+    #[test]
+    fn time_counters_that_linux_gave_up_are_a_reason() {
+        let file = std::env::temp_dir().join(format!("raise-arm-clocks-{}", std::process::id()));
+        assert!(counts(&file).is_some(), "a list that is not there");
+        for (list, fine) in [
+            ("tsc hpet acpi_pm \n", true),
+            ("kvm-clock tsc acpi_pm \n", true),
+            ("hpet tsc-early acpi_pm \n", true),
+            ("hpet acpi_pm \n", false),
+            ("hyperv_clocksource_tsc_page acpi_pm \n", false),
+            ("\n", false),
+        ] {
+            fs::write(&file, list).expect("written");
+            assert_eq!(counts(&file).is_none(), fine, "{list:?}");
+        }
+        fs::remove_file(&file).expect("removed");
+    }
+
+    #[test]
     fn only_a_kept_disk_counts() {
-        assert!(kept("/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep ext4 rw,sync,dax=always 0 0\n"));
-        assert!(!kept("/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep2 ext4 rw 0 0\n/dev/vda2 /keep ext4 rw 0 0\n"));
-        assert!(!kept(""));
+        let words = "rw,sync,dax=always";
+        let mounts = format!("/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep ext4 {words} 0 0\n");
+        assert_eq!(kept(&mounts), Some(("pmem0", words)));
+        let others = "/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep2 ext4 rw 0 0\n/dev/vda2 /keep ext4 rw 0 0\n";
+        assert_eq!(kept(others), None);
+        assert_eq!(kept(""), None);
+    }
+
+    #[test]
+    fn a_kept_disk_that_is_not_in_order_is_a_reason() {
+        let ext4 = std::env::temp_dir().join(format!("raise-arm-ext4-{}", std::process::id()));
+        fs::create_dir_all(ext4.join("pmem0")).expect("a folder");
+        let count = |count: &str| fs::write(ext4.join("pmem0/errors_count"), count).expect("written");
+        count("0\n");
+        let well = wrong(&ext4, "pmem0", "rw,nosuid,sync,dax=always");
+        let closed = ["ro,sync", "rw,sync,emergency_ro", "rw,shutdown"].map(|words| wrong(&ext4, "pmem0", words));
+        count("3\n");
+        let errors = wrong(&ext4, "pmem0", "rw,sync");
+        let unread = wrong(&ext4, "pmem1", "rw,sync");
+        fs::remove_dir_all(&ext4).expect("removed");
+        assert_eq!(well, Vec::<String>::new());
+        for closed in closed {
+            assert!(closed.len() == 1 && closed[0].contains("takes nothing new"), "{closed:?}");
+        }
+        assert!(errors.len() == 1 && errors[0].contains("found 3 errors"), "{errors:?}");
+        assert!(unread.len() == 1 && unread[0].contains("is not known"), "{unread:?}");
     }
 
     #[test]

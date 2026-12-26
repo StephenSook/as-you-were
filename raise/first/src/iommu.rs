@@ -14,6 +14,8 @@ use raise_dead::Memory;
 /// The firmware's list of AMD's IOMMUs, and of Intel's.
 const AMD: &str = "/sys/firmware/acpi/tables/IVRS";
 const INTEL: &str = "/sys/firmware/acpi/tables/DMAR";
+/// Every IOMMU that a driver of Linux has, of whatever kind.
+const AT_WORK: &str = "/sys/class/iommu";
 
 const PAGE: u64 = 4096;
 /// The place in a register or in an entry of a table.
@@ -50,7 +52,7 @@ pub fn areas(dead: &dyn Memory) -> Result<Vec<Area>, String> {
     }
     let list = match std::fs::read(AMD) {
         Ok(list) => list,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return unlisted(Path::new(AT_WORK)),
         Err(error) => return Err(format!("{AMD}: {error}")),
     };
     let mut all = Vec::new();
@@ -58,6 +60,19 @@ pub fn areas(dead: &dyn Memory) -> Result<Vec<Area>, String> {
         all.extend(of_one(&|register| self::register(at + register), &outside, dead, segment)?);
     }
     Ok(join(all))
+}
+
+/// On a server where the firmware has neither list: no area when Linux has no IOMMU either.
+fn unlisted(at_work: &Path) -> Result<Vec<Area>, String> {
+    let failed = |error: io::Error| format!("{}: {error}", at_work.display());
+    let mut units = match std::fs::read_dir(at_work) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        units => units.map_err(failed)?,
+    };
+    match units.next().transpose().map_err(failed)? {
+        Some(unit) => Err(format!("the tables of the IOMMU {} are not read yet", unit.file_name().display())),
+        None => Ok(Vec::new()),
+    }
 }
 
 /// The address and the PCI segment of each IOMMU on the firmware's list. It names one several times, in older and
@@ -320,6 +335,18 @@ mod tests {
 
     const ALWAYS: [&str; 3] =
         ["0x100000 0x4000 table of devices", "0x108000 0x2000 ring of commands", "0x10a000 0x2000 log of events"];
+
+    #[test]
+    fn one_that_no_list_names_is_not_taken_for_none() {
+        let folder = std::env::temp_dir().join(format!("raise-iommu-{}", std::process::id()));
+        assert_eq!(unlisted(&folder), Ok(Vec::new()));
+        std::fs::create_dir_all(&folder).expect("a folder");
+        assert_eq!(unlisted(&folder), Ok(Vec::new()));
+        std::fs::create_dir(folder.join("virtio0")).expect("a folder");
+        let there = unlisted(&folder);
+        std::fs::remove_dir_all(&folder).expect("removed");
+        assert!(there.as_ref().is_err_and(|why| why.contains("virtio0")), "{there:?}");
+    }
 
     #[test]
     fn a_table_with_nothing_behind_it() {
