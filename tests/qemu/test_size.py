@@ -1,5 +1,6 @@
 """The size of the second Linux (raise/install/size.sh), held against what one used in rounds with real machines."""
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -49,6 +50,23 @@ def test_without_a_number_of_machines_it_is_what_the_region_holds():
 @pytest.mark.parametrize("wrong", [[], ["1"], ["1", "x"], ["1", "1", "-1"], ["1", "08"], ["1", "1", "1", "1", "1"]])
 def test_a_wrong_number_is_refused(wrong):
     assert subprocess.run(["bash", str(SIZE), *wrong], capture_output=True).returncode == 2
+
+
+@pytest.fixture
+def silent(tmp_path, monkeypatch):
+    """A server on which nproc fails."""
+    (tmp_path / "programs").mkdir()
+    (tmp_path / "programs/nproc").write_text("#!/bin/sh\nexit 1\n")
+    (tmp_path / "programs/nproc").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}/programs:{os.environ['PATH']}")
+    return tmp_path
+
+
+def test_a_number_of_processors_that_is_not_known_is_not_none(silent):
+    asked = subprocess.run(["bash", str(SIZE), "1", "1", "4"], capture_output=True, text=True)
+    assert asked.returncode != 0 and asked.stdout == ""
+    asked = check(silent, 999999)
+    assert asked.returncode == 1 and asked.stdout.startswith("NOT PROTECTED: ") and "nproc" in asked.stdout
 
 
 def check(server, mib):
