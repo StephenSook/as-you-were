@@ -371,6 +371,26 @@
   }
 }
 
+/* So low that the button would lie under the first screen. Until the press it changes places with the words over it. */
+@media (min-width: 641px) and (max-width: 1099px) and (max-height: 490px) and (orientation: landscape) {
+  /* As above, for the wider ones too. */
+  :root {
+    --u: min(0.93vw, (var(--stage-h) - var(--band) - 254px - var(--second)) / 46);
+  }
+
+  :root:has(.stage[data-servers='1']) {
+    --type-number-size: 13.4;
+  }
+
+  .js .stage:not([data-pressed], [data-played]) .act {
+    bottom: 140px;
+  }
+
+  .js .intro {
+    bottom: 58px;
+  }
+}
+
 .stage[data-pressed] .intro {
   display: none;
 }
@@ -619,6 +639,11 @@ html:not(.js) .act .kernel,
   bottom: 20px;
   font: var(--type-label) var(--type-text);
   text-wrap: balance;
+}
+
+/* No number of a machine at the head of the next line. */
+.label .whole {
+  white-space: nowrap;
 }
 
 /* The way down to the run. */

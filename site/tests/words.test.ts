@@ -43,7 +43,7 @@ test('over the button stands who counts, and that the second Linux is in the ser
   expect(said({})).toBe(`${number}When a server's Linux panics, a second Linux in the same server takes over. Its machines keep their memory.`)
   expect(said({ servers: 1, machine: one })).toBe(`${number}When the server's Linux panics, a second Linux in the same server takes over. The machine keeps its memory.`)
   // The judges looked at one of several, and the number is of that one. The first page says so, and the page of proof too.
-  const of = (machines: number): string => `The number: answers of one of its ${machines === 3 ? 'three' : machines} machines, counted by a caller. When its Linux panics, a second Linux in the same server takes over. All keep their memory.`
+  const of = (machines: number): string => `The number: answers of one of its ${machines === 3 ? 'three' : machines} machines, counted by a caller. When its Linux panics, a second Linux in the same server takes over. Each keeps its memory.`
   for (const value of [3, 12]) expect(said({ servers: 1, machine: one, on_server: { value } as Run['on_server'] })).toBe(of(value))
   expect(said({ servers: 1, machine: { n: 1, of: 3 } })).toBe(of(3))
   expect(said({ servers: 1, machine: one, on_server: { value: 1 } as Run['on_server'] })).toBe(said({ servers: 1, machine: one }))
@@ -97,7 +97,7 @@ test('for three servers it says that a fourth one stays up', () => {
   const storage = { text: 'fourth server, with the pool, stays up', path: 'docs/CLUSTER-TEST.md', line: 9, kept: 'c' }
   expect(label(run({ storage }))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD. I crashed them on purpose. A fourth, with the shared storage, stays up. Shown: first run of build 0123456789ab, machine 1.')
   // A phone leaves out what the style sheet hides, and it still says that this is a recording, of when, and of what.
-  const phone = labelHtml(run({ storage })).replace(/<span class="spare">[^<]*<\/span>/g, '')
+  const phone = labelHtml(run({ storage })).replace(/<span class="spare">[^<]*<\/span>/g, '').replace(/<[^>]*>/g, '')
   expect(phone).toBe('Recorded 20 December, 3 virtual servers. A fourth, with the shared storage, stays up. Shown: first run of build 0123456789ab, machine 1.')
   expect(label(run({ storage, sample: true }))).toBe('Made-up sample of 3 servers. Not a run.')
 })

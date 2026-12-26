@@ -55,7 +55,7 @@ for (const id of ids)
       })
       // What the number is stands above the button until the servers fall there. Then the button says what the caller waits for.
       const intro = page.locator('.intro')
-      await expect(intro).toHaveText(`The number: answers of ${id === 'three' ? 'one virtual machine' : `one of its ${id === 'real' ? 'three' : data.on_server!.value} machines`}, counted by a caller. When ${id === 'three' ? "a server's" : 'its'} Linux panics, a second Linux in the same server takes over. ${id === 'three' ? 'Its machines' : 'All'} keep their memory.`)
+      await expect(intro).toHaveText(`The number: answers of ${id === 'three' ? 'one virtual machine' : `one of its ${id === 'real' ? 'three' : data.on_server!.value} machines`}, counted by a caller. When ${id === 'three' ? "a server's" : 'its'} Linux panics, a second Linux in the same server takes over. ${id === 'three' ? 'Its machines keep their' : 'Each keeps its'} memory.`)
       const button = page.locator('.crash')
       // What it plays stands on the button, before the press and until the end.
       const small = 'Recorded, in real time'
@@ -180,6 +180,29 @@ test('the line at the foot keeps clear of the button, of the result, of the way 
 })
 
 // The band of the sample takes height from the servers, so the lowest screens are looked at here, on the page that people see.
+test('a phone on its side has the button on its first screen, clear of the servers and of the words under it', async ({ page }) => {
+  for (const path of ['/', '/?run=real', '/?run=one'])
+    for (const [width, height] of [[932, 430], [844, 390], [740, 412], [667, 375]] as const) {
+      await page.setViewportSize({ width, height })
+      await page.goto(path)
+      await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
+      const at = `${path} at ${width} x ${height}`
+      const box = async (what: string) => (await page.locator(what).boundingBox())!
+      const [button, intro, label] = [await box('.crash'), await box('.intro'), await box('.label')]
+      const other = await box('.other a:visible')
+      const feet = await page.locator('.server .second .front').evaluateAll((all) => Math.max(...all.map((el) => el.getBoundingClientRect().bottom)))
+      expect.soft((await box('.stage .number')).y, `the number, ${at}`).toBeGreaterThanOrEqual((await box('h1')).y + (await box('h1')).height - 4)
+      expect.soft(button.y, at).toBeGreaterThanOrEqual(feet)
+      // On the lowest one its foot is cut off, and its words are there.
+      expect.soft(button.y + button.height * (height < 390 ? 0.8 : 1), at).toBeLessThanOrEqual(height)
+      expect.soft(other.y, at).toBeGreaterThanOrEqual(button.y + button.height)
+      expect.soft(intro.y, at).toBeGreaterThanOrEqual(other.y + 20)
+      expect.soft(intro.y + intro.height, at).toBeLessThanOrEqual(label.y + 1)
+      await page.locator('.crash').click()
+      await expect(page.locator('.intro')).toBeHidden()
+    }
+})
+
 test('the words of the panic stay on their server on the lowest screens too', async ({ page }) => {
   test.slow()
   await panicStays(page, ['/', '/?run=one', '/?run=real'], [[1440, 900], [844, 390], [667, 375], [390, 844], [375, 667], [360, 740], [320, 568]])
@@ -192,7 +215,7 @@ test('what the number is can be read between the servers and the button on every
     // The last ones are phones on their side, where the servers stand low.
     for (const [width, height] of [...screens, [844, 390], [715, 560], [667, 375]] as const) {
       await page.setViewportSize({ width, height })
-      const { words, rows, feet, button, size } = await page.evaluate(() => {
+      const { words, rows, feet, button, foot, size } = await page.evaluate(() => {
         const text = document.createRange()
         text.selectNodeContents(document.querySelector('.intro')!)
         return {
@@ -200,6 +223,7 @@ test('what the number is can be read between the servers and the button on every
           rows: Math.round(text.getBoundingClientRect().height / parseFloat(getComputedStyle(document.querySelector('.intro')!).lineHeight)),
           feet: Math.max(...[...document.querySelectorAll('.server .second .front')].map((el) => el.getBoundingClientRect().bottom)),
           button: document.querySelector('.crash')!.getBoundingClientRect().top,
+          foot: document.querySelector('.crash')!.getBoundingClientRect().bottom,
           size: parseFloat(getComputedStyle(document.querySelector('.intro')!).fontSize),
         }
       })
@@ -207,7 +231,9 @@ test('what the number is can be read between the servers and the button on every
       expect.soft(words.height, at).toBeGreaterThan(10)
       expect.soft(rows, `the lines, ${at}`).toBeLessThanOrEqual(4)
       expect.soft(words.top, `the servers, ${at}`).toBeGreaterThanOrEqual(feet)
-      expect.soft(words.bottom, `the button, ${at}`).toBeLessThanOrEqual(button)
+      // On the lowest phones on their side the two have changed places.
+      if (width > height && height < 400) expect.soft(words.top, `the button, ${at}`).toBeGreaterThanOrEqual(foot)
+      else expect.soft(words.bottom, `the button, ${at}`).toBeLessThanOrEqual(button)
       expect.soft(words.left, `the edge, ${at}`).toBeGreaterThanOrEqual(8)
       expect.soft(words.right, `the edge, ${at}`).toBeLessThanOrEqual(width - 8)
       expect.soft(size, at).toBeGreaterThanOrEqual(14)

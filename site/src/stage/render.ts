@@ -64,7 +64,7 @@ export const rule = (run: Pick<Run, 'machine' | 'version' | 'events'>): string =
 export function intro(run: Pick<Run, 'servers' | 'machine' | 'on_server'>): string {
   const all = onServer(run)
   const [whose, when, keep] = all > 1
-    ? [`one of its ${words[all] ?? shown(all)} machines`, 'its', 'All keep their']
+    ? [`one of its ${words[all] ?? shown(all)} machines`, 'its', 'Each keeps its']
     : run.servers === 1 ? ['one virtual machine', "the server's", 'The machine keeps its'] : ['one virtual machine', "a server's", 'Its machines keep their']
   return `<span>The number: answers of ${whose}, counted by a caller.</span> <span>When ${when} Linux panics, a second Linux in the same server takes over. ${keep} memory.</span>`
 }
@@ -109,6 +109,7 @@ export const labelHtml = (run: Run, shows?: string): string => {
   const text = escape(label(run, shows))
   if (!run.storage && !run.caller) return text
   return [/ run,/, / \d{4}(?=,)/, /(?: on \w+)?\. I crashed \w+ on purpose/].reduce((all, words) => all.replace(words, '<span class="spare">$&</span>'), text)
+    .replace(/machine \d+,/, '<span class="whole">$&</span>')
 }
 
 // What a server's line says after each step of the run.
