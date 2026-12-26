@@ -69,4 +69,30 @@ The files alone cannot prove that a host died or that a new host took over.
 
 ## Changes after inspection
 
-Record any later change here with its reason.
+* The penultimate field starts at zero and advances by one about every
+  five guest seconds on both streams, even before any order. The last
+  field stays zero in the samples. Treat field 6 as an apparent progress
+  counter and field 7 as the candidate error count. Report both. A nonzero
+  last field fails. A reversal or unexplained jump in progress needs
+  investigation. There is no schema here that proves what either measures.
+  Under the literal two-error-count reading all four report errors.
+* The listener sends control bytes. Its successful end has a "stopped"
+  record with an eight-byte reply. Require this completion evidence and
+  matching response byte totals for HELD. Errors are outcomes, never
+  numbered answers. Treat an explicit failure to get another line as
+  lost service. A FIN at the end of a failed wait does not explain it.
+* These captures deliberately omit payload. Use IP lengths after checking
+  the recorded headers and record boundaries. Compare unique incoming bytes
+  with newline-terminated line lengths. Match cumulative byte positions to
+  align clocks. Include retransmitted data in the gaps between packets because
+  it reached the caller. Also show the time to fresh data when it differs.
+  A terminal wait gives a lower bound to the error or capture end.
+* Use one ordinary spacing in total as the allowance for uncertain endpoint
+  delay. It is a convention, not a network delay bound. Also compare to
+  a sample a second after recovery. A reply may have sat in a queue.
+  A backwards uptime breaks monotonicity. A large unexplained forward step
+  (over one second beyond elapsed time and the previous wait) blocks HELD.
+* Show both the count open on entry and the count with replies on both
+  sides. Otherwise a connection lost during the first panic looks as if
+  it was never exposed. A final start on disk has no caller timestamp.
+  Bound it by the preceding matched line instead of inventing a time.
