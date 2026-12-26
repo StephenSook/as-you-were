@@ -343,6 +343,11 @@
 
 /* A phone on its side: the servers stand low, and there is room for two lines and not for three. */
 @media (min-width: 641px) and (max-width: 900px) and (max-height: 660px) and (orientation: landscape) {
+  /* A little smaller, so that the number stays clear of the headline. */
+  :root {
+    --u: min(0.93vw, (var(--stage-h) - var(--band) - 254px - var(--second)) / 46);
+  }
+
   .intro {
     font-size: 14px;
   }
@@ -854,7 +859,9 @@ html:not(.js) .act .kernel,
     bottom: 74px;
   }
 
+  /* The whole width, or there are five lines and the first one lies on the servers. */
   .intro {
+    inset-inline: var(--s-8);
     bottom: calc(var(--foot) - 6px);
   }
 
