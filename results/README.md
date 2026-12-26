@@ -179,6 +179,7 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 | [`watching-cost`](watching-cost/) | What our own look at the server costs, before and after a repair | 9f075e0ac, ee9d613b0, f8ffffaf5 | measured |
 | [`place`](place/) | Does the second Linux find a place in memory at each start? | 75e1748a9 | measured |
 | [`cold-starts`](cold-starts/) | Has a server its kept disk after the power was off? 50 of 50 starts | dffc49451 | counted |
+| [`zeros-at-the-start`](zeros-at-the-start/) | With UEFI the second Linux writes 16 zeros at its start into memory that can be a machine's. Made to happen twice, and with a repair no byte changed in the same two rounds | tree 652f43f19da6 | not counted |
 | [`boot`](boot/) | Ubuntu loses `/boot` at some starts after a crash, also without anything of ours, and what helps | our rule for udev alone | measured |
 | [`idle`](idle/) | Six virtual servers with nothing to do: a fault of QEMU, and how it is kept out | none | not counted |
 | [`stopped-try`](stopped-try/) | `./try` is stopped with Ctrl+C in each of its steps | 00354d0e3820 | not counted |
