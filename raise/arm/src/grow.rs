@@ -308,7 +308,21 @@ pub fn replaced(file: &Path) -> Result<(), String> {
 
 /// What became of it in this Linux, when it was done.
 pub fn recorded() -> Option<Grown> {
-    fs::read(RECORD).ok().and_then(|text| serde_json::from_slice(&text).ok())
+    read(Path::new(RECORD))
+}
+
+fn read(file: &Path) -> Option<Grown> {
+    fs::read(file).ok().and_then(|text| serde_json::from_slice(&text).ok())
+}
+
+/// The same for `raise grow`, which nobody else runs now. A program that ended after it had written this down and before it
+/// said that it is not busy any more would leave this Linux unprotected until it is restarted.
+fn done(file: &Path, busy: &Path) -> Result<Option<Grown>, String> {
+    let grown = read(file);
+    if grown.is_some() {
+        replaced(busy)?;
+    }
+    Ok(grown)
 }
 
 /// Why this Linux is not protected yet, while this work runs or when its program was killed.
@@ -368,7 +382,7 @@ pub fn run(kernel: &Path, image: &Path, load: impl FnOnce() -> Result<(), Vec<St
     };
     // A second call at the same time waits here, and finds then what the first one did.
     let _alone = alone(Path::new(LOCK)).map_err(|reason| vec![reason])?;
-    let grown = if let Some(grown) = recorded() {
+    let grown = if let Some(grown) = done(Path::new(RECORD), Path::new(BUSY)).map_err(|reason| vec![reason])? {
         say("it was done already since this Linux started:");
         grown
     } else {
@@ -577,6 +591,24 @@ mod tests {
         assert_eq!(names(leave(&file, "d", Vec::new()).expect("a list")).len(), 3);
         fs::write(&file, "half").expect("written");
         assert!(leave(&file, "d", Vec::new()).expect_err("no list").contains("left.json: "));
+        fs::remove_dir_all(folder).expect("removed");
+    }
+
+    #[test]
+    fn a_program_that_ends_between_its_last_two_steps_leaves_no_server_unprotected() {
+        let folder = std::env::temp_dir().join(format!("raise-done-{}", std::process::id()));
+        let (record, busy) = (folder.join("grow.json"), folder.join("growing"));
+        fs::create_dir_all(&folder).expect("a folder");
+        fs::write(&busy, "").expect("written");
+        // One that ended before has done only a part of it, and that is not known to be done.
+        assert_eq!(done(&record, &busy), Ok(None));
+        assert!(busy.exists());
+        let grown = Grown { cpus: 3, ..Default::default() };
+        fs::write(&record, serde_json::to_vec(&grown).expect("a text")).expect("written");
+        for _ in 0..2 {
+            assert_eq!(done(&record, &busy), Ok(Some(grown.clone())));
+            assert!(!busy.exists());
+        }
         fs::remove_dir_all(folder).expect("removed");
     }
 
