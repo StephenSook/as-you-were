@@ -260,17 +260,19 @@ impl Share {
 /// What `raise-net status` says, line by line, and whether it ends with 0. Only a reason keeps a second Linux from being
 /// loaded, and without one all machines are lost for certain. So what comes back later than the rest is a note.
 pub fn status(file: &Path, left_out: &Path) -> (Vec<String>, bool) {
-    let reasons = reasons(file);
-    let right = reasons.is_empty();
-    let mut lines: Vec<String> = reasons.iter().map(|why| format!("NOT PROTECTED: {why}")).collect();
     // `reasons` says when there is no list.
-    lines.extend(notes(file).unwrap_or_default());
+    told(&reasons(file), notes(file).unwrap_or_default(), left::said(left_out))
+}
+
+fn told(reasons: &[String], notes: Vec<String>, left: Result<Vec<String>, String>) -> (Vec<String>, bool) {
+    let mut lines: Vec<String> = reasons.iter().map(|why| format!("NOT PROTECTED: {why}")).collect();
+    lines.extend(notes);
     // This is over and says nothing about the next crash.
-    match left::said(left_out) {
+    match left {
         Ok(left) => lines.extend(left.iter().map(|line| format!("LEFT OUT: {line}"))),
         Err(why) => lines.push(format!("LEFT OUT: it cannot be known: {why}")),
     }
-    (lines, right)
+    (lines, reasons.is_empty())
 }
 
 /// What a person should know of this list although it is no reason. It only reads the file.
@@ -555,6 +557,18 @@ mod tests {
         let (there, _keeper) = second.join().expect("it begins");
         assert!(!there, "what the first one left while the second one waited");
         fs::remove_dir_all(&folder).expect("the folder goes away");
+    }
+
+    #[test]
+    fn only_a_reason_makes_the_status_a_no() {
+        let one = |text: &str| vec![text.to_owned()];
+        assert_eq!(told(&[], Vec::new(), Ok(Vec::new())), (Vec::new(), true));
+        let (lines, right) = told(&[], one("NOTE: later"), Ok(one("a machine")));
+        assert_eq!((&lines[..], right), (&["NOTE: later".to_owned(), "LEFT OUT: a machine".to_owned()][..], true));
+        let (lines, right) = told(&[], Vec::new(), Err("no right to read".to_owned()));
+        assert_eq!((&lines[..], right), (&["LEFT OUT: it cannot be known: no right to read".to_owned()][..], true));
+        let (lines, right) = told(&one("no list"), one("NOTE: later"), Ok(Vec::new()));
+        assert_eq!((&lines[..], right), (&["NOT PROTECTED: no list".to_owned(), "NOTE: later".to_owned()][..], false));
     }
 
     #[test]
