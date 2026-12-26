@@ -1,4 +1,17 @@
-# Hundred Count
+# A third count of the hundred
+
+The plan of the hundred crashes is in [`results/hundred/orders.txt`](../../results/hundred/orders.txt). Two programs count there.
+This is a third one. It was written without sight of the other two, of their words, or of what the four recordings below were.
+It was finished before the first of the hundred, and it is not changed once they have begun. Its word is shown as it comes out.
+
+The SHA-256 of `count.py` is `d75b104be66be58419581383e87a80e4a01f5f0f6537e083c756aba420b23854`.
+
+The four recordings are from the practice of 25 December 2026, with letters in place of their names:
+`s1` is the control without our second Linux, `s2` three rounds, `s3` the control without the kept network, `s4` five rounds.
+In both controls a connection had to be lost, and in the rounds both had to hold. That is what this program says of them too.
+
+The fields 6 and 7, which it found without names, are how often the machine had looked at its memory and how many pages were wrong
+(`tests/hundred/loop.py`). So its reading of them is right.
 
 Run `python count.py runs/s1` with Python 3.12. Change the folder for another run.
 The reader uses only the standard library. It reads each packet once.
@@ -6,7 +19,7 @@ With pytest installed, run `python -m pytest -q -s test_count.py`.
 The long test repeats s4 twenty times. It moves both clocks, numbers and TCP byte
 positions. It times the reader alone and reports its peak memory.
 
-I committed the decision rules in `c68d503` before opening any recording.
+I committed the decision rules in `78d531e` before opening any recording.
 I used only the six named files per run. I did not seek or read other verdicts.
 `RULES.md` records the later changes and their reasons. `counted.txt` contains
 the four outputs in folder order. The run folders stay outside Git.
