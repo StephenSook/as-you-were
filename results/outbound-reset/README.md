@@ -2,7 +2,7 @@
 
 A machine opens a connection to something outside the cluster. Then it is moved to another server, and the old server is restarted in the usual way. virtax still carries that connection over the card of the old server ([away from a crashed server and home again](../away/README.md)).
 
-**It was reset in 3 of 3 restarts, with virtax v0.1.21 as its makers publish it, when the outside was the one that sends.** With everything the same and no restart it went on. Nothing of our build is in these rounds. We reported it to virtax's makers on 25 December 2026: [issue 2172](https://github.com/boxd-sh/virtax/issues/2172). They confirmed it the same evening with a test of their own.
+**It was reset in 3 of 3 restarts, with virtax v0.1.21 as its makers publish it, when the outside was the one that sends.** With everything the same and no restart it went on. Nothing of our build is in these rounds. We reported it to virtax's makers on 25 December 2026: [issue 2172](https://github.com/boxd-sh/virtax/issues/2172). They confirmed it the same evening with a test of their own. On 26 December they released a first step in v0.1.22 ([#2182](https://github.com/boxd-sh/virtax/pull/2182)): the restarted server answers no machine's connection with a reset any more. The second step is not built, and by their word a connection on which only the outside sends can still end at such a restart. These rounds were not played with v0.1.22.
 
 **These four rounds are trials for that report, and count for no number of ours.** No list was written before them. They are all that were played in this way: none was left out, and none was played again.
 

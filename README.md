@@ -11,7 +11,7 @@ An open [Postgres transaction](results/rented-commit-1/README.md) committed afte
 <img alt="Two host Linux panics, aligned. With virtax v0.1.19 alone, the caller gets answer 672, waits 68,465 ms and later sees a TCP reset. With As You Were, 1,931 ms pass between answers 636 and 637 on the same TCP connection. The VM keeps running." src="docs/pictures/moving.svg"> <!-- not a result: read from the raw files of the two rounds by tests/pictures/moving.py -->
 </picture>
 
-[How it works and what was hard](#how-it-works) | [Changes to virtax](#built-on-virtax) | [Six faults we found in it](#faults-we-found-in-virtax) | [More tests](#more-tests) | [How we tested](#how-it-was-tested) | [Cost](#on-a-day-without-a-crash) | [Limits](#limits) | [Try it](#try-it)
+[How it works and what was hard](#how-it-works) | [Changes to virtax](#built-on-virtax) | [Seven faults we found in it](#faults-we-found-in-virtax) | [More tests](#more-tests) | [How we tested](#how-it-was-tested) | [Cost](#on-a-day-without-a-crash) | [Limits](#limits) | [Try it](#try-it)
 
 ## On a real server
 
@@ -92,18 +92,19 @@ Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in our tree. We changed 
 
 ## Faults we found in virtax
 
-virtax's engineers confirmed all six. We've seen them only in tests.
+virtax's engineers confirmed all seven. We've seen them only in tests.
 
 | Report | What went wrong | Repair in virtax |
 | --- | --- | --- |
 | [2024](https://github.com/boxd-sh/virtax/issues/2024) | When small writes to one disk wait for pool space, an older write can overwrite a newer confirmed one. | v0.1.21. We have our own fix. |
 | [2057](https://github.com/boxd-sh/virtax/issues/2057) | If the cluster misses a disk freeze, later flushed writes can read as zeros after storage restarts. | v0.1.21 |
-| [2069](https://github.com/boxd-sh/virtax/issues/2069) | Both checkpoint reads fail, yet the disk opens. Most blocks read as zeros. | On main after v0.1.21, [#2073](https://github.com/boxd-sh/virtax/pull/2073) |
-| [2164](https://github.com/boxd-sh/virtax/issues/2164) | A restarting worker releases a running machine's disk if its monitor answers too late. | On main after v0.1.21, [#2173](https://github.com/boxd-sh/virtax/pull/2173). [Disk released](results/silent-monitor-2/README.md) in 5 of 5 tests before, none of 5 after. <!-- fact: silent-monitor-before-let-go, silent-monitor-repair-let-go --> |
-| [2172](https://github.com/boxd-sh/virtax/issues/2172) | After a move, restarting the old server can [reset an outbound connection](results/outbound-reset/README.md). | First of two fixes on main after v0.1.21, [#2182](https://github.com/boxd-sh/virtax/pull/2182) |
-| [2199](https://github.com/boxd-sh/virtax/issues/2199) | At startup udev can overwrite the worker's network device address and cut off outside replies. | On main after v0.1.21, [#2217](https://github.com/boxd-sh/virtax/pull/2217). [Our fix](results/net/README.md#the-hardware-address-of-the-workers-device) |
+| [2069](https://github.com/boxd-sh/virtax/issues/2069) | Both checkpoint reads fail, yet the disk opens. Most blocks read as zeros. | v0.1.22, [#2073](https://github.com/boxd-sh/virtax/pull/2073) |
+| [2164](https://github.com/boxd-sh/virtax/issues/2164) | A restarting worker releases a running machine's disk if its monitor answers too late. | v0.1.22, [#2173](https://github.com/boxd-sh/virtax/pull/2173). [Disk released](results/silent-monitor-2/README.md) in 5 of 5 tests before, none of 5 after. <!-- fact: silent-monitor-before-let-go, silent-monitor-repair-let-go --> |
+| [2172](https://github.com/boxd-sh/virtax/issues/2172) | After a move, restarting the old server can [reset an outbound connection](results/outbound-reset/README.md). | First step in v0.1.22, [#2182](https://github.com/boxd-sh/virtax/pull/2182). The second isn't built, so a download can still end. |
+| [2199](https://github.com/boxd-sh/virtax/issues/2199) | At startup udev can overwrite the worker's network device address and cut off outside replies. | v0.1.22, [#2217](https://github.com/boxd-sh/virtax/pull/2217). [Our fix](results/net/README.md#the-hardware-address-of-the-workers-device) |
+| [2370](https://github.com/boxd-sh/virtax/issues/2370) | `vx machine create --wait` can wait forever when the control node it asks first isn't the leader. | Confirmed, the fix comes in the next release. |
 
-On servers that keep machines, our worker keeps the disk while the monitor is silent. We also [corrected report 2062](https://github.com/boxd-sh/virtax/issues/2062) because it [claimed too much](results/disk-replugged/README.md).
+On servers that keep machines, our worker keeps the disk while the monitor is silent. We also [corrected report 2062](https://github.com/boxd-sh/virtax/issues/2062) because it [claimed too much](results/disk-replugged/README.md), and virtax's makers agree.
 
 ## More tests
 
@@ -201,7 +202,7 @@ Waiting for the drive may explain the slower writes. We [didn't measure that wai
 - We ordered the panics on **one real server**, a freshly started AMD EPYC 4245P with one, three or eight small, single-disk machines. The other crash tests used virtual servers. There, a machine with three disks [went through 3 of 3 crashes](results/three-disks/README.md). We don't know how long the silence is with dozens of machines on one server. <!-- fact: three-disks-went-on -->
 - **AMD only** with Ubuntu 24.04 kernel `7.0.0-56-generic`. On other kernels `raise status` reports no protection.
 - **AVIC, encrypted machines (SEV), Secure Boot and crash dump tools** must be off. virtax's installer enables AVIC.
-- **We based this on virtax v0.1.19.** We still have [faults fixed in v0.1.20 and v0.1.21](docs/LIMITS.md#the-whole-list), released on 24 and 25 December. <!-- not a result: dates of releases -->
+- **We based this on virtax v0.1.19.** Three releases came after it. The last, [v0.1.22](https://github.com/boxd-sh/virtax/releases/tag/v0.1.22) of 26 December, closes 102 reports by its makers' count. Our tree has only those repairs that [our limits](docs/LIMITS.md#the-whole-list) name. <!-- not a result: dates of releases, and the makers' own count -->
 - For **`virtio-pci` and `uhci_hcd`** (old USB controllers), we trust that the second Linux's reset stopped the card.
 
 [Full limits](docs/LIMITS.md) include [when `raise status` wrongly says yes](docs/LIMITS.md#where-raise-status-says-yes-and-should-say-no).

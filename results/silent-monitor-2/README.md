@@ -1,6 +1,6 @@
 # virtax's repair of issue 2164, in the test that shows the fault
 
-We reported that virtax's worker lets a running machine's disk go when it is started again and the machine's monitor is slow to answer ([issue 2164](https://github.com/boxd-sh/virtax/issues/2164)). virtax's makers repaired it on their main branch on 25 December 2026, in [#2173](https://github.com/boxd-sh/virtax/pull/2173). v0.1.21 does not have the repair.
+We reported that virtax's worker lets a running machine's disk go when it is started again and the machine's monitor is slow to answer ([issue 2164](https://github.com/boxd-sh/virtax/issues/2164)). virtax's makers repaired it on their main branch on 25 December 2026, in [#2173](https://github.com/boxd-sh/virtax/pull/2173). v0.1.21 does not have the repair, and v0.1.22 of 26 December has it. The turns here were played on two commits of that branch and not on the release.
 
 **With the repair the test let no disk go, in 5 of 5 turns. At the commit just before it on virtax's main branch, the disk was let go in 5 of 5.**
 
