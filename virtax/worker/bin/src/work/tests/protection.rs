@@ -1072,6 +1072,40 @@ async fn the_cluster_is_told_whether_the_host_is_ready_as_it_is_now() {
     host.end();
 }
 
+/// A host whose Linux crashed is told as one that would not take another
+/// crash, though its machine lacks nothing, until it says itself that it is
+/// ready again. That is how it is told from then on, and no longer than it
+/// says so.
+#[tokio::test]
+async fn a_host_that_gets_ready_again_after_a_crash_is_told_so_once_it_is() {
+    let mut host = Host::new("ready-again").await;
+    host.host_says = true;
+    host.after_a_crash = true;
+    host.is_ready(UNREADY[0].0, false);
+    let working = host.work(BEFORE);
+    let is_told = async |lacks: &[&str]| {
+        soon("the machine is told", || {
+            let said = tells(&working);
+            matches!(&said.machines[..], [machine] if machine.ready)
+        })
+        .await;
+        for _ in 0..50 {
+            let said = tells(&working);
+            assert_eq!(said.server_lacks, lacks);
+            assert_eq!(said.server_ready, lacks.is_empty());
+            assert_eq!(said.server_unknown, None);
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    is_told(UNREADY[0].0).await;
+    host.is_ready(&[], true);
+    is_told(&[]).await;
+    host.is_ready(&[], false);
+    is_told(&[UNREADY[1].2]).await;
+    working.end().await;
+    host.end();
+}
+
 /// The host's Linux ends under a machine that ran unprotected: started again
 /// from its disks, it says what it had lacked, and no more of what it was told
 /// while that Linux ran.
