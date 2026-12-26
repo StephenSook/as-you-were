@@ -126,16 +126,16 @@ if [ ! -d "$state/before" ]; then
 fi
 
 changed=0
-write() { # write <file> <mode>: from standard input, and only when it differs
+write() { # write <file> <mode>: from standard input, and only when it or its mode differs
   local new
   new=$(mktemp "$state/new.XXXXXX")
   cat > "$new"
   # The program before the pipe can have failed, and nobody hears of that.
   [ -s "$new" ] || { rm "$new"; echo "nothing was made for $1, so it stays as it is"; exit 1; }
-  if cmp -s "$new" "$1"; then rm "$new"; else
+  if cmp -s "$new" "$1" && [ "$(stat -c %a "$1")" = "$2" ]; then rm "$new"; else
     chmod "$2" "$new"
     sync "$new"
-    mv "$new" "$1"
+    mv -T "$new" "$1" # not into it, when somebody has made a folder there
     changed=1
   fi
 }
