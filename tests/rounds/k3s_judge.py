@@ -16,10 +16,12 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from types import SimpleNamespace
 
 BARS = json.loads(Path(__file__).with_name("k3s.json").read_text())
 WAIT = BARS["seconds"] * 1_000_000_000
 WATCHES = {"nodes": "watch-nodes.jsonl", "pods": "watch-pods.jsonl"}
+PAPERS = "orders.txt", "README.md", "third-count.txt"  # They lie beside the rounds and decide nothing.
 LOOKS = "before", "answered", "later"
 QUESTIONS = [(when, what) for when in LOOKS for what in ("nodes", "pods", "events", "leases")]
 LEASES = "kube-node-lease"  # The namespace in which Kubernetes keeps those of its nodes, each with the name of its node.
@@ -336,12 +338,14 @@ def again(root, checker, into):
     import k3s
     import stock_judge as stock
 
-    checks = stock.CHECKS
+    checks, unpacked = stock.CHECKS, stock.unpacked
+    rounds = SimpleNamespace(iterdir=lambda: [path for path in root.iterdir() if path.name not in PAPERS])
     try:
         stock.CHECKS = tuple(check for check in checks if check is not stock.started_again)
+        stock.unpacked = lambda _, into: unpacked(rounds, into)
         sessions = stock.again(root, checker, into)
     finally:
-        stock.CHECKS = checks
+        stock.CHECKS, stock.unpacked = checks, unpacked
     # Asked by itself, stock_judge.py would want a start of Postgres that these rounds do not have.
     sessions = sessions.replace("the rounds of stock.py say", "the sessions in the rounds of k3s.py say")
     sessions = sessions.replace("tests/rounds/stock_judge.py", "tests/rounds/k3s_judge.py")

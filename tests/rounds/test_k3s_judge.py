@@ -396,6 +396,8 @@ def test_series_and_check(tmp_path, monkeypatch):
     write(root / "orders.jsonl", [dict(plan[1], run=name, event_id=name, rig="qemu", virtax="vx", build="b", commit="c" * 40)])
     with tarfile.open(root / "1-plain.tar.xz", "w:xz") as tar:
         tar.add(folder, name)
+    for paper in "orders.txt", "README.md", "third-count.txt":
+        (root / paper).write_text("words\n")
     unused = ("fcntl", "termios") if sys.platform == "win32" else ()
     with patch.dict(sys.modules, {k: SimpleNamespace() for k in unused}):
         import stock_judge as stock
@@ -417,6 +419,10 @@ def test_series_and_check(tmp_path, monkeypatch):
         with pytest.raises(SystemExit, match="differs"):
             judge.main(root, True)
         assert target.read_text() == "different\n"
+        (root / "2-plain-first-try").mkdir()
+        with pytest.raises(ValueError, match="no run of this series"):  # What is not named is not passed over.
+            judge.main(root, False)
+        (root / "2-plain-first-try").rmdir()
 
         # No crash was ordered for ours of this pair, because its machines did not fit. So the other one is in no number.
         ours = run(root, "1-ours")
