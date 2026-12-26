@@ -69,6 +69,8 @@
 #   CONTROL-watchdog  as watchdog, but nobody takes them over: they strike
 #   CONTROL-grow    only with IOMMU=amd-iommu: as twice, but `raise grow` takes what devices still use too. That has to be
 #                   seen: these pages are given out and written over
+#   CONTROL-zeros   only with UEFI: as whole, but nothing keeps the second Linux from writing 16 zeros over the place that the
+#                   firmware's list names. They have to be seen, in a page of kept memory or in a file in /keep
 #   CONTROL-system  as system, but the dump tool is switched on again: it restarts the server
 #   CONTROL-restart as restart, but the server hangs: in one round the kernel stops the watchdog before the drivers, as it
 #                   does by itself, and in the next one nothing starts it again after systemd has stopped it
@@ -80,8 +82,9 @@
 # server, for virtax's control node (the one after n).
 #
 # CPUS is the number of processors (4, as `less` needs it). UEFI names the folder with OVMF_CODE_4M.fd and
-# OVMF_VARS_4M.fd (Ubuntu's package ovmf): the server starts with that firmware. In twice the second Linux fills the page then
-# that the third one writes over at its start, and the third one has to find 16 zeros there and nothing else.
+# OVMF_VARS_4M.fd (Ubuntu's package ovmf): the server starts with that firmware. Before each crash the firmware's list is
+# changed then: it names a place in the kept memory of the stand-in for a machine, or in a file in /keep, as the one where the
+# first Linux' image is written down. Linux writes zeros there when it looks for its image, and no later Linux may do that.
 #
 # No real machine runs in these rounds: a small program (still/look.c) stands where they would go on.
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
@@ -102,6 +105,7 @@ repo=$(cd "$here/../.." && pwd)
 kinds=(whole oops program memory less deaf late stranger stuck switches other layout unused device disks words counters watchdog system restart twice monitors CONTROL-deaf CONTROL-cards CONTROL-clock CONTROL-watchdog CONTROL-system
   CONTROL-monitors CONTROL-restart)
 [ "${IOMMU:-}" != amd-iommu ] || kinds+=(old CONTROL-grow)
+[ -z "${UEFI:-}" ] || kinds+=(CONTROL-zeros)
 keeps=${KEEPS:-machines}
 [ "$keeps" = machines ] || kinds=(whole oops less deaf late stranger CONTROL-deaf)
 server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
@@ -141,7 +145,7 @@ build() { # build <folder>: what the server gets, made from this tree. What is m
     "$cargo" build --release --locked --quiet -p raise-first --features "control-$control"
     cp "$release/raise-first" "$to/first-$control"
   done
-  for control in measure-again stop-watchdog take-used crash-at; do
+  for control in measure-again stop-watchdog take-used crash-at write-zeros; do
     "$cargo" build --release --locked --quiet -p raise-arm --features "control-$control"
     cp "$release/raise" "$to/raise-$control"
   done
@@ -199,7 +203,7 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   fi
   cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
   tar -C "$work" -c tree server.sh loads.sh build.sh devices kernel plant image raise raise-first raise-state first-go-on-anyway \
-    first-leave-cards first-move-root raise-measure-again raise-stop-watchdog raise-take-used raise-crash-at \
+    first-leave-cards first-move-root raise-measure-again raise-stop-watchdog raise-take-used raise-crash-at raise-write-zeros \
     "${own[@]}" | on 'mkdir -p /root/still && tar -x -C /root/still'
   on 'bash /root/still/server.sh build' > "$out/build.txt" 2>&1 || { tail -5 "$out/build.txt" >&2; exit 2; }
   # Only these look at a dump tool, and the packages of that day are not always to be had.
@@ -224,7 +228,7 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
 
 round() { # round <kind> <number>
   local kind=$1 number=$2 to=$out/$1-$2 crash=$(($2 % cpus)) deaf=-1 late=0 first=raise-first boot from running flood hole
-  local over='' way='' raise=raise khz end order loaded_by=arm
+  local over='' way='' raise=raise khz end order loaded_by=arm zeros=''
   mkdir "$to"
   case $kind in
     deaf | late | CONTROL-deaf) deaf=$(((crash + 1 + number % (cpus - 1)) % cpus)) ;;
@@ -262,6 +266,7 @@ round() { # round <kind> <number>
     watchdog) over="look.how 'stay 170'" ;;
     CONTROL-watchdog) over="look.how 'stay 170' raise/watchdogs ''" ;;
     CONTROL-restart) [ $((number % 2)) = 0 ] || raise='raise-stop-watchdog' ;;&
+    CONTROL-zeros) raise='raise-write-zeros' ;;
     system | CONTROL-system | restart | CONTROL-restart | twice | CONTROL-grow) over="look.how 'real /dev/vda1'" ;;
     *monitors) over="look.how 'monitor real /dev/vda1'" ;;
     old) over="look.how 'leave e1000e real /dev/vda1'" ;;
@@ -329,6 +334,12 @@ round() { # round <kind> <number>
     # It reads the pieces back that the kernel holds, and compares their hashes.
     on '/root/still/raise loaded; echo "ends with $?"' > "$to/held.txt"
   fi
+  if [ -n "${UEFI:-}" ]; then
+    zeros=file
+    [ "$keeps" != machines ] || [ $((number % 2)) = 0 ] || zeros=machine
+    on "bash /root/still/server.sh zeros $zeros" > "$to/zeros.txt"
+    way+=" $(cat "$to/zeros.txt")"
+  fi
   running=$(on nproc)
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   on 'bash /root/still/server.sh mounted' > "$to/mounts.txt"
@@ -363,13 +374,14 @@ round() { # round <kind> <number>
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
   # The last of them is not there before a second Linux has written it.
   on 'stat -c %a /keep /keep/raise /keep/raise/wakes.jsonl 2> /dev/null | xargs' > "$to/modes.txt"
+  [ -z "$zeros" ] || on 'bash /root/still/server.sh zeroed' > "$to/zeroed.txt"
   # ignored: only some kinds have it.
   on 'cat /var/lib/virtax/raised/last.json' > "$to/last.json" 2> /dev/null || true
   # What the dead Linux could still write to its disk about programs that died before the crash.
   # ignored: in most kinds none died.
   on "journalctl -k -o cat _BOOT_ID=${boot//-/} | grep segfault" > "$to/segfaults.txt" || true
-  printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"hole":%s,"loaded_by":"%s","load":%s,"uefi":%s,"writers":1,"utc":"%s"}\n' \
-    "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$hole" "$loaded_by" "${LOAD:-0}" "$([ -n "${UEFI:-}" ] && echo true || echo false)" "$(date -u +%FT%TZ)" > "$to/round.json"
+  printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"hole":%s,"loaded_by":"%s","load":%s,"uefi":%s,"zeros":"%s","writers":1,"utc":"%s"}\n' \
+    "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$hole" "$loaded_by" "${LOAD:-0}" "$([ -n "${UEFI:-}" ] && echo true || echo false)" "$zeros" "$(date -u +%FT%TZ)" > "$to/round.json"
   # ignored: whatever becomes of this Linux then, it is given what is not its own.
   [ "$kind" != CONTROL-grow ] || on 'bash /root/still/server.sh further raise-take-used' > "$to/further.txt" 2>&1 || true
   if [ "$kind" = memory ]; then
@@ -568,6 +580,7 @@ run() {
   local rounds=${3:-4} number kind sender echo
   [ $# -ge 2 ] || usage
   [ $# -le 3 ] || kinds=("${@:4}")
+  [ -n "${UEFI:-}" ] || [[ " ${kinds[*]} " != *' CONTROL-zeros '* ]] || { echo 'CONTROL-zeros needs UEFI' >&2; exit 2; }
   fresh "$1" "$2"
   python3 -I "$here/still/send.py" "$port" &
   sender=$!

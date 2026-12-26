@@ -19,6 +19,8 @@ control-crash-at = []
 control-take-used = []
 # Another one: the kernel stops a watchdog before it restarts the server, as most drivers want it.
 control-stop-watchdog = []
+# And one where the second Linux writes 16 zeros over the place that the firmware's list names.
+control-write-zeros = []
 
 [dependencies]
 libc.workspace = true

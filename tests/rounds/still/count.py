@@ -249,8 +249,41 @@ def grown_wrong(text, first, writers):
     return wrong, seen + f", {sum(numbers[0] for numbers in held.values())} pages held back in {len(held)} kinds"
 
 
+LISTED = re.compile(r"planted: the firmware's list names (0x[0-9a-f]+) for the first image now, and not 0x[0-9a-f]+$", re.M)
+
+
+# The word that keeps a later Linux from looking for its image there, whether `raise arm` or `raise grow` has loaded it.
+NOWHERE = "initrdmem=0,1"
+
+
+def zeros_wrong(folder, where, console, control):
+    """What is not as it has to be in the page that the firmware's list named a place of before the crash, one of the stand-in for
+    a machine or a file: every byte is as it was. In the control the 16 bytes from that place on are zeros, and no other byte is
+    another one. And what was seen there."""
+    if not where:
+        return ["without UEFI this control shows nothing"], ""
+    words = "".join(LINE.findall(console)[:1]).split()
+    if words and words.count(NOWHERE) != (0 if control else 1):
+        return [f"{NOWHERE} is there {words.count(NOWHERE)} times"], ""
+    planted = re.search(r" zeros=(0x[0-9a-f]+)$", (folder / "zeros.txt").read_text(), re.M)
+    if not planted or LISTED.findall(console) != [planted[1]]:
+        return ["the firmware's list does not name that place"], ""
+    if where == "machine":
+        found = re.search(r"^look: its page 7: (.*)$", console, re.M)
+        # Without a look, because nothing went on, nobody knows it.
+        text = found[1] if found else "others 0" if "look: the region of kept memory is there again" in console else "not looked at"
+    else:
+        text = (folder / "zeroed.txt").read_text().strip().removeprefix("file: ")
+    # Some of the 16 can have been zeros before.
+    right = re.fullmatch(r"4096 bytes, others [1-9]\d*, elsewhere 0, zeros from 0x120 on 16", text) if control else (
+        re.fullmatch(r"4096 bytes, others 0, elsewhere 0, .*|others 0|not looked at", text))
+    place = f"at the place in {'a machine' if where == 'machine' else 'a file'} that the firmware's list names: {text}"
+    return [] if right else [f"{'nothing wrote zeros' if control else 'somebody wrote'} there"], place
+
+
 def written_wrong(text, third):
-    """Linux writes zeros into one page at its start when the server has UEFI. `text` is what the second one said, and `third`."""
+    """In rounds from before a word kept Linux from it: it writes zeros into one page at its start when the server has UEFI.
+    `text` is what the second one said, and `third`."""
     kept = r"^held: what the next Linux writes over: pages 1, changed 0, written over 0, given 0$"
     found = {
         "raise grow did not keep the page that the next Linux writes over": re.search(kept, text, re.M)
@@ -402,6 +435,11 @@ def judge(folder):
             return True, False, seen + f", and raise status said {told}"
         seen += ", raise status knew all of it"
 
+    unwritten = []
+    if meta.get("zeros") or kind == "CONTROL-zeros":
+        unwritten, more = zeros_wrong(folder, meta.get("zeros"), console, kind == "CONTROL-zeros")
+        seen += "".join(f", {what}" for what in [more, *unwritten] if what)
+
     missing = []
     if kind == "old":
         text = (folder / "old.txt").read_text()
@@ -427,7 +465,7 @@ def judge(folder):
             third += [f"at {at} is a hole that the second Linux did not have" for at in HOLE.findall(text)]
             missing += [f"in the third Linux {what}" for what in third]
             more += then.replace(", memory", ", in the third Linux memory")
-            if meta.get("uefi"):
+            if meta.get("uefi") and "zeros" not in meta:
                 missing += written_wrong((folder / "further.txt").read_text(), text)
                 more += ", with UEFI"
         seen += more + "".join(f", {what}" for what in missing)
@@ -507,7 +545,9 @@ def judge(folder):
         older = 1 if kind == "again" else 0
         if has_machines:
             whole = whole and found["regions"] == found["layers"] == older + 1 and found["bytes"] >= 64 * 4096 * (older + 1)
-            whole = whole and REGION.format(older) in console and console.count(COPY) == 1
+            # The control writes into one of its pages.
+            pages = 63 if kind == "CONTROL-zeros" and meta.get("zeros") == "machine" else 64
+            whole = whole and REGION.format(older).replace("with 64 of", f"with {pages} of") in console and console.count(COPY) == 1
             whole = whole and f"look: {DEVICES} devices of machines work\n" in console
         else:
             whole = whole and wake["found"] is None
@@ -571,12 +611,13 @@ def judge(folder):
         "CONTROL-grow": lambda: whole
         and any("page tables: " in what and "given out" in what for what in missing)
         and any("page tables: " in what and "written over" in what for what in missing),
+        "CONTROL-zeros": lambda: whole,
         "CONTROL-system": lambda: whole and gone and dumped,
         "CONTROL-restart": lambda: whole and took is None,
     }[kind]()
     if not closed:
         seen += ", OTHERS THAN ROOT GET AT WHAT IS KEPT"
-    return True, right and right_told and closed and died == ((0, 1, 1) if kind in ("oops", "program") else (1, 0, 0)), seen
+    return True, right and right_told and closed and not unwritten and died == ((0, 1, 1) if kind in ("oops", "program") else (1, 0, 0)), seen
 
 
 def main():

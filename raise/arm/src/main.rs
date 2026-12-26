@@ -29,7 +29,7 @@ use std::process::ExitCode;
 use raise_dead::{Dead, Vmcore};
 use raise_first::devices::{self, Card};
 use raise_first::keeps::Keeps;
-use raise_first::{host, processor, spare, watchdogs};
+use raise_first::{host, iommu, processor, spare, watchdogs};
 
 use crate::line::Told;
 use crate::release::Release;
@@ -49,6 +49,7 @@ const UNREADY: [&str; 3] = ["/run/raise/unready/state", "/run/raise/unready/imag
 /// Each is set only in a control of tests/rounds/still.sh.
 const MEASURE_AGAIN: bool = cfg!(feature = "control-measure-again");
 const STOP_WATCHDOG: bool = cfg!(feature = "control-stop-watchdog");
+const WRITE_ZEROS: bool = cfg!(feature = "control-write-zeros");
 
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
@@ -223,6 +224,12 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
         say("CONTROL BUILD: the kernel stops the watchdog when the second Linux restarts the server");
         line = line.replace(line::STRIKES, "");
     }
+    if WRITE_ZEROS {
+        say(
+            "CONTROL BUILD: the second Linux looks for its image where the firmware's list names one, and writes zeros there",
+        );
+        line = line.replace(line::NOWHERE, "");
+    }
 
     let mut list = devices::list(&cards);
     if system == System::Comes {
@@ -351,14 +358,11 @@ fn old() -> ExitCode {
     }
     let mut reasons = cards.reasons;
     let areas = Vmcore::open().and_then(|(dead, _)| {
-        let areas = grow::used(&dead)?;
+        let areas = iommu::areas(&dead)?;
         dead.is_untouched().map(|()| areas)
     });
     match areas {
-        Ok((areas, unknown)) => {
-            if let Some(unknown) = unknown {
-                println!("{unknown}");
-            }
+        Ok(areas) => {
             for area in &areas {
                 println!("{:#x} {} {}", area.at, area.bytes, area.what);
             }

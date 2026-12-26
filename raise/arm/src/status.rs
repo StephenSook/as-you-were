@@ -125,9 +125,7 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
         notes.push(left_out(load::running()?, load::processors(PRESENT)?, apic));
     }
     if comeback {
-        let grown = grow::recorded();
-        notes.extend(smaller(&read("/proc/meminfo")?, grown.as_ref()));
-        notes.extend(grown.into_iter().flat_map(|grown| grown.notes));
+        notes.extend(smaller(&read("/proc/meminfo")?, grow::recorded().as_ref()));
     }
     if comeback && !Path::new(WATCHDOG).exists() {
         notes

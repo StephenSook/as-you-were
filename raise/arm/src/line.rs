@@ -78,6 +78,12 @@ const OWN: &str = "maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled 
 /// A driver can hang while the server restarts. Without this word the kernel stops most watchdogs before the drivers.
 pub const STRIKES: &str = "watchdog.stop_on_reboot=0";
 
+/// On a server with UEFI the firmware's list names a place in memory where the loader of the server's first Linux wrote down
+/// where that one's image lies. A later Linux would look there too and write 16 zeros over it, whoever has that memory by
+/// now (`efi_config_parse_tables` in drivers/firmware/efi/efi.c). It does not look when it was told of an image before. This
+/// word tells it of one that begins nowhere. Its own image it finds where its loader says, and that counts before this word.
+pub const NOWHERE: &str = "initrdmem=0,1";
+
 /// How fast the time counter runs, and that nobody has to measure it. The kernel has no other word for the second.
 pub const RATE: &str = "tsc_early_khz=";
 const RATE_KNOWN: &str = "tsc_known_freq";
@@ -236,7 +242,7 @@ pub fn line(running: &str, areas: &Areas, told: &Told, rate: Option<u32>) -> Res
         .map(str::to_owned);
     let rate = rate.and_then(|rate| rate_words(running, rate));
     let switches = switches(running).into_iter().filter(|word| rate.is_none() || !word.starts_with("setcpuid="));
-    let own = [Some(OWN.into()), Some(STRIKES.into()), rate.clone(), Some(told)];
+    let own = [Some(OWN.into()), Some(STRIKES.into()), Some(NOWHERE.into()), rate.clone(), Some(told)];
     let line = same.chain(switches).chain(own.into_iter().flatten()).collect::<Vec<_>>().join(" ");
     if line.len() > LONGEST {
         return Err(format!("the command line of the second Linux has {} letters, more than {LONGEST}", line.len()));
@@ -273,7 +279,7 @@ mod tests {
             Ok("memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0,115200 amd_iommu=on \
                 kvm_amd.avic=0 mitigations=off nosmt maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled \
                 libahci.ignore_sss=1 iommu=soft reset_devices quiet oops=panic panic=-1 \
-                watchdog.stop_on_reboot=0 tsc_early_khz=2994374 setcpuid=tsc_known_freq raise.still=0000000000000001@0x100000000 raise.boot=b")
+                watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=2994374 setcpuid=tsc_known_freq raise.still=0000000000000001@0x100000000 raise.boot=b")
         );
     }
 
@@ -351,7 +357,8 @@ mod tests {
         let made = line(&running, &areas, &Told::Boot("b".into()), None).expect("a line");
         assert!(made.starts_with("memmap=1024M!0x140000000 console=tty1 "), "{made}");
         assert!(
-            made.ends_with(" panic=-1 watchdog.stop_on_reboot=0 raise.boot=b") && !made.contains("raise.still="),
+            made.ends_with(" panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 raise.boot=b")
+                && !made.contains("raise.still="),
             "{made}"
         );
         assert!(line(&running, &areas, &order(), None).expect_err("machines").contains("no kept region"));

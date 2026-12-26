@@ -188,7 +188,7 @@ def reason(wake, boot="b1", why=None):
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1), third=None, hole=False, busy=None, mounts=None, usual=USUAL, writers=1, uefi=False):
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1), third=None, hole=False, busy=None, mounts=None, usual=USUAL, writers=1, uefi=False, zeros=None):
     """The word that count.py has for this round."""
     if last is None:
         last = "" if OWN in console or kind in ("stranger", "stuck") or not wake or not wake["processors"] else reason(wake)
@@ -206,7 +206,9 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         for name, text in ("load.json", at_load), ("crash.load.json", at_crash), ("held.txt", held):
             (to / name).write_text(text)
         khz, measured = clock
-        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": processors[1], "processors": 4, "boot": "b1", "khz": khz, "hole": hole, "loaded_by": loaded_by, "load": 0 if busy is None else 60, "writers": writers, "uefi": uefi}))
+        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": processors[1], "processors": 4, "boot": "b1", "khz": khz, "hole": hole, "loaded_by": loaded_by, "load": 0 if busy is None else 60, "writers": writers, "uefi": uefi} | ({"zeros": zeros[0]} if zeros else {})))
+        (to / "zeros.txt").write_text("tables=0x7f9ec018 zeros=0x13ff07120\n")
+        (to / "zeroed.txt").write_text(f"file: {zeros[1]}\n" if zeros else "")
         (to / "busy.txt").write_text(busy or "")
         (to / "measured.txt").write_text(measured)
         (to / "console.txt").write_text(console)
@@ -287,6 +289,31 @@ NONE_TAKEN = 2 * (SMALL + "NOT PROTECTED: the dead Linux died of a machine check
 def uefi(second=FURTHER + MARKED, then=FURTHER + ZEROS + MARKED):
     """A round `again` on a server with UEFI."""
     return (*third(then)[:11], second, FIRST, OWN_LOAD, (1, 1), then, False, None, None, USUAL, 1, True)
+
+
+LISTED = "[   14.8] planted: the firmware's list names 0x13ff07120 for the first image now, and not 0x7e562f98\n"
+AS_IT_WAS = "4096 bytes, others 0, elsewhere 0, zeros from 0x120 on 0"
+WRITTEN = "4096 bytes, others 16, elsewhere 0, zeros from 0x120 on 16"
+# One of the 16 bytes of that page was 0 before.
+IN_PAGE = "its page 7: 4096 bytes, others 15, elsewhere 0, zeros from 0x120 on 16"
+
+
+def zeroed(kind, where, gone, listed=LISTED):
+    """A round on a server with UEFI, and what became of the place that the firmware's list names: in a page of the stand-in for
+    a machine, or in a file."""
+    look = LOOK if kind.startswith("CONTROL") else LOOK.replace(" maxcpus=1", " maxcpus=1 initrdmem=0,1")
+    if where == "machine" and gone != "none":
+        look = look.replace("look: the region", f"look: {gone}\nlook: the region").replace("with 64 of", "with 63 of")
+    file = "none" if where == "machine" else gone
+    return (kind, listed + PANIC + look, WAKE, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD,
+            (1, 1), None, False, None, None, USUAL, 1, True, (where, file))
+
+
+def zeroed_again(by, word=" initrdmem=0,1"):
+    """The second of two crashes on such a server, into what `raise arm` or `raise grow` has loaded."""
+    round = busy(by=by)
+    look = LOOK2.replace("my image is grow-1", f"my image is {by}-1").replace(" maxcpus=1", f" maxcpus=1{word}")
+    return ("again", LISTED + PANIC + look, *round[2:16], False, None, None, USUAL, 1, True, ("file", AS_IT_WAS))
 
 
 def broken(console=MEMORY, further=NONE_TAKEN):
@@ -437,7 +464,32 @@ CASES = [
      third(FURTHER.replace("wrote: raise grow: table of devices: 3 pages, the entry of a card that this Linux has a driver for\n", ""))),
     ("the third Linux takes what was never memory", "WRONG", third(FURTHER.replace("server: pages 1, changed 0, written over 0, given 0", "server: pages 256, changed 0, written over 256, given 256"))),
     ("it takes nothing", "WRONG", third(NOTHING)),
-    ("a third Linux on a server with UEFI", "as it has to be", uefi()),
+    ("nobody wrote into the file that the firmware's list names", "as it has to be", zeroed("whole", "file", AS_IT_WAS)),
+    ("somebody did", "WRONG", zeroed("whole", "file", WRITTEN)),
+    ("nobody wrote into the page of a machine", "as it has to be", zeroed("whole", "machine", "none")),
+    ("somebody wrote zeros there", "WRONG", zeroed("whole", "machine", IN_PAGE)),
+    ("the firmware's list names another place", "WRONG", zeroed("whole", "machine", "none", LISTED.replace("07120", "08120"))),
+    ("nobody changed that list", "WRONG", zeroed("whole", "file", AS_IT_WAS, "")),
+    ("the line does not keep the second Linux from there", "WRONG",
+     (*zeroed("whole", "file", AS_IT_WAS)[:1], LISTED + PANIC + LOOK, *zeroed("whole", "file", AS_IT_WAS)[2:])),
+    ("nobody wrote there after a second crash into what raise grow has loaded", "as it has to be", zeroed_again("grow")),
+    ("and after one into what raise arm has loaded", "as it has to be", zeroed_again("arm")),
+    ("the line of raise grow has not that word", "WRONG", zeroed_again("grow", "")),
+    ("the line of raise arm has not that word", "WRONG", zeroed_again("arm", "")),
+    ("the line of raise grow has it twice", "WRONG", zeroed_again("grow", " initrdmem=0,1 initrdmem=0,1")),
+    ("the control writes zeros into the file", "as it has to be",
+     zeroed("CONTROL-zeros", "file", WRITTEN)),
+    ("the control writes zeros into a page of a machine", "as it has to be", zeroed("CONTROL-zeros", "machine", IN_PAGE)),
+    ("the control writes nothing into a file", "WRONG", zeroed("CONTROL-zeros", "file", AS_IT_WAS)),
+    ("the control writes nothing into a machine", "WRONG", zeroed("CONTROL-zeros", "machine", "none")),
+    ("the control writes more than that", "WRONG", zeroed("CONTROL-zeros", "machine", IN_PAGE.replace("elsewhere 0", "elsewhere 1"))),
+    ("what it writes are no zeros", "WRONG", zeroed("CONTROL-zeros", "machine", IN_PAGE.replace("on 16", "on 15"))),
+    ("it writes zeros at another place of the file", "WRONG", zeroed("CONTROL-zeros", "file", WRITTEN.replace("elsewhere 0", "elsewhere 16").replace("on 16", "on 0"))),
+    ("in that control the file is empty afterwards", "WRONG", zeroed("CONTROL-zeros", "file", "0 bytes, others 0, elsewhere 0, zeros from 0x120 on 0")),
+    ("the file is empty after a round", "WRONG", zeroed("whole", "file", "0 bytes, others 0, elsewhere 0, zeros from 0x120 on 0")),
+    ("the file ends before that place", "WRONG", zeroed("whole", "file", "256 bytes, others 0, elsewhere 0, zeros from 0x120 on 0")),
+    ("the control on a server without UEFI shows nothing", "WRONG", ("CONTROL-zeros", PANIC + LOOK)),
+    ("a third Linux on a server with UEFI, before a word kept it from writing", "as it has to be", uefi()),
     ("raise grow does not know the page that it writes over", "WRONG", uefi(second=FURTHER)),
     ("that page was given to somebody", "WRONG", uefi(second=FURTHER + MARKED.replace("written over 0, given 0", "written over 1, given 1"))),
     ("it wrote nothing there", "WRONG", uefi(then=FURTHER + "written: 0 bytes of that page\n" + MARKED)),

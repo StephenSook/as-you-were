@@ -117,6 +117,50 @@ UNIT
     find /keep/storage -delete 2> /dev/null || true
     [ $# -lt 2 ] || { mkdir -m 700 /keep/storage; echo "${2/#this/$(cat /proc/sys/kernel/random/boot_id)}" > /keep/storage/life; sync; }
     ;;
+  zeros) # zeros machine | zeros file: the words for plant.ko that have the firmware's list name a place in a page of the
+    # stand-in for a machine, or in a file in /keep
+    # shellcheck source=/dev/null
+    . /var/lib/raise/areas
+    rm -f /keep/still.zeros
+    python3 -I - "$2" $((REGION_AT)) $((REGION_SIZE)) << 'PY'
+import fcntl, mmap, os, struct, sys
+PAGE, ALL, INTO = 4096, (1 << 64) - 1, 0x120
+where, at, size = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+if where == "machine":
+    # As plant.h has it, for the first word of page 7 of region.c.
+    x = (int(open("/proc/sys/kernel/random/boot_id").read().split("-")[0], 16) + 7 * 512 * 0x9E3779B97F4A7C15) & ALL
+    x = ((x ^ (x >> 30)) * 0xBF58476D1CE4E5B9) & ALL
+    first = struct.pack("<Q", x ^ (x >> 27))
+    with open("/dev/mem", "rb") as memory:
+        kept = mmap.mmap(memory.fileno(), size, prot=mmap.PROT_READ, offset=at)
+    place, = (at + page for page in range(0, size, PAGE) if kept[page : page + 8] == first)
+else:
+    file = os.open("/keep/still.zeros", os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
+    os.write(file, b"\xcc" * PAGE)
+    os.fsync(file)
+    # Its only piece, as the file system says it (FS_IOC_FIEMAP), counted from where its drive begins in memory.
+    told = bytearray(struct.pack("<QQIIII", 0, PAGE, 1, 0, 1, 0) + bytes(56))
+    fcntl.ioctl(file, 0xC020660B, told)
+    _, block, length = struct.unpack_from("<QQQ", told, 32)
+    assert struct.unpack_from("<I", told, 20) == (1,) and length >= PAGE, told
+    with open("/dev/pmem0", "rb") as drive:
+        drive.seek(block)
+        assert drive.read(PAGE) == b"\xcc" * PAGE, "this is not where the file lies"
+    place = int(open("/sys/block/pmem0/device/resource").read(), 0) + block
+print(f"tables={open('/sys/firmware/efi/config_table').read().strip()} zeros={place + INTO:#x}")
+PY
+    sync
+    ;;
+  zeroed) # what became of that file
+    [ -e /keep/still.zeros ] || { echo 'file: none'; exit; }
+    python3 -I - << 'PY'
+INTO = 0x120 # as in "zeros" above
+file = open("/keep/still.zeros", "rb").read()
+others = [at for at, byte in enumerate(file) if byte != 0xCC]
+elsewhere = [at for at in others if not INTO <= at < INTO + 16]
+print(f"file: {len(file)} bytes, others {len(others)}, elsewhere {len(elsewhere)}, zeros from {INTO:#x} on {file[INTO : INTO + 16].count(0)}")
+PY
+    ;;
   table) # what a reader of this Linux' memory has to know of it, and where the IOMMU finds its table of devices, read from
     # its own register
     python3 -I - << 'PY'
@@ -199,7 +243,6 @@ PY
     # ignored: count.py reads what it says.
     python3 -I plant/door.py refuses || true
     ./raise old | tee /dev/stderr | python3 -I plant/grown.py before grown.json
-    python3 -I plant/grown.py marked grown.json
     echo "too early: $(./raise arm --image second.img | head -n 1)"
     python3 -I plant/lists.py begin
     ./"${2:-raise}" grow --image second.img
@@ -209,7 +252,6 @@ PY
     # Over everything that this Linux has got. The rest stays for the programs that run.
     echo 64 > /sys/module/memory/parameters/fill
     python3 -I plant/grown.py after grown.json ram.json
-    python3 -I plant/grown.py mark grown.json
     echo "processors $(nproc), the next place:$(grep 'Crash kernel' /proc/iomem | xargs echo)"
     ;;
   broken) # broken program <step> | broken kernel <function>:<which call of it> | broken skipped <the same> | broken after -

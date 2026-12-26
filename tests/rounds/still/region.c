@@ -114,6 +114,29 @@ int region_make(void)
 	return 0;
 }
 
+/* Where in its page the 16 bytes are that a later Linux may write zeros over ("zeros" in server.sh). */
+#define INTO 0x120
+
+/* What of a page is not as it was: how many bytes, how many of them not in that place, and how many zeros are there now. */
+static void others(word seed, int page)
+{
+	const unsigned char *now = (const unsigned char *)pages[page];
+	int count = 0, elsewhere = 0, zeros = 0;
+
+	for (int at = 0; at < PAGE; at++) {
+		word was = plant_word(seed, page, at / (int)sizeof(word));
+		int there = at >= INTO && at < INTO + 16;
+
+		zeros += there && !now[at];
+		if (now[at] == ((const unsigned char *)&was)[at % (int)sizeof(word)])
+			continue;
+		count++;
+		elsewhere += !there;
+	}
+	printf("look: its page %d: %d bytes, others %d, elsewhere %d, zeros from %#x on %d\n", page, PAGE, count, elsewhere,
+	       INTO, zeros);
+}
+
 void region_look(void)
 {
 	static struct listed list[8];
@@ -149,6 +172,8 @@ void region_look(void)
 			while (at < PAGE / (int)sizeof(word) && pages[page][at] == plant_word(seed(list[number].own), page, at))
 				at++;
 			whole += at == PAGE / (int)sizeof(word);
+			if (at < PAGE / (int)sizeof(word) && is_mine)
+				others(seed(list[number].own), page);
 		}
 		if (!is_mine) {
 			older += whole - before == PAGES;
