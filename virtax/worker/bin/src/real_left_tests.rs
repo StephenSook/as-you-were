@@ -343,10 +343,13 @@ fn a_machine_that_a_switch_took_away_never_looks_again_as_if_it_had_not_left() {
 #[test]
 fn below_the_ninth_rules_no_machine_is_known_as_one_that_did_not_leave() {
     let mut agreed = moving();
-    for (rules, last) in [(8, CalledOff::Unknown), (NINTH, CalledOff::Never)] {
+    for (rules, last, stayed) in [
+        (8, CalledOff::Unknown, false),
+        (NINTH, CalledOff::Never, true),
+    ] {
         agreed = agreed.with_rules(rules);
         assert_eq!(seen(&agreed).called_off, last, "{rules}");
-        assert_eq!(has_not_left(&agreed, None), rules == NINTH);
+        assert_eq!(has_not_left(&agreed, None), stayed, "{rules}");
     }
 }
 
