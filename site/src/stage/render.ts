@@ -20,8 +20,13 @@ export function crashOf({ servers, among = servers, real }: { servers: number; a
 
 export const shown = (n: number): string => n.toLocaleString('en-US')
 
-export function headline({ servers, machine, real }: Pick<Run, 'servers' | 'machine' | 'real'>): string {
-  if (servers === 1) return `A ${real ? 'real' : 'virtax'} server crashes, and its ${machine.of === 1 ? 'machine goes' : 'machines go'} on.`
+// How many machines ran on the one server, also when the judges looked at one of them.
+const onServer = ({ servers, machine, on_server }: Pick<Run, 'servers' | 'machine' | 'on_server'>): number =>
+  servers === 1 ? Math.max(machine.of, on_server?.value ?? 1) : 1
+
+export function headline(run: Pick<Run, 'servers' | 'machine' | 'on_server' | 'real'>): string {
+  const { servers, real } = run
+  if (servers === 1) return `A ${real ? 'real' : 'virtax'} server crashes, and its ${onServer(run) === 1 ? 'machine goes' : 'machines go'} on.`
   if (servers === 2) return 'Crash both servers. The work goes on.'
   return `Crash all ${words[servers] ?? servers} servers. The work goes on.`
 }
@@ -56,8 +61,13 @@ export const rule = (run: Pick<Run, 'machine' | 'version' | 'events'>): string =
 
 // What the large number is, and what will happen. It stands where the servers fall, so it is there only before the press.
 // The second Linux is in the server that crashed: no other computer stands by.
-export const intro = ({ servers, machine }: Pick<Run, 'servers' | 'machine'>): string =>
-  `<span>The number: answers of one virtual machine, counted by a caller.</span> <span>When ${servers === 1 ? 'the' : 'a'} server's Linux panics, a second Linux in the same server takes over. ${machine.of === 1 ? 'The machine keeps its' : 'Its machines keep their'} memory.</span>`
+export function intro(run: Pick<Run, 'servers' | 'machine' | 'on_server'>): string {
+  const all = onServer(run)
+  const [whose, when, keep] = all > 1
+    ? [`one of its ${words[all] ?? shown(all)} machines`, 'its', 'All keep their']
+    : run.servers === 1 ? ['one virtual machine', "the server's", 'The machine keeps its'] : ['one virtual machine', "a server's", 'Its machines keep their']
+  return `<span>The number: answers of ${whose}, counted by a caller.</span> <span>When ${when} Linux panics, a second Linux in the same server takes over. ${keep} memory.</span>`
+}
 
 // What the button says once it is pressed: which answer the caller waits for, and how long that took. At the end of the run
 // the line at the foot says it, with whose answer it was.

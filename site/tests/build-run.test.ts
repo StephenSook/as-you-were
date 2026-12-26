@@ -653,6 +653,11 @@ test('the recorded rounds of this repository are taken', () => {
     expect(run.went_on.value + (jobs?.lost.length ?? 0)).toBe(run.of.value)
     if (id === 'public' || rounds[id]!.like) expect(plain?.went_on.value ?? 0).toBe(0)
     else expect(plain!.went_on.value).toBe(0)
+    // Of several machines on one server the judges looked at one. The first page says that all of them went on.
+    if (isRun(run) && run.on_server) {
+      const steps = readFileSync(join(repo, run.folder, run.on_server.file), 'utf8')
+      expect(new Set([...steps.matchAll(/ machine (\w+) goes on$/gm)].map(([, one]) => one)).size, id).toBe(run.on_server.value)
+    }
     for (const { file, line, to, holds } of places(run)) {
       const kept = [run, plain, run.went_on, run.of, plain?.went_on, plain?.of, run.writes?.kept, plain?.writes?.kept, run.longest, ...(isRun(run) ? [run.storage, run.caller] : []), ...(jobs ? [jobs.place, jobs.unjudged, jobs.cause, ...jobs.lost, ...jobs.unjudged.why] : [])]
         .find((one) => one && ('path' in one ? one.path === file : file.startsWith(`${one.folder}/`)))!.kept

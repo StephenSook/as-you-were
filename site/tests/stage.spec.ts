@@ -134,7 +134,7 @@ test('a run with one server draws one server and never says "all"', async ({ pag
   await page.goto('/?run=one')
   await expect(page.locator('.stage[data-run="one"]')).toBeVisible()
   await expect(page.locator('.server')).toHaveCount(1)
-  await expect(page.locator('h1')).toHaveText('A virtax server crashes, and its machine goes on.')
+  await expect(page.locator('h1')).toHaveText('A virtax server crashes, and its machines go on.')
   await expect(page.locator('.crash')).toHaveText('Crash it')
   await expect(page.locator('.label')).toHaveText('Made-up sample of 1 server. Not a run.')
   // The words of the page. The log lines of the run below may say what they like.

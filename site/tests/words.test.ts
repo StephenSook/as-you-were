@@ -42,7 +42,11 @@ test('over the button stands who counts, and that the second Linux is in the ser
   const number = 'The number: answers of one virtual machine, counted by a caller. '
   expect(said({})).toBe(`${number}When a server's Linux panics, a second Linux in the same server takes over. Its machines keep their memory.`)
   expect(said({ servers: 1, machine: one })).toBe(`${number}When the server's Linux panics, a second Linux in the same server takes over. The machine keeps its memory.`)
-  expect(said({ servers: 1 })).toMatch(/When the server's .* Its machines keep their memory\.$/)
+  // The judges looked at one of several, and the number is of that one. The first page says so, and the page of proof too.
+  const of = (machines: number): string => `The number: answers of one of its ${machines === 3 ? 'three' : machines} machines, counted by a caller. When its Linux panics, a second Linux in the same server takes over. All keep their memory.`
+  for (const value of [3, 12]) expect(said({ servers: 1, machine: one, on_server: { value } as Run['on_server'] })).toBe(of(value))
+  expect(said({ servers: 1, machine: { n: 1, of: 3 } })).toBe(of(3))
+  expect(said({ servers: 1, machine: one, on_server: { value: 1 } as Run['on_server'] })).toBe(said({ servers: 1, machine: one }))
 })
 
 test('on which builds of the kernel machines are protected is read in the source, and a list of another form stops the build', () => {
@@ -119,11 +123,13 @@ test('the made-up sample never calls itself recorded, real or crashed', () => {
 })
 
 test('the headline speaks of machines only when there were several, and says "all" only for more than two servers', () => {
-  expect(headline({ servers: 1, machine: one, real: false })).toBe('A virtax server crashes, and its machine goes on.')
-  expect(headline({ servers: 1, machine: { n: 1, of: 2 }, real: false })).toBe('A virtax server crashes, and its machines go on.')
-  expect(headline({ servers: 1, machine: one, real: true })).toBe('A real server crashes, and its machine goes on.')
-  expect(headline({ servers: 2, machine: one, real: false })).toBe('Crash both servers. The work goes on.')
-  expect(headline({ servers: 3, machine: one, real: false })).toBe('Crash all three servers. The work goes on.')
+  const [none, three] = [null, { value: 3 } as Run['on_server']]
+  expect(headline({ servers: 1, machine: one, on_server: none, real: false })).toBe('A virtax server crashes, and its machine goes on.')
+  expect(headline({ servers: 1, machine: { n: 1, of: 2 }, on_server: none, real: false })).toBe('A virtax server crashes, and its machines go on.')
+  expect(headline({ servers: 1, machine: one, on_server: three, real: true })).toBe('A real server crashes, and its machines go on.')
+  expect(headline({ servers: 1, machine: one, on_server: none, real: true })).toBe('A real server crashes, and its machine goes on.')
+  expect(headline({ servers: 2, machine: one, on_server: none, real: false })).toBe('Crash both servers. The work goes on.')
+  expect(headline({ servers: 3, machine: one, on_server: none, real: false })).toBe('Crash all three servers. The work goes on.')
   expect([1, 3].map((servers) => crashOf({ servers, real: false }))).toEqual(['One virtual server crashes', 'Three virtual servers crash together'])
   expect(crashOf({ servers: 1, real: true })).toBe('One real server crashes')
   expect([1, 2].map((servers) => crashOf({ servers, among: 3, real: false }))).toEqual(['One of three virtual servers crashes', 'Two of three virtual servers crash together'])
