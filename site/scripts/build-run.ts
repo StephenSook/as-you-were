@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { buildIn, releaseIn } from '../src/data/release.ts'
 import { type Control, type Counted, isCounted, isRun, type Run, type Said, type Series, type Side, type Tally, type Watched } from '../src/data/run.ts'
 import { type JobRound, type Raw, Refused, readJobs, readPart, readRound, readTalk, SILENT_MS } from './rounds.ts'
 import { recoveryOf } from './recovery.ts'
@@ -78,6 +79,14 @@ class Results {
     const said = this.saidIn(join(this.docs, name), `docs/${name}`, words)
     if (!said) throw new Refused(`docs/${name} does not say that a fourth server with the pool stays up`)
     return said
+  }
+
+  // Which build is the release now. A round only knows its own.
+  release(): string {
+    const file = join(this.docs, 'LIMITS.md')
+    const release = existsSync(file) ? releaseIn(readFileSync(file, 'utf8')) : undefined
+    if (!release) throw new Refused('docs/LIMITS.md does not say which build is the release')
+    return release
   }
 
   // Nor do they say from where the caller asked. The description of a series on a real server does, and else the page says nothing of it.
@@ -312,7 +321,8 @@ function toRun(id: string, name: string, results: Results, sample: boolean, plai
     recovery = recoveryOf(results.lines(file), name, raw.commit, silences.find(([a, b]) => b - a === pause_ms)!)
     results.at(file)
   }
-  return { id, storage: run.servers > 1 ? results.storage() : null, caller: run.real ? results.caller(name) : null, ...results.at(name), ...run, pause_ms, silences, then_ms, recovery, ...counts, longest, third: other ? placed(results, other) : null, plain }
+  const earlier = !sample && !buildIn(run).startsWith(results.release())
+  return { id, earlier, storage: run.servers > 1 ? results.storage() : null, caller: run.real ? results.caller(name) : null, ...results.at(name), ...run, pause_ms, silences, then_ms, recovery, ...counts, longest, third: other ? placed(results, other) : null, plain }
 }
 
 function toControl(name: string, results: Results, sample: boolean): Control {

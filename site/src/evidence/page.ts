@@ -1,6 +1,7 @@
 // The evidence page as HTML text, written by the build.
 import { type Kernel, kernelLimit } from '../data/kernels.ts'
 import { escape, lineOf, linesOf } from '../data/link.ts'
+import { buildIn, releaseIn } from '../data/release.ts'
 import { isRun, type Run, type Said, type Session, type Tally, type Watched } from '../data/run.ts'
 import { buildOf, crashOf, fourth, label, near, shown } from '../stage/render.ts'
 import { kubernetesHtml } from './kubernetes.ts'
@@ -125,16 +126,17 @@ function jobsHtml({ jobs, of, plain }: Tally, repo: string): string {
   return said.length > 0 ? `<p>On the computers of GitHub: ${said.join(' ')}</p>\n` : ''
 }
 
-// The name that docs/LIMITS.md gives to one build. Any other one that came after a round is only a later one.
-const releaseIn = (limits: string): string => /\bthe release, commit ([0-9a-f]{7,40})\b/.exec(limits)?.[1] ?? 'none'
-
-// The crash of the one server was played again with another build. The reader of this round has to know how that went.
+// The round that is shown is of a build from before the release. Its reader has to know how the same crash went with the release, or
+// that it was not counted.
 function again(run: Run, { series, limits }: Evidence): string {
-  const later = series.find((one): one is Tally => !isRun(one) && one.like === run.id)
-  if (!later || run.servers > 1) return ''
-  const build = buildOf(later)
-  const which = build.startsWith(`build ${releaseIn(limits)}`) ? `The release, ${build},` : `A later one, ${build},`
-  return `<p>This was my ${buildOf(run)}. ${which} did it again in <a href="#${rowOf(later)}">${shown(later.went_on.value)} of ${shown(later.of.value)}</a> crashes.</p>\n`
+  const release = releaseIn(limits)
+  if (!run.earlier || !release) return ''
+  const released = series.filter((one) => buildIn(one).startsWith(release))
+  const later = released.find((one): one is Tally => !isRun(one) && one.like === run.id)
+  const build = released[0] ? buildOf(released[0]) : `build ${release}`
+  return `<p>This was my ${buildOf(run)}. ${later
+    ? `The release, ${build}, did it again in <a href="#${rowOf(later)}">${shown(later.went_on.value)} of ${shown(later.of.value)}</a> crashes.`
+    : `The table has no run of this crash with the release, ${build}.`}</p>\n`
 }
 
 // Both sides are the same crash, and need not have been on the same computer.

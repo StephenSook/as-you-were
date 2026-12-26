@@ -1,10 +1,11 @@
 // The page as it goes out, built from the recorded rounds of this repository.
 import type { Page } from '@playwright/test'
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import type { Session, Tally, Watched } from '../src/data/run.ts'
-import { buildOf, span } from '../src/stage/render.ts'
+import { buildIn, releaseIn } from '../src/data/release.ts'
+import { span } from '../src/stage/render.ts'
 import { aroundPause, emptiest, expect, named, openAt, recorded, rest, said, shown, sources, still, test } from './serve.ts'
 import { numbersIn, unknown } from './numbers.ts'
 import { panicStays } from './panic.ts'
@@ -36,13 +37,13 @@ for (const id of ids)
       await page.goto(`/?run=${id}`)
       await expect(page.locator(`.stage[data-run="${id}"] .crash`)).toBeEnabled()
       const label = page.locator('.label')
-      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD\\. I crashed (it|them) on purpose\\. ${id === 'three' ? 'A fourth, with the shared storage, stays up\\. ' : id === 'real' ? 'The caller was another server in the same data centre\\. ' : ''}Shown: ${id === 'three' ? '' : 'the '}first run of ${buildOf(data)}${id === 'three' ? ', machine 1, on Server 2' : ''}\\.$`))
+      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD\\. I crashed (it|them) on purpose\\. ${id === 'three' ? 'A fourth, with the shared storage, stays up\\. ' : id === 'real' ? 'The caller was another server in the same data centre\\. ' : ''}Shown: ${id === 'three' ? '' : 'the '}first counted run of an earlier build, ${buildIn(data)}${id === 'three' ? ', machine 1, on Server 2' : ''}\\.$`))
       // On a phone the line has less room. What stays up is never left out, and nothing is for one server.
       const seen = await label.innerText()
-      expect(seen.includes('A fourth, with the shared storage, stays up.')).toBe(id === 'three')
+      expect(/ A fourth,? .*stays up\./.test(seen)).toBe(id === 'three')
       expect(seen.includes('1 real server')).toBe(id === 'real')
       expect(seen).toMatch(/^Recorded( run,)? 2\d December( 2026)?, \d (real|virtual) servers?/)
-      expect(seen).toContain(`irst run of ${buildOf(data)}`)
+      expect(seen).toContain(`irst counted run of an earlier build, ${buildIn(data)}`)
       expect(seen.includes('in the same data centre')).toBe(id === 'real')
       expect(seen.includes(' on purpose')).toBe(id === 'one' || size.width > 640)
       const { before, after } = aroundPause(data)
@@ -76,7 +77,7 @@ for (const id of ids)
       await expect(button).toHaveText(new RegExp(`^${came} ${small}$`, 'i'), { timeout: 10_000 })
       const result = page.locator('.after')
       await expect(result).toBeVisible({ timeout: 15_000 })
-      expect(await label.innerText()).toMatch(new RegExp(`First run of ${buildOf(data)}${id === 'three' ? ', machine 1, on Server 2' : ''}: ${came}\\.$`))
+      expect(await label.innerText()).toMatch(new RegExp(`First counted run of an earlier build, ${buildIn(data)}${id === 'three' ? ', machine 1, on Server 2' : ''}: ${came}\\.$`))
       // The answers come every few ms after the crash, so not each of them has a frame of its own.
       const counts = (await page.evaluate(() => (window as unknown as { counts: [number, string][] }).counts)).map(([t, n]) => ({ t, n: Number(n.replaceAll(',', '')) }))
       const next = counts.findIndex(({ n }) => n > before)
@@ -283,6 +284,21 @@ test('the proof says whose the longest wait on the real server was, and what the
   await expect(own).toHaveCount(1)
   await expect(page.locator('main p').filter({ has: own })).toContainText('virtax\'s page on a failed worker says: "Its machines can\'t be started on another worker, so you bring the worker back, and it starts its machines again."')
   await expect(page.locator('main .anew')).toHaveText(`There virtax alone lost the caller's connection, and a new one had an answer after ${anew!.least.text} to ${anew!.most.text}.`)
+})
+
+test('a run of a build from before the release says so, and the proof says whether the release was in the same crash', async ({ page, run }) => {
+  const release = releaseIn(readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8'))!
+  await page.goto('/evidence/')
+  for (const id of ids) {
+    const data = run(id)
+    expect(data.earlier, id).toBe(true)
+    // git knows which one came first. It ends with an error when that is not so.
+    execFileSync('git', ['merge-base', '--is-ancestor', buildIn(data), release], { cwd: site })
+    await expect(page.locator(`#${id} > p`, { hasText: 'This was my build' })).toHaveText(id === 'real'
+      ? /^This was my build [0-9a-f]+\. The release, build [0-9a-f]+, did it again in \d+ of \d+ crashes\.$/
+      : `This was my build ${buildIn(data)}. The table has no run of this crash with the release, build ${buildIn(run('real-later'))}.`)
+    await expect(page.locator(`#${id} > p`, { hasText: 'This was my build' })).toContainText(`the release, build ${release}`, { ignoreCase: true })
+  }
 })
 
 test('the caller waited twice, and the road and the chart say how long each time', async ({ page, run }) => {

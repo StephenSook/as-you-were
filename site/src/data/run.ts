@@ -76,6 +76,8 @@ export type Recovery = {
 }
 
 export type Run = Round & {
+  // Of a build of mine from before the one that docs/LIMITS.md calls the release.
+  earlier: boolean
   id: string
   // Three servers share a storage on a fourth one, which does not crash. This is where the repository says so. Null for one server.
   storage: Said | null

@@ -2,12 +2,13 @@
 // so the page without scripts and the page with scripts hold the same words.
 import { escape } from '../data/link.ts'
 import { type Kernel, kernelLimit } from '../data/kernels.ts'
+import { buildIn } from '../data/release.ts'
 import type { Control, Run, RunEvent, Step, Watched } from '../data/run.ts'
 
 const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
 // Whose virtax it is. Mine is named by the commit from which it was built.
-export const buildOf = ({ version }: { version: string }): string => `build ${version.replace(/^vx [^+]*\+(ayw\.)?/, '')}`
+export const buildOf = (run: { version: string }): string => `build ${buildIn(run)}`
 export const plainOf = ({ version }: { version: string }): string => `virtax ${escape(version.replace('vx ', 'v'))} alone`
 
 // "One real server crashes", "Three virtual servers crash together", "One of three virtual servers crashes".
@@ -52,12 +53,14 @@ export const bare = ({ events }: Pick<Run, 'events'>, server: number): boolean =
 }
 
 // Which one of the recorded runs and machines is shown, and of which build of mine. It is a rule from before the runs, not a choice.
-const which = (run: Pick<Run, 'machine' | 'version' | 'events'>): string => {
+// Trials came before the counted ones, and a build from before the release is not the one that a visitor would install.
+type Shown = Pick<Run, 'machine' | 'version' | 'events' | 'earlier'>
+const which = (run: Shown): string => {
   const { of, n } = run.machine
   const home = homeOf(run, n)
-  return `first run of ${buildOf(run)}${of === 1 ? '' : `, machine ${n}${home ? `, on Server ${home}` : ''}`}`
+  return `first counted run of ${run.earlier ? `an earlier build, ${buildIn(run)}` : buildOf(run)}${of === 1 ? '' : `, machine ${n}${home ? `, on Server ${home}` : ''}`}`
 }
-export const rule = (run: Pick<Run, 'machine' | 'version' | 'events'>): string => `Shown: ${run.machine.of === 1 ? 'the ' : ''}${which(run)}.`
+export const rule = (run: Shown): string => `Shown: ${run.machine.of === 1 ? 'the ' : ''}${which(run)}.`
 
 // What the large number is, and what will happen. It stands where the servers fall, so it is there only before the press.
 // The second Linux is in the server that crashed: no other computer stands by.
@@ -105,11 +108,11 @@ export function label(run: Run, shows = rule(run)): string {
 }
 
 // With one more sentence the line is too long for a phone. The style sheet leaves these words out there: "Recorded 25 December,
-// 3 virtual servers." The headline and the button say that the crash was ordered.
+// 3 virtual servers. A fourth stays up." The headline and the button say that the crash was ordered.
 export const labelHtml = (run: Run, shows?: string): string => {
   const text = escape(label(run, shows))
   if (!run.storage && !run.caller) return text
-  return [/ run,/, / \d{4}(?=,)/, /(?: on \w+)?\. I crashed \w+ on purpose/].reduce((all, words) => all.replace(words, '<span class="spare">$&</span>'), text)
+  return [/ run,/, / \d{4}(?=,)/, /(?: on \w+)?\. I crashed \w+ on purpose/, /, with the shared storage,/].reduce((all, words) => all.replace(words, '<span class="spare">$&</span>'), text)
     .replace(/machine \d+,/, '<span class="whole">$&</span>')
 }
 

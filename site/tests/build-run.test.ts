@@ -532,14 +532,18 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
   console.log(`refusals checked: ${faults.length}`)
 })
 
-test('without the sentence about the fourth server three servers are refused', () => {
+test('without the sentence about the fourth server three servers are refused, and every run without the name of the release', () => {
   const [docs, out] = [temp('docs'), temp('data')]
   const text = readFileSync(join(site, '..', 'docs', 'CLUSTER-TEST.md'), 'utf8')
   writeFileSync(join(docs, 'CLUSTER-TEST.md'), text)
+  writeFileSync(join(docs, 'LIMITS.md'), 'In these cases the release, commit 0123456789ab, says yes.\n')
   expect(build('--results', copy(), '--rounds', samples, '--docs', docs, '--out', out)).toMatchObject({ status: 0, stderr: '' })
   const before = bytes(out)
   edit(docs, 'CLUSTER-TEST.md', (all) => all.replace(/^.*fourth server.*stays up.*\n/m, ''))
   expect(build('--results', copy(), '--rounds', samples, '--docs', docs, '--out', out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/^refused .*fourth server/) })
+  writeFileSync(join(docs, 'CLUSTER-TEST.md'), text)
+  edit(docs, 'LIMITS.md', (all) => all.replace('the release, ', ''))
+  expect(build('--results', copy(), '--rounds', samples, '--docs', docs, '--out', out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/^refused .*LIMITS\.md does not say which build is the release/) })
   expect(bytes(out)).toEqual(before)
 })
 
