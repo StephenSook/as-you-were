@@ -81,7 +81,8 @@ pub enum End<'a> {
 
 pub fn end(words: &[Word]) -> End<'_> {
     // Linux survives no panic. So each one in its log is about its end, also when it fell once more while it ended.
-    let mut panics = words.iter().enumerate().filter_map(|(at, word)| Some((&words[..at], word.text.strip_prefix(PANIC)?)));
+    let mut panics =
+        words.iter().enumerate().filter_map(|(at, word)| Some((&words[..at], word.text.strip_prefix(PANIC)?)));
     if let Some(how) = panics.find_map(|(before, end)| hardware(before, end)) {
         return End::Hardware(how);
     }
@@ -177,13 +178,16 @@ mod tests {
     fn an_oops_is_an_end_that_is_known() {
         let null = "BUG: kernel NULL pointer dereference, address: 0000000000000000";
         let oops = "Oops: Oops: 0002 [#1] SMP NOPTI";
-        let full = "BUG: TASK stack guard page was hit at ffffc9002121ff98 (stack is ffffc90021220000..ffffc90021224000)";
+        let full =
+            "BUG: TASK stack guard page was hit at ffffc9002121ff98 (stack is ffffc90021220000..ffffc90021224000)";
         for lines in [[null, oops, "CPU: 1"], [full, "Oops: stack guard page: 0000 [#1] SMP NOPTI", "CPU: 1"]] {
             assert_eq!(end(&said(&lines)), End::Other, "{lines:?}");
         }
         // It went on after that one, and ended for the hardware or for an NMI later. Or it fell once more while it ended.
-        let (nmi, check) =
-            ("Kernel panic - not syncing: NMI: Not continuing", "Kernel panic - not syncing: Fatal local machine check");
+        let (nmi, check) = (
+            "Kernel panic - not syncing: NMI: Not continuing",
+            "Kernel panic - not syncing: Fatal local machine check",
+        );
         assert!(matches!(end(&said(&[oops, nmi])), End::Unclear(_)));
         for lines in [[oops, check], [check, oops]] {
             assert_eq!(end(&said(&lines)), End::Hardware("Fatal local machine check"), "{lines:?}");
