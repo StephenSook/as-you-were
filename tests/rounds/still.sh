@@ -337,7 +337,7 @@ round() { # round <kind> <number>
     on '/root/still/raise loaded; echo "ends with $?"' > "$to/held.txt"
   fi
   if [ -n "${UEFI:-}" ]; then
-    zeros=file
+    zeros='file'
     [ "$keeps" != machines ] || [ $((number % 2)) = 0 ] || zeros=machine
     on "bash /root/still/server.sh zeros $zeros" > "$to/zeros.txt"
     way+=" $(cat "$to/zeros.txt")"
