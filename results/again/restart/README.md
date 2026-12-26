@@ -131,7 +131,8 @@ day, is on [another page](../uefi). It was not traced.
 
 It reads `look.txt`, which `look.py` wrote through QEMU's monitor, and `trace.txt`, which KVM told, and gives the last columns of the
 tables. `tests/rounds/test_uefi_restarts.py` holds the tables against it. `tests/rounds/uefi/rounds.sh` plays such a round. It was made
-out of the scripts of that evening, which were not in this repository yet, and so far it has played one round without a crash.
+out of the scripts of that evening, which were not in this repository yet. So far it has played two rounds without a crash. After both it
+did not end by itself, because it waited for its own log. That is repaired, and a test holds it.
 
 | File | What is in it |
 |---|---|

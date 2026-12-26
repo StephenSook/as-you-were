@@ -2,7 +2,10 @@
 
 import importlib.util
 import lzma
+import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -119,6 +122,26 @@ def test_what_the_firmware_writes_to_the_port_is_no_restart_by_linux(tmp_path):
 def test_a_round_that_is_not_whole_is_refused(tmp_path, look, trace, why):
     with pytest.raises(ValueError, match=why):
         came(tmp_path, look, trace)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the rounds are played on a Linux")
+def test_a_round_ends_when_it_is_over_and_waits_for_the_two_beside_it(tmp_path):
+    """Once it did not end: it waited for whatever it had started, and with that for the program that writes its log until it ends."""
+    (tmp_path / "uefi").mkdir()
+    (tmp_path / "state").mkdir()
+    (tmp_path / "state/console.txt").write_text("the console\n")
+    shutil.copy(HERE / "uefi/rounds.sh", tmp_path / "uefi")
+    # In their places: a server that does not get ready, and two that need half a second after the mark.
+    (tmp_path / "server.sh").write_text('[ "$1" != show ] || echo "folder=$(dirname "$0")/state"\n')
+    (tmp_path / "next.sh").write_text("sleep 0.5; exit 1\n")
+    (tmp_path / "uefi/look.py").write_text(
+        "import pathlib, sys, time\n_, out, mark = map(pathlib.Path, sys.argv[1:])\n"
+        "while not mark.exists(): time.sleep(0.05)\ntime.sleep(0.5)\nout.write_text('whole')\n")
+    (tmp_path / "uefi/nmis.sh").write_text('until [ -e "$3" ]; do sleep 0.05; done; sleep 0.5; printf whole > "$2"\n')
+    ended = subprocess.run(["bash", tmp_path / "uefi/rounds.sh", "5", tmp_path / "out", "build", "1", "0"],
+                           env={**os.environ, "SERVER": str(tmp_path / "server.sh")}, stdout=subprocess.DEVNULL, timeout=20)
+    assert ended.returncode == 2
+    assert [(tmp_path / "out" / name).read_text() for name in ("look.txt", "trace.txt", "console.txt")] == ["whole", "whole", ""]
 
 
 def test_the_page_has_the_row_of_each_round_as_it_is_counted():

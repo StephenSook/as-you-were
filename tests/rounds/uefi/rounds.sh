@@ -37,11 +37,12 @@ state=$(server show "$n" 2> /dev/null | sed -n 's|^folder=||p')
 [ -d "$state" ] || { echo "server $n has no folder yet: make it once with server.sh up"; exit 2; }
 # The console of a server goes on from the rounds before. Only what comes from here on belongs to this folder.
 older=$(stat -c %s "$state/console.txt" 2> /dev/null || echo 0)
-python3 -I "$here/look.py" "$state" "$out/look.txt" "$out/over" &
-bash "$here/nmis.sh" "$state" "$out/trace.txt" "$out/over" 2> "$out/trace.err" &
+python3 -I "$here/look.py" "$state" "$out/look.txt" "$out/over" & look=$!
+bash "$here/nmis.sh" "$state" "$out/trace.txt" "$out/over" 2> "$out/trace.err" & trace=$!
 finish() {
   : > "$out/over"
-  wait
+  # Only for these two: the tee above ends after this script, so a wait for everything has no end.
+  wait "$look" "$trace"
   tail -c +$((older + 1)) "$state/console.txt" > "$out/console.txt"
   server down "$n" --hard > /dev/null 2>&1
 }
