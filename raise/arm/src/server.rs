@@ -64,6 +64,8 @@ const SWITCHES: &str = "/proc/sys/kernel";
 
 /// Where the second Linux finds what was written down for it, and writes down what it did.
 const KEEP: &str = "/keep";
+/// What ext4 says of each file system, a folder with the name of its drive.
+const EXT4: &str = "/sys/fs/ext4";
 /// The installer's words for the kernel, and the last ones with which a start came up (raise/install/came-up.sh).
 const LINE: &str = "/usr/lib/raise/line";
 const CAME_UP: &str = "/usr/lib/raise/came-up";
@@ -519,16 +521,44 @@ fn old_style(channels: &str) -> Vec<String> {
 
 /// Whether /keep is the kept disk and not a folder or ordinary memory.
 pub fn is_kept() -> bool {
-    fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts))
+    fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts).is_some())
 }
 
-fn kept(mounts: &str) -> bool {
-    mounts.lines().any(|line| {
+/// The name of the kept disk, and the words that it is mounted with.
+fn kept(mounts: &str) -> Option<(&str, &str)> {
+    mounts.lines().find_map(|line| {
         let mut words = line.split(' ');
-        words.next().is_some_and(|device| device.starts_with("/dev/pmem"))
-            && words.next() == Some(KEEP)
-            && words.next() == Some("ext4")
+        let device = words.next()?.strip_prefix("/dev/").filter(|device| device.starts_with("pmem"))?;
+        (words.next() == Some(KEEP) && words.next() == Some("ext4")).then_some((device, words.next()?))
     })
+}
+
+/// Whether the kept disk still takes what is written, and whether its file system found an error in itself. Neither keeps
+/// `raise arm` from loading a second Linux: some machines may still go on, and without it none. Without that disk there is
+/// another reason.
+pub fn worn() -> Vec<String> {
+    let Ok(mounts) = fs::read_to_string("/proc/self/mounts") else { return Vec::new() };
+    kept(&mounts).map_or_else(Vec::new, |(device, words)| wrong(Path::new(EXT4), device, words))
+}
+
+fn wrong(ext4: &Path, device: &str, words: &str) -> Vec<String> {
+    let again = "restart this server, which looks at all of it";
+    let mut reasons = Vec::new();
+    // ext4 closes itself after some errors, and only these words say so (fs/ext4/super.c, _ext4_show_options).
+    if let Some(word) = words.split(',').find(|word| matches!(*word, "ro" | "emergency_ro" | "shutdown")) {
+        reasons.push(format!(
+            "{KEEP} takes nothing new any more ({word}), so a crash would find old things there: {again}"
+        ));
+    }
+    let file = ext4.join(device).join("errors_count");
+    match fs::read_to_string(&file) {
+        Ok(count) if count.trim() == "0" => {}
+        Ok(count) => reasons.push(format!("ext4 has found {} errors in {KEEP}: {again}", count.trim())),
+        Err(error) => {
+            reasons.push(format!("whether {KEEP} is in order is not known: {}: {error}", file.display()));
+        }
+    }
+    reasons
 }
 
 fn script(check: &str) -> Vec<String> {
@@ -715,9 +745,32 @@ mod tests {
 
     #[test]
     fn only_a_kept_disk_counts() {
-        assert!(kept("/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep ext4 rw,sync,dax=always 0 0\n"));
-        assert!(!kept("/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep2 ext4 rw 0 0\n/dev/vda2 /keep ext4 rw 0 0\n"));
-        assert!(!kept(""));
+        let words = "rw,sync,dax=always";
+        let mounts = format!("/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep ext4 {words} 0 0\n");
+        assert_eq!(kept(&mounts), Some(("pmem0", words)));
+        let others = "/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep2 ext4 rw 0 0\n/dev/vda2 /keep ext4 rw 0 0\n";
+        assert_eq!(kept(others), None);
+        assert_eq!(kept(""), None);
+    }
+
+    #[test]
+    fn a_kept_disk_that_is_not_in_order_is_a_reason() {
+        let ext4 = std::env::temp_dir().join(format!("raise-arm-ext4-{}", std::process::id()));
+        fs::create_dir_all(ext4.join("pmem0")).expect("a folder");
+        let count = |count: &str| fs::write(ext4.join("pmem0/errors_count"), count).expect("written");
+        count("0\n");
+        let well = wrong(&ext4, "pmem0", "rw,nosuid,sync,dax=always");
+        let closed = ["ro,sync", "rw,sync,emergency_ro", "rw,shutdown"].map(|words| wrong(&ext4, "pmem0", words));
+        count("3\n");
+        let errors = wrong(&ext4, "pmem0", "rw,sync");
+        let unread = wrong(&ext4, "pmem1", "rw,sync");
+        fs::remove_dir_all(&ext4).expect("removed");
+        assert_eq!(well, Vec::<String>::new());
+        for closed in closed {
+            assert!(closed.len() == 1 && closed[0].contains("takes nothing new"), "{closed:?}");
+        }
+        assert!(errors.len() == 1 && errors[0].contains("found 3 errors"), "{errors:?}");
+        assert!(unread.len() == 1 && unread[0].contains("is not known"), "{unread:?}");
     }
 
     #[test]

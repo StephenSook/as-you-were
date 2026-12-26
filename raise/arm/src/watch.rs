@@ -494,6 +494,7 @@ fn marks(held: Option<&kernel::Held>, drives: &Result<String, Vec<String>>) -> M
     };
     at_once.extend(server::at_once(keeps));
     at_once.extend(server::no_room());
+    at_once.extend(server::worn());
     if keeps == Keeps::Machines {
         at_once.extend(server::untold());
     }
