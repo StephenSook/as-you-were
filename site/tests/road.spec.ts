@@ -158,7 +158,7 @@ for (const id of ['three', 'one'])
       await expect(page.locator('.close p')).toHaveText([
         id === 'one' ? `It went on ${data.went_on.value} of ${data.of.value} times.` : `${data.went_on.value} of ${data.of.value} machines went on, in ${data.rounds.value} run${data.rounds.value === 1 ? '' : 's'}.`,
         `Plain virtax v0.1.19: ${data.plain.went_on.value} of ${data.plain.of.value}.`,
-        'Each mark is one answer. See the proof',
+        'Each mark is one answer. See the proof, or count a hundred crashes.',
       ])
       // One dash for each answer. The ones of virtax alone end at the crash.
       const dashes = page.locator('.close .dashes')
@@ -170,7 +170,7 @@ for (const id of ['three', 'one'])
       // All of it is on the screen at once, below the servers. Measured by its box: the share that WebKit gives for something in space is wrong.
       const feet = await page.locator('.server > .bar').first().evaluate((el) => el.getBoundingClientRect().bottom)
       const rail = size.width < 900 ? (await page.locator('.rail').boundingBox())!.y : size.height
-      for (const part of await page.locator('.close > *').all()) {
+      for (const part of await page.locator('.close > *, .close a').all()) {
         const line = (await part.boundingBox())!
         expect(line.x).toBeGreaterThanOrEqual(0)
         expect(line.x + line.width).toBeLessThanOrEqual(size.width)
@@ -217,4 +217,7 @@ test('the rail leads to each step of the run, and nothing hidden can take the fo
   const hidden = page.locator('[aria-hidden="true"] :is(a[href], button, input, select, textarea, summary, [tabindex])')
   await expect(hidden).toHaveCount(0)
   expect(await page.locator('[aria-hidden="true"]').count()).toBeGreaterThan(0)
+  // Of a real server the second Linux was seen only when the machine ran on it already. The rail says so, or its order looks wrong.
+  await page.goto('/?run=real')
+  await expect(page.locator('nav.rail .step-name')).toContainText(['Crash', 'Machine runs', 'Second Linux seen'])
 })

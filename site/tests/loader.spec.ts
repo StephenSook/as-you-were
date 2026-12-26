@@ -118,7 +118,7 @@ async function fade(page: Page): Promise<number> {
   return done! - playing!
 }
 
-test('a second visit in the same session takes at most 300 ms', async ({ page }) => {
+test('to load the page again takes at most 300 ms', async ({ page }) => {
   await page.clock.install({ time: 0 })
   await page.clock.pauseAt(1000)
   await watch(page)
@@ -129,6 +129,21 @@ test('a second visit in the same session takes at most 300 ms', async ({ page })
   expect(await state(page)).toBe('playing')
   expect(await fade(page)).toBeLessThanOrEqual(300)
   await expect(page.locator('.crash')).toBeEnabled()
+})
+
+test('who comes from another page of the site, or goes back to the first one, has seen the entrance', async ({ page }) => {
+  const entrance = () => page.locator('html').getAttribute('data-entrance')
+  await page.goto('/evidence/')
+  await page.locator('.name a').click()
+  await expect(page.locator('.crash')).toBeEnabled()
+  expect(await entrance()).toBe('short')
+  await page.goto('/evidence/')
+  await page.goBack()
+  await expect(page.locator('.crash')).toBeEnabled()
+  expect(await entrance()).toBe('short')
+  // A visitor from somewhere else has not.
+  await page.goto('/', { referer: 'https://other.example/', waitUntil: 'commit' })
+  expect(await (await page.waitForFunction(() => document.documentElement.dataset.entrance)).jsonValue()).toBe('full')
 })
 
 test('with reduced motion it is a fade of 200 ms and nothing moves', async ({ page }) => {

@@ -36,14 +36,16 @@ test('zoomed in to 200 percent the page scrolls to the result and to the proof, 
   await open(page, tall)
   await play(page)
   await page.setViewportSize(zoomed)
+  // Nobody scrolls in the very picture in which the page gets its new size.
+  await still(page)
   const result = page.locator('.after')
   await result.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await expect(result).toBeInViewport({ ratio: 1 })
   await page.evaluate(() => scrollTo(0, 0))
   await page.evaluate(() => (document.activeElement as HTMLElement).blur())
   for (let i = 0; i < 5 && !(await page.evaluate(() => document.activeElement!.matches('.after a'))); i++) await page.keyboard.press('Tab')
-  await expect(result.locator('a')).toBeFocused()
-  await expect(result.locator('a')).toBeInViewport({ ratio: 1 })
+  await expect(result.locator('a').first()).toBeFocused()
+  await expect(result.locator('a').first()).toBeInViewport({ ratio: 1 })
 })
 
 const drive = async (page: Page): Promise<void> => {
@@ -119,7 +121,7 @@ test('a reader at the end of the road, or above it, is there again on the tall s
     await still(page)
     if (there) {
       // Measured by its box: the share that WebKit gives for something in space is wrong.
-      const link = (await end.locator('a').boundingBox())!
+      const link = (await end.locator('a').last().boundingBox())!
       expect(link.y).toBeGreaterThan(0)
       expect(link.y + link.height).toBeLessThanOrEqual(900)
     } else expect(await page.evaluate(() => scrollY)).toBe(0)

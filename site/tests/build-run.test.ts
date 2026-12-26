@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { type Counted, isRun, isSession, type Run, type Session, type Tally } from '../src/data/run.ts'
+import { type Counted, isRun, isSession, isWatched, type Run, type Series, type Session, type Tally } from '../src/data/run.ts'
 import { keptIn } from '../scripts/build-run.ts'
 import { alone, type Asked, caller, cluster, count, guest, jobs, makeSample, put, session, single } from './rounds/make-sample.ts'
 
@@ -73,8 +73,8 @@ test('the committed sample is the generated one, and every file of it says that 
 test('the folders of the rounds are named in one place', () => {
   // An entry with `like` is one of these crashes once more, with another build. There may be any number of them.
   const own = (named: Named) => Object.keys(named).filter((id) => !named[id]!.like)
-  expect(own(rounds)).toEqual(['three', 'real', 'one', 'one-of-three', 'public', 'session'])
-  for (const { like } of Object.values(rounds)) if (like) expect(['three', 'one-of-three']).toContain(like)
+  expect(own(rounds)).toEqual(['three', 'real', 'one', 'one-of-three', 'public', 'session', 'kubernetes'])
+  for (const { like } of Object.values(rounds)) if (like) expect(['three', 'real', 'one-of-three']).toContain(like)
   // What a page can show of the recorded rounds is also in the sample, on which most tests run.
   const sampled = JSON.parse(readFileSync(samples, 'utf8')) as Named
   expect(own(sampled)).toEqual(own(rounds))
@@ -90,7 +90,7 @@ test('three servers that crash together become one run on the clock of the machi
   const made = build('--sample', '--out', out)
   expect(made.stderr).toBe('')
   expect(made.status).toBe(0)
-  expect(readdirSync(out).sort()).toEqual(['one-of-three.json', 'one.json', 'public.json', 'real.json', 'session.json', 'three-next.json', 'three.json'])
+  expect(readdirSync(out).sort()).toEqual(['kubernetes.json', 'one-of-three.json', 'one.json', 'public.json', 'real.json', 'session.json', 'three-next.json', 'three.json'])
   const run = load(out, 'three')
   expect(run).toMatchObject({ id: 'three', servers: 3, real: false, sample: true, machine: { n: 1, of: 2 }, pause_ms: 1200, silences: [[4000, 5200]], folder: 'site/tests/rounds/sample/cluster-ours/1' })
   expect(run.events.map((e) => [e.step, e.t_ms, e.server])).toEqual([
@@ -228,6 +228,33 @@ test('the same crash with another build is counted by itself, and only from the 
   expect(next).not.toHaveProperty('samples')
 })
 
+test('the one server crashed once more with another build: the shortest and the longest wait of all its callers', () => {
+  const [at, out, list] = [copy(), temp('data'), join(temp('rounds'), 'rounds.json')]
+  const named = JSON.parse(readFileSync(samples, 'utf8')) as Named
+  const again = (like: string) => writeFileSync(list, JSON.stringify({ 'real-next': { ours: 'rented/r-1', like }, ...named }))
+  const made = () => build('--results', at, '--rounds', list, '--out', out)
+  again('real')
+  expect(made()).toMatchObject({ status: 0, stderr: '' })
+  const next = load(out, 'real-next') as unknown as Tally
+  expect(next).toMatchObject({ like: 'real', servers: 1, real: true, went_on: { value: 2 }, of: { value: 2 }, shortest: { text: '2,100 ms' }, longest: { text: '2,300 ms' }, plain: null })
+  expect(next).not.toHaveProperty('samples')
+  // A second caller waited longer. Its machine is not counted, and its wait is in a list of the series.
+  writeFileSync(join(at, 'rented/longest-wait.txt'), 'The longest wait, ms\n\nround     the judged machine   the third machine\nr-1                    2,100               3,418\nr-2                    2,300               3,447\n')
+  const third = (value: number) => edit(at, 'facts.json', (text) => {
+    const facts = JSON.parse(text) as Record<string, object>
+    return JSON.stringify({ ...facts, 'rented-longest-wait-third': { ...facts['rented-silence-r-1'], value, n: 2, worst: 3418, source_line: 'results/rented/longest-wait.txt:5' } }, null, 2)
+  })
+  third(3447)
+  expect(made()).toMatchObject({ status: 0, stderr: '' })
+  for (const id of ['real', 'real-next']) expect(load(out, id)).toMatchObject({ longest: { text: '3,447 ms', holds: '3,447', path: 'results/rented/longest-wait.txt', line: 5 }, went_on: { value: 2 } })
+  expect(load(out, 'real-next')).toMatchObject({ shortest: { text: '2,100 ms' } })
+  third(3446)
+  expect(made()).toMatchObject({ status: 1, stderr: expect.stringMatching(/rented-longest-wait-third says 3446 of 2, .* 3447 of 2/) })
+  third(3447)
+  again('one')
+  expect(made()).toMatchObject({ status: 1, stderr: expect.stringMatching(/not the same crash/) })
+})
+
 test('for another series it is enough to name its folders in rounds.json', () => {
   const [at, out, list] = [copy(), temp('data'), join(temp('rounds'), 'rounds.json')]
   // The same rounds once more, as the next series of this server: other folders, and other names of the facts.
@@ -251,6 +278,23 @@ test('a series that does not say where its caller was gets no word about it, and
   expect(made.stdout).toContain('rented/README.md does not say where the caller was')
   expect(load(out, 'real').caller).toBe(null)
   expect(build('--sample', '--out', out).stdout).not.toContain('does not say where')
+})
+
+test('how long a new connection waited on virtax alone is taken from every round of it, or not at all', () => {
+  const [at, out] = [copy(), temp('data')]
+  const rows = 'rented-controls/c-makers/judged/rounds.jsonl'
+  const anew = () => {
+    expect(build('--results', at, '--rounds', samples, '--out', out)).toMatchObject({ status: 0, stderr: '' })
+    return load(out, 'real').plain.anew
+  }
+  // The sample has rows from before the judges measured it.
+  expect(anew()).toBe(null)
+  edit(at, rows, (text) => text.replace('"silence_ms":69000', '"new_connection_ms":68384,$&'))
+  const wait = { ms: 68_384, text: '68,384 ms', holds: '"new_connection_ms":68384', path: `results/${rows}`, line: 1 }
+  expect(anew()).toMatchObject({ least: wait, most: wait })
+  // Without the word of the judges that the old connection was lost there is nothing to say.
+  edit(at, rows, (text) => text.replace('"connection_reset",', ''))
+  expect(anew()).toBe(null)
 })
 
 test('the writes of one server are counted as soon as the facts have them for its own rounds', () => {
@@ -289,11 +333,12 @@ test('of one server of three that crashes the pages get the count and no film', 
 
 // Each text and each number that the page can show, with the line that it names.
 type Place = { file: string; line: number; to: number; holds: string }
-function places(one: Run | Tally | Session): Place[] {
+function places(one: Series): Place[] {
   const counted = ({ path, line, to, value }: Counted) => ({ file: path, line, to, holds: String(value) })
   if (isSession(one)) {
     return [one, one.plain].flatMap((side) => [...side.lines.map(({ line, text }) => ({ file: `${side.folder}/${side.file}`, line, to: line, holds: text })), counted(side.went_on), counted(side.of)])
   }
+  if (isWatched(one)) return [one, one.plain].flatMap(({ went_on, of, unchanged }) => [went_on, of, unchanged].map(counted))
   if ('jobs' in one) {
     const { place, lost, cause, unjudged } = one.jobs!
     return [
@@ -437,6 +482,14 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
     ['a transaction, and the other side is not the published virtax', /published/, (at) => edit(at, `${talk_}-plain/1-panic/meta.json`, (t) => t.replace('vx 0.1.19,', 'vx 0.1.19+ayw.1,'))],
     ['a transaction, and the rounds were counted in another way', /2 of 2.*1 of 2|1 of 2.*2 of 2/, (at) => edit(at, 'stock/again.txt', (t) => t.replace('2-ours panic    PASS', '2-ours panic    FAIL'))],
     ['a transaction, and the count is of another virtax', /vx 0\.1\.19\+sample/, (at) => edit(at, 'facts.json', (t) => t.replace(/("stock-went-on-ours".*?)\(vx 0\.1\.19\+sample\)/s, '$1(vx 0.1.19+other)'))],
+    // What a Kubernetes saw, of which there are only the lines of again.txt.
+    ['a Kubernetes, and it saw a change after one crash', /2 of 2.*1 of 2|1 of 2.*2 of 2/, (at) => edit(at, 'k3s/again.txt', (t) => t.replace('PASS        2/2    3/3', 'FAIL        2/2    2/3'))],
+    ['a Kubernetes that saw nothing, and a container is another one', /does not agree with itself/, (at) => edit(at, 'k3s/again.txt', (t) => t.replace('PASS        2/2    3/3', 'PASS        2/2    2/3'))],
+    ['a Kubernetes, and virtax alone kept a container', /1 are the same/, (at) => edit(at, 'k3s/again.txt', (t) => t.replace('FAIL        0/2    0/3', 'FAIL        0/2    1/3'))],
+    ['a Kubernetes, and a session of its users ended', /2 of 2.*1 of 2|1 of 2.*2 of 2/, (at) => edit(at, 'k3s/again.txt', (t) => t.replace('1-ours panic    PASS        yes', '1-ours panic    FAIL        no'))],
+    ['a Kubernetes, and nothing of what it said', /what Kubernetes said/, (at) => edit(at, 'k3s/again.txt', (t) => t.replace('What Kubernetes said:', ''))],
+    ['a Kubernetes, and the other side is not the published virtax', /published/, (at) => edit(at, 'facts.json', (t) => t.replace(/("k3s-went-on-plain".*?)\(vx 0\.1\.19\)/s, '$1(vx 0.1.19+ayw.1)'))],
+    ['a Kubernetes on a server that nobody calls virtual', /virtual server/, (at) => edit(at, 'facts.json', (t) => t.replace(/("k3s-went-on-ours".*?)a virtual server/s, '$1a server'))],
     // One of three servers, of which there is only the count.
     ['one of three without a folder', /not there/, (at) => rmSync(join(at, part_), { recursive: true })],
     ['one of three without virtax alone', /not there/, (at) => rmSync(join(at, `${part_}/plain`), { recursive: true })],
@@ -507,26 +560,31 @@ test('two answers in one millisecond, a slow caller and one that rests are taken
   expect(load(out, 'three')).toMatchObject({ silences: [[4000, 5200], [5200, 5900]], pause_ms: 1200 })
 })
 
-// How often a machine went on stands in the README and on the page. Each such count of the README is on the page too, or here with
-// the reason why not. And both say what results/facts.json says.
+// How often a machine went on stands in the README, in docs/TESTS.md, where its other tests are, and on the page. Each such count of
+// the two is on the page too, or here with the reason why not. And all of them say what results/facts.json says.
 const elsewhere: Record<string, string> = {
   'ways-to-die-ours-hang-went-on': 'the server hung, and the page has only panics',
   'rented-controls-1-went-on-metal-35828c8b-35828c8b': 'a part of my change was left out',
   'rented-controls-2-went-on-metal-59704e32-59704e32': 'a part of my change was left out',
-  'rented-1-went-on-metal-35828c8b-35828c8b': 'an earlier build on the same server, and the page has the rounds of the release',
+  'rented-1-went-on-metal-35828c8b-35828c8b': 'an earlier build on the same server, and the page has the rounds of the two after it',
   'rented-traps-1-went-on': 'eight machines at once, and the page shows one',
+  'rented-traps-2-went-on': 'eight machines at once, and the page shows one',
   'rented-commit-1-went-on': 'one crash for one COMMIT, and no series',
+  'three-disks-went-on': 'a machine with three disks, and no round of it is on the page',
   'away-ours-59704e324-went-on': 'the machine was moved after the crash',
 }
 type Facts = Record<string, { value: number; n: number; unit: string; source_line: string }>
-// A sentence can say it in words when all of them went on: "after our three crashes", "in the one crash".
+// A sentence can say it in words when all of them went on: "after our three crashes", "after each of the 3 crashes", "in one Postgres test",
+// "an open Postgres transaction committed".
 const inWords = (line: string, { value, n }: { value: number; n: number }): boolean =>
-  value === n && new RegExp(`\\b${['no', 'one', 'two', 'three'][n] ?? n} crash(es)?\\b`).test(line)
-function differences(readme: string, facts: Facts, series: (Run | Tally | Session)[], own: string[]): string[] {
+  value === n && (new RegExp(`\\b(${['no', 'one', 'two', 'three'][n] ?? n}|each of the ${n}) (crash(es)?|Postgres tests?)\\b`).test(line) ||
+    (n === 1 && /^An open \[Postgres transaction\]\([^)]*\) committed after /.test(line)))
+function differences(readme: string, facts: Facts, series: Series[], own: string[]): string[] {
   const found: string[] = []
   // In facts.json a count can also be the one of the machines that were lost.
   const onPage = new Map<string, string>()
-  for (const { went_on, of } of series.flatMap((one) => (one.plain ? [one, one.plain] : [one]))) {
+  const sides = series.flatMap((one) => (one.plain ? [one, one.plain] : [one]))
+  for (const { went_on, of } of [...sides, ...sides.flatMap((one) => ('unchanged' in one ? [{ went_on: one.unchanged, of: one.of }] : []))]) {
     const at = went_on.path.endsWith('/facts.json') ? /"([^"]+)": \{/.exec(own[went_on.line - 1]!)?.[1] : undefined
     const id = at ?? Object.keys(facts).find((one) => facts[one]!.source_line === `${went_on.path}:${went_on.line}`) ?? `${went_on.path}:${went_on.line}`
     onPage.set(id, `${went_on.value} of ${of.value}`)
@@ -558,10 +616,12 @@ test('the README and the page say the same of how often a machine went on', () =
   const out = temp('data')
   expect(build('--out', out).stderr).toBe('')
   const text = readFileSync(join(repo, 'results', 'facts.json'), 'utf8')
-  const [readme, facts, own] = [readFileSync(join(repo, 'README.md'), 'utf8'), JSON.parse(text) as Facts, text.split('\n')]
-  const series = Object.keys(rounds).map((id) => load(out, id) as Run | Tally | Session)
+  const [readme, facts, own] = [['README.md', 'docs/TESTS.md'].map((name) => readFileSync(join(repo, name), 'utf8')).join('\n'), JSON.parse(text) as Facts, text.split('\n')]
+  const series = Object.keys(rounds).map((id) => load(out, id) as Series)
   expect(differences(readme, facts, series, own)).toEqual([])
   expect(series.length).toBeGreaterThan(5)
+  const { least, most } = (series.find(({ id }) => id === 'real') as Run).plain.anew!
+  expect(readme).toContain(`A new one got an answer after ${(least.ms / 1000).toFixed(0)} to ${(most.ms / 1000).toFixed(0)} s`)
 
   // Each of these has to be found.
   const [three, jobs] = [series.find(({ id }) => id === 'three')!, series.find(({ id }) => id === 'public') as Tally]
@@ -570,8 +630,10 @@ test('the README and the page say the same of how often a machine went on', () =
   expect(differences(readme.replaceAll(said, '5 of 5'), facts, series, own).join()).toMatch(/README does not say .* beside ours-public-carried-on/)
   expect(differences(readme, facts, series.map((one) => (one === jobs ? { ...jobs, went_on: { ...jobs.went_on, value: 5 }, of: { ...jobs.of, value: 5 } } : one)), own).join()).toMatch(/the page says 5 of 5/)
   expect(differences(readme, facts, series.filter((one) => one !== three), own).join()).toMatch(/README has cluster-ours-went-on, and the page does not/)
-  expect(readme).toContain('after our three crashes')
-  expect(differences(readme.replace('after our three crashes', 'after our two crashes'), facts, series, own).join()).toMatch(/README does not say 3 of 3 beside rented-2-went-on/)
+  expect(readme).toContain('one Postgres test')
+  expect(differences(readme.replace('one Postgres test', 'two Postgres tests'), facts, series, own).join()).toMatch(/README does not say 1 of 1 beside rented-commit-1-went-on/)
+  expect(readme).toContain('| 3 of 3 crashes <')
+  expect(differences(readme.replace('| 3 of 3 crashes <', '| 2 of 3 crashes <'), facts, series, own).join()).toMatch(/README does not say 3 of 3 beside rented-2-went-on/)
   expect(differences(readme, facts, series.map((one) => (one === jobs ? { ...jobs, jobs: { ...jobs.jobs!, lost: jobs.jobs!.lost.map((lost) => ({ ...lost, after: '1.0' })) } } : one)), own).join()).toMatch(/when the last answer/)
 })
 
@@ -585,7 +647,7 @@ test('the recorded rounds of this repository are taken', () => {
   const git = (...args: string[]) => spawnSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 26 })
   const held = new Map<string, string[]>()
   for (const id of Object.keys(rounds)) {
-    const run: Run | Tally | Session = load(out, id)
+    const run: Series = load(out, id)
     const [plain, jobs] = [run.plain, 'jobs' in run ? run.jobs as Tally['jobs'] : undefined]
     expect(run.sample).toBe(false)
     // Every one went on, but for the lost ones that the page names. With virtax alone none did.

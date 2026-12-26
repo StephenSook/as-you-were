@@ -4,7 +4,7 @@
 import { escape, lineOf } from '../data/link.ts'
 import type { Control, Run, RunEvent, Step } from '../data/run.ts'
 import { windowOf } from '../data/window.ts'
-import { alone, outcome, says, shown } from '../stage/render.ts'
+import { alone, outcome, says, seenLate, shown } from '../stage/render.ts'
 
 // The short name of a step, for the rail.
 const name: Record<Step, string> = {
@@ -17,7 +17,8 @@ const name: Record<Step, string> = {
   kernel_changed: 'New kernel',
 }
 
-const nameOf = ({ machine }: Run, step: Step): string => (step === 'machine_runs' && machine.of === 1 ? 'Machine runs' : name[step])
+const nameOf = (run: Run, e: RunEvent): string =>
+  seenLate(run, e) ? says(run, e) : e.step === 'machine_runs' && run.machine.of === 1 ? 'Machine runs' : name[e.step]
 
 const id = (e: RunEvent): string => `at-${e.t_ms}-${e.server}-${e.step}`
 
@@ -75,12 +76,13 @@ function stepsHtml(run: Run, repo: string, all: RunEvent[][]): string {
   return all.map((events, i) => (i === after ? `<li class="silence"><p>No answer for ${shown(run.pause_ms)} ms.</p></li>\n` : '') + step(run, repo, events)).join('\n')
 }
 
-export function roadHtml(run: Run, repo: string, has: { proof: boolean }): string {
+export function roadHtml(run: Run, repo: string, has: { proof: boolean; watched: string }): string {
   const all = steps(run)
   return `<section class="road" id="run" data-repo="${escape(repo)}">
-<h2>The run, event by event</h2>
+${has.watched}
+<h2>Same run, event by event</h2>
 <nav class="rail" aria-label="Steps of the run"><ol>
-${all.map(([e]) => `<li><a href="#${id(e!)}"><span class="step-name">${nameOf(run, e!.step)}</span> <span class="t" data-t="${e!.t_ms}">${shown(e!.t_ms)} ms</span></a></li>`).join('\n')}
+${all.map(([e]) => `<li><a href="#${id(e!)}"><span class="step-name">${nameOf(run, e!)}</span> <span class="t" data-t="${e!.t_ms}">${shown(e!.t_ms)} ms</span></a></li>`).join('\n')}
 </ol></nav>
 <ol class="steps">
 ${stepsHtml(run, repo, all)}
@@ -90,7 +92,7 @@ ${stepsHtml(run, repo, all)}
 ${answers(run, run)}
 <p class="alone">${alone(run.plain)}</p>
 ${answers(run, run.plain)}
-<p class="mark-of">Each mark is one answer.${has.proof ? ' <a href="evidence/">See the proof</a>' : ''}</p>
+<p class="mark-of">Each mark is one answer.${has.proof ? '<span class="ways"> <a href="evidence/">See the proof</a>, or <a href="count/">count a hundred crashes</a>.</span>' : ''}</p>
 </div>
 </section>`
 }

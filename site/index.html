@@ -14,13 +14,9 @@
       // Sets up the entrance before anything is drawn. src/entrance.ts plays it. If that never comes, the page opens by itself.
       ;(() => {
         const root = document.documentElement
-        let seen = false
-        try {
-          seen = sessionStorage.getItem('entered') !== null
-          sessionStorage.setItem('entered', '')
-        } catch {
-          // Without storage every visit is a new one.
-        }
+        // Nothing is kept in the browser. A visitor who loads the page again, goes back to it or follows a link of this site was here before.
+        const visit = window.navigation?.activation?.navigationType ?? performance.getEntriesByType('navigation')[0]?.type
+        const seen = ['reload', 'traverse', 'back_forward'].includes(visit) || document.referrer.startsWith(new URL('./', location.href).href)
         const short = seen || location.hash.length > 1 || matchMedia('(prefers-reduced-motion: reduce)').matches
         const entrance = { since: performance.now(), hurry: false }
         window.entrance = entrance

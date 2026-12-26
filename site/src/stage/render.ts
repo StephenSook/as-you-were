@@ -1,7 +1,7 @@
 // The stage as HTML text. The build writes it into the page, and the browser writes it again for another run,
 // so the page without scripts and the page with scripts hold the same words.
 import { escape } from '../data/link.ts'
-import type { Control, Run, RunEvent, Step } from '../data/run.ts'
+import { type Control, isRun, type Run, type RunEvent, type Step, type Tally, type Watched } from '../data/run.ts'
 
 const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
@@ -35,9 +35,17 @@ export function press(servers: number): string {
 export const rule = ({ machine }: Pick<Run, 'machine'>): string =>
   machine.of === 1 ? 'Shown: the first run.' : `Shown: first run, machine ${machine.n}.`
 
-// The same rule under the large number, with what that number is.
-const counts = ({ machine }: Pick<Run, 'machine'>): string =>
-  `The number counts ${machine.of === 1 ? "the machine's answers" : `the answers of machine ${machine.n}`}, first run.`
+// What the large number is, and what will happen. It stands where the servers fall, so it is there only before the press.
+// Whose Linux dies is said here too: not the one in a machine.
+const intro = ({ servers }: Pick<Run, 'servers'>): string =>
+  `<span>The number counts the answers of one virtual machine.</span> <span>When ${servers === 1 ? 'the' : 'a'} server's own Linux panics, the one under ${servers === 1 ? '' : 'all '}its machines, a second Linux takes over.</span>`
+
+// What the button says once it is pressed: which answer the caller waits for, and how long that took. At the end of the run
+// the line at the foot says it, with whose answer it was.
+export const waits = (run: Run): string => `Waiting for answer ${shown(span(run).after)}`
+export const came = (run: Run): string => `Answer ${shown(span(run).after)} after ${shown(run.pause_ms)} ms`
+export const whose = (run: Run): string =>
+  `First run${run.machine.of === 1 ? '' : `, machine ${run.machine.n}`}: ${came(run).replace('A', 'a')}.`
 
 // How it ended, over all the machines of this series, and how the same crash ended on virtax alone.
 export function outcome({ machine, went_on, of, rounds }: Pick<Run, 'machine' | 'went_on' | 'of' | 'rounds'>): string {
@@ -51,7 +59,7 @@ export const alone = ({ version, went_on, of }: Pick<Control, 'version' | 'went_
 export const fourth = 'A fourth, with the shared storage, stays up.'
 export const near = ({ text }: NonNullable<Run['caller']>): string => `The caller was another server ${text}.`
 
-export function label(run: Run, which = counts(run)): string {
+export function label(run: Run, which = rule(run)): string {
   // The band above can be cut off a picture. This line then still says what the numbers are.
   if (run.sample) return `Made-up sample of ${run.servers} server${run.servers === 1 ? '' : 's'}. Not a run.`
   const date = new Date(run.date_utc).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -68,8 +76,8 @@ export function label(run: Run, which = counts(run)): string {
 }
 
 // With one more sentence the line is too long for a phone. The style sheet leaves these words out there.
-const labelHtml = (run: Run): string => {
-  const text = escape(label(run))
+export const labelHtml = (run: Run, which?: string): string => {
+  const text = escape(label(run, which))
   return run.storage || run.caller ? text.replace(/, real time| on purpose/g, '<span class="spare">$&</span>') : text
 }
 
@@ -89,12 +97,13 @@ export const word: Record<Step | 'start', string> = {
 export const wordOf = ({ machine }: Pick<Run, 'machine'>, step: Step | 'start'): string =>
   step === 'machine_runs' && machine.of === 1 ? 'The machine runs again' : word[step]
 
-// What an event says. The second Linux can be seen from outside only after the machines run on it: then it did not wake just now.
-// In the same way virtax runs on a server from some moment before the one at which it was seen.
-export const says = (run: Pick<Run, 'events' | 'machine'>, e: RunEvent): string =>
+// The second Linux can be seen from outside only after the machines run on it: then it did not wake just now.
+export const seenLate = (run: Pick<Run, 'events'>, e: RunEvent): boolean =>
   e.step === 'second_linux' && run.events.some((other) => other.step === 'machine_runs' && other.t_ms < e.t_ms && [0, e.server].includes(other.server))
-    ? 'Second Linux seen'
-    : e.step === 'virtax_runs' ? 'virtax seen running' : wordOf(run, e.step)
+
+// What an event says. In the same way virtax runs on a server from some moment before the one at which it was seen.
+export const says = (run: Pick<Run, 'events' | 'machine'>, e: RunEvent): string =>
+  seenLate(run, e) ? 'Second Linux seen' : e.step === 'virtax_runs' ? 'virtax seen running' : wordOf(run, e.step)
 
 // The place of the first answer after the longest silence, among the answers.
 export const comeback = (run: Pick<Run, 'samples' | 'silences' | 'pause_ms'>): number => {
@@ -169,21 +178,44 @@ const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M4.5
 
 // The way to the first crash of a real server, and from there back to the first run. Both are in the page, and the style sheet
 // shows the one that leads away from what is there. Without scripts the page has no other run to play, but the proof shows it.
-export function alsoHtml(runs: Run[]): string {
+export function alsoHtml(series: (Run | Tally)[], watched?: Watched): string {
+  const runs = series.filter(isRun)
   const [first, real] = [runs[0]!, runs.find((run) => run.real)]
   if (!real || first.real) return ''
+  // The same crash was played once more with a later build. Then the count and the waits are of that one.
+  const later: Run | Tally = series.find((one) => !isRun(one) && one.like === real.id) ?? real
   // A phone has no room for the words that are said by the rest.
   const spare = (text: string): string => `<span class="spare"> ${text}</span>`
-  const link = (kind: string, href: string, what: string, { id, machine, went_on, of }: Run, more = ''): string =>
-    `<a class="${kind}" href="${href}" data-tally="${id}"><span class="where">${what}:</span> ${shown(went_on.value)} of ${shown(of.value)}${spare(machine.of === 1 ? 'times' : 'machines')}${more}</a>`
+  // The count can be of a series without a film. What a visitor can play is the run beside it.
+  const link = (kind: string, href: string, { id }: Run | Tally, film: Run, said: string): string =>
+    `<a class="${kind}" href="${href}" data-tally="${id}" data-film="${film.id}">${said}</a>`
+  const count = ({ went_on, of }: Pick<Run, 'went_on' | 'of'>): string => `${shown(went_on.value)} of ${shown(of.value)}`
+  // Each of these is one line where the screen is wide enough.
+  const lines = (...all: string[]): string => all.map((one) => `<span class="where">${one}</span>`).join(' ')
   // Beside the headline there is room for the whole pair: how long the caller waited, and the same crash with virtax alone.
   // Seconds were rounded by the judges, so nothing can be said to be the most.
-  const wait = real.longest && `silent for ${escape(real.longest.text)}${real.longest.text.startsWith('about ') ? '' : ' at most'}.`
-  const pair = `<span class="against">${wait ? `, <span class="where">${wait}</span>` : '.'}` +
-    ` <span class="where">${alone(real.plain).replace(/\.$/, '')}</span></span>`
+  const [least, most] = ['shortest' in later ? later.shortest : undefined, later.longest]
+  const exact = [least, most].every((one) => !one?.text.startsWith('about '))
+  const wait = most && `silent for ${exact && least && least.ms < most.ms ? `${shown(least.ms)} to ` : ''}${escape(most.text)}${exact && !(least && least.ms < most.ms) ? ' at most' : ''}.`
+  const { anew } = real.plain
+  const [soon, late] = [anew?.least, anew?.most].map((one) => shown(Math.round((one?.ms ?? 0) / 1000)))
+  const plain = anew
+    ? [`Plain virtax: ${count(real.plain)}, connection`, `lost, a new one after ${soon === late ? '' : `${soon} to `}${late} s`]
+    : [alone(real.plain).replace(/\.$/, '')]
+  const times = `Real server: ${count(later)} ${real.machine.of === 1 ? 'times' : 'machines'}`
+  const pair = `${lines(`${times}<span class="against">${wait ? ',' : '.'}</span>`)}<span class="against"> ${lines(...(wait ? [wait] : []), ...plain)}</span>`
   const all = first.servers === 1 ? 'One virtual server' : `${first.servers === 2 ? 'Both' : `All ${words[first.servers] ?? first.servers}`}${spare('servers')}`
-  return `<p class="also">${link('to-real', `evidence/#${real.id}`, 'On a real server', real, pair)}${link('to-first', './', all, first)}</p>`
+  const back = `${lines(`${all}:`)} ${count(first)}${first.machine.of === 1 ? ' times' : spare('machines')}`
+  // Under it, where the screen is wide enough. On the others a line of its own lies under the stage.
+  const kubernetes = watched ? `<a class="to-kubernetes" href="evidence/#${watched.id}">${lines('Kubernetes on virtual servers:', 'no change of a node or a pod', `in ${often(watched)}. Plain virtax: ${often(watched.plain)}`)}</a>` : ''
+  return `<p class="also">${link('to-real', `evidence/#${real.id}`, later, real, pair)}${link('to-first', './', first, first, back)}${kubernetes}</p>`
 }
+
+const often = ({ unchanged, of }: Pick<Watched, 'unchanged' | 'of'>): string => `${shown(unchanged.value)} of ${shown(of.value)}`
+
+// The same in two lines, for the screens that have no room beside the headline.
+export const watchedHtml = (watched: Watched): string =>
+  `<p class="watched"><a href="evidence/#${watched.id}"><span>Kubernetes on virtual servers: no change of a node or a pod</span> <span>in ${often(watched)}. Plain virtax: ${often(watched.plain)}</span></a></p>`
 
 // A single button lets even the shortest part of the strip be read at leisure after the answer.
 function recoveryHtml({ recovery }: Run): string {
@@ -196,7 +228,8 @@ function recoveryHtml({ recovery }: Run): string {
 }
 
 export function stageHtml(run: Run, has: { proof: boolean; also: string }): string {
-  const proof = has.proof ? ' <a href="evidence/">See the proof</a>' : ''
+  // A phone has no room for the second way here. The end of the road has it too.
+  const proof = has.proof ? ' <a href="evidence/">See the proof</a><span class="spare">, or <a href="count/">count a hundred crashes</a></span>' : ''
   const { first, last, before, after } = span(run)
   // The number fills its beam at one height, whatever its length: the style sheet picks the width of the digits.
   const digits = String(last).length
@@ -217,13 +250,14 @@ ${`<i class="deep" data-n="${shown(first)}" aria-hidden="true"></i>`.repeat(DEPT
 ${Array.from({ length: run.servers }, (_, i) => server(i + 1, run.servers, digits)).join('\n')}
 </ol>
 </div></div>
+<p class="intro">${intro(run)}</p>
 <div class="act">
 <button class="crash" type="button" disabled>${burst}${press(run.servers)}</button>
 <p class="after">${outcome(run)} <span class="alone">${alone(run.plain)}${proof}</span></p>
 </div>
 <p class="label">${labelHtml(run)}</p>
 ${has.also}
-<a class="down" href="#run" aria-label="The run, event by event">${arrow}</a>
+<a class="down" href="#run" aria-label="Same run, event by event">${arrow}</a>
 <p class="said" role="status" aria-live="polite"></p>
 ${run.recovery ? '<div class="heard" role="log" aria-label="During the silence" aria-live="polite" aria-relevant="additions"></div>' : ''}
 </section>`

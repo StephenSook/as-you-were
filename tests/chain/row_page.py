@@ -5,15 +5,22 @@
     row_page.py <folder>          the tables
     row_page.py <folder> facts    its facts.txt, which tests/facts.py reads. There are none when a counter did not say HELD.
 """
+import importlib.util
 import json
 from pathlib import Path
 import re
 import statistics
 import sys
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[1] / name) for name in ("hundred", "rounds/next")]
-from count import read  # noqa: E402
+TESTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(TESTS / "rounds/next"))
 import whole  # noqa: E402
+
+# Other folders have a count.py too. By its name alone their tests would get this one.
+spec = importlib.util.spec_from_file_location("hundred_count", TESTS / "hundred/count.py")
+second = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(second)
+read = second.read
 
 
 def table(heads, rows):

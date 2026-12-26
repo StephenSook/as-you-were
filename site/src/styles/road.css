@@ -104,6 +104,29 @@
   font: var(--type-lead) var(--type-text);
 }
 
+/* One line on every screen. A wide one has it beside the headline. */
+.watched {
+  margin-block: 0 var(--s-32);
+  font: 600 min(15px, 3.3vw) / 22px var(--type-text);
+  white-space: nowrap;
+}
+
+/* Room for a finger. */
+.watched a {
+  display: inline-block;
+  padding-block: var(--s-12);
+}
+
+.watched span {
+  display: block;
+}
+
+@media (min-width: 1100px) {
+  .watched {
+    display: none;
+  }
+}
+
 /* One lane for each server that took this step. */
 .events {
   display: grid;

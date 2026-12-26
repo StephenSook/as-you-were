@@ -4,7 +4,7 @@
 
 use super::kept::{HERE, LostFrom, Server, after_a_loss_of_what_the_pool_has, listed, lost_from};
 use super::*;
-use virtax_storage::engine::LogStats;
+use virtax_storage::engine::{LogStats, SegmentHeader, SegmentKind};
 
 const SMALL: u64 = 16 * MIB;
 const FAILED: &str = "of the opening is not answered";
@@ -20,10 +20,29 @@ enum Fails {
     PastHeaderOf(u64),
     /// Those that begin at this place.
     At(u64),
+    /// The first one that is of this kind of segment, and of its header or not.
+    OnlyOf(SegmentKind, bool),
+    /// That one and all after it.
+    FromOf(SegmentKind, bool),
 }
 
-/// A read of an opening: where, how much, and whether it failed.
-type Asked = (u64, usize, bool);
+/// What a read is of: the kind of its segment, and whether it is the segment's
+/// header. A place without a header is of no kind.
+type Kind = (String, bool);
+
+fn kind_of(pool: &dyn PoolIo, segment: u64, at: u64) -> Kind {
+    let head = at / segment * segment;
+    let mut header = vec![0; 4096];
+    let read = pool.read(head, &mut header);
+    let header = read.ok().and_then(|()| SegmentHeader::decode(&header).ok());
+    let kind = header.map(|header| format!("{:?}", header.kind));
+    (kind.unwrap_or_default(), at == head)
+}
+
+/// A read of an opening: where, how much, whether it failed, and what it was of
+/// when it was asked for. An opening that goes well has a closed layer made
+/// whole behind it, and a place that had no header then has one soon after.
+type Asked = (u64, usize, bool, Kind);
 
 /// A pool that counts the reads of an opening and fails those it is told to.
 struct Counted {
@@ -41,14 +60,19 @@ impl Counted {
         };
         let now = asked.len() + 1;
         let past_header = !at.is_multiple_of(self.segment);
+        let has_failed = asked.iter().any(|asked| asked.2);
+        let kind = kind_of(&*self.pool, self.segment, at);
+        let is_one = |of: SegmentKind, is_head| kind == (format!("{of:?}"), is_head);
         let fails = match *fails {
             Fails::Only(one) => now == one,
             Fails::From(first) => now >= first,
             Fails::PastHeaders => past_header,
             Fails::PastHeaderOf(of) => past_header && at / self.segment == of / self.segment,
             Fails::At(place) => at == place,
+            Fails::OnlyOf(of, is_head) => !has_failed && is_one(of, is_head),
+            Fails::FromOf(of, is_head) => has_failed || is_one(of, is_head),
         };
-        asked.push((at, len, fails));
+        asked.push((at, len, fails, kind));
         match fails {
             true => Err(PoolFailure(format!("read {now} {FAILED}"))),
             false => Ok(()),
@@ -87,14 +111,94 @@ impl Through for Counted {
 
 through!(Counted);
 
+/// The segments of the log that the engine still has to give back, or has given
+/// back while the cluster is not told of it yet. `log` is of after `places`.
+///
+/// Which segment is at a place says the engine: a place that was granted anew
+/// has the header of before until it is written. This cluster frees a place for
+/// the server that holds it only, so one of another server counts for nothing.
+fn to_give_back(place: &Place, places: &[(u32, PoolName, u64)], log: &LogStats) -> Vec<String> {
+    let layer = AnyLayer::Disk(LayerName::from("v-0"));
+    let before = u32::try_from(log.checkpoint / place.segment).expect("a segment");
+    let is_here = |one: &u32| !log.given_back.contains(one);
+    let is_reached = |one: &u32| log.live.contains_key(one) || log.pinned.contains(one);
+    let here = || places.iter().filter(|(one, ..)| is_here(one));
+    let mut found: Vec<String> = here()
+        .filter(|(one, ..)| *one < before && !is_reached(one))
+        .map(|(one, ..)| format!("{one}"))
+        .collect();
+    let held: Vec<u64> = {
+        let state = place.record.state.lock().expect("record");
+        let volume = state.volumes.get(&VolumeName::from("v")).expect("v");
+        let by = volume.open.clone().expect("a server has it open");
+        let usage = Use::Held { by, layer };
+        let segments = state.segments.iter().filter(|one| one.usage == usage);
+        segments.map(|one| one.at).collect()
+    };
+    for at in held {
+        if here().any(|(_, _, known)| *known == at) {
+            continue;
+        }
+        let mut header = vec![0; 4096];
+        place.pool_read(at, &mut header);
+        if let Ok(header) = SegmentHeader::decode(&header)
+            && header.kind == SegmentKind::Log
+            && log.given_back.contains(&header.ordinal)
+        {
+            found.push(format!("{} at {at}, not told", header.ordinal));
+        }
+    }
+    found
+}
+
+/// Waits until the engine has nothing on its way for the log, and answers
+/// where the log is then. The engine says first that the pool has all of it,
+/// then writes a checkpoint if one is due, then gives back what the map and
+/// the newest checkpoint do not reach, and tells the cluster of it last. One
+/// that is stopped in between leaves the rest undone. So the wait is until no
+/// checkpoint is due and the cluster has no place of a segment to give back,
+/// both by the engine's own rule and numbers.
+fn nothing_on_its_way(place: &Place, engine: &Engine) -> LogStats {
+    let begun = Instant::now();
+    loop {
+        settle(engine);
+        let places = engine.log_places(&LayerName::from("v-0"));
+        let now = stats(engine, "v-0");
+        let since = now.end.saturating_sub(now.checkpoint);
+        let at_once = now.throttled || now.short || now.owed > 0;
+        // A write that ends with its segment leaves the log's end at the start
+        // of the next one. A checkpoint of there is written with the next push.
+        let is_at_a_start = now.end % place.segment == 4096;
+        let is_due = (since >= place.segment && !is_at_a_start) || (at_once && since > 0);
+        let left = to_give_back(place, &places, &now);
+        if !is_due && left.is_empty() {
+            return now;
+        }
+        assert!(
+            begun.elapsed() < Duration::from_secs(60),
+            "still to give back {left:?}, a checkpoint due {is_due}: {now:?}"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// The log as the engine left it, with a write behind its newest checkpoint. An
+/// engine that takes a failed read for the log's end opens the disk without
+/// that write. With none behind it, such an engine and a sound one look alike.
+fn left_with_a_write_behind(engine: &Engine) -> LogStats {
+    let log = stats(engine, "v-0");
+    let is_behind = log.checkpoint < log.pushed;
+    assert!(is_behind, "this run could not have seen it: {log:?}");
+    log
+}
+
 /// Waits until the pool has all of the log and nothing comes to it any more:
 /// what the cleaner copies on is counted as answered too.
-fn the_pool_has_all(engine: &Engine) {
+fn the_pool_has_all(place: &Place, engine: &Engine) {
     engine.hold_cleaning(true);
     let (mut end, mut since) = (0, Instant::now());
     while since.elapsed() < Duration::from_millis(300) {
-        settle(engine);
-        let now = stats(engine, "v-0").end;
+        let now = nothing_on_its_way(place, engine).end;
         if now != end {
             (end, since) = (now, Instant::now());
         }
@@ -105,7 +209,8 @@ fn the_pool_has_all(engine: &Engine) {
 /// Writes on until the log says that a segment of it from between its two
 /// checkpoints is given back. The older checkpoint is not enough to open the
 /// disk then: its map reaches that segment, or the log that is read on from it
-/// ends there.
+/// ends there. The newer one is not enough either: a write is behind it, so an
+/// engine that takes a failed read for the log's end opens the disk without.
 fn written_until_a_segment_between_checkpoints_is_gone(
     place: &Place,
     engine: &Engine,
@@ -114,27 +219,23 @@ fn written_until_a_segment_between_checkpoints_is_gone(
 ) {
     // A write a round, and nothing copied on: no checkpoint goes unseen.
     engine.hold_cleaning(true);
-    settle(engine);
     let of = |at: u64| u32::try_from(at / place.segment).expect("a segment");
     let mut older = None;
-    let mut newest = stats(engine, "v-0").checkpoint;
+    let mut newest = nothing_on_its_way(place, engine).checkpoint;
     for round in 0..200 {
         model.write(disk, 0, &pattern(1000 + round, MIB as usize));
         disk.flush().expect("a flush");
-        settle(engine);
-        let log = stats(engine, "v-0");
+        let log = nothing_on_its_way(place, engine);
         if log.checkpoint != newest {
             older = Some(std::mem::replace(&mut newest, log.checkpoint));
         }
-        let between = older.map_or(0..0, |older| of(older)..of(newest));
-        if between
-            .into_iter()
-            .any(|gone| log.given_back.contains(&gone))
-        {
+        let mut between = older.map_or(0..0, |older| of(older)..of(newest));
+        let is_gone = between.any(|gone| log.given_back.contains(&gone));
+        if is_gone && newest < log.end {
             return;
         }
     }
-    panic!("a segment between the checkpoints is given back");
+    panic!("a segment between the checkpoints is given back, and a write is behind them");
 }
 
 /// The disk that is opened, and what this server has of it.
@@ -199,6 +300,7 @@ impl Of {
             then(&other, &disk);
             drop(disk);
             assert!(other.stop());
+            left_with_a_write_behind(&other);
         };
         let here = |model: &mut Model, then: &dyn Fn(&mut Model, &Engine, &Disk)| {
             open_at(HERE);
@@ -208,12 +310,12 @@ impl Of {
             scribble(model, &disk, 90, 40);
             let engine = &first.engine;
             written_until_a_segment_between_checkpoints_is_gone(place, engine, model, &disk);
-            the_pool_has_all(&first.engine);
+            the_pool_has_all(place, engine);
             then(model, &first.engine, &disk);
             drop(disk);
             let engine = first.engine.clone();
             first.ends();
-            stats(&engine, "v-0")
+            left_with_a_write_behind(&engine)
         };
         let freezes = |engine: &Engine| {
             let frozen = engine.freeze(&volume, LayerName::from("v-1"));
@@ -247,7 +349,6 @@ impl Of {
                     disk.flush().expect("a flush");
                     settle(engine);
                 });
-                assert!(log.checkpoint < log.pushed, "{log:?}");
                 assert_eq!(log.pushed, log.end, "the pool has it all");
                 lost_from(place, log.checkpoint);
                 std::fs::remove_dir_all(&kept).expect("kept in memory");
@@ -287,17 +388,6 @@ impl Of {
         model
     }
 
-    /// What a read is of: the kind of its segment, and whether it is the head
-    /// of the segment.
-    fn is_of(place: &Place, at: u64) -> (String, bool) {
-        let segment = at / place.segment * place.segment;
-        let mut header = vec![0; 4096];
-        place.pool_read(segment, &mut header);
-        let header = virtax_storage::engine::SegmentHeader::decode(&header);
-        let kind = header.map(|header| format!("{:?}", header.kind));
-        (kind.unwrap_or_default(), at == segment)
-    }
-
     /// Opens the disk on a new place while those reads fail, for each `read`
     /// from the given one on, until an opening does not end with the error of
     /// its read. The disk has every block then, and what is written on there
@@ -328,10 +418,9 @@ impl Of {
             let fails = fails(&place, *read);
             let (opened, asked) = pool.opens(&server.engine, fails);
             *read += 1;
-            let is_of = |asked: &&Asked| Self::is_of(&place, asked.0);
             let those: Vec<_> = asked.iter().filter(|asked| asked.2).collect();
-            failed.extend(those.iter().map(is_of));
-            let first = those.first().map(|asked| (is_of(asked), asked.0, asked.1));
+            failed.extend(those.iter().map(|asked| asked.3.clone()));
+            let first = those.first().map(|asked| (&asked.3, asked.0, asked.1));
             let case = format!("{self:?}, {fails:?} of {}, first {first:?}", asked.len());
             let list = listed(&place);
             assert!(!list.contains("lacking"), "{case}: it is listed: {list}");
@@ -339,10 +428,11 @@ impl Of {
                 Err(why) if first.is_some() && why.to_string().contains(FAILED) => {}
                 Err(why) if first.is_some() && self.has_two_ends() && two_ends(&why) => {}
                 opened => {
-                    let all = first
-                        .is_none()
-                        .then(|| asked.iter().map(|asked| is_of(&asked)));
-                    break (opened, all.map(Iterator::collect), case);
+                    // One disk has a place without a header and the next has
+                    // none, so no number has to have met it.
+                    let kinds = asked.iter().map(|asked| asked.3.clone());
+                    let all = kinds.filter(|(kind, _)| !kind.is_empty()).collect();
+                    break (opened, first.is_none().then_some(all), case);
                 }
             }
         };
@@ -388,7 +478,8 @@ impl Of {
     /// Each read of an opening fails once alone, once with all after it, and
     /// once every one fails that is not of a segment's header. By its number a
     /// read is not always the same one on the next disk, so of each of the two
-    /// checkpoints its head and its map fail once alone too.
+    /// checkpoints its head and its map fail once alone too, and so does each
+    /// kind of read that no number met.
     fn is_whole_or_not_opened(self) {
         for (which, part) in [(0, 1), (0, 2), (1, 1), (1, 2)] {
             let mut failed = BTreeSet::new();
@@ -407,7 +498,11 @@ impl Of {
                 "{self:?}: checkpoint {which}, part {part}"
             );
         }
-        for fails in [Fails::Only, Fails::From] {
+        type ByNumber = fn(usize) -> Fails;
+        type ByKind = fn(SegmentKind, bool) -> Fails;
+        let both: [(ByNumber, ByKind); 2] =
+            [(Fails::Only, Fails::OnlyOf), (Fails::From, Fails::FromOf)];
+        for (fails, fails_of) in both {
             let (mut read, mut failed) = (1, BTreeSet::new());
             let all = loop {
                 if let Some(all) = self.opened(&mut read, &|_, read| fails(read), &mut failed) {
@@ -417,6 +512,21 @@ impl Of {
             let reads = read - 2;
             eprintln!("{self:?}, {:?}: {reads} reads", fails(reads));
             assert!(reads > 1, "{self:?}: {reads} reads");
+            for (kind, is_head) in [SegmentKind::Log, SegmentKind::Map, SegmentKind::Checkpoint]
+                .into_iter()
+                .flat_map(|kind| [(kind, true), (kind, false)])
+            {
+                let of = (format!("{kind:?}"), is_head);
+                if !all.contains(&of) || failed.contains(&of) {
+                    continue;
+                }
+                let by_kind = |_: &Place, read| match read {
+                    1 => fails_of(kind, is_head),
+                    _ => Fails::Only(usize::MAX),
+                };
+                eprintln!("{self:?}: no number met {of:?}, so it fails on another disk");
+                self.opened(&mut 1, &by_kind, &mut failed);
+            }
             assert!(failed.is_superset(&all), "{failed:?} failed of {all:?}");
         }
         let past_headers = |_: &Place, read| match read {
@@ -495,7 +605,7 @@ fn checkpoints_of(place: &Place) -> Vec<(u64, u64)> {
     let layer = AnyLayer::Disk(LayerName::from("v-0"));
     let places = place.record.places_of(&layer).into_iter();
     let mut checkpoints: Vec<(u64, u64)> = places
-        .filter(|(_, at)| Of::is_of(place, *at).0 == "Checkpoint")
+        .filter(|(_, at)| kind_of(&*place.base(), place.segment, *at).0 == "Checkpoint")
         .map(|(_, at)| {
             // Its first block says where in the log it was taken.
             let mut head = vec![0; 4096];
@@ -538,30 +648,7 @@ fn written_with_the_older_checkpoint_whole(place: &Place, begun_here: bool) -> (
         model.write(&disk, at * MIB, &pattern(at, MIB as usize));
     }
     disk.flush().expect("a flush");
-    // The engine says that the pool has all, and writes the checkpoint of it
-    // after that. So the wait is for the log to be where none is due, as the
-    // engine counts it: for as long as the writing takes.
-    let none_due = |now: &LogStats| {
-        let since = now.end.saturating_sub(now.checkpoint);
-        since == 0 || (!now.throttled && since < place.segment)
-    };
-    let once = |what: &str, seen: &dyn Fn(&LogStats) -> bool| {
-        settle(&other);
-        let begun = Instant::now();
-        loop {
-            let now = stats(&other, "v-0");
-            if seen(&now) {
-                return now.checkpoint;
-            }
-            let (at, end, given_back) = (now.checkpoint, now.end, now.given_back);
-            assert!(
-                begun.elapsed() < Duration::from_secs(60),
-                "{what}: a checkpoint at {at} of {end}, given back {given_back:?}"
-            );
-            thread::sleep(Duration::from_millis(10));
-        }
-    };
-    let older = once("the first part", &none_due);
+    let older = nothing_on_its_way(place, &other).checkpoint;
     // The pool gets the rest at once, and one checkpoint with it.
     place.set_broken(true);
     for round in 0..10 {
@@ -570,13 +657,10 @@ fn written_with_the_older_checkpoint_whole(place: &Place, begun_here: bool) -> (
     disk.flush().expect("a flush");
     place.set_broken(false);
     let of = |at: u64| u32::try_from(at / place.segment).expect("a segment");
-    let gone = |now: &LogStats| {
-        let mut between = of(older) + 1..of(now.checkpoint);
-        between.any(|one| now.given_back.contains(&one))
-    };
-    let newest = once("a segment after the older one is given back", &|now| {
-        none_due(now) && gone(now)
-    });
+    let now = nothing_on_its_way(place, &other);
+    let newest = now.checkpoint;
+    let gone = (of(older) + 1..of(newest)).any(|one| now.given_back.contains(&one));
+    assert!(gone, "{older} to {newest}: {now:?}");
     drop(disk);
     assert!(other.stop());
     place.record.put("v", FULL, &[], live, Some(HERE));

@@ -27,9 +27,10 @@ export default defineConfig({
   forbidOnly: true,
   reporter: [['list']],
   projects: [
-    { name: 'files', testMatch: /.*\.test\.ts$/ },
+    { name: 'recording', testMatch: /recording\.setup\.ts$/ },
+    { name: 'files', testMatch: /.*\.test\.ts$/, dependencies: ['recording'] },
     // The pages are tested as built, never from the dev server.
-    { name: 'build', testMatch: /build\.setup\.ts$/ },
+    { name: 'build', testMatch: /build\.setup\.ts$/, dependencies: ['recording'] },
     pages('chromium'),
     ...others,
   ],

@@ -3,6 +3,7 @@
 // them and the ground before them. Then the scroll drives the ground along under them.
 // The scroll is the browser's own. This file only follows it, and finishes a move that was left half way.
 import type { Run } from '../data/run.ts'
+import { span } from '../stage/render.ts'
 import type { Scene } from '../stage/stage.ts'
 import { lay, type Way } from './way.ts'
 
@@ -79,6 +80,7 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
   const flat = road.cloneNode(true) as HTMLElement
   const over = new AbortController()
   const { signal } = over
+  const { from: standing } = span(run)
   const rail = road.querySelector<HTMLElement>('.rail')!
   const heading = road.querySelector<HTMLElement>('h2')!
   const steps = [...road.querySelectorAll<HTMLElement>('.step')]
@@ -157,18 +159,28 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
     back = away - lens
     lift = foot - line
     const below = screen - (phone ? 66 : 40) - foot
-    eye = (below * away) / (lens * sin + below * cos)
+    // How large a thing on the ground is on the screen, how far below the feet of the servers it is there, and the way back.
+    const near = (y: number): number => lens / (away - y * cos)
+    const seen = (y: number): number => y * sin * near(y)
+    const lies = (low: number): number => (low * away) / (lens * sin + low * cos)
+    const scale = (el: HTMLElement, y: number): void => {
+      el.style.setProperty('--far', (1 / near(y)).toFixed(4))
+      el.style.setProperty('--long', (lens / (near(y) * away * sin)).toFixed(4))
+    }
+    eye = lies(below)
     free = high('.first') * 1.12 + (phone ? 96 : 116)
 
     // The words of the road are given in the size that they have on the screen, a little before the place that is read.
-    const near = lens / (away - eye * (phone ? 0.6 : 0.66) * cos)
-    road.style.setProperty('--far', (1 / near).toFixed(4))
-    road.style.setProperty('--long', (lens / (near * away * sin)).toFixed(4))
+    const reads = eye * (phone ? 0.6 : 0.66)
+    scale(road, reads)
     const beam = stage.querySelector<HTMLElement>('.beam')!.offsetWidth
-    const wide = phone ? ((innerWidth - 28) * (away - eye * cos)) / lens : Math.max(beam, LANES * unit, ROW / near)
+    const wide = phone ? ((innerWidth - 28) * (away - eye * cos)) / lens : Math.max(beam, LANES * unit, ROW / near(reads))
     const lean = cos / (away - eye * 0.5 * cos)
     const front = high('.first .top') * 0.9
-    way = lay(run, road, marks, stage, { line, start: line + gone(to()) + eye, wide, phone, lean, front })
+    const feet = line + gone(to())
+    // Half way down the screen from the feet of the servers to a place on the ground.
+    const half = (y: number): number => feet + lies(seen(y - feet) / 2)
+    way = lay(run, road, marks, stage, { line, start: feet + eye, wide, phone, lean, front, free: feet + free, half, scale: (el, y) => scale(el, y - feet) })
     const length = Math.max(scrollFor(way.end - line - eye), to())
     document.body.style.height = `${Math.ceil(length + screen)}px`
     shown = -2
@@ -184,7 +196,8 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
       return scene.scrub(null)
     }
     const own = scene.own()
-    const t = own + (way.timeAt(line + drive + eye) - own) * share
+    // Never to a moment before the one at which the stage stood when the button was there to be pressed.
+    const t = own + (Math.max(standing, way.timeAt(line + drive + eye)) - own) * share
     const step = t - clock
     clock = t
     if (step !== 0) {
@@ -223,7 +236,7 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
     // What comes to the servers makes room for them.
     const clear = (top: number): string => clamp((top - line - drive - free) / 90 + 1).toFixed(3)
     heading.style.opacity = clear(heading.offsetTop)
-    for (const { el, top } of way.parts) el.style.opacity = clear(top)
+    for (const { el, top, fades } of way.parts) el.style.opacity = clear(fades ?? top)
     if (reading !== shown) {
       steps.forEach((el, i) => el.toggleAttribute('data-now', i === reading))
       const here = steps[reading]
