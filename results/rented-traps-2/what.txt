@@ -1,0 +1,15 @@
+release de53afe1b
+judge de53afe1b208c09a2c00ff13f55d13dd59431939
+plan results/rented-traps-2
+branch wip/run-c
+test b3edf10351a0f83aa793b9e5ff4f4532ba2f58f4
+
+# The two files of the test in that commit. SHA-256:
+sha256 4a4066e866a684260edd92f9761063cea886bc2427b78fbcbba83eb9487a532e tests/rounds/traps-crash.sh
+sha256 90fea53d3940803bbf661a9f930598587f2feb5ce0c22a6db47d93bae8c4effe tests/rounds/traps.py
+
+# The release as tests/qemu/release.sh made it from that commit, before any round. SHA-256 of release.txt and the files it lists:
+sha256 673a3d2ef063125aeae753ed8a5239d169278d4e594ed5a6e0704eaa5c2ae570 release.txt
+sha256 f1dc561f2458f20e2c8d360658f55022b8c23e2cf29eb7823fe22c04c988716a as-you-were-de53afe1b208-x86_64.tar.xz
+sha256 ade73fc35d9f7ef5596421beee3226eb668204a2bdc8340389e40902b3ce3bf5 as-you-were-de53afe1b208-source.tar.gz
+sha256 278390fa557eca32a931dadf6aa7831444d96d36829c1c38989d6e768b2213c7 as-you-were-de53afe1b208-glibc-2.39-0ubuntu8.14-source.tar

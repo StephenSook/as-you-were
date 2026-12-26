@@ -1,0 +1,8 @@
+Trials on server-a with the build of what.txt, de53afe1b, before the first round of this page. None of them counts.
+
+26 December 2026, UTC:
+
+anew     08:08  Nothing crashed. 59704e324 was taken away with its own remove.sh and de53afe1b installed as on a new server: three restarts, 7 min 58 s.
+                The computer that gave the orders was busy with other work.
+starts   08:16  Nothing crashed. One machine after the other was made and taken away again, ten times. From the order to its first answer it took 0.90 to
+                1.01 s, asked from server-a itself.
