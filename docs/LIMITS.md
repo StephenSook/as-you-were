@@ -37,7 +37,7 @@ What our second Linux does when the hardware ended the first one, and how it kno
 
 | What ends Linux | How the second Linux knows it | What it does | Tried |
 | --- | --- | --- | --- |
-| A processor reports an error that Linux cannot get over (a machine check) | Linux's own count of them (`mce_panicked`), or else the words of the panic | nothing goes on | played: two crashes of a server with four machines |
+| A processor reports an error that Linux cannot get over (a machine check) | Linux's own count of them (`mce_panicked`), or else the words of the panic | nothing goes on | played: two crashes of a server with four machines <!-- not a result: uncounted rounds, their page has them --> |
 | The firmware reports an error that it calls fatal (GHES) | the words of the panic | nothing goes on | the words were played once: a module of ours wrote them and ended Linux |
 | The chipset reports an error (IOCK), with `kernel.panic_on_io_nmi` | the words | nothing goes on | only the words, in a test |
 | An error on the bus (SERR), with `kernel.panic_on_unrecovered_nmi` | the line before the panic | nothing goes on | only the words, in a test |
