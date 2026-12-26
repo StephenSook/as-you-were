@@ -6460,6 +6460,36 @@
     "value": 24,
     "worst": null
   },
+  "rented-traps-2-still": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 16,
+    "run": "tests/rounds/traps-crash.sh, see results/rented-traps-2/README.md",
+    "source_line": "results/rented-traps-2/facts.txt:3",
+    "source_sha256": "77dd27f04b38c9ec26d51fd63d49092e76aeee3c9c342bc50d50c5192a934095",
+    "unit": "seconds that a processor of a machine stood still at the crash, the longest",
+    "value": 1.93,
+    "worst": 1.91
+  },
+  "rented-traps-2-went-on": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 8,
+    "run": "tests/rounds/traps-crash.sh, see results/rented-traps-2/README.md",
+    "source_line": "results/rented-traps-2/facts.txt:2",
+    "source_sha256": "77dd27f04b38c9ec26d51fd63d49092e76aeee3c9c342bc50d50c5192a934095",
+    "unit": "of the machines went on after one crash of a real server with eight on it, and counted to the end",
+    "value": 8,
+    "worst": null
+  },
+  "rented-traps-2-whole": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 8,
+    "run": "tests/rounds/traps-crash.sh, see results/rented-traps-2/README.md",
+    "source_line": "results/rented-traps-2/facts.txt:1",
+    "source_sha256": "77dd27f04b38c9ec26d51fd63d49092e76aeee3c9c342bc50d50c5192a934095",
+    "unit": "of the machines went on after a crash of a real server and missed no trap of a hardware breakpoint",
+    "value": 8,
+    "worst": null
+  },
   "restarts-alone": {
     "commit": "75e1748a992fca7186878dba65ad3740014041e6",
     "n": 20,

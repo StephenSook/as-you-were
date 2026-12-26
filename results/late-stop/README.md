@@ -213,7 +213,7 @@ byte.
   installed build that has the check each of the two rounds was played twice, once with each build. Without it one round counts.
 - **That it never happened to us before.** We know of no other round that has it, and for part of them we can say why. The
   second Linux writes down how long ago the stop was ordered. When one processor does not answer, Linux alone waits
-  1000 ms. In the 17 kept crashes of our rented real servers it is 785 to 959 ms, so no processor was late there. For our
+  1000 ms. In the 22 kept crashes of our rented real servers it is 785 to 959 ms, so no processor was late there. For our
   virtual test servers this number decides nothing. An [older test](../stop-check/README.md) had a late stop on purpose, but no
   machine of virtax ran in it.
 - **A real server with a late stop.** There a processor would have to hang for a second, in its firmware for example.

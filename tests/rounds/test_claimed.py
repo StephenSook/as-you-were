@@ -45,6 +45,16 @@ def test_eight_machines_counted_on_after_each_crash_of_the_real_server(crash):
         assert re.search("^WRONG " if planted else "^RIGHT ", text, re.M)
 
 
+def test_eight_machines_counted_on_after_the_crash_with_the_build_that_is_handed_in():
+    machines = RESULTS / "rented-traps-2/eight/machines"
+    crashed = json.loads(lines(machines / "wake.jsonl")[-1])["utc"]
+    folders = sorted(path for path in machines.iterdir() if path.is_dir())
+    assert [folder.name for folder in folders] == list("12345678")
+    for folder in folders:
+        text = said("-I", ROOT / "tests/rounds/traps.py", "across", folder / "traps.txt", crashed)
+        assert text.splitlines() == lines(folder / "said.txt") and re.search("^RIGHT ", text, re.M)
+
+
 @pytest.mark.parametrize("crash", CRASHES)
 def test_vx_machine_exec_reached_them_before_the_server_was_started_anew(crash):
     """`traps-crash.sh end` reads traps.txt out of each machine with `vx machine exec`. The file begins before the crash."""
