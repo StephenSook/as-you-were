@@ -65,16 +65,16 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const)
     await expect(log.locator('[data-part]')).toHaveCount(steps.length)
   })
 
-test('the words on the beam have room at every size', async ({ page, run }) => {
-  const data = run('real')
-  const [start] = data.silences.find(([a, b]) => b - a === data.pause_ms)!
-  const beam = page.locator('.recovery')
-  // The beam lies in space, so its own sizes count and not the ones on the screen.
-  const spare = () => beam.evaluate((el) => {
-    const part = el.querySelector<HTMLElement>('.part')!
-    return el.clientWidth - parseFloat(getComputedStyle(el).paddingRight) - part.offsetLeft - part.offsetWidth
-  })
-  for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [1024, 768], [1440, 900]] as const) {
+for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [1024, 768], [1440, 900]] as const)
+  test(`the words on the beam have room at ${width} x ${height}`, async ({ page, run }) => {
+    const data = run('real')
+    const [start] = data.silences.find(([a, b]) => b - a === data.pause_ms)!
+    const beam = page.locator('.recovery')
+    // The beam lies in space, so its own sizes count and not the ones on the screen.
+    const spare = () => beam.evaluate((el) => {
+      const part = el.querySelector<HTMLElement>('.part')!
+      return el.clientWidth - parseFloat(getComputedStyle(el).paddingRight) - part.offsetLeft - part.offsetWidth
+    })
     await page.setViewportSize({ width, height })
     await openAt(page, '/?run=real')
     await page.locator('.crash').click()
@@ -85,17 +85,16 @@ test('the words on the beam have room at every size', async ({ page, run }) => {
       await page.clock.runFor(50)
       const words = (await beam.textContent())!.trim()
       expect(words).toMatch(/^silent for/)
-      expect(await spare(), `${words} at ${width}`).toBeGreaterThanOrEqual(-1)
+      expect(await spare(), words).toBeGreaterThanOrEqual(-1)
       seen.add(words.replace(/^.* ms/, ''))
     }
     expect(seen.size).toBeGreaterThanOrEqual(data.recovery!.filter(({ min_ms }) => min_ms > 50).length)
     await page.clock.runFor(200)
     for (let i = 0; i <= data.recovery!.length; i++) {
-      expect(await spare(), `${await beam.textContent()} at ${width}`).toBeGreaterThanOrEqual(-1)
+      expect(await spare(), (await beam.textContent())!).toBeGreaterThanOrEqual(-1)
       await beam.press('ArrowRight')
     }
-  }
-})
+  })
 
 test('virtual servers have no breakdown of the silence', async ({ page }) => {
   for (const path of ['/', '/?run=one']) {

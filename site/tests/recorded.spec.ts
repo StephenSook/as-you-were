@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
-import type { Session, Tally } from '../src/data/run.ts'
+import type { Session, Tally, Watched } from '../src/data/run.ts'
 import { span } from '../src/stage/render.ts'
 import { aroundPause, emptiest, expect, named, openAt, recorded, rest, said, shown, sources, still, test } from './serve.ts'
 import { numbersIn, unknown } from './numbers.ts'
@@ -13,12 +13,13 @@ test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other on
 
 const site = join(import.meta.dirname, '..')
 const ids = ['three', 'real', 'one'] as const
+const screens = [[1440, 900], [1366, 768], [1280, 720], [1152, 720], [1024, 768], [900, 700], [768, 1024], [700, 500], [640, 900], [414, 896], [390, 844], [375, 667], [360, 740], [320, 568]] as const
 const sizes = [{ width: 1440, height: 900 }, { width: 390, height: 844 }]
 
 test('nothing in it is a sample, so it may go out', async ({ page }) => {
   const check = spawnSync(process.execPath, [join(site, 'scripts', 'publish-check.ts'), recorded], { encoding: 'utf8' })
   expect(check).toMatchObject({ status: 0, stderr: '', stdout: expect.stringContaining('3 run file(s)') })
-  for (const path of ['/', '/?run=real', '/?run=one', '/evidence/']) {
+  for (const path of ['/', '/?run=real', '/?run=one', '/evidence/', '/count/']) {
     await page.goto(path)
     await expect(page.locator('h1')).toBeVisible()
     await expect(page.locator('.sample-flag')).toHaveCount(0)
@@ -34,7 +35,7 @@ for (const id of ids)
       await page.goto(`/?run=${id}`)
       await expect(page.locator(`.stage[data-run="${id}"] .crash`)).toBeEnabled()
       const label = page.locator('.label')
-      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD, real time\\. I crashed (it|them) on purpose\\. ${id === 'three' ? 'A fourth, with the shared storage, stays up\\. ' : id === 'real' ? 'The caller was another server in the same data centre\\. ' : ''}The number counts the (answers of machine 1|machine's answers), first run\\.$`))
+      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD, real time\\. I crashed (it|them) on purpose\\. ${id === 'three' ? 'A fourth, with the shared storage, stays up\\. ' : id === 'real' ? 'The caller was another server in the same data centre\\. ' : ''}Shown: ${id === 'three' ? 'first run, machine 1' : 'the first run'}\\.$`))
       // On a phone the line has less room. What stays up is never left out, and nothing is for one server.
       const seen = await label.innerText()
       expect(seen.includes('A fourth, with the shared storage, stays up.')).toBe(id === 'three')
@@ -49,9 +50,18 @@ for (const id of ids)
         Object.assign(window, { counts })
         new MutationObserver(() => counts.push([performance.now(), el.textContent!])).observe(el, { childList: true, characterData: true, subtree: true })
       })
-      await page.locator('.crash').click()
+      // What the number is stands above the button until the servers fall there. Then the button says what the caller waits for.
+      const intro = page.locator('.intro')
+      await expect(intro).toHaveText(`The number counts the answers of one virtual machine. When ${id === 'three' ? 'a' : 'the'} server's own Linux panics, the one under ${id === 'three' ? 'all ' : ''}its machines, a second Linux takes over.`)
+      const button = page.locator('.crash')
+      await button.click()
+      await expect(intro).toBeHidden()
+      await expect(button).toHaveText(`Waiting for answer ${shown(after)}`, { timeout: 1000 })
+      const came = `answer ${shown(after)} after ${shown(data.pause_ms)} ms`
+      await expect(button).toHaveText(new RegExp(`^${came}$`, 'i'), { timeout: 10_000 })
       const result = page.locator('.after')
       await expect(result).toBeVisible({ timeout: 15_000 })
+      expect(await label.innerText()).toMatch(new RegExp(`First run${id === 'three' ? ', machine 1' : ''}: ${came}\\.$`))
       // The answers come every few ms after the crash, so not each of them has a frame of its own.
       const counts = (await page.evaluate(() => (window as unknown as { counts: [number, string][] }).counts)).map(([t, n]) => ({ t, n: Number(n.replaceAll(',', '')) }))
       const next = counts.findIndex(({ n }) => n > before)
@@ -64,19 +74,21 @@ for (const id of ids)
       await expect(result).toContainText(`${data.went_on.value} of ${data.of.value} ${id === 'three' ? `machines went on, in ${data.rounds.value} runs.` : 'times.'}`)
       await expect(result).toContainText(`Plain virtax v0.1.19: ${data.plain.went_on.value} of ${data.plain.of.value}.`)
 
-      // The result, the line under it and the way down keep clear of one another. All in one frame: the screen shakes when a server falls.
-      const { slab, line, down } = await page.evaluate(() => {
+      // The result, the servers over it, the line under it and the way down keep clear of one another. All in one frame: the screen shakes when a server falls.
+      const { slab, line, down, fallen } = await page.evaluate(() => {
         const box = (el: Element | Range) => {
           const { left, right, top, bottom } = el.getBoundingClientRect()
           return { left, right, top, bottom }
         }
         const words = document.createRange()
         words.selectNodeContents(document.querySelector('.label')!)
-        return { slab: box(document.querySelector('.after')!), line: box(words), down: box(document.querySelector('.down')!) }
+        return { slab: box(document.querySelector('.after')!), line: box(words), down: box(document.querySelector('.down')!), fallen: Math.max(...[...document.querySelectorAll('.first .top')].map((el) => box(el).bottom)) }
       })
       expect(slab.left).toBeGreaterThanOrEqual(0)
       expect(slab.right).toBeLessThanOrEqual(size.width)
       expect(slab.bottom).toBeLessThanOrEqual(line.top)
+      // The fallen one still lies there, and its edge may touch the slab.
+      expect(fallen - slab.top).toBeLessThanOrEqual(6)
       expect(line.bottom).toBeLessThanOrEqual(size.height)
       expect(line.right).toBeLessThanOrEqual(down.left)
 
@@ -86,7 +98,7 @@ for (const id of ids)
       await still(page)
       await expect(beam).toHaveText(shown(data.samples.at(-1)![1]))
       const feet = await page.locator('.server > .bar').first().evaluate((el) => el.getBoundingClientRect().bottom)
-      for (const part of await page.locator('.close > *').all()) {
+      for (const part of await page.locator('.close > *, .close a').all()) {
         const box = (await part.boundingBox())!
         expect(box.x).toBeGreaterThanOrEqual(0)
         expect(box.x + box.width).toBeLessThanOrEqual(size.width)
@@ -134,7 +146,7 @@ test('the line at the foot keeps clear of the button, of the result, of the way 
       await page.locator('.crash').click()
       await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
     }
-    for (const [width, height] of [[1440, 900], [1366, 768], [1280, 720], [1152, 720], [1024, 768], [900, 700], [768, 1024], [700, 500], [640, 900], [414, 896], [390, 844], [375, 667], [360, 740], [320, 568]] as const) {
+    for (const [width, height] of screens) {
       await page.setViewportSize({ width, height })
       const { line, above, down, end } = await page.evaluate((over) => {
         const words = document.createRange()
@@ -152,6 +164,33 @@ test('the line at the foot keeps clear of the button, of the result, of the way 
   }
 })
 
+test('what the number is can be read between the servers and the button on every screen', async ({ page }) => {
+  for (const path of ['/', '/?run=real']) {
+    await page.goto(path)
+    await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
+    for (const [width, height] of screens) {
+      await page.setViewportSize({ width, height })
+      const { words, feet, button, size } = await page.evaluate(() => {
+        const text = document.createRange()
+        text.selectNodeContents(document.querySelector('.intro')!)
+        return {
+          words: text.getBoundingClientRect(),
+          feet: Math.max(...[...document.querySelectorAll('.server .second .front')].map((el) => el.getBoundingClientRect().bottom)),
+          button: document.querySelector('.crash')!.getBoundingClientRect().top,
+          size: parseFloat(getComputedStyle(document.querySelector('.intro')!).fontSize),
+        }
+      })
+      const at = `${path} at ${width} x ${height}`
+      expect.soft(words.height, at).toBeGreaterThan(10)
+      expect.soft(words.top, `the servers, ${at}`).toBeGreaterThanOrEqual(feet)
+      expect.soft(words.bottom, `the button, ${at}`).toBeLessThanOrEqual(button)
+      expect.soft(words.left, `the edge, ${at}`).toBeGreaterThanOrEqual(8)
+      expect.soft(words.right, `the edge, ${at}`).toBeLessThanOrEqual(width - 8)
+      expect.soft(size, at).toBeGreaterThanOrEqual(14)
+    }
+  }
+})
+
 test('the evidence says at the head of three servers that a fourth one stays up, and links to where that is written', async ({ page, run }) => {
   await page.goto('/evidence/')
   const { path, line, kept } = run('three').storage!
@@ -164,14 +203,37 @@ test('the evidence says at the head of three servers that a fourth one stays up,
 test('the table has a pair of rows for each series, and the one of three has no film', async ({ page }) => {
   await page.goto('/evidence/')
   await expect(page.locator('table.counts tr[data-tally] th')).toHaveText([
-    // The release comes first. What stands beside it is the control of the same crash, further down.
+    // The later builds come first. What stands beside them is the control of the same crash, further down.
+    'One real server crashes, with my change',
     'Three virtual servers crash together, with my change', 'One of three virtual servers crashes, with my change',
     'One real server crashes, with my change', 'The same on plain virtax v0.1.19',
     'Three virtual servers crash together, with my change', 'The same on plain virtax v0.1.19', 'One virtual server crashes, with my change', 'The same on plain virtax v0.1.19',
     'One of three virtual servers crashes, with my change', 'The same on plain virtax v0.1.19',
     'One virtual server crashes on a public computer of GitHub, with my change', 'The same on plain virtax v0.1.21',
   ])
-  await expect(page.locator('main section[id] h2')).toHaveText(['A transaction, open while the server panics', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
+  await expect(page.locator('main section[id] h2')).toHaveText(['A transaction, open while the server panics', 'A small Kubernetes in the machines', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
+})
+
+test('the first screen has the count and the waits of the latest crashes of the real server, and the proof says whose the longest was', async ({ page, run }) => {
+  const { went_on, of, shortest, longest } = run('real-later') as unknown as Tally
+  await page.goto('/')
+  await expect(page.locator('.also .to-real')).toContainText(`${shown(went_on.value)} of ${shown(of.value)} times, silent for ${shown(shortest!.ms)} to ${longest!.text}. `)
+  // Beside it stands what the caller of virtax alone met, in whole seconds. The proof has the ms and the lines that hold them.
+  const { anew, went_on: none, of: alone } = run('real').plain
+  await expect(page.locator('.also .to-real')).toContainText(`Plain virtax: ${none.value} of ${alone.value}, connection lost, a new one after ${(anew!.least.ms / 1000).toFixed(0)} to ${(anew!.most.ms / 1000).toFixed(0)} s`)
+  // That series has no film. The way leads to the run that has one.
+  await page.locator('.also .to-real').click()
+  await expect(page).toHaveURL(/\?run=real$/)
+  await expect(page.locator('.stage[data-run="real"] .crash')).toBeEnabled()
+  await expect(page.locator('.notice')).toHaveCount(0)
+  await page.goto('/evidence/')
+  await expect(page.locator('tr[data-tally="real-later"] [data-head="Longest wait of a caller"] a')).toHaveAttribute('href', new RegExp(`/blob/${longest!.kept}/${longest!.path}#L${longest!.line}$`))
+  await expect(page.locator('main p', { hasText: 'a second caller' })).toHaveText('On the real server the longest wait was the one of a second caller. Its machine is not counted.')
+  // That machines are lost there is how virtax is made, and its own page says so.
+  const own = page.locator('a[href="https://docs.virtax.dev/setup/worker-failure"]')
+  await expect(own).toHaveCount(1)
+  await expect(page.locator('main p').filter({ has: own })).toContainText('virtax\'s page on a failed worker says: "Its machines can\'t be started on another worker, so you bring the worker back, and it starts its machines again."')
+  await expect(page.locator('main .anew')).toHaveText(`There virtax alone lost the caller's connection, and a new one had an answer after ${anew!.least.text} to ${anew!.most.text}.`)
 })
 
 test('every number on it comes from a file of a round', async ({ page }) => {
@@ -266,18 +328,19 @@ test('every link to a file leads to lines that git holds, and they hold what the
     if (!files.has(at)) files.set(at, spawnSync('git', ['show', at], { cwd: site, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout.split('\n'))
     return files.get(at)!
   }
-  let [checked, derived, waits] = [0, 0, 0]
+  let [checked, derived, waits, fresh] = [0, 0, 0, 0]
   const whole: string[] = []
   for (const path of ['/', '/?run=real', '/?run=one', '/evidence/']) {
     await page.goto(path)
     if (path !== '/evidence/') await expect(page.locator('.crash')).toBeEnabled()
     const links = await page.locator('a[href*="/blob/"]').evaluateAll((all) => all.map((a) => ({
       href: a.getAttribute('href')!,
+      anew: a.closest('.anew') !== null,
       // On the road the text of the line stands beside the link, and the link has the name of the file.
       text: (a.closest('.events > li')?.querySelector('code') ?? a).textContent!.trim(),
     })))
     expect(links.length).toBeGreaterThan(2)
-    for (const { href, text } of links) {
+    for (const { href, text, anew } of links) {
       const [, commit, file, from, to] = /\/blob\/([0-9a-f]{40})\/([^#]+)(?:#L(\d+)(?:-L(\d+))?)?(?:#[a-z-]+)?$/.exec(href)!
       // The whole text of a session, and what the page of limits names, are whole files and no line.
       if (!from) {
@@ -293,8 +356,17 @@ test('every link to a file leads to lines that git holds, and they hold what the
       // For one server it was counted how often virtax alone lost the machine, and the page says how often it went on.
       const waited = /^about (\d+\.\d) s$|^([\d,]+) ms$/.exec(text)
       if (waited) {
-        // The longest wait. The rows have it in seconds or in ms, and the page says what the row says.
-        const [, s, ms] = /silent for ([\d.]+) s\b|"silence_ms": ?(\d+)/.exec(lines)!
+        // The connection that was lost has no end. What the page says of virtax alone is when a new one had its first answer.
+        if (anew) {
+          expect(/"new_connection_ms": ?(\d+)/.exec(lines)?.[1], href).toBe(waited[2]!.replaceAll(',', ''))
+          expect(lines, href).toMatch(/"case": ?"panic".*"connection_(reset|closed)".*"verdict": ?"FAIL"/)
+          fresh += 1
+          continue
+        }
+        // The longest wait. The rows have it in seconds or in ms, and the page says what the row says. Where a series has a table
+        // of its waits, the longest one of a crash is the last number of its row.
+        const [, s, plain, last] = /silent for ([\d.]+) s\b|"silence_ms": ?(\d+)|^\S+(?: +[\d,]+)* +([\d,]+)$/.exec(lines)!
+        const ms = plain ?? last?.replaceAll(',', '')
         expect([s, ms], href).toEqual([waited[1], waited[2]?.replaceAll(',', '')])
         waits += 1
         continue
@@ -319,6 +391,7 @@ test('every link to a file leads to lines that git holds, and they hold what the
   expect(whole).toEqual([...[talk, talk.plain].map(({ folder, file }) => `${folder}/${file}`), ...limits])
   const rounds = JSON.parse(readFileSync(join(site, 'rounds.json'), 'utf8')) as object
   // Each series whose wait was measured has the longest one in the table.
+  expect(fresh).toBe(2)
   expect(waits).toBe(Object.keys(rounds).filter((id) => (run(id) as Tally).longest).length)
   expect(derived).toBeLessThan(checked / 5)
   expect(checked).toBeGreaterThan(200)

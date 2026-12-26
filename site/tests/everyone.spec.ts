@@ -64,6 +64,7 @@ for (const [width, height] of screens)
     expect(stops.filter((name) => name.includes('/blob/'))).toHaveLength(events)
     expect(stops.filter((name) => name.startsWith('#at-'))).toHaveLength(steps)
     expect(stops).toContain('evidence/')
+    expect(stops).toContain('count/')
   })
 
 test('a press on a link of the road does not drive the page away under the pointer', async ({ page }) => {
@@ -98,7 +99,7 @@ for (const [how, options] of [
   test(`${how} no page can be pushed sideways, at any width`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, ...options })
     const page = await context.newPage()
-    for (const path of ['/', '/?run=one', '/?run=real', '/evidence/']) {
+    for (const path of ['/', '/?run=one', '/?run=real', '/evidence/', '/count/']) {
       await page.goto(path)
       for (const width of [1920, 1280, 768, 390, 360]) {
         await page.setViewportSize({ width, height: 800 })

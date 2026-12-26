@@ -107,6 +107,9 @@ The folders of the drives that grew by 1 MiB or more from the first look at a se
 The first gives [`second-count.txt`](hundred-1/second-count.txt), the second the tables above. `tests/hundred/test_played.py` does both
 and holds each round against the plan.
 
+A browser can count it too, without any of this. The page `count/` of [the website](../../site/README.md#the-page-that-counts) loads the lines
+of both connections and the times of the panics, counts them there, and lets its visitor spoil one.
+
 | In [`hundred-1`](hundred-1) | What it is |
 |---|---|
 | `asks.txt.xz`, `listens.txt.xz` | each line that came, with the caller's clock before and after |
