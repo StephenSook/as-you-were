@@ -100,7 +100,9 @@ Four uncounted crashes of virtual servers with the build de53afe1b208, all on on
 | third | 23 GiB | 1.780 and 1.276 s | 557 ms | 565 ms | 229 MiB | <!-- not a result: uncounted crashes, tests/rounds/test_first_crash.py -->
 | first of another one | 16 GiB | 2.120 s | 1,142 ms | 656 ms | 2,432 MiB | <!-- not a result: uncounted crashes, tests/rounds/test_first_crash.py -->
 
-In the round of its first crash a virtual server's QEMU made the computer under it find 2.1 and 2.4 GiB of memory, and in later ones 0.2 and 0.5 GiB. This does not explain the rounds that took about 3 s, and we don't know why those did. <!-- not a result: uncounted crashes, tests/rounds/test_first_crash.py -->
+In the round of its first crash a virtual server's QEMU made the computer under it find 2.1 and 2.4 GiB of memory, and in later ones 0.2 and 0.5 GiB. This does not explain the rounds that took about 3 s. <!-- not a result: uncounted crashes, tests/rounds/test_first_crash.py -->
+
+In 3 of 3 series whose files have both, the first crash of a QEMU took longer than each later one ([all three](../results/first-crash/README.md#the-first-crash-against-the-later-ones-of-the-same-series)). <!-- fact: first-crash-longest --> We don't know why. The second round of [the hundred](../results/hundred/README.md) was such a first crash. Its callers heard nothing for 2.937 s and 3.057 s, and in the 99 others for 2.046 s at most. <!-- fact: first-crash-hundred-s, first-crash-hundred-later-s -->
 
 ## What the table of virtual servers leaves out
 

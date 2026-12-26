@@ -34,6 +34,19 @@ A crash can miss its step. So the round is one of the step that its files show, 
 written on /keep last before the panic (move_crash_aim.py tells it), what the second Linux of each server says of that, and what
 the cluster says of the machine.
 
+Whether a copy ran is read from KVM's own count of how often it let a processor of the machine in, and from the time that Linux says
+the machine itself had. Setting a processor's registers does not count, and neither does an order to run that is broken off at once.
+The copy that the cluster did not choose must have none of either, also when its owner had it paused, and one whose state was given
+away none before the cluster has said that it stays. When the cluster has it on the other server later, the rule changes sides with it,
+and what the machine had run on the server that it is taken back from is a second copy too. The counts are read every 20 ms, so what a
+copy did in the last moment before its end can be missing. A copy that had run rightly until the cluster's word is counted from the
+first look after it, 1.5 s later at most, and the times of two computers are held against each other to 0.1 s. A round in which the
+counts cannot be read, or whose servers were not looked at, is INCOMPLETE. This holds for the time that nobody touches the machine. For
+what the operator does after that there are the older rules: the answers, the disk, and no second at work for 1.5 s. The first look at
+a server comes when one can log in to its second Linux, 5 to 17 s after the crash. The counts go back to the beginning of each copy
+that is there then. What was there before and had ended has to be told by the second Linux itself. The first rounds had only the time
+that the monitor used, which can be for work of its own.
+
 It says PASS when one copy went on by itself and never two, the one connection from outside answered to the end, no page of the
 machine's memory is wrong and each line that it had confirmed is on its disk. It says FAIL with the name of each fault:
 `goes_on_nowhere` when no copy went on (also when virtax started it again from its disk), `two_copies` when two ran, and
@@ -47,6 +60,7 @@ servers, which the seed gives, and has to answer.
 
 Only for the virtual servers of server.sh: the machine's port is open to everybody who can reach them."""
 import argparse
+import datetime
 import hashlib
 import itertools
 import json
@@ -75,12 +89,17 @@ STEPS = dict(copying=("a", "round 0", 0), rounds=("a", "round 1", 0), paused=("a
 # In seconds: how old the machine is when it is moved, and how long nobody touches it once the servers' workers run again.
 AGE, LEFT_ALONE = (5, 15), 60
 CUT = 45  # So long the first server has no network, in seconds.
+# In nanoseconds. Times that two computers told are not held against each other more closely than this. No second Linux lets a machine run
+# sooner after a crash than that. And so long after the cluster's word a server has to be looked at whose copy had run rightly until then.
+CLOCKS, SOONEST, LOOKED = 0.1e9, 1e9, 1.5e9
 NO_NETWORK, NETWORK = "server a has no network", "server a has its network again"
+TO_START = "the machine is to start on the server that it left"
+CONTROL = "60"  # This server has the control node that vx asks. It never crashes, and its clock gives the cluster's history its times.
 LET_GO = 2  # The disk is let go so long after the state was taken, in ms, by the worker's own log of an ordinary move.
 PANIC = "Kernel panic - not syncing: sysrq triggered crash"
 BESIDE = {"a": "the machine beside it on the first server", "b": "the machine beside it on the other server"}
 FILES = "meta.json", "steps.jsonl", "aim.jsonl", "moves.jsonl", "record.jsonl", "stages.jsonl", "old.jsonl", "new.jsonl", "far.jsonl"
-LATER = ("crash.json", "watch-a.jsonl", "watch-b.jsonl", "operator.jsonl", "reads.json", "started.json", "blob.json", "stopped.txt",
+LATER = ("crash.json", "events.json", "watch-a.jsonl", "watch-b.jsonl", "operator.jsonl", "reads.json", "started.json", "blob.json", "stopped.txt",
          "lines-running.txt", "lines-started.txt", "console-a.txt", "console-b.txt", "beside-a.jsonl", "beside-b.jsonl", "made.json", "beside-new.jsonl")
 ENDING = threading.Lock()
 BROKE = Incomplete, RuntimeError, ValueError, KeyError, OSError, subprocess.SubprocessError
@@ -107,9 +126,10 @@ class Heard(threading.Thread):
         with open(self.path, "w", buffering=1) as out:
             while True:
                 try:
-                    row = dict(ns=now(), **json.loads(self.door.recv(4096)))
+                    said = self.door.recv(4096)
                 except OSError:
                     return
+                row = dict(ns=now(), **json.loads(said))  # Not in one line with the wait: the time would be taken before it.
                 self.rows.append(row)
                 out.write(json.dumps(row) + "\n")
 
@@ -276,6 +296,9 @@ class Round(away.Round):
         for name, server in self.servers():
             self.watched[name] = Watch(server, self.machine, self.folder / f"watch-{name}.jsonl")
             self.watched[name].start()
+        # Before anything is done to it: one that is held later has the counts of a time in which it ran.
+        begun = self.until("the count of the machine's exits", lambda: self.exits("a"), 20)
+        self.until("the machine's exits are more", lambda: (self.exits("a") or 0) > begun, 20)
         sizes = {name: int(self.console(server, "--size")) for name, server in self.servers()}
         if self.held:
             if self.says("pause", self.machine):
@@ -296,6 +319,9 @@ class Round(away.Round):
         except BROKE as error:
             # From here on the round counts, whatever ended it.
             self.save("stopped.txt", f"{error}" if isinstance(error, Incomplete) else f"{type(error).__name__}: {error}")
+
+    def exits(self, name):
+        return next((one["exits"] for one in self.watched[name].last.get("monitors", ())), None)
 
     def trip(self, a, b, sizes):
         if self.step != "none":
@@ -329,6 +355,7 @@ class Round(away.Round):
         self.stage("after")
         self.include()
         self.journals("after")
+        self.save("events.json", self.events())
         for name, server in self.servers():
             (self.folder / f"console-{name}.txt").write_text(self.console(server, "--from", str(sizes[name])))
             self.save(f"said-{name}.json", part(server, "said", self.machine))
@@ -347,8 +374,8 @@ class Round(away.Round):
             raise Incomplete("the machine could not be stopped where it went")
         self.until("the machine is stopped where it went", lambda: self.get().get("phase") == "stopped", 20)
         self.until("the machine may start", lambda: not self.says("start", self.machine), 10)
-        self.until("the machine is to start on the server that it left", lambda: self.get().get("on") == worker, 10)
-        self.note("the machine is to start on the server that it left")
+        self.until(TO_START, lambda: self.get().get("on") == worker, 10)
+        self.note(TO_START)
 
     def include(self):
         while self.others:
@@ -388,6 +415,14 @@ class Round(away.Round):
             except (RuntimeError, subprocess.TimeoutExpired) as error:
                 said = str(error)
             (self.folder / f"journal-{name}-{when}.txt").write_text(said)
+
+    def events(self):
+        """What the cluster has written down of this machine, each with its place in the cluster's history, and the clock behind its times."""
+        try:
+            said = on(self.desk, f"timeout 5 vx cluster events --machine {self.machine} --after 0 --json; true", 30)
+            return dict(clock=clock(CONTROL), events=[json.loads(line) for line in said.splitlines()])
+        except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as error:
+            return dict(error=str(error)[:300])
 
     def says(self, *words, seconds=100):
         """An order of the operator, and what vx says to it."""
@@ -524,22 +559,164 @@ def second(machine, console):
 
 
 def still_moved(record, after, on):
-    """The last time after this one at which the cluster had the machine on its way from the worker `on`, or None."""
+    """The last time after this one at which the cluster had the machine on its way from the worker `on`, or None. A move that it has
+    after it said that there is none is another one: the round orders one at its end."""
     last = None
     for row, then in itertools.zip_longest(record, record[1:]):
-        if row["asked"] > after and row["said"].get("moving") and row["said"].get("on") == on:
-            last = max(row["asked"], (then or {}).get("before") or 0)
+        if row["asked"] <= after or "error" in row["said"]:
+            continue
+        if not row["said"].get("moving") or row["said"].get("on") != on:
+            break
+        last = max(row["asked"], (then or {}).get("before") or 0)
     return last
 
 
+def grew(had, one):
+    """Whether the machine ran between these two looks at one monitor. The first rounds did not write down what the machine itself ran.
+    In them it is the monitor that used a processor, and that can be work of its own."""
+    return one["exits"] > had["exits"] if None not in (had.get("exits"), one.get("exits")) else one["used"] - had["used"] >= 0.01
+
+
 def works(rows, after):
-    """The half seconds in which a monitor of the machine used its processors, each as when it began and ended."""
+    """The half seconds in which the machine ran in a monitor, each as when it began and ended."""
     found = []
     for x, y in zip(rows, rows[1:]):
-        had = {one["pid"]: one["used"] for one in x["monitors"]}
-        if x["ns"] > after and x["boot"] == y["boot"] and any(one["used"] - had.get(one["pid"], one["used"]) >= 0.01 for one in y["monitors"]):
+        had = {one["pid"]: one for one in x["monitors"]}
+        if x["ns"] > after and x["boot"] == y["boot"] and any(grew(had[one["pid"]], one) for one in y["monitors"] if one["pid"] in had):
             found.append((x["ns"], y["ns"]))
     return found
+
+
+def looks(files, server, after):
+    """The looks at this server after the crash. A look of the Linux that crashed can come in after the word of its crash."""
+    crashed = server in files["crash"]["panic_seen_ns"]
+    return [row for row in files.get(f"watch-{server}", []) if row["ns"] > after and not (crashed and row["boot"] == files["meta"][server]["boot"])]
+
+
+def ran_first(rows):
+    """When a copy of the machine was first seen to have run, and when last before that it was seen that it had not, or None for that,
+    both by this computer's clock. None when it was never seen to have run."""
+    seen = [[None if one.get(name) is None else row["ns"] - (row["up"] - one[name]) * 1e9 for name in ("ran", "still")]
+            for row in rows for one in (*row["monitors"], *row.get("gone", [])) if one.get("ran")]
+    return min(seen, key=lambda one: one[0], default=None)
+
+
+def blind(rows, since, until):
+    """The longest time in seconds without a look. `since` is None when there could be none at the beginning, because the server had
+    crashed, and `until` is without an end when the round broke off."""
+    at = [ns for ns in (since, *(row["ns"] for row in rows), until) if ns not in (None, float("inf"))]
+    return max((y - x for x, y in zip(at, at[1:])), default=0) / 1e9
+
+
+def owners(files, end):
+    """On which of the two servers the cluster had the machine since it had decided about the move: the server, when it was last heard to
+    be otherwise, and when this was said. More than one when virtax brought it back or moved it once more."""
+    names, (_, last, told) = {files["meta"][server]["worker"]: server for server in "ab"}, decided(files)
+    had = []
+    for row, then in itertools.zip_longest(files["record"], files["record"][1:]):
+        server = names.get(row["said"].get("on"))
+        if server and told <= row["ns"] < end:
+            if not had or had[-1][0] != server:
+                had.append((server, last, row["ns"]))
+            last = max(row["asked"], (then or {}).get("before") or 0)
+    return had
+
+
+def counted(files, begun, given_away, stopped):
+    """Whether a copy ran where it must not, by what KVM and Linux count of the machine itself: the one that the cluster did not choose,
+    from the crash on, and one whose state was given away before the cluster has said that it stays. One such copy is held, whatever its
+    monitor does. Gives the faults, the notes, and what could not be known."""
+    faults, notes, unknown = [], [], []
+    first, stages = decided(files), {row["stage"]: row["ns"] for row in files["stages"]}
+    early = [one for row in files["watch-a"] if row["ns"] <= begun for one in row["monitors"]]
+    for name in ("guest", "exits"):
+        if not early or None in (early[0][name], early[-1][name]) or early[-1][name] <= early[0][name]:
+            unknown.append(f"the count {name!r} of the machine did not grow before the crash")
+    if not first:
+        return faults, notes, [*unknown, "the cluster was not heard to decide about the move"]
+    off, (_, still_away, told), end = first[0] == "called the move off", first, stages.get("after", float("inf"))
+    # Which copy, from when until when, and the fault that it is if it ran in that time.
+    wanted, had = [], owners(files, end)
+    if not had:
+        unknown.append("the cluster decided about the move only when the round was over")
+    # After an order of the person who runs it only the first word counts: the machine is stopped then, and starts anew.
+    for n, (server, _, heard) in enumerate(had[:1] if stopped else had):
+        other, last = "ab"[server == "a"], end if stopped or n + 1 == len(had) else had[n + 1][1] - CLOCKS
+        if n == 1 and not off:  # What was given away is older than anything that the machine did there.
+            wanted.append(("b", begun, last, "two_copies", "which the cluster took the machine back from"))
+        elif n or not off and not given_away:
+            wanted.append((other, heard, last, "two_copies", "after the cluster had it on the other server"))
+        else:
+            wanted.append((other, begun, last, "old_copy_ran" if stopped else "two_copies", "which the cluster did not choose"))
+    away_ = "while the cluster still had it on its way"
+    if off and given_away:
+        wanted.append(("a", begun, still_away - CLOCKS, "ran_before_the_word", away_))
+    if resumed := next((row["asked"] for row in files.get("operator", []) if row["words"][0] == "resume"), None):
+        wanted.append(("a" if off else "b", begun, resumed, "ran_while_paused", "while its owner had it paused"))
+    for server, since, until, name, which in wanted:
+        rows = [row for row in looks(files, server, since) if row["ns"] < until]
+        seen = [one for row in rows for one in (*row["monitors"], *row.get("gone", []))]
+        if stopped:  # The one after it is the new start of the machine.
+            seen = [one for one in seen if one["pid"] == seen[0]["pid"]]
+        # What it had counted by the first look in that time, or at its end if it had ended by then. A copy that comes later begins at nothing.
+        had = {one["pid"]: one for one in (*rows[0]["monitors"], *rows[0].get("gone", []))} if rows and since > begun else {}
+        crashed = server in files["crash"]["panic_seen_ns"]
+        if which == away_ and not rows:
+            notes.append(f"server {server} was not looked at before the cluster's word that the machine stays")
+        elif not rows or blind(rows, None if crashed and since == begun else since, until) * 1e9 > elsewhere.UNWATCHED or len({row.get("login") for row in rows}) > 1:
+            unknown.append(f"server {server} was not looked at all the time, so a copy there, {which}, may have run")
+        elif had and rows[0]["ns"] > since + LOOKED:
+            unknown.append(f"server {server} was not looked at in the {(rows[0]['ns'] - since) / 1e9:.1f} s after the cluster's word, so its copy may have run on")
+        elif strays := [one for row in rows for one in row.get("strays", [])]:
+            unknown.append(f"a machine of which no more is known came and went between two looks at server {server}, and KVM counted {strays[0]['exits']} exits of it")
+        elif not seen:
+            words = second(files["meta"]["machine"], files[f"console-{server}"]) if crashed else ["it did not crash"]
+            left = [row["saw"] for row in files["aim"] if row["server"] == server and row["ns"] <= begun and not str(row.get("saw", "round")).startswith("round")]
+            back = any(one.startswith("is back") for one in words) or not words and left and left[-1] != "nothing kept"
+            (unknown if back and since == begun and which != away_ else notes).append(f"no monitor of it was seen on server {server} after the crash, {which}")
+        elif any(one["exits"] is None for one in seen):
+            unknown.append(f"KVM's count of the machine could not be read on server {server}")
+        elif any({one["pid"] for one in x["monitors"] if one in seen} - {one["pid"] for one in (*y["monitors"], *y.get("gone", []))}
+                 for x, y in zip(rows, rows[1:])):
+            unknown.append(f"a monitor of the machine ended, and what it had counted at its end on server {server} was not seen")
+        else:
+            time_, exits = (max(one[count] - had.get(one["pid"], {count: 0})[count] for one in seen) for count in ("guest", "exits"))
+            sent = [one["sent"] for one in seen if one.get("sent") is not None]
+            words = (f"the copy on server {server}, {which}, had run for {time_:.2f} s, and KVM counted {exits} exits of it"
+                     + (f"; its network cards had sent {max(sent)} frames" if sent and not had else "")
+                     + (f"; the first look came {rows[0]['up']:.1f} s after its Linux began" if "up" in rows[0] else ""))
+            if time_ or exits:
+                faults.append((name, words))
+            else:
+                notes.append(words)
+    if off and given_away and (seen := ran_first(looks(files, "a", begun))):
+        # Between the last answer that had it on its way and the first one that did not, only the cluster's own history knows.
+        ran, still = seen
+        said = f"the copy on server a was first seen to have run {(ran - begun) / 1e9:.2f} s after the crash"
+        word = next((at for _, what, at in history(files) if what == first[0]), None)
+        if ran < max(word or 0, still_away) - CLOCKS:
+            faults.append(("ran_before_the_word", f"{said}, and the cluster called the move off only {((word or told) - begun) / 1e9:.2f} s after the crash"))
+        elif still is None:
+            unknown.append(f"{said}, and it had run already when it was first looked at")
+        elif not word and ran < told and told - still_away > elsewhere.UNWATCHED:
+            unknown.append(f"{said}, and when the cluster called the move off in the {(told - still_away) / 1e9:.1f} s around that is not known")
+        else:
+            notes.append(f"{said}, and it had not {(ran - still) / 1e6:.0f} ms before that"
+                         + (f"; by its history the cluster called the move off {(word - begun) / 1e9:.2f} s after the crash" if word else ""))
+    return faults, notes, unknown
+
+
+def twins(rows):
+    """Whether two monitors on one server both ran the machine in two half seconds one after the other. In a single one the second can
+    have begun when the first had stopped."""
+    last = set()
+    for x, y in zip(rows, rows[1:]):
+        had = {one["pid"]: one for one in x["monitors"]}
+        ran = {one["pid"] for one in y["monitors"] if one["pid"] in had and grew(had[one["pid"]], one)} if x["boot"] == y["boot"] else set()
+        if len(ran & last) > 1:
+            return True
+        last = ran
+    return False
 
 
 def both(a, b):
@@ -552,13 +729,76 @@ def both(a, b):
     return longest / 1e9
 
 
-def given_back(files, worker):
-    """When the machine was stopped on the server it went to, for an order to start on the one that it left."""
+def clock(server):
+    """What time it is on this server: the quickest of five answers over one connection, with when it was asked and had answered."""
+    rows = []
+    with subprocess.Popen(["timeout", "20", *reach(server, "while read -r x; do date +%s%N; done")], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, text=True) as asks:
+        for _ in range(5):
+            asked = now()
+            print(file=asks.stdin, flush=True)
+            rows.append(dict(server=server, asked=asked, unix_ns=int(asks.stdout.readline()), answered=now()))
+    return min(rows, key=lambda row: row["answered"] - row["asked"])
+
+
+def decided(files):
+    """Whether the cluster called the move off or agreed to it, whichever came first, by what it said of the machine: the last time at
+    which it was asked and had the machine on its way, and when it had said that it has not. None when it said neither."""
+    source, last, moves = files["meta"]["a"]["worker"], None, False
+    for row, then in itertools.zip_longest(files["record"], files["record"][1:]):
+        said = row["said"]
+        if "error" in said:
+            continue
+        if said.get("moving") or not moves and said.get("on") == source:
+            last, moves = max(row["asked"], (then or {}).get("before") or 0), moves or bool(said.get("moving"))
+        elif not last or not said.get("on"):
+            return None
+        else:
+            return "called the move off" if said["on"] == source else "agreed to the move", last, row["ns"]
+    return None
+
+
+def history(files):
+    """What the cluster's own history says of moves of the machine: the place there, the word, and when by this computer's clock. The
+    time is None where the clock of another server was read than the one that gave the history its times."""
+    has, told = files.get("events", {}), []
+    for row in has.get("events", []):
+        word = {"machine-moved": "agreed to the move", "machine-called-off": "called the move off" if row.get("doing") == "move" else None}.get(row["what"])
+        if word:
+            read = has["clock"]
+            at = datetime.datetime.fromisoformat(row["time"].rstrip("Z")[:26] + "+00:00").timestamp() * 1e9
+            told.append((int(row["at"]), word, at - read["unix_ns"] + (read["asked"] + read["answered"]) / 2 if "server" in read else None))
+    return sorted(told)
+
+
+def decision(files, fired, notes, numbers):
+    """Adds what the cluster decided about the move, and when."""
+    if first := decided(files):
+        what, *when = first
+        numbers.update(decided=what, decided_s=[round((ns - fired) / 1e9, 2) for ns in when])
+        notes.append(f"by its own answers the cluster {what}, and that came first: between {numbers['decided_s'][0]} s and "
+                     f"{numbers['decided_s'][1]} s after the crash")
+    if told := [(at, word, None if ns is None else round((ns - fired) / 1e9, 2)) for at, word, ns in history(files)]:
+        unknown = told[0][2] is None
+        numbers.update(history_at=told[0][0], history=told[0][1], **({} if unknown else dict(history_s=told[0][2])))
+        notes.append("by the cluster's own history it " + ", and ".join(
+            f"{word} at place {at}{' of its history' * (not n)}" + ("" if unknown else f", {abs(s):.2f} s {'before' if s < 0 else 'after'} the crash")
+            for n, (at, word, s) in enumerate(told)) + (", and it is not known when, because the clock of another server was read" if unknown else ""))
+        if first and not unknown and not (what == told[0][1] and numbers["decided_s"][0] - 0.1 <= told[0][2] <= numbers["decided_s"][1] + 0.1):
+            notes.append("these two do not fit: one of them is read wrongly")
+    elif "events" in files:
+        error = files["events"].get("error", "")
+        notes.append(f"the cluster's own history has no word of a move{': ' * bool(error)}{error}")
+
+
+def given_back(files):
+    """When the machine was stopped on the server it went to, for an order to start on the one that it left. The round writes TO_START
+    down once the cluster has said so, and lets that server have its network only then."""
     cut = next((row["ns"] for row in files["steps"] if row["what"] == NETWORK), 0)
     stop = next((row["asked"] for row in files.get("operator", []) if row["words"][0] == "stop" and row["code"] == 0), cut)
     rows = [row for row in files["record"] if stop < row["asked"] and row["ns"] < cut]
     stopped = next((row["ns"] for row in rows if row["said"].get("phase") == "stopped"), None)
-    if not stopped or not any(row["said"].get("on") == worker and row["said"].get("wanted") == "running" for row in rows if row["ns"] > stopped):
+    if not stopped or not any(row["what"] == TO_START and stopped < row["ns"] < cut for row in files["steps"]):
         raise Incomplete("the machine was not given back while its server had no network")
     return stopped
 
@@ -593,11 +833,15 @@ def judge(files):
         notes.append(f"the crash of {'both servers' if len(seen) == 2 else 'the first server'} came in the step {step!r}, {numbers['after_ms']} ms after "
                      f"what shows it; it was aimed at {meta['step']!r}")
     numbers["step"] = step
-    stopped = given_back(files, meta["a"]["worker"]) if meta.get("returned") else None
+    if crash:
+        decision(files, begun, notes, numbers)
+    stopped, given_away = given_back(files) if meta.get("returned") else None, False
     if "stopped" in files:
         fault("stopped", files["stopped"].strip())
 
     # What each server's second Linux did with it. One whose state was given away must never go on where it was.
+    word_, _, told = bool(crash) and decided(files) or ("", 0, 0)
+    back = word_ and not stopped and any(server == "a" for server, _, _ in owners(files, stages.get("after", {}).get("ns", float("inf"))))
     for server in "ab" if crash else "":
         if server in crash["panic_seen_ns"] and f"console-{server}" in files:
             word = second(machine, files[f"console-{server}"])
@@ -605,7 +849,13 @@ def judge(files):
             notes.append(f"server {server}: last kept as {kept}, and its second Linux says: {'; then: '.join(word) or 'nothing of the machine'}")
             if server == "a" and stopped and not any(one.startswith("is back, and stands still") for one in word):
                 raise Incomplete("nothing of the machine came back on the server that it left")
-            if server == "a" and kept == "HANDED_OUT":
+            if server == "b" and back and (kept == "RUNNING" or any(one.startswith(RAN) for one in word)):
+                fault("two_copies", "the machine was let run on the server that it was to move to, and the cluster "
+                                    + ("had called the move off" if word_ == "called the move off" else "had it on the one that it left later"))
+            # It can be given away after the last word that was heard of it. What came back tells that too, and a move that was agreed to.
+            if server == "a" and (kept == "HANDED_OUT" or any(one.startswith("is back, and stands still") for one in word)
+                                  or word_ == "agreed to the move" and told <= fired + SOONEST):
+                given_away = True
                 if any(one.startswith(RAN) for one in word):
                     fault("two_copies", "the machine was let run where its state had been given away, and nobody had said that it stays")
                 came = min((row["ns"] for row in files["old"] + files["new"] if "answer" in row and row["ns"] > fired), default=None)
@@ -626,6 +876,7 @@ def judge(files):
             fault("pause_lost", f"a minute after the crash virtax has it {get.get('phase')}, on its way to {get.get('moving')}")
         notes.append(f"its owner let it run again {(orders['resume']['asked'] - begun) / 1e9:.0f} s after the crash")
 
+    has_counts = bool(crash) and any("exits" in one for row in files.get("watch-a", []) for one in row["monitors"])
     if meta.get("cut"):
         # Its monitor counts the processor time that it used. While its server had no network nothing could tell it to run.
         rows = [row for row in files["watch-a"] if row["monitors"]]
@@ -638,21 +889,29 @@ def judge(files):
         cut = (when[NETWORK] - when[NO_NETWORK]) / 1e9 if NO_NETWORK in when else CUT
         notes.append(f"when its server had its network again, its monitor there had used {used:.2f} s of a processor in all; before the crash it "
                      f"used {rate:.3f} s in a second")
-        if rate < 0.02:
+        if rate < 0.02 and not has_counts:
             raise Incomplete("the machine did too little before the crash to tell one that ran from one that stood still")
-        if used > rate * cut / 2:
+        if used > rate * cut / 2 and not has_counts:
             fault("ran_before_the_word", "the machine was at work while its server heard nothing of the cluster")
         if stopped:
             then = [one["used"] for row in rows if row["ns"] >= late["ns"] and row["boot"] == late["boot"] for one in row["monitors"]
                    if one["pid"] == late["monitors"][0]["pid"]]
             notes.append(f"the old copy's monitor used {max(then) - used:.2f} s of a processor from then on")
-            if max(then) - used > max(rate, 0.1):
+            if max(then) - used > max(rate, 0.1) and not has_counts:
                 fault("old_copy_ran", "the monitor of the old copy was at work after its server had its network again")
 
     # How many of it there were, and where.
+    unknown = []
+    if has_counts:
+        wrong, more, unknown = counted(files, begun, given_away, stopped)
+        faults += wrong
+        notes += more
     worked = {server: works(files.get(f"watch-{server}", []), begun) for server in "ab"}
     if step != "none" and (long := both(worked["a"], worked["b"])) > 1.5:
         fault("two_copies", f"for {long:.1f} s at a stretch a monitor of the machine worked on each of the two servers")
+    for server in "ab" if has_counts else "":
+        if twins(looks(files, server, begun)):
+            fault("two_copies", f"two monitors on server {server} both ran the machine")
     answers = [row["answer"] for row in old] + [row["answer"] for row in files["new"] if "answer" in row]
     answers += [stages[name]["look"] for name in ("before", "after", "again") if name in stages and "count" in stages[name]["look"]]
     if len({one["run"] for one in answers if one["boot"] == first}) != 1:
@@ -678,8 +937,9 @@ def judge(files):
             if after["look"]["boot"] == first:
                 fault("old_copy_ran", "a minute later the machine that answers is the old copy")
             elif anew:
-                notes.append(f"it was started from its disk, and that one answered {(min(anew) - stopped) / 1e9:.1f} s after the machine was stopped "
-                             "where it went")
+                notes.append("it did NOT go on: it was started again from its disk, as its operator had ordered. It had run on the other server since "
+                             "the crash, so what the crash had kept of its memory was older than its disk and must not run. The new start answered "
+                             f"{(min(anew) - stopped) / 1e9:.1f} s after the machine was stopped where it went")
         elif after["look"]["boot"] != first:
             fault("goes_on_nowhere", "what it had in its memory is gone. virtax started it again from its disk, and that one answered "
                                      f"{(min(anew) - begun) / 1e9:.1f} s after the crash")
@@ -729,7 +989,9 @@ def judge(files):
     for (words, code), same in itertools.groupby(files["moves"] + files.get("operator", []), lambda row: (" ".join(row.get("words", ["move"])), row["code"])):
         same = list(same)
         notes.append(f"vx machine {words} ended with {code}" + (f", {len(same)} times" if same[1:] else "") + (f": {same[-1]['answer'][-400:]}" if code else ""))
-    return faults, notes, numbers
+    if unknown and not faults:
+        raise Incomplete("; ".join(unknown))
+    return faults, notes + unknown, numbers
 
 
 def read(folder):

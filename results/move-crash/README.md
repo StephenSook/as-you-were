@@ -47,8 +47,11 @@ its caller. That order gives up the machine's memory. Stop it only when it is su
   the start of each round is in its `meta.json`: 14, 11, 8, 47, 70, 21 and 17 in the order of the rounds.
 - So the 17.73 s of `5-paused` are the time of a slowed server. 13.1 s of them went by until the worker ran again on that server. The
   machine stands still until the worker has the cluster's word that it stays. How long this takes on a quiet server was not measured.
-- With the state given out, it took 0.21 s (`3-ran`), 0.31 s (`6-rounds`, without a crash) and 0.85 s (`4-resumed`) until the machine ran
+- With the state given out, it took 0.21 s (`3-ran`), 0.31 s (`6-rounds`, without a crash) and 0.81 s (`4-resumed`) until the machine ran
   at the new server. A crash of the old server in this time finds the machine held down there.
+- Our program took the time of a server's word before it waited for that word. So it has the crash 203 ms too early in `4-resumed`, 40 ms
+  in `2-agreed` and less than 1 ms in the others, and an earlier text of this page had 0.85 s in the line above. The silences of the
+  callers do not rest on these times. The program takes the time when the word has come since then.
 
 ## The round without a result
 

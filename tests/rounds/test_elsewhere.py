@@ -4,6 +4,7 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
@@ -559,9 +560,88 @@ def test_a_monitor_that_closes_a_file_meanwhile_is_still_seen(tmp_path):
         (one / name / "3").symlink_to(tmp_path / "closed")
     (one / "cmdline").write_bytes(b"/usr/lib/virtax/virtax-vmm\0--socket\0/run/virtax/vmm/raised-mch_1.sock\0")
     (one / "maps").write_text("")
-    (one / "stat").write_text("97 (virtax-vmm) S " + " ".join(["0"] * 10 + ["50", "40"] + ["0"] * 6 + ["64"] + ["0"] * 5))
+    (one / "stat").write_text("97 (virtax-vmm) S " + " ".join(["0"] * 10 + ["50", "40"] + ["0"] * 6 + ["64"] + ["0"] * 31))
     assert [(m["pid"], m["used"]) for m in elsewhere.monitors("mch_1", tmp_path)] == [(97, 0.9)]
     assert elsewhere.monitors("mch_2", tmp_path) == []
+
+
+def kvm(sys, name, exits, *threads):
+    """A machine as KVM shows it below /sys: its folder has the number of the thread that made it and of the open file."""
+    folder = sys / "kernel/debug/kvm" / name
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "exits").write_text(exits)
+    for n, thread in enumerate(threads):
+        (folder / f"vcpu{n}").mkdir(exist_ok=True)
+        (folder / f"vcpu{n}/pid").write_text(f"{thread}\n")
+
+
+def monitor(tmp_path, made=True):
+    """A monitor with the number 97 that has the machine mch_1. Its thread 99 runs the processor. The one that made the machine has ended."""
+    one = tmp_path / "proc/97"
+    for name in ("fd", "fdinfo", "task/97", "task/99"):
+        (one / name).mkdir(parents=True)
+    if made:
+        (one / "fd/8").symlink_to("anon_inode:kvm-vm")
+    (one / "fdinfo/9").write_text("pos:\t0\niff:\ttap7\n")
+    (one / "cmdline").write_bytes(b"/usr/lib/virtax/virtax-vmm\0--socket\0/run/virtax/vmm/raised-mch_1.sock\0")
+    (one / "maps").write_text("")
+    (one / "stat").write_text("97 (virtax-vmm) S " + " ".join(["0"] * 10 + ["50", "40"] + ["0"] * 6 + ["64"] + ["0"] * 20 + ["30"] + ["0"] * 9))
+    sent = tmp_path / "sys/class/net/tap7/statistics"
+    sent.mkdir(parents=True)
+    (sent / "rx_packets").write_text("5\n")
+    kvm(tmp_path / "sys", "55-8", "7\n", 60)  # Another monitor has this one.
+    return tmp_path / "proc", tmp_path / "sys"
+
+
+@pytest.mark.parametrize("made, folder, exits", [
+    (False, None, 0), (True, ("103-8", "1200\n", 99), 1200), (True, ("99-4", "1200\n", 99), 1200), (True, ("103-8", "0\n", 0), 0),
+    (True, None, None), (True, ("103-8", "", 99), None), (True, ("103-8", "1200\n", 98), None)])
+def test_what_the_machine_itself_ran_is_told_from_what_its_monitor_did(tmp_path, made, folder, exits):
+    """A monitor that has not made its machine yet ran nothing. One that has, on a Linux that does not tell KVM's counts, is not known."""
+    proc, sys = monitor(tmp_path, made)
+    if folder:
+        kvm(sys, *folder)
+    [has] = elsewhere.monitors("mch_1", proc, sys)
+    assert (has["guest"], has["exits"], has["sent"]) == (0.3, exits, 5)
+
+
+def test_the_highest_count_of_a_machine_stays_when_its_monitor_ends(tmp_path):
+    proc, sys = monitor(tmp_path)
+    kvm(sys, "103-8", "0\n", 0)
+    counts = elsewhere.Counts("mch_1", proc, sys)
+    [has], gone, strays = counts.look()
+    assert (has["exits"], has["ran"], gone) == (0, None, []) and has["still"]
+    kvm(sys, "103-8", "3\n", 99)
+    counts.read()
+    for left in ("", "1\n"):  # What is read of it while it is taken away.
+        kvm(sys, "103-8", left, 99)
+        counts.read()
+    shutil.rmtree(sys / "kernel/debug/kvm/103-8")
+    shutil.rmtree(proc / "97")
+    counts.read()
+    here, [last], strays = counts.look()
+    assert here == [] and (last["pid"], last["exits"], last["guest"], strays) == (97, 3, 0.3, [])
+    assert has["still"] <= last["still"] <= last["ran"] <= time.clock_gettime(time.CLOCK_BOOTTIME)
+    assert counts.look() == ([], [], [])
+
+
+def test_a_machine_that_came_and_went_between_two_looks_is_told_if_it_ran(tmp_path):
+    proc, sys = monitor(tmp_path)
+    counts = elsewhere.Counts("mch_1", proc, sys)
+    counts.look()
+    for name, exits in (("200-8", "0\n"), ("201-8", "4\n")):
+        kvm(sys, name, exits, 0)
+        counts.read()
+        shutil.rmtree(sys / "kernel/debug/kvm" / name)
+        counts.read()
+    _, _, strays = counts.look()
+    assert [one["exits"] for one in strays] == [4] and counts.look()[2] == []
+    kvm(sys, "202-9", "0\n", 0)  # It is there at a look and has not run yet, so nothing is known of it.
+    counts.look()
+    kvm(sys, "202-9", "5\n", 0)
+    counts.read()
+    shutil.rmtree(sys / "kernel/debug/kvm/202-9")
+    assert [one["exits"] for one in counts.look()[2]] == [5]
 
 
 def test_for_how_long_there_were_two_is_said_also_when_the_machine_never_ended():

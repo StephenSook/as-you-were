@@ -9,7 +9,7 @@ never on a real server, and nothing on Intel. It is our own rig: `tests/rounds/c
 services are switched off. The places stand in `tests/rounds/cpu/places`, what a round has to show in
 `tests/rounds/cpu/count.py`.
 
-## The newer build, `ac8be1ee6f`
+## The newer build, `ac8be1ee6`
 
 | Series | Processors of the machine | What was played | How it ended |
 |---|---|---|---|
