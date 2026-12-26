@@ -27,6 +27,7 @@ def found(case, takeover=True, recovers=True, **more):
         looks = [dict(look, free_mib=None, beside=[False] * 16) for look in looks]
     return dict(dict(case=case, takeover=takeover, recovers=recovers, load=1.0, page="0x140abc", panicked=panicked,
                      named=not panicked, planted=page.CASES[case] and not panicked, own_read=case == "kernel", its_monitor=77,
+                     status=page.REPORTS[case].split()[0], processor=1, log=[("1", "b400080000000000")] if panicked else [],
                      ended=None if panicked else [] if case == "found-panic" else [77], marked=None if panicked else True,
                      its_page=case == "kernel" and takeover, second_linux=takeover if panicked or page.CASES[case] else None,
                      reset_by_hand_s=None, fill=[] if panicked else looks, still=[m["went_on"] for m in machines], machines=machines), **more)
@@ -93,6 +94,16 @@ def test_an_error_that_qemu_cannot_make_ends_the_run(monkeypatch):
     monkeypatch.setattr(page.died, "qmp", lambda *_: "MCE injection not supported")
     with pytest.raises(RuntimeError, match="does not make such an error"):
         page.report(page.READ, 1)
+
+
+def test_the_state_of_the_processor_is_named():
+    """A real error can come with a damaged one, and then the registers of a machine on it are in doubt."""
+    said = found("kernel")
+    assert "processor 1, whose state QEMU called whole" in page.words(said) and "status b400080000000000" in page.words(said)
+    assert "called damaged" in page.words(dict(said, status="0xb600080000000000"))
+    line = "[  91.1] mce: [Hardware Error]: CPU 1: Machine Check Exception: 4 Bank 1: b400080000000000\n"
+    assert page.STATUS.findall(line) == [("1", "b400080000000000")]
+    assert not [status for status in page.REPORTS.values() if int(status.split()[0], 16) >> page.DAMAGED & 1]
 
 
 def test_linux_word_of_this_page_and_of_no_other():

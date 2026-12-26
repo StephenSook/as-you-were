@@ -29,8 +29,8 @@
 #                           The ones with our release have a folder of their own
 # AYW_NET                   the number of their network (160)
 # AYW_RIG=metal             the same on four rented servers, see tests/metal/cluster.sh. They have a network already
-# AYW_WORDS                 more words for the command line of server 3's Linux, for page.py. They are there from its making on,
-#                           so servers with them have a state folder of their own
+# AYW_WORDS                 more words for the command line of server 3's Linux, in this round only (page.py). It is started once
+#                           more with them, and they are taken away at the end
 # THEN                      a program to run at the end, while the servers are still there. It is told how the run ended:
 #                           0 is as planned
 set -euo pipefail
@@ -110,9 +110,35 @@ second_linux() { # on each of the three servers
   [ "$rig" = qemu ] || for n in "${begun[@]}"; do wait "$n"; done
 }
 
-words_of_linux() { # server 3 has them at its next start
-  # shellcheck disable=SC2016 # read by the server
-  "$server" ssh 62 "echo 'GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX $AYW_WORDS\"' > /etc/default/grub.d/91-words.cfg; update-grub 2>&1; sync"
+words_of_linux() { # words_of_linux <words, or nothing>: server 3's Linux has them from its next start on
+  local line=''
+  [ -z "$1" ] || line="GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX $1\""
+  "$server" ssh 62 'set -e; cat > /etc/default/grub.d/91-words.cfg; update-grub 2>&1; sync' <<< "$line"
+}
+
+with_words() {
+  local before now=''
+  # As long as this file is there no other round begins on these servers.
+  echo "$AYW_WORDS" > "$has_words"
+  words_of_linux "$AYW_WORDS"
+  before=$("$server" ssh 62 cat /proc/sys/kernel/random/boot_id)
+  "$server" ssh 62 systemctl reboot || true # ignored: the connection ends with the server, and the next lines look whether it came back
+  for _ in $(seq 360); do
+    now=$("$server" ssh 62 cat /proc/sys/kernel/random/boot_id 2> /dev/null || true) # ignored: no answer is asked again
+    [ -z "$now" ] || [ "$now" = "$before" ] || break
+    sleep 0.5
+  done
+  "$server" wait 62
+  "$server" ssh 62 cat /proc/cmdline | grep -F -- " $AYW_WORDS" || { echo "server 3 has not the words $AYW_WORDS" >&2; exit 1; }
+}
+
+without_words() {
+  [ -e "$has_words" ] || return 0
+  if words_of_linux ''; then
+    rm -- "$has_words"
+  else
+    echo "server 3 keeps the words $AYW_WORDS, and no other round begins here" >&2
+  fi
 }
 
 round() { # round <folder> <program> <its words...>: in a network without anything, or on rented servers
@@ -123,8 +149,9 @@ round() { # round <folder> <program> <its words...>: in a network without anythi
     [ "$(ls /sys/class/net)" = lo ] || { echo 'this is not a network of its own' >&2; exit 2; }
     ip link set lo up
   fi
-  trap '"$cluster" down' EXIT
+  trap 'without_words; "$cluster" down' EXIT
   up
+  [ -z "${AYW_WORDS:-}" ] || with_words
   if [ -n "${OURS:-}" ]; then
     right_programs "$AYW_STATE/programs.txt"
     for n in 60 61 62; do
@@ -186,13 +213,13 @@ case ${1:-} in
     [ "$(id -u)" = 0 ] || { echo 'this needs root: it makes a network of its own' >&2; exit 2; }
     export OURS AYW_STATE=${AYW_STATE:-$HOME/.local/state/as-you-were-three${OURS:+-ours}}
     made=$AYW_STATE/cluster-$AYW_NET/prepared
-    release=$([ -z "${OURS:-}" ] || sha256sum < "$OURS/manifest.json")${AYW_WORDS:+ $AYW_WORDS}
+    export has_words=$AYW_STATE/cluster-$AYW_NET/words
+    release=$([ -z "${OURS:-}" ] || sha256sum < "$OURS/manifest.json")
     if [ ! -e "$made" ]; then
       (
         trap '"$cluster" down' EXIT
         up
         python3 -I "$here/cluster.py" prepare
-        [ -z "${AYW_WORDS:-}" ] || words_of_linux
         if [ -n "${OURS:-}" ]; then second_linux; fi
       )
       echo "$release" > "$made"
@@ -200,6 +227,7 @@ case ${1:-} in
       echo "the servers in $AYW_STATE were made with another virtax: name another AYW_STATE" >&2
       exit 2
     fi
+    [ ! -e "$has_words" ] || { echo "server 3 still has words of an earlier round: $(cat "$has_words")" >&2; exit 2; }
     apart=(unshare --net --mount --propagation private)
     [ "$rig" = qemu ] || apart=()
     exec "${apart[@]}" bash "$here/three.sh" round "$folder" "${program[@]}" "$folder" "$@" ;;

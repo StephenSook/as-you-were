@@ -52,6 +52,9 @@ FOUND = "0x8400180000000000 0x0"
 OWN = "0xb400080000000000 0x4"
 REPORTS = {"read": READ, "read-panic": READ, "found-panic": FOUND, "kernel": OWN}
 OWN_READ = "Uncorrected unrecoverable error in kernel context"
+DAMAGED = 57  # The bit of the status that says: the state of the processor is damaged. In a real error it can be set.
+# How Linux writes the status on its console, and with that into the memory that a second Linux finds.
+STATUS = re.compile(r"CPU (\d+): Machine Check(?: Exception)?: \w+ Bank \d+: (\w{16})")
 MIB = 1 << 20
 SPARE = 96  # MiB of the kept region that no new machine gets, or those with a caller could stand still.
 LEAST = 128  # MiB that a machine needs to run a program that fills it.
@@ -231,7 +234,8 @@ def run(args, stack):
                  page=hex(page), dealt_s=heard and round((heard - event.asked) / SEC, 1), panicked=panicked,
                  named=f"Memory failure: {page:#x}: recovery action" in last, planted="die: planted by a test: interrupt" in last,
                  its_monitor=its, ended=ended, marked=first_marked, marked_later=None if panicked else marked(page),
-                 its_phase=its_phase, its_page=its_page, own_read=OWN_READ in last, second_linux=second, reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1),
+                 its_phase=its_phase, its_page=its_page, own_read=OWN_READ in last, status=REPORTS[args.case].split()[0], processor=PROCESSOR,
+                 log=STATUS.findall(last), second_linux=second, reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1),
                  login_s=there and round((there - event.asked) / SEC, 1), fill=looks, still=still, machines=rows)
     save(root / "page.json", found, "x")
     return found
@@ -260,9 +264,12 @@ def as_it_should_be(found):
 
 
 def words(found):
-    lines = [f"{found['case']} on server {SERVER}, " + ("with" if found["takeover"] else "without") + " a second Linux of ours, "
+    lines = [f"{found['case']} on server {SERVER}, reported by processor {found['processor']}, whose state QEMU called "
+             + ("damaged, " if int(found["status"], 16) >> DAMAGED & 1 else "whole, ")
+             + ("with" if found["takeover"] else "without") + " a second Linux of ours, "
              + f"on a processor that {'can' if found['recovers'] else 'cannot'} recover: "
-             + ("its Linux panicked" if found["panicked"] else "its Linux ran on" + (" until the planted panic" if found["planted"] else ""))
+             + ("its Linux panicked" if found["panicked"] else
+                "its Linux ran on" + (" until the planted panic" if found["planted"] else ""))
              + f", load {found['load']:.0f}"]
     if found["panicked"]:
         lines.append(f"page {found['page']}: " + ("its machine has it again, with what was in it" if found["its_page"] else
@@ -273,12 +280,16 @@ def words(found):
                      + (f", and {len(others)} more ended with it" if others else ", and no other one ended with it")
                      + f"; {'marked' if found['marked'] else 'NOT marked'} as broken")
         last = found["fill"][-1]
-        lines.append(f"{last['machines']} new machines after it, {last['free_mib']} MiB of the kept region left, {sum(last['beside'])} of the "
-                     + f"{len(last['beside'])} pages beside it in use: " + ("the broken page was GIVEN to a machine again" if last["has"]
-                                                                       else "no machine has the broken page"))
+        lines.append(f"{last['machines']} new machines after it, {last['free_mib']} MiB of the kept region left, "
+                     + f"{sum(last['beside'])} of the {len(last['beside'])} pages beside it in use: "
+                     + ("the broken page was GIVEN to a machine again" if last["has"] else "no machine has the broken page"))
     for m, still in zip(found["machines"], found["still"]):
-        lines.append(f"machine {m['machine']} on {m['on']}: " + ("went on" if m["went_on"] and still else f"did not go on ({m['old_connections']})")
+        lines.append(f"machine {m['machine']} on {m['on']}: "
+                     + ("went on" if m["went_on"] and still else f"did not go on ({m['old_connections']})")
                      + f"; no answer for at most {m['silent_s']} s; marker on its disk {m['marker']}")
+    if found["panicked"]:
+        lines.append("what the dying Linux wrote down of it: "
+                     + (", ".join(f"processor {n}, status {status}" for n, status in found["log"]) or "nothing"))
     lines.append("as it should be" if as_it_should_be(found) else "NOT as it should be")
     return "\n".join(lines)
 
