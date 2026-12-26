@@ -19,6 +19,10 @@ picture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(picture)
 SOURCE = (picture.ROOT / picture.SOURCE).read_text(encoding="utf-8")
 NAMES = ("two-seconds.svg", "two-seconds-narrow.svg")
+try:
+    BROWSER = picture.draw.browser()
+except picture.draw.Refused:
+    BROWSER = None  # On GitHub there is one, and the test fails there without it.
 
 
 def pictures():
@@ -96,6 +100,7 @@ class TwoSeconds(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), original + b" ")
                 path.write_bytes(original)
 
+    @unittest.skipUnless(BROWSER or os.environ.get("CI"), "no browser is here to measure with")
     def test_text_fits_in_both_themes(self):
         with tempfile.TemporaryDirectory(dir=HERE) as folder:
             reports = measure(Path(folder))

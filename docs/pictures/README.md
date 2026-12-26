@@ -76,6 +76,6 @@ From [`docs/DESIGN.md`](../DESIGN.md). The program looks for the code of each st
 
 ![two-seconds, told in words below](two-seconds.svg)
 
-Three bars, one for each crash of the series, from the caller's last answer to its next one. The start of the second Linux takes the longest part, the wait for the network the next. Between them virtax's worker is told of the machines, the drives come up and the storage server starts.
+The bars are the three crashes of `results/rented-2`, from the caller's last answer to its next one. <!-- not a result: what the picture shows --> The start of the second Linux takes the longest part, the wait for the network the next. Between them virtax's worker is told of the machines, the drives come up and the storage server starts.
 
 From [`results/rented-2/two-seconds.txt`](../../results/rented-2/two-seconds.txt). A program of its own makes it, wide and narrow: `python3 tests/pictures/two_seconds.py`.

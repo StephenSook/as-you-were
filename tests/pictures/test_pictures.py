@@ -16,6 +16,8 @@ PICTURES = ROOT / "docs/pictures"
 NAMES = ("contrast", "commit", "silences", "answers", "console", "how")
 # Those that are drawn once more for a narrow screen.
 TWICE = ("contrast", "commit", "silences")
+# Made by a program of its own beside draw.py, wide and narrow, without a PNG.
+ELSEWHERE = ("two-seconds",)
 
 
 def load(path):
@@ -425,7 +427,7 @@ def private(text):
 
 def test_no_picture_tells_of_a_server():
     texts = [path for path in PICTURES.iterdir() if path.suffix in (".svg", ".md")]
-    assert len(texts) == len(NAMES) + len(TWICE) + 1
+    assert len(texts) == len(NAMES) + len(TWICE) + 2 * len(ELSEWHERE) + 1
     for path in texts:
         assert private(path.read_text(encoding="utf-8")) == [], path.name
     for name in NAMES:
