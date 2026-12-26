@@ -1,0 +1,26 @@
+name: measure
+
+# What the worker tells of its memory (virtax/worker/bin/src/measure.rs): its tests on each of three commits alone, and then with
+# each of four old ways put back, one at a time. Each of the four has to make one test fail, and no other. It is no part of the
+# checks of main.
+on:
+  push:
+    branches: ['red/**']
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: bash tests/ci/tools.sh zig bpf-linker
+      - run: cd virtax && rustup toolchain install && rustup show active-toolchain
+      - run: echo "VIRTAX_KERNEL_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"
+      - run: cd virtax/worker/images && GOTOOLCHAIN=local go mod download
+      - run: bash tests/ci/measure.sh
