@@ -57,6 +57,8 @@ const USAGE: &str = "usage: raise-next check\n\
                      How many bytes the kept region has left, and how many its machines may still take of it. Nothing \
                      where no region is kept.";
 const PROCESSES: &str = "/proc";
+/// Where virtax's module says whose processors a crash would write down.
+const WRITTEN: &str = "/sys/module/virtax_host/parameters/crash_kept";
 /// Brings the network back (raise/net), and what it goes by. Its two outputs go into the file.
 const NET: &str = "/bin/raise-net";
 const NET_FILE: &str = "/keep/raise/net.json";
@@ -150,7 +152,8 @@ fn living() -> Result<(), String> {
 fn unprotected() -> Result<(), String> {
     let mut runtime = tokio::runtime::Builder::new_current_thread();
     let runtime = runtime.enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
-    let told = runtime.block_on(machines::unprotected(Path::new(PROCESSES), Path::new(MACHINES)))?;
+    let told =
+        runtime.block_on(machines::unprotected(Path::new(PROCESSES), Path::new(MACHINES), Path::new(WRITTEN)))?;
     // It goes to a terminal, and a line is one of them.
     let line = |who: &str, why: &str| println!("{who}\t{}", why.replace(char::is_control, " "));
     told.without.iter().for_each(|(machine, why)| line(machine, why));

@@ -302,16 +302,16 @@ pub struct Told {
 }
 
 /// Every monitor that runs here is asked, whoever started it and wherever it listens. What it says goes by what it wrote
-/// itself, so it is looked up here whether that is still there.
-pub async fn unprotected(processes: &Path, kept: &Path) -> Result<Told, String> {
-    let mut told = ask(processes, kept).await?;
+/// itself, so it is looked up here whether that is still there, and whether virtax's module says the same in `written`.
+pub async fn unprotected(processes: &Path, kept: &Path, written: &Path) -> Result<Told, String> {
+    let mut told = ask(processes, kept, written).await?;
     // One that starts or ends does not listen for a moment. What is silent at two looks one after the other stays so.
     for _ in 0..AGAIN {
         if told.silent.is_empty() {
             break;
         }
         tokio::time::sleep(LATER).await;
-        let next = ask(processes, kept).await?;
+        let next = ask(processes, kept, written).await?;
         let same = next.silent.keys().eq(told.silent.keys());
         told = next;
         if same {
@@ -321,7 +321,7 @@ pub async fn unprotected(processes: &Path, kept: &Path) -> Result<Told, String> 
     Ok(told)
 }
 
-async fn ask(processes: &Path, kept: &Path) -> Result<Told, String> {
+async fn ask(processes: &Path, kept: &Path, written: &Path) -> Result<Told, String> {
     let (mut told, mut asked) = (Told::default(), JoinSet::new());
     for (process, socket) in running(processes)? {
         let socket = match socket {
@@ -331,9 +331,9 @@ async fn ask(processes: &Path, kept: &Path) -> Result<Told, String> {
                 continue;
             }
         };
-        let kept = kept.to_owned();
+        let (kept, written) = (kept.to_owned(), written.to_owned());
         asked.spawn(async move {
-            let said = tokio::time::timeout(ANSWER, lacking(process, &socket, &kept)).await;
+            let said = tokio::time::timeout(ANSWER, lacking(process, &socket, &kept, &written)).await;
             (process, said.unwrap_or_else(|_| Err(format!("it gives no answer in {} s", ANSWER.as_secs()))))
         });
     }
@@ -423,7 +423,7 @@ fn orders(monitor: &Path) -> Result<PathBuf, String> {
 }
 
 /// The machine of the monitor that is this process, when a crash would end it, with the reason. Or why nobody can say it.
-async fn lacking(process: u32, socket: &Path, kept: &Path) -> Result<Option<(String, String)>, String> {
+async fn lacking(process: u32, socket: &Path, kept: &Path, written: &Path) -> Result<Option<(String, String)>, String> {
     let nobody = |why: &dyn std::fmt::Display| format!("it cannot be asked at {}: {why}", socket.display());
     let other = tokio::net::UnixStream::connect(socket).await.and_then(|stream| stream.peer_cred());
     let other = other.map_err(|error| nobody(&error))?;
@@ -440,8 +440,8 @@ async fn lacking(process: u32, socket: &Path, kept: &Path) -> Result<Option<(Str
     }
     let said = KeepingClient::new(channel()).protection(ProtectionRequest {}).await;
     let said = said.map(tonic::Response::into_inner).map_err(|status| status.message().into());
-    let there = kept.join(&machine).join(ORDER).exists();
-    Ok(lacks(said, there).map(|why| (machine, why)))
+    let why = lacks(said, || missing(&kept.join(&machine).join(ORDER), written));
+    Ok(why.map(|why| (machine, why)))
 }
 
 /// Whether virtax gives a machine such a name. It becomes a part of a path.
@@ -452,12 +452,41 @@ fn is_id(name: &str) -> bool {
         })
 }
 
-/// `there`: what its monitor writes of the machine is where the second Linux looks for it.
-fn lacks(said: Result<Protection, String>, there: bool) -> Option<String> {
+/// What the second Linux would not find of a machine: what its monitor writes of it, in the file `order`, and what
+/// virtax's module writes down of its processors in a crash. `written` lists the machines that it would do that for, with
+/// the number that the order has too, and how many processors of each.
+fn missing(order: &Path, written: &Path) -> Option<String> {
+    if !order.exists() {
+        return Some("nothing of it is kept any more".into());
+    }
+    // Before the list: a machine that the module takes between these two is not accused then.
+    let order = record::newest(order).ok().flatten().and_then(|(_, order)| Order::decode(&order[..]).ok());
+    let Some(order) = order else { return Some("what is kept of it does not read".into()) };
+    let list = match fs::read_to_string(written) {
+        Ok(list) => list,
+        Err(error) => return Some(format!("{}: {error}", written.display())),
+    };
+    let same: Vec<u32> = list
+        .lines()
+        .filter_map(|line| {
+            let (number, count) = line.strip_prefix("0x")?.split_once(' ')?;
+            (u64::from_str_radix(number, 16) == Ok(order.crash)).then_some(count.trim().parse().ok()?)
+        })
+        .collect();
+    match same[..] {
+        [count] if count >= order.processors => None,
+        [count] => Some(format!("a crash would write down {count} of its {} processors", order.processors)),
+        [] => Some("a crash would write down none of its processors".into()),
+        _ => Some("another machine has its number in what a crash would write down".into()),
+    }
+}
+
+/// `missing`: what of the machine is not where the second Linux looks for it.
+fn lacks(said: Result<Protection, String>, missing: impl FnOnce() -> Option<String>) -> Option<String> {
     match said {
         Err(why) => Some(format!("its monitor does not say: {why}")),
         Ok(said) if !said.lacks.is_empty() => Some(said.lacks.join("; ")),
-        Ok(_) => (!there).then(|| "nothing of it is kept any more".into()),
+        Ok(_) => missing(),
     }
 }
 
@@ -537,7 +566,8 @@ mod tests {
         }
 
         async fn silent(&self) -> BTreeMap<u32, String> {
-            let told = unprotected(&self.0.join("proc"), &self.0).await.expect("the folder reads");
+            let told = unprotected(&self.0.join("proc"), &self.0, &self.0.join("written"));
+            let told = told.await.expect("the folder reads");
             assert_eq!(told.without, BTreeMap::new(), "a monitor is no machine");
             told.silent
         }
@@ -675,14 +705,40 @@ mod tests {
         let said = |why: &[&str]| {
             Ok(Protection { lacks: why.iter().map(|why| (*why).to_owned()).collect(), ..Default::default() })
         };
-        assert_eq!(lacks(said(&[]), true), None);
-        assert_eq!(lacks(said(&["x", "y"]), true).as_deref(), Some("x; y"));
-        assert_eq!(lacks(said(&[]), false).as_deref(), Some("nothing of it is kept any more"));
+        assert_eq!(lacks(said(&[]), || None), None);
+        assert_eq!(lacks(said(&["x", "y"]), || None).as_deref(), Some("x; y"));
+        assert_eq!(lacks(said(&[]), || Some("z".into())).as_deref(), Some("z"));
         // The makers' own monitor does not know the question.
         assert_eq!(
-            lacks(Err("unknown service".into()), true).as_deref(),
+            lacks(Err("unknown service".into()), || None).as_deref(),
             Some("its monitor does not say: unknown service")
         );
+    }
+
+    #[test]
+    fn a_machine_that_a_crash_would_not_write_down_is_named() {
+        let folder = std::env::temp_dir().join(format!("raise-next-missing-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        let (file, written) = (folder.join(ORDER), folder.join("written"));
+        assert_eq!(missing(&file, &written).as_deref(), Some("nothing of it is kept any more"));
+        fs::write(&file, "").expect("written");
+        assert_eq!(missing(&file, &written).as_deref(), Some("what is kept of it does not read"));
+        fs::remove_file(&file).expect("removed");
+        let order = Order { crash: 0x57, processors: 2, written: 2, ..Default::default() };
+        let mut kept = record::Record::create(&file, 4096).expect("a record");
+        assert!(kept.put(&order.encode_to_vec()));
+        assert!(missing(&file, &written).is_some_and(|why| why.contains("written")), "the module says nothing");
+        for (list, why) in [
+            ("0x9 1\n0x57 2\n", None),
+            ("0x57 1\n", Some("a crash would write down 1 of its 2 processors")),
+            ("", Some("a crash would write down none of its processors")),
+            ("0x9 1\n0x571 2\n", Some("a crash would write down none of its processors")),
+            ("0x57 2\n0x57 2\n", Some("another machine has its number in what a crash would write down")),
+        ] {
+            fs::write(&written, list).expect("written");
+            assert_eq!(missing(&file, &written).as_deref(), why, "{list:?}");
+        }
+        fs::remove_dir_all(&folder).expect("removed");
     }
 
     #[test]
