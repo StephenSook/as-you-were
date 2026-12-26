@@ -233,8 +233,11 @@
 
 .also a {
   display: block;
+  /* As wide as its words, so that it covers nothing beside them. */
+  width: fit-content;
   /* Room for a finger. */
   margin: calc(-1 * var(--s-12));
+  margin-left: auto;
   padding: var(--s-12);
 }
 

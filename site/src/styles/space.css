@@ -132,6 +132,7 @@
 }
 
 .space .road h2,
+.space .watched,
 .space .step,
 .space .silence,
 .space .close {
@@ -148,6 +149,23 @@
   font-stretch: 72%;
   line-height: 1;
   text-align: center;
+  text-wrap: balance;
+}
+
+/* In the middle of the road, and on a phone wider than it. The box is as wide as its words: when it was narrower, Chromium
+   sometimes left out the letters beside it. */
+.space .watched {
+  left: calc(var(--left) + var(--road) / 2);
+  width: max-content;
+  translate: -50% 0;
+  font-size: calc(min(15px, 3.4vw) * var(--far));
+  line-height: 1.4;
+}
+
+/* The dashes beside the road end before its words. */
+.space .watched a {
+  padding-inline: 0.4em;
+  background: var(--teal);
 }
 
 .space .step {
@@ -198,7 +216,7 @@
   margin-block: calc(2px * var(--far)) calc(6px * var(--far));
 }
 
-.space .close :is(.mark-of, .watched) {
+.space .close .mark-of {
   font: 600 calc(var(--row) * 1.05 * var(--far)) / 1.3 var(--type-text);
   font-stretch: normal;
 }
@@ -303,7 +321,7 @@
     font-size: calc(var(--road) * 0.094);
   }
 
-  .space .close :is(.mark-of, .watched) {
+  .space .close .mark-of {
     font-size: calc(13px * var(--far));
   }
 

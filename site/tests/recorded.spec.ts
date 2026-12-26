@@ -98,7 +98,7 @@ for (const id of ids)
       await still(page)
       await expect(beam).toHaveText(shown(data.samples.at(-1)![1]))
       const feet = await page.locator('.server > .bar').first().evaluate((el) => el.getBoundingClientRect().bottom)
-      for (const part of await page.locator(':is(.close > *, .close a):visible').all()) {
+      for (const part of await page.locator('.close > *, .close a').all()) {
         const box = (await part.boundingBox())!
         expect(box.x).toBeGreaterThanOrEqual(0)
         expect(box.x + box.width).toBeLessThanOrEqual(size.width)

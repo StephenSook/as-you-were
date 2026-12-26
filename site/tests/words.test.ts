@@ -34,14 +34,14 @@ test('beside the headline stand the count and the waits of the latest series of 
   expect(beside(short, long, 'three')).toContain('3 of 3 times, silent for 2,029 ms at most. ')
 })
 
-test('under the real server stands what a Kubernetes saw, and on a small screen the same in one sentence', () => {
+test('under the real server stands what a Kubernetes saw, and on a small screen the same in one line', () => {
   const more = { went_on: counted(3), of: counted(3), plain: { version: 'v0.1.19', went_on: counted(0), of: counted(3) } }
   const films = [run(more as Partial<Run>), run({ ...more, id: 'real', real: true, servers: 1, machine: one, longest: { text: '2,029 ms' } } as Partial<Run>)]
   const watched = { id: 'k', unchanged: counted(4), went_on: counted(3), of: counted(5), plain: { version: 'vx 0.1.19', unchanged: counted(1), went_on: counted(0), of: counted(6) } } as Watched
   expect(alsoHtml(films)).not.toContain('Kubernetes')
   const [, said] = alsoHtml(films, watched).split('<a class="to-kubernetes" href="evidence/#k">')
-  expect(said!.replace(/<[^>]*>/g, '')).toBe('Kubernetes in virtual servers saw no change in 4 of 5 crashes. Plain virtax v0.1.19: 1 of 6')
-  expect(watchedHtml(watched).replace(/<[^>]*>/g, '')).toBe('On virtual servers a small Kubernetes saw no change in 4 of 5 crashes, with virtax alone in 1 of 6.')
+  expect(said!.replace(/<[^>]*>/g, '')).toBe('Kubernetes on virtual servers: no change of a node or a pod in 4 of 5. Plain virtax: 1 of 6')
+  expect(watchedHtml(watched).replace(/<[^>]*>/g, '')).toBe('Kubernetes on virtual servers: 4 of 5. Plain virtax: 1 of 6')
 })
 
 test('a recorded run says when it was, on what, and that the crash was on purpose', () => {

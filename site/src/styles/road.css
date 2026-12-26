@@ -100,13 +100,25 @@
   font-size: clamp(24px, 3.4vw, 48px);
 }
 
-.close :is(.mark-of, .watched) {
+.close .mark-of {
   font: var(--type-lead) var(--type-text);
 }
 
-/* A wide screen has it beside the headline. */
+/* One line on every screen. A wide one has it beside the headline. */
+.watched {
+  margin-block: 0 var(--s-32);
+  font: 600 min(15px, 3.4vw) / 22px var(--type-text);
+  white-space: nowrap;
+}
+
+/* Room for a finger. */
+.watched a {
+  display: inline-block;
+  padding-block: var(--s-12);
+}
+
 @media (min-width: 1100px) {
-  .close .watched {
+  .watched {
     display: none;
   }
 }

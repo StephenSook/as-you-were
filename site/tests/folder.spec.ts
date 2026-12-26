@@ -31,7 +31,7 @@ test('in a folder of the host the run plays, and its links lead through all page
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
   await still(page)
 
-  await page.locator('.close .ways a').first().click()
+  await page.locator('.close a').first().click()
   await expect(page).toHaveURL(`${own}evidence/`)
   await expect(page.locator('td.num').first()).toBeVisible()
   await page.locator('header nav a').last().click()

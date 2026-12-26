@@ -9,8 +9,9 @@ import { comeback, span } from '../stage/render.ts'
 export type Way = {
   // For each step: where its statement begins, where its first and its last rule lie, and where its last word ends.
   steps: { el: HTMLElement; top: number; rule: number; last: number; end: number }[]
-  // The statements, the items, the words in the pause and the closing line, each with its place.
-  parts: { el: HTMLElement; top: number; end: number }[]
+  // The line before the heading, the statements, the items, the words in the pause and the closing line, each with its place.
+  // It fades when its top comes to the servers, or when another place does.
+  parts: { el: HTMLElement; top: number; end: number; fades?: number }[]
   end: number
   // The time of the run at a place of the ground.
   timeAt(y: number): number
@@ -27,6 +28,11 @@ export type Ground = {
   lean: number
   // The dashes end in front of the servers.
   front: number
+  // When the page has just become the ground: how far a fallen server reaches, the place that is half way from the servers to
+  // another one on the screen, and the words of an element in their true size at a place.
+  free: number
+  half(y: number): number
+  scale(el: HTMLElement, y: number): void
 }
 
 export const PX_PER_MS = 1.5
@@ -55,6 +61,18 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   const heading = road.querySelector<HTMLElement>('h2')!
   heading.style.top = px(start - 60 - heading.offsetHeight * long(heading))
 
+  // A line that is not about this run lies in the free field before the heading, so nothing of the run moves for it.
+  const aside = road.querySelector<HTMLElement>('.watched')
+  const parts: Way['parts'] = []
+  if (aside && aside.offsetHeight > 0) {
+    const middle = ground.half(heading.offsetTop)
+    ground.scale(aside, middle)
+    const half = (aside.offsetHeight * long(aside)) / 2
+    aside.style.top = px(middle - half)
+    // It can be read as long as the servers stand, and is gone before the first one falls on it.
+    parts.push({ el: aside, top: middle - half, end: middle + half, fades: ground.free + 6 })
+  }
+
   // Letters that lie on the ground lean towards the point where all its lines meet. They are set against it, word by word
   // where they are large, so that they stand upright on the screen.
   const close = road.querySelector<HTMLElement>('.close')!
@@ -79,7 +97,6 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   let free = start + HEAD
   let before = early
   let ended = start
-  const parts: Way['parts'] = []
   const steps = [...road.querySelectorAll<HTMLElement>('.step')].map((el) => {
     const stretch = long(el)
     // The words of the pause lie before the step that ends it.

@@ -78,6 +78,7 @@ function stepsHtml(run: Run, repo: string, all: RunEvent[][]): string {
 export function roadHtml(run: Run, repo: string, has: { proof: boolean; watched: string }): string {
   const all = steps(run)
   return `<section class="road" id="run" data-repo="${escape(repo)}">
+${has.watched}
 <h2>Same run, event by event</h2>
 <nav class="rail" aria-label="Steps of the run"><ol>
 ${all.map(([e]) => `<li><a href="#${id(e!)}"><span class="step-name">${nameOf(run, e!.step)}</span> <span class="t" data-t="${e!.t_ms}">${shown(e!.t_ms)} ms</span></a></li>`).join('\n')}
@@ -90,7 +91,6 @@ ${stepsHtml(run, repo, all)}
 ${answers(run, run)}
 <p class="alone">${alone(run.plain)}</p>
 ${answers(run, run.plain)}
-${has.watched}
 <p class="mark-of">Each mark is one answer.${has.proof ? '<span class="ways"> <a href="evidence/">See the proof</a>, or <a href="count/">count a hundred crashes</a>.</span>' : ''}</p>
 </div>
 </section>`
