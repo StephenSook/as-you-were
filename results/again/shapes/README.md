@@ -53,6 +53,12 @@ later Linux could take it again. The two rounds after the repair, build 01c288f3
 That build has the name of a commit that was made anew before it was public, with other words in its message. Commit 7c759548ee has the
 same files (tree af1ddd08e4).
 
+What the fault would have led to is calculated by the program itself, over the memory of this server and with the blocks that every
+other Linux of the row had: also with the old code each of a hundred crashes in a row leaves a place for the next second Linux. So on
+this server it was the record that was wrong. With the repair the calculation gives what the row of eight shows, 1,664 MiB from the
+fourth crash on, and that does not grow in a hundred crashes
+(`raise/first/src/grow.rs::in_blocks_of_2_gib_a_low_piece_is_free_again_after_the_linux_that_woke_in_it`).
+
 ## What this does not show
 
 - No server had that much memory. QEMU told it that it has 32 or 66 GiB, and the computer under it gave only what the server touched: at
