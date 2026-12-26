@@ -1,0 +1,74 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>As You Were, live</title>
+    <meta name="description" content="A virtax machine that answers you without an end. The Linux of the server under it panics every few minutes." />
+    <meta name="theme-color" content="#17B5A6" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%2306212B' d='M4 2h3L4 14H1zm5 0h3L9 14H6zm5 0h2l-3 12h-3z'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/page.css" />
+    <script type="module" src="/page.js"></script>
+  </head>
+  <body>
+    <main id="page">
+      <header>
+        <p class="name"><i></i>As You Were</p>
+        <p class="since" id="since"></p>
+      </header>
+      <h1 id="headline" aria-live="polite">This page is served from inside a machine.</h1>
+      <noscript><p class="notice">This page counts what your browser hears. That needs its script.</p></noscript>
+
+      <section class="scene" aria-label="The machine and its two servers">
+        <div class="room">
+          <div class="load">
+            <p class="count" id="count">0</p>
+            <div class="beam box"><b class="top"></b><b class="front"><span id="open"></span></b></div>
+          </div>
+          <i class="memory" id="memory"></i>
+          <div class="server" data-server="A">
+            <i class="shadow"></i>
+            <div class="next box"><b class="top"></b><b class="front"></b></div>
+            <div class="first box"><b class="top"></b><b class="front"></b><b class="back"><span class="panic"></span></b><b class="left"></b><b class="right"></b></div>
+          </div>
+          <div class="server" data-server="B">
+            <i class="shadow"></i>
+            <div class="next box"><b class="top"></b><b class="front"></b></div>
+            <div class="first box"><b class="top"></b><b class="front"></b><b class="back"><span class="panic"></span></b><b class="left"></b><b class="right"></b></div>
+          </div>
+        </div>
+      </section>
+      <ul class="words" id="words" hidden>
+        <li><b>Server A</b><span id="word-A"></span></li>
+        <li><b>Server B</b><span id="word-B"></span></li>
+      </ul>
+
+      <p class="clock"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-12 2.6-6.2 8.5-8.5 6.2-2.6 12 0 6.2 2.6 8.5 8.5 2.6 6.2 0 12-2.6 6.2-8.5 8.5-6.2 2.6-12 0-6.2-2.6-8.5-8.5-2.6-6.2Z" /></svg><span id="clock">Listening</span></p>
+      <p class="under" id="under"></p>
+      <p class="notice" id="notice" role="alert" hidden></p>
+    </main>
+
+    <section class="facts">
+      <figure id="died" hidden>
+        <figcaption id="died-when"></figcaption>
+        <pre id="died-lines"></pre>
+      </figure>
+      <dl>
+        <div><dt>Your <span data-thing>stream</span></dt><dd id="fact-open"></dd></div>
+        <div><dt>Your secret</dt><dd id="fact-secret"></dd></div>
+        <div><dt>Longest silence, measured in your browser</dt><dd id="fact-silent"></dd></div>
+        <div><dt>Memory of the machine</dt><dd id="fact-memory"></dd></div>
+        <div><dt>All <span data-thing>stream</span>s at the last panic</dt><dd id="fact-all"></dd></div>
+        <div><dt>Lost, as browsers reported</dt><dd id="fact-lost"></dd></div>
+        <div id="consoles" hidden><dt>Consoles of both servers</dt><dd id="fact-consoles"></dd></div>
+      </dl>
+      <p id="how">Both servers are virtual ones on one computer. After each panic the machine moves to the other server while it runs, and the one that panicked is restarted. A silence can come from a panic, from a move, or from the network between you and the servers. Whoever opens this page during one waits for it, or gets an error.</p>
+      <p>The machine draws a secret in its memory for each visitor and gives the end of a chain of hashes that begins there. After a panic it shows the link before. Your browser checks that it leads to the one it had.</p>
+      <p>When your <span data-thing>stream</span> is lost, this page opens no other one in its place. It tells the machine, which counts the loss. A browser that never gets through again cannot tell. A closed tab looks the same to the machine as a <span data-thing>stream</span> that broke, and one of the <span data-thing>stream</span>s is our own.</p>
+      <p id="way"></p>
+      <p class="links"><a href="https://github.com/StephenSook/as-you-were" target="_blank" rel="noopener">The code</a><a id="film" target="_blank" rel="noopener" hidden>The film</a></p>
+    </section>
+    <p class="made-up" id="made-up" hidden>MADE-UP FEED</p>
+  </body>
+</html>
