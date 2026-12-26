@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.dont_write_bytecode = True  # still.sh copies every file that lies here
+sys.path.insert(0, str(Path(__file__).resolve().parent / "still"))
+sys.dont_write_bytecode = True  # still.sh copies every file that lies there
 import grown  # noqa: E402
 
 PAGE = grown.PAGE
