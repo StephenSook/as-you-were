@@ -18,10 +18,23 @@ What this does not do, and what it costs. First what to know before anything els
 
 ## Where `raise status` says yes and should say no
 
-Two cases in the release, commit de53afe1b, that we know of. Both need an image of the second Linux that somebody put together by hand; those that `raise/image/build.sh` makes have neither. We found them by reading our own code on 26 December and did not play them. <!-- not a result: found by reading -->
+A yes means that every sign that the program asks for is there. It is no trial: only a crash shows that the second Linux starts on your server.
+
+In these cases the release, commit de53afe1b, says yes and should say no. We found them by reading our own code on 26 December. We did not play them, and we know of none on our servers. In the first two somebody has put an image of the second Linux together by hand; those that `raise/image/build.sh` makes have neither. In each of the others something on the server has to be broken or unusual first. <!-- not a result: found by reading -->
 
 - **An image without a first program (`/init`).** It is loaded, also beside the list of a release, and after a crash nothing of ours starts.
 - **An image that brings a list `raise/kvm` of its own.** That list counts after a crash, and `raise status` compares another one. When the two differ, no machine goes on, and each starts again from its disk.
+- **The time counters of the processors do not agree any more,** and Linux has given them up while it ran ("Marking TSC unstable" in its log). A machine can be refused after a crash, or its clock can be wrong.
+- **The file system of `/keep` has found an error in itself** and takes nothing new. What the second Linux finds there is old.
+- **A watchdog runs that has a driver of the old kind,** one that is not in `/sys/class/watchdog`. It can restart the server in the middle of a comeback.
+- **virtax's kernel module does not have a running machine on its list, and the machine's monitor says that it does.** After a crash that machine starts again from its disk.
+- **A drive of a RAID1 could not write a block, and Linux has not noted that yet:** it is "faulty" and "in_sync" at once for a moment. The second Linux may then start from an old copy.
+- **Linux gives an error for the list of watchdogs, or for whether KVM encrypts machines.** The release takes both for "none". So it does when `sed`, `sort` or `nproc` fails while it lists the units that save a crash dump, or counts the processors.
+- **Somebody has put a file `raise` into `system-generators` under `/run`, `/etc` or `/usr/local/lib` of systemd.** systemd takes that one in place of ours, and after a crash virtax's own programs start without our settings.
+- **A card calls itself a bridge and does more than pass on what others send.** The line on cards further down says which.
+- **The server has an IOMMU that is in neither list of the firmware,** as `virtio-iommu` in a virtual server. This is about the yes after a comeback: `raise grow` has taken memory by then that such an IOMMU may still use.
+
+Five more have a line of their own further down, because `raise status` cannot ask for them or only has a note: a watchdog that the firmware has armed, a drive that needs longer than 60 s, a card that was taken away and is still in the server, an old copy of a RAID1 that comes alone, and time counters that Linux did not measure. <!-- not a result: a limit in the program -->
 
 The build 59704e324, of which the counted crashes of 25 December on the real server are, has five more, and also says yes in them. The release says no in the first four before a crash, and a test shows each. The fifth is no fault any more: <!-- not a result: names of builds, and cases found by reading -->
 
