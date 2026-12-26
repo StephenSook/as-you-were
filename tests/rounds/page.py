@@ -42,9 +42,10 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
 import died
-from cluster import DESK, MACHINES, SERVERS, Machine, control_plane, gateways, ready, stop_all, through, up_for, wait_for
+from cluster import DESK, MACHINES, NO_ROOM, SERVERS, Machine, control_plane, gateways, ready, stop_all, through, up_for, wait_for
 from died import HIT, SEC, SERVER
 from faults import boot
+from owned import Refused
 from run import locked_server
 from virtax import Rig, session, startup
 from witness import save
@@ -52,13 +53,15 @@ from witness import save
 CASES = {"read": False, "read-panic": True, "found-panic": True, "kernel": True}  # Does the server die?
 PROCESSOR, BESIDE = 1, 8
 MOST = 5  # times that the same read is reported. A machine that runs on after that does not end.
+# The bank of registers that reports it, its status, and the state of the processor.
 # Of the status: valid, not repaired, reported, with an address, a read of data that was known to be bad. The state of the
 # processor is good. And: the program can go on where it was, that place is known, and an exception is on its way.
-READ = "0xb400080000000000 0x7"
+READ = "1 0xb400080000000000 0x7"
 # Valid, with an address, known to be bad, and no program has used it yet. No exception comes with that.
-FOUND = "0x8400180000000000 0x0"
-# As the first one, but the processor does not know where the program was. Linux takes that for a read of its own.
-OWN = "0xb400080000000000 0x4"
+FOUND = "1 0x8400180000000000 0x0"
+# As the first one, but the processor does not know where the program was. Linux takes that for a read of its own. Not in bank 1:
+# on AMD's families 17h to 1Ah Linux takes such an error there for one of a program, whatever the processor knows (quirk_zen_ifu).
+OWN = "0 0xb400080000000000 0x4"
 REPORTS = {"read": READ, "read-panic": READ, "found-panic": FOUND, "kernel": OWN}
 OWN_READ = "Uncorrected unrecoverable error in kernel context"
 DAMAGED = 57  # The bit of the status that says: the state of the processor is damaged. In a real error it can be set.
@@ -87,6 +90,14 @@ class More(Machine):
         super().__init__(2 * (SERVER - 2))
         self.cpus, self.memory, self.program = 1, memory, program
 
+    def vx(self, *args, **limits):
+        try:
+            return super().vx(*args, **limits)
+        except RuntimeError as exc:
+            if args[:2] == ("machine", "create") and str(exc.__cause__) == NO_ROOM:
+                raise Refused("no room for it") from exc
+            raise
+
     def create(self, owner):
         disk = self.disk(owner)
         net = self.make(owner, "network", "create")["id"]
@@ -106,7 +117,7 @@ def monitors():
 
 def report(what, page):
     """QEMU says something only when it does not do it."""
-    if said := died.qmp("human-monitor-command", {"command-line": f"mce {PROCESSOR} 1 {what} {page * 4096:#x} 0x0"}):
+    if said := died.qmp("human-monitor-command", {"command-line": f"mce {PROCESSOR} {what} {page * 4096:#x} 0x0"}):
         raise RuntimeError(f"QEMU does not make such an error: {said}")
 
 
@@ -174,7 +185,7 @@ def fill(stack, name, page, takeover):
         owner = stack.enter_context(session(f"{name}-{MACHINES + 1 + len(looks)}"))
         try:
             rig.create(owner)
-        except (RuntimeError, subprocess.TimeoutExpired) as error:
+        except (Refused, RuntimeError, TimeoutError, subprocess.TimeoutExpired) as error:
             looks[-1]["refused"] = f"{size} MiB: {type(error).__name__}"
             print(f"no further machine of {size} MiB came up there", flush=True)
             return looks
@@ -266,7 +277,7 @@ def run(args, stack):
                  page=hex(page), times=times, dealt_s=heard and round((heard - event.asked) / SEC, 1), panicked=panicked,
                  named=f"Memory failure: {page:#x}: recovery action" in last, planted="die: planted by a test: interrupt" in last,
                  its_monitor=its, ended=ended, marked=first_marked, marked_later=None if panicked else marked(page),
-                 its_phase=its_phase, its_page=its_page, own_read=OWN_READ in last, status=REPORTS[args.case].split()[0], processor=PROCESSOR,
+                 its_phase=its_phase, its_page=its_page, own_read=OWN_READ in last, status=REPORTS[args.case].split()[1], processor=PROCESSOR,
                  log=STATUS.findall(last), second_linux=second, reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1),
                  login_s=there and round((there - event.asked) / SEC, 1), fill=looks, still=still, machines=rows)
     status = died.status_of_the_server(root) if args.takeover else ""

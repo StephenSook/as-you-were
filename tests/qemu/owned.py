@@ -23,6 +23,10 @@ BOOT = Path("/proc/sys/kernel/random/boot_id")
 TAG = "user.ayw"
 
 
+class Refused(Exception):
+    """The provider has said no. So it has made nothing, and nothing of it has to be taken away."""
+
+
 def resolve(label, fetch):
     """Read all pages before trusting a single match to a lost create reply."""
     cursor = None
@@ -162,6 +166,10 @@ class Owned:
         entry = self._intent("virtax", kind)
         try:
             row = create(entry["label"])
+        except Refused:
+            self._record(entry, "done")
+            self.entries.remove(entry)
+            raise
         except (TimeoutError, subprocess.TimeoutExpired, RuntimeError, json.JSONDecodeError):
             row = self._match(entry)
         self._record(entry, "made", resource=row["id"])

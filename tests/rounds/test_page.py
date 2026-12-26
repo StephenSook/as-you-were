@@ -30,7 +30,7 @@ def found(case, takeover=True, recovers=True, **more):
         looks = [dict(look, free_mib=None, beside=[False] * 16) for look in looks]
     return dict(dict(case=case, takeover=takeover, recovers=recovers, load=1.0, page="0x140abc", times=2, panicked=panicked,
                      named=not panicked, planted=page.CASES[case] and not panicked, own_read=case == "kernel", its_monitor=77,
-                     status=page.REPORTS[case].split()[0], processor=1, log=[("1", "b400080000000000")] if panicked else [],
+                     status=page.REPORTS[case].split()[1], processor=1, log=[("1", "b400080000000000")] if panicked else [],
                      ended=None if panicked else [] if case == "found-panic" else [77], marked=None if panicked else True, marked_later=None if panicked else True,
                      its_page=case == "kernel" and takeover, second_linux=takeover if panicked or page.CASES[case] else None,
                      reset_by_hand_s=None, fill=[] if panicked else looks, still=[m["went_on"] for m in machines], machines=machines), **more)
@@ -89,7 +89,7 @@ GIVEN = [dict(has=[], beside=[True] * 16, pages=9, free_mib=900, machines=0),
 FEW = [dict(has=[], beside=[False] * 16, pages=9, free_mib=900, machines=0),
        dict(has=[], beside=[True] * 8 + [False] * 8, pages=99, free_mib=200, machines=2)]
 
-SMALL = [dict(has=[], beside=[False] * 16, pages=9, free_mib=900, machines=0, refused="768 MiB: RuntimeError")]
+SMALL = [dict(has=[], beside=[False] * 16, pages=9, free_mib=900, machines=0, refused="768 MiB: Refused")]
 
 
 def test_a_server_that_takes_no_more_machines_after_a_crash():
@@ -180,7 +180,7 @@ def test_the_state_of_the_processor_is_named():
     assert "called damaged" in page.words(dict(said, status="0xb600080000000000"))
     line = "[  91.1] mce: [Hardware Error]: CPU 1: Machine Check Exception: 4 Bank 1: b400080000000000\n"
     assert page.STATUS.findall(line) == [("1", "b400080000000000")]
-    assert not [status for status in page.REPORTS.values() if int(status.split()[0], 16) >> page.DAMAGED & 1]
+    assert not [status for status in page.REPORTS.values() if int(status.split()[1], 16) >> page.DAMAGED & 1]
 
 
 def test_linux_word_of_this_page_and_of_no_other():
