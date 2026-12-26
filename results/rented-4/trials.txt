@@ -27,3 +27,25 @@ PASS. 3.30 s later both said INCOMPLETE, answer_read_late.
 
 What these trials do not show: the drawn wait before the order, the questions of the old connection after the crash, and the way back. These come
 after the order. The four crashes for practice try them.
+
+PRACTICE, 26 December 2026, UTC, with the plan of commit 3392138f6. None of these counts.
+
+p-1  idle  WHOLE. `raise status` was asked at 19:09:04 and said yes, the order was given at 19:09:09.
+p-2  net   WHOLE. `raise status` was asked at 19:18:06 and said yes, the order was given at 19:18:10. Short tests of ours ran on the computer in
+           between from 19:17:55 to about 19:28. From 19:17:50 to 19:18:45 the slowest of its 275 small questions took 0.20 s.
+p-3  disk  Two starts were not begun. Nothing was crashed by them, and they are no rounds:
+           19:27:06  `raise status` was asked at 19:26:41 and said no. The journal of server-a gives the reason for both machines of the round:
+                     "not protected: the network has changed since the last list". A program of As You Were keeps that list. In the minute before it
+                     wrote it 208 times, and by its journal virtax put its public ports into its tables 333 times under this load. `raise status`
+                     looks three times within about 10 s. We read it so that the list was a moment behind at each look. What a crash at such a
+                     moment does was not tried here.
+           19:52:58  `raise status` said yes. The computer in between was not calm: one of its small questions took 0.50 s in the last 30 s.
+                     Its wireless line is the cause: right after it, 10 of 440 questions to its own router were lost in 100 s.
+
+TWO CHANGES OF OUR SCRIPT after these two starts, before p-3 is begun again. What counts as whole, how a round is played, the order of the rounds and
+what ends the series stay as before.md says.
+1. The whole answer of `raise status` right before an order is kept in right.txt. Until now only its yes or no was kept. Tried on server-a at 20:05
+   with a planted no and without a crash: the reason stands in the file.
+2. After four starts of one round that were not begun the script stops, and we look. It was five; before.md names no number. A start that was not
+   begun because the computer in between was not calm is not one of the four.
+Each start that was not begun is listed here with its time and its reason, for the practice and for the hundred.
