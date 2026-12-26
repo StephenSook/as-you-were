@@ -77,7 +77,7 @@ With `plain` it also reads `counted.txt` of a series of jobs with virtax alone.
 
 For the same crash with another build (`"like"`) it reads only `summary.txt`: the name of the build, a line for each machine, and how many servers crashed in each run.
 
-`tests/build-run.test.ts` compares the page with the `README.md` of the repository. A count of machines that went on in one of them has to be in the other, with the same number.
+`tests/build-run.test.ts` compares the page with the `README.md` of the repository and with `docs/TESTS.md`. A count of machines that went on in one of these has to be on the page, with the same number, or in the list of the test with the reason why not.
 
 For the open transaction it reads `1-panic-clients/psql.txt`, `1-panic/meta.json` and `rounds.jsonl` of each side. It takes these lines from `psql.txt`, word for word: the first two, the last question and
 answer before the panic, the panic, the next question and what came of it, and the last lines. The page has dots where the file has other lines between them, and each time is a link to its line.

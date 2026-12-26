@@ -507,8 +507,8 @@ test('two answers in one millisecond, a slow caller and one that rests are taken
   expect(load(out, 'three')).toMatchObject({ silences: [[4000, 5200], [5200, 5900]], pause_ms: 1200 })
 })
 
-// How often a machine went on stands in the README and on the page. Each such count of the README is on the page too, or here with
-// the reason why not. And both say what results/facts.json says.
+// How often a machine went on stands in the README, in docs/TESTS.md, where its other tests are, and on the page. Each such count of
+// the two is on the page too, or here with the reason why not. And all of them say what results/facts.json says.
 const elsewhere: Record<string, string> = {
   'ways-to-die-ours-hang-went-on': 'the server hung, and the page has only panics',
   'rented-controls-1-went-on-metal-35828c8b-35828c8b': 'a part of my change was left out',
@@ -516,12 +516,13 @@ const elsewhere: Record<string, string> = {
   'rented-1-went-on-metal-35828c8b-35828c8b': 'an earlier build on the same server, and the page has the rounds of the release',
   'rented-traps-1-went-on': 'eight machines at once, and the page shows one',
   'rented-commit-1-went-on': 'one crash for one COMMIT, and no series',
+  'three-disks-went-on': 'a machine with three disks, and no round of it is on the page',
   'away-ours-59704e324-went-on': 'the machine was moved after the crash',
 }
 type Facts = Record<string, { value: number; n: number; unit: string; source_line: string }>
-// A sentence can say it in words when all of them went on: "after our three crashes", "in the one crash".
+// A sentence can say it in words when all of them went on: "after our three crashes", "after each of the 3 crashes", "in one Postgres test".
 const inWords = (line: string, { value, n }: { value: number; n: number }): boolean =>
-  value === n && new RegExp(`\\b${['no', 'one', 'two', 'three'][n] ?? n} crash(es)?\\b`).test(line)
+  value === n && new RegExp(`\\b(${['no', 'one', 'two', 'three'][n] ?? n}|each of the ${n}) (crash(es)?|Postgres tests?)\\b`).test(line)
 function differences(readme: string, facts: Facts, series: (Run | Tally | Session)[], own: string[]): string[] {
   const found: string[] = []
   // In facts.json a count can also be the one of the machines that were lost.
@@ -558,7 +559,7 @@ test('the README and the page say the same of how often a machine went on', () =
   const out = temp('data')
   expect(build('--out', out).stderr).toBe('')
   const text = readFileSync(join(repo, 'results', 'facts.json'), 'utf8')
-  const [readme, facts, own] = [readFileSync(join(repo, 'README.md'), 'utf8'), JSON.parse(text) as Facts, text.split('\n')]
+  const [readme, facts, own] = [['README.md', 'docs/TESTS.md'].map((name) => readFileSync(join(repo, name), 'utf8')).join('\n'), JSON.parse(text) as Facts, text.split('\n')]
   const series = Object.keys(rounds).map((id) => load(out, id) as Run | Tally | Session)
   expect(differences(readme, facts, series, own)).toEqual([])
   expect(series.length).toBeGreaterThan(5)
@@ -570,8 +571,10 @@ test('the README and the page say the same of how often a machine went on', () =
   expect(differences(readme.replaceAll(said, '5 of 5'), facts, series, own).join()).toMatch(/README does not say .* beside ours-public-carried-on/)
   expect(differences(readme, facts, series.map((one) => (one === jobs ? { ...jobs, went_on: { ...jobs.went_on, value: 5 }, of: { ...jobs.of, value: 5 } } : one)), own).join()).toMatch(/the page says 5 of 5/)
   expect(differences(readme, facts, series.filter((one) => one !== three), own).join()).toMatch(/README has cluster-ours-went-on, and the page does not/)
-  expect(readme).toContain('after our three crashes')
-  expect(differences(readme.replace('after our three crashes', 'after our two crashes'), facts, series, own).join()).toMatch(/README does not say 3 of 3 beside rented-2-went-on/)
+  expect(readme).toContain('one Postgres test')
+  expect(differences(readme.replace('one Postgres test', 'two Postgres tests'), facts, series, own).join()).toMatch(/README does not say 1 of 1 beside rented-commit-1-went-on/)
+  expect(readme).toContain('| 3 of 3 crashes <')
+  expect(differences(readme.replace('| 3 of 3 crashes <', '| 2 of 3 crashes <'), facts, series, own).join()).toMatch(/README does not say 3 of 3 beside rented-2-went-on/)
   expect(differences(readme, facts, series.map((one) => (one === jobs ? { ...jobs, jobs: { ...jobs.jobs!, lost: jobs.jobs!.lost.map((lost) => ({ ...lost, after: '1.0' })) } } : one)), own).join()).toMatch(/when the last answer/)
 })
 
