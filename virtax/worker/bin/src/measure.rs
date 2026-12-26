@@ -9,6 +9,8 @@ use virtax_host_module::{Control, KeepStatus};
 use crate::cluster::Cluster;
 use crate::metered::HostPressure;
 
+pub mod recorded;
+
 pub const EVERY: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,14 +99,14 @@ fn memory_total(meminfo: &str) -> Option<u64> {
 /// What the host module's kept region has for machines: the bytes of the
 /// pages it gives out, and of those it can give out now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Region {
-    pages: u64,
-    free: u64,
+pub struct Region {
+    pub pages: u64,
+    pub free: u64,
 }
 
 /// What is known of this host's kept region.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kept {
+pub enum Kept {
     /// The module is there and has not said yet whether it has one.
     NotHeard,
     /// There is none, or no module.
@@ -427,6 +429,18 @@ async fn on_own_thread_every<C: Cluster>(
     heard: Arc<crate::link::Hearing>,
     every: Duration,
 ) -> anyhow::Result<()> {
+    with_region(cluster, stop, putting_away, heard, every, region).await
+}
+
+/// The same on a host of which `region` says what it keeps.
+pub async fn with_region<C: Cluster>(
+    cluster: Arc<C>,
+    stop: CancellationToken,
+    putting_away: bool,
+    heard: Arc<crate::link::Hearing>,
+    every: Duration,
+    region: impl Fn() -> Kept + Send + 'static,
+) -> anyhow::Result<()> {
     let (ended, done) = tokio::sync::oneshot::channel();
     std::thread::Builder::new()
         .name(String::from("virtax-usage"))
@@ -435,7 +449,7 @@ async fn on_own_thread_every<C: Cluster>(
                 .enable_all()
                 .build()
                 .map(|runtime| {
-                    runtime.block_on(measure(cluster, stop, putting_away, heard, every));
+                    runtime.block_on(measure(cluster, stop, putting_away, heard, every, region));
                 });
             let _ = ended.send(ran);
         })?;
@@ -450,6 +464,7 @@ async fn measure<C: Cluster>(
     putting_away: bool,
     heard: Arc<crate::link::Hearing>,
     every: Duration,
+    region: impl Fn() -> Kept,
 ) {
     let cpus = std::thread::available_parallelism().map_or(1, usize::from);
     let page = page_size();
@@ -475,7 +490,8 @@ async fn measure<C: Cluster>(
 
         let after = ticks(&read("/proc/stat"));
         let meminfo = read("/proc/meminfo");
-        let (memory_total, memory_in_use, memory_reclaimable) = told(&meminfo, region());
+        let kept = region();
+        let (memory_total, memory_in_use, memory_reclaimable) = told(&meminfo, kept);
         let away = putting_away.then(crate::away::held).flatten();
         let disk = heard.disk();
         let usage = Usage {
@@ -527,10 +543,16 @@ async fn measure<C: Cluster>(
 
         crate::metered::usage(&usage);
         crate::metered::host(&pressure);
-        if tokio::time::timeout(DEADLINE, cluster.usage(usage))
-            .await
-            .is_err()
-        {
+        let telling = async {
+            match kept {
+                Kept::Nothing => cluster.usage(usage).await,
+                Kept::NotHeard | Kept::Region(_) => {
+                    cluster.usage(usage.clone()).await;
+                    cluster.record(usage).await;
+                }
+            }
+        };
+        if tokio::time::timeout(DEADLINE, telling).await.is_err() {
             tracing::warn!(
                 seconds = DEADLINE.as_secs(),
                 "a usage report was not taken in time; the next one goes when it is due"
