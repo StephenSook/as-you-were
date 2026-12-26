@@ -100,6 +100,8 @@ new build. Both texts are in the history of [`orders.txt`](orders.txt).
 The folder [`uefi`](uefi) is no part of the series. It is one round of another test with a build of the same source, on a server
 with UEFI, and has its own page. So have the trials on servers of another size in [`shapes`](shapes): 32 GiB, 66 GiB with eight crashes
 in a row, and one without a machine. <!-- not a result: that page says what they are -->
+Two small servers with two crashes in a row are in [`size`](size): one with 8,960 MiB was protected again after each, and one
+with 7,680 MiB was not until its restart. <!-- not a result: that page says what they are -->
 
 ## What this does not show
 
