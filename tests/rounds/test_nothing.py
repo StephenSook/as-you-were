@@ -20,6 +20,8 @@ K3S = "rounds/k3s_judge.py"
 GO = "rounds/recheck.go"
 STILL = "rounds/still/count.py"
 SECOND = "second-count/count.py"
+GUILTY = "rounds/next/guilty/judge.py"
+COMMIT = "commit/commit_judge.py"
 
 # The packed replay renames three witness files and checks a manifest.
 COMMON = "caller.jsonl guest.jsonl tcp.jsonl packets.pcap console-1.log console-scan.log guest-console.log"
@@ -46,6 +48,11 @@ FILES = {
         "watch-nodes.jsonl watch-pods.jsonl psql.txt one.log two.log"
     ),
     SECOND: "caller.jsonl guest.jsonl tcp.jsonl events.jsonl packets.pcap",
+    GUILTY: (
+        "begun ended asks other-1 other-2 console.txt crashes.jsonl status.txt asks.json other-1.json other-2.json "
+        "heard-asks.jsonl heard-other-1.jsonl heard-other-2.jsonl"
+    ),
+    COMMIT: "series.json",
 }
 
 
@@ -159,6 +166,13 @@ def rented_inputs(script, case):
             assert reader["rented"](run).verdict == "BEGAN ANEW"
 
 
+def commit_inputs(root, case):
+    if case == "empty-files":
+        empty_files(root, FILES[COMMIT])
+    else:
+        write_rows(root / "series.json", dict(kind="ours", rounds=0 if case == "no-rounds" else 1))
+
+
 def cases(program):
     yield from ("no-arg", "missing", "empty", "empty-files")
     if program in (DISK, DISKS, STOCK, K3S):
@@ -167,6 +181,8 @@ def cases(program):
         yield from ("empty-run", "no-rounds", "empty-probe")
     if program in (STOCK, K3S):
         yield "empty-orders"
+    if program == COMMIT:
+        yield from ("no-rounds", "plan-only")
     if program == SECOND:
         yield "one-missing"  # no-arg already exercises the plan with zero rounds
 
@@ -197,11 +213,15 @@ def command(program, case, work, replay):
                 disks_inputs(root, case)
             elif program in (STOCK, K3S):
                 session_inputs(root, case, program)
+            elif program == COMMIT:
+                commit_inputs(root, case)
             else:
                 empty_files(root, FILES[program])
     args = [] if case == "no-arg" else [root.name]
     if program == GO:
         return [replay, *args]
+    if program == GUILTY and args:
+        args = ["machine", *args]
     if program == JUDGE:
         # Library only. Expose its actual verdict and map PASS to shell success.
         adapter = (
@@ -257,7 +277,7 @@ def test_nothing(tmp_path):
             played.add((program, case))
             if problem:
                 failures.append(f"{program} [{case}] {problem}")
-    # 13 x 4 basic cases, 4 pairs of plans, 3 disk runs, 2 empty order lists, 1 default series.
-    if len(played) < 66:
-        failures.append(f"only {len(played)} of at least 66 distinct cases reached a reader")
+    # 15 x 4 basic cases, 5 pairs of plans, 3 disk runs, 2 empty order lists, 1 default series.
+    if len(played) < 76:
+        failures.append(f"only {len(played)} of at least 76 distinct cases reached a reader")
     assert not (failures or blocked), "\n" + "\n".join(failures + blocked)
