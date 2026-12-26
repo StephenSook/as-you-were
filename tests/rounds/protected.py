@@ -56,6 +56,8 @@ ON_ITS_WAY = 5e8
 # From this age on, in ns, what the machines said does not count any more.
 STALE = 30e9
 YES, NO, NOT_KNOWN = "yes", "no", "not-known"
+# How protected_asks.py begins the text of an answer that vx called good and that does not read.
+UNREAD = "unread: "
 FILES = ("meta.json", "steps.jsonl", "answers.jsonl", "status.jsonl", "stages.jsonl", "crash.json", "caller.jsonl", "faults.txt")
 # The program that asks inside of the servers, and what raise says there: its lines, and its exit code as the last one.
 ASKS = HERE / "protected_asks.py"
@@ -244,6 +246,17 @@ def asked_at(answer):
     return None if ago is None else answer["ns"] - ago * 1e6
 
 
+def without_an_answer(answers, begun):
+    """The calls that brought no answer, by what came instead: how many, by which control nodes, and from when to when, in s."""
+    found = {}
+    for one in answers:
+        if one["error"]:
+            at = round((one["ns"] - begun) / 1e9, 1)
+            row = found.setdefault(one["error"], dict(calls=0, control_nodes=[], first_s=at, last_s=at))
+            row.update(calls=row["calls"] + 1, control_nodes=sorted({*row["control_nodes"], one["control"] + 1}), last_s=at)
+    return found
+
+
 def reasons(protection):
     """Why the answer is no: what the server lacks, and what single machines of it lack."""
     return [*protection.get("because", []), *(why for one in protection.get("unprotected", []) for why in one["because"])]
@@ -261,6 +274,9 @@ def judge(files):
     if len(controls) != 3 or {one["control"] for one in answers} != controls:
         raise Incomplete(f"not every control node was asked, or not every one said something of it: {sorted(controls)}")
     said = [(one, *says(one)) for one in answers]
+    # What vx called an answer and what does not read may have been a wrong yes.
+    faults += [("unread", f"by control node {one['control'] + 1}: {one['error']}") for one in files["answers"]
+               if (one["error"] or "").startswith(UNREAD)]
 
     def wrong(name, why, answer):
         faults.append((name, f"by control node {answer['control'] + 1} vx said yes {why}: {json.dumps(answer['protection'])}"))
@@ -341,7 +357,8 @@ def judge(files):
     # From the crash until the worker answered again.
     silent = first((YES, NO), seen)
     loads = {one["what"]: one.get("load") for one in files["steps"]}
-    numbers = dict(answers=len(answers), yes=sum(a == YES for _, a, _ in said), no=len(noes), not_known=sum(a == NOT_KNOWN for _, a, _ in said),
+    numbers = dict(answers=len(answers), yes=sum(a == YES for _, a, _ in said), no=len(noes),
+                   not_known=sum(a == NOT_KNOWN for _, a, _ in said),
                    no_before_the_crash=len(early),
                    without_an_answer=len(files["answers"]) - len(answers), wrong_yes=sum(name.startswith("yes_") for name, _ in faults),
                    calm=len(calm_said), calm_yes=sum(answer == YES for answer in calm_said),
@@ -355,7 +372,7 @@ def judge(files):
                    load_at_the_crash_and_at_the_restart=[loads["the crash is ordered"], loads["the restart is ordered"]],
                    ready_before_the_restart=any(ns < restart for ns in readies), yes_by_itself_s=until_yes(seen, 2, restart),
                    yes_after_the_restart_s=until_yes(restart, 2, float("inf")),
-                   watched_s=round((end - seen) / 1e9, 1))
+                   watched_s=round((end - seen) / 1e9, 1), calls_without_an_answer=without_an_answer(files["answers"], made))
     return faults, numbers
 
 
@@ -392,9 +409,10 @@ def check(folder):
     return code
 
 
-def run(folder, args):
+def play(one, check):
+    """Plays a round into its new folder, whatever happens in it, and judges it."""
+    folder, broke = one.folder, None
     folder.mkdir()
-    one, broke = Round(folder, args), None
     one.meta = {}
     try:
         one.run()
@@ -425,7 +443,7 @@ def main():
     if not (args.source.isdigit() and args.to.isdigit() and elsewhere.virtual()):
         p.error("only virtual servers of tests/qemu/server.sh: the machine's port is open to everybody who can reach them")
     os.umask(0o077)
-    return run(args.folder, args)
+    return play(Round(args.folder, args), check)
 
 
 if __name__ == "__main__":

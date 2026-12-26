@@ -247,3 +247,44 @@ def test_what_runs_in_a_server_needs_nothing_from_here():
         pytest.skip("this is no Linux")
     assert done.returncode == 0, done.stderr
     assert set(json.loads(done.stdout)) == {"boot", "code", "said"}
+
+
+def test_an_answer_that_does_not_read_may_have_been_a_wrong_yes_so_it_is_a_fault_with_its_text():
+    files = good()
+    down = dict(heard(263.05, 2, "yes", 2), protection=None, error="no route to host")
+    files["answers"] += [down, dict(down, ns=down["ns"] + S)]
+    faults, numbers = protected.judge(files)
+    assert faults == []
+    assert numbers["calls_without_an_answer"] == {"no route to host": dict(calls=2, control_nodes=[3], first_s=163.1, last_s=164.1)}
+    files["answers"].append(dict(down, error="unread: 'yes'"))
+    assert [(name, "unread: 'yes'" in why) for name, why in protected.judge(files)[0]] == [("unread", True)]
+
+
+def test_what_vx_said_is_kept_when_it_is_no_answer(tmp_path):
+    vx = tmp_path / "vx"
+    vx.write_text("""#!/bin/sh
+echo '| Waiting for the API' >&2
+case $VIRTAX_API in
+  good) echo '{"protection": {"answer": "yes"}}' ;;
+  torn) echo '{"protection": {"answer": "ye' ;;
+  list) echo '["yes"]' ;;
+  down) echo 'no route to host' >&2; exit 1 ;;
+  mute) exit 3 2>&- ;;
+esac
+""")
+    vx.chmod(0o755)
+    asks = subprocess.Popen([sys.executable, "-I", "-", "part", "asks", "worker-2", "good", "torn", "list", "down", "mute"], text=True,
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, env={"PATH": f"{tmp_path}:/usr/bin:/bin"})
+    asks.stdin.write(protected.ASKS.read_text())
+    asks.stdin.close()
+    said = {}
+    while len(said) < 5:
+        one = json.loads(asks.stdout.readline())
+        said[one["control"]] = one
+    asks.kill()
+    asks.wait()
+    assert said[0]["protection"] == {"answer": "yes"} and said[0]["error"] is None
+    assert said[1]["error"].startswith(protected.UNREAD) and '"answer": "ye' in said[1]["error"]
+    assert said[2]["error"].startswith(protected.UNREAD) and "yes" in said[2]["error"]
+    assert said[3]["error"].endswith("no route to host") and said[4]["error"]
+    assert not any(said[number]["protection"] for number in (1, 2, 3, 4))

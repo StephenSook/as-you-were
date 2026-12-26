@@ -14,6 +14,18 @@ import threading
 import time
 
 
+def read(done):
+    """The answer of vx, or as `error` all that can be told of it. One that vx calls good and that does not read keeps its text."""
+    if done.returncode:
+        return dict(error=(done.stderr or done.stdout).strip()[-200:] or f"exit code {done.returncode} without a word")
+    try:
+        said = json.loads(done.stdout)
+        said.get("protection")
+        return said
+    except (ValueError, AttributeError):
+        return dict(error=f"unread: {done.stdout.strip()[:500]!r}")
+
+
 def asks(worker, *controls):
     one_line = threading.Lock()
 
@@ -23,8 +35,8 @@ def asks(worker, *controls):
             try:
                 done = subprocess.run(["vx", "node", "get", worker, "--json"], capture_output=True, text=True, timeout=10,
                                       env=dict(os.environ, VIRTAX_API=control))
-                said = json.loads(done.stdout) if done.returncode == 0 else dict(error=(done.stderr or done.stdout).strip()[-200:])
-            except (subprocess.TimeoutExpired, ValueError) as error:
+                said = read(done)
+            except subprocess.TimeoutExpired as error:
                 said = dict(error=type(error).__name__)
             with one_line:
                 print(json.dumps(dict(control=number, of=len(controls), took=time.monotonic() - begun, error=said.get("error"),
