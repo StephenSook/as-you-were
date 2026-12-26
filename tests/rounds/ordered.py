@@ -14,6 +14,7 @@ read here:
     <name> is not here: <why>         a run of the list that the folder does not show
     <name> broke off: <why>           one that the folder shows, and that has no end
     <name> was held back: <why>       one that did not begin with this list, so that a later list can order it again
+    From here on it is 27 December 2026.   the times below are of that day. The first date in the list is that of those above
 
 The run itself says which one it is: its machines are named after it, and virtax wrote down when it made them."""
 from datetime import datetime
@@ -25,10 +26,14 @@ import tarfile
 TIME = r"\d\d:\d\d:\d\d"
 
 
+def the_day(words):
+    return datetime.strptime(words, "%d %B %Y").date().isoformat()
+
+
 def read(path):
     """Every ordered run: when its list was written, when it began and ended and with what, or why it is not shown."""
     text, runs, written, tests = path.read_text(), {}, None, None
-    day = datetime.strptime(re.search(r"\b\d+ [A-Z][a-z]+ \d{4}\b", text)[0], "%d %B %Y").date().isoformat()
+    day = the_day(re.search(r"\b\d+ [A-Z][a-z]+ \d{4}\b", text)[0])
     for line in text.splitlines():
         if at := re.search(rf"\b{TIME}\.\d+", line):
             written, tests = f"{day}T{at[0]}", None
@@ -36,7 +41,11 @@ def read(path):
             tests = with_these[1]
         if at:
             continue
-        if found := re.match(r"  (\S+) +(?:ours|plain|ways|page|elsewhere|away|away-crash) NEW\b", line):
+        if found := re.match(r"  From here on it is (.+)\.$", line):
+            if (later := the_day(found[1])) <= day:
+                raise ValueError(f"{path}: {later} does not come after {day}")
+            day = later
+        elif found := re.match(r"  (\S+) +(?:ours|plain|ways|page|elsewhere|away|away-crash) NEW\b", line):
             if found[1] in runs or written is None:
                 raise ValueError(f"{path}: {found[1]} was ordered twice, or nobody knows when")
             runs[found[1]] = dict(written=written, tests=tests)

@@ -63,6 +63,30 @@ def test_a_list_that_says_something_else_is_refused(series, old, new, words):
         ordered.match(series)
 
 
+def past_midnight(series, line="  From here on it is 25 December 2026.\n"):
+    """The second run begins one day later, and its machines were made then."""
+    text = (series / "orders.txt").read_text()
+    late = text.replace("  10:05:10 a/two begins", line + "  00:05:10 a/two begins").replace("10:09:00 a/two", "00:09:00 a/two")
+    assert late.count("00:0") == text.count("00:0") + 2 and line in late
+    (series / "orders.txt").write_text(late)
+    path = series / "2/control.jsonl"
+    path.write_text(path.read_text().replace("2026-12-24T10:06", "2026-12-25T00:06"))
+
+
+def test_a_list_can_go_on_after_midnight(series):
+    past_midnight(series)
+    assert ordered.match(series) == {"1": ("a/one", 0), "2": ("a/two", 1)}
+
+
+@pytest.mark.parametrize("line,words", [
+    ("", "2 is no run that"), ("  From here on it is 26 December 2026.\n", "2 is no run that"),
+    ("  From here on it is 24 December 2026.\n", "does not come after"), ("  From here on it is 23 December 2026.\n", "does not come after")])
+def test_another_day_has_to_be_said_and_it_has_to_be_the_right_one(series, line, words):
+    past_midnight(series, line)
+    with pytest.raises(ValueError, match=words):
+        ordered.match(series)
+
+
 def test_a_run_that_nobody_ordered_is_refused(series):
     show(series, "3", "one", "10:20:00")
     with pytest.raises(ValueError, match="3 is no run that"):
