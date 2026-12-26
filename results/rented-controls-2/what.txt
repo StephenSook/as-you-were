@@ -1,0 +1,11 @@
+release 59704e324
+judge 59704e324c8510093f8a6c4f6685b693088d2d46
+plan results/rented-controls-2
+deaf 59704e324c8510093f8a6c4f6685b693088d2d46
+old 600
+
+# The release as tests/qemu/release.sh made it from that commit, before any round. SHA-256 of release.txt and the files it lists:
+sha256 c9321bf508a691d228dbaf30a9de0d5a9b5d95899abf1d7bb66b9bbd5a7f35bd release.txt
+sha256 99679dba393a1b843ea358d81c1e84c4eaada3b5153a2476af2acc44575943f7 as-you-were-59704e324c85-x86_64.tar.xz
+sha256 d285311aab0e8751e8362d8906023d0a267bfef6cae735400ed67b66216884dc as-you-were-59704e324c85-source.tar.gz
+sha256 278390fa557eca32a931dadf6aa7831444d96d36829c1c38989d6e768b2213c7 as-you-were-59704e324c85-glibc-2.39-0ubuntu8.14-source.tar
