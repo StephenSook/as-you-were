@@ -43,6 +43,8 @@ const MONITOR: &str = "monitor ";
 const LATE: &str = "/sys/module/kernel/parameters/crash_kexec_post_notifiers";
 /// Whether KVM can encrypt machines, which needs a processor beside the main one that the second Linux does not start.
 const ENCRYPTED: &str = "/sys/module/kvm_amd/parameters/sev";
+/// The clocks that Linux would go by.
+const CLOCKS: &str = "/sys/devices/system/clocksource/clocksource0/available_clocksource";
 /// The channels of old-style DMA that somebody uses, a line each. The kernel itself has the one that joins the two chips.
 const CHANNELS: &str = "/proc/dma";
 const JOINS: &str = "4: cascade";
@@ -313,7 +315,25 @@ pub fn at_once(keeps: Keeps) -> Vec<String> {
         if keeps == Keeps::Machines { encrypts(Path::new(ENCRYPTED)) } else { None }.into_iter().collect();
     reasons.extend(set());
     reasons.extend(channels());
+    if keeps == Keeps::Machines {
+        reasons.extend(counts(Path::new(CLOCKS)));
+    }
     reasons
+}
+
+/// Linux holds the time counters of the processors against another clock while it runs, and takes them off this list when
+/// they do not agree. How long a machine stood goes by them, and whether a processor stopped too late. In the first second
+/// of a start the counter has another name (arch/x86/kernel/tsc.c).
+fn counts(clocks: &Path) -> Option<String> {
+    match fs::read_to_string(clocks) {
+        Ok(list) if list.split_whitespace().any(|clock| matches!(clock, "tsc" | "tsc-early")) => None,
+        Ok(_) => Some(
+            "Linux does not trust the time counters of the processors here, and machines go on by them after a crash: \
+             journalctl -k -g tsc says why"
+                .into(),
+        ),
+        Err(error) => Some(format!("{}: {error}", clocks.display())),
+    }
 }
 
 fn encrypts(file: &Path) -> Option<String> {
@@ -741,6 +761,24 @@ mod tests {
         let unread = encrypts(&file);
         fs::remove_dir(&file).expect("removed");
         assert!(unread.as_ref().is_some_and(|why| why.contains("is not known")), "{unread:?}");
+    }
+
+    #[test]
+    fn time_counters_that_linux_gave_up_are_a_reason() {
+        let file = std::env::temp_dir().join(format!("raise-arm-clocks-{}", std::process::id()));
+        assert!(counts(&file).is_some(), "a list that is not there");
+        for (list, fine) in [
+            ("tsc hpet acpi_pm \n", true),
+            ("kvm-clock tsc acpi_pm \n", true),
+            ("hpet tsc-early acpi_pm \n", true),
+            ("hpet acpi_pm \n", false),
+            ("hyperv_clocksource_tsc_page acpi_pm \n", false),
+            ("\n", false),
+        ] {
+            fs::write(&file, list).expect("written");
+            assert_eq!(counts(&file).is_none(), fine, "{list:?}");
+        }
+        fs::remove_file(&file).expect("removed");
     }
 
     #[test]
