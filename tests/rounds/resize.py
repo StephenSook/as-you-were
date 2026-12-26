@@ -152,11 +152,13 @@ class Round:
         (self.folder / name).write_text(text + "\n", encoding="utf-8")
 
     def make(self, name, size):
+        # The program comes on the standard input. It is read first, so that no other command can take a part of it.
         machine = self.on(f"""set -e -o pipefail
+          program=$(cat)
           net=$(vx network create --json | jq -r .id)
           disk=$(vx disk copy "$(cat /root/python.disk)" --json | jq -r .id)
           vx disk wait "$disk" > /dev/null 2>&1
-          vx machine create "$disk" {size} --net "eth0=$net" --wait --json -- python -I -W ignore -c "$(cat)" | jq -r .id""",
+          vx machine create "$disk" {size} --net "eth0=$net" --wait --json -- python -I -W ignore -c "$program" | jq -r .id""",
                           (HERE / "resize_guest.py").read_text(encoding="utf-8"))
         port = self.on(f"vx port allocate ports tcp --to {machine}:eth0:8082 --json | jq -r .port")
         self.say(name, machine, size)
