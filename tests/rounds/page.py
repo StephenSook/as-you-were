@@ -18,6 +18,11 @@ kernel module and virtax do when they are told, and not a real read of a broken 
 In the first three new machines fill the memory that is kept for machines, until next to nothing is left of it. The broken page may be with
 none of them. On a server with virtax alone Linux itself has to have marked it.
 
+virtax promises the memory that is kept for machines once, and a third of it would then stay with none. So on a server of ours
+virtax is told before these three to promise it PROMISED times, and at the end that is taken back. When a machine has ended
+by its own read, it is written down what virtax says of it from then on, whether it comes back by itself, and whether an order
+of its owner brings it back. The verdict does not ask for any of that.
+
 With --looks our build has to look at what ended Linux (died.py). After an error of the hardware that ended it no machine goes
 on, as in kernel, or in read on a processor that cannot recover. An error that it survived is no reason, as in read-panic and
 found-panic. The build de53afe1b does not look, and is asked without this word.
@@ -37,6 +42,7 @@ import secrets
 import shlex
 import subprocess
 import sys
+import threading
 import time
 
 HERE = Path(__file__).resolve().parent
@@ -48,7 +54,7 @@ from faults import boot
 from owned import Refused
 from run import locked_server
 from virtax import Rig, session, startup
-from witness import save
+from witness import clock, save
 
 CASES = {"read": False, "read-panic": True, "found-panic": True, "kernel": True}  # Does the server die?
 PROCESSOR, BESIDE = 1, 8
@@ -68,6 +74,7 @@ DAMAGED = 57  # The bit of the status that says: the state of the processor is d
 # How Linux writes the status on its console, and with that into the memory that a second Linux finds.
 STATUS = re.compile(r"CPU (\d+): Machine Check(?: Exception)?: \w+ Bank \d+: (\w{16})")
 MIB = 1 << 20
+PROMISED = 4  # times the kept region, so that the one with the page and the new ones can have all of it
 SPARE = 96  # MiB of the kept region that no new machine gets, or those with a caller could stand still.
 LEAST = 128  # MiB that a machine needs to run a program that fills it.
 UNUSED = 120  # MiB at most of a machine's memory that such a program leaves alone.
@@ -168,6 +175,65 @@ def standing(ask, most=None, wait=time.sleep, looks=60):
     raise TimeoutError("the kept region does not come to rest")
 
 
+def room():
+    """What virtax says that this server has for machines, and what its own Linux has free. By these two it refuses a machine."""
+    node = json.loads(Rig(DESK).vx("node", "get", f"worker-{SERVER}", "--json", timeout=6))
+    free = HIT.call("ssh", "awk '/^MemAvailable:/ {print $2}' /proc/meminfo", timeout=10)
+    return dict(overcommit=node.get("overcommit"), linux_free_mib=int(free) >> 10,
+                **{of + "_mib": (node.get("memory" + name) or 0) // MIB
+                   for of, name in (("total", "Total"), ("in_use", "InUse"), ("given", "Given"))})
+
+
+def promise(times):
+    """virtax promises the kept region of this server so many times, or as its own file says when that is None."""
+    line = f"; /^\\[own\\]$/a overcommit = {times}.0 # page.py" if times else ""
+    HIT.call("ssh", f"sed -i '/ # page[.]py$/d{line}' /etc/virtax/worker.toml && sync /etc/virtax/worker.toml", timeout=20)
+    if not times:
+        return  # The servers end after it, and a worker reads that file when it starts.
+    HIT.call("ssh", "systemctl restart virtax-worker", timeout=60)
+    there, _ = wait_for(lambda: room()["overcommit"] == times, time.monotonic() + 60)
+    if not there:
+        raise RuntimeError(f"virtax does not promise the kept region {times} times")
+    armed, _ = wait_for(lambda: HIT.call("ssh", "/usr/lib/raise/raise loaded && echo yes", timeout=20).strip().endswith("yes"),
+                        time.monotonic() + 90)
+    if not armed:
+        raise RuntimeError("no second Linux waits after the new start of virtax's worker")
+
+
+def listen(rig, said, over):
+    """Keeps each word of virtax on a machine that is another one than the word before, with its time."""
+    while not over.wait(1):
+        at = clock()
+        try:
+            row = json.loads(rig.vx("machine", "get", rig.machine, "--json", timeout=6))
+            now = {k: v for k, v in row.items() if k not in ("id", "name", "made", "shape", "labels")}
+        except (RuntimeError, ValueError, subprocess.SubprocessError):
+            now = dict(phase=None)
+        if not said or now != {k: v for k, v in said[-1].items() if k != "at_ns"}:
+            said.append(dict(at_ns=at, **now))
+
+
+def wanted_back(rig, text):
+    """Does a machine that ended run again, by itself or by an order of its owner? Its program writes the same page again."""
+    def runs():
+        return any(on_it("pages.py", "find", pid, text) is not None for pid in monitors())
+
+    asked = clock()
+    ran, _ = wait_for(runs, time.monotonic() + 45)
+    if ran:
+        return [dict(order="none", asked_ns=asked, ran_ns=ran, said="")]
+    steps = []
+    for verb, words in (("start", ""), ("stop", " --force --wait"), ("start", "")):
+        asked = clock()
+        said = rig.desk("if test -r ./env; then . ./env; fi; "
+                        f"timeout 30 vx machine {verb} {rig.machine}{words} 2>&1; echo \"it ended with $?\"", timeout=40)
+        ran, _ = wait_for(runs, time.monotonic() + 30) if verb == "start" else (None, None)
+        steps.append(dict(order=verb + words, asked_ns=asked, ran_ns=ran, said=said.strip()[-600:]))
+        if ran:
+            break
+    return steps
+
+
 def fill(stack, name, page, takeover):
     """New machines take what is left, one after the other. Ends as soon as one of all machines has the page, or when virtax
     gives this server no more machines: after a crash its Linux can be too small for one more, whatever the region has left."""
@@ -186,7 +252,7 @@ def fill(stack, name, page, takeover):
         try:
             rig.create(owner)
         except (Refused, RuntimeError, TimeoutError, subprocess.TimeoutExpired) as error:
-            looks[-1]["refused"] = f"{size} MiB: {type(error).__name__}"
+            looks[-1].update(refused=f"{size} MiB: {type(error).__name__}", room=room() if takeover else None)
             print(f"no further machine of {size} MiB came up there", flush=True)
             return looks
         if free is None:
@@ -204,6 +270,9 @@ def run(args, stack):
         raise ValueError("this server's Linux panics on any such error: its processor cannot recover from one")
     died.ready_to_die(HIT.call, "interrupt")
     HIT.call("ssh", "echo 1 > /sys/devices/system/machinecheck/machinecheck0/check_interval", timeout=10)
+    if args.takeover and args.case != "kernel":
+        stack.callback(promise, None)
+        promise(PROMISED)
     rigs = died.made_for(args.takeover)
     owners = [stack.enter_context(session(f"{root.name}-{i + 1}")) for i in range(MACHINES)]
     pool = stack.enter_context(ThreadPoolExecutor(MACHINES))
@@ -237,8 +306,11 @@ def run(args, stack):
     begun = (died.folder_of_the_server() / "console.txt").stat().st_size
     if args.takeover:
         left(True)  # Before anything is broken: can it be asked?
-    ended = first_marked = None
-    times = 1
+    ended = first_marked = crashed = None
+    times, its_words, over = 1, [], threading.Event()
+    ear = threading.Thread(target=listen, args=(victim, its_words, over), daemon=True)
+    ear.start()
+    stack.callback(over.set)
     with died.dying(event):
         print(f"now server {SERVER}: page {page:#x} of one machine is broken ({args.case})", flush=True)
         report(REPORTS[args.case], page)
@@ -250,6 +322,7 @@ def run(args, stack):
                 times = read_again(page, its)
             ended, first_marked = sorted((first | {its}) - monitors()), marked(page)
             if dies:
+                crashed = clock()
                 died.die("interrupt", HIT.call)
         there, pressed = died.came_back(before) if panicked or dies else (None, None)
         works, _ = wait_for(lambda: HIT.call("ssh", "systemctl is-active virtax-worker || true",  # ignored: the word counts
@@ -266,6 +339,9 @@ def run(args, stack):
     # Does the machine still have the page, at the place where it was and with what was in it?
     now = on_it("pages.py", "who", page, BESIDE)["has"]
     its_page = len(now) == 1 and on_it("pages.py", "find", now[0], text) == page
+    its_new_start = wanted_back(victim, text) if its in (ended or []) else None
+    over.set()
+    ear.join(20)
     if not panicked:
         if args.case == "found-panic":
             victim.stop()
@@ -274,6 +350,7 @@ def run(args, stack):
     # After all of that each one is asked once more: is it still the start that it was?
     still = [rig.inspection()["boot"] == w.identity["boot"] for rig, w in zip(rigs, witnesses)]
     found = dict(case=args.case, takeover=args.takeover, recovers=recovers, asked_ns=event.asked, load=os.getloadavg()[0],
+                 crashed_ns=crashed, its_words=its_words, its_new_start=its_new_start,
                  page=hex(page), times=times, dealt_s=heard and round((heard - event.asked) / SEC, 1), panicked=panicked,
                  named=f"Memory failure: {page:#x}: recovery action" in last, planted="die: planted by a test: interrupt" in last,
                  its_monitor=its, ended=ended, marked=first_marked, marked_later=None if panicked else marked(page),
@@ -317,6 +394,28 @@ def as_it_should_be(found):
                      and (last["free_mib"] is None or sum(last["beside"]) > BESIDE)))
 
 
+def of_its_owner(found):
+    """What virtax said of the machine with the page, and what brought it back."""
+    begun, of = (found["crashed_ns"], "the crash") if found.get("crashed_ns") else (found["asked_ns"], "the first report")
+    lines, was = [], None
+    for said in found["its_words"]:
+        if not lines or said["phase"] != was:
+            after = (said["at_ns"] - begun) / SEC
+            lines.append(f"{said['phase'] or 'no answer'} {abs(after):.1f} s {'after' if after >= 0 else 'before'} "
+                         + (of if not lines else "it"))
+        was = said["phase"]
+    text = "what virtax said of its machine: " + ", ".join(lines)
+    for step in found["its_new_start"]:
+        if step["order"] == "none":
+            text += "; it ran again by itself"
+        elif step["order"] == "start":
+            text += "; `vx machine start`: " + (f"it ran {(step['ran_ns'] - step['asked_ns']) / SEC:.1f} s later" if step["ran_ns"] else
+                                                "it did NOT run within 30 s")
+        else:
+            text += f"; `vx machine {step['order']}`"
+    return text
+
+
 def words(found):
     lines = [f"{found['case']} on server {SERVER}, reported by processor {found['processor']}, whose state QEMU called "
              + ("damaged, " if int(found["status"], 16) >> DAMAGED & 1 else "whole, ")
@@ -340,8 +439,12 @@ def words(found):
                      + ("the broken page was GIVEN to a machine again" if last["has"] else "no machine has the broken page")
                      + (". The server took no more machines, so this does NOT show whether one would get it"
                         if last.get("refused") else "")
+                     + (": its own Linux had {linux_free_mib} MiB free, and {given_mib} of {overcommit} times {total_mib} MiB were promised"
+                        .format(**last["room"]) if last.get("room") else "")
                      + ("" if found["marked_later"] == found["marked"] else
                         f". At the end it was {'marked' if found['marked_later'] else 'NOT marked'}"))
+    if found.get("its_new_start"):
+        lines.append(of_its_owner(found))
     if (looks := found.get("looks")) is not None:
         lines.append(died.of_what_it_said(looks))
     for m, still in zip(found["machines"], found["still"]):
