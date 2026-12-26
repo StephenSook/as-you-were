@@ -89,12 +89,14 @@ GIVEN = [dict(has=[], beside=[True] * 16, pages=9, free_mib=900, machines=0),
 FEW = [dict(has=[], beside=[False] * 16, pages=9, free_mib=900, machines=0),
        dict(has=[], beside=[True] * 8 + [False] * 8, pages=99, free_mib=200, machines=2)]
 
-SMALL = [dict(has=[], beside=[False] * 16, pages=9, free_mib=900, machines=0, refused="768 MiB: Refused")]
+ROOM = dict(overcommit=4, linux_free_mib=700, total_mib=3072, in_use_mib=700, given_mib=2304)
+SMALL = [dict(has=[], beside=[False] * 16, pages=9, free_mib=900, machines=0, refused="768 MiB: Refused", room=ROOM)]
 
 
 def test_a_server_that_takes_no_more_machines_after_a_crash():
     said = found("read-panic", fill=SMALL)
     assert page.as_it_should_be(said) and "does NOT show whether one would get it" in page.words(said)
+    assert "its own Linux had 700 MiB free, and 2304 of 4 times 3072 MiB were promised" in page.words(said)
     assert "At the end it was NOT marked" in page.words(found("read-panic", marked_later=False))
 
 
@@ -262,13 +264,118 @@ def test_the_filling_ends_when_no_machine_comes_up(monkeypatch, tmp_path, why):
     monkeypatch.setattr(page, "standing", lambda ask, most=None: 900)
     monkeypatch.setattr(page, "monitors", lambda: {1})
     monkeypatch.setattr(page, "on_it", lambda *_: dict(has=[], beside=[False] * 16, pages=1))
+    monkeypatch.setattr(page, "room", lambda: ROOM)
     monkeypatch.setattr(cluster.time, "sleep", passed.append)
     monkeypatch.setattr(cluster.time, "monotonic", lambda: 1000 + sum(passed))
     with ExitStack() as stack:
         look, = page.fill(stack, "read-1", 7, True)
         assert [row["id"] for row in rows] == ["network-1"] + ["machine-1"] * (why != "Refused")
-    assert look["refused"] == "768 MiB: " + why and look["free_mib"] == 900 and look["machines"] == 0
+    assert look["refused"] == "768 MiB: " + why and look["free_mib"] == 900 and look["machines"] == 0 and look["room"] == ROOM
     assert rows == [] and sum(passed) >= 60 and list((tmp_path / ".lab/sessions").iterdir()) == []
+
+
+def test_what_a_server_can_still_give(monkeypatch):
+    """The two numbers that virtax refuses by: what it has promised of the region, and what the server's own Linux has free."""
+    says = dict(memoryTotal=3 << 30, memoryInUse=1 << 30, memoryGiven=2304 << 20, overcommit=1)
+    monkeypatch.setattr(page.Rig, "call", lambda self, action, command, **_: json.dumps(says) if "node get worker-3" in command else "1234944\n")
+    monkeypatch.setattr(page, "HIT", page.Rig(62))
+    assert page.room() == dict(overcommit=1, linux_free_mib=1206, total_mib=3072, in_use_mib=1024, given_mib=2304)
+
+
+def test_the_region_is_promised_more_than_once_and_then_as_before(monkeypatch, tmp_path):
+    """Of a region that is promised once a third would stay with no machine, and the broken page may lie there."""
+    toml, asked = tmp_path / "worker.toml", []
+    toml.write_text(was := "[common]\novercommit = 1.5\n\n[own]\nname = \"worker-3\"\n")
+
+    def call(action, command, **_):
+        asked.append(command)
+        if "sed" not in command:
+            return ""
+        return subprocess.run(["bash", "-c", command.replace("/etc/virtax/worker.toml", shlex.quote(str(toml)))], check=True,
+                              capture_output=True, text=True).stdout
+
+    class Hit:
+        pass
+
+    Hit.call = staticmethod(call)
+    monkeypatch.setattr(page, "HIT", Hit)
+    monkeypatch.setattr(page, "room", lambda: dict(overcommit=4 if "overcommit = 4.0" in toml.read_text() else 1))
+    page.promise(4)
+    page.promise(4)
+    assert toml.read_text() == was.replace("[own]\n", "[own]\novercommit = 4.0 # page.py\n")
+    assert sum("systemctl restart virtax-worker" in command for command in asked) == 2 and "raise loaded" in asked[-1]
+    page.promise(None)
+    assert toml.read_text() == was
+    # The worker did not take it: nothing may be filled then.
+    monkeypatch.setattr(page, "room", lambda: dict(overcommit=1))
+    monkeypatch.setattr(page, "wait_for", lambda ask, end: (None, ask() and None))
+    with pytest.raises(RuntimeError, match="promise"):
+        page.promise(4)
+
+
+class Ended:
+    """A machine whose program has ended, as virtax tells of it."""
+    machine = "mch_1"
+
+    def __init__(self, *says):
+        self.says, self.orders = iter(says), []
+
+    def vx(self, *args, **_):
+        now = next(self.says)
+        if now is None:
+            raise RuntimeError("vx machine get")
+        return json.dumps(dict(id="mch_1", shape={}, wanted="running", phase=now))
+
+
+def test_each_new_word_of_virtax_on_the_machine_is_kept(monkeypatch):
+    class Over:
+        times = 0
+
+        def wait(self, _):
+            self.times += 1
+            return self.times > 5
+
+    clocks = iter(range(100))
+    monkeypatch.setattr(page, "clock", lambda: next(clocks))
+    said = []
+    page.listen(Ended("running", "running", None, None, "stopped"), said, Over())
+    assert said == [dict(at_ns=0, phase="running", wanted="running"), dict(at_ns=2, phase=None), dict(at_ns=4, phase="stopped", wanted="running")]
+
+
+@pytest.mark.parametrize("runs_after,orders", [(0, []), (1, ["start"]), (3, ["start", "stop --force --wait", "start"]),
+                                               (9, ["start", "stop --force --wait", "start"])])
+def test_its_owner_wants_the_machine_back(monkeypatch, runs_after, orders):
+    """What an owner would do, one after the other. Nothing of that is ordered when it runs by itself."""
+    given = []
+
+    class Rig:
+        machine = "mch_1"
+
+        def desk(self, command, **_):
+            given.append(" ".join(command.split("vx machine ")[1].split(" 2>&1")[0].split()))
+            return "error: it is running\nit ended with 1\n"
+
+    monkeypatch.setattr(page, "monitors", lambda: {5, 77})
+    monkeypatch.setattr(page, "on_it", lambda name, what, pid, text: 9 if pid == 77 and len(given) >= runs_after else None)
+    monkeypatch.setattr(page, "wait_for", lambda ask, end: (7, True) if ask() else (None, None))
+    steps = page.wanted_back(Rig(), "text")
+    assert [step["order"] for step in steps] == (orders or ["none"])
+    assert given == [order.replace(" ", " mch_1 ", 1) if " " in order else order + " mch_1" for order in orders]
+    assert bool(steps[-1]["ran_ns"]) == (runs_after < 9)
+    assert not orders or steps[0]["said"] == "error: it is running\nit ended with 1"
+
+
+def test_the_words_say_what_its_owner_sees():
+    said = found("read-panic", asked_ns=0, crashed_ns=5 * 10**9, its_words=[dict(at_ns=1, phase="running"), dict(at_ns=17 * 10**9, phase="stopped")],
+                 its_new_start=[dict(order="start", asked_ns=60 * 10**9, ran_ns=63 * 10**9, said="it ended with 0")])
+    text = page.words(said)
+    assert "running 5.0 s before the crash, stopped 12.0 s after it" in text and "`vx machine start`: it ran 3.0 s later" in text
+    said["its_new_start"][0].update(ran_ns=None)
+    assert "`vx machine start`: it did NOT run" in page.words(said) and page.as_it_should_be(said)
+    said.update(its_words=said["its_words"][:1], its_new_start=[dict(order="none", asked_ns=1, ran_ns=2, said="")])
+    assert "it ran again by itself" in page.words(said) and "stopped" not in page.words(said)
+    # Without a crash the time is that of the first report.
+    assert "running 0.0 s after the first report" in page.words(dict(said, case="read", planted=False, second_linux=None, crashed_ns=None))
 
 
 def monitor(proc, pid, memory, comm="virtax-vmm", vcpu=True):
