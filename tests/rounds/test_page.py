@@ -43,7 +43,7 @@ def at_once(crash=100, again=112, then="running"):
     """A server that dies with the program of a machine. virtax starts that machine again by itself, 12 s later. In seconds."""
     said = [dict(at_ns=90 * page.SEC, phase=then), dict(at_ns=(again + 1) * page.SEC, phase="running", waiting="started again")]
     return dict(crashed_ns=crash * page.SEC, listened_ns=200 * page.SEC, its_nodes={f"ctl-{n}": said for n in (1, 2, 3)}, its_words=said,
-                its_new_start=[dict(order="none", asked_ns=140 * page.SEC, ran_ns=141 * page.SEC, age_s=141 - again, on="worker-3", said="")])
+                its_new_start=[dict(order="none", asked_ns=110 * page.SEC, ran_ns=again * page.SEC, age_s=0, on="worker-3", said="")])
 
 
 @pytest.mark.parametrize("takeover", [True, False])
@@ -410,6 +410,23 @@ def test_for_how_long_a_machine_without_a_program_is_called_running(edit, then, 
     assert page.as_it_should_be(said) == good
     text = page.words(said)
     assert (f'"running" for {float(wrong)} s after that' in text) == (then == "running") != ("does NOT show for how long" in text)
+
+
+def test_a_monitor_that_waited_for_a_machine_does_not_make_its_program_older():
+    """read-at-once-1: virtax had started that monitor before the crash, and put the machine into it two minutes after the crash. The
+    count took its age for the time that the machine had run, and so no node had called it running without a program."""
+    refused = "error: the machine cannot do this in the phase it is in\n  phase: running\nit ended with 4"
+    said = found("read-at-once", its_new_start=[
+        dict(order="start", asked_ns=189 * page.SEC, ran_ns=None, said=refused),
+        dict(order="stop --force --wait", asked_ns=221 * page.SEC, ran_ns=None, said="it ended with 0"),
+        dict(order="start", asked_ns=222 * page.SEC, ran_ns=225 * page.SEC, age_s=208, on="worker-2", said="it ended with 0")])
+    why = "it ran when this server's Linux ended and did not come back"
+    before, after = dict(at_ns=90 * page.SEC, phase="running"), dict(at_ns=117 * page.SEC, phase="running", waiting=why)
+    ends = [dict(at_ns=at * page.SEC, phase=phase) for at, phase in ((221, "stopped"), (224, "running"))]
+    said.update(listened_ns=230 * page.SEC, its_nodes=dict.fromkeys(said["its_nodes"], [before, after, *ends]))
+    assert page.falsely(said) == {f"ctl-{n}": dict(then="running", wrong_s=122) for n in (1, 2, 3)}
+    text = page.words(said)
+    assert not page.as_it_should_be(said) and '"running" for 122.0 s after that' in text
 
 
 def test_one_control_node_is_enough_to_be_wrong():
