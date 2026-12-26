@@ -200,6 +200,8 @@ impl Known {
     /// its own for both.
     pub fn waits(&self) -> Vec<String> {
         const UNTIL: &str = "until this server's own system has made that device again, longer than with a card";
+        // `put` ends there before it brings the connections back, and virtax learns of one from the caller's next packet.
+        const FROM_CALLERS: &str = ". An open connection then comes back when its caller sends something";
         let mut found = Vec::new();
         if self.alone.is_some() {
             return found;
@@ -209,7 +211,7 @@ impl Known {
         for edge in edges.filter(|edge| !self.cards.iter().any(|card| card.name == **edge)) {
             found.push(format!(
                 "{edge}, on which the ingress node takes its callers, is no card with an IPv4 address (a bond, a bridge \
-                 or a VLAN is none). {callers} {UNTIL}"
+                 or a VLAN is none). {callers} {UNTIL}{FROM_CALLERS}"
             ));
         }
         let on_a_card = |at: Ipv4Addr| {
@@ -218,11 +220,11 @@ impl Known {
         };
         let machines = "After a crash the machines go on, and their network, to the outside too, waits";
         // The routes to machines have it as their source, and Linux takes none with a source that it does not have yet.
-        for (node, wait) in [(&self.worker, machines), (&self.ingress, callers)] {
+        for (node, wait, then) in [(&self.worker, machines, ""), (&self.ingress, callers, FROM_CALLERS)] {
             if let Some(at) = node.as_ref().map(|node| node.underlay).filter(|at| !on_a_card(*at)) {
                 found.push(format!(
                     "{at}, this server's address in the cluster, is on no card (a bond, a bridge or a VLAN is none). \
-                     {wait} {UNTIL}"
+                     {wait} {UNTIL}{then}"
                 ));
             }
         }
@@ -897,6 +899,9 @@ mod tests {
         assert!(matches!(&both[..], [one, two] if one.starts_with("bond0, ") && two.starts_with("eth0.2063, ")), "{both:?}");
         // How much longer is known of two crashes only, and no promise.
         assert!(both.iter().all(|note| note.contains(" again, longer than with a card") && !note.contains("seconds")));
+        // A caller that only listens hears nothing more, so both kinds of notes about callers say who has to speak.
+        let speaks = "when its caller sends something";
+        assert!(both.iter().all(|note| note.ends_with(speaks)));
         // The address in the cluster is on a bond, so no card has it.
         list.cards[1].addresses.clear();
         let begins = "192.0.2.7, this server's address in the cluster, is on no card";
@@ -908,8 +913,10 @@ mod tests {
         // A server of a cluster has one of the two nodes, and only a worker has machines.
         list.worker.take();
         assert_eq!(waits(&list), [1, 0]);
+        assert!(list.waits()[0].ends_with(speaks));
         std::mem::swap(&mut list.worker, &mut list.ingress);
         assert_eq!(waits(&list), [1, 1]);
+        assert!(!list.waits()[0].contains(speaks));
         // Of a server alone the ingress node and that address are on a pair that raise-net makes again.
         let mut alone = with(&["vx-ing0"]);
         alone.cards.clear();
