@@ -57,7 +57,7 @@ One server, one kind of processor (AMD EPYC 4245P), one small machine, a server 
 
 ## Afterwards, and on a day without a crash
 
-- **After a crash the server runs on the second Linux until somebody restarts it.** The machines go on, but nothing waits behind them: `raise status` says NOT PROTECTED, and the server's own programs have less memory. That restart ends what the machines have in memory, as any restart does with virtax. So move them to another server first, or stop them.
+- **After a crash the server makes itself ready for the next one.** Once the machines go on, it takes the memory of the Linux that died and loads the next second Linux, with no restart. Until that is done, `raise status` says NOT PROTECTED, and a second crash would take the machines. Some servers cannot do it, and `raise status` says why. Those need a restart, which ends what the machines have in memory, as any restart does with virtax. This ran on virtual servers so far ([ten crashes in a row](results/again/README.md)), and on no real one. <!-- fact: again-held -->
 - **On a day without a crash** the memory that is kept and the place of the second Linux are taken from the server for good. And with the folder `/keep` that our installer sets up, a write is confirmed only when it is on the server's own drive, so each one takes longer. `docs/LIMITS.md` has what we measured of both.
 
 ## The same on virtual servers
