@@ -60,10 +60,10 @@ The two patches are in [`docs/hooks/`](hooks), under virtax's licence. `bash tes
 - **Built:** [`2-processor-device.patch`](hooks/2-processor-device.patch), 132 lines of code and 98 of tests. <!-- not a result: counted with git diff --numstat -->
 - **What:** `virtax-vmm --processor-device <path>`. The monitor opens the device and gives it each processor's KVM file with the machine's id and the processor's number, before any of them runs. The device takes it, or says why not. Then the machine does not start, and the order to start it gives the device's reason. The device stays open until the monitor lets go of the machine, so a driver sees the end of a monitor that was killed too.
 - **Where:** in stock `vmm/src/vm/mod.rs`, after `:892`. There both ways of making processors meet: arm64 makes them early (`:719`), x86-64 late. `gate.set(wanted)` in `finish` (`:1039`) lets them run. A machine that is prepared for a move passes here too, so a device can be given processors that never run.
-- **What is not in it:** the worker has no flag for it. Its `--vmm` can name another program, so a script that starts `virtax-vmm` with the flag could stand there. Not tried yet.
+- **What is not in it:** the worker has no flag for it. Its `--vmm` can name a script that starts `virtax-vmm` with the flag, and that is how we tried it.
 - **Takes out:** perhaps `c/crash.c`, `c/crash.h`, `c/still.c`, `c/still.h` and `zig/counters.zig`, 2,267 lines. They follow KVM and the kernel's crash path, and of the rest of the module they use only a place to write to. That they can be a module of their own is not shown: ours has another call ([`keep/crash.rs`](../virtax/worker/vmm/src/keep/crash.rs)), knows a machine by a number and not by its id, and can take a processor while its machine runs, when the module came after it. The hook asks once, before. <!-- not a result: counted with git diff --numstat -->
 - **Without a crash:** without the flag, nothing. With it, one open of a device and one call for each processor when a machine is made, the ones kept for growth included. What our module then does while machines run (it follows KVM at seven functions and two tracepoints) is our cost and not the hook's. We have not measured it by itself.
-- **Tried:** only in tests so far, one of them with KVM: a device refuses a processor, and the machine does not start. The part of `tests/hooks/try.sh` for a real server is written and not played yet.
+- **Tried:** on the server of hook 6 (below), with a small kernel module that holds on to what it is given ([`tests/hooks/processors.c`](../tests/hooks/processors.c)). Machines with one and with two processors started and ran, and one was hibernated and woken. Each processor was given once each time a machine was made. When the module refused the second processor, that machine did not start and `vx machine get` gave the module's reason. When it took all again, the machine started by itself. After a stop, a hibernation and a monitor killed with SIGKILL, the device was closed.
 
 ### 3. A restore can say that it is the same run
 
@@ -121,7 +121,8 @@ For 3 we know no use in virtax as it is today.
 ## What we did not try
 
 - 1, 3, 4 and 5 are not written. None of the six was discussed with virtax's makers. The sketch of 1 is from reading, and so is every "takes out".
-- 6 with a move, a hibernation or a capture on real servers. Tests hold a move back, but no machine was moved to another server. 2 with a move, and with more than a test device behind it.
+- 6 with a move, a hibernation or a capture on real servers. Tests hold a move back, but no machine was moved to another server.
+- 2 with a move, and with a module behind it that does something with the processors. Whether our own part would work that way is open.
 - Whether 1 can do its work through function pointers without a cost that shows. Ours is compiled in.
 - An update of virtax's module with machines on the server. Ours cannot do it either: it gives its layers up when it is unloaded.
 - 2 without a hook. A program with the right to it can copy a file out of another process (`pidfd_getfd`), and so might get the processors from an unchanged monitor.

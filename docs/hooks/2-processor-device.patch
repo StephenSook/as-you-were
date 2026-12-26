@@ -5,22 +5,22 @@ Subject: [PATCH] Let a VMM give a device each processor's KVM file before the
  machine runs
 
 ---
- virtax/README.md                              | 27 +++++++
+ virtax/README.md                              | 29 ++++++++
  virtax/worker/vmm/src/main.rs                 | 12 ++-
  virtax/worker/vmm/src/orders.rs               | 22 +++++-
  virtax/worker/vmm/src/orders/tests.rs         | 29 ++++++++
  virtax/worker/vmm/src/vm/mod.rs               | 38 ++++++++--
  virtax/worker/vmm/src/vm/processor_device.rs  | 74 +++++++++++++++++++
  .../vmm/src/vm/processor_device/tests.rs      | 69 +++++++++++++++++
- 7 files changed, 257 insertions(+), 14 deletions(-)
+ 7 files changed, 259 insertions(+), 14 deletions(-)
  create mode 100644 virtax/worker/vmm/src/vm/processor_device.rs
  create mode 100644 virtax/worker/vmm/src/vm/processor_device/tests.rs
 
 diff --git a/virtax/README.md b/virtax/README.md
-index 544edbf75..9e4d4d086 100644
+index 544edbf75..789c1576d 100644
 --- a/virtax/README.md
 +++ b/virtax/README.md
-@@ -212,6 +212,33 @@ The SDKs come with short programs for the things people build most:
+@@ -212,6 +212,35 @@ The SDKs come with short programs for the things people build most:
  
  Every node runs Linux on x86-64 or arm64, and one cluster can have workers of both: a Debian-based distribution such as Ubuntu 24.04 or later or Debian 13, Fedora 43 or later, or RHEL 10 and its rebuilds on a newer kernel than their own 6.12. Workers need KVM and a kernel of 6.17 or later, which DKMS builds virtax's host module for. Every node, and the computer `vx` and `virtax-install` run on, needs the GNU C library 2.34 or later (Ubuntu 22.04, Debian 12 and later); `up` refuses a node with an older one. On 2.34 to 2.38, `virtax-worker`, `virtax-ingress` and `vx` print "weak version \`GLIBC_2.39' not found" when they start: it is harmless, and names a function they use only where the library has it. [Install a cluster](https://docs.virtax.dev/setup/install) says how to set up a cluster from a release. To build everything from this repository on Ubuntu 24.04, run `./setup` once to install what the build needs, then `./check`, which builds every program and runs its tests.
  
@@ -33,6 +33,8 @@ index 544edbf75..9e4d4d086 100644
 +```
 +
 +The monitor opens the device for reading and writing when it builds a machine. Before any processor runs, it calls the device for every processor in order, including those reserved for growth. For a move this happens during preparation. The restore uses the same open device. Without the flag the monitor skips this step.
++
++`virtax-worker` has no such flag. For its machines, let its `--vmm` name a script that starts `virtax-vmm` with the flag and passes on what the worker gives it. A monitor that the worker started before that does not have the device.
 +
 +```c
 +#include <linux/ioctl.h>
