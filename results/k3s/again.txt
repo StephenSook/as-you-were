@@ -1,0 +1,40 @@
+What the sessions in the rounds of k3s.py say today: python3 tests/rounds/k3s_judge.py results/k3s
+
+round           verdict     went on  psql_ms  redis-cli_ms  curl_ms  reasons
+1-ours panic    PASS        yes      2903     2922          2835     sessions_went_on
+1-ours live     PASS        -        -        -             -        no_crash
+1-plain live    PASS        -        -        -             -        no_crash
+1-plain panic   FAIL        no       -        -             -        witness_did_not_go_on psql_ended curl_ended redis_cli_got_no_answer psql_connection_lost redis_cli_connection_lost curl_connection_lost postgres_writes_lost redis_writes_lost redis_started_again
+2-ours panic    PASS        yes      2820     2772          2884     sessions_went_on
+2-ours live     PASS        -        -        -             -        no_crash
+2-plain panic   FAIL        no       -        -             -        witness_did_not_go_on psql_ended curl_ended redis_cli_got_no_answer psql_connection_lost redis_cli_connection_lost curl_connection_lost postgres_writes_lost redis_writes_lost redis_started_again
+2-plain live    PASS        -        -        -             -        no_crash
+3-ours panic    PASS        yes      2910     2910          2929     sessions_went_on
+3-ours live     PASS        -        -        -             -        no_crash
+3-plain panic   FAIL        no       -        -             -        witness_did_not_go_on psql_ended curl_ended redis_cli_got_no_answer psql_connection_lost redis_cli_connection_lost curl_connection_lost postgres_writes_lost redis_writes_lost redis_started_again
+3-plain live    PASS        -        -        -             -        no_crash
+
+The orders to crash were given in this order: 1-ours, 1-plain, 2-plain, 2-ours, 3-ours, 3-plain
+FACT {"id": "k3s-went-on-ours", "value": 3, "n": 3, "worst": null, "commit": "86f03e8fe395e35459195d61f3bc6159623083fe", "run": "python3 tests/rounds/k3s_judge.py results/k3s", "unit": "crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19+ayw.de53afe1b208)"}
+FACT {"id": "k3s-went-on-plain", "value": 0, "n": 3, "worst": null, "commit": "86f03e8fe395e35459195d61f3bc6159623083fe", "run": "python3 tests/rounds/k3s_judge.py results/k3s", "unit": "crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19)"}
+FACT {"id": "k3s-wait-psql", "value": 2910, "n": 3, "worst": null, "run": "python3 tests/rounds/k3s_judge.py results/k3s", "commit": "86f03e8fe395e35459195d61f3bc6159623083fe", "unit": "ms that psql waited at most for an answer in these crashes"}
+FACT {"id": "k3s-wait-redis_cli", "value": 2922, "n": 3, "worst": null, "run": "python3 tests/rounds/k3s_judge.py results/k3s", "commit": "86f03e8fe395e35459195d61f3bc6159623083fe", "unit": "ms that redis-cli waited at most for an answer in these crashes"}
+FACT {"id": "k3s-wait-curl", "value": 2929, "n": 3, "worst": null, "run": "python3 tests/rounds/k3s_judge.py results/k3s", "commit": "86f03e8fe395e35459195d61f3bc6159623083fe", "unit": "ms that curl waited at most for an answer in these crashes"}
+
+What Kubernetes said: python3 tests/rounds/k3s_judge.py results/k3s
+
+round           verdict     nodes  pods   open node/pod   warnings  old row  reasons
+1-ours live     PASS        2/2    3/3    yes/yes         0         yes      no_crash
+1-ours panic    PASS        2/2    3/3    yes/yes         0         yes      kubernetes_saw_nothing
+1-plain live    PASS        2/2    3/3    yes/yes         0         yes      no_crash
+1-plain panic   FAIL        0/2    0/3    no/no           6         yes      nodes_changed pods_changed
+2-ours live     PASS        2/2    3/3    yes/yes         0         yes      no_crash
+2-ours panic    PASS        2/2    3/3    yes/yes         0         yes      kubernetes_saw_nothing
+2-plain live    PASS        2/2    3/3    yes/yes         0         yes      no_crash
+2-plain panic   FAIL        0/2    0/3    no/no           7         yes      nodes_changed pods_changed
+3-ours live     PASS        2/2    3/3    yes/yes         0         yes      no_crash
+3-ours panic    PASS        2/2    3/3    yes/yes         0         yes      kubernetes_saw_nothing
+3-plain live    PASS        2/2    3/3    yes/yes         0         yes      no_crash
+3-plain panic   FAIL        0/2    0/3    no/no           3         yes      nodes_changed pods_changed
+FACT {"id": "k3s-kubernetes-saw-nothing-ours", "value": 3, "n": 3, "worst": null, "commit": "86f03e8fe395e35459195d61f3bc6159623083fe", "run": "python3 tests/rounds/k3s_judge.py results/k3s", "unit": "orders to crash after which Kubernetes saw no change"}
+FACT {"id": "k3s-kubernetes-saw-nothing-plain", "value": 0, "n": 3, "worst": null, "commit": "86f03e8fe395e35459195d61f3bc6159623083fe", "run": "python3 tests/rounds/k3s_judge.py results/k3s", "unit": "orders to crash after which Kubernetes saw no change"}

@@ -8,6 +8,7 @@ The build of a release is made once. Rounds were played while we built, so the n
 | --- | --- | --- | --- |
 | The picture of the two sessions of `psql` | 59704e324c85 | v0.1.19 | `results/psql-pair` |
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
+| The small Kubernetes | de53afe1b208 | v0.1.19 | `results/k3s` |
 | The real server with the release, and with eight machines on it | de53afe1b208 | - | `results/rented-3`, `results/rented-traps-2` |
 | The real server beside virtax alone, and the picture at the top | 59704e324c85 | v0.1.19 | `results/rented-2`, `results/rented-controls-2` |
 | That server with eight machines on it, before that | 59704e324c85 | - | `results/rented-traps-1` |

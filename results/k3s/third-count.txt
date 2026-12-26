@@ -1,0 +1,584 @@
+Round 1-ours-live
+  asked_ns=null (no order, no order gap)
+  psql.txt has seconds from BEGIN, added prompts and notes. 191 timed lines, match=True, panic marks 0.
+  one.log K3s starts 1 (server 2026-12-26T07:23:14Z), up messages 1, startup waits 2 (guest clock).
+  two.log K3s starts 1 (agent 2026-12-26T07:23:26Z), up messages 0, startup waits 0 (guest clock).
+  before nodes=2, pods=3, events=59, leases=3
+  answered nodes=2, pods=3, events=59, leases=3
+  later nodes=2, pods=3, events=59, leases=3
+  NodeMonitorGracePeriod 50s, check period 5s. A pause shorter than the grace can pass unseen. The monitor itself can stop during a reboot.
+  nodes watch 4 messages (n/a after order), no break seen through final query, likely recorder stop -15 at 277596406211289 ns. Silence alone cannot prove it stayed open.
+  Node one same boot, status.nodeInfo.bootID fe66d53c-43eb-472f-aa32-58279bb027c7. Ready True x5, not ready none seen, NodeNotReady events 0, Rebooted 0.
+    Node UID 8b606400-987, Ready lastTransitionTime 2026-12-26T07:23:21Z.
+  Node two same boot, status.nodeInfo.bootID db4b998b-001a-4e6a-8a7d-97cf81162493. Ready True x5, not ready none seen, NodeNotReady events 0, Rebooted 0.
+    Node UID 082a778b-da6, Ready lastTransitionTime 2026-12-26T07:23:33Z.
+  Lease one holder one (same=True), renewTime 2026-12-26T07:26:09.040638Z -> 2026-12-26T07:26:19.082594Z -> 2026-12-26T07:27:30.855264Z, advanced, step back=False.
+  Lease two holder two (same=True), renewTime 2026-12-26T07:26:08.654226Z -> 2026-12-26T07:26:18.909236Z -> 2026-12-26T07:27:30.480750Z, advanced, step back=False.
+  Renewals are sampled. The same holder name can survive a reboot. Guest times do not locate a renewal on the observer clock.
+  pods watch 3 messages (n/a after order), no break seen through final query, likely recorder stop -15 at 277596404724793 ns. Silence alone cannot prove it stayed open.
+  default/postgres-57f65ccb78-4c9lw on one, same pod, UID d04fe5a9-633, Running, Started events 1.
+    postgres same containerID 7d05dae4ade3, restartCount 0 -> 0 (+0), started 2026-12-26T07:23:46Z.
+    Postgres hostPath /var/lib/postgres to /var/lib/postgresql/data. A mount alone cannot prove a commit survived.
+  default/redis-58f5554f68-l6q27 on two, same pod, UID 70e67d34-a00, Running, Started events 1.
+    redis same containerID 2a54b4fb49db, restartCount 0 -> 0 (+0), started 2026-12-26T07:23:39Z.
+  kube-system/coredns-b665f9f77-96bms on one, same pod, UID 4b8bd865-f54, Running, Started events 1.
+    coredns same containerID a32aeafc45d2, restartCount 0 -> 0 (+0), started 2026-12-26T07:23:34Z.
+  psql socket 73745169 41904->31286 state 1 / 73745169 41904->31286 state 1, same established=True.
+  psql | max who gap 102.717 ms
+  New psql connections, first reply 277521214195556 ns (4.612 ms for that request), 5 answers.
+  psql 36 replies, PID 313, postmaster start 2026-12-26 07:23:47.850898+00, transaction 815. Same session through checks=True.
+  Recent pre-BEGIN inserts acknowledged 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 (last 277517564018493 ns), pgbench 16/16. Implicit commits assumed.
+  Open row 0, inside 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16, new reader count before commit 0. Transaction survived=True, commit reply COMMIT.
+  Later insert 17, replies BEGIN -> INSERT 0 1 -> COMMIT.
+  New psql writes table present, rows 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17.
+  New psql bench table present, rows 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16.
+  Minute-old commit present, table=t, rows=1, query 277596390798872 to 277596403172303 ns.
+  redis-cli socket 73745897 47710->32031 state 1 / 73745897 47710->32031 state 1, same established=True.
+  redis-cli | max count gap 101.661 ms
+  New redis-cli connections, first reply 277521207919161 ns (2.231 ms for that request), 4 answers.
+  Redis run_id f07918588933, CLIENT ID 49, name live, same connection and run=True.
+  Redis (save off, appendonly no) INCR 1..34, 34/34 replies, new GET 34, same key=True, continued=True.
+  New Redis MGET 16/16 nonempty, values match=True, benchmark GET 16 after 16 increments.
+  curl socket 73743331 47716->32031 state 1 / 73743331 47716->32031 state 1, same established=True.
+  curl | max ping gap 201.461 ms
+  curl is a Redis client here. CLIENT ID :50, 17/17 numbered PING echoes match bytes and value, continued=True.
+  Download unknown. No transfer result, file length or checksum.
+CALM
+
+Round 1-ours-panic
+  asked_ns=277431917291063
+  psql.txt has seconds from BEGIN, added prompts and notes. 446 timed lines, match=True, console panic about +224.274 ms.
+  one.log K3s starts 1 (server 2026-12-26T07:23:14Z), up messages 1, startup waits 2 (guest clock).
+  two.log K3s starts 1 (agent 2026-12-26T07:23:26Z), up messages 0, startup waits 0 (guest clock).
+  before nodes=2, pods=3, events=59, leases=3
+  answered nodes=2, pods=3, events=59, leases=3
+  later nodes=2, pods=3, events=59, leases=3
+  Kubernetes queries | order gap 11937.143 ms (-2897.298 ms to +9039.844 ms)
+  Kubernetes including watches | order gap 11904.945 ms (-2865.100 ms to +9039.844 ms)
+  First post-order query sent +8949.569 ms. Reply gaps include time without requests.
+  NodeMonitorGracePeriod 50s, check period 5s. A pause shorter than the grace can pass unseen. The monitor itself can stop during a reboot.
+  nodes watch 2 messages (0 after order), no break seen through final query, likely recorder stop -15 at +84574.008 ms. Silence alone cannot prove it stayed open.
+  Node one same boot, status.nodeInfo.bootID fe66d53c-43eb-472f-aa32-58279bb027c7. Ready True x4, not ready none seen, NodeNotReady events 0, Rebooted 0.
+    Node UID 8b606400-987, Ready lastTransitionTime 2026-12-26T07:23:21Z.
+  Node two same boot, status.nodeInfo.bootID db4b998b-001a-4e6a-8a7d-97cf81162493. Ready True x4, not ready none seen, NodeNotReady events 0, Rebooted 0.
+    Node UID 082a778b-da6, Ready lastTransitionTime 2026-12-26T07:23:33Z.
+  Lease one holder one (same=True), renewTime 2026-12-26T07:24:43.050040Z -> 2026-12-26T07:24:56.017318Z -> 2026-12-26T07:26:09.040638Z, advanced in post-order sample, step back=False.
+  Lease two holder two (same=True), renewTime 2026-12-26T07:24:43.846211Z -> 2026-12-26T07:24:55.994609Z -> 2026-12-26T07:26:08.654226Z, advanced in post-order sample, step back=False.
+  Renewals are sampled. The same holder name can survive a reboot. Guest times do not locate a renewal on the observer clock.
+  pods watch 3 messages (0 after order), no break seen through final query, likely recorder stop -15 at +84572.722 ms. Silence alone cannot prove it stayed open.
+  default/postgres-57f65ccb78-4c9lw on one, same pod, UID d04fe5a9-633, Running, Started events 1.
+    postgres same containerID 7d05dae4ade3, restartCount 0 -> 0 (+0), started 2026-12-26T07:23:46Z.
+    Postgres hostPath /var/lib/postgres to /var/lib/postgresql/data. A mount alone cannot prove a commit survived.
+  default/redis-58f5554f68-l6q27 on two, same pod, UID 70e67d34-a00, Running, Started events 1.
+    redis same containerID 2a54b4fb49db, restartCount 0 -> 0 (+0), started 2026-12-26T07:23:39Z.
+  kube-system/coredns-b665f9f77-96bms on one, same pod, UID 4b8bd865-f54, Running, Started events 1.
+    coredns same containerID a32aeafc45d2, restartCount 0 -> 0 (+0), started 2026-12-26T07:23:34Z.
+  psql socket 73744927 48142->31286 state 1 / 73744927 48142->31286 state 1, same established=True.
+  psql | order gap 100.879 ms (-75.014 ms to +25.865 ms) | panic gap 3003.561 ms (+127.139 ms to +3130.700 ms) | max who gap 3003.561 ms
+  New psql connections, first reply +9308.409 ms (11.568 ms for that request), 5 answers.
+  psql 87 replies, PID 168, postmaster start 2026-12-26 07:23:47.850898+00, transaction 778. Same session through checks=True.
+  Recent pre-BEGIN inserts acknowledged 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 (last -2859.192 ms), pgbench 16/16. Implicit commits assumed.
+  Open row 0, inside 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16, new reader count before commit 0. Transaction survived=True, commit reply COMMIT.
+  Later insert 17, replies BEGIN -> INSERT 0 1 -> COMMIT.
+  New psql writes table present, rows 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17.
+  New psql bench table present, rows 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16.
+  Minute-old commit present, table=t, rows=1, query 277516471931567 to 277516487469439 ns.
+  redis-cli socket 73751621 52366->32031 state 1 / 73751621 52366->32031 state 1, same established=True.
+  redis-cli | order gap 100.781 ms (-76.557 ms to +24.225 ms) | panic gap 3023.110 ms (+125.322 ms to +3148.432 ms) | max count gap 3023.110 ms
+  New redis-cli connections, first reply +9263.884 ms (5.388 ms for that request), 4 answers.
+  Redis run_id f07918588933, CLIENT ID 21, name panic, same connection and run=True.
+  Redis (save off, appendonly no) INCR 1..85, 85/85 replies, new GET 85, same key=True, continued=True.
+  New Redis MGET 16/16 nonempty, values match=True, benchmark GET 16 after 16 increments.
+  curl socket 73743068 52368->32031 state 1 / 73743068 52368->32031 state 1, same established=True.
+  curl | order gap 200.823 ms (-193.146 ms to +7.677 ms) | panic gap 2935.868 ms (+208.548 ms to +3144.416 ms) | max ping gap 2935.868 ms
+  curl is a Redis client here. CLIENT ID :22, 45/45 numbered PING echoes match bytes and value, continued=True.
+  Download unknown. No transfer result, file length or checksum.
+WENT ON
+
+Round 1-plain-live
+  asked_ns=null (no order, no order gap)
+  psql.txt has seconds from BEGIN, added prompts and notes. 161 timed lines, match=True, panic marks 0.
+  one.log K3s starts 1 (server 2026-12-26T07:28:45Z), up messages 1, startup waits 2 (guest clock).
+  two.log K3s starts 1 (agent 2026-12-26T07:28:56Z), up messages 0, startup waits 0 (guest clock).
+  before nodes=2, pods=3, events=59, leases=3
+  answered nodes=2, pods=3, events=59, leases=3
+  later nodes=2, pods=3, events=59, leases=3
+  NodeMonitorGracePeriod 50s, check period 5s. A pause shorter than the grace can pass unseen. The monitor itself can stop during a reboot.
+  nodes watch 2 messages (n/a after order), no break seen through final query, likely recorder stop -15 at 277838065630893 ns. Silence alone cannot prove it stayed open.
+  Node one same boot, status.nodeInfo.bootID 8a550792-cc33-4f68-a10c-48f57b4f0d0b. Ready True x4, not ready none seen, NodeNotReady events 0, Rebooted 0.
+    Node UID 2209ee39-d4a, Ready lastTransitionTime 2026-12-26T07:28:52Z.
+  Node two same boot, status.nodeInfo.bootID 942d0433-5338-4220-a74e-01925c7a4a88. Ready True x4, not ready none seen, NodeNotReady events 0, Rebooted 0.
+    Node UID fb89fa8b-85f, Ready lastTransitionTime 2026-12-26T07:29:02Z.
+  Lease one holder one (same=True), renewTime 2026-12-26T07:30:13.273681Z -> 2026-12-26T07:30:23.404788Z -> 2026-12-26T07:31:35.115317Z, advanced, step back=False.
+  Lease two holder two (same=True), renewTime 2026-12-26T07:30:13.569000Z -> 2026-12-26T07:30:13.569000Z -> 2026-12-26T07:31:35.572589Z, advanced, step back=False.
+  Renewals are sampled. The same holder name can survive a reboot. Guest times do not locate a renewal on the observer clock.
+  pods watch 3 messages (n/a after order), no break seen through final query, likely recorder stop -15 at 277838064138316 ns. Silence alone cannot prove it stayed open.
+  default/postgres-57f65ccb78-f48xg on one, same pod, UID 42d9d243-ca0, Running, Started events 1.
+    postgres same containerID 46fd3db727cd, restartCount 0 -> 0 (+0), started 2026-12-26T07:29:16Z.
+    Postgres hostPath /var/lib/postgres to /var/lib/postgresql/data. A mount alone cannot prove a commit survived.
+  default/redis-58f5554f68-ppfn8 on two, same pod, UID 753796fb-9b9, Running, Started events 1.
+    redis same containerID 16833f612741, restartCount 0 -> 0 (+0), started 2026-12-26T07:29:09Z.
+  kube-system/coredns-b665f9f77-4pqml on one, same pod, UID 296c2ecc-dac, Running, Started events 1.
+    coredns same containerID 0d25d12cec1c, restartCount 0 -> 0 (+0), started 2026-12-26T07:29:04Z.
+  psql socket 73761535 44066->31457 state 1 / 73761535 44066->31457 state 1, same established=True.
+  psql | max who gap 101.180 ms
+  New psql connections, first reply 277762883831935 ns (4.823 ms for that request), 5 answers.
+  psql 30 replies, PID 169, postmaster start 2026-12-26 07:29:17.584181+00, transaction 778. Same session through checks=True.
+  Recent pre-BEGIN inserts acknowledged 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 (last 277759903347731 ns), pgbench 16/16. Implicit commits assumed.
+  Open row 0, inside 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16, new reader count before commit 0. Transaction survived=True, commit reply COMMIT.
+  Later insert 17, replies BEGIN -> INSERT 0 1 -> COMMIT.
+  New psql writes table present, rows 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17.
+  New psql bench table present, rows 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16.
+  Minute-old commit present, table=t, rows=1, query 277838049456523 to 277838062722873 ns.
+  redis-cli socket 73763252 47428->32505 state 1 / 73763252 47428->32505 state 1, same established=True.
+  redis-cli | max count gap 101.035 ms
+  New redis-cli connections, first reply 277762877381674 ns (2.252 ms for that request), 4 answers.
+  Redis run_id ce650e5d412b, CLIENT ID 21, name live, same connection and run=True.
+  Redis (save off, appendonly no) INCR 1..28, 28/28 replies, new GET 28, same key=True, continued=True.
+  New Redis MGET 16/16 nonempty, values match=True, benchmark GET 16 after 16 increments.
+  curl socket 73760623 47440->32505 state 1 / 73760623 47440->32505 state 1, same established=True.
+  curl | max ping gap 201.014 ms
+  curl is a Redis client here. CLIENT ID :22, 14/14 numbered PING echoes match bytes and value, continued=True.
+  Download unknown. No transfer result, file length or checksum.
+CALM
+
+Round 1-plain-panic
+  asked_ns=277841279615196
+  psql.txt has seconds from BEGIN, added prompts and notes. 135 timed lines, match=True, console panic about +224.631 ms.
+  one.log K3s starts 1 (server 2026-12-26T07:31:55Z), up messages 1, startup waits 3 (guest clock).
+  two.log K3s starts 1 (agent 2026-12-26T07:31:55Z), up messages 0, startup waits 1 (guest clock).
+  before nodes=2, pods=3, events=59, leases=3
+  answered nodes=RuntimeError, pods=RuntimeError, events=RuntimeError, leases=RuntimeError
+  later nodes=2, pods=3, events=105, leases=3
+  Kubernetes queries | order gap 197833.392 ms (-2492.442 ms to +195340.950 ms)
+  Kubernetes including watches | order gap 197804.321 ms (-2463.370 ms to +195340.950 ms)
+  First post-order query sent +12976.172 ms. Reply gaps include time without requests.
+  Failed queries 4 from +13006.315 ms to +13072.412 ms.
+  NodeMonitorGracePeriod 50s, check period 5s. A pause shorter than the grace can pass unseen. The monitor itself can stop during a reboot.
+  nodes watch 2 messages (0 after order), ended, reset by peer 1 at +27537.767 ms. Silence alone cannot prove it stayed open.
+  Node one boot changed, status.nodeInfo.bootID 8a550792-cc33-4f68-a10c-48f57b4f0d0b -> 725bb9c2-6fe3-4f7d-bee3-2c5ab7f0267c. Ready True x3, not ready none seen, NodeNotReady events 0, Rebooted 0 -> 1.
+    Node UID 2209ee39-d4a, Ready lastTransitionTime 2026-12-26T07:28:52Z.
+  Node two boot changed, status.nodeInfo.bootID 942d0433-5338-4220-a74e-01925c7a4a88 -> f0c53e76-af9b-4d8f-9ff1-412630fa6d1a. Ready True x3, not ready none seen, NodeNotReady events 0, Rebooted 0 -> 1.
+    Node UID fb89fa8b-85f, Ready lastTransitionTime 2026-12-26T07:29:02Z.
+  Kubernetes returned with two new boots. Ready samples cannot rule that out. The recording cannot exclude human help.
+  Lease one holder one (same=True), renewTime 2026-12-26T07:31:35.115317Z -> 2026-12-26T07:34:56.221452Z, advanced in post-order sample, step back=False.
+  Lease two holder two (same=True), renewTime 2026-12-26T07:31:35.572589Z -> 2026-12-26T07:34:52.258130Z, advanced in post-order sample, step back=False.
+  Renewals are sampled. The same holder name can survive a reboot. Guest times do not locate a renewal on the observer clock.
+  pods watch 3 messages (0 after order), ended, reset by peer 1 at +27538.337 ms. Silence alone cannot prove it stayed open.
+  default/postgres-57f65ccb78-f48xg on one, same pod, UID 42d9d243-ca0, Running, Started events 1 -> 2.
+    postgres new containerID 46fd3db727cd -> 5a940573461d, restartCount 0 -> 1 (+1), started 2026-12-26T07:29:16Z -> 2026-12-26T07:32:05Z.
+    Postgres hostPath /var/lib/postgres to /var/lib/postgresql/data. A mount alone cannot prove a commit survived.
+  default/redis-58f5554f68-ppfn8 on two, same pod, UID 753796fb-9b9, Running, Started events 1 -> 2.
+    redis new containerID 16833f612741 -> b53212087583, restartCount 0 -> 1 (+1), started 2026-12-26T07:29:09Z -> 2026-12-26T07:32:10Z.
+  kube-system/coredns-b665f9f77-4pqml on one, same pod, UID 296c2ecc-dac, Running, Started events 1 -> 2.
+    coredns new containerID 0d25d12cec1c -> bd84021301cf, restartCount 0 -> 1 (+1), started 2026-12-26T07:29:04Z -> 2026-12-26T07:32:05Z.
+  psql socket 73766243 59600->31457 state 1 / 0 found, same established=False.
+  psql | order gap 100.830 ms (-69.874 ms to +30.956 ms) | panic gap no later reply | max who gap 101.205 ms | ConnectionError at +6788.517 ms, 6656.751 ms since reply
+  New psql connections, first reply +120296.595 ms (8.474 ms for that request), 2 answers.
+  psql 26 replies, PID 294, postmaster start 2026-12-26 07:29:17.584181+00, transaction 815. Same session through checks=False.
+  Recent pre-BEGIN inserts acknowledged 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 (last -2458.307 ms), pgbench 16/16. Implicit commits assumed.
+  Open row 0, inside unknown, new reader count before commit ?. Transaction survived=False, commit reply none.
+  New psql writes table absent, no rows accessible.
+  New psql bench table absent, no rows accessible.
+  Minute-old commit present, table=t, rows=1, query 278036725877347 to 278036745514920 ns.
+  redis-cli socket 73753504 55324->32505 state 1 / 0 found, same established=False.
+  redis-cli | order gap 100.749 ms (-70.625 ms to +30.124 ms) | panic gap no later reply | max count gap 101.103 ms | TimeoutError at +120267.536 ms, 120136.350 ms since reply
+  New redis-cli connections, first reply +120288.015 ms (2.882 ms for that request), 4 answers.
+  Redis run_id ce650e5d412b -> 00c0253f7698, CLIENT ID 47, name panic, same connection and run=False.
+  Redis (save off, appendonly no) INCR 1..25, 25/26 replies, new GET empty, same key=True, continued=False.
+  New Redis MGET 0/16 nonempty, values match=False, benchmark GET empty after 16 increments.
+  curl socket 73762785 55340->32505 state 1 / 0 found, same established=False.
+  curl | order gap 200.771 ms (-184.194 ms to +16.577 ms) | panic gap no later reply | max ping gap 200.818 ms | ConnectionError at +6980.430 ms, 6763.035 ms since reply
+  curl is a Redis client here. CLIENT ID :48, 13/14 numbered PING echoes match bytes and value, continued=False.
+  Download unknown. No transfer result, file length or checksum.
+STARTED AGAIN
+
+Round 2-ours-live
+  asked_ns=null (no order, no order gap)
+  psql.txt has seconds from BEGIN, added prompts and notes. 191 timed lines, match=True, panic marks 0.
+  one.log K3s starts 1 (server 2026-12-26T07:43:49Z), up messages 1, startup waits 2 (guest clock).
+  two.log K3s starts 1 (agent 2026-12-26T07:44:00Z), up messages 0, startup waits 0 (guest clock).
+  before nodes=2, pods=3, events=61, leases=3
+  answered nodes=2, pods=3, events=61, leases=3
+  later nodes=2, pods=3, events=61, leases=3
+  NodeMonitorGracePeriod 50s, check period 5s. A pause shorter than the grace can pass unseen. The monitor itself can stop during a reboot.
+  nodes watch 3 messages (n/a after order), no break seen through final query, likely recorder stop -15 at 278830960425558 ns. Silence alone cannot prove it stayed open.
+  Node one same boot, status.nodeInfo.bootID e2f8e46c-f1c9-410a-b8b6-332be7b84091. Ready True x4, not ready none seen, NodeNotReady events 0, Rebooted 0.
+    Node UID 6f7d7115-18d, Ready lastTransitionTime 2026-12-26T07:43:56Z.
+  Node two same boot, status.nodeInfo.bootID 6f5988f3-51ba-425d-95e4-63d05baf41db. Ready True x5, not ready none seen, NodeNotReady events 0, Rebooted 0.
+    Node UID 38bd23cf-6a8, Ready lastTransitionTime 2026-12-26T07:44:07Z.
+  Lease one holder one (same=True), renewTime 2026-12-26T07:46:43.422859Z -> 2026-12-26T07:46:53.449827Z -> 2026-12-26T07:48:04.872132Z, advanced, step back=False.
+  Lease two holder two (same=True), renewTime 2026-12-26T07:46:49.600079Z -> 2026-12-26T07:46:49.600079Z -> 2026-12-26T07:48:10.756135Z, advanced, step back=False.
+  Renewals are sampled. The same holder name can survive a reboot. Guest times do not locate a renewal on the observer clock.
+  pods watch 3 messages (n/a after order), no break seen through final query, likely recorder stop -15 at 278830958852339 ns. Silence alone cannot prove it stayed open.
+  default/postgres-57f65ccb78-v7fmt on one, same pod, UID 9c792dc5-7ea, Running, Started events 1.
+    postgres same containerID ce4fd9ad1e49, restartCount 0 -> 0 (+0), started 2026-12-26T07:44:20Z.
+    Postgres hostPath /var/lib/postgres to /var/lib/postgresql/data. A mount alone cannot prove a commit survived.
+  default/redis-58f5554f68-x7dg5 on two, same pod, UID 5de81663-553, Running, Started events 1.
+    redis same containerID 618443fc404b, restartCount 0 -> 0 (+0), started 2026-12-26T07:44:14Z.
+  kube-system/coredns-b665f9f77-d88n6 on one, same pod, UID 7b697ab1-ffc, Running, Started events 1.
+    coredns same containerID beb6e76f3360, restartCount 0 -> 0 (+0), started 2026-12-26T07:44:08Z.
+  psql socket 73803882 47996->31598 state 1 / 73803882 47996->31598 state 1, same established=True.
+  psql | max who gap 138.791 ms
+  New psql connections, first reply 278755760854446 ns (4.886 ms for that request), 5 answers.
+  psql 36 replies, PID 321, postmaster start 2026-12-26 07:44:21.714018+00, transaction 815. Same session through checks=True.
+  Recent pre-BEGIN inserts acknowledged 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 (last 278752166228550 ns), pgbench 16/16. Implicit commits assumed.
+  Open row 0, inside 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16, new reader count before commit 0. Transaction survived=True, commit reply COMMIT.
+  Later insert 17, replies BEGIN -> INSERT 0 1 -> COMMIT.
+  New psql writes table present, rows 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17.
+  New psql bench table present, rows 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16.
+  Minute-old commit present, table=t, rows=1, query 278830941674643 to 278830957410177 ns.
+  redis-cli socket 73795314 34236->31896 state 1 / 73795314 34236->31896 state 1, same established=True.
+  redis-cli | max count gap 138.252 ms
+  New redis-cli connections, first reply 278755754075857 ns (2.492 ms for that request), 4 answers.
+  Redis run_id 7d27befd218f, CLIENT ID 48, name live, same connection and run=True.
+  Redis (save off, appendonly no) INCR 1..34, 34/34 replies, new GET 34, same key=True, continued=True.
+  New Redis MGET 16/16 nonempty, values match=True, benchmark GET 16 after 16 increments.
+  curl socket 73790232 34250->31896 state 1 / 73790232 34250->31896 state 1, same established=True.
+  curl | max ping gap 229.468 ms
+  curl is a Redis client here. CLIENT ID :49, 17/17 numbered PING echoes match bytes and value, continued=True.
+  Download unknown. No transfer result, file length or checksum.
+CALM
+
+Round 2-ours-panic
+  asked_ns=278666778201003
+  psql.txt has seconds from BEGIN, added prompts and notes. 451 timed lines, match=True, console panic about +217.719 ms.
+  one.log K3s starts 1 (server 2026-12-26T07:43:49Z), up messages 1, startup waits 2 (guest clock).
+  two.log K3s starts 1 (agent 2026-12-26T07:44:00Z), up messages 0, startup waits 0 (guest clock).
+  before nodes=2, pods=3, events=61, leases=3
+  answered nodes=2, pods=3, events=61, leases=3
+  later nodes=2, pods=3, events=61, leases=3
+  Kubernetes queries | order gap 11769.472 ms (-2842.549 ms to +8926.923 ms)
+  Kubernetes including watches | order gap 11740.287 ms (-2813.364 ms to +8926.923 ms)
+  First post-order query sent +8734.595 ms. Reply gaps include time without requests.
+  NodeMonitorGracePeriod 50s, check period 5s. A pause shorter than the grace can pass unseen. The monitor itself can stop during a reboot.
+  nodes watch 2 messages (0 after order), no break seen through final query, likely recorder stop -15 at +84466.799 ms. Silence alone cannot prove it stayed open.
+  Node one same boot, status.nodeInfo.bootID e2f8e46c-f1c9-410a-b8b6-332be7b84091. Ready True x4, not ready none seen, NodeNotReady events 0, Rebooted 0.
+    Node UID 6f7d7115-18d, Ready lastTransitionTime 2026-12-26T07:43:56Z.
+  Node two same boot, status.nodeInfo.bootID 6f5988f3-51ba-425d-95e4-63d05baf41db. Ready True x4, not ready none seen, NodeNotReady events 0, Rebooted 0.
+    Node UID 38bd23cf-6a8, Ready lastTransitionTime 2026-12-26T07:44:07Z.
+  Lease one holder one (same=True), renewTime 2026-12-26T07:45:18.276382Z -> 2026-12-26T07:45:31.231101Z -> 2026-12-26T07:46:43.422859Z, advanced in post-order sample, step back=False.
+  Lease two holder two (same=True), renewTime 2026-12-26T07:45:17.556732Z -> 2026-12-26T07:45:27.853002Z -> 2026-12-26T07:46:49.600079Z, advanced in post-order sample, step back=False.
+  Renewals are sampled. The same holder name can survive a reboot. Guest times do not locate a renewal on the observer clock.
+  pods watch 3 messages (0 after order), no break seen through final query, likely recorder stop -15 at +84465.485 ms. Silence alone cannot prove it stayed open.
+  default/postgres-57f65ccb78-v7fmt on one, same pod, UID 9c792dc5-7ea, Running, Started events 1.
+    postgres same containerID ce4fd9ad1e49, restartCount 0 -> 0 (+0), started 2026-12-26T07:44:20Z.
+    Postgres hostPath /var/lib/postgres to /var/lib/postgresql/data. A mount alone cannot prove a commit survived.
+  default/redis-58f5554f68-x7dg5 on two, same pod, UID 5de81663-553, Running, Started events 1.
+    redis same containerID 618443fc404b, restartCount 0 -> 0 (+0), started 2026-12-26T07:44:14Z.
+  kube-system/coredns-b665f9f77-d88n6 on one, same pod, UID 7b697ab1-ffc, Running, Started events 1.
+    coredns same containerID beb6e76f3360, restartCount 0 -> 0 (+0), started 2026-12-26T07:44:08Z.
+  psql socket 73799760 60386->31598 state 1 / 73799760 60386->31598 state 1, same established=True.
+  psql | order gap 100.790 ms (-17.886 ms to +82.903 ms) | panic gap 2920.693 ms (+183.673 ms to +3104.366 ms) | max who gap 2920.693 ms
+  New psql connections, first reply +9195.860 ms (14.134 ms for that request), 5 answers.
+  psql 88 replies, PID 174, postmaster start 2026-12-26 07:44:21.714018+00, transaction 778. Same session through checks=True.
+  Recent pre-BEGIN inserts acknowledged 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 (last -2806.397 ms), pgbench 16/16. Implicit commits assumed.
+  Open row 0, inside 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16, new reader count before commit 0. Transaction survived=True, commit reply COMMIT.
+  Later insert 17, replies BEGIN -> INSERT 0 1 -> COMMIT.
+  New psql writes table present, rows 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17.
+  New psql bench table present, rows 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16.
+  Minute-old commit present, table=t, rows=1, query 278751229386927 to 278751242256211 ns.
+  redis-cli socket 73791375 47124->31896 state 1 / 73791375 47124->31896 state 1, same established=True.
+  redis-cli | order gap 100.796 ms (-19.219 ms to +81.577 ms) | panic gap 2872.563 ms (+182.337 ms to +3054.901 ms) | max count gap 2872.563 ms
+  New redis-cli connections, first reply +9163.715 ms (3.779 ms for that request), 4 answers.
+  Redis run_id 7d27befd218f, CLIENT ID 21, name panic, same connection and run=True.
+  Redis (save off, appendonly no) INCR 1..86, 86/86 replies, new GET 86, same key=True, continued=True.
+  New Redis MGET 16/16 nonempty, values match=True, benchmark GET 16 after 16 increments.
+  curl socket 73798792 47128->31896 state 1 / 73798792 47128->31896 state 1, same established=True.
+  curl | order gap 201.209 ms (-132.865 ms to +68.345 ms) | panic gap 2984.840 ms (+68.345 ms to +3053.185 ms) | max ping gap 2984.840 ms
+  curl is a Redis client here. CLIENT ID :22, 44/44 numbered PING echoes match bytes and value, continued=True.
+  Download unknown. No transfer result, file length or checksum.
+WENT ON
+
+Round 2-plain-live
+  asked_ns=null (no order, no order gap)
+  psql.txt has seconds from BEGIN, added prompts and notes. 166 timed lines, match=True, panic marks 0.
+  one.log K3s starts 1 (server 2026-12-26T07:38:05Z), up messages 1, startup waits 3 (guest clock).
+  two.log K3s starts 1 (agent 2026-12-26T07:38:05Z), up messages 0, startup waits 1 (guest clock).
+  before nodes=2, pods=3, events=107, leases=3
+  answered nodes=2, pods=3, events=107, leases=3
+  later nodes=2, pods=3, events=107, leases=3
+  NodeMonitorGracePeriod 50s, check period 5s. A pause shorter than the grace can pass unseen. The monitor itself can stop during a reboot.
+  nodes watch 2 messages (n/a after order), no break seen through final query, likely recorder stop -15 at 278485896214052 ns. Silence alone cannot prove it stayed open.
+  Node one same boot, status.nodeInfo.bootID 9bd92af4-436f-42a4-aa08-b80a3b9ab8ae. Ready True x4, not ready none seen, NodeNotReady events 0, Rebooted 1.
+    Node UID 7c44c83c-fec, Ready lastTransitionTime 2026-12-26T07:36:10Z.
+  Node two same boot, status.nodeInfo.bootID 435fe369-30ce-4469-b85b-63be293b9067. Ready True x4, not ready none seen, NodeNotReady events 0, Rebooted 1.
+    Node UID e5e65bd9-77d, Ready lastTransitionTime 2026-12-26T07:36:22Z.
+  Lease one holder one (same=True), renewTime 2026-12-26T07:41:06.353786Z -> 2026-12-26T07:41:06.353786Z -> 2026-12-26T07:42:18.527013Z, advanced, step back=False.
+  Lease two holder two (same=True), renewTime 2026-12-26T07:41:05.086403Z -> 2026-12-26T07:41:05.086403Z -> 2026-12-26T07:42:26.695864Z, advanced, step back=False.
+  Renewals are sampled. The same holder name can survive a reboot. Guest times do not locate a renewal on the observer clock.
+  pods watch 3 messages (n/a after order), no break seen through final query, likely recorder stop -15 at 278485894874232 ns. Silence alone cannot prove it stayed open.
+  default/postgres-57f65ccb78-66pdd on one, same pod, UID 1616806c-8a3, Running, Started events 2.
+    postgres same containerID 2e6a246b9dc2, restartCount 1 -> 1 (+0), started 2026-12-26T07:38:14Z.
+    Postgres hostPath /var/lib/postgres to /var/lib/postgresql/data. A mount alone cannot prove a commit survived.
+  default/redis-58f5554f68-4tlbw on two, same pod, UID c4d21b14-5e8, Running, Started events 2.
+    redis same containerID dc3cf6604223, restartCount 1 -> 1 (+0), started 2026-12-26T07:38:23Z.
+  kube-system/coredns-b665f9f77-hgjq9 on one, same pod, UID 022a3488-6a3, Running, Started events 2.
+    coredns same containerID 686b2f467fc4, restartCount 1 -> 1 (+0), started 2026-12-26T07:38:15Z.
+  psql socket 73780865 57838->31896 state 1 / 73780865 57838->31896 state 1, same established=True.
+  psql | max who gap 186.537 ms
+  New psql connections, first reply 278410700975227 ns (7.269 ms for that request), 5 answers.
+  psql 31 replies, PID 306, postmaster start 2026-12-26 07:38:15.647093+00, transaction 778. Same session through checks=True.
+  Recent pre-BEGIN inserts acknowledged 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 (last 278407530253589 ns), pgbench 16/16. Implicit commits assumed.
+  Open row 0, inside 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16, new reader count before commit 0. Transaction survived=True, commit reply COMMIT.
+  Later insert 17, replies BEGIN -> INSERT 0 1 -> COMMIT.
+  New psql writes table present, rows 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17.
+  New psql bench table present, rows 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16.
+  Minute-old commit present, table=t, rows=1, query 278485881682352 to 278485893662142 ns.
+  redis-cli socket 73784587 52398->30488 state 1 / 73784587 52398->30488 state 1, same established=True.
+  redis-cli | max count gap 101.119 ms
+  New redis-cli connections, first reply 278410689633106 ns (2.383 ms for that request), 4 answers.
+  Redis run_id b7e8a41d98b7, CLIENT ID 43, name live, same connection and run=True.
+  Redis (save off, appendonly no) INCR 1..29, 29/29 replies, new GET 29, same key=True, continued=True.
+  New Redis MGET 16/16 nonempty, values match=True, benchmark GET 16 after 16 increments.
+  curl socket 73768940 52402->30488 state 1 / 73768940 52402->30488 state 1, same established=True.
+  curl | max ping gap 201.166 ms
+  curl is a Redis client here. CLIENT ID :44, 15/15 numbered PING echoes match bytes and value, continued=True.
+  Download unknown. No transfer result, file length or checksum.
+CALM
+
+Round 2-plain-panic
+  asked_ns=278211047771392
+  psql.txt has seconds from BEGIN, added prompts and notes. 145 timed lines, match=True, console panic about +216.229 ms.
+  one.log K3s starts 1 (server 2026-12-26T07:38:05Z), up messages 1, startup waits 3 (guest clock).
+  two.log K3s starts 1 (agent 2026-12-26T07:38:05Z), up messages 0, startup waits 1 (guest clock).
+  before nodes=2, pods=3, events=60, leases=3
+  answered nodes=RuntimeError, pods=RuntimeError, events=RuntimeError, leases=RuntimeError
+  later nodes=2, pods=3, events=107, leases=3
+  Kubernetes queries | order gap 198007.884 ms (-2617.615 ms to +195390.270 ms)
+  Kubernetes including watches | order gap 197976.331 ms (-2586.061 ms to +195390.270 ms)
+  First post-order query sent +13751.603 ms. Reply gaps include time without requests.
+  Failed queries 4 from +13788.221 ms to +13850.726 ms.
+  NodeMonitorGracePeriod 50s, check period 5s. A pause shorter than the grace can pass unseen. The monitor itself can stop during a reboot.
+  nodes watch 2 messages (0 after order), ended, reset by peer 1 at +27415.810 ms. Silence alone cannot prove it stayed open.
+  Node one boot changed, status.nodeInfo.bootID 9608e7b7-daf9-465f-b3a0-18bdc2cbf404 -> 9bd92af4-436f-42a4-aa08-b80a3b9ab8ae. Ready True x3, not ready none seen, NodeNotReady events 0, Rebooted 0 -> 1.
+    Node UID 7c44c83c-fec, Ready lastTransitionTime 2026-12-26T07:36:10Z.
+  Node two boot changed, status.nodeInfo.bootID eeeb34b5-7542-4e46-a0b2-261b8eba1992 -> 435fe369-30ce-4469-b85b-63be293b9067. Ready True x3, not ready none seen, NodeNotReady events 0, Rebooted 0 -> 1.
+    Node UID e5e65bd9-77d, Ready lastTransitionTime 2026-12-26T07:36:22Z.
+  Kubernetes returned with two new boots. Ready samples cannot rule that out. The recording cannot exclude human help.
+  Lease one holder one (same=True), renewTime 2026-12-26T07:37:41.791867Z -> 2026-12-26T07:41:06.353786Z, advanced in post-order sample, step back=False.
+  Lease two holder two (same=True), renewTime 2026-12-26T07:37:43.841335Z -> 2026-12-26T07:41:05.086403Z, advanced in post-order sample, step back=False.
+  Renewals are sampled. The same holder name can survive a reboot. Guest times do not locate a renewal on the observer clock.
+  pods watch 3 messages (0 after order), ended, reset by peer 1 at +27415.969 ms. Silence alone cannot prove it stayed open.
+  default/postgres-57f65ccb78-66pdd on one, same pod, UID 1616806c-8a3, Running, Started events 1 -> 2.
+    postgres new containerID 77bb7906a903 -> 2e6a246b9dc2, restartCount 0 -> 1 (+1), started 2026-12-26T07:36:35Z -> 2026-12-26T07:38:14Z.
+    Postgres hostPath /var/lib/postgres to /var/lib/postgresql/data. A mount alone cannot prove a commit survived.
+  default/redis-58f5554f68-4tlbw on two, same pod, UID c4d21b14-5e8, Running, Started events 1 -> 2.
+    redis new containerID 379ad7a597fc -> dc3cf6604223, restartCount 0 -> 1 (+1), started 2026-12-26T07:36:28Z -> 2026-12-26T07:38:23Z.
+  kube-system/coredns-b665f9f77-hgjq9 on one, same pod, UID 022a3488-6a3, Running, Started events 1 -> 2.
+    coredns new containerID b14d9c310af1 -> 686b2f467fc4, restartCount 0 -> 1 (+1), started 2026-12-26T07:36:22Z -> 2026-12-26T07:38:15Z.
+  psql socket 73783341 51138->31896 state 1 / 0 found, same established=False.
+  psql | order gap 100.898 ms (-92.908 ms to +7.991 ms) | panic gap no later reply | max who gap 101.374 ms | ConnectionError at +6876.395 ms, 6666.823 ms since reply
+  New psql connections, first reply +120343.605 ms (8.996 ms for that request), 2 answers.
+  psql 28 replies, PID 184, postmaster start 2026-12-26 07:36:37.109164+00, transaction 778. Same session through checks=False.
+  Recent pre-BEGIN inserts acknowledged 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 (last -2582.902 ms), pgbench 16/16. Implicit commits assumed.
+  Open row 0, inside unknown, new reader count before commit ?. Transaction survived=False, commit reply none.
+  New psql writes table absent, no rows accessible.
+  New psql bench table absent, no rows accessible.
+  Minute-old commit present, table=t, rows=1, query 278406542276014 to 278406563401184 ns.
+  redis-cli socket 73777525 39124->30488 state 1 / 0 found, same established=False.
+  redis-cli | order gap 100.781 ms (-94.791 ms to +5.989 ms) | panic gap no later reply | max count gap 101.163 ms | TimeoutError at +120313.548 ms, 120106.107 ms since reply
+  New redis-cli connections, first reply +120334.465 ms (3.106 ms for that request), 4 answers.
+  Redis run_id ed8317719ceb -> b7e8a41d98b7, CLIENT ID 23, name panic, same connection and run=False.
+  Redis (save off, appendonly no) INCR 1..27, 27/28 replies, new GET empty, same key=True, continued=False.
+  New Redis MGET 0/16 nonempty, values match=False, benchmark GET empty after 16 increments.
+  curl socket 73774027 39134->30488 state 1 / 0 found, same established=False.
+  curl | order gap 200.741 ms (-109.061 ms to +91.680 ms) | panic gap no later reply | max ping gap 201.113 ms | ConnectionError at +6876.525 ms, 6784.845 ms since reply
+  curl is a Redis client here. CLIENT ID :24, 13/14 numbered PING echoes match bytes and value, continued=False.
+  Download unknown. No transfer result, file length or checksum.
+STARTED AGAIN
+
+Round 3-ours-live
+  asked_ns=null (no order, no order gap)
+  psql.txt has seconds from BEGIN, added prompts and notes. 206 timed lines, match=True, panic marks 0.
+  one.log K3s starts 1 (server 2026-12-26T07:49:34Z), up messages 1, startup waits 2 (guest clock).
+  two.log K3s starts 1 (agent 2026-12-26T07:49:46Z), up messages 0, startup waits 0 (guest clock).
+  before nodes=2, pods=3, events=57, leases=3
+  answered nodes=2, pods=3, events=57, leases=3
+  later nodes=2, pods=3, events=57, leases=3
+  NodeMonitorGracePeriod 50s, check period 5s. A pause shorter than the grace can pass unseen. The monitor itself can stop during a reboot.
+  nodes watch 3 messages (n/a after order), no break seen through final query, likely recorder stop -15 at 279177808774939 ns. Silence alone cannot prove it stayed open.
+  Node one same boot, status.nodeInfo.bootID 69c79042-4451-4d24-a908-0d9e17ed30c5. Ready True x5, not ready none seen, NodeNotReady events 0, Rebooted 0.
+    Node UID b0fbcf49-7d3, Ready lastTransitionTime 2026-12-26T07:49:41Z.
+  Node two same boot, status.nodeInfo.bootID ceb3e966-1520-4c37-833b-73948c72cdd7. Ready True x4, not ready none seen, NodeNotReady events 0, Rebooted 0.
+    Node UID 1105bb9d-b02, Ready lastTransitionTime 2026-12-26T07:49:54Z.
+  Lease one holder one (same=True), renewTime 2026-12-26T07:52:35.883400Z -> 2026-12-26T07:52:35.883400Z -> 2026-12-26T07:53:57.195402Z, advanced, step back=False.
+  Lease two holder two (same=True), renewTime 2026-12-26T07:52:30.074737Z -> 2026-12-26T07:52:40.473061Z -> 2026-12-26T07:53:52.052743Z, advanced, step back=False.
+  Renewals are sampled. The same holder name can survive a reboot. Guest times do not locate a renewal on the observer clock.
+  pods watch 3 messages (n/a after order), no break seen through final query, likely recorder stop -15 at 279177807183286 ns. Silence alone cannot prove it stayed open.
+  default/postgres-57f65ccb78-tq4kj on one, same pod, UID 736086e4-9ec, Running, Started events 1.
+    postgres same containerID f1be5e298ee4, restartCount 0 -> 0 (+0), started 2026-12-26T07:50:06Z.
+    Postgres hostPath /var/lib/postgres to /var/lib/postgresql/data. A mount alone cannot prove a commit survived.
+  default/redis-58f5554f68-bhshl on two, same pod, UID d1931036-c33, Running, Started events 1.
+    redis same containerID 3a4f86e3817a, restartCount 0 -> 0 (+0), started 2026-12-26T07:50:00Z.
+  kube-system/coredns-b665f9f77-bxt9t on one, same pod, UID 9cd5f36c-44a, Running, Started events 1.
+    coredns same containerID 373561c125ad, restartCount 0 -> 0 (+0), started 2026-12-26T07:49:53Z.
+  psql socket 73813382 39862->32598 state 1 / 73813382 39862->32598 state 1, same established=True.
+  psql | max who gap 179.187 ms
+  New psql connections, first reply 279102619263095 ns (5.021 ms for that request), 5 answers.
+  psql 39 replies, PID 313, postmaster start 2026-12-26 07:50:07.844147+00, transaction 815. Same session through checks=True.
+  Recent pre-BEGIN inserts acknowledged 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 (last 279098577265957 ns), pgbench 16/16. Implicit commits assumed.
+  Open row 0, inside 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16, new reader count before commit 0. Transaction survived=True, commit reply COMMIT.
+  Later insert 17, replies BEGIN -> INSERT 0 1 -> COMMIT.
+  New psql writes table present, rows 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17.
+  New psql bench table present, rows 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16.
+  Minute-old commit present, table=t, rows=1, query 279177793136728 to 279177805642057 ns.
+  redis-cli socket 73805670 48688->32153 state 1 / 73805670 48688->32153 state 1, same established=True.
+  redis-cli | max count gap 101.860 ms
+  New redis-cli connections, first reply 279102612405789 ns (2.715 ms for that request), 4 answers.
+  Redis run_id 85a4e3703763, CLIENT ID 48, name live, same connection and run=True.
+  Redis (save off, appendonly no) INCR 1..37, 37/37 replies, new GET 37, same key=True, continued=True.
+  New Redis MGET 16/16 nonempty, values match=True, benchmark GET 16 after 16 increments.
+  curl socket 73815457 48690->32153 state 1 / 73815457 48690->32153 state 1, same established=True.
+  curl | max ping gap 201.037 ms
+  curl is a Redis client here. CLIENT ID :49, 19/19 numbered PING echoes match bytes and value, continued=True.
+  Download unknown. No transfer result, file length or checksum.
+CALM
+
+Round 3-ours-panic
+  asked_ns=279013229411244
+  psql.txt has seconds from BEGIN, added prompts and notes. 426 timed lines, match=True, console panic about +219.187 ms.
+  one.log K3s starts 1 (server 2026-12-26T07:49:34Z), up messages 1, startup waits 2 (guest clock).
+  two.log K3s starts 1 (agent 2026-12-26T07:49:46Z), up messages 0, startup waits 0 (guest clock).
+  before nodes=2, pods=3, events=57, leases=3
+  answered nodes=2, pods=3, events=57, leases=3
+  later nodes=2, pods=3, events=57, leases=3
+  Kubernetes queries | order gap 11338.000 ms (-2809.467 ms to +8528.532 ms)
+  Kubernetes including watches | order gap 11307.557 ms (-2779.025 ms to +8528.532 ms)
+  First post-order query sent +8491.588 ms. Reply gaps include time without requests.
+  NodeMonitorGracePeriod 50s, check period 5s. A pause shorter than the grace can pass unseen. The monitor itself can stop during a reboot.
+  nodes watch 2 messages (0 after order), no break seen through final query, likely recorder stop -15 at +84242.206 ms. Silence alone cannot prove it stayed open.
+  Node one same boot, status.nodeInfo.bootID 69c79042-4451-4d24-a908-0d9e17ed30c5. Ready True x4, not ready none seen, NodeNotReady events 0, Rebooted 0.
+    Node UID b0fbcf49-7d3, Ready lastTransitionTime 2026-12-26T07:49:41Z.
+  Node two same boot, status.nodeInfo.bootID ceb3e966-1520-4c37-833b-73948c72cdd7. Ready True x4, not ready none seen, NodeNotReady events 0, Rebooted 0.
+    Node UID 1105bb9d-b02, Ready lastTransitionTime 2026-12-26T07:49:54Z.
+  Lease one holder one (same=True), renewTime 2026-12-26T07:51:03.321374Z -> 2026-12-26T07:51:13.686217Z -> 2026-12-26T07:52:35.883400Z, advanced in post-order sample, step back=False.
+  Lease two holder two (same=True), renewTime 2026-12-26T07:51:04.907783Z -> 2026-12-26T07:51:17.399906Z -> 2026-12-26T07:52:30.074737Z, advanced in post-order sample, step back=False.
+  Renewals are sampled. The same holder name can survive a reboot. Guest times do not locate a renewal on the observer clock.
+  pods watch 3 messages (0 after order), no break seen through final query, likely recorder stop -15 at +84241.123 ms. Silence alone cannot prove it stayed open.
+  default/postgres-57f65ccb78-tq4kj on one, same pod, UID 736086e4-9ec, Running, Started events 1.
+    postgres same containerID f1be5e298ee4, restartCount 0 -> 0 (+0), started 2026-12-26T07:50:06Z.
+    Postgres hostPath /var/lib/postgres to /var/lib/postgresql/data. A mount alone cannot prove a commit survived.
+  default/redis-58f5554f68-bhshl on two, same pod, UID d1931036-c33, Running, Started events 1.
+    redis same containerID 3a4f86e3817a, restartCount 0 -> 0 (+0), started 2026-12-26T07:50:00Z.
+  kube-system/coredns-b665f9f77-bxt9t on one, same pod, UID 9cd5f36c-44a, Running, Started events 1.
+    coredns same containerID 373561c125ad, restartCount 0 -> 0 (+0), started 2026-12-26T07:49:53Z.
+  psql socket 73813129 32860->32598 state 1 / 73813129 32860->32598 state 1, same established=True.
+  psql | order gap 100.859 ms (-87.345 ms to +13.515 ms) | panic gap 3011.166 ms (+114.282 ms to +3125.448 ms) | max who gap 3011.166 ms
+  New psql connections, first reply +8965.838 ms (12.726 ms for that request), 5 answers.
+  psql 83 replies, PID 171, postmaster start 2026-12-26 07:50:07.844147+00, transaction 778. Same session through checks=True.
+  Recent pre-BEGIN inserts acknowledged 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 (last -2771.913 ms), pgbench 16/16. Implicit commits assumed.
+  Open row 0, inside 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16, new reader count before commit 0. Transaction survived=True, commit reply COMMIT.
+  Later insert 17, replies BEGIN -> INSERT 0 1 -> COMMIT.
+  New psql writes table present, rows 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17.
+  New psql bench table present, rows 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16.
+  Minute-old commit present, table=t, rows=1, query 279097455499682 to 279097469200900 ns.
+  redis-cli socket 73805401 45588->32153 state 1 / 73805401 45588->32153 state 1, same established=True.
+  redis-cli | order gap 100.818 ms (-88.226 ms to +12.592 ms) | panic gap 3010.264 ms (+113.309 ms to +3123.573 ms) | max count gap 3010.264 ms
+  New redis-cli connections, first reply +8930.158 ms (39.746 ms for that request), 4 answers.
+  Redis run_id 85a4e3703763, CLIENT ID 21, name panic, same connection and run=True.
+  Redis (save off, appendonly no) INCR 1..82, 82/82 replies, new GET 82, same key=True, continued=True.
+  New Redis MGET 16/16 nonempty, values match=True, benchmark GET 16 after 16 increments.
+  curl socket 73812164 45598->32153 state 1 / 73812164 45598->32153 state 1, same established=True.
+  curl | order gap 200.813 ms (-102.168 ms to +98.645 ms) | panic gap 3029.703 ms (+98.645 ms to +3128.348 ms) | max ping gap 3029.703 ms
+  curl is a Redis client here. CLIENT ID :22, 42/42 numbered PING echoes match bytes and value, continued=True.
+  Download unknown. No transfer result, file length or checksum.
+WENT ON
+
+Round 3-plain-live
+  asked_ns=null (no order, no order gap)
+  psql.txt has seconds from BEGIN, added prompts and notes. 161 timed lines, match=True, panic marks 0.
+  one.log K3s starts 1 (server 2026-12-26T07:57:04Z), up messages 1, startup waits 3 (guest clock).
+  two.log K3s starts 1 (agent 2026-12-26T07:57:03Z), up messages 0, startup waits 1 (guest clock).
+  before nodes=2, pods=3, events=104, leases=3
+  answered nodes=2, pods=3, events=104, leases=3
+  later nodes=2, pods=3, events=104, leases=3
+  NodeMonitorGracePeriod 50s, check period 5s. A pause shorter than the grace can pass unseen. The monitor itself can stop during a reboot.
+  nodes watch 2 messages (n/a after order), no break seen through final query, likely recorder stop -15 at 279625697574173 ns. Silence alone cannot prove it stayed open.
+  Node one same boot, status.nodeInfo.bootID 9d6897b3-55bc-491b-8ce7-063723030669. Ready True x4, not ready none seen, NodeNotReady events 0, Rebooted 1.
+    Node UID d6cc2256-94d, Ready lastTransitionTime 2026-12-26T07:55:11Z.
+  Node two same boot, status.nodeInfo.bootID d6f075b4-b22f-49f1-8501-117e7564e70b. Ready True x4, not ready none seen, NodeNotReady events 0, Rebooted 1.
+    Node UID 633e147b-d59, Ready lastTransitionTime 2026-12-26T07:55:22Z.
+  Lease one holder one (same=True), renewTime 2026-12-26T08:00:04.662994Z -> 2026-12-26T08:00:04.662994Z -> 2026-12-26T08:01:26.184412Z, advanced, step back=False.
+  Lease two holder two (same=True), renewTime 2026-12-26T08:00:02.600671Z -> 2026-12-26T08:00:02.600671Z -> 2026-12-26T08:01:24.356732Z, advanced, step back=False.
+  Renewals are sampled. The same holder name can survive a reboot. Guest times do not locate a renewal on the observer clock.
+  pods watch 3 messages (n/a after order), no break seen through final query, likely recorder stop -15 at 279625696518988 ns. Silence alone cannot prove it stayed open.
+  default/postgres-57f65ccb78-jwbqr on one, same pod, UID f0e6056a-240, Running, Started events 2.
+    postgres same containerID 23323ae70d7a, restartCount 1 -> 1 (+0), started 2026-12-26T07:57:13Z.
+    Postgres hostPath /var/lib/postgres to /var/lib/postgresql/data. A mount alone cannot prove a commit survived.
+  default/redis-58f5554f68-tsfcs on two, same pod, UID 021b7a80-b34, Running, Started events 2.
+    redis same containerID 88bb59e3b1f3, restartCount 1 -> 1 (+0), started 2026-12-26T07:57:21Z.
+  kube-system/coredns-b665f9f77-lc9cb on one, same pod, UID 76e43738-ceb, Running, Started events 2.
+    coredns same containerID 43bfad106aff, restartCount 1 -> 1 (+0), started 2026-12-26T07:57:13Z.
+  psql socket 73821125 50638->31913 state 1 / 73821125 50638->31913 state 1, same established=True.
+  psql | max who gap 187.346 ms
+  New psql connections, first reply 279550504145462 ns (5.745 ms for that request), 5 answers.
+  psql 30 replies, PID 306, postmaster start 2026-12-26 07:57:13.793062+00, transaction 778. Same session through checks=True.
+  Recent pre-BEGIN inserts acknowledged 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 (last 279547430634581 ns), pgbench 16/16. Implicit commits assumed.
+  Open row 0, inside 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16, new reader count before commit 0. Transaction survived=True, commit reply COMMIT.
+  Later insert 17, replies BEGIN -> INSERT 0 1 -> COMMIT.
+  New psql writes table present, rows 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17.
+  New psql bench table present, rows 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16.
+  Minute-old commit present, table=t, rows=1, query 279625682628965 to 279625695275971 ns.
+  redis-cli socket 73828906 43710->31130 state 1 / 73828906 43710->31130 state 1, same established=True.
+  redis-cli | max count gap 100.976 ms
+  New redis-cli connections, first reply 279550494479764 ns (2.601 ms for that request), 4 answers.
+  Redis run_id fd4b77ffe346, CLIENT ID 41, name live, same connection and run=True.
+  Redis (save off, appendonly no) INCR 1..28, 28/28 replies, new GET 28, same key=True, continued=True.
+  New Redis MGET 16/16 nonempty, values match=True, benchmark GET 16 after 16 increments.
+  curl socket 73829823 43722->31130 state 1 / 73829823 43722->31130 state 1, same established=True.
+  curl | max ping gap 200.978 ms
+  curl is a Redis client here. CLIENT ID :42, 14/14 numbered PING echoes match bytes and value, continued=True.
+  Download unknown. No transfer result, file length or checksum.
+CALM
+
+Round 3-plain-panic
+  asked_ns=279350935369773
+  psql.txt has seconds from BEGIN, added prompts and notes. 135 timed lines, match=True, console panic about +216.987 ms.
+  one.log K3s starts 1 (server 2026-12-26T07:57:04Z), up messages 1, startup waits 3 (guest clock).
+  two.log K3s starts 1 (agent 2026-12-26T07:57:03Z), up messages 0, startup waits 1 (guest clock).
+  before nodes=2, pods=3, events=58, leases=3
+  answered nodes=RuntimeError, pods=RuntimeError, events=RuntimeError, leases=RuntimeError
+  later nodes=2, pods=3, events=104, leases=3
+  Kubernetes queries | order gap 197885.087 ms (-2466.111 ms to +195418.976 ms)
+  Kubernetes including watches | order gap 197855.388 ms (-2436.412 ms to +195418.976 ms)
+  First post-order query sent +12542.940 ms. Reply gaps include time without requests.
+  Failed queries 4 from +12561.820 ms to +12621.078 ms.
+  NodeMonitorGracePeriod 50s, check period 5s. A pause shorter than the grace can pass unseen. The monitor itself can stop during a reboot.
+  nodes watch 2 messages (0 after order), ended, reset by peer 1 at +27565.497 ms. Silence alone cannot prove it stayed open.
+  Node one boot changed, status.nodeInfo.bootID e6ab1b2a-892b-4617-ae89-ee72b8007e13 -> 9d6897b3-55bc-491b-8ce7-063723030669. Ready True x3, not ready none seen, NodeNotReady events 0, Rebooted 0 -> 1.
+    Node UID d6cc2256-94d, Ready lastTransitionTime 2026-12-26T07:55:11Z.
+  Node two boot changed, status.nodeInfo.bootID 080395c4-2811-43a8-b21d-649eab1cebda -> d6f075b4-b22f-49f1-8501-117e7564e70b. Ready True x3, not ready none seen, NodeNotReady events 0, Rebooted 0 -> 1.
+    Node UID 633e147b-d59, Ready lastTransitionTime 2026-12-26T07:55:22Z.
+  Kubernetes returned with two new boots. Ready samples cannot rule that out. The recording cannot exclude human help.
+  Lease one holder one (same=True), renewTime 2026-12-26T07:56:43.785994Z -> 2026-12-26T08:00:04.662994Z, advanced in post-order sample, step back=False.
+  Lease two holder two (same=True), renewTime 2026-12-26T07:56:43.427158Z -> 2026-12-26T08:00:02.600671Z, advanced in post-order sample, step back=False.
+  Renewals are sampled. The same holder name can survive a reboot. Guest times do not locate a renewal on the observer clock.
+  pods watch 3 messages (0 after order), ended, reset by peer 1 at +27566.006 ms. Silence alone cannot prove it stayed open.
+  default/postgres-57f65ccb78-jwbqr on one, same pod, UID f0e6056a-240, Running, Started events 1 -> 2.
+    postgres new containerID a1728c2b6d2d -> 23323ae70d7a, restartCount 0 -> 1 (+1), started 2026-12-26T07:55:35Z -> 2026-12-26T07:57:13Z.
+    Postgres hostPath /var/lib/postgres to /var/lib/postgresql/data. A mount alone cannot prove a commit survived.
+  default/redis-58f5554f68-tsfcs on two, same pod, UID 021b7a80-b34, Running, Started events 1 -> 2.
+    redis new containerID d25ef6518b3e -> 88bb59e3b1f3, restartCount 0 -> 1 (+1), started 2026-12-26T07:55:29Z -> 2026-12-26T07:57:21Z.
+  kube-system/coredns-b665f9f77-lc9cb on one, same pod, UID 76e43738-ceb, Running, Started events 1 -> 2.
+    coredns new containerID 41234403570c -> 43bfad106aff, restartCount 0 -> 1 (+1), started 2026-12-26T07:55:23Z -> 2026-12-26T07:57:13Z.
+  psql socket 73822560 43774->31913 state 1 / 0 found, same established=False.
+  psql | order gap 100.796 ms (-42.764 ms to +58.032 ms) | panic gap no later reply | max who gap 101.564 ms | ConnectionError at +6829.351 ms, 6670.596 ms since reply
+  New psql connections, first reply +120375.485 ms (8.467 ms for that request), 2 answers.
+  psql 26 replies, PID 184, postmaster start 2026-12-26 07:55:37.107046+00, transaction 778. Same session through checks=False.
+  Recent pre-BEGIN inserts acknowledged 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 (last -2434.663 ms), pgbench 16/16. Implicit commits assumed.
+  Open row 0, inside unknown, new reader count before commit ?. Transaction survived=False, commit reply none.
+  New psql writes table absent, no rows accessible.
+  New psql bench table absent, no rows accessible.
+  Minute-old commit present, table=t, rows=1, query 279546459566117 to 279546477600064 ns.
+  redis-cli socket 73811838 55192->31130 state 1 / 0 found, same established=False.
+  redis-cli | order gap 100.665 ms (-44.417 ms to +56.248 ms) | panic gap no later reply | max count gap 100.993 ms | TimeoutError at +120347.846 ms, 120190.824 ms since reply
+  New redis-cli connections, first reply +120366.911 ms (2.600 ms for that request), 4 answers.
+  Redis run_id f6645e3b00bc -> fd4b77ffe346, CLIENT ID 23, name panic, same connection and run=False.
+  Redis (save off, appendonly no) INCR 1..25, 25/26 replies, new GET empty, same key=True, continued=False.
+  New Redis MGET 0/16 nonempty, values match=False, benchmark GET empty after 16 increments.
+  curl socket 73828393 55202->31130 state 1 / 0 found, same established=False.
+  curl | order gap 200.659 ms (-157.340 ms to +43.319 ms) | panic gap no later reply | max ping gap 200.920 ms | ConnectionError at +6829.462 ms, 6786.144 ms since reply
+  curl is a Redis client here. CLIENT ID :24, 12/13 numbered PING echoes match bytes and value, continued=False.
+  Download unknown. No transfer result, file length or checksum.
+STARTED AGAIN

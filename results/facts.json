@@ -3460,6 +3460,76 @@
     "value": 2478,
     "worst": 0
   },
+  "k3s-kubernetes-saw-nothing-ours": {
+    "commit": "86f03e8fe395e35459195d61f3bc6159623083fe",
+    "n": 3,
+    "run": "python3 tests/rounds/k3s_judge.py results/k3s",
+    "source_line": "results/k3s/again.txt:39",
+    "source_sha256": "7e12b7ffb601145c93532a9aeb4d12b45146ffb16539ea93658d9a52eaa354de",
+    "unit": "orders to crash after which Kubernetes saw no change",
+    "value": 3,
+    "worst": null
+  },
+  "k3s-kubernetes-saw-nothing-plain": {
+    "commit": "86f03e8fe395e35459195d61f3bc6159623083fe",
+    "n": 3,
+    "run": "python3 tests/rounds/k3s_judge.py results/k3s",
+    "source_line": "results/k3s/again.txt:40",
+    "source_sha256": "7e12b7ffb601145c93532a9aeb4d12b45146ffb16539ea93658d9a52eaa354de",
+    "unit": "orders to crash after which Kubernetes saw no change",
+    "value": 0,
+    "worst": null
+  },
+  "k3s-wait-curl": {
+    "commit": "86f03e8fe395e35459195d61f3bc6159623083fe",
+    "n": 3,
+    "run": "python3 tests/rounds/k3s_judge.py results/k3s",
+    "source_line": "results/k3s/again.txt:22",
+    "source_sha256": "7e12b7ffb601145c93532a9aeb4d12b45146ffb16539ea93658d9a52eaa354de",
+    "unit": "ms that curl waited at most for an answer in these crashes",
+    "value": 2929,
+    "worst": null
+  },
+  "k3s-wait-psql": {
+    "commit": "86f03e8fe395e35459195d61f3bc6159623083fe",
+    "n": 3,
+    "run": "python3 tests/rounds/k3s_judge.py results/k3s",
+    "source_line": "results/k3s/again.txt:20",
+    "source_sha256": "7e12b7ffb601145c93532a9aeb4d12b45146ffb16539ea93658d9a52eaa354de",
+    "unit": "ms that psql waited at most for an answer in these crashes",
+    "value": 2910,
+    "worst": null
+  },
+  "k3s-wait-redis_cli": {
+    "commit": "86f03e8fe395e35459195d61f3bc6159623083fe",
+    "n": 3,
+    "run": "python3 tests/rounds/k3s_judge.py results/k3s",
+    "source_line": "results/k3s/again.txt:21",
+    "source_sha256": "7e12b7ffb601145c93532a9aeb4d12b45146ffb16539ea93658d9a52eaa354de",
+    "unit": "ms that redis-cli waited at most for an answer in these crashes",
+    "value": 2922,
+    "worst": null
+  },
+  "k3s-went-on-ours": {
+    "commit": "86f03e8fe395e35459195d61f3bc6159623083fe",
+    "n": 3,
+    "run": "python3 tests/rounds/k3s_judge.py results/k3s",
+    "source_line": "results/k3s/again.txt:18",
+    "source_sha256": "7e12b7ffb601145c93532a9aeb4d12b45146ffb16539ea93658d9a52eaa354de",
+    "unit": "crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19+ayw.de53afe1b208)",
+    "value": 3,
+    "worst": null
+  },
+  "k3s-went-on-plain": {
+    "commit": "86f03e8fe395e35459195d61f3bc6159623083fe",
+    "n": 3,
+    "run": "python3 tests/rounds/k3s_judge.py results/k3s",
+    "source_line": "results/k3s/again.txt:19",
+    "source_sha256": "7e12b7ffb601145c93532a9aeb4d12b45146ffb16539ea93658d9a52eaa354de",
+    "unit": "crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19)",
+    "value": 0,
+    "worst": null
+  },
   "killed-server-faults-found": {
     "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
     "n": 9,

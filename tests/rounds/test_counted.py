@@ -3,6 +3,7 @@
 lost, and one in which nothing was asked or seen."""
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 
@@ -10,9 +11,15 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
-from facts import objects_again, went_on  # noqa: E402
+from facts import COUNTS, objects_again, went_on  # noqa: E402
 
 NET = ROOT / "results/net"
+
+
+@pytest.mark.parametrize("path", sorted(ROOT.glob("results/*/again.txt")), ids=lambda path: path.parent.name)
+def test_facts_asks_the_judge_that_wrote_it(path):
+    script, = re.findall(r"python3 tests/rounds/(\w+\.py) ", path.read_text().splitlines()[0])
+    assert COUNTS.get(path.parent.name, "again.py") == script
 
 
 @pytest.mark.parametrize("name", ["callers-1", "callers-2", "callers-3"])
