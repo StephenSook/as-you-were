@@ -14,6 +14,10 @@ The four recordings are from trials, with letters in place of their names:
 * `b` is the crash of trial-6 and `c` that of trial-7, both with virtax v0.1.19 alone.
 * `e` is the case of trial-7 in which nothing crashes.
 
+Below, its writer notes that `b` and `c` lost their recent tables. With virtax alone, rows of the last seconds before a crash
+are not safe yet when they are answered. This is how virtax is meant to work, not a defect: its page on
+[writes and flushes](https://docs.virtax.dev/internals/storage#writes-and-flushes) says so of a flush.
+
 This program says WENT ON, STARTED AGAIN, STARTED AGAIN and CALM of them. That is right for all four.
 
 Its writer missed a download by curl. None is meant: the client is the program curl, and it holds one connection to Redis
