@@ -32,6 +32,39 @@ concurrency:
   group: try-${{ github.ref }}
 
 jobs:
+  # A stranger has the page open in a browser. Even the clone has to come from the page.
+  stranger:
+    if: ${{ github.event_name != 'schedule' && !inputs.ask }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'macos-15' && 20 || 240 }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: The page and its reader at this commit
+        run: |
+          base="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/page/tests/ci"
+          cd "$RUNNER_TEMP/page"
+          for file in README.md tests/ci/stranger.py; do
+            curl --fail --silent --show-error --location "$base/$file" --output "$file"
+            test -s "$file"
+          done
+      - name: Type what the page says in an empty folder
+        run: |
+          echo 'Green means the commands marked typed ended with 0 on this computer, in page order.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'The Mac leaves out the Linux rounds. Green says nothing about a command that was left out, or about which build ran.' >> "$GITHUB_STEP_SUMMARY"
+          cd "$RUNNER_TEMP/page"
+          how=()
+          if [ "$RUNNER_OS" = macOS ]; then how=(--no-kvm); fi
+          mkdir "$RUNNER_TEMP/empty"
+          python3 -I tests/ci/stranger.py "${how[@]}" --list
+          python3 -I tests/ci/stranger.py "${how[@]}" --type "$RUNNER_TEMP/empty"
+
   # Somebody who only reads: the recorded rounds are counted again on a computer that cannot run a server.
   laptop:
     if: ${{ !inputs.ask }}

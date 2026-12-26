@@ -118,6 +118,7 @@ jobs:
       - run: python3 -B tests/ci/test_jump.py
       - run: python3 tests/ci/theirs.py
       - run: python3 -B tests/ci/test_theirs.py
+      - run: python3 -B tests/ci/test_stranger.py
       - run: bash tests/ci/selftest.sh papers
 
   rust:

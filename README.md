@@ -33,7 +33,13 @@ We published the [plan](results/rented-2/before.md) before the first panic and s
 
 We left out the kept disk once and the processor record once. `raise status` warned us before both panics. The machine resumed in [0 of 2 controls](results/rented-controls-2/README.md). <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 -->
 
-**Count again** with [`./try check`](docs/NUMBERS.md#the-other-ways-to-call-try). For just the eight crashes in this comparison, run `python3 tests/second-count/count.py --table`. <!-- not a result: rounds listed in tests/second-count/README.md -->
+**Count again** from the raw files, on [any computer](docs/NUMBERS.md#the-other-ways-to-call-try) with Git and Python:
+
+```sh
+git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try check
+```
+
+For just the eight crashes in this comparison, run `python3 tests/second-count/count.py --table` in the same folder. <!-- not a result: rounds listed in tests/second-count/README.md -->
 
 Two judges, one in Python and one in Go, agreed on which machines resumed. So did a [third count](tests/second-count/README.md), written without sight of either. It counts blocks for the whole round. The table counts writes confirmed before the panic.
 
@@ -88,7 +94,7 @@ We use virtax's guest kernel and first program unchanged. We use `vx` to create,
 | Worker | [Takes back running machines](virtax/worker/bin/src/work/raised.rs) without starting them again. |
 | [`vx`](virtax/cli/src/machine.rs) | Asks the cluster before [`machine back --silent`](#limits). |
 
-Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in our tree. We changed 31 and removed none. Count them with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
+Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in our tree. We changed 31 and removed none. Count them in a clone with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
 
 [Each call and what breaks without it](docs/VIRTAX-CALLS.md). Of [six proposed hooks](docs/HOOKS.md), we built [two as separate patches](docs/hooks) and [tried them](results/two-hooks/README.md) on virtax v0.1.19.
 
@@ -207,7 +213,7 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 
 `./try` talks to a machine from outside its virtual server, then makes the server's Linux panic. It runs virtax v0.1.19 first. Once we publish our build, it repeats the test and prints both results.
 
-Allow 9.4 GB of free memory and 11 GB of disk. For virtax alone, `./try plain` asks for 5 GB of memory and 8 GB of disk. <!-- not a result: estimates rounded up -->
+Allow 9.4 GB of free memory and 11 GB of disk. For virtax alone, run `./try plain` instead. It asks for 5 GB of memory and 8 GB of disk. <!-- not a result: estimates rounded up -->
 
 `./try` asks before fixing missing requirements. `./try forget` removes the servers and lists [what stays](docs/NUMBERS.md#what-try-forget-leaves).
 
