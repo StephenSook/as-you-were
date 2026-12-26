@@ -29,7 +29,7 @@ use std::process::ExitCode;
 use raise_dead::{Dead, Vmcore};
 use raise_first::devices::{self, Card};
 use raise_first::keeps::Keeps;
-use raise_first::{host, iommu, processor, spare, watchdogs};
+use raise_first::{host, processor, spare, watchdogs};
 
 use crate::line::Told;
 use crate::release::Release;
@@ -351,11 +351,14 @@ fn old() -> ExitCode {
     }
     let mut reasons = cards.reasons;
     let areas = Vmcore::open().and_then(|(dead, _)| {
-        let areas = iommu::areas(&dead)?;
+        let areas = grow::used(&dead)?;
         dead.is_untouched().map(|()| areas)
     });
     match areas {
-        Ok(areas) => {
+        Ok((areas, unknown)) => {
+            if let Some(unknown) = unknown {
+                println!("{unknown}");
+            }
             for area in &areas {
                 println!("{:#x} {} {}", area.at, area.bytes, area.what);
             }

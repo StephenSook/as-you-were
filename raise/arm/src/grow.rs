@@ -14,7 +14,8 @@ use std::time::Instant;
 
 use raise_dead::{Dead, Vmcore, beginning, give_away, words};
 use raise_first::grow::{self, Block, Door, Known, Online, Plan, Span, Use};
-use raise_first::{devices, holders, iommu};
+use raise_first::iommu::{self, Area};
+use raise_first::{devices, holders, named};
 use serde::{Deserialize, Serialize};
 
 use crate::kernel::{Memory, Types, address, build};
@@ -29,6 +30,8 @@ pub const LEFT: &str = "/run/raise/left.json";
 const MEMORY: &str = "/proc/meminfo";
 const CPUINFO: &str = "/proc/cpuinfo";
 const PROCESSORS: &str = "/sys/devices/system/cpu";
+/// There only when Linux was started by UEFI, or by one that was.
+const FIRMWARE: &str = "/sys/firmware/efi";
 /// By its full name: this runs before the server's own system has set a path.
 const MODPROBE: &str = "/usr/sbin/modprobe";
 /// Why it did not end well, for `raise loaded`. It stays until something else is loaded.
@@ -87,6 +90,9 @@ pub struct Grown {
     pub steps: Vec<Step>,
     /// Why something is missing: memory that did not come, or that no second Linux is loaded.
     pub reasons: Vec<String>,
+    /// What a person should know besides.
+    #[serde(default)]
+    pub notes: Vec<String>,
 }
 
 /// What is known of the steps while they are made.
@@ -121,8 +127,29 @@ fn kilobytes(name: &str) -> Result<u64, String> {
     number.ok_or(format!("{MEMORY} does not say {name}"))
 }
 
-/// What may be taken. Everything that is read of the dead Linux is read here, and nothing of it afterwards.
-fn look(spare: &[Span]) -> Result<(Plan, u64), Vec<String>> {
+/// What of the dead one's memory nobody may get, and what is not known about that. No server loses its protection for
+/// the latter: it is one page, and most likely not in the place of the next Linux.
+pub fn used(dead: &Vmcore) -> Result<(Vec<Area>, Option<String>), String> {
+    let mut used = iommu::areas(dead)?;
+    if !Path::new(FIRMWARE).exists() {
+        return Ok((used, None));
+    }
+    let unknown = match named::log().and_then(|log| grow::zeroed(log.iter().map(String::as_str))) {
+        Ok(area) => {
+            used.extend(area);
+            None
+        }
+        Err(reason) => Some(format!(
+            "the next second Linux writes 16 zeros into one page at its start, because this server has UEFI. Which page \
+             is not known, and if it lies in that Linux' own place, it may not start: {reason}"
+        )),
+    };
+    Ok((used, unknown))
+}
+
+/// What may be taken, how much the dead one had, and what is not known. Everything that is read of the dead Linux is read
+/// here, and nothing of it afterwards.
+fn look(spare: &[Span]) -> Result<(Plan, u64, Option<String>), Vec<String>> {
     let list = fs::read_to_string(devices::CARDS).map_err(|error| vec![format!("{}: {error}", devices::CARDS)])?;
     let cards = devices::forget(Path::new(devices::PCI), &list, driver);
     for card in &cards.said {
@@ -133,11 +160,14 @@ fn look(spare: &[Span]) -> Result<(Plan, u64), Vec<String>> {
         Ok(more) => reasons.extend(more),
         Err(reason) => reasons.push(reason),
     }
-    let plan = || -> Result<(Plan, u64), String> {
+    let plan = || -> Result<(Plan, u64, Option<String>), String> {
         let text = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
         let (dead, told) = Vmcore::open()?;
         let list = before(&dead, &told)?;
-        let used = if TAKE_USED { Vec::new() } else { iommu::areas(&dead)? };
+        let (mut used, unknown) = used(&dead)?;
+        if TAKE_USED {
+            used.clear();
+        }
         let memory: Vec<Span> = dead.memory().map(|(at, bytes)| Span { at, bytes }).collect();
         let (size, own) = grow::blocks(Path::new(grow::BLOCKS))?;
         let areas = text(AREAS)?;
@@ -163,7 +193,7 @@ fn look(spare: &[Span]) -> Result<(Plan, u64), Vec<String>> {
         if !narrow.is_empty() && !copies()? {
             return Err(format!("{}, and this kernel copies nothing for it from above that", narrow.join(", ")));
         }
-        Ok((plan, memory.iter().map(|span| span.bytes).sum()))
+        Ok((plan, memory.iter().map(|span| span.bytes).sum(), unknown))
     };
     match plan() {
         Ok(plan) if reasons.is_empty() => Ok(plan),
@@ -360,6 +390,9 @@ pub fn run(kernel: &Path, image: &Path, load: impl FnOnce() -> Result<(), Vec<St
         let since = if left.by == boot { "" } else { " since an earlier crash" };
         say(&format!("{} MiB at {:#x} stay away{since}: {}", left.bytes >> 20, left.at, left.why));
     }
+    for note in &grown.notes {
+        say(note);
+    }
     for step in &grown.steps {
         say(&format!("{} ms: {}", step.micros / 1000, step.what));
     }
@@ -382,7 +415,7 @@ fn grow(
     let door = Door::open(Path::new(grow::DOOR)).map_err(one)?;
     let boot = load::boot().map_err(one)?;
     let before = earlier(Path::new(LEFT), &boot).map_err(one)?;
-    let (mut plan, dead) = look(&spare(&before))?;
+    let (mut plan, dead, unknown) = look(&spare(&before))?;
     // Before the load, which takes it along.
     let left = leave(Path::new(LEFT), &boot, before, std::mem::take(&mut plan.left), &plan.taken()).map_err(one)?;
     way.done("looked");
@@ -442,6 +475,7 @@ fn grow(
         left,
         steps: way.steps,
         reasons,
+        notes: unknown.into_iter().collect(),
     };
     // Before it is not busy any more, or it would call itself protected in between.
     let wrong = Path::new(WRONG);
@@ -504,6 +538,14 @@ mod tests {
             assert_eq!(said.recv_timeout(std::time::Duration::from_secs(20)), Ok("in"));
         });
         fs::remove_dir_all(file.parent().expect("a folder")).expect("removed");
+    }
+
+    #[test]
+    fn a_record_without_notes_is_still_read() {
+        // It is of this start. If a newer raise could not read it, it would begin once more.
+        let mut record = serde_json::to_value(Grown::default()).expect("a record");
+        assert!(record.as_object_mut().expect("with names").remove("notes").is_some());
+        assert_eq!(serde_json::from_value::<Grown>(record).expect("read"), Grown::default());
     }
 
     #[test]

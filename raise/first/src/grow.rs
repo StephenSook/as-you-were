@@ -232,6 +232,27 @@ fn place(whole: &BTreeSet<u64>, free: &[Span], size: u64, second: u64) -> (Resul
     (Err(why), None)
 }
 
+/// Where the next Linux writes at its start, on a server with UEFI. The first Linux was told there where its image lies,
+/// and each later one puts 16 zeros over it before it has set its own memory aside (efi_config_parse_tables in
+/// drivers/firmware/efi/efi.c). It is a page of ordinary memory without a name, so only the kernel's own log tells of it.
+pub fn zeroed<'a>(records: impl Iterator<Item = &'a str>) -> Result<Option<Area>, String> {
+    let tables = records.filter_map(|record| record.split_once(";efi: ")).find(|(_, text)| text.contains("=0x"));
+    let (_, tables) = tables.ok_or("the kernel's log has no line any more about the tables of the firmware")?;
+    let Some(at) = tables.split_ascii_whitespace().find_map(|table| table.strip_prefix("INITRD=0x")) else {
+        return Ok(None);
+    };
+    match u64::from_str_radix(at, 16) {
+        // So the kernel writes that there is none.
+        Ok(u64::MAX) => Ok(None),
+        Ok(at) => {
+            let page = at / PAGE * PAGE;
+            let bytes = at.saturating_add(16).next_multiple_of(PAGE) - page;
+            Ok(Some(Area { at: page, bytes, what: "what the next Linux writes over".into() }))
+        }
+        Err(error) => Err(format!("the kernel's log says INITRD=0x{at}: {error}")),
+    }
+}
+
 /// What was memory for the dead Linux. It has no name for the piece from which it learned that itself, because it was told
 /// to leave that alone: memory all the same, and nobody needs it any more.
 fn memory(dead: &[Span], list: Option<u64>) -> Vec<Span> {
@@ -760,6 +781,39 @@ mod tests {
         // Whoever else has a name there keeps it.
         server.named.push((span(970 * MIB, PAGE), "ACPI Tables".into()));
         assert_eq!(free(&server), [span(960 * MIB, 10 * MIB), span(970 * MIB + PAGE, 30 * MIB + 4 * PAGE)]);
+    }
+
+    #[test]
+    fn the_log_says_where_the_next_linux_writes() {
+        let version = "6,1,0,-;efi: EFI v2.9 by American Megatrends\n";
+        let tables = |more: &str| format!("6,2,0,-;efi: ACPI=0x90466000 ACPI 2.0=0x90466014 {more}RNG=0x8e3d6018 \n");
+        let of = |tables: &str| {
+            zeroed([version, "6,3,0,-;efi: Remove mem88: MMIO range=[0xe0000000-0xefffffff]", tables].into_iter())
+        };
+        let what = "what the next Linux writes over".to_owned();
+        let area = Area { at: 0x7e56_2000, bytes: PAGE, what };
+        assert_eq!(of(&tables("INITRD=0x7e562f98 ")), Ok(Some(area.clone())));
+        // Eight bytes in one page, and eight in the next one.
+        assert_eq!(of(&tables("INITRD=0x7e562ff8 ")), Ok(Some(Area { bytes: 2 * PAGE, ..area })));
+        assert_eq!(of(&tables("")), Ok(None));
+        assert_eq!(of(&tables("INITRD=0xffffffffffffffff ")), Ok(None));
+        // The log is a ring. When the line is gone, nobody may think that there was no table.
+        assert!(of("6,900,0,-;something else\n").is_err_and(|why| why.contains("no line any more")));
+        assert!(of(&tables("INITRD=0x7e56z ")).is_err_and(|why| why.contains("INITRD=0x7e56z")));
+    }
+
+    #[test]
+    fn the_next_second_linux_never_lies_where_it_writes_itself() {
+        let mut server = Server::new();
+        let at = span(0x3e56_2f98, 16);
+        let place = server.plan().place.expect("a place");
+        assert!(place.touches(&at), "without it nothing would keep it away: {place:x?}");
+        server.used = vec![area(at.at / PAGE * PAGE, PAGE)];
+        let plan = server.plan();
+        assert!(!plan.place.expect("another place").touches(&at));
+        // The rest of that block is memory again, and this page nobody gets.
+        let holes: Vec<Span> = plan.blocks.iter().flat_map(|block| block.holes.clone()).collect();
+        assert_eq!(holes, [span(at.at / PAGE * PAGE, PAGE)]);
     }
 
     #[test]
