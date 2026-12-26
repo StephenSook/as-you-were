@@ -440,9 +440,10 @@ def run(args, stack):
 
 def falsely(found):
     """For how many seconds after the crash each control node called the machine "running" while its program was nowhere, and
-    what it called it when the server crashed."""
+    what it called it when the server crashed. The program is there again when it was seen, and not since its monitor was started:
+    virtax has monitors that wait for a machine, and such a one can be older than the crash."""
     said, crashed = {}, found["crashed_ns"]
-    began = min((step["ran_ns"] - step["age_s"] * SEC for step in found["its_new_start"] if step["ran_ns"]), default=found["listened_ns"])
+    began = min((step["ran_ns"] for step in found["its_new_start"] if step["ran_ns"]), default=found["listened_ns"])
     for name, rows in found["its_nodes"].items():
         ends = [row["at_ns"] for row in rows[1:]] + [found["listened_ns"]]
         wrong = [min(end, began) - max(row["at_ns"], crashed) for row, end in zip(rows, ends) if row["phase"] == "running"]
@@ -498,7 +499,7 @@ def of_its_owner(found):
     text = "what virtax said of its machine: " + ", ".join(lines)
     for step in found["its_new_start"]:
         if step["order"] == "none":
-            text += f"; its program ran again by itself, on {step['on']}, for {step['age_s']} s when that was seen"
+            text += f"; its program ran again by itself, on {step['on']}, in a monitor that was {step['age_s']} s old when that was seen"
         elif step["order"] == "start":
             text += "; `vx machine start`: " + (
                 f"its program ran {(step['ran_ns'] - step['asked_ns']) / SEC:.1f} s later on {step['on']}" if step["ran_ns"] else
