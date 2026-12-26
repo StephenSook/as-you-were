@@ -1,0 +1,53 @@
+How these rounds were ordered. 26 December 2026, times in UTC, by the clock of the computer that plays them.
+
+The second series: virtax v0.1.21 alone, the same six rounds, and a program that also looks at the list of machines. And one round
+with our build that the first series lacks. What is asked, what is played and what is counted stands in the plan of the first
+series, results/points/orders.txt.
+
+This series also looks at the list of machines. The program of the first series waits for the command that starts the new
+machine, and goes on when that comes back. A person would also look at the list of machines, so this one does both. The first
+series was played before this list was written, and we know how it ended. It stays as it is, with all its rounds, and both are
+shown.
+
+What is different:
+  - When the program has asked for the new machine, it also begins a `vx machine list` every 0.25 s. It routes the port as soon as
+    the list or the command says that the machine runs (`--list`), and writes down which of the two it was.
+  - Each round removes all that it made, also when it stopped, and a round does not begin when there is another machine in the
+    cluster. It is written down as one that broke off then. In the first series some rounds had other machines beside them.
+  - The servers are made anew for this series, and their disks are on another drive of the same model, with XFS in
+    place of ext4.
+  - When the cluster has just started and says that no worker has room for the first machine, the test asks again for up to 60 s.
+    Before, a round broke off then.
+Everything else is as before: the same virtax, the same machine, callers and crash, the same times and the same directions.
+
+The round with our build: ours-3 of the first series broke off before it began, because the cluster refused its first machine
+26 s after the begin of the round. It was not replaced there, and that series keeps two rounds with our build. again-ours-3 is
+that round again, with the crash at the same time and the build de53afe1b208. It is counted here and said to be of this series.
+
+What we expect, for the six rounds with virtax alone: what the first plan says under 1 to 6. For again-ours-3: what it says
+under 7. This is not blind: we know the results of the first series.
+
+One practice round was played before, and it is in no number. In it the machine started again from its last point and answered
+on its old port. The command came back before the list said that the machine runs.
+
+The rounds are played in this order: list-ten-1, list-sixty-1, list-sixty-2, list-ten-2, list-sixty-3, list-ten-3, again-ours-3.
+Each is played once. One that broke off before its crash stays in this list with its reason and is not replaced.
+
+The list was written at 12:08:39.119. Tests of commit 565d888d0ea95c4ba023d519d0b146666dd9fe5c, on the branch wip/points-play-again.
+
+  list-ten-1 points NEW --from 61 --to 62 --every 10 --part 0.16667 --list
+  list-sixty-1 points NEW --from 61 --to 62 --every 60 --part 0.16667 --list
+  list-sixty-2 points NEW --from 62 --to 61 --every 60 --part 0.5 --list
+  list-ten-2 points NEW --from 62 --to 61 --every 10 --part 0.5 --list
+  list-sixty-3 points NEW --from 61 --to 62 --every 60 --part 0.83333 --list
+  list-ten-3 points NEW --from 61 --to 62 --every 10 --part 0.83333 --list
+
+The list was written at 12:08:39.119. Tests of commit e04981c2b4601e75e3a45d5d9a28cc8fcbfe7b61, on this branch.
+release is the build de53afe1b208, its release.txt has the SHA-256
+673a3d2ef063125aeae753ed8a5239d169278d4e594ed5a6e0704eaa5c2ae570.
+
+  again-ours-3 points NEW release --from 61 --to 62 --every 10 --part 0.83333
+
+If the control node that leads is on the server that is to crash, the test names the two servers the other way round.
+
+What the program that works through the list writes down:
