@@ -291,17 +291,7 @@ fn reasons(file: &Path) -> Vec<String> {
         let last = Known::read(file).map_err(|why| format!("there is no list of the network: {why}"))?;
         Known::now(last.kernel.clone()).map(|now| last.lacks(&now))
     };
-    // What changed a moment ago is about to be written, on a slow server some seconds later. So only what is still missing
-    // after that counts, and without a program that writes it there is nothing to wait for.
-    let mut missing = lacks();
-    for pause in [2 * LOOK, MOST] {
-        if kept != Ok(true) || missing.as_ref().map_or(true, Vec::is_empty) {
-            break;
-        }
-        thread::sleep(pause);
-        missing = lacks();
-    }
-    match missing {
+    match settled(kept == Ok(true), lacks, thread::sleep) {
         Ok(missing) => found.extend(missing),
         Err(why) => {
             found.push(why);
@@ -316,6 +306,22 @@ fn reasons(file: &Path) -> Vec<String> {
         ));
     }
     found
+}
+
+/// What changed a moment ago is about to be written, on a slow server some seconds later. So only what is still missing
+/// after that counts, and without a program that writes it there is nothing to wait for.
+fn settled(
+    is_kept: bool,
+    lacks: impl Fn() -> Result<Vec<String>, String>,
+    rest: impl Fn(Duration),
+) -> Result<Vec<String>, String> {
+    let (mut missing, mut waited) = (lacks(), Duration::ZERO);
+    while is_kept && waited < MOST && missing.as_ref().is_ok_and(|missing| !missing.is_empty()) {
+        rest(2 * LOOK);
+        waited += 2 * LOOK;
+        missing = lacks();
+    }
+    missing
 }
 
 /// Whether a program that may write the list is there. To ask makes nothing, and what cannot be asked is not kept.
@@ -429,12 +435,41 @@ impl Messages {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::{Arc, RwLock};
 
     use super::*;
     use crate::known::Card;
     use crate::known::made_up::a_list;
+
+    /// After a comeback a person asks while the list is written. It has to be seen soon after it is there.
+    #[test]
+    fn who_asks_waits_for_the_list_and_not_much_longer() {
+        let asked = |right: u64, is_kept: bool| {
+            let at = Cell::new(Duration::ZERO);
+            let lacks = || {
+                Ok(if at.get() < Duration::from_millis(right) {
+                    vec!["tap7 is not in it".to_owned()]
+                } else {
+                    Vec::new()
+                })
+            };
+            let found = settled(is_kept, lacks, |pause| at.set(at.get() + pause)).expect("it can be read");
+            (found.len(), at.get())
+        };
+        assert_eq!(asked(0, true), (0, Duration::ZERO));
+        for right in [300, 500, 2_700, 9_900] {
+            let (missing, waited) = asked(right, true);
+            assert_eq!(missing, 0, "{right} ms");
+            assert!(waited < Duration::from_millis(right) + 2 * LOOK, "right after {right} ms, seen after {waited:?}");
+        }
+        // One that stays wrong is said, and not before a slow server had its time.
+        let (missing, waited) = asked(60_000, true);
+        assert_eq!(missing, 1);
+        assert!((MOST..MOST + 4 * LOOK).contains(&waited), "{waited:?}");
+        assert_eq!(asked(500, false), (1, Duration::ZERO));
+    }
 
     #[test]
     fn one_program_at_a_time_writes_the_list() {
