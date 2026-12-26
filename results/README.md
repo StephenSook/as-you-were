@@ -31,7 +31,7 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 | [`disk-kept-59704e324`](disk-kept-59704e324/) | The server of a disk crashes, 28 rounds of seven kinds: nothing went wrong. Its controls are in it | counted |
 | [`full-disk-59704e324`](full-disk-59704e324/) | The kept disk is full when a machine starts: the machine runs, and the lack of room is named. 3 of 3 runs of one test, without a crash | counted |
 | [`full-region-59704e324`](full-region-59704e324/) | A program needs one more page when the kept memory is full: it is ended, and what was written there before stays. 4 of 4 runs of one test, without a crash | counted |
-| [`late-stop`](late-stop/) | A fault of this build, made to happen on purpose: a machine goes on with a state from two moments. In `installed` are six crashes with installed builds, five of them with such a late stop: this build took the machine for whole (one crash), and two later ones with a check against it, 1ffdd662f and 56b716047, refused it (two crashes each). The sixth does not count | not counted |
+| [`late-stop`](late-stop/) | A fault of this build, made to happen on purpose: a machine goes on with a state from two moments. In `installed` are seven crashes with installed builds, six of them with a late stop: this build took the machine for whole (one crash), and two later ones, 1ffdd662f and 56b716047, refused it (two and three crashes). The seventh does not count | not counted |
 | [`two-builds`](two-builds/) | Why callers of the cluster waited longer than with the build before: it seems to be the computer | not counted |
 
 ## One virtual server crashes
