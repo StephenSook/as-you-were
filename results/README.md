@@ -136,6 +136,7 @@ In the next folders one thing of ours is broken on purpose, and the test has to 
 | Folder | What it shows | Build | Counts |
 | --- | --- | --- | --- |
 | [`net`](net/) | The network of a crashed server: callers' connections, the objects that make it up, and what is said when a part is missing. Its page names the counted rounds and the controls | several of ours | counted |
+| [`nudge`](nudge/) | A program that tells callers after a comeback that they can send again at once: two turns of crashes did not show that they wait less with it, so we took it out. No release has it switched on | de53afe1b with this program | counted |
 | [`nested-answers`](nested-answers/) | Answers that take more than a second on public computers, with our build and with virtax v0.1.19 alone | f8ffffaf5 | not counted |
 | [`silence-1`](silence-1/) | Does a caller hear of it when nothing answers for a machine any more? On one server: no | virtax v0.1.18 alone | not counted |
 | [`silence-cluster-1`](silence-cluster-1/) | The same in a cluster: no | virtax v0.1.18 alone | not counted |

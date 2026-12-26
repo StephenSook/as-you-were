@@ -1,0 +1,30 @@
+n1           off   away 2.036 s;  0 open: cannot show a gain; waited more: both 0.095 (most 0.106), asks -0.006 (most 0.004); ms from the panic: told 869, network 1971, goes on 1981; messages  0  PASS
+n2           tell  away 1.551 s;  4 open, repeated after 0.000 (last 0.000); waited more: both 0.097 (most 0.116), asks 0.138 (most 0.139); ms from the panic: told 793, network 1513, goes on 1525; messages  5  PASS
+n3           tell  away 1.504 s;  0 open: cannot show a gain; waited more: both 0.070 (most 0.090), asks -0.008 (most -0.003); ms from the panic: told 809, network 1536, goes on 1547; messages 24  PASS
+n4           off   away 1.577 s;  0 open: cannot show a gain; waited more: both 0.096 (most 0.107), asks 0.005 (most 0.007); ms from the panic: told 831, network 1556, goes on 1567; messages  0  PASS
+n5           off   away 1.414 s;  0 open: cannot show a gain; waited more: both 0.102 (most 0.108), asks -0.000 (most 0.008); ms from the panic: told 734, network 1435, goes on 1446; messages  0  PASS
+n6           tell  away 1.623 s;  0 open: cannot show a gain; waited more: both 0.076 (most 0.104), asks -0.004 (most 0.004); ms from the panic: told 846, network 1537, goes on 1549; messages 25  PASS
+switch off: 3 of 3 rounds could not show a gain, 0 failed
+switch on: 4 open far ends repeated earlier than by themselves: least -0.045, middle 1.701, most 1.714 s
+switch on: 2 of 3 rounds could not show a gain, 0 failed
+ms before a program for the network begins: off [734, 831, 869], on [793, 809, 846], by chance in 1.000 of all divisions
+ms from there until the machine goes on: off [712, 736, 1112], on [703, 732, 738], by chance in 0.700 of all divisions
+
+n1           off   away 2.036 s;  0 open: cannot show a gain; waited more: both 0.095 (most 0.106), asks -0.006 (most 0.004); ms from the panic: told 869, network 1971, goes on 1981; messages  0  PASS
+n2           tell  away 1.551 s;  4 open, repeated after 0.000 (last 0.000); waited more: both 0.097 (most 0.116), asks 0.138 (most 0.139); ms from the panic: told 793, network 1513, goes on 1525; messages  5  PASS
+n3           tell  away 1.504 s;  0 open: cannot show a gain; waited more: both 0.070 (most 0.090), asks -0.008 (most -0.003); ms from the panic: told 809, network 1536, goes on 1547; messages 24  PASS
+n4           off   away 1.577 s;  0 open: cannot show a gain; waited more: both 0.096 (most 0.107), asks 0.005 (most 0.007); ms from the panic: told 831, network 1556, goes on 1567; messages  0  PASS
+n5           off   away 1.414 s;  0 open: cannot show a gain; waited more: both 0.102 (most 0.108), asks -0.000 (most 0.008); ms from the panic: told 734, network 1435, goes on 1446; messages  0  PASS
+n6           tell  away 1.623 s;  0 open: cannot show a gain; waited more: both 0.076 (most 0.104), asks -0.004 (most 0.004); ms from the panic: told 846, network 1537, goes on 1549; messages 25  PASS
+n7           tell  away 1.588 s;  5 open, repeated after 0.082 (last 0.094); waited more: both 0.100 (most 0.102), asks 0.076 (most 0.080); ms from the panic: told 806, network 1526, goes on 1545; messages 11  PASS
+n8           off   away 2.066 s;  5 open, repeated after 1.089 (last 1.089); waited more: both 1.107 (most 1.209), asks 1.281 (most 1.284); ms from the panic: told 1142, network 2010, goes on 2021; messages  0  PASS
+n9           off   away 1.642 s;  3 open, repeated after 1.494 (last 1.496); waited more: both 0.093 (most 1.608), asks -0.009 (most 0.001); ms from the panic: told 830, network 1651, goes on 1662; messages  0  PASS
+n10          tell  away 1.815 s;  5 open, repeated after 0.004 (last 0.005); waited more: both 0.097 (most 0.098), asks 1.475 (most 1.537); ms from the panic: told 1030, network 1795, goes on 1807; messages 15  PASS
+n11          tell  away 1.583 s;  0 open: cannot show a gain; waited more: both 0.095 (most 0.101), asks -0.006 (most -0.006); ms from the panic: told 853, network 1579, goes on 1591; messages 25  PASS
+n12          off   away 1.776 s;  5 open, repeated after 1.517 (last 1.518); waited more: both 1.603 (most 1.607), asks 1.519 (most 1.520); ms from the panic: told 1075, network 1804, goes on 1819; messages  0  PASS
+switch off: 13 open far ends repeated earlier than by themselves: least -0.017, middle 0.030, most 1.936 s
+switch off: 3 of 6 rounds could not show a gain, 0 failed
+switch on: 14 open far ends repeated earlier than by themselves: least -0.045, middle 1.335, most 1.714 s
+switch on: 3 of 6 rounds could not show a gain, 0 failed
+ms before a program for the network begins: off [734, 830, 831, 869, 1075, 1142], on [793, 806, 809, 846, 853, 1030], by chance in 0.485 of all divisions
+ms from there until the machine goes on: off [712, 736, 744, 832, 879, 1112], on [703, 732, 738, 738, 739, 777], by chance in 0.221 of all divisions
