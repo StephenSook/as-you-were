@@ -19,7 +19,7 @@ use raise_dead::{Dead, Vmcore};
 use virtax_network::{Edge, Network, Outside, Scope, Settings};
 use virtax_network_maps::{PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, names};
 
-use crate::flows::{self, Flows, NoRoom, OF_INGRESS, OF_WORKER, REMEMBERED};
+use crate::flows::{self, Called, Flows, NoRoom, OF_INGRESS, OF_WORKER, REMEMBERED};
 use crate::ground;
 use crate::known::{
     CARDS, Card, HOST_END, INGRESS_PINS, Known, Node, OWNERS, PLACE, Tap, address, is_here, keep_hardware, now, number,
@@ -28,6 +28,7 @@ use crate::known::{
 use crate::last::{self, End, Keys, Waits};
 use crate::left::{Back, LeftOut};
 use crate::nat;
+use crate::nudge::Connection;
 use crate::tables::{Pinned, Table, write};
 
 /// The device of virtax by which this host reaches the machines, and the mark of the routes that are virtax' own.
@@ -61,6 +62,8 @@ pub struct Done {
     /// One line for each machine and each public port that waits for virtax, for each machine that lost connections, and
     /// for what cannot be known.
     pub left_out: Vec<String>,
+    /// The TCP connections that came back, for those who wait at their far ends.
+    pub back: Vec<Connection>,
 }
 
 /// Says which step failed, and how long each one took.
@@ -199,6 +202,7 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
         Ok((flows, counted)) => (flows, Ok(counted)),
         Err(why) => (<[Flows; 2]>::default(), Err(why)),
     };
+    let mut called = Called::new(&of_worker, &of_ingress);
     let (parts, led) = watch.step("taps, programs and tables", || {
         let made = thread::scope(|both| {
             let pins = Path::new(PIN_DIRECTORY);
@@ -223,11 +227,12 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
                 let Some((steps, carried)) = done.transpose()? else { continue };
                 parts.extend(steps);
                 led = led.and_then(|mut led| {
-                    for (map, machines) in carried? {
+                    for (map, keys) in carried? {
                         let of = led.iter_mut().find(|count| count.map.strip_prefix(whose) == Some(map));
-                        of.ok_or_else(|| format!("{whose}{map} was not read"))?.without(machines.len());
-                        machines
-                            .into_iter()
+                        of.ok_or_else(|| format!("{whose}{map} was not read"))?.without(keys.len());
+                        called.without(&keys);
+                        keys.iter()
+                            .filter_map(|key| flows::machine_of(key))
                             .for_each(|machine| left_out.add(machine, "a map of virtax has no place for them here"));
                     }
                     Ok(led)
@@ -248,6 +253,15 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
         run("nft", &["-f", "-"], &text)
     })?;
     watch.steps.extend(parts);
+    // When a map could not be filled or read, nobody knows which callers have their connection.
+    let called = if led.is_ok() { called } else { Called::default() };
+    let of_machines =
+        opened.iter().flat_map(|counted| &counted.open).map(|[machine, other]| [*machine, *other, *machine]);
+    let connections = called.into_ends().chain(of_machines).filter_map(|[machine, other, from]| {
+        let tap = known.taps.iter().find(|tap| tap.address == *machine.ip())?.name.clone();
+        Some(Connection { tap, machine, other, from })
+    });
+    let connections = connections.collect();
     let tap = |known: &Known, name: &str| known.taps.iter().find(|tap| tap.name == name).map(|tap| tap.address);
     let not_there = back.unwrap_or_default().iter().filter(|name| tap(known, name).is_none());
     let not_there = not_there.filter_map(|name| {
@@ -260,7 +274,7 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
     });
     let lines = left_out.lines(&list.taps, missing(&opened, &led)).into_iter().chain(waits.lines.iter().cloned());
     let left_out = lines.chain(not_there).collect();
-    Ok(Done { steps: watch.steps, keys, taps: known.taps.len(), refused, opened, led, left_out })
+    Ok(Done { steps: watch.steps, keys, taps: known.taps.len(), refused, opened, led, left_out, back: connections })
 }
 
 /// Tables that could not be read, or not to their end. Which machines had what was there, nobody knows. The reasons can
