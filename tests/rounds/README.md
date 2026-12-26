@@ -593,7 +593,7 @@ so. Its folder has files of its own:
 
 | File | Meaning |
 |---|---|
-| `answers.jsonl` | One line for each question: which control node it went to (`control`), how long the answer took in seconds (`took`), and the part of the answer that says whether the server is protected (`protection`), or the `error`. |
+| `answers.jsonl` | One line for each question: which control node it went to (`control`), how long the answer took in seconds (`took`), and the part of the answer that says whether the server is protected (`protection`), or the `error`. An answer that vx called good and that does not read has its text there, and is a fault. |
 | `status.jsonl` | What `raise status` said on the server itself, every two seconds: its lines (`said`), its exit code (`code`, 0 is ready) and the boot ID (`boot`) of the Linux it ran in. There have to be three of them. |
 | `steps.jsonl` `stages.jsonl` | When each thing was ordered, with the load of the computer under the servers (`load`, the average of a minute). And after each step what `vx node get` showed a person (`vx`) beside what the server said. |
 | `crash.json` | How the server crashed, and when that was seen. |
@@ -602,6 +602,13 @@ so. Its folder has files of its own:
 
 `protected.py check <folder>` reads these files and says PASS, FAIL with the name of each fault, or
 INCOMPLETE, and the numbers.
+
+`three.sh protected <folder> <release> --cases` plays ten cases, one after the other (`protected_cases.py`): a
+machine that never answers, a worker that is gone, a server whose owner switched `raise grow` off before it
+crashed, and others. `protected_cases.json` is the plan, from before the round: for each case the whole
+sentence that vx has to show at each of the three control nodes, whether there may be a yes at all, and what is
+red. The folder has a copy of it, and the check refuses a round that was played by another one. `cases.jsonl`
+has each case with what the servers said of themselves (`state`) and all that vx showed (`shown`).
 
 Under results/ each run is packed (`1.tar.xz`), and a folder with several of them has a `summary.txt`,
 written by `cluster_sum.py` from these files alone. `cluster_sum.py --check <folder>` reads them again
