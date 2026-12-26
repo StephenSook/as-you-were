@@ -51,6 +51,7 @@ Within 3 processors virtax took an order that we gave by hand afterwards: 512 Mi
 | `machine-*.json` | What virtax said of them. The program in the machines stands there word for word |
 | `status-*.txt` | What `raise status` said before the change, before the crash and after it |
 | `console.txt`, `steps.txt` | The server's console from the crash on, and the times of the comeback |
+| `memory.txt` | The memory of the computer under the server, for [another question](../first-crash/README.md) |
 
 The round was played by an earlier form of [`resize.py`](../../tests/rounds/resize.py) and [`resize_guest.py`](../../tests/rounds/resize_guest.py). Its steps were the same up to the first look after the crash. The judge was written afterwards, and reads the answers of the machines and the console alone.
 

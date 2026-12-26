@@ -46,6 +46,19 @@ In the three counted crashes of the rented server with the release (`results/ren
 - **Two clocks.** The caller's clock measures the silence. The steps are timed by the server's processor, whose counter runs on from one Linux into the next. The caller does not see the stop, so the first and the last line of the table give the shortest and the longest that fits. Both clocks can say when the network came back: the one by the steps, the other by the first ping that the server heard again. In all three rounds the two agree to less than 30 ms. <!-- not a result: the last lines of results/rented-2/two-seconds.txt -->
 - **The cluster.** The crashes of three servers at once (`results/three-59704e324`) cannot be taken apart like this. There the test kept the start of the second kernel's console and none of the steps after it. <!-- not a result: what those files hold -->
 
+## The first crash of a virtual server
+
+Four uncounted crashes of virtual servers with the build de53afe1b208, all on one computer ([their files](../results/first-crash/README.md)):
+
+| Crash in the life of its QEMU | Free memory of the computer | The caller heard nothing for | The worker was told of the machines after | From the storage server to the network | QEMU's memory grew by |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| first | 24 GiB | 1.981 s | 557 ms | 1,320 ms | 2,156 MiB | <!-- not a result: uncounted crashes, tests/rounds/test_first_crash.py -->
+| second | 23 GiB | 1.678 s | 741 ms | 824 ms | 509 MiB | <!-- not a result: uncounted crashes, tests/rounds/test_first_crash.py -->
+| third | 23 GiB | 1.780 and 1.276 s | 557 ms | 565 ms | 229 MiB | <!-- not a result: uncounted crashes, tests/rounds/test_first_crash.py -->
+| first of another one | 16 GiB | 2.120 s | 1,142 ms | 656 ms | 2,432 MiB | <!-- not a result: uncounted crashes, tests/rounds/test_first_crash.py -->
+
+In the round of its first crash a virtual server's QEMU made the computer under it find 2.1 and 2.4 GiB of memory, and in later ones 0.2 and 0.5 GiB. This does not explain the rounds that took about 3 s, and we don't know why those did. A real server has all of its memory from the start, so there should be nothing of this on one: that is reasoning, and we did not measure it. <!-- not a result: uncounted crashes, tests/rounds/test_first_crash.py -->
+
 ## What the table of virtual servers leaves out
 
 - Both columns are virtual servers with processors by AMD, and the crash is a panic of the server's Linux that we ordered with `sysrq`.
