@@ -159,8 +159,8 @@ def still(*new):
 
 
 def record(*said):
-    """What the cluster said of the machine, asked each second: when it was first so, and when it was asked before that."""
-    return [dict(asked=at * 10 ** 9, before=(at - 1) * 10 ** 9, said=more) for at, more in said]
+    """What the cluster said of the machine, asked each second: when it was first so, when it was asked before that, and when it had answered."""
+    return [dict(asked=at * 10 ** 9, before=(at - 1) * 10 ** 9, ns=at * 10 ** 9 + 2 * 10 ** 8, said=more) for at, more in said]
 
 
 MOVES, STAYS, MOVED = dict(on="worker-1", moving="worker-2"), dict(on="worker-1"), dict(on="worker-2")
@@ -183,6 +183,41 @@ def test_a_later_move_of_it_is_not_the_one_that_the_crash_cut_short(came, wrong)
     later = (170, MOVES), (171, MOVED)
     has = dict(still((came, "one", 7, 1)), record=record((99, MOVES), (104, MOVES), (109, STAYS), *later))
     assert [name for name, _ in move_crash.judge(has)[0]] == ["ran_before_the_word"] * wrong
+
+
+@pytest.mark.parametrize("said, what, when", [
+    (((97, STAYS), (98, MOVES), (104, MOVES), (109, STAYS), (170, MOVES), (171, MOVED)), "called the move off", [8.0, 9.2]),
+    (((97, STAYS), (98, MOVES), (101, dict(error="no leader")), (109, STAYS)), "called the move off", [0.0, 9.2]),
+    (((97, STAYS), (98, MOVES), (100, MOVED), (109, STAYS)), "agreed to the move", [-1.0, 0.2]),
+    (((97, STAYS), (98, MOVES)), None, None)])
+def test_how_the_cluster_decided_and_when_is_read_from_what_it_said(said, what, when):
+    has = dict(still((110, "one", 7, 1)), record=record(*said))
+    _, notes, numbers = move_crash.judge(has)
+    assert (numbers.get("decided"), numbers.get("decided_s")) == (what, when)
+    assert any(f"the cluster {what}" in note for note in notes) == bool(what)
+
+
+def event(at, time, what, **more):
+    """As `vx cluster events --json` says it."""
+    return dict(at=at, time=f"1970-01-01T00:{time}Z", what=what, machine="mch_1", **more)
+
+
+MOVE = {"what": "machine-moved", "from": "worker-1", "to": "worker-2"}
+EVENTS = [event(7, "16:36", "machine-created"), event(9, "18:25.500000001", "machine-called-off", doing="move", why="cut short"),
+          event(12, "18:40.25", **MOVE)]
+
+
+@pytest.mark.parametrize("events, first, said", [
+    (EVENTS, ("called the move off", 9, 8.5), "called the move off at place 9 of its history, 8.50 s after the crash, and agreed to a move at place 12"),
+    ([event(8, "18:16.9", **MOVE)], ("agreed to a move", 8, -0.1), "agreed to a move at place 8 of its history, 0.10 s before the crash"),
+    ([event(9, "18:25.5", "machine-called-off", doing="hibernation")], (None, None, None), "has no word of a move")])
+def test_the_order_and_the_time_of_the_decision_are_those_of_the_clusters_own_history(events, first, said):
+    # The clock of the round is 1000 s late, and the one of the server that was asked is 3 s behind that.
+    has, s = still((110, "one", 7, 1)), 10 ** 9
+    has["events"] = dict(clock=dict(asked=150 * s, answered=150 * s, unix_ns=1147 * s), events=events)
+    _, notes, numbers = move_crash.judge(has)
+    assert tuple(numbers.get(name) for name in ("history", "history_at", "history_s")) == first
+    assert any("the cluster's own history " in note and said in note for note in notes)
 
 
 def test_an_answer_from_where_it_moved_to_is_not_too_early():
@@ -229,7 +264,7 @@ def returned(*new, used=(0.4, 0.4, 0.4), there=True, before=True):
     has["meta"] = dict(has["meta"], step="agreed", alone=True, cut=True, returned=True)
     says = [(99, dict(MOVES, phase="running", wanted="running")), (101, dict(MOVED, phase="running", wanted="running")),
             (111, dict(phase="stopped", wanted="stopped")), (115.9 if before else 118, dict(STAYS, phase="stopped", wanted="running"))]
-    has["record"] = [dict(row, ns=row["asked"] + s // 5) for row in record(*says)]
+    has["record"] = record(*says)
     has["operator"] = [dict(words=[word], asked=at * s, answered=at * s, code=0, answer="") for word, at in (("stop", 104), ("start", 112))]
     has["steps"] = [dict(ns=101 * s, what=move_crash.NO_NETWORK), dict(ns=(115.99 if before else 118) * s, what=move_crash.TO_START),
                     dict(ns=116 * s, what=move_crash.NETWORK)]
@@ -240,6 +275,7 @@ def returned(*new, used=(0.4, 0.4, 0.4), there=True, before=True):
 def test_what_was_left_of_a_machine_that_ran_elsewhere_is_not_let_run():
     faults, notes, _ = move_crash.judge(returned((119, "two", 1, 7)))
     assert faults == [] and "7.8 s after the machine was stopped where it went" in " ".join(notes)
+    assert "it did NOT go on: it was started again from its disk" in " ".join(notes)
 
 
 @pytest.mark.parametrize("wrong, has", [

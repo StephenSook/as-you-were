@@ -47,6 +47,7 @@ servers, which the seed gives, and has to answer.
 
 Only for the virtual servers of server.sh: the machine's port is open to everybody who can reach them."""
 import argparse
+import datetime
 import hashlib
 import itertools
 import json
@@ -81,7 +82,7 @@ LET_GO = 2  # The disk is let go so long after the state was taken, in ms, by th
 PANIC = "Kernel panic - not syncing: sysrq triggered crash"
 BESIDE = {"a": "the machine beside it on the first server", "b": "the machine beside it on the other server"}
 FILES = "meta.json", "steps.jsonl", "aim.jsonl", "moves.jsonl", "record.jsonl", "stages.jsonl", "old.jsonl", "new.jsonl", "far.jsonl"
-LATER = ("crash.json", "watch-a.jsonl", "watch-b.jsonl", "operator.jsonl", "reads.json", "started.json", "blob.json", "stopped.txt",
+LATER = ("crash.json", "events.json", "watch-a.jsonl", "watch-b.jsonl", "operator.jsonl", "reads.json", "started.json", "blob.json", "stopped.txt",
          "lines-running.txt", "lines-started.txt", "console-a.txt", "console-b.txt", "beside-a.jsonl", "beside-b.jsonl", "made.json", "beside-new.jsonl")
 ENDING = threading.Lock()
 BROKE = Incomplete, RuntimeError, ValueError, KeyError, OSError, subprocess.SubprocessError
@@ -330,6 +331,7 @@ class Round(away.Round):
         self.stage("after")
         self.include()
         self.journals("after")
+        self.save("events.json", self.events())
         for name, server in self.servers():
             (self.folder / f"console-{name}.txt").write_text(self.console(server, "--from", str(sizes[name])))
             self.save(f"said-{name}.json", part(server, "said", self.machine))
@@ -389,6 +391,16 @@ class Round(away.Round):
             except (RuntimeError, subprocess.TimeoutExpired) as error:
                 said = str(error)
             (self.folder / f"journal-{name}-{when}.txt").write_text(said)
+
+    def events(self):
+        """What the cluster has written down of this machine, each with its place in the cluster's history, from a control node on the
+        server that never crashes; and that server's clock, which gives them their times."""
+        try:
+            clock = dict(asked=now(), unix_ns=int(on(self.desk, "date +%s%N", 20)), answered=now())
+            said = on(self.desk, f"timeout 5 vx cluster events --machine {self.machine} --after 0 --json; true", 30)
+            return dict(clock=clock, events=[json.loads(line) for line in said.splitlines()])
+        except (RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
+            return dict(error=str(error)[:300])
 
     def says(self, *words, seconds=100):
         """An order of the operator, and what vx says to it."""
@@ -557,6 +569,47 @@ def both(a, b):
     return longest / 1e9
 
 
+def decided(files):
+    """Whether the cluster called the move off or agreed to it, whichever came first, by what it said of the machine: the last time at
+    which it was asked and had the machine on its way, and when it had said that it has not. None when it said neither."""
+    source, last, moves = files["meta"]["a"]["worker"], None, False
+    for row, then in itertools.zip_longest(files["record"], files["record"][1:]):
+        said = row["said"]
+        if "error" in said:
+            continue
+        if said.get("moving") or not moves and said.get("on") == source:
+            last, moves = max(row["asked"], (then or {}).get("before") or 0), moves or bool(said.get("moving"))
+        elif not last or not said.get("on"):
+            return None
+        else:
+            return "called the move off" if said["on"] == source else "agreed to the move", last, row["ns"]
+    return None
+
+
+def decision(files, fired, notes, numbers):
+    """Adds what the cluster decided about the move, and when."""
+    if first := decided(files):
+        what, *when = first
+        numbers.update(decided=what, decided_s=[round((ns - fired) / 1e9, 2) for ns in when])
+        notes.append(f"by its own answers the cluster {what}, and that came first: between {numbers['decided_s'][0]} s and "
+                     f"{numbers['decided_s'][1]} s after the crash")
+    history, told = files.get("events", {}), []
+    for row in history.get("events", []):
+        what = {"machine-moved": "agreed to a move", "machine-called-off": "called the move off" if row.get("doing") == "move" else None}.get(row["what"])
+        if what:
+            clock = history["clock"]
+            at = datetime.datetime.fromisoformat(row["time"].rstrip("Z")[:26] + "+00:00").timestamp() * 1e9
+            told.append((int(row["at"]), what, round((at - clock["unix_ns"] + (clock["asked"] + clock["answered"]) / 2 - fired) / 1e9, 2)))
+    if told:
+        told.sort()
+        numbers.update(history_at=told[0][0], history=told[0][1], history_s=told[0][2])
+        notes.append("by the cluster's own history it " + ", and ".join(
+            f"{what} at place {at}{' of its history' * (not n)}, {abs(s):.2f} s {'before' if s < 0 else 'after'} the crash"
+            for n, (at, what, s) in enumerate(told)))
+    elif "events" in files:
+        notes.append(f"the cluster's own history has no word of a move{': ' * ('error' in history)}{history.get('error', '')}")
+
+
 def given_back(files):
     """When the machine was stopped on the server it went to, for an order to start on the one that it left. The round writes TO_START
     down once the cluster has said so, and lets that server have its network only then."""
@@ -599,6 +652,8 @@ def judge(files):
         notes.append(f"the crash of {'both servers' if len(seen) == 2 else 'the first server'} came in the step {step!r}, {numbers['after_ms']} ms after "
                      f"what shows it; it was aimed at {meta['step']!r}")
     numbers["step"] = step
+    if crash:
+        decision(files, begun, notes, numbers)
     stopped = given_back(files) if meta.get("returned") else None
     if "stopped" in files:
         fault("stopped", files["stopped"].strip())
@@ -684,8 +739,9 @@ def judge(files):
             if after["look"]["boot"] == first:
                 fault("old_copy_ran", "a minute later the machine that answers is the old copy")
             elif anew:
-                notes.append(f"it was started from its disk, and that one answered {(min(anew) - stopped) / 1e9:.1f} s after the machine was stopped "
-                             "where it went")
+                notes.append("it did NOT go on: it was started again from its disk, as its operator had ordered. It had run on the other server since "
+                             "the crash, so what the crash had kept of its memory was older than its disk and must not run. The new start answered "
+                             f"{(min(anew) - stopped) / 1e9:.1f} s after the machine was stopped where it went")
         elif after["look"]["boot"] != first:
             fault("goes_on_nowhere", "what it had in its memory is gone. virtax started it again from its disk, and that one answered "
                                      f"{(min(anew) - begun) / 1e9:.1f} s after the crash")
