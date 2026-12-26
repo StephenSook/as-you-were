@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """How move_crash.py finds the step in which a crash came, and how it tells one copy of a machine from two."""
 from pathlib import Path
+import subprocess
 import sys
 
 import pytest
@@ -143,3 +144,13 @@ def test_a_server_that_takes_no_new_machine_is_a_fault():
     assert [name for name, _ in faults] == ["goes_on_nowhere", "no_new_machine"]
     faults, notes, numbers = move_crash.judge(dict(has, made=dict(server="b", asked=0, ended=3 * 10 ** 9, machine="mch_2")))
     assert [name for name, _ in faults] == ["goes_on_nowhere"] and numbers["new_machine_s"] == 3
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="there are no process groups there")
+def test_a_login_ends_with_all_that_it_started():
+    """server.sh runs ssh below it, and that one went on writing when only server.sh was ended."""
+    child = subprocess.Popen(["bash", "-c", "sleep 60 & echo there; wait"], stdout=subprocess.PIPE, text=True, start_new_session=True)
+    assert child.stdout.readline() == "there\n"
+    move_crash.ended(child)
+    assert child.communicate(timeout=5)[0] == ""  # It would wait for the sleep.
+    move_crash.ended(child)
