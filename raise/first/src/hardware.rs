@@ -1,5 +1,6 @@
 //! Whether an error of the hardware ended the Linux that died. The state of a processor or a piece of memory can be damaged
-//! then, and so can a machine, without anybody seeing it. So none goes on, and all start again from their disks.
+//! then, and so can a machine or the kept table of connections, without anybody seeing it. So none goes on: machines start
+//! again from their disks, and connections are lost.
 //!
 //! A machine check has a count of its own in the dead kernel. The other ways in which Linux ends for the hardware have
 //! only their words in its log. What is no error for Linux is none here either.

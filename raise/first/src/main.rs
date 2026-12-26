@@ -123,7 +123,7 @@ fn main() {
         }
     }
     let same = if machines { same_processor(&mut wake) } else { Ok(()) };
-    let sound = if machines { no_error_of_the_hardware(&mut wake) } else { Ok(()) };
+    let sound = no_error_of_the_hardware(&mut wake);
     // Without the kept disk or the boot id nothing is known about disks, and the reason for that is there already.
     let leave = if machines && kept.is_ok() && !wake.boot.is_empty() {
         let give = || disks::give_leave(Path::new(disks::KEPT), Path::new(disks::LEAVE), &wake.boot);
@@ -326,8 +326,8 @@ fn same_processor(wake: &mut Wake) -> Result<(), String> {
     }
 }
 
-/// No machine goes on after an error of the hardware that ended the dead Linux. When it is not known what ended it, they go
-/// on, and `raise status` says so afterwards.
+/// Nothing goes on after an error of the hardware that ended the dead Linux, no machine and no connection. When it is not
+/// known what ended it, they go on, and `raise status` says so afterwards.
 fn no_error_of_the_hardware(wake: &mut Wake) -> Result<(), String> {
     let ended = |how: &str| Err(format!("an error of the hardware ended the dead Linux ({how})"));
     let places = counted::Places::read(&read(HARDWARE)?, hardware::NAMES)?;

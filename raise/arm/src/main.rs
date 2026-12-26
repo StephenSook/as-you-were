@@ -216,7 +216,8 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
     reasons.extend(server::reasons(keeps, false, system));
     let own = if machines { for_machines() } else { for_connections() };
     let own = own.map_err(|reason| reasons.push(reason));
-    let (Ok(own), true) = (own, reasons.is_empty()) else { return Err(reasons) };
+    let hardware = kernel::hardware().map_err(|reason| reasons.push(reason));
+    let (Ok(own), Ok(hardware), true) = (own, hardware, reasons.is_empty()) else { return Err(reasons) };
     let rate = if MEASURE_AGAIN { None } else { processor::rate().ok() };
     let mut line = line::line(&running, &areas, &told, rate).map_err(one)?;
     if STOP_WATCHDOG {
@@ -230,9 +231,13 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
         list += &devices::told_before(Path::new(devices::PCI), &told, &cards).map_err(one)?;
     }
     let keep = format!("{:#x} {} {}\n", areas.keep.0, areas.keep.1, areas.keep_id);
-    let dogs = dogs.join("\n");
-    let mut files =
-        vec![("raise/cards", list.as_bytes()), ("raise/keep", keep.as_bytes()), ("raise/watchdogs", dogs.as_bytes())];
+    let (dogs, hardware) = (dogs.join("\n"), hardware.to_string());
+    let mut files = vec![
+        ("raise/cards", list.as_bytes()),
+        ("raise/keep", keep.as_bytes()),
+        ("raise/watchdogs", dogs.as_bytes()),
+        ("raise/hardware", hardware.as_bytes()),
+    ];
     let left = match fs::read(grow::LEFT) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
         text => Some(text.map_err(|error| one(format!("{}: {error}", grow::LEFT)))?),
@@ -291,8 +296,7 @@ struct Own {
     build: Option<Vec<u8>>,
 }
 
-/// Their processor and KVM have to be the same after a crash, virtax's module has to find them again, and no error of the
-/// hardware may have ended Linux.
+/// Their processor and KVM have to be the same after a crash, and virtax's module has to find them again.
 fn for_machines() -> Result<Own, String> {
     let module = host::settings(Path::new(host::SYS))?;
     let (kvm, abilities) = (processor::settings(Path::new(processor::MODULES))?, processor::abilities()?);
@@ -300,7 +304,6 @@ fn for_machines() -> Result<Own, String> {
         files: vec![
             ("raise/kvm", [&kvm[..], &abilities].concat().join("\n")),
             ("raise/host", module.join("\n")),
-            ("raise/hardware", kernel::hardware()?.to_string()),
         ],
         kvm,
         abilities: Some(load::offered(&abilities)),
