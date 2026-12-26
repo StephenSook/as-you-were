@@ -202,10 +202,12 @@ class Machine(Rig):
             time.sleep(1)
 
     def room(self):
-        """What virtax has of the worker's memory, in bytes. A new machine needs that much free there."""
+        """What virtax has of the worker: its memory in bytes, and its processors. A new machine needs that much free there, and
+        it is not put on a worker that has fewer processors than the machine."""
         rows = json.loads(super().vx("node", "list", "--json", timeout=10))["members"]
         row, = (row for row in rows if row["name"] == self.made_on)
-        return {name: row.get(name) for name in ("health", "placement", "memoryTotal", "memoryInUse", "memoryGiven", "overcommit")}
+        names = "health", "placement", "cpus", "memoryTotal", "memoryInUse", "memoryGiven", "overcommit"
+        return {name: row.get(name) for name in names}
 
     def until(self, kind, ident, there, timeout=60):
         """Asks again and again. When eight machines are made at once, `vx` itself sometimes waits until its time is
@@ -440,6 +442,9 @@ def one_more(root, args, trial, rigs, bounds, keys, stack):
     owner = stack.enter_context(session(f"{root.name}-{trial['round']}"))
     row = dict(on=args.new, asked_ns=clock(), id=None, error=None)
     rigs.append(rig)  # So it is stopped with them.
+    # One processor of a server sleeps after a panic on another one than it started with (docs/LIMITS.md). These servers have
+    # two. So a machine with two would be refused there until the restart, and that is no matter of the cluster.
+    rig.cpus = 1
     rig.takeover = args.takeover
     try:
         row.update(room=rig.room(), asked_ns=clock())
