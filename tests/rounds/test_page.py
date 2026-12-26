@@ -4,12 +4,14 @@ from contextlib import ExitStack, nullcontext
 import json
 import os
 from pathlib import Path
+import shlex
 import struct
 import subprocess
 import sys
 
 import pytest
 
+import cluster
 import died
 import page
 
@@ -139,7 +141,9 @@ def test_the_error_is_what_the_text_says(monkeypatch, case, status):
            if int(bits, 16) >> bit & 1}
     assert has == {"valid", "address", "poison", "deferred" if case == "found-panic" else "uncorrected"}
     assert int(state, 16) == {"found-panic": 0, "kernel": 4}.get(case, 7)
-    assert (mce, processor, bank, address, misc) == ("mce", "1", "1", "0x140abc000", "0x0")
+    # An error of poison in bank 1 is always one of a program for Linux on a processor of AMD's families 17h to 1Ah
+    # (quirk_zen_ifu in arch/x86/kernel/cpu/mce/core.c), so there it cannot be the kernel's own read.
+    assert (mce, processor, address, misc) == ("mce", "1", "0x140abc000", "0x0") and (bank == "1") == (case != "kernel")
 
 
 @pytest.mark.parametrize("ends_at,times", [(1, 1), (2, 2), (99, page.MOST)])
@@ -230,21 +234,41 @@ def test_the_region_is_filled_until_the_page_has_an_owner_or_little_is_left(monk
     assert len(set(made)) == len(made)
 
 
-def test_the_filling_ends_when_no_machine_comes_up(monkeypatch):
-    class More:
-        def __init__(self, memory, *program):
-            pass
+@pytest.mark.parametrize("why", ["Refused", "TimeoutError"])
+def test_the_filling_ends_when_no_machine_comes_up(monkeypatch, tmp_path, why):
+    """virtax says that it has no room, and has made nothing then. Or it makes the machine, and that never runs. Nothing of either
+    may stay behind, and neither may end the test. Only what the server is asked is left out here."""
+    rows, passed = [], []
 
-        def create(self, owner):
-            raise RuntimeError("ssh failed (1)")
+    def desk(rig, command, timeout=120):
+        kind, what, *words = shlex.split(command.split("; ")[-1])[3:]
+        if what == "list":
+            return json.dumps({kind + "s": [row for row in rows if row["labels"]["witness"] == words[1].partition("=")[2]]})
+        if what == "create":
+            if kind == "machine" and why == "Refused":
+                raise RuntimeError(cluster.NO_ROOM)
+            rows.append(dict(id=f"{kind}-1", labels=dict(witness=words[words.index("--label") + 1].partition("=")[2]), phase="starting"))
+            return json.dumps(rows[-1])
+        row, = (row for row in rows if row["id"] == words[0])
+        if what == "stop":
+            row["phase"] = "stopped"
+        if what == "remove":
+            rows.remove(row)
+        return json.dumps(row)
 
-    monkeypatch.setattr(page, "More", More)
-    monkeypatch.setattr(page, "session", nullcontext)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(page.More, "desk", desk)
+    monkeypatch.setattr(page.More, "disk", lambda self, owner: "disk-1")
     monkeypatch.setattr(page, "standing", lambda ask, most=None: 900)
     monkeypatch.setattr(page, "monitors", lambda: {1})
     monkeypatch.setattr(page, "on_it", lambda *_: dict(has=[], beside=[False] * 16, pages=1))
-    look, = page.fill(ExitStack(), "read-1", 7, True)
-    assert look["refused"] == "768 MiB: RuntimeError" and look["free_mib"] == 900 and look["machines"] == 0
+    monkeypatch.setattr(cluster.time, "sleep", passed.append)
+    monkeypatch.setattr(cluster.time, "monotonic", lambda: 1000 + sum(passed))
+    with ExitStack() as stack:
+        look, = page.fill(stack, "read-1", 7, True)
+        assert [row["id"] for row in rows] == ["network-1"] + ["machine-1"] * (why != "Refused")
+    assert look["refused"] == "768 MiB: " + why and look["free_mib"] == 900 and look["machines"] == 0
+    assert rows == [] and sum(passed) >= 60 and list((tmp_path / ".lab/sessions").iterdir()) == []
 
 
 def monitor(proc, pid, memory, comm="virtax-vmm", vcpu=True):
