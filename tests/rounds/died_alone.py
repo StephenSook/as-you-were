@@ -8,6 +8,9 @@ cluster's ingress. In this order:
              is told to look at the hardware
   hardware   an error of the hardware. Our second Linux has to refuse, or a damaged table would be used
 
+Such a server has no second Linux after a crash that it went on from, until somebody restarts it (docs/LIMITS.md). So it is
+restarted here before it dies again.
+
   ALONE=<new folder> THEN=tests/rounds/died_alone.py tests/rounds/three.sh ways <folder of a round> <way> <release> --looks
 
 Nothing asks for the callers' connections here. What becomes of them after a crash that goes on is in the rounds of
@@ -15,6 +18,7 @@ cluster.py. This is only about whether the second Linux goes on, and what it say
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import time
 
@@ -28,13 +32,29 @@ WAYS = ("interrupt", "unread", "hardware")
 # The loader reads the names of Linux there. A file without the one name lies over it until this Linux ends.
 HIDDEN = """set -e; grep -v ' mce_panicked$' /proc/kallsyms > /root/names
 test $(grep -c . /root/names) = $(($(grep -c . /proc/kallsyms) - 1)); mount --bind /root/names /proc/kallsyms
-/usr/lib/raise/raise arm 2>&1; echo "it ended with $?" """
+code=0; /usr/lib/raise/raise arm 2>&1 || code=$?; echo "it ended with $code" """
 NOTE = "note: after a crash only the words in its log can tell whether a machine check ended this Linux: "
 UNREAD = "what ended the dead Linux is not known: its count of machine checks cannot be read: "
 
 
+def restarted(call):
+    """When this server runs on a second Linux, somebody restarts it. Whether it needed a reset by hand for that."""
+    if not died.HIT.second():
+        return False
+    before = boot(died.HIT)
+    try:
+        call("ssh", "systemctl reboot", timeout=60)
+    except (RuntimeError, subprocess.TimeoutExpired):
+        pass  # The connection ends with the server. Whether it restarted is looked at.
+    there, pressed = died.came_back(before)
+    if not there or died.HIT.second():
+        raise RuntimeError("server 1 did not restart as a computer does")
+    return bool(pressed)
+
+
 def one(root, way):
     call = died.HIT.call
+    by_hand = restarted(call)
     # Only a server that is protected shows anything: without a second Linux it starts again in any case.
     # ignored: the word it says is looked at, whatever the exit code
     ready, _ = died.wait_for(lambda: call("ssh", "/usr/lib/raise/raise status > /dev/null 2>&1 && echo yes || true",
@@ -56,7 +76,7 @@ def one(root, way):
     (root / "next-words.txt").write_text(after)
     planted, named = died.of_the_fault(fault, text)
     found = dict(way=way, server=1, protected=bool(ready), loader=loader.splitlines(), planted=planted, named=named, second_linux=second,
-                 reset_by_hand=bool(pressed), login_s=there and round((there - asked) / died.SEC, 1), works=bool(works),
+                 reset_by_hand=by_hand or bool(pressed), login_s=there and round((there - asked) / died.SEC, 1), works=bool(works),
                  looks=died.looked(after, died.status_of_the_server(root)))
     save(root / "alone.json", found, "x")
     return found
