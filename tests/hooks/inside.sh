@@ -66,7 +66,7 @@ say "$kept runs Linux $linux"
 
 note "$kept" 'I am copying its disk'
 check 'the reason is shown within 10 s' in_time 10 waits_for "$kept" 'I am copying its disk'
-vx machine get "$kept"
+vx machine get "$kept" | grep -E '^ *(ID|Name|Phase|Waiting for):'
 vx machine stop "$kept" > /dev/null; vx machine stop "$plain" > /dev/null; say 'a stop is asked of both'
 check 'the one without a note stops' in_time 30 is "$plain" stopped
 check 'the one with a note runs on for 30 s more' all_the_time 30 is "$kept" running
