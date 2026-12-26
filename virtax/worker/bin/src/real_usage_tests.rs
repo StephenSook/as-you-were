@@ -88,8 +88,12 @@ async fn leading(controls: &[&Up]) -> Arc<virtax_cluster::Cluster> {
 }
 
 fn worker(at: Ipv4Addr) -> Learner {
+    worker_named("worker-0", at)
+}
+
+fn worker_named(name: &str, at: Ipv4Addr) -> Learner {
     Learner::Worker(virtax_cluster::Worker {
-        name: NodeName::from("worker-0".to_owned()),
+        name: NodeName::from(name.to_owned()),
         at: NodeAddress::from(at.to_string()),
     })
 }
@@ -100,10 +104,20 @@ async fn start_worker(
     keep: &Path,
     stop: &CancellationToken,
 ) -> Arc<Real> {
+    start_worker_named("worker-0", common, at, keep, stop).await
+}
+
+async fn start_worker_named(
+    name: &str,
+    common: &Common,
+    at: Ipv4Addr,
+    keep: &Path,
+    stop: &CancellationToken,
+) -> Arc<Real> {
     let real = Real::start(
-        Node::Learner(worker(at)),
+        Node::Learner(worker_named(name, at)),
         common.clone(),
-        &keep.join("worker-0"),
+        &keep.join(name),
         Vec::new(),
         Fitted {
             kernel: "/kernel".into(),
@@ -120,8 +134,12 @@ async fn start_worker(
 }
 
 async fn joined(leader: &virtax_cluster::Cluster, worker_at: Ipv4Addr, real: &Real) {
+    joined_as(leader, &worker(worker_at), real).await;
+}
+
+async fn joined_as(leader: &virtax_cluster::Cluster, learner: &Learner, real: &Real) {
     tokio::time::timeout(PATIENCE, async {
-        while let Err(error) = leader.learns(&worker(worker_at)).await {
+        while let Err(error) = leader.learns(learner).await {
             tracing::info!("the leader does not take the worker in yet: {error:#}");
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
@@ -408,3 +426,6 @@ async fn a_worker_s_reports_are_settled_once_each_made_before_is_agreed() {
         down(control).await;
     }
 }
+
+#[path = "real_region_tests.rs"]
+mod region;
