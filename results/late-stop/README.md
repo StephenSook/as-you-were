@@ -27,8 +27,21 @@ commit 56b716047.
 5. The second Linux asked only whether each processor had stopped, and not when. So the machine goes on with the general
    registers of one moment, and with vector registers and memory of a later one.
 
-A processor that was in the machine and stops later than step 4, or not at all, was no danger: the release refuses such a
-machine already, because the vector registers are missing.
+So this is about a processor that was in the machine and stops between step 2 and step 4. Which check catches which late stop:
+
+| Such a processor stops | What refuses the machine | The reason that it gives | In the release |
+|---|---|---|---|
+| after the copying began, and before the look of step 4 is over | the new check: it compares the two times | "stopped only when the copying had begun" | no |
+| after that look, and before the second Linux reads the answers | its registers are missing in the record | "its registers were in a processor that did not write them down" | yes |
+| later, or not at all | the second Linux asks each processor's answer, and no machine of the server goes on | "did not answer the stop" | yes |
+
+The second row holds because the module marks the machine's vector registers as "not in memory" before KVM gives the processor
+the first of the machine's general registers. Only Linux's own saving of the vector registers takes the mark away, and KVM has put
+the general registers back into memory before that. So a machine without the mark has its newest registers in memory, but for one
+rare case that has nothing to do with a late stop ([limits](../../docs/LIMITS.md), "One thing that a machine's vector registers can
+lose"). And such a late processor runs nothing more of the machine: the order to stop has waited for a second and comes before
+anything else. We read this in our module and in KVM's source, upstream v7.0, and not in Ubuntu's changes to it. The second row was also
+played, [once](#a-processor-that-stops-later-still).
 
 ## What we did
 
@@ -91,7 +104,7 @@ they do not show what the owner of a server gets to see. For that we put three b
 [written down before](installed/expected.txt), at 22:10:14 UTC. The first four rounds are from 22:14 to 22:33 UTC, one after
 the other. Their two builds differ in `raise`, `raise-net`, `raise-next`, `raise-state` and `virtax-control`. Then came a later
 build, and `l-1` and `l-2` were played once more with it, as `l-1b` and `l-2b`, from 23:08 to 23:11 UTC. That the same had to come out
-was [written down before](installed/expected-again.txt) too. The one of 56b716047 differs from that of 1ffdd662f in `raise`,
+was [written down before](installed/expected-again.txt) too. `u-1` is a round of its own, see below. The one of 56b716047 differs from that of 1ffdd662f in `raise`,
 `raise-net` and `virtax-control`. The module, the monitor and the worker are the same in all three, byte for byte.
 
 | Round | Commit | Machines of the server | What came | |
@@ -102,6 +115,7 @@ was [written down before](installed/expected-again.txt) too. The one of 56b71604
 | `l-2` | 1ffdd662f | two | REFUSED | the one with the late processor alone. The other one went on |
 | `l-1b` | 56b716047 | one, busy | REFUSED | as in `l-1` |
 | `l-2b` | 56b716047 | two | REFUSED | as in `l-2` |
+| `u-1` | 56b716047 | two | REFUSED | the processor stopped after the look. Refused for its missing registers. The other one went on |
 
 **Without the check** (`l-0b`) processor 3 of the server stopped 1.789106 s after the copying had begun. The console of the second
 Linux says:
@@ -144,6 +158,22 @@ says why, and that a person has to stop it first.
 answer of the new start came 14.4 s after the panic. In `l-2b` processor 3 stopped 1.788996 s after the copying had begun. The other
 machine gave 163 answers before the panic and 493 later than 4 s after it, all of them right, all from one start and over one
 connection. The longest time without an answer was again 6.6 s.
+
+### A processor that stops later still
+
+In the rounds above our test holds the crashing processor until the late one has stopped. In `u-1` it does not, and processor 3 gets its
+time back after 1450 ms and not after 3000. So it stopped 0.238442 s after the copying had begun. The look was over by then, and the
+second Linux had not read the answers yet. It read them, found that all 4 processors had stopped, and refused the machine all the same:
+
+<!-- u-1 -->
+```
+machine mch_39e313bae40ea73ddfea does NOT go on: processor 1: its registers were in a processor that did not write them down
+machine mch_d8629b78707ee6ae0d84 goes on
+```
+
+`vx machine get` gives the same reason. The other machine gave 170 answers before the panic and 487 later than 4 s after it, all of them
+right, all from one start and over one connection. What had to come out was [written down before](installed/expected-unseen.txt), and it
+came so. This is one crash of one plant, on a virtual server.
 
 Three things to know when you read the files:
 
@@ -189,6 +219,10 @@ byte.
 - **A real server with a late stop.** There a processor would have to hang for a second, in its firmware for example.
 - **A server whose time counters differ from one processor to the next.** A machine that is well can be refused there, and
   `raise status` does not say so ([limits](../../docs/LIMITS.md)).
+- **A processor that stands still in the middle of saving the vector registers.** One instruction does that, and nothing in Linux
+  interrupts it. But a virtual server whose computer has swapped a part of the server's memory out can stop there until that part is
+  back. If that took a second, just in a crash, the mark could be gone although not all is in memory. We have not seen it, did not try it,
+  and cannot exclude it.
 - **Why exactly that Linux broke.** Its processor 1 jumped to address 0. That fits a stack that is newer than the registers. We did
   not follow it step by step.
 - A server with an Intel processor.
