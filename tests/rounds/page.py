@@ -4,9 +4,12 @@ QEMU reports the error (its order `mce`), inside a virtual server. The memory be
 kernel module and virtax do when they are told, and not a real read of a broken place.
 
   read         a machine that computes without a pause reads its own broken page, by what the processor says. A Linux whose
-               processor can recover from that ends this one machine. One whose processor cannot panics, and virtual servers
-               are of that kind. So the servers here get Linux' own word setcpuid=succor,overflow_recov for its command line
-               (AYW_WORDS of three.sh), which Linux calls "for TESTING ONLY". Without it the panic is what this shows
+               processor can recover from that ends this one machine. A broken place says so at each read, and QEMU says it once.
+               So it is said again, once a second, until that machine has ended. One time is not enough: its monitor is a Rust
+               program, and Rust's own handler of that signal (SIGBUS) takes itself away at the first one and lets the program go on.
+               A Linux whose processor cannot recover panics, and virtual servers are of that kind. So the servers here get
+               Linux' own word setcpuid=succor,overflow_recov for its command line (AYW_WORDS of three.sh), which Linux calls
+               "for TESTING ONLY". Without it the panic is what this shows
   read-panic   the same, and then the server dies of a wrong write in an interrupt (die.c)
   found-panic  an error that no program has read: the hardware found it, and Linux hears of it when it looks. Then the same
                panic. The machine with the page goes on, and is stopped after that
@@ -43,6 +46,7 @@ from witness import save
 
 CASES = {"read": False, "read-panic": True, "found-panic": True, "kernel": True}  # Does the server die?
 PROCESSOR, BESIDE = 1, 8
+MOST = 5  # times that the same read is reported. A machine that runs on after that does not end.
 # Of the status: valid, not repaired, reported, with an address, a read of data that was known to be bad. The state of the
 # processor is good. And: the program can go on where it was, that place is known, and an exception is on its way.
 READ = "0xb400080000000000 0x7"
@@ -118,10 +122,22 @@ print("yes" if said and struct.unpack("Q", said)[0] >> 19 & 1 or
       kept.exists() and {page * 4096} in [int(at, 16) for at in kept.read_text().split()] else "no")"""]), timeout=20).strip() == "yes"
 
 
-def left():
-    """MiB of the kept region that no machine has, or None on a server that keeps none."""
-    said = on_it("region.py")
-    return said["free"] // MIB if said["keeps"] else None
+def left(takeover):
+    """MiB of the kept region that no machine has, or None on a server with virtax alone, which keeps none."""
+    said = on_it("region.py", "alone")
+    if said["keeps"] != takeover:
+        raise RuntimeError(f"the server says of its kept region: {said}")
+    return said["free"] // MIB if takeover else None
+
+
+def read_again(page, its):
+    """How often the machine has read its broken page when it has ended, or when that was enough."""
+    times = 1
+    while its in monitors() and times < MOST:
+        report(READ, page)
+        times += 1
+        time.sleep(1)
+    return times
 
 
 def standing(ask, most=None, wait=time.sleep, looks=60):
@@ -136,11 +152,11 @@ def standing(ask, most=None, wait=time.sleep, looks=60):
     raise TimeoutError("the kept region does not come to rest")
 
 
-def fill(stack, name, page):
+def fill(stack, name, page, takeover):
     """New machines take what is left, one after the other. Ends as soon as one of all machines has the page."""
     looks, before, most = [], monitors(), None
     while True:
-        free = standing(left, most)
+        free = standing(lambda: left(takeover), most)
         now = on_it("pages.py", "who", page, BESIDE)
         looks.append(dict(now, free_mib=free, machines=len(monitors() - before)))
         print(f"new machines: {looks[-1]['machines']}, left of the kept region: {free} MiB, "
@@ -197,7 +213,10 @@ def run(args, stack):
     asks = [pool.submit(w.check) for w in witnesses]
     event.beside.wait(timeout=120)
     begun = (died.folder_of_the_server() / "console.txt").stat().st_size
+    if args.takeover:
+        left(True)  # Before anything is broken: can it be asked?
     ended = first_marked = None
+    times = 1
     with died.dying(event):
         print(f"now server {SERVER}: page {page:#x} of one machine is broken ({args.case})", flush=True)
         report(REPORTS[args.case], page)
@@ -205,6 +224,8 @@ def run(args, stack):
         time.sleep(3)
         panicked = "Kernel panic" in died.both_words(begun)[0]
         if not panicked:
+            if args.case in ("read", "read-panic"):
+                times = read_again(page, its)
             ended, first_marked = sorted((first | {its}) - monitors()), marked(page)
             if dies:
                 died.die("interrupt", HIT.call)
@@ -227,11 +248,11 @@ def run(args, stack):
         if args.case == "found-panic":
             victim.stop()
             victim.until("machine", victim.machine, lambda now: now["phase"] == "stopped")
-        looks = fill(stack, root.name, page)
+        looks = fill(stack, root.name, page, args.takeover)
     # After all of that each one is asked once more: is it still the start that it was?
     still = [rig.inspection()["boot"] == w.identity["boot"] for rig, w in zip(rigs, witnesses)]
     found = dict(case=args.case, takeover=args.takeover, recovers=recovers, asked_ns=event.asked, load=os.getloadavg()[0],
-                 page=hex(page), dealt_s=heard and round((heard - event.asked) / SEC, 1), panicked=panicked,
+                 page=hex(page), times=times, dealt_s=heard and round((heard - event.asked) / SEC, 1), panicked=panicked,
                  named=f"Memory failure: {page:#x}: recovery action" in last, planted="die: planted by a test: interrupt" in last,
                  its_monitor=its, ended=ended, marked=first_marked, marked_later=None if panicked else marked(page),
                  its_phase=its_phase, its_page=its_page, own_read=OWN_READ in last, status=REPORTS[args.case].split()[0], processor=PROCESSOR,
@@ -276,7 +297,8 @@ def words(found):
                                                   "no machine has it with what was in it"))
     else:
         others = [pid for pid in found["ended"] if pid != found["its_monitor"]]
-        lines.append(f"page {found['page']}: its machine " + ("ended" if found["its_monitor"] in found["ended"] else "went on")
+        lines.append(f"page {found['page']}, reported {found['times']} times: its machine "
+                     + ("ended" if found["its_monitor"] in found["ended"] else "went on")
                      + (f", and {len(others)} more ended with it" if others else ", and no other one ended with it")
                      + f"; {'marked' if found['marked'] else 'NOT marked'} as broken")
         last = found["fill"][-1]

@@ -25,7 +25,7 @@ def found(case, takeover=True, recovers=True, **more):
              dict(has=[], beside=[True] * 15 + [False], pages=99, free_mib=200, machines=2)]
     if not takeover:
         looks = [dict(look, free_mib=None, beside=[False] * 16) for look in looks]
-    return dict(dict(case=case, takeover=takeover, recovers=recovers, load=1.0, page="0x140abc", panicked=panicked,
+    return dict(dict(case=case, takeover=takeover, recovers=recovers, load=1.0, page="0x140abc", times=2, panicked=panicked,
                      named=not panicked, planted=page.CASES[case] and not panicked, own_read=case == "kernel", its_monitor=77,
                      status=page.REPORTS[case].split()[0], processor=1, log=[("1", "b400080000000000")] if panicked else [],
                      ended=None if panicked else [] if case == "found-panic" else [77], marked=None if panicked else True,
@@ -90,6 +90,27 @@ def test_the_error_is_what_the_text_says(monkeypatch, case, status):
     assert (mce, processor, bank, address, misc) == ("mce", "1", "1", "0x140abc000", "0x0")
 
 
+@pytest.mark.parametrize("ends_at,times", [(1, 1), (2, 2), (99, page.MOST)])
+def test_the_read_is_reported_again_until_the_machine_has_ended(monkeypatch, ends_at, times):
+    """As a broken place would. Rust's handler swallows the first signal, so the first uncounted run on a server ended nobody."""
+    said = [page.READ]
+    monkeypatch.setattr(page, "report", lambda what, at: said.append(what))
+    monkeypatch.setattr(page, "monitors", lambda: {5, 77} if len(said) < ends_at else {5})
+    monkeypatch.setattr(page.time, "sleep", lambda _: None)
+    assert page.read_again(7, 77) == times and said == [page.READ] * times
+
+
+def test_a_region_that_does_not_answer_is_no_empty_one(monkeypatch):
+    """The first uncounted run took a question that failed for a server that keeps nothing."""
+    says = dict(keeps=True, free=900 << 20)
+    monkeypatch.setattr(page, "on_it", lambda name, *words: says)
+    assert page.left(True) == 900
+    says = dict(keeps=False, error="CalledProcessError: vx")
+    with pytest.raises(RuntimeError, match="CalledProcessError"):
+        page.left(True)
+    assert page.left(False) is None
+
+
 def test_an_error_that_qemu_cannot_make_ends_the_run(monkeypatch):
     monkeypatch.setattr(page.died, "qmp", lambda *_: "MCE injection not supported")
     with pytest.raises(RuntimeError, match="does not make such an error"):
@@ -141,7 +162,7 @@ def test_the_region_is_filled_until_the_page_has_an_owner_or_little_is_left(monk
 
     monkeypatch.setattr(page, "More", More)
     monkeypatch.setattr(page, "session", nullcontext)
-    monkeypatch.setattr(page, "left", lambda: room[0])
+    monkeypatch.setattr(page, "left", lambda takeover: room[0])
     monkeypatch.setattr(page.time, "sleep", lambda _: None)
     monkeypatch.setattr(page, "standing", lambda ask, most=None: ask() if most is None or ask() <= most else pytest.fail("not full"))
     monkeypatch.setattr(page, "monitors", lambda: set(range(5 + len(made))))
@@ -151,7 +172,7 @@ def test_the_region_is_filled_until_the_page_has_an_owner_or_little_is_left(monk
         def enter_context(self, context):
             return context.__enter__()
 
-    looks = page.fill(Stack(), "read-1", 7)
+    looks = page.fill(Stack(), "read-1", 7, True)
     assert [look["machines"] for look in looks] == list(range(machines + 1)) and bool(looks[-1]["has"]) == bool(gives_at)
     assert gives_at or looks[-1]["free_mib"] - page.SPARE < page.LEAST
     assert len(set(made)) == len(made)
