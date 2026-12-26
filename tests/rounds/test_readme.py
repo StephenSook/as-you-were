@@ -18,5 +18,5 @@ def test_the_real_server_went_on_and_the_controls_did_not():
     assert sorted(rows("rented-controls-2")) == [[name, "FAIL", "FAIL", "no"] for name in controls]
 
 
-def test_the_real_server_went_on_with_the_build_that_is_handed_in():
+def test_the_real_server_went_on_with_the_release():
     assert rows("rented-3") == [[f"e-{n}", "PASS", "PASS", "yes"] for n in (1, 2, 3)]

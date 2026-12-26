@@ -1,8 +1,8 @@
-# Three crashes of the rented server with the build that is handed in
+# Three crashes of the rented server with the release
 
 Played on 26 December 2026 as `before.md` says, which was public before the first order to crash, with the seeds of `order.txt`, the package and the judges of `what.txt`, and after the trials of `trials.txt`. All rounds that were ordered are here, and one more that does not count.
 
-**What was done.** The build is de53afe1b, the one that is handed in. It was installed on the server from its package with its own installer. Its own unit loaded the second Linux at each start. In each round three machines made with `vx` ran on the server. The first counted, wrote each number to its disk and answered a caller on another server, over connections that stayed open. It alone is judged. Then the running kernel was made to panic. The judges asked whether the same machine went on with the same connections, the same memory and every confirmed write.
+**What was done.** The build is de53afe1b, the release. It was installed on the server from its package with its own installer. Its own unit loaded the second Linux at each start. In each round three machines made with `vx` ran on the server. The first counted, wrote each number to its disk and answered a caller on another server, over connections that stayed open. It alone is judged. Then the running kernel was made to panic. The judges asked whether the same machine went on with the same connections, the same memory and every confirmed write.
 
 | Round | Both judges | The caller heard nothing for | After the order to crash a new connection was answered in | Second machine, new connections | Third machine, one old connection | It heard nothing for | Its last answer after the order to crash | Its confirmed writes on the disk |
 |---|---|---|---|---|---|---|---|---|

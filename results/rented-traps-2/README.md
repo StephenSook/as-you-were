@@ -1,4 +1,4 @@
-# One crash of the rented server with eight machines, with the build that is handed in
+# One crash of the rented server with eight machines, with the release
 
 Played on 26 December 2026 as `before.md` says, which was public before it, after the three crashes of `results/rented-3` and on the same server with the same release, de53afe1b. Another question than there: not whether a caller is answered, but how many of eight machines go on together, and whether a processor of one that went on misses anything.
 

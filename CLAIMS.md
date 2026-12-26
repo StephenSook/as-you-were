@@ -9,14 +9,14 @@ What this project says it does, and how far each sentence is shown. Only a PROVE
 
 `python3 tests/claims.py` checks all tables on every change, and each number in a PROVEN sentence against `results/facts.json`, which `python3 tests/facts.py` makes from the result files. The same holds for a measured number in `README.md`, in `docs/` or in the page. Each sentence names the kind of server and how many rounds there were. The headings and the sentences say which build it was.
 
-## Shown on a real server, with de53afe1b208, the build that is handed in
+## Shown on a real server, with de53afe1b208, the release
 
 | id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
 |----|----------|------|--------|------|-------------|-------|
-| S28 | The build that is handed in runs a virtax machine on after the Linux of a rented real server panicked, with its memory and its caller's open connection: 3 of 3 crashes. <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1 --> | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_readme.py::test_the_real_server_went_on_with_the_build_that_is_handed_in | results/rented-3/again.txt | PROVEN |
-| S29 | Confirmed disk writes are there after those crashes, with virtax's storage server and on the server's own drives: 1,388 of 1,388. <!-- fact: rented-3-confirmed-before-on-disk-metal-de53afe1-de53afe1, rented-3-went-on-metal-de53afe1-de53afe1 --> | virtax/worker/storage/src/vhost/inflight.rs | pub fn recover | tests/rounds/test_readme.py::test_the_real_server_went_on_with_the_build_that_is_handed_in | results/rented-3/again.txt | PROVEN |
+| S28 | The release runs a virtax machine on after the Linux of a rented real server panicked, with its memory and its caller's open connection: 3 of 3 crashes. <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1 --> | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_readme.py::test_the_real_server_went_on_with_the_release | results/rented-3/again.txt | PROVEN |
+| S29 | Confirmed disk writes are there after those crashes, with virtax's storage server and on the server's own drives: 1,388 of 1,388. <!-- fact: rented-3-confirmed-before-on-disk-metal-de53afe1-de53afe1, rented-3-went-on-metal-de53afe1-de53afe1 --> | virtax/worker/storage/src/vhost/inflight.rs | pub fn recover | tests/rounds/test_readme.py::test_the_real_server_went_on_with_the_release | results/rented-3/again.txt | PROVEN |
 | S30 | The caller of the judged machine heard nothing for 3,367 ms at the longest in these crashes. The caller of a third machine, over one old connection, heard nothing for 3,450 ms at the longest. <!-- fact: rented-3-longest-wait-judged, rented-3-longest-wait-third --> | raise/net/src/ground.rs | fn ask_often | tests/rounds/test_longest_wait.py::test_the_kept_list_is_what_the_files_say | results/rented-3/longest-wait.txt | PROVEN |
-| S31 | Eight machines at once went on after one more crash of that server: 8 of 8, and 8 of 8 missed no trap of a hardware breakpoint. <!-- fact: rented-traps-2-went-on, rented-traps-2-whole --> | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_claimed.py::test_eight_machines_counted_on_after_the_crash_with_the_build_that_is_handed_in | results/rented-traps-2/facts.txt | PROVEN |
+| S31 | Eight machines at once went on after one more crash of that server: 8 of 8, and 8 of 8 missed no trap of a hardware breakpoint. <!-- fact: rented-traps-2-went-on, rented-traps-2-whole --> | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_claimed.py::test_eight_machines_counted_on_after_the_crash_with_the_release | results/rented-traps-2/facts.txt | PROVEN |
 
 ## Shown on a real server, with 59704e324c85, the build before the release
 

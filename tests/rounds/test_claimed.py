@@ -45,7 +45,7 @@ def test_eight_machines_counted_on_after_each_crash_of_the_real_server(crash):
         assert re.search("^WRONG " if planted else "^RIGHT ", text, re.M)
 
 
-def test_eight_machines_counted_on_after_the_crash_with_the_build_that_is_handed_in():
+def test_eight_machines_counted_on_after_the_crash_with_the_release():
     machines = RESULTS / "rented-traps-2/eight/machines"
     crashed = json.loads(lines(machines / "wake.jsonl")[-1])["utc"]
     folders = sorted(path for path in machines.iterdir() if path.is_dir())

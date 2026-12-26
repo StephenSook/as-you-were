@@ -8,7 +8,7 @@ The build of a release is made once. Rounds were played while we built, so the n
 | --- | --- | --- | --- |
 | The picture of the two sessions of `psql` | 59704e324c85 | v0.1.19 | `results/psql-pair` |
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
-| The real server with the build that is handed in, and with eight machines on it | de53afe1b208 | - | `results/rented-3`, `results/rented-traps-2` |
+| The real server with the release, and with eight machines on it | de53afe1b208 | - | `results/rented-3`, `results/rented-traps-2` |
 | The real server beside virtax alone, and the picture at the top | 59704e324c85 | v0.1.19 | `results/rented-2`, `results/rented-controls-2` |
 | That server with eight machines on it, before that | 59704e324c85 | - | `results/rented-traps-1` |
 | One COMMIT on that server | 59704e324c85 | - | `results/rented-commit-1` |
@@ -63,7 +63,7 @@ In the three counted crashes of the rented server with 59704e324c85 (`results/re
 - **Two clocks.** The caller's clock measures the silence. The steps are timed by the server's processor, whose counter runs on from one Linux into the next. The caller does not see the stop, so the first and the last line of the table give the shortest and the longest that fits. Both clocks can say when the network came back: the one by the steps, the other by the first ping that the server heard again. In all three rounds the two agree to less than 30 ms. <!-- not a result: the last lines of results/rented-2/two-seconds.txt -->
 - **The cluster.** The crashes of three servers at once (`results/three-59704e324`) cannot be taken apart like this. There the test kept the start of the second kernel's console and none of the steps after it. <!-- not a result: what those files hold -->
 
-## How long callers wait with the build that is handed in
+## How long callers wait with the release
 
 The same server crashed three more times with de53afe1b208 (`results/rented-3`). Two callers are told here. One asks the machine that is judged, and the other a third machine, ten times a second over one connection from before the crash.
 
