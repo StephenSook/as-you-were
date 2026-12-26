@@ -37,3 +37,4 @@ __pycache__/
 *.log
 # A round without its logs cannot be judged again.
 !/results/**/*.log
+/tests/ci/watch-here.log

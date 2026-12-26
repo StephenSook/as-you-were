@@ -2,6 +2,8 @@
 mod coverage;
 #[path = "former.rs"]
 mod former;
+#[path = "killed.rs"]
+mod killed;
 #[path = "ordering.rs"]
 mod ordering;
 

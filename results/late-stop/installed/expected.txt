@@ -1,0 +1,23 @@
+written 2026-12-25T22:10:14Z, before l-1, l-0 and l-2 were played
+In each of them the server's processor 3 gets no time for 3 s, processor 0 panics, and the machine "late" has its second processor there.
+
+l-1, the second build (two1a), the one machine "late":
+- the second Linux says on the console "machine mch_... does NOT go on: processor 1: the server's processor 3 stopped only when the
+  copying had begun", or the same with other words around it, and that no machine goes on
+- it is the only machine, so the second Linux ends and the server starts in the usual way
+- vx machine get gives the same reason, virtax has started the machine again from its disk, with another boot id
+- no answer and no line on its disk is of the old start later than 4 s after the panic
+- verdict REFUSED
+
+l-0, the build with the name (gate1a, 59704e324), the one machine "late", the control:
+- the machine is taken for whole: the console says that it goes on, and nothing says that a processor stopped too late
+- whether it is broken then is open: it may answer as the same start, or not at all
+- the program that reads the room gives processor 3 a negative number and ends with 1
+- verdict WENT ON when it answers, and INCOMPLETE or WRONG when it does not
+
+l-2, the second build (two1a), "late" and beside it "beside" with one processor on the server's processor 1:
+- "late" is refused with the processor's name, on the console and in vx machine get, and it is NOT started again: with a second Linux
+  that stays it waits until a person stops it (docs/RAISED.md)
+- "beside" goes on over its one open connection, with the value that is only in its memory, and as the same start
+- the second Linux stays
+- verdict REFUSED

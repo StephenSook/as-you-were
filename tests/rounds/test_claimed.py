@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What rows of CLAIMS.md say and no other test counts again: each is read here from the raw files."""
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+RESULTS = ROOT / "results"
+TRAPS = RESULTS / "rented-traps-1"
+CRASHES = ("across-1", "across-2", "across-3", "across-planted")
+OURS, LEFT_OUT = ("b-1", "b-2", "b-3"), ("d-no-disk", "d-no-capture")
+
+
+def said(*command, code=0):
+    done = subprocess.run([sys.executable, "-B", *map(str, command)], capture_output=True, text=True, encoding="utf-8", timeout=300)
+    assert done.returncode == code and not done.stderr, done.stderr
+    return done.stdout
+
+
+def lines(path):
+    return path.read_text(encoding="utf-8").splitlines()
+
+
+def judged(series, name):
+    """What the two judges and the count of the writes say of the crash of a round, in again.txt of its series."""
+    return next(line.split() for line in lines(RESULTS / series / "again.txt") if line.startswith(f"{name} "))
+
+
+@pytest.mark.parametrize("crash", CRASHES)
+def test_eight_machines_counted_on_after_each_crash_of_the_real_server(crash):
+    machines = TRAPS / crash / "machines"
+    crashed = json.loads(lines(machines / "wake.jsonl")[-1])["utc"]
+    folders = sorted(path for path in machines.iterdir() if path.is_dir())
+    assert [folder.name for folder in folders] == list("12345678")
+    for folder in folders:
+        # Only in the last machine of the last crash four writes were left out on purpose, and that has to be seen.
+        planted = crash == "across-planted" and folder.name == "8"
+        # traps.py takes a file only when its machine stood still at this crash and came to its last turn.
+        text = said("-I", ROOT / "tests/rounds/traps.py", "across", folder / "traps.txt", crashed, code=int(planted))
+        assert text.splitlines() == lines(folder / "said.txt")
+        assert re.search("^WRONG " if planted else "^RIGHT ", text, re.M)
+
+
+def test_eight_machines_counted_on_after_the_crash_with_the_release():
+    machines = RESULTS / "rented-traps-2/eight/machines"
+    crashed = json.loads(lines(machines / "wake.jsonl")[-1])["utc"]
+    folders = sorted(path for path in machines.iterdir() if path.is_dir())
+    assert [folder.name for folder in folders] == list("12345678")
+    for folder in folders:
+        text = said("-I", ROOT / "tests/rounds/traps.py", "across", folder / "traps.txt", crashed)
+        assert text.splitlines() == lines(folder / "said.txt") and re.search("^RIGHT ", text, re.M)
+
+
+@pytest.mark.parametrize("crash", CRASHES)
+def test_vx_machine_exec_reached_them_before_the_server_was_started_anew(crash):
+    """`traps-crash.sh end` reads traps.txt out of each machine with `vx machine exec`. The file begins before the crash."""
+    steps = [next(at for at, line in enumerate(lines(TRAPS / crash / "log.txt")) if word in line)
+             for word in ("the order to crash", "a login again", "traps-crash.sh end: exit", "systemctl reboot in the second Linux")]
+    assert steps == sorted(steps)
+    for number in range(1, 9):
+        assert lines(TRAPS / crash / f"machines/{number}/traps.txt")[0].startswith("begin ")
+
+
+def test_the_machine_spoke_before_the_caller_in_two_of_the_three_crashes():
+    met = {}
+    for name in OURS:
+        rows = [json.loads(line) for line in lines(RESULTS / "rented-2" / name / "judged/rounds.jsonl")]
+        row, = [row for row in rows if row["case"] == "panic"]
+        assert row["verdict"] == "PASS" and row["stream"] == "continuous"
+        met[name] = row["first"], row["met_by"], row["resent"]
+    # With nothing of the caller under way, the first word after the crash is the machine's.
+    assert met["b-2"] == met["b-3"] == ("guest", "guest_line", 0) and met["b-1"][0] == "caller"
+
+
+def test_raise_status_said_before_the_crash_what_came_of_it():
+    word = "protected against a crash of this server's Linux: "
+    for series, names, answer, code, went_on in (("rented-2", OURS, "yes", 0, "yes"), ("rented-controls-2", LEFT_OUT, "no", 1, "no")):
+        for name in names:
+            status = lines(RESULTS / series / name / "raise-status.txt")
+            assert status[0] == word + answer and f"status {code}" in status
+            assert any(line.startswith("NOT PROTECTED: ") for line in status) == (answer == "no")
+            assert judged(series, name)[3] == went_on
+
+
+def test_the_servers_own_system_ran_beside_the_machines():
+    for name in OURS:
+        after = lines(RESULTS / "rented-2" / name / "raise-status-after.txt")
+        assert any("it went on in a second Linux with 3 of 3 machines" in line for line in after)
+        assert any(line.startswith("note: 11 of 12 processors run") for line in after)
+        listed = (RESULTS / "rented-2" / name / "after.txt").read_text(encoding="utf-8")
+        assert re.search(r"^worker-0 +worker .* alive ", listed, re.M) and re.search(r"^mch_\S+ .* running ", listed, re.M)
+
+
+def test_the_power_cuts_are_counted_again():
+    kept = RESULTS / "disk-forgets-2/count.txt"
+    build = re.search('"commit": "([0-9a-f]{40})"', kept.read_text(encoding="utf-8"))[1]
+    assert said("-I", RESULTS / "disk-forgets/count.py", build, kept.parent).splitlines() == lines(kept)
+
+
+def test_each_access_was_made_once_with_the_release_too():
+    stops = [line.split() for line in lines(RESULTS / "stops-59704e324/stops.txt")]
+    made = [tuple(stop[1:3]) for stop in stops if stop[3] == "Nothing" and stop[5:] == ["made", "1"]]
+    assert len(set(made)) == 10 and all(made.count(cell) == 20 for cell in set(made))
+    # The other sixty are the controls, and there it was not always once.
+    others = [stop[-1] for stop in stops if stop[3] != "Nothing"]
+    assert len(made) + len(others) == len(stops) == 260 and {"0", "2"} <= set(others)
+
+
+def test_the_costs_are_reckoned_again():
+    assert said(RESULTS / "rented-cost-1/facts.py").splitlines() == lines(RESULTS / "rented-cost-1/facts.txt")

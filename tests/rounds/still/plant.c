@@ -7,6 +7,7 @@
  */
 #include <linux/console.h>
 #include <linux/delay.h>
+#include <linux/efi.h>
 #include <linux/gfp.h>
 #include <linux/io.h>
 #include <linux/irq_work.h>
@@ -33,7 +34,7 @@ MODULE_PARM_DESC(deaf_ms, "for how long; 0 is for ever");
 
 static uint oops;
 module_param(oops, uint, 0400);
-MODULE_PARM_DESC(oops, "crash through a wrong write, which never prints that it is a panic: 1 in an interrupt, 2 in this program's call");
+MODULE_PARM_DESC(oops, "crash through a wrong write, which never prints that it is a panic: 1 in an interrupt, 2 in this program's call. 3: wait for somebody outside who breaks a page of memory");
 
 static unsigned long long region;
 module_param(region, ullong, 0400);
@@ -41,6 +42,13 @@ MODULE_PARM_DESC(region, "the physical address of the kept memory");
 static bool unused;
 module_param(unused, bool, 0400);
 MODULE_PARM_DESC(unused, "say there, in the place of virtax's module, that nothing is in it");
+
+static unsigned long long tables;
+module_param(tables, ullong, 0400);
+MODULE_PARM_DESC(tables, "the physical address of the firmware's list of tables, on a server with UEFI");
+static unsigned long long zeros;
+module_param(zeros, ullong, 0400);
+MODULE_PARM_DESC(zeros, "the physical address that this list names from now on as the place where the first Linux' image is written down");
 
 static struct plant_head *head;
 static bool heard;
@@ -93,6 +101,29 @@ static int plant_unused(void)
 	return 0;
 }
 
+/*
+ * Where the firmware puts that place nobody can choose, and a later Linux that
+ * looks there writes 16 zeros over it, also when it is a page of a machine.
+ */
+static int plant_zeros(void)
+{
+	efi_config_table_64_t *list = memremap(tables, PAGE_SIZE, MEMREMAP_WB);
+	int number;
+	u64 was;
+
+	if (!list)
+		return -ENOMEM;
+	for (number = 0; number < PAGE_SIZE / sizeof(*list); number++)
+		if (!efi_guidcmp(list[number].guid, LINUX_EFI_INITRD_MEDIA_GUID)) {
+			was = list[number].table;
+			WRITE_ONCE(list[number].table, zeros);
+			pr_emerg("planted: the firmware's list names 0x%llx for the first image now, and not 0x%llx\n",
+				 READ_ONCE(list[number].table), was);
+			return 0;
+		}
+	return -ENOENT;
+}
+
 static int __init plant_init(void)
 {
 	struct page *some[PLANT_AREA];
@@ -133,6 +164,9 @@ static int __init plant_init(void)
 	head->magic = PLANT_MAGIC;
 	if (unused && plant_unused())
 		return -EINVAL;
+	number = zeros ? plant_zeros() : 0;
+	if (number)
+		return number;
 
 	if (deaf >= 0) {
 		number = register_nmi_handler(NMI_LOCAL, plant_deafen, NMI_FLAG_FIRST, "plant");
@@ -158,6 +192,20 @@ static int __init plant_init(void)
 	if (oops == 2) {
 		pr_emerg("planted by a test: a wrong write in a program's call, on processor %d\n", raw_smp_processor_id());
 		plant_oops(NULL);
+	}
+	if (oops == 3) {
+		struct page *page = alloc_page(GFP_KERNEL);
+		int seconds;
+
+		if (!page)
+			return -ENOMEM;
+		pr_emerg("planted by a test: broken memory at 0x%llx, on processor %d\n",
+			 page_to_phys(page), raw_smp_processor_id());
+		for (seconds = 0; seconds < 20; seconds++) {
+			mdelay(1000);
+			touch_nmi_watchdog();
+		}
+		return -ETIMEDOUT;
 	}
 	if (oops) {
 		static struct irq_work work = IRQ_WORK_INIT_HARD(plant_oops);

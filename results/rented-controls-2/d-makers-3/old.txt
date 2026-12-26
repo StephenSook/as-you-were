@@ -1,0 +1,1 @@
+ENDED: 0.6 s after the order to crash the question was asked with which it ended: ConnectionResetError(104, 'Connection reset by peer'); last answer 0.5 s after the order to crash, and no silence over a second behind the order

@@ -1,0 +1,34 @@
+== l-2b begins 23:09:33, two3a is of commit 56b716047fa7d9220ab708bf66078172541d99a5, tests of 55d735a523ea577abb6f50aa7c8cc58185c6df14, changed files: 0
+server 7: starting
+server 7: it is up at 192.168.91.17, virtax: virtax-ours-f87b1635cda6
+qemu runs on: 0-3,8-11
+│ Creating machine mch_8b8ce3da1a29d5b7ec46
+23:09:51.850 machine mch_8b8ce3da1a29d5b7ec46, public port 31348
+│ Creating machine mch_8ca92ccf27b60e013eea
+23:09:54.238 beside it machine mch_8ca92ccf27b60e013eea, public port 32439
+23:10:02.321 processor 3 of the server gets no time now, and processor 0 panics
+23:10:09.954 ef4f86e9-dc92-40d0-8c20-8ceda42aa7d1 second
+23:10:12.218 a machine answers
+the panic 23:10:02.737027, processor 3 had no time 1 times, the last time for 3000 ms
+     3.534 s  [    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+     3.551 s  raise-first: all 4 processors of the dead Linux stopped, 3541 ms ago; processor 0 had crashed
+     3.617 s  raise-first: 32 MiB of the kept disk are free for what is written now
+     3.680 s  raise-first: virtax's module found 2 regions and 2 layers of the dead Linux again, with 226574336 bytes
+     3.682 s  raise-next:   3673 ms the worker is told of 2 machines
+     3.682 s  raise-next:   3674 ms this program's place among those that are ended when memory runs out: -999
+     3.793 s  raise-next:   3785 ms the server's own drives are there
+     3.808 s  raise-next:   3798 ms the storage server is started
+     3.864 s  raise-next:   3852 ms machine mch_8b8ce3da1a29d5b7ec46 does NOT go on: processor 1: the server's processor 3 stopped only when the copying had begun
+     4.662 s  raise-next:   4654 ms the network is there
+     4.669 s  raise-next:   4658 ms machine mch_8ca92ccf27b60e013eea goes on
+     4.679 s  raise-next:   4671 ms the connections over virtax-x54c874d are ended
+     4.681 s  raise-next:   4672 ms 4 processors run
+     4.704 s  raise-first: it went on in a second Linux with 1 of 2 machines; mch_8b8ce3da1a29d5b7ec46 did not go on: processor 1: the server's processor 3 stopped only when the copying had begun
+     4.704 s  raise-first: the server's own system starts beside the machines
+answers: 161 before the panic, 0 later than 4 s after it
+what the crash wrote down, read in the second Linux: processor 3: stopped -1788995.553 us before the copying, had a machine's, number 1, TOO LATE
+the console names the processor: True. `vx machine get` names it: True. The start of before ran on: False
+the other machine, over one open connection: 163 answers before the panic, 493 later than 4 s after it, all of them right: True, starts of it: 1, the longest time without an answer 6.6 s, the end of the connection: time is over
+the second Linux stayed: True
+REFUSED this machine alone was not brought back, the reason stands in both places, and the other one went on
+== l-2b rc 0 23:10:35

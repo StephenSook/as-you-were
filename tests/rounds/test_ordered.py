@@ -7,7 +7,8 @@ import pytest
 import ordered
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
-LISTS = [RESULTS / name / "orders.txt" for name in ("cluster-ours", "one-of-three")]
+LISTS = [RESULTS / name / "orders.txt" for name in ("cluster-ours", "one-of-three")] + sorted(
+    p for p in RESULTS.glob("three-*/orders.txt") if p.parent.name != "three-disks")  # That one is a plan.
 TEXT = """How these runs were ordered. 24 December 2026, times in UTC.
 The list was written at 10:00:01.500, before the first one began:
 
@@ -133,6 +134,20 @@ def test_a_list_of_its_own_takes_no_run_out_of_the_shared_one(three):
 def test_without_a_list_there_is_nothing_to_say(tmp_path):
     show(tmp_path, "1", "one", "10:01:00")
     assert ordered.match(tmp_path) is None
+
+
+def test_a_list_with_columns_and_one_that_takes_its_place(tmp_path):
+    """As the 28 runs of tests/rounds/died.py were ordered: the first list was held back as a whole."""
+    (tmp_path / "orders.txt").write_text("""How these runs were ordered. 26 December 2026.
+The list, written at 09:47:07.973 with the tests of commit aaaaaaaaa, before its first run began.
+  plain/triple-1       ways NEW triple            expected: the server starts again
+  ours/triple-1        page NEW triple    release expected: the server starts again
+  plain/triple-1 was held back: the test looked for another word
+  ours/triple-1 was held back: the test looked for another word
+The list, written at 10:23:10.343 with the tests of commit bbbbbbbbb, before its first run began.
+  ours/triple-1        ways NEW triple    release expected: the server starts again
+""")
+    assert ordered.read(tmp_path / "orders.txt") == {"ours/triple-1": dict(written="2026-12-26T10:23:10.343", tests="bbbbbbbbb")}
 
 
 def test_the_recorded_lists_can_be_read():

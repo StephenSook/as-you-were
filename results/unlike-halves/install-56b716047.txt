@@ -1,0 +1,44 @@
+00:44:58 a new server with two3a
+00:46:14 next.sh ready ends with 1
+ok    way back      GRUB notes on ext2 that a start failed
+ok    memory        wants 2 GiB for the kept areas, 1824 MiB for the second Linux and 2 GiB for this one; has 7 GiB
+ok    kernel line   areas of others on it: none
+ok    second Linux  1824 MiB (at least 1824 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 4 for a region of 1 GiB + 128 for 4 machines + 256 to spare)
+failures: 0
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+At the next start 1 GiB at 0x100000000 and 1 GiB at 0x140000000 are kept, and 1824 MiB are set aside for the second Linux.
+Restart this server now. The kept disk is made then.
+If that start does not come up, press reset once: the start after it is as before the installation.
+starts without room for the second Linux: 0
+00:46:08 the server gets its second Linux ready by itself
+NOT PROTECTED: the processor and KVM offer something else to machines than when the second Linux was loaded, and none would go on: raise arm
+00:46:14 what it says as it loaded by itself
+cat: /sys/devices/system/cpu/cpu0/cache/index3/size: No such file or directory
+processor 0: level 3 , list 849d97d1a360; raise loaded ends with 1 1 1; raise status ends with 1 1 1;
+cat: /sys/devices/system/cpu/cpu1/cache/index3/size: No such file or directory
+processor 1: level 3 , list 849d97d1a360; raise loaded ends with 1 1 1; raise status ends with 1 1 1;
+cat: /sys/devices/system/cpu/cpu2/cache/index3/size: No such file or directory
+processor 2: level 3 , list 1be2d4355ef4; raise loaded ends with 0 0 0; raise status ends with 0 0 0;
+cat: /sys/devices/system/cpu/cpu3/cache/index3/size: No such file or directory
+processor 3: level 3 , list 1be2d4355ef4; raise loaded ends with 0 0 0; raise status ends with 0 0 0;
+== raise status on processor 0
+protected against a crash of this server's Linux: no
+protected against the loss of the whole server: no
+NOT PROTECTED: the processor and KVM offer something else to machines than when the second Linux was loaded, and none would go on: raise arm
+== raise status on processor 3
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+== lines that differ between 0 and 3
+< cpuid 80000005 0 0 01ff01ff 01ff01ff 40020140 40020140
+< cpuid 80000006 0 0 00000000 42004200 02008140 00808140
+> cpuid 80000005 0 0 ff60ff40 ff60ff40 300c0140 20080140
+> cpuid 80000006 0 0 40802040 60804040 04008140 01009140
+< cpuid 8000001d 0 1 00000121 0040003f 000001ff 00000001
+< cpuid 8000001d 1 1 00000122 0040003f 000001ff 00000001
+< cpuid 8000001d 2 1 00000043 03c0003f 000001ff 00000000
+< cpuid 8000001d 3 1 0000c163 03c0003f 00003fff 00000006
+> cpuid 8000001d 0 1 00004121 02c0003f 0000003f 00000000
+> cpuid 8000001d 1 1 00004122 01c0003f 0000003f 00000000
+> cpuid 8000001d 2 1 00004143 03c0003f 000003ff 00000002
+> cpuid 8000001d 3 1 0003c163 03c0003f 00007fff 00000001
+done

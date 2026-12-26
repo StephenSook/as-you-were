@@ -10,6 +10,7 @@
 #
 # It needs root, KVM, bpftrace and what builds virtax's worker.
 # OUT       where the counts and the log go; a new folder otherwise
+# KEPT      the test program kept, where another computer built it; otherwise cargo builds it here
 # A crash of the server's Linux is not what happens here: a debugger stops the monitor.
 set -euo pipefail
 
@@ -65,10 +66,13 @@ echo "stops.sh: everything is written to $out"
   echo "began $(date -u +%FT%TZ)"
   echo "tree ${TREE:-$(git -C "$here" rev-parse 'HEAD^{tree}')}"
   echo "command tests/rounds/stops.sh $stops"
+  if [ -n "${KEPT:-}" ]; then echo "program $(sha256sum < "$KEPT" | cut -d' ' -f1)"; fi
 } > "$out/meta"
+program=(cargo test --locked -p virtax-vmm --test kept --)
+if [ -n "${KEPT:-}" ]; then program=("$KEPT"); fi
 cd "$here/../../virtax"
 code=0
-VIRTAX_TRY_ROUNDS=$stops cargo test --locked -p virtax-vmm --test kept -- --ignored --nocapture --test-threads=1 _once_where_kvm_would_ \
+VIRTAX_TRY_ROUNDS=$stops "${program[@]}" --ignored --nocapture --test-threads=1 _once_where_kvm_would_ \
   > "$out/stops.log" 2>&1 || code=$?
 grep -aoE 'stopped [A-Za-z]+ [A-Za-z]+ [A-Za-z]+ [0-9]+ made [0-9]+$' "$out/stops.log" > "$out/stops.txt" || [ $? = 1 ]
 grep -aE '^test result|panicked' "$out/stops.log" || [ $? = 1 ]

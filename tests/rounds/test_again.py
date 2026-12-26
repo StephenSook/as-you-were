@@ -509,3 +509,11 @@ def test_a_round_without_a_result_needs_such_a_name_too(two, tmp_path):
     script = Path(again.__file__).with_name("next.sh")
     done = subprocess.run(["bash", script, "play", TYPED, "--", "touch", tmp_path / "played"], capture_output=True, text=True)
     assert done.returncode == 2 and "name of a run" in done.stderr and not (tmp_path / "played").exists()
+
+
+def test_without_go_it_says_so_in_one_line(tmp_path):
+    """The second judge is built with Go. Whoever does not have it is told that, and does not get a traceback."""
+    done = subprocess.run([sys.executable, Path(again.__file__), RESULTS / "vx", "--check"], capture_output=True, text=True,
+                          env=dict(os.environ, PATH=str(tmp_path)))
+    assert done.returncode == 1 and done.stdout == ""
+    assert done.stderr == record.NO_GO + "\n"

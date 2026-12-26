@@ -1,0 +1,6 @@
+release de53afe1b
+judge de53afe1b208c09a2c00ff13f55d13dd59431939
+deaf de53afe1b208c09a2c00ff13f55d13dd59431939
+old 600
+late 91a32404fec0827a52fd5b58d853e45ee6585dd1e7c9ee6c69e25e38c5232356
+# one uncounted round before the three of results/rented-3

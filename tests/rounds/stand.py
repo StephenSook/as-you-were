@@ -116,6 +116,7 @@ class Stand(Rig):
         self.deaf = False  # Does the console show nothing of what the server says?
         self.worker, self.found = uuid4().hex, 0  # This start of virtax's worker, and when it had found the machine.
         self.finds = 0.3  # So many seconds after its start it has.
+        self.tells = 1.5  # So many seconds after a new start the caller hears that its old connections are gone. None: not from here.
         self.began = clock() - 100 * 10**9  # Since when does this Linux run?
         self.played = {name: 2 * uuid4().hex for name in ("login", "host", "api")}  # Its keys.
         for name, file in (("login", "key"), ("host", "ssh_host_ed25519_key")):
@@ -233,9 +234,9 @@ class Stand(Rig):
         if action == "wait":
             time.sleep(self.boots)
             self.text += self.after_crash + self.extra
-            if self.new:
+            if self.new and self.tells is not None:
                 # The old connections are known to no program there now. The caller hears that a moment later.
-                self.later(1.5, self.children[-2].kill)
+                self.later(self.tells, self.children[-2].kill)
             return ""
         assert action == "crash"
         before, start, self.loaded = self.boot, len(self.text), False

@@ -4,16 +4,21 @@
 //! it. As `/mount` it only mounts that system, for a server on which no machine goes on.
 
 mod bare;
+mod cause;
 mod door;
 mod drive;
 mod files;
+mod grow;
 mod machines;
 mod processors;
 mod programs;
 mod raid;
+mod ready;
 mod steps;
 mod whole;
+mod words;
 
+use cause::Cause;
 use drive::{REAL, SETTING, Setting};
 use files::Files;
 use machines::Way;
@@ -52,6 +57,8 @@ const USAGE: &str = "usage: raise-next check\n\
                      How many bytes the kept region has left, and how many its machines may still take of it. Nothing \
                      where no region is kept.";
 const PROCESSES: &str = "/proc";
+/// Where virtax's module says whose processors a crash would write down.
+const WRITTEN: &str = "/sys/module/virtax_host/parameters/crash_kept";
 /// Brings the network back (raise/net), and what it goes by. Its two outputs go into the file.
 const NET: &str = "/bin/raise-net";
 const NET_FILE: &str = "/keep/raise/net.json";
@@ -71,6 +78,8 @@ const ALONG: [&str; 5] = ["/dev", "/proc", "/sys", "/run", "/keep"];
 /// The first program's word for what this server is kept for, and the one for a server that has no worker.
 const KEEPS: &str = "RAISE_KEEPS";
 const CONNECTIONS: &str = "connections";
+/// And the boot id of the Linux that died, which is empty when nobody knows it.
+const BOOT: &str = "RAISE_BOOT";
 /// How long one step of a machine may take.
 const PATIENCE: Duration = Duration::from_secs(30);
 /// How long the network's program may take, and how much longer for each tap. It took 0.6 s for two taps, and 2.5 s for
@@ -143,7 +152,8 @@ fn living() -> Result<(), String> {
 fn unprotected() -> Result<(), String> {
     let mut runtime = tokio::runtime::Builder::new_current_thread();
     let runtime = runtime.enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
-    let told = runtime.block_on(machines::unprotected(Path::new(PROCESSES), Path::new(MACHINES)))?;
+    let told =
+        runtime.block_on(machines::unprotected(Path::new(PROCESSES), Path::new(MACHINES), Path::new(WRITTEN)))?;
     // It goes to a terminal, and a line is one of them.
     let line = |who: &str, why: &str| println!("{who}\t{}", why.replace(char::is_control, " "));
     told.without.iter().for_each(|(machine, why)| line(machine, why));
@@ -210,17 +220,25 @@ fn image(folder: &Path) -> Result<(), String> {
 
 fn next() -> Result<(), String> {
     if std::env::var(KEEPS).is_ok_and(|keeps| keeps == CONNECTIONS) {
-        return without_machines(&Steps::since_start(Path::new(steps::FILE))?);
+        return without_machines(&Steps::since_start(Path::new(steps::FILE))?, None);
     }
     let order = Order::read(&read("/proc/cmdline")?)?;
     let room = Path::new(host::ROOM);
     let steps = Steps::begin(room, order.number, Path::new(steps::FILE))?;
-    let kept = machines::kept(Path::new(MACHINES))?;
+    let kept = raise_first::went::kept(Path::new(MACHINES))?;
     if kept.is_empty() {
-        return without_machines(&steps);
+        return without_machines(&steps, Some((&order, room)));
     }
     let boot = read("/proc/sys/kernel/random/boot_id")?;
     let files = Files { folder: files::FOLDER.into(), from: order.boot.clone(), boot };
+    let (kept, down) = apart(kept, |machine| files.stayed_down(machine));
+    for (machine, why) in &down {
+        steps.done(&format!("machine {machine} was down before this crash and stays down: {why}"));
+        files.write(machine, Some(why), None)?;
+    }
+    if kept.is_empty() {
+        return without_machines(&steps, Some((&order, room)));
+    }
     // Before anything can go wrong with one of them, and without it none may go on.
     kept.iter().try_for_each(|machine| files.write(machine, None, Some(&programs::socket(machine))))?;
     steps.done(&format!("the worker is told of {} machines", kept.len()));
@@ -239,9 +257,18 @@ fn next() -> Result<(), String> {
     done
 }
 
+/// The machines that ran when the server crashed, and those that were down since an earlier crash, with the reason.
+fn apart(kept: Vec<String>, stayed_down: impl Fn(&str) -> Option<String>) -> (Vec<String>, BTreeMap<String, String>) {
+    let down: BTreeMap<_, _> =
+        kept.iter().filter_map(|machine| Some((machine.clone(), stayed_down(machine)?))).collect();
+    (kept.into_iter().filter(|machine| !down.contains_key(machine)).collect(), down)
+}
+
 /// An ingress node, a control server, or a worker on which no machine ran. The callers' connections that go through it
-/// need its network, and its own system does the rest.
-fn without_machines(steps: &Steps) -> Result<(), String> {
+/// need its network, and its own system does the rest. `crash` is what the crash path left, on a server that has one.
+fn without_machines(steps: &Steps, crash: Option<(&Order, &Path)>) -> Result<(), String> {
+    // Its name leads to nothing any more once this program has gone over to the server's own drive.
+    let cause = crash.map(|(order, room)| cause(Room::open(room).as_deref(), order, steps));
     let list = Path::new(NET_FILE).exists();
     steps.done(nothing_kept(list));
     // Its own machines' connections stay away. Those that go through to machines of other servers come back.
@@ -252,8 +279,27 @@ fn without_machines(steps: &Steps) -> Result<(), String> {
         let network = network.and_then(|network| wait(network, patience(0)));
         steps.done(network.as_ref().map_or_else(|why| &**why, |()| NETWORK));
     }
+    if let Some(cause) = cause {
+        cause.over().1.iter().for_each(|line| steps.done(line));
+    }
+    after_one_more(ready::anew(), steps);
     later(rest, steps);
     Ok(())
+}
+
+fn cause(room: Result<&[u8], &String>, order: &Order, steps: &Steps) -> Cause {
+    let (cause, why) = Cause::find(room, order.number, &order.boot);
+    if let Some(why) = why {
+        steps.done(&why);
+    }
+    cause
+}
+
+/// This crash is over. `raise loaded` says too when nothing would write the machines down in the next one.
+fn after_one_more(ready: Result<(), String>, steps: &Steps) {
+    if let Err(why) = ready {
+        steps.done(&format!("after one more crash no machine would go on: {why}"));
+    }
 }
 
 fn nothing_kept(list: bool) -> &'static str {
@@ -300,6 +346,13 @@ fn later(rest: Rest, steps: &Steps) {
         None
     });
     steps.done(&processors::count(run, asleep.len(), left_out));
+    match words::keep(&std::env::var(BOOT).unwrap_or_default()) {
+        // Not the words: whoever counts panics on this console would count each one twice.
+        Ok(Some(_)) => steps.done("what the dead Linux died of is kept"),
+        Ok(None) => steps.done("the dead Linux said nothing of a panic"),
+        Err(why) => steps.done(&format!("the last words of the dead Linux cannot be read: {why}")),
+    }
+    grow::grow(steps);
 }
 
 /// Who waits for whom. A machine goes on only after both, so this ends when both are there or did not come. The storage
@@ -335,6 +388,8 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
     let network = network(&all);
     let rest = go_over(steps)?;
     let far = programs::pool_is_far(fs::read_to_string(programs::CONFIG).as_deref().unwrap_or_default());
+    let cause = Arc::new(cause(Ok(&room), order, steps));
+    after_one_more(ready::again(&room), steps);
     // No machine waits for the reading of another one.
     let mut runtime = tokio::runtime::Builder::new_multi_thread();
     let runtime = runtime.worker_threads(4).enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
@@ -364,6 +419,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         let way = Way {
             room: room.clone(),
             number: order.number,
+            cause: cause.clone(),
             patience: PATIENCE,
             network: heard,
             // It has a limit of its own, which is over before this one. What else comes before the machines has none.
@@ -388,15 +444,18 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         });
         Ok::<_, String>((back, refused, storage))
     })?;
-    let all_refused = refused.len() == kept.len();
+    let (down, said) = cause.over();
+    said.iter().for_each(|what| steps.done(what));
+    // A start of the whole server would start the one that stays down from its disks, and it would crash the server again.
+    let restarts = refused.len() == kept.len() && !(kept.len() == 1 && down.is_some());
     // Their connections came back with the network, and nobody would answer in them.
     let left: Vec<_> = refused.keys().filter_map(|machine| taps.get(machine)).flatten().cloned().collect();
-    if back && !left.is_empty() && !all_refused {
+    if back && !left.is_empty() && !restarts {
         let done = program.and_then(|program| end(&program, &left));
         steps.done(&done.map_or_else(|why| why, |()| format!("the connections over {} are ended", left.join(", "))));
     }
     later(rest, steps);
-    if all_refused { Err(none(&refused, storage)) } else { Ok(()) }
+    if restarts { Err(none(&refused, storage)) } else { Ok(()) }
 }
 
 /// raise-first and `raise status` read these words, with `NETWORK` and the ones of `nothing_kept`.
@@ -598,6 +657,14 @@ mod tests {
     }
 
     #[test]
+    fn a_machine_that_was_down_is_not_brought_back() {
+        let down = |machine: &str| (machine == "two").then(|| "it crashed the server".to_owned());
+        let (kept, down) = apart(["one", "two", "three"].map(String::from).into(), down);
+        assert_eq!(kept, ["one", "three"]);
+        assert_eq!(down.into_iter().collect::<Vec<_>>(), [("two".into(), "it crashed the server".into())]);
+    }
+
+    #[test]
     fn the_network_is_told_when_no_machine_goes_on() {
         assert_eq!(named(&["tap7".into(), "tap9".into()]), ["tap7", "tap9"]);
         assert_eq!(named(&[]), ["--none"]);
@@ -734,6 +801,10 @@ mod tests {
                 let setting = Setting::read(&drive::under(&folder, Path::new(SETTING))).expect("a setting");
                 assert_eq!(setting.mounts[0].at, Path::new("/"));
                 assert!(!setting.cards.is_empty());
+                // `raise arm` takes no image without this one, and none with another one beside it.
+                let said =
+                    fs::read_dir(folder.join("raise")).expect("a folder").map(|file| file.expect("a file").path());
+                assert_eq!(said.collect::<Vec<_>>(), [folder.join(raise_first::keeps::DRIVES)]);
                 assert_eq!(fs::read_link(folder.join("mount")).expect("a link"), Path::new("next"));
                 assert_eq!(fs::metadata(folder.join("next")).expect("a program").permissions().mode() & 0o777, 0o755);
                 fs::remove_dir_all(folder).expect("removed");

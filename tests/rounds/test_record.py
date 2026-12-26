@@ -4,25 +4,37 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+from unittest.mock import patch
 
 import pytest
 
 import cluster_judge
 from conftest import apart, change, recount
+import disks_judge
 from judge import VIRTAX, judge, report
 import record
 import run
 import stock_judge
+import test_away_crash_sum
+import test_away_sum
 import test_below
 import test_cluster_sum
 import test_died_sum
 import test_elsewhere_sum
+import test_hardware_refusal
+import test_late_stop
+import test_machine_check
+import test_move_crash
+import test_outbound_reset
+import test_processors
 import test_started_sum
+import test_two_builds
 from virtax import TODAY
 from witness import save
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "results/witness-checks"
+COUNTER = ROOT / "tests/hundred/count.py"
 
 
 def test_tamper(played, tmp_path, checker):
@@ -202,6 +214,14 @@ def test_one_other_byte_in_a_run_of_three_servers_is_seen(tmp_path, name, at, wh
     assert where in differs(run)
 
 
+def sessions(run, case):
+    """What stock_judge.py says today. In a run of k3s.py Postgres is a pod, and nothing stops and starts it by itself."""
+    pods = "k3s" in json.loads((run / "images.json").read_text())
+    checks = tuple(check for check in stock_judge.CHECKS if not pods or check is not stock_judge.started_again)
+    with patch.object(stock_judge, "CHECKS", checks):
+        return stock_judge.report(run, case)
+
+
 def of_a_run(run):
     """The folders of the rounds of a run and who judges them. Each row says what that judge says today."""
     judged = {}
@@ -212,7 +232,7 @@ def of_a_run(run):
             found = report(folders[0])
             assert row["verdict"] == found["verdict"] and record.fits(row, found) and row["hits"] == 1, folders[0]
         elif folders and folders[0].is_dir():  # Of stock.py: what the clients were told, and the round of the witness.
-            who, found = "stock_judge.py", stock_judge.report(run, row["case"])
+            who, found = "stock_judge.py", sessions(run, row["case"])
             assert found == {k: row[k] for k in found} and record.rows(folders[0] / "verdict.json") == [found], folders[0]
         else:
             raise ValueError(f"{run}: no judge knows the row {row}")
@@ -220,12 +240,21 @@ def of_a_run(run):
     return judged
 
 
+def of_a_loop(run):
+    """Crashes one after the other have no case and no judge of a single round. Their counter says the same again."""
+    again = subprocess.run([sys.executable, "-I", str(COUNTER), str(run)], capture_output=True, text=True)
+    assert again.stdout and again.stdout == (run / "second-count.txt").read_text(encoding="utf-8"), run
+    return COUNTER.name
+
+
 def of_all(results, checker):
     """Each folder with rows or a verdict that is not set aside, and who says the same of it today. One that no judge takes
     is an error."""
     def having(name):
         return [p.parent for p in sorted(results.rglob(name)) if "superseded" not in p.relative_to(results).parts]
-    judged = {folder: who for run in having("rounds.jsonl") for folder, who in of_a_run(run).items()}
+    judged = {}
+    for run in having("rounds.jsonl"):
+        judged |= {run: of_a_loop(run)} if (run / "second-count.txt").exists() else of_a_run(run)
     for p in having("verdict.json"):
         said = json.loads((p / "verdict.json").read_text())
         if p.name.startswith("run-"):
@@ -234,6 +263,9 @@ def of_all(results, checker):
         elif of_three_servers(p):
             assert not differs(p), p
             judged[p] = "cluster_judge.py"
+        elif (p / "heard-boot-0.txt").exists():  # A machine with three disks.
+            assert said == disks_judge.report(p), p
+            judged[p] = "disks_judge.py"
         elif p not in judged:
             raise ValueError(f"{p}: no judge knows this verdict")
         elif (p / "caller.jsonl").exists():  # This is what the caller said by itself.
@@ -244,7 +276,8 @@ def of_all(results, checker):
 def test_every_counted_verdict_is_ours(checker, tmp_path):
     """A folder of results says only what the present judge says too, or it is set aside."""
     results = ROOT / "results"
-    assert set(of_all(results, checker).values()) == {"judge.py", "stock_judge.py", "cluster_judge.py", "both judges"}
+    assert set(of_all(results, checker).values()) == {
+        "judge.py", "stock_judge.py", "cluster_judge.py", "disks_judge.py", "both judges", "count.py"}
     stock = stock_judge.unpacked(results / "stock", tmp_path)
     assert len(stock) > 5 and all(len(of_a_run(run)) == 4 for run in stock.values())
 
@@ -254,9 +287,13 @@ def test_every_archive_is_of_a_series_that_is_judged_again():
     judge."""
     results = ROOT / "results"
     packed = {p.parent for p in results.rglob("*.tar*") if "superseded" not in p.relative_to(results).parts}
-    known = {*test_cluster_sum.RECORDED, *(test_died_sum.RECORDED / name for name in test_died_sum.SERIES),
+    known = {*test_away_sum.RECORDED, *test_away_crash_sum.RECORDED, *test_cluster_sum.RECORDED, test_two_builds.RECORDED,
+             test_outbound_reset.RECORDED,
+             *(test_died_sum.RECORDED / name for name in test_died_sum.SERIES),
              *(test_elsewhere_sum.RECORDED / name for name in test_elsewhere_sum.SERIES),
-             test_below.RECORDED / "after-a-crash", test_started_sum.RECORDED, results / "stock"}
+             test_below.RECORDED / "after-a-crash", test_below.RECORDED / "at-once", test_processors.RECORDED,
+             test_started_sum.RECORDED, test_late_stop.KEPT, test_machine_check.RECORDED, test_hardware_refusal.RECORDED,
+             test_move_crash.RECORDED, results / "stock", results / "k3s"}
     assert packed and not packed - known
 
 

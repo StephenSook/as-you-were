@@ -1,0 +1,12 @@
+
+running 1 test
+WARNED message=this Linux was started by a crash: disks are served from what was kept, until a worker opens the link crashed=1e03151c-2180-4751-8fb3-6d873439e54b now="160fb46a-fd9c-4b07-8857-47758aad2ffb" ours=true
+DID server
+WARNED message=a volume is refused why=volume round is not served: server w2 has it open
+REFUSED FailedPrecondition: volume round is not served: server w2 has it open
+LIFE ended
+test durability::disk_round ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 64 filtered out; finished in 0.03s
+
+[    0.602129] reboot: Power down

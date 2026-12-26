@@ -1,0 +1,8 @@
+## 26 December, unlike.sh (uncounted), written before the play
+A virtual server with four processors: 0 and 1 show a level 3 cache of 16 MiB, 2 and 3 one of 32 MiB. As on a 7950X3D, where the two halves have 96 and 32.
+56b716047 (two3a), expected: `raise processor` gives one list on 0 and 1 and another on 2 and 3. After a load on processor 0 `raise loaded` and `raise status` end with 0 on 0 and 1 and with 1 on 2 and 3, reason "the processor and KVM offer something else". A crash on processor 3 with the second Linux loaded on 0: the second Linux says that the processor is not the same and no machine goes on, so the machine has another boot id. A crash on processor 1: the machine goes on with the same boot id.
+59704e324 (gate1a), expected: both say yes on all four processors, and the crash on processor 3 ends as with 56b716047: no machine goes on.
+If the crash on 3 brings the machine back, my reading of the comparison in the second Linux is wrong.
+
+## 26 December, unlike.sh with the repair (parts/t21x: two3a with raise and raise-first of the repair), written before the play
+Same virtual server with two unlike halves. Expected: one list on all four processors, raise loaded and raise status end with 0 everywhere, next.sh ready ends with 0. A crash on processor 3 with the second Linux loaded on 0: the machine goes on with the same boot id.

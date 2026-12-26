@@ -61,7 +61,7 @@ check 'and its watchdog is stopped' "python3 -I - off" "$(tail -n 1 "$ROOM/asked
 AYW_TOGETHER=$work/meet:2 try crash 1 --restart 2
 check 'a crash with another one that is ready' '0 planted=sysrq' "$said"
 try faults 1
-check 'a console without errors of the hardware' '0 ' "$said"
+check 'a console without errors of the hardware' '(0 )' "($said)"
 echo '[   13.0] mce: [Hardware Error]: Machine check events logged' >> "$dir/console.txt"
 try faults 1
 check 'one with' '3 [   13.0] mce: [Hardware Error]' "$said"
@@ -69,7 +69,7 @@ check 'one with' '3 [   13.0] mce: [Hardware Error]' "$said"
 touch "$ROOM/dies"
 from=$SECONDS
 try wait 1
-check 'a login that never ends is given up' '0 ' "$said"
+check 'a login that never ends is given up' '(0 )' "($said)"
 check 'and soon' yes "$([ $((SECONDS - from)) -lt 20 ] && echo yes || echo "after $((SECONDS - from)) s")"
 touch "$ROOM/deaf"
 try crash 1 --restart 2
@@ -95,25 +95,27 @@ check 'other letters stay, and the stranger does not' 4dc3bc686c650a "$(tail -n 
 # A round searches the console for a line of its own, and what Linux says stands right behind the prompt for a login.
 printf 'server login: [   84.2] a round\r\nserver login: [   84.3] [UFW BLOCK] SRC=192.0.2.7\r\nask at login: here\r\n' | python3 -I "$here/hear.py" "$work/at-once"
 check 'a prompt for a login ends a line, and nothing else that looks a bit like one' 'server login: |[   84.2] a round|ask at login: here|' "$(tr -d '\r' < "$work/at-once" | tr '\n' '|')"
-# A server that is asked to knock at the callers' door. The first one does it from here, the second one gets no way through.
-printf '60 127.0.0.1 127.0.0.2\n' > "$work/cluster.txt"
+# The servers that have the machines, 61 and 62, are asked to knock at the callers' door. Here all do, or only one gets through.
+printf '%s 127.0.0.1 127.0.0.2\n' 60 61 62 > "$work/cluster.txt"
 cat > "$work/bin/knocks" <<'KNOCKS'
 #!/usr/bin/env bash
+[ -z "${ONLY:-}" ] || [ "$2" = "$ONLY" ] || exit 0
 exec bash -c "$3"
 KNOCKS
-printf '#!/usr/bin/env bash\n' > "$work/bin/silent"
-chmod +x "$work/bin/knocks" "$work/bin/silent"
+chmod +x "$work/bin/knocks"
 echo 'me 127.0.0.1' >> "$work/cluster.txt"
 # shellcheck disable=SC2016 # read by the other bash
 knock='die() { echo "$1"; exit 1; }; here=$1; . "$here/cluster.sh"; server=$2; fresh'
-door() { # door <the program in the place of server.sh>
+door() { # door [<the only server that gets through>]
   local code=0
-  said=$(bash -c "$knock" - "$here" "$work/bin/$1" 2>&1) || code=$?
+  said=$(ONLY=${1:-} bash -c "$knock" - "$here" "$work/bin/knocks" 2>&1) || code=$?
   said="$code $said"
 }
-door knocks
-check 'a machine will reach its caller' '0 ' "$said"
-door silent
-check 'or this says who has to be let in' '1 server 60 cannot open a connection to 127.0.0.1, where the callers are. Let in there what comes from 127.0.0.1' "$said"
+door
+check 'a machine will reach its caller' '(0 )' "($said)"
+door 60
+check 'a server without machines that gets through is not enough' '1 server 61 cannot open a connection to 127.0.0.1, where the callers are. Let in there what comes from 127.0.0.1' "$said"
+door 61
+check 'and each one with machines has to' '1 server 62 cannot open a connection to 127.0.0.1' "$said"
 echo "$failed failed"
 [ "$failed" = 0 ]

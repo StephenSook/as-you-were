@@ -128,7 +128,8 @@ pub struct Real {
     lending: tokio::sync::Mutex<()>,
     granted: Mutex<Granted>,
     usage: Mutex<BTreeMap<String, Nodes>>,
-    overcommit: std::sync::OnceLock<virtax_cluster::Overcommit>,
+    recorded: crate::measure::recorded::Taken,
+    overcommit: std::sync::OnceLock<(virtax_cluster::Overcommit, bool)>,
     /// What the host's speaker says, and the endpoint as configured, on a
     /// worker whose host has one.
     speaks: std::sync::OnceLock<(
@@ -424,9 +425,10 @@ impl Real {
     }
 
     /// How far this worker lets placement promise its memory, which it says
-    /// with every usage report; set once, from its own configuration.
-    pub fn overcommits(&self, overcommit: virtax_cluster::Overcommit) {
-        let _ = self.overcommit.set(overcommit);
+    /// with every usage report; set once, from its own configuration, and
+    /// whether it is `written` there.
+    pub fn overcommits(&self, overcommit: virtax_cluster::Overcommit, written: bool) {
+        let _ = self.overcommit.set((overcommit, written));
     }
 
     /// Has every usage report carry what the host's speaker says of its
@@ -466,7 +468,8 @@ impl Real {
     }
 
     fn overcommit(&self) -> virtax_cluster::Overcommit {
-        self.overcommit.get().copied().unwrap_or_default()
+        let (overcommit, written) = self.overcommit.get().copied().unwrap_or_default();
+        crate::measure::promises(overcommit, written)
     }
 
     pub async fn start(
@@ -533,6 +536,7 @@ impl Real {
             lending: tokio::sync::Mutex::new(()),
             granted: Mutex::new(Granted::default()),
             usage: Mutex::new(BTreeMap::new()),
+            recorded: crate::measure::recorded::Taken::default(),
             overcommit: std::sync::OnceLock::new(),
             speaks: std::sync::OnceLock::new(),
             flag_ignored: std::sync::atomic::AtomicBool::new(false),
@@ -2798,6 +2802,33 @@ impl Cluster for Real {
         }
         sending.join_all().await;
         tracing::debug!(?usage, "the usage is sent");
+    }
+
+    async fn record(&self, told: Usage) {
+        let agreed = self.cluster.repository().agreed().1;
+        let off = agreed
+            .table::<virtax_cluster::state::Members>()
+            .get(&self.node.0)
+            .filter(|member| virtax_cluster::state::is_worker(member))
+            .and_then(|member| crate::measure::recorded::off(member, &told));
+        let Some(capacity) = self.recorded.due(off) else {
+            return;
+        };
+        let change = cluster::Change {
+            change: Some(cluster::change::Change::Capacity(cluster::Capacity {
+                node: self.node.0.clone(),
+                ..capacity.clone()
+            })),
+        };
+        match self.cluster.proposer().propose(change).await {
+            Ok((at, outcome)) => {
+                tracing::debug!(at = at.0, ?outcome, "this worker's memory is written down");
+                self.recorded.taken(capacity);
+            }
+            Err(error) => {
+                tracing::warn!(%error, "this worker's memory is not written down; the next report tries it again");
+            }
+        }
     }
 }
 

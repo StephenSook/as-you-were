@@ -6,13 +6,101 @@ The build of a release is made once. Rounds were played while we built, so the n
 
 | What `README.md` shows | Our build | virtax beside it | Files |
 | --- | --- | --- | --- |
+| The picture of the two sessions of `psql` | 59704e324c85 | v0.1.19 | `results/psql-pair` |
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
-| The real server | 35828c8be2ca | v0.1.19 | `results/rented-1`, `results/rented-controls-1` |
-| The table of virtual servers | 00354d0e3820 | v0.1.19, one line on v0.1.18 | `results/vx`, `results/plain-0.1.19-1` and those beside it |
-| The cluster, and one server of three | 00354d0e3820 | v0.1.19 | `results/cluster-ours`, `results/cluster-plain-old`, `results/one-of-three` |
-| The power cuts | 9527884d4f04 | v0.1.19 | `results/disk-power` |
+| The small Kubernetes | de53afe1b208 | v0.1.19 | `results/k3s` |
+| The real server with the release, and with eight machines on it | de53afe1b208 | - | `results/rented-3`, `results/rented-traps-2` |
+| The real server beside virtax alone, and the picture at the top | 59704e324c85 | v0.1.19 | `results/rented-2`, `results/rented-controls-2` |
+| That server with eight machines on it, before that | 59704e324c85 | - | `results/rented-traps-1` |
+| One COMMIT on that server | 59704e324c85 | - | `results/rented-commit-1` |
+| The same server with an earlier build | 35828c8be2ca | v0.1.19 | `results/rented-1`, `results/rented-controls-1` |
+| What it costs on a day without a crash | 59704e324c85 | v0.1.19 | `results/rented-cost-1` |
+| The table of virtual servers | 00354d0e3820 | v0.1.19 | `results/vx`, `results/plain-0.1.19-1` and those beside it |
+| The cluster, and one server of three | 59704e324c85 | v0.1.19 | `results/three-59704e324`, `results/cluster-plain-old` |
+| The same, in the runs before it | 00354d0e3820 | v0.1.19 | `results/cluster-ours`, `results/one-of-three` |
+| The power cuts | 231908b2ee70, with programs built from 3862bc7ddb6c. In both, `virtax/` and `raise/` are those of 59704e324c85 | - | `results/disk-forgets-2` |
 | The crashes with our build on computers of GitHub | 9f075e0ac7ff | v0.1.19 in most of them | `results/github-ours` |
 | Ten jobs on computers of GitHub, and the boxd machine | - | v0.1.18 | `results/ten-github-2.txt`, `results/try-boxd-3` |
+
+## The writes on the real server
+
+[The comparison on the real server](../README.md#on-a-real-server)
+
+The last row is about writes of a few seconds. In virtax, [by design](https://docs.virtax.dev/internals/storage#writes-and-flushes), a flush can return before the write reaches the drive, and [older writes survived](../results/rented-controls-2/README.md) in one longer test.
+
+The 1,044 writes with virtax alone and the 920 with our build say nothing about speed. The three seeds are the same on both sides, so in each pair the same side spoke first. In the pair where the caller did, there are about four times as many writes as in the pair that crashed as early and where the machine did. The two numbers count what was confirmed before the kernel said that it dies. How long a write takes was measured apart, in `results/rented-cost-1`. <!-- not a result: `first` in judged/rounds.jsonl -->
+
+## On a day without a crash
+
+We published the [plan](../results/rented-cost-1/before.md) first. On the rented server, we measured our build, virtax alone, then ours again.
+
+- **Synced writes** of 4096 bytes took **1.8 times as long** as with virtax alone. Median times were 258 and 228 microseconds against 130 microseconds. <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio, rented-cost-1-write-before-us, rented-cost-1-write-after-us, rented-cost-1-write-makers-us -->
+- **Slow writes.** With our build, 67 of 36,000 took over a millisecond. With virtax alone, none of 18,000 did. Our longest took 43 milliseconds. <!-- fact: rented-cost-1-write-over-1-ms, rented-cost-1-write-longest-ms, rented-cost-1-write-makers-over-1-ms -->
+- **A CPUID exit and return** took **1.06 times as long**. We timed only that kind of exit. <!-- fact: rented-cost-1-exit-ratio -->
+- **Replies** took about 1 percent longer in our test. We can't rule out a slowdown of about 7 percent. <!-- not a result: rounded from results/rented-cost-1/number.txt -->
+- **Memory.** We reserved 13,120 MiB of 32 GiB at boot, including 10 GiB of kept memory and 2,880 MiB for the second Linux. <!-- not a result: server settings in server.txt -->
+
+Waiting for the drive may explain the slower writes. We [didn't measure that wait separately](../results/rented-cost-1/README.md).
+
+## What is in the two seconds of silence
+
+In the three counted crashes of the rented server with 59704e324c85 (`results/rented-2`) the caller heard nothing for 1,931, 2,029 and 2,019 ms. `tests/rounds/two_seconds.py` takes them apart from the files of the rounds. Each line begins where the one above it ends. <!-- not a result: what the table shows -->
+
+| What happens | b-1 | b-2 | b-3 |
+| --- | ---: | ---: | ---: |
+| From the last answer until the crash path tells the other processors to stop | 0 to 10 ms | 12 to 34 ms | 39 to 41 ms <!-- fact: rented-2-b-1-within-stop, rented-2-b-2-within-stop, rented-2-b-3-within-stop --> |
+| Until the first program of the second Linux runs | 785 ms | 800 ms | 813 ms <!-- fact: rented-2-b-1-within-linux, rented-2-b-2-within-linux, rented-2-b-3-within-linux --> |
+| Until virtax's worker is told of the machines | 122 ms | 118 ms | 114 ms <!-- fact: rented-2-b-1-within-told, rented-2-b-2-within-told, rented-2-b-3-within-told --> |
+| Until the server's own drives are there | 336 ms | 320 ms | 322 ms <!-- fact: rented-2-b-1-within-drives, rented-2-b-2-within-drives, rented-2-b-3-within-drives --> |
+| Until the storage server is started | 11 ms | 15 ms | 9 ms <!-- fact: rented-2-b-1-within-storage, rented-2-b-2-within-storage, rented-2-b-3-within-storage --> |
+| Until the network is there | 572 ms | 579 ms | 585 ms <!-- fact: rented-2-b-1-within-network, rented-2-b-2-within-network, rented-2-b-3-within-network --> |
+| Until the machine goes on | 21 ms | 9 ms | 7 ms <!-- fact: rented-2-b-1-within-goes, rented-2-b-2-within-goes, rented-2-b-3-within-goes --> |
+| Until its first answer is at the caller | 74 to 84 ms | 154 to 176 ms | 128 to 130 ms <!-- fact: rented-2-b-1-within-answer, rented-2-b-2-within-answer, rented-2-b-3-within-answer --> |
+| Together: the silence that the judges found | 1,931 ms | 2,029 ms | 2,019 ms <!-- fact: rented-2-silence-b-1, rented-2-silence-b-2, rented-2-silence-b-3 --> |
+
+- **The second Linux.** It is the longest line, and the files do not take it further apart. They say when its first program looked whether the other processors stand still. They do not say when that Linux began or when its kernel was up. What the crashed Linux still did after the stop is in this line too.
+- **The network.** It comes back beside the drives and the storage server, and it takes longest: its own steps took 908 to 914 ms. More than half of that was the loading of the kernel modules that it needs, 493 to 501 ms. <!-- fact: rented-2-within-whole, rented-2-within-modules -->
+- **The last line.** The server heard a ping again as soon as its network was there, but its answer to that ping took 91, 166 and 129 ms. What it waited for is not in the files. We think that it was the caller's hardware address: a switch passes nothing in the first moment after a card came up, so the first question for it is lost (`raise/net/src/ground.rs::ask_often`). That is from reading the code. <!-- not a result: rented-2-b-1-within-waited and those of b-2 and b-3 -->
+- **Two clocks.** The caller's clock measures the silence. The steps are timed by the server's processor, whose counter runs on from one Linux into the next. The caller does not see the stop, so the first and the last line of the table give the shortest and the longest that fits. Both clocks can say when the network came back: the one by the steps, the other by the first ping that the server heard again. In all three rounds the two agree to less than 30 ms. <!-- not a result: the last lines of results/rented-2/two-seconds.txt -->
+- **The cluster.** The crashes of three servers at once (`results/three-59704e324`) cannot be taken apart like this. There the test kept the start of the second kernel's console and none of the steps after it. <!-- not a result: what those files hold -->
+
+## How long callers wait
+
+The same server crashed three more times with de53afe1b208 (`results/rented-3`). Two callers are told here. One asks the machine that is judged, and the other a third machine, ten times a second over one connection from before the crash.
+
+| What the callers heard nothing for | e-1 | e-2 | e-3 |
+| --- | ---: | ---: | ---: |
+| The caller of the judged machine | 3,367 ms | 2,036 ms | 1,860 ms <!-- fact: rented-3-silence-e-1, rented-3-silence-e-2, rented-3-silence-e-3 --> |
+| The caller of the third machine | 3,430 ms | 3,450 ms | 3,401 ms <!-- fact: rented-3-old-wait-e-1, rented-3-old-wait-e-2, rented-3-old-wait-e-3 --> |
+
+With the build before the release (`results/rented-2`) the caller of the third machine waited just as long: 3,418, 3,447 and 3,441 ms. <!-- fact: rented-2-old-wait-b-1, rented-2-old-wait-b-2, rented-2-old-wait-b-3 --> The caller of the judged machine waited 1,931, 2,029 and 2,019 ms there. <!-- fact: rented-2-silence-b-1, rented-2-silence-b-2, rented-2-silence-b-3 -->
+
+The first line of the table taken apart, by the same program as above:
+
+| What happens | e-1 | e-2 | e-3 |
+| --- | ---: | ---: | ---: |
+| From the last answer until the crash path tells the other processors to stop | 205 to 252 ms | 121 to 143 ms | 0 to 12 ms <!-- fact: rented-3-e-1-within-stop, rented-3-e-2-within-stop, rented-3-e-3-within-stop --> |
+| Until the first program of the second Linux runs | 838 ms | 836 ms | 817 ms <!-- fact: rented-3-e-1-within-linux, rented-3-e-2-within-linux, rented-3-e-3-within-linux --> |
+| Until the machine goes on | 1,023 ms | 1,024 ms | 1,020 ms <!-- not a result: the five steps between them in two-seconds.txt, added up --> |
+| Until its first answer is at the caller | 1,254 to 1,301 ms | 33 to 55 ms | 11 to 23 ms <!-- fact: rented-3-e-1-within-answer, rented-3-e-2-within-answer, rented-3-e-3-within-answer --> |
+| Together: the silence that the judges found | 3,367 ms | 2,036 ms | 1,860 ms <!-- fact: rented-3-silence-e-1, rented-3-silence-e-2, rented-3-silence-e-3 --> |
+
+- **The server was equally fast in all three.** From the stop of the processors until the machine went on it took 1,837 to 1,861 ms. <!-- not a result: two lines of the table added up -->
+- **TCP makes the long waits.** It repeats a lost question after pauses that double. In e-1 the caller repeated its question 0.21, 0.42, 0.84 and 1.68 s after the last answer, and all four came to a server that was not back yet. Its next repeat, at 3.35 s, was answered. The third machine's caller has one question open at a time. We think that its waits ended in the same way, but its packets were not recorded. <!-- not a result: read out of packets.pcap of e-1 -->
+- **Before the stop.** In e-1 and e-2 the caller got no more answers for a tenth or two of a second before the processors were told to stop. We read from the times that this was most likely the processor that crashed. It first writes its last words to the serial console, and what it had to do for the machine's packets waits. We did not look for it in the server. <!-- not a result: read from the times of packets and pings -->
+
+## The first crash of a virtual server
+
+Four uncounted crashes of virtual servers with the build de53afe1b208, all on one computer ([their files](../results/first-crash/README.md)):
+
+| Crash in the life of its QEMU | Free memory of the computer | The caller heard nothing for | The worker was told of the machines after | From the storage server to the network | QEMU's memory grew by |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| first | 24 GiB | 1.981 s | 557 ms | 1,320 ms | 2,156 MiB | <!-- not a result: uncounted crashes, tests/rounds/test_first_crash.py -->
+| second | 23 GiB | 1.678 s | 741 ms | 824 ms | 509 MiB | <!-- not a result: uncounted crashes, tests/rounds/test_first_crash.py -->
+| third | 23 GiB | 1.780 and 1.276 s | 557 ms | 565 ms | 229 MiB | <!-- not a result: uncounted crashes, tests/rounds/test_first_crash.py -->
+| first of another one | 16 GiB | 2.120 s | 1,142 ms | 656 ms | 2,432 MiB | <!-- not a result: uncounted crashes, tests/rounds/test_first_crash.py -->
+
+In the round of its first crash a virtual server's QEMU made the computer under it find 2.1 and 2.4 GiB of memory, and in later ones 0.2 and 0.5 GiB. This does not explain the rounds that took about 3 s, and we don't know why those did. <!-- not a result: uncounted crashes, tests/rounds/test_first_crash.py -->
 
 ## What the table of virtual servers leaves out
 
@@ -21,30 +109,84 @@ The build of a release is made once. Rounds were played while we built, so the n
 - The judges look at one machine of the twelve. The other eleven went on too, but only a simple listener heard them.
 - The writes are the ones that the machine had confirmed to the caller when the panic was seen on the server's console. The program on the left writes nothing to a disk, so its cell comes from three other crashes of virtax v0.1.19 alone, made and judged by the programs on the right: `results/witness-checks`. That virtax alone loses such writes is its documented design. <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e -->
 - On the right the servers were newly installed and crashed once. Our test loaded the second Linux there, from the parts that the installer brings, and not the installer's own service.
-- The dash: the program on the right opens a new connection only when the old ones are done, so it does not show how soon one is answered.
+- "Kept" means that the open connections answered for another 4.1 to 6.3 s after the machine was back. Then the round ended. <!-- fact: watched-vx-s -->
+- The dash means not measured: the program on the right opens a new connection only when the old ones are done, so it does not show how soon one is answered.
+- Before the five came 40 trial crashes while our programs were still being changed, and 9 of them did not pass, three with a fault that we had planted. The list of them is kept, their raw files are not: [`results/vx/orders.txt`](../results/vx/orders.txt). <!-- not a result: counts of results/vx/orders.txt -->
 
-The round `results/plain-0.1.19-calm`, without a crash, kept all three: so it is the crash that takes them. The line on v0.1.18 says silent where the old connection got neither an answer nor a reset for two minutes or longer, although the new Linux had answered a new one. <!-- not a result: what a word in the table means -->
+The round `results/plain-0.1.19-calm`, without a crash, kept all three: so it is the crash that takes them. <!-- not a result: one round without a crash -->
+
+<!-- made by tests/rounds/arms.py readme -->
+
+With virtax v0.1.18, which came before and is not counted in that table: connection reset, silent, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 269.4; rounds counted: 17.
+
+<!-- end of what arms.py made -->
+
+That line says silent where the old connection got neither an answer nor a reset for two minutes or longer, although the new Linux had answered a new one. <!-- not a result: what a word in the table means -->
 
 ## The cluster: the writes, and the age of the machines
 
-| After the crash | Three runs with As You Were | Three runs of virtax v0.1.19 alone |
-| --- | ---: | ---: |
-| Those of them that were confirmed before the order to crash was given | 1,282 of 1,282 | 0 of 1,337 <!-- fact: cluster-ours-confirmed-before-order-on-disk, cluster-plain-old-confirmed-before-order-on-disk --> |
+| After the crash | Three runs with 59704e324c85 | Three runs with 00354d0e3820 | Three runs of virtax v0.1.19 alone |
+| --- | ---: | ---: | ---: |
+| Those of them that were confirmed before the order to crash was given | 1,282 of 1,282 | 1,282 of 1,282 | 0 of 1,337 <!-- fact: three-59704e324-all-confirmed-before-order-on-disk, cluster-ours-confirmed-before-order-on-disk, cluster-plain-old-confirmed-before-order-on-disk --> |
 
-From the first of these writes until the panic was seen on the console of the machine's server it was 2.7 s at the longest. <!-- fact: cluster-ours-wrote-s, cluster-plain-old-wrote-s -->
+From the first of these writes until the panic was seen on the console of the machine's server it was 3.5 s at the longest. <!-- fact: three-59704e324-all-wrote-s, cluster-ours-wrote-s, cluster-plain-old-wrote-s -->
 What virtax alone had written earlier was there: the marker that each machine wrote when it started was on 24 of 24 disks. <!-- fact: cluster-plain-old-marker-kept -->
 The machines were 141.9 s old by then. In another kind of run they were 21.5 s old, and it was on 0 of 24: `docs/CLUSTER-TEST.md` says why (middle values). <!-- fact: cluster-plain-old-machine-age-s, cluster-plain-young-machine-age-s, cluster-plain-young-marker-kept -->
 
+## The cluster: how long the callers waited
+
+| | With 59704e324c85 | With 00354d0e3820, before it |
+| --- | --- | --- |
+| The whole cluster crashes | 2.7 to 5.6 s, 3.3 in the middle | 1.4 to 2.3 s, 1.6 in the middle <!-- fact: three-59704e324-all-silent-s, cluster-ours-silent-s --> |
+| One server alone crashes | 3.3 to 5.2 s, 3.8 in the middle | 1.3 to 2.4 s, 2.2 in the middle <!-- fact: three-59704e324-one-silent-s, one-of-three-ours-silent-s --> |
+| The computer under the servers | AMD EPYC 4345P, 4 of its 8 cores | AMD EPYC 4245P, all 6 cores |
+
+It seems to be the computer and not the build: on the computer of the later one the older build waited as long, in two uncounted runs of each (`results/two-builds`). `docs/CLUSTER-TEST.md` says how a silence and the middle are taken.
+
 ## The ten jobs on computers of GitHub
 
-Each was `./try --yes` from nothing, with virtax v0.1.18 alone, and each ended with a whole round. <!-- fact: try-public-ended --> They recorded the packets and the console besides, to see why some old connections get no word after the crash. So they are not counted in the table of `README.md`.
+Each was `./try --yes` from nothing, with virtax v0.1.18 alone, and each ended with a whole round. <!-- fact: try-public-ended -->
+A job took between 4.2 and 13.3 minutes. The workflow needs no secret and no right but to read. <!-- fact: try-public-shortest, try-public-longest -->
+They recorded the packets and the console besides, to see why some old connections get no word after the crash. So they are not counted in the table of `README.md`.
 
 ## The crashes with our build on computers of GitHub
 
-`results/github-ours/all-rounds.txt` lists all 33, in five runs and with one build. After 21 of 22 judged crashes the machine carried on, and one round is LOST. Eleven have no verdict. <!-- fact: ours-public-carried-on, ours-public-lost, ours-public-not-judged -->
+`results/github-ours/all-rounds.txt` lists all 33, in five runs and with one build. After 21 of 22 judged crashes the machine and its caller's connection went on. One round is LOST: the machine went on there too, but the connection did not. Eleven have no verdict. <!-- fact: ours-public-carried-on, ours-public-lost, ours-public-not-judged -->
 In 20 of 21 rounds that carried on we asked that connection only until 8.9 to 18.8 s after the crash, so a loss as late as this one would not have shown there. <!-- fact: ours-public-asked-shorter, ours-public-last-answer-shortest, ours-public-asked-shorter-longest -->
 The files of the first five and of the lost one are in `results/github-ours`. Those of the others are only in the public runs, where GitHub keeps them until 7 January 2027.
+On an AMD EPYC 7763 no machine answered within a quarter of an hour in 3 of 10 rounds, and in 2 of 10 it fell silent before a crash was ordered. So the workflow plays only the half with virtax alone on that processor, as it does on one by Intel. <!-- fact: ours-public-7763-no-machine, ours-public-7763-silent-before -->
+
+## On a boxd machine
+
+With virtax v0.1.18 alone, `./try` took 393 seconds there from nothing. Most of that goes into making the server, which is done once. <!-- fact: try-from-nothing-3 -->
+
+## Try it
+
+Use x86-64 Linux with KVM. On Intel, only the test with virtax alone runs.
+
+```sh
+git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
+```
+
+`./try` talks to a machine from outside its virtual server, then makes the server's Linux panic. It runs virtax v0.1.19 first. Once we publish our build, it repeats the test and prints both results.
+
+Allow 9.4 GB of free memory and 11 GB of disk. For virtax alone, run `./try plain` instead. It asks for 5 GB of memory and 8 GB of disk. <!-- not a result: estimates rounded up -->
+
+`./try` asks before fixing missing requirements. `./try forget` removes the servers and lists [what stays](NUMBERS.md#what-try-forget-leaves).
+
+In a fork, enable **Actions**, choose **try**, then **Run workflow**. We haven't tested that route.
+
+## The other ways to call `./try`
+
+`./try plain` runs the half with virtax alone, and `./try ours` the one with our build. On a computer that cannot run it, `./try` prints how to rent one that can.
+
+`./try check` counts the rounds of the tables again from their raw files, also on a Mac or on Windows. For the right column of the table of virtual servers it needs Linux, Python 3.12 and Go, and where one of them is missing it says that those crashes were not counted again. <!-- not a result: what the program asks for -->
 
 ## What `./try forget` leaves
 
 The packages that `./try` installed, your membership in the group `kvm`, and the files that it loaded. It says where those are, and which two commands take the others back.
+
+## Small rounds that no table names
+
+- [What the callers of a machine that cannot come back are told](../results/left/README.md): the other end of its connections got a reset and did not wait for ever. The first round there is WRONG, because the test expected something that our own rules do not say, and it stays in the folder.
+- [A crash right after virtax's worker was started again](../results/new-worker/README.md): one crash, and the machine went on. It says that this can go well, and not how often.

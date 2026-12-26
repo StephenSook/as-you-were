@@ -4,11 +4,13 @@ use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::Path;
-use std::process::{Command, ExitStatus};
+use std::process::{Command, ExitStatus, Output};
 use std::thread;
 use std::time::Duration;
 
-use raise_first::keeps::Keeps;
+use serde::Deserialize;
+
+use raise_first::keeps::{self, Keeps};
 use raise_first::spare;
 use raise_state::device;
 use serde::Serialize;
@@ -17,6 +19,10 @@ use crate::release::{self, Release};
 use crate::{gap, pace};
 
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
+/// All but the first ask systemd.
+/// Then their last line is the word that LOOKED names for them: a script that is empty or cut off ends with 0 too.
+const LOOKED: &str = "RAISE_LOOKED";
+const WORD: &str = "looked at all of it";
 const START: &str = "/usr/lib/raise/came-up.sh";
 const DUMPS: &str = "/usr/lib/raise/dumps.sh";
 const KEPT: &str = "/usr/lib/raise/kept.sh";
@@ -37,9 +43,20 @@ const MONITOR: &str = "monitor ";
 const LATE: &str = "/sys/module/kernel/parameters/crash_kexec_post_notifiers";
 /// Whether KVM can encrypt machines, which needs a processor beside the main one that the second Linux does not start.
 const ENCRYPTED: &str = "/sys/module/kvm_amd/parameters/sev";
+/// The clocks that Linux would go by.
+const CLOCKS: &str = "/sys/devices/system/clocksource/clocksource0/available_clocksource";
 /// The channels of old-style DMA that somebody uses, a line each. The kernel itself has the one that joins the two chips.
 const CHANNELS: &str = "/proc/dma";
 const JOINS: &str = "4: cascade";
+
+/// Makes a watchdog's driver ready for a restart that hangs, in a Linux that woke after a crash.
+const WATCHDOG: &str = "/usr/lib/raise/watchdog.sh";
+/// The machines whose processors a crash would write down, a line each.
+const WRITTEN: &str = "/sys/module/virtax_host/parameters/crash_kept";
+/// All that are kept, a folder with an order for each, and the files of those that stay down after a crash with the reason.
+const MACHINES: &str = "/keep/machines";
+const ORDER: &str = "order";
+const DOWN: &str = "/keep/worker";
 
 /// How many bytes the kernel has set aside for the second Linux, and how many MiB the installer asked for.
 const PLACE: &str = "/sys/kernel/kexec_crash_size";
@@ -49,6 +66,8 @@ const SWITCHES: &str = "/proc/sys/kernel";
 
 /// Where the second Linux finds what was written down for it, and writes down what it did.
 const KEEP: &str = "/keep";
+/// What ext4 says of each file system, a folder with the name of its drive.
+const EXT4: &str = "/sys/fs/ext4";
 /// The installer's words for the kernel, and the last ones with which a start came up (raise/install/came-up.sh).
 const LINE: &str = "/usr/lib/raise/line";
 const CAME_UP: &str = "/usr/lib/raise/came-up";
@@ -58,6 +77,10 @@ const MAKING: &str = "/run/raise/making";
 const EARLY: &str = "/run/raise/early";
 /// Loads a second Linux again when there is none.
 pub const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
+/// Where the installer puts that unit, from where raise/install/generator.sh hangs it in.
+const TIMER: &str = "/usr/lib/raise/units/raise-watch.timer";
+/// Hangs all our units in at each start, and at each `systemctl daemon-reload`. kept.sh says so when it is gone.
+const GENERATOR: &str = "/usr/lib/systemd/system-generators/raise";
 /// When its last look was over, in milliseconds since this Linux started, and how old that may be.
 pub const WATCHED: &str = "/run/raise/watched";
 const UNWATCHED: u64 = 10 * 60_000;
@@ -69,8 +92,19 @@ const WHY: &str = "journalctl -b -u raise-keep.service -u keep.mount";
 /// Why raise/install/keep.sh did not mount the kept disk, and what a person can do. Ordinary memory is there then.
 const REFUSED: &str = "/run/raise/refused";
 
+/// Whether the server's own system runs. Before it does, in a Linux that woke after a crash, nobody can ask systemd.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum System {
+    Runs,
+    Comes,
+}
+
 /// What of this server has to live on. Nothing is loaded when nobody can tell: the wrong half would be kept.
-pub fn keeps() -> Result<Keeps, String> {
+pub fn keeps(system: System) -> Result<Keeps, String> {
+    if system == System::Comes {
+        // The first program goes by what the dead Linux was protected for.
+        return Keeps::read(&std::env::var(keeps::VARIABLE).map_err(|error| format!("{}: {error}", keeps::VARIABLE))?);
+    }
     let said = bounded("bash", &[ROLE]).output().map_err(|error| format!("{ROLE}: {error}"))?;
     if said.status.success() {
         return Keeps::read(&String::from_utf8_lossy(&said.stdout));
@@ -98,18 +132,42 @@ pub fn untold() -> Option<String> {
 /// Why nobody would notice when this server is no longer protected. raise-watch looks each minute, and a look can take
 /// some while when it has to make a new image.
 pub fn unwatched() -> Option<String> {
-    let watched = fs::read_to_string(WATCHED).ok().and_then(|text| text.trim().parse().ok());
-    let ago = gap::now().saturating_sub(watched.unwrap_or(0));
-    // A server that the installer did not make has no such timer, and whoever loads something there looks after it.
-    (Path::new(WATCH).exists() && ago > UNWATCHED && making().is_none()).then(|| {
+    last_look(Path::new("/"), gap::now()).filter(|_| making().is_none())
+}
+
+fn last_look(root: &Path, now: u64) -> Option<String> {
+    let at = |file: &str| root.join(file.trim_start_matches('/'));
+    let watched = fs::read_to_string(at(WATCHED)).ok().and_then(|text| text.trim().parse().ok());
+    let ago = now.saturating_sub(watched.unwrap_or(0));
+    // A server that the installer did not make has no such timer, and whoever loads something there looks after it. One
+    // that it made has lost the timer when systemd does not have it, but only once something is set aside: the first
+    // start after the installation brings both.
+    let lost = || at(TIMER).exists() && !fs::read_to_string(at(PLACE)).is_ok_and(|place| place.trim() == "0");
+    (ago > UNWATCHED && (at(WATCH).exists() || lost())).then(|| {
         let last = watched.map_or("not once since the start".into(), |_| format!("not for {} minutes", ago / 60_000));
-        format!("nobody looks any more whether a second Linux waits, {last}: systemctl restart raise-watch.timer")
+        let way_out = if at(GENERATOR).exists() {
+            "systemctl daemon-reload && systemctl restart raise-watch.timer"
+        } else {
+            "call install.sh once more"
+        };
+        format!("nobody looks any more whether a second Linux waits, {last}: {way_out}")
     })
 }
 
 /// Why the network would not come back after a crash: the list of it is what a server without machines has to keep.
 pub fn network() -> Vec<String> {
     run(NETWORK, &["status", KNOWN], "raise-net status")
+}
+
+/// What of the network comes back later than the rest after a crash. When raise-net does not answer here, it does not in
+/// `network` either, and that is a reason.
+fn later() -> Vec<String> {
+    let output = pace::piece(|| bounded(NETWORK, &["notes", KNOWN]).output());
+    output.ok().filter(|output| output.status.success()).map_or_else(Vec::new, |output| noted(&output.stdout))
+}
+
+fn noted(output: &[u8]) -> Vec<String> {
+    String::from_utf8_lossy(output).lines().filter_map(|line| line.strip_prefix("NOTE: ")).map(str::to_owned).collect()
 }
 
 /// Why this server's own system would not come back beside the machines.
@@ -214,21 +272,26 @@ fn cannot(right: bool, output: &[u8], status: &str) -> Vec<String> {
     }
 }
 
-/// `network` says whether the second Linux that is loaded puts back the network of machines, so that its list counts.
-pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
-    let mut reasons: Vec<String> = checks(keeps, network_too).into_iter().flat_map(|check| check()).collect();
+/// `network_too` says whether the second Linux that is loaded puts back the network of machines, so that its list
+/// counts.
+pub fn reasons(keeps: Keeps, network_too: bool, when: System) -> Vec<String> {
+    let mut reasons: Vec<String> = checks(keeps, network_too, when).into_iter().flat_map(|check| check()).collect();
     reasons.extend(at_once(keeps));
     reasons.extend(made_together(keeps));
     reasons
 }
 
-/// What other programs find, each by itself.
-pub fn checks(keeps: Keeps, network_too: bool) -> Vec<fn() -> Vec<String>> {
-    let mut all: Vec<fn() -> Vec<String>> = vec![|| script(START), || script(DUMPS), || script(KEPT)];
+/// What other programs find, each by itself. What systemd or one of its services has to answer is left out before they
+/// run: `raise loaded` asks for it as soon as they do.
+pub fn checks(keeps: Keeps, network_too: bool, when: System) -> Vec<fn() -> Vec<String>> {
+    let mut all: Vec<fn() -> Vec<String>> = vec![|| script(START)];
+    if when == System::Runs {
+        all.extend([(|| script(DUMPS)) as fn() -> Vec<String>, || script(KEPT)]);
+    }
     if keeps == Keeps::Machines {
         all.extend([(|| script(PROCESSOR)) as fn() -> Vec<String>, || script(INTERRUPTS)]);
     }
-    if network_too || keeps == Keeps::Connections {
+    if when == System::Runs && (network_too || keeps == Keeps::Connections) {
         all.push(network);
     }
     all.push(system);
@@ -248,17 +311,39 @@ pub fn made_together(keeps: Keeps) -> Vec<String> {
 
 /// Those of the reasons that take no other program and no hash to find.
 pub fn at_once(keeps: Keeps) -> Vec<String> {
-    let mut reasons: Vec<String> = if keeps == Keeps::Machines { encrypts() } else { None }.into_iter().collect();
+    let mut reasons: Vec<String> =
+        if keeps == Keeps::Machines { encrypts(Path::new(ENCRYPTED)) } else { None }.into_iter().collect();
     reasons.extend(set());
     reasons.extend(channels());
+    if keeps == Keeps::Machines {
+        reasons.extend(counts(Path::new(CLOCKS)));
+    }
     reasons
 }
 
-fn encrypts() -> Option<String> {
-    // Only kvm_amd has it, so a server without the file is fine.
-    fs::read_to_string(ENCRYPTED)
-        .is_ok_and(|text| matches!(text.trim(), "Y" | "1"))
-        .then(|| "KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into())
+/// Linux holds the time counters of the processors against another clock while it runs, and takes them off this list when
+/// they do not agree. How long a machine stood goes by them, and whether a processor stopped too late. In the first second
+/// of a start the counter has another name (arch/x86/kernel/tsc.c).
+fn counts(clocks: &Path) -> Option<String> {
+    match fs::read_to_string(clocks) {
+        Ok(list) if list.split_whitespace().any(|clock| matches!(clock, "tsc" | "tsc-early")) => None,
+        Ok(_) => Some(
+            "Linux does not trust the time counters of the processors here, and machines go on by them after a crash: \
+             journalctl -k -g tsc says why"
+                .into(),
+        ),
+        Err(error) => Some(format!("{}: {error}", clocks.display())),
+    }
+}
+
+fn encrypts(file: &Path) -> Option<String> {
+    match fs::read_to_string(file) {
+        Ok(text) if matches!(text.trim(), "N" | "0") => None,
+        Ok(_) => Some("KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into()),
+        // Only kvm_amd has it, so a server without the file is fine.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => Some(format!("whether KVM can encrypt machines here is not known: {}: {error}", file.display())),
+    }
 }
 
 /// Whether the kept disk is there, the place for the second Linux too, and the kernel's switches are right.
@@ -331,7 +416,57 @@ pub fn notes() -> Vec<String> {
                 .into()
         });
     }
+    notes.extend(later());
     notes
+}
+
+/// How many machines are kept here and how many of them a crash would write down. A monitor asks for that again and again
+/// while its machine runs, so just after a start it can be missing for a moment.
+pub fn written_down() -> Result<(usize, usize), String> {
+    let written = fs::read_to_string(WRITTEN).map_err(|error| format!("{WRITTEN}: {error}"))?;
+    let kept = up(Path::new(MACHINES), Path::new(DOWN)).map_err(|error| format!("{MACHINES}: {error}"))?;
+    Ok((kept, written.lines().count()))
+}
+
+fn up(machines: &Path, down: &Path) -> io::Result<usize> {
+    #[derive(Deserialize)]
+    struct Down {
+        why: Option<String>,
+    }
+    let folders = match fs::read_dir(machines) {
+        // The first machine makes it.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        folders => folders?,
+    };
+    let is_down = |name: &str| {
+        let file = fs::read(down.join(format!("{name}.json"))).ok();
+        file.and_then(|file| serde_json::from_slice::<Down>(&file).ok()).is_some_and(|down| down.why.is_some())
+    };
+    let mut count = 0;
+    for folder in folders {
+        let folder = folder?;
+        let name = folder.file_name();
+        let name = name.to_string_lossy();
+        // One that begins with a dot is no machine (docs/KEPT.md).
+        count += usize::from(!name.starts_with('.') && folder.path().join(ORDER).exists() && !is_down(&name));
+    }
+    Ok(count)
+}
+
+/// Before the server's own system starts nobody has set these yet. It sets them again, from the installer's file.
+pub fn switch_on() -> Vec<String> {
+    // One that came only after the next second Linux is loaded would be unknown to that.
+    // ignored: a server without a watchdog says so later.
+    let _ = Command::new("bash").arg(WATCHDOG).output();
+    let set = |name: &&str| {
+        let path = format!("{SWITCHES}/{name}");
+        match fs::write(&path, "1") {
+            // A server without the counter that sees a processor hang has no such switch.
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Some(format!("{path}: {error}")),
+            _ => None,
+        }
+    };
+    ["panic_on_oops", "hardlockup_panic"].iter().filter_map(set).collect()
 }
 
 fn read(name: &str) -> Option<String> {
@@ -406,24 +541,66 @@ fn old_style(channels: &str) -> Vec<String> {
 
 /// Whether /keep is the kept disk and not a folder or ordinary memory.
 pub fn is_kept() -> bool {
-    fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts))
+    fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts).is_some())
 }
 
-fn kept(mounts: &str) -> bool {
-    mounts.lines().any(|line| {
+/// The name of the kept disk, and the words that it is mounted with.
+fn kept(mounts: &str) -> Option<(&str, &str)> {
+    mounts.lines().find_map(|line| {
         let mut words = line.split(' ');
-        words.next().is_some_and(|device| device.starts_with("/dev/pmem"))
-            && words.next() == Some(KEEP)
-            && words.next() == Some("ext4")
+        let device = words.next()?.strip_prefix("/dev/").filter(|device| device.starts_with("pmem"))?;
+        (words.next() == Some(KEEP) && words.next() == Some("ext4")).then_some((device, words.next()?))
     })
 }
 
+/// Whether the kept disk still takes what is written, and whether its file system found an error in itself. Neither keeps
+/// `raise arm` from loading a second Linux: some machines may still go on, and without it none. Without that disk there is
+/// another reason.
+pub fn worn() -> Vec<String> {
+    let Ok(mounts) = fs::read_to_string("/proc/self/mounts") else { return Vec::new() };
+    kept(&mounts).map_or_else(Vec::new, |(device, words)| wrong(Path::new(EXT4), device, words))
+}
+
+fn wrong(ext4: &Path, device: &str, words: &str) -> Vec<String> {
+    let again = "restart this server, which looks at all of it";
+    let mut reasons = Vec::new();
+    // ext4 closes itself after some errors, and only these words say so (fs/ext4/super.c, _ext4_show_options).
+    if let Some(word) = words.split(',').find(|word| matches!(*word, "ro" | "emergency_ro" | "shutdown")) {
+        reasons.push(format!(
+            "{KEEP} takes nothing new any more ({word}), so a crash would find old things there: {again}"
+        ));
+    }
+    let file = ext4.join(device).join("errors_count");
+    match fs::read_to_string(&file) {
+        Ok(count) if count.trim() == "0" => {}
+        Ok(count) => reasons.push(format!("ext4 has found {} errors in {KEEP}: {again}", count.trim())),
+        Err(error) => {
+            reasons.push(format!("whether {KEEP} is in order is not known: {}: {error}", file.display()));
+        }
+    }
+    reasons
+}
+
 fn script(check: &str) -> Vec<String> {
-    run("bash", &[check, "check"], &format!("{check} check"))
+    let name = format!("{check} check");
+    match pace::piece(|| bounded("bash", &[check, "check"]).env(LOOKED, WORD).output()) {
+        Ok(output) if output.status.success() && !to_its_end(&output.stdout) => {
+            vec![format!("{name} did not come to its end, so the file is not whole: call install.sh once more")]
+        }
+        done => judged(&name, done),
+    }
+}
+
+fn to_its_end(output: &[u8]) -> bool {
+    String::from_utf8_lossy(output).lines().last() == Some(WORD)
 }
 
 fn run(program: &str, words: &[&str], name: &str) -> Vec<String> {
-    match pace::piece(|| bounded(program, words).output()) {
+    judged(name, pace::piece(|| bounded(program, words).output()))
+}
+
+fn judged(name: &str, done: io::Result<Output>) -> Vec<String> {
+    match done {
         Ok(output) if output.status.success() => Vec::new(),
         Ok(output) => said(name, &output.stdout, &ended(output.status)),
         Err(error) => vec![format!("{name}: {error}")],
@@ -465,11 +642,37 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_a_note_of_the_network_is_a_note() {
+        let output = b"NOTE: 192.0.2.7 waits\nLEFT OUT: tap7\nNOT PROTECTED: a reason\n";
+        assert_eq!(noted(output), ["192.0.2.7 waits"]);
+        // And it is no reason, whatever else fails.
+        assert_eq!(said("raise-net status", output, "exit status: 1"), ["a reason"]);
+    }
+
+    #[test]
     fn machines_that_do_not_fit_are_said_with_both_numbers() {
         let short = |left: u64, may_take: u64| Region { left, may_take }.short();
         assert_eq!(short(976 << 20, 976 << 20), None);
         let said = short(976 << 20, (976 << 20) + 4096).expect("one page too many");
         assert!(said.contains("may still take 977 MiB of the kept region, and 976 MiB are left"), "{said}");
+    }
+
+    #[test]
+    fn a_machine_that_ended_or_stays_down_is_none_that_a_crash_has_to_write_down() {
+        let folder = std::env::temp_dir().join(format!("raise-up-{}", std::process::id()));
+        let (machines, down) = (folder.join("machines"), folder.join("worker"));
+        assert_eq!(up(&machines, &down).ok(), Some(0));
+        fs::create_dir_all(&down).expect("a folder");
+        for name in ["runs", "came-back", "stays-down", "ended", ".gone"] {
+            fs::create_dir_all(machines.join(name)).expect("a folder");
+            if name != "ended" {
+                fs::write(machines.join(name).join(ORDER), "").expect("a file");
+            }
+        }
+        fs::write(down.join("came-back.json"), "{\"machine\":\"came-back\",\"why\":null}").expect("a file");
+        fs::write(down.join("stays-down.json"), "{\"machine\":\"stays-down\",\"why\":\"so\"}").expect("a file");
+        assert_eq!(up(&machines, &down).ok(), Some(2));
+        fs::remove_dir_all(folder).expect("removed");
     }
 
     #[test]
@@ -481,6 +684,36 @@ mod tests {
         assert!(reason.contains("no single free piece of 512 MiB"), "{reason}");
         assert!(too_small("536870912\n", "KEEP_ID=1\n").is_some());
         assert!(too_small("", "SECOND_MIB=512\n").is_some());
+    }
+
+    #[test]
+    fn a_timer_that_systemd_has_lost_is_missed() {
+        let root = std::env::temp_dir().join(format!("raise-unwatched-{}", std::process::id()));
+        let put = |file: &str, text: &str| {
+            let file = root.join(file.trim_start_matches('/'));
+            fs::create_dir_all(file.parent().expect("a folder")).expect("a folder");
+            fs::write(file, text).expect("a file");
+        };
+        let now = 2 * UNWATCHED;
+        let last = |now| last_look(&root, now);
+        // Nothing here is the installer's.
+        put(PLACE, "1073741824\n");
+        assert_eq!(last(now), None);
+        // Its unit is there, and systemd does not have it: what hangs it in is gone.
+        put(TIMER, "[Timer]\n");
+        assert!(last(now).expect("nobody looks").ends_with("not once since the start: call install.sh once more"));
+        put(GENERATOR, "#!/bin/sh\n");
+        assert!(last(now).expect("nobody looks").contains("not once since the start: systemctl daemon-reload"));
+        put(WATCHED, &format!("{UNWATCHED}\n"));
+        assert_eq!(last(now), None);
+        assert!(last(now + 1).expect("nobody looks").contains("not for 10 minutes"));
+        // Before the restart that the installer asks for there is no such timer yet, and nothing is set aside.
+        put(PLACE, "0\n");
+        assert_eq!(last(now + 1), None);
+        // One that systemd has counts as before.
+        put(WATCH, "[Timer]\n");
+        assert!(last(now + 1).is_some());
+        fs::remove_dir_all(&root).expect("removed");
     }
 
     #[test]
@@ -516,10 +749,66 @@ mod tests {
     }
 
     #[test]
+    fn a_switch_of_kvm_that_does_not_read_is_not_taken_for_off() {
+        let file = std::env::temp_dir().join(format!("raise-arm-sev-{}", std::process::id()));
+        assert_eq!(encrypts(&file), None, "only kvm_amd has it");
+        for (says, fine) in [("N\n", true), ("0\n", true), ("Y\n", false), ("1\n", false), ("", false)] {
+            fs::write(&file, says).expect("written");
+            assert_eq!(encrypts(&file).is_none(), fine, "{says:?}");
+        }
+        fs::remove_file(&file).expect("removed");
+        fs::create_dir(&file).expect("a folder");
+        let unread = encrypts(&file);
+        fs::remove_dir(&file).expect("removed");
+        assert!(unread.as_ref().is_some_and(|why| why.contains("is not known")), "{unread:?}");
+    }
+
+    #[test]
+    fn time_counters_that_linux_gave_up_are_a_reason() {
+        let file = std::env::temp_dir().join(format!("raise-arm-clocks-{}", std::process::id()));
+        assert!(counts(&file).is_some(), "a list that is not there");
+        for (list, fine) in [
+            ("tsc hpet acpi_pm \n", true),
+            ("kvm-clock tsc acpi_pm \n", true),
+            ("hpet tsc-early acpi_pm \n", true),
+            ("hpet acpi_pm \n", false),
+            ("hyperv_clocksource_tsc_page acpi_pm \n", false),
+            ("\n", false),
+        ] {
+            fs::write(&file, list).expect("written");
+            assert_eq!(counts(&file).is_none(), fine, "{list:?}");
+        }
+        fs::remove_file(&file).expect("removed");
+    }
+
+    #[test]
     fn only_a_kept_disk_counts() {
-        assert!(kept("/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep ext4 rw,sync,dax=always 0 0\n"));
-        assert!(!kept("/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep2 ext4 rw 0 0\n/dev/vda2 /keep ext4 rw 0 0\n"));
-        assert!(!kept(""));
+        let words = "rw,sync,dax=always";
+        let mounts = format!("/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep ext4 {words} 0 0\n");
+        assert_eq!(kept(&mounts), Some(("pmem0", words)));
+        let others = "/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep2 ext4 rw 0 0\n/dev/vda2 /keep ext4 rw 0 0\n";
+        assert_eq!(kept(others), None);
+        assert_eq!(kept(""), None);
+    }
+
+    #[test]
+    fn a_kept_disk_that_is_not_in_order_is_a_reason() {
+        let ext4 = std::env::temp_dir().join(format!("raise-arm-ext4-{}", std::process::id()));
+        fs::create_dir_all(ext4.join("pmem0")).expect("a folder");
+        let count = |count: &str| fs::write(ext4.join("pmem0/errors_count"), count).expect("written");
+        count("0\n");
+        let well = wrong(&ext4, "pmem0", "rw,nosuid,sync,dax=always");
+        let closed = ["ro,sync", "rw,sync,emergency_ro", "rw,shutdown"].map(|words| wrong(&ext4, "pmem0", words));
+        count("3\n");
+        let errors = wrong(&ext4, "pmem0", "rw,sync");
+        let unread = wrong(&ext4, "pmem1", "rw,sync");
+        fs::remove_dir_all(&ext4).expect("removed");
+        assert_eq!(well, Vec::<String>::new());
+        for closed in closed {
+            assert!(closed.len() == 1 && closed[0].contains("takes nothing new"), "{closed:?}");
+        }
+        assert!(errors.len() == 1 && errors[0].contains("found 3 errors"), "{errors:?}");
+        assert!(unread.len() == 1 && unread[0].contains("is not known"), "{unread:?}");
     }
 
     #[test]
@@ -530,6 +819,25 @@ mod tests {
         assert_eq!(told(""), Ok((Without::new(), Silent::new())));
         assert_eq!(told("web-1"), Err("raise-next says web-1".into()));
         assert!(told("monitor x\tno answer").is_err());
+    }
+
+    #[test]
+    fn a_check_that_is_not_whole_is_a_reason() {
+        let file = std::env::temp_dir().join(format!("raise-check-{}.sh", std::process::id()));
+        let check = file.to_str().expect("a path");
+        let last = "[ -z \"${RAISE_LOOKED:-}\" ] || echo \"$RAISE_LOOKED\"\n";
+        let said = |text: &str| {
+            fs::write(&file, text).expect("a script");
+            script(check)
+        };
+        assert_eq!(said(&format!("bad=0\n{last}")), [""; 0]);
+        let reason =
+            format!("{check} check did not come to its end, so the file is not whole: call install.sh once more");
+        for text in ["", "bad=0\n", "echo all is well\n"] {
+            assert_eq!(said(text), [&*reason], "{text}");
+        }
+        assert_eq!(said("echo 'NOT PROTECTED: a'; exit 1"), ["a"]);
+        fs::remove_file(&file).expect("removed");
     }
 
     #[test]

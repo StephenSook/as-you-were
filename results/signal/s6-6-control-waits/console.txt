@@ -1,0 +1,74 @@
+[  101.433528] Kernel panic - not syncing: planted: processor 0 has a machine's at "waits", svm_complete_interrupt_delivery+0x0, for the 1th time
+[  101.435296] CPU: 3 UID: 0 PID: 3664 Comm: stand/3 Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  101.437037] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  101.437757] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[  101.438978] Call Trace:
+[  101.439325]  <TASK>
+[  101.439627]  dump_stack_lvl+0x27/0xa0
+[  101.440126]  dump_stack+0x10/0x20
+[  101.440589]  vpanic+0x38c/0x450
+[  101.441032]  ? __pfx_stand_panics+0x10/0x10 [stand]
+[  101.441683]  panic+0x5f/0x60
+[  101.442082]  stand_panics+0xa1/0xc0 [stand]
+[  101.442648]  kthread+0xfb/0x140
+[  101.444107]  ? __pfx_kthread+0x10/0x10
+[  101.445850]  ret_from_fork+0x1f8/0x2b0
+[  101.446872]  ? __pfx_kthread+0x10/0x10
+[  101.447542]  ret_from_fork_asm+0x1a/0x30
+[  101.449927]  </TASK>
+[    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+[    0.006322] Kernel command line: elfcorehdr=0x21d000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=fbe20262c7189185@0x101000000 raise.boot=5eda9fbe-a070-498f-bdb1-0ba38a4adfc7
+raise-first: all 4 processors of the dead Linux stopped, 1663 ms ago; processor 3 had crashed
+raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+raise-first: 32 MiB of the kept disk are free for what is written now
+raise-first: virtax's module found 1 regions and 1 layers of the dead Linux again, with 111923200 bytes
+raise-next:   1912 ms the worker is told of 1 machines
+raise-next:   1913 ms this program's place among those that are ended when memory runs out: -999
+raise-next:   2088 ms the server's own drives are there
+raise-next:   2121 ms the storage server is started
+raise-next:   3547 ms the network is there
+raise-next:   3577 ms machine mch_daf1e48d2819f0190970 goes on
+raise-next:   3579 ms 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+raise-first: it went on in a second Linux with 1 of 1 machines
+raise-first: the server's own system starts beside the machines
+[    2.777285] EXT4-fs (vda1): re-mounted 49f4dbbd-3903-43fd-a853-f3182dc12f52.
+[    2.789834] systemd-journald[278]: Received client request to flush runtime journal.
+[    2.793204] systemd-journald[278]: File /var/log/journal/d26f5528c92b47c6b999cc394b75dd8a/system.journal corrupted or uncleanly shut down, renaming and replacing.
+[    2.922937] EXT4-fs (vda16): mounted filesystem 57ca1e72-7b1f-4185-ac6f-14411cb96695 r/w with ordered data mode. Quota mode: none.
+[    2.968359] ACPI: \_SB_.GSIA: Enabled at IRQ 16
+[    2.968631] i801_smbus 0000:00:1f.3: SMBus using PCI interrupt
+[    2.968893] i2c i2c-0: Memory type 0x07 not supported yet, not instantiating SPD
+[    2.993591] ahci 0000:00:1f.2: AHCI vers 0001.0000, 32 command slots, 1.5 Gbps, SATA mode
+[    2.993747] ahci 0000:00:1f.2: 6/6 ports implemented (port mask 0x3f)
+[    2.993878] ahci 0000:00:1f.2: flags: 64bit ncq only 
+[    3.015353] input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input4
+[    3.016354] input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input3
+[    3.022399] scsi host0: ahci
+[    3.035515] scsi host1: ahci
+[    3.048774] scsi host2: ahci
+[    3.059963] lpc_ich 0000:00:1f.0: I/O space for GPIO uninitialized
+[    3.066697] scsi host3: ahci
+[    3.072992] scsi host4: ahci
+[    3.076345] scsi host5: ahci
+[    3.077084] ata1: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84100 irq 38 lpm-pol 1
+[    3.077335] ata2: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84180 irq 38 lpm-pol 1
+[    3.077574] ata3: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84200 irq 38 lpm-pol 1
+[    3.078057] ata4: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84280 irq 38 lpm-pol 1
+[    3.098077] ata5: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84300 irq 38 lpm-pol 1
+[    3.098503] ata6: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84380 irq 38 lpm-pol 1
+[    3.415015] ata2: SATA link down (SStatus 0 SControl 300)
+[    3.419814] ata1: SATA link down (SStatus 0 SControl 300)
+[    3.430385] ata3: SATA link down (SStatus 0 SControl 300)
+[    3.440882] ata5: SATA link down (SStatus 0 SControl 300)
+[    3.441198] ata6: SATA link down (SStatus 0 SControl 300)
+[    3.441565] ata4: SATA link down (SStatus 0 SControl 300)
+[    3.824344] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    3.824974] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    3.825168] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[    3.884952] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    3.886030] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    3.965566] NET: Registered PF_QIPCRTR protocol family
+
+Ubuntu 24.04.5 LTS ayw91-1 ttyS0
+
+ayw91-1 login: 

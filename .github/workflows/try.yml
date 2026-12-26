@@ -2,13 +2,16 @@ name: try
 
 # What somebody does who has read the README, on a computer that was made for this run and lacks what it lacks. It says
 # nothing about a change, so no merge waits for it.
+# The run of each day plays the half with virtax alone. It never plays our build, so its green mark says nothing about our
+# build. Rounds with our build on these computers are counted in results/github-ours and results/github-long, the lost ones too.
+# A push to try/** and a run that somebody starts by hand, in a fork too, play both halves where the processor allows it.
 on:
   push:
     branches: ['try/**']
   workflow_dispatch:
     inputs:
       ask:
-        description: Only our build, and its first caller goes on asking for so many seconds after the crash (empty for what runs each day)
+        description: Only our build, and its first caller goes on asking for so many seconds after the crash (empty for both halves)
         type: string
         default: ''
       computers:
@@ -29,6 +32,39 @@ concurrency:
   group: try-${{ github.ref }}
 
 jobs:
+  # A stranger has the page open in a browser, and two pages that it links to. Even the clone has to come from them.
+  stranger:
+    if: ${{ github.event_name != 'schedule' && !inputs.ask }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'macos-15' && 20 || 240 }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: The pages and their reader at this commit
+        run: |
+          base="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/page/tests/ci" "$RUNNER_TEMP/page/docs"
+          cd "$RUNNER_TEMP/page"
+          for file in README.md docs/NUMBERS.md docs/TESTS.md tests/ci/stranger.py; do
+            curl --fail --silent --show-error --location "$base/$file" --output "$file"
+            test -s "$file"
+          done
+      - name: Type what the pages say in an empty folder
+        run: |
+          echo 'Green means the commands marked typed ended with 0 on this computer, in the order of the list.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'The Mac leaves out the Linux rounds. Green says nothing about a command that was left out, or about which build ran.' >> "$GITHUB_STEP_SUMMARY"
+          cd "$RUNNER_TEMP/page"
+          how=()
+          if [ "$RUNNER_OS" = macOS ]; then how=(--no-kvm); fi
+          mkdir "$RUNNER_TEMP/empty"
+          python3 -I tests/ci/stranger.py "${how[@]}" --list
+          python3 -I tests/ci/stranger.py "${how[@]}" --type "$RUNNER_TEMP/empty"
+
   # Somebody who only reads: the recorded rounds are counted again on a computer that cannot run a server.
   laptop:
     if: ${{ !inputs.ask }}
@@ -86,12 +122,15 @@ jobs:
               echo "::notice title=not played::${why#NOT PROTECTED: }"
             fi
           elif [ ! -f tests/qemu/release.txt ]; then why='it is not published yet'
+          elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            why='not played in the run of each day. Its rounds on such computers are counted in results/github-ours and results/github-long'
+            echo "LEFT_OUT=$why" >> "$GITHUB_ENV"
           elif ! why=$(bash raise/install/processor.sh check); then :
           elif [[ $processor == *'EPYC 7763'* ]]; then
             # On this one a machine of our build is often not there in the time that ./try gives it (docs/LIMITS.md). It is left
             # out before the round and not excused after it: whatever is played here is judged, and is red when it went wrong.
             why="no result, this processor ($processor)"
-            echo "TOO_SLOW=$why" >> "$GITHUB_ENV"
+            echo "LEFT_OUT=$why" >> "$GITHUB_ENV"
           else halves='try ours'; fi
           echo "HALVES=$halves" >> "$GITHUB_ENV"
           if [ "$halves" = try ]; then echo "Without the half with our build: ${why#NOT PROTECTED: }" | tee -a "$GITHUB_STEP_SUMMARY"; fi
@@ -99,7 +138,7 @@ jobs:
         if: env.HALVES != ''
         run: |
           code=0
-          how=(${TOO_SLOW:+plain} --yes)
+          how=(${LEFT_OUT:+plain} --yes)
           [ -z "$ASK" ] || how=(ours --yes --ask "$ASK")
           mkdir "$(dirname "$AYW_STATE")"
           received() { cat "/sys/class/net/$(ip route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p;q')/statistics/rx_bytes"; }
@@ -107,7 +146,7 @@ jobs:
           ./try "${how[@]}" 2>&1 | python3 tests/qemu/record.py "$(dirname "$AYW_STATE")/try.cast" || code=$?
           echo "Loaded meanwhile: $((($(received) - before) / 1000000)) MB" | tee -a "$GITHUB_STEP_SUMMARY"
           case $code in
-            0) said="notice title=0, the control ran::A server with plain virtax crashed, and its machine lost everything, as it has to.${TOO_SLOW:+ With our build: $TOO_SLOW.}"
+            0) said="notice title=0, the control ran::A server with plain virtax crashed, and its machine lost everything, as it has to.${LEFT_OUT:+ With our build: $LEFT_OUT.}"
                [ "$HALVES" = try ] ||
                  said='notice title=0, both halves ran::With plain virtax the machine lost everything. With our build it went on, on the same connection.'
                [ -z "$ASK" ] || said="notice title=0, our half ran::With our build the machine went on, and its first caller was asked for $ASK s after the crash." ;;

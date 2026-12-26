@@ -10,19 +10,21 @@ use std::os::unix::fs::FileExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// In the image of the second Linux.
+/// In the image of the second Linux: raise_first::keeps::DRIVES, from the image's root.
 pub const SETTING: &str = "/raise/next.json";
 pub const REAL: &str = "/real";
 /// The drivers of the image, each with a list of what it needs in the order of loading (raise/image/build.sh).
 const MODULES: &str = "/modules";
-/// What a server's own system and virtax need of its file systems.
-pub const NEEDED: [&str; 8] = [
+/// What a server's own system, virtax and raise need of its file systems.
+pub const NEEDED: [&str; 10] = [
     "/",
     "/usr/local/bin",
     "/usr/share/virtax",
     "/usr/lib/modules",
+    "/usr/lib/raise",
     "/etc/virtax",
     "/var/lib/virtax",
+    "/var/lib/raise",
     "/var/log",
     "/root",
 ];
@@ -457,6 +459,18 @@ mod tests {
         fs::create_dir_all(server.sys().join("module/xfs")).expect("a folder");
         fs::write(server.sys().join("module/xfs/initstate"), "live\n").expect("a file");
         assert_eq!(server.describe(&text).expect("a server").drivers, ["nvme", "ahci", "xfs"]);
+    }
+
+    /// `raise grow` is there, and reads there which memory was kept, before the server's own system starts.
+    #[test]
+    fn a_file_system_with_nothing_but_our_own_files_is_needed_too() {
+        let server = Server::new("own");
+        for at in ["/usr/lib/raise", "/var/lib/raise"] {
+            let text = format!("41 29 8:1 / {at} rw - xfs /dev/sda1 rw\n{ROOT}");
+            let setting = describe(&text, &NEEDED, &server.sys(), &server.0.join("dev")).expect("a server");
+            let mounts: Vec<_> = setting.mounts.iter().map(|mount| mount.at.as_path()).collect();
+            assert_eq!(mounts, [Path::new("/"), Path::new(at)]);
+        }
     }
 
     #[test]

@@ -97,3 +97,15 @@ alone. NEW is a server made anew.
 What the program that works through the list writes down:
 
 
+  07:21:57 1-ours begins, load 0.32 1.33 1.31, 47 GiB available
+  07:27:48 1-ours ended with 0
+  07:27:48 1-plain begins, load 0.86 1.02 1.18, 42 GiB available
+  07:35:08 1-plain ended with 0
+  07:35:08 2-plain begins, load 0.54 0.74 1.00, 47 GiB available
+  07:42:37 2-plain ended with 0
+  07:42:37 2-ours begins, load 0.35 0.68 0.89, 47 GiB available
+  07:48:23 2-ours ended with 0
+  07:48:23 3-ours begins, load 0.26 0.58 0.80, 39 GiB available
+  07:54:10 3-ours ended with 0
+  07:54:10 3-plain begins, load 0.70 0.86 0.88, 41 GiB available
+  08:01:37 3-plain ended with 0

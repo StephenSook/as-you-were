@@ -497,6 +497,7 @@ virtax-pool	virtax/worker/storage/pool/src/on_pool.rs	identify_both_volumes	not 
 virtax-pool	virtax/worker/storage/pool/src/on_pool.rs	writes_flush_and_read_back_over_several_connections	not run	needs the pool
 virtax-storage	virtax/worker/storage/src/engine/extents_bulk_tests.rs	the_time_to_build_a_busy_disk_s_map	not run	a figure, not a check: run in release with --nocapture
 virtax-storage	virtax/worker/storage/src/engine/store_bench.rs	keeper_bench	not run	a bench: try/keeper runs it
+virtax-storage	virtax/worker/storage/src/vhost/killed.rs	server_that_is_killed	not run	run by another test as a process of its own
 virtax-storage	virtax/worker/storage/src/vhost/tests.rs	the_host_module_s_memory_is_served_and_what_the_server_writes_is_counted_as_written	not run	needs root and the host module loaded
 virtax-storage	virtax/worker/storage/tests/engine.rs	bring_on_the_pool	not run	needs the pool and the host module: run by worker/storage/try/bring-on-worker
 virtax-storage	virtax/worker/storage/tests/engine.rs	on_the_pool	not run	needs the pool: run by worker/storage/try/engine-on-worker

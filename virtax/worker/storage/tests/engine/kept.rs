@@ -645,6 +645,89 @@ fn a_disk_whose_log_ends_before_the_pools_after_lost_power_is_refused() {
     }
 }
 
+fn copied(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).expect("a folder");
+    for entry in std::fs::read_dir(from).expect("a folder").flatten() {
+        let (path, to) = (entry.path(), to.join(entry.file_name()));
+        match path.is_dir() {
+            true => copied(&path, &to),
+            false => drop(std::fs::copy(&path, &to).expect("a file")),
+        }
+    }
+}
+
+/// The storage server is killed while it appends a write to the log: the first
+/// `cut` bytes of the batch are there, and behind them what was there before.
+/// Every sector is as it was, or every one is new.
+#[test]
+fn a_write_that_a_kill_cuts_anywhere_in_the_log_is_there_whole_or_not_at_all() {
+    const BLOCK: usize = 4096;
+    let (at, len) = (BLOCK + 512, 10 * 512);
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    let old = pattern(1, 16 * BLOCK);
+    let mut new = old.clone();
+    new[at..at + len].copy_from_slice(&pattern(2, len));
+    let folders = [HERE, "kept"].map(|name| place.dir.path().join(name));
+    let as_they_were = place.dir.path().join("as-they-were");
+    let log = folders[0].join("layers").join("v-0").join("0");
+
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    place.set_broken(true);
+    disk.write(0, &old).expect("a write");
+    for folder in &folders {
+        copied(folder, &as_they_were.join(folder.file_name().unwrap()));
+    }
+    let before = std::fs::read(&log).expect("the log");
+    disk.write(at as u64, &new[at..at + len]).expect("a write");
+    let after = std::fs::read(&log).expect("the log");
+    drop(disk);
+    first.ends();
+    place.set_broken(false);
+
+    let begins = before.iter().zip(&after).position(|(was, is)| was != is);
+    let begins = begins.expect("the batch") / BLOCK * BLOCK;
+    let batch = &after[begins..begins + BLOCK + len.next_multiple_of(BLOCK)];
+    assert!(batch.starts_with(b"VXLB") && before[begins..].iter().all(|byte| *byte == 0));
+    // In its head: in the count, in the entry, in the data's checksum and in the
+    // head's own. Then around each border of a sector or a block of the data.
+    let mut cuts = vec![0, 7, 33, 49, BLOCK - 2];
+    for border in [0, 512, 2560, BLOCK, len] {
+        cuts.extend([BLOCK + border - 1, BLOCK + border, BLOCK + border + 1]);
+    }
+    cuts.push(batch.len());
+    let mut whole = 0;
+    // A segment that is used again has older bytes there.
+    for (cut, there) in cuts.iter().flat_map(|cut| [(*cut, 0), (*cut, 0xa5)]) {
+        for folder in &folders {
+            std::fs::remove_dir_all(folder).expect("a folder");
+            copied(&as_they_were.join(folder.file_name().unwrap()), folder);
+        }
+        let mut left = before.clone();
+        left[begins..begins + batch.len()].fill(there);
+        left[begins..begins + cut].copy_from_slice(&batch[..cut]);
+        std::fs::write(&log, left).expect("the log");
+
+        let second = Server::boots(&place, "b", Some("a"));
+        let disk = second.engine.warm(&volume).expect("a volume warms");
+        let mut read = vec![0; old.len()];
+        disk.read(0, &mut read).expect("a read");
+        assert!(read == old || read == new, "cut at {cut} before {there}");
+        whole += usize::from(read == new);
+        // Its machine was not answered: it is done again.
+        disk.write(at as u64, &new[at..at + len]).expect("a write");
+        disk.read(0, &mut read).expect("a read");
+        assert!(read == new, "cut at {cut} before {there}, done again");
+        drop(disk);
+        second.ends();
+    }
+    // The whole batch, or all but some of what fills its last block.
+    println!("{} cuts, {whole} of them behind the data", 2 * cuts.len());
+    assert!(whole > 0 && whole < cuts.len());
+}
+
 /// The pool has nothing yet of what the machine was told is written, or only
 /// the beginning, and a crash leaves this server's drive without the end of
 /// it, or without all.
@@ -2121,6 +2204,48 @@ fn known_gap_a_write_after_a_freeze_that_the_cluster_did_not_hear_of_is_gone_whe
  {
     let read = what_was_written_after_an_unheard_freeze("a", None);
     assert_eq!(read, [0; 4096]);
+}
+
+/// A gap that is known and open: docs/LIMITS.md, "a disk can be refused with a
+/// reason that is not true". A live move had brought the disk here before a
+/// freeze that the cluster did not hear of. The storage server alone starts
+/// again, or Linux crashed and the disk was not opened before the worker was
+/// back. The refusal is wrong, but without it the write after the freeze would
+/// be gone and nothing would say so.
+#[test]
+fn known_gap_a_disk_that_a_move_brought_here_is_called_anothers_after_an_unheard_freeze() {
+    for (now, crashed) in [("a", None), ("b", Some("a"))] {
+        let place = Place::small();
+        let volume = VolumeName::from("v");
+        opened_by(&place, Some(HERE));
+        let first = Server::boots(&place, "a", None);
+        let disk = first.engine.warm(&volume).expect("a volume warms");
+        for block in [0, 2, 3] {
+            disk.write(block * 4096, &pattern(1, 4096))
+                .expect("a write");
+        }
+        disk.flush().expect("a flush");
+        // The server before this one had left it here with that much.
+        super::follow::left_at(&place, "v-0", 3 * 4096, 3);
+        let frozen = first.engine.freeze(&volume, LayerName::from("v-1"));
+        frozen.expect("a freeze");
+        disk.write(4096, &pattern(2, 4096)).expect("a write");
+        disk.flush().expect("a flush");
+        drop(disk);
+        first.ends();
+
+        let next = Server::boots(&place, now, crashed);
+        next.keep.worker_is_back().expect("told");
+        let opened = next.engine.warm(&volume).map(|disk| {
+            let mut read = vec![0; 4096];
+            disk.read(4096, &mut read).expect("a read");
+            read == pattern(2, 4096)
+        });
+        let why = opened.expect_err("true: with the write, false: without it");
+        assert!(why.to_string().contains("another server had it"), "{why}");
+        assert!(next.engine.agree_or_old(&volume).expect("a word"));
+        next.ends();
+    }
 }
 
 /// An opening whose last step failed left this server's copy of a log held

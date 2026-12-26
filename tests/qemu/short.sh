@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Does `raise status` say that the machines here may take more of the kept region than there is? virtax makes a machine
-# that is no larger than what is free at that moment, so two of 768 MiB get their promise on a region of 1 GiB. Then both
-# write as much as they can. When the region is full they stand still, as `raise status` had said, and when one is stopped
-# the other has to go on where it was.
+# Does `raise status` say that the machines here may take more of the kept region than there is? virtax promises a region once,
+# unless its configuration says more, and here that says twice. A machine then has to be no larger than what is free at that moment,
+# so two of 768 MiB get their promise on a region of 1 GiB. Both write as much as they can. When the region is full they stand still,
+# as `raise status` had said, and when one is stopped the other has to go on where it was.
 # Usage: short.sh <number of the virtual server> [crash]
 # With `crash` the server's Linux dies while they stand still: both have to come back, and the other has to go on then.
 # The server is one of server.sh with a region of 1 GiB and no machine, on which a second Linux waits: place/restarts.sh <n> 1
@@ -28,6 +28,17 @@ running() { on "vx machine list --json | jq '[.machines[] | select(.phase == \"r
 small=', but the kept region is too small for all machines'
 
 on 'raise loaded' > /dev/null || { echo "no second Linux waits on server $n"; exit 2; }
+times=$(on "vx node get worker-0 --json | jq -c .overcommit")
+if [ "$times" != 2 ]; then
+  check 'virtax promises the region once' 1 "$times"
+  on "sed -i '/^\[own\]\$/a overcommit = 2.0' /etc/virtax/worker.toml && systemctl restart virtax-worker"
+  for _ in $(seq 60); do
+    times=$(on "vx node get worker-0 --json | jq -c .overcommit")
+    [ "$times" != 2 ] || break
+    sleep 1
+  done
+fi
+check 'and twice when that is written' 2 "$times"
 net=$(on 'vx network create --json | jq -r .id')
 check 'without a machine there is room' 'yes 0 null' "$(first) $(field .region.may_take) $(field .short)"
 one=$(make)

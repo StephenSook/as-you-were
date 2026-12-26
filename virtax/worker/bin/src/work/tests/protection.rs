@@ -646,16 +646,22 @@ async fn a_host_that_is_not_ready_protects_no_machine() {
         let told = format!("not protected: {FULL}; {}", UNREADY[0].2);
         soon("it says both", || shows(&host) == told).await;
         working.end().await;
-        // The Linux that a crash started is ready for no other crash: the
-        // machine is told what it waits for.
+        // The Linux that a crash started makes itself ready for the next one.
+        // Until it is, the machine is told no more than what is lacking.
         host.keeping(|keeping| keeping.lacks.clear());
         host.after_a_crash = true;
         let working = host.work(BEFORE);
+        let told = format!("not protected: {}", UNREADY[0].2);
+        soon("it says what is lacking", || shows(&host) == told).await;
+        host.is_ready(&[], true);
+        soon("it says no more", || shows(&host).is_empty()).await;
+        // Only one that cannot waits for a restart, and says so.
+        host.needs_a_restart(UNREADY[0].0);
         soon("it waits for the restart", || {
-            shows(&host).contains("a planned restart of this server")
+            shows(&host).starts_with("a planned restart of this server")
         })
         .await;
-        assert!(shows(&host).contains(UNREADY[0].2), "{}", shows(&host));
+        assert!(shows(&host).ends_with(&told), "{}", shows(&host));
         working.end().await;
         host.end();
     }

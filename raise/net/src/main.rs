@@ -1,9 +1,12 @@
 //! raise-net take <file>: keeps what the network of this virtax server is made of.
 //! raise-net follow <file>: does so again after each change, for as long as it runs.
 //! raise-net status <file>: says NOT PROTECTED with each thing that is not in the file, and ends with 1 then.
+//! raise-net notes <file>: says what would come back later than the rest. status says that too.
 //! raise-net put <file> [<tap>...]: makes it again in a Linux that has nothing of it. With taps only the machines that
 //! have them get their connections back.
 //! raise-net end <file> <tap>...: takes the connections of a machine away that did not go on after all.
+//! raise-net nudge <file>: lets the far ends of the connections in it repeat at once. put leaves it behind when the switch
+//! (nudge.rs) says so.
 //! raise-net nat <file> <block>: only gives this kernel those connections of the dead one that this block opened.
 
 use std::net::Ipv4Addr;
@@ -13,9 +16,10 @@ use std::time::Instant;
 
 use raise_net::follow::{self, Keeper};
 use raise_net::ground;
-use raise_net::known::Known;
+use raise_net::known::{Known, Look};
 use raise_net::left::{self, LeftOut};
 use raise_net::nat::{self, Counted};
+use raise_net::nudge;
 use raise_net::taps;
 
 fn nat(file: &str, block: &str) -> Result<Counted, String> {
@@ -38,6 +42,15 @@ fn say(lines: &[String]) {
     lines.iter().for_each(|line| eprintln!("LEFT OUT: {line}"));
     if let Err(why) = left::say(Path::new(left::FILE), lines) {
         eprintln!("raise-net: {why}");
+    }
+}
+
+/// Lets a program listen from now on, if the switch says so. The network is there without it too.
+fn nudge(connections: &[nudge::Connection]) {
+    let done = nudge::switch(Path::new(nudge::SWITCH));
+    let done = done.and_then(|on| if on && !connections.is_empty() { nudge::start(connections) } else { Ok(()) });
+    if let Err(why) = done {
+        eprintln!("raise-net: no far end is told that its machine is back: {why}");
     }
 }
 
@@ -74,7 +87,7 @@ fn main() -> ExitCode {
     let started = Instant::now();
     let done = match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["take", file] => Keeper::new(Path::new(file), false).and_then(|mut keeper| {
-            let new = keeper.take()?;
+            let new = keeper.take(&Look::now())?;
             let known = new.as_ref().map_or_else(|| Known::read(Path::new(file)), |known| Ok(known.clone()))?;
             let mut told = told(file, &known);
             told["us"] = serde_json::json!(started.elapsed().as_micros());
@@ -91,19 +104,22 @@ fn main() -> ExitCode {
         })
         .map(|never| match never {}),
         ["status", file] => {
-            let reasons = follow::reasons(Path::new(file));
-            reasons.iter().for_each(|why| println!("NOT PROTECTED: {why}"));
-            // This is over and says nothing about the next crash.
-            match left::said(Path::new(left::FILE)) {
-                Ok(lines) => lines.iter().for_each(|line| println!("LEFT OUT: {line}")),
-                Err(why) => println!("LEFT OUT: it cannot be known: {why}"),
-            }
-            return if reasons.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+            let (lines, right) = follow::status(Path::new(file), Path::new(left::FILE));
+            lines.iter().for_each(|line| println!("{line}"));
+            return if right { ExitCode::SUCCESS } else { ExitCode::FAILURE };
         }
+        ["notes", file] => match follow::notes(Path::new(file)) {
+            Ok(lines) => {
+                lines.iter().for_each(|line| println!("{line}"));
+                return ExitCode::SUCCESS;
+            }
+            Err(why) => Err(why),
+        },
         ["put", file, ref back @ ..] => Known::read(Path::new(file)).and_then(|known| {
             let done = taps::put(&known, left::back(back))?;
             say(&done.left_out);
             eprintln!("raise-net: {}", done.keys);
+            nudge(&done.back);
             let or_lost =
                 |done: Result<serde_json::Value, String>| done.unwrap_or_else(|why| serde_json::json!({ "lost": why }));
             Ok(serde_json::json!({
@@ -119,9 +135,11 @@ fn main() -> ExitCode {
             }))
         }),
         ["end", file, _, ..] => end(file, &words[2..].iter().map(String::as_str).collect::<Vec<_>>()),
+        ["nudge", file] => nudge::run(Path::new(file))
+            .map(|counted| serde_json::json!({ "nudge": counted, "us": started.elapsed().as_micros() })),
         ["nat", file, block] => nat(file, block)
             .map(|counted| serde_json::json!({ "nat": file, "counted": counted, "us": started.elapsed().as_micros() })),
-        _ => Err("use: raise-net take|follow|status <file> | raise-net put <file> [--none|<tap>...] | raise-net end <file> <tap>... | \
+        _ => Err("use: raise-net take|follow|status|notes <file> | raise-net put <file> [--none|<tap>...] | raise-net end <file> <tap>... | \
                   raise-net nat <file> <block>".to_owned()),
     };
     match done {

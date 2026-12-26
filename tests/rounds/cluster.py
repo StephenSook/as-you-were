@@ -210,8 +210,7 @@ class Machine(Rig):
         return {name: row.get(name) for name in names}
 
     def until(self, kind, ident, there, timeout=60):
-        """Asks again and again. When eight machines are made at once, `vx` itself sometimes waits until its time is
-        over, although the machine runs. Its age at the crash would then be a minute wrong."""
+        """Asks again and again, and has an end of its own, so that the age of a machine at the crash is right."""
         end = time.monotonic() + timeout
         while not there(json.loads(super().vx(kind, "get", ident, "--json", timeout=10))):
             if time.monotonic() > end:

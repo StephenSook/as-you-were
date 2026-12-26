@@ -11,8 +11,19 @@ pub enum Keeps {
 
 /// The image is made for one of them, and says in this file for which.
 pub const FILE: &str = "keeps";
+/// Where the front of an image has what is said of this server at each load.
+const SAID: &str = "raise/";
+/// Which drives the server's own system lies on. It is the one file there that the image brings along itself: `raise-next
+/// image` writes it when the image is made.
+pub const DRIVES: &str = "raise/next.json";
 /// The same word for what goes on after the first program.
 pub const VARIABLE: &str = "RAISE_KEEPS";
+
+/// The first of an image's own files that would stand in the way of what is said at the load: Linux unpacks what comes
+/// last over the rest, and the image comes last.
+pub fn older<'a>(mut files: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+    files.find(|name| name.starts_with(SAID) && *name != DRIVES)
+}
 
 impl Keeps {
     pub fn read(text: &str) -> Result<Keeps, String> {
@@ -48,5 +59,12 @@ mod tests {
         }
         assert!(Keeps::read("").is_err());
         assert!(Keeps::read("machine").expect_err("a wrong word").contains("\"machine\""));
+    }
+
+    #[test]
+    fn an_image_brings_only_the_list_of_the_drives_along() {
+        assert_eq!(older(["init", "keeps", "next", DRIVES].into_iter()), None);
+        assert_eq!(older(["init", DRIVES, "raise/kvm", "raise/host"].into_iter()), Some("raise/kvm"));
+        assert_eq!(older(["raise/next.json.old"].into_iter()), Some("raise/next.json.old"));
     }
 }

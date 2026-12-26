@@ -118,14 +118,18 @@ impl Keeps {
     }
 
     /// What is told of a machine here that lacks `lacks`, on a host that
-    /// itself lacks `host`. That a host whose Linux crashed is not ready for
-    /// another crash until it is restarted is no fault of the machine, and a
-    /// person has to know what each way costs.
+    /// itself lacks `host`. A host whose Linux crashed makes itself ready for
+    /// another crash. That one which cannot is not ready until it is restarted
+    /// is no fault of the machine, and a person has to know what each way
+    /// costs.
     fn unprotected(&self, lacks: &[String], host: &[String]) -> String {
         let why = [lacks, host].concat().join("; ");
         let not_written = |lack: &String| lack.starts_with(virtax_vmm::keep::NOT_WRITTEN);
-        let until_restarted =
-            self.after_a_crash && (!host.is_empty() || lacks.iter().any(not_written));
+        let needs_one = || {
+            let behind = self.behind.as_ref();
+            behind.is_some_and(SecondLinux::needs_a_restart)
+        };
+        let until_restarted = self.after_a_crash && (lacks.iter().any(not_written) || needs_one());
         let costs = match until_restarted {
             false => "",
             true => {

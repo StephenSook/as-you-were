@@ -1,0 +1,17 @@
+What both judges say of these crashes today: python3 tests/rounds/again.py results/rented-2
+
+round  judge.py    recheck.go  went on  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons
+b-1    PASS        PASS        yes      1494       1494         1931        58                        crash_survived
+b-2    PASS        PASS        yes      547        547          2029        -                         crash_survived
+b-3    PASS        PASS        yes      549        549          2019        -                         crash_survived
+A run of before form 6 whose files were not put here is not seen by this.
+
+FACT {"id": "rented-2-silence-b-1", "value": 1931, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "python3 tests/rounds/again.py results/rented-2"}
+FACT {"id": "rented-2-later-b-1", "value": 58, "unit": "ms, the longest wait for work after the comeback", "n": 1, "worst": null, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "python3 tests/rounds/again.py results/rented-2"}
+FACT {"id": "rented-2-new-b-1", "value": 2534, "unit": "ms from the order to crash to an answer on a new connection", "n": 1, "worst": null, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "python3 tests/rounds/again.py results/rented-2"}
+FACT {"id": "rented-2-silence-b-2", "value": 2029, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "python3 tests/rounds/again.py results/rented-2"}
+FACT {"id": "rented-2-new-b-2", "value": 2535, "unit": "ms from the order to crash to an answer on a new connection", "n": 1, "worst": null, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "python3 tests/rounds/again.py results/rented-2"}
+FACT {"id": "rented-2-silence-b-3", "value": 2019, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "python3 tests/rounds/again.py results/rented-2"}
+FACT {"id": "rented-2-new-b-3", "value": 2533, "unit": "ms from the order to crash to an answer on a new connection", "n": 1, "worst": null, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "python3 tests/rounds/again.py results/rented-2"}
+FACT {"id": "rented-2-went-on-metal-59704e32-59704e32", "value": 3, "unit": "crashes of a real server after which the machine went on, as both judges say (vx 0.1.19+ayw.59704e324c85)", "n": 3, "worst": null, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "python3 tests/rounds/again.py results/rented-2"}
+FACT {"id": "rented-2-confirmed-before-on-disk-metal-59704e32-59704e32", "value": 920, "unit": "writes", "n": 920, "worst": null, "commit": "59704e324c8510093f8a6c4f6685b693088d2d46", "run": "python3 tests/rounds/again.py results/rented-2"}

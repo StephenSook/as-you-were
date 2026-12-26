@@ -61,7 +61,7 @@ if [ "$keep" -ne 0 ]; then
     # Regions the module must not use, and what it says of each.
     cat >"$initramfs/refused" <<REFUSED
 keep_at=0x100100000 keep_size=0x8000000|does not start and end on borders
-keep_at=0x100000000 keep_size=0x100008000000|is too large
+keep_at=0x100000000 keep_size=0x80000000000|is too large
 keep_at=0x100000000 keep_size=0x8000000 keep_room=0x7000000|has no room for pages
 keep_at=0x40000000 keep_size=0x8000000|the kernel uses it
 keep_at=0x100000000 keep_size=$(((keep + 1024) << 20))|is not all memory
@@ -169,7 +169,11 @@ $as_root "${qemu[@]}" -smp "${VIRTAX_TRY_CPUS:-4}" -m "$memory" -nographic -no-r
     -append "console=$console rdinit=/init panic=-1 quiet$line" | tee "$cache/module-vm.log"
 if [ "$keep" -ne 0 ]; then
     grep -q "virtax-try: the kept region: armed" "$cache/module-vm.log"
-    [ "$(grep -c "virtax-try: region refused: " "$cache/module-vm.log")" -eq "$(wc -l <"$initramfs/refused")" ]
+    refused=$(grep -c "virtax-try: region refused: " "$cache/module-vm.log" || true) # ignored: 0 is an answer
+    [ "$refused" -eq "$(wc -l <"$initramfs/refused")" ] || {
+        echo "virtax-try: FAILED: the module refused $refused of the $(wc -l <"$initramfs/refused") regions that it must not use"
+        exit 1
+    }
 fi
 grep -q "virtax-try: the test passed" "$cache/module-vm.log"
 grep -q "virtax-try: unloaded" "$cache/module-vm.log"

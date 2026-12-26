@@ -1,0 +1,107 @@
+The two faults that the crash cases and the memory tests of the module had not noticed (the last one of crash-controls.txt, and the
+first one of controls.txt), planted again on 26 December 2026. Each test was run without the fault too. Ubuntu's kernel
+7.0.0-56-generic, one virtual server at a time. Lines of the build and of the firmware are left out, and the folders of the logs.
+
+When memory runs out in a batch, the module does not let go of the pages left over. NOTICED: the build for the tests counts, after
+finding gave up, the pages that somebody still holds, and the kernel complains when there is one:
+--- a/virtax/worker/kernel/zig/Keep.zig
++++ b/virtax/worker/kernel/zig/Keep.zig
+@@ -152,7 +152,7 @@ const Finding = struct {
+                 finding.pages += taken;
+                 done += taken;
+                 if (failed != 0) {
+-                    for (pages[done..]) |page| kernel.page.put(page);
++                    if (done > pages.len) kernel.page.put(pages[0]);
+                     return error.OutOfMemory;
+                 }
+                 if (done == pages.len) break;
+tree 5fb43e25b6dfe8d57ea294bda9aa351c92d113a9
+command: worker/kernel/try/crash 7.0.0-56-generic batch memory-fails unharmed
+load at the start: 14.18 32.16 37.09
+virtax-try: the module, built with its test hooks, is sha256 745521f2ef81f2b8d81dbd56a6067fa2b273744126607be0bc62e230c4459e18; the region has 1024 MiB
+virtax-try: batch: found 3 machines and the layer below whole, in 7889 us
+virtax-try: memory-fails: FAILED, see memory-fails.log
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 7611 us
+virtax-try: 2 of 3 crashes came back as they must
+exit 1
+From memory-fails.log, the first and the last of 18 such lines:
+[    1.558492] virtax_host: finding gave up and did not let go of 16 pages
+[    2.055787] virtax_host: finding gave up and did not let go of 1 pages
+
+The same cases without the fault:
+tree 5fb43e25b6dfe8d57ea294bda9aa351c92d113a9
+command: worker/kernel/try/crash 7.0.0-56-generic batch memory-fails unharmed
+load at the start: 23.66 36.49 38.66
+virtax-try: the module, built with its test hooks, is sha256 82c37f3f47d4842cfd181c95dd7c8025384fe60d541ba8f694248875e14e383a; the region has 1024 MiB
+virtax-try: batch: found 3 machines and the layer below whole, in 4312 us
+virtax-try: memory-fails: found 2 machines whole, 1 refused, the layer they shared whole, in 3602 us
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 14804 us
+virtax-try: 3 of 3 crashes came back as they must
+exit 0
+
+The module takes a place for the kept memory in which a piece of the firmware lies. NOTICED: the test counts the refused places,
+and ends with 1:
+--- a/virtax/worker/kernel/c/keep.c
++++ b/virtax/worker/kernel/c/keep.c
+@@ -480,7 +480,7 @@ static const char *virtax_keep_not_memory(void)
+ 		if (!virtax_keep_told(entry, "start", text, sizeof(text)) || kstrtou64(text, 0, &start) ||
+ 		    !virtax_keep_told(entry, "end", text, sizeof(text)) || kstrtou64(text, 0, &end) ||
+ 		    !virtax_keep_told(entry, "type", text, sizeof(text)))
+-			return entry ? "it is not all memory" : "/sys/firmware/memmap does not say what is memory";
++			return entry ? NULL : "/sys/firmware/memmap does not say what is memory";
+ 		/* The list goes upwards. */
+ 		if (start <= at && at <= end && !strcmp(text, "System RAM\n"))
+ 			at = end + 1;
+tree 5fb43e25b6dfe8d57ea294bda9aa351c92d113a9
+command: env VIRTAX_TRY_KEEP_MIB=2048 VIRTAX_TRY_FILTER=a_fault_on_a_full_region worker/kernel/try/stock 7.0.0-56-generic
+load at the start: 17.17 33.93 37.75
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with a kept region, 0 tests are skipped (unkept)
+virtax-try: the module, built with its test hooks, is sha256 47434f870fce6d05593a4f2c889f0e371f9e29f9ed6e04064907468d2bb221b7
+virtax-try: the module's source is sha256 902ff2a3f3e7341b625cac6cbc173f9085e3b3f59e7b169fae2e126db3d28f61
+virtax-try: running 7.0.0-56-generic
+virtax-try: region refused: 134217728 bytes at 0x100100000 are not used: it does not start and end on borders of 128 MiB
+virtax-try: region refused: 17592320262144 bytes at 0x100000000 are not used: it is too large
+virtax-try: region refused: 134217728 bytes at 0x100000000 are not used: it has no room for pages beside what tells them apart
+virtax-try: region refused: 134217728 bytes at 0x40000000 are not used: the kernel uses it: its command line does not leave it alone
+virtax-try: a region that is not all memory is not refused: 3221225472 bytes at 0x100000000 are not used: something else has it
+virtax-try: a region that is not all memory is not refused: armed
+virtax-try: loaded: virtax_host 393216 0 - Live 0xffffffffc0400000 (OE)
+virtax-try: the kept region: armed
+running 1 test
+test kept::a_fault_on_a_full_region_fails_and_harms_no_other ... virtax-try: with 507391 pages taken and none left, a fault ended its process within 24.189499ms
+virtax-try: the kept region's notes and tables agree with its layers and regions
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 108 filtered out; finished in 7.77s
+virtax-try: round 1 of 1 passed in 8 s
+virtax-try: the test passed
+virtax-try: unloaded
+virtax-try: FAILED: the module refused 4 of the 6 regions that it must not use
+exit 1
+
+The same test without the fault:
+tree 5fb43e25b6dfe8d57ea294bda9aa351c92d113a9
+command: env VIRTAX_TRY_KEEP_MIB=2048 VIRTAX_TRY_FILTER=a_fault_on_a_full_region worker/kernel/try/stock 7.0.0-56-generic
+load at the start: 30.81 39.14 39.56
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with a kept region, 0 tests are skipped (unkept)
+virtax-try: the module, built with its test hooks, is sha256 82c37f3f47d4842cfd181c95dd7c8025384fe60d541ba8f694248875e14e383a
+virtax-try: the module's source is sha256 fb2b7ba6dae5ebaf3bf8c9cc8717f92b3f8f21b9ffc26e9956b41ec0b698bdb0
+virtax-try: running 7.0.0-56-generic
+virtax-try: region refused: 134217728 bytes at 0x100100000 are not used: it does not start and end on borders of 128 MiB
+virtax-try: region refused: 17592320262144 bytes at 0x100000000 are not used: it is too large
+virtax-try: region refused: 134217728 bytes at 0x100000000 are not used: it has no room for pages beside what tells them apart
+virtax-try: region refused: 134217728 bytes at 0x40000000 are not used: the kernel uses it: its command line does not leave it alone
+virtax-try: region refused: 3221225472 bytes at 0x100000000 are not used: it is not all memory
+virtax-try: region refused: 134217728 bytes at 0xb8000000 are not used: it is not all memory
+virtax-try: loaded: virtax_host 393216 0 - Live 0xffffffffc0600000 (OE)
+virtax-try: the kept region: armed
+running 1 test
+test kept::a_fault_on_a_full_region_fails_and_harms_no_other ... virtax-try: with 507391 pages taken and none left, a fault ended its process within 26.472753ms
+virtax-try: the kept region's notes and tables agree with its layers and regions
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 108 filtered out; finished in 9.46s
+virtax-try: round 1 of 1 passed in 10 s
+virtax-try: the test passed
+virtax-try: unloaded
+exit 0

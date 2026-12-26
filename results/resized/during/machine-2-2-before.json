@@ -1,0 +1,59 @@
+{
+  "id": "mch_515cce799be02630a05f",
+  "inside": {
+    "args": [
+      "python",
+      "-I",
+      "-W",
+      "ignore",
+      "-c",
+      "# Runs in the machines of resize.py, as their only program. It answers on port 8082, one line of JSON for each line of JSON.\n# It fills memory with a pattern in which each page names itself, says in which block of the machine's memory each of these\n# pages lies, and keeps a process on each processor that counts and writes each number into the next page of a ring. So a page\n# that was lost, given twice or put back in another place is found, and so is a processor that lost what it had just written.\nimport ctypes\nimport errno\nimport json\nimport mmap\nimport os\nimport socket\nimport struct\nimport threading\nimport time\n\nPAGE, WORDS, MOST = 4096, 512, (1 << 64) - 1\nODD = 0x9E3779B97F4A7C15\nBACK = pow(ODD, -1, 1 << 64)\nSTART = os.urandom(8).hex()  # this start of the program, and what its pattern begins with\nSEED = int(START, 16)\nlibc = ctypes.CDLL(None, use_errno=True)\n\n\ndef text(path):\n    with open(path) as file:\n        return file.read().strip()\n\n\ndef processors():\n    \"\"\"The processors that are switched on.\"\"\"\n    found = []\n    for part in text(\"/sys/devices/system/cpu/online\").split(\",\"):\n        low, _, high = part.partition(\"-\")\n        found += range(int(low), int(high or low) + 1)\n    return found\n\n\ndef blocks():\n    \"\"\"Each block of memory that this Linux has, with its state.\"\"\"\n    root = \"/sys/devices/system/memory\"\n    return {int(name[6:]): text(f\"{root}/{name}/state\") for name in os.listdir(root) if name[6:].isdigit()}\n\n\nBOOT, FIRST_PROCESSORS, FIRST_BLOCKS = text(\"/proc/sys/kernel/random/boot_id\"), processors(), set(blocks())\nBLOCK = int(text(\"/sys/devices/system/memory/block_size_bytes\"), 16)\n\n\ndef word(page):\n    return ((page + 1) * ODD ^ SEED) & MOST\n\n\nclass Area:\n    \"\"\"Memory in which each word names the page that it is in.\"\"\"\n\n    def __init__(self, mib):\n        self.pages = mib << 8\n        self.memory = mmap.mmap(-1, mib << 20, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS)\n        # A Linux that was built without huge pages does not know this word, and gives none either.\n        no_huge_pages = 15\n        if libc.madvise(ctypes.c_void_p(self.at()), ctypes.c_size_t(mib << 20), no_huge_pages) and ctypes.get_errno() != errno.EINVAL:\n            raise OSError(ctypes.get_errno(), \"madvise\")\n        for page in range(self.pages):\n            self.memory[page * PAGE:(page + 1) * PAGE] = struct.pack(\"<Q\", word(page)) * WORDS\n\n    def at(self):\n        return ctypes.addressof(ctypes.c_char.from_buffer(self.memory))\n\n    def check(self):\n        \"\"\"The pages that are wrong, each with what it holds instead.\"\"\"\n        wrong = []\n        for page in range(self.pages):\n            has = self.memory[page * PAGE:(page + 1) * PAGE]\n            if has != struct.pack(\"<Q\", word(page)) * WORDS:\n                names = ((struct.unpack_from(\"<Q\", has)[0] ^ SEED) * BACK & MOST) - 1\n                wrong.append([page, \"zeros\" if not any(has) else f\"names page {names}\" if 0 <= names < self.pages else \"something else\"])\n        return wrong\n\n    def where(self):\n        \"\"\"How many of the pages lie in which block of memory. -1 stands for a page without a place.\"\"\"\n        found = {}\n        with open(\"/proc/self/pagemap\", \"rb\") as file:\n            file.seek(self.at() // PAGE * 8)\n            for entry, in struct.iter_unpack(\"<Q\", file.read(self.pages * 8)):\n                place = entry & ((1 << 55) - 1) if entry >> 63 else 0\n                block = place * PAGE // BLOCK if place else -1\n                found[block] = found.get(block, 0) + 1\n        return found\n\n\n# A slot for each processor: the count, when that was, the longest pause, the processor it ran on, the number of the check that\n# is asked for, the one that was answered, and how many pages of the ring were wrong in it.\nSLOT, SLOTS, RING, ASKED = 64, 64, 4096, 32\nshared = mmap.mmap(-1, SLOT * SLOTS)\nchildren = {}\n\n\ndef counting(processor):\n    at = processor * SLOT\n    os.sched_setaffinity(0, {processor})\n    ring = mmap.mmap(-1, RING * PAGE, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS)\n    count, last, longest, answered = 0, time.monotonic_ns(), 0, 0\n    while True:\n        for count in range(count + 1, count + 1001):\n            struct.pack_into(\"<Q\", ring, count % RING * PAGE, count)\n        now = time.monotonic_ns()\n        longest, last = max(longest, now - last), now\n        struct.pack_into(\"<QQQQ\", shared, at, count, now, longest, libc.sched_getcpu())\n        asked, = struct.unpack_from(\"<Q\", shared, at + ASKED)\n        if asked != answered:\n            # Each page of the ring has the last number that went there, or nothing yet.\n            wrong = sum(struct.unpack_from(\"<Q\", ring, page * PAGE)[0] != max(count - (count - page) % RING, 0) for page in range(RING))\n            answered = asked\n            struct.pack_into(\"<QQ\", shared, at + ASKED + 8, answered, wrong)\n\n\ndef count_everywhere():\n    for processor in processors():\n        if processor not in children:\n            child = os.fork()\n            if child == 0:\n                try:\n                    counting(processor)\n                finally:\n                    os._exit(1)\n            children[processor] = child\n\n\ndef slots():\n    found = {}\n    for processor, child in children.items():\n        count, now, longest, on, asked, answered, wrong = struct.unpack_from(\"<7Q\", shared, processor * SLOT)\n        found[processor] = {\n            \"count\": count, \"ago_ms\": (time.monotonic_ns() - now) // 1000000, \"longest_gap_ms\": longest // 1000000, \"on\": on,\n            \"ring\": \"answered\" if asked == answered else \"asked\", \"ring_wrong\": wrong, \"lives\": os.waitpid(child, os.WNOHANG)[0] == 0}\n    return found\n\n\nareas, said = [], {}\n\n\ndef fill(order):\n    began = time.monotonic()\n    areas.append(Area(order[\"mib\"]))\n    said[f\"filled {len(areas) - 1}\"] = {\n        \"mib\": order[\"mib\"], \"pages\": areas[-1].pages, \"seconds\": round(time.monotonic() - began, 2), \"blocks\": areas[-1].where()}\n\n\ndef check(order):\n    number = order[\"number\"]\n    for processor in children:\n        struct.pack_into(\"<Q\", shared, processor * SLOT + ASKED, number)\n    found = {}\n    for place, area in enumerate(areas):\n        wrong = area.check()\n        found[place] = {\"pages\": area.pages, \"wrong\": len(wrong), \"first\": wrong[:9], \"blocks\": area.where()}\n    said[f\"checked {number}\"] = found\n\n\ndef let_go(_):\n    while areas:\n        areas.pop().memory.close()\n    said[\"let go\"] = True\n\n\ndef in_the_back(what, order):\n    def run():\n        try:\n            what(order)\n        except Exception as error:\n            said[f\"{what.__name__} failed\"] = repr(error)\n    threading.Thread(target=run, daemon=True).start()\n\n\ndef look():\n    now, memory = blocks(), dict(line.split(\":\") for line in text(\"/proc/meminfo\").splitlines())\n    return {\n        \"boot\": BOOT, \"up\": float(text(\"/proc/uptime\").split()[0]), \"processors\": processors(), \"first_processors\": FIRST_PROCESSORS,\n        \"memory_kib\": int(memory[\"MemTotal\"].split()[0]), \"free_kib\": int(memory[\"MemFree\"].split()[0]), \"blocks\": len(now),\n        \"block_mib\": BLOCK >> 20, \"added\": {block: state for block, state in now.items() if block not in FIRST_BLOCKS},\n        \"slots\": slots(), \"said\": dict(said)}\n\n\ndef serve(connection, number):\n    asked = 0\n    with connection, connection.makefile(\"rwb\", buffering=0) as lines:\n        for line in lines:\n            asked, order = asked + 1, json.loads(line)\n            counts = {processor: struct.unpack_from(\"<Q\", shared, processor * SLOT)[0] for processor in list(children)}\n            answer = {\"n\": order[\"n\"], \"connection\": number, \"asked\": asked, \"start\": START, \"counts\": counts}\n            try:\n                match order[\"do\"]:\n                    case \"look\":\n                        answer.update(look())\n                    case \"count\":\n                        count_everywhere()\n                    case \"fill\":\n                        in_the_back(fill, order)\n                    case \"check\":\n                        in_the_back(check, order)\n                    case \"let go\":\n                        in_the_back(let_go, order)\n                    case \"spoil\":  # The next check has to name page 7.\n                        areas[0].memory[7 * PAGE + 100] ^= 1\n            except Exception as error:\n                answer[\"error\"] = repr(error)\n            connection.sendall(json.dumps(answer).encode() + b\"\\n\")\n\n\ndoor = socket.create_server((\"0.0.0.0\", 8082))\nfor number in range(1, 1 << 30):\n    connection, _ = door.accept()\n    connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)\n    threading.Thread(target=serve, args=(connection, number), daemon=True).start()"
+    ],
+    "command": [],
+    "env": {
+      "GPG_KEY": "7169605F62C751356D054A26A821E680E5FA6305",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "PYTHON_SHA256": "b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c",
+      "PYTHON_VERSION": "3.12.16"
+    },
+    "envFrom": [],
+    "files": [],
+    "services": [],
+    "workdir": "/"
+  },
+  "labels": {},
+  "made": "2026-12-26T08:46:36.025366896Z",
+  "name": "",
+  "needs": {
+    "architecture": "x86-64"
+  },
+  "on": "worker-0",
+  "phase": "running",
+  "shape": {
+    "cpus": 1,
+    "devices": [
+      {
+        "disk": "dsk_f75ea64f6e51a2013303",
+        "kind": "block",
+        "name": "boot"
+      },
+      {
+        "address": "10.64.0.3",
+        "egress": true,
+        "kind": "net",
+        "name": "eth0",
+        "names": [],
+        "network": "net_36ec4e5afd0faa3d3ab7"
+      }
+    ],
+    "kind": "oci",
+    "memory": 201326592,
+    "most": {
+      "cpus": 1,
+      "memory": 201326592
+    }
+  },
+  "tags": [],
+  "wanted": "running"
+}

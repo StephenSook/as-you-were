@@ -164,6 +164,8 @@ def judge(scenario, plan, texts):
 def judge_lives(scenario, plan, texts):
     drive, scenario = DRIVE.fullmatch(scenario).groups()
     counts, wanted, blocks = Counter(), REFUSALS.get(scenario), 0
+    if not plan:
+        return counts, 'NOT SHOWN: no life was planned'
     for number, steps in enumerate(plan, 1):
         if number > len(texts):
             return counts, 'LOST' if went_missing(counts) else f'NOT SHOWN: life {number} did not run'

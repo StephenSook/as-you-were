@@ -4,6 +4,7 @@ use std::fs::{self, File};
 use std::os::unix::fs::FileExt;
 
 use raise_first::counted::{NAMES as COUNTED, Places};
+use raise_first::hardware::NAMES as HARDWARE;
 use serde::{Deserialize, Serialize};
 
 use crate::pace;
@@ -125,11 +126,16 @@ impl Held {
     }
 }
 
+/// This kernel's build id.
+pub fn build() -> Result<String, String> {
+    let notes = fs::read(NOTES).map_err(|error| format!("{NOTES}: {error}"))?;
+    build_id(&notes).ok_or(format!("{NOTES} names no build of this kernel"))
+}
+
 /// Where this kernel will count its processors when it stops them for a crash. What stands there now has to fit to
 /// what it is said to be: nothing was asked yet, nobody is missing, and as many run as Linux says elsewhere.
 pub fn counted(running: usize) -> Result<Places, String> {
-    let notes = fs::read(NOTES).map_err(|error| format!("{NOTES}: {error}"))?;
-    let build = build_id(&notes).ok_or(format!("{NOTES} names no build of this kernel"))?;
+    let build = build()?;
     let mut at = [0; COUNTED.len()];
     for (at, name) in at.iter_mut().zip(COUNTED) {
         *at = address(name)?;
@@ -147,6 +153,15 @@ pub fn counted(running: usize) -> Result<Places, String> {
         ));
     }
     Ok(Places { build, at })
+}
+
+/// Where this kernel will count the processors that end it for a machine check. None has yet.
+pub fn hardware() -> Result<Places<{ HARDWARE.len() }>, String> {
+    let at = [address(HARDWARE[0])?, address(HARDWARE[1])?];
+    match word(&Memory::open()?.at(at[1], 4)?, 0) {
+        Some(0) => Ok(Places { build: build()?, at }),
+        there => Err(format!("{} is {there:?} in this kernel, and 0 was expected", HARDWARE[1])),
+    }
 }
 
 /// In hexadecimal digits, as a dead kernel tells it.

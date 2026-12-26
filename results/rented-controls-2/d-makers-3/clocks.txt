@@ -1,0 +1,4 @@
+test: 5 right
+d-makers-3 3-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+d-makers-3 3-panic {"clocks": "fit", "exchanges": 164, "room_ms": 4.6, "before_hole": [6164.0, 6170.0], "after_hole": [6163.7, 6168.4], "hole_ms": 386.4}
+d-makers-3 3-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

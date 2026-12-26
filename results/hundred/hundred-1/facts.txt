@@ -1,0 +1,3 @@
+FACT {"id": "hundred-held", "value": 100, "unit": "rounds", "n": 100, "worst": null, "commit": "56b716047fa7d9220ab708bf66078172541d99a5", "run": "hundred-1"}
+FACT {"id": "hundred-asks-silent-s", "value": 1.75, "unit": "seconds", "n": 100, "worst": 2.937, "commit": "56b716047fa7d9220ab708bf66078172541d99a5", "run": "hundred-1"}
+FACT {"id": "hundred-listens-silent-s", "value": 1.6365, "unit": "seconds", "n": 100, "worst": 3.057, "commit": "56b716047fa7d9220ab708bf66078172541d99a5", "run": "hundred-1"}

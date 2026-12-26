@@ -1,0 +1,375 @@
+tests of 3b77891847abaf56d101bdffea1c42eb2a0ed604
+{
+  "what": "virtax v0.1.19 with the changes of As You Were. Not a release of virtax's makers.",
+  "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+  "virtax_tree": "d7497cfb643229cd62af2c4aca01148d564e8b75",
+  "cluster": "f4b34be023851dd2",
+  "applies": {
+    "from": 5,
+    "to": 9
+  },
+  "glibc": "2.34",
+  "module": "source; each server builds it for its own Linux, here 7.0.0-56-generic",
+  "made_with": [
+    "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "zig 0.17.1"
+  ],
+  "files": {
+    "raise/bin/raise": {
+      "length": 1286208,
+      "sha256": "d5cd4626ffb288bd81a4593a8e693bfd9d47ace3329561ad811e3ebf39ba8d78",
+      "licence": "Apache-2.0"
+    },
+    "raise/bin/raise-first": {
+      "length": 971680,
+      "sha256": "6dbf634a29aa00fad05d2a2e900e7804b55e040ad9555f157028dad6248807c5",
+      "licence": "Apache-2.0"
+    },
+    "raise/bin/raise-net": {
+      "length": 5045288,
+      "sha256": "41aa15dda6a830b06f9715f2295e1ff5a81a1c8ec27fb82dc6555770e5956246",
+      "licence": "Apache-2.0 AND PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception"
+    },
+    "raise/bin/raise-next": {
+      "length": 4291472,
+      "sha256": "4f474b00c64eb19931fe992d68317f50a352bfc89b5adb1f6c6575321e52a664",
+      "licence": "Apache-2.0 AND PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception"
+    },
+    "raise/bin/raise-state": {
+      "length": 656584,
+      "sha256": "c61752e97bfe79a7e2c5800955246ca5018d0574c6335e2f2ff212a23932c46a",
+      "licence": "Apache-2.0"
+    },
+    "raise/bin/release": {
+      "length": 859,
+      "sha256": "e6bafcee8c576bd0af73e30bf617b721da06bda4e013919ff4661bb808ecbf79",
+      "licence": "Apache-2.0"
+    },
+    "raise/image/build.sh": {
+      "length": 4212,
+      "sha256": "3f0937d2d3112559f2e074e6394aa24387251f197d8e0472ca1bd54bb08cc1ae",
+      "licence": "Apache-2.0"
+    },
+    "raise/image/devices": {
+      "length": 512,
+      "sha256": "7bd82fba45f9141cd138b5fb6bfb601004331cbb29b27fe7a53e446b9857039f",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/any-card.conf": {
+      "length": 529,
+      "sha256": "7144106195cc84fd165ba05ef829cc68e1b09c86d419c3f28a1cea71eb6547d3",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/apic.sh": {
+      "length": 2430,
+      "sha256": "e78786e47214317b80400b1da73edaf5fd85efe111513526806ce23928209cf8",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/arm.sh": {
+      "length": 11741,
+      "sha256": "bbceabf88ce2849164f6b5b932df17cdcfdeffbbed0decd1d70d589ca6d30ceb",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/boot.sh": {
+      "length": 1116,
+      "sha256": "439f2b2980c48ccf86a4fe52e887bbc7c914edd8e75dfdd52ce5a4033bb93073",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/came-up.sh": {
+      "length": 5487,
+      "sha256": "627592f1c0268c1ea7b8f34367796e669321d19cdb6a7ab8ab6855c14c5bc482",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/dumps.sh": {
+      "length": 4192,
+      "sha256": "3920067bbf0de53a268ceb6c4e51ad6f6e029501fb2f185306b535d89a2b5733",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/generator.sh": {
+      "length": 2052,
+      "sha256": "4c223640356f3dabf2b2a284909e30d9f369e06a0f15e8947f553a5295ea4830",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/install.sh": {
+      "length": 15665,
+      "sha256": "b8ed7ebbd0c939f48a6d96a202968f7cc0874b35cb11a9e77a729e24a86a15fd",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/keep.mount": {
+      "length": 979,
+      "sha256": "7af4a31ee3e29c11ba9d05bb211777debfa45af590cb31c487700c80d060fc86",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/keep.sh": {
+      "length": 9908,
+      "sha256": "fcd49b45df2f71e2da60d5ab93642a743c5e87385338fc08eaba94c98a3aa06c",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/kept.sh": {
+      "length": 1610,
+      "sha256": "1586f86eb1553054b959b18129573f5a402907c927e61f9344da9f6e0ffc00a9",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/list.sh": {
+      "length": 2271,
+      "sha256": "81bb0438ce3834b6b301da66d7b8978e9f792e046dcbc62e1c389bccaef34f9c",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/menu-without.sh": {
+      "length": 386,
+      "sha256": "f75c1fb9f1a13399e418979bcd0eb92a1cc6942adda7b72a7d89a4eb8c47b7ea",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/menu.sh": {
+      "length": 1825,
+      "sha256": "14fd63c7758877d14a5ed34a5dec3fb16ab285b161e3d1cebed8c53e6f5d4b36",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/names.rules": {
+      "length": 1821,
+      "sha256": "5fda2d76717cf95edd58e12b1d65da11ade3f124fff6777858394623fb4482db",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/names.sh": {
+      "length": 979,
+      "sha256": "9da790cb8542172cc25c170e326206b1ce52e02807525020059faa5d3e21ec90",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/packages.sh": {
+      "length": 1002,
+      "sha256": "c9c8591eac01a30b5ff4add0fb7f7da521160c0e1469fc4146d51804812124da",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/panic.conf": {
+      "length": 922,
+      "sha256": "58eb186c62df5d8ddde9bdbaeec806e8730a38eb419d027e0dd937034bd8788a",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/place.sh": {
+      "length": 4610,
+      "sha256": "53a30895c71a98194f65e8dcabef7de7052dbd31d17cd3cabd800970489538e6",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/preflight.sh": {
+      "length": 12378,
+      "sha256": "a7a9c90d6043ccfed9aced21a051a7ef6514979eef2d629bf5286dbef5cbdcf7",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/processor.sh": {
+      "length": 1010,
+      "sha256": "33af85b14904c30c37f07580636dfe6454b4a6b52950470459964dd0fe3a3624",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/raise-arm.service": {
+      "length": 761,
+      "sha256": "a184c1b0965ac6de5e88494cb9009a1cb52fd84787a7b11931b54fb9d68aeb1f",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/raise-came-up.service": {
+      "length": 338,
+      "sha256": "e3f3e1c55bf032c872a0d99991ceb06af6cc321ccede84fc196344debf2fe99c",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/raise-keep.service": {
+      "length": 1185,
+      "sha256": "01313acacc5647a4af62346fc093651089ed5cfe9008746a49788a7de1537d6a",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/raise-remember.service": {
+      "length": 560,
+      "sha256": "82df2a5f7c0b83b9db60632cf09ae21bb4131f5577048425522f4aa8c7ef3eea",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/raise-watch.service": {
+      "length": 920,
+      "sha256": "562064b1843fef2f1099c9c141125fc1fa4b44314b60ff887f823867f4fcc279",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/raise-watch.timer": {
+      "length": 148,
+      "sha256": "47e7dfa33e8ce3c10e42df078d9ed79c2612036283a9a9119faa4d2acda7b69a",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/raise-watchdog.service": {
+      "length": 432,
+      "sha256": "0a5ee4b9a39f0584143cb5ba2328cd24d7c135a19814a73b5f13b34af155ceb2",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/remove.sh": {
+      "length": 7219,
+      "sha256": "98bbb2de477e10f7f2772b3c7fb131c65fb83bf4aeed824a9834b29a4a3ce795",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/restart.sh": {
+      "length": 764,
+      "sha256": "3c7797c8ce0a8e05545572d0854a66229d10ff70c3f87981d547184effb76ae4",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/role.sh": {
+      "length": 1397,
+      "sha256": "29a84fccc219dfa7348307eaa145ef39b31fb50af1df83f322ce379da98e69d5",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/size.sh": {
+      "length": 2632,
+      "sha256": "908b0776832112a36dbd877d1402bb4f5e00bcf65c16f5f4b89f079d238c47be",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/start.sh": {
+      "length": 2550,
+      "sha256": "60558221dc8c20c49e61bfb04ac176b5dac1d08051bbc8a2a11d8367f7007e18",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/virtax-worker.conf": {
+      "length": 1066,
+      "sha256": "816789bdf44a1962e5bb9d9a55d8bb7b067063b04d49d66a0cc0928727ac9b02",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/watchdog.conf": {
+      "length": 235,
+      "sha256": "8fe036508d947150e2863ec4a66f0112f5a649b9e6b2b9e550ac227f7106c996",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/watchdog.sh": {
+      "length": 1033,
+      "sha256": "13e1b0f761c3bf76c60e0c12866d8282f1d7da14f82fbcb0bd73482c64ce95c6",
+      "licence": "Apache-2.0"
+    },
+    "raise/install/writes.sh": {
+      "length": 814,
+      "sha256": "72fd1b78d83612b01a52f91d6613ff9e00328bbd765c4ae5e98d06e854f04ab4",
+      "licence": "Apache-2.0"
+    },
+    "raise/net/image.sh": {
+      "length": 3614,
+      "sha256": "40de2f18a1f6de5b240ba6bf1b62fc9cab2739129b8bf8b8453a83893c2b1952",
+      "licence": "Apache-2.0"
+    },
+    "raise/net/raise-net.service": {
+      "length": 534,
+      "sha256": "e14c2af129a53bd0b0d3051dde153fd1533a863e4a162a79e69a5a1500b1fb4c",
+      "licence": "Apache-2.0"
+    },
+    "raise/storage/keep.conf": {
+      "length": 836,
+      "sha256": "cd5016b124a0be777f0ff7b15c0fec7699dce17e39d71f59e256d0f0b3b93835",
+      "licence": "Apache-2.0"
+    },
+    "virtax-control": {
+      "length": 35786440,
+      "sha256": "03f61aaee0a4aa16929455e9910ff2c17209abb51b78b32a304a672f901cc5e5",
+      "licence": "PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception"
+    },
+    "virtax-host-dkms_0.1.19+ayw.3658ac0a0e87_all.deb": {
+      "length": 191388,
+      "sha256": "409484bbf0f545dfe0f12f75a8c02b7acd39e68c60d895caaf75f5bdbf073c0d",
+      "licence": "GPL-2.0-only"
+    },
+    "virtax-ingress": {
+      "length": 36850760,
+      "sha256": "b4ec4ababe4bf707e8e680ba0957aeaf875816189f04d1398020cd7e3db65e8c",
+      "licence": "PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception"
+    },
+    "virtax-install": {
+      "length": 10127472,
+      "sha256": "0fba9187fc49f8d928f2762a7e091e2e67f87017dd145dafe35fe8b29ffcbc05",
+      "licence": "PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception"
+    },
+    "virtax-vmm": {
+      "length": 9634016,
+      "sha256": "76ecc9db9e53ed4e9ea3659aac1217b40a1f83bd5664569c9a34cbef1bb71433",
+      "licence": "PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception"
+    },
+    "virtax-worker": {
+      "length": 66979216,
+      "sha256": "d1903ca8926dd20420ed66dff38e3ee90fbcf4b34e7186de7592366473a9e04f",
+      "licence": "PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception"
+    },
+    "vx": {
+      "length": 13979208,
+      "sha256": "c63f04ea0cc36c83b6d5d92f0c690aaaf3c64597d16f92ced577a430b62b0aef",
+      "licence": "Apache-2.0"
+    }
+  }
+}06f24f67230631c669cf8ce72552c1503a5d12183a2a259064d656527fefdd42  ./LICENSE
+cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  ./LICENSES/Apache-2.0.txt
+d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744  ./LICENSES/CC-BY-4.0.txt
+aaf135472f81c5b4a0dca9367e5bb5e9750032b5bebe5442b36e4c0a47430df3  ./LICENSES/GPL-2.0-only.txt
+9e291a534381693543ccd7ef5bc298f4ec484acae60af60f1dd93a085ab181c8  ./LICENSES/LicenseRef-Verbatim-License-Text.txt
+0367c584ebdad59d3fcf70e8195dc5891c4cebc21d101ea3814476882bbe3664  ./LICENSES/LicenseRef-Virtax-Small-Company-Exception.md
+b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5  ./LICENSES/MIT.txt
+c0ea4a896d2c8c394b29f9427589996db826cd501c512279ff0ed3ef48fabbe5  ./LICENSES/PolyForm-Noncommercial-1.0.0.md
+23a2929c721904107c1e9e54d9a534807f5abfc2a80581ef7c82650b29ce008a  ./NOTICE
+626556344c12679d7cab2c1aa2ce80de01937b62c2c88c62f0650a469be18799  ./THIRD-PARTY-rust-library.html
+8d9c3e14abe7f0b9f5053c34a10e7a5fa689bb5898b95932c2efed42583acb16  ./THIRD-PARTY.txt
+037cf9e68db64b3831c00262b942f5a212150008ef87afd69dca96589e4d74ee  ./manifest.json
+d5cd4626ffb288bd81a4593a8e693bfd9d47ace3329561ad811e3ebf39ba8d78  ./raise/bin/raise
+6dbf634a29aa00fad05d2a2e900e7804b55e040ad9555f157028dad6248807c5  ./raise/bin/raise-first
+41aa15dda6a830b06f9715f2295e1ff5a81a1c8ec27fb82dc6555770e5956246  ./raise/bin/raise-net
+4f474b00c64eb19931fe992d68317f50a352bfc89b5adb1f6c6575321e52a664  ./raise/bin/raise-next
+c61752e97bfe79a7e2c5800955246ca5018d0574c6335e2f2ff212a23932c46a  ./raise/bin/raise-state
+e6bafcee8c576bd0af73e30bf617b721da06bda4e013919ff4661bb808ecbf79  ./raise/bin/release
+3f0937d2d3112559f2e074e6394aa24387251f197d8e0472ca1bd54bb08cc1ae  ./raise/image/build.sh
+7bd82fba45f9141cd138b5fb6bfb601004331cbb29b27fe7a53e446b9857039f  ./raise/image/devices
+7144106195cc84fd165ba05ef829cc68e1b09c86d419c3f28a1cea71eb6547d3  ./raise/install/any-card.conf
+e78786e47214317b80400b1da73edaf5fd85efe111513526806ce23928209cf8  ./raise/install/apic.sh
+bbceabf88ce2849164f6b5b932df17cdcfdeffbbed0decd1d70d589ca6d30ceb  ./raise/install/arm.sh
+439f2b2980c48ccf86a4fe52e887bbc7c914edd8e75dfdd52ce5a4033bb93073  ./raise/install/boot.sh
+627592f1c0268c1ea7b8f34367796e669321d19cdb6a7ab8ab6855c14c5bc482  ./raise/install/came-up.sh
+3920067bbf0de53a268ceb6c4e51ad6f6e029501fb2f185306b535d89a2b5733  ./raise/install/dumps.sh
+4c223640356f3dabf2b2a284909e30d9f369e06a0f15e8947f553a5295ea4830  ./raise/install/generator.sh
+b8ed7ebbd0c939f48a6d96a202968f7cc0874b35cb11a9e77a729e24a86a15fd  ./raise/install/install.sh
+7af4a31ee3e29c11ba9d05bb211777debfa45af590cb31c487700c80d060fc86  ./raise/install/keep.mount
+fcd49b45df2f71e2da60d5ab93642a743c5e87385338fc08eaba94c98a3aa06c  ./raise/install/keep.sh
+1586f86eb1553054b959b18129573f5a402907c927e61f9344da9f6e0ffc00a9  ./raise/install/kept.sh
+81bb0438ce3834b6b301da66d7b8978e9f792e046dcbc62e1c389bccaef34f9c  ./raise/install/list.sh
+f75c1fb9f1a13399e418979bcd0eb92a1cc6942adda7b72a7d89a4eb8c47b7ea  ./raise/install/menu-without.sh
+14fd63c7758877d14a5ed34a5dec3fb16ab285b161e3d1cebed8c53e6f5d4b36  ./raise/install/menu.sh
+5fda2d76717cf95edd58e12b1d65da11ade3f124fff6777858394623fb4482db  ./raise/install/names.rules
+9da790cb8542172cc25c170e326206b1ce52e02807525020059faa5d3e21ec90  ./raise/install/names.sh
+c9c8591eac01a30b5ff4add0fb7f7da521160c0e1469fc4146d51804812124da  ./raise/install/packages.sh
+58eb186c62df5d8ddde9bdbaeec806e8730a38eb419d027e0dd937034bd8788a  ./raise/install/panic.conf
+53a30895c71a98194f65e8dcabef7de7052dbd31d17cd3cabd800970489538e6  ./raise/install/place.sh
+a7a9c90d6043ccfed9aced21a051a7ef6514979eef2d629bf5286dbef5cbdcf7  ./raise/install/preflight.sh
+33af85b14904c30c37f07580636dfe6454b4a6b52950470459964dd0fe3a3624  ./raise/install/processor.sh
+a184c1b0965ac6de5e88494cb9009a1cb52fd84787a7b11931b54fb9d68aeb1f  ./raise/install/raise-arm.service
+e3f3e1c55bf032c872a0d99991ceb06af6cc321ccede84fc196344debf2fe99c  ./raise/install/raise-came-up.service
+01313acacc5647a4af62346fc093651089ed5cfe9008746a49788a7de1537d6a  ./raise/install/raise-keep.service
+82df2a5f7c0b83b9db60632cf09ae21bb4131f5577048425522f4aa8c7ef3eea  ./raise/install/raise-remember.service
+562064b1843fef2f1099c9c141125fc1fa4b44314b60ff887f823867f4fcc279  ./raise/install/raise-watch.service
+47e7dfa33e8ce3c10e42df078d9ed79c2612036283a9a9119faa4d2acda7b69a  ./raise/install/raise-watch.timer
+0a5ee4b9a39f0584143cb5ba2328cd24d7c135a19814a73b5f13b34af155ceb2  ./raise/install/raise-watchdog.service
+98bbb2de477e10f7f2772b3c7fb131c65fb83bf4aeed824a9834b29a4a3ce795  ./raise/install/remove.sh
+3c7797c8ce0a8e05545572d0854a66229d10ff70c3f87981d547184effb76ae4  ./raise/install/restart.sh
+29a84fccc219dfa7348307eaa145ef39b31fb50af1df83f322ce379da98e69d5  ./raise/install/role.sh
+908b0776832112a36dbd877d1402bb4f5e00bcf65c16f5f4b89f079d238c47be  ./raise/install/size.sh
+60558221dc8c20c49e61bfb04ac176b5dac1d08051bbc8a2a11d8367f7007e18  ./raise/install/start.sh
+816789bdf44a1962e5bb9d9a55d8bb7b067063b04d49d66a0cc0928727ac9b02  ./raise/install/virtax-worker.conf
+8fe036508d947150e2863ec4a66f0112f5a649b9e6b2b9e550ac227f7106c996  ./raise/install/watchdog.conf
+13e1b0f761c3bf76c60e0c12866d8282f1d7da14f82fbcb0bd73482c64ce95c6  ./raise/install/watchdog.sh
+72fd1b78d83612b01a52f91d6613ff9e00328bbd765c4ae5e98d06e854f04ab4  ./raise/install/writes.sh
+40de2f18a1f6de5b240ba6bf1b62fc9cab2739129b8bf8b8453a83893c2b1952  ./raise/net/image.sh
+e14c2af129a53bd0b0d3051dde153fd1533a863e4a162a79e69a5a1500b1fb4c  ./raise/net/raise-net.service
+cd5016b124a0be777f0ff7b15c0fec7699dce17e39d71f59e256d0f0b3b93835  ./raise/storage/keep.conf
+03f61aaee0a4aa16929455e9910ff2c17209abb51b78b32a304a672f901cc5e5  ./virtax-control
+409484bbf0f545dfe0f12f75a8c02b7acd39e68c60d895caaf75f5bdbf073c0d  ./virtax-host-dkms_0.1.19+ayw.3658ac0a0e87_all.deb
+b4ec4ababe4bf707e8e680ba0957aeaf875816189f04d1398020cd7e3db65e8c  ./virtax-ingress
+0fba9187fc49f8d928f2762a7e091e2e67f87017dd145dafe35fe8b29ffcbc05  ./virtax-install
+f8e01d319cf924cc2418f1252dd5ae141240bddb02ed4d369eff626c933feddc  ./virtax-licences/LICENSE
+cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  ./virtax-licences/LICENSES/Apache-2.0.txt
+0187e64270927f13fb6a36730ed43577b9da43ab7caefb8378417329d2cd99d5  ./virtax-licences/LICENSES/BSD-2-Clause-Patent.txt
+d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744  ./virtax-licences/LICENSES/CC-BY-4.0.txt
+9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74  ./virtax-licences/LICENSES/GCC-exception-3.1.txt
+aaf135472f81c5b4a0dca9367e5bb5e9750032b5bebe5442b36e4c0a47430df3  ./virtax-licences/LICENSES/GPL-2.0-only.txt
+8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903  ./virtax-licences/LICENSES/GPL-3.0-or-later.txt
+dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551  ./virtax-licences/LICENSES/LGPL-2.1-or-later.txt
+9e291a534381693543ccd7ef5bc298f4ec484acae60af60f1dd93a085ab181c8  ./virtax-licences/LICENSES/LicenseRef-Verbatim-License-Text.txt
+0367c584ebdad59d3fcf70e8195dc5891c4cebc21d101ea3814476882bbe3664  ./virtax-licences/LICENSES/LicenseRef-Virtax-Small-Company-Exception.md
+f65b43c0f7c66b8d46cdf5897286fd182c21167eaa9b2c07c66c44890e08bdd0  ./virtax-licences/LICENSES/Linux-syscall-note.txt
+b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5  ./virtax-licences/LICENSES/MIT.txt
+fe4ddef88d2705569740a4b6c59e1a73315e1a55fb0a0d054bd791977681f8cb  ./virtax-licences/LICENSES/OFL-1.1.txt
+c0ea4a896d2c8c394b29f9427589996db826cd501c512279ff0ed3ef48fabbe5  ./virtax-licences/LICENSES/PolyForm-Noncommercial-1.0.0.md
+965c637bcbcd4d8563b495e14bd9e9540ff12385a70369ae20325721805842e7  ./virtax-licences/NOTICE
+76ecc9db9e53ed4e9ea3659aac1217b40a1f83bd5664569c9a34cbef1bb71433  ./virtax-vmm
+d1903ca8926dd20420ed66dff38e3ee90fbcf4b34e7186de7592366473a9e04f  ./virtax-worker
+c63f04ea0cc36c83b6d5d92f0c690aaaf3c64597d16f92ced577a430b62b0aef  ./vx

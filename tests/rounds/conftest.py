@@ -54,7 +54,7 @@ def pytest_sessionfinish(session, exitstatus):
     session.config.failed = session.testsfailed > 0
 
 
-collect_ignore_glob = ["*/*_test.py"]  # Programs of other tests, which have a script that runs them.
+collect_ignore_glob = ["*/*_test.py"]  # Programs of other tests, which the job "text" runs.
 
 
 @pytest.fixture
@@ -232,6 +232,24 @@ def played(tmp_path_factory):
 def silence(tmp_path_factory):
     """A server that comes back without its guest."""
     return play(tmp_path_factory.mktemp("silence"), 1, "panic", recovery=2) / "1-panic"
+
+
+@pytest.fixture(scope="session")
+def untold(tmp_path_factory):
+    """The guest starts anew after a crash, and the caller hears that its old connections are gone only when it has
+    given up. In `played` that comes after a while, and on a crowded computer the caller still waits by then."""
+    rigs, farewell = [], witness.Witness.farewell
+
+    def prepare(rig):
+        rig.tells = None
+        rigs.append(rig)
+
+    def given_up(caller):
+        rigs[0].children[-2].kill()
+        farewell(caller)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(witness.Witness, "farewell", given_up)
+        return play(tmp_path_factory.mktemp("untold"), 1, "panic", new=True, prepare=prepare) / "1-panic"
 
 
 @pytest.fixture(scope="session")

@@ -1,0 +1,22 @@
+d-no-capture live PASS no_crash_continuous silence_ms None resent 0 confirmed 7
+d-no-capture panic FAIL guest_restarted,wrong_word,connection_reset,machine_started_again silence_ms 70665 resent 0 confirmed 166
+d-no-capture restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 3
+   raise-first: all 12 processors of the dead Linux stopped, 811 ms ago; processor 11 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 3 regions and 3 layers of the dead Linux again, with 374030336 bytes
+   raise-next:    936 ms the worker is told of 3 machines
+   raise-next:    936 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:    936 ms nothing in kept memory says what the machines' processors were doing
+   raise-next: nothing in kept memory says what the machines' processors were doing
+   raise-first: nothing in kept memory says what the machines' processors were doing (/next ended: exit status: 1); the server starts again
+   raise-first: nothing went on: nothing in kept memory says what the machines' processors were doing (/next ended: exit status: 1)
+   raise-first: the copy of the crash path's room is taken away
+   raise-first: the reason is in /var/lib/virtax/raised/last.json
+   raise-first: SP5100 TCO timer ends this restart if it hangs
+   longest step of the machine's own clock between two answers: 492.2 ms, after answer 3 of 166
+   second ruler, uncounted: 3306 pings answered, the longest silence 61975 ms, after number 629 at 1798224249.735
+test: 5 right
+d-no-capture 5-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+d-no-capture 5-panic {"clocks": "fit", "exchanges": 166, "room_ms": 5.4, "before_hole": [5997.8, 6004.8], "after_hole": [5998.2, 6003.3], "hole_ms": 492.2}
+d-no-capture 5-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

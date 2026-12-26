@@ -1,0 +1,9 @@
+machine 1: went on, stood still for 1.912 to 1.913 s, missed nothing from the crash on, before the crash 0 turns with something missed
+machine 2: went on, stood still for 1.912 to 1.923 s, missed nothing from the crash on, before the crash 0 turns with something missed
+machine 3: went on, stood still for 1.911 to 1.913 s, missed nothing from the crash on, before the crash 0 turns with something missed
+machine 4: went on, stood still for 1.914 to 1.918 s, missed nothing from the crash on, before the crash 0 turns with something missed
+machine 5: went on, stood still for 1.915 to 1.919 s, missed nothing from the crash on, before the crash 0 turns with something missed
+machine 6: went on, stood still for 1.916 to 1.923 s, missed nothing from the crash on, before the crash 0 turns with something missed
+machine 7: went on, stood still for 1.914 to 1.927 s, missed nothing from the crash on, before the crash 0 turns with something missed
+machine 8: went on, stood still for 1.918 to 1.924 s, missed nothing from the crash on, before the crash 0 turns with something missed
+8 of 8 machines went on, and 0 of these 8 missed something from the crash on (0 traps); a processor stood still for 1.911 to 1.927 s

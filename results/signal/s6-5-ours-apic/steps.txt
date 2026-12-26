@@ -1,0 +1,7 @@
+  1092 ms the worker is told of 1 machines
+  1093 ms this program's place among those that are ended when memory runs out: -999
+  1196 ms the server's own drives are there
+  1240 ms the storage server is started
+  2149 ms the network is there
+  2154 ms machine mch_1d9cfb2853d931c4afd3 goes on
+  2155 ms 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start

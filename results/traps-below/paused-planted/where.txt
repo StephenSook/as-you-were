@@ -1,0 +1,6 @@
+7.0.0-56-generic
+AMD EPYC 4345P 8-Core Processor
+processors of this server: 1
+9c13e66d560c5b950797a644649c1781c21cafa09a3b9e7654b5e919f621a8fa  /usr/local/bin/virtax-worker
+c2b3b7d7ca62ceb830d5ee5ccd83f8f0458429ebccbaefa1365d06f3ac0ef5c8  /usr/local/bin/virtax-vmm
+tests of cc4b9c8fe3476ae11d1907a86b33fe26a064709e, server too

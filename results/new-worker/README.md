@@ -15,4 +15,6 @@ It is one crash, so it says that this can go well, and not how often. One round 
 name ends in 2 because the call before it ended before anything was ordered: it had been started outside a network of its
 own. A trial of the same round went before it, with PASS as well. It is not counted and not here.
 
+Both judges can be asked again from the files alone. That needs Linux and Go:
+
     python3 tests/rounds/again.py results/new-worker --check

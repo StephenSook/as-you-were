@@ -339,6 +339,13 @@ pub trait Cluster: Send + Sync + 'static {
     /// leads hears it.
     fn usage(&self, usage: Usage) -> impl Future<Output = ()> + Send;
 
+    /// Has the cluster write down the memory in `told`, the usage it was told
+    /// just now, when its own entry for this worker says something else. Asked
+    /// only on a host that keeps a region for its machines.
+    fn record(&self, _told: Usage) -> impl Future<Output = ()> + Send {
+        async {}
+    }
+
     /// Keeps how large each pool volume is, as this worker's storage server
     /// last said, for the worker to say to the cluster; a size only grows.
     fn sizes(&self, _sizes: std::collections::BTreeMap<String, u64>) {}
@@ -464,6 +471,9 @@ pub struct Local {
     state: Arc<Mutex<State>>,
     changed: Arc<watch::Sender<u64>>,
     usage: Mutex<Option<Usage>>,
+    /// How often a usage was told, and how often it was to be written down.
+    #[cfg(test)]
+    told: Mutex<(usize, usize)>,
     #[cfg(test)]
     stayed: Mutex<Vec<(MachineId, String)>>,
     #[cfg(test)]
@@ -518,6 +528,8 @@ impl Local {
             state: Arc::new(Mutex::new(state)),
             changed: Arc::new(watch::Sender::new(0)),
             usage: Mutex::new(None),
+            #[cfg(test)]
+            told: Mutex::default(),
             #[cfg(test)]
             stayed: Mutex::default(),
             #[cfg(test)]
@@ -638,6 +650,11 @@ impl Local {
     }
 
     #[cfg(test)]
+    pub fn told(&self) -> (usize, usize) {
+        *self.told.lock().expect("the counts are not poisoned")
+    }
+
+    #[cfg(test)]
     pub fn told_usage(&self) -> Option<Usage> {
         self.usage
             .lock()
@@ -658,6 +675,8 @@ impl Local {
             state: Arc::clone(&self.state),
             changed: Arc::clone(&self.changed),
             usage: Mutex::new(None),
+            #[cfg(test)]
+            told: Mutex::default(),
             stayed: Mutex::default(),
             registered: Mutex::default(),
             held: Mutex::default(),
@@ -1008,6 +1027,15 @@ impl Cluster for Local {
     async fn usage(&self, usage: Usage) {
         tracing::debug!(?usage, "usage");
         *self.usage.lock().expect("the usage is not poisoned") = Some(usage);
+        #[cfg(test)]
+        {
+            self.told.lock().expect("the counts are not poisoned").0 += 1;
+        }
+    }
+
+    #[cfg(test)]
+    async fn record(&self, _told: Usage) {
+        self.told.lock().expect("the counts are not poisoned").1 += 1;
     }
 
     async fn room(&self) -> Result<(), String> {

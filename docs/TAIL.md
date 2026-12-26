@@ -1,6 +1,6 @@
 # The disks in a save of a strict machine
 
-Planned. None of this is built yet, except where a line names a part of virtax. How answers wait is in [HOLD.md](HOLD.md), who may take a machine is in [MODELS.md](MODELS.md).
+A design. None of it is built, except where a line names a part of virtax. How answers wait is in [HOLD.md](HOLD.md), who may take a machine is in [MODELS.md](MODELS.md).
 
 ## The cut of a disk
 

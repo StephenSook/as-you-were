@@ -1,0 +1,44 @@
+22:09:13 df says 158840 MB free, load 11.38 11.03 7.73
+8895ef7a37a32fe3cb60bf73dda9f2c754b916fd32bb564ff597773e6d35f06d  main-3.sh
+465469634950ee8b5ad0d35f4c785d18bacc1e31d9523182896eba6e02a56cd8  test-0121.patch
+== main
+virtax: eb9615f39c2d63b7744c29b245071b3c229a45e5, tree 1febc3bc6c96f941e022a1464f3191ce48b1baff, 2026-12-26T00:05:38+02:00, A telling holds open only a few files at once, whatever its size (#2167)
+ M worker/bin/src/work/tests.rs
+ M worker/bin/src/work/tests/two_workers.rs
+ M worker/bin/src/work/tests/two_workers/guest.rs
+?? worker/bin/src/work/tests/two_workers/late.rs
+crates of virtax that cargo took for built: 
+a729f48c814ff9d3df8f6d7f868a38f8a213679b51e696b480a90270c6d2ce9d  worker-tests-3-main
+tests in it: 1027
+22:14:32 df says 155983 MB free, load 10.56 12.80 9.72
+== pr2173
+virtax: 27841f519fb2e06db866c7992673eca78fdd8292, tree 074a257e86765f62a5e1578675c8684aa257dd9a, 2026-12-25T21:56:33+00:00, A machine's disks stay held while its vmm has not answered, and are held again once found
+ M worker/bin/src/work/tests.rs
+ M worker/bin/src/work/tests/two_workers.rs
+ M worker/bin/src/work/tests/two_workers/guest.rs
+?? worker/bin/src/work/tests/two_workers/late.rs
+crates of virtax that cargo took for built: 
+968a89304da10e9c20e860b8df81a998c065d70c6b273bd82d5a6cad9caca27e  worker-tests-3-pr2173
+tests in it: 1030
+22:18:01 df says 151008 MB free, load 10.54 11.82 9.98
+main turn 1, answers after 3 s: exit 101, load 10.54 11.82 9.98; test result: FAILED. 0 passed; 1 failed; let go: 1; dropped under the vmm: 0; SEEN 60088 blocks written while the vmm took 3s to answer; Saw { links_ended: 1, longest: 107.36949ms, answered: 96120, failed: [], wrong: [], held_by: None }
+main turn 1, answers after 1 s: exit 0, load 8.64 11.23 9.84; test result: ok. 1 passed; 0 failed; let go: 0; dropped under the vmm: 0; SEEN 60003 blocks written while the vmm took 1s to answer; Saw { links_ended: 0, longest: 6.153581ms, answered: 96036, failed: [], wrong: [], held_by: Some("worker-0") }
+pr2173 turn 1, answers after 3 s: exit 0, load 8.37 10.94 9.79; test result: ok. 1 passed; 0 failed; let go: 0; dropped under the vmm: 0; SEEN 60004 blocks written while the vmm took 3s to answer; Saw { links_ended: 0, longest: 23.774417ms, answered: 96036, failed: [], wrong: [], held_by: Some("worker-0") }
+pr2173 turn 1, answers after 1 s: exit 0, load 8.37 10.74 9.75; test result: ok. 1 passed; 0 failed; let go: 0; dropped under the vmm: 0; SEEN 60004 blocks written while the vmm took 1s to answer; Saw { links_ended: 0, longest: 11.984036ms, answered: 96032, failed: [], wrong: [], held_by: Some("worker-0") }
+main turn 2, answers after 3 s: exit 101, load 8.60 10.58 9.73; test result: FAILED. 0 passed; 1 failed; let go: 1; dropped under the vmm: 0; SEEN 60002 blocks written while the vmm took 3s to answer; Saw { links_ended: 1, longest: 107.395737ms, answered: 96032, failed: [], wrong: [], held_by: None }
+main turn 2, answers after 1 s: exit 0, load 8.78 10.39 9.69; test result: ok. 1 passed; 0 failed; let go: 0; dropped under the vmm: 0; SEEN 60096 blocks written while the vmm took 1s to answer; Saw { links_ended: 0, longest: 16.887969ms, answered: 96120, failed: [], wrong: [], held_by: Some("worker-0") }
+pr2173 turn 2, answers after 3 s: exit 0, load 8.36 10.17 9.64; test result: ok. 1 passed; 0 failed; let go: 0; dropped under the vmm: 0; SEEN 60008 blocks written while the vmm took 3s to answer; Saw { links_ended: 0, longest: 1.703514ms, answered: 96036, failed: [], wrong: [], held_by: Some("worker-0") }
+pr2173 turn 2, answers after 1 s: exit 0, load 7.25 9.77 9.52; test result: ok. 1 passed; 0 failed; let go: 0; dropped under the vmm: 0; SEEN 60004 blocks written while the vmm took 1s to answer; Saw { links_ended: 0, longest: 8.445413ms, answered: 96032, failed: [], wrong: [], held_by: Some("worker-0") }
+main turn 3, answers after 3 s: exit 101, load 7.77 9.66 9.50; test result: FAILED. 0 passed; 1 failed; let go: 1; dropped under the vmm: 0; SEEN 60004 blocks written while the vmm took 3s to answer; Saw { links_ended: 1, longest: 106.947832ms, answered: 96032, failed: [], wrong: [], held_by: None }
+main turn 3, answers after 1 s: exit 0, load 6.49 9.17 9.34; test result: ok. 1 passed; 0 failed; let go: 0; dropped under the vmm: 0; SEEN 60180 blocks written while the vmm took 1s to answer; Saw { links_ended: 0, longest: 18.410152ms, answered: 96204, failed: [], wrong: [], held_by: Some("worker-0") }
+pr2173 turn 3, answers after 3 s: exit 0, load 6.93 9.03 9.29; test result: ok. 1 passed; 0 failed; let go: 0; dropped under the vmm: 0; SEEN 60100 blocks written while the vmm took 3s to answer; Saw { links_ended: 0, longest: 16.322125ms, answered: 96124, failed: [], wrong: [], held_by: Some("worker-0") }
+pr2173 turn 3, answers after 1 s: exit 0, load 7.12 8.91 9.24; test result: ok. 1 passed; 0 failed; let go: 0; dropped under the vmm: 0; SEEN 60676 blocks written while the vmm took 1s to answer; Saw { links_ended: 0, longest: 16.449916ms, answered: 96708, failed: [], wrong: [], held_by: Some("worker-0") }
+main turn 4, answers after 3 s: exit 101, load 5.87 8.43 9.06; test result: FAILED. 0 passed; 1 failed; let go: 1; dropped under the vmm: 0; SEEN 60004 blocks written while the vmm took 3s to answer; Saw { links_ended: 1, longest: 106.843801ms, answered: 96028, failed: [], wrong: [], held_by: None }
+main turn 4, answers after 1 s: exit 0, load 5.27 8.07 8.93; test result: ok. 1 passed; 0 failed; let go: 0; dropped under the vmm: 0; SEEN 60004 blocks written while the vmm took 1s to answer; Saw { links_ended: 0, longest: 21.101183ms, answered: 96032, failed: [], wrong: [], held_by: Some("worker-0") }
+pr2173 turn 4, answers after 3 s: exit 0, load 5.37 7.83 8.82; test result: ok. 1 passed; 0 failed; let go: 0; dropped under the vmm: 0; SEEN 60176 blocks written while the vmm took 3s to answer; Saw { links_ended: 0, longest: 23.423982ms, answered: 96208, failed: [], wrong: [], held_by: Some("worker-0") }
+pr2173 turn 4, answers after 1 s: exit 0, load 5.71 7.69 8.74; test result: ok. 1 passed; 0 failed; let go: 0; dropped under the vmm: 0; SEEN 60009 blocks written while the vmm took 1s to answer; Saw { links_ended: 0, longest: 33.38798ms, answered: 96036, failed: [], wrong: [], held_by: Some("worker-0") }
+main turn 5, answers after 3 s: exit 101, load 5.33 7.39 8.61; test result: FAILED. 0 passed; 1 failed; let go: 1; dropped under the vmm: 0; SEEN 60432 blocks written while the vmm took 3s to answer; Saw { links_ended: 1, longest: 110.633122ms, answered: 96456, failed: [], wrong: [], held_by: None }
+main turn 5, answers after 1 s: exit 0, load 5.40 7.25 8.53; test result: ok. 1 passed; 0 failed; let go: 0; dropped under the vmm: 0; SEEN 60004 blocks written while the vmm took 1s to answer; Saw { links_ended: 0, longest: 3.957433ms, answered: 96032, failed: [], wrong: [], held_by: Some("worker-0") }
+pr2173 turn 5, answers after 3 s: exit 0, load 4.74 6.92 8.38; test result: ok. 1 passed; 0 failed; let go: 0; dropped under the vmm: 0; SEEN 60432 blocks written while the vmm took 3s to answer; Saw { links_ended: 0, longest: 24.175227ms, answered: 96464, failed: [], wrong: [], held_by: Some("worker-0") }
+pr2173 turn 5, answers after 1 s: exit 0, load 5.62 6.94 8.34; test result: ok. 1 passed; 0 failed; let go: 0; dropped under the vmm: 0; SEEN 60868 blocks written while the vmm took 1s to answer; Saw { links_ended: 0, longest: 24.673273ms, answered: 96904, failed: [], wrong: [], held_by: Some("worker-0") }
+22:27:34 df says 145763 MB free, load 4.93 6.67 8.21

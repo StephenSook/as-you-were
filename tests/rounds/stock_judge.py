@@ -354,6 +354,8 @@ def again(root, checker, into):
             events = places(run, trial["case"])[1] / "events.jsonl"
             steps = {e["step"]: e["data"] for e in judge.read(events)[0]}  # As far as it goes, if the round was killed.
             rounds.append((name, run, trial, steps.get("dispatch", {}).get("event_id")))
+    if not rounds and not orders:
+        raise ValueError(f"{root} has no round and no order to crash")
     once(root, [(name, event) for name, _, _, event in rounds if event])
     # Only a round of ours without an order takes its pair along. So no crash that ours had can leave the number this way.
     ordered = {order["run"] for order in orders.values()}

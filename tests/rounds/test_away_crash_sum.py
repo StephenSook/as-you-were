@@ -54,7 +54,8 @@ def test_a_round_is_left_out_only_with_a_reason_in_the_list(series):
     with pytest.raises(ValueError, match="the list says why it broke off"):
         away_crash_sum.summary(series)
     orders.write_text(LIST + "  a-2 broke off: a server had no second Linux\n")
-    assert facts(away_crash_sum.summary(series))["went-on"] == (1, 1, None)
+    had = facts(away_crash_sum.summary(series))
+    assert had["went-on"] == (1, 1, None) and had["reset"] == (0, 1, None)
     broke.unlink()
     with pytest.raises(ValueError, match="and of no other"):
         away_crash_sum.summary(series)
