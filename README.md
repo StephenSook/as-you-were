@@ -2,7 +2,12 @@
 
 When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.18.
 
-**State: in work since 23 December 2026.** What runs so far is the other half of the proof: a real virtax server that crashes for real, and a caller outside who sees what is lost today. That a machine goes on after the crash does not run yet. Results appear on this page only when a file in `results/` shows them.
+**State on 26 December 2026: it works, and this page is behind.** When the server's Linux panics, a second Linux takes over, and the machine goes on with its memory and its open connections. The finished page and the release follow in the next days. Until then, two things to look at on side branches:
+
+- [Ten crashes of one virtual server with no restart in between](https://github.com/StephenSook/as-you-were/blob/suite/again-1/results/again/README.md). The machine ran on each time, on the same two connections. <!-- not a result: the page behind the link has the files -->
+- [The plan for 100 crashes of a rented server](https://github.com/StephenSook/as-you-were/blob/wip/many/results/rented-4/before.md), public before the first one. What comes out goes on this page, whatever it is. <!-- not a result: a plan -->
+
+The table below is older: its right column stays empty until the release.
 
 ## What a crash does
 
