@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Is every network object of a virtax server there again in a second Linux after a crash?
 #
-#   network.sh <n> [--leave-out all|net|memory|card|start]
+#   network.sh <n> [--leave-out all|net|memory|card|start|silence]
 #
 # Server n runs already (tests/qemu/server.sh up <n> --append "crashkernel=2G") and has at least one machine, or it is the
 # ingress node of a cluster. Its Linux crashes, a second one starts, and in that only raise-net runs. The list of objects
@@ -11,11 +11,15 @@
 #   memory none of virtax' tables can be found there (with LATE: what changed after the list is not put back)
 #   card   a card is looked for by another hardware address than it has
 #   start  the list is of another start of the server
+#   silence  raise-net's order to be silent does not get to the kernel (with LATE_CARD)
 # RAISE_NET   the program (default: raise/net/target/x86_64-unknown-linux-gnu/release/raise-net)
 # SERVER      tests/qemu/server.sh
 # SMALL       when set, the second Linux starts from raise's own image, which has only what raise/net/image.sh put into it.
 #             If a card of the server has a module as its driver (up <n> --qemu "-netdev user,id=more,restrict=on
 #             -device e1000e,netdev=more"), the round also asks that the image loads it as image.sh says
+# LATE_CARD   with SMALL, on a server by itself: the server's card is found only after so many seconds. The round then also
+#             asks that nobody is told meanwhile that a machine's port is closed, and that the packet programs do not wait
+#             for the card
 # LATE        a command that changes something of virtax, run here after the list was taken: the crash comes before the list
 #             can have it
 # OUT         folder for the results
@@ -24,7 +28,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 n=${1:?the number of the server}
 shift
 left_out=''
-[ "${1:-}" != --leave-out ] || left_out=${2:?all, net, memory, card or start}
+[ "${1:-}" != --leave-out ] || left_out=${2:?all, net, memory, card, start or silence}
 server=${SERVER:-$here/../qemu/server.sh}
 program=${RAISE_NET:-$here/../../raise/net/target/x86_64-unknown-linux-gnu/release/raise-net}
 for file in "$server" "$program"; do
@@ -32,6 +36,8 @@ for file in "$server" "$program"; do
 done
 [ -z "${SMALL:-}" ] || SMALL=$program
 [ -z "${SMALL:-}" ] || [ "$left_out" != all ] || { echo 'the image always puts something back'; exit 2; }
+[ -z "${LATE_CARD:-}" ] || [ -n "${SMALL:-}" ] || { echo 'LATE_CARD needs SMALL'; exit 2; }
+[ "$left_out" != silence ] || [ -n "${LATE_CARD:-}" ] || { echo 'without LATE_CARD nobody asks for the silence'; exit 2; }
 out=${OUT:-$(mktemp -d)}
 mkdir -p "$out"
 # shellcheck source=/dev/null
@@ -64,7 +70,14 @@ if [ -n "${SMALL:-}" ]; then
   if sed '1,/ async_probe$/d' "$out/modules.txt" | grep -v ' async_probe$'; then echo 'FAIL these modules wait for a card'; exit 1; fi
   say "drivers of cards that are modules: $(paste -sd' ' "$out/cards.txt")"
 fi
-on "rm -f /root/leave-out.*; ${left_out:+touch /root/leave-out.$left_out;} python3 -I /root/objects.py take > /root/objects.before && raise-net take /root/known.json" > "$out/take.json"
+on "rm -f /root/leave-out.* /root/late-card; ${left_out:+touch /root/leave-out.$left_out;} python3 -I /root/objects.py take > /root/objects.before && raise-net take /root/known.json" > "$out/take.json"
+if [ -n "${LATE_CARD:-}" ]; then
+  say "PLANTED: the card is found only after $LATE_CARD s"
+  # The first port that virtax can give to a machine here.
+  port=$(on "jq -r '.alone.up | join(\" \")' /root/known.json" | sed -nE 's/.*--public-ports[ =]([0-9]+)-.*/\1/p')
+  [ -n "$port" ] || { say 'its list has no ports for machines'; exit 2; }
+  on "echo '$LATE_CARD $(bash "$server" show "$n" | sed -n 's/^address=//p') $port' > /root/late-card"
+fi
 if [ -n "${LATE:-}" ]; then
   bash -c "$LATE" > "$out/late.txt" 2>&1 < /dev/null
   on 'mv /root/objects.before /root/objects.list && python3 -I /root/objects.py take > /root/objects.before'
@@ -106,6 +119,15 @@ lost=0
 python3 -I "$here/objects.py" answer "$out/second.txt" > "$out/lost.txt" || lost=$?
 verdict=PASS
 grep -qx 'exit 0' "$out/second.txt" && [ "$different" = 0 ] && [ "$lost" = 0 ] || verdict=FAIL
+if [ -n "${LATE_CARD:-}" ]; then
+  meanwhile() { grep -q "^while the card was looked for: $1" "$out/second.txt"; }
+  # What the caller of nobody's port is told shows that an answer would have come to the one of the machine's port too.
+  { meanwhile 'raise-net still waits' && meanwhile 'port 9: .*refused'; } || verdict=INCOMPLETE
+  meanwhile "port $port: nothing$" || { say "a caller of port $port was answered while the card was looked for"; verdict=FAIL; }
+  waited=$(sed -nE 's/.*\["worker: waited for the cards",([0-9]+)\].*/\1/p' "$out/second.txt")
+  say "the machines' network was there ${waited:-0} us before the card"
+  [ "${waited:-0}" -ge 1000000 ] || { say 'the packet programs waited for the card'; verdict=FAIL; }
+fi
 # The list itself has to be able to tell the two apart: in the second Linux before anything was put back it must differ.
 # With raise's own image there is no such moment for the list, and the other rounds have shown it.
 if [ -z "${SMALL:-}" ]; then

@@ -22,7 +22,59 @@ for _ in {1..100}; do
   mount -o ro /dev/vda1 /real 2> /dev/null && break
   sleep 0.05
 done
-raise-net put /real/root/known.json > /run/put.txt 2>&1
+
+# What a caller hears who sends to this port while the server still looks for its card.
+ask() { # ask <port>
+  local caller
+  ip netns exec caller bash -c "exec 3<> /dev/tcp/$address/$1" > "/run/asked-$1" 2>&1 &
+  caller=$!
+  sleep 0.5
+  if kill -0 "$caller" 2> /dev/null; then
+    kill "$caller"
+    echo "port $1: nothing"
+  else
+    echo "port $1: $(< "/run/asked-$1")"
+  fi
+}
+# PLANTED: the card is taken from its driver and comes back only after some seconds, as one that takes long to be found.
+# Halfway a caller asks at the server's address, on a way of its own: the card itself lets nothing through that early. One
+# port belongs to a machine, and the other one (9) to nobody, which shows that an answer would get to the caller.
+late_card() { # late_card <seconds> <address> <port of a machine>
+  local seconds=$1 address=$2 port=$3 device put
+  for device in /sys/bus/virtio/drivers/virtio_net/virtio*; do device=${device##*/}; done
+  echo "$device" > /sys/bus/virtio/drivers/virtio_net/unbind
+  raise-net put /real/root/known.json > /run/put.txt 2>&1 &
+  put=$!
+  sleep "$((seconds / 2))"
+  ip netns add caller
+  ip link add asked type veth peer name asks netns caller
+  ip address add "$address/32" dev asked
+  ip link set asked up
+  ip route add 192.0.2.1 dev asked
+  ip -n caller address add 192.0.2.1/32 dev asks
+  ip -n caller link set asks up
+  ip -n caller route add "$address" dev asks
+  { ask "$port"; ask 9; } > /run/late-card.txt
+  ip link del asked
+  ip netns del caller
+  sleep "$((seconds - seconds / 2 - 1))"
+  if kill -0 "$put"; then echo 'raise-net still waits, and the card comes now'; fi >> /run/late-card.txt
+  echo "$device" > /sys/bus/virtio/drivers/virtio_net/bind
+  wait "$put"
+}
+if [ -e /real/root/leave-out.silence ]; then
+  # The first thing that raise-net tells nft is to be silent.
+  mv /bin/nft /bin/nft.real
+  printf '%s\n' '#!/bin/bash' '[ -e /run/nft.once ] && exec nft.real "$@"' 'cat > /run/nft.once' \
+    'exec nft.real add table ip raise-net' > /bin/nft
+  chmod 755 /bin/nft
+fi
+if [ -e /real/root/late-card ]; then
+  # shellcheck disable=SC2046 # three words
+  late_card $(< /real/root/late-card)
+else
+  raise-net put /real/root/known.json > /run/put.txt 2>&1
+fi
 echo "$?" > /run/put.exit
 echo "raise-net put ended with $(< /run/put.exit): $(< /run/put.txt)"
 cat /proc/meminfo > /run/put.memory

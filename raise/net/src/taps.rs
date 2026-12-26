@@ -12,6 +12,7 @@ use std::ops::RangeInclusive;
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::Path;
 use std::sync::mpsc;
+use std::thread::ScopedJoinHandle;
 use std::time::{Duration, Instant};
 use std::{io, thread};
 
@@ -165,65 +166,115 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
     *changes = true;
     let modules = watch.step("modules", ground::prepare)?;
     watch.steps.extend(modules);
-    // A card that has its name is brought up by the server's own system, also when all this is ended in the middle. So the
-    // silence comes first. But the names do not wait for it for ever: without them that system waits for its cards, also
-    // when nft hangs. Every card that gets its name is taken down for it, and goes up only when all is there.
-    watch.step("silence, and cards named", || {
-        let quiet = || run("nft", &["-f", "-"], &silence(list, waits)?);
-        let (quiet, named) = one_after_the_other(quiet, NFT_PATIENCE, || name(&known.cards));
-        quiet.and(named)
-    })?;
+    // A device takes its settings from these when it is made. What is of the cards alone is refused here: they have no names
+    // yet, and get it with them.
+    drop(watch.step("settings of every device", || Ok(ground::set(&known.settings)))?);
+    let (pins, single) = (Path::new(PIN_DIRECTORY), Path::new(SINGLE_NODE_PIN_DIRECTORY));
+    let single = known.alone.as_ref().map(|_| single);
+    // Whoever is first makes the maps in it that both use: here the machines' network, elsewhere virtax-ingress.
+    single.map_or(Ok(()), fs::create_dir).map_err(|error| format!("{SINGLE_NODE_PIN_DIRECTORY}: {error}"))?;
     let stays = silent(list, waits)?;
-    let mut refused = watch.step("settings", || Ok(ground::set(&known.settings)))?;
-    watch.step("host and namespace", || {
-        if let Some(alone) = &known.alone {
-            let words: Vec<&str> =
-                ["single-node", "up"].into_iter().chain(alone.up.iter().map(String::as_str)).collect();
-            run("virtax-ingress", &words, "")?;
-            // Before a packet can pass: the ingress node notes the address with the first one.
-            refused.extend(keep_hardware(HOST_END, &alone.hardware).err());
-        }
-        if !fs::read_to_string("/proc/sys/net/ipv4/ip_forward").is_ok_and(|on| on.trim() == "1") {
-            return Err("forwarding is off".to_owned());
-        }
-        nat::make_room(known)
-    })?;
-    let opened = watch.step("connections of machines to the outside", || {
-        let is_one = |from| known.is_a_machines(from) || waits.machines.contains_key(&from);
-        nat::carry(dead()?, known, is_one, &mut left_out)
-    });
-    let found = watch.step("connections of callers read", || {
-        let found = flows::find(dead()?, known, waits, &mut left_out)?;
-        dead()?.is_untouched().map(|()| found)
-    });
-    let ([of_worker, of_ingress], led) = match found {
-        Ok((flows, counted)) => (flows, Ok(counted)),
-        Err(why) => (<[Flows; 2]>::default(), Err(why)),
-    };
-    let (parts, led) = watch.step("taps, programs and tables", || {
-        let made = thread::scope(|both| {
-            let pins = Path::new(PIN_DIRECTORY);
-            let ingress = known.ingress.as_ref().map(|of| {
-                let stays = stays.as_deref();
-                both.spawn(move || match &known.alone {
-                    Some(alone) => {
-                        enter(&alone.namespace)?;
-                        stays.map_or(Ok(String::new()), |stays| run("nft", &["-f", "-"], stays))?;
-                        node("ingress: ", of, (Path::new(INGRESS_PINS), None), waits, &[], of_ingress)
-                    }
-                    None => node("ingress: ", of, (pins, None), waits, &[], of_ingress),
+    let stays = stays.as_deref();
+    let mut refused = Vec::new();
+    let (opened, (parts, led)) = thread::scope(|all| {
+        // A driver needs a good part of a second for a card, and the kernel as long for the check of the packet programs.
+        // So the machines' network is made while the cards are looked for: that part of it needs none. No packet can come
+        // meanwhile, because a card is taken up only when all is there.
+        let (is_open, heard_open) = mpsc::channel::<()>();
+        let (go_on, heard) = mpsc::channel::<Flows>();
+        // Whoever brings a card up while it is still looked for finds the server silent: that comes before everything that
+        // takes long. A card that has its name is brought up by the server's own system, also when all this is ended in the
+        // middle. But the names do not wait for the silence for ever: without them that system waits for its cards, also
+        // when nft hangs. Every card that gets its name is taken down for it, and goes up only when all is there.
+        let quiet = || {
+            let mut watch = Watch::new("");
+            let made = watch.step("silence", || run("nft", &["-f", "-"], &silence(list, waits)?));
+            (watch.steps, made)
+        };
+        let ((took, quiet), begun) = one_after_the_other(quiet, NFT_PATIENCE, || {
+            let worker = known.worker.as_ref().map(|of| {
+                all.spawn(move || {
+                    let mut open = open("worker: ", of, (pins, single), &known.taps, is_open)?;
+                    // It ends without a word when something before it failed, and that says why.
+                    let flows = open.watch.step("waited for the cards", || {
+                        heard.recv().map_err(|_| "the rest of the network was given up".to_owned())
+                    })?;
+                    fill(open, of, pins, waits, flows)
                 })
             });
-            let single = known.alone.as_ref().map(|_| Path::new(SINGLE_NODE_PIN_DIRECTORY));
-            let worker =
-                known.worker.as_ref().map(|of| node("worker: ", of, (pins, single), waits, &known.taps, of_worker));
-            let stopped = |_| Err("ingress: it stopped by itself".to_owned());
-            let ingress = ingress.map(|thread| thread.join().unwrap_or_else(stopped));
-            let (mut parts, mut led) = (Steps::new(), led);
-            for (whose, done) in [("worker: ", worker), ("ingress: ", ingress)] {
-                let Some((steps, carried)) = done.transpose()? else { continue };
+            watch.step("room for connections", || nat::make_room(known))?;
+            let opened = watch.step("connections of machines to the outside", || {
+                let is_one = |from| known.is_a_machines(from) || waits.machines.contains_key(&from);
+                nat::carry(dead()?, known, is_one, &mut left_out)
+            });
+            let found = watch.step("connections of callers read", || {
+                let found = flows::find(dead()?, known, waits, &mut left_out)?;
+                dead()?.is_untouched().map(|()| found)
+            });
+            watch.step("cards named", || name(&known.cards))?;
+            Ok::<_, String>((worker, opened, found))
+        });
+        watch.steps.extend(took);
+        quiet?;
+        let (worker, opened, found) = begun?;
+        let ([of_worker, of_ingress], mut led) = match found {
+            Ok((flows, counted)) => (flows, Ok(counted)),
+            Err(why) => (<[Flows; 2]>::default(), Err(why)),
+        };
+        refused.extend(watch.step("settings", || Ok(ground::set(&known.settings)))?);
+        // Both load programs that share maps, and virtax-ingress takes them only when they are whole.
+        watch.step("waited for the machines' programs", || {
+            // ignored: nobody is there to wait for, or it failed and says so at the end
+            let _ = heard_open.recv();
+            Ok(())
+        })?;
+        watch.step("host and namespace", || {
+            if let (Some(alone), Some(single)) = (&known.alone, single) {
+                let shared = || {
+                    let number = |map| Pinned::open(&single.join(map)).map(|map| map.id);
+                    Ok::<_, String>([number(names::SINGLE_NODE_CONFIG)?, number(names::SINGLE_NODE_PORTS)?])
+                };
+                let before = shared();
+                let words: Vec<&str> =
+                    ["single-node", "up"].into_iter().chain(alone.up.iter().map(String::as_str)).collect();
+                run("virtax-ingress", &words, "")?;
+                if before.is_ok() && before != shared() {
+                    return Err("virtax-ingress made maps anew that the machines' programs have".to_owned());
+                }
+                // Before a packet can pass: the ingress node notes the address with the first one.
+                refused.extend(keep_hardware(HOST_END, &alone.hardware).err());
+            }
+            if !fs::read_to_string("/proc/sys/net/ipv4/ip_forward").is_ok_and(|on| on.trim() == "1") {
+                return Err("forwarding is off".to_owned());
+            }
+            Ok(())
+        })?;
+        // ignored: it is not there or it failed, and says so at the end
+        let _ = go_on.send(of_worker);
+        let parts = watch.step("taps, programs and tables", || {
+            let ingress = known.ingress.as_ref().map(|of| {
+                let pins = match &known.alone {
+                    Some(_) => Path::new(INGRESS_PINS),
+                    None => pins,
+                };
+                all.spawn(move || {
+                    if let Some(alone) = &known.alone {
+                        enter(&alone.namespace)?;
+                        stays.map_or(Ok(String::new()), |stays| run("nft", &["-f", "-"], stays))?;
+                    }
+                    let open = open("ingress: ", of, (pins, None), &[], mpsc::channel().0)?;
+                    fill(open, of, pins, waits, of_ingress)
+                })
+            });
+            let end = |thread: Option<ScopedJoinHandle<'_, _>>, whose| {
+                thread.map(|thread| thread.join().unwrap_or_else(|_| Err(format!("{whose}it stopped by itself"))))
+            };
+            let mut parts = Steps::new();
+            for (whose, thread) in [("worker: ", worker), ("ingress: ", ingress)] {
+                let Some((steps, carried)) = end(thread, whose).transpose()? else { continue };
                 parts.extend(steps);
-                led = led.and_then(|mut led| {
+                let counted = std::mem::replace(&mut led, Ok(Vec::new()));
+                led = counted.and_then(|mut led| {
                     for (map, machines) in carried? {
                         let of = led.iter_mut().find(|count| count.map.strip_prefix(whose) == Some(map));
                         of.ok_or_else(|| format!("{whose}{map} was not read"))?.without(machines.len());
@@ -234,10 +285,10 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
                     Ok(led)
                 });
             }
-            Ok::<_, String>((parts, led))
+            Ok(parts)
         })?;
         known.alone.iter().try_for_each(|alone| alone.ports.write(Path::new(SINGLE_NODE_PIN_DIRECTORY)))?;
-        Ok(made)
+        Ok::<_, String>((opened, (parts, led)))
     })?;
     watch.step("cards up", || {
         refused.extend(ground::ask_often(known.cards.iter().map(|card| card.name.as_str())));
@@ -245,7 +296,7 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
     })?;
     watch.step("silence ended", || {
         // In one step, so no packet comes between the two.
-        let text = format!("delete table ip {SILENCE}\n{}", stays.as_deref().unwrap_or_default());
+        let text = format!("delete table ip {SILENCE}\n{}", stays.unwrap_or_default());
         run("nft", &["-f", "-"], &text)
     })?;
     watch.steps.extend(parts);
@@ -513,19 +564,26 @@ fn enter(namespace: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Opens one of the two networks as virtax does it, and fills its maps. Connections that it does not take are no reason
-/// to give up the network. A worker on a server by itself also has a folder (`single`) with what the host does there.
-fn node(
+/// One of the two networks of virtax, with its programs and taps and with nothing in its maps.
+struct Open {
+    watch: Watch,
+    network: Network,
+    numbers: Vec<(Ipv4Addr, u32)>,
+}
+
+/// Opens one as virtax does it. A worker on a server by itself also has a folder (`single`) with what the host does there.
+/// Of the cards it needs only those on which callers arrive. `is_open` ends when all of its maps are pinned.
+fn open(
     name: &'static str,
     node: &Node,
     (pins, single): (&Path, Option<&Path>),
-    waits: &Waits,
     taps: &[Tap],
-    mut flows: Flows,
-) -> Result<(Steps, Result<NoRoom, String>), String> {
+    is_open: mpsc::Sender<()>,
+) -> Result<Open, String> {
     let mut watch = Watch::new(name);
     let mut network = watch
         .step("opened", || Network::open_in_haste(settings(node, pins, single)?).map_err(|error| error.to_string()))?;
+    drop(is_open);
     let numbers = watch.step("taps", || {
         let mut numbers = Vec::new();
         for tap in taps {
@@ -535,6 +593,19 @@ fn node(
         }
         Ok(numbers)
     })?;
+    Ok(Open { watch, network, numbers })
+}
+
+/// Fills its maps, when the cards and the host have their addresses. Connections that it does not take are no reason to
+/// give up the network.
+fn fill(
+    open: Open,
+    node: &Node,
+    pins: &Path,
+    waits: &Waits,
+    mut flows: Flows,
+) -> Result<(Steps, Result<NoRoom, String>), String> {
+    let Open { mut watch, mut network, numbers } = open;
     let carried = watch.step("connections", || {
         let mut no_room = flows.fit(|map| Ok(Pinned::open(&pins.join(map))?.most))?;
         let carried = network.carry(&flows.connections, REMEMBERED).map_err(|error| error.to_string());

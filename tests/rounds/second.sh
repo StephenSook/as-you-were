@@ -25,7 +25,7 @@ second_ready() {
 set -euo pipefail
 cd /root/small
 bash image.sh --program raise-net --out net
-for name in bash mount chroot switch_root mkdir cat sleep; do
+for name in bash mount chroot switch_root mkdir cat sleep mv chmod; do
   install -m 755 "$(command -v "$name")" "net/bin/$name"
   ldd "net/bin/$name" | grep -o '/[^ ]*' | while read -r library; do
     [ -e "net$library" ] || install -D -m 755 "$library" "net$library"
@@ -51,6 +51,7 @@ UNIT
 cat > /root/second.put << 'PUT'
 if [ ! -e /run/put.exit ]; then exec raise-net put /root/known.json; fi
 echo "in the image: $(grep MemAvailable /run/put.memory)"
+[ ! -e /run/late-card.txt ] || sed 's/^/while the card was looked for: /' /run/late-card.txt
 cat /run/put.txt
 exit "$(cat /run/put.exit)"
 PUT
