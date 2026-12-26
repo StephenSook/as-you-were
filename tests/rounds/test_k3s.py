@@ -138,6 +138,25 @@ exit 1
     assert (end["ended"], end["why"]) == (1, "unexpected EOF\n")
 
 
+@pytest.mark.parametrize("table,rows,found", [("t", "1", True), ("t", "0", False), ("f", "", False)])
+def test_the_old_row_is_written_and_asked_for_with_words_that_have_an_answer(tmp_path, table, rows, found):
+    """This psql says nothing to a statement that gives no row, as the real one does, and `sql` takes that for a failure."""
+    psql = tmp_path / "psql"
+    psql.write_text(f"""#!/bin/sh
+case "$2" in
+*RETURNING*) echo 1 ;;
+*to_regclass*) echo {table} ;;
+*count*) [ {table} = t ] && echo {rows} ;;
+esac
+""")
+    psql.chmod(0o755)
+    cluster = k3s.Cluster(tmp_path)
+    cluster.command = lambda tool: [str(tmp_path / tool)]
+    cluster.write_old()
+    (tmp_path / "old.json").write_text(json.dumps(cluster.ask_old()) + "\n")
+    assert k3s_judge.old_row(tmp_path / "old.json") is found
+
+
 def test_a_file_with_the_token_of_the_kubernetes_is_found(tmp_path):
     cluster = k3s.Cluster(tmp_path)
     (tmp_path / "one.log").write_text("level=info\n")

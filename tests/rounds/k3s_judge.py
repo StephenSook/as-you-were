@@ -170,8 +170,8 @@ def warnings(looks):
 def old_row(path):
     """Is the row there that Postgres had committed a minute before the clients began?"""
     answer, = rows(path)
-    need(isinstance(answer["said"], str))
-    return answer["said"] == "1"
+    need(answer["table"] == "f" or answer["table"] == "t" and answer["rows"] in ("0", "1"))
+    return answer["table"] == "t" and answer["rows"] == "1"
 
 
 def meanwhile(path, before, start, end):

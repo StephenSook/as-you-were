@@ -84,7 +84,7 @@ def save(folder, r):
         write(folder / f"watch-{what}.jsonl", r.watches[what])
     still = {what: bool(lines) and lines[-1]["t_ns"] > LAST for what, lines in r.watches.items()}
     write(folder / "said.json", [dict(nodes=same(2), pods=same(3), new_events=[], watch_still_open=still)])
-    write(folder / "old.json", [dict(said="1")])
+    write(folder / "old.json", [dict(table="t", rows="1")])
     if r.cut:
         path = folder / r.cut
         path.write_bytes(path.read_bytes()[:-5])
@@ -282,8 +282,10 @@ def test_early_end_and_warnings_are_told(tmp_path):
         "1-ours", "panic", "PASS", "2/2", "3/3", "yes/no", "3", "yes", "kubernetes_saw_nothing"]
 
 
-@pytest.mark.parametrize("answer,told", [('{"said": "1"}\n', "yes"), ('{"said": ""}\n', "no"), ('{"said": 1}\n', "-"),
-                                         ('{"ended": "RuntimeError"}\n', "-"), ('{"said": "1"', "-"), (None, "-")])
+@pytest.mark.parametrize("answer,told", [
+    ('{"table": "t", "rows": "1"}\n', "yes"), ('{"table": "t", "rows": "0"}\n', "no"), ('{"table": "f", "rows": null}\n', "no"),
+    ('{"table": "t", "rows": null}\n', "-"), ('{"table": "", "rows": "1"}\n', "-"), ('{"ended": "RuntimeError"}\n', "-"),
+    ('{"table": "t", "rows": "1"', "-"), (None, "-")])
 def test_the_old_row_is_told_and_fails_nothing(tmp_path, answer, told):
     save(tmp_path, played())
     (tmp_path / "old.json").unlink()

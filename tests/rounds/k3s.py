@@ -167,10 +167,19 @@ class Cluster(stock.Databases):
         # when it finds the time, the one in the machine and the one of the server. After a crash so soon a start from the
         # disks finds many of them empty, and K3s does not get up from that. In machines that have run for longer they are on
         # the disks, so here they are too before anything crashes. The row tells of what was committed that long before.
-        self.sql("CREATE TABLE old (n int); INSERT INTO old VALUES (1)")
+        self.write_old()
         for machine in self.machines.values():
             rig.vx("machine", "exec", machine, "--", "sync", timeout=120)
         time.sleep(OLD)
+
+    def write_old(self):
+        if self.sql("CREATE TABLE old (n int); INSERT INTO old VALUES (1) RETURNING n") != "1":
+            raise ValueError("the old row was not written")
+
+    def ask_old(self):
+        """To `sql` an empty answer is none. Both questions have one that is not empty, whatever has become of the row."""
+        there = self.sql("SELECT to_regclass('old') IS NOT NULL")
+        return dict(table=there, rows=self.sql("SELECT count(*) FROM old") if there == "t" else None)
 
     def told(self, root):
         """Does a file hold the token with which a server can join this Kubernetes?"""
@@ -286,11 +295,12 @@ class Clients(stock.Clients):
             still = {what: watch.child.poll() is None for what, watch in self.watches.items()}
             self.look("later")
             save(self.folder / "said.json", dict(different(self.folder), watch_still_open=still), "x")
+            sent = clock()
             try:
-                old = dict(said=self.db.sql("SELECT n FROM old"))
+                old = self.db.ask_old()
             except stock.LOST as e:
                 old = dict(ended=type(e).__name__)
-            save(self.folder / "old.json", old, "x")
+            save(self.folder / "old.json", dict(old, sent_ns=sent, t_ns=clock()), "x")
 
     def start_again(self, rig, out):
         """Not here: Postgres is no machine of its own."""
