@@ -60,6 +60,17 @@ def test_only_a_whole_one_says_the_word(name, seen):
     assert silent > 0
 
 
+@pytest.mark.parametrize("broken", [None, "find", "grep", "sed", "sort"])
+def test_units_that_were_not_looked_at_are_no_good_ones(tmp_path, broken):
+    programs = {"systemctl": "echo masked"} | ({broken: "exit 2"} if broken else {})
+    for name, does in programs.items():
+        (tmp_path / name).write_text(f"#!/bin/sh\n{does}\n")
+        (tmp_path / name).chmod(0o755)
+    env = {"PATH": f"{tmp_path}:{os.environ['PATH']}"}
+    done = subprocess.run(["bash", INSTALL / "dumps.sh", "others"], capture_output=True, text=True, env=env)
+    assert (done.returncode, done.stdout.count("NOT PROTECTED: ")) == ((1, 1) if broken else (0, 0)), done.stdout
+
+
 def test_one_with_a_reason_does_not_say_it(seen):
     (seen / "sys/module/kvm_amd/parameters/avic").write_text("Y\n")
     code, said = asked(INSTALL / "apic.sh", seen, RAISE_LOOKED=WORD)

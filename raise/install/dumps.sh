@@ -32,18 +32,22 @@ readers() { # the files of units that read the dead Linux' memory. It fails when
 }
 
 others() {
-  local list unit bad=0
+  local list units unit bad=0
   list=$(readers) || {
     echo 'NOT PROTECTED: not every file under /etc, /run and /usr/lib/systemd/system can be read, so a unit that saves crash dumps would not be found'
     bad=1
   }
   # A file in <unit>.d belongs to that unit.
+  units=$(sed -E 's#\.d/[^/]*$##; s#.*/##' <<< "$list" | sort -u) || {
+    echo 'NOT PROTECTED: the units that read /proc/vmcore are not known, because sed or sort failed'
+    bad=1
+  }
   while read -r unit; do
     if [ -n "$unit" ] && [[ " ${known[*]} " != *" $unit "* ]] && runs "$unit"; then
       echo "NOT PROTECTED: $unit reads /proc/vmcore, so it may save a crash dump and then restart the server. If it does, switch it off: systemctl mask $unit"
       bad=1
     fi
-  done < <(sed -E 's#\.d/[^/]*$##; s#.*/##' <<< "$list" | sort -u)
+  done <<< "$units"
   return "$bad"
 }
 
