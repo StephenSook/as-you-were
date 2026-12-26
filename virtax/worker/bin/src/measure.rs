@@ -1,8 +1,9 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use tokio_util::sync::CancellationToken;
-use virtax_cluster::Usage;
+use virtax_cluster::{Overcommit, Usage};
+use virtax_host_module::Control;
 
 use crate::cluster::Cluster;
 use crate::metered::HostPressure;
@@ -90,6 +91,101 @@ fn memory_total(meminfo: &str) -> Option<u64> {
         .parse()
         .ok()?;
     Some(kib * 1024)
+}
+
+/// What the host module's kept region has for machines: the bytes of the
+/// pages it gives out, and of those it can give out now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Region {
+    pages: u64,
+    free: u64,
+}
+
+/// The kept region, on a host whose module has one: each page of a machine
+/// comes from it then, and none from the memory that /proc/meminfo counts,
+/// which does not have the region in it. It is there for as long as the
+/// module is, so what was heard last holds when the question fails once.
+fn region() -> Option<Region> {
+    static LAST: Mutex<Option<Region>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Ok(kept) = Control::open().and_then(|control| control.keep_status()) {
+        *last = kept.armed.then_some(Region {
+            pages: kept.pages.0,
+            free: kept.free.0,
+        });
+    }
+    *last
+}
+
+/// What a machine takes of the host's own Linux beside its memory: its
+/// monitor, its devices and what the kernel keeps for them.
+const BESIDE: u64 = 64 << 20;
+
+/// What the host's own Linux keeps free, whatever the region has.
+const SPARE: u64 = 256 << 20;
+
+/// A page of 4 KiB costs 8 bytes in the page table of its monitor and 8 in
+/// that of KVM.
+const TABLES: u64 = 4096 / 16;
+
+/// The largest machine a host with `region` can take now: what the region
+/// has free, or less where its own Linux, with `available` left, could not
+/// carry a machine of that size.
+fn takes(region: Region, available: u64) -> u64 {
+    let carries = available
+        .saturating_sub(SPARE + BESIDE)
+        .saturating_mul(TABLES);
+    region.free.min(region.pages).min(carries)
+}
+
+/// The memory the worker tells: all of it, what is in use and what could be
+/// reclaimed. With a kept region the region is part of the whole, and all
+/// that a machine cannot get now is in use: what is left of the memory of
+/// the host's own Linux too, for no machine gets a page of it.
+fn told(meminfo: &str, region: Option<Region>) -> (Option<u64>, Option<u64>, Option<u64>) {
+    let total = memory_total(meminfo);
+    let Some(region) = region else {
+        return (total, memory_in_use(meminfo), memory_reclaimable(meminfo));
+    };
+    let total = total.map(|total| total.saturating_add(region.pages));
+    let in_use = bytes(meminfo, "MemAvailable:")
+        .zip(total)
+        .map(|(available, total)| total - takes(region, available));
+    (total, in_use, Some(0))
+}
+
+/// How far placement may promise the memory the worker tells: as its
+/// configuration says, or twice.
+///
+/// With a kept region it is the region that is promised, and once unless the
+/// configuration says more: when a region is full, the next machine that
+/// needs a page stands still, also one that has run for long, and there is
+/// no swap to help it. The ratio is said of the whole that the worker tells,
+/// so it is smaller than what the configuration says of the region.
+pub fn promises(said: Option<Overcommit>, memory_total: u64) -> Overcommit {
+    promises_with(said, memory_total, region())
+}
+
+fn promises_with(
+    said: Option<Overcommit>,
+    memory_total: u64,
+    region: Option<Region>,
+) -> Overcommit {
+    let Some(region) = region.filter(|region| memory_total > region.pages) else {
+        return said.unwrap_or_default();
+    };
+    match said.unwrap_or(Overcommit::Times(1.0)) {
+        Overcommit::Disabled => Overcommit::Disabled,
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "bytes of memory are far below 2^53"
+        )]
+        Overcommit::Times(times) => {
+            let ratio = times * region.pages as f64 / memory_total as f64;
+            // Four digits are enough to read, and never more than there is.
+            Overcommit::Times((ratio * 10_000.0).floor() / 10_000.0)
+        }
+    }
 }
 
 /// Cumulative stall microseconds from a `/proc/pressure/*` line (`some` or `full`).
@@ -268,6 +364,7 @@ async fn measure<C: Cluster>(
 
         let after = ticks(&read("/proc/stat"));
         let meminfo = read("/proc/meminfo");
+        let (memory_total, memory_in_use, memory_reclaimable) = told(&meminfo, region());
         let away = putting_away.then(crate::away::held).flatten();
         let disk = heard.disk();
         let usage = Usage {
@@ -278,9 +375,9 @@ async fn measure<C: Cluster>(
             },
             memory: memory(&meminfo).unwrap_or(0.0),
             cpus: u32::try_from(cpus).unwrap_or(u32::MAX),
-            memory_total: memory_total(&meminfo).unwrap_or(0),
-            memory_in_use: memory_in_use(&meminfo),
-            memory_reclaimable: memory_reclaimable(&meminfo),
+            memory_total: memory_total.unwrap_or(0),
+            memory_in_use,
+            memory_reclaimable,
             memory_put_away: away.map(|(put_away, _)| put_away),
             put_away_room: away.map(|(_, room)| room),
             disk: disk.map(|disk| disk.size),
@@ -333,34 +430,6 @@ async fn measure<C: Cluster>(
 
 #[cfg(test)]
 mod own_thread_tests;
-
-/// What the host module's kept region has for machines: the worker does not
-/// look at it yet, and tells what /proc/meminfo counts, as without one.
-#[cfg(test)]
-#[derive(Debug, Clone, Copy)]
-#[expect(dead_code, reason = "only the tests know of it yet")]
-struct Region {
-    pages: u64,
-    free: u64,
-}
-
-#[cfg(test)]
-fn told(meminfo: &str, _: Option<Region>) -> (Option<u64>, Option<u64>, Option<u64>) {
-    (
-        memory_total(meminfo),
-        memory_in_use(meminfo),
-        memory_reclaimable(meminfo),
-    )
-}
-
-#[cfg(test)]
-fn promises_with(
-    said: Option<virtax_cluster::Overcommit>,
-    _: u64,
-    _: Option<Region>,
-) -> virtax_cluster::Overcommit {
-    said.unwrap_or_default()
-}
 
 #[cfg(test)]
 mod region_tests;

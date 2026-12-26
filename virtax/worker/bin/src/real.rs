@@ -128,7 +128,7 @@ pub struct Real {
     lending: tokio::sync::Mutex<()>,
     granted: Mutex<Granted>,
     usage: Mutex<BTreeMap<String, Nodes>>,
-    overcommit: std::sync::OnceLock<virtax_cluster::Overcommit>,
+    overcommit: std::sync::OnceLock<Option<virtax_cluster::Overcommit>>,
     /// What the host's speaker says, and the endpoint as configured, on a
     /// worker whose host has one.
     speaks: std::sync::OnceLock<(
@@ -424,8 +424,9 @@ impl Real {
     }
 
     /// How far this worker lets placement promise its memory, which it says
-    /// with every usage report; set once, from its own configuration.
-    pub fn overcommits(&self, overcommit: virtax_cluster::Overcommit) {
+    /// with every usage report; set once, from its own configuration, which
+    /// may leave it open.
+    pub fn overcommits(&self, overcommit: Option<virtax_cluster::Overcommit>) {
         let _ = self.overcommit.set(overcommit);
     }
 
@@ -465,8 +466,8 @@ impl Real {
         Some(client)
     }
 
-    fn overcommit(&self) -> virtax_cluster::Overcommit {
-        self.overcommit.get().copied().unwrap_or_default()
+    fn overcommit(&self, memory_total: u64) -> virtax_cluster::Overcommit {
+        crate::measure::promises(self.overcommit.get().copied().flatten(), memory_total)
     }
 
     pub async fn start(
@@ -2747,7 +2748,7 @@ impl Cluster for Real {
         let mut request = usage_request(
             &self.node,
             &usage,
-            self.overcommit(),
+            self.overcommit(usage.memory_total),
             &self.stretches,
             &sizes,
         );
@@ -5158,7 +5159,7 @@ mod tests {
                 {line}
                 "#
             ))?;
-            Ok(configuration.own.overcommit)
+            Ok(configuration.own.overcommit.unwrap_or_default())
         };
         let said = |overcommit| {
             usage_request(

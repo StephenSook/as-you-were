@@ -795,7 +795,10 @@ pub(crate) fn capacity_told(
     let moved = |recorded: Option<u64>, told: Option<u64>| {
         told.is_some_and(|told| in_use_moved(recorded, told, usage.memory_total))
     };
-    let memory = moved(member.memory_in_use, usage.memory_in_use)
+    // With a new size too, however little it moved: what is free is the
+    // difference of the two.
+    let memory = sized
+        || moved(member.memory_in_use, usage.memory_in_use)
         || moved(member.memory_reclaimable, usage.memory_reclaimable);
     let (in_use, reclaimable) = match memory {
         true => (usage.memory_in_use, usage.memory_reclaimable),

@@ -680,9 +680,11 @@ pub struct Own {
     #[serde(default = "kept_in")]
     pub keep: PathBuf,
     /// How far placement may promise this worker's memory past what it has:
-    /// a number no less than 1, or "disabled"; 2 unless given.
+    /// a number no less than 1, or "disabled"; 2 unless given. On a host
+    /// whose machines have their memory in a kept region the number is said
+    /// of that region, and it is 1 unless given.
     #[serde(default)]
-    pub overcommit: Overcommit,
+    pub overcommit: Option<Overcommit>,
     #[serde(default)]
     pub put_away: Option<PutAway>,
     /// The endpoint of this worker's host in a fabric: see [`Own::evpn`].
