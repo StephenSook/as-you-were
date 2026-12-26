@@ -20,6 +20,17 @@ In each round server 3 had four machines, and four more ran on another server. T
 
 Each of these seven crashes ended as we had expected. A line that each machine had put on its disk before was there afterwards, also in the machines that had started again.
 
+**Both builds in one table,** with the two rounds of [`machine-check`](../machine-check/). Each crash was one of a server with four machines.
+
+| Build | What ended Linux | Crashes | Machines that went on |
+| --- | --- | --- | --- |
+| the release de53afe1b | a processor reports that its state is damaged | 3 | 12 of 12. They should not |
+| 305660564 | the same | 2 | 0 of 8 |
+| 305660564 | the words of a fatal error from the firmware | 1 | 0 of 4 |
+| 305660564 | an NMI that Linux does not know, a wrong write, a full stack | 3, one of each | 12 of 12 |
+
+<!-- not a result: sums of the uncounted rounds above and of the two of machine-check -->
+
 **Two more rounds have no verdict, because our test was wrong.** They were about a broken page in the memory of a fifth machine on server 3. <!-- not a result: two rounds without a verdict -->
 
 - `ours-words-kernel-1`: Linux itself was to read the broken page and end for it. The test reported the error in a place where this Linux takes every such error for one of a program. So Linux went on and ended only at the panic that the test planted next. All five machines went on, also the one with the broken page. This says nothing about the refusal. <!-- not a result: a round without a verdict -->
