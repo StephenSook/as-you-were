@@ -4,6 +4,8 @@ We made a rented virtax server's own Linux panic, the one under all its machines
 
 virtax's page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." With our changes a second Linux waits in memory of its own on that server and takes over, and the machine is not started again.
 
+**No custom kernel.** The server keeps the Ubuntu kernel that it has. Our kernel code is in [virtax's own module](virtax/worker/kernel), and the second Linux is started from the same file in `/boot`. The installer sets memory aside for it, which takes a restart. So far we tried [one kernel build](#limits). <!-- not a result: what the installer does, and a limit -->
+
 An open [Postgres transaction](results/rented-commit-1/README.md) committed after such a panic. On virtual servers a small [Kubernetes](results/k3s/README.md) saw no change of a node or a pod in 3 of 3 crashes, and with virtax alone in 0 of 3. <!-- fact: rented-commit-1-went-on, k3s-kubernetes-saw-nothing-ours, k3s-kubernetes-saw-nothing-plain -->
 
 <picture>
