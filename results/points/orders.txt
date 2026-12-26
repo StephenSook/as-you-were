@@ -57,8 +57,8 @@ What is counted, from the files alone (points.py check):
     second. So a try that hangs makes no silence longer. How long the first try took that was answered is said beside it
   - what became of the connection that was open at the crash, in the 60 s after it
   - the longest pause between two of the numbers that the machine sends every 5 ms, while each point was taken and at any other
-    time before the crash, from 5 s after the callers began. A caller measures it, so what the network does in between is in it
-    too
+    time before the crash, from 5 s after the callers had their first answers. A caller measures it, so what the network does in
+    between is in it too
 
 From the panic on, a round counts, whatever ends it. What cannot be said of it is written beside the numbers that hold. Each is
 played once. One that did not get that far, or whose server died of the computer under it, stays in this list with its reason and
@@ -81,13 +81,18 @@ What we expect:
      Nothing answers for 1.5 to 4 s.
 
 Four practice rounds were played before: two with a point every 10 s, one with a point every 60 s and one with our build. They
-are in no number. They changed nothing in what is played, and two things in what is counted:
-  - A Linux that panics says so first and stops its processors after that. So the machine still answered for 18 to 71 ms. The
-    first count took such an answer for the end of the silence. Now the silence begins with the last answer before the first
-    pause of more than 0.5 s, and it is said beside it how long the machine answered after the panic. What it answered in that
-    time counts like all the rest.
+are in no number. Two things that they showed changed what is counted:
+  - A Linux that panics says so first and stops its processors after that. So the machine still answered for a moment, for
+    71 ms at the most. The first count took such an answer for the end of the silence. Now the silence is the pause in which
+    the moment 1 s after the panic lies, and it is said beside it how long at most the machine still answered. What it
+    answered in that time counts like all the rest. Where it is not clear which pause the crash made, the round has no
+    silence, and that is written beside it.
   - In the first seconds of the callers, the numbers that the machine sends had pauses of up to 1.7 s, and of up to 1.4 s with our
-    build, where no point is taken. So the pauses at any other time are counted from 5 s after the callers began.
+    build, where no point is taken. So the pauses at any other time are counted from 5 s after the callers had their first
+    answers.
+Then the tests were read once more, and two small things in what is played were put right. A try of the caller with new
+connections ends after one second in all. Before, connecting and asking had a second each. And the machine is asked what it
+remembers when it has answered a question that was asked at least 1 s after the panic was seen. Before, that was 0.5 s.
 
 The seven expectations above were written before the practice, and none was changed after it. In the practice the open connection
 to the first machine was reset 6.7 s after the panic.
