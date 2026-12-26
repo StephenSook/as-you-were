@@ -14,6 +14,9 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
 
 - It writes the list again when the kernel tells of a change of a device, an address, a route or a rule, when virtax' tables
   are not what they were (looked at every 200 ms), and when a setting has changed (every 5 s). <!-- not a result: intervals set in raise/net/src/follow.rs -->
+  The position of a net in the cluster's state alone is no change: each thing that the cluster agrees on gives all nets a
+  later one, several times a second under load. So the list can have an earlier one than the table, and that is harmless (see
+  below, where the two are compared after a crash). One that went back is a change. `raise-net status` compares in the same way.
   On a slow server it looks less often, so that it takes about a fiftieth of one processor. The pause is never longer than 10 s, so it is more where one look and one list cost more than 0.2 s. <!-- not a result: limits set in raise/net/src/follow.rs -->
 - Each time that it found the list right or wrote a new one, it leaves the time from before it looked in `/run/raise/followed`,
   in milliseconds since this Linux started, and at most once in 5 s. <!-- not a result: an interval set in raise/net/src/follow.rs --> That says that the list is up to date, and not that a second
@@ -33,8 +36,10 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   read is not put back: it waits until virtax itself writes it from the state of its cluster. A key that was gone by then
   stays gone, and a machine that had no tap any more gets none. A machine gets its tap only if it had one alone and its
   net pointed at that tap. The one exception is `VIRTAX_NODES`, which only forbids: there one that says so is enough. Of a
-  net, both may have a different position in the cluster's state; the earlier one is written, because virtax writes over
-  an entry only from the same position on.
+  net, both may have a different position in the cluster's state, and the earlier one is written. Only virtax' worker and
+  ingress programs read it, and only to compare: they write over an entry from the same position on (`replaces` in
+  `virtax/worker/network/src/entries.rs`). So an earlier one keeps nothing from being written, and a later one could. The
+  programs in the kernel that send a packet on read the network, the kind and the place of a net, and never its position.
 - What waits is counted (`keys` in the answer: `same`, `gone`, `different`, `unread`) and named, one line `LEFT OUT` for
   each public port and each machine. A caller of a port that waits hears nothing, neither an answer nor a reset: the rules
   for that are in the nft table `ip raise-net`, on the host and in the ingress node's namespace, and stay until this Linux

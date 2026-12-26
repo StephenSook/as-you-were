@@ -16,7 +16,7 @@ use std::time::Instant;
 
 use raise_net::follow::{self, Keeper};
 use raise_net::ground;
-use raise_net::known::Known;
+use raise_net::known::{Known, Look};
 use raise_net::left::{self, LeftOut};
 use raise_net::nat::{self, Counted};
 use raise_net::nudge;
@@ -87,7 +87,7 @@ fn main() -> ExitCode {
     let started = Instant::now();
     let done = match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["take", file] => Keeper::new(Path::new(file), false).and_then(|mut keeper| {
-            let new = keeper.take()?;
+            let new = keeper.take(&Look::now())?;
             let known = new.as_ref().map_or_else(|| Known::read(Path::new(file)), |known| Ok(known.clone()))?;
             let mut told = told(file, &known);
             told["us"] = serde_json::json!(started.elapsed().as_micros());

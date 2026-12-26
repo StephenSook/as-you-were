@@ -46,7 +46,9 @@ const STATE: [&str; 6] = [names::NETS, names::EGRESS, names::HOSTS, names::UNDER
 /// What the ingress node has beside that.
 const PUBLIC: [&str; 3] = [names::PUBLIC, names::FROM_WORKER, names::SEGMENTS];
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Two lists are compared with `still` alone, and so are their parts with tables.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(PartialEq, Eq))]
 pub struct Known {
     /// The start of the server that this is about, and the how many-th list of that start it is.
     pub boot: String,
@@ -70,7 +72,8 @@ pub struct Known {
 }
 
 /// A server that is worker and ingress node at once. The ingress node then has a network namespace of its own.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(PartialEq, Eq))]
 pub struct Alone {
     /// The words after `virtax-ingress single-node up`.
     pub up: Vec<String>,
@@ -102,7 +105,8 @@ pub struct Outside {
 }
 
 /// One of the two networks that virtax opens: a worker's or an ingress node's.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(PartialEq, Eq))]
 pub struct Node {
     pub addresses: String,
     pub gateway: Ipv4Addr,
@@ -129,17 +133,22 @@ pub struct Tap {
 }
 
 impl Known {
-    /// Reads the network of the running server. What this cannot make again is an error, because a server with it
-    /// would come back with less than it had.
+    /// Reads the network of the running server.
     pub fn now(kernel: Shape) -> Result<Self, String> {
+        Self::of(kernel, &Look::now())
+    }
+
+    /// The network of the running server, with virtax' tables as they were at this look. What this cannot make again is an
+    /// error, because a server with it would come back with less than it had.
+    pub fn of(kernel: Shape, look: &Look) -> Result<Self, String> {
         let pins = Path::new(PIN_DIRECTORY);
         let single = Path::new(SINGLE_NODE_PIN_DIRECTORY);
         let here = Networks::of(pins, Path::new(INGRESS_PINS), single)?;
         let cards = cards()?;
-        if !Table::read(pins, names::SCOPED_TAPS)?.entries.is_empty() {
+        if !look.at(pins, names::SCOPED_TAPS)?.entries.is_empty() {
             return Err("a machine here is in a connected network, and that is not put back".to_owned());
         }
-        if Table::read(pins, names::FABRIC)?.entries.iter().any(|(_, value)| value.iter().any(|byte| *byte != 0)) {
+        if look.at(pins, names::FABRIC)?.entries.iter().any(|(_, value)| value.iter().any(|byte| *byte != 0)) {
             return Err("this server is part of a fabric, and that is not put back".to_owned());
         }
         let (mut taps, mut tapped, mut worker) = (Vec::new(), None, None);
@@ -152,16 +161,16 @@ impl Known {
                     "{card} is no card of this server with an IPv4 address, and nothing else is put back"
                 ));
             }
-            let table = Table::read(pins, names::TAPS)?;
-            taps = names_of(&table)?;
-            tapped = Some(table);
-            let mut node = Node::take(pins, &STATE, &flows::OF_WORKER, outside)?;
+            let table = look.at(pins, names::TAPS)?;
+            taps = names_of(table)?;
+            tapped = Some(table.clone());
+            let mut node = Node::take(pins, look, &STATE, &flows::OF_WORKER, outside)?;
             node.keep_only(&taps);
             worker = Some(node);
         }
         let ingress = here
             .ingress
-            .map(|pins| Node::take(pins, &[STATE.as_slice(), &PUBLIC].concat(), &flows::OF_INGRESS, None))
+            .map(|pins| Node::take(pins, look, &[STATE.as_slice(), &PUBLIC].concat(), &flows::OF_INGRESS, None))
             .transpose()?;
         let alone = here.alone.then(|| {
             let up = words(&setting("single-node.env", "VIRTAX_SINGLE_NODE_ARGS")?);
@@ -169,7 +178,7 @@ impl Known {
                 namespace: flag(&up, "--namespace").pop().unwrap_or("vx-ingress").to_owned(),
                 hardware: hardware_of(HOST_END)?,
                 up,
-                ports: Table::read(single, names::SINGLE_NODE_PORTS)?,
+                ports: look.at(single, names::SINGLE_NODE_PORTS)?.clone(),
             })
         });
         let connections = match &worker {
@@ -231,6 +240,18 @@ impl Known {
         found
     }
 
+    /// Whether this list still says all that there is now. Which number it has does not count, and a table is compared as
+    /// `Table::still` does it.
+    pub fn still(&self, now: &Self) -> bool {
+        let Self { boot, number: _, cards, alone, worker, ingress, taps, tapped, settings, connections, kernel } = self;
+        (boot, cards, taps, settings) == (&now.boot, &now.cards, &now.taps, &now.settings)
+            && (connections, kernel) == (&now.connections, &now.kernel)
+            && still(alone, &now.alone, Alone::still)
+            && still(worker, &now.worker, Node::still)
+            && still(ingress, &now.ingress, Node::still)
+            && still(tapped, &now.tapped, Table::still)
+    }
+
     /// What of `now` this list does not have, for a person to read.
     pub fn lacks(&self, now: &Self) -> Vec<String> {
         if self.boot != now.boot {
@@ -250,7 +271,7 @@ impl Known {
             }
         }
         // Whatever else is another matter: a net that went away, a route, a setting.
-        if found.is_empty() && *self != (Self { number: self.number, ..now.clone() }) {
+        if found.is_empty() && !self.still(now) {
             found.push("the network has changed since the last list".to_owned());
         }
         found
@@ -345,6 +366,22 @@ impl Known {
     }
 }
 
+/// Whether both are there and the first one still says what the second one says, or neither is there.
+fn still<T>(before: &Option<T>, now: &Option<T>, says: impl Fn(&T, &T) -> bool) -> bool {
+    match (before, now) {
+        (Some(before), Some(now)) => says(before, now),
+        (None, None) => true,
+        _ => false,
+    }
+}
+
+impl Alone {
+    fn still(&self, now: &Self) -> bool {
+        let Self { up, namespace, hardware, ports } = self;
+        (up, namespace, hardware) == (&now.up, &now.namespace, &now.hardware) && ports.still(&now.ports)
+    }
+}
+
 /// The device on which an ingress node takes its callers, by the name of its pin. A pin has no dot in its name, so virtax
 /// writes a colon there (edge_pin in virtax/worker/network/src/network.rs), which Linux takes in no name of a device.
 fn device_of(pin: &str) -> String {
@@ -366,7 +403,34 @@ fn devices_in(folder: &Path) -> Result<Vec<String>, String> {
 }
 
 impl Node {
-    fn take(pins: &Path, tables: &[&str], flows: &[&str], outside: Option<Outside>) -> Result<Self, String> {
+    fn still(&self, now: &Self) -> bool {
+        let Self {
+            addresses,
+            gateway,
+            this,
+            underlay,
+            mtu,
+            name_servers,
+            outside,
+            edges,
+            answered_from,
+            tables,
+            flows,
+        } = self;
+        (addresses, gateway, this, underlay, mtu) == (&now.addresses, &now.gateway, &now.this, &now.underlay, &now.mtu)
+            && (name_servers, outside, edges) == (&now.name_servers, &now.outside, &now.edges)
+            && (answered_from, flows) == (&now.answered_from, &now.flows)
+            && tables.len() == now.tables.len()
+            && tables.iter().zip(&now.tables).all(|(before, now)| before.still(now))
+    }
+
+    fn take(
+        pins: &Path,
+        look: &Look,
+        tables: &[&str],
+        flows: &[&str],
+        outside: Option<Outside>,
+    ) -> Result<Self, String> {
         let config = Table::read(pins, names::CONFIG)?;
         let Some((_, value)) = config.entries.first().filter(|(_, value)| value.len() == size_of::<Config>()) else {
             return Err(format!("{}/{} is of another build of virtax", pins.display(), names::CONFIG));
@@ -387,7 +451,7 @@ impl Node {
             outside,
             edges,
             answered_from: answered.entries.first().map_or(Ok(Vec::new()), |(_, value)| blocks(value))?,
-            tables: tables.iter().map(|name| Table::read(pins, name)).collect::<Result<_, _>>()?,
+            tables: tables.iter().map(|name| look.at(pins, name).cloned()).collect::<Result<_, _>>()?,
             flows: maps(pins, flows)?,
         })
     }
@@ -462,17 +526,42 @@ fn has_connections() -> bool {
     Path::new("/sys/module").join(nat::MODULE).exists()
 }
 
-/// Everything of virtax' tables that goes into the list. The kernel walks over all rows of a table for that, also over the
-/// empty ones, so it takes as long on a server without machines. What this server does not have is an error that stays the
-/// same.
-pub fn look() -> Vec<Result<Table, String>> {
-    let of =
-        |pins: &str, names: &[&str]| names.iter().map(|name| Table::read(Path::new(pins), name)).collect::<Vec<_>>();
-    let mut found =
-        of(PIN_DIRECTORY, &[&STATE[..], &PUBLIC, &[names::TAPS, names::SCOPED_TAPS, names::FABRIC]].concat());
-    found.extend(of(INGRESS_PINS, &[&STATE[..], &PUBLIC].concat()));
-    found.extend(of(SINGLE_NODE_PIN_DIRECTORY, &[names::SINGLE_NODE_PORTS]));
-    found
+/// Everything of virtax' tables that goes into the list, as it was at one moment, each by the folder of its pin and its name.
+/// The kernel walks over all rows of a table for that, also over the empty ones, so it takes as long on a server without
+/// machines. What this server does not have is an error that stays the same.
+#[derive(Debug)]
+pub struct Look(Vec<(&'static str, &'static str, Result<Table, String>)>);
+
+impl Look {
+    pub fn now() -> Self {
+        let node = [&STATE[..], &PUBLIC].concat();
+        let own = [names::TAPS, names::SCOPED_TAPS, names::FABRIC];
+        let mut found = Vec::new();
+        for (pins, names) in [
+            (PIN_DIRECTORY, &[&node[..], &own].concat()[..]),
+            (INGRESS_PINS, &node[..]),
+            (SINGLE_NODE_PIN_DIRECTORY, &[names::SINGLE_NODE_PORTS][..]),
+        ] {
+            found.extend(names.iter().map(|&name| (pins, name, Table::read(Path::new(pins), name))));
+        }
+        Self(found)
+    }
+
+    fn at(&self, pins: &Path, name: &str) -> Result<&Table, String> {
+        let found = self.0.iter().find(|(folder, called, _)| Path::new(folder) == pins && *called == name);
+        let (_, _, table) = found.ok_or_else(|| format!("{}/{name} was not looked at", pins.display()))?;
+        table.as_ref().map_err(String::clone)
+    }
+
+    /// Whether this server's tables still say at this later look what they said at this one.
+    pub fn still(&self, now: &Self) -> bool {
+        self.0.len() == now.0.len()
+            && self.0.iter().zip(&now.0).all(|((_, _, before), (_, _, now))| match (before, now) {
+                (Ok(before), Ok(now)) => before.still(now),
+                (Err(before), Err(now)) => before == now,
+                _ => false,
+            })
+    }
 }
 
 /// The machines that have a net in the Linux that runs now, each by its tap.
@@ -745,14 +834,46 @@ fn routes_of(text: &str, card: &str) -> Vec<String> {
 
 #[cfg(test)]
 pub(crate) mod made_up {
+    use virtax_network_maps::Net;
+
     use super::*;
 
     pub const ID: [u8; 16] =
         [0x22, 0x72, 0xff, 0xb9, 0xc3, 0x10, 0x48, 0x1c, 0xae, 0x79, 0x45, 0xc2, 0x87, 0x55, 0x95, 0x61];
 
-    fn table(name: &str, entries: &[(&[u8], &[u8])]) -> Table {
+    pub fn table(name: &str, entries: &[(&[u8], &[u8])]) -> Table {
         let entries = entries.iter().map(|(key, value)| (key.to_vec(), value.to_vec())).collect();
         Table { map: Map { name: name.to_owned(), id: 1, key: 8, value: 1, most: 9 }, entries }
+    }
+
+    /// The entry of a net of virtax with this position.
+    pub fn a_net(at: u64) -> Net {
+        Net { network: 0x0123_4567_89ab_cdef, at, place: 7, kind: place::HERE, moved: 0, _pad: [0; 2] }
+    }
+
+    /// Another place, kind, network and mark of a move than in `a_net`, each alone and with its name.
+    pub fn harmful(at: u64) -> [(&'static str, Net); 4] {
+        let net = a_net(at);
+        [
+            ("place", Net { place: 8, ..net }),
+            ("kind", Net { kind: place::THERE, ..net }),
+            ("network", Net { network: net.network + 1, ..net }),
+            ("the mark of a move", Net { moved: 1, ..net }),
+        ]
+    }
+
+    pub fn bytes(net: Net) -> Vec<u8> {
+        let Net { network, at, place, kind, moved, _pad } = net;
+        [&network.to_ne_bytes()[..], &at.to_ne_bytes(), &place.to_ne_bytes(), &[kind, moved], &_pad].concat()
+    }
+
+    /// `a_list` of a server with one machine, whose net says this to the worker and to the ingress node.
+    pub fn with_nets(worker: Net, ingress: Net) -> Known {
+        let mut list = a_list(Shape::of(&[], &[]));
+        for (node, net) in [(&mut list.worker, worker), (&mut list.ingress, ingress)] {
+            node.as_mut().expect("it has one").tables.push(table(names::NETS, &[(&[10, 64, 0, 2], &bytes(net))]));
+        }
+        list
     }
 
     pub fn a_list(kernel: Shape) -> Known {
@@ -788,6 +909,8 @@ pub(crate) mod made_up {
 
 #[cfg(test)]
 mod tests {
+    use virtax_network_maps::Net;
+
     use super::made_up::*;
     use super::*;
 
@@ -827,6 +950,109 @@ mod tests {
         assert_eq!(list.lacks(&gone), ["the network has changed since the last list"]);
         let earlier = Known { boot: "another".to_owned(), ..list.clone() };
         assert_eq!(earlier.lacks(&list), ["the list of the network is of an earlier start of this server"]);
+    }
+
+    #[test]
+    fn a_later_position_of_a_net_is_nothing_that_a_list_lacks() {
+        let list = with_nets(a_net(5), a_net(5));
+        let changed = ["the network has changed since the last list"];
+        assert_eq!(list.lacks(&with_nets(a_net(6), a_net(u64::MAX))), [""; 0]);
+        assert_eq!(list.lacks(&with_nets(a_net(4), a_net(5))), changed, "one that went back");
+        assert_eq!(list.lacks(&with_nets(a_net(5), a_net(4))), changed, "one that went back");
+        for at in [4, 5, 6] {
+            for (what, net) in harmful(at) {
+                assert_eq!(list.lacks(&with_nets(net, a_net(6))), changed, "{what} at the worker, {at}");
+                assert_eq!(list.lacks(&with_nets(a_net(6), net)), changed, "{what} at the ingress node, {at}");
+            }
+        }
+    }
+
+    #[test]
+    fn whatever_else_changes_is_something_that_a_list_lacks() {
+        let list = Known {
+            alone: Some(Alone {
+                up: Vec::new(),
+                namespace: String::new(),
+                hardware: String::new(),
+                ports: table(names::SINGLE_NODE_PORTS, &[(&[1], &[1])]),
+            }),
+            tapped: Some(table(names::TAPS, &[(&[7, 0, 0, 0], &[10, 64, 0, 2])])),
+            ..with_nets(a_net(5), a_net(5))
+        };
+        assert!(list.still(&list.clone()) && list.still(&Known { number: list.number + 1, ..list.clone() }));
+        type Change<'a> = (&'a str, &'a dyn Fn(&mut Known));
+        let changes: [Change; 26] = [
+            ("boot", &|now| now.boot.push('1')),
+            ("cards", &|now| {
+                let (name, hardware) = (String::new(), String::new());
+                now.cards.push(Card { name, hardware, mtu: 1500, addresses: Vec::new(), routes: Vec::new() });
+            }),
+            ("alone", &|now| now.alone = None),
+            ("alone.up", &|now| node_alone(now).up.push(String::new())),
+            ("alone.namespace", &|now| node_alone(now).namespace.push('1')),
+            ("alone.hardware", &|now| node_alone(now).hardware.push('1')),
+            ("alone.ports", &|now| node_alone(now).ports.entries[0].1 = vec![2]),
+            ("worker", &|now| now.worker = None),
+            ("ingress", &|now| now.ingress = None),
+            ("addresses", &|now| node(now).addresses.push('1')),
+            ("gateway", &|now| node(now).gateway = Ipv4Addr::LOCALHOST),
+            ("this", &|now| node(now).this = Ipv4Addr::LOCALHOST),
+            ("underlay", &|now| node(now).underlay = Ipv4Addr::LOCALHOST),
+            ("mtu", &|now| node(now).mtu += 1),
+            ("name_servers", &|now| node(now).name_servers.push(Ipv4Addr::LOCALHOST)),
+            ("outside", &|now| node(now).outside = Some(Outside { card: String::new(), ports: None })),
+            ("edges", &|now| node(now).edges.push(String::new())),
+            ("answered_from", &|now| node(now).answered_from.push(String::new())),
+            ("a table more", &|now| node(now).tables.push(table(names::HOSTS, &[]))),
+            ("a map of another number", &|now| node(now).tables[0].map.id += 1),
+            ("a net less", &|now| node(now).tables[0].entries.clear()),
+            ("a net at another address", &|now| node(now).tables[0].entries[0].0 = vec![10, 64, 0, 3]),
+            ("flows", &|now| node(now).flows.push(table(names::FLOWS, &[]).map)),
+            ("taps", &|now| now.taps.clear()),
+            ("tapped", &|now| now.tapped.as_mut().expect("it has it").entries[0].1 = vec![10, 64, 0, 3]),
+            ("connections", &|now| now.connections = Some([1, 1])),
+        ];
+        for (what, change) in changes {
+            let mut now = list.clone();
+            change(&mut now);
+            assert!(!list.still(&now) && !now.still(&list), "{what}");
+        }
+        let settings = vec![(String::new(), String::new())];
+        assert!(!list.still(&Known { settings, ..list.clone() }));
+        assert!(!list.still(&Known { kernel: Shape::of(&[("a place", 1)], &[]), ..list.clone() }));
+    }
+
+    fn node(list: &mut Known) -> &mut Node {
+        list.worker.as_mut().expect("it has one")
+    }
+
+    fn node_alone(list: &mut Known) -> &mut Alone {
+        list.alone.as_mut().expect("it is by itself")
+    }
+
+    #[test]
+    fn a_look_that_finds_only_later_positions_finds_nothing_new() {
+        let look = |net: Net, taps: Result<Table, String>| {
+            Look(vec![
+                (PIN_DIRECTORY, names::NETS, Ok(table(names::NETS, &[(&[10, 64, 0, 2], &bytes(net))]))),
+                (PIN_DIRECTORY, names::TAPS, taps),
+            ])
+        };
+        let none = || Err("there is none".to_owned());
+        let before = look(a_net(5), none());
+        assert!(before.still(&look(a_net(5), none())) && before.still(&look(a_net(9), none())));
+        assert!(!before.still(&look(a_net(4), none())));
+        for (what, net) in harmful(9) {
+            assert!(!before.still(&look(net, none())), "{what}");
+        }
+        let taps = || Ok(table(names::TAPS, &[]));
+        assert!(!before.still(&look(a_net(5), taps())) && !look(a_net(5), taps()).still(&before));
+        assert!(!before.still(&look(a_net(5), Err("another reason".to_owned()))));
+        // What the list is made of is what the look found.
+        let found = before.at(Path::new(PIN_DIRECTORY), names::NETS).expect("it was looked at");
+        assert_eq!(found.entries[0].1, bytes(a_net(5)));
+        assert_eq!(before.at(Path::new(PIN_DIRECTORY), names::TAPS).err(), none().err());
+        assert!(before.at(Path::new(INGRESS_PINS), names::NETS).is_err(), "the other node has its own");
     }
 
     #[test]
@@ -1021,9 +1247,9 @@ mod tests {
     #[test]
     fn the_place_and_the_kind_are_where_virtax_writes_them() {
         use std::mem::offset_of;
-        use virtax_network_maps::Net;
         let places = [*POSITION.start(), *POSITION.end() + 1, KIND];
         assert_eq!(places, [offset_of!(Net, at), offset_of!(Net, place), offset_of!(Net, kind)]);
         assert_eq!((*PLACE.start(), *PLACE.end() + 1), (offset_of!(Net, place), offset_of!(Net, kind)));
+        assert_eq!(bytes(a_net(5)).len(), size_of::<Net>());
     }
 }
