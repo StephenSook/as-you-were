@@ -1,0 +1,2 @@
+{"sample":true,"server":3,"panic":"[   78.000000] Kernel panic - not syncing: sysrq triggered crash","planted":"sysrq","back":"second_linux"}
+{"sample":true,"panic_window_ns":0}

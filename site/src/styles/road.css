@@ -1,0 +1,195 @@
+/* The run step by step, as a plain page. This is the whole road for someone without scripts or without motion. */
+.road {
+  padding: var(--s-64) var(--s-24) var(--s-96);
+  background: var(--deep);
+  color: var(--frost);
+}
+
+.road > * {
+  /* One column for heading, rail and steps, whatever the size of their letters. */
+  max-width: 1040px;
+  margin-inline: auto;
+}
+
+.road h2 {
+  margin-block: 0 var(--s-24);
+  font-family: var(--type-display);
+  font-weight: var(--type-headline-weight);
+  font-stretch: var(--type-headline-width);
+  font-size: clamp(28px, 3vw, 44px);
+  line-height: 1.1;
+}
+
+.rail ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-8) var(--s-24);
+  margin-bottom: var(--s-32);
+}
+
+.rail a {
+  display: inline-block;
+  padding-block: var(--s-12);
+  font: var(--type-label) var(--type-text);
+}
+
+.rail .t,
+.events .t {
+  font-variant-numeric: tabular-nums;
+}
+
+.rail .t {
+  color: var(--soft);
+}
+
+.step {
+  padding-block: var(--s-24) var(--s-48);
+}
+
+.step h3 {
+  margin: 0;
+  padding-bottom: var(--s-24);
+  font-family: var(--type-display);
+  font-weight: 850;
+  font-stretch: 72%;
+  font-size: clamp(32px, 4.6vw, 64px);
+  line-height: 1;
+}
+
+/* What the pause was: no event, so it has no rule and no link. */
+.silence p {
+  padding-block: var(--s-24) var(--s-48);
+  font-family: var(--type-display);
+  font-weight: 850;
+  font-stretch: 72%;
+  font-size: clamp(28px, 3.6vw, 50px);
+  line-height: 1;
+}
+
+.kind {
+  font: var(--type-label) var(--type-text);
+}
+
+.step h3 .kind {
+  margin-left: 0.5em;
+  font-stretch: normal;
+}
+
+.close {
+  padding-top: var(--s-24);
+}
+
+.close p {
+  font-family: var(--type-display);
+  font-weight: 900;
+  font-stretch: 78%;
+  font-size: clamp(36px, 5.4vw, 76px);
+  line-height: 1.05;
+}
+
+/* Two rows of the same marks that lie beside the road: the answers with my change, and those of virtax alone. */
+.dashes {
+  display: block;
+  width: 100%;
+  height: var(--s-24);
+  margin-block: var(--s-12) var(--s-32);
+  fill: currentColor;
+}
+
+.close .alone {
+  font-size: clamp(24px, 3.4vw, 48px);
+}
+
+.close .mark-of {
+  font: var(--type-lead) var(--type-text);
+}
+
+/* One lane for each server that took this step. */
+.events {
+  display: grid;
+  grid-template-columns: repeat(var(--lanes), minmax(0, 1fr));
+}
+
+.events > li {
+  position: relative;
+  padding: var(--s-16) var(--s-24) 0 0;
+  scroll-margin-top: var(--s-96);
+}
+
+/* A rule with a dot. */
+.events > li::before,
+.events > li::after {
+  content: '';
+  position: absolute;
+  background: currentColor;
+}
+
+.events > li::before {
+  inset: 0 0 auto;
+  height: 1px;
+}
+
+.events > li::after {
+  left: 0;
+  top: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.events .t {
+  margin-right: 0.3em;
+  font-family: var(--type-display);
+  font-weight: 850;
+  font-stretch: 72%;
+  font-size: 30px;
+  line-height: 1.1;
+}
+
+.events .who {
+  font: var(--type-label) var(--type-text);
+  white-space: nowrap;
+}
+
+.events :is(code, a) {
+  display: block;
+  font: var(--type-log) var(--type-mono);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.events code {
+  margin-top: 0.4em;
+}
+
+.events a {
+  margin-top: 0.35em;
+  color: var(--soft);
+}
+
+.road :focus-visible {
+  outline-color: currentColor;
+}
+
+/* Each server has its own lane, also when another one did not take this step. */
+@media (min-width: 761px) {
+  .events > li {
+    grid-area: 1 / var(--lane, auto);
+  }
+}
+
+@media (max-width: 760px) {
+  .events {
+    grid-template-columns: 1fr;
+  }
+
+  .events > li {
+    padding-bottom: var(--s-24);
+  }
+}
+
+@media (max-width: 480px) {
+  .road {
+    padding-inline: var(--s-16);
+  }
+}

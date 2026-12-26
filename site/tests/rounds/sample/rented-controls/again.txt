@@ -1,0 +1,9 @@
+rented-controls/again.txt
+sample, not a run: made by make-sample.ts
+
+c-makers    FAIL        FAIL        no
+
+FACT {"id":"rented-controls-went-on-metal-sample","value":0,"n":2,"unit":"crashes of a real server after which the machine went on (vx 0.1.19+sample)","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"rented-controls-confirmed-before-on-disk-metal-sample","value":152,"n":769,"unit":"writes","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"rented-controls-went-on-metal-plain","value":0,"n":1,"unit":"crashes of a real server after which the machine went on (vx 0.1.19)","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"rented-controls-confirmed-before-on-disk-metal-plain","value":0,"n":1290,"unit":"writes","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
