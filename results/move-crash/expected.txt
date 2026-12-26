@@ -1,0 +1,13 @@
+What I expect of a crash of both servers in each step of a live move, by reading de53afe1b, written before the first round.
+copying  one copy, at the old server; the caller's connection goes on; its disk is there
+rounds   the same
+paused   one copy, at the old server; it comes back held still, and the worker lets it run when the cluster agreed that it stayed
+taken    none. The old server says "the machine's state was handed out", the new one "the machine was still being started".
+         The cluster has it at the old server. After a stop and a start from its disk every confirmed line is there
+agreed   none, with the same words. The cluster has it at the new server, on its way
+ran      none: the new server's second Linux brings it back, its disk is refused ("moving"), and it ends
+resumed  one copy, at the new server, with its disk. Open: whether the caller's connection goes on
+none     an ordinary move: one copy, at the new server, the connection goes on
+taken, only the old server crashes: none, with the words of "taken" at the old server
+In no step two copies, and no confirmed line lost.
+Sat Dec 26 08:47:19 AM UTC 2026

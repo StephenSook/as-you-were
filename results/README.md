@@ -22,6 +22,7 @@ Where to begin: [`rented-3`](rented-3/) is the real server with the release, [`r
 | [`resized`](resized/) | A machine is made larger while it runs, and then its server crashes: it went on with its new size | not counted |
 | [`first-crash`](first-crash/) | Whether the first crash of a virtual server takes longer: its QEMU takes more memory then, and the silence was not 3 s | not counted |
 | [`unlike-halves`](unlike-halves/) | Four crashes of a virtual server whose processor has two halves with unlike caches. After a crash on the other half than the one where the second Linux was loaded no machine went on, with the build 59704e324 and with 56b716047 (one crash each); with the repair the machine went on (one crash). After one on the same half both machines went on | not counted |
+| [`machine-check`](machine-check/) | The processor of a virtual server reports an error that ends Linux, two rounds: the machines went on both times, and they should not, because their state can be damaged then | not counted |
 | [`release-gates`](release-gates/) | What was played on the release before it was used | not counted |
 
 Its `virtax/` is that of the build in the next table byte for byte, and its `raise/` has further checks.
@@ -37,6 +38,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`rented-cost-1`](rented-cost-1/) | What it costs on that server on a day without a crash, beside virtax v0.1.19 alone | measured |
 | [`three-59704e324`](three-59704e324/) | Three virtual servers, three runs of each kind. All three crash: 24 of 24 machines went on. One crashes: 12 of 12 | counted |
 | [`away`](away/) | After a comeback the machine is moved to another server and home again: 3 of 3, and 3 of 3 with virtax v0.1.19 alone, where nothing crashed | counted |
+| [`move-crash`](move-crash/) | Servers crash in the middle of a live move, seven rounds: never two copies and no confirmed line missing on the disk. In three the machine went on by itself, in three a person had to start it again from its disk, one round has no result | not counted |
 | [`away-crash`](away-crash/) | A machine is moved away in the middle of a download, and the server that it left crashes: each byte came in 3 of 3, and in 0 of 3 with virtax v0.1.19 alone. Only the outside sends | counted |
 | [`psql-pair`](psql-pair/) | The two recorded sessions of `psql` on the front page, one with virtax v0.1.19 alone | not counted |
 | [`release-gates-59704e324`](release-gates-59704e324/) | The same for this build | not counted |
