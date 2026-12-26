@@ -31,7 +31,7 @@ function inRepository(file: string, from: string): string {
   return `${repository}/${statSync(file).isDirectory() ? 'tree' : 'blob'}/${kept}/${name}`
 }
 
-// The builds of the kernel that are accepted, each with the line that says so.
+// The builds of the kernel on which machines are protected, each with the line that says so.
 function kernels(): (Kernel & { href: string })[] {
   const file = join(root, 'raise', 'state', 'src', 'kernels.rs')
   return kernelsIn(readFileSync(file, 'utf8')).map((one) => ({ ...one, href: `${inRepository(file, 'the page of proof')}#L${one.line}` }))
@@ -80,7 +80,7 @@ function runPages(): Plugin {
       }
       const proof = existsSync(join(site, 'evidence', 'index.html'))
       const watched = proof ? series.find(isWatched) : undefined
-      const kernel = proof ? kernelHtml(kernels().length) : ''
+      const kernel = proof ? kernelHtml(kernels()) : ''
       return page
         .replace('<!--stage-->', () => stageHtml(first, { proof, kernel, other: proof ? otherHtml(series.filter(isRun)) : '', also: watched ? alsoHtml(watched) : '' }))
         .replace('<!--road-->', () => roadHtml(first, repository, { proof, notes: proof ? notesHtml(kernelNote, watched ? watchedHtml(watched) : '') : '' }))

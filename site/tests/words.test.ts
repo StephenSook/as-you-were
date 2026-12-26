@@ -45,22 +45,25 @@ test('over the button stands who counts, and that the second Linux is in the ser
   expect(said({ servers: 1 })).toMatch(/When the server's .* Its machines keep their memory\.$/)
 })
 
-test('how many builds of the kernel are accepted is counted in the source, and a list of another form stops the build', () => {
+test('on which builds of the kernel machines are protected is read in the source, and a list of another form stops the build', () => {
   const file = readFileSync(new URL('../../raise/state/src/kernels.rs', import.meta.url), 'utf8')
   const now = kernelsIn(file)
-  for (const { release, line } of now) expect(file.split('\n')[line - 1]).toContain(`"${release}"`)
-  const said = (count: number): string => kernelHtml(count).replace(/<[^>]*>/g, '')
+  for (const { release, ubuntu, line } of now) {
+    expect(file.split('\n')[line - 1]).toContain(`"${release}"`)
+    expect(file.split('\n')[line - 2]).toContain(`Ubuntu ${ubuntu}, `)
+  }
+  const said = (...releases: string[]): string => kernelHtml(releases.map((release, line) => ({ release, ubuntu: '24.04', line }))).replace(/<[^>]*>/g, '')
   const always = 'No custom kernel: the server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file. '
-  expect(said(1)).toBe(`${always}So far one kernel build is accepted.`)
-  expect(said(3)).toBe(`${always}So far three kernel builds are accepted.`)
-  for (const html of [kernelHtml(now.length), kernelNote]) expect(html).toContain('<a href="evidence/#limits">')
+  expect(said('7.0.0-56-generic')).toBe(`${always}So far machines are protected on one kernel build only, 7.0.0-56-generic of Ubuntu 24.04.`)
+  expect(said('7.0.0-56-generic', '6.8.0-90-generic')).toBe(`${always}So far machines are protected on 2 kernel builds only: 7.0.0-56-generic of Ubuntu 24.04, 6.8.0-90-generic of Ubuntu 24.04.`)
+  for (const html of [kernelHtml(now), kernelNote]) expect(html).toContain('<a href="evidence/#limits">')
   // The one line of a small screen begins as the wide one does.
   expect(always).toContain(kernelNote.replace(/<[^>]*>/g, '').slice(0, -1))
   // One more build in the list, as rustfmt sets two of them. What stands behind the list does not count.
   const id = '"0123456789abcdef0123456789abcdef01234567",'
-  const list = (...releases: string[]): string => `const TRIED: &[[&str; 4]] = &[\n${releases.map((one) => `    [\n        // Ubuntu 24.04, linux-image-9.9.9-9-generic.\n        "${one}",\n        ${id}\n        ${id}\n        ${id}\n    ],\n`).join('')}];\n\nlet other = "7.0.0-57-generic";\n`
-  expect(kernelsIn(list('7.0.0-56-generic', '6.8.0-90-generic'))).toEqual([{ release: '7.0.0-56-generic', line: 4 }, { release: '6.8.0-90-generic', line: 11 }])
-  for (const other of ['', list(), list('7.0.0-56-generic', '7.0.0-56-generic'), list('7.0.0-56-generic').replace('TRIED', 'KNOWN')]) expect(() => kernelsIn(other)).toThrow(/kernels\.rs/)
+  const list = (...releases: string[]): string => `const TRIED: &[[&str; 4]] = &[\n${releases.map((one) => `    [\n        // Ubuntu 24.04, linux-image-${one}.\n        "${one}",\n        ${id}\n        ${id}\n        ${id}\n    ],\n`).join('')}];\n\nlet other = "7.0.0-57-generic";\n`
+  expect(kernelsIn(list('7.0.0-56-generic', '6.8.0-90-generic'))).toEqual([{ release: '7.0.0-56-generic', ubuntu: '24.04', line: 4 }, { release: '6.8.0-90-generic', ubuntu: '24.04', line: 11 }])
+  for (const other of ['', list(), list('7.0.0-56-generic', '7.0.0-56-generic'), list('7.0.0-56-generic').replace('TRIED', 'KNOWN'), list('7.0.0-56-generic').replace('image-7', 'image-8')]) expect(() => kernelsIn(other)).toThrow(/kernels\.rs/)
 })
 
 test('a recorded run says when it was, on what, and that the crash was on purpose', () => {

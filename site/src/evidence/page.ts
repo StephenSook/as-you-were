@@ -1,4 +1,5 @@
 // The evidence page as HTML text, written by the build.
+import { type Kernel, kernelLimit } from '../data/kernels.ts'
 import { escape, lineOf, linesOf } from '../data/link.ts'
 import { isRun, type Run, type Said, type Session, type Tally, type Watched } from '../data/run.ts'
 import { buildOf, crashOf, fourth, label, near, shown } from '../stage/render.ts'
@@ -69,8 +70,8 @@ export type Evidence = {
   // docs/LIMITS.md as it is in the repository, and where its links to other files lead.
   limits: string
   file: FileLink
-  // The builds of the kernel that are accepted, and the lines that say so.
-  kernels: { release: string; href: string }[]
+  // The builds of the kernel on which machines are protected, and the lines that say so.
+  kernels: (Kernel & { href: string })[]
   // What a Kubernetes saw, when that is recorded.
   watched: Watched | null
   // The moving picture of the real server, and the one of Kubernetes, both files of each.
@@ -191,9 +192,9 @@ ${e.series.filter(isRun).map((run) => crash(run, e)).join('\n\n')}
 <section>
 <h2 id="limits">Limits</h2>
 <dl class="needs">
-<div><dt>Kernel</dt><dd>${e.kernels.map(({ release, href }) => `<a href="${escape(href)}">${escape(release)}</a>`).join(', ')}. So far no other build is accepted.</dd></div>
+<div><dt>Kernel</dt><dd>${kernelLimit(e.kernels, ({ release, href }) => `<a href="${escape(href)}">${escape(release)}</a>`)}</dd></div>
 <div><dt>Memory</dt><dd>It is set aside at the start, which takes one restart.</dd></div>
-<div><dt>Secure Boot</dt><dd>It has to be off.</dd></div>
+<div><dt>Secure Boot and AVIC</dt><dd>Both have to be off. virtax's installer switches AVIC on, and ours switches it off.</dd></div>
 </dl>
 <ul>
 ${firstLimits(e.limits).map((said) => `<li>${words(said, e.file)}</li>`).join('\n')}

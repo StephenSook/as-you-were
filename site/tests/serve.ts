@@ -124,7 +124,7 @@ export function sources(built: string, runs: string[]) {
   const data = join(built, 'data')
   const names = runs.length > 0 ? runs.map((id) => `${id}.json`) : readdirSync(data)
   const texts = names.map((n) => readFileSync(join(data, n), 'utf8'))
-  // The evidence page quotes the page of limits as it is in the repository, and names the builds of the kernel that are accepted.
+  // The evidence page quotes the page of limits as it is in the repository, and names the builds of the kernel on which machines are protected.
   for (const file of ['docs/LIMITS.md', 'raise/state/src/kernels.rs']) texts.push(readFileSync(join(site, '..', file), 'utf8'))
   expect(texts.length).toBeGreaterThan(0)
   return known(texts, JSON.parse(readFileSync(join(site, 'tests', 'number-allow.json'), 'utf8')))

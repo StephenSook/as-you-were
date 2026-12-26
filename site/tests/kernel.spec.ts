@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { kernelsIn } from '../src/data/kernels.ts'
+import { kernelLimit, kernelsIn } from '../src/data/kernels.ts'
 import { expect, recorded, test } from './serve.ts'
 
 test.use({ built: recorded })
@@ -12,7 +12,7 @@ const file = 'raise/state/src/kernels.rs'
 const root = join(import.meta.dirname, '..', '..')
 const kernels = kernelsIn(readFileSync(join(root, file), 'utf8'))
 const short = 'No custom kernel: the server keeps its Ubuntu kernel.'
-const words = /^No custom kernel: the server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file\. So far \S+ kernel builds? (is|are) accepted\.$/
+const words = `No custom kernel: the server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file. ${kernelLimit(kernels)}`
 
 // The letters themselves, and not the room that a line has.
 const boxes = (page: Page, names: string[]) => page.evaluate((all) => all.map((name) => {
@@ -85,11 +85,11 @@ test('its link leads to the limits, and there the three things that a server nee
   // The heading is there whole, and not cut by the edge of the window.
   await expect.poll(() => page.locator('#limits').evaluate((h2) => h2.getBoundingClientRect().top)).toBeGreaterThanOrEqual(16)
   const needs = page.locator('#limits + .needs > div')
-  await expect(needs.locator('dt')).toHaveText(['Kernel', 'Memory', 'Secure Boot'])
+  await expect(needs.locator('dt')).toHaveText(['Kernel', 'Memory', 'Secure Boot and AVIC'])
   await expect(needs.locator('dd')).toHaveText([
-    `${kernels.map(({ release }) => release).join(', ')}. So far no other build is accepted.`,
+    kernelLimit(kernels),
     'It is set aside at the start, which takes one restart.',
-    'It has to be off.',
+    "Both have to be off. virtax's installer switches AVIC on, and ours switches it off.",
   ])
   for (const need of await needs.all()) await expect(need).toBeInViewport({ ratio: 1 })
   const tops = await needs.evaluateAll((all) => all.map((one) => one.getBoundingClientRect().top))
@@ -97,6 +97,10 @@ test('its link leads to the limits, and there the three things that a server nee
   // The steps of the installation have that one restart, and the check before it refuses a server with Secure Boot.
   expect(readFileSync(join(root, 'docs', 'INSTALL.md'), 'utf8')).toContain('Install with the sizes of your server, and restart it.')
   expect(readFileSync(join(root, 'raise', 'install', 'preflight.sh'), 'utf8')).toMatch(/^right_boot\(\) \{ \[ "\$boot" = 0 \].*\nneed 'secure boot' /m)
+  // virtax's installer writes the option that switches AVIC on, and ours has the one that is read after it.
+  expect(readFileSync(join(root, 'virtax', 'installer', 'node', 'install-node.sh'), 'utf8')).toContain("$'options kvm_amd avic=1\\n'")
+  expect(readFileSync(join(root, 'raise', 'install', 'install.sh'), 'utf8')).toMatch(/^\[ "\$keeps" != machines \] \|\| bash "\$here\/apic\.sh" off$/m)
+  expect(readFileSync(join(root, 'raise', 'install', 'apic.sh'), 'utf8')).toContain('options kvm_amd avic=0')
   // Each build has the line that says so.
   const links = needs.first().locator('a')
   await expect(links).toHaveText(kernels.map(({ release }) => release))

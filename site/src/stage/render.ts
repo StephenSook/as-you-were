@@ -1,6 +1,7 @@
 // The stage as HTML text. The build writes it into the page, and the browser writes it again for another run,
 // so the page without scripts and the page with scripts hold the same words.
 import { escape } from '../data/link.ts'
+import { type Kernel, kernelLimit } from '../data/kernels.ts'
 import type { Control, Run, RunEvent, Step, Watched } from '../data/run.ts'
 
 const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
@@ -232,8 +233,8 @@ function recoveryHtml({ recovery }: Run): string {
 }
 
 // What the owner of a server asks first. Beside the button of a wide screen it stands with its limit.
-export const kernelHtml = (accepted: number): string =>
-  `<p class="kernel"><span>No custom kernel: the server keeps its Ubuntu kernel,</span> <span>and the second Linux starts from that same kernel file.</span> <a href="evidence/#limits">So far ${words[accepted] ?? shown(accepted)} kernel build${accepted === 1 ? ' is' : 's are'} accepted.</a></p>`
+export const kernelHtml = (kernels: Kernel[]): string =>
+  `<p class="kernel"><span>No custom kernel: the server keeps its Ubuntu kernel,</span> <span>and the second Linux starts from that same kernel file.</span> <a href="evidence/#limits">${kernelLimit(kernels)}</a></p>`
 
 // Under the stage of the others there is room for one line. The limit is behind it.
 export const kernelNote = '<p class="kernel"><a href="evidence/#limits">No custom kernel: the server keeps its Ubuntu kernel.</a></p>'
