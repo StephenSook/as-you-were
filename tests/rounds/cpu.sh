@@ -23,7 +23,9 @@
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
 # HOST_MODULE names a kernel module that is built already, and PROGRAMS a folder with virtax-vmm and virtax-worker;
 # without them zig, cargo and go have to be on the PATH. REGION is the size of the kept region in GiB (1). With LOOSE the
-# processors of the test server are not held apart (see apart), and a machine misses some traps of its breakpoint.
+# processors of the test server are not held apart (see apart), and a machine misses some traps of its breakpoint. With DRY
+# nothing crashes and no round is judged: the run ends where the first crash would come, with 0 if the machine is protected
+# there. MEM is the memory of the test server in MiB without the kept region (7168).
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -160,7 +162,7 @@ setup() { # a new server with our areas in force and virtax's own services switc
   # virtax writes nothing more to a disk with less than 20 GiB free. The file has holes and stays small.
   truncate -s 40G "$work/pool.img"
   server down "$n"
-  server up "$n" --fresh --virtax release --mem $((7168 + region * 1024)) --cpus 4 \
+  server up "$n" --fresh --virtax release --mem $((${MEM:-7168} + region * 1024)) --cpus 4 \
     --qemu "-drive file=$work/pool.img,if=none,id=pool,format=raw -device nvme,serial=1,drive=pool"
   [ -n "${LOOSE:-}" ] || apart
   # shellcheck disable=SC2046 # names, or none
@@ -242,6 +244,13 @@ round() { # round <kind> <number>
   # What is on the server's own disk may be lost with the crash.
   on 'cat /root/cpu/start.txt' > "$to/start.txt"
   kept=$(sed -n 's/^round: kept //p' "$to/start.txt")
+  if [ -n "${DRY:-}" ]; then
+    if [ -z "$kept" ] || ! grep -q 'machines can be kept' "$to/arm.txt"; then
+      say "the machine is not protected: $(tail -n 1 "$to/start.txt")"
+      dry=2
+    fi
+    return
+  fi
   notifiers=$(on cat /sys/module/kernel/parameters/crash_kexec_post_notifiers)
   on python3 -I - < "$here/cpu/vectors.py" > "$to/vectors.txt"
   on cat /sys/class/net/cpu0/address > "$to/tap.txt"
@@ -312,8 +321,14 @@ run() {
     for kind in "${kinds[@]}"; do
       say "$kind $number"
       round "$kind" "$number"
+      [ -z "${DRY:-}" ] || break 2
     done
   done
+  if [ -n "${DRY:-}" ]; then
+    server down "$n"
+    say 'here the first crash would come'
+    exit "${dry:-0}"
+  fi
   finish
   check "$out"
 }
