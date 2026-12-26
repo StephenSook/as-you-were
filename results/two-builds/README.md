@@ -1,6 +1,6 @@
 # Is it the build that waits longer, or the computer?
 
-With the release 59704e324c85 the silences of a crashed cluster were about twice as long as on 24 December with the build 00354d0e3820 ([the six runs](../three-59704e324/README.md)). The two series had different computers under their servers. So both builds were run once more on the computer of the release, in two pairs.
+With 59704e324c85, called the release on this page, the silences of a crashed cluster were about twice as long as on 24 December with the build 00354d0e3820 ([the six runs](../three-59704e324/README.md)). The two series had different computers under their servers. So both builds were run once more on the computer of the release, in two pairs.
 
 **It is the computer.** On this one the older build waited as long as the release. These four runs count for no number of ours: they are two of each build, so they point somewhere and do not prove it.
 

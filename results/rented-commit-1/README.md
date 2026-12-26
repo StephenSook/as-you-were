@@ -1,6 +1,6 @@
 # One COMMIT on the real server, while its Linux panics
 
-Played on 25 December 2026 on the rented server, with the release, after all the counted crashes there. Postgres 16.16 ran in a virtax machine on it. `psql` ran on another server and spoke to it over the network.
+Played on 25 December 2026 on the rented server, with the build 59704e324c85, after all the counted crashes there. Postgres 16.16 ran in a virtax machine on it. `psql` ran on another server and spoke to it over the network.
 
 **A program typed.** [`term.py`](term.py) holds `psql` in a terminal and presses each key: BEGIN, INSERT, SELECT. Then the server was made to panic, and one second after that order the program pressed Enter behind `COMMIT;`. Nothing was asked before it.
 

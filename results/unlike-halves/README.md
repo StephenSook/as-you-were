@@ -21,7 +21,7 @@ The second Linux was always loaded by a `raise` that ran on processor 0.
 
 | Build | `raise loaded` on processors 0, 1, 2, 3 | Crash on processor 3, the other half | Crash on processor 1, the same half |
 |---|---|---|---|
-| 59704e324, the release | yes on all | the machine did not go on, it was started again from its disk | not tried |
+| 59704e324, the build before the release | yes on all | the machine did not go on, it was started again from its disk | not tried |
 | 56b716047 | yes, yes, no, no | the machine did not go on, it was started again from its disk | 2 of 2 machines went on |
 | 56b716047 with `raise` and `raise-first` of de53afe1b | yes on all | 1 of 1 machine went on | not tried |
 

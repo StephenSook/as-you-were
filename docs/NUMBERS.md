@@ -14,7 +14,7 @@ The build of a release is made once. Rounds were played while we built, so the n
 | The same server with an earlier build | 35828c8be2ca | v0.1.19 | `results/rented-1`, `results/rented-controls-1` |
 | What it costs on a day without a crash | 59704e324c85 | v0.1.19 | `results/rented-cost-1` |
 | The table of virtual servers | 00354d0e3820 | v0.1.19 | `results/vx`, `results/plain-0.1.19-1` and those beside it |
-| The cluster, and one server of three | 59704e324c85, the release | v0.1.19 | `results/three-59704e324`, `results/cluster-plain-old` |
+| The cluster, and one server of three | 59704e324c85 | v0.1.19 | `results/three-59704e324`, `results/cluster-plain-old` |
 | The same, in the runs before it | 00354d0e3820 | v0.1.19 | `results/cluster-ours`, `results/one-of-three` |
 | The power cuts | 231908b2ee70, with programs built from 3862bc7ddb6c. In both, `virtax/` and `raise/` are those of 59704e324c85 | - | `results/disk-forgets-2` |
 | The crashes with our build on computers of GitHub | 9f075e0ac7ff | v0.1.19 in most of them | `results/github-ours` |
@@ -26,7 +26,7 @@ The 1,044 writes with virtax alone and the 920 with our build say nothing about 
 
 ## What is in the two seconds of silence
 
-In the three counted crashes of the rented server with the release (`results/rented-2`) the caller heard nothing for about two seconds. `tests/rounds/two_seconds.py` takes them apart from the files of the rounds. Each line begins where the one above it ends. <!-- not a result: what the table shows -->
+In the three counted crashes of the rented server with 59704e324c85 (`results/rented-2`) the caller heard nothing for about two seconds. `tests/rounds/two_seconds.py` takes them apart from the files of the rounds. Each line begins where the one above it ends. <!-- not a result: what the table shows -->
 
 | What happens | b-1 | b-2 | b-3 |
 | --- | ---: | ---: | ---: |
@@ -98,7 +98,7 @@ The machines were 141.9 s old by then. In another kind of run they were 21.5 s o
 | One server alone crashes | 3.3 to 5.2 s, 3.8 in the middle | 1.3 to 2.4 s, 2.2 in the middle <!-- fact: three-59704e324-one-silent-s, one-of-three-ours-silent-s --> |
 | The computer under the servers | AMD EPYC 4345P, 4 of its 8 cores | AMD EPYC 4245P, all 6 cores |
 
-It seems to be the computer and not the build: on the computer of the release the older build waited as long, in two uncounted runs of each (`results/two-builds`). `docs/CLUSTER-TEST.md` says how a silence and the middle are taken.
+It seems to be the computer and not the build: on the computer of the later one the older build waited as long, in two uncounted runs of each (`results/two-builds`). `docs/CLUSTER-TEST.md` says how a silence and the middle are taken.
 
 ## The ten jobs on computers of GitHub
 

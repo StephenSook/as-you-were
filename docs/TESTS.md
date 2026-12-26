@@ -4,11 +4,11 @@
 
 ## The rented server
 
-We published the [plan](../results/rented-2/before.md) before we ordered any crash. We used the same three seeds for the release and for virtax alone. The judges followed one machine. They looked for the same memory, open connections and writes confirmed before the panic. <!-- not a result: test setup -->
+We published the [plan](../results/rented-2/before.md) before we ordered any crash. We used the same three seeds for our build and for virtax alone. The judges followed one machine. They looked for the same memory, open connections and writes confirmed before the panic. <!-- not a result: test setup -->
 
 | What ran | Machine went on | What changed |
 | --- | --- | --- |
-| [As You Were, release 59704e324c85](../results/rented-2/README.md) | 3 of 3 <!-- fact: rented-2-went-on-metal-59704e32-59704e32 --> | The caller kept its connection. |
+| [As You Were, build 59704e324c85](../results/rented-2/README.md) | 3 of 3 <!-- fact: rented-2-went-on-metal-59704e32-59704e32 --> | The caller kept its connection. |
 | [virtax v0.1.19 alone](../results/rented-controls-2/README.md) | 0 of 3 <!-- fact: rented-controls-2-went-on-metal-plain-59704e32 --> | The machine started again from disk. The caller needed a new connection. |
 | [Our build with a part missing](../results/rented-controls-2/README.md) | 0 of 2 <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 --> | We left out the kept disk once and the record of the processors once. `raise status` warned us before both crashes. |
 | [Earlier build 35828c8be2ca](../results/rented-1/README.md) | 3 of 3 <!-- fact: rented-1-went-on-metal-35828c8b-35828c8b --> | One machine on the server. |
@@ -42,9 +42,9 @@ A fourth server held the shared storage and stayed up. The [release runs](../res
 | [All three within one second](CLUSTER-TEST.md#with-our-build-what-the-crash-does) | 24 of 24 | 24 of 24 | 0 of 24 <!-- fact: three-59704e324-all-went-on, cluster-ours-went-on, cluster-plain-old-went-on --> |
 | [One of the three](CLUSTER-TEST.md#when-one-server-crashes-and-the-others-stay-up) | 12 of 12 | 12 of 12 | 0 of 4 in one run <!-- fact: three-59704e324-one-went-on, one-of-three-ours-went-on, one-of-three-plain-went-on --> |
 
-When one server crashed with the release, the other worker's machines answered 2,098 of 2,098 questions. The slowest answer took 128 ms. <!-- fact: three-59704e324-one-beside-answered, three-59704e324-one-beside-slowest-ms -->
+When one server crashed with the build 59704e324c85, the other worker's machines answered 2,098 of 2,098 questions. The slowest answer took 128 ms. <!-- fact: three-59704e324-one-beside-answered, three-59704e324-one-beside-slowest-ms -->
 
-When all three crashed, the caller waited longer with the release. The silence was 2.7 to 5.6 s, with 3.3 in the middle. Earlier it was 1.4 to 2.3 s, with 1.6 in the middle. <!-- fact: three-59704e324-all-silent-s, cluster-ours-silent-s -->
+When all three crashed, the caller waited longer with that build. The silence was 2.7 to 5.6 s, with 3.3 in the middle. Earlier it was 1.4 to 2.3 s, with 1.6 in the middle. <!-- fact: three-59704e324-all-silent-s, cluster-ours-silent-s -->
 
 The computer may explain the difference. On the same computer the older build waited as long in [two uncounted runs of each build](CLUSTER-TEST.md). <!-- not a result: uncounted runs -->
 
