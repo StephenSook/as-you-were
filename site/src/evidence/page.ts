@@ -137,12 +137,16 @@ function again(run: Run, { series, limits }: Evidence): string {
   return `<p>This was my ${buildOf(run)}. ${which} did it again in <a href="#${rowOf(later)}">${shown(later.went_on.value)} of ${shown(later.of.value)}</a> crashes.</p>\n`
 }
 
+// Both sides are the same crash, and need not have been on the same computer.
+const computers = ({ cpu, plain }: Run): string => (cpu === plain.cpu ? ''
+  : `<p>Virtax alone ran on another computer. Its processor was an ${escape(plain.cpu)}, and the one of my run an ${escape(cpu)}.</p>\n`)
+
 function crash(run: Run, e: Evidence): string {
   const { repo } = e
   return `<section id="${run.id}">
 <h2>${crashOf(run)}</h2>
 <p>${labelled(run, repo)} <a href="../?run=${run.id}">Play it</a></p>
-${again(run, e)}${run.real && !run.sample ? movingHtml(run, e.moving) : ''}${beside(run, repo)}${roundHtml(run, run, repo)}
+${again(run, e)}${run.real && !run.sample ? movingHtml(run, e.moving) : ''}${beside(run, repo)}${computers(run)}${roundHtml(run, run, repo)}
 ${roundHtml(run.plain, run, repo)}
 </section>`
 }

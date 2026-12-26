@@ -257,6 +257,21 @@ test('the proof says whose the longest wait on the real server was, and what the
   await expect(page.locator('main .anew')).toHaveText(`There virtax alone lost the caller's connection, and a new one had an answer after ${anew!.least.text} to ${anew!.most.text}.`)
 })
 
+test('where virtax alone ran on another computer, the proof names both processors', async ({ page, run }) => {
+  await page.goto('/evidence/')
+  let apart = 0
+  for (const id of ['three', 'real', 'one']) {
+    const { cpu, plain } = run(id)
+    const said = page.locator(`#${id} > p`, { hasText: 'another computer' })
+    if (cpu === plain.cpu) await expect(said).toHaveCount(0)
+    else {
+      await expect(said).toHaveText(`Virtax alone ran on another computer. Its processor was an ${plain.cpu}, and the one of my run an ${cpu}.`)
+      apart += 1
+    }
+  }
+  expect(apart).toBe(1)
+})
+
 test('every number on it comes from a file of a round', async ({ page }) => {
   let checked = 0
   for (const path of ['/', '/?run=real', '/?run=one', '/evidence/']) {
