@@ -629,7 +629,13 @@ pub fn offered(abilities: &[String]) -> String {
 
 /// New microcode in a running server can do this. A record without the hash is of an older version of this program.
 fn offers_other(then: Option<&str>, now: &[String]) -> Option<String> {
-    (then != Some(offered(now).as_str())).then(|| {
+    let Some(then) = then else {
+        return Some(
+            "an older raise loaded the second Linux and did not write down what the processor and KVM offered: raise arm"
+                .into(),
+        );
+    };
+    (then != offered(now)).then(|| {
         "the processor and KVM offer something else to machines than when the second Linux was loaded, and none would go \
          on: raise arm"
             .into()
@@ -729,8 +735,9 @@ mod tests {
         assert_eq!(offers_other(Some(&then), &list("0a201205")), None);
         let why = offers_other(Some(&then), &list("0a20120e")).expect("other microcode");
         assert!(why.contains("offer something else"), "{why}");
-        // An older raise wrote none down, and then nothing says that they are the same.
-        assert!(offers_other(None, &list("0a201205")).is_some());
+        // An older raise wrote none down. Then nobody knows whether they are the same, and the reason says no more.
+        let why = offers_other(None, &list("0a201205")).expect("an older record");
+        assert!(why.starts_with("an older raise loaded the second Linux") && why.ends_with("raise arm"), "{why}");
     }
 
     #[test]
