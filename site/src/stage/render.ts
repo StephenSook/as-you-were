@@ -1,7 +1,7 @@
 // The stage as HTML text. The build writes it into the page, and the browser writes it again for another run,
 // so the page without scripts and the page with scripts hold the same words.
 import { escape } from '../data/link.ts'
-import type { Control, Run, RunEvent, Step } from '../data/run.ts'
+import { type Control, isRun, type Run, type RunEvent, type Step, type Tally } from '../data/run.ts'
 
 const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
@@ -176,20 +176,25 @@ const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M4.5
 
 // The way to the first crash of a real server, and from there back to the first run. Both are in the page, and the style sheet
 // shows the one that leads away from what is there. Without scripts the page has no other run to play, but the proof shows it.
-export function alsoHtml(runs: Run[]): string {
+export function alsoHtml(series: (Run | Tally)[]): string {
+  const runs = series.filter(isRun)
   const [first, real] = [runs[0]!, runs.find((run) => run.real)]
   if (!real || first.real) return ''
+  // The same crash was played once more with a later build. Then the count and the waits are of that one.
+  const later: Run | Tally = series.find((one) => !isRun(one) && one.like === real.id) ?? real
   // A phone has no room for the words that are said by the rest.
   const spare = (text: string): string => `<span class="spare"> ${text}</span>`
-  const link = (kind: string, href: string, what: string, { id, machine, went_on, of }: Run, more = ''): string =>
+  const link = (kind: string, href: string, what: string, { id, went_on, of }: Run | Tally, { machine }: Run, more = ''): string =>
     `<a class="${kind}" href="${href}" data-tally="${id}"><span class="where">${what}:</span> ${shown(went_on.value)} of ${shown(of.value)}${machine.of === 1 ? ' times' : spare('machines')}${more}</a>`
   // Beside the headline there is room for the whole pair: how long the caller waited, and the same crash with virtax alone.
   // Seconds were rounded by the judges, so nothing can be said to be the most.
-  const wait = real.longest && `silent for ${escape(real.longest.text)}${real.longest.text.startsWith('about ') ? '' : ' at most'}.`
+  const [least, most] = ['shortest' in later ? later.shortest : undefined, later.longest]
+  const exact = [least, most].every((one) => !one?.text.startsWith('about '))
+  const wait = most && `silent for ${exact && least && least.ms < most.ms ? `${shown(least.ms)} to ` : ''}${escape(most.text)}${exact && !(least && least.ms < most.ms) ? ' at most' : ''}.`
   const pair = `<span class="against">${wait ? `, <span class="where">${wait}</span>` : '.'}` +
     ` <span class="where">${alone(real.plain).replace(/\.$/, '')}</span></span>`
   const all = first.servers === 1 ? 'One virtual server' : `${first.servers === 2 ? 'Both' : `All ${words[first.servers] ?? first.servers}`}${spare('servers')}`
-  return `<p class="also">${link('to-real', `evidence/#${real.id}`, 'Real server', real, pair)}${link('to-first', './', all, first)}</p>`
+  return `<p class="also">${link('to-real', `evidence/#${real.id}`, 'Real server', later, real, pair)}${link('to-first', './', all, first, first)}</p>`
 }
 
 // A single button lets even the shortest part of the strip be read at leisure after the answer.

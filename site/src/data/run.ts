@@ -82,8 +82,8 @@ export type Run = Round & {
   // [last answer before, first answer after] for each time in which the caller asked and got no answer.
   silences: [number, number][]
   recovery?: Recovery[]
-  // The longest silence of all machines in all rounds, in the unit of the row that has it, and the words of that row.
-  longest: { text: string; holds: string } & Omit<Counted, 'value' | 'unit'>
+  // The longest silence of all machines in all rounds, in ms and in the unit of the row that has it, and the words of that row.
+  longest: { ms: number; text: string; holds: string } & Omit<Counted, 'value' | 'unit'>
   plain: Control
 }
 
@@ -92,6 +92,9 @@ type Count = Pick<Round, 'folder' | 'kept' | 'version' | 'servers' | 'real' | 'r
 export type Tally = Count & Pick<Run, 'id'> & {
   // Null: nobody measured it.
   longest: Run['longest'] | null
+  // The series that this one is the same crash as, with another build, and the shortest silence in it.
+  like?: string
+  shortest?: Run['longest']
   // Null: nothing stands beside this series.
   plain: (Count & Pick<Control, 'role' | 'again'>) | null
   // Rounds that were jobs on public computers: whose computers, what the judge says of each lost one and when its last answer came

@@ -74,7 +74,7 @@ test('the folders of the rounds are named in one place', () => {
   // An entry with `like` is one of these crashes once more, with another build. There may be any number of them.
   const own = (named: Named) => Object.keys(named).filter((id) => !named[id]!.like)
   expect(own(rounds)).toEqual(['three', 'real', 'one', 'one-of-three', 'public', 'session'])
-  for (const { like } of Object.values(rounds)) if (like) expect(['three', 'one-of-three']).toContain(like)
+  for (const { like } of Object.values(rounds)) if (like) expect(['three', 'real', 'one-of-three']).toContain(like)
   // What a page can show of the recorded rounds is also in the sample, on which most tests run.
   const sampled = JSON.parse(readFileSync(samples, 'utf8')) as Named
   expect(own(sampled)).toEqual(own(rounds))
@@ -226,6 +226,33 @@ test('the same crash with another build is counted by itself, and only from the 
     rounds: { value: 2 }, went_on: { value: 4 }, of: { value: 4 }, writes: { kept: { value: 5350 }, of: { value: 5350 } }, longest: { text: 'about 3.1 s' },
   })
   expect(next).not.toHaveProperty('samples')
+})
+
+test('the one server crashed once more with another build: the shortest and the longest wait of all its callers', () => {
+  const [at, out, list] = [copy(), temp('data'), join(temp('rounds'), 'rounds.json')]
+  const named = JSON.parse(readFileSync(samples, 'utf8')) as Named
+  const again = (like: string) => writeFileSync(list, JSON.stringify({ 'real-next': { ours: 'rented/r-1', like }, ...named }))
+  const made = () => build('--results', at, '--rounds', list, '--out', out)
+  again('real')
+  expect(made()).toMatchObject({ status: 0, stderr: '' })
+  const next = load(out, 'real-next') as unknown as Tally
+  expect(next).toMatchObject({ like: 'real', servers: 1, real: true, went_on: { value: 2 }, of: { value: 2 }, shortest: { text: '2,100 ms' }, longest: { text: '2,300 ms' }, plain: null })
+  expect(next).not.toHaveProperty('samples')
+  // A second caller waited longer. Its machine is not counted, and its wait is in a list of the series.
+  writeFileSync(join(at, 'rented/longest-wait.txt'), 'The longest wait, ms\n\nround     the judged machine   the third machine\nr-1                    2,100               3,418\nr-2                    2,300               3,447\n')
+  const third = (value: number) => edit(at, 'facts.json', (text) => {
+    const facts = JSON.parse(text) as Record<string, object>
+    return JSON.stringify({ ...facts, 'rented-longest-wait-third': { ...facts['rented-silence-r-1'], value, n: 2, worst: 3418, source_line: 'results/rented/longest-wait.txt:5' } }, null, 2)
+  })
+  third(3447)
+  expect(made()).toMatchObject({ status: 0, stderr: '' })
+  for (const id of ['real', 'real-next']) expect(load(out, id)).toMatchObject({ longest: { text: '3,447 ms', holds: '3,447', path: 'results/rented/longest-wait.txt', line: 5 }, went_on: { value: 2 } })
+  expect(load(out, 'real-next')).toMatchObject({ shortest: { text: '2,100 ms' } })
+  third(3446)
+  expect(made()).toMatchObject({ status: 1, stderr: expect.stringMatching(/rented-longest-wait-third says 3446 of 2, .* 3447 of 2/) })
+  third(3447)
+  again('one')
+  expect(made()).toMatchObject({ status: 1, stderr: expect.stringMatching(/not the same crash/) })
 })
 
 test('for another series it is enough to name its folders in rounds.json', () => {
@@ -513,8 +540,9 @@ const elsewhere: Record<string, string> = {
   'ways-to-die-ours-hang-went-on': 'the server hung, and the page has only panics',
   'rented-controls-1-went-on-metal-35828c8b-35828c8b': 'a part of my change was left out',
   'rented-controls-2-went-on-metal-59704e32-59704e32': 'a part of my change was left out',
-  'rented-1-went-on-metal-35828c8b-35828c8b': 'an earlier build on the same server, and the page has the rounds of the release',
+  'rented-1-went-on-metal-35828c8b-35828c8b': 'an earlier build on the same server, and the page has the rounds of the two after it',
   'rented-traps-1-went-on': 'eight machines at once, and the page shows one',
+  'rented-traps-2-went-on': 'eight machines at once, and the page shows one',
   'rented-commit-1-went-on': 'one crash for one COMMIT, and no series',
   'three-disks-went-on': 'a machine with three disks, and no round of it is on the page',
   'away-ours-59704e324-went-on': 'the machine was moved after the crash',

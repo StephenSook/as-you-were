@@ -1,6 +1,7 @@
 {
-  "three-release": { "ours": "three-59704e324/all", "like": "three" },
-  "one-of-three-release": { "ours": "three-59704e324/one", "like": "one-of-three" },
+  "real-later": { "ours": "rented-3/e-1", "like": "real" },
+  "three-later": { "ours": "three-59704e324/all", "like": "three" },
+  "one-of-three-later": { "ours": "three-59704e324/one", "like": "one-of-three" },
   "three": { "ours": "cluster-ours/1", "plain": "cluster-plain-old/1" },
   "real": { "ours": "rented-2/b-1", "plain": "rented-controls-2/d-makers-1" },
   "one": { "ours": "vx/h-1", "plain": "plain-0.1.19-1" },

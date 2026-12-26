@@ -125,6 +125,8 @@ export function evidenceHtml(e: Evidence): string {
   const sample = [...e.series, e.session].some((one) => one?.sample)
   // Some servers stayed up.
   const part = e.series.find((one) => !isRun(one) && one.among !== undefined && one.among !== one.servers)
+  // The wait of the caller whose machine no judge looked at stands in a list of its own.
+  const second = e.series.some((one) => one.longest?.path.endsWith('/longest-wait.txt'))
   const changed = e.changed.length === 0
     ? '<p>No file of virtax is changed yet.</p>'
     : `<p>These files differ from the ones that I took from virtax, or are new.</p>
@@ -152,7 +154,7 @@ ${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}
 <h2 id="counts">What I counted</h2>
 <p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing.</p>
 ${buildsIn(e.series).size > 1 ? '<p>My rounds are from more than one build. The table has the name of the build over its rows.</p>\n' : ''}${countsHtml(e.series, e.repo)}
-${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
+${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${second ? '<p>On the real server the longest wait was the one of a second caller. Its machine is not counted.</p>\n' : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
 ${e.series.some((one) => one.real) ? '' : '<p>All of this ran on virtual servers. A crash of a real one is not counted here yet.</p>\n'}<p>One machine went through a hundred crashes of its servers. <a href="../count/">Count the lines in your own browser</a></p>
 </section>
 

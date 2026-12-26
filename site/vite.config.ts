@@ -67,7 +67,7 @@ function runPages(): Plugin {
       }
       const proof = existsSync(join(site, 'evidence', 'index.html'))
       return page
-        .replace('<!--stage-->', () => stageHtml(first, { proof, also: proof ? alsoHtml(series.filter(isRun)) : '' }))
+        .replace('<!--stage-->', () => stageHtml(first, { proof, also: proof ? alsoHtml(series.filter((one): one is Run | Tally => !isSession(one))) : '' }))
         .replace('<!--road-->', () => roadHtml(first, repository, { proof }))
     },
   }

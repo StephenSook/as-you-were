@@ -201,7 +201,8 @@ test('the evidence says at the head of three servers that a fourth one stays up,
 test('the table has a pair of rows for each series, and the one of three has no film', async ({ page }) => {
   await page.goto('/evidence/')
   await expect(page.locator('table.counts tr[data-tally] th')).toHaveText([
-    // The release comes first. What stands beside it is the control of the same crash, further down.
+    // The later builds come first. What stands beside them is the control of the same crash, further down.
+    'One real server crashes, with my change',
     'Three virtual servers crash together, with my change', 'One of three virtual servers crashes, with my change',
     'One real server crashes, with my change', 'The same on plain virtax v0.1.19',
     'Three virtual servers crash together, with my change', 'The same on plain virtax v0.1.19', 'One virtual server crashes, with my change', 'The same on plain virtax v0.1.19',
@@ -209,6 +210,15 @@ test('the table has a pair of rows for each series, and the one of three has no 
     'One virtual server crashes on a public computer of GitHub, with my change', 'The same on plain virtax v0.1.21',
   ])
   await expect(page.locator('main section[id] h2')).toHaveText(['A transaction, open while the server panics', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
+})
+
+test('the first screen has the count and the waits of the latest crashes of the real server, and the proof says whose the longest was', async ({ page, run }) => {
+  const { went_on, of, shortest, longest } = run('real-later') as unknown as Tally
+  await page.goto('/')
+  await expect(page.locator('.also .to-real')).toContainText(`${shown(went_on.value)} of ${shown(of.value)} times, silent for ${shown(shortest!.ms)} to ${longest!.text}. `)
+  await page.goto('/evidence/')
+  await expect(page.locator('tr[data-tally="real-later"] [data-head="Longest wait of a caller"] a')).toHaveAttribute('href', new RegExp(`/blob/${longest!.kept}/${longest!.path}#L${longest!.line}$`))
+  await expect(page.locator('main p', { hasText: 'a second caller' })).toHaveText('On the real server the longest wait was the one of a second caller. Its machine is not counted.')
 })
 
 test('every number on it comes from a file of a round', async ({ page }) => {

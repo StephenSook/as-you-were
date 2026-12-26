@@ -35,7 +35,7 @@ Then `tests/ci/served.py` asks the public address for each file that was built a
 | `one` | `?run=one` | one virtual server |
 | `one-of-three` | none, it is only in the table on `/evidence/` | one of three servers |
 | `public` | none, it is only in the table on `/evidence/` | one virtual server in each job on GitHub's public computers |
-| `three-release`, `one-of-three-release` | none, they are only in the table on `/evidence/` | three servers, and one of three, with the build of the release |
+| `real-later`, `three-later`, `one-of-three-later` | none, they are only in the table on `/evidence/` | one real server, three virtual ones, and one of three, each with a later build |
 | `session` | none, it is the first thing on `/evidence/` | one virtual server, under an open transaction of `psql` |
 
 Each entry has the folder of a round with my change (`ours`) and the folder of one with virtax alone (`plain`), as paths in `results/`.
@@ -48,7 +48,7 @@ The rounds need not be of one build. The table on `/evidence/` has the name of t
 For another series, change the path here and nothing else. Its numbers must be in `results/facts.json` first.
 The sample has a list of its own, `tests/rounds/rounds.json`, with the same ids. So a change here does not touch the tests on the sample.
 
-The first screen has a link to the first run of a real server, with its count, and there the same place leads back. Which run is one of a real server is in its files (`"rig": "metal"`).
+The first screen has a link to the first run of a real server, and there the same place leads back. Its count and its waits are of the latest series of that crash. Which run is one of a real server is in its files (`"rig": "metal"`).
 Without scripts the link leads to that run on `/evidence/`.
 
 ## What the build reads from a round

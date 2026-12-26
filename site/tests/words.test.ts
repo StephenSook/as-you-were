@@ -1,12 +1,12 @@
 // The words of the first screen that depend on what kind of run it shows.
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import type { Counted, Run } from '../src/data/run.ts'
+import type { Counted, Run, Tally } from '../src/data/run.ts'
 import { plainHtml } from '../src/evidence/page.ts'
 import { alone, alsoHtml, crashOf, headline, label, outcome, says, waits, whose, wordOf } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
-  date_utc: '2026-12-20', servers: 3, real: false, cpu: 'AMD EPYC Processor', machine: { n: 1, of: 8 }, sample: false,
+  date_utc: '2026-12-20', servers: 3, real: false, cpu: 'AMD EPYC Processor', machine: { n: 1, of: 8 }, sample: false, samples: [] as Run['samples'],
   events: [{ t_ms: 1, server: 1, step: 'panic', count: null, text: '', file: 'f', line: 1, kind: 'planted crash' }],
   ...parts,
 } as Run)
@@ -20,6 +20,18 @@ test('only a wait that the judges have in ms is called the longest one, for the 
   }
   expect(beside('2,029 ms')).toContain('3 of 3 times, silent for 2,029 ms at most. ')
   expect(beside('about 2.3 s')).toContain('3 of 3 times, silent for about 2.3 s. ')
+})
+
+test('beside the headline stand the count and the waits of the latest series of that crash', () => {
+  const more = { of: counted(3), plain: { version: 'v0.1.19', went_on: counted(0), of: counted(3) } }
+  const films = [run({ ...more, went_on: counted(3) } as Partial<Run>), run({ ...more, went_on: counted(3), id: 'real', real: true, servers: 1, machine: one, longest: { text: '2,029 ms' } } as Partial<Run>)]
+  const [short, long, same] = [{ ms: 1860, text: '1,860 ms' }, { ms: 3450, text: '3,450 ms' }, { ms: 2000, text: '2,000 ms' }]
+  const beside = (shortest: object, longest: object, like = 'real'): string =>
+    alsoHtml([{ like, id: 'later', went_on: counted(5), of: counted(6), shortest, longest } as Tally, ...films]).replace(/<[^>]*>/g, '')
+  expect(beside(short, long)).toContain('Real server: 5 of 6 times, silent for 1,860 to 3,450 ms. Plain virtax v0.1.19: 0 of 3')
+  expect(beside(same, same)).toContain('5 of 6 times, silent for 2,000 ms at most. ')
+  expect(beside({ ms: 1900, text: 'about 1.9 s' }, { ms: 3500, text: 'about 3.5 s' })).toContain('5 of 6 times, silent for about 3.5 s. ')
+  expect(beside(short, long, 'three')).toContain('3 of 3 times, silent for 2,029 ms at most. ')
 })
 
 test('a recorded run says when it was, on what, and that the crash was on purpose', () => {

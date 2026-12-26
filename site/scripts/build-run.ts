@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { type Control, type Counted, isSession, type Run, type Said, type Session, type Side, type Tally } from '../src/data/run.ts'
+import { type Control, type Counted, isRun, isSession, type Run, type Said, type Session, type Side, type Tally } from '../src/data/run.ts'
 import { type JobRound, type Raw, Refused, readJobs, readPart, readRound, readTalk, SILENT_MS } from './rounds.ts'
 import { recoveryOf } from './recovery.ts'
 
@@ -198,10 +198,26 @@ function overSingle(results: Results, name: string, raw: Raw): Overall {
     same(about, [results.fact(about).value], [ms])
     return [{ ms, text: `${ms.toLocaleString('en-US')} ms`, ...results.words(`${all[i]!}/judged/rounds.jsonl`, line, /"silence_ms": ?\d+/) }]
   })
+  silences.push(...besideJudged(results, series))
   // Nobody has to have counted the writes. Then the page says that they are not counted. Both counts of the same rounds have the
   // same end of their names.
   const writes = results.ids(id.replace('-went-on-', '-confirmed-before-on-disk-')).find((one) => one.endsWith(id.split('-went-on-')[1]!) && results.fact(one).commit === raw.commit)
   return { rounds: of, went_on: results.counted(id, 'value', 'rounds'), of, writes: writes ? writesOf(results, writes) : null, silences }
+}
+
+// The caller of the machine that is judged is not the only one. Another one asked a third machine, which nobody counts, over one old
+// connection, and can have waited longer. A series that took its time has it in a list, beside the wait of the judged machine.
+function besideJudged(results: Results, series: string): Silence[] {
+  const file = `${series}/longest-wait.txt`
+  const waits = results.lines(file).flatMap((text, i): Silence[] => {
+    const holds = /^\S+ +\d[\d,]* +(\d[\d,]*)$/.exec(text)?.[1]
+    return holds ? [{ ms: Number(holds.replaceAll(',', '')), text: `${holds} ms`, holds, file, line: i + 1 }] : []
+  })
+  if (results.lines(file).length === 0) return []
+  const id = `${series}-longest-wait-third`
+  const fact = results.fact(id)
+  same(id, [fact.value, fact.n], [Math.max(...waits.map(({ ms }) => ms)), waits.length])
+  return waits
 }
 
 const overall = (results: Results, name: string, raw: Raw): Overall =>
@@ -209,11 +225,14 @@ const overall = (results: Results, name: string, raw: Raw): Overall =>
 
 // The longest wait of a caller in all rounds. Some rows have it in ms, and some in seconds, rounded to a tenth. The page says it
 // in the unit of the row, for ms made into seconds can be less than the wait was. So can the seconds of a row: "about".
-function longestOf(results: Results, silences: Silence[]): { ms: number; longest: Run['longest'] } {
+function longestOf(results: Results, silences: Silence[]): Run['longest'] {
   if (silences.length === 0) throw new Refused('no silence stands in the rows of the series')
-  const { ms, text, holds, file, line } = silences.reduce((most, one) => (one.ms > most.ms ? one : most))
+  return placed(results, silences.reduce((a, b) => (b.ms > a.ms ? b : a)))
+}
+
+function placed(results: Results, { ms, text, holds, file, line }: Silence): Run['longest'] {
   const { folder: path, kept } = results.at(file)
-  return { ms, longest: { text, holds, path, line, to: line, kept } }
+  return { ms, text, holds, path, line, to: line, kept }
 }
 
 const refuseOther = (sample: boolean, is: boolean): void => {
@@ -265,9 +284,9 @@ function toRun(id: string, name: string, results: Results, sample: boolean, plai
   if (judged.on_disk !== judged.confirmed) throw new Refused(`${String(judged.on_disk)} of ${judged.confirmed} confirmed writes are on the disk`)
 
   const { silences: waits, ...counts } = overall(results, name, raw)
-  const { ms, longest } = longestOf(results, waits)
+  const longest = longestOf(results, waits)
   // A row in seconds is rounded.
-  if (pause_ms > ms + 50) throw new Refused(`the longest silence of all is ${ms} ms, and the one that is shown is ${pause_ms} ms`)
+  if (pause_ms > longest.ms + 50) throw new Refused(`the longest silence of all is ${longest.ms} ms, and the one that is shown is ${pause_ms} ms`)
   if (run.real !== plain.real) throw new Refused(`it is a ${run.real ? 'real' : 'virtual'} server, and the one of virtax alone a ${plain.real ? 'real' : 'virtual'} one`)
   let recovery: Run['recovery']
   if (run.real && !sample) {
@@ -308,7 +327,7 @@ function toTally(id: string, ours: Part, { count, again }: Part, results: Result
   refuseKept(count)
   if (!again) throw new Refused('on virtax alone the machine must be lost, but the judges say PASS')
   if (ours.count.servers !== count.servers || ours.count.among !== count.among) throw new Refused(`it is not the same crash as in ${ours.count.folder}`)
-  return { id, ...ours.count, longest: longestOf(results, ours.silences).longest, plain: { role: 'control', ...count, again } }
+  return { id, ...ours.count, longest: longestOf(results, ours.silences), plain: { role: 'control', ...count, again } }
 }
 
 // One side of the open transaction. How often it was done, and how often the sessions went on, is in the facts. It is counted once
@@ -383,9 +402,23 @@ function toJobsAlone(name: string, results: Results, sample: boolean): NonNullab
   return { role: 'control', ...results.at(name), version: `vx ${release}`, servers: 1, real: false, sample, rounds: of, went_on: { ...results.counted(id, 'value', 'rounds'), value: 0 }, of, writes: null, again: { text, file: 'counted.txt', line } }
 }
 
-// The same crash as in the series `like`, once more with another build. Its rounds are in archives, so all that the page has of
-// them is their count, from summary.txt. It has a line for each machine and for each server that crashed.
+// The same crash as in the series `like`, once more with another build. The page has only its count.
 function toLike(id: string, name: string, like: Run | Tally, results: Results, sample: boolean): Tally {
+  const { silences, ...counts } = isRun(like) && like.servers === 1 ? likeSingle(name, like, results, sample) : likeCluster(name, like, results)
+  const shortest = placed(results, silences.reduce((a, b) => (b.ms < a.ms ? b : a)))
+  return { id, like: like.id, ...results.at(name), real: like.real, servers: like.servers, ...('among' in like ? { among: like.among } : {}), sample, ...counts, shortest, longest: longestOf(results, silences), plain: null }
+}
+
+function likeSingle(name: string, like: Run, results: Results, sample: boolean): Overall & Pick<Tally, 'version'> {
+  const raw = readRound(join(results.root, name))
+  refuseOther(sample, raw.sample)
+  if (raw.servers !== 1 || raw.real !== like.real) throw new Refused(`it is not the same crash as in ${like.folder}: ${raw.servers} ${raw.real ? 'real' : 'virtual'}`)
+  return { version: raw.version, ...overSingle(results, name, raw) }
+}
+
+// These rounds are in archives, so all that there is of them is summary.txt. It has a line for each machine and for each server
+// that crashed.
+function likeCluster(name: string, like: Run | Tally, results: Results): Overall & Pick<Tally, 'version'> {
   const summary = `${name}/summary.txt`
   const lines = results.lines(summary)
   const [, version, commit] = lines.map((text) => /: \d+ runs?, (vx \S+), built from [^.]+\. Tests at ([0-9a-f]{40}): /.exec(text)).find(Boolean) ?? []
@@ -395,10 +428,10 @@ function toLike(id: string, name: string, like: Run | Tally, results: Results, s
     if (/^run \d+\b/.test(text)) crashed.push(0)
     else if (/^server \d+: crashed /.test(text)) crashed[crashed.length - 1]! += 1
   }
-  const { silences, ...counts } = overCluster(results, `${name}/1`, commit)
+  const counts = overCluster(results, `${name}/1`, commit)
   same(`${name.replaceAll('/', '-')}-runs`, [counts.rounds.value], [crashed.length])
   if (crashed.some((n) => n !== like.servers)) throw new Refused(`it is not the same crash as in ${like.folder}: ${crashed.join(', ')} servers crashed, not ${like.servers} each time`)
-  return { id, ...results.at(name), version, real: like.real, servers: like.servers, ...('among' in like ? { among: like.among } : {}), sample, ...counts, longest: longestOf(results, silences).longest, plain: null }
+  return { version, ...counts }
 }
 
 // The commit that holds a file or a folder as it is now. Null: git does not hold it, or holds something else.
