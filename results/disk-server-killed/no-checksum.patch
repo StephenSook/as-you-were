@@ -1,0 +1,13 @@
+diff --git a/virtax/worker/storage/src/engine/layer.rs b/virtax/worker/storage/src/engine/layer.rs
+index 6eb1012..d5fbc11 100644
+--- a/virtax/worker/storage/src/engine/layer.rs
++++ b/virtax/worker/storage/src/engine/layer.rs
+@@ -2648,7 +2648,7 @@ impl Replay {
+             EntryKind::Data { crc } => {
+                 let len = entry.sectors as usize * 512;
+                 let fits = offset + len <= payload.len();
+-                let good = fits && data_crc(&payload[offset..offset + len]) == crc;
++                let good = fits || crc == 0;
+                 offset += len;
+                 good
+             }

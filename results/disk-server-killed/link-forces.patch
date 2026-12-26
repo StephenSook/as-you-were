@@ -1,0 +1,12 @@
+diff --git a/virtax/worker/storage/src/vhost/mod.rs b/virtax/worker/storage/src/vhost/mod.rs
+index be91663..d789c23 100644
+--- a/virtax/worker/storage/src/vhost/mod.rs
++++ b/virtax/worker/storage/src/vhost/mod.rs
+@@ -875,7 +875,6 @@ pub fn serve_kept<B: Block>(
+     };
+     mapped.let_go();
+     let mut device = device.lock().unwrap_or_else(PoisonError::into_inner);
+-    device.gate.abandon();
+     device.leave_all();
+     device.halt_all();
+     drop(device);

@@ -1,0 +1,22 @@
+diff --git a/virtax/worker/storage/src/vhost/room.rs b/virtax/worker/storage/src/vhost/room.rs
+index b7cf4f4..2cbaf95 100644
+--- a/virtax/worker/storage/src/vhost/room.rs
++++ b/virtax/worker/storage/src/vhost/room.rs
+@@ -204,7 +204,7 @@ impl Holding {
+     /// session left open goes once each ring's is here, unless a ring is
+     /// stopped before that.
+     fn ready(&self) -> Option<usize> {
+-        if !self.behind.is_empty() && !self.forced {
++        if self.behind.len() > usize::MAX - 1 {
+             return None;
+         }
+         (0..self.held.len()).find(|at| {
+@@ -291,7 +291,7 @@ impl Gate {
+     /// If not, `wake` is written to once it may.
+     pub fn takes_new(&self, ring: usize, wake: &EventFd) -> std::io::Result<bool> {
+         let mut holding = locked(&self.holding);
+-        if holding.behind.is_empty() {
++        if holding.behind.is_empty() || ring < usize::MAX {
+             return Ok(true);
+         }
+         // Each time: a ring that was stopped since can have another one now.

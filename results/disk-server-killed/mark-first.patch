@@ -1,0 +1,28 @@
+diff --git a/virtax/worker/storage/src/vhost/queue.rs b/virtax/worker/storage/src/vhost/queue.rs
+index 4d792c8..d54ff2d 100644
+--- a/virtax/worker/storage/src/vhost/queue.rs
++++ b/virtax/worker/storage/src/vhost/queue.rs
+@@ -131,6 +131,11 @@ impl<B: Block> Shared<B> {
+             if let Some(tracked) = &self.tracked {
+                 tracked.answering(head);
+             }
++            if let Some(tracked) = &self.tracked {
++                tracked.answered(head, queue.next_used().wrapping_add(1));
++            }
++            #[cfg(feature = "testing")]
++            super::ending::reached(super::ending::Point::Answered);
+             if let Err(error) = queue.add_used(memory, head, written) {
+                 tracing::warn!(queue = self.index, %error, "cannot answer a request");
+                 if self.serving.gate.keeps_order() {
+@@ -138,11 +143,6 @@ impl<B: Block> Shared<B> {
+                     return;
+                 }
+             }
+-            #[cfg(feature = "testing")]
+-            super::ending::reached(super::ending::Point::Answered);
+-            if let Some(tracked) = &self.tracked {
+-                tracked.answered(head, queue.next_used());
+-            }
+             match queue.needs_notification(memory) {
+                 Ok(false) => {}
+                 Ok(true) | Err(_) => {

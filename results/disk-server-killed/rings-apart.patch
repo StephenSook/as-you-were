@@ -1,0 +1,53 @@
+diff --git a/virtax/worker/storage/src/vhost/queue.rs b/virtax/worker/storage/src/vhost/queue.rs
+index 4d792c8..6a1ca60 100644
+--- a/virtax/worker/storage/src/vhost/queue.rs
++++ b/virtax/worker/storage/src/vhost/queue.rs
+@@ -308,6 +308,10 @@ impl<B: Block> Waiting for Held<B> {
+         self.span.clone()
+     }
+ 
++    fn ring(&self) -> usize {
++        self.shared.index
++    }
++
+     fn changes(&self) -> bool {
+         self.asked.order() != Order::Goes
+     }
+diff --git a/virtax/worker/storage/src/vhost/room.rs b/virtax/worker/storage/src/vhost/room.rs
+index b7cf4f4..504aaaf 100644
+--- a/virtax/worker/storage/src/vhost/room.rs
++++ b/virtax/worker/storage/src/vhost/room.rs
+@@ -102,6 +102,9 @@ pub trait Waiting: Send {
+     fn span(&self) -> std::ops::Range<u64> {
+         0..u64::MAX
+     }
++    fn ring(&self) -> usize {
++        0
++    }
+     /// Whether it changes the disk: one that does may wait for room.
+     fn changes(&self) -> bool {
+         true
+@@ -147,6 +150,7 @@ struct Work {
+     /// that left it open.
+     first: u64,
+     span: std::ops::Range<u64>,
++    ring: usize,
+     changes: bool,
+     flush: bool,
+ }
+@@ -165,6 +169,7 @@ impl Work {
+             return self.changes && (self.first, self.turn) < (later.first, later.turn);
+         }
+         (self.changes || later.changes)
++            && !(self.changes && later.changes && self.ring != later.ring)
+             && self.span.start < later.span.end
+             && later.span.start < self.span.end
+     }
+@@ -341,6 +346,7 @@ impl Gate {
+                 turn,
+                 first: first.unwrap_or(turn),
+                 span: request.span(),
++                ring: request.ring(),
+                 changes: request.changes(),
+                 flush: request.flush(),
+             };

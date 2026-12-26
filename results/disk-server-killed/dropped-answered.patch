@@ -1,0 +1,15 @@
+diff --git a/virtax/worker/storage/src/vhost/queue.rs b/virtax/worker/storage/src/vhost/queue.rs
+index 4d792c8..6943cc9 100644
+--- a/virtax/worker/storage/src/vhost/queue.rs
++++ b/virtax/worker/storage/src/vhost/queue.rs
+@@ -330,6 +330,10 @@ impl<B: Block> Waiting for Held<B> {
+     }
+ 
+     fn drop_unanswered(self: Box<Self>) {
++        if let Some(tracked) = &self.shared.tracked {
++            let used = locked(&self.shared.queue).next_used();
++            tracked.answered(self.head, used);
++        }
+         self.shared.settle_one();
+     }
+ }

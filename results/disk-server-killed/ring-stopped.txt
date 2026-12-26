@@ -1,0 +1,18 @@
+began Sat Dec 26 06:13:19 UTC 2026
+06:16:20 seeds 20000000 to 20000499, ended with 0: 500 runs of 120 requests, 0 failed: Counted { kills: 1522, soon: 622, open: 12609, uncleared: 373, links: 0, early: 0, dropped: 0, stops: 1796, forced: 231 }
+06:19:01 seeds 20000500 to 20000999, ended with 0: 500 runs of 120 requests, 0 failed: Counted { kills: 1477, soon: 625, open: 12456, uncleared: 371, links: 0, early: 0, dropped: 0, stops: 1794, forced: 272 }
+06:21:33 seeds 20001000 to 20001499, ended with 0: 500 runs of 120 requests, 0 failed: Counted { kills: 1495, soon: 609, open: 11225, uncleared: 343, links: 0, early: 0, dropped: 0, stops: 1824, forced: 255 }
+06:24:01 seeds 20001500 to 20001999, ended with 0: 500 runs of 120 requests, 0 failed: Counted { kills: 1548, soon: 696, open: 13594, uncleared: 370, links: 0, early: 0, dropped: 0, stops: 1784, forced: 270 }
+06:26:12 seeds 20002000 to 20002499, ended with 0: 500 runs of 120 requests, 0 failed: Counted { kills: 1513, soon: 630, open: 12742, uncleared: 332, links: 0, early: 0, dropped: 0, stops: 1779, forced: 284 }
+06:28:36 seeds 20002500 to 20002999, ended with 0: 500 runs of 120 requests, 0 failed: Counted { kills: 1497, soon: 632, open: 12272, uncleared: 357, links: 0, early: 0, dropped: 0, stops: 1742, forced: 276 }
+06:30:21 seeds 20003000 to 20003499, ended with 0: 500 runs of 120 requests, 0 failed: Counted { kills: 1522, soon: 644, open: 12193, uncleared: 321, links: 0, early: 0, dropped: 0, stops: 1771, forced: 257 }
+06:32:37 seeds 20003500 to 20003999, ended with 0: 500 runs of 120 requests, 0 failed: Counted { kills: 1478, soon: 650, open: 12552, uncleared: 321, links: 0, early: 0, dropped: 0, stops: 1754, forced: 251 }
+06:34:40 seeds 20004000 to 20004499, ended with 0: 500 runs of 120 requests, 0 failed: Counted { kills: 1444, soon: 598, open: 12246, uncleared: 319, links: 0, early: 0, dropped: 0, stops: 1760, forced: 253 }
+06:36:49 seeds 20004500 to 20004999, ended with 0: 500 runs of 120 requests, 0 failed: Counted { kills: 1544, soon: 668, open: 12844, uncleared: 376, links: 0, early: 0, dropped: 0, stops: 1763, forced: 265 }
+06:38:13 seeds 20005000 to 20005499, ended with 0: 500 runs of 120 requests, 0 failed: Counted { kills: 1499, soon: 616, open: 12174, uncleared: 325, links: 0, early: 0, dropped: 0, stops: 1679, forced: 234 }
+06:40:19 seeds 20005500 to 20005999, ended with 0: 500 runs of 120 requests, 0 failed: Counted { kills: 1516, soon: 652, open: 12935, uncleared: 410, links: 0, early: 0, dropped: 0, stops: 1695, forced: 272 }
+ended Sat Dec 26 06:40:19 UTC 2026
+
+6000 runs with 720000 requests, 0 failed. 18055 kills. 21141 rings stopped alone, 3120 of them before a ring with open requests was back, with requests that waited for it and went first.
+FACT {"id": "killed-server-ring-runs-failed", "value": 0, "unit": "runs in which a machine could notice", "n": 6000, "worst": 0, "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7", "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/"}
+FACT {"id": "killed-server-ring-forced", "value": 3120, "unit": "stops that sent requests on before those of a ring that was not back", "n": 21141, "worst": null, "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7", "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/"}

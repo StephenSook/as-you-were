@@ -1,0 +1,20 @@
+dropped-answered.patch, links broken: 200 runs of 120 requests, 32 failed: Counted { kills: 605, soon: 211, open: 4326, uncleared: 143, links: 781, early: 228, dropped: 372, stops: 0, forced: 11 }
+dropped-answered.patch, one ring stopped: 200 runs of 120 requests, 0 failed: Counted { kills: 608, soon: 250, open: 4482, uncleared: 135, links: 0, early: 0, dropped: 0, stops: 763, forced: 88 }
+not-landed.patch, links broken: 200 runs of 120 requests, 0 failed: Counted { kills: 608, soon: 246, open: 5611, uncleared: 144, links: 826, early: 317, dropped: 571, stops: 0, forced: 0 }
+not-landed.patch, one ring stopped: 200 runs of 120 requests, 0 failed: Counted { kills: 608, soon: 251, open: 4921, uncleared: 142, links: 0, early: 0, dropped: 0, stops: 763, forced: 84 }
+stop-forgets.patch, links broken: 200 runs of 120 requests, 0 failed: Counted { kills: 608, soon: 255, open: 5433, uncleared: 147, links: 811, early: 322, dropped: 538, stops: 0, forced: 0 }
+stop-forgets.patch, one ring stopped: 200 runs of 120 requests, 1 failed: Counted { kills: 608, soon: 241, open: 4808, uncleared: 139, links: 0, early: 0, dropped: 0, stops: 756, forced: 91 }
+link-forces.patch, links broken: 200 runs of 120 requests, 0 failed: Counted { kills: 608, soon: 256, open: 5392, uncleared: 131, links: 823, early: 307, dropped: 0, stops: 0, forced: 267 }
+link-forces.patch, one ring stopped: 200 runs of 120 requests, 0 failed: Counted { kills: 608, soon: 241, open: 4828, uncleared: 130, links: 0, early: 0, dropped: 0, stops: 749, forced: 85 }
+new-first.patch, links broken: 200 runs of 120 requests, 16 failed: Counted { kills: 608, soon: 276, open: 5366, uncleared: 164, links: 788, early: 316, dropped: 490, stops: 0, forced: 0 }
+new-first.patch, one ring stopped: 200 runs of 120 requests, 5 failed: Counted { kills: 608, soon: 257, open: 4549, uncleared: 158, links: 0, early: 0, dropped: 0, stops: 695, forced: 73 }
+rings-apart.patch, links broken: 200 runs of 120 requests, 126 failed: Counted { kills: 608, soon: 272, open: 5749, uncleared: 135, links: 823, early: 317, dropped: 552, stops: 0, forced: 0 }
+rings-apart.patch, one ring stopped: 200 runs of 120 requests, 0 failed: Counted { kills: 608, soon: 244, open: 4807, uncleared: 153, links: 0, early: 0, dropped: 0, stops: 758, forced: 92 }
+cut-again.patch, links broken: 200 runs of 120 requests, 81 failed: Counted { kills: 591, soon: 261, open: 5107, uncleared: 133, links: 657, early: 260, dropped: 435, stops: 0, forced: 29 }
+cut-again.patch, one ring stopped: 200 runs of 120 requests, 85 failed: Counted { kills: 589, soon: 251, open: 4747, uncleared: 137, links: 0, early: 0, dropped: 0, stops: 569, forced: 93 }
+heads.patch, links broken: 200 runs of 120 requests, 21 failed: Counted { kills: 608, soon: 261, open: 5668, uncleared: 129, links: 813, early: 327, dropped: 589, stops: 0, forced: 0 }
+heads.patch, one ring stopped: 200 runs of 120 requests, 0 failed: Counted { kills: 608, soon: 253, open: 4930, uncleared: 146, links: 0, early: 0, dropped: 0, stops: 707, forced: 96 }
+mark-first.patch, links broken: 200 runs of 120 requests, 69 failed: Counted { kills: 603, soon: 260, open: 5680, uncleared: 0, links: 742, early: 306, dropped: 521, stops: 0, forced: 26 }
+mark-first.patch, one ring stopped: 200 runs of 120 requests, 71 failed: Counted { kills: 604, soon: 241, open: 4987, uncleared: 0, links: 0, early: 0, dropped: 0, stops: 630, forced: 93 }
+FACT {"id": "killed-server-faults-found", "value": 7, "unit": "planted faults that a machine could notice in at least one run", "n": 9, "worst": null, "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7", "run": "VIRTAX_TEST_KILLED=<first seed>,200 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/"}
+FACT {"id": "killed-server-faults-least", "value": 1, "unit": "of 200 runs find the one of them that is hardest to find", "n": 200, "worst": null, "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7", "run": "VIRTAX_TEST_KILLED=<first seed>,200 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/"}
