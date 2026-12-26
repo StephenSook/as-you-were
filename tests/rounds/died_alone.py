@@ -25,6 +25,7 @@ WAYS = ("interrupt", "hardware")
 def one(root, way):
     call = died.HIT.call
     # Only a server that is protected shows anything: without a second Linux it starts again in any case.
+    # ignored: the word it says is looked at, whatever the exit code
     ready, _ = died.wait_for(lambda: call("ssh", "/usr/lib/raise/raise status > /dev/null 2>&1 && echo yes || true",
                                           timeout=30).strip() == "yes", time.monotonic() + 180)
     before = boot(died.HIT)
@@ -33,6 +34,7 @@ def one(root, way):
     died.die(way, call)
     there, pressed = died.came_back(before)
     second = bool(died.HIT.second()) if there else None
+    # ignored: the same
     works, _ = died.wait_for(lambda: call("ssh", "systemctl is-active virtax-ingress || true",
                                           timeout=6).strip() == "active", time.monotonic() + 120)
     text, after = died.both_words(begun)
