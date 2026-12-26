@@ -12,7 +12,7 @@ import cluster_sum
 import died
 import died_sum
 import judge
-from test_machine_check import OF_A_MACHINE, OTHER, other
+from test_machine_check import CONSOLE, OF_A_MACHINE, OTHER, other
 from witness import Violation
 
 RECORDED = Path(__file__).resolve().parents[2] / "results/hardware-refusal"
@@ -146,7 +146,9 @@ def without(word):
     return lambda line: line.replace(word, "")
 
 
-# As in test_machine_check.py: the round, its file, a word of the last line that has it, the other line, and what says so.
+# As in test_machine_check.py: a judge that knows of these looks sees it before the page is asked.
+LOOKS = (AssertionError, ValueError), "way.json says something else of what our second Linux saw|"
+# The round, its file, a word of the last line that has it, the other line, and what says so.
 CHANGED = {
     "the start marker of a machine that went on": (
         "ours-nmi-1", "2.jsonl", '"boot"', other("boot", "0" * 36), ValueError, OTHER),
@@ -156,14 +158,16 @@ CHANGED = {
         "ours-firmware-1", "2.jsonl", '"disk"', other("disk", "0" * 64), ValueError, OTHER),
     "a number on an old connection": (
         "ours-interrupt-1", "3/guest.jsonl", '"chain"', other("chain", "0" * 64), Violation, "chain_or_challenge"),
-    "how Linux ended": ("ours-stack-1", "last-words.txt", "page was hit", without("guard "), AssertionError, "guard page"),
-    "why nothing went on": ("ours-hardware-2", "next-words.txt", "NOT GOING ON", without("NOT "), AssertionError, "refused"),
-    "what is not known": ("ours-nmi-1", "next-words.txt", "is not known", without("not "), AssertionError, "unclear"),
+    "how Linux ended": (
+        "ours-stack-1", "last-words.txt", "page was hit", without("guard "), CONSOLE[0], CONSOLE[1] + "guard page"),
+    "why nothing went on": (
+        "ours-hardware-2", "next-words.txt", "NOT GOING ON", without("NOT "), LOOKS[0], LOOKS[1] + "refused"),
+    "what is not known": ("ours-nmi-1", "next-words.txt", "is not known", without("not "), LOOKS[0], LOOKS[1] + "unclear"),
     "what a person is told": (
-        "ours-hardware-1", "raise-status.txt", "machine check", without("machine "), AssertionError, "told"),
+        "ours-hardware-1", "raise-status.txt", "machine check", without("machine "), LOOKS[0], LOOKS[1] + "told"),
     "a refusal of the release": (
         "red-hardware-1", "next-words.txt", "raise-first: the server's own",
-        lambda _: "raise-first: NOT GOING ON: " + MACHINE_CHECK, AssertionError, "refused"),
+        lambda _: "raise-first: NOT GOING ON: " + MACHINE_CHECK, LOOKS[0], LOOKS[1] + "refused"),
     "the server's own list of its wakes": (
         "ours-firmware-1", "wakes.jsonl", '"went_on"', other("went_on", True), AssertionError, "True")}
 
