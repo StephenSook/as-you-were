@@ -14,6 +14,8 @@ The four recordings are from trials, with letters in place of their names:
 * `b` is the crash of trial-6 and `c` that of trial-7, both with virtax v0.1.19 alone.
 * `e` is the case of trial-7 in which nothing crashes.
 
+They lie packed in `rounds.tar.xz`, as the writer of `count.py` got them. The tests unpack them into a folder of their own.
+
 Below, its writer notes that `b` and `c` lost their recent tables. With virtax alone, rows of the last seconds before a crash
 are not safe yet when they are answered. This is how virtax is meant to work, not a defect: its page on
 [writes and flushes](https://docs.virtax.dev/internals/storage#writes-and-flushes) says so of a flush.
@@ -32,19 +34,21 @@ python tests/k3s-count/count.py <new folder>/*
 ```
 
 All below is by the writer of `count.py`. The commits came here from a folder of their own. On the way two sentences of
-[RULES.md](RULES.md) were put in other words, with the same meaning. `count.py` is byte for byte as it was.
+[RULES.md](RULES.md) were put in other words, with the same meaning. The writer kept the recordings out of Git. They are here
+now, so what is said below about where they lie was changed. `count.py` is byte for byte as it was.
 
 ## What the two nodes and their clients did
 
 Use Python 3.12. The counter uses only the standard library.
-Give it one or more folders. Keep the recordings out of Git.
+Give it one or more folders. The recordings are in `rounds.tar.xz`.
 
 ```text
+tar -xJf rounds.tar.xz
 python count.py rounds/a rounds/b rounds/c rounds/e
 python -m pytest -q test_count.py
 ```
 
-Only the tests need pytest, and the four recordings beside them in `rounds`. Tests work on temporary copies.
+Only the tests need pytest. They unpack `rounds.tar.xz` by themselves and work on temporary copies.
 
 I committed RULES.md before opening the recordings. I did not seek or use
 the other program's results. I documented the changes after inspection
