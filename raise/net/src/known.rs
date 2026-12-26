@@ -206,10 +206,8 @@ impl Known {
             return found;
         }
         let callers = "After a crash callers wait";
-        // A pin has no dot in its name, so virtax writes a colon there (edge_pin in virtax/worker/network/src/network.rs).
         let mut edges = self.ingress.iter().flat_map(|node| &node.edges);
         if let Some(edge) = edges.find(|edge| !self.cards.iter().any(|card| card.name == **edge)) {
-            let edge = edge.replace(':', ".");
             found.push(format!(
                 "{edge}, on which the ingress node takes its callers, is no card with an IPv4 address (a bond, a bridge \
                  or a VLAN is none). {callers} {UNTIL}"
@@ -346,6 +344,12 @@ impl Known {
     }
 }
 
+/// The device on which an ingress node takes its callers, by the name of its pin. A pin has no dot in its name, so virtax
+/// writes a colon there (edge_pin in virtax/worker/network/src/network.rs), which Linux takes in no name of a device.
+fn device_of(pin: &str) -> String {
+    pin.replace(':', ".")
+}
+
 impl Node {
     fn take(pins: &Path, tables: &[&str], flows: &[&str], outside: Option<Outside>) -> Result<Self, String> {
         let config = Table::read(pins, names::CONFIG)?;
@@ -361,7 +365,7 @@ impl Node {
         if folder.exists() {
             for pin in fs::read_dir(&folder).map_err(|error| format!("{}: {error}", folder.display()))? {
                 let pin = pin.map_err(|error| format!("{}: {error}", folder.display()))?;
-                edges.push(pin.file_name().to_string_lossy().into_owned());
+                edges.push(device_of(&pin.file_name().to_string_lossy()));
             }
         }
         edges.sort();
@@ -881,9 +885,12 @@ mod tests {
             list
         };
         assert!(with(&["enp1s0", "enp2s0"]).waits().is_empty());
-        // As virtax pins them: a bond, a bridge, and a VLAN with a colon in the place of the dot.
-        for (pin, name) in [("bond0", "bond0"), ("br0", "br0"), ("eth0:2063", "eth0.2063")] {
-            let notes = &with(&["enp1s0", pin]).waits()[..];
+        // A card can have a dot in its own name, and the pin of it has none.
+        let mut dotted = with(&[&device_of("lan:1")]);
+        dotted.cards.push(card("lan.1", "203.0.113.7/24 brd +"));
+        assert!(dotted.waits().is_empty());
+        for name in ["bond0", "br0", "eth0.2063"] {
+            let notes = &with(&["enp1s0", name]).waits()[..];
             let begins = format!("{name}, on which the ingress node takes its callers, is no card");
             assert!(matches!(notes, [note] if note.starts_with(&begins)), "{notes:?}");
         }

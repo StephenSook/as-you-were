@@ -588,7 +588,7 @@ mod tests {
         let one = &new(said("198.51.100.7/24 brd +", "enp1s0"))[..];
         assert!(matches!(one, [note] if note.starts_with("NOTE: 192.0.2.7, this server's address")), "{one:?}");
         // The callers come in on one.
-        let one = &new(said("192.0.2.7/24 brd +", "enp1s0:2063"))[..];
+        let one = &new(said("192.0.2.7/24 brd +", "enp1s0.2063"))[..];
         assert!(matches!(one, [note] if note.starts_with("NOTE: enp1s0.2063, on which")), "{one:?}");
         fs::remove_dir_all(&folder).expect("the folder goes away");
     }
