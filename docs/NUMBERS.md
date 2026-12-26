@@ -63,7 +63,7 @@ In the three counted crashes of the rented server with 59704e324c85 (`results/re
 - **Two clocks.** The caller's clock measures the silence. The steps are timed by the server's processor, whose counter runs on from one Linux into the next. The caller does not see the stop, so the first and the last line of the table give the shortest and the longest that fits. Both clocks can say when the network came back: the one by the steps, the other by the first ping that the server heard again. In all three rounds the two agree to less than 30 ms. <!-- not a result: the last lines of results/rented-2/two-seconds.txt -->
 - **The cluster.** The crashes of three servers at once (`results/three-59704e324`) cannot be taken apart like this. There the test kept the start of the second kernel's console and none of the steps after it. <!-- not a result: what those files hold -->
 
-## How long callers wait with the release
+## How long callers wait
 
 The same server crashed three more times with de53afe1b208 (`results/rented-3`). Two callers are told here. One asks the machine that is judged, and the other a third machine, ten times a second over one connection from before the crash.
 
@@ -72,7 +72,9 @@ The same server crashed three more times with de53afe1b208 (`results/rented-3`).
 | The caller of the judged machine | 3,367 ms | 2,036 ms | 1,860 ms <!-- fact: rented-3-silence-e-1, rented-3-silence-e-2, rented-3-silence-e-3 --> |
 | The caller of the third machine | 3,430 ms | 3,450 ms | 3,401 ms <!-- fact: rented-3-old-wait-e-1, rented-3-old-wait-e-2, rented-3-old-wait-e-3 --> |
 
-The first line taken apart, by the same program as above:
+In the three crashes with the build before the release (`results/rented-2`) the caller of the third machine waited just as long: 3,418, 3,447 and 3,441 ms. <!-- fact: rented-2-old-wait-b-1, rented-2-old-wait-b-2, rented-2-old-wait-b-3 --> The caller of the judged machine waited 1,931, 2,029 and 2,019 ms there. <!-- fact: rented-2-silence-b-1, rented-2-silence-b-2, rented-2-silence-b-3 -->
+
+The first line of the table taken apart, by the same program as above:
 
 | What happens | e-1 | e-2 | e-3 |
 | --- | ---: | ---: | ---: |

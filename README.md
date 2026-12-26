@@ -21,7 +21,7 @@ A second Linux waits in memory of its own on that server and takes over. The mac
 
 With [the release](results/rented-3/README.md), `de53afe1b208`, the machine went on in 3 of 3 more crashes of that server. <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1 -->
 Its caller heard nothing for 3,367, 2,036 and 1,860 ms. <!-- fact: rented-3-silence-e-1, rented-3-silence-e-2, rented-3-silence-e-3 -->
-A second caller, on one old connection to another machine, heard nothing for up to 3,450 ms. <!-- fact: rented-3-longest-wait-third --> [Why these differ](docs/NUMBERS.md#how-long-callers-wait-with-the-release)
+In all six crashes, with both builds, a second caller on one old connection to another machine heard nothing for 3,401 to 3,450 ms. <!-- fact: rented-3-longest-wait-third, rented-2-longest-wait-third --> [Why these differ](docs/NUMBERS.md#how-long-callers-wait)
 
 <details>
 <summary>Both crashes as a still picture, the right one to its last answer</summary>
@@ -180,7 +180,7 @@ Waiting for the drive may explain the slower writes. We [didn't measure that wai
 ## Limits
 
 - **After recovery** the server runs on the second Linux and `raise status` reports no protection until restart. A second crash or the restart ends the machines still there.
-- **The caller waits.** On the real server, with the release, it was 3,450 ms at the longest and 1,860 ms at the shortest. A client or a health check with a shorter time limit gives up before. <!-- fact: rented-3-longest-wait-third, rented-3-longest-wait-judged -->
+- **The caller waits.** On the real server, with both builds, it was 3,450 ms at the longest and 1,860 ms at the shortest. A client or a health check with a shorter time limit gives up before. <!-- fact: rented-3-longest-wait-third, rented-3-longest-wait-judged, rented-2-longest-wait-third, rented-2-longest-wait-judged -->
 - [**Move the machine away**](docs/INSTALL.md#after-a-crash) before restarting and bring it home afterwards. In [3 of 3 virtual runs](results/away/README.md), one machine that wrote little kept its caller's connection throughout. <!-- fact: away-ours-59704e324-went-on -->
 - With `vx machine back --silent` just after a panic, **a machine can run twice** until its server hears from the cluster. Our [`vx`](virtax/cli/src/machine.rs) refuses while the cluster calls the server alive, but proceeds without an answer.
 - **Hard resets and power cuts** make machines start again from disk, as with virtax alone.
