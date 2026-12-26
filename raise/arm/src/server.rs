@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::Path;
-use std::process::{Command, ExitStatus};
+use std::process::{Command, ExitStatus, Output};
 use std::thread;
 use std::time::Duration;
 
@@ -20,6 +20,9 @@ use crate::{gap, pace};
 
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
 /// All but the first ask systemd.
+/// Then their last line is the word that LOOKED names for them: a script that is empty or cut off ends with 0 too.
+const LOOKED: &str = "RAISE_LOOKED";
+const WORD: &str = "looked at all of it";
 const START: &str = "/usr/lib/raise/came-up.sh";
 const DUMPS: &str = "/usr/lib/raise/dumps.sh";
 const KEPT: &str = "/usr/lib/raise/kept.sh";
@@ -519,11 +522,25 @@ fn kept(mounts: &str) -> bool {
 }
 
 fn script(check: &str) -> Vec<String> {
-    run("bash", &[check, "check"], &format!("{check} check"))
+    let name = format!("{check} check");
+    match pace::piece(|| bounded("bash", &[check, "check"]).env(LOOKED, WORD).output()) {
+        Ok(output) if output.status.success() && !to_its_end(&output.stdout) => {
+            vec![format!("{name} did not come to its end, so the file is not whole: call install.sh once more")]
+        }
+        done => judged(&name, done),
+    }
+}
+
+fn to_its_end(output: &[u8]) -> bool {
+    String::from_utf8_lossy(output).lines().last() == Some(WORD)
 }
 
 fn run(program: &str, words: &[&str], name: &str) -> Vec<String> {
-    match pace::piece(|| bounded(program, words).output()) {
+    judged(name, pace::piece(|| bounded(program, words).output()))
+}
+
+fn judged(name: &str, done: io::Result<Output>) -> Vec<String> {
+    match done {
         Ok(output) if output.status.success() => Vec::new(),
         Ok(output) => said(name, &output.stdout, &ended(output.status)),
         Err(error) => vec![format!("{name}: {error}")],
@@ -684,6 +701,24 @@ mod tests {
         assert_eq!(told(""), Ok((Without::new(), Silent::new())));
         assert_eq!(told("web-1"), Err("raise-next says web-1".into()));
         assert!(told("monitor x\tno answer").is_err());
+    }
+
+    #[test]
+    fn a_check_that_is_not_whole_is_a_reason() {
+        let file = std::env::temp_dir().join(format!("raise-check-{}.sh", std::process::id()));
+        let check = file.to_str().expect("a path");
+        let last = "[ -z \"${RAISE_LOOKED:-}\" ] || echo \"$RAISE_LOOKED\"\n";
+        let said = |text: &str| {
+            fs::write(&file, text).expect("a script");
+            script(check)
+        };
+        assert_eq!(said(&format!("bad=0\n{last}")), [""; 0]);
+        let reason = format!("{check} check did not come to its end, so the file is not whole: call install.sh once more");
+        for text in ["", "bad=0\n", "echo all is well\n"] {
+            assert_eq!(said(text), [&*reason], "{text}");
+        }
+        assert_eq!(said("echo 'NOT PROTECTED: a'; exit 1"), ["a"]);
+        fs::remove_file(&file).expect("removed");
     }
 
     #[test]

@@ -45,3 +45,5 @@ if [ "$SECOND_MIB" -lt "${least%% *}" ]; then
   echo "NOT PROTECTED: the second Linux has $SECOND_MIB MiB, and with $machines machines it needs $least: call install.sh with --machines $machines and restart this server. Until then it is loaded as it is, and after a crash some of these machines may end because it runs out of memory"
   exit 1
 fi
+# raise reads this last line: a file that is cut off would end with 0 too, and then it is not there.
+[ -z "${RAISE_LOOKED:-}" ] || echo "$RAISE_LOOKED"

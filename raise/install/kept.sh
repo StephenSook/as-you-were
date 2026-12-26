@@ -37,4 +37,6 @@ if [ ! -s "$generator" ] || [ ! -x "$generator" ]; then
   echo "NOT PROTECTED: $generator is not there, or is no program: call install.sh once more"
   bad=1
 fi
-exit "$bad"
+[ "$bad" = 0 ] || exit 1
+# raise reads this last line: a file that is cut off would end with 0 too, and then it is not there.
+[ -z "${RAISE_LOOKED:-}" ] || echo "$RAISE_LOOKED"

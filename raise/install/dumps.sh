@@ -96,3 +96,5 @@ case ${1:-} in
   check | others | off | on) "$1" ;;
   *) echo 'usage: dumps.sh check | others | off | on'; exit 2 ;;
 esac
+# raise reads this last line: a file that is cut off would end with 0 too, and then it is not there.
+[ "$1" != check ] || [ -z "${RAISE_LOOKED:-}" ] || echo "$RAISE_LOOKED"
