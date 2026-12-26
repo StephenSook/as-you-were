@@ -69,7 +69,7 @@ fn main() -> ExitCode {
         return show(!format.is_empty());
     }
     if words[..] == ["watch"] {
-        return watch::watch(comeback());
+        return watch::watch(alone());
     }
     if let ["read", build, beginning, at, bytes] = words[..] {
         return match read_dead(build, beginning, at, bytes) {
@@ -126,11 +126,12 @@ fn say(line: &str) {
 /// After a crash `raise grow` makes the place for the next second Linux. Before that is done nothing can be loaded, and
 /// what is missing is no memory of this server.
 fn placed() -> Result<(), Vec<String>> {
-    let busy = grow::busy();
-    if comeback() && (busy.is_some() || server::has_no_place()) {
-        return Err(grow::missing(Path::new(grow::WRONG), busy));
-    }
-    Ok(())
+    if alone() { Err(grow::missing(Path::new(grow::WRONG), grow::busy())) } else { Ok(()) }
+}
+
+/// Whether this Linux woke up after a crash and has no place yet for the next second one.
+fn alone() -> bool {
+    comeback() && (grow::busy().is_some() || server::has_no_place())
 }
 
 /// The kernel and the image to load.
@@ -331,13 +332,13 @@ fn beside(record: &load::Record) -> Vec<String> {
             "this card was taken away from this Linux: {card}. If it is still in the server and writes after a crash, no machine goes on: echo 1 > /sys/bus/pci/rescan"
         ));
     }
+    notes.extend(devices::left_off(Path::new(devices::PCI)));
     notes.extend(server::notes());
     notes
 }
 
 /// What has to be left alone when the dead Linux' memory is given to this one, a line for each area: address, bytes and
 /// what it is. Without a whole answer none of that memory may be given away.
-    notes.extend(devices::left_off(Path::new(devices::PCI)));
 fn old() -> ExitCode {
     let cards = devices::without_driver(Path::new(devices::PCI));
     for card in &cards.said {
