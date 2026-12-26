@@ -155,7 +155,9 @@ pub fn plan(known: &Known) -> Result<Plan, String> {
     let whole: BTreeSet<u64> = blocks.iter().filter(|block| block.holes.is_empty()).map(|block| block.at).collect();
     let own = left.iter().map(|left| Span { at: left.at, bytes: size }).collect::<Vec<_>>();
     let own = common(&dead, &join(own));
-    let away = join(own.iter().chain(known.spare).copied().collect());
+    // What an earlier Linux left in a block that is whole again comes with this block, and stays away no more.
+    let given = join(blocks.iter().map(|block| Span { at: block.at, bytes: size }).collect());
+    let away = join(own.iter().copied().chain(without(known.spare, &given)).collect());
     let free = |names: &dyn Fn(&str) -> bool| {
         let named = known.named.iter().filter(|(_, name)| names(name)).map(|(span, _)| *span);
         without(&away, &join(named.chain(known.kept.iter().copied()).chain(used.iter().copied()).collect()))
@@ -824,6 +826,31 @@ mod tests {
         let plan = server.in_blocks(2 * gib);
         assert_eq!(plan.low, Some(span(944 * MIB, 256 * MIB)));
         assert_eq!(plan.left.iter().map(|left| left.bytes).sum::<u64>(), 0);
+    }
+
+    #[test]
+    fn a_low_piece_is_never_in_a_block_that_this_linux_gets() {
+        // The dead one had the first half of this block, and an earlier one had left the other half of it: now it is whole.
+        let mut server = Server {
+            own: [0].into(),
+            dead: vec![span(MIB, 191 * MIB), span(BELOW_4G, 1024 * MIB)],
+            named: Vec::new(),
+            spare: vec![span(192 * MIB, 256 * MIB)],
+            ..Server::new()
+        };
+        let plan = server.plan();
+        assert_eq!(numbers(&plan)[0], 1);
+        // Behind that block 192 MiB are left, which is too little.
+        assert!(plan.place.is_err_and(|why| why.contains("below 4 GiB no 256 MiB")));
+        assert_eq!(plan.low, None);
+        // Here too, but further down there is enough in the blocks that this one woke in.
+        server.dead = vec![span(MIB, 511 * MIB), span(1024 * MIB, 64 * MIB), span(BELOW_4G, 1024 * MIB)];
+        server.own = [0, 1, 2, 3].into();
+        server.spare = vec![span(1088 * MIB, 256 * MIB)];
+        let plan = server.plan();
+        assert_eq!(plan.low, Some(span(256 * MIB, 256 * MIB)));
+        assert_eq!(numbers(&plan)[0], 8);
+        assert!(plan.place.is_ok());
     }
 
     #[test]
