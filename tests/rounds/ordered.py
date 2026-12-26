@@ -36,7 +36,7 @@ def read(path):
             tests = with_these[1]
         if at:
             continue
-        if found := re.match(r"  (\S+) (?:ours|plain|ways|page|elsewhere|away|away-crash) NEW\b", line):
+        if found := re.match(r"  (\S+) +(?:ours|plain|ways|page|elsewhere|away|away-crash) NEW\b", line):
             if found[1] in runs or written is None:
                 raise ValueError(f"{path}: {found[1]} was ordered twice, or nobody knows when")
             runs[found[1]] = dict(written=written, tests=tests)

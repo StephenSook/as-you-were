@@ -136,6 +136,20 @@ def test_without_a_list_there_is_nothing_to_say(tmp_path):
     assert ordered.match(tmp_path) is None
 
 
+def test_a_list_with_columns_and_one_that_takes_its_place(tmp_path):
+    """As the 28 runs of tests/rounds/died.py were ordered: the first list was held back as a whole."""
+    (tmp_path / "orders.txt").write_text("""How these runs were ordered. 26 December 2026.
+The list, written at 09:47:07.973 with the tests of commit aaaaaaaaa, before its first run began.
+  plain/triple-1       ways NEW triple            expected: the server starts again
+  ours/triple-1        page NEW triple    release expected: the server starts again
+  plain/triple-1 was held back: the test looked for another word
+  ours/triple-1 was held back: the test looked for another word
+The list, written at 10:23:10.343 with the tests of commit bbbbbbbbb, before its first run began.
+  ours/triple-1        ways NEW triple    release expected: the server starts again
+""")
+    assert ordered.read(tmp_path / "orders.txt") == {"ours/triple-1": dict(written="2026-12-26T10:23:10.343", tests="bbbbbbbbb")}
+
+
 def test_the_recorded_lists_can_be_read():
     assert all(run.get("why") or run["code"] == 0 for place in LISTS for run in ordered.read(place).values())
 
