@@ -30,6 +30,8 @@ A failed server check forces a restart. A power cut loses the memory.
 
 **When replies resume.** The [caller](../README.md#on-a-real-server) saw gaps of **1,931, 2,029 and 2,019 ms** on the open connection. <!-- not a result: rented-2-silence-b-1 to b-3 -->
 
+![Starting the second Linux took longest, then the wait for the network.](pictures/two-seconds.svg)
+
 ## The hard parts
 
 ### Do all processors stop, and how do you know?

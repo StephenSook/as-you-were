@@ -1009,6 +1009,14 @@ From `{r.where()}/console.txt`.
 {alts['how']}
 
 From [`docs/DESIGN.md`](../DESIGN.md). The program looks for the code of each step before it draws.
+
+## two-seconds
+
+![two-seconds, told in words below](two-seconds.svg)
+
+Three bars, one for each crash of the series, from the caller's last answer to its next one. The start of the second Linux takes the longest part, the wait for the network the next. Between them virtax's worker is told of the machines, the drives come up and the storage server starts.
+
+From [`results/rented-2/two-seconds.txt`](../../results/rented-2/two-seconds.txt). A program of its own makes it, wide and narrow: `python3 tests/pictures/two_seconds.py`.
 """
 
 

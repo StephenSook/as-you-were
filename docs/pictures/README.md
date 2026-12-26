@@ -71,3 +71,11 @@ From `results/rented-2/b-1/console.txt`.
 A drawing in three columns: before, the panic, after. On top a caller has one connection to the server through all three, with a pause at the panic. In the middle the server's Linux runs virtax while a second Linux waits, then it panics and jumps, then the second Linux runs virtax. Below, one band of memory with the machines in it goes through all three.
 
 From [`docs/DESIGN.md`](../DESIGN.md). The program looks for the code of each step before it draws.
+
+## two-seconds
+
+![two-seconds, told in words below](two-seconds.svg)
+
+Three bars, one for each crash of the series, from the caller's last answer to its next one. The start of the second Linux takes the longest part, the wait for the network the next. Between them virtax's worker is told of the machines, the drives come up and the storage server starts.
+
+From [`results/rented-2/two-seconds.txt`](../../results/rented-2/two-seconds.txt). A program of its own makes it, wide and narrow: `python3 tests/pictures/two_seconds.py`.
