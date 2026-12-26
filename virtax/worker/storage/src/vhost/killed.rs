@@ -1,18 +1,22 @@
-//! The server is killed at any moment, again and again, and the machine must
-//! not notice: whatever it reads, and what is on its disk in the end, could
-//! have come from a server that was never killed.
+//! The server is killed at any moment, again and again, and between the kills
+//! links break or single rings are stopped. The machine must not notice:
+//! whatever it reads, and what is on its disk in the end, could have come from
+//! a server to which none of that happened.
 use super::*;
-use crate::vhost::{Device, Owed, Table, ending, inflight};
+use crate::vhost::{Around, Channel, Landing, Mapped, Owed, Table, ending, inflight, serve_kept};
+use std::collections::BTreeSet;
+use std::io::Write as _;
 use std::ops::Range;
 use std::os::unix::fs::FileExt as _;
+use std::os::unix::net::UnixListener;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::AtomicBool;
 use std::time::Instant;
-use vhost::vhost_user::VhostUserBackendReqHandlerMut as _;
-use vhost::vhost_user::message::{
-    VhostUserInflight, VhostUserMemoryRegion, VhostUserVringAddrFlags,
-};
+use vhost::vhost_user::VhostUserVirtioFeatures;
+use vhost::vhost_user::message::{VhostUserHeaderFlag, VhostUserInflight};
+use vm_memory::{GuestMemoryBackend as _, GuestMemoryRegion as _};
 
 /// `<first seed>,<how many>` for a longer run, which goes on after a seed that
 /// fails and counts them. A seed gives the requests, the waits and the kills,
@@ -64,7 +68,7 @@ enum Cut {
     /// Between the two halves of its nth write.
     Half(u32),
     At(ending::Point, u32),
-    /// So long after its first ring begins to come back.
+    /// So long after its first session begins.
     After(Duration),
 }
 
@@ -193,60 +197,89 @@ fn server_that_is_killed() {
         random: Mutex::new(Random(random.next())),
         cut: AtomicUsize::new(half),
     };
+    let disk = Arc::new(disk);
     let table = Table {
         dir: ".".into(),
         owed: Arc::new(Mutex::new(Owed::Open)),
     };
-    let mut device = Device::new(
-        Arc::new(disk),
-        [0; 20],
-        rings,
-        watcher().gate("killed".into(), || 0),
-        Arc::default(),
-        "killed".into(),
-        Some(table),
-    )
-    .unwrap();
-    let file = open("inflight");
-    let bytes = file.metadata().unwrap().len();
-    let given = VhostUserInflight::new(bytes, 0, rings, DESCRIPTORS);
-    device.set_inflight_fd(&given, file).unwrap();
-    let whole = VhostUserMemoryRegion::new(0, MEMORY as u64, 0, 0);
-    device
-        .set_mem_table(&[whole], vec![open("memory")], None)
-        .unwrap();
-
-    let kicks: Vec<_> = (0..rings).map(|_| EventFd::new(0).unwrap()).collect();
-    if let Cut::After(time) = cut {
-        std::thread::spawn(move || {
-            std::thread::sleep(time);
-            die();
+    let log = File::options().create(true).append(true).open("log");
+    tracing::subscriber::set_global_default(Said(log.unwrap())).unwrap();
+    let watcher = watcher();
+    let landing = Arc::<Landing>::default();
+    let mut before: Option<(Arc<Mapped>, std::thread::JoinHandle<()>)> = None;
+    // The one of a server that was killed is there still.
+    let _ = std::fs::remove_file("socket");
+    for stream in UnixListener::bind("socket").unwrap().incoming() {
+        match before.take() {
+            None => {
+                if let Cut::After(time) = cut {
+                    std::thread::spawn(move || {
+                        std::thread::sleep(time);
+                        die();
+                    });
+                }
+            }
+            // As an attach does: the session before lets the memory go, and is
+            // waited for, but not for ever.
+            Some((mapped, session)) => {
+                mapped.let_go();
+                if random.below(2) == 0 {
+                    session.join().unwrap();
+                }
+            }
+        }
+        let mapped = Arc::new(Mapped::of_volume(landing.clone()));
+        let (disk, table, watcher) = (disk.clone(), table.clone(), watcher.clone());
+        let its = mapped.clone();
+        let session = std::thread::spawn(move || {
+            let around = Around {
+                channel: &Channel::default(),
+                watcher: &watcher,
+                volume: "killed",
+                mapped: &its,
+            };
+            let ended = serve_kept(stream.unwrap(), disk, [0; 20], rings, around, Some(table));
+            if let Err(error) = ended {
+                eprintln!("a session ended with {error}");
+                std::process::exit(1);
+            }
         });
+        before = Some((mapped, session));
     }
-    let mut order: Vec<_> = (0..u32::from(rings)).collect();
-    while !order.is_empty() {
-        let ring = order.swap_remove(random.below(order.len()));
-        // Long enough at times for the others to do a chain of new requests.
-        let end = [1, 300, 5000, 20_000][random.below(4)];
-        std::thread::sleep(random.micros(end));
-        let at = u64::from(ring) * APART;
-        let flags = VhostUserVringAddrFlags::empty();
-        device.set_vring_num(ring, DESCRIPTORS.into()).unwrap();
-        device
-            .set_vring_addr(ring, flags, at + TABLE, at + USED, at + AVAILABLE, 0)
-            .unwrap();
-        let kick = &kicks[ring as usize];
-        // SAFETY: the descriptor is a duplicate nothing else owns.
-        let given = unsafe { File::from_raw_fd(libc::dup(kick.as_raw_fd())) };
-        device.set_vring_kick(ring as u8, Some(given)).unwrap();
-        device.set_vring_enable(ring, true).unwrap();
+}
+
+/// Writes down when requests are dropped with a link, when a ring is stopped
+/// before those behind are there again, and when requests go because of a stop.
+struct Said(File);
+
+impl tracing::Subscriber for Said {
+    fn enabled(&self, about: &tracing::Metadata<'_>) -> bool {
+        *about.level() <= tracing::Level::INFO
     }
-    for ring in std::io::stdin().lock().bytes() {
-        kicks[usize::from(ring.unwrap())].write(1).unwrap();
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
     }
-    device.halt_all();
-    let region = device.inflight.as_ref().unwrap();
-    assert_eq!(region.left_open().next(), None, "nothing is open any more");
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        let mut said = String::new();
+        event.record(
+            &mut |_: &tracing::field::Field, value: &dyn std::fmt::Debug| {
+                said += &format!("{value:?} ");
+            },
+        );
+        for (part, word) in [
+            ("what waited is dropped unanswered", "dropped"),
+            ("is stopped before those behind are there again", "behind"),
+            ("what waits is written now", "forced"),
+        ] {
+            if said.contains(part) {
+                (&self.0).write_all(format!("{word}\n").as_bytes()).unwrap();
+            }
+        }
+    }
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
 }
 
 struct Server(Child);
@@ -264,16 +297,23 @@ impl Server {
             ])
             .env(SERVER, words)
             .current_dir(kept)
-            .stdin(Stdio::piped())
+            .stdin(Stdio::null())
             .stdout(Stdio::null())
             .spawn()
             .unwrap();
         Self(child)
     }
 
-    fn kick(&mut self, ring: usize) {
-        // One that is dead does not hear it: the next looks into each ring.
-        let _ = std::io::Write::write(self.0.stdin.as_mut().unwrap(), &[ring as u8]);
+    /// Whether it is dead, or is so soon.
+    fn dies(&mut self) -> bool {
+        let asked = Instant::now();
+        while asked.elapsed() < PATIENCE {
+            if self.0.try_wait().unwrap().is_some() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_micros(200));
+        }
+        false
     }
 }
 
@@ -450,7 +490,7 @@ impl Machine {
     }
 
     /// Hands over what may be open now.
-    fn hand_over(&mut self, server: &mut Server) -> Result<(), String> {
+    fn hand_over(&mut self, kicks: &[EventFd]) -> Result<(), String> {
         while self.handed < REQUESTS && self.handed - self.answered < self.most {
             let ring = self.requests[self.handed].ring;
             if self.free[ring].is_empty() {
@@ -472,7 +512,28 @@ impl Machine {
                     Ordering::Release,
                 )
                 .unwrap();
-            server.kick(ring);
+            kicks[ring].write(1).unwrap();
+        }
+        Ok(())
+    }
+
+    /// Asks for all of it, until everything is answered or nothing can come.
+    fn work(&mut self, kicks: &[EventFd], alone: impl Fn() -> bool) -> Result<(), String> {
+        let mut since = (0, Instant::now());
+        while self.answered < REQUESTS && !alone() {
+            self.take_answers()?;
+            self.hand_over(kicks)?;
+            if since.0 != self.answered {
+                since = (self.answered, Instant::now());
+            }
+            if since.1.elapsed() > PATIENCE {
+                let open = self.requests[..self.handed].iter();
+                let open = open.filter(|one| one.answered == 0);
+                let open: Vec<_> = open.map(ToString::to_string).collect();
+                let open = open.join("\n");
+                return Err(format!("the server does no more, and has open:\n{open}"));
+            }
+            std::thread::sleep(Duration::from_micros(40));
         }
         Ok(())
     }
@@ -668,7 +729,7 @@ fn told(sector: usize, what: &str, mut story: Vec<&Request>) -> String {
     format!("sector {sector} {what}:\n{}", story.join("\n"))
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Counted {
     kills: usize,
     /// Kills that came while a request that the last one left open still was.
@@ -677,34 +738,239 @@ struct Counted {
     open: usize,
     /// Answers that were in the used ring, and their marks not cleared.
     uncleared: usize,
+    /// Links that broke, how many of them before a ring with open requests was
+    /// back, and how many with requests that waited for others.
+    links: usize,
+    early: usize,
+    dropped: usize,
+    /// Rings that were stopped alone, and how many of them before those behind
+    /// were back, with requests that waited for these and went then.
+    stops: usize,
+    forced: usize,
 }
 
-impl Counted {
-    /// Looks at what a kill left in the table of open requests.
-    fn left(&mut self, machine: &Machine, table: &File, size: u64) {
-        self.kills += 1;
-        for (ring, seen) in machine.used.iter().enumerate() {
-            let queue = ring as u64 * size;
-            let mut mark = [0; 1];
-            for head in 0..u64::from(DESCRIPTORS) {
-                let at = queue + 16 + 16 * head;
-                table.read_exact_at(&mut mark, at).unwrap();
-                self.open += usize::from(mark[0]);
+/// What happens to a session between two kills.
+#[derive(Clone, Copy, PartialEq)]
+enum Ends {
+    /// Its link breaks. The server goes on, and gets a new one.
+    Link,
+    /// One of its rings is stopped, and started again later.
+    Ring,
+}
+
+/// The vmm: it starts the server again, joins it, gives it one ring after the
+/// other, and ends sessions.
+struct Monitor<'a> {
+    kept: &'a Path,
+    whole: bool,
+    memory: GuestMemoryMmap,
+    given: VhostUserInflight,
+    table: File,
+    kicks: &'a [EventFd],
+    call: EventFd,
+    random: Random,
+    /// How many kills are still to come, and how many ends of the other kind.
+    kills: usize,
+    ends: usize,
+    kind: Ends,
+    counted: &'a mut Counted,
+}
+
+struct Link {
+    frontend: Frontend,
+    runs: Vec<bool>,
+}
+
+type Tried<T> = Result<T, Box<dyn std::error::Error>>;
+
+impl Monitor<'_> {
+    /// Goes on until the machine is `done`, and then has every ring stopped.
+    fn run(mut self, done: &AtomicBool) -> Result<(), String> {
+        let mut server = self.start();
+        let mut link = None;
+        let mut left = BTreeSet::new();
+        let mut next = Instant::now();
+        loop {
+            if let Some(status) = server.0.try_wait().unwrap() {
+                if status.signal() != Some(libc::SIGKILL) {
+                    return Err(format!("the server ended by itself: {status}"));
+                }
+                link = None;
+                self.killed(&mut left);
+                server = self.start();
             }
-            let mut known = [0; 2];
-            table.read_exact_at(&mut known, queue + 14).unwrap();
-            let late = seen.wrapping_sub(u16::from_le_bytes(known)) == 1;
-            self.uncleared += usize::from(late);
+            let done = done.load(Ordering::SeqCst);
+            if !done && Instant::now() < next {
+                std::thread::sleep(Duration::from_micros(40));
+                continue;
+            }
+            match self.step(&mut link, done) {
+                Ok(true) => break,
+                Ok(false) if link.is_none() => next = Instant::now() + Duration::from_micros(200),
+                Ok(false) => {
+                    // Long enough at times for the others to do a chain of new requests.
+                    let end = [1, 300, 5000, 20_000][self.random.below(4)];
+                    next = Instant::now() + self.random.micros(end);
+                }
+                Err(_) if server.dies() => {}
+                Err(error) => return Err(format!("the server refuses: {error}")),
+            }
         }
+        let said = std::fs::read_to_string(self.kept.join("log")).unwrap();
+        self.counted.dropped += said.matches("dropped\n").count();
+        self.counted.forced += said.matches("behind\nforced\n").count();
+        match self.open().0.len() {
+            0 => Ok(()),
+            some => Err(format!("{some} requests are marked as open in the end")),
+        }
+    }
+
+    fn start(&mut self) -> Server {
+        let cut = match self.kills {
+            0 => Cut::Never,
+            _ => Cut::random(&mut self.random),
+        };
+        self.kills = self.kills.saturating_sub(1);
+        let (seed, rings, cut) = (self.random.next(), self.kicks.len(), cut.words());
+        let words = format!("{seed},{rings},{},{cut}", self.whole);
+        Server::start(self.kept, words)
+    }
+
+    /// Does the next thing. Says whether it was the last one.
+    fn step(&mut self, link: &mut Option<Link>, done: bool) -> Tried<bool> {
+        let Some(joined) = link else {
+            *link = self.join()?;
+            return Ok(false);
+        };
+        let (run, idle): (Vec<_>, Vec<_>) =
+            (0..self.kicks.len()).partition(|ring| joined.runs[*ring]);
+        if done && idle.is_empty() {
+            for ring in run {
+                joined.frontend.get_vring_base(ring)?;
+            }
+            return Ok(true);
+        }
+        if !done && self.ends > 0 && !run.is_empty() && self.random.below(3) == 0 {
+            self.ends -= 1;
+            if self.kind == Ends::Link {
+                self.counted.links += 1;
+                let open = self.open().0;
+                let early = open.iter().any(|(ring, _, _)| idle.contains(ring));
+                self.counted.early += usize::from(early);
+                *link = None;
+            } else {
+                let ring = run[self.random.below(run.len())];
+                self.counted.stops += 1;
+                joined.frontend.get_vring_base(ring)?;
+                joined.runs[ring] = false;
+            }
+        } else if !idle.is_empty() {
+            let ring = idle[self.random.below(idle.len())];
+            self.begin(&mut joined.frontend, ring)?;
+            joined.runs[ring] = true;
+        }
+        Ok(false)
+    }
+
+    /// Joins the server, if it listens already.
+    fn join(&self) -> Tried<Option<Link>> {
+        let Ok(stream) = UnixStream::connect(self.kept.join("socket")) else {
+            return Ok(None);
+        };
+        stream.set_read_timeout(Some(PATIENCE))?;
+        let rings = self.kicks.len();
+        let mut frontend = Frontend::from_stream(stream, rings as u64);
+        frontend.set_owner()?;
+        frontend.get_features()?;
+        let protocol = VhostUserVirtioFeatures::PROTOCOL_FEATURES.bits();
+        frontend.set_features(VERSION_1 | protocol)?;
+        frontend.get_protocol_features()?;
+        frontend.set_protocol_features(
+            VhostUserProtocolFeatures::MQ
+                | VhostUserProtocolFeatures::REPLY_ACK
+                | VhostUserProtocolFeatures::INFLIGHT_SHMFD,
+        )?;
+        frontend.set_hdr_flags(VhostUserHeaderFlag::NEED_REPLY);
+        frontend.set_inflight_fd(&self.given, self.table.as_raw_fd())?;
+        let region = self.memory.find_region(GuestAddress(0)).unwrap();
+        frontend.set_mem_table(&[VhostUserMemoryRegionInfo {
+            guest_phys_addr: 0,
+            memory_size: MEMORY as u64,
+            userspace_addr: 0,
+            mmap_offset: 0,
+            mmap_handle: region.file_offset().unwrap().file().as_raw_fd(),
+        }])?;
+        Ok(Some(Link {
+            frontend,
+            runs: vec![false; rings],
+        }))
+    }
+
+    fn begin(&self, frontend: &mut Frontend, ring: usize) -> Tried<()> {
+        let at = |offset| Machine::at(ring, offset);
+        let used = self.memory.load(at(USED + 2), Ordering::Acquire)?;
+        frontend.set_vring_num(ring, DESCRIPTORS)?;
+        frontend.set_vring_addr(
+            ring,
+            &VringConfigData {
+                queue_max_size: DESCRIPTORS,
+                queue_size: DESCRIPTORS,
+                flags: 0,
+                desc_table_addr: at(TABLE).0,
+                used_ring_addr: at(USED).0,
+                avail_ring_addr: at(AVAILABLE).0,
+                log_addr: None,
+            },
+        )?;
+        frontend.set_vring_base(ring, used)?;
+        frontend.set_vring_call(ring, &self.call)?;
+        frontend.set_vring_kick(ring, &self.kicks[ring])?;
+        frontend.set_vring_enable(ring, true)?;
+        self.kicks[ring].write(1)?;
+        Ok(())
+    }
+
+    /// What the table marks as open: ring, head and turn. And how many rings
+    /// have an answer in the used ring that the table does not know of.
+    fn open(&self) -> (BTreeSet<(usize, usize, u64)>, usize) {
+        let mut table = vec![0; self.given.mmap_size as usize];
+        self.table.read_exact_at(&mut table, 0).unwrap();
+        let rings = table.chunks_exact(table.len() / self.kicks.len());
+        let (mut open, mut uncleared) = (BTreeSet::new(), 0);
+        for (ring, kept) in rings.enumerate() {
+            let rows = kept.as_chunks::<16>().0;
+            for (head, row) in rows[1..=usize::from(DESCRIPTORS)].iter().enumerate() {
+                if row[0] != 0 {
+                    let turn = u64::from_le_bytes(*row[8..].as_array().unwrap());
+                    open.insert((ring, head, turn));
+                }
+            }
+            let known = u16::from_le_bytes([rows[0][14], rows[0][15]]);
+            let used = Machine::at(ring, USED + 2);
+            let used: u16 = self.memory.load(used, Ordering::Acquire).unwrap();
+            uncleared += usize::from(used.wrapping_sub(known) == 1);
+        }
+        (open, uncleared)
+    }
+
+    fn killed(&mut self, left: &mut BTreeSet<(usize, usize, u64)>) {
+        let (open, uncleared) = self.open();
+        self.counted.kills += 1;
+        self.counted.soon += usize::from(!open.is_disjoint(left));
+        self.counted.open += open.len();
+        self.counted.uncleared += uncleared;
+        *left = open;
     }
 }
 
-fn run(seed: u64, counted: &mut Counted) -> Result<(), String> {
+fn run(seed: u64, kind: Ends, counted: &mut Counted) -> Result<(), String> {
     let mut random = Random(seed);
     let rings = 1 + random.below(4).max(random.below(4));
-    let whole = random.below(3) == 0;
+    // What goes too early because a ring is stopped was open together with the
+    // others: it may see a part of their sectors, but never a part of a sector.
+    let whole = random.below(3) == 0 || kind == Ends::Ring;
     let cut = if whole { "between" } else { "within" };
-    play(random, rings, whole, counted)
+    play(random, rings, whole, kind, counted)
         .map_err(|why| format!("{rings} rings, a disk that is cut {cut} sectors: {why}"))
 }
 
@@ -712,9 +978,9 @@ fn play(
     mut random: Random,
     rings: usize,
     whole: bool,
+    kind: Ends,
     counted: &mut Counted,
 ) -> Result<(), String> {
-    let mut kills = 1 + random.below(5);
     let kept = tempfile::tempdir().unwrap();
     let file = |name| {
         let path = kept.path().join(name);
@@ -745,8 +1011,9 @@ fn play(
                 .unwrap();
         }
     }
+    let kicks: Vec<_> = (0..rings).map(|_| EventFd::new(0).unwrap()).collect();
     let mut machine = Machine {
-        memory,
+        memory: memory.clone(),
         requests: requests(&mut random, rings),
         handed: 0,
         answered: 0,
@@ -757,50 +1024,29 @@ fn play(
         free: vec![(0..SLOTS).collect(); rings],
         random: Random(random.next()),
     };
-    let mut start = |random: &mut Random| {
-        let cut = match kills {
-            0 => Cut::Never,
-            _ => Cut::random(random),
-        };
-        kills = kills.saturating_sub(1);
-        let (seed, cut) = (random.next(), cut.words());
-        Server::start(kept.path(), format!("{seed},{rings},{whole},{cut}"))
+    let monitor = Monitor {
+        kept: kept.path(),
+        whole,
+        memory,
+        given,
+        table,
+        kicks: &kicks,
+        call: EventFd::new(0).unwrap(),
+        kills: 1 + random.below(5),
+        ends: random.below(9),
+        kind,
+        random,
+        counted,
     };
-    let mut server = start(&mut random);
-    let mut since = (0, Instant::now());
-    let mut left: Vec<usize> = Vec::new();
-    loop {
-        let ended = server.0.try_wait().unwrap();
-        machine.take_answers()?;
-        machine.hand_over(&mut server)?;
-        let open = machine.requests[..machine.handed].iter();
-        let open: Vec<_> = open.filter(|one| one.answered == 0).collect();
-        if machine.answered == REQUESTS {
-            // It has nothing to do any more, and ends.
-            drop(server.0.stdin.take());
-        }
-        if let Some(status) = ended {
-            if status.success() && machine.answered == REQUESTS {
-                break;
-            }
-            if status.signal() != Some(libc::SIGKILL) {
-                return Err(format!("the server ended by itself: {status}"));
-            }
-            counted.left(&machine, &table, given.mmap_size / rings as u64);
-            counted.soon += usize::from(open.iter().any(|one| left.contains(&one.id)));
-            left = open.iter().map(|one| one.id).collect();
-            server = start(&mut random);
-        }
-        if since.0 != machine.answered || ended.is_some() {
-            since = (machine.answered, Instant::now());
-        }
-        if since.1.elapsed() > PATIENCE {
-            let open: Vec<_> = open.iter().map(ToString::to_string).collect();
-            let open = open.join("\n");
-            return Err(format!("the server does no more, and has open:\n{open}"));
-        }
-        std::thread::sleep(Duration::from_micros(40));
-    }
+    let done = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let monitor = scope.spawn(|| monitor.run(&done));
+        let worked = machine.work(&kicks, || monitor.is_finished());
+        done.store(true, Ordering::SeqCst);
+        let ended = monitor.join().unwrap();
+        worked.and(ended)
+    })?;
+    machine.take_answers()?;
     let mut end = vec![0; SECTORS * SECTOR];
     disk.read_exact_at(&mut end, 0).unwrap();
     check(&machine.requests, end)
@@ -875,28 +1121,43 @@ fn the_check_finds_what_no_machine_may_see() {
     finds(&[write(1, 0..1, 1, 2)], torn, "is not of one change");
 }
 
-#[test]
-fn a_machine_does_not_notice_that_its_disks_server_is_killed() {
+/// Runs with ends of this kind between the kills, and says how often each case
+/// was there.
+fn runs(kind: Ends) -> Counted {
     let given = std::env::var(SEEDS).ok();
     let (first, count) = given.as_deref().unwrap_or("0,100").split_once(',').unwrap();
     let (first, count): (u64, u64) = (first.parse().unwrap(), count.parse().unwrap());
     let (mut counted, mut failed) = (Counted::default(), 0);
     for seed in first..first + count {
-        if let Err(why) = run(seed, &mut counted) {
+        if let Err(why) = run(seed, kind, &mut counted) {
             println!("seed {seed}: {why}");
             failed += 1;
             assert!(given.is_some(), "seed {seed} fails");
         }
     }
+    println!("{count} runs of {REQUESTS} requests, {failed} failed: {counted:?}");
+    assert_eq!(failed, 0);
     let Counted {
         kills,
         soon,
         open,
         uncleared,
+        ..
     } = counted;
-    println!(
-        "{count} runs of {REQUESTS} requests, {kills} kills, {soon} of them before all of the last one was done again, {open} requests left open, {uncleared} answers not cleared, {failed} runs failed"
-    );
-    assert_eq!(failed, 0);
     assert!(kills as u64 > count && soon > 0 && open > kills && uncleared > 0);
+    counted
+}
+
+#[test]
+fn a_machine_does_not_notice_that_its_disks_server_is_killed_or_its_link_breaks() {
+    let counted = runs(Ends::Link);
+    assert!(counted.early > 0 && counted.dropped > 0);
+}
+
+/// Then what this ring has waiting goes before what the others left open. All
+/// of that was open at once, so any order of it could have been.
+#[test]
+fn nor_that_one_ring_is_stopped_before_the_others_are_back() {
+    let counted = runs(Ends::Ring);
+    assert!(counted.stops > 0 && counted.forced > 0);
 }
