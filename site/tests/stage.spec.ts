@@ -39,6 +39,8 @@ test('three servers stand, and after the press the count goes on at the run\'s o
   // The light in a server is the memory of its machines, and server 1 has none.
   await expect(page.locator('.server[data-state="running"] > .bar')).toHaveCount(2)
   await expect(page.locator('.server[data-server="1"] > .bar')).toHaveCount(0)
+  // Nor does any light of it lie inside that server.
+  expect(await page.locator('.server .first .back').evaluateAll((all) => all.map((el) => getComputedStyle(el).backgroundImage !== 'none'))).toEqual([false, true, true])
   await expect(page.locator('h1')).toHaveText('Crash all three servers. The work goes on.')
   await expect(page.locator('.label')).toHaveText('Made-up sample of 3 servers. Not a run.')
   // Of a made-up run no button says that it was recorded.

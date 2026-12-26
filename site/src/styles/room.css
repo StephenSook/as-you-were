@@ -459,7 +459,12 @@
   background-repeat: no-repeat;
 }
 
+/* The memory shines on it, where there is one. */
 .first .back {
+  background: var(--server);
+}
+
+.bar ~ .first .back {
   background: radial-gradient(60% 46% at 50% 0, color-mix(in oklab, var(--teal), transparent 10%), transparent), var(--server);
 }
 
