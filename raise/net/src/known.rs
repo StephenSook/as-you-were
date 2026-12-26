@@ -206,8 +206,8 @@ impl Known {
             return found;
         }
         let callers = "After a crash callers wait";
-        let mut edges = self.ingress.iter().flat_map(|node| &node.edges);
-        if let Some(edge) = edges.find(|edge| !self.cards.iter().any(|card| card.name == **edge)) {
+        let edges = self.ingress.iter().flat_map(|node| &node.edges);
+        for edge in edges.filter(|edge| !self.cards.iter().any(|card| card.name == **edge)) {
             found.push(format!(
                 "{edge}, on which the ingress node takes its callers, is no card with an IPv4 address (a bond, a bridge \
                  or a VLAN is none). {callers} {UNTIL}"
@@ -894,6 +894,8 @@ mod tests {
             let begins = format!("{name}, on which the ingress node takes its callers, is no card");
             assert!(matches!(notes, [note] if note.starts_with(&begins)), "{notes:?}");
         }
+        let both = with(&["bond0", "enp1s0", "eth0.2063"]).waits();
+        assert!(matches!(&both[..], [one, two] if one.starts_with("bond0, ") && two.starts_with("eth0.2063, ")), "{both:?}");
         // The address in the cluster is on a bond, so no card has it.
         list.cards[1].addresses.clear();
         let begins = "192.0.2.7, this server's address in the cluster, is on no card";
