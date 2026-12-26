@@ -61,14 +61,25 @@ impl SecondLinux {
     /// Why a crash of this host would end its machines. What is not known
     /// counts as lacking.
     pub fn lacks(&self) -> Vec<String> {
+        self.known().unwrap_or_else(|why| {
+            vec![format!(
+                "whether this server is ready for a crash is not known: {why}"
+            )]
+        })
+    }
+
+    /// What this host lacks for a crash, or why that is not known.
+    pub fn known(&self) -> Result<Vec<String>, String> {
         match self.said() {
-            Err(why) => vec![format!(
-                "whether this server is ready for a crash is not known: {why:#}"
-            )],
-            Ok(lacks) if lacks.is_empty() && !self.is_loaded() => {
-                vec!["this server has no second Linux loaded any more".into()]
-            }
-            Ok(lacks) => lacks,
+            Err(why) => Err(format!("{why:#}")),
+            Ok(lacks) if !lacks.is_empty() => Ok(lacks),
+            Ok(_) => match self.is_loaded() {
+                Err(why) => Err(format!("{why:#}")),
+                Ok(true) => Ok(Vec::new()),
+                Ok(false) => Ok(vec![
+                    "this server has no second Linux loaded any more".into(),
+                ]),
+            },
         }
     }
 
@@ -96,8 +107,15 @@ impl SecondLinux {
         Ok(says.lacks)
     }
 
-    fn is_loaded(&self) -> bool {
-        read(&self.loaded).is_ok_and(|loaded| loaded.trim() == "1")
+    /// What the kernel says of it. A file that does not read, or says anything
+    /// else, is no no.
+    fn is_loaded(&self) -> anyhow::Result<bool> {
+        let loaded = read(&self.loaded)?;
+        match loaded.trim() {
+            "1" => Ok(true),
+            "0" => Ok(false),
+            _ => anyhow::bail!("{} says neither 0 nor 1", self.loaded.display()),
+        }
     }
 
     fn up(&self) -> anyhow::Result<Duration> {
@@ -120,6 +138,7 @@ mod tests {
 
     const HERE: &str = "11111111-1111-4111-8111-111111111111";
     const OTHER: &str = "22222222-2222-4222-8222-222222222222";
+    const NOT_KNOWN: &str = "whether this server is ready for a crash is not known: ";
 
     /// What a host lacks whose file says `says`, `up` seconds after its Linux
     /// started.
@@ -137,7 +156,13 @@ mod tests {
             up: at("up"),
             boot: HERE.into(),
         };
-        linux.lacks()
+        let lacks = linux.lacks();
+        // Who tells the two apart is told the same.
+        match linux.known() {
+            Ok(known) => assert_eq!(known, lacks),
+            Err(why) => assert_eq!(lacks, [format!("{NOT_KNOWN}{why}")]),
+        }
+        lacks
     }
 
     fn says(boot: &str, at_ms: u64, lacks: &str) -> String {
@@ -150,14 +175,33 @@ mod tests {
         for up in ["1000.00 7.00\n", "1299.99 7.00\n", "999.99 7.00\n"] {
             assert_eq!(lacks(Some(&ready), Some("1\n"), up), [""; 0], "{up}");
         }
-        for loaded in [Some("0\n"), Some(""), None] {
-            let lacks = lacks(Some(&ready), loaded, "1000.00 7.00\n");
-            assert_eq!(lacks, ["this server has no second Linux loaded any more"]);
-        }
+        let lacks_one = lacks(Some(&ready), Some("0\n"), "1000.00 7.00\n");
+        assert_eq!(
+            lacks_one,
+            ["this server has no second Linux loaded any more"]
+        );
         let two = says(HERE, 1_000_000, r#"["a card is unknown","no room"]"#);
         for loaded in ["0\n", "1\n"] {
             let lacks = lacks(Some(&two), Some(loaded), "1000.00 7.00\n");
             assert_eq!(lacks, ["a card is unknown", "no room"]);
+        }
+    }
+
+    /// What the kernel does not say is not that it has none.
+    #[test]
+    fn a_kernel_that_does_not_say_is_not_known_and_no_no() {
+        let ready = says(HERE, 1_000_000, "[]");
+        for (loaded, why) in [
+            (None, "loaded does not read"),
+            (Some(""), "loaded says neither 0 nor 1"),
+            (Some("yes\n"), "loaded says neither 0 nor 1"),
+        ] {
+            let lacks = lacks(Some(&ready), loaded, "1000.00 7.00\n");
+            assert_eq!(lacks.len(), 1);
+            assert!(
+                lacks[0].starts_with(NOT_KNOWN) && lacks[0].contains(why),
+                "{lacks:?}"
+            );
         }
     }
 
@@ -181,9 +225,8 @@ mod tests {
         ] {
             let lacks = lacks(says, Some("1\n"), up);
             assert_eq!(lacks.len(), 1);
-            let known = "whether this server is ready for a crash is not known: ";
             assert!(
-                lacks[0].starts_with(known) && lacks[0].contains(why),
+                lacks[0].starts_with(NOT_KNOWN) && lacks[0].contains(why),
                 "{lacks:?}"
             );
         }

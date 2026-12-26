@@ -1,8 +1,9 @@
 //! What a worker shows and does when a machine could not go on should its
 //! host's Linux end now: the vmms here are stand-ins that say so.
 
-use super::raised::{BEFORE, Host, NOW, again, built_there, soon};
+use super::raised::{BEFORE, Host, NOW, Working, again, built_there, soon};
 use super::*;
+use crate::proto::{MachineProtection, ProtectionSaid};
 use crate::waiting::Source;
 use crate::work::protection::{Keeps, protected};
 
@@ -742,6 +743,332 @@ async fn a_vmm_that_does_not_say_is_not_shown_as_protected() {
     })
     .await;
     working.end().await;
+    host.end();
+}
+
+/// What the worker of `working` tells the cluster with its next report.
+fn tells(working: &Working) -> ProtectionSaid {
+    let keeps = working.shared.keeps.as_ref();
+    keeps.expect("it keeps its machines").said()
+}
+
+/// The cluster is told what each vmm lacks or does not say, and never that a
+/// machine lacks nothing which was not asked or did not say so.
+#[tokio::test]
+async fn the_cluster_is_told_no_more_of_a_machine_than_its_vmm_said() {
+    let mut host = Host::new("told").await;
+    host.host_says = true;
+    host.is_ready(&[], true);
+    let none_was_asked = ProtectionSaid {
+        server_ready: true,
+        ..Default::default()
+    };
+    assert_eq!(host.keeps().said(), none_was_asked);
+    let working = host.work(BEFORE);
+    let is_told = async |lacks: &[&str], unknown: Option<&str>| {
+        soon("it is told", || {
+            let said = tells(&working);
+            let [machine] = &said.machines[..] else {
+                return false;
+            };
+            let why = machine.unknown.as_deref();
+            machine.machine == host.machine.0
+                && machine.lacks == lacks
+                && machine.ready == (lacks.is_empty() && unknown.is_none())
+                && why.is_some() == unknown.is_some()
+                && why
+                    .unwrap_or_default()
+                    .contains(unknown.unwrap_or_default())
+                && said.asked_ms_ago.is_some_and(|ago| ago < 5_000)
+        })
+        .await;
+    };
+    is_told(&[], None).await;
+    host.keeping(|keeping| keeping.lacks = vec![FULL.into(), NOT_READY.into()]);
+    is_told(&[FULL, NOT_READY], None).await;
+    host.keeping(|keeping| keeping.old = true);
+    is_told(&[], Some("its vmm does not say: ")).await;
+    host.keeping(|keeping| {
+        *keeping = FakeKeeping {
+            wordless: true,
+            ..Default::default()
+        }
+    });
+    keeping_says_nothing(&host).await;
+    is_told(&[], Some("does not say in so many words")).await;
+    host.keeping(|keeping| *keeping = FakeKeeping::default());
+    is_told(&[], None).await;
+    host.stop().await;
+    soon("a stopped machine is told nothing of", || {
+        tells(&working).machines.is_empty()
+    })
+    .await;
+    working.end().await;
+    host.end();
+}
+
+/// A vmm that names nothing which is lacking and says nothing else either: the
+/// machine shows that it is not known, as one does whose vmm is not reached.
+async fn keeping_says_nothing(host: &Host) {
+    soon("it says so", || {
+        shows(host)
+            == "not protected as far as is known: its vmm does not say in so many words that it is protected"
+    })
+    .await;
+}
+
+/// The cluster hears that a machine runs once its init has answered, and until
+/// then has it as stopped; and one that was given to another worker is held here
+/// for a while. Its vmm is asked all the same, and nothing of it is shown.
+#[tokio::test]
+async fn a_machine_held_here_is_told_of_also_when_the_cluster_does_not_have_it_running_here() {
+    let host = Host::new("held-here").await;
+    let working = host.work(BEFORE);
+    soon("it is told", || !tells(&working).machines.is_empty()).await;
+    let id = host.machine.clone();
+    host.local.says_itself(move |state| {
+        let machine = state.machines.get_mut(&id).expect("it is there");
+        machine.phase = Phase::Stopped;
+    });
+    host.keeping(|keeping| keeping.lacks = vec![FULL.into()]);
+    soon("it is told what it lacks", || {
+        matches!(&tells(&working).machines[..], [told]
+            if told.machine == host.machine.0 && told.lacks == [FULL] && !told.ready)
+    })
+    .await;
+    assert_eq!(shows(&host), "");
+    working.end().await;
+    host.end();
+}
+
+/// A disk or a network is agreed first and plugged in later. Until then its vmm
+/// knows nothing of it, and says that the machine lacks nothing.
+#[tokio::test]
+async fn a_disk_that_is_not_plugged_in_yet_is_told_and_no_yes_goes_without_it() {
+    let host = Host::new("plugs").await;
+    let working = host.work(BEFORE);
+    let is_told = async |lacks: &[&str], unknown: Option<&str>| {
+        soon("it is told", || {
+            matches!(&tells(&working).machines[..], [told]
+                if told.ready == (lacks.is_empty() && unknown.is_none())
+                    && told.lacks == lacks
+                    && told.unknown.as_deref() == unknown)
+        })
+        .await;
+    };
+    let refuses_plugs = |refuses| {
+        for (_, vmm) in host.processes.running.lock().unwrap().values() {
+            vmm.0.lock().unwrap().refuses_plugs = refuses;
+        }
+    };
+    is_told(&[], None).await;
+    want(
+        &host.local,
+        Want::Volume {
+            volume: "plugs.data".into(),
+            size: 64 * MIB,
+            over: Vec::new(),
+        },
+    )
+    .await;
+    refuses_plugs(true);
+    let gets_a_disk = |state: &mut State| {
+        let machine = state.machines.get_mut(&host.machine).expect("it is there");
+        machine.disks.push(Disk {
+            name: "data".into(),
+            volume: "plugs.data".into(),
+        });
+        machine.shape.nets.push(Net {
+            name: "eth9".into(),
+            address: "10.64.9.9".into(),
+            scope: None,
+            routes: Vec::new(),
+        });
+    };
+    host.local.change(gets_a_disk).unwrap();
+    is_told(&[], Some("its vmm does not have data, eth9 yet")).await;
+    assert_eq!(shows(&host), "");
+    host.keeping(|keeping| keeping.lacks = vec![FULL.into()]);
+    is_told(&[FULL], None).await;
+    host.keeping(|keeping| keeping.lacks.clear());
+    is_told(&[], Some("its vmm does not have data, eth9 yet")).await;
+    refuses_plugs(false);
+    is_told(&[], None).await;
+    working.end().await;
+    host.end();
+}
+
+/// The vmm at a machine's socket answers for the machine it holds. What it
+/// says is of no other one, neither that it would go on nor why it would not.
+#[tokio::test]
+async fn a_vmm_that_holds_another_machine_says_nothing_of_this_one() {
+    use crate::work::protection::{answered_for, told};
+    let host = Host::new("holds-another").await;
+    let working = host.work(BEFORE);
+    soon("it is told", || !tells(&working).machines.is_empty()).await;
+    let socket = working.sockets.read().unwrap()[&host.machine].clone();
+    let other = MachineId("other".into());
+    for lacks in [vec![], vec![FULL.to_owned()]] {
+        host.keeping(|keeping| keeping.lacks.clone_from(&lacks));
+        let its_own = told(&host.machine, &answered_for(&host.machine, &socket).await);
+        assert_eq!((its_own.ready, &its_own.lacks), (lacks.is_empty(), &lacks));
+        let of_the_other = told(&other, &answered_for(&other, &socket).await);
+        assert!(!of_the_other.ready && of_the_other.lacks.is_empty());
+        let why = of_the_other.unknown.unwrap_or_default();
+        let holds = format!("the vmm of the machine {} answers", host.machine);
+        assert!(why.contains(&holds), "{why}");
+    }
+    working.end().await;
+    host.end();
+}
+
+/// Each part of the word has to be there: since when the machine is protected,
+/// and that the host writes down all its processors.
+#[test]
+fn a_word_that_leaves_something_out_is_no_yes() {
+    let says = kept::Protection {
+        processors: 2,
+        written: 2,
+        started: 1,
+        since: 1,
+        ..Default::default()
+    };
+    let told = |says: kept::Protection| crate::work::protection::told(&"m".into(), &Ok(says));
+    assert!(told(says.clone()).ready);
+    let changes: [fn(&mut kept::Protection); 6] = [
+        |says| says.since = 0,
+        |says| says.written = 1,
+        |says| says.processors = 0,
+        |says| says.lacks = vec![FULL.into()],
+        |says| says.ended = "volume root is not here".into(),
+        |says| *says = kept::Protection::default(),
+    ];
+    for change in changes {
+        let mut less = says.clone();
+        change(&mut less);
+        assert!(!told(less.clone()).ready, "{less:?}");
+    }
+}
+
+/// Another vmm runs the machine since it was asked: what the one before said
+/// is not told any more, and the round of the asking stays what it was.
+#[tokio::test]
+async fn what_the_vmm_before_said_is_not_told_of_the_one_that_runs_now() {
+    let host = Host::new("another-run").await;
+    let sockets = Sockets::default();
+    let at = |socket: &str| {
+        let mut sockets = sockets.write().unwrap();
+        sockets.insert(host.machine.clone(), PathBuf::from(socket));
+    };
+    let said = MachineProtection {
+        machine: host.machine.0.clone(),
+        ready: true,
+        ..Default::default()
+    };
+    at("/run/first");
+    let keeps = host
+        .keeps()
+        .with_sockets(Arc::clone(&sockets))
+        .after_a_round(41, vec![("/run/first".into(), said.clone())]);
+    let tells = keeps.said();
+    assert_eq!((tells.machines, tells.as_of), (vec![said], Some(41)));
+    at("/run/second");
+    let tells = keeps.said();
+    assert_eq!((tells.machines, tells.as_of), (vec![], Some(41)));
+    sockets.write().unwrap().clear();
+    assert!(keeps.said().machines.is_empty());
+    host.end();
+}
+
+/// A round is of the cluster as this worker had it when it began to ask, not
+/// as it had it when the last vmm answered.
+#[tokio::test]
+async fn a_round_says_how_far_its_worker_followed_the_cluster_as_it_began() {
+    const LATE: Duration = Duration::from_millis(400);
+    let host = Host::new("told-as-of").await;
+    host.keeping(|keeping| keeping.answers_after = LATE);
+    let working = host.work(BEFORE);
+    soon("it is told", || tells(&working).as_of.is_some()).await;
+    let asked = || host.processes.starts.keeping.lock().unwrap().questions;
+    let before = asked();
+    soon("its vmm is asked", || asked() > before).await;
+    let began = asked();
+    let had = host.local.position();
+    host.wants(Phase::Paused).await;
+    want(&host.local, phase_of(&host.machine.0, Phase::Paused)).await;
+    let now = host.local.position();
+    assert!(now > had, "{now} and {had}");
+    soon("a round knows it", || {
+        tells(&working).as_of.is_some_and(|as_of| as_of >= now)
+    })
+    .await;
+    assert!(asked() > began, "the round that was under way does not");
+    working.end().await;
+    host.end();
+}
+
+/// A machine that its vmm ended for good lacks nothing any more, and would go
+/// on nowhere all the same.
+#[test]
+fn a_machine_that_its_vmm_ended_is_not_told_as_one_that_lacks_nothing() {
+    let answer = |ended: &str| {
+        Ok(kept::Protection {
+            ended: ended.into(),
+            ..Default::default()
+        })
+    };
+    let told = |ended| crate::work::protection::told(&"ended".into(), &answer(ended)).lacks;
+    assert_eq!(told(""), [""; 0]);
+    let lacks = told("volume root is not here");
+    assert!(
+        lacks.len() == 1 && lacks[0].ends_with("run here: volume root is not here"),
+        "{lacks:?}"
+    );
+}
+
+/// A vmm that takes long says how it was as it was asked: that is how old its
+/// answer is, and until all have answered the round before counts.
+#[tokio::test]
+async fn what_the_cluster_is_told_is_as_old_as_the_question() {
+    const LATE: Duration = Duration::from_millis(400);
+    let host = Host::new("told-late").await;
+    host.keeping(|keeping| keeping.answers_after = LATE);
+    let working = host.work(BEFORE);
+    soon("it is told", || !tells(&working).machines.is_empty()).await;
+    for _ in 0..40 {
+        let ago = tells(&working).asked_ms_ago.expect("all were asked");
+        assert!(u128::from(ago) >= LATE.as_millis(), "{ago} ms");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    working.end().await;
+    host.end();
+}
+
+/// The host is looked at anew for each report. What it does not say is told
+/// as not known, not as ready, and a worker that no host tells says so.
+#[tokio::test]
+async fn the_cluster_is_told_whether_the_host_is_ready_as_it_is_now() {
+    let mut host = Host::new("told-host").await;
+    let of_the_host = |keeps: &Keeps| {
+        let said = keeps.said();
+        (said.server_lacks, said.server_unknown.unwrap_or_default())
+    };
+    let not_told = "the worker was not told whether this server is ready";
+    assert_eq!(of_the_host(&host.keeps()), (vec![], not_told.into()));
+    host.host_says = true;
+    let keeps = host.keeps();
+    let (lacks, why) = of_the_host(&keeps);
+    assert!(
+        lacks.is_empty() && why.contains("does not read"),
+        "{lacks:?} {why}"
+    );
+    host.is_ready(&[], true);
+    assert_eq!(of_the_host(&keeps), (vec![], String::new()));
+    for (lacks, loaded, why) in UNREADY {
+        host.is_ready(lacks, loaded);
+        let (lacks, unknown) = of_the_host(&keeps);
+        assert_eq!((lacks.join("; ").as_str(), unknown.as_str()), (why, ""));
+    }
     host.end();
 }
 

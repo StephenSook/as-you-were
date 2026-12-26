@@ -19,6 +19,7 @@ mod net;
 mod peers;
 mod pinned;
 mod progress;
+mod protecting;
 mod reach;
 mod real;
 mod reported;
@@ -1060,6 +1061,8 @@ async fn serve<C: cluster::Cluster>(
         }
     };
     let showing = peers.showing();
+    let keeps = work::protection::Keeps::from_environment()?
+        .map(|keeps| keeps.with_sockets(sockets.clone()));
     let workers = {
         let peers_layer = virtax_program::telemetry::grpc::GrpcServerLayer::new(
             virtax_program::telemetry::grpc::GrpcTrust::Internal,
@@ -1071,11 +1074,23 @@ async fn serve<C: cluster::Cluster>(
             proto::METHODS,
             virtax_program::telemetry::grpc::metrics_only,
         );
+        // Asked by a control node; not there on a worker that does not keep
+        // its machines for a crash.
+        let protecting = keeps.clone().map(|keeps| {
+            let cluster = cluster.clone();
+            reach_layer.layer(protecting::protecting(
+                own.name.as_str().to_owned(),
+                keeps,
+                Arc::new(move || cluster.position()),
+                proof.check(),
+            ))
+        });
         tokio::spawn(virtax_program::serve_tcp_watched(
             virtax_program::server()
                 .add_service(
                     peers_layer.layer(WorkersServer::with_interceptor(peers, proof.check())),
                 )
+                .add_optional_service(protecting)
                 .add_service(reach_layer.layer(reach::reach(
                     sockets.clone(),
                     landing.clone(),
@@ -1237,7 +1252,7 @@ async fn serve<C: cluster::Cluster>(
     .with_landing(landing)
     .with_held_by_deletes(held_by_deletes)
     .with_runs(runs)
-    .with_keeps(work::protection::Keeps::from_environment()?)
+    .with_keeps(keeps)
     .with_move_connections(own.move_connections)
     .with_library(
         flags
