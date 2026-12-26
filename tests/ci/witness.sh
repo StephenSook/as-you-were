@@ -19,12 +19,15 @@ esac
 for file in "${crash[@]}" "${plain[@]}"; do
   [ -f "tests/rounds/$file" ] || stop "there is no tests/rounds/$file"
 done
+# conftest.py lays the files of a test into memory. Those of a test that passed go at once: all of them together do not fit
+# into the memory of a small computer, and then hundreds of tests fail for want of room.
+keep=(-o tmp_path_retention_policy=failed)
 case ${2:-} in
-  crash) python3 -m pytest -q "${crash[@]/#/tests/rounds/}" ;;
-  plain) python3 -m pytest -q "${plain[@]/#/tests/rounds/}" ;;
+  crash) python3 -m pytest -q "${keep[@]}" "${crash[@]/#/tests/rounds/}" ;;
+  plain) python3 -m pytest -q "${keep[@]}" "${plain[@]/#/tests/rounds/}" ;;
   rest)
     named=("${crash[@]}" "${plain[@]}")
-    python3 -m pytest -q tests/rounds tests/pictures tests/second-count "${named[@]/#/--ignore=tests/rounds/}"
+    python3 -m pytest -q "${keep[@]}" tests/rounds tests/pictures tests/second-count "${named[@]/#/--ignore=tests/rounds/}"
     # Two files of one name cannot be read in one call.
     python3 -m pytest -q tests/k3s-count
     python3 -m pytest -q tests/hundred
