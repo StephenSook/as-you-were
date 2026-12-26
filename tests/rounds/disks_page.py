@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""The tables of results/three-disks/README.md, from the files of its rounds.  disks_page.py <run>..."""
+"""The tables of results/three-disks/README.md, from the files of its rounds.
+
+    disks_page.py <run>...          the tables
+    disks_page.py facts <run>...    facts.txt, which tests/facts.py reads. There are none when a round did not pass.
+"""
 import json
+from pathlib import Path
+import re
 import sys
 
 from disks_judge import DISKS, Run, down, one_crash, report, through
@@ -39,5 +45,21 @@ def page(runs):
     return table(HEADS[0], [row for disks, _ in both for row in disks]) + "\n\n" + table(HEADS[1], [row for _, row in both])
 
 
+def facts(runs):
+    """How many rounds passed, how many confirmed lines are on their disk, and the longest open line of each round."""
+    if not all(report(root)["verdict"] == "PASS" for root in runs):
+        sys.exit("a round did not pass")
+    build = re.search(r"^THE BUILD\n  ([0-9a-f]{40}),", (Path(runs[0]).parent / "orders.txt").read_text(), re.M)[1]
+    disks = [line for n, root in enumerate(runs, 1) for line in rows(root, n)[0]]
+    kept, heard = (sum(int(line[4].split(" of ")[at].replace(",", "")) for line in disks) for at in (0, 1))
+    open_ms = [int(line[6].replace(",", "")) for line in disks]
+
+    def fact(name, value, unit, n, worst=None):
+        one = {"id": f"three-disks-{name}", "value": value, "unit": unit, "n": n, "worst": worst, "commit": build, "run": "three-disks"}
+        return f"FACT {json.dumps(one)}\n"
+    return (fact("went-on", len(runs), "rounds", len(runs)) + fact("lines-kept", kept, "lines", heard)
+            + fact("open-line-s", sorted(open_ms)[len(open_ms) // 2] / 1000, "seconds", len(open_ms), max(open_ms) / 1000))
+
+
 if __name__ == "__main__":
-    print(page(sys.argv[1:]))
+    print(facts(sys.argv[2:]) if sys.argv[1:2] == ["facts"] else page(sys.argv[1:]) + "\n", end="")

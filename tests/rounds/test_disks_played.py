@@ -39,6 +39,15 @@ def test_with_virtax_alone_everything_was_lost():
     assert {"writer_of_boot_ended", "writer_of_data_ended", "writer_of_more_ended"} <= set(said["reasons"])
 
 
+def test_the_facts_are_those_of_the_rounds():
+    assert (PLAYED / "facts.txt").read_text() == disks_page.facts(RUNS)
+
+
+def test_a_round_that_did_not_pass_gives_no_facts():
+    with pytest.raises(SystemExit):
+        disks_page.facts([PLAYED / "control"])
+
+
 def test_the_page_has_the_tables_of_its_rounds():
     page = (PLAYED / "README.md").read_text()
     assert all(table in page for table in disks_page.page(RUNS).split("\n\n"))

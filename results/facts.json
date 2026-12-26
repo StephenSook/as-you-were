@@ -7410,6 +7410,36 @@
     "value": 2.3,
     "worst": 2.4
   },
+  "three-disks-lines-kept": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 81987,
+    "run": "three-disks",
+    "source_line": "results/three-disks/facts.txt:2",
+    "source_sha256": "4864262727cdb9496f55dbc6edf866ae2bcbe8db56eee7234c990d2871bc87b6",
+    "unit": "lines",
+    "value": 81987,
+    "worst": null
+  },
+  "three-disks-open-line-s": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 9,
+    "run": "three-disks",
+    "source_line": "results/three-disks/facts.txt:3",
+    "source_sha256": "4864262727cdb9496f55dbc6edf866ae2bcbe8db56eee7234c990d2871bc87b6",
+    "unit": "seconds",
+    "value": 1.668,
+    "worst": 2.917
+  },
+  "three-disks-went-on": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 3,
+    "run": "three-disks",
+    "source_line": "results/three-disks/facts.txt:1",
+    "source_sha256": "4864262727cdb9496f55dbc6edf866ae2bcbe8db56eee7234c990d2871bc87b6",
+    "unit": "rounds",
+    "value": 3,
+    "worst": null
+  },
   "traps-apart-after-a-crash": {
     "commit": "tree 877287e173b48f1bde634813be50ced55d99c039",
     "n": 10,
