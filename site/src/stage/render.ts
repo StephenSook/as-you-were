@@ -64,7 +64,7 @@ export const rule = (run: Pick<Run, 'machine' | 'version' | 'events'>): string =
 export function intro(run: Pick<Run, 'servers' | 'machine' | 'on_server'>): string {
   const all = onServer(run)
   const [whose, when, keep] = all > 1
-    ? [`one of its ${words[all] ?? shown(all)} machines`, 'its', 'Each keeps its']
+    ? [`one of its ${words[all] ?? shown(all)} machines`, 'its', 'The machines keep their']
     : run.servers === 1 ? ['one virtual machine', "the server's", 'The machine keeps its'] : ['one virtual machine', "a server's", 'Its machines keep their']
   return `<span>The number: answers of ${whose}, counted by a caller.</span> <span>When ${when} Linux panics, a second Linux in the same server takes over. ${keep} memory.</span>`
 }
