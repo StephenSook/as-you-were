@@ -615,6 +615,28 @@ Before anything was counted, the judge was tried on three practice rounds of an 
 put into the form of today for that. The number of monitors was put in by hand there: the earlier form had counted all
 processes of that name on a server, also those that virtax has ready without a machine, and not only the machine's own.
 
+## A crash, with saved points or with our build
+
+`three.sh points` asks what a person with virtax alone has who takes a point of a machine every few seconds, when the server
+of that machine crashes (`points.py`, with `points_guest.py` in the machine and `points_keeper.py` where `vx` is). The program
+at the desk takes the points, notices the crash and starts the machine again from the last point on the other worker. It goes
+by virtax's own pages, and it is quicker than any hand. A point is made for copies of a machine and for going back to an earlier
+state, not for a crash. So these rounds find no fault: they say what each way gives. With our release it is the same machine
+with the same callers and the same crash, and no points are taken. `points.py check <folder>` counts both from the files alone,
+and `points_sum.py` counts the rounds of a folder.
+
+| File | Meaning |
+|---|---|
+| `meta.json` | Both servers with the sums of their programs, the release of virtax, how often a point was taken, and when between two of them the crash came. |
+| `keeper.jsonl` | Only with points. Each step of the program at the desk: a point asked for, captured, ready, with a copy of its disk and pinned to the other worker, and after the crash when it noticed, when the new machine ran and when the port led to it. |
+| `old.jsonl` | The one connection from outside, asked all the time. It is never opened again. |
+| `new.jsonl` | The same machine asked on a new connection each time. A try begins every 0.1 s, also while others still wait. |
+| `pulse.txt` | A connection on which the machine sends a number every 5 ms, and when each came. The longest pause shows how long a point held the machine still, with what the network did in it. |
+| `looks.jsonl` | Before the crash and after it: the sum of the memory that never changes, and which questions of each caller the machine remembers. |
+| `lines-old.txt` `lines-new.txt` | The machine's file, each line synced to the disk before anybody heard of it: as the first machine has it, which virtax starts again when its server is back, and as the one from the point has it. With our build there is one machine, and only the second file. |
+| `begin.json` `end.json` | What virtax says of the machine and of its public port before the crash, and of the machine that went on and of the port at the end. |
+| `crash.json` `steps.jsonl` `journal-*.txt` | As above. |
+
 ## A crash of the server that a machine left
 
 A machine opens a connection to the outside on one worker and is moved to the other one. virtax goes on sending that

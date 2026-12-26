@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What points_sum.py counts, over made-up rounds with a list, and over the recorded ones when there are any."""
+import json
+from pathlib import Path
+
+import pytest
+
+import points_sum
+from test_points import good, ours, saved, summed
+
+RECORDED = sorted(path.parent for path in (Path(__file__).resolve().parents[2] / "results/points").glob("*/summary.txt"))
+LIST = """How these rounds were ordered. 24 December 2026, times in UTC.
+The list was written at 08:00:00.100. Tests of commit 0123abcd.
+  a-1 points NEW --from 61 --to 62 --every 10 --part 0.5
+  a-2 points NEW --from 62 --to 61 --every 10 --part 0.8
+  a-3 points NEW --from 61 --to 62 --every 60 --part 0.5
+  08:01:00 a-1 begins
+  08:06:00 a-1 ended with 0
+  08:07:00 a-2 begins
+  08:12:00 a-2 ended with 1
+  08:13:00 a-3 begins
+  08:20:00 a-3 ended with 0
+"""
+
+
+@pytest.fixture
+def series(tmp_path):
+    folder = tmp_path / "results/points/a"
+    folder.mkdir(parents=True)
+    (folder / "orders.txt").write_text(LIST)
+    for name, utc, every, part in (("a-1", "08:01:20", 10, 0.5), ("a-2", "08:07:20", 10, 0.8), ("a-3", "08:13:20", 60, 0.5)):
+        files = good()
+        files["meta"].update(utc=f"2026-12-24T{utc}Z", every=every, part=part, virtax="vx 0.1.21")
+        if name == "a-2":
+            files["stopped"] = "no machine was started from a point\n"
+            files["new"] = [row for row in files["new"] if row["ns"] < 125e9]
+        (folder / name).mkdir()
+        saved(folder / name, files)
+    return folder
+
+
+def facts(text):
+    rows = [json.loads(line.removeprefix("FACT ")) for line in text.splitlines() if line.startswith("FACT ")]
+    return {row["id"].removeprefix("points-a-"): (row["value"], row["n"], row["worst"]) for row in rows}
+
+
+def test_rounds_with_the_same_time_between_points_are_counted_together(series):
+    text = points_sum.summary(series)
+    had = facts(text)
+    assert had["10s-went-on"] == (1, 2, None) and had["60s-went-on"] == (1, 1, None)
+    assert had["10s-answers-gone"] == (124, 1, 124) and had["60s-writes-gone"] == (49, 1, 49)
+    assert had["10s-still-ms"] == (30, 6, 30) and had["60s-still-ms"] == (30, 3, 30)
+    assert had["10s-connection-went-on"] == (0, 2, None) and had["10s-after-notice-s"] == (1.2, 1, 1.2)
+    assert "NOT BACK a-2: not_back" in text and "COUNTED a-3" in text
+
+
+def test_rounds_with_our_build_are_counted_by_themselves_and_with_their_own_commit(series):
+    files = ours()
+    files["meta"].update(utc="2026-12-24T08:21:20Z", every=10, part=0.5, virtax="vx 0.1.19")
+    (series / "b-1").mkdir()
+    saved(series / "b-1", files)
+    (series / "orders.txt").write_text(LIST + """The list of the other half was written at 08:00:01.200. Tests of commit 89abcdef.
+  b-1 points NEW release --from 61 --to 62 --every 10 --part 0.5
+  08:21:00 b-1 begins
+  08:26:00 b-1 ended with 0
+""")
+    text = points_sum.summary(series)
+    had = facts(text)
+    assert had["ours-connection-went-on"] == (1, 1, None) and had["ours-writes-gone"] == (0, 1, 0)
+    assert had["10s-connection-went-on"] == (0, 2, None) and had["10s-went-on"] == (1, 2, None)
+    assert "our build and no points" in text and not {"ours-point-age-s", "ours-still-ms"} & had.keys()
+    rows = [json.loads(line[5:]) for line in text.splitlines() if line.startswith("FACT ")]
+    assert {row["commit"] for row in rows if "-ours-" in row["id"]} == {"89abcdef"}
+    assert {row["commit"] for row in rows if "-ours-" not in row["id"]} == {"0123abcd"}
+
+
+def test_a_round_is_left_out_only_with_a_reason_in_the_list(series):
+    (series / "a-1/broke_off.txt").write_text("a server was not there\n")
+    summed(series / "a-1")
+    with pytest.raises(ValueError, match="the list says why it broke off"):
+        points_sum.summary(series)
+    (series / "orders.txt").write_text(LIST + "  a-1 broke off: a server was not there\n")
+    assert facts(points_sum.summary(series))["10s-went-on"] == (0, 1, None)
+
+
+def test_a_round_that_is_missing_is_noticed(series):
+    (series / "orders.txt").write_text(LIST + "  a-4 points NEW --from 61 --to 62 --every 10 --part 0.2\n")
+    with pytest.raises(ValueError, match="does not say where a-4 is"):
+        points_sum.summary(series)
+
+
+@pytest.mark.parametrize("folder", RECORDED, ids=lambda path: path.name)
+def test_the_recorded_rounds_say_what_their_summary_says(folder):
+    assert points_sum.summary(folder) == (folder / "summary.txt").read_text()

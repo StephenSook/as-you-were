@@ -225,13 +225,14 @@ def part(server, *words, seconds=60):
 
 
 class Listens:
-    """A part that goes on running in a server. Each of its lines is kept with the time by this computer's clock."""
+    """A part that goes on running in a server. Each of its lines is kept with the time by this computer's clock. Another program
+    than this one can be sent there with `code`."""
 
-    def __init__(self, server, *words, path=None):
+    def __init__(self, server, *words, path=None, code=None):
         self.heard, self.news, self.out = [], threading.Condition(), open(path, "w", buffering=1) if path else None
         self.child = subprocess.Popen(reach(server, "python3 -I - part " + " ".join(words)), stdin=subprocess.PIPE,
                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
-        self.child.stdin.write(Path(__file__).read_text())
+        self.child.stdin.write(code or Path(__file__).read_text())
         self.child.stdin.close()
         self.thread = threading.Thread(target=self.listen, daemon=True)
         self.thread.start()
