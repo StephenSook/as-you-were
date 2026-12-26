@@ -6,12 +6,16 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import re
+import subprocess
+import sys
 import tarfile
 
 import pytest
 
 import k3s
 import k3s_judge
+from stock_judge import RUN
 
 THIRD = Path(__file__).parent.parent / "k3s-count"
 AT, LATER = "2026-12-25T20:00:00Z", "2026-12-25T20:05:00Z"
@@ -220,3 +224,35 @@ def test_the_third_count_gets_no_crash_that_was_not_ordered(tmp_path, given, cap
 def test_the_third_count_gets_no_round_with_two_orders(tmp_path, given):
     with pytest.raises(SystemExit, match="1-ours 1-panic: 2 orders to crash"):
         given.main([a_run(tmp_path / "1-ours", orders=2)], tmp_path / "out")
+
+
+def test_the_words_of_the_third_count_are_those_that_it_says_today(tmp_path, given):
+    results = THIRD.parent.parent / "results/k3s"
+    runs = sorted(p for p in results.iterdir() if RUN.fullmatch(p.name.removesuffix(".tar.xz")))
+    given.main(runs, tmp_path / "given")
+    cases = sorted((tmp_path / "given").iterdir())
+    assert len(cases) == 2 * len(runs) > 0
+    said = subprocess.run([sys.executable, "-I", THIRD / "count.py", *cases], capture_output=True, text=True, check=True)
+    assert said.stdout == (results / "third-count.txt").read_text()
+
+
+def test_the_six_orders_are_those_of_the_plan():
+    """The plan was public before the first of them. Also a round that broke off has to stand here."""
+    results = THIRD.parent.parent / "results/k3s"
+    planned = re.findall(r"^  (\d-\w+) NEW$", (results / "orders.txt").read_text(), re.M)
+    orders = [json.loads(line) for line in (results / "orders.jsonl").read_text().splitlines()]
+    assert len(planned) == 6 and [order["run"] for order in orders] == planned
+    build, tests = (re.search(words + r"([0-9a-f]{40})\.", (results / "orders.txt").read_text())[1]
+                    for words in ("with our build\n", "Tests of commit "))
+    assert {order["commit"] for order in orders} == {tests}
+    assert {order["build"] for order in orders if order["run"].endswith("ours")} == {build}
+
+
+def test_the_six_rounds_say_today_what_they_said(capsys):
+    results = THIRD.parent.parent / "results/k3s"
+    k3s_judge.main(results, True)
+    said = capsys.readouterr().out
+    facts = [json.loads(line[5:]) for line in said.splitlines() if line.startswith("FACT ")]
+    assert {f["id"]: (f["value"], f["n"]) for f in facts if not f["id"].startswith("k3s-wait-")} == {
+        "k3s-went-on-ours": (3, 3), "k3s-kubernetes-saw-nothing-ours": (3, 3),
+        "k3s-went-on-plain": (0, 3), "k3s-kubernetes-saw-nothing-plain": (0, 3)}

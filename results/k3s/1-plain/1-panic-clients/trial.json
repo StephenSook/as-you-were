@@ -1,0 +1,1 @@
+{"case":"panic","delay_ms":78,"expected":"FAIL","first":"guest","key_scan":"checked","reason":"guest_restarted","round":1,"run":"1-plain","seed":1303339840,"takeover":false}

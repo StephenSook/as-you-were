@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+from unittest.mock import patch
 
 import pytest
 
@@ -208,6 +209,14 @@ def test_one_other_byte_in_a_run_of_three_servers_is_seen(tmp_path, name, at, wh
     assert where in differs(run)
 
 
+def sessions(run, case):
+    """What stock_judge.py says today. In a run of k3s.py Postgres is a pod, and nothing stops and starts it by itself."""
+    pods = "k3s" in json.loads((run / "images.json").read_text())
+    checks = tuple(check for check in stock_judge.CHECKS if not pods or check is not stock_judge.started_again)
+    with patch.object(stock_judge, "CHECKS", checks):
+        return stock_judge.report(run, case)
+
+
 def of_a_run(run):
     """The folders of the rounds of a run and who judges them. Each row says what that judge says today."""
     judged = {}
@@ -218,7 +227,7 @@ def of_a_run(run):
             found = report(folders[0])
             assert row["verdict"] == found["verdict"] and record.fits(row, found) and row["hits"] == 1, folders[0]
         elif folders and folders[0].is_dir():  # Of stock.py: what the clients were told, and the round of the witness.
-            who, found = "stock_judge.py", stock_judge.report(run, row["case"])
+            who, found = "stock_judge.py", sessions(run, row["case"])
             assert found == {k: row[k] for k in found} and record.rows(folders[0] / "verdict.json") == [found], folders[0]
         else:
             raise ValueError(f"{run}: no judge knows the row {row}")
@@ -265,7 +274,7 @@ def test_every_archive_is_of_a_series_that_is_judged_again():
              *(test_died_sum.RECORDED / name for name in test_died_sum.SERIES),
              *(test_elsewhere_sum.RECORDED / name for name in test_elsewhere_sum.SERIES),
              test_below.RECORDED / "after-a-crash", test_below.RECORDED / "at-once", test_processors.RECORDED,
-             test_started_sum.RECORDED, test_late_stop.KEPT, results / "stock"}
+             test_started_sum.RECORDED, test_late_stop.KEPT, results / "stock", results / "k3s"}
     assert packed and not packed - known
 
 

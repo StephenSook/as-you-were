@@ -1,0 +1,882 @@
+time="2026-12-26T07:31:55Z" level=info msg="Found ip 10.64.0.3 from iface eth0"
+time="2026-12-26T07:31:55Z" level=info msg="Starting k3s v1.37.4+k3s1 (75430119)"
+time="2026-12-26T07:31:55Z" level=info msg="Configuring sqlite3 database connection pooling: maxIdle=20, maxOpen=0, maxLifetime=0s, maxIdleTime=2m0s"
+time="2026-12-26T07:31:55Z" level=info msg="Kine built with sqlite from github.com/mattn/go-sqlite3 version 3.54.1"
+time="2026-12-26T07:31:55Z" level=info msg="Configuring database table schema and indexes, this may take a moment..."
+time="2026-12-26T07:31:55Z" level=info msg="Database tables and indexes are up to date"
+time="2026-12-26T07:31:55Z" level=info msg="Running startup VACUUM to reclaim disk space, this may take a moment..."
+time="2026-12-26T07:31:55Z" level=info msg="Startup VACUUM completed successfully"
+time="2026-12-26T07:31:55Z" level=info msg="Kine available at unix://kine.sock"
+time="2026-12-26T07:31:55Z" level=info msg="Opening etcd client connection with endpoints [unix://kine.sock]"
+time="2026-12-26T07:31:55Z" level=info msg="Reconciling bootstrap data between datastore and disk"
+time="2026-12-26T07:31:57Z" level=error msg="Sending HTTP/1.1 503 response to 10.64.0.4:55624: runtime core not ready"
+time="2026-12-26T07:31:58Z" level=info msg="Password verified locally for node one"
+time="2026-12-26T07:31:58Z" level=info msg="certificate CN=one signed by CN=k3s-server-ca@1798270125: notBefore=2026-12-26 06:31:58 +0000 UTC notAfter=2027-12-26 06:31:58 +0000 UTC"
+time="2026-12-26T07:31:58Z" level=info msg="certificate CN=system:node:one,O=system:nodes signed by CN=k3s-client-ca@1798270125: notBefore=2026-12-26 06:31:58 +0000 UTC notAfter=2027-12-26 06:31:58 +0000 UTC"
+time="2026-12-26T07:31:58Z" level=info msg="certificate CN=system:kube-proxy signed by CN=k3s-client-ca@1798270125: notBefore=2026-12-26 06:31:58 +0000 UTC notAfter=2027-12-26 06:31:58 +0000 UTC"
+time="2026-12-26T07:31:58Z" level=info msg="certificate CN=system:k3s-controller signed by CN=k3s-client-ca@1798270125: notBefore=2026-12-26 06:31:58 +0000 UTC notAfter=2027-12-26 06:31:58 +0000 UTC"
+time="2026-12-26T07:31:58Z" level=error msg="Sending HTTP/1.1 503 response to 127.0.0.1:59000: runtime core not ready"
+time="2026-12-26T07:31:58Z" level=info msg="Module overlay was already loaded"
+time="2026-12-26T07:31:58Z" level=info msg="Module nf_conntrack was already loaded"
+time="2026-12-26T07:31:58Z" level=warning msg="Failed to load kernel module br_netfilter with modprobe"
+time="2026-12-26T07:31:58Z" level=warning msg="Failed to load kernel module iptable_nat with modprobe"
+time="2026-12-26T07:31:58Z" level=warning msg="Failed to load kernel module iptable_filter with modprobe"
+time="2026-12-26T07:31:58Z" level=warning msg="Failed to load kernel module nft-expr-counter with modprobe"
+time="2026-12-26T07:31:58Z" level=warning msg="Failed to load kernel module nfnetlink-subsys-11 with modprobe"
+time="2026-12-26T07:31:58Z" level=warning msg="Failed to load kernel module nft-chain-2-nat with modprobe"
+time="2026-12-26T07:31:58Z" level=info msg="Set sysctl 'net/netfilter/nf_conntrack_tcp_timeout_close_wait' to 3600"
+time="2026-12-26T07:31:58Z" level=info msg="Set sysctl 'net/ipv4/conf/all/forwarding' to 1"
+time="2026-12-26T07:31:58Z" level=info msg="Set sysctl 'net/netfilter/nf_conntrack_max' to 131072"
+time="2026-12-26T07:31:58Z" level=info msg="Set sysctl 'net/netfilter/nf_conntrack_tcp_timeout_established' to 86400"
+time="2026-12-26T07:31:58Z" level=info msg="Logging containerd to /var/lib/rancher/k3s/agent/containerd/containerd.log"
+time="2026-12-26T07:31:58Z" level=info msg="Running containerd -c /var/lib/rancher/k3s/agent/etc/containerd/config.toml"
+time="2026-12-26T07:31:58Z" level=info msg="Creating k3s-cert-monitor event broadcaster"
+time="2026-12-26T07:31:58Z" level=info msg="Connecting to proxy" url="wss://127.0.0.1:6443/v1-k3s/connect"
+time="2026-12-26T07:31:58Z" level=info msg="Running kube-apiserver --advertise-address=10.64.0.3 --advertise-port=6443 --allow-privileged=true --anonymous-auth=false --api-audiences=https://kubernetes.default.svc.cluster.local,k3s --authorization-mode=Node,RBAC --bind-address=127.0.0.1 --cert-dir=/var/lib/rancher/k3s/server/tls/temporary-certs --client-ca-file=/var/lib/rancher/k3s/server/tls/client-ca.crt --egress-selector-config-file=/var/lib/rancher/k3s/server/etc/egress-selector-config.yaml --enable-admission-plugins=NodeRestriction --enable-aggregator-routing=true --enable-bootstrap-token-auth=true --etcd-servers=unix://kine.sock --kubelet-certificate-authority=/var/lib/rancher/k3s/server/tls/server-ca.crt --kubelet-client-certificate=/var/lib/rancher/k3s/server/tls/client-kube-apiserver.crt --kubelet-client-key=/var/lib/rancher/k3s/server/tls/client-kube-apiserver.key --kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname --profiling=false --proxy-client-cert-file=/var/lib/rancher/k3s/server/tls/client-auth-proxy.crt --proxy-client-key-file=/var/lib/rancher/k3s/server/tls/client-auth-proxy.key --requestheader-allowed-names=system:auth-proxy --requestheader-client-ca-file=/var/lib/rancher/k3s/server/tls/request-header-ca.crt --requestheader-extra-headers-prefix=X-Remote-Extra- --requestheader-group-headers=X-Remote-Group --requestheader-username-headers=X-Remote-User --secure-port=6444 --service-account-issuer=https://kubernetes.default.svc.cluster.local --service-account-key-file=/var/lib/rancher/k3s/server/tls/service.key --service-account-signing-key-file=/var/lib/rancher/k3s/server/tls/service.current.key --service-cluster-ip-range=10.43.0.0/16 --service-node-port-range=30000-32767 --storage-backend=etcd3 --tls-cert-file=/var/lib/rancher/k3s/server/tls/serving-kube-apiserver.crt --tls-cipher-suites=TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305,TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305 --tls-private-key-file=/var/lib/rancher/k3s/server/tls/serving-kube-apiserver.key"
+time="2026-12-26T07:31:58Z" level=info msg="Connection to etcd is ready"
+time="2026-12-26T07:31:58Z" level=info msg="ETCD server is now running"
+time="2026-12-26T07:31:58Z" level=info msg="Polling for API server readiness: GET /readyz failed: the server is currently unable to handle the request"
+time="2026-12-26T07:31:58Z" level=info msg="Running kube-scheduler --authentication-kubeconfig=/var/lib/rancher/k3s/server/cred/scheduler.kubeconfig --authorization-kubeconfig=/var/lib/rancher/k3s/server/cred/scheduler.kubeconfig --bind-address=127.0.0.1 --kubeconfig=/var/lib/rancher/k3s/server/cred/scheduler.kubeconfig --leader-elect=false --profiling=false --secure-port=10259 --tls-cert-file=/var/lib/rancher/k3s/server/tls/kube-scheduler/kube-scheduler.crt --tls-private-key-file=/var/lib/rancher/k3s/server/tls/kube-scheduler/kube-scheduler.key"
+time="2026-12-26T07:31:58Z" level=info msg="Handling backend connection request [one]"
+time="2026-12-26T07:31:58Z" level=info msg="Running kube-controller-manager --allocate-node-cidrs=true --authentication-kubeconfig=/var/lib/rancher/k3s/server/cred/controller.kubeconfig --authorization-kubeconfig=/var/lib/rancher/k3s/server/cred/controller.kubeconfig --bind-address=127.0.0.1 --cluster-cidr=10.42.0.0/16 --cluster-signing-kube-apiserver-client-cert-file=/var/lib/rancher/k3s/server/tls/client-ca.nochain.crt --cluster-signing-kube-apiserver-client-key-file=/var/lib/rancher/k3s/server/tls/client-ca.key --cluster-signing-kubelet-client-cert-file=/var/lib/rancher/k3s/server/tls/client-ca.nochain.crt --cluster-signing-kubelet-client-key-file=/var/lib/rancher/k3s/server/tls/client-ca.key --cluster-signing-kubelet-serving-cert-file=/var/lib/rancher/k3s/server/tls/server-ca.nochain.crt --cluster-signing-kubelet-serving-key-file=/var/lib/rancher/k3s/server/tls/server-ca.key --cluster-signing-legacy-unknown-cert-file=/var/lib/rancher/k3s/server/tls/server-ca.nochain.crt --cluster-signing-legacy-unknown-key-file=/var/lib/rancher/k3s/server/tls/server-ca.key --configure-cloud-routes=false --controllers=*,tokencleaner --kubeconfig=/var/lib/rancher/k3s/server/cred/controller.kubeconfig --leader-elect=false --profiling=false --root-ca-file=/var/lib/rancher/k3s/server/tls/server-ca.crt --secure-port=10257 --service-account-private-key-file=/var/lib/rancher/k3s/server/tls/service.current.key --service-cluster-ip-range=10.43.0.0/16 --tls-cert-file=/var/lib/rancher/k3s/server/tls/kube-controller-manager/kube-controller-manager.crt --tls-private-key-file=/var/lib/rancher/k3s/server/tls/kube-controller-manager/kube-controller-manager.key --use-service-account-credentials=true"
+time="2026-12-26T07:31:58Z" level=info msg="Running cloud-controller-manager --allocate-node-cidrs=true --authentication-kubeconfig=/var/lib/rancher/k3s/server/cred/cloud-controller.kubeconfig --authorization-kubeconfig=/var/lib/rancher/k3s/server/cred/cloud-controller.kubeconfig --bind-address=127.0.0.1 --cloud-config=/var/lib/rancher/k3s/server/etc/cloud-config.yaml --cloud-provider=k3s --cluster-cidr=10.42.0.0/16 --configure-cloud-routes=false --controllers=*,-route,-service --kubeconfig=/var/lib/rancher/k3s/server/cred/cloud-controller.kubeconfig --leader-elect=false --leader-elect-resource-name=k3s-cloud-controller-manager --node-status-update-frequency=1m0s --profiling=false"
+time="2026-12-26T07:31:58Z" level=info msg="Server node token is available at /var/lib/rancher/k3s/server/token"
+time="2026-12-26T07:31:58Z" level=info msg="Connected to proxy" url="wss://127.0.0.1:6443/v1-k3s/connect"
+time="2026-12-26T07:31:58Z" level=info msg="Remotedialer connected to proxy" url="wss://127.0.0.1:6443/v1-k3s/connect"
+time="2026-12-26T07:31:58Z" level=info msg="To join server node to cluster: k3s server -s https://10.64.0.3:6443 -t ${SERVER_NODE_TOKEN}"
+time="2026-12-26T07:31:58Z" level=info msg="Agent node token is available at /var/lib/rancher/k3s/server/agent-token"
+time="2026-12-26T07:31:58Z" level=info msg="To join agent node to cluster: k3s agent -s https://10.64.0.3:6443 -t ${AGENT_NODE_TOKEN}"
+I1226 07:31:58.510661      11 options.go:261] external host was not specified, using 10.64.0.3
+time="2026-12-26T07:31:58Z" level=info msg="Wrote kubeconfig /etc/rancher/k3s/k3s.yaml"
+time="2026-12-26T07:31:58Z" level=info msg="Run: k3s kubectl"
+I1226 07:31:58.513340      11 server.go:159] Version: v1.37.4+k3s1
+I1226 07:31:58.513490      11 server.go:161] "Golang settings" GOGC="" GOMAXPROCS="" GOTRACEBACK=""
+time="2026-12-26T07:31:58Z" level=error msg="Sending HTTP/1.1 503 response to 127.0.0.1:59060: runtime core not ready"
+E1226 07:31:58.641637      11 options.go:205] The manifest file is empty, ignoring.
+I1226 07:31:58.642859      11 shared_informer.go:503] "Waiting for caches to sync" controller="node_authorizer"
+I1226 07:31:58.655080      11 plugins.go:157] Loaded 15 mutating admission controller(s) successfully in the following order: NamespaceLifecycle,LimitRanger,ServiceAccount,NodeRestriction,TaintNodesByCondition,Priority,DefaultTolerationSeconds,DefaultStorageClass,StorageObjectInUseProtection,PodGroupProtection,RuntimeClass,DefaultIngressClass,PodTopologyLabels,MutatingAdmissionPolicy,MutatingAdmissionWebhook.
+I1226 07:31:58.655109      11 plugins.go:160] Loaded 15 validating admission controller(s) successfully in the following order: LimitRanger,ServiceAccount,PodSecurity,Priority,PersistentVolumeClaimResize,RuntimeClass,CertificateApproval,CertificateSigning,ClusterTrustBundleAttest,CertificateSubjectRestriction,NodeDeclaredFeatureValidator,PodResizeValidator,ValidatingAdmissionPolicy,ValidatingAdmissionWebhook,ResourceQuota.
+I1226 07:31:58.655775      11 instance.go:244] Using reconciler: lease
+I1226 07:31:58.657438      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:31:58.658221      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:31:58.676803      11 handler.go:309] Adding GroupVersion apiextensions.k8s.io v1 to ResourceManager
+W1226 07:31:58.684704      11 genericapiserver.go:798] Skipping API apiextensions.k8s.io/v1beta1 because it has no resources.
+I1226 07:31:58.698710      11 cidrallocator.go:198] starting ServiceCIDR Allocator Controller
+time="2026-12-26T07:31:58Z" level=info msg="Running kube-proxy --cluster-cidr=10.42.0.0/16 --conntrack-max-per-core=0 --conntrack-tcp-timeout-close-wait=0s --conntrack-tcp-timeout-established=0s --healthz-bind-address=127.0.0.1 --hostname-override=one --kubeconfig=/var/lib/rancher/k3s/agent/kubeproxy.kubeconfig --proxy-mode=iptables"
+I1226 07:31:58.812653      11 handler.go:309] Adding GroupVersion  v1 to ResourceManager
+I1226 07:31:58.812750      11 apis.go:112] API group "internal.apiserver.k8s.io" is not enabled, skipping.
+I1226 07:31:58.836782      11 apis.go:112] API group "lifecycle.k8s.io" is not enabled, skipping.
+I1226 07:31:58.991619      11 handler.go:309] Adding GroupVersion authentication.k8s.io v1 to ResourceManager
+W1226 07:31:58.992821      11 genericapiserver.go:798] Skipping API authentication.k8s.io/v1beta1 because it has no resources.
+W1226 07:31:58.992846      11 genericapiserver.go:798] Skipping API authentication.k8s.io/v1alpha1 because it has no resources.
+I1226 07:31:58.993463      11 handler.go:309] Adding GroupVersion authorization.k8s.io v1 to ResourceManager
+W1226 07:31:58.993628      11 genericapiserver.go:798] Skipping API authorization.k8s.io/v1beta1 because it has no resources.
+I1226 07:31:58.996685      11 handler.go:309] Adding GroupVersion autoscaling v2 to ResourceManager
+I1226 07:31:58.997406      11 handler.go:309] Adding GroupVersion autoscaling v1 to ResourceManager
+I1226 07:31:59.003940      11 handler.go:309] Adding GroupVersion batch v1 to ResourceManager
+W1226 07:31:59.003971      11 genericapiserver.go:798] Skipping API batch/v1beta1 because it has no resources.
+I1226 07:31:59.005814      11 handler.go:309] Adding GroupVersion certificates.k8s.io v1 to ResourceManager
+W1226 07:31:59.005837      11 genericapiserver.go:798] Skipping API certificates.k8s.io/v1beta1 because it has no resources.
+W1226 07:31:59.005841      11 genericapiserver.go:798] Skipping API certificates.k8s.io/v1alpha1 because it has no resources.
+I1226 07:31:59.006337      11 handler.go:309] Adding GroupVersion coordination.k8s.io v1 to ResourceManager
+W1226 07:31:59.006358      11 genericapiserver.go:798] Skipping API coordination.k8s.io/v1beta1 because it has no resources.
+W1226 07:31:59.006366      11 genericapiserver.go:798] Skipping API coordination.k8s.io/v1alpha2 because it has no resources.
+I1226 07:31:59.007134      11 handler.go:309] Adding GroupVersion discovery.k8s.io v1 to ResourceManager
+W1226 07:31:59.007156      11 genericapiserver.go:798] Skipping API discovery.k8s.io/v1beta1 because it has no resources.
+I1226 07:31:59.010405      11 handler.go:309] Adding GroupVersion networking.k8s.io v1 to ResourceManager
+W1226 07:31:59.010427      11 genericapiserver.go:798] Skipping API networking.k8s.io/v1beta1 because it has no resources.
+I1226 07:31:59.010650      11 handler.go:309] Adding GroupVersion node.k8s.io v1 to ResourceManager
+W1226 07:31:59.010674      11 genericapiserver.go:798] Skipping API node.k8s.io/v1beta1 because it has no resources.
+W1226 07:31:59.010678      11 genericapiserver.go:798] Skipping API node.k8s.io/v1alpha1 because it has no resources.
+I1226 07:31:59.011247      11 handler.go:309] Adding GroupVersion policy v1 to ResourceManager
+W1226 07:31:59.011269      11 genericapiserver.go:798] Skipping API policy/v1beta1 because it has no resources.
+I1226 07:31:59.012218      11 handler.go:309] Adding GroupVersion rbac.authorization.k8s.io v1 to ResourceManager
+W1226 07:31:59.012243      11 genericapiserver.go:798] Skipping API rbac.authorization.k8s.io/v1beta1 because it has no resources.
+W1226 07:31:59.012248      11 genericapiserver.go:798] Skipping API rbac.authorization.k8s.io/v1alpha1 because it has no resources.
+I1226 07:31:59.012481      11 handler.go:309] Adding GroupVersion scheduling.k8s.io v1 to ResourceManager
+W1226 07:31:59.012505      11 genericapiserver.go:798] Skipping API scheduling.k8s.io/v1beta1 because it has no resources.
+W1226 07:31:59.012509      11 genericapiserver.go:798] Skipping API scheduling.k8s.io/v1alpha3 because it has no resources.
+I1226 07:31:59.014661      11 handler.go:309] Adding GroupVersion storage.k8s.io v1 to ResourceManager
+W1226 07:31:59.014680      11 genericapiserver.go:798] Skipping API storage.k8s.io/v1beta1 because it has no resources.
+W1226 07:31:59.014687      11 genericapiserver.go:798] Skipping API storage.k8s.io/v1alpha1 because it has no resources.
+I1226 07:31:59.015290      11 handler.go:309] Adding GroupVersion storagemigration.k8s.io v1 to ResourceManager
+W1226 07:31:59.016068      11 genericapiserver.go:798] Skipping API storagemigration.k8s.io/v1beta1 because it has no resources.
+I1226 07:31:59.016936      11 handler.go:309] Adding GroupVersion flowcontrol.apiserver.k8s.io v1 to ResourceManager
+W1226 07:31:59.017719      11 genericapiserver.go:798] Skipping API flowcontrol.apiserver.k8s.io/v1beta3 because it has no resources.
+W1226 07:31:59.017736      11 genericapiserver.go:798] Skipping API flowcontrol.apiserver.k8s.io/v1beta2 because it has no resources.
+W1226 07:31:59.017742      11 genericapiserver.go:798] Skipping API flowcontrol.apiserver.k8s.io/v1beta1 because it has no resources.
+I1226 07:31:59.021938      11 handler.go:309] Adding GroupVersion apps v1 to ResourceManager
+W1226 07:31:59.022074      11 genericapiserver.go:798] Skipping API apps/v1beta2 because it has no resources.
+W1226 07:31:59.022091      11 genericapiserver.go:798] Skipping API apps/v1beta1 because it has no resources.
+I1226 07:31:59.028911      11 handler.go:309] Adding GroupVersion admissionregistration.k8s.io v1 to ResourceManager
+W1226 07:31:59.029129      11 genericapiserver.go:798] Skipping API admissionregistration.k8s.io/v1beta1 because it has no resources.
+W1226 07:31:59.029211      11 genericapiserver.go:798] Skipping API admissionregistration.k8s.io/v1alpha1 because it has no resources.
+I1226 07:31:59.030430      11 handler.go:309] Adding GroupVersion events.k8s.io v1 to ResourceManager
+W1226 07:31:59.030526      11 genericapiserver.go:798] Skipping API events.k8s.io/v1beta1 because it has no resources.
+I1226 07:31:59.034937      11 handler.go:309] Adding GroupVersion resource.k8s.io v1 to ResourceManager
+W1226 07:31:59.034956      11 genericapiserver.go:798] Skipping API resource.k8s.io/v1beta2 because it has no resources.
+W1226 07:31:59.034964      11 genericapiserver.go:798] Skipping API resource.k8s.io/v1beta1 because it has no resources.
+W1226 07:31:59.034971      11 genericapiserver.go:798] Skipping API resource.k8s.io/v1alpha3 because it has no resources.
+I1226 07:31:59.040569      11 handler.go:309] Adding GroupVersion apiregistration.k8s.io v1 to ResourceManager
+W1226 07:31:59.040590      11 genericapiserver.go:798] Skipping API apiregistration.k8s.io/v1beta1 because it has no resources.
+time="2026-12-26T07:31:59Z" level=info msg="containerd is now running"
+I1226 07:31:59.618109      11 secure_serving.go:216] Serving securely on 127.0.0.1:6444
+I1226 07:31:59.618165      11 dynamic_cafile_content.go:161] "Starting controller" name="request-header::/var/lib/rancher/k3s/server/tls/request-header-ca.crt"
+I1226 07:31:59.618342      11 dynamic_serving_content.go:135] "Starting controller" name="serving-cert::/var/lib/rancher/k3s/server/tls/serving-kube-apiserver.crt::/var/lib/rancher/k3s/server/tls/serving-kube-apiserver.key"
+I1226 07:31:59.619385      11 dynamic_cafile_content.go:161] "Starting controller" name="client-ca-bundle::/var/lib/rancher/k3s/server/tls/client-ca.crt"
+I1226 07:31:59.619486      11 tlsconfig.go:243] "Starting DynamicServingCertificateController"
+I1226 07:31:59.621496      11 system_namespaces_controller.go:66] Starting system namespaces controller
+I1226 07:31:59.622198      11 customresource_discovery_controller.go:294] Starting DiscoveryController
+I1226 07:31:59.624354      11 dynamic_serving_content.go:135] "Starting controller" name="aggregator-proxy-cert::/var/lib/rancher/k3s/server/tls/client-auth-proxy.crt::/var/lib/rancher/k3s/server/tls/client-auth-proxy.key"
+I1226 07:31:59.625539      11 apf_controller.go:377] Starting API Priority and Fairness config controller
+I1226 07:31:59.626231      11 storage_readiness_hook.go:70] Storage is ready for all registered resources
+I1226 07:31:59.626254      11 cluster_authentication_trust_controller.go:459] Starting cluster_authentication_trust_controller controller
+time="2026-12-26T07:31:59Z" level=info msg="Waiting for caches to sync" logger=k3s
+I1226 07:31:59.627096      11 apiservice_controller.go:100] Starting APIServiceRegistrationController
+I1226 07:31:59.627153      11 cache.go:32] Waiting for caches to sync for APIServiceRegistrationController controller
+I1226 07:31:59.627330      11 controller.go:87] "Starting OpenAPI AggregationController"
+I1226 07:31:59.627395      11 controller.go:89] "Starting OpenAPI V3 AggregationController"
+time="2026-12-26T07:31:59Z" level=info msg="Starting apiserver lease garbage collector" logger=k3s
+time="2026-12-26T07:31:59Z" level=info msg="Waiting for caches to sync" logger=k3s
+I1226 07:31:59.629445      11 local_available_controller.go:156] Starting LocalAvailability controller
+I1226 07:31:59.629499      11 cache.go:32] Waiting for caches to sync for LocalAvailability controller
+I1226 07:31:59.629610      11 controller.go:116] "Deleting old lease on startup" lease="kube-system/apiserver-vr3crr75ljw3fnpebhok2d4pma"
+I1226 07:31:59.630315      11 controller.go:142] Starting OpenAPI controller
+I1226 07:31:59.630353      11 aggregator.go:185] waiting for initial CRD sync...
+I1226 07:31:59.630394      11 controller.go:90] Starting OpenAPI V3 controller
+I1226 07:31:59.631059      11 naming_controller.go:305] Starting NamingConditionController
+I1226 07:31:59.631413      11 nonstructuralschema_controller.go:202] Starting NonStructuralSchemaConditionController
+I1226 07:31:59.631503      11 apiapproval_controller.go:196] Starting KubernetesAPIApprovalPolicyConformantConditionController
+I1226 07:31:59.632151      11 remote_available_controller.go:434] Starting RemoteAvailability controller
+I1226 07:31:59.632200      11 cache.go:32] Waiting for caches to sync for RemoteAvailability controller
+time="2026-12-26T07:31:59Z" level=info msg="Starting legacy_token_tracking_controller" logger=k3s
+time="2026-12-26T07:31:59Z" level=info msg="Waiting for caches to sync" logger=k3s
+time="2026-12-26T07:31:59Z" level=info msg="Starting CRDFinalizer" logger=k3s
+time="2026-12-26T07:31:59Z" level=info msg=Starting controller=kubernetes-service-cidr-controller logger=k3s
+time="2026-12-26T07:31:59Z" level=info msg="Waiting for caches to sync" logger=k3s
+I1226 07:31:59.642621      11 dynamic_cafile_content.go:161] "Starting controller" name="client-ca-bundle::/var/lib/rancher/k3s/server/tls/client-ca.crt"
+I1226 07:31:59.643637      11 dynamic_cafile_content.go:161] "Starting controller" name="request-header::/var/lib/rancher/k3s/server/tls/request-header-ca.crt"
+I1226 07:31:59.648130      11 repairip.go:210] Starting ipallocator-repair-controller
+I1226 07:31:59.648139      11 shared_informer.go:503] "Waiting for caches to sync" controller="ipallocator-repair-controller"
+I1226 07:31:59.649532      11 crdregistration_controller.go:114] Starting crd-autoregister controller
+I1226 07:31:59.649552      11 shared_informer.go:503] "Waiting for caches to sync" controller="crd-autoregister"
+I1226 07:31:59.757583      11 shared_informer.go:531] "Caches are synced"
+I1226 07:31:59.757758      11 policy_source.go:253] refreshing policies
+I1226 07:31:59.758750      11 shared_informer.go:531] "Caches are synced"
+I1226 07:31:59.758828      11 policy_source.go:253] refreshing policies
+I1226 07:31:59.801260      11 cidrallocator.go:302] created ClusterIP allocator for Service CIDR 10.43.0.0/16
+I1226 07:31:59.824465      11 handler.go:309] Adding GroupVersion k3s.cattle.io v1 to ResourceManager
+I1226 07:31:59.825628      11 apf_controller.go:382] Running API Priority and Fairness config worker
+I1226 07:31:59.825649      11 apf_controller.go:385] Running API Priority and Fairness periodic rebalancing process
+time="2026-12-26T07:31:59Z" level=info msg="Caches are synced" logger=k3s
+I1226 07:31:59.827191      11 cache.go:39] Caches are synced for APIServiceRegistrationController controller
+time="2026-12-26T07:31:59Z" level=info msg="Caches are synced" logger=k3s
+I1226 07:31:59.831436      11 cache.go:39] Caches are synced for LocalAvailability controller
+I1226 07:31:59.831645      11 handler_discovery.go:450] Starting ResourceDiscoveryManager
+I1226 07:31:59.832554      11 cache.go:39] Caches are synced for RemoteAvailability controller
+I1226 07:31:59.845972      11 controller.go:667] quota admission added evaluator for: leases.coordination.k8s.io
+I1226 07:31:59.846113      11 shared_informer.go:510] "Caches are synced" controller="node_authorizer"
+time="2026-12-26T07:31:59Z" level=info msg="Caches are synced" logger=k3s
+time="2026-12-26T07:31:59Z" level=info msg="Caches are synced" logger=k3s
+I1226 07:31:59.848609      11 shared_informer.go:510] "Caches are synced" controller="ipallocator-repair-controller"
+I1226 07:31:59.850147      11 shared_informer.go:510] "Caches are synced" controller="crd-autoregister"
+I1226 07:31:59.850228      11 aggregator.go:187] initial CRD sync complete...
+I1226 07:31:59.850279      11 autoregister_controller.go:144] Starting autoregister controller
+I1226 07:31:59.850292      11 cache.go:32] Waiting for caches to sync for autoregister controller
+I1226 07:31:59.850299      11 cache.go:39] Caches are synced for autoregister controller
+E1226 07:31:59.860644      11 controller.go:102] Error removing old endpoints from kubernetes service: no API server IP addresses were listed in storage, refusing to erase all endpoints for the kubernetes Service
+time="2026-12-26T07:32:00Z" level=info msg="Running kubelet --cloud-provider=external --config-dir=/var/lib/rancher/k3s/agent/etc/kubelet.conf.d --hostname-override=one --kubeconfig=/var/lib/rancher/k3s/agent/kubelet.kubeconfig --node-ip=10.64.0.3 --node-labels= --read-only-port=0 --runtime-cgroups=/k3s"
+time="2026-12-26T07:32:00Z" level=info msg="Polling for API server readiness: GET /readyz failed: an error on the server (\"[+]ping ok\\n[+]log ok\\n[+]etcd ok\\n[+]etcd-readiness ok\\n[+]informer-sync ok\\n[+]poststarthook/start-apiserver-admission-initializer ok\\n[+]poststarthook/generic-apiserver-start-informers ok\\n[+]poststarthook/priority-and-fairness-config-consumer ok\\n[+]poststarthook/priority-and-fairness-filter ok\\n[+]poststarthook/storage-object-count-tracker-hook ok\\n[+]poststarthook/start-apiextensions-informers ok\\n[+]poststarthook/start-apiextensions-controllers ok\\n[+]poststarthook/crd-informer-synced ok\\n[+]poststarthook/start-system-namespaces-controller ok\\n[+]poststarthook/peer-endpoint-reconciler-controller ok\\n[+]poststarthook/start-cluster-authentication-info-controller ok\\n[+]poststarthook/start-kube-apiserver-identity-lease-controller ok\\n[+]poststarthook/start-kube-apiserver-identity-lease-garbage-collector ok\\n[+]poststarthook/storage-readiness ok\\n[+]poststarthook/start-legacy-token-tracking-controller ok\\n[+]poststarthook/start-service-ip-repair-controllers ok\\n[-]poststarthook/rbac/bootstrap-roles failed: reason withheld\\n[-]poststarthook/scheduling/bootstrap-system-priority-classes failed: reason withheld\\n[+]poststarthook/priority-and-fairness-config-producer ok\\n[+]poststarthook/bootstrap-controller ok\\n[+]poststarthook/start-kubernetes-service-cidr-controller ok\\n[+]poststarthook/aggregator-reload-proxy-client-cert ok\\n[+]poststarthook/start-kube-aggregator-informers ok\\n[+]poststarthook/apiservice-status-local-available-controller ok\\n[+]poststarthook/apiservice-status-remote-available-controller ok\\n[+]poststarthook/apiservice-registration-controller ok\\n[+]poststarthook/apiservice-discovery-controller ok\\n[+]poststarthook/kube-apiserver-autoregistration ok\\n[+]autoregister-completion ok\\n[+]poststarthook/apiservice-openapi-controller ok\\n[+]poststarthook/apiservice-openapiv3-controller ok\\n[+]shutdown ok\\nwarn: some health checks cannot be excluded: no matches for \\\"kms-providers\\\"\\nreadyz check failed\") has prevented the request from succeeding"
+I1226 07:32:00.629669      11 storage_scheduling.go:205] all system priority classes are created successfully or already exist.
+time="2026-12-26T07:32:02Z" level=info msg="Waiting for untainted node"
+time="2026-12-26T07:32:02Z" level=info msg="Creating k3s-supervisor event broadcaster"
+time="2026-12-26T07:32:02Z" level=info msg="Kube API server is now running"
+time="2026-12-26T07:32:02Z" level=info msg="k3s is up and running"
+I1226 07:32:02.501829      11 server.go:256] "Effective KubeletConfiguration" config=<
+	address: 0.0.0.0
+	apiVersion: kubelet.config.k8s.io/v1beta1
+	authentication:
+	  anonymous:
+	    enabled: false
+	  webhook:
+	    cacheTTL: 2m0s
+	    enabled: true
+	  x509:
+	    clientCAFile: /var/lib/rancher/k3s/agent/client-ca.crt
+	authorization:
+	  mode: Webhook
+	  webhook:
+	    cacheAuthorizedTTL: 5m0s
+	    cacheUnauthorizedTTL: 30s
+	cgroupDriver: cgroupfs
+	cgroupsPerQOS: true
+	clusterDNS:
+	- 10.43.0.10
+	clusterDomain: cluster.local
+	configMapAndSecretChangeDetectionStrategy: Watch
+	containerLogMaxFiles: 5
+	containerLogMaxSize: 10Mi
+	containerLogMaxWorkers: 1
+	containerLogMonitorInterval: 10s
+	containerRuntimeEndpoint: unix:///run/k3s/containerd/containerd.sock
+	contentType: application/vnd.kubernetes.protobuf
+	cpuCFSQuota: true
+	cpuCFSQuotaPeriod: 100ms
+	cpuManagerPolicy: none
+	cpuManagerReconcilePeriod: 10s
+	crashLoopBackOff:
+	  maxContainerRestartPeriod: 5m0s
+	enableControllerAttachDetach: true
+	enableDebugFlagsHandler: true
+	enableDebuggingHandlers: true
+	enableProfilingHandler: true
+	enableServer: true
+	enableSystemLogHandler: true
+	enableSystemLogQuery: false
+	enforceNodeAllocatable:
+	- pods
+	eventBurst: 100
+	eventRecordQPS: 50
+	evictionHard:
+	  imagefs.available: 5%
+	  nodefs.available: 5%
+	evictionMinimumReclaim:
+	  imagefs.available: 10%
+	  nodefs.available: 10%
+	evictionPressureTransitionPeriod: 5m0s
+	failCgroupV1: true
+	failSwapOn: false
+	fileCheckFrequency: 20s
+	hairpinMode: promiscuous-bridge
+	healthzBindAddress: 127.0.0.1
+	healthzPort: 10248
+	httpCheckFrequency: 20s
+	imageGCHighThresholdPercent: 85
+	imageGCLowThresholdPercent: 80
+	imageMaximumGCAge: 0s
+	imageMinimumGCAge: 2m0s
+	imagePullCredentialsVerificationPolicy: NeverVerifyPreloadedImages
+	iptablesDropBit: 15
+	iptablesMasqueradeBit: 14
+	kind: KubeletConfiguration
+	kubeAPIBurst: 100
+	kubeAPIQPS: 50
+	kubeletCgroups: /k3s
+	localStorageCapacityIsolation: true
+	logging:
+	  flushFrequency: 5s
+	  format: text
+	  options:
+	    json:
+	      infoBufferSize: "0"
+	    text:
+	      infoBufferSize: "0"
+	  verbosity: 0
+	makeIPTablesUtilChains: true
+	maxOpenFiles: 1000000
+	maxPods: 110
+	memoryManagerPolicy: None
+	memoryReservationPolicy: None
+	memorySwap: {}
+	mergeDefaultEvictionSettings: false
+	nodeLeaseDurationSeconds: 40
+	nodeStatusMaxImages: 50
+	nodeStatusReportFrequency: 5m0s
+	nodeStatusUpdateFrequency: 10s
+	oomScoreAdj: -999
+	podLogsDir: /var/log/pods
+	podPidsLimit: -1
+	port: 10250
+	registerNode: true
+	registryBurst: 10
+	registryPullQPS: 5
+	resolvConf: /etc/resolv.conf
+	runtimeRequestTimeout: 2m0s
+	seccompDefault: false
+	serializeImagePulls: false
+	shutdownGracePeriod: 0s
+	shutdownGracePeriodCriticalPods: 0s
+	staticPodPath: /var/lib/rancher/k3s/agent/pod-manifests
+	streamingConnectionIdleTimeout: 4h0m0s
+	syncFrequency: 1m0s
+	tlsCertFile: /var/lib/rancher/k3s/agent/serving-kubelet.crt
+	tlsPrivateKeyFile: /var/lib/rancher/k3s/agent/serving-kubelet.key
+	topologyManagerPolicy: none
+	topologyManagerScope: container
+	volumePluginDir: /usr/libexec/kubernetes/kubelet-plugins/volume/exec/
+	volumeStatsAggPeriod: 1m0s
+ >
+I1226 07:32:02.504762      11 server.go:550] "Kubelet version" kubeletVersion="v1.37.4+k3s1"
+I1226 07:32:02.504789      11 server.go:552] "Golang settings" GOGC="" GOMAXPROCS="" GOTRACEBACK=""
+I1226 07:32:02.505155      11 watchdog_linux.go:94] "Systemd watchdog is not enabled"
+I1226 07:32:02.505251      11 watchdog_linux.go:137] "Systemd watchdog is not enabled or the interval is invalid, so health checking will not be started."
+time="2026-12-26T07:32:02Z" level=info msg="Event occurred" apiVersion= fieldPath= kind=Node logger=k3s message="Node and Certificate Authority certificates managed by k3s are OK" object=one reason=CertificateExpirationOK type=Normal
+I1226 07:32:02.521691      11 dynamic_cafile_content.go:161] "Starting controller" name="client-ca-bundle::/var/lib/rancher/k3s/agent/client-ca.crt"
+E1226 07:32:02.539687      11 options.go:205] The manifest file is empty, ignoring.
+I1226 07:32:02.540141      11 controllermanager.go:204] "Starting" version="v1.37.4+k3s1"
+I1226 07:32:02.540168      11 controllermanager.go:206] "Golang settings" GOGC="" GOMAXPROCS="" GOTRACEBACK=""
+I1226 07:32:02.590448      11 secure_serving.go:216] Serving securely on 127.0.0.1:10257
+I1226 07:32:02.591463      11 requestheader_controller.go:180] Starting RequestHeaderAuthRequestController
+I1226 07:32:02.591491      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:02.591513      11 dynamic_serving_content.go:135] "Starting controller" name="serving-cert::/var/lib/rancher/k3s/server/tls/kube-controller-manager/kube-controller-manager.crt::/var/lib/rancher/k3s/server/tls/kube-controller-manager/kube-controller-manager.key"
+I1226 07:32:02.591561      11 tlsconfig.go:243] "Starting DynamicServingCertificateController"
+I1226 07:32:02.591703      11 configmap_cafile_content.go:205] "Starting controller" name="client-ca::kube-system::extension-apiserver-authentication::client-ca-file"
+I1226 07:32:02.591734      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:02.591748      11 configmap_cafile_content.go:205] "Starting controller" name="client-ca::kube-system::extension-apiserver-authentication::requestheader-client-ca-file"
+I1226 07:32:02.591757      11 shared_informer.go:524] "Waiting for caches to sync"
+E1226 07:32:02.595159      11 options.go:205] The manifest file is empty, ignoring.
+time="2026-12-26T07:32:02Z" level=info msg="Annotations and labels have been set successfully on node: one"
+time="2026-12-26T07:32:02Z" level=info msg="Starting flannel with backend vxlan"
+time="2026-12-26T07:32:02Z" level=info msg="Updating embedded CRD addons.k3s.cattle.io"
+I1226 07:32:02.637363      11 server.go:185] "Starting Kubernetes Scheduler" version="v1.37.4+k3s1"
+I1226 07:32:02.637394      11 server.go:187] "Golang settings" GOGC="" GOMAXPROCS="" GOTRACEBACK=""
+I1226 07:32:02.645781      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:02.649338      11 secure_serving.go:216] Serving securely on 127.0.0.1:10259
+I1226 07:32:02.649528      11 requestheader_controller.go:180] Starting RequestHeaderAuthRequestController
+I1226 07:32:02.649545      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:02.649559      11 dynamic_serving_content.go:135] "Starting controller" name="serving-cert::/var/lib/rancher/k3s/server/tls/kube-scheduler/kube-scheduler.crt::/var/lib/rancher/k3s/server/tls/kube-scheduler/kube-scheduler.key"
+I1226 07:32:02.649572      11 tlsconfig.go:243] "Starting DynamicServingCertificateController"
+I1226 07:32:02.651729      11 configmap_cafile_content.go:205] "Starting controller" name="client-ca::kube-system::extension-apiserver-authentication::client-ca-file"
+I1226 07:32:02.651749      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:02.651761      11 configmap_cafile_content.go:205] "Starting controller" name="client-ca::kube-system::extension-apiserver-authentication::requestheader-client-ca-file"
+I1226 07:32:02.651768      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:02.652771      11 server.go:1507] "Using cgroup driver setting received from the CRI runtime" cgroupDriver="cgroupfs"
+I1226 07:32:02.653370      11 cadvisor_linux.go:107] "PSI support not available"
+E1226 07:32:02.655110      11 info.go:113] Failed to get system UUID: open /etc/machine-id: no such file or directory
+W1226 07:32:02.655189      11 info.go:52] Couldn't collect info from any of the files in "/etc/machine-id,/var/lib/dbus/machine-id"
+I1226 07:32:02.655435      11 server.go:863] "--cgroups-per-qos enabled, but --cgroup-root was not specified.  Defaulting to /"
+I1226 07:32:02.655620      11 server.go:924] "NoSwap is set due to memorySwapBehavior not specified" memorySwapBehavior="" FailSwapOn=false
+I1226 07:32:02.656205      11 container_manager_linux.go:273] "Container manager verified user specified cgroup-root exists" cgroupRoot=[]
+I1226 07:32:02.656231      11 container_manager_linux.go:278] "Creating Container Manager object based on Node Config" nodeConfig={"NodeName":"one","RuntimeCgroupsName":"/k3s","SystemCgroupsName":"","KubeletCgroupsName":"/k3s","KubeletOOMScoreAdj":-999,"ContainerRuntime":"","CgroupsPerQOS":true,"CgroupRoot":"/","CgroupDriver":"cgroupfs","KubeletRootDir":"/var/lib/kubelet","ProtectKernelDefaults":false,"KubeReservedCgroupName":"","SystemReservedCgroupName":"","ReservedSystemCPUs":{},"EnforceNodeAllocatable":{"pods":{}},"KubeReserved":null,"SystemReserved":null,"HardEvictionThresholds":[{"Signal":"imagefs.available","Operator":"LessThan","Value":{"Quantity":null,"Percentage":0.05},"GracePeriod":0,"MinReclaim":null},{"Signal":"nodefs.available","Operator":"LessThan","Value":{"Quantity":null,"Percentage":0.05},"GracePeriod":0,"MinReclaim":null}],"QOSReserved":{},"CPUManagerPolicy":"none","CPUManagerPolicyOptions":null,"TopologyManagerScope":"container","CPUManagerReconcilePeriod":10000000000,"MemoryManagerPolicy":"None","MemoryManagerReservedMemory":null,"MemoryReservationPolicy":"None","MemoryThrottlingFactor":null,"PodPidsLimit":-1,"EnforceCPULimits":true,"CPUCFSQuotaPeriod":100000000,"TopologyManagerPolicy":"none","TopologyManagerPolicyOptions":null,"CgroupVersion":2}
+I1226 07:32:02.656761      11 topology_manager.go:183] "Creating topology manager with none policy"
+I1226 07:32:02.656781      11 container_manager_linux.go:310] "Creating device plugin manager"
+I1226 07:32:02.657040      11 container_manager_linux.go:319] "Creating Dynamic Resource Allocation (DRA) manager"
+time="2026-12-26T07:32:02Z" level=info msg="Updating embedded CRD etcdsnapshotfiles.k3s.cattle.io"
+I1226 07:32:02.663707      11 state_mem.go:45] "Initialized" logger="CPUManager state memory"
+I1226 07:32:02.664290      11 kubelet.go:512] "Attempting to sync node with API server"
+I1226 07:32:02.664320      11 kubelet.go:389] "Adding static pod path" path="/var/lib/rancher/k3s/agent/pod-manifests"
+I1226 07:32:02.664697      11 kubelet.go:400] "Adding apiserver pod source"
+I1226 07:32:02.664770      11 apiserver.go:41] "Waiting for node sync before watching apiserver pods"
+I1226 07:32:02.668967      11 kuberuntime_manager.go:315] "Container runtime initialized" containerRuntime="containerd" version="v2.3.8-k3s1" apiVersion="v1"
+I1226 07:32:02.670957      11 kubelet.go:1011] "ClusterTrustBundle informer will be started eventually once a trust bundle is requested"
+I1226 07:32:02.682284      11 podcertificatemanager.go:340] "podcertificate.IssuingManager starting up"
+I1226 07:32:02.686788      11 server.go:1340] "Started kubelet"
+I1226 07:32:02.690638      11 fs_resource_analyzer.go:69] "Starting FS ResourceAnalyzer"
+I1226 07:32:02.697915      11 server.go:196] "Starting to listen" address="0.0.0.0" port=10250
+I1226 07:32:02.698938      11 server.go:365] "Adding debug handlers to kubelet server"
+I1226 07:32:02.700125      11 ratelimit.go:56] "Setting rate limiting for endpoint" service="podresources" qps=100 burstTokens=10
+I1226 07:32:02.700440      11 server_v1.go:49] "podresources" method="list" useActivePods=true
+I1226 07:32:02.700556      11 server.go:267] "Starting to serve the podresources API" endpoint="unix:/var/lib/kubelet/pod-resources/kubelet.sock"
+I1226 07:32:02.700647      11 server.go:293] "Starting to serve the pods API" endpoint="unix:/var/lib/kubelet/pods-api/pods-api.sock"
+I1226 07:32:02.702734      11 controllermanager.go:689] "Warning: controller is disabled" controller="selinux-warning-controller"
+I1226 07:32:02.703359      11 serving.go:417] Generated self-signed cert in-memory
+I1226 07:32:02.703414      11 dynamic_serving_content.go:135] "Starting controller" name="kubelet-server-cert-files::/var/lib/rancher/k3s/agent/serving-kubelet.crt::/var/lib/rancher/k3s/agent/serving-kubelet.key"
+I1226 07:32:02.703469      11 tlsconfig.go:243] "Starting DynamicServingCertificateController"
+I1226 07:32:02.704188      11 volume_manager.go:331] "Starting Kubelet Volume Manager"
+E1226 07:32:02.704674      11 kubelet_node_status.go:403] "Error getting the current node from lister" err="node \"one\" not found"
+E1226 07:32:02.704899      11 kubelet.go:3596] "Unable to register mirror pod because node is not registered yet" err="node \"one\" not found" node="one"
+I1226 07:32:02.705701      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:02.705745      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:02.705759      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:02.707723      11 desired_state_of_world_populator.go:146] "Desired state populator starts to run"
+I1226 07:32:02.708858      11 reconciler.go:29] "Reconciler: start to sync state"
+I1226 07:32:02.712419      11 kubelet_network_linux.go:53] "Initialized iptables rules." protocol="IPv4"
+I1226 07:32:02.712730      11 kubelet_network_linux.go:53] "Initialized iptables rules." protocol="IPv6"
+I1226 07:32:02.712867      11 status_manager.go:283] "Starting to sync pod status with apiserver"
+I1226 07:32:02.713114      11 kubelet.go:2673] "Starting kubelet main sync loop"
+E1226 07:32:02.713272      11 kubelet.go:2697] "Skipping pod synchronization" err="[container runtime status check may not have completed yet, PLEG is not healthy: pleg has yet to be successful]"
+I1226 07:32:02.721536      11 factory.go:222] Registration of the systemd container factory successfully
+I1226 07:32:02.721630      11 factory.go:220] Registration of the crio container factory failed: Get "http://%2Fvar%2Frun%2Fcrio%2Fcrio.sock/info": dial unix /var/run/crio/crio.sock: connect: no such file or directory
+I1226 07:32:02.723336      11 serving.go:417] Generated self-signed cert in-memory
+time="2026-12-26T07:32:02Z" level=info msg="Flannel found PodCIDR assigned for node one"
+time="2026-12-26T07:32:02Z" level=info msg="The interface eth0 with ipv4 address 10.64.0.3 will be used by flannel"
+I1226 07:32:02.737600      11 kube.go:139] Waiting 10m0s for node controller to sync
+I1226 07:32:02.738965      11 kube.go:537] Starting kube subnet manager
+I1226 07:32:02.746175      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:02.746322      11 server.go:228] "Successfully retrieved NodeIPs" NodeIPs=["10.64.0.3"]
+time="2026-12-26T07:32:02Z" level=info msg="Writing static file: /var/lib/rancher/k3s/server/static/charts/gateway-api-crd-1.7.1.tgz"
+E1226 07:32:02.746576      11 server.go:256] "Kube-proxy configuration may be incomplete or incorrect" err="nodePortAddresses is unset; NodePort connections will be accepted on all local IPs. Consider using `--nodeport-addresses primary`"
+time="2026-12-26T07:32:02Z" level=info msg="Writing static file: /var/lib/rancher/k3s/server/static/charts/traefik-42.4.101+up42.4.1.tgz"
+I1226 07:32:02.752203      11 shared_informer.go:531] "Caches are synced"
+time="2026-12-26T07:32:02Z" level=info msg="Writing static file: /var/lib/rancher/k3s/server/static/charts/traefik-crd-41.6.101+up42.4.1.tgz"
+I1226 07:32:02.754272      11 server.go:265] "kube-proxy running in dual-stack mode" primary ipFamily="IPv4"
+I1226 07:32:02.754346      11 server_linux.go:144] "Using iptables Proxier"
+time="2026-12-26T07:32:02Z" level=info msg="Writing manifest: /var/lib/rancher/k3s/server/manifests/ccm.yaml"
+time="2026-12-26T07:32:02Z" level=info msg="Writing manifest: /var/lib/rancher/k3s/server/manifests/coredns.yaml"
+time="2026-12-26T07:32:02Z" level=info msg="Writing manifest: /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml"
+I1226 07:32:02.757059      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:02.757118      11 shared_informer.go:531] "Caches are synced"
+time="2026-12-26T07:32:02Z" level=info msg="Writing manifest: /var/lib/rancher/k3s/server/manifests/local-storage.yaml"
+I1226 07:32:02.759650      11 factory.go:222] Registration of the containerd container factory successfully
+time="2026-12-26T07:32:02Z" level=info msg="Writing manifest: /var/lib/rancher/k3s/server/manifests/rolebindings.yaml"
+time="2026-12-26T07:32:02Z" level=info msg="Writing manifest: /var/lib/rancher/k3s/server/manifests/runtimes.yaml"
+time="2026-12-26T07:32:02Z" level=info msg="Writing manifest: /var/lib/rancher/k3s/server/manifests/traefik.yaml"
+E1226 07:32:02.781544      11 kubelet.go:1754] "Image garbage collection failed once. Stats initialization may not have completed yet" err="invalid capacity 0 on image filesystem"
+I1226 07:32:02.786079      11 proxier.go:231] "Setting route_localnet=1 to allow node-ports on localhost; to change this either disable iptables.localhostNodePorts (--iptables-localhost-nodeports) or set nodePortAddresses (--nodeport-addresses) to filter loopback addresses" ipFamily="IPv4"
+E1226 07:32:02.786965      11 proxier.go:259] "Failed to create nfacct runner, nfacct based metrics won't be available" err="nfacct sub-system not available" ipFamily="IPv4"
+E1226 07:32:02.787317      11 proxier.go:259] "Failed to create nfacct runner, nfacct based metrics won't be available" err="nfacct sub-system not available" ipFamily="IPv6"
+I1226 07:32:02.787544      11 server.go:530] "Version info" version="v1.37.4+k3s1"
+I1226 07:32:02.787570      11 server.go:532] "Golang settings" GOGC="" GOMAXPROCS="" GOTRACEBACK=""
+I1226 07:32:02.799934      11 config.go:200] "Starting service config controller"
+I1226 07:32:02.799957      11 shared_informer.go:503] "Waiting for caches to sync" controller="service config"
+I1226 07:32:02.799972      11 config.go:106] "Starting endpoint slice config controller"
+I1226 07:32:02.800070      11 shared_informer.go:503] "Waiting for caches to sync" controller="endpoint slice config"
+I1226 07:32:02.800186      11 config.go:403] "Starting serviceCIDR config controller"
+I1226 07:32:02.800207      11 shared_informer.go:503] "Waiting for caches to sync" controller="serviceCIDR config"
+I1226 07:32:02.802416      11 config.go:309] "Starting node config controller"
+I1226 07:32:02.802541      11 shared_informer.go:503] "Waiting for caches to sync" controller="node config"
+I1226 07:32:02.802546      11 shared_informer.go:510] "Caches are synced" controller="node config"
+E1226 07:32:02.817407      11 kubelet.go:2697] "Skipping pod synchronization" err="container runtime status check may not have completed yet"
+I1226 07:32:02.826150      11 cpu_manager.go:239] "Starting" policy="none"
+I1226 07:32:02.826171      11 cpu_manager.go:240] "Reconciling" reconcilePeriod="10s"
+I1226 07:32:02.826267      11 state_mem.go:45] "Initialized" logger="CPUManager state checkpoint.CPUManager state memory"
+I1226 07:32:02.830172      11 state_checkpoint.go:191] "trying to load v4 CPU manager checkpoint" logger="CPUManager state checkpoint"
+I1226 07:32:02.831075      11 state_mem.go:142] "Updated default CPUSet" logger="CPUManager state checkpoint.CPUManager state memory" cpuSet=""
+I1226 07:32:02.831096      11 state_mem.go:160] "Updated CPUSet assignments" logger="CPUManager state checkpoint.CPUManager state memory" assignments="{}"
+I1226 07:32:02.832084      11 policy_none.go:51] "Start"
+I1226 07:32:02.832271      11 memory_manager.go:209] "Starting memorymanager" policy="None"
+I1226 07:32:02.832491      11 state_mem.go:39] "Initializing new in-memory state store" logger="Memory Manager state checkpoint"
+I1226 07:32:02.835810      11 state_mem.go:109] "Updated machine memory state" logger="Memory Manager state checkpoint"
+I1226 07:32:02.835909      11 policy_none.go:47] "Start"
+E1226 07:32:02.848443      11 manager.go:550] "Failed to read data from checkpoint" err="checkpoint is not found" checkpoint="kubelet_internal_checkpoint"
+I1226 07:32:02.850060      11 eviction_manager.go:193] "Eviction manager: starting control loop"
+I1226 07:32:02.850236      11 container_log_manager.go:146] "Initializing container log rotate workers" workers=1 monitorPeriod="10s"
+I1226 07:32:02.854328      11 plugin_manager.go:121] "Starting Kubelet Plugin Manager"
+E1226 07:32:02.862654      11 eviction_manager.go:280] "eviction manager: failed to check if we have separate container filesystem. Ignoring." err="no imagefs label for configured runtime"
+I1226 07:32:02.870993      11 controllermanager.go:163] Version: v1.37.4+k3s1
+I1226 07:32:02.889619      11 secure_serving.go:216] Serving securely on 127.0.0.1:10258
+I1226 07:32:02.890363      11 tlsconfig.go:243] "Starting DynamicServingCertificateController"
+I1226 07:32:02.890411      11 requestheader_controller.go:180] Starting RequestHeaderAuthRequestController
+I1226 07:32:02.890416      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:02.890428      11 configmap_cafile_content.go:205] "Starting controller" name="client-ca::kube-system::extension-apiserver-authentication::client-ca-file"
+I1226 07:32:02.890433      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:02.890436      11 configmap_cafile_content.go:205] "Starting controller" name="client-ca::kube-system::extension-apiserver-authentication::requestheader-client-ca-file"
+I1226 07:32:02.890440      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:02.902751      11 shared_informer.go:510] "Caches are synced" controller="endpoint slice config"
+time="2026-12-26T07:32:02Z" level=info msg="Starting dynamiclistener CN filter node controller with SANs: [127.0.0.1 ::1 localhost one 10.64.0.3 10.43.0.1 10.64.0.3 kubernetes kubernetes.default kubernetes.default.svc kubernetes.default.svc.cluster.local]"
+time="2026-12-26T07:32:02Z" level=info msg="Tunnel server egress proxy mode: agent"
+W1226 07:32:02.932871      11 controllermanager.go:315] "service-lb-controller" is disabled
+W1226 07:32:02.932899      11 controllermanager.go:315] "node-route-controller" is disabled
+I1226 07:32:02.933401      11 controllermanager.go:338] Started "cloud-node-controller"
+I1226 07:32:02.936185      11 kube.go:561] Creating the node lease for IPv4. This is the n.Spec.PodCIDRs: [10.42.0.0/24]
+I1226 07:32:02.936334      11 kube.go:561] Creating the node lease for IPv4. This is the n.Spec.PodCIDRs: [10.42.1.0/24]
+I1226 07:32:02.937734      11 controllermanager.go:338] Started "cloud-node-lifecycle-controller"
+I1226 07:32:02.939391      11 node_controller.go:179] Sending events to api server.
+I1226 07:32:02.940046      11 node_lifecycle_controller.go:129] Sending events to api server
+I1226 07:32:02.940377      11 node_controller.go:188] Waiting for informer caches to sync
+I1226 07:32:02.961092      11 kubelet_node_status.go:75] "Attempting to register node" node="one"
+I1226 07:32:02.968343      11 controller.go:667] quota admission added evaluator for: serviceaccounts
+I1226 07:32:02.991299      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:02.991466      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:02.991534      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:03.000421      11 shared_informer.go:510] "Caches are synced" controller="serviceCIDR config"
+I1226 07:32:03.009388      11 shared_informer.go:510] "Caches are synced" controller="service config"
+I1226 07:32:03.030713      11 pod_container_deletor.go:83] "Container not found in pod's containers" containerID="3f741411d93d4e4b792cbd5c09ebe9391577450a35740bfe4969cd12e610f850"
+I1226 07:32:03.030851      11 pod_container_deletor.go:83] "Container not found in pod's containers" containerID="e860869db0d6bc4db587a9610aca968279aac821a7255382b2f32abb8019e192"
+I1226 07:32:03.039080      11 kubelet_node_status.go:125] "Node was previously registered" node="one"
+I1226 07:32:03.039199      11 kubelet_node_status.go:78] "Successfully registered node" node="one"
+I1226 07:32:03.039351      11 kuberuntime_manager.go:2315] "Updating runtime config through cri with podcidr" CIDR="10.42.0.0/24"
+I1226 07:32:03.046759      11 kubelet_network.go:48] "Updating Pod CIDR" originalPodCIDR="" newPodCIDR="10.42.0.0/24"
+I1226 07:32:03.154666      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="limitranges"
+I1226 07:32:03.154763      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="podtemplates"
+I1226 07:32:03.154795      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="controllerrevisions.apps"
+I1226 07:32:03.154862      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="endpointslices.discovery.k8s.io"
+I1226 07:32:03.154909      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="cronjobs.batch"
+I1226 07:32:03.155091      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="roles.rbac.authorization.k8s.io"
+I1226 07:32:03.155298      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="addons.k3s.cattle.io"
+I1226 07:32:03.155534      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="ingresses.networking.k8s.io"
+I1226 07:32:03.155768      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="deployments.apps"
+I1226 07:32:03.155869      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="statefulsets.apps"
+I1226 07:32:03.155879      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="daemonsets.apps"
+I1226 07:32:03.155971      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="podcertificaterequests.certificates.k8s.io"
+I1226 07:32:03.156085      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="serviceaccounts"
+I1226 07:32:03.156173      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="replicasets.apps"
+I1226 07:32:03.156272      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="poddisruptionbudgets.policy"
+I1226 07:32:03.156375      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="csistoragecapacities.storage.k8s.io"
+I1226 07:32:03.156415      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="resourceclaimtemplates.resource.k8s.io"
+I1226 07:32:03.156501      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="endpoints"
+I1226 07:32:03.156597      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="horizontalpodautoscalers.autoscaling"
+I1226 07:32:03.156699      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="jobs.batch"
+I1226 07:32:03.156801      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="networkpolicies.networking.k8s.io"
+I1226 07:32:03.156934      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="rolebindings.rbac.authorization.k8s.io"
+I1226 07:32:03.157145      11 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="leases.coordination.k8s.io"
+time="2026-12-26T07:32:03Z" level=info msg="Tunnel authorizer set Kubelet Port 0.0.0.0:10250"
+I1226 07:32:03.707797      11 apiserver.go:51] "Watching apiserver"
+E1226 07:32:03.749388      11 kubelet_pods.go:2226] "failed to read memory cgroup config for the pod" err="failed to read memory.max for cgroup /sys/fs/cgroup/kubepods/besteffort/pod42d9d243-ca04-4dbe-8f34-dcc81f3958df: openat2 /sys/fs/cgroup/kubepods/besteffort/pod42d9d243-ca04-4dbe-8f34-dcc81f3958df/memory.max: no such file or directory" podName="postgres-57f65ccb78-f48xg"
+E1226 07:32:03.749451      11 kubelet_pods.go:2231] "failed to read memory cgroup limits for the pod" err="failed to read cpu.max file for cgroup /sys/fs/cgroup/kubepods/besteffort/pod42d9d243-ca04-4dbe-8f34-dcc81f3958df: openat2 /sys/fs/cgroup/kubepods/besteffort/pod42d9d243-ca04-4dbe-8f34-dcc81f3958df/cpu.max: no such file or directory" podName="postgres-57f65ccb78-f48xg"
+I1226 07:32:03.750313      11 server.go:177] "Pod update broadcasted" podUID="42d9d243-ca04-4dbe-8f34-dcc81f3958df" type="ADDED"
+I1226 07:32:03.751654      11 kube.go:163] Node controller sync successful
+I1226 07:32:03.751972      11 vxlan.go:128] VXLAN config: VNI=1 Port=8472 GBP=false Learning=false DirectRouting=false
+E1226 07:32:03.752296      11 kubelet_pods.go:2226] "failed to read memory cgroup config for the pod" err="failed to read memory.max for cgroup /sys/fs/cgroup/kubepods/burstable/pod296c2ecc-dac5-4ade-8cf3-77430c4efc50: openat2 /sys/fs/cgroup/kubepods/burstable/pod296c2ecc-dac5-4ade-8cf3-77430c4efc50/memory.max: no such file or directory" podName="coredns-b665f9f77-4pqml"
+E1226 07:32:03.752424      11 kubelet_pods.go:2231] "failed to read memory cgroup limits for the pod" err="failed to read cpu.max file for cgroup /sys/fs/cgroup/kubepods/burstable/pod296c2ecc-dac5-4ade-8cf3-77430c4efc50: openat2 /sys/fs/cgroup/kubepods/burstable/pod296c2ecc-dac5-4ade-8cf3-77430c4efc50/cpu.max: no such file or directory" podName="coredns-b665f9f77-4pqml"
+I1226 07:32:03.752485      11 server.go:177] "Pod update broadcasted" podUID="296c2ecc-dac5-4ade-8cf3-77430c4efc50" type="ADDED"
+I1226 07:32:03.777498      11 kube.go:710] List of node(one) annotations: map[string]string{"alpha.kubernetes.io/provided-node-ip":"10.64.0.3", "flannel.alpha.coreos.com/backend-data":"{\"VNI\":1,\"VtepMAC\":\"ae:8a:59:7f:dc:60\"}", "flannel.alpha.coreos.com/backend-type":"vxlan", "flannel.alpha.coreos.com/kube-subnet-manager":"true", "flannel.alpha.coreos.com/public-ip":"10.64.0.3", "k3s.io/hostname":"k3s-1-plain-one", "k3s.io/internal-ip":"10.64.0.3", "k3s.io/node-args":"[\"server\",\"--node-name\",\"one\",\"--flannel-iface\",\"eth0\",\"--disable-helm-controller\",\"--disable\",\"traefik,servicelb,metrics-server,local-storage\",\"--disable-network-policy\"]", "k3s.io/node-config-hash":"GBDXLHZMITJQROO7XBS3CIF44UHXEGCVLZO7TBPF7S6A7FE4WRAQ====", "k3s.io/node-env":"{\"K3S_FLANNEL_VXLAN_DIRECT_ROUTING\":\"false\",\"K3S_FLANNEL_VXLAN_PORT\":\"8472\",\"K3S_FLANNEL_VXLAN_VNI\":\"1\",\"K3S_TOKEN\":\"********\"}", "node.alpha.kubernetes.io/ttl":"0", "volumes.kubernetes.io/controller-managed-attach-detach":"true"}
+I1226 07:32:03.778158      11 vxlan.go:199] Interface flannel.1 mac address set to: ae:8a:59:7f:dc:60
+I1226 07:32:03.781698      11 iptables.go:50] Starting flannel in iptables mode...
+time="2026-12-26T07:32:03Z" level=info msg="Event occurred" apiVersion= fieldPath= kind=Node logger=k3s message="Deferred node password secret validation complete" object=one reason=NodePasswordValidationComplete type=Normal
+time="2026-12-26T07:32:03Z" level=warning msg="no subnet found for key: FLANNEL_NETWORK in file: /run/flannel/subnet.env"
+time="2026-12-26T07:32:03Z" level=warning msg="no subnet found for key: FLANNEL_SUBNET in file: /run/flannel/subnet.env"
+time="2026-12-26T07:32:03Z" level=warning msg="no subnet found for key: FLANNEL_IPV6_NETWORK in file: /run/flannel/subnet.env"
+time="2026-12-26T07:32:03Z" level=warning msg="no subnet found for key: FLANNEL_IPV6_SUBNET in file: /run/flannel/subnet.env"
+I1226 07:32:03.783073      11 iptables.go:101] Current network or subnet (10.42.0.0/16, 10.42.0.0/24) is not equal to previous one (0.0.0.0/0, 0.0.0.0/0), trying to recycle old iptables rules
+I1226 07:32:03.813128      11 desired_state_of_world_populator.go:154] "Finished populating initial desired state of world"
+I1226 07:32:03.841976      11 iptables.go:111] Setting up masking rules
+I1226 07:32:03.849228      11 node_lifecycle_controller.go:410] "Controller will reconcile labels" logger="node-lifecycle-controller"
+I1226 07:32:03.849309      11 controller_descriptor.go:94] "Controller is disabled by a feature gate" controller="podgroup-protection-controller" requiredFeatureGates=["GenericWorkload"]
+I1226 07:32:03.849327      11 controllermanager.go:641] "Warning: skipping controller" controller="podgroup-protection-controller"
+I1226 07:32:03.889161      11 reconciler_common.go:251] "operationExecutor.VerifyControllerAttachedVolume started for volume \"data\" (UniqueName: \"kubernetes.io/host-path/42d9d243-ca04-4dbe-8f34-dcc81f3958df-data\") pod \"postgres-57f65ccb78-f48xg\" (UID: \"42d9d243-ca04-4dbe-8f34-dcc81f3958df\") " pod="default/postgres-57f65ccb78-f48xg"
+I1226 07:32:03.925369      11 iptables.go:358] bootstrap done
+I1226 07:32:03.925542      11 iptables.go:212] Changing default FORWARD chain policy to ACCEPT
+I1226 07:32:03.958397      11 iptables.go:358] bootstrap done
+time="2026-12-26T07:32:03Z" level=info msg="Wrote flannel subnet file to /run/flannel/subnet.env"
+time="2026-12-26T07:32:03Z" level=info msg="Running flannel backend"
+I1226 07:32:03.959073      11 vxlan_network.go:81] watching for new subnet leases
+I1226 07:32:03.960112      11 vxlan_network.go:184] starting vxlan device watcher
+I1226 07:32:03.960959      11 subnet.go:138] Batch elem [0] is { lease.Event{Type:0, Lease:lease.Lease{EnableIPv4:true, EnableIPv6:false, Subnet:ip.IP4Net{IP:0xa2a0100, PrefixLen:0x18}, IPv6Subnet:ip.IP6Net{IP:(*ip.IP6)(nil), PrefixLen:0x0}, Attrs:lease.LeaseAttrs{PublicIP:0xa400004, PublicIPv6:(*ip.IP6)(nil), BackendType:"vxlan", BackendData:json.RawMessage{0x7b, 0x22, 0x56, 0x4e, 0x49, 0x22, 0x3a, 0x31, 0x2c, 0x22, 0x56, 0x74, 0x65, 0x70, 0x4d, 0x41, 0x43, 0x22, 0x3a, 0x22, 0x64, 0x32, 0x3a, 0x38, 0x37, 0x3a, 0x37, 0x64, 0x3a, 0x63, 0x32, 0x3a, 0x34, 0x38, 0x3a, 0x34, 0x66, 0x22, 0x7d}, BackendV6Data:json.RawMessage(nil)}, Expiration:time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC), Asof:0}} }
+I1226 07:32:03.961297      11 vxlan_network.go:403] Received Subnet Event with VxLan: BackendType: vxlan, PublicIP: 10.64.0.4, PublicIPv6: (nil), BackendData: {"VNI":1,"VtepMAC":"d2:87:7d:c2:48:4f"}, BackendV6Data: (nil)
+I1226 07:32:03.973636      11 range_allocator.go:113] "No Secondary Service CIDR provided. Skipping filtering out secondary service addresses" logger="node-ipam-controller"
+I1226 07:32:03.986293      11 controller_descriptor.go:94] "Controller is disabled by a feature gate" controller="resourcepoolstatusrequest-controller" requiredFeatureGates=["DRAResourcePoolStatus"]
+I1226 07:32:03.986322      11 controllermanager.go:641] "Warning: skipping controller" controller="resourcepoolstatusrequest-controller"
+I1226 07:32:04.007080      11 controllermanager.go:689] "Warning: controller is disabled" controller="bootstrap-signer-controller"
+I1226 07:32:04.041164      11 controller_descriptor.go:94] "Controller is disabled by a feature gate" controller="storageversion-garbage-collector-controller" requiredFeatureGates=["APIServerIdentity","StorageVersionAPI"]
+I1226 07:32:04.041185      11 controllermanager.go:641] "Warning: skipping controller" controller="storageversion-garbage-collector-controller"
+I1226 07:32:04.050424      11 pv_protection_controller.go:84] "Starting PV protection controller"
+I1226 07:32:04.050450      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.050607      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.050830      11 migrationrunner.go:140] "Starting" controller="migration-runner-controller"
+I1226 07:32:04.050855      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.051089      11 endpointslice_controller.go:280] "Starting endpoint slice controller"
+I1226 07:32:04.051152      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.052199      11 stateful_set.go:234] "Starting stateful set controller"
+I1226 07:32:04.052222      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.052357      11 attach_detach_controller.go:343] "Starting attach detach controller"
+I1226 07:32:04.052378      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.052424      11 namespace_controller.go:202] "Starting namespace controller"
+I1226 07:32:04.052444      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.054071      11 daemon_controller.go:364] "Starting daemon sets controller"
+I1226 07:32:04.054093      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.054205      11 certificate_controller.go:120] "Starting certificate controller" name="csrapproving"
+I1226 07:32:04.054232      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.054375      11 expand_controller.go:332] "Starting expand controller"
+I1226 07:32:04.054399      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.055093      11 vac_protection_controller.go:215] "Starting VAC protection controller"
+I1226 07:32:04.055147      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.055315      11 publisher.go:337] "Starting ClusterTrustBundle CA cert publisher controller"
+I1226 07:32:04.055338      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.055595      11 device_taint_eviction.go:785] "Starting" controller="device-taint-eviction-controller" numWorkers=8
+I1226 07:32:04.057268      11 disruption.go:453] "Sending events to api server."
+I1226 07:32:04.057311      11 disruption.go:460] "Starting disruption controller"
+I1226 07:32:04.057326      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.057487      11 pv_controller_base.go:328] "Starting persistent volume controller"
+I1226 07:32:04.057510      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.057566      11 publisher.go:107] "Starting root CA cert publisher controller"
+I1226 07:32:04.057587      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.058183      11 legacy_serviceaccount_token_cleaner.go:103] "Starting legacy service account token cleaner controller"
+I1226 07:32:04.058204      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.059071      11 servicecidrs_controller.go:137] "Starting" controller="service-cidr-controller"
+I1226 07:32:04.059094      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.060172      11 replica_set.go:285] "Starting controller" name="replicationcontroller"
+I1226 07:32:04.060195      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.060343      11 gc_controller.go:98] "Starting GC controller"
+I1226 07:32:04.060364      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.061257      11 cronjob_controllerv2.go:166] "Starting cronjob controller v2"
+I1226 07:32:04.061277      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.061356      11 node_lifecycle_controller.go:452] "Sending events to api server"
+I1226 07:32:04.061389      11 node_lifecycle_controller.go:459] "Starting node controller"
+I1226 07:32:04.061399      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.061445      11 replica_set.go:285] "Starting controller" name="replicaset"
+I1226 07:32:04.061462      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.061486      11 certificate_controller.go:120] "Starting certificate controller" name="csrsigning-legacy-unknown"
+I1226 07:32:04.061508      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.061631      11 pcrcleaner.go:69] "Starting PodCertificateRequest cleaner controller"
+I1226 07:32:04.062119      11 node_ipam_controller.go:142] "Starting ipam controller"
+I1226 07:32:04.062140      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.063047      11 clusterroleaggregation_controller.go:176] "Starting ClusterRoleAggregator controller"
+I1226 07:32:04.063068      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.063173      11 pvc_protection_controller.go:178] "Starting PVC protection controller"
+I1226 07:32:04.063194      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.063336      11 controller.go:181] "Starting ephemeral volume controller"
+I1226 07:32:04.063357      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.063476      11 job_controller.go:334] "Starting job controller"
+I1226 07:32:04.063497      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.063544      11 tokencleaner.go:117] "Starting token cleaner controller"
+I1226 07:32:04.063594      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.063677      11 ttlafterfinished_controller.go:112] "Starting TTL after finished controller"
+I1226 07:32:04.063697      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.063839      11 controller.go:795] "Starting resource claim controller"
+I1226 07:32:04.063858      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.063969      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.064134      11 taint_eviction.go:283] "Starting" controller="taint-eviction-controller"
+I1226 07:32:04.064176      11 taint_eviction.go:288] "Sending events to API server"
+I1226 07:32:04.064191      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.065056      11 endpoints_controller.go:193] "Starting endpoint controller"
+I1226 07:32:04.065077      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.065237      11 deployment_controller.go:180] "Starting controller" controller="deployment"
+I1226 07:32:04.065258      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.065351      11 horizontal.go:228] "Starting HPA controller"
+I1226 07:32:04.065372      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.065460      11 cleaner.go:83] "Starting CSR cleaner controller"
+I1226 07:32:04.065561      11 ttl_controller.go:129] "Starting TTL controller"
+I1226 07:32:04.065583      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.065680      11 endpointslicemirroring_controller.go:226] "Starting EndpointSliceMirroring controller"
+I1226 07:32:04.065700      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.065745      11 serviceaccounts_controller.go:117] "Starting service account controller"
+I1226 07:32:04.065766      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.065948      11 storageversionmigrator.go:142] "Starting" controller="storage-version-migrator-controller"
+I1226 07:32:04.066076      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.066402      11 resourceversion.go:133] "Starting" controller="resource-version-controller"
+I1226 07:32:04.066424      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.066561      11 garbagecollector.go:141] "Starting controller" controller="garbagecollector"
+I1226 07:32:04.066584      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.066905      11 device_taint_eviction.go:825] "Sending events to api server"
+I1226 07:32:04.067134      11 device_taint_eviction.go:1025] "Waiting" for="cache and event handler sync"
+I1226 07:32:04.067196      11 resource_quota_controller.go:297] "Starting resource quota controller"
+I1226 07:32:04.067235      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.067276      11 certificate_controller.go:120] "Starting certificate controller" name="csrsigning-kubelet-serving"
+I1226 07:32:04.067433      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.067454      11 certificate_controller.go:120] "Starting certificate controller" name="csrsigning-kubelet-client"
+I1226 07:32:04.067459      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.067464      11 certificate_controller.go:120] "Starting certificate controller" name="csrsigning-kube-apiserver-client"
+I1226 07:32:04.067467      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.067757      11 dynamic_serving_content.go:135] "Starting controller" name="csr-controller::/var/lib/rancher/k3s/server/tls/server-ca.nochain.crt::/var/lib/rancher/k3s/server/tls/server-ca.key"
+I1226 07:32:04.068144      11 graph_builder.go:387] "Running" component="GraphBuilder"
+I1226 07:32:04.068356      11 resource_quota_monitor.go:309] "QuotaMonitor running"
+I1226 07:32:04.068707      11 dynamic_serving_content.go:135] "Starting controller" name="csr-controller::/var/lib/rancher/k3s/server/tls/server-ca.nochain.crt::/var/lib/rancher/k3s/server/tls/server-ca.key"
+I1226 07:32:04.068772      11 dynamic_serving_content.go:135] "Starting controller" name="csr-controller::/var/lib/rancher/k3s/server/tls/client-ca.nochain.crt::/var/lib/rancher/k3s/server/tls/client-ca.key"
+I1226 07:32:04.068816      11 dynamic_serving_content.go:135] "Starting controller" name="csr-controller::/var/lib/rancher/k3s/server/tls/client-ca.nochain.crt::/var/lib/rancher/k3s/server/tls/client-ca.key"
+I1226 07:32:04.098708      11 shared_informer.go:524] "Waiting for caches to sync"
+time="2026-12-26T07:32:04Z" level=info msg="Starting k3s.cattle.io/v1, Kind=Addon controller"
+time="2026-12-26T07:32:04Z" level=info msg="Creating deploy event broadcaster"
+time="2026-12-26T07:32:04Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:04Z" level=info msg="Starting /v1, Kind=Node controller"
+I1226 07:32:04.160435      11 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.DeviceTaintRule + event handler k8s.io/kubernetes/pkg/controller/devicetainteviction.(*Controller).Run"
+I1226 07:32:04.160487      11 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.ResourceSlice + event handler k8s.io/kubernetes/pkg/controller/devicetainteviction.(*Controller).Run"
+I1226 07:32:04.161133      11 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.ResourceClaim"
+I1226 07:32:04.161158      11 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.ResourceClaim + event handler k8s.io/kubernetes/pkg/controller/devicetainteviction.(*Controller).Run"
+I1226 07:32:04.161174      11 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.DeviceTaintRule"
+I1226 07:32:04.161181      11 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.ResourceSlice"
+I1226 07:32:04.161184      11 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.DeviceClass"
+time="2026-12-26T07:32:04Z" level=info msg="Labels and annotations have been set successfully on node: one"
+I1226 07:32:04.172117      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.172145      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.172201      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.172283      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.172312      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.172344      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.172399      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.172437      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.172548      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.172594      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.172657      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.172688      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.172715      11 shared_informer.go:531] "Caches are synced"
+time="2026-12-26T07:32:04Z" level=info msg="Cluster dns configmap already exists"
+I1226 07:32:04.176199      11 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.Pod"
+I1226 07:32:04.176226      11 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.Pod + event handler k8s.io/kubernetes/pkg/controller/devicetainteviction.(*Controller).Run"
+I1226 07:32:04.215360      11 actual_state_of_world.go:541] "Failed to update statusUpdateNeeded field in actual state of world" logger="persistentvolume-attach-detach-controller" err="Failed to set statusUpdateNeeded to needed true, because nodeName=\"one\" does not exist"
+I1226 07:32:04.215763      11 actual_state_of_world.go:541] "Failed to update statusUpdateNeeded field in actual state of world" logger="persistentvolume-attach-detach-controller" err="Failed to set statusUpdateNeeded to needed true, because nodeName=\"two\" does not exist"
+I1226 07:32:04.227978      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.253603      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.253658      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.253802      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.254274      11 topologycache.go:237] "Can't get CPU or zone information for node" node="two"
+I1226 07:32:04.254404      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.254434      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.254493      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.260779      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.261321      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.261450      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.261650      11 node_lifecycle_controller.go:1287] "Initializing eviction metric for zone" zone=""
+I1226 07:32:04.261860      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.262786      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.262811      11 range_allocator.go:177] "Sending events to api server"
+I1226 07:32:04.262823      11 range_allocator.go:181] "Starting range CIDR allocator"
+I1226 07:32:04.262864      11 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:32:04.262879      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.263201      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.264064      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.264257      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.264547      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.264570      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.264796      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.265174      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.265254      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.266089      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.266549      11 node_lifecycle_controller.go:910] "Missing timestamp for Node. Assuming now as a timestamp" node="one"
+I1226 07:32:04.266696      11 node_lifecycle_controller.go:910] "Missing timestamp for Node. Assuming now as a timestamp" node="two"
+I1226 07:32:04.266723      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.266738      11 node_lifecycle_controller.go:1133] "Controller detected that zone is now in new state" zone="" newState="Normal"
+I1226 07:32:04.282439      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.282579      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.282600      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.284104      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.284166      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.313139      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.329470      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.330310      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.330392      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.331590      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.331692      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.333509      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:04.414343      11 controller.go:667] quota admission added evaluator for: replicasets.apps
+I1226 07:32:04.417167      11 controller.go:667] quota admission added evaluator for: rolebindings.rbac.authorization.k8s.io
+time="2026-12-26T07:32:04Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+I1226 07:32:04.437597      11 controller.go:667] quota admission added evaluator for: addons.k3s.cattle.io
+time="2026-12-26T07:32:04Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+I1226 07:32:04.521220      11 controller.go:667] quota admission added evaluator for: endpointslices.discovery.k8s.io
+I1226 07:32:04.549953      11 controller.go:667] quota admission added evaluator for: endpoints
+I1226 07:32:04.586124      11 controller.go:667] quota admission added evaluator for: deployments.apps
+time="2026-12-26T07:32:04Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:32:04Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:04Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:32:04Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Deleting manifest at \"/var/lib/rancher/k3s/server/manifests/local-storage.yaml\"" object=kube-system/local-storage reason=DeletingManifest type=Normal
+time="2026-12-26T07:32:04Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:04Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:32:05Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:05Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:32:05Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Deleting manifest at \"/var/lib/rancher/k3s/server/manifests/traefik.yaml\"" object=kube-system/traefik reason=DeletingManifest type=Normal
+time="2026-12-26T07:32:05Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+I1226 07:32:05.157199      11 server.go:177] "Pod update broadcasted" podUID="296c2ecc-dac5-4ade-8cf3-77430c4efc50" type="MODIFIED"
+I1226 07:32:05.192742      11 server.go:177] "Pod update broadcasted" podUID="42d9d243-ca04-4dbe-8f34-dcc81f3958df" type="MODIFIED"
+time="2026-12-26T07:32:05Z" level=info msg="Started tunnel to 10.64.0.3:6443"
+time="2026-12-26T07:32:05Z" level=info msg="Stopped tunnel to 127.0.0.1:6443"
+time="2026-12-26T07:32:05Z" level=info msg="Connecting to proxy" url="wss://10.64.0.3:6443/v1-k3s/connect"
+time="2026-12-26T07:32:05Z" level=info msg="Proxy done" err="context canceled" url="wss://127.0.0.1:6443/v1-k3s/connect"
+time="2026-12-26T07:32:05Z" level=info msg="error in remotedialer server [400]: websocket: close 1006 (abnormal closure): unexpected EOF"
+time="2026-12-26T07:32:05Z" level=info msg="Handling backend connection request [one]"
+time="2026-12-26T07:32:05Z" level=info msg="Connected to proxy" url="wss://10.64.0.3:6443/v1-k3s/connect"
+time="2026-12-26T07:32:05Z" level=info msg="Remotedialer connected to proxy" url="wss://10.64.0.3:6443/v1-k3s/connect"
+I1226 07:32:05.530208      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:05.575250      11 shared_informer.go:531] "Caches are synced"
+I1226 07:32:05.575395      11 garbagecollector.go:166] "Garbage collector: all resource monitors have synced"
+I1226 07:32:05.575472      11 garbagecollector.go:169] "Proceeding to collect garbage"
+I1226 07:32:05.601799      11 server.go:177] "Pod update broadcasted" podUID="296c2ecc-dac5-4ade-8cf3-77430c4efc50" type="MODIFIED"
+I1226 07:32:05.695581      11 server.go:177] "Pod update broadcasted" podUID="42d9d243-ca04-4dbe-8f34-dcc81f3958df" type="MODIFIED"
+time="2026-12-26T07:32:06Z" level=info msg="certificate CN=two signed by CN=k3s-server-ca@1798270125: notBefore=2026-12-26 06:32:06 +0000 UTC notAfter=2027-12-26 06:32:06 +0000 UTC"
+time="2026-12-26T07:32:06Z" level=info msg="certificate CN=system:node:two,O=system:nodes signed by CN=k3s-client-ca@1798270125: notBefore=2026-12-26 06:32:06 +0000 UTC notAfter=2027-12-26 06:32:06 +0000 UTC"
+time="2026-12-26T07:32:06Z" level=info msg="certificate CN=system:kube-proxy signed by CN=k3s-client-ca@1798270125: notBefore=2026-12-26 06:32:06 +0000 UTC notAfter=2027-12-26 06:32:06 +0000 UTC"
+I1226 07:32:06.889448      11 server.go:177] "Pod update broadcasted" podUID="296c2ecc-dac5-4ade-8cf3-77430c4efc50" type="MODIFIED"
+I1226 07:32:07.151676      11 server.go:177] "Pod update broadcasted" podUID="42d9d243-ca04-4dbe-8f34-dcc81f3958df" type="MODIFIED"
+time="2026-12-26T07:32:07Z" level=info msg="certificate CN=system:k3s-controller signed by CN=k3s-client-ca@1798270125: notBefore=2026-12-26 06:32:07 +0000 UTC notAfter=2027-12-26 06:32:07 +0000 UTC"
+time="2026-12-26T07:32:07Z" level=info msg="Handling backend connection request [two]"
+time="2026-12-26T07:32:20Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:20Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:32:20Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:20Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:32:20Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:20Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:32:20Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:20Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:32:20Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:20Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:32:20Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:32:35Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:35Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:32:35Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:35Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:32:35Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:35Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:32:35Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:35Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:32:35Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:35Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:32:35Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:32:50Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:50Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:32:50Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:50Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:32:50Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:50Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:32:50Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:50Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:32:50Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:32:50Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:32:50Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:33:05Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:05Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:05Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:05Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:05Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:05Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:33:05Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:06Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:06Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:06Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:06Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:33:21Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:21Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:21Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:21Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:21Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:21Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:33:21Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:21Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:21Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:21Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:21Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:33:36Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:36Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:36Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:36Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:36Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:36Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:33:36Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:36Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:36Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:36Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:36Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:33:51Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:51Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:51Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:51Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:51Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:51Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:33:51Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:51Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:51Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:33:51Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:33:51Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:34:06Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:06Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:06Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:06Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:06Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:06Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:34:06Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:06Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:06Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:06Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:06Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:34:21Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:21Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:21Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:22Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:22Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:22Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:34:22Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:22Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:22Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:22Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:22Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:34:37Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:37Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:37Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:37Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:37Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:37Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:34:37Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:37Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:37Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:37Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:37Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:34:52Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:52Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:52Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:52Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:52Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:52Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:34:52Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:52Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:52Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:34:52Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:34:52Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
