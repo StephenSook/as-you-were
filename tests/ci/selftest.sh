@@ -1770,6 +1770,14 @@ headers_group() {
   headers_base clean
   want 0 - 'headers: a new private folder' "${get[@]}"
   want 0 - 'headers: the cached package again' "${get[@]}"
+  # shellcheck disable=SC2016 # the inner shell expands these
+  want 0 '1 folder' 'headers: eight calls at once and one more give the same folder, and nothing else is left' \
+    bash -c 'for i in $(seq 8); do "${@:2}" > "$1/said-$i" 2> /dev/null & done; wait
+      "${@:2}" > "$1/said-9" 2> /dev/null; [ "$(cat "$1"/said-? | wc -l)" = 9 ] || exit 1
+      [ -d "$(sort -u "$1"/said-?)" ] && echo "$(find "$1/cache" -mindepth 1 -maxdepth 1 -type d | wc -l) folder"' - "$at" "${get[@]}"
+  echo changed >> "$(find "$at/cache" -name Makefile)"
+  want 1 'is not what the packages hold' 'headers: a file that was changed since' "${get[@]}"
+  want 0 - 'headers: and its own copy is gone then too' test "$(find "$at/cache" -mindepth 1 -maxdepth 1 -type d | wc -l)" = 1
 
   headers_base open
   mkdir -m 0777 "$at/cache"
@@ -1913,7 +1921,7 @@ case $group in
     tools_group
     ;;
   headers)
-    planned=10
+    planned=13
     headers_group
     ;;
   rust)
