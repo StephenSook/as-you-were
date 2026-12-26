@@ -1,0 +1,249 @@
+06:09:54 load 17.02: the cluster is ready
+vx 0.1.20, built from 29f53836edd998a25ee6ca6dd8ad66c9b3f6311c.
+06:10:10 load 17.04: away 71 0.2 kill, 24 GB of memory free
+disk dsk_e73be38dcc0dd754bde7
+plugged into a: 0
+a: written and flushed: 1000 MiB and 16 blocks, seed 1143
+06:10:28.235 unplug from a says 0, now 0.2 s
+06:10:28.445 plug into c asked
+The machine mch_e6a1ab2f01e954b0e018 has boot, eth0, d71.
+06:10:28.518 plugged into c, on the same worker
+06:10:28.519 record after the second plug: DISK=dsk_e73be38dcc0dd754bde7 OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_17c07dd6ee5dc05425bc=frozen=yes=2 lyr_0c59e1d68cd25a7d7954=frozen=no=15 dsk_e73be38dcc0dd754bde7.18f46a4c9894d153=live=-=0
+06:10:40.023 in c: read: {'as flushed': 131088}
+c: written and flushed: 512 MiB and 16 blocks, seed 1144
+06:10:57.074 record before the second unplug: DISK=dsk_e73be38dcc0dd754bde7 OPEN=worker-2 HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_17c07dd6ee5dc05425bc=frozen=yes=2 lyr_0c59e1d68cd25a7d7954=frozen=yes=19 dsk_e73be38dcc0dd754bde7.18f46a4c9894d153=live=-=11
+06:10:57.852 unplug from c says 0
+06:10:58.436 the storage server of worker-2 killed: 0
+06:10:58.439 record after the second unplug: DISK=dsk_e73be38dcc0dd754bde7 OPEN=- HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_17c07dd6ee5dc05425bc=frozen=yes=2 lyr_0c59e1d68cd25a7d7954=frozen=yes=19 dsk_e73be38dcc0dd754bde7.18f46a4c9894d153=live=-=11
+06:10:58.704 the first plug into b, on worker-3, says 0: The machine mch_e59eebe56f978e1cd04a has boot, eth0, d71.
+06:10:58.708 plugged into b after 1 tries: 0
+06:10:58.710 record after the plug on worker-3: DISK=dsk_e73be38dcc0dd754bde7 OPEN=worker-3 HELD=worker-3 LAYER=IS=WHOLE=SEGMENTS lyr_17c07dd6ee5dc05425bc=frozen=yes=2 lyr_0c59e1d68cd25a7d7954=frozen=yes=19 dsk_e73be38dcc0dd754bde7.18f46a4c9894d153=live=-=11
+06:11:08.051 in b: read: {'as flushed': 131088}
+06:11:34.355 in b: read: {'as flushed': 131088}
+removed: 0
+06:11:41 load 10.82: away 72 0.2 no, 20 GB of memory free
+disk dsk_b001b0bd6498be1ee585
+plugged into a: 0
+a: written and flushed: 1000 MiB and 16 blocks, seed 1145
+06:11:52.788 unplug from a says 0, now 0.2 s
+06:11:52.996 plug into c asked
+The machine mch_e6a1ab2f01e954b0e018 has boot, eth0, d72.
+06:11:53.057 plugged into c, on the same worker
+06:11:53.064 record after the second plug: DISK=dsk_b001b0bd6498be1ee585 OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_668e93643fb6b6242ed3=frozen=yes=2 lyr_cc3daa6797a3fffb60a7=frozen=no=16 dsk_b001b0bd6498be1ee585.18f46a603ddb99f1=live=-=0
+06:12:03.207 in c: read: {'as flushed': 131088}
+c: written and flushed: 512 MiB and 16 blocks, seed 1146
+06:12:20.205 record before the second unplug: DISK=dsk_b001b0bd6498be1ee585 OPEN=worker-2 HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_668e93643fb6b6242ed3=frozen=yes=2 lyr_cc3daa6797a3fffb60a7=frozen=yes=19 dsk_b001b0bd6498be1ee585.18f46a603ddb99f1=live=-=11
+06:12:20.849 unplug from c says 0
+06:12:20.850 record after the second unplug: DISK=dsk_b001b0bd6498be1ee585 OPEN=- HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_668e93643fb6b6242ed3=frozen=yes=2 lyr_cc3daa6797a3fffb60a7=frozen=yes=19 dsk_b001b0bd6498be1ee585.18f46a603ddb99f1=live=-=11
+06:12:21.100 the first plug into b, on worker-3, says 0: The machine mch_e59eebe56f978e1cd04a has boot, eth0, d72.
+06:12:21.106 plugged into b after 1 tries: 0
+06:12:21.107 record after the plug on worker-3: DISK=dsk_b001b0bd6498be1ee585 OPEN=worker-3 HELD=worker-3 LAYER=IS=WHOLE=SEGMENTS lyr_668e93643fb6b6242ed3=frozen=yes=2 lyr_cc3daa6797a3fffb60a7=frozen=yes=19 dsk_b001b0bd6498be1ee585.18f46a603ddb99f1=live=-=11
+06:12:27.926 in b: read: {'as flushed': 131088}
+06:12:53.118 in b: read: {'as flushed': 131088}
+removed: 0
+06:12:59 load 8.46: away 73 8 kill, 18 GB of memory free
+disk dsk_314591bd4b35aa987d68
+plugged into a: 0
+a: written and flushed: 1000 MiB and 16 blocks, seed 1147
+06:13:08.065 unplug from a says 0, now 8 s
+06:13:16.069 plug into c asked
+The machine mch_e6a1ab2f01e954b0e018 has boot, eth0, d73.
+06:13:16.091 plugged into c, on the same worker
+06:13:16.093 record after the second plug: DISK=dsk_314591bd4b35aa987d68 OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_c9e9b6330341e12bd903=frozen=yes=2 lyr_728c7a01b9c7cbbd0e2f=frozen=yes=19 dsk_314591bd4b35aa987d68.18f46a71c66ddd75=live=-=0
+06:13:22.302 in c: read: {'as flushed': 131088}
+c: written and flushed: 512 MiB and 16 blocks, seed 1148
+06:13:36.818 record before the second unplug: DISK=dsk_314591bd4b35aa987d68 OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_c9e9b6330341e12bd903=frozen=yes=2 lyr_728c7a01b9c7cbbd0e2f=frozen=yes=19 dsk_314591bd4b35aa987d68.18f46a71c66ddd75=live=-=11
+06:13:37.344 unplug from c says 0
+06:13:37.709 the storage server of worker-2 killed: 0
+06:13:37.711 record after the second unplug: DISK=dsk_314591bd4b35aa987d68 OPEN=- HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_c9e9b6330341e12bd903=frozen=yes=2 lyr_728c7a01b9c7cbbd0e2f=frozen=yes=19 dsk_314591bd4b35aa987d68.18f46a71c66ddd75=frozen=yes=12 dsk_314591bd4b35aa987d68.18f46a7896d20799=live=-=0
+06:13:37.974 the first plug into b, on worker-3, says 0: The machine mch_e59eebe56f978e1cd04a has boot, eth0, d73.
+06:13:37.979 plugged into b after 1 tries: 0
+06:13:37.980 record after the plug on worker-3: DISK=dsk_314591bd4b35aa987d68 OPEN=worker-3 HELD=worker-3 LAYER=IS=WHOLE=SEGMENTS lyr_c9e9b6330341e12bd903=frozen=yes=2 lyr_728c7a01b9c7cbbd0e2f=frozen=yes=19 dsk_314591bd4b35aa987d68.18f46a71c66ddd75=frozen=yes=12 dsk_314591bd4b35aa987d68.18f46a7896d20799=live=-=0
+06:13:45.213 in b: read: {'as flushed': 131088}
+06:14:12.556 in b: read: {'as flushed': 131088}
+removed: 0
+06:14:19 load 7.94: away 74 8 no, 22 GB of memory free
+disk dsk_2b6264a497cd9436eef4
+plugged into a: 0
+a: written and flushed: 1000 MiB and 16 blocks, seed 1149
+06:14:29.108 unplug from a says 0, now 8 s
+06:14:37.110 plug into c asked
+The machine mch_e6a1ab2f01e954b0e018 has boot, eth0, d74.
+06:14:37.131 plugged into c, on the same worker
+06:14:37.132 record after the second plug: DISK=dsk_2b6264a497cd9436eef4 OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_b29788f4102bdca3b42c=frozen=yes=2 lyr_b3d5e5a5a68dff28d6c5=frozen=yes=19 dsk_2b6264a497cd9436eef4.18f46a84a30cbc42=live=-=0
+06:14:43.823 in c: read: {'as flushed': 131088}
+c: written and flushed: 512 MiB and 16 blocks, seed 1150
+06:14:57.884 record before the second unplug: DISK=dsk_2b6264a497cd9436eef4 OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_b29788f4102bdca3b42c=frozen=yes=2 lyr_b3d5e5a5a68dff28d6c5=frozen=yes=19 dsk_2b6264a497cd9436eef4.18f46a84a30cbc42=live=-=11
+06:14:58.192 unplug from c says 0
+06:14:58.193 record after the second unplug: DISK=dsk_2b6264a497cd9436eef4 OPEN=- HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_b29788f4102bdca3b42c=frozen=yes=2 lyr_b3d5e5a5a68dff28d6c5=frozen=yes=19 dsk_2b6264a497cd9436eef4.18f46a84a30cbc42=frozen=yes=12 dsk_2b6264a497cd9436eef4.18f46a8b68da2ea0=live=-=0
+06:14:58.419 the first plug into b, on worker-3, says 0: The machine mch_e59eebe56f978e1cd04a has boot, eth0, d74.
+06:14:58.422 plugged into b after 1 tries: 0
+06:14:58.422 record after the plug on worker-3: DISK=dsk_2b6264a497cd9436eef4 OPEN=worker-3 HELD=worker-3 LAYER=IS=WHOLE=SEGMENTS lyr_b29788f4102bdca3b42c=frozen=yes=2 lyr_b3d5e5a5a68dff28d6c5=frozen=yes=19 dsk_2b6264a497cd9436eef4.18f46a84a30cbc42=frozen=yes=12 dsk_2b6264a497cd9436eef4.18f46a8b68da2ea0=live=-=0
+06:15:04.207 in b: read: {'as flushed': 131088}
+06:15:30.856 in b: read: {'as flushed': 131088}
+removed: 0
+06:15:38 load 7.18: away 75 0.1 kill, 20 GB of memory free
+disk dsk_2404e7dfbbba1a2435b8
+plugged into a: 0
+a: written and flushed: 1000 MiB and 16 blocks, seed 1151
+06:15:50.616 unplug from a says 0, now 0.1 s
+06:15:50.721 plug into c asked
+The machine mch_e6a1ab2f01e954b0e018 has boot, eth0, d75.
+06:15:50.813 plugged into c, on the same worker
+06:15:50.817 record after the second plug: DISK=dsk_2404e7dfbbba1a2435b8 OPEN=worker-2 HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_1791a483b684eea3ede2=frozen=yes=2 lyr_a4d5a8e51b0f4e54d72c=frozen=yes=19 dsk_2404e7dfbbba1a2435b8.18f46a979eae9af3=live=-=0
+06:15:59.673 in c: read: {'as flushed': 131088}
+c: written and flushed: 512 MiB and 16 blocks, seed 1152
+06:16:16.411 record before the second unplug: DISK=dsk_2404e7dfbbba1a2435b8 OPEN=worker-2 HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_1791a483b684eea3ede2=frozen=yes=2 lyr_a4d5a8e51b0f4e54d72c=frozen=yes=19 dsk_2404e7dfbbba1a2435b8.18f46a979eae9af3=live=-=11
+06:16:16.903 unplug from c says 0
+06:16:17.360 the storage server of worker-2 killed: 0
+06:16:17.362 record after the second unplug: DISK=dsk_2404e7dfbbba1a2435b8 OPEN=- HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_1791a483b684eea3ede2=frozen=yes=2 lyr_a4d5a8e51b0f4e54d72c=frozen=yes=19 dsk_2404e7dfbbba1a2435b8.18f46a979eae9af3=frozen=yes=12 dsk_2404e7dfbbba1a2435b8.18f46a9dbcbbf5d1=live=-=0
+06:16:17.708 the first plug into b, on worker-3, says 0: The machine mch_e59eebe56f978e1cd04a has boot, eth0, d75.
+06:16:17.712 plugged into b after 1 tries: 0
+06:16:17.714 record after the plug on worker-3: DISK=dsk_2404e7dfbbba1a2435b8 OPEN=worker-3 HELD=worker-3 LAYER=IS=WHOLE=SEGMENTS lyr_1791a483b684eea3ede2=frozen=yes=2 lyr_a4d5a8e51b0f4e54d72c=frozen=yes=19 dsk_2404e7dfbbba1a2435b8.18f46a979eae9af3=frozen=yes=12 dsk_2404e7dfbbba1a2435b8.18f46a9dbcbbf5d1=live=-=0
+06:16:25.699 in b: read: {'as flushed': 131088}
+06:16:51.412 in b: read: {'as flushed': 131088}
+removed: 0
+06:16:57 load 12.36: away 76 0.1 no, 22 GB of memory free
+disk dsk_f06b50791e4fe80155be
+plugged into a: 0
+a: written and flushed: 1000 MiB and 16 blocks, seed 1153
+06:17:06.376 unplug from a says 0, now 0.1 s
+06:17:06.478 plug into c asked
+The machine mch_e6a1ab2f01e954b0e018 has boot, eth0, d76.
+06:17:06.501 plugged into c, on the same worker
+06:17:06.502 record after the second plug: DISK=dsk_f06b50791e4fe80155be OPEN=worker-2 HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_0f5a35c806f1f01491fb=frozen=yes=2 lyr_132c98c36b9b865247e8=frozen=yes=19 dsk_f06b50791e4fe80155be.18f46aa94196d8c6=live=-=0
+06:17:12.895 in c: read: {'as flushed': 131088}
+c: written and flushed: 512 MiB and 16 blocks, seed 1154
+06:17:26.993 record before the second unplug: DISK=dsk_f06b50791e4fe80155be OPEN=worker-2 HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_0f5a35c806f1f01491fb=frozen=yes=2 lyr_132c98c36b9b865247e8=frozen=yes=19 dsk_f06b50791e4fe80155be.18f46aa94196d8c6=live=-=11
+06:17:27.285 unplug from c says 0
+06:17:27.286 record after the second unplug: DISK=dsk_f06b50791e4fe80155be OPEN=- HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_0f5a35c806f1f01491fb=frozen=yes=2 lyr_132c98c36b9b865247e8=frozen=yes=19 dsk_f06b50791e4fe80155be.18f46aa94196d8c6=live=-=11
+06:17:27.498 the first plug into b, on worker-3, says 0: The machine mch_e59eebe56f978e1cd04a has boot, eth0, d76.
+06:17:27.501 plugged into b after 1 tries: 0
+06:17:27.502 record after the plug on worker-3: DISK=dsk_f06b50791e4fe80155be OPEN=worker-3 HELD=worker-3 LAYER=IS=WHOLE=SEGMENTS lyr_0f5a35c806f1f01491fb=frozen=yes=2 lyr_132c98c36b9b865247e8=frozen=yes=19 dsk_f06b50791e4fe80155be.18f46aa94196d8c6=live=-=11
+06:17:33.416 in b: read: {'as flushed': 131088}
+06:17:59.011 in b: read: {'as flushed': 131088}
+removed: 0
+06:18:05 load 7.39: away 77 0.3 kill, 24 GB of memory free
+disk dsk_d81cc622b1c763962f71
+plugged into a: 0
+a: written and flushed: 1000 MiB and 16 blocks, seed 1155
+06:18:13.790 unplug from a says 0, now 0.3 s
+06:18:14.093 plug into c asked
+The machine mch_e6a1ab2f01e954b0e018 has boot, eth0, d77.
+06:18:14.105 plugged into c, on the same worker
+06:18:14.106 record after the second plug: DISK=dsk_d81cc622b1c763962f71 OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_dca677c1e8175814111d=frozen=yes=2 lyr_bd18a66e539e992a8d92=frozen=yes=19 dsk_d81cc622b1c763962f71.18f46ab8f489891e=live=-=0
+06:18:20.348 in c: read: {'as flushed': 131088}
+c: written and flushed: 512 MiB and 16 blocks, seed 1156
+06:18:34.494 record before the second unplug: DISK=dsk_d81cc622b1c763962f71 OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_dca677c1e8175814111d=frozen=yes=2 lyr_bd18a66e539e992a8d92=frozen=yes=19 dsk_d81cc622b1c763962f71.18f46ab8f489891e=live=-=11
+06:18:34.792 unplug from c says 0
+06:18:35.092 the storage server of worker-2 killed: 0
+06:18:35.092 record after the second unplug: DISK=dsk_d81cc622b1c763962f71 OPEN=- HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_dca677c1e8175814111d=frozen=yes=2 lyr_bd18a66e539e992a8d92=frozen=yes=19 dsk_d81cc622b1c763962f71.18f46ab8f489891e=frozen=yes=12 dsk_d81cc622b1c763962f71.18f46abdd75af4b1=live=-=0
+06:18:35.317 the first plug into b, on worker-3, says 0: The machine mch_e59eebe56f978e1cd04a has boot, eth0, d77.
+06:18:35.321 plugged into b after 1 tries: 0
+06:18:35.322 record after the plug on worker-3: DISK=dsk_d81cc622b1c763962f71 OPEN=worker-3 HELD=worker-3 LAYER=IS=WHOLE=SEGMENTS lyr_dca677c1e8175814111d=frozen=yes=2 lyr_bd18a66e539e992a8d92=frozen=yes=19 dsk_d81cc622b1c763962f71.18f46ab8f489891e=frozen=yes=12 dsk_d81cc622b1c763962f71.18f46abdd75af4b1=live=-=0
+06:18:41.560 in b: read: {'as flushed': 131088}
+06:19:07.163 in b: read: {'as flushed': 131088}
+removed: 0
+06:19:13 load 6.35: away 78 0.3 no, 20 GB of memory free
+disk dsk_7e1927867520c6071eca
+plugged into a: 0
+a: written and flushed: 1000 MiB and 16 blocks, seed 1157
+06:19:22.116 unplug from a says 0, now 0.3 s
+06:19:22.418 plug into c asked
+The machine mch_e6a1ab2f01e954b0e018 has boot, eth0, d78.
+06:19:22.448 plugged into c, on the same worker
+06:19:22.449 record after the second plug: DISK=dsk_7e1927867520c6071eca OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_9419a8c47020f688575d=frozen=yes=2 lyr_0e7958b7cf343ea352a7=frozen=yes=19 dsk_7e1927867520c6071eca.18f46ac8dbc47880=live=-=0
+06:19:28.327 in c: read: {'as flushed': 131088}
+c: written and flushed: 512 MiB and 16 blocks, seed 1158
+06:19:42.057 record before the second unplug: DISK=dsk_7e1927867520c6071eca OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_9419a8c47020f688575d=frozen=yes=2 lyr_0e7958b7cf343ea352a7=frozen=yes=19 dsk_7e1927867520c6071eca.18f46ac8dbc47880=live=-=11
+06:19:42.350 unplug from c says 0
+06:19:42.351 record after the second unplug: DISK=dsk_7e1927867520c6071eca OPEN=- HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_9419a8c47020f688575d=frozen=yes=2 lyr_0e7958b7cf343ea352a7=frozen=yes=19 dsk_7e1927867520c6071eca.18f46ac8dbc47880=frozen=yes=12 dsk_7e1927867520c6071eca.18f46acd9205d39f=live=-=0
+06:19:42.574 the first plug into b, on worker-3, says 0: The machine mch_e59eebe56f978e1cd04a has boot, eth0, d78.
+06:19:42.577 plugged into b after 1 tries: 0
+06:19:42.578 record after the plug on worker-3: DISK=dsk_7e1927867520c6071eca OPEN=worker-3 HELD=worker-3 LAYER=IS=WHOLE=SEGMENTS lyr_9419a8c47020f688575d=frozen=yes=2 lyr_0e7958b7cf343ea352a7=frozen=yes=19 dsk_7e1927867520c6071eca.18f46ac8dbc47880=frozen=yes=12 dsk_7e1927867520c6071eca.18f46acd9205d39f=live=-=0
+06:19:48.025 in b: read: {'as flushed': 131088}
+06:20:12.996 in b: read: {'as flushed': 131088}
+removed: 0
+06:20:19 load 3.43: away 79 8 kill, 21 GB of memory free
+disk dsk_cab0333a4559a8c7eb6d
+plugged into a: 0
+a: written and flushed: 1000 MiB and 16 blocks, seed 1159
+06:20:28.848 unplug from a says 0, now 8 s
+06:20:36.855 plug into c asked
+The machine mch_e6a1ab2f01e954b0e018 has boot, eth0, d79.
+06:20:36.878 plugged into c, on the same worker
+06:20:36.880 record after the second plug: DISK=dsk_cab0333a4559a8c7eb6d OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_0eaf7185450adade2a20=frozen=yes=2 lyr_8ddd24405877d5b576e4=frozen=yes=19 dsk_cab0333a4559a8c7eb6d.18f46ad8687a9805=live=-=0
+06:20:43.692 in c: read: {'as flushed': 131088}
+c: written and flushed: 512 MiB and 16 blocks, seed 1160
+06:20:57.892 record before the second unplug: DISK=dsk_cab0333a4559a8c7eb6d OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_0eaf7185450adade2a20=frozen=yes=2 lyr_8ddd24405877d5b576e4=frozen=yes=19 dsk_cab0333a4559a8c7eb6d.18f46ad8687a9805=live=-=11
+06:20:58.210 unplug from c says 0
+06:20:58.520 the storage server of worker-2 killed: 0
+06:20:58.521 record after the second unplug: DISK=dsk_cab0333a4559a8c7eb6d OPEN=- HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_0eaf7185450adade2a20=frozen=yes=2 lyr_8ddd24405877d5b576e4=frozen=yes=19 dsk_cab0333a4559a8c7eb6d.18f46ad8687a9805=frozen=yes=12 dsk_cab0333a4559a8c7eb6d.18f46adf3bac0739=live=-=0
+06:20:58.730 the first plug into b, on worker-3, says 0: The machine mch_e59eebe56f978e1cd04a has boot, eth0, d79.
+06:20:58.732 plugged into b after 1 tries: 0
+06:20:58.733 record after the plug on worker-3: DISK=dsk_cab0333a4559a8c7eb6d OPEN=worker-3 HELD=worker-3 LAYER=IS=WHOLE=SEGMENTS lyr_0eaf7185450adade2a20=frozen=yes=2 lyr_8ddd24405877d5b576e4=frozen=yes=19 dsk_cab0333a4559a8c7eb6d.18f46ad8687a9805=frozen=yes=12 dsk_cab0333a4559a8c7eb6d.18f46adf3bac0739=live=-=0
+06:21:05.796 in b: read: {'as flushed': 131088}
+06:21:30.900 in b: read: {'as flushed': 131088}
+removed: 0
+06:21:37 load 4.59: away 80 8 no, 23 GB of memory free
+disk dsk_2fe63ced17ea78711e32
+plugged into a: 0
+a: written and flushed: 1000 MiB and 16 blocks, seed 1161
+06:21:45.797 unplug from a says 0, now 8 s
+06:21:53.799 plug into c asked
+The machine mch_e6a1ab2f01e954b0e018 has boot, eth0, d80.
+06:21:53.812 plugged into c, on the same worker
+06:21:53.813 record after the second plug: DISK=dsk_2fe63ced17ea78711e32 OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_400db315e43487d6d1a7=frozen=yes=2 lyr_8580fd574eb7bcfecdd8=frozen=yes=19 dsk_2fe63ced17ea78711e32.18f46aea50f1e0ee=live=-=0
+06:22:00.699 in c: read: {'as flushed': 131088}
+c: written and flushed: 512 MiB and 16 blocks, seed 1162
+06:22:18.370 record before the second unplug: DISK=dsk_2fe63ced17ea78711e32 OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_400db315e43487d6d1a7=frozen=yes=2 lyr_8580fd574eb7bcfecdd8=frozen=yes=19 dsk_2fe63ced17ea78711e32.18f46aea50f1e0ee=live=-=11
+06:22:18.814 unplug from c says 0
+06:22:18.817 record after the second unplug: DISK=dsk_2fe63ced17ea78711e32 OPEN=- HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_400db315e43487d6d1a7=frozen=yes=2 lyr_8580fd574eb7bcfecdd8=frozen=yes=19 dsk_2fe63ced17ea78711e32.18f46aea50f1e0ee=frozen=yes=12 dsk_2fe63ced17ea78711e32.18f46af2019a4303=live=-=0
+06:22:19.127 the first plug into b, on worker-3, says 0: The machine mch_e59eebe56f978e1cd04a has boot, eth0, d80.
+06:22:19.130 plugged into b after 1 tries: 0
+06:22:19.131 record after the plug on worker-3: DISK=dsk_2fe63ced17ea78711e32 OPEN=worker-3 HELD=worker-3 LAYER=IS=WHOLE=SEGMENTS lyr_400db315e43487d6d1a7=frozen=yes=2 lyr_8580fd574eb7bcfecdd8=frozen=yes=19 dsk_2fe63ced17ea78711e32.18f46aea50f1e0ee=frozen=yes=12 dsk_2fe63ced17ea78711e32.18f46af2019a4303=live=-=0
+06:22:27.464 in b: read: {'as flushed': 131088}
+06:22:53.584 in b: read: {'as flushed': 131088}
+removed: 0
+06:23:01 load 8.78: away 81 0.4 kill, 21 GB of memory free
+disk dsk_0403f754c57746af7834
+plugged into a: 0
+a: written and flushed: 1000 MiB and 16 blocks, seed 1163
+06:23:11.655 unplug from a says 0, now 0.4 s
+06:23:12.060 plug into c asked
+The machine mch_e6a1ab2f01e954b0e018 has boot, eth0, d81.
+06:23:12.098 plugged into c, on the same worker
+06:23:12.099 record after the second plug: DISK=dsk_0403f754c57746af7834 OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_6e2af796d3dba9bd34a1=frozen=yes=2 lyr_2c3dbee0569776e07aa7=frozen=yes=19 dsk_0403f754c57746af7834.18f46afe529e6f93=live=-=0
+06:23:19.917 in c: read: {'as flushed': 131088}
+c: written and flushed: 512 MiB and 16 blocks, seed 1164
+06:23:34.556 record before the second unplug: DISK=dsk_0403f754c57746af7834 OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_6e2af796d3dba9bd34a1=frozen=yes=2 lyr_2c3dbee0569776e07aa7=frozen=yes=19 dsk_0403f754c57746af7834.18f46afe529e6f93=live=-=11
+06:23:34.863 unplug from c says 0
+06:23:35.178 the storage server of worker-2 killed: 0
+06:23:35.179 record after the second unplug: DISK=dsk_0403f754c57746af7834 OPEN=- HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_6e2af796d3dba9bd34a1=frozen=yes=2 lyr_2c3dbee0569776e07aa7=frozen=yes=19 dsk_0403f754c57746af7834.18f46afe529e6f93=frozen=yes=12 dsk_0403f754c57746af7834.18f46b03b4f77fa2=live=-=0
+06:23:35.430 the first plug into b, on worker-3, says 0: The machine mch_e59eebe56f978e1cd04a has boot, eth0, d81.
+06:23:35.438 plugged into b after 1 tries: 0
+06:23:35.441 record after the plug on worker-3: DISK=dsk_0403f754c57746af7834 OPEN=worker-3 HELD=worker-3 LAYER=IS=WHOLE=SEGMENTS lyr_6e2af796d3dba9bd34a1=frozen=yes=2 lyr_2c3dbee0569776e07aa7=frozen=yes=19 dsk_0403f754c57746af7834.18f46afe529e6f93=frozen=yes=12 dsk_0403f754c57746af7834.18f46b03b4f77fa2=live=-=0
+06:23:41.919 in b: read: {'as flushed': 131088}
+06:24:07.293 in b: read: {'as flushed': 131088}
+removed: 0
+06:24:14 load 8.48: away 82 0.4 no, 16 GB of memory free
+disk dsk_811428f41be794588ece
+plugged into a: 0
+a: written and flushed: 1000 MiB and 16 blocks, seed 1165
+06:24:24.919 unplug from a says 0, now 0.4 s
+06:24:25.327 plug into c asked
+The machine mch_e6a1ab2f01e954b0e018 has boot, eth0, d82.
+06:24:25.377 plugged into c, on the same worker
+06:24:25.385 record after the second plug: DISK=dsk_811428f41be794588ece OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_4ab1a1bb4455eb76f15e=frozen=yes=2 lyr_d9ddbb32846ba47ad43e=frozen=yes=19 dsk_811428f41be794588ece.18f46b0f5ece56ed=live=-=0
+06:24:33.669 in c: read: {'as flushed': 131088}
+c: written and flushed: 512 MiB and 16 blocks, seed 1166
+06:24:49.699 record before the second unplug: DISK=dsk_811428f41be794588ece OPEN=worker-2 HELD=worker-2 LAYER=IS=WHOLE=SEGMENTS lyr_4ab1a1bb4455eb76f15e=frozen=yes=2 lyr_d9ddbb32846ba47ad43e=frozen=yes=19 dsk_811428f41be794588ece.18f46b0f5ece56ed=live=-=11
+06:24:50.216 unplug from c says 0
+06:24:50.221 record after the second unplug: DISK=dsk_811428f41be794588ece OPEN=- HELD=- LAYER=IS=WHOLE=SEGMENTS lyr_4ab1a1bb4455eb76f15e=frozen=yes=2 lyr_d9ddbb32846ba47ad43e=frozen=yes=19 dsk_811428f41be794588ece.18f46b0f5ece56ed=frozen=yes=12 dsk_811428f41be794588ece.18f46b1541e13d86=live=-=0
+06:24:50.599 the first plug into b, on worker-3, says 0: The machine mch_e59eebe56f978e1cd04a has boot, eth0, d82.
+06:24:50.615 plugged into b after 1 tries: 0
+06:24:50.617 record after the plug on worker-3: DISK=dsk_811428f41be794588ece OPEN=worker-3 HELD=worker-3 LAYER=IS=WHOLE=SEGMENTS lyr_4ab1a1bb4455eb76f15e=frozen=yes=2 lyr_d9ddbb32846ba47ad43e=frozen=yes=19 dsk_811428f41be794588ece.18f46b0f5ece56ed=frozen=yes=12 dsk_811428f41be794588ece.18f46b1541e13d86=live=-=0
+06:24:58.168 in b: read: {'as flushed': 131088}
+06:25:23.425 in b: read: {'as flushed': 131088}
+removed: 0
+06:25:30 load 10.94: TWO ENDED

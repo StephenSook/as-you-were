@@ -8,7 +8,7 @@ In `results/github-ours` 22 crashes on such computers were judged, and one is LO
 
 ## What is played
 
-- The build of the release, from a run of `.github/workflows/try.yml` started by hand on the release's tag: `ask` is 600. Each job is one new computer and plays one round, `./try ours --yes --ask 600`. The control with virtax alone is not played here.
+- The build of the release, from a run of `.github/workflows/try.yml` started by hand on the branch `try/release`: `ask` is 600. Each job is one new computer and plays one round, `./try ours --yes --ask 600`. The control with virtax alone is not played here.
 - 110 computers, ten at a time. If fewer than 60 crashes were judged by then, 30 computers more, and again until 60 were. A computer with an Intel processor is one of these computers too, though it plays nothing.
 - After 200 computers it ends with what it has. So it ends by the number of judged crashes or by the number of computers, and never by what the verdicts say. All rounds of all computers count, also those after the sixtieth judged crash.
 - One computer before that, as a trial of the workflow. It shows whether the workflow does what is written here, and it is listed as the trial and never counted, whatever comes out. If the workflow or a program of the round is changed because of it, this page says what was changed and why, and there is one more trial. The count begins after a trial that needed no change, and from then on nothing is changed.
@@ -49,3 +49,23 @@ The files of every round that was lost, fell silent or has no verdict are kept h
 0 lost. If one is lost, README.md says so, beside the number of all.
 
 Without a loss this still does not show that there is none. A fault that comes once in 22 crashes stays hidden in 6 of 100 series of 60, because (21/22)^60 is 0.06. With 20 it would be 39 of 100.
+
+## Ready to start (the hand-in build)
+
+Fixed for the build that is handed in, commit 59704e324c8510093f8a6c4f6685b693088d2d46. The series runs on the branch `try/release`, and only after the release is published. The commit there has `tests/qemu/release.txt`, which names the release and the SHA-256 of its files, and `./try` loads exactly those. The release's own tag cannot be used: it is the commit from which the build was made, so it cannot name the release, and a run there plays nothing and says that it is not published yet. The first text of this page named the tag. That was changed on 25 December 2026, before any round. Before the trial the full id of the commit on `try/release` is written here, and the branch is not moved until the series is over.
+
+It starts by hand, with the workflow `try.yml` dispatched on that branch, in this order:
+
+1. The trial, one computer: `ask` 600, `at_once` 10, `computers` `[0]`. It is the trial of "What is played" above and is never counted.
+2. After a trial that needed no change, the count: `ask` 600, `at_once` 10, `computers` `[1,2, ... ,110]` (the numbers 1 to 110).
+3. If fewer than 60 crashes were judged, 30 more each time (`[111, ... ,140]`, then `[141, ... ,170]`, and so on) until 60 are judged or 200 computers are reached. Each number is used once, so no round is played again.
+
+The command for one block:
+
+```
+gh workflow run try.yml --ref try/release \
+  -f ask=600 -f at_once=10 \
+  -f computers="$(python3 -c 'import json; print(json.dumps(list(range(1, 111))))')"
+```
+
+Nothing else changes for it to start: the workflow and the judge are already in this build, each job reads its own processor, and the machine gets 900 s to start.

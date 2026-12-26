@@ -1,0 +1,43 @@
+memory free at the start: 27 GB
+│ Waiting for the disk dsk_c316356ce81d78672c2f…
+ID                        NAME  KIND  PHASE    CPUS  MEMORY   WORKER
+mch_8133f0cb9bf08a515d90        oci   running  1     256 MiB  worker-0
+00:53:04 the machine's own boot id and uptime: a4bb3fc9-94b7-40a4-8646-8dd708f8360b 6.61 4.93
+loaded: Linux 7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, 5 cards that can write
+line: memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 reset_dev
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+raise loaded on processor 0 ends with 0: loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+raise loaded on processor 1 ends with 0: loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+raise loaded on processor 2 ends with 0: loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+raise loaded on processor 3 ends with 0: loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+00:53:09 now processor 3 crashes, the second Linux was loaded on 0
+00:53:16 a login again, in another Linux: yes
+raise.boot=63f04aa9-dc3c-4845-868f-a2c4c5c033ba
+protected against a crash of this server's Linux: no
+protected against the loss of the whole server: no
+NOT PROTECTED: this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits
+NOT PROTECTED: the machine mch_8133f0cb9bf08a515d90: nothing writes its processors down as the host's kernel ends: it takes 0 of 1 processors, and not processor 0: the host module is not ready for it
+this server keeps machines: 1 now
+Linux 7.0.0-56-generic started 2026-12-26T00:53:11Z, as a second Linux after a crash
+since then it was 51.7 s without a second Linux
+comebacks written down: 1; the last crash 2026-12-26T00:53:12Z: it went on in a second Linux with 1 of 1 machines
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+note: 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+note: until the next start this server's own Linux has 1924 MiB of memory, and its drives and cards take fewer requests at a time. The machines keep their own memory
+== wakes
+{"boot":"63f04aa9-dc3c-4845-868f-a2c4c5c033ba","utc":1798246392,"keeps":"machines","after_ms":1812,"processors":4,"asleep":0,"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:03.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:04.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:1f.2 off the bus, until then it could write anywhere"],"differences":[],"counter_khz":3792854,"found":{"regions":1,"layers":1,"bytes":100409344},"went_on":true,"reasons":[]}
+== last
+cat: /var/lib/virtax/raised/last.json: No such file or directory
+ID                        NAME  KIND  PHASE    CPUS  MEMORY   WORKER    WAITING FOR
+mch_8133f0cb9bf08a515d90        oci   running  1     256 MiB  worker-0  a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 1 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)
+00:54:02 the machine's own boot id and uptime: a4bb3fc9-94b7-40a4-8646-8dd708f8360b 65.34 63.41
+raise-next:   3449 ms machine mch_6b1f9902e39a00c7af0d goes on
+raise-next:   3454 ms machine mch_fbb1d4746b83154b904e goes on
+raise-next:   2734 ms machine mch_1ce963eb0ee192130b18 goes on
+raise-next:   2735 ms machine mch_a3f30f99e44a70053f15 goes on
+raise-next:   2742 ms machine mch_c8cb8fc5e298ec500303 goes on
+raise-first: NOT GOING ON: the processor is not the same for machines as before the crash, in 12 lines, first only before the crash: cpuid 80000005 0 0 01ff01ff 01ff01ff 40020140 40020140
+raise-first: nothing goes on; the server starts again in the old way
+raise-next:   3625 ms machine mch_8133f0cb9bf08a515d90 goes on
+done

@@ -1,0 +1,6 @@
+build ee9d613b0d00e0ece2affea6af914b19b03e6dee
+played on 24 December 2026, as a try of tests/rounds/traps-crash.sh of commit b3edf10351, on a virtual server with four
+processors, on which nothing pinned their threads. PLANTED=3000, 4000 turns, 3 machines.
+Two lines of console.txt are not here: that Ubuntu loaded one of its own AppArmor profiles, once in each Linux. Nothing else
+was taken out of the raw files. log.txt is what the test wrote with its times, and three-2 is the second attempt. In the first
+one, three-1, the server could not be installed for want of the internet. So it had no server, no machine and no crash.

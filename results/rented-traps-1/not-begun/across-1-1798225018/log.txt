@@ -1,0 +1,3 @@
+2026-12-25T18:52:48Z across-1 of 59704e324c8510093f8a6c4f6685b693088d2d46, tool of b3edf10351a0f83aa793b9e5ff4f4532ba2f58f4, planted 0
+2026-12-25T18:52:55Z start: 8 machines, 10000 turns
+2026-12-25T18:52:57Z STOPPED: traps-crash.sh start. What it made is away

@@ -486,10 +486,14 @@ def test_crash_on_a_silent_connection(seeded):
 
 
 def test_programs_are_no_tests():
-    """still/count_test.py and cpu/cpu_count_test.py are programs that their scripts run. pytest would import
-    them, whoever names their folder too."""
+    """still/count_test.py and cpu/cpu_count_test.py are programs. pytest would import them, whoever names their folder
+    too, so it leaves them out, and a job has to run each of them."""
     here = Path(__file__).parent
-    assert len(list(here.glob("*/*_test.py"))) > 1
+    programs = list(here.glob("*/*_test.py"))
+    assert len(programs) > 1
+    jobs = (here.parents[1] / ".github/workflows/ci.yml").read_text().splitlines()
+    for program in programs:
+        assert f"      - run: python3 -B {program.relative_to(here.parents[1]).as_posix()}" in jobs
     for folders in ([here], [p for p in here.iterdir() if p.is_dir()]):
         said = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
                                *folders], capture_output=True, text=True, timeout=60)

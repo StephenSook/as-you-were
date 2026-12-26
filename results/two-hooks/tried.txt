@@ -1,0 +1,112 @@
+01:05:30.352 Linux 7.0.0-56-generic
+739ad552cbc6f88cbd0be2d3e73a7bf5cbedb4d1131013c939b42fe8f7b5cb90  /usr/local/bin/virtax-worker
+1df2a817d0ae5c87670fb0339297888f6b6a5699b8f5cb558f643f2d4a8cd2be  /usr/local/bin/virtax-vmm
+== a worker leaves a machine alone while a note says so
+VIRTAX_WORKER_ARGS="--outside enp0s1 --public-ports 30000-32767 --single-node-pins /sys/fs/bpf/virtax-single-node --machine-notes /etc/virtax/notes"
+01:05:30.481 right: the worker takes the flag
+│ Waiting for the disk dsk_b09defc02390804490d2…
+│ Waiting for the disk dsk_ca8eb3e5dd439da6e357…
+01:05:32.788 right: a machine runs, no note is there
+01:05:32.792 right: and a second one
+01:05:32.805 right: which answers
+01:05:32.812 mch_81e45a163de622e1b381 runs Linux 0820032a-31d2-4758-8eb8-7a3648a2bea1
+01:05:32.813 a note for mch_81e45a163de622e1b381: I am copying its disk
+01:05:37.950 right: the reason is shown within 10 s
+          ID: mch_81e45a163de622e1b381
+        Name: kept
+       Phase: running
+ Waiting for: I am copying its disk
+01:05:37.963 a stop is asked of both
+01:05:48.191 right: the one without a note stops
+01:06:18.490 right: the one with a note runs on for 30 s more
+01:06:18.494 right: the reason is still shown
+01:06:18.500 right: it is the same Linux
+01:06:18.544 the worker is started again
+01:06:18.551 right: the worker is there again
+01:06:38.219 right: the machine runs on for 20 s
+01:06:38.224 right: the reason is shown
+01:06:38.230 right: it is the same Linux still
+01:06:38.231 the note for mch_81e45a163de622e1b381 is gone
+01:06:49.262 right: the stop is carried out within 30 s
+01:06:49.265 right: no reason is left
+01:06:49.266 a note for mch_81e45a163de622e1b381: I am repairing its disk
+01:06:49.276 a start is asked of both
+01:06:50.716 right: the one without a note runs
+01:07:10.386 right: the one with a note does not run for 20 s
+01:07:10.390 right: the reason is shown
+01:07:10.392 the note for mch_81e45a163de622e1b381 is gone
+01:07:12.238 right: it runs within 30 s
+01:07:12.250 right: it answers
+01:07:12.251 the folder of the notes is gone
+01:07:12.256 a stop is asked of the one without a note
+01:07:32.425 right: it is left alone as well, for 20 s
+01:07:32.430 right: and says why
+the note mch_90f093c337a6250f1f5e.txt does not read: No such file or directory (os error 2)
+01:07:32.434 the folder is there again
+01:07:47.363 right: the stop is carried out within 30 s
+│ Stopping machine mch_81e45a163de622e1b381
+== a monitor gives each processor to a device
+warning: the compiler differs from the one used to build the kernel
+  The kernel was built by: x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+  You are using:           gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+warning: pahole version differs from the one used to build the kernel
+  The kernel was built with: 125
+  You are using:             0
+Skipping BTF generation for processors.ko due to unavailability of vmlinux
+01:07:58.250 right: the test module is built
+crw------- 1 root root 10, 265 Dec 26 01:07 /dev/test-processors
+# Warning: virtax-worker.service changed on disk, the version systemd has loaded is outdated.
+# This output shows the current version of the unit's original fragment and drop-in files.
+# If fragments or drop-ins were added or removed, they are not properly reflected in this output.
+# Run 'systemctl daemon-reload' to reload units.
+--vmm /usr/local/bin/vmm-with-device
+01:07:58.490 right: the worker is there with it
+01:08:00.547 right: a machine starts
+[  154.762030] kernel: test-processors: mch_90f093c337a6250f1f5e: processor 0 is kvm-vcpu:0
+01:08:00.556 right: its processor was given, and nothing else
+01:08:00.558 right: the device is open, once
+01:08:00.570 right: the machine answers
+│ Waiting for the disk dsk_12602043c1180481f44a…
+01:08:02.243 right: one with two processors starts
+01:08:02.248 right: both were given
+01:08:02.259 right: it has both
+│ Hibernating machine mch_15c23c92015568a2d781
+01:08:02.507 right: it is hibernated, and its two are let go
+│ Waking machine mch_15c23c92015568a2d781
+01:08:02.600 right: it is awake, and both were given again
+01:08:02.659 right: it is the same Linux
+│ Stopping machine mch_15c23c92015568a2d781
+│ Stopping machine mch_90f093c337a6250f1f5e
+01:08:22.890 right: both are stopped, and nothing holds the device
+01:08:22.891 the device refuses processor 1 from now on
+01:08:23.115 right: the one with two processors says why it does not start
+the vmm refused to start the machine: the machine cannot be built on this worker: /dev/test-processors refused processor 1 of mch_15c23c92015568a2d781: this test refuses it
+01:08:23.125 right: the reason of the device is in it
+01:08:23.131 right: it does not run
+01:08:24.579 right: the one with one processor runs
+01:08:24.581 right: only that one holds the device
+01:08:24.582 the device takes all again
+01:08:29.918 right: the other one starts by itself
+01:08:29.919 right: both hold the device
+01:08:29.932 monitor 4575 of the one with two processors is killed
+01:08:29.937 right: its device is closed by its end alone
+[  154.762030] kernel: test-processors: mch_90f093c337a6250f1f5e: processor 0 is kvm-vcpu:0
+[  156.248150] kernel: test-processors: mch_15c23c92015568a2d781: processor 0 is kvm-vcpu:0
+[  156.248263] kernel: test-processors: mch_15c23c92015568a2d781: processor 1 is kvm-vcpu:1
+[  158.111614] kernel: test-processors: closed, 2 files let go
+[  158.206772] kernel: test-processors: mch_15c23c92015568a2d781: processor 0 is kvm-vcpu:0
+[  158.206882] kernel: test-processors: mch_15c23c92015568a2d781: processor 1 is kvm-vcpu:1
+[  168.355875] kernel: test-processors: closed, 2 files let go
+[  178.467789] kernel: test-processors: closed, 1 files let go
+[  178.566013] kernel: test-processors: mch_15c23c92015568a2d781: processor 0 is kvm-vcpu:0
+[  178.566146] kernel: test-processors: mch_15c23c92015568a2d781: processor 1 is refused
+[  178.566269] kernel: test-processors: closed, 1 files let go
+[  178.578000] kernel: test-processors: mch_90f093c337a6250f1f5e: processor 0 is kvm-vcpu:0
+[  183.623502] kernel: test-processors: mch_15c23c92015568a2d781: processor 0 is kvm-vcpu:0
+[  183.623675] kernel: test-processors: mch_15c23c92015568a2d781: processor 1 is kvm-vcpu:1
+[  185.584991] kernel: test-processors: closed, 2 files let go
+│ Stopping machine mch_15c23c92015568a2d781
+│ Stopping machine mch_90f093c337a6250f1f5e
+01:08:30.038 right: at the end nothing holds the device
+01:08:30.052 right: and the module can go
+01:08:30.053 over, all right

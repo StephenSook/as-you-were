@@ -1,0 +1,1 @@
+{"sample":true,"note":"sample, not a run: made by make-sample.ts","servers":[{"login_ns":5005940000000,"server":1,"unit_ns":5006100000000},{"login_ns":5005980000000,"server":2,"unit_ns":5006140000000},{"login_ns":5006020000000,"server":3,"unit_ns":5006180000000}]}

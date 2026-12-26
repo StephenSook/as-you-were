@@ -1,0 +1,8 @@
+# Made by tests/qemu/release.sh. <SHA-256> <length> <file>
+commit de53afe1b208c09a2c00ff13f55d13dd59431939
+virtax d7497cfb643229cd62af2c4aca01148d564e8b75
+glibc 2.39-0ubuntu8.14
+from https://github.com/StephenSook/as-you-were/releases/download/build-de53afe1b208
+file f1dc561f2458f20e2c8d360658f55022b8c23e2cf29eb7823fe22c04c988716a 46268036 as-you-were-de53afe1b208-x86_64.tar.xz
+file ade73fc35d9f7ef5596421beee3226eb668204a2bdc8340389e40902b3ce3bf5 45166754 as-you-were-de53afe1b208-source.tar.gz
+file 278390fa557eca32a931dadf6aa7831444d96d36829c1c38989d6e768b2213c7 19066880 as-you-were-de53afe1b208-glibc-2.39-0ubuntu8.14-source.tar

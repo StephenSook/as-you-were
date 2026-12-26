@@ -4,6 +4,7 @@
 
 use super::kept::{HERE, LostFrom, Server, after_a_loss_of_what_the_pool_has, listed, lost_from};
 use super::*;
+use virtax_storage::engine::LogStats;
 
 const SMALL: u64 = 16 * MIB;
 const FAILED: &str = "of the opening is not answered";
@@ -537,20 +538,30 @@ fn written_with_the_older_checkpoint_whole(place: &Place, begun_here: bool) -> (
         model.write(&disk, at * MIB, &pattern(at, MIB as usize));
     }
     disk.flush().expect("a flush");
-    // The last checkpoint is written after the pool has all.
-    let no_more = || {
-        settle(&other);
-        let mut last = (stats(&other, "v-0").checkpoint, Instant::now());
-        while last.1.elapsed() < Duration::from_millis(500) {
-            thread::sleep(Duration::from_millis(10));
-            let now = stats(&other, "v-0").checkpoint;
-            if now != last.0 {
-                last = (now, Instant::now());
-            }
-        }
-        last.0
+    // The engine says that the pool has all, and writes the checkpoint of it
+    // after that. So the wait is for the log to be where none is due, as the
+    // engine counts it: for as long as the writing takes.
+    let none_due = |now: &LogStats| {
+        let since = now.end.saturating_sub(now.checkpoint);
+        since == 0 || (!now.throttled && since < place.segment)
     };
-    let older = no_more();
+    let once = |what: &str, seen: &dyn Fn(&LogStats) -> bool| {
+        settle(&other);
+        let begun = Instant::now();
+        loop {
+            let now = stats(&other, "v-0");
+            if seen(&now) {
+                return now.checkpoint;
+            }
+            let (at, end, given_back) = (now.checkpoint, now.end, now.given_back);
+            assert!(
+                begun.elapsed() < Duration::from_secs(60),
+                "{what}: a checkpoint at {at} of {end}, given back {given_back:?}"
+            );
+            thread::sleep(Duration::from_millis(10));
+        }
+    };
+    let older = once("the first part", &none_due);
     // The pool gets the rest at once, and one checkpoint with it.
     place.set_broken(true);
     for round in 0..10 {
@@ -558,11 +569,14 @@ fn written_with_the_older_checkpoint_whole(place: &Place, begun_here: bool) -> (
     }
     disk.flush().expect("a flush");
     place.set_broken(false);
-    let newest = no_more();
-    let given_back = stats(&other, "v-0").given_back;
     let of = |at: u64| u32::try_from(at / place.segment).expect("a segment");
-    let gone = (of(older) + 1..of(newest)).any(|one| given_back.contains(&one));
-    assert!(gone, "{older} to {newest}: {given_back:?}");
+    let gone = |now: &LogStats| {
+        let mut between = of(older) + 1..of(now.checkpoint);
+        between.any(|one| now.given_back.contains(&one))
+    };
+    let newest = once("a segment after the older one is given back", &|now| {
+        none_due(now) && gone(now)
+    });
     drop(disk);
     assert!(other.stop());
     place.record.put("v", FULL, &[], live, Some(HERE));

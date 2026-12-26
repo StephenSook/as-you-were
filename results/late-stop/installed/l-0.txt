@@ -1,0 +1,11 @@
+== l-0 begins 22:14:35, gate1a is of commit 59704e324c8510093f8a6c4f6685b693088d2d46, tests of 32a59765facd905aeca670608ae5573c6479794f, changed files: 0
+server 6: starting
+server 6: it is up at 192.168.91.16, virtax: virtax-ours-5d543e33ecc5
+qemu runs on: 0-3,8-11
+│ Creating machine mch_b7ba1abddd32bb6a0de2
+22:14:55.788 machine mch_b7ba1abddd32bb6a0de2, public port 32339
+22:15:03.462 processor 3 of the server gets no time now, and processor 0 panics
+22:15:14.251 a machine answers
+22:15:35.006 2bd4f028-1073-46b3-a9bc-56dcd59ee148 second
+INVALID the planted panic is 0 times on the console
+== l-0 rc 0 22:15:37

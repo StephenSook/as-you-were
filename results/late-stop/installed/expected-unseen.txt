@@ -1,0 +1,18 @@
+u-1, one crash, uncounted. Release two3a, commit 56b716047fa7d9220ab708bf66078172541d99a5. Server 7 (virtual, 4 processors), late-release.sh with
+BESIDE=1 UNSEEN=1 (commit 6aaf9f04fadd9243f19cd2b684d2555294fab690).
+How it is planted: in nine rounds with 3000 ms the processor stopped 1786.8 to 1791.5 ms after the copying had begun, so the copying begins about
+1211 ms after the processor lost its time. Here it gets its time back after 1450 ms, about 239 ms after that. The wait inside the look is off. The second
+Linux read the answers 3541 ms after the stop was asked in l-2b, 1789 ms of which were the wait inside the look: about 750 ms after the copying began.
+
+What I expect, written before the round:
+1. raise-first: "all 4 processors of the dead Linux stopped". So the check of the answers lets it through.
+2. raise-next: the first machine "does NOT go on: processor 1: its registers were in a processor that did not write them down". Not the words
+   "stopped only when the copying had begun".
+3. The second machine goes on, one connection, one start of it.
+4. stops.py in the second Linux: processor 3 stopped about -239 ms "before the copying", had a machine's, number 1, TOO LATE.
+5. The last line: REFUSED.
+What would show that the gap is real: the first machine goes on (WENT ON). Then I tell it at once and touch nothing.
+No answer to the question: "did not answer the stop" (it came back after the second Linux had looked), or the words "stopped only when the copying
+had begun" (it came back before the look was over). Or the machine's processor was outside the machine at that moment, and all of it was in memory:
+then it goes on too, and look.txt and the record have to show that before anybody calls it right or wrong.
+2026-12-26 00:13:32 written down

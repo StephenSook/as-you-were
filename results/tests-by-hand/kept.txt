@@ -1,0 +1,33 @@
+$ VIRTAX_TRY_VMM=virtax-vmm kept --ignored --exact a_full_disk_costs_a_machine_its_protection_and_nothing_else
+
+running 1 test
+2026-12-25T20:59:58.573408Z  INFO virtax_guest_program: listening at=/tmp/.tmpIBbEk4/vmm.sock
+2026-12-25T20:59:58.625029Z  INFO virtax_vmm::orders: the machine is taken took_us=155
+2026-12-25T20:59:58.745911Z  INFO virtax_vmm::assets: the assets are made assets=d755bf366c13a3864be6f43dceb910cfacc0f341f495266668ee8a688642425b bytes=73400320
+2026-12-25T20:59:58.759480Z  WARN virtax_vmm::keep: the machine is not protected why="its assets are not beside what is kept of it: /tmp/.tmpIBbEk4/assets/seen/d755bf366c13a3864be6f43dceb910cfacc0f341f495266668ee8a688642425b.assets cannot be kept in /tmp/.tmpIBbEk4/each/little: no room in what is kept for the files it is shown: 70193152 bytes are left, it takes 73404416, and 67108864 have to stay free"
+2026-12-25T20:59:58.763337Z  WARN virtax_vmm::keep: the machine is not protected why="nothing writes its processors down as the host's kernel ends: the host module has no device for it"
+2026-12-25T20:59:58.763556Z  INFO virtax_vmm::vm: the machine is made how="booted" total_us=3918 steps_us="vm=674 memory=904 disks=188 nets=0 devices=53 processors=88 set=1733 started=250 told=6"
+2026-12-25T20:59:58.763830Z  INFO virtax_vmm::orders: the machine is started took_us=137773 paused=false
+2026-12-25T20:59:58.810032Z  INFO virtax_guest_program: listening at=/tmp/.tmpTyUNsQ/vmm.sock
+2026-12-25T20:59:58.861031Z  INFO virtax_vmm::orders: the machine is taken took_us=232
+2026-12-25T20:59:58.995983Z  INFO virtax_vmm::assets: the assets are made assets=d755bf366c13a3864be6f43dceb910cfacc0f341f495266668ee8a688642425b bytes=73400320
+2026-12-25T20:59:59.126100Z  WARN virtax_vmm::keep: the machine is not protected why="nothing writes its processors down as the host's kernel ends: the host module has no device for it"
+2026-12-25T20:59:59.126376Z  INFO virtax_vmm::vm: the machine is made how="booted" total_us=4111 steps_us="vm=686 memory=1286 disks=171 nets=0 devices=58 processors=46 set=1536 started=303 told=6"
+2026-12-25T20:59:59.126618Z  INFO virtax_vmm::orders: the machine is started took_us=264415 paused=false
+2026-12-25T20:59:59.185170Z  INFO virtax_guest_program: listening at=/tmp/.tmpCH4jbq/vmm.sock
+2026-12-25T20:59:59.236209Z  INFO virtax_vmm::orders: the machine is taken took_us=148
+2026-12-25T20:59:59.357246Z  INFO virtax_vmm::assets: the assets are made assets=d755bf366c13a3864be6f43dceb910cfacc0f341f495266668ee8a688642425b bytes=73400320
+2026-12-25T20:59:59.370387Z  WARN virtax_vmm::orders: the machine is not protected why="cannot keep the machine in /tmp/.tmpCH4jbq/each/little: no room in what is kept for its records: 63922176 bytes are left, it takes 0, and 67108864 have to stay free"
+2026-12-25T20:59:59.373202Z  INFO virtax_vmm::vm: the machine is made how="booted" total_us=2667 steps_us="vm=679 memory=1003 disks=176 nets=0 devices=74 processors=51 set=555 started=79 told=7"
+2026-12-25T20:59:59.373428Z  INFO virtax_vmm::orders: the machine is started took_us=136334 paused=false
+2026-12-25T20:59:59.396454Z  INFO virtax_guest_program: listening at=/tmp/.tmpLRgvSp/vmm.sock
+2026-12-25T20:59:59.447291Z  INFO virtax_vmm::orders: the machine is taken took_us=156
+2026-12-25T20:59:59.568106Z  INFO virtax_vmm::assets: the assets are made assets=d755bf366c13a3864be6f43dceb910cfacc0f341f495266668ee8a688642425b bytes=73400320
+2026-12-25T20:59:59.570537Z  WARN virtax_vmm::orders: the machine is not protected why="cannot keep the machine in /tmp/.tmpLRgvSp/each/little: no room in what is kept for its records: 67108864 bytes are left, it takes 67108864, and 67108864 have to stay free"
+2026-12-25T20:59:59.573030Z  INFO virtax_vmm::vm: the machine is made how="booted" total_us=2426 steps_us="vm=523 memory=1083 disks=139 nets=0 devices=51 processors=43 set=500 started=63 told=6"
+2026-12-25T20:59:59.573226Z  INFO virtax_vmm::orders: the machine is started took_us=124944 paused=false
+test a_full_disk_costs_a_machine_its_protection_and_nothing_else ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 1.02s
+
+exit 0

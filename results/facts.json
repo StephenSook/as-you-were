@@ -269,6 +269,296 @@
     "value": 87,
     "worst": 87
   },
+  "away-crash-ours-59704e324-back-s": {
+    "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6",
+    "n": 3,
+    "run": "away-crash-ours-59704e324",
+    "source_line": "results/away-crash/ours-59704e324/summary.txt:28",
+    "source_sha256": "9920b89faedff096dfb8bfc972b1832765fcace15cc96716876cbce8cc3fba97",
+    "unit": "seconds",
+    "value": 6.8,
+    "worst": 10.9
+  },
+  "away-crash-ours-59704e324-missing": {
+    "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6",
+    "n": 3,
+    "run": "away-crash-ours-59704e324",
+    "source_line": "results/away-crash/ours-59704e324/summary.txt:27",
+    "source_sha256": "9920b89faedff096dfb8bfc972b1832765fcace15cc96716876cbce8cc3fba97",
+    "unit": "bytes",
+    "value": 0,
+    "worst": 0
+  },
+  "away-crash-ours-59704e324-reset": {
+    "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6",
+    "n": 3,
+    "run": "away-crash-ours-59704e324",
+    "source_line": "results/away-crash/ours-59704e324/summary.txt:25",
+    "source_sha256": "9920b89faedff096dfb8bfc972b1832765fcace15cc96716876cbce8cc3fba97",
+    "unit": "rounds",
+    "value": 0,
+    "worst": null
+  },
+  "away-crash-ours-59704e324-silent-s": {
+    "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6",
+    "n": 3,
+    "run": "away-crash-ours-59704e324",
+    "source_line": "results/away-crash/ours-59704e324/summary.txt:26",
+    "source_sha256": "9920b89faedff096dfb8bfc972b1832765fcace15cc96716876cbce8cc3fba97",
+    "unit": "seconds",
+    "value": 3.17,
+    "worst": 3.19
+  },
+  "away-crash-ours-59704e324-went-on": {
+    "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6",
+    "n": 3,
+    "run": "away-crash-ours-59704e324",
+    "source_line": "results/away-crash/ours-59704e324/summary.txt:24",
+    "source_sha256": "9920b89faedff096dfb8bfc972b1832765fcace15cc96716876cbce8cc3fba97",
+    "unit": "rounds",
+    "value": 3,
+    "worst": null
+  },
+  "away-crash-plain-0.1.19-back-s": {
+    "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6",
+    "n": 3,
+    "run": "away-crash-plain-0.1.19",
+    "source_line": "results/away-crash/plain-0.1.19/summary.txt:31",
+    "source_sha256": "1e0e30919b27a37a3b667bdec5232c310f7f31cec175b24e7dbc06c8eecc0227",
+    "unit": "seconds",
+    "value": 17.0,
+    "worst": 17.8
+  },
+  "away-crash-plain-0.1.19-missing": {
+    "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6",
+    "n": 3,
+    "run": "away-crash-plain-0.1.19",
+    "source_line": "results/away-crash/plain-0.1.19/summary.txt:30",
+    "source_sha256": "1e0e30919b27a37a3b667bdec5232c310f7f31cec175b24e7dbc06c8eecc0227",
+    "unit": "bytes",
+    "value": 149862,
+    "worst": 149862
+  },
+  "away-crash-plain-0.1.19-reset": {
+    "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6",
+    "n": 3,
+    "run": "away-crash-plain-0.1.19",
+    "source_line": "results/away-crash/plain-0.1.19/summary.txt:28",
+    "source_sha256": "1e0e30919b27a37a3b667bdec5232c310f7f31cec175b24e7dbc06c8eecc0227",
+    "unit": "rounds",
+    "value": 3,
+    "worst": null
+  },
+  "away-crash-plain-0.1.19-reset-s": {
+    "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6",
+    "n": 3,
+    "run": "away-crash-plain-0.1.19",
+    "source_line": "results/away-crash/plain-0.1.19/summary.txt:29",
+    "source_sha256": "1e0e30919b27a37a3b667bdec5232c310f7f31cec175b24e7dbc06c8eecc0227",
+    "unit": "seconds",
+    "value": 26.55,
+    "worst": 26.66
+  },
+  "away-crash-plain-0.1.19-went-on": {
+    "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6",
+    "n": 3,
+    "run": "away-crash-plain-0.1.19",
+    "source_line": "results/away-crash/plain-0.1.19/summary.txt:27",
+    "source_sha256": "1e0e30919b27a37a3b667bdec5232c310f7f31cec175b24e7dbc06c8eecc0227",
+    "unit": "rounds",
+    "value": 0,
+    "worst": null
+  },
+  "away-ours-59704e324-away-silent-ms": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:35",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "ms",
+    "value": 437.0,
+    "worst": 541.5
+  },
+  "away-ours-59704e324-away-took-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:38",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "seconds",
+    "value": 2.91,
+    "worst": 3.59
+  },
+  "away-ours-59704e324-crash-silent-ms": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:34",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "ms",
+    "value": 3320.5,
+    "worst": 3458.3
+  },
+  "away-ours-59704e324-home-silent-ms": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:37",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "ms",
+    "value": 190.7,
+    "worst": 267.6
+  },
+  "away-ours-59704e324-home-took-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:39",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "seconds",
+    "value": 2.45,
+    "worst": 2.47
+  },
+  "away-ours-59704e324-new-answered": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 566,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:42",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "connections",
+    "value": 566,
+    "worst": null
+  },
+  "away-ours-59704e324-own-went-on": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:41",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "rounds",
+    "value": 3,
+    "worst": null
+  },
+  "away-ours-59704e324-ready-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:40",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "seconds",
+    "value": 10.0,
+    "worst": 14.9
+  },
+  "away-ours-59704e324-restart-silent-ms": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:36",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "ms",
+    "value": 22.1,
+    "worst": 22.3
+  },
+  "away-ours-59704e324-went-on": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-ours-59704e324",
+    "source_line": "results/away/ours-59704e324/summary.txt:33",
+    "source_sha256": "5dea25bfbd414991291afc343e74c380d6c6805fa28b15b19442c7cea7236491",
+    "unit": "rounds",
+    "value": 3,
+    "worst": null
+  },
+  "away-plain-0.1.19-away-silent-ms": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:34",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "ms",
+    "value": 174.6,
+    "worst": 182.9
+  },
+  "away-plain-0.1.19-away-took-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:37",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "seconds",
+    "value": 1.64,
+    "worst": 2.11
+  },
+  "away-plain-0.1.19-home-silent-ms": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:36",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "ms",
+    "value": 148.2,
+    "worst": 151.8
+  },
+  "away-plain-0.1.19-home-took-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:38",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "seconds",
+    "value": 1.92,
+    "worst": 1.93
+  },
+  "away-plain-0.1.19-new-answered": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 506,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:41",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "connections",
+    "value": 506,
+    "worst": null
+  },
+  "away-plain-0.1.19-own-went-on": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:40",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "rounds",
+    "value": 3,
+    "worst": null
+  },
+  "away-plain-0.1.19-ready-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:39",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "seconds",
+    "value": 7.9,
+    "worst": 8.6
+  },
+  "away-plain-0.1.19-restart-silent-ms": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:35",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "ms",
+    "value": 22.4,
+    "worst": 24.7
+  },
+  "away-plain-0.1.19-went-on": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "away-plain-0.1.19",
+    "source_line": "results/away/plain-0.1.19/summary.txt:33",
+    "source_sha256": "71693cfb421119b978f528f9ac4dbb250a187dd3d175c4f2050985eded01f188",
+    "unit": "rounds",
+    "value": 3,
+    "worst": null
+  },
   "behind-0.1.18-crash-followed": {
     "commit": "1161ebbe1953007e52a5c232a1e013a6e185cef1",
     "n": 3,
@@ -1630,6 +1920,26 @@
     "value": 63,
     "worst": 63
   },
+  "counted-interrupt": {
+    "commit": "the trees that results/processors names",
+    "n": 10,
+    "run": "the commands in results/processors/README.md",
+    "source_line": "results/processors/README.md:1",
+    "source_sha256": "bde27994bb16e94edc2ca9957ab1a8d125d18acfb98f4a02b1dd685d0a98a1a3",
+    "unit": "of the rounds: a machine with one processor went on after a panic in an interrupt",
+    "value": 10,
+    "worst": 10
+  },
+  "counted-interrupt-bound": {
+    "commit": "the trees that results/processors names",
+    "n": 10,
+    "run": "the commands in results/processors/README.md",
+    "source_line": "results/processors/README.md:1",
+    "source_sha256": "bde27994bb16e94edc2ca9957ab1a8d125d18acfb98f4a02b1dd685d0a98a1a3",
+    "unit": "%",
+    "value": 26,
+    "worst": 26
+  },
   "counted-late-wait-boot": {
     "commit": "not recorded",
     "n": 3,
@@ -1669,6 +1979,36 @@
     "unit": "%",
     "value": 63,
     "worst": 63
+  },
+  "counted-places": {
+    "commit": "the trees that results/processors names",
+    "n": 30,
+    "run": "the commands in results/processors/README.md",
+    "source_line": "results/processors/README.md:1",
+    "source_sha256": "bde27994bb16e94edc2ca9957ab1a8d125d18acfb98f4a02b1dd685d0a98a1a3",
+    "unit": "of the rounds: a machine with one processor went on, crashed at one of 15 places in KVM",
+    "value": 30,
+    "worst": 30
+  },
+  "counted-places-bound": {
+    "commit": "the trees that results/processors names",
+    "n": 30,
+    "run": "the commands in results/processors/README.md",
+    "source_line": "results/processors/README.md:1",
+    "source_sha256": "bde27994bb16e94edc2ca9957ab1a8d125d18acfb98f4a02b1dd685d0a98a1a3",
+    "unit": "%",
+    "value": 9.5,
+    "worst": 78
+  },
+  "counted-places-two": {
+    "commit": "the trees that results/processors names",
+    "n": 30,
+    "run": "the commands in results/processors/README.md",
+    "source_line": "results/processors/README.md:1",
+    "source_sha256": "bde27994bb16e94edc2ca9957ab1a8d125d18acfb98f4a02b1dd685d0a98a1a3",
+    "unit": "of the rounds: a machine with two processors went on, crashed at one of 15 places in KVM",
+    "value": 29,
+    "worst": 29
   },
   "counted-plain-0.1.19": {
     "commit": "tree 0e1ac09c2c8d87093061fd89f1542eb248052533",
@@ -1749,6 +2089,26 @@
     "unit": "%",
     "value": 1.5,
     "worst": 14
+  },
+  "counted-timer-taken": {
+    "commit": "the trees that results/processors names",
+    "n": 10,
+    "run": "the commands in results/processors/README.md",
+    "source_line": "results/processors/README.md:1",
+    "source_sha256": "701970aa30ab94a0764b8cda585f09adf08f85c1eb489dc23e41dc3cfdeb891b",
+    "unit": "of the rounds: a machine with two processors went on, crashed while KVM took the timer's interrupt",
+    "value": 10,
+    "worst": 10
+  },
+  "counted-timer-taken-bound": {
+    "commit": "the trees that results/processors names",
+    "n": 10,
+    "run": "the commands in results/processors/README.md",
+    "source_line": "results/processors/README.md:1",
+    "source_sha256": "701970aa30ab94a0764b8cda585f09adf08f85c1eb489dc23e41dc3cfdeb891b",
+    "unit": "%",
+    "value": 26,
+    "worst": 26
   },
   "daily-look-part-ms": {
     "commit": "f8ffffaf5",
@@ -3040,6 +3400,36 @@
     "value": 41798.4,
     "worst": 42533.6
   },
+  "hundred-asks-silent-s": {
+    "commit": "56b716047fa7d9220ab708bf66078172541d99a5",
+    "n": 100,
+    "run": "hundred-1",
+    "source_line": "results/hundred/hundred-1/facts.txt:2",
+    "source_sha256": "8bd7e9403db38dd53bb49bb5b2e78f31bd22458aee3aa5135e7c22a114913dd1",
+    "unit": "seconds",
+    "value": 1.75,
+    "worst": 2.937
+  },
+  "hundred-held": {
+    "commit": "56b716047fa7d9220ab708bf66078172541d99a5",
+    "n": 100,
+    "run": "hundred-1",
+    "source_line": "results/hundred/hundred-1/facts.txt:1",
+    "source_sha256": "8bd7e9403db38dd53bb49bb5b2e78f31bd22458aee3aa5135e7c22a114913dd1",
+    "unit": "rounds",
+    "value": 100,
+    "worst": null
+  },
+  "hundred-listens-silent-s": {
+    "commit": "56b716047fa7d9220ab708bf66078172541d99a5",
+    "n": 100,
+    "run": "hundred-1",
+    "source_line": "results/hundred/hundred-1/facts.txt:3",
+    "source_sha256": "8bd7e9403db38dd53bb49bb5b2e78f31bd22458aee3aa5135e7c22a114913dd1",
+    "unit": "seconds",
+    "value": 1.6365,
+    "worst": 3.057
+  },
   "idle-with-shadow-stacks": {
     "commit": "46222b001c55f2c40e92127cd78466d0d8324805",
     "n": 3,
@@ -3068,6 +3458,106 @@
     "source_sha256": "927f9e1a65a663828a6973fc776c6eed6d027043695b001b7efef9946b9bd0d5",
     "unit": "files of virtax compared",
     "value": 2478,
+    "worst": 0
+  },
+  "killed-server-faults-found": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 9,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,200 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/controls.txt:19",
+    "source_sha256": "8c4b1d57b9326ae6a30163d889205a3bf28c9cb6b532bac88b89ca2ea33124d4",
+    "unit": "planted faults that a machine could notice in at least one run",
+    "value": 7,
+    "worst": null
+  },
+  "killed-server-faults-least": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 200,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,200 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/controls.txt:20",
+    "source_sha256": "8c4b1d57b9326ae6a30163d889205a3bf28c9cb6b532bac88b89ca2ea33124d4",
+    "unit": "of 200 runs find the one of them that is hardest to find",
+    "value": 1,
+    "worst": null
+  },
+  "killed-server-kills": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 14500,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/runs.txt:35",
+    "source_sha256": "9b0b065079af66f625c2a6cfa10ffd26b92e6b1997ae7365681c073564638e11",
+    "unit": "times the disk server was killed",
+    "value": 43519,
+    "worst": null
+  },
+  "killed-server-links": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 14500,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/runs.txt:36",
+    "source_sha256": "9b0b065079af66f625c2a6cfa10ffd26b92e6b1997ae7365681c073564638e11",
+    "unit": "links broken while the disk server went on",
+    "value": 56421,
+    "worst": null
+  },
+  "killed-server-links-dropped": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 56421,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/runs.txt:38",
+    "source_sha256": "9b0b065079af66f625c2a6cfa10ffd26b92e6b1997ae7365681c073564638e11",
+    "unit": "broken links with requests that waited and were dropped",
+    "value": 40274,
+    "worst": null
+  },
+  "killed-server-links-early": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 56421,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/runs.txt:37",
+    "source_sha256": "9b0b065079af66f625c2a6cfa10ffd26b92e6b1997ae7365681c073564638e11",
+    "unit": "links broken before a ring with open requests was back",
+    "value": 24678,
+    "worst": null
+  },
+  "killed-server-requests": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 14500,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/runs.txt:39",
+    "source_sha256": "9b0b065079af66f625c2a6cfa10ffd26b92e6b1997ae7365681c073564638e11",
+    "unit": "requests of the machines, each answered once",
+    "value": 1740000,
+    "worst": null
+  },
+  "killed-server-ring-forced": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 21141,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/ring-stopped.txt:18",
+    "source_sha256": "f44bff223d9fa33724936d3d582b93db077cf4c521e1f0f294f885bb70bfa5d6",
+    "unit": "stops that sent requests on before those of a ring that was not back",
+    "value": 3120,
+    "worst": null
+  },
+  "killed-server-ring-runs-failed": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 6000,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/ring-stopped.txt:17",
+    "source_sha256": "f44bff223d9fa33724936d3d582b93db077cf4c521e1f0f294f885bb70bfa5d6",
+    "unit": "runs in which a machine could notice",
+    "value": 0,
+    "worst": 0
+  },
+  "killed-server-runs-failed": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 14500,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/runs.txt:34",
+    "source_sha256": "9b0b065079af66f625c2a6cfa10ffd26b92e6b1997ae7365681c073564638e11",
+    "unit": "runs in which a machine could notice",
+    "value": 0,
     "worst": 0
   },
   "late-monitor-confirmed-before-on-disk-qemu-00354d0e-00354d0e": {
@@ -4430,6 +4920,46 @@
     "value": 0,
     "worst": 0
   },
+  "plain-0.1.21-lost": {
+    "commit": "7471cb7eb6c9f6d047bb0f88d5b8c04c82bdcf32",
+    "n": 4,
+    "run": "./try plain --yes, in run 51802523340",
+    "source_line": "results/github-plain-0.1.21/counted.txt:20",
+    "source_sha256": "cfe10daf17219c6ccd96b33ac8873ca9617e9ef83129122d87aeb771cc4e3d18",
+    "unit": "crashes planted with virtax v0.1.21 alone on public computers of GitHub and judged, in which the connection was reset, the machine started anew and the value in its memory was gone",
+    "value": 4,
+    "worst": 4
+  },
+  "plain-0.1.21-not-judged": {
+    "commit": "7471cb7eb6c9f6d047bb0f88d5b8c04c82bdcf32",
+    "n": 5,
+    "run": "./try plain --yes, in run 51802523340",
+    "source_line": "results/github-plain-0.1.21/counted.txt:22",
+    "source_sha256": "cfe10daf17219c6ccd96b33ac8873ca9617e9ef83129122d87aeb771cc4e3d18",
+    "unit": "rounds with virtax v0.1.21 alone on public computers of GitHub that ended without a verdict",
+    "value": 1,
+    "worst": 1
+  },
+  "plain-0.1.21-not-played": {
+    "commit": "7471cb7eb6c9f6d047bb0f88d5b8c04c82bdcf32",
+    "n": 8,
+    "run": "./try plain --yes, in run 51802523340",
+    "source_line": "results/github-plain-0.1.21/counted.txt:23",
+    "source_sha256": "cfe10daf17219c6ccd96b33ac8873ca9617e9ef83129122d87aeb771cc4e3d18",
+    "unit": "public computers of GitHub with a processor by Intel, on which no round was played",
+    "value": 3,
+    "worst": 3
+  },
+  "plain-0.1.21-silent-later": {
+    "commit": "7471cb7eb6c9f6d047bb0f88d5b8c04c82bdcf32",
+    "n": 4,
+    "run": "./try plain --yes, in run 51802523340",
+    "source_line": "results/github-plain-0.1.21/counted.txt:21",
+    "source_sha256": "cfe10daf17219c6ccd96b33ac8873ca9617e9ef83129122d87aeb771cc4e3d18",
+    "unit": "of these crashes, after which the machine that was started anew gave no answer at the last look",
+    "value": 1,
+    "worst": 1
+  },
   "power-cuts-blocks-confirmed": {
     "commit": "9527884d4f0429f0981932650b341990cb52d675",
     "n": 60,
@@ -4640,6 +5170,506 @@
     "value": 3,
     "worst": null
   },
+  "rented-2-b-1-within-answer": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:30",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until its first answer is at the caller, at least, worst: at most",
+    "value": 74,
+    "worst": 84
+  },
+  "rented-2-b-1-within-drives": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:26",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the server's own drives are there",
+    "value": 336,
+    "worst": null
+  },
+  "rented-2-b-1-within-goes": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:29",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the machine goes on",
+    "value": 21,
+    "worst": null
+  },
+  "rented-2-b-1-within-linux": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:24",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the first program of the second Linux runs",
+    "value": 785,
+    "worst": null
+  },
+  "rented-2-b-1-within-modules": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:32",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms of them for the kernel modules that it needs",
+    "value": 498,
+    "worst": null
+  },
+  "rented-2-b-1-within-network": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:28",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the network is there",
+    "value": 572,
+    "worst": null
+  },
+  "rented-2-b-1-within-stop": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:23",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms from the last answer until the crash path tells the other processors to stop, at least, worst: at most",
+    "value": 0,
+    "worst": 10
+  },
+  "rented-2-b-1-within-storage": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:27",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the storage server is started",
+    "value": 11,
+    "worst": null
+  },
+  "rented-2-b-1-within-told": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:25",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until virtax's worker is told of the machines",
+    "value": 122,
+    "worst": null
+  },
+  "rented-2-b-1-within-waited": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:33",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the first ping that the server heard was answered",
+    "value": 91,
+    "worst": null
+  },
+  "rented-2-b-1-within-whole": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:31",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms that the network's steps took together",
+    "value": 914,
+    "worst": null
+  },
+  "rented-2-b-2-within-answer": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:41",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until its first answer is at the caller, at least, worst: at most",
+    "value": 154,
+    "worst": 176
+  },
+  "rented-2-b-2-within-drives": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:37",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the server's own drives are there",
+    "value": 320,
+    "worst": null
+  },
+  "rented-2-b-2-within-goes": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:40",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the machine goes on",
+    "value": 9,
+    "worst": null
+  },
+  "rented-2-b-2-within-linux": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:35",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the first program of the second Linux runs",
+    "value": 800,
+    "worst": null
+  },
+  "rented-2-b-2-within-modules": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:43",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms of them for the kernel modules that it needs",
+    "value": 493,
+    "worst": null
+  },
+  "rented-2-b-2-within-network": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:39",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the network is there",
+    "value": 579,
+    "worst": null
+  },
+  "rented-2-b-2-within-stop": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:34",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms from the last answer until the crash path tells the other processors to stop, at least, worst: at most",
+    "value": 12,
+    "worst": 34
+  },
+  "rented-2-b-2-within-storage": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:38",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the storage server is started",
+    "value": 15,
+    "worst": null
+  },
+  "rented-2-b-2-within-told": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:36",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until virtax's worker is told of the machines",
+    "value": 118,
+    "worst": null
+  },
+  "rented-2-b-2-within-waited": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:44",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the first ping that the server heard was answered",
+    "value": 166,
+    "worst": null
+  },
+  "rented-2-b-2-within-whole": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:42",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms that the network's steps took together",
+    "value": 908,
+    "worst": null
+  },
+  "rented-2-b-3-within-answer": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:52",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until its first answer is at the caller, at least, worst: at most",
+    "value": 128,
+    "worst": 130
+  },
+  "rented-2-b-3-within-drives": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:48",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the server's own drives are there",
+    "value": 322,
+    "worst": null
+  },
+  "rented-2-b-3-within-goes": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:51",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the machine goes on",
+    "value": 7,
+    "worst": null
+  },
+  "rented-2-b-3-within-linux": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:46",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the first program of the second Linux runs",
+    "value": 813,
+    "worst": null
+  },
+  "rented-2-b-3-within-modules": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:54",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms of them for the kernel modules that it needs",
+    "value": 501,
+    "worst": null
+  },
+  "rented-2-b-3-within-network": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:50",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the network is there",
+    "value": 585,
+    "worst": null
+  },
+  "rented-2-b-3-within-stop": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:45",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms from the last answer until the crash path tells the other processors to stop, at least, worst: at most",
+    "value": 39,
+    "worst": 41
+  },
+  "rented-2-b-3-within-storage": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:49",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the storage server is started",
+    "value": 9,
+    "worst": null
+  },
+  "rented-2-b-3-within-told": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:47",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until virtax's worker is told of the machines",
+    "value": 114,
+    "worst": null
+  },
+  "rented-2-b-3-within-waited": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:55",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the first ping that the server heard was answered",
+    "value": 129,
+    "worst": null
+  },
+  "rented-2-b-3-within-whole": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:53",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms that the network's steps took together",
+    "value": 909,
+    "worst": null
+  },
+  "rented-2-confirmed-before-on-disk-metal-59704e32-59704e32": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 920,
+    "run": "python3 tests/rounds/again.py results/rented-2",
+    "source_line": "results/rented-2/again.txt:17",
+    "source_sha256": "91d38254c76c9874fba3a394853bb966fc60a3cfc3bf790391522afd471fd174",
+    "unit": "writes",
+    "value": 920,
+    "worst": null
+  },
+  "rented-2-later-b-1": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-2",
+    "source_line": "results/rented-2/again.txt:10",
+    "source_sha256": "91d38254c76c9874fba3a394853bb966fc60a3cfc3bf790391522afd471fd174",
+    "unit": "ms, the longest wait for work after the comeback",
+    "value": 58,
+    "worst": null
+  },
+  "rented-2-new-b-1": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-2",
+    "source_line": "results/rented-2/again.txt:11",
+    "source_sha256": "91d38254c76c9874fba3a394853bb966fc60a3cfc3bf790391522afd471fd174",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 2534,
+    "worst": null
+  },
+  "rented-2-new-b-2": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-2",
+    "source_line": "results/rented-2/again.txt:13",
+    "source_sha256": "91d38254c76c9874fba3a394853bb966fc60a3cfc3bf790391522afd471fd174",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 2535,
+    "worst": null
+  },
+  "rented-2-new-b-3": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-2",
+    "source_line": "results/rented-2/again.txt:15",
+    "source_sha256": "91d38254c76c9874fba3a394853bb966fc60a3cfc3bf790391522afd471fd174",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 2533,
+    "worst": null
+  },
+  "rented-2-silence-b-1": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-2",
+    "source_line": "results/rented-2/again.txt:9",
+    "source_sha256": "91d38254c76c9874fba3a394853bb966fc60a3cfc3bf790391522afd471fd174",
+    "unit": "ms without an answer",
+    "value": 1931,
+    "worst": null
+  },
+  "rented-2-silence-b-2": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-2",
+    "source_line": "results/rented-2/again.txt:12",
+    "source_sha256": "91d38254c76c9874fba3a394853bb966fc60a3cfc3bf790391522afd471fd174",
+    "unit": "ms without an answer",
+    "value": 2029,
+    "worst": null
+  },
+  "rented-2-silence-b-3": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/rented-2",
+    "source_line": "results/rented-2/again.txt:14",
+    "source_sha256": "91d38254c76c9874fba3a394853bb966fc60a3cfc3bf790391522afd471fd174",
+    "unit": "ms without an answer",
+    "value": 2019,
+    "worst": null
+  },
+  "rented-2-went-on-metal-59704e32-59704e32": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 tests/rounds/again.py results/rented-2",
+    "source_line": "results/rented-2/again.txt:16",
+    "source_sha256": "91d38254c76c9874fba3a394853bb966fc60a3cfc3bf790391522afd471fd174",
+    "unit": "crashes of a real server after which the machine went on, as both judges say (vx 0.1.19+ayw.59704e324c85)",
+    "value": 3,
+    "worst": null
+  },
+  "rented-2-within-back": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:57",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms from then until the machine goes on, the shortest of the rounds, worst: the longest",
+    "value": 1037,
+    "worst": 1062
+  },
+  "rented-2-within-linux": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:56",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms until the first program of the second Linux runs, the shortest of the rounds, worst: the longest",
+    "value": 785,
+    "worst": 813
+  },
+  "rented-2-within-modules": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:60",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms of them for the kernel modules that it needs, the shortest of the rounds, worst: the longest",
+    "value": 493,
+    "worst": 501
+  },
+  "rented-2-within-rest": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:58",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms of the silence before the stop and after the machine goes on, the shortest of the rounds, worst: the longest",
+    "value": 84,
+    "worst": 188
+  },
+  "rented-2-within-whole": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 tests/rounds/two_seconds.py results/rented-2",
+    "source_line": "results/rented-2/two-seconds.txt:59",
+    "source_sha256": "38167d8469d36bbd48ec7e14dca252ac959ff4a7b3248ec5c3e5e4472613f851",
+    "unit": "ms that the network's steps took together, the shortest of the rounds, worst: the longest",
+    "value": 908,
+    "worst": 914
+  },
+  "rented-commit-1-sent-after-order-s": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "results/rented-commit-1/term.py, see results/rented-commit-1",
+    "source_line": "results/rented-commit-1/facts.txt:2",
+    "source_sha256": "4f0c4397ae1666337b2109c6f85012ec3294aa4d0e8468706a054740fdcb3d91",
+    "unit": "seconds from the order to crash to the Enter behind COMMIT",
+    "value": 1.0,
+    "worst": null
+  },
+  "rented-commit-1-waited-s": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "results/rented-commit-1/term.py, see results/rented-commit-1",
+    "source_line": "results/rented-commit-1/facts.txt:1",
+    "source_sha256": "4f0c4397ae1666337b2109c6f85012ec3294aa4d0e8468706a054740fdcb3d91",
+    "unit": "seconds that COMMIT waited for its answer while the real server's Linux crashed",
+    "value": 1.781,
+    "worst": null
+  },
+  "rented-commit-1-went-on": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "results/rented-commit-1/term.py, see results/rented-commit-1",
+    "source_line": "results/rented-commit-1/facts.txt:3",
+    "source_sha256": "4f0c4397ae1666337b2109c6f85012ec3294aa4d0e8468706a054740fdcb3d91",
+    "unit": "of the open transactions went on after the crash of the real server",
+    "value": 1,
+    "worst": null
+  },
   "rented-controls-1-confirmed-before-on-disk-metal-35828c8b-35828c8b": {
     "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
     "n": 769,
@@ -4678,6 +5708,226 @@
     "source_sha256": "15db74f73b826dbab10dae594e7ef6ba4669969f0936dfadeb17dff611d3f5e8",
     "unit": "crashes of a real server after which the machine went on, as both judges say (vx 0.1.19)",
     "value": 0,
+    "worst": null
+  },
+  "rented-controls-2-confirmed-before-on-disk-metal-59704e32-59704e32": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 790,
+    "run": "python3 tests/rounds/again.py results/rented-controls-2",
+    "source_line": "results/rented-controls-2/again.txt:12",
+    "source_sha256": "572c3a0ab92370a1bd890e59be1390f255656ef93f562549b3cdd29f53671ab5",
+    "unit": "writes",
+    "value": 158,
+    "worst": null
+  },
+  "rented-controls-2-confirmed-before-on-disk-metal-plain-59704e32": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1044,
+    "run": "python3 tests/rounds/again.py results/rented-controls-2",
+    "source_line": "results/rented-controls-2/again.txt:14",
+    "source_sha256": "572c3a0ab92370a1bd890e59be1390f255656ef93f562549b3cdd29f53671ab5",
+    "unit": "writes",
+    "value": 0,
+    "worst": null
+  },
+  "rented-controls-2-look-span-s": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 results/rented-controls-2/short.py",
+    "source_line": "results/rented-controls-2/short.txt:3",
+    "source_sha256": "d665c73c8733f79767a32ae192f2f96198ca93cb9ca07dc843418b32723b373c",
+    "unit": "s from the first of them to the order to crash",
+    "value": 50,
+    "worst": null
+  },
+  "rented-controls-2-look-there": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 51,
+    "run": "python3 results/rented-controls-2/short.py",
+    "source_line": "results/rented-controls-2/short.txt:2",
+    "source_sha256": "d665c73c8733f79767a32ae192f2f96198ca93cb9ca07dc843418b32723b373c",
+    "unit": "of the writes of another machine, one a second, that were on the disk, all of them older than the others",
+    "value": 31,
+    "worst": null
+  },
+  "rented-controls-2-short-s": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 results/rented-controls-2/short.py",
+    "source_line": "results/rented-controls-2/short.txt:1",
+    "source_sha256": "d665c73c8733f79767a32ae192f2f96198ca93cb9ca07dc843418b32723b373c",
+    "unit": "s from the caller's beginning to the order to crash, the shortest of three rounds, worst: the longest",
+    "value": 4,
+    "worst": 7
+  },
+  "rented-controls-2-went-on-metal-59704e32-59704e32": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 2,
+    "run": "python3 tests/rounds/again.py results/rented-controls-2",
+    "source_line": "results/rented-controls-2/again.txt:11",
+    "source_sha256": "572c3a0ab92370a1bd890e59be1390f255656ef93f562549b3cdd29f53671ab5",
+    "unit": "crashes of a real server after which the machine went on, as both judges say (vx 0.1.19+ayw.59704e324c85)",
+    "value": 0,
+    "worst": null
+  },
+  "rented-controls-2-went-on-metal-plain-59704e32": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 tests/rounds/again.py results/rented-controls-2",
+    "source_line": "results/rented-controls-2/again.txt:13",
+    "source_sha256": "572c3a0ab92370a1bd890e59be1390f255656ef93f562549b3cdd29f53671ab5",
+    "unit": "crashes of a real server after which the machine went on, as both judges say (vx 0.1.19)",
+    "value": 0,
+    "worst": null
+  },
+  "rented-cost-1-exit-after-us": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1200,
+    "run": "python3 results/rented-cost-1/facts.py",
+    "source_line": "results/rented-cost-1/facts.txt:12",
+    "source_sha256": "fb6cf89d1a9a7e4cb197b04333d00433b812fa73fa32c155cbf4549b93448f2f",
+    "unit": "microseconds out of the machine and in again (cpuid), the middle one",
+    "value": 1.53,
+    "worst": null
+  },
+  "rented-cost-1-exit-before-us": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1200,
+    "run": "python3 results/rented-cost-1/facts.py",
+    "source_line": "results/rented-cost-1/facts.txt:10",
+    "source_sha256": "fb6cf89d1a9a7e4cb197b04333d00433b812fa73fa32c155cbf4549b93448f2f",
+    "unit": "microseconds out of the machine and in again (cpuid), the middle one",
+    "value": 1.54,
+    "worst": null
+  },
+  "rented-cost-1-exit-makers-us": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1200,
+    "run": "python3 results/rented-cost-1/facts.py",
+    "source_line": "results/rented-cost-1/facts.txt:11",
+    "source_sha256": "fb6cf89d1a9a7e4cb197b04333d00433b812fa73fa32c155cbf4549b93448f2f",
+    "unit": "microseconds out of the machine and in again (cpuid), the middle one",
+    "value": 1.45,
+    "worst": null
+  },
+  "rented-cost-1-exit-ratio": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 results/rented-cost-1/facts.py",
+    "source_line": "results/rented-cost-1/facts.txt:2",
+    "source_sha256": "fb6cf89d1a9a7e4cb197b04333d00433b812fa73fa32c155cbf4549b93448f2f",
+    "unit": "times as long as with virtax alone, worst: the upper bound",
+    "value": 1.06,
+    "worst": 1.06
+  },
+  "rented-cost-1-write-after-us": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 18000,
+    "run": "python3 results/rented-cost-1/facts.py",
+    "source_line": "results/rented-cost-1/facts.txt:5",
+    "source_sha256": "fb6cf89d1a9a7e4cb197b04333d00433b812fa73fa32c155cbf4549b93448f2f",
+    "unit": "microseconds for a synced write of 4096 bytes, the middle one",
+    "value": 228,
+    "worst": null
+  },
+  "rented-cost-1-write-before-us": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 18000,
+    "run": "python3 results/rented-cost-1/facts.py",
+    "source_line": "results/rented-cost-1/facts.txt:3",
+    "source_sha256": "fb6cf89d1a9a7e4cb197b04333d00433b812fa73fa32c155cbf4549b93448f2f",
+    "unit": "microseconds for a synced write of 4096 bytes, the middle one",
+    "value": 258,
+    "worst": null
+  },
+  "rented-cost-1-write-bytes": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 results/rented-cost-1/facts.py",
+    "source_line": "results/rented-cost-1/facts.txt:6",
+    "source_sha256": "fb6cf89d1a9a7e4cb197b04333d00433b812fa73fa32c155cbf4549b93448f2f",
+    "unit": "bytes in each of these writes, as inside.py has it",
+    "value": 4096,
+    "worst": null
+  },
+  "rented-cost-1-write-longest-ms": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 36000,
+    "run": "python3 results/rented-cost-1/facts.py",
+    "source_line": "results/rented-cost-1/facts.txt:9",
+    "source_sha256": "fb6cf89d1a9a7e4cb197b04333d00433b812fa73fa32c155cbf4549b93448f2f",
+    "unit": "milliseconds for our longest synced write",
+    "value": 43,
+    "worst": null
+  },
+  "rented-cost-1-write-makers-over-1-ms": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 18000,
+    "run": "python3 results/rented-cost-1/facts.py",
+    "source_line": "results/rented-cost-1/facts.txt:8",
+    "source_sha256": "fb6cf89d1a9a7e4cb197b04333d00433b812fa73fa32c155cbf4549b93448f2f",
+    "unit": "of the synced writes with virtax alone that took longer than 1 ms",
+    "value": 0,
+    "worst": null
+  },
+  "rented-cost-1-write-makers-us": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 18000,
+    "run": "python3 results/rented-cost-1/facts.py",
+    "source_line": "results/rented-cost-1/facts.txt:4",
+    "source_sha256": "fb6cf89d1a9a7e4cb197b04333d00433b812fa73fa32c155cbf4549b93448f2f",
+    "unit": "microseconds for a synced write of 4096 bytes, the middle one",
+    "value": 130,
+    "worst": null
+  },
+  "rented-cost-1-write-over-1-ms": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 36000,
+    "run": "python3 results/rented-cost-1/facts.py",
+    "source_line": "results/rented-cost-1/facts.txt:7",
+    "source_sha256": "fb6cf89d1a9a7e4cb197b04333d00433b812fa73fa32c155cbf4549b93448f2f",
+    "unit": "of our synced writes that took longer than 1 ms",
+    "value": 67,
+    "worst": null
+  },
+  "rented-cost-1-write-ratio": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 results/rented-cost-1/facts.py",
+    "source_line": "results/rented-cost-1/facts.txt:1",
+    "source_sha256": "fb6cf89d1a9a7e4cb197b04333d00433b812fa73fa32c155cbf4549b93448f2f",
+    "unit": "times as long as with virtax alone, worst: the upper bound",
+    "value": 1.8,
+    "worst": 1.9
+  },
+  "rented-traps-1-still": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 64,
+    "run": "tests/rounds/traps-crash.sh, see results/rented-traps-1/README.md",
+    "source_line": "results/rented-traps-1/facts.txt:3",
+    "source_sha256": "2b45a976512115c340c854a95a518aa46ff24653288370f8fe82f8b36c0a1200",
+    "unit": "seconds that a processor of a machine stood still at the crash, the longest",
+    "value": 2.22,
+    "worst": 2.01
+  },
+  "rented-traps-1-went-on": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 32,
+    "run": "tests/rounds/traps-crash.sh, see results/rented-traps-1/README.md",
+    "source_line": "results/rented-traps-1/facts.txt:2",
+    "source_sha256": "2b45a976512115c340c854a95a518aa46ff24653288370f8fe82f8b36c0a1200",
+    "unit": "of the machines went on after four crashes of a real server with eight on it, and counted to the end",
+    "value": 32,
+    "worst": null
+  },
+  "rented-traps-1-whole": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 24,
+    "run": "tests/rounds/traps-crash.sh, see results/rented-traps-1/README.md",
+    "source_line": "results/rented-traps-1/facts.txt:1",
+    "source_sha256": "2b45a976512115c340c854a95a518aa46ff24653288370f8fe82f8b36c0a1200",
+    "unit": "of the machines went on after a crash of a real server and missed no trap of a hardware breakpoint",
+    "value": 24,
     "worst": null
   },
   "restarts-alone": {
@@ -4749,6 +5999,26 @@
     "unit": "resets that a caller saw",
     "value": 3,
     "worst": 3
+  },
+  "silent-monitor-before-let-go": {
+    "commit": "virtax eb9615f39c2d63b7744c29b245071b3c229a45e5",
+    "n": 5,
+    "run": "the test of results/silent-monitor-2/test.patch",
+    "source_line": "results/silent-monitor-2/count.txt:5",
+    "source_sha256": "441482ea52569cba354dc43f3b9d2882093091a88fed7a415ff6b966afefdb7f",
+    "unit": "of the turns: the disk was let go",
+    "value": 5,
+    "worst": null
+  },
+  "silent-monitor-repair-let-go": {
+    "commit": "virtax 27841f519fb2e06db866c7992673eca78fdd8292",
+    "n": 5,
+    "run": "the test of results/silent-monitor-2/test.patch",
+    "source_line": "results/silent-monitor-2/count.txt:6",
+    "source_sha256": "441482ea52569cba354dc43f3b9d2882093091a88fed7a415ff6b966afefdb7f",
+    "unit": "of the turns: the disk was let go",
+    "value": 0,
+    "worst": null
   },
   "stay-answers-1-first": {
     "commit": "none, the programs are in results/metal/rig",
@@ -5760,14 +7030,444 @@
     "value": 67.4,
     "worst": null
   },
+  "three-59704e324-all-confirmed-before-on-disk": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 1414,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:63",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "writes",
+    "value": 1414,
+    "worst": null
+  },
+  "three-59704e324-all-confirmed-before-order-on-disk": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 1282,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:64",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "writes",
+    "value": 1282,
+    "worst": null
+  },
+  "three-59704e324-all-confirmed-on-disk": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 2524,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:62",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "writes",
+    "value": 2524,
+    "worst": null
+  },
+  "three-59704e324-all-disks-read": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 24,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:61",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "machines",
+    "value": 24,
+    "worst": null
+  },
+  "three-59704e324-all-last-panic-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:69",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "three-59704e324-all-leader-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:70",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "seconds",
+    "value": 11.8,
+    "worst": 14.1
+  },
+  "three-59704e324-all-load-before": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:73",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "load",
+    "value": 1.61,
+    "worst": 2.24
+  },
+  "three-59704e324-all-machine-age-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 24,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:71",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "seconds",
+    "value": 68.2,
+    "worst": 74.6
+  },
+  "three-59704e324-all-marker-kept": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 24,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:60",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "machines",
+    "value": 24,
+    "worst": null
+  },
+  "three-59704e324-all-met-guest-line": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 24,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:66",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "machines",
+    "value": 6,
+    "worst": null
+  },
+  "three-59704e324-all-met-request": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 24,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:65",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "machines",
+    "value": 18,
+    "worst": null
+  },
+  "three-59704e324-all-runs": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:58",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "runs",
+    "value": 3,
+    "worst": null
+  },
+  "three-59704e324-all-server-up-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 9,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:72",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "seconds",
+    "value": 95.1,
+    "worst": 97.2
+  },
+  "three-59704e324-all-silent-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 24,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:67",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "seconds",
+    "value": 3.3,
+    "worst": 5.6
+  },
+  "three-59704e324-all-went-on": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 24,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:59",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "machines",
+    "value": 24,
+    "worst": 8
+  },
+  "three-59704e324-all-wrote-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 24,
+    "run": "three-59704e324-all",
+    "source_line": "results/three-59704e324/all/summary.txt:68",
+    "source_sha256": "5115a49fc58bf1cc0942be84570f7ffa5f2968da5945f8893f142e4c6a5a71c0",
+    "unit": "seconds",
+    "value": 3.3,
+    "worst": 3.5
+  },
+  "three-59704e324-one-beside-answered": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 2098,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:62",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "questions",
+    "value": 2098,
+    "worst": null
+  },
+  "three-59704e324-one-beside-pause-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 12,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:65",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "seconds",
+    "value": 0.4,
+    "worst": 0.7
+  },
+  "three-59704e324-one-beside-slowest-ms": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 12,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:63",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "milliseconds",
+    "value": 89.0,
+    "worst": 128
+  },
+  "three-59704e324-one-beside-went-on": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 12,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:61",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "machines",
+    "value": 12,
+    "worst": null
+  },
+  "three-59704e324-one-called-dead": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:64",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "servers",
+    "value": 0,
+    "worst": null
+  },
+  "three-59704e324-one-confirmed-before-on-disk": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 592,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:57",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "writes",
+    "value": 592,
+    "worst": null
+  },
+  "three-59704e324-one-confirmed-before-order-on-disk": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 497,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:58",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "writes",
+    "value": 497,
+    "worst": null
+  },
+  "three-59704e324-one-confirmed-on-disk": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 1203,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:56",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "writes",
+    "value": 1203,
+    "worst": null
+  },
+  "three-59704e324-one-disks-read": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 12,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:55",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "machines",
+    "value": 12,
+    "worst": null
+  },
+  "three-59704e324-one-last-panic-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:69",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "three-59704e324-one-leader-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:70",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "seconds",
+    "value": 1.5,
+    "worst": 1.6
+  },
+  "three-59704e324-one-load-before": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:73",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "load",
+    "value": 1.73,
+    "worst": 3.09
+  },
+  "three-59704e324-one-machine-age-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 12,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:71",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "seconds",
+    "value": 60.2,
+    "worst": 64.3
+  },
+  "three-59704e324-one-marker-kept": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 12,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:54",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "machines",
+    "value": 12,
+    "worst": null
+  },
+  "three-59704e324-one-met-guest-line": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 12,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:60",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "machines",
+    "value": 3,
+    "worst": null
+  },
+  "three-59704e324-one-met-request": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 12,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:59",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "machines",
+    "value": 9,
+    "worst": null
+  },
+  "three-59704e324-one-runs": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:52",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "runs",
+    "value": 3,
+    "worst": null
+  },
+  "three-59704e324-one-server-up-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:72",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "seconds",
+    "value": 83.5,
+    "worst": 84.6
+  },
+  "three-59704e324-one-silent-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 12,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:67",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "seconds",
+    "value": 3.8,
+    "worst": 5.2
+  },
+  "three-59704e324-one-went-on": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 12,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:53",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "machines",
+    "value": 12,
+    "worst": 4
+  },
+  "three-59704e324-one-worker-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 3,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:66",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "seconds",
+    "value": 10.1,
+    "worst": 10.7
+  },
+  "three-59704e324-one-wrote-s": {
+    "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac",
+    "n": 12,
+    "run": "three-59704e324-one",
+    "source_line": "results/three-59704e324/one/summary.txt:68",
+    "source_sha256": "c87ea485e64d54e711d5983ac18a9f2e4bc20a121213c32ccc5dceac151e53d2",
+    "unit": "seconds",
+    "value": 2.3,
+    "worst": 2.4
+  },
+  "three-disks-lines-kept": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 81987,
+    "run": "three-disks",
+    "source_line": "results/three-disks/facts.txt:2",
+    "source_sha256": "4864262727cdb9496f55dbc6edf866ae2bcbe8db56eee7234c990d2871bc87b6",
+    "unit": "lines",
+    "value": 81987,
+    "worst": null
+  },
+  "three-disks-open-line-s": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 9,
+    "run": "three-disks",
+    "source_line": "results/three-disks/facts.txt:3",
+    "source_sha256": "4864262727cdb9496f55dbc6edf866ae2bcbe8db56eee7234c990d2871bc87b6",
+    "unit": "seconds",
+    "value": 1.668,
+    "worst": 2.917
+  },
+  "three-disks-went-on": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 3,
+    "run": "three-disks",
+    "source_line": "results/three-disks/facts.txt:1",
+    "source_sha256": "4864262727cdb9496f55dbc6edf866ae2bcbe8db56eee7234c990d2871bc87b6",
+    "unit": "rounds",
+    "value": 3,
+    "worst": null
+  },
   "traps-apart-after-a-crash": {
     "commit": "tree 877287e173b48f1bde634813be50ced55d99c039",
     "n": 10,
     "run": "python3 tests/rounds/below.py count results/traps-below",
     "source_line": "results/traps-below/count.txt:10",
-    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
     "unit": "of the rounds: no trap missed, the server's processors held apart",
     "value": 10,
+    "worst": null
+  },
+  "traps-at-once-after": {
+    "commit": "ee9d613b0d00e0ece2affea6af914b19b03e6dee",
+    "n": 38544,
+    "run": "python3 tests/rounds/below.py count results/traps-below",
+    "source_line": "results/traps-below/count.txt:15",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
+    "unit": "of the turns after the crash: some missed that was not left out on purpose, in one round",
+    "value": 5,
+    "worst": null
+  },
+  "traps-at-once-before": {
+    "commit": "ee9d613b0d00e0ece2affea6af914b19b03e6dee",
+    "n": 9456,
+    "run": "python3 tests/rounds/below.py count results/traps-below",
+    "source_line": "results/traps-below/count.txt:14",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
+    "unit": "of the turns before the crash: some missed that was not left out on purpose, in one round",
+    "value": 61,
     "worst": null
   },
   "traps-below-loose": {
@@ -5775,7 +7475,7 @@
     "n": 1300,
     "run": "python3 tests/rounds/below.py count results/traps-below",
     "source_line": "results/traps-below/count.txt:2",
-    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
     "unit": "of the busy turns of a run missed something, at most",
     "value": 11,
     "worst": null
@@ -5785,29 +7485,39 @@
     "n": 1300,
     "run": "python3 tests/rounds/below.py count results/traps-below",
     "source_line": "results/traps-below/count.txt:7",
-    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
     "unit": "of the busy turns of a run missed something, at most",
     "value": 17,
     "worst": null
   },
   "traps-loose-after-a-crash": {
-    "commit": "tree c068b8363fa8b847ab6b533a67cbc9852f116e40, tree f9b547df4adee7baae7633b2980755d01c8134b5",
-    "n": 3,
+    "commit": "the trees and builds that the where.txt of these series name",
+    "n": 88,
     "run": "python3 tests/rounds/below.py count results/traps-below",
-    "source_line": "results/traps-below/count.txt:12",
-    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
-    "unit": "of these rounds: some missed after the crash",
-    "value": 3,
+    "source_line": "results/traps-below/count.txt:17",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
+    "unit": "of the rounds: some missed after the crash, the server's processors loose",
+    "value": 5,
     "worst": null
   },
-  "traps-loose-after-a-crash-latest": {
-    "commit": "tree c068b8363fa8b847ab6b533a67cbc9852f116e40, tree f9b547df4adee7baae7633b2980755d01c8134b5",
-    "n": 3,
+  "traps-loose-latest-after-a-crash": {
+    "commit": "the trees and builds that the where.txt of these series name",
+    "n": 5,
     "run": "python3 tests/rounds/below.py count results/traps-below",
-    "source_line": "results/traps-below/count.txt:13",
-    "source_sha256": "5572da2d266bfca823fa3dccd14eb81ff22bdd10e5350bdc984dc3e8864badca",
+    "source_line": "results/traps-below/count.txt:19",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
     "unit": "ms after the comeback, at most",
-    "value": 401,
+    "value": 6077,
+    "worst": null
+  },
+  "traps-loose-soon-after-a-crash": {
+    "commit": "the trees and builds that the where.txt of these series name",
+    "n": 4,
+    "run": "python3 tests/rounds/below.py count results/traps-below",
+    "source_line": "results/traps-below/count.txt:18",
+    "source_sha256": "0619e7307c3dacf4618a26307fabbba43f0c89c85ee00bacaf4fbd18176fd961",
+    "unit": "ms after the comeback, at most, in these rounds",
+    "value": 407,
     "worst": null
   },
   "try-from-nothing-1": {
@@ -6079,6 +7789,36 @@
     "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.ea1f77ab61c0)",
     "value": 0,
     "worst": null
+  },
+  "watched-rented-1-s": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 3,
+    "run": "python3 tests/rounds/watched.py",
+    "source_line": "results/watched.txt:16",
+    "source_sha256": "342068702388e96b35586a91297d2f3e0717942c94527a569c29abc38ccc7185",
+    "unit": "seconds from the first answer after the crash to the last one that was asked for; the longest round, and as worst the shortest",
+    "value": 9.2,
+    "worst": 8.0
+  },
+  "watched-rented-2-s": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 tests/rounds/watched.py",
+    "source_line": "results/watched.txt:17",
+    "source_sha256": "342068702388e96b35586a91297d2f3e0717942c94527a569c29abc38ccc7185",
+    "unit": "seconds from the first answer after the crash to the last one that was asked for; the longest round, and as worst the shortest",
+    "value": 9.4,
+    "worst": 9.3
+  },
+  "watched-vx-s": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 5,
+    "run": "python3 tests/rounds/watched.py",
+    "source_line": "results/watched.txt:18",
+    "source_sha256": "342068702388e96b35586a91297d2f3e0717942c94527a569c29abc38ccc7185",
+    "unit": "seconds from the first answer after the crash to the last one that was asked for; the longest round, and as worst the shortest",
+    "value": 6.3,
+    "worst": 4.1
   },
   "ways-to-die-ours-35828c8be-hang-alarm-s": {
     "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",

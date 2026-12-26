@@ -4,6 +4,7 @@
 # The tests that virtax marks as ignored, and where they run, are in virtax-ignored.txt.
 # The tests that a runner does not run are in left-out.txt; suite.sh left-out [package] runs them.
 # The tests that run one at a time, after the others of their crate, are in alone.txt.
+# The tests that run once more, to see that what they write is on the drive, are in flushed.txt.
 #   AYW_SUITE_ALL=1     every crate of virtax counts as changed
 #   AYW_BASE=<commit>   a branch's run: a part whose crates the branch cannot have changed (touched.py)
 #                       is not run again when GitHub says that the same part is green on that commit of
@@ -41,6 +42,9 @@ alone=$PWD/tests/ci/alone.txt
 # Tests for root that do not run beside the others of their program either: the same three columns.
 alone_root=$PWD/tests/ci/alone-root.txt
 [ -f "$alone_root" ] || stop 'a list beside virtax-ignored.txt is missing'
+flushed=$PWD/tests/ci/flushed.txt
+[ -f "$flushed" ] || stop 'a list beside virtax-ignored.txt is missing'
+flushed_rows() { grep -v -e '^#' -e '^$' "$flushed" || true; }
 alone_root_rows() { grep -v -e '^#' -e '^$' "$alone_root" || true; }
 left_rows() { grep -v -e '^#' -e '^$' "$left" || true; }
 # The number of tests left out stands in a file of its own, so that the list cannot grow or shrink unseen.
@@ -57,19 +61,19 @@ apart() { # apart <package> <cargo test words>
   { left_rows; alone_rows; } | awk -F '\t' -v p="$1" -v w="$2" '$1 == p && $2 == w { print $3 }'
 }
 
-# Each name in left-out.txt and alone.txt is still one test of its crate, and begins no other: --skip
+# Each name in left-out.txt, alone.txt and flushed.txt is still one test of its crate, and begins no other: --skip
 # would drop both.
-if [ -n "$(left_rows; alone_rows; alone_root_rows)" ]; then
+if [ -n "$(left_rows; alone_rows; alone_root_rows; flushed_rows)" ]; then
   folders=$(cd virtax && cargo metadata --no-deps --format-version 1 | "$python" -c '
 import json, os, sys
 for p in json.load(sys.stdin)["packages"]:
     print(p["name"], os.path.dirname(p["manifest_path"]), sep="\t")' | tr -d '\r') || stop 'cargo cannot list virtax'
   while IFS=$'\t' read -r package _ test _; do
     folder=$(awk -F '\t' -v p="$package" '$1 == p { print $2 }' <<< "$folders")
-    [ -n "$folder" ] || stop "left-out.txt or alone.txt: no crate of virtax is called $package"
+    [ -n "$folder" ] || stop "left-out.txt, alone.txt or flushed.txt: no crate of virtax is called $package"
     found=$({ grep -rhE "fn ${test##*::}[A-Za-z0-9_]*[(<]" --include='*.rs' "$folder" || true; } | wc -l)
-    [ "$found" = 1 ] || stop "left-out.txt or alone.txt: $test of $package is not the name of one test ($found functions)"
-  done <<< "$(left_rows; alone_rows; alone_root_rows)"
+    [ "$found" = 1 ] || stop "left-out.txt, alone.txt or flushed.txt: $test of $package is not the name of one test ($found functions)"
+  done <<< "$(left_rows; alone_rows; alone_root_rows; flushed_rows)"
 fi
 
 if [ "$part" = left-out ]; then
@@ -215,7 +219,8 @@ if [ "${AYW_PREPARE:-}" = 1 ]; then
   bash "$lib/tools.sh" zig bpf-linker pebble
   sudo apt-get update -qq
   # The monitor's tests of an end at any moment read with bpftrace what KVM holds of a processor.
-  sudo apt-get install -y -qq --no-install-recommends erofs-utils bpftrace > /dev/null
+  # flushed.sh reads with strace how a test writes.
+  sudo apt-get install -y -qq --no-install-recommends erofs-utils bpftrace strace > /dev/null
   if [[ " ${selected[*]} " == *" virtax-guest-module "* ]]; then bash "$lib/tools.sh" llvm; fi
   # virtax's own check needs this for its DNS test, and /dev/kvm for the tests that boot a machine.
   sudo sysctl -qw net.ipv4.ip_unprivileged_port_start=0
@@ -380,6 +385,23 @@ run_alone() { # run_alone <package> [1|2]: its tests of alone.txt, one at a time
     fi
     tee -a "$log" < "$out"
   done <<< "$rows"
+}
+
+run_flushed() { # run_flushed <package>: its tests of flushed.txt once more, through flushed.sh, which counts no test
+  local package words test out
+  out=$(mktemp)
+  while IFS=$'\t' read -r package words test; do
+    [ "$package" = "$1" ] || continue
+    # shellcheck disable=SC2086 # two words name a program
+    if env "CARGO_TARGET_${host}_RUNNER=bash $lib/flushed.sh" cargo test --locked --package "$package" $words -- --exact "$test" \
+      > "$out" 2>&1 && grep -q '^test result: ok\. 1 passed' "$out" && grep -q '^flushed: [1-9]' "$out"; then
+      echo "suite $part: on the drive before its answer: $package $test: ok"
+    else
+      echo "suite $part: on the drive before its answer: $package $test: FAILED"
+      broke=1
+    fi
+    tee -a "$log" < "$out"
+  done <<< "$(flushed_rows)"
 }
 
 run_rooted() { # run_rooted <package>: its tests of as-root.txt, each as root by its name
@@ -592,6 +614,8 @@ for line in "${selected[@]}"; do
   # The worker's take minutes each, so they have a part.
   if [[ $what == all || $what == lib1 ]]; then run_alone "$name"; fi
   if [[ $what == alone* ]]; then run_alone "$name" "${what#alone}"; fi
+  # Each crate has one of these three parts.
+  if [[ $what == all || $what == lib1 || $what == bins1 ]]; then run_flushed "$name"; fi
   if [ "$broke" = 1 ]; then
     failed+=("$name")
     continue

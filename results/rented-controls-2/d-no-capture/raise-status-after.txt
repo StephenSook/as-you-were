@@ -1,0 +1,11 @@
+protected against a crash of this server's Linux: no
+protected against the loss of the whole server: no
+NOT PROTECTED: after a crash no machine could go on: /usr/lib/raise/arm.sh: line 44: /usr/lib/raise/raise-state: Permission denied
+NOT PROTECTED: the machine mch_1a9c5c712061830145c9: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it
+NOT PROTECTED: the machine mch_770662601e4bc4bbb030: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it
+this server keeps machines: 2 now
+Linux 7.0.0-56-generic started 2026-12-25T18:44:59Z, in the usual way
+since then it was 18.9 s without a second Linux
+comebacks written down: 0; the last crash 2026-12-25T18:44:10Z: nothing went on: nothing in kept memory says what the machines' processors were doing (/next ended: exit status: 1)
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+status 1

@@ -1,0 +1,6 @@
+-- qemu 848079 began 07:18:24, planted crashes in it until now: 0
+-- before few1, 07:18:55, qemu 848079: MemFree: 16041 MiB, Cached: 25601 MiB, allocstall_normal 1020741,pgscan_direct 1282067154,compact_stall 7392584,thp_fault_alloc 8523717,thp_fault_fallback 1927327
+-- before few1, qemu Rss: 2489236 kB,AnonHugePages: 1503232 kB
+-- after few1, 07:19:52, qemu 848079: MemFree: 20107 MiB, Cached: 18535 MiB, allocstall_normal 1020741,pgscan_direct 1282954496,compact_stall 7395207,thp_fault_alloc 8524345,thp_fault_fallback 1927940
+-- after few1, qemu Rss: 4979128 kB,AnonHugePages: 2789376 kB
+-- qemu 848079 began 07:18:24, planted crashes in it until now: 1

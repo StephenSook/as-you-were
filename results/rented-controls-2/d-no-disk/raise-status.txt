@@ -1,0 +1,12 @@
+protected against a crash of this server's Linux: no
+protected against the loss of the whole server: no
+NOT PROTECTED: virtax-storage.service was started without /keep: systemctl restart virtax-storage.service
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-25T18:28:52Z, in the usual way
+since then it was 19.9 s without a second Linux
+whole looks of raise-watch since then: 2, the last one because something changed in the units of systemd
+no crash is written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+status 1
+NOT PROTECTED: virtax-storage.service was started without /keep: systemctl restart virtax-storage.service
+loaded 1

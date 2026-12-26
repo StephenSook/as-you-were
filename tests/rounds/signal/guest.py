@@ -9,7 +9,7 @@ came = {}
 longest = [0.0, 0.0]  # the longest pause of this program, and when it ended
 
 
-def answer(number, now, boot):  # In one packet, which is all that a public port carries: so only the last 20 that came
+def answer(number, now, boot):  # In one packet, because the test counts whole answers: so only the last 20 that came
     last = dict(list(came.items())[-20:])
     return json.dumps({"q": number, "now": now, "came": last, "longest": longest, "boot": boot}).encode()
 

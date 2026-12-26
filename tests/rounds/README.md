@@ -4,7 +4,7 @@ To ask both judges about one folder yourself, from the root of the repository:
 
     python3 tests/rounds/record.py results/witness-checks/1-panic
 
-It needs Python 3.12 and Go, and no server. Each judge answers with one line: its verdict and its
+It needs Linux, Python 3.12 and Go, and no server. Each judge answers with one line: its verdict and its
 reasons. The folder can be one that was recorded (like this one) or a packed one (results/run-plain).
 It is only read.
 
@@ -169,6 +169,8 @@ These things need a word more:
   order to crash whether a second Linux is loaded (`kexec_crash_loaded`). If not, the round ends there and no crash is
   ordered. A server on which machines came back has none until it was restarted in the usual way. So one call with
   several rounds needs a restart between them, or a call for each.
+  Neither judge holds the image of the second Linux on the server's drive against the one that is loaded: `raise loaded`
+  does that when `next.sh`, or `tests/metal/raise.sh` for a real one, makes the server ready.
 - **A machine from before a restart of the worker.** With `--new-worker` `run.py` starts virtax's worker again before
   each order to crash. The machine runs on and the old connections are open by then, so what the crash meets is a
   machine that this worker did not start. The order goes out only after the new worker has said in its journal that it
@@ -220,6 +222,14 @@ crash is over: then the round is INCOMPLETE and the crash still counts.
    This holds since 24 December 2026 and changed no earlier number: no list that is kept here has such an order.
 
 Say before the first round how many there will be, and show all of them.
+
+## What a silence is made of
+
+`two_seconds.py results/rented-2` takes the silence of each crash of a series on a real server apart: how long until the second Linux
+ran, until its network was there, until the machine went on and until the caller had an answer. It reads the steps that the
+server wrote down (`kept.txt`), the caller's own files, its packets and a ping that ran beside the round. The silence itself is the
+one of the judges, and this program is none. It ends with an error when a step is missing or when the clock of the server and that
+of the caller do not fit. `docs/NUMBERS.md` has the table.
 
 ## Two forms
 
@@ -563,6 +573,18 @@ reason of its own, `said_protected`.
 | `looks.jsonl` | What the server said of itself before each crash and after the last one: the boot ID, its processors and memory, what `raise loaded` said with its exit code, and some fields of `/run/raise/server.json` and `grow.json`. Every word that could be an address of the server is cut out (`<cut>`) before it is written or shown, and `row.py` says `uncut_words` when one is left. |
 | `old-connection.jsonl` | Of a second caller that asks another machine of that server all the time, on one connection through all the crashes. A line for each long answer, and one with the counts. `row.sh` writes it, `run.py` does not. Without it a row is INCOMPLETE. |
 
+## A machine that was made larger while it ran
+
+`resize.py` makes two machines on one server and gives the first one more processors and memory with `vx machine resize`. Then the
+server crashes:
+
+    python3 tests/rounds/resize.py play 1 <new folder> before
+    python3 tests/rounds/resize.py judge <folder>
+
+`resize_guest.py` runs in both machines. It fills memory with pages that name themselves, says in which block of the machine's
+memory each of them lies, and counts on each processor. With `during` instead of `before` the order for the new size is given
+100 ms before the crash. That form was not played yet. `results/resized/README.md` says what each file is.
+
 ## Three servers at once
 
 `three.sh` makes three servers with virtax and a fourth one with the shared pool, starts eight machines
@@ -589,6 +611,45 @@ the same judges as any other round. What the rounds have in common lies beside t
 Under results/ each run is packed (`1.tar.xz`), and a folder with several of them has a `summary.txt`,
 written by `cluster_sum.py` from these files alone. `cluster_sum.py --check <folder>` reads them again
 and compares. Where a run lies there unpacked too, its folder has to be the packed one, byte for byte.
+
+## Away from a crashed server and home again
+
+`three.sh away` lets one of the two workers crash. Its machine goes on there in the second Linux, is moved to the other
+worker with virtax's own live move, waits there until the crashed server was restarted, and is moved home (`away.py`,
+with `away_guest.py` in the machine). `away.py check <folder>` says from the files alone what became of it.
+
+| File | Meaning |
+|---|---|
+| `meta.json` | Both servers with the sums of their programs, the seed, the times that were drawn from it, and when the round began to count. |
+| `steps.jsonl` `moves.jsonl` | When each step came, and each answer of virtax to an order to move, also a refusal. |
+| `old.jsonl` | The one connection from outside: each question and answer with its times. It is never opened again. |
+| `new.jsonl` | The same machine asked on a new connection each time, about three times a second. |
+| `far.jsonl` | What came on the connection that the machine opened itself, as the outside wrote it down. |
+| `stages.jsonl` | At each station: the machine's own look at its memory, what virtax says of it, and what both servers say of themselves, with `raise status`. |
+| `memory-a.jsonl` | The memory of the server that crashes, once a second. |
+| `journal-a-*.txt` `journal-b-*.txt` | What virtax and raise wrote on the two servers until that station. |
+| `lines-running.txt` `lines-started.txt` `blob.json` | The machine's disk: its lines as it runs, and after a start from the disk alone, and the sum of a file from the beginning. |
+| `stopped.txt` `broke_off.txt` | Why the round did not come to its end: after the order to crash, where it counts, or before it. |
+
+`away_sum.py` counts the rounds of a folder, as `elsewhere_sum.py` does.
+
+Before anything was counted, the judge was tried on three practice rounds of an earlier form of `away.py`. Their files were
+put into the form of today for that. The number of monitors was put in by hand there: the earlier form had counted all
+processes of that name on a server, also those that virtax has ready without a machine, and not only the machine's own.
+
+## A crash of the server that a machine left
+
+A machine opens a connection to the outside on one worker and is moved to the other one. virtax goes on sending that
+connection out by way of the first. Then the first one's Linux crashes. `three.sh away-crash` plays this (`away_crash.py`, with
+`away_crash_guest.py` in the machine). Only the outside sends, numbered lines, and the machine sums what it gets, so
+`away_crash.py check <folder>` can say whether each byte came. `away_crash_sum.py` counts the rounds of a folder.
+
+| File | Meaning |
+|---|---|
+| `capture.pcap` | The connection's packets as the outside's computer had them, and when each server's address answers. One packet is there once for each card that it went over. |
+| `far.jsonl` | The outside: when the machine opened the connection, how much was sent by then, and how it ended. |
+| `old.jsonl` | A caller who asks the machine all the time how many bytes it has, and their SHA-256. This connection goes to the machine's public port, and not by way of the server that crashes. |
+| `crash.json` `steps.jsonl` `moves.jsonl` `stages.jsonl` `journal-*.txt` | As above. |
 
 ## A Postgres and a Redis at work
 
@@ -630,6 +691,43 @@ asks for less. If the region is smaller, `stock.py` orders no crash and ends wit
 count either, also when it had its crash already: both stay in `again.txt` with the reason, and a new pair with another number is
 played. An order to crash that was given all the same counts as one after which the sessions did not go on.
 
+## A machine with three disks
+
+`disks.py` starts two machines on one server. The first one has its boot disk, a second disk that it was made with, and a
+third one that `vx machine plug` gives it while it runs. The other one has only its boot disk, as in every other round. The
+outside witness of this page has a round of its own with each of them, and both rounds are about the same crash.
+
+Beside its usual program the first machine runs `disks_guest.py`: two writers on the boot disk, two on the second disk and
+three on the third, with lines of 4, 8 and 32 KiB. Each line is flushed before its number is said to this computer, and the
+next one is begun at once, so something is open on each disk when the server dies. The seven connections are opened once.
+After the round the machine is stopped and removed, so its memory is gone and its disks are free. Another machine has the three
+as blocks, mounts none of them, and all that is in them goes to the server, where `disks_look.py` puts them together and asks
+e2fsprogs.
+
+PASS needs, beside a PASS of `judge.py` for both machines: every connection has each number once and in order and brought at
+least 20 new ones after the crash; on each disk a line was begun before the server died and confirmed after it; each disk has exactly the lines
+that were confirmed, compared by their hash; no line of another disk is anywhere on it, also outside of every file; `e2fsck`
+finds nothing to repair; and the machine's own Linux names no error of a disk. With virtax alone both machines are gone, and
+what is on their disks then is not asked.
+
+- `heard-<disk>-<writer>.txt`: first who answered, then each number with the time at which it came, in ms by the clock of the
+  witness, and how many microseconds its line took in the machine.
+- `machine-before.json` and `machine-after.json`: which disks virtax says that the machine has, and whether it waits for something.
+- `disk-<disk>.json`: what was found on the disk. `tags` counts the beginnings of lines by the disk that they name.
+- `dmesg.txt` and `mounts.txt`: what the machine's Linux says after the crash.
+- `key-scan.json`: whether a key of the server is in any file of the run. With another word than `checked` there is no PASS, and
+  `disks.py` ends with 3 however the run ended: the folder stays private.
+
+The server's journal, its steps after the crash and the list of what it keeps go into `after-<run>/` beside the server's own keys,
+which is outside of every repository. They name what lies on the server and are not for others.
+
+    python3 tests/rounds/disks_judge.py results/disks-1
+
+asks the judge again and prints a line for each disk.
+
+The rounds that count are in `results/three-disks`, with their plan. `disks_page.py` makes the tables of their page from the raw
+files, and `test_disks_played.py` judges the rounds again and holds the page against them.
+
 ## A crash after an ordinary restart
 
     bash tests/rounds/next.sh ready <n> <build>
@@ -647,15 +745,16 @@ wrong in it.
 
 ## The network alone
 
-These have their own form and no judge of the list above. Only `port.sh`, `opened.sh`, `asked.sh`, `late.sh` and
-`signal.sh` have a machine that goes on after a crash.
+These have their own form and no judge of the list above. Only `port.sh`, `opened.sh`, `asked.sh`, `late.sh`,
+`signal.sh` and `next.sh left` have a machine that goes on after a crash.
 
 | Program | What it does | What it shows, and what it does not |
 |---|---|---|
 | `network.sh` | A real crash, and `raise-net put` in the second Linux. | Every network object is there as before, and `put` calls no connection lost, broken, unfit, refused or without room: its answer stands in the line of the verdict. With `LATE` something of virtax changes between the last list and the crash. Whether a connection goes on is not looked at. |
 | `port.sh` `opened.sh` | A crash round of `run.py` with a second machine beside its own, which holds many connections with a caller outside: opened by the caller through a public port (`port.sh`), or by the machine (`opened.sh`). On each only one side speaks. | Each connection goes on with every number, whether the machine or the caller has to speak first after the crash, also those opened in the last 5 ms before it, and UDP answers that were under way arrive. A round without such a late one is INCOMPLETE. So that there is one, the crash happens on a processor that is drawn for it and that runs nothing else then: what the last milliseconds are like when a machine or the packets of the card were on it, these rounds do not show. `LEAVE_OUT` plants a missing table, and the round then has to fail. |
 | `asked.sh` | A crash with one caller outside, who asks one thing, hears the answer, and then neither side says anything for 5 s. | The way to the machine is still open then, after udev of the server's own system has looked at the devices that the second Linux made, and also after it was told to look at them once more. In the rounds above some machine always speaks, and whatever it says opens a way again. Virtax's own start does so too: it is held up for 10 s here (PLANTED), as late as it comes on a real server. The machine answers with a word that it made up before the crash; how it goes on otherwise is not looked at. |
-| `signal.sh` | A crash while the server's network thread stands at one of the five steps (`signal/places`) between a packet in a machine's memory and the machine's processor. The machine is silent before that, and for 30 s after the comeback nothing else is sent to it. | Whether the machine sees the packet by itself, although the word of it may be lost with the server's Linux: at the comeback the monitor raises the interrupt of each queue once. The control is a monitor that leaves this out. What becomes of a packet that the machine itself was sending is not looked at. |
+| `signal.sh` | A crash while the server's network thread stands at one of the five steps (`signal/places`) between a packet in a machine's memory and the machine's processor. The machine is silent before that, and for 30 s after the comeback nothing else is sent to it. | Whether the machine sees the packet by itself, although the word of it may be lost with the server's Linux: at the comeback the monitor raises the interrupt of each queue once. The control is a monitor that leaves this out. What becomes of a packet that the machine itself was sending is not looked at. One round for each step, with and without the repair, is in `results/signal`. |
+| `next.sh left` | A crash with three machines that have connections to the outside: one with one network card, one with nine and a connection over each, and one of which a byte of what is kept is written over right before. | Whether the first two go on with the same connections, and whether the other end of the third one's is told by a reset that the machine is gone. The other ends say something all the time. Two rounds are in `results/left`. |
 | `switch.sh` | The round of `port.sh` with a switch before the server that passes nothing for the first 300 ms after the server's card came up (`SWITCH`), as a real one does for a while. The caller is the server's router here and keeps its hardware address through the crash. | The first packet comes at most 200 ms after the switch opened, and the connections go on as `port.sh` asks for. How long a real switch stays closed it does not show. |
 | `late.sh` | The last list of the network and the dead Linux' memory do not agree when the server crashes: a public port came after the list (`LATE=port`) or was led to another machine (`moved`), a machine came after it (`machine`), a machine's entry was changed in the moment of the crash (`damaged`), or the tables of virtax cannot be found in that memory (`unread`). With `gone` both agree, and one of two machines cannot go on. With `unfinished` both agree too, and `raise-net put` is ended with all that it has started, as soon as the server's card has its name (`ENDED_AT=card`), the way to the ingress node is there (`host`), a machine's tap is (`tap`), or all is but the cards are not up (`all`); then it is asked for once more. With `left` the server has lost another machine before: that could not go on after a crash of its own, and virtax still has it when the server is started again in the ordinary way. | Every machine goes on, as the same start of itself. Each one that is in doubt is named and has no network, no machine gets a packet of another, and callers hear nothing, and are neither refused nor led to another machine, until virtax itself leads them again. How long that takes is measured. An unfinished `put` is not begun again: the second one is refused and leaves devices, addresses, routes, rules and pins as they were. What stands in the tables of virtax is not compared. With `left` virtax has the machine that went on, and it goes on through the stop of the lost one too. With a `raise-net` that believes the list alone `moved` fails: the callers of that port reach the other machine. |
 | `names.sh` | A server with virtax as its makers publish it and three machines is started again, in the ordinary way or by a reset. Virtax counts the names of the machines' memory from 1 again then. | It has no verdict. It says whether two machines have one name in the worker's record when all run again, how a stop of each ends, and whether the others run on. |
@@ -707,6 +806,18 @@ the computer that ran `run.py`, so `deaf.py` has to ask from that one. Each line
 answer that came first, with the counts, what /proc/interrupts has for the timers and the queues, and to which processor
 each queue belongs (`to`). `new` has each new connection with its own port, the ms until it was answered or null, and the
 processor on which it came in, or the error.
+
+## The traps of a hardware breakpoint
+
+These have their own form too. In a machine with two processors `traps.py` writes a word that it watches, and counts after
+each turn whether every write trapped.
+
+| Program | What it does | What it shows, and what it does not |
+|---|---|---|
+| `traps.sh` | Counts on one server, without a crash. `traps.py sum` holds the runs of two builds against each other. | Whether a machine on our build misses more than one on plain virtax. |
+| `below.sh` | Two servers with plain virtax at the same time. The threads of their processors run where Linux likes, each on a processor of its own, or are moved on purpose. | Whether traps are lost below a test server. A real server has no KVM below it. |
+| `paused.sh` | One server that runs on one processor, with plain virtax. The monitor of a machine is stopped 120 times for 1.3 s, without a crash. With `PLANTED` it leaves out some writes on purpose. | Whether a pause alone makes a machine miss some soon after, as after a crash. The rule and the answer stand in [results/traps-below](../../results/traps-below/README.md). |
+| `traps-crash.sh` | One machine, or several at once, on any server with our build, also a real one. Somebody else orders the crash, and it has to fall into the turn in which a machine stood still the longest. | Whether a machine misses a trap from the crash on. Each is judged by itself, but it is one crash: what they went through together says less than as many crashes. With `PLANTED` it has to name the last machine and the turn. |
 
 ## Tests
 

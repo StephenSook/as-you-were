@@ -1,0 +1,537 @@
+image: somebody else is making or checking something in there, waiting for that
+image: somebody else is making or checking something in there, waiting for that
+server 1: installing, a minute or two
+│ Waiting for the disk dsk_8136a0e451c08cbec3b6…
+server 1: installed, after 41 s
+server 1: starting
+server 1: it is up at 192.168.94.11, virtax: virtax-ours-5d543e33ecc5
+ok    the dump tool has its own second Linux loaded
+== needs
+ok    keeps         machines
+ok    kernel        7.0.0-56-generic (wanted: 7.0.0-*-generic of Ubuntu)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   not there (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 4345P 8-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.5d543e33ecc5 (wanted: 0.1.19, or our build of it)
+note  crash dumps   kdump-tools.service saves crash dumps and restarts the server after it; kdump-tools-dump.service saves crash dumps and restarts the server after it; the udev rule 50-kdump-tools.rules loads another second Linux over ours (the installer switches it off)
+ok    interrupts    as it has to be
+note  own system    without the programs (--programs) nobody can say whether its drive comes back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB notes on ext2 that a start failed
+ok    memory        wants 2 GiB for the kept areas, 1824 MiB for the second Linux and 2 GiB for this one; has 7 GiB
+ok    kernel line   areas of others on it: none
+ok    second Linux  1824 MiB (at least 1824 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 4 for a region of 1 GiB + 128 for 4 machines + 256 to spare)
+failures: 0
+ok    the server has what is needed
+ok    and the dump tool is named
+ok    one by Intel is refused, with the reason
+ok    a driver with RDMA is named, when there is one
+ok    one by Intel is refused, with the reason
+ok    without the programs it does not say whether the own drive comes back
+ok    with them it does
+ok    a virtax of another build is named before the restart, and it can come later
+ok    where GRUB can write is known, and where one question about it has no answer nobody says so
+== refusals before anything is written
+ok    the comparison sees the files
+ok    preflight: a size without its number is refused
+ok    install: a size without its number is refused
+ok    too little memory is refused
+ok    the refusal names both numbers
+ok    too small a second Linux is refused
+ok    also by one MiB, and the sum is said
+ok    another release of virtax is refused
+ok    a folder without the programs is refused
+ok    and so is one with a list of other programs
+ok    a size that is no number is refused
+ok    a system on a drive that would not come back is refused
+ok    a unit that we do not know and that reads the dead memory is named, and nothing is installed beside it
+ok    one that keeps away from a second Linux is not
+ok    the refusals wrote nothing
+ok    an installation that ended before it wrote anything down can be taken back, and the dump tool keeps its second Linux
+ok    and a folder of somebody else beside it stays, and is the only one
+== a kernel that comes or goes while the boot menu is made
+ok    the packages are locked meanwhile
+ok    a menu that names a kernel that went all the same is not taken
+ok    the old one is still there
+ok    while packages change the installer waits
+ok    that one is taken back too, up to a file that does not go away, and what is left is named
+ok    and a second call has nothing to do
+== first call
+ok    keeps         machines
+ok    kernel        7.0.0-56-generic (wanted: 7.0.0-*-generic of Ubuntu)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   not there (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 4345P 8-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.5d543e33ecc5 (wanted: 0.1.19, or our build of it)
+note  crash dumps   kdump-tools.service saves crash dumps and restarts the server after it; kdump-tools-dump.service saves crash dumps and restarts the server after it; the udev rule 50-kdump-tools.rules loads another second Linux over ours (the installer switches it off)
+ok    interrupts    as it has to be
+note  own system    without the programs (--programs) nobody can say whether its drive comes back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB notes on ext2 that a start failed
+ok    memory        wants 2 GiB for the kept areas, 1824 MiB for the second Linux and 2 GiB for this one; has 7 GiB
+ok    kernel line   areas of others on it: none
+ok    second Linux  1824 MiB (at least 1824 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 4 for a region of 1 GiB + 128 for 4 machines + 256 to spare)
+failures: 0
+The programs are not here (--programs), so nothing is loaded and a crash ends every machine as before.
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+At the next start 1 GiB at 0x100000000 and 1 GiB at 0x140000000 are kept, and 1824 MiB are set aside for the second Linux.
+Restart this server now. The kept disk is made then.
+If that start does not come up, press reset once: the start after it is as before the installation.
+ok    install
+ok    without the programs it says that nothing is loaded
+ok    what somebody mounted at /usr/lib/raise/theirs stays, and nothing is taken back
+ok    what somebody mounted at /var/lib/raise stays, and nothing is taken back
+ok    what somebody mounted at /var/lib/raise/theirs stays, and nothing is taken back
+ok    before the restart it can be taken back, and neither what the removal before it left nor the folder of somebody else is touched
+ok    and the server is as it was
+ok    a call with the programs
+ok    brings the list of what was made together
+ok    and raise is found by its name, and names the one of the dump tool
+ok    nothing of it runs before there is a place for its list
+ok    it asks for a restart
+ok    the old boot menu is saved
+ok    the first start with it is only a try
+ok    the old kernel line is saved
+ok    a second call before the restart
+ok    it still asks for the restart
+ok    and changes nothing
+ok    virtax runs on until the restart
+ok    and they can be restarted
+ok    as services without the folders, which are named
+ok    half a copy of the repository is refused
+ok    and nothing is changed
+ok    a release has it beside the installer
+ok    and nothing is changed there
+== a first start that does not come up
+ok    planted: a line with which Linux ends in a panic
+ok    Linux has begun with it
+ok    the server came back by itself, with the line from before
+ok    virtax runs, and no service failed
+ok    the check knows why there is no kept memory
+ok    the next start is like this too
+ok    a further installation says so and tries once more
+ok    planted: a line after which nothing happens
+ok    Linux has begun with it, and the server does not answer
+ok    after the power was off and on it has the line from before
+ok    virtax runs, and no service failed
+ok    the check knows why there is no kept memory
+ok    planted: a start whose network does not come up is there, and does not stay
+ok    the start after it has the line from before
+ok    virtax runs, and no service failed
+ok    the check knows why there is no kept memory
+== after the restart
+region at 0x100000000, kept disk at 0x140000000
+ok    region and kept disk start on 128 MiB borders
+ok    the kernel line has both areas and the second Linux
+ok    the place for the second Linux is set aside
+ok    the kept disk is mounted by its id
+ok    every write goes to it at once
+ok    the kernel ends after an error of its own
+ok    a restart that hangs has two minutes
+ok    from now on every start is with it
+ssh.socket does not run: the next start is as before the installation. To keep this one all the same: /usr/lib/raise/came-up.sh done
+1 again
+ssh.service does not start: the next start is as before the installation. To keep this one all the same: /usr/lib/raise/came-up.sh done
+1 again
+this Linux woke up after a crash, and that says nothing about a usual start
+1 again
+the start with kept memory came up: from now on every start is like this
+0 ok
+same
+ok    one where nobody can log in would not count as good
+ok    nor one whose login has a socket and no service behind it
+ok    nor one that woke up after a crash
+ok    the one that is here does
+planted
+ok    one where systemd does not answer is not called good
+ok    what is called good is what this Linux runs with, also when the next words are written meanwhile
+ok    and no start is called a good one while the installer is at work, or a removal
+ok    a service that every start but a second one needs still runs
+ok    without any words for the kernel nothing is as it has to be
+ok    a second Linux waits for a crash, and nobody had to say so
+ok    raise status says so
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-25T15:20:55Z, in the usual way
+since then it was 6.7 s without a second Linux
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+ok    no service failed
+ok    no unit waits for itself in a circle
+ok    only the second Linux waits for any card, and not for long, has a watchdog for its restart and copies what is known of the crash, and only a usual one says that it came up
+ok    in a second Linux the minute timer says that none waits behind it, and its service does not fail
+ok    and nobody installs there, or starts from it
+ok    virtax's storage server has its folder there
+ok    and so has its worker, which hands them on to each monitor
+ok    nobody but root gets into them
+ok    virtax runs
+ok    the list of the network is kept
+ok    a user without rights sees nothing of it, and reads the same file elsewhere
+ok    an image that is made by hand later is the same as that of the start
+ok    keeps         machines
+ok    kernel        7.0.0-56-generic (wanted: 7.0.0-*-generic of Ubuntu)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   not there (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 4345P 8-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.5d543e33ecc5 (wanted: 0.1.19, or our build of it)
+ok    one build     virtax and these programs were made together
+ok    crash dumps   as it has to be
+ok    interrupts    as it has to be
+ok    own system    its drive can be brought back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB notes on ext2 that a start failed
+ok    memory        wants 2 GiB for the kept areas, 1824 MiB for the second Linux and 2 GiB for this one; has 7 GiB
+ok    its place     1824 MiB were asked for the second Linux, the kernel has set aside 2080 MiB (crashkernel=1824M)
+ok    second Linux  1824 MiB (at least 1824 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 4 for a region of 1 GiB + 128 for 4 machines + 256 to spare)
+failures: 0
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+The kept areas are in force and /keep is mounted.
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-25T15:20:55Z, in the usual way
+since then it was 6.9 s without a second Linux
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+ok    a call after the restart
+ok    it says that all is in force
+ok    and changes nothing
+ok    without the programs its last word is that nothing is loaded
+ok    the kept disk is untouched
+ok    other sizes are refused
+ok    and nothing is changed
+ok    the kernel keeps no memory for a change of kernels
+== more machines than the second Linux has memory for
+ok    these machines are few enough
+ok    folders of machines that ended do not count
+NOT PROTECTED: the second Linux has 1824 MiB, and with 20 machines it needs 2336 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 4 for a region of 1 GiB + 640 for 20 machines + 256 to spare: call install.sh with --machines 20 and restart this server. Until then it is loaded as it is, and after a crash some of these machines may end because it runs out of memory
+ok    with twenty more the reason is said, with the sum
+ok    a small one is better than none, so it is loaded all the same, and raise status says what that means
+ok    the installer gives it more, after a restart
+ok    and less only when told so
+ok    as here
+ok    more than this server has beside the kept areas is refused
+ok    and nothing is changed
+== a start with another size that does not come up
+ok    it is a try again
+ok    planted: a line with which Linux ends in a panic
+ok    Linux has begun with it
+ok    the start after it has the words from before, and all that was kept
+ok    virtax runs, and no service failed
+ok    raise status names both
+ok    a further installation says so and tries once more
+ok    planted: the start is looked at only after a call of the installer has begun, which does not hold that up
+ok    keeps         machines
+ok    kernel        7.0.0-56-generic (wanted: 7.0.0-*-generic of Ubuntu)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   not there (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 4345P 8-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.5d543e33ecc5 (wanted: 0.1.19, or our build of it)
+ok    one build     virtax and these programs were made together
+ok    crash dumps   as it has to be
+ok    interrupts    as it has to be
+ok    own system    its drive can be brought back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB notes on ext2 that a start failed
+ok    memory        wants 2 GiB for the kept areas, 2464 MiB for the second Linux and 2 GiB for this one; has 7 GiB
+ok    its place     2464 MiB were asked for the second Linux, the kernel has set aside 2464 MiB (crashkernel=1952M,high crashkernel=512M,low)
+ok    second Linux  2464 MiB (at least 1824 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 4 for a region of 1 GiB + 128 for 4 machines + 256 to spare)
+failures: 0
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+The kept areas are in force and /keep is mounted.
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-25T15:23:38Z, in the usual way
+since then it was 13.5 s without a second Linux
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+ended with 0
+ok    and it comes to its end
+ok    this one comes up, and a second Linux waits
+ok    from now on it is the good one
+ok    less is a try too, and comes up
+== a kernel from the other menu
+ok    it has the words too
+== a newer program for the network
+ok    it is another file
+ok    it is the one that runs after an installation
+ok    and the one in the second Linux
+== a second Linux that no longer fits
+ok    the service of the timer ends well, and says nothing
+ok    KVM that is loaded anew has forgotten what the module was told
+ok    it is told again, and the file for the worker says so
+ok    one that somebody else has loaded over ours is not taken out as ours
+ok    and not to load ours
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+ok    by the service of the timer neither
+ok    the removal refuses then, with the timer after systemctl stop
+ok      and all is as before
+ok    the removal refuses then, with the timer after systemctl start
+ok      and all is as before
+ok    and so it is while packages are changed
+ok    what the reason names takes it out, and then one of ours is loaded
+ok    one that a person takes out is back, and the person is told so
+ok    after a start the image from before is loaded at once, and called protected only when it still fits
+ok    without one it says that the second Linux is being made ready
+ok    another setting of KVM
+ok    is in the next one
+ok    a card that is gone
+ok    is not in the next list
+ok    and when it is back it is in it again
+ok    a system on a drive that would not come back
+ok    a worker that is restarted changes nothing
+ok    the timer does it by itself
+ok    beside a unit of a person that takes its place it only looks
+ok    and without that one it loads again
+ok    what does not go away stays the reason, and so does what is missing
+ok    it is said once
+ok    and after an hour once more
+ok    until it is right again
+ok    a reason that was never written to its end is one
+ok    and what the module says counts beside it
+ok    without them all is well
+ok    when the monitors cannot be asked the first line is no plain yes, and the server is protected as before
+ok    when nobody has looked for long, that is one too
+ok    a check that hangs is named, and holds up nobody for long
+ok    an image that was made and never loaded is named, and then it is loaded
+ok    a unit that could not be made is not installed as an empty one
+ok    nor one of which only the beginning was made
+ok    without the timer nothing would look any more, and that is a reason
+ok    when nothing says what this server keeps, that is a reason, and holds up nobody for long
+ok    when GRUB has lost its note of the start that runs, a further installation writes it again
+journal: 115 300 lines and seconds since the start
+== services that lost our files
+Warning: The unit file, source configuration file or drop-ins of virtax-storage.service changed on disk. Run 'systemctl daemon-reload' to reload units.
+ok    virtax runs without them, as if we were not there
+ok    and the one without its folder is named
+ok    and so is the file, and nothing else
+ok    a further installation says so too
+ok    and puts the file back
+ok    nothing is loaded while it is so
+ok    after a restart of it all is as it was
+ok    and what is loaded is no longer refused because of it
+ok    a /keep that others get into is named
+== a start that left /boot without its drive
+ok    planted: nothing is in /boot
+ok    that this start came up can be written down all the same
+ok    and a second Linux is loaded, whose kernel comes from there
+ok    planted: udev has no name for the drive of /boot
+ok    that this start came up can be written down then too
+ok    and a second Linux is loaded from it
+ok    when /boot has its drive nothing is said or done
+ok    nothing is taken back while the boot menu is out of reach
+ok      and all is as before
+ok    planted: systemd knows no drive of /boot
+ok    and nothing is taken back then either
+ok      and all is as before
+== a drive that udev cannot read for a moment
+ok    planted: without our rules its names are gone, and /boot with them
+ok    with them it keeps both, and /boot stays
+== nobody reads, and an answer that is not whole
+ok    raise arm comes to its end when the one who read has gone
+ok    raise status names each reason also when it cannot say the rest
+ok    and so for programs
+== a comeback that only the drive still knows
+ok    raise status knows it when /keep does not any more, and counts it as one
+== a place that is smaller than asked
+this server loads it again in some minutes, unless you say: systemctl stop raise-watch.timer
+ok    the installer names both sizes
+ok    and so does the list of needs
+ok    the next start closes /keep
+ok    and has the whole place again
+== a start that finds no place for the second Linux
+ok    planted: no free piece is as large
+ok    virtax runs
+ok    no second Linux waits, and the one reason says what to do
+ok    raise status says no with it, and nothing else
+ok    and it is in the log
+ok    the next start has a place, and one is loaded
+== nobody else loads a second Linux
+ok    no place of the dump tool is on the kernel line
+ok    what is loaded is ours
+ok    its services are off
+ok    and the check agrees
+ok    one that nobody here knows is named by raise status
+ok    and nothing of ours switches it off
+planted
+ok    a search for such units that does not end well is a reason of its own
+ok    one that is switched on again is named
+ok    the list of needs has it too
+ok    a further installation switches it off again
+== the kernel module that starts with the server
+ok    it has the region and watches every processor
+ok    with a wrong word in the file it has none, and says so
+ok    and so does raise status
+ok    a further installation puts the word right
+== a warm restart keeps the file system
+Timed out for waiting the udev queue being empty.
+ok    planted: a device that needs long is not there yet, and the kept disk is
+ok    the same file system
+ok    the mark is still there
+== a drive that hangs while the second Linux starts
+ok    the watchdog is ready without it, and the copy is given up
+== a start without kept memory, chosen in the boot menu
+ok    it has the line from before
+ok    the check says what to do
+ok    virtax runs all the same, with ordinary memory in the place of the kept disk
+ok    raise status says why, and what to do
+ok    and no second Linux is loaded
+ok    GRUB has lost its note too, and the check says what to do
+ok    the installer brings it back, and it is no try
+ok    this start itself has lost what was there: the memory of the machines and of the kept disk is usual memory now
+ok    the start after it says that the kept disk was used and is made anew: nothing on it is trusted, no machine is lost by that
+ok    it has the kept memory again, and virtax runs
+== devices that are not ours
+ok    what uses the kept disk ends with it
+ok    a file system with another id is refused
+ok    the refusal names it
+ok    and it is untouched
+ok    a table of partitions over an old kept disk is refused too, and untouched
+/dev/pmem0: calling ioctl to re-read partition table: Success
+ok    a device with any other content is refused
+ok    so is one that is divided, and it is untouched
+unread: 1 used same planted the kept disk /dev/pmem0 was refused because it cannot be read. It stays as it is. To empty it: dd if=/dev/zero of=/dev/pmem0 bs=1M; bash /usr/lib/raise/keep.sh new && systemctl reboot
+unnamed: 1 used same the kept disk /dev/pmem0 was refused because blkid found something and does not name it, so what is on it is not known. It stays as it is. When nobody needs it: wipefs -a /dev/pmem0 && bash /usr/lib/raise/keep.sh new && systemctl reboot
+battery-used: 1 used same the kept disk /dev/pmem0 was refused because the firmware does not call it usual memory of this server. It stays as it is. Another place for it takes a removal and a new installation.
+touched-used: 1 used same the kept disk /dev/pmem0 was refused because the firmware does not call it usual memory of this server. It stays as it is. Another place for it takes a removal and a new installation.
+battery-usednew: 1 used same the kept disk /dev/pmem0 was refused because the firmware does not call it usual memory of this server. It stays as it is. Another place for it takes a removal and a new installation.
+touched-usednew: 1 used same the kept disk /dev/pmem0 was refused because the firmware does not call it usual memory of this server. It stays as it is. Another place for it takes a removal and a new installation.
+battery-empty: 1 free same the kept disk /dev/pmem0 was refused because the firmware does not call it usual memory of this server. It stays as it is. Another place for it takes a removal and a new installation.
+touched-empty: 1 free same the kept disk /dev/pmem0 was refused because the firmware does not call it usual memory of this server. It stays as it is. Another place for it takes a removal and a new installation.
+other-battery: 0 free same 
+other-unread: 1 free same /proc/cmdline is empty
+other-ours: 0 free same 
+other-taken: 0 used same 
+ok    one that cannot be read is refused by name
+ok    and one of which blkid does not say what it found
+ok    no file system is made in memory that the firmware calls something else (used)
+ok    nor where it calls one page of it something else besides (used)
+ok    no file system is made in memory that the firmware calls something else (usednew)
+ok    nor where it calls one page of it something else besides (usednew)
+ok    also when nothing says that it was used
+ok    a start without it says that it was used only when Linux had it as usual memory, and knows its own words
+ok    in a second Linux nothing is made anew, not even an empty one, whoever asks
+ok    and each time it is said why
+ok    a device of another size is refused
+ok    the refusal names the size that is there
+ok    a device in another place is refused
+ok    the empty device was not touched
+== lost memory
+ok    an empty kept disk is made again with the same id
+ok    nothing is in it but what this start wrote
+ok    and a new list of the network
+== a kept disk of ours that is damaged
+ok    it is refused, with the reason and the way out
+ok    and only the own record of the file system is touched
+ok    one whose start is gone does not count as empty
+ok    and it is untouched
+ok    nor one that has lost the first copy of its record too
+ok    virtax runs all the same, with ordinary memory in the place of the kept disk
+ok    and the disk is still untouched
+ok    raise status says why, and the way out
+ok    the removal refuses then: whether machines wait for a person is written on that disk
+ok      and all is as before
+ok    no second Linux can be loaded, so none finds what lies on that disk from before
+ok    a crash ends in a usual start
+ok    and the disk is untouched after it as well
+ok    a person may throw it away, also while virtax runs
+ok    the next start has it, without another step
+ok    with it virtax runs
+ok    and a second Linux waits
+ok    and the list is kept
+ok    but not while it is in use
+== the server ends right after a second Linux is loaded
+ok    the image and what was installed before it are whole on the drive
+== a kept disk that does not come
+ok    planted: it cannot be mounted: virtax runs all the same, with ordinary memory in its place
+ok      raise status says why
+  the start waited 0 s
+ok      and no start waits longer than 15 s for it
+ok    planted: keep.sh hangs: virtax runs all the same, with ordinary memory in its place
+ok      raise status says why
+  the start waited 30 s
+ok      and no start waits longer than 40 s for it
+ok    planted: the device never appears: virtax runs all the same, with ordinary memory in its place
+ok      raise status says why
+  the start waited 10 s
+ok      and no start waits longer than 20 s for it
+ok      it is not there in truth
+ok    the start after these has the kept disk again
+ok    and a second Linux waits
+== the way back
+ok    not while a drive of somebody is mounted there, and the second Linux stays loaded
+ok    not while a machine waits for a person
+ok    and nothing is changed
+ok    not when that cannot be read
+ok      and nothing is changed
+/boot had no drive after the start of this server, and has it again
+Removed. Restart this server now: until then the memory stays taken, and services that run go on with /keep.
+After it the folder /keep is empty and nobody needs it: rmdir /keep
+ok    removal, which gives /boot its drive first and names what it cannot take away yet
+ok    only the empty folder is left
+ok    the server is alive
+ok    settings, mounts, units and drivers are those from before
+ok    the dump tool has its own second Linux again
+ok    a further call finds nothing
+== a boot menu on a RAID, where GRUB cannot note that a start failed
+ok    GRUB starts the server from there
+ok    the preflight says so and how the first start is made
+ok    install, which names the way to the first start
+ok    a usual restart is with the line from before
+ok    virtax runs, and no service failed
+ok    the check knows why there is no kept memory
+ok    planted: the note says try. GRUB cannot write down that it tries, so it does not
+ok    virtax runs, and no service failed
+ok    the check knows why there is no kept memory
+ok    planted: a line with which Linux ends in a panic, and Linux has begun with it
+ok    the server came back by itself, with the line from before
+ok    virtax runs, and no service failed
+ok    the check knows why there is no kept memory
+ok    a further installation says so, and the next start is a try again
+ok    a good start has the kept memory and its disk
+ok    GRUB gets our line then
+ok    there is no second first start
+ok    and every start through GRUB has it
+ok    virtax runs
+ok    udev reads the array as it does without us, and nothing says that our rules have helped
+ok    planted: udev does not read it, and with our rules its names stay, and /boot
+ok    without them all are gone
+ok    another size is a try here too
+ok    and a usual restart is with the words from before
+ok    the first start with it has each word once
+ok    then every start through GRUB has it
+ok    removal
+ok    the line is the one from before
+ok    the server is alive, and GRUB has no note of ours
+install: 340 ok, 0 failed
+exit 0 at 15:38:00
+began 15:16:22 UTC
+read: 1091 lines of the journal from 15:16:22 to now
+killed for want of memory: 0
+/proc could not be read: 0
+upgrades of Ubuntu: 0
+ssh or the journal stopped: 0
+ended by the guard of the drive: 0
+/proc is mounted so many times: 1

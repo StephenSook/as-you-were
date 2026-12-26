@@ -1,0 +1,12 @@
+COMMIT waited         1.781 s
+the answer            COMMIT
+sent after the order  1.00 s
+process               66 before, 66 after: the same
+transaction           745 before, 745 after: the same
+the row               there
+for a new psql        0 rows before, 1 after
+Postgres itself       the same start
+typed by              a program
+asked after that      60 times, 60 answers, the longest wait 0.001 s, until 85 s after the order
+THE TRANSACTION WENT ON
+the port, for server-c    silent before, silent after

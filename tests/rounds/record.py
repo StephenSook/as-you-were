@@ -7,6 +7,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -139,7 +140,12 @@ def go(checker, path):
     return answer
 
 
+NO_GO = "The second judge (tests/rounds/recheck.go) is written in Go, and this computer has no go. On Ubuntu: sudo apt install golang-go"
+
+
 def build(dest):
+    if not shutil.which("go"):
+        sys.exit(NO_GO)
     subprocess.run(["go", "build", "-o", dest, HERE / "recheck.go"], check=True, timeout=90)
     return dest
 

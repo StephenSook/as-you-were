@@ -1,0 +1,6 @@
+kernel 7.0.0-56-generic
+processor AMD EPYC 4345P 8-Core Processor
+began 2026-12-25T21:12:51Z
+tree e8f797fb14ecebd7b38677b40c85444551506083
+command tests/rounds/stops.sh 1
+program 6fadd2762da5adde74e814988708b922cd548bb5c252559b0e6ce19d4fd0370e

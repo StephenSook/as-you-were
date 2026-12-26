@@ -1,0 +1,81 @@
+
+running 1 test
+2026-12-25T22:19:28.728430Z  INFO virtax_cluster::state::keeper: keyspaces this build keeps are made in a store kept before it, and synced before any keep at=/tmp/.tmpvcf1Ql/ctl-0/state.rows.making made=53
+2026-12-25T22:19:28.745931Z  INFO openraft::storage::helper: get_initial_state: vote: <T0-N9669587733122114783:->, last_purged_log_id: None, last_applied: None, committed: None, last_log_id: None
+2026-12-25T22:19:28.745983Z  INFO openraft::storage::helper: load membership from log: [0..0)
+2026-12-25T22:19:28.746003Z  INFO openraft::storage::helper: load key log ids from (None,None]
+2026-12-25T22:19:28.955293Z  INFO virtax_cluster::state::keeper: keyspaces this build keeps are made in a store kept before it, and synced before any keep at=/tmp/.tmpvcf1Ql/worker-0/worker/state.rows.making made=53
+2026-12-25T22:19:28.971297Z  INFO openraft::storage::helper: get_initial_state: vote: <T0-N2634955175724837434:->, last_purged_log_id: None, last_applied: None, committed: None, last_log_id: None
+2026-12-25T22:19:28.971456Z  INFO openraft::storage::helper: load membership from log: [0..0)
+2026-12-25T22:19:28.971468Z  INFO openraft::storage::helper: load key log ids from (None,None]
+2026-12-25T22:19:28.973980Z  INFO virtax_worker::work::runs: this worker knows which guests it holds: it answers whether it runs a machine from now on
+2026-12-25T22:19:28.975032Z  INFO virtax_worker::link: talking with the storage server again=false at=/tmp/.tmpvcf1Ql/worker-0/link.sock
+2026-12-25T22:19:28.975123Z  INFO virtax_worker::link: the storage server is still deleting these: held, granted to no one, until each is told deleted segments=[]
+2026-12-25T22:19:28.975153Z  INFO virtax_worker::link: told the pool volumes' sizes sizes=TellSizes { pools: [PoolSize { pool: "p0", size: 17179869184, deletes_given_back: false }], keeps_logs: true, store: "2d9f7a026b7f1f34cf8c05ca248d575f", fresh: true, answers_known_store: true, keeps_pins: true, lets_go: true }
+2026-12-25T22:19:28.975244Z  INFO virtax_worker::link: told the layers kept locally layers=0
+2026-12-25T22:19:28.996959Z  WARN virtax_worker::work: the storage server's store is new to it: it is told the store is known, with every volume open here that it served before store=2d9f7a026b7f1f34cf8c05ca248d575f open=0
+2026-12-25T22:19:28.996999Z  INFO virtax_worker::link: ordering the storage server order=KnownStore { store: "2d9f7a026b7f1f34cf8c05ca248d575f", volumes: [] }
+2026-12-25T22:19:28.997974Z  INFO virtax_worker::link: told the pool volumes' sizes sizes=TellSizes { pools: [PoolSize { pool: "p0", size: 17179869184, deletes_given_back: false }], keeps_logs: true, store: "2d9f7a026b7f1f34cf8c05ca248d575f", fresh: false, answers_known_store: true, keeps_pins: true, lets_go: true }
+2026-12-25T22:19:29.018292Z  INFO virtax_worker::work: a spare vmm is started socket=/tmp/.tmpvcf1Ql/worker-0/vmm/vmm.18f49f2d7ff3abee.sock
+2026-12-25T22:19:29.089300Z  INFO virtax_cluster::state::keeper: keyspaces this build keeps are made in a store kept before it, and synced before any keep at=/tmp/.tmpvcf1Ql/worker-1/worker/state.rows.making made=53
+2026-12-25T22:19:29.105099Z  INFO openraft::storage::helper: get_initial_state: vote: <T0-N2634956275236465645:->, last_purged_log_id: None, last_applied: None, committed: None, last_log_id: None
+2026-12-25T22:19:29.105148Z  INFO openraft::storage::helper: load membership from log: [0..0)
+2026-12-25T22:19:29.105162Z  INFO openraft::storage::helper: load key log ids from (None,None]
+2026-12-25T22:19:29.118957Z  INFO virtax_worker::work::runs: this worker knows which guests it holds: it answers whether it runs a machine from now on
+2026-12-25T22:19:29.119831Z  INFO virtax_worker::link: talking with the storage server again=false at=/tmp/.tmpvcf1Ql/worker-1/link.sock
+2026-12-25T22:19:29.119911Z  INFO virtax_worker::link: the storage server is still deleting these: held, granted to no one, until each is told deleted segments=[]
+2026-12-25T22:19:29.119971Z  INFO virtax_worker::link: told the pool volumes' sizes sizes=TellSizes { pools: [PoolSize { pool: "p0", size: 17179869184, deletes_given_back: false }], keeps_logs: true, store: "85226dd330ed08ef19ba63593d29f914", fresh: true, answers_known_store: true, keeps_pins: true, lets_go: true }
+2026-12-25T22:19:29.120086Z  INFO virtax_worker::link: told the layers kept locally layers=0
+2026-12-25T22:19:29.141612Z  WARN virtax_worker::work: the storage server's store is new to it: it is told the store is known, with every volume open here that it served before store=85226dd330ed08ef19ba63593d29f914 open=0
+2026-12-25T22:19:29.141652Z  INFO virtax_worker::link: ordering the storage server order=KnownStore { store: "85226dd330ed08ef19ba63593d29f914", volumes: [] }
+2026-12-25T22:19:29.142580Z  INFO virtax_worker::link: told the pool volumes' sizes sizes=TellSizes { pools: [PoolSize { pool: "p0", size: 17179869184, deletes_given_back: false }], keeps_logs: true, store: "85226dd330ed08ef19ba63593d29f914", fresh: false, answers_known_store: true, keeps_pins: true, lets_go: true }
+2026-12-25T22:19:29.152383Z  INFO virtax.disk.make{otel.name="virtax.disk.make" virtax.disk.id=dsk-vm-late virtax.disk.source="empty" virtax.raft.position=12}: virtax_worker::work: making a disk disk=dsk-vm-late source=Empty { size: 1073741824 } layer=dsk-vm-late-base
+2026-12-25T22:19:29.162837Z  INFO virtax_worker::work: a spare vmm is started socket=/tmp/.tmpvcf1Ql/worker-1/vmm/vmm.18f49f2d88936e4e.sock
+2026-12-25T22:19:29.171946Z  INFO virtax.disk.make{otel.name="virtax.disk.make" virtax.disk.id=dsk-vm-late virtax.disk.source="empty" virtax.raft.position=12}: virtax_storage::engine::layer: the links of the layers here to those they follow are read dirs=0 took=32.16µs
+2026-12-25T22:19:29.255937Z  INFO virtax.disk.make{otel.name="virtax.disk.make" virtax.disk.id=dsk-vm-late virtax.disk.source="empty" virtax.raft.position=12}: virtax_storage::engine::layer: a frozen layer is whole in the pool layer=dsk-vm-late-base extents=12 end=118784 places=2
+2026-12-25T22:19:29.255997Z  INFO virtax.disk.make{otel.name="virtax.disk.make" virtax.disk.id=dsk-vm-late virtax.disk.source="empty" virtax.raft.position=12}: virtax_storage::engine::import: a file was imported as a frozen layer layer=dsk-vm-late-base size=1073741824 data=86016 took=83.933886ms
+2026-12-25T22:19:30.177243Z  INFO virtax.disk.make{otel.name="virtax.disk.make" virtax.disk.id=dsk-vm-late virtax.disk.source="empty" virtax.raft.position=12}: virtax_images::disk: a disk's layer was made layer=dsk-vm-late-base size=1073741824 data=86016 took=1.024764931s
+2026-12-25T22:19:30.242772Z  INFO virtax.machine{otel.name="virtax.machine.start" virtax.machine.id=vm-late virtax.raft.position=17}: virtax_worker::link: ordering the storage server order=Warm(VolumeName("dsk-vm-late"))
+2026-12-25T22:19:30.243493Z  INFO virtax_worker::link: answered a volume question=1 volume=dsk-vm-late layers=2 segments=2
+2026-12-25T22:19:30.244690Z  INFO virtax_worker::link: told warm volume="dsk-vm-late" live="dsk-vm-late-live"
+2026-12-25T22:19:30.247370Z  INFO virtax.machine{otel.name="virtax.machine.start" virtax.machine.id=vm-late virtax.raft.position=17}: virtax_worker::work: the machine runs id=vm-late
+2026-12-25T22:19:30.269662Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=vm-late virtax.raft.position=17}: virtax_worker::work::alter: the volume is served at its size id=vm-late volume=dsk-vm-late size=1073741824
+2026-12-25T22:19:30.269693Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=vm-late virtax.raft.position=17}: virtax_worker::link: ordering the storage server order=Grow { volume: VolumeName("dsk-vm-late"), size: 1073741824 }
+2026-12-25T22:19:30.271720Z  INFO virtax_worker::link: granted a segment question=2 layer=disk layer dsk-vm-late-live on=p0 at=134217728
+2026-12-25T22:19:30.290459Z  INFO virtax_worker::work: a spare vmm is started socket=/tmp/.tmpvcf1Ql/worker-0/vmm/vmm.18f49f2dcbcb31bc.sock
+2026-12-25T22:19:30.769552Z  INFO virtax_worker::work: the worker stops: it ends no vmm from now on; the work that holds a machine still is waited for, every other work is ended still=[]
+2026-12-25T22:19:30.770626Z  WARN virtax_worker::work: the host module cannot list its regions: the regions held are taken up as recorded and marked unsure, so that the next move of each machine sends its whole memory; a move through its rounds could otherwise miss pages a hold cut before it was kept left in a layer the record does not name
+2026-12-25T22:19:30.772410Z  INFO virtax_worker::link: talking with the storage server again=false at=/tmp/.tmpvcf1Ql/worker-0/link.sock
+2026-12-25T22:19:30.772501Z  INFO virtax_worker::link: the storage server is still deleting these: held, granted to no one, until each is told deleted segments=[]
+2026-12-25T22:19:30.772526Z  INFO virtax_worker::link: told warm volume="dsk-vm-late" live="dsk-vm-late-live"
+2026-12-25T22:19:30.772566Z  INFO virtax_worker::link: told the pool volumes' sizes sizes=TellSizes { pools: [PoolSize { pool: "p0", size: 17179869184, deletes_given_back: false }], keeps_logs: true, store: "2d9f7a026b7f1f34cf8c05ca248d575f", fresh: false, answers_known_store: true, keeps_pins: true, lets_go: true }
+2026-12-25T22:19:30.772717Z  INFO virtax_worker::link: told the layers kept locally layers=2
+2026-12-25T22:19:31.773061Z  INFO virtax_worker::work: found a machine running id=vm-late phase=running socket=/tmp/.tmpvcf1Ql/worker-0/vmm/vmm.18f49f2d7ff3abee.sock
+2026-12-25T22:19:31.775231Z  INFO virtax_worker::work: found a spare vmm socket=/tmp/.tmpvcf1Ql/worker-0/vmm/vmm.18f49f2dcbcb31bc.sock
+2026-12-25T22:19:31.775278Z  INFO virtax_worker::work::runs: this worker knows which guests it holds: it answers whether it runs a machine from now on
+2026-12-25T22:19:32.799366Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=vm-late virtax.raft.position=21}: virtax_worker::work::alter: the volume is served at its size id=vm-late volume=dsk-vm-late size=1073741824
+2026-12-25T22:19:32.799424Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=vm-late virtax.raft.position=21}: virtax_worker::link: ordering the storage server order=Grow { volume: VolumeName("dsk-vm-late"), size: 1073741824 }
+2026-12-25T22:19:32.991207Z  INFO virtax_worker::link: granted a segment question=48 layer=disk layer dsk-vm-late-live on=p0 at=201326592
+2026-12-25T22:19:33.030439Z  INFO virtax_worker::link: granted a segment question=50 layer=disk layer dsk-vm-late-live on=p0 at=268435456
+2026-12-25T22:19:33.035166Z  INFO virtax_worker::link: granted a segment question=51 layer=disk layer dsk-vm-late-live on=p0 at=335544320
+2026-12-25T22:19:34.104142Z  INFO virtax_worker::link: granted a segment question=70 layer=disk layer dsk-vm-late-live on=p0 at=402653184
+2026-12-25T22:19:35.542417Z  INFO virtax_worker::link: granted a segment question=94 layer=disk layer dsk-vm-late-live on=p0 at=469762048
+2026-12-25T22:19:36.873934Z  INFO virtax_worker::link: granted a segment question=117 layer=disk layer dsk-vm-late-live on=p0 at=134217728
+2026-12-25T22:19:38.270884Z  INFO virtax_worker::link: granted a segment question=141 layer=disk layer dsk-vm-late-live on=p0 at=201326592
+2026-12-25T22:19:39.637387Z  INFO virtax_worker::link: granted a segment question=165 layer=disk layer dsk-vm-late-live on=p0 at=402653184
+2026-12-25T22:19:41.166584Z  INFO virtax_worker::link: granted a segment question=191 layer=disk layer dsk-vm-late-live on=p0 at=134217728
+2026-12-25T22:19:42.645647Z  INFO virtax_worker::link: granted a segment question=216 layer=disk layer dsk-vm-late-live on=p0 at=201326592
+2026-12-25T22:19:44.076287Z  INFO virtax_worker::link: granted a segment question=241 layer=disk layer dsk-vm-late-live on=p0 at=402653184
+2026-12-25T22:19:45.482448Z  INFO virtax_worker::link: granted a segment question=265 layer=disk layer dsk-vm-late-live on=p0 at=134217728
+2026-12-25T22:19:46.898198Z  INFO virtax_worker::link: granted a segment question=290 layer=disk layer dsk-vm-late-live on=p0 at=201326592
+2026-12-25T22:19:48.433551Z  INFO virtax_worker::link: granted a segment question=316 layer=disk layer dsk-vm-late-live on=p0 at=402653184
+2026-12-25T22:19:49.879280Z  INFO virtax_worker::link: granted a segment question=341 layer=disk layer dsk-vm-late-live on=p0 at=134217728
+2026-12-25T22:19:51.387970Z  INFO virtax_worker::link: granted a segment question=367 layer=disk layer dsk-vm-late-live on=p0 at=201326592
+2026-12-25T22:19:52.867000Z  INFO virtax_worker::link: granted a segment question=392 layer=disk layer dsk-vm-late-live on=p0 at=402653184
+SEEN 60004 blocks written while the vmm took 1s to answer; Saw { links_ended: 0, longest: 11.984036ms, answered: 96032, failed: [], wrong: [], held_by: Some("worker-0") }
+2026-12-25T22:19:56.403016Z  INFO virtax_worker::work: the worker stops: it ends no vmm from now on; the work that holds a machine still is waited for, every other work is ended still=[]
+2026-12-25T22:19:57.186820Z  INFO virtax_worker::work: the worker stops: it ends no vmm from now on; the work that holds a machine still is waited for, every other work is ended still=[]
+test work::tests::two_workers::late::a_worker_beside_a_vmm_that_answers_after_1_s ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1029 filtered out; finished in 29.42s
+

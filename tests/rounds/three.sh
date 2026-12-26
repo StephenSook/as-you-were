@@ -7,6 +7,10 @@
 #   three.sh ways <new folder> <way> [our release]   server 3 dies by a reset, a hang or without power (died.py)
 #   three.sh elsewhere <new folder> [our release] [--cut] [--alive] [--late]   a machine is given to another server while its own one
 #                                            is down, and comes back there too: there must not be two of it (elsewhere.py)
+#   three.sh away <new folder> [our release] --from <server> --to <server> --seed <n> --settle <s>   one server crashes, its
+#                                            machine moves to another one, the first is restarted, and it moves home (away.py)
+#   three.sh away-crash <new folder> [our release] --from <server> --to <server> --seed <n>   a machine opened a connection
+#                                            on one server and was moved to another. Then the first one crashes (away_crash.py)
 #   three.sh behind <new folder> [options]   one worker crashes again and again: when does it follow the cluster again?
 #
 # The options are those of: cluster.py run (--only N: that server alone crashes, --normal N: server N comes back without a
@@ -128,7 +132,7 @@ round() { # round <folder> <program> <its words...>: in a network without anythi
 }
 
 case ${1:-} in
-  plain | ours | behind | ways | elsewhere)
+  plain | ours | behind | ways | elsewhere | away | away-crash)
     kind=$1 folder=${2:-}
     [ -n "$folder" ] && [ ! -e "$folder" ] || usage
     shift 2
@@ -148,6 +152,14 @@ case ${1:-} in
           set -- --from 61 --to 62 --either "${@:2}"
         else
           set -- --from 61 --to 62 --either --plain "$@"
+        fi ;;
+      away | away-crash)
+        program=("${kind/-/_}.py" run)
+        if [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; then
+          our_release "$1"
+          shift
+        else
+          set -- --plain "$@"
         fi ;;
       ways)
         [ $# -ge 1 ] || usage

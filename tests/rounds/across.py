@@ -101,7 +101,7 @@ def made(rig, kind, *args, command=()):
 
 
 def until(rig, kind, ident, there, seconds=60):
-    """Asks again and again. `vx` with --wait sometimes waits until its time is over, although the machine runs."""
+    """Asks again and again, and has an end of its own."""
     end = time.monotonic() + seconds
     while not there(json.loads(rig.vx(kind, "get", ident, "--json", timeout=10))):
         if time.monotonic() > end:

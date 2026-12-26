@@ -1,0 +1,56 @@
+07:15:26 +2.85 machine-1 mch_49346cb3b1926a5327b6 --cpus 1 --memory 256M --most-cpus 4 --most-memory 768M public port 30487
+07:15:29 +5.36 machine-2 mch_d8f3d3482ae99f7321d3 --cpus 1 --memory 192M public port 30602
+07:15:30 +5.96 machine-1 at first {'processors': [0], 'memory_kib': 213932, 'free_kib': 171788, 'added': {}, 'slots': {}} vx says (1, 256)
+07:15:30 +6.34 machine-2 at first {'processors': [0], 'memory_kib': 149128, 'free_kib': 105248, 'added': {}, 'slots': {}} vx says (1, 192)
+07:15:31 +6.98 machine-2 filled its memory after 0.6 s
+07:15:32 +8.29 raise status 1-before-the-resize: protected against a crash of this server's Linux: yes | protected against the loss of the whole server: no | this server keeps machines: 2 now | Linux 7.0.0-56-generic started 2026-12-26T07:14:39Z, in the usual way | since then it was 6.2 s without a second Linux
+07:15:32 +8.48 the order: The machine mch_49346cb3b1926a5327b6 has 3 processors and 640 MiB of memory.
+07:15:34 +10.61 machine-1 has 3 processors and 3 blocks more after 2.1 s
+07:15:34 +10.61 ok    three processors are switched on and 384 MiB came ([0, 1, 2], {'32': 'online', '33': 'online', '34': 'online'})
+07:15:40 +16.04 machine-1 filled its memory after 5.4 s
+07:15:43 +19.48 machine-1 has checked its pages (1) after 0.3 s
+07:15:44 +20.20 machine-1 before the crash {'processors': [0, 1, 2], 'memory_kib': 607148, 'free_kib': 166384, 'added': {'32': 'online', '33': 'online', '34': 'online'}, 'slots': {'0': (36720000, 115, 0, 0, True), '1': (36640000, 112, 1, 0, True), '2': (34969000, 114, 2, 0, True)}} vx says (3, 640)
+07:15:44 +20.20 machine-1 pages before {'0': {'pages': 81920, 'wrong': 0, 'first': [], 'blocks': {'34': 30687, '32': 32768, '33': 18465}}}
+07:15:44 +20.50 machine-2 has checked its pages (1) after 0.3 s
+07:15:45 +21.07 machine-2 before the crash {'processors': [0], 'memory_kib': 149128, 'free_kib': 55036, 'added': {}, 'slots': {'0': (167303000, 109, 0, 0, True)}} vx says (1, 192)
+07:15:45 +21.07 machine-2 pages before {'0': {'pages': 8192, 'wrong': 0, 'first': [], 'blocks': {'0': 6536, '1': 1656}}}
+07:15:45 +21.07 ok    most pages of the pattern lie in the added memory 81920 of 81920
+07:15:47 +23.03 raise status 2-before-the-crash: protected against a crash of this server's Linux: yes | protected against the loss of the whole server: no | this server keeps machines: 2 now | Linux 7.0.0-56-generic started 2026-12-26T07:14:39Z, in the usual way | since then it was 6.2 s without a second Linux
+07:15:47 +23.03 ok    raise status says yes before the crash 
+07:15:48 +23.98 crash planted=sysrq asked_ns=276886682566715 panic_after_ns=276886952474237 console_from=103487638 boot_before=5c169c94-ddf9-4655-8a64-4b2f362c6c42 panic=[   68.254164] Kernel panic - not syncing: sysrq triggered crash  
+07:15:48 +23.98 the newest answers when the crash was seen {'machine-1': (861, {'0': 86665000, '1': 86141000, '2': 84127000}), 'machine-2': (884, {'0': 204241000})}
+07:15:52 +28.01 the server can be logged in to again, another Linux
+07:16:01 +37.62 machine-1 has checked its pages (2) after 9.5 s
+07:16:02 +38.10 machine-1 after the crash {'processors': [0, 1, 2], 'memory_kib': 607148, 'free_kib': 172452, 'added': {'32': 'online', '33': 'online', '34': 'online'}, 'slots': {'0': (168070000, 1451, 0, 0, True), '1': (167512000, 1276, 1, 0, True), '2': (160182000, 1244, 2, 0, True)}} vx says (3, 640)
+07:16:02 +38.10 machine-1 pages after {'0': {'pages': 81920, 'wrong': 0, 'first': [], 'blocks': {'34': 30687, '32': 32768, '33': 18465}}}
+07:16:02 +38.10 ok    machine-1: the same start of the machine and of the program 
+07:16:02 +38.10 ok    machine-1: the same connection, each answer once and in order 1260 answers, longest wait 1780 ms
+07:16:02 +38.10 ok    machine-1: each page is right 
+07:16:02 +38.10 ok    machine-1: each count goes on, on its own processor, and its ring is right 
+07:16:02 +38.12 ok    machine-1: and still counts 
+07:16:03 +39.31 machine-2 has checked its pages (2) after 1.2 s
+07:16:03 +39.82 machine-2 after the crash {'processors': [0], 'memory_kib': 149128, 'free_kib': 55036, 'added': {}, 'slots': {'0': (321617000, 1298, 0, 0, True)}} vx says (1, 192)
+07:16:03 +39.82 machine-2 pages after {'0': {'pages': 8192, 'wrong': 0, 'first': [], 'blocks': {'0': 6536, '1': 1656}}}
+07:16:03 +39.82 ok    machine-2: the same start of the machine and of the program 
+07:16:03 +39.82 ok    machine-2: the same connection, each answer once and in order 1562 answers, longest wait 1276 ms
+07:16:03 +39.82 ok    machine-2: each page is right 
+07:16:03 +39.82 ok    machine-2: each count goes on, on its own processor, and its ring is right 
+07:16:03 +39.83 ok    machine-2: and still counts 
+07:16:03 +39.83 ok    machine-1 has the processors and the memory that it had 
+07:16:04 +40.83 ok    vx shows the new size (3, 640)
+07:16:05 +41.15 raise status 3-after-the-crash: protected against a crash of this server's Linux: no | protected against the loss of the whole server: no | NOT PROTECTED: this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits | NOT PROTECTED: the machine mch_49346cb3b1926a5327b6: nothing writes its processors down as the host's kernel ends: it takes 0 of 4 processors, and not processor 0: the host module is not ready for it | NOT PROTECTED: the machine mch_d8f3d3482ae99f7321d3: nothing wr
+07:16:05 +41.40 A RESIZE ON THE MACHINE THAT CAME BACK, to 4 processors and 768 MiB
+07:16:05 +41.66 the order: error: no worker has room for the machine
+07:16:35 +71.81 machine-1 NOT: has 4 processors and 4 blocks more, after 30 s
+07:16:36 +72.75 machine-1 {'processors': [0, 1, 2], 'memory_kib': 607148, 'free_kib': 174436, 'added': {'32': 'online', '33': 'online', '34': 'online'}, 'slots': {'0': (464981000, 1451, 0, 0, True), '1': (469873000, 1276, 1, 0, True), '2': (459901000, 1244, 2, 0, True)}} vx says (3, 640)
+07:16:37 +73.07 machine-1 has checked its pages (3) after 0.3 s
+07:16:37 +73.07 pages {'0': {'pages': 81920, 'wrong': 0, 'first': [], 'blocks': {'34': 30687, '32': 32768, '33': 18465}}} {'processors': [0, 1, 2], 'memory_kib': 607148, 'free_kib': 174192, 'added': {'32': 'online', '33': 'online', '34': 'online'}, 'slots': {'0': (475069000, 1451, 0, 0, True), '1': (480541000, 1276, 1, 0, True), '2': (467147000, 1244, 2, 0, True)}}
+07:16:37 +73.07 ok    after the second resize each page and each ring is right 
+07:16:37 +73.36 smaller again: error: no worker has room for the machine
+07:17:07 +103.46 machine-1 NOT: has 2 blocks more, after 30 s
+07:17:08 +104.10 machine-1 {'processors': [0, 1, 2], 'memory_kib': 607148, 'free_kib': 174888, 'added': {'32': 'online', '33': 'online', '34': 'online'}, 'slots': {'0': (734158000, 1451, 0, 0, True), '1': (751124000, 1276, 1, 0, True), '2': (729110000, 1244, 2, 0, True)}} vx says (3, 640)
+07:17:08 +104.44 machine-2 has checked its pages (4) after 0.3 s
+07:17:08 +104.44 ok    THE CONTROL: a spoiled byte in machine-2 is found {'pages': 8192, 'wrong': 1, 'first': [[7, 'names page 7']], 'blocks': {'0': 6535, '1': 1657}}
+07:17:08 +104.44 ok    machine-1: its connection still lives 
+07:17:08 +104.44 ok    machine-2: its connection still lives 
+07:17:09 +104.98 ALL AS EXPECTED

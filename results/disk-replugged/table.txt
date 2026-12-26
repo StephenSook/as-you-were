@@ -1,0 +1,23 @@
+virtax-0.1.20.txt
+round gap  kill  HELD in use  first plug on worker-3        not in the pool  as flushed  as before  zeros/other  2nd reading  record at end
+   91  0.2   no  -            taken at once                        528252928     129095     126905            0  same         worker-3/worker-3
+   92  0.2 kill  -            taken at once                        527953920     139852     116148            0  same         worker-3/worker-3
+   93    8   no  worker-2     refused, taken at try 5       let go, all there     256000          0            0  same         worker-3/worker-3
+   94    8 kill  worker-2     refused, taken at try 19      let go, all there     256000          0            0  same         worker-3/worker-3
+   95  0.2   no  -            taken at once                        459313152     145341     110659            0  same         worker-3/worker-3
+   96  0.2 kill  -            taken at once                        458600448     161641      94359            0  same         worker-3/worker-3
+   97  0.2   no  -            taken at once                        327069696     177402      78598            0  same         worker-3/worker-3
+   98  0.2 kill  -            taken at once                        526766080     129181     126819            0  same         worker-3/worker-3
+   99    8   no  worker-2     refused, taken at try 4       let go, all there     256000          0            0  same         worker-3/worker-3
+  100    8 kill  worker-2     refused, taken at try 36      let go, all there     256000          0            0  same         worker-3/worker-3
+  101  0.2   no  -            taken at once                        461258752     145188     110812            0  same         worker-3/worker-3
+  102  0.2 kill  -            taken at once                        394321920     170484      85516            0  same         worker-3/worker-3
+  103  0.2 kill  -            taken at once                        458752000     161679      94321            0  same         worker-3/worker-3
+  104  0.2   no  -            taken at once                        394371072     256000          0            0  same         worker-3/worker-3
+  105    8 kill  worker-2     taken at once                        459542528     256000          0            0  same         worker-3/worker-3
+ours-f8ffffaf5d80.txt
+round gap  kill  HELD in use  first plug on worker-3        not in the pool  as flushed  as before  zeros/other  2nd reading  record at end
+  111  0.2   no  -            taken at once                        190009344     177758      78242            0  same         worker-3/worker-3
+  112  0.2   no  -            taken at once                        326512640     177560      78440            0  same         worker-3/worker-3
+  113  0.2   no  -            taken at once                        326299648     177615      78385            0  same         worker-3/worker-3
+  114    8   no  worker-2     refused, taken at try 3       let go, all there     256000          0            0  same         worker-3/worker-3
