@@ -83,6 +83,11 @@
   font-weight: var(--type-headline-weight);
 }
 
+/* A link that leads to a part shows its heading whole. */
+.evidence :is(section, h2)[id] {
+  scroll-margin-top: var(--s-24);
+}
+
 .evidence h3 {
   margin-block: var(--s-32) var(--s-8);
   font: 600 20px/28px var(--type-text);

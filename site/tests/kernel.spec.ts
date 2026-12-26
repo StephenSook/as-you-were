@@ -82,6 +82,8 @@ test('its link leads to the limits, and there the three things that a server nee
   await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
   await page.locator('.act .kernel a').click()
   await expect(page).toHaveURL(/\/evidence\/#limits$/)
+  // The heading is there whole, and not cut by the edge of the window.
+  await expect.poll(() => page.locator('#limits').evaluate((h2) => h2.getBoundingClientRect().top)).toBeGreaterThanOrEqual(16)
   const needs = page.locator('#limits + .needs > div')
   await expect(needs.locator('dt')).toHaveText(['Kernel', 'Memory', 'Secure Boot'])
   await expect(needs.locator('dd')).toHaveText([
