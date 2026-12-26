@@ -24,7 +24,7 @@ def found(way, takeover=True, **more):
                 for i, on in enumerate(["worker-2", "worker-3"] * 4)]
     if way in died.SAYS:
         no_word = way == "triple" or way == "stack" and takeover
-        more = dict(dict(planted=True, said_s=None if no_word else 0.0, lived=becomes == "lives"), **more)
+        more = dict(dict(planted=True, named=not no_word, said_s=None if no_word else 0.0, lived=becomes == "lives"), **more)
     return dict(dict(way=way, takeover=takeover, second_linux=becomes == "second", load=1.0, login_s=9.0, worker_s=11.0,
                      leader=["ctl-1", "ctl-2"], guests=[{"worker-2": 4, "worker-3": 4}] * 2, machines=machines), **more)
 
@@ -45,8 +45,8 @@ def test_what_becomes_of_a_server():
 
 
 @pytest.mark.parametrize("way,takeover,edit", [
-    ("interrupt", True, dict(planted=False)), ("interrupt", False, dict(said_s=None)), ("hardware", True, dict(said_s=None)),
-    ("stack", False, dict(said_s=None)), ("triple", True, dict(planted=False)), ("program", False, dict(lived=False)),
+    ("interrupt", True, dict(planted=False)), ("interrupt", False, dict(named=False)), ("hardware", True, dict(named=False)),
+    ("stack", False, dict(named=False)), ("triple", True, dict(planted=False)), ("program", False, dict(lived=False)),
     ("receive", False, dict(lived=True)), ("memory", True, dict(second_linux=False)), ("triple", True, dict(second_linux=True)),
     ("program", True, dict(second_linux=False, lived=True))])
 def test_a_server_that_died_of_something_else_does_not_count(way, takeover, edit):
@@ -60,6 +60,16 @@ def test_linux_own_words_name_the_fault(folder, of):
     """The consoles of rounds in which the same faults were planted without a machine of virtax."""
     console = (STOPS / folder / "console.txt").read_bytes()
     assert [way for way in PLANTED if died.SAYS[way] and died.SAYS[way].search(console)] == [of]
+
+
+def test_the_last_words_end_where_the_next_linux_begins(monkeypatch, tmp_path):
+    monkeypatch.setattr(died, "folder_of_the_server", lambda: tmp_path)
+    before, end = b"login: ", b"[   90.1] die: planted by a test: stack\r\n[   90.3] BUG: TASK stack guard page was hit\r\n\0"
+    again = b"[    0.000000] Linux version 7.0.0\r\n[    9.0] die: planted by a test: triple\r\n"
+    (tmp_path / "console.txt").write_bytes(before + end + again)
+    text = died.last_words(len(before))
+    assert text == "[   90.1] die: planted by a test: stack\n[   90.3] BUG: TASK stack guard page was hit\n"
+    assert died.of_the_fault("stack", text) == (True, True) and died.of_the_fault("triple", text) == (False, False)
 
 
 @pytest.mark.parametrize("way", PLANTED)

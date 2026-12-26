@@ -177,6 +177,19 @@ def alarm(begun, wait=wait_for, words=HUNG):
     return wait(said, time.monotonic() + PATIENCE)[0]
 
 
+def last_words(begun):
+    """What the server's Linux wrote on its console from then on, up to the start of the next one."""
+    with (folder_of_the_server() / "console.txt").open("rb") as f:
+        f.seek(begun)
+        text = f.read().replace(b"\0", b"").replace(b"\r", b"").decode(errors="replace")
+    return re.split(r"^.*\bLinux version \d", text, maxsplit=1, flags=re.MULTILINE)[0]
+
+
+def of_the_fault(way, text):
+    """Does the console show that it was planted, and does Linux name it there?"""
+    return f"die: planted by a test: {way}" in text, bool(SAYS[way] and SAYS[way].search(text.encode()))
+
+
 def off():
     up = [HERE.parent / "qemu/server.sh", "up", str(HIT.number), *(folder_of_the_server() / "options").read_text().split()]
     try:
@@ -297,9 +310,11 @@ def run(args, stack):
     rows = [seen(root, rig, i, w, event.asked, said) for i, (rig, w, said) in enumerate(zip(rigs, witnesses, results))]
     control = [json.loads(line) for line in (root / "control.jsonl").read_text().splitlines()]
     heard = heard and round((heard - event.asked) / SEC, 1)
-    more = dict(alarm_s=heard) if args.way not in SAYS else dict(
-        said_s=heard, switches=switches, lived=boot(HIT) == before,
-        planted=alarm(begun, words=re.compile(f"die: planted by a test: {args.way}".encode())) is not None)
+    more = dict(alarm_s=heard)
+    if args.way in SAYS:
+        (root / "last-words.txt").write_text(text := last_words(begun))
+        planted, named = of_the_fault(args.way, text)
+        more = dict(said_s=heard, switches=switches, lived=boot(HIT) == before, planted=planted, named=named)
     found = dict(way=args.way, takeover=args.takeover, stray_nmi=args.stray_nmi, asked_ns=event.asked, second_linux=second, load=os.getloadavg()[0],
                  reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1), **more,
                  login_s=there and round((there - event.asked) / SEC, 1),
@@ -320,7 +335,7 @@ def as_promised(found):
     if way in SAYS:
         # On a full stack Linux puts its words off, and with a second Linux nothing prints them any more.
         silent = SAYS[way] is None or way == "stack" and becomes == "second"
-        if not found["planted"] or found["said_s"] is None and not silent or found["lived"] != (becomes == "lives"):
+        if not found["planted"] or not (found["named"] or silent) or found["lived"] != (becomes == "lives"):
             return False
     return (all(m["went_on"] and m["starts"] == 1 for m in found["machines"] if m["on"] != "worker-3")
             and all(m["went_on"] == goes_on and m["phase"] == "running" for m in mine)

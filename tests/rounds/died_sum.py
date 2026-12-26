@@ -81,6 +81,9 @@ def judge(root):
         raise ValueError(f"{root}: a server is not the one that it is meant to be")
     if len({boot for m in machines for boot in m["boots"]}) != sum(m["starts"] for m in machines):
         raise ValueError(f"{root}: two machines have one start")
+    if told["way"] in died.SAYS and (told["planted"], told["named"]) != died.of_the_fault(
+            told["way"], (root / "last-words.txt").read_text()):
+        raise ValueError(f"{root}: way.json says something else of the fault than the server's console")
     return found
 
 
