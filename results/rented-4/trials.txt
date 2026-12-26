@@ -48,4 +48,31 @@ what ends the series stay as before.md says.
    with a planted no and without a crash: the reason stands in the file.
 2. After four starts of one round that were not begun the script stops, and we look. It was five; before.md names no number. A start that was not
    begun because the computer in between was not calm is not one of the four.
+
+THREE MORE CHANGES after the same two starts, before p-3 is begun again. Nothing was crashed between p-2 and these lines.
+3. server-b records the console of server-a by itself, since 20:36. Until then a third computer did it and passed it on. The wireless line of that
+   computer could take the verdict from a crash that went well. before.md has the new words. In "A round without a verdict" they replace this
+   sentence: "That computer sends a small question to `server-b` every 0.2 seconds, for the whole series. By the clock of `server-b` none of them
+   came for more than 1.5 seconds when the line of the panic had to come". The 1.5 s stay, and count.py calculates as before. Now they are
+   about the program on server-b that records.
+4. `raise status` is asked last, after the three marks. A start that is not begun because of the recording or of a lost login is not one of the
+   four. After ten starts of one round that were not begun the script stops, whatever the reasons were.
+5. Right before the order the script asked `raise status` and then `raise loaded`, which makes the same judgement a second time. Now it asks
+   `raise status` once and reads /sys/kernel/kexec_crash_loaded, where the kernel says that a second Linux is loaded. These are the two conditions
+   that results/rented-3/before.md names. The reason is the first trial below.
+
+The no of `raise status` under the load disk is a false alarm of this release, as we read it. We know it and leave the release as it is. On
+26 December it was asked 31 times in 100 s beside this load: 27 times it said yes and 4 times no, each no after 10.8 s.
+
+Trials with the new recording, without a crash:
+disk     20:42  Not begun. `raise status` said yes, and right after it `raise loaded` said no.
+disk     20:46  Not begun. `raise status` said no: the network has changed since the last list.
+idle     20:51  Nothing crashed. Only the way to the order was tried.
+idle     20:53  Not begun, as it has to be. We had ended the login of the recorder on the console by hand, and the script heard no mark.
+net      20:54  Nothing crashed. INCOMPLETE, as it has to be. The recorder had got its new login right before.
+eight    20:56  Nothing crashed. INCOMPLETE, as it has to be. The six machines that count traps made their 18,000 turns and missed nothing.
+disk     21:02  Nothing crashed. INCOMPLETE, as it has to be. 10,461 lines were confirmed. This one was the first with change 5.
+Before each of these that came as far as the order, three marks written on server-a were on server-b within 0.1 s, and the longest standstill of
+the recorder in the 30 s before was 0.20 s.
+
 Each start that was not begun is listed here with its time and its reason, for the practice and for the hundred.
