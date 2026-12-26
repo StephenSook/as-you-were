@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import threading
 
 import pytest
 
@@ -277,12 +278,18 @@ esac
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, env={"PATH": f"{tmp_path}:/usr/bin:/bin"})
     asks.stdin.write(protected.ASKS.read_text())
     asks.stdin.close()
+    # A question that is given up brings no line, and then this must not wait for one.
+    end = threading.Timer(20, asks.kill)
+    end.start()
     said = {}
-    while len(said) < 5:
-        one = json.loads(asks.stdout.readline())
+    for one in map(json.loads, asks.stdout):
         said[one["control"]] = one
+        if len(said) == 5:
+            break
+    end.cancel()
     asks.kill()
     asks.wait()
+    assert len(said) == 5
     assert said[0]["protection"] == {"answer": "yes"} and said[0]["error"] is None
     assert said[1]["error"].startswith(protected.UNREAD) and '"answer": "ye' in said[1]["error"]
     assert said[2]["error"].startswith(protected.UNREAD) and "yes" in said[2]["error"]

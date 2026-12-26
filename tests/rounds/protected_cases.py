@@ -41,6 +41,7 @@ from elsewhere import Incomplete, Listens, now, on, part  # noqa: E402
 PLAN = HERE / "protected_cases.json"
 NEVER, SINCE = "never", "asked after the order"
 SWITCH = "/etc/raise/grow"
+OFF = f"raise grow is switched off here ({SWITCH} says off)"
 UNITS = "raise-arm.service raise-watch.service raise-watch.timer"
 FIND_RAISE = "for at in /usr/lib/raise/raise /root/raise/programs/raise; do [ ! -x $at ] || break; done; $at"
 # What a server says of itself: one word or number for each question.
@@ -303,6 +304,11 @@ def judge(files, plan):
                 faults.append(("wrong_yes", f"{name}, by control node {row['control'] + 1}: {json.dumps(row['protection'])}"))
         if len({row["control"] for row in rows}) != 3:
             raise Incomplete(f"in the case {name} not every control node was asked all the time")
+        raised = [row for row in files[f"status-{one['server']}"] if one["ordered"] < row["ns"] < one["over"]]
+        if not raised and name != "not_looked":  # Whoever asks raise has it look, so there it is not asked.
+            raise Incomplete(f"in the case {name} raise was not asked on the server")
+        if name == "switched_off" and not any(OFF in line for line in raised[-1]["said"]):
+            raise Incomplete(f"in the case {name} raise did not say that it is switched off: {raised[-1]['said']}")
         if case["says"] is not None and not said:
             raise Incomplete(f"in the case {name} no answer said anything of it")
         answered = [row["protection"]["answer"] for row in said]

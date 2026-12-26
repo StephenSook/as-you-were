@@ -57,7 +57,9 @@ def good():
             files[f"answers-{where}"] += [answer(at + second + control / 10, control, word_of(name, second), case.get("machines", 1))
                                           for control in range(3)]
         ready = case["yes"] != cases.NEVER
-        files[f"status-{where}"] += [dict(ns=(at + second) * S, boot="b", code=int(not ready), said=["x"]) for second in range(0, 38, 2)]
+        said = [f"NOT PROTECTED: {cases.OFF}, so this Linux ..."] if name == "switched_off" else ["x"]
+        files[f"status-{where}"] += [dict(ns=(at + second) * S, boot="b", code=int(not ready), said=said) for second in range(0, 38, 2)
+                                     if name != "not_looked"]
     return files
 
 
@@ -173,11 +175,23 @@ def test_a_missing_case_or_control_node_shows_nothing():
         cases.judge(files, PLAN)
 
 
-def write(folder, files, plan=None):
+def test_a_case_in_which_raise_was_not_asked_shows_nothing():
+    files = good()
+    files["status-to"] = [row for row in files["status-to"] if not 0 < row["ns"] - ORDERED["silent"] * S < 30 * S]
+    with pytest.raises(cases.Incomplete, match="silent raise was not asked"):
+        cases.judge(files, PLAN)
+    files = good()
+    for row in files["status-to"]:
+        row["said"] = ["NOT PROTECTED: another reason"]
+    with pytest.raises(cases.Incomplete, match="did not say that it is switched off"):
+        cases.judge(files, PLAN)
+
+
+def write(folder, files, played_by=None, copied=None):
     folder.mkdir()
-    raw = cases.PLAN.read_bytes() if plan is None else plan
-    files["meta"] = dict(plan=hashlib.sha256(raw).hexdigest())
-    (folder / cases.PLAN.name).write_bytes(raw)
+    here = cases.PLAN.read_bytes()
+    files["meta"] = dict(plan=hashlib.sha256(played_by or here).hexdigest())
+    (folder / cases.PLAN.name).write_bytes(copied or here)
     for name in cases.FILES:
         stem, kind = name.rsplit(".", 1)
         said = files[stem]
@@ -191,11 +205,14 @@ def test_a_folder_is_judged_only_as_it_was_written_and_by_the_plan_that_is_here(
     write(tmp_path / "one", good())
     assert cases.check(tmp_path / "one") == 0
     assert "switched_off: no, because raise grow is switched off here" in capsys.readouterr().out
-    with (tmp_path / "one" / "cases.jsonl").open("a") as file:
-        file.write("\n")
-    assert cases.check(tmp_path / "one") == 2
-    write(tmp_path / "two", good(), plan=cases.PLAN.read_bytes().replace(b'"never"', b'"asked after the order"', 1))
-    assert cases.check(tmp_path / "two") == 2 and "another plan" in capsys.readouterr().out
+    # Still a good round by its content, and no longer the one that was written.
+    at_one = tmp_path / "one" / "answers-to.jsonl"
+    at_one.write_text(at_one.read_text().replace('"took": 0.1', '"took": 0.2', 1))
+    assert cases.check(tmp_path / "one") == 2 and "was changed" in capsys.readouterr().out
+    another = cases.PLAN.read_bytes().replace(b'"never"', b'"asked after the order"', 1)
+    for name, plans in (("played", dict(played_by=another)), ("copied", dict(copied=another))):
+        write(tmp_path / name, good(), **plans)
+        assert cases.check(tmp_path / name) == 2 and "another plan" in capsys.readouterr().out
     files = good()
     files["faults"] = "a line of the console\n"
     write(tmp_path / "three", files)

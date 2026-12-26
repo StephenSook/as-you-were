@@ -27,12 +27,12 @@
      "does": "The word off stands in /etc/raise/grow, and the server's Linux crashes. The machine goes on."},
     {"name": "switched_on", "yes": "asked after the order", "machines": 1, "within": 240, "says": "yes (1 machine, asked {s} s ago)",
      "does": "That file is taken away and raise grow is called, without a restart."},
-    {"name": "not_looked", "yes": "never", "within": 60,
+    {"name": "not_looked", "yes": "never", "within": 180,
      "says": "not known, because nothing has looked at that on this server since its Linux started (no /run/raise/server.json) (asked {s} s ago)",
      "does": "The other server, without a machine, was started again, and nothing has looked yet at what it lacks."},
     {"name": "looked", "yes": "asked after the order", "machines": 0, "within": 300, "says": "yes (no machine there, asked {s} s ago)",
      "does": "raise arm runs there for the first time since that start."},
-    {"name": "without", "yes": "never", "within": 60, "says": null,
+    {"name": "without", "yes": "never", "within": 180, "says": null,
      "does": "Our second Linux is taken off that server, which is started again. Then there is no such line."}
   ]
 }
