@@ -605,11 +605,38 @@ pub mod tests {
         assert_eq!(build_id(&notes[..24]), None);
     }
 
+    /// Where the type information of a kernel is that this can be asked of. Another release than the one that all of this
+    /// is made for may lack names, and is refused for that when it is the server's own. A folder that somebody names is
+    /// asked in any case.
+    fn types(named: Option<String>, release: &str) -> Result<String, String> {
+        let ours = release.strip_prefix("7.0.0-").is_some_and(|rest| rest.ends_with("-generic"));
+        match named {
+            Some(folder) => Ok(folder),
+            None if ours => Ok("/sys/kernel/btf".to_owned()),
+            None => Err(format!(
+                "this is {release}, and the types are those of 7.0.0-*-generic; RAISE_BTF=<folder> gives others"
+            )),
+        }
+    }
+
+    #[test]
+    fn another_kernel_is_asked_for_its_types_only_when_it_is_named() {
+        assert_eq!(types(None, "7.0.0-56-generic"), Ok("/sys/kernel/btf".to_owned()));
+        for other in ["6.8.0-163-generic", "7.0.0-56-lowlatency", "7.0.1-56-generic", ""] {
+            assert!(types(None, other).is_err(), "{other}");
+            assert_eq!(types(Some("/types".to_owned()), other), Ok("/types".to_owned()));
+        }
+    }
+
     /// With the type information of a real kernel, when there is one here: it goes once with every name as it is, and
     /// then it has to be refused for each name in turn, renamed in the information itself.
     #[test]
     fn a_real_kernel_is_read_and_a_changed_one_refused() {
-        let folder = std::env::var("RAISE_BTF").unwrap_or_else(|_| "/sys/kernel/btf".into());
+        let release = fs::read_to_string("/proc/sys/kernel/osrelease").expect("each Linux says its release");
+        let folder = match types(std::env::var("RAISE_BTF").ok(), release.trim()) {
+            Ok(folder) => folder,
+            Err(why) => return println!("NOT RUN: {why}"),
+        };
         let file = |name: &str| fs::read(format!("{folder}/{name}"));
         let (Ok(vmlinux), Ok(kvm), Ok(kvm_amd)) = (file("vmlinux"), file("kvm"), file("kvm_amd")) else {
             println!("NOT RUN: {folder} has no type information of a kernel with kvm and kvm_amd");
