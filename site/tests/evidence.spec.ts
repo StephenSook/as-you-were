@@ -50,7 +50,7 @@ test('the table of all rounds has one row for my change and one for virtax alone
         round.writes ? share(round.writes.kept, round.writes.of) : 'not counted',
       ])
       await expect(row).toHaveClass(round === mine ? '' : 'control')
-      if (id === 'one-of-three') await expect(row.locator('th')).toHaveText(round === mine ? 'One of three virtual servers crashes, with my change' : 'The same on plain virtax v0.1.19')
+      if (id === 'one-of-three') await expect(row.locator('th')).toHaveText(round === mine ? 'One of three virtual servers crashes, with my change' : 'The same on virtax v0.1.19 alone')
     }
     // What the judges said of the lost machine. The caller's own file was written before anybody judged.
     const { again } = mine.plain!
@@ -106,7 +106,7 @@ test('the jobs on public computers have a pair of rows, and the page says what w
   const mine: Tally = run('public')
   const { lost: [lost], cause, unjudged } = mine.jobs!
   const rows = page.locator('tr[data-tally="public"]')
-  await expect(rows.locator('th')).toHaveText(['One virtual server crashes on a public computer of GitHub, with my change', 'The same on plain virtax v0.1.20'])
+  await expect(rows.locator('th')).toHaveText(['One virtual server crashes on a public computer of GitHub, with my change', 'The same on virtax v0.1.20 alone'])
   await expect(rows.first().locator('td')).toHaveText([shown(mine.rounds.value), `${shown(mine.went_on.value)} of ${shown(mine.of.value)}`, 'not measured', 'not counted'])
   await expect(rows.last().locator('td')).toHaveText([shown(mine.plain!.rounds.value), `0 of ${shown(mine.plain!.of.value)}`, 'started again', 'not counted'])
   expect(mine.went_on.value).toBeLessThan(mine.of.value)
@@ -154,7 +154,7 @@ test('the open transaction is the first thing on the page: line for line as in i
   await expect(page.locator('main section').first()).toHaveAttribute('id', 'session')
   const sides = page.locator('#session .talk')
   await expect(sides).toHaveCount(2)
-  await expect(sides.locator('figcaption')).toHaveText([/^With my change/, /^Plain virtax v0\.1\.19/])
+  await expect(sides.locator('figcaption')).toHaveText([/^With my change/, /^virtax v0\.1\.19 alone/])
   for (const [i, side] of [talk, talk.plain].entries()) {
     const raw = lines(`${side.folder}/${side.file}`)
     const said = await sides.nth(i).locator('li').evaluateAll((all) => all.map((li) => ({ text: li.querySelector('code')?.textContent ?? li.textContent!, href: li.querySelector('a')?.getAttribute('href') })))
@@ -233,7 +233,7 @@ test('virtax alone has its own chart on the same scale, its line ends at the cra
   for (const id of ids) {
     const { plain } = run(id)
     const figure = page.locator(`figure:has([data-control="${id}"])`)
-    await expect(figure.locator('figcaption')).toHaveText('Plain virtax v0.1.19')
+    await expect(figure.locator('figcaption')).toHaveText('virtax v0.1.19 alone')
     await expect(figure.locator('.silence')).toHaveCount(1)
     await expect(figure.locator('.note', { hasText: 'no answer any more' })).toHaveCount(1)
     expect(((await figure.locator('path.count').getAttribute('d')) ?? '').match(/M/g)?.length).toBe(1)

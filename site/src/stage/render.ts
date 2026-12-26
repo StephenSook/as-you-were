@@ -7,7 +7,7 @@ const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eig
 
 // Whose virtax it is. Mine is named by the commit from which it was built.
 export const buildOf = ({ version }: { version: string }): string => `build ${version.replace(/^vx [^+]*\+(ayw\.)?/, '')}`
-export const plainOf = ({ version }: { version: string }): string => `Plain virtax ${escape(version.replace('vx ', 'v'))}`
+export const plainOf = ({ version }: { version: string }): string => `virtax ${escape(version.replace('vx ', 'v'))} alone`
 
 // "One real server crashes", "Three virtual servers crash together", "One of three virtual servers crashes".
 export function crashOf({ servers, among = servers, real }: { servers: number; among?: number; real: boolean }): string {
@@ -53,7 +53,7 @@ export function outcome({ machine, went_on, of, rounds }: Pick<Run, 'machine' | 
   return machine.of === 1 ? `It went on ${all} times.` : `${all} machines went on, in ${shown(rounds.value)} run${rounds.value === 1 ? '' : 's'}.`
 }
 export const alone = ({ version, went_on, of }: Pick<Control, 'version' | 'went_on' | 'of'>): string =>
-  `Plain virtax ${version.replace('vx ', 'v')}: ${shown(went_on.value)} of ${shown(of.value)}.`
+  `virtax ${version.replace('vx ', 'v')} alone: ${shown(went_on.value)} of ${shown(of.value)}.`
 
 // What did not crash with the three, and where the caller of the real one was.
 export const fourth = 'A fourth, with the shared storage, stays up.'
@@ -200,14 +200,14 @@ export function alsoHtml(series: (Run | Tally)[], watched?: Watched): string {
   const { anew } = real.plain
   const [soon, late] = [anew?.least, anew?.most].map((one) => shown(Math.round((one?.ms ?? 0) / 1000)))
   const plain = anew
-    ? [`Plain virtax: ${count(real.plain)}, connection`, `lost, a new one after ${soon === late ? '' : `${soon} to `}${late} s`]
+    ? [`virtax alone: ${count(real.plain)}, connection`, `lost, a new one after ${soon === late ? '' : `${soon} to `}${late} s`]
     : [alone(real.plain).replace(/\.$/, '')]
   const times = `Real server: ${count(later)} ${real.machine.of === 1 ? 'times' : 'machines'}`
   const pair = `${lines(`${times}<span class="against">${wait ? ',' : '.'}</span>`)}<span class="against"> ${lines(...(wait ? [wait] : []), ...plain)}</span>`
   const all = first.servers === 1 ? 'One virtual server' : `${first.servers === 2 ? 'Both' : `All ${words[first.servers] ?? first.servers}`}${spare('servers')}`
   const back = `${lines(`${all}:`)} ${count(first)}${first.machine.of === 1 ? ' times' : spare('machines')}`
   // Under it, where the screen is wide enough. On the others a line of its own lies under the stage.
-  const kubernetes = watched ? `<a class="to-kubernetes" href="evidence/#${watched.id}">${lines('Kubernetes on virtual servers:', 'no change of a node or a pod', `in ${often(watched)}. Plain virtax: ${often(watched.plain)}`)}</a>` : ''
+  const kubernetes = watched ? `<a class="to-kubernetes" href="evidence/#${watched.id}">${lines('Kubernetes on virtual servers:', 'no change of a node or a pod', `in ${often(watched)}. virtax alone: ${often(watched.plain)}`)}</a>` : ''
   return `<p class="also">${link('to-real', `evidence/#${real.id}`, later, real, pair)}${link('to-first', './', first, first, back)}${kubernetes}</p>`
 }
 
@@ -215,7 +215,7 @@ const often = ({ unchanged, of }: Pick<Watched, 'unchanged' | 'of'>): string => 
 
 // The same in two lines, for the screens that have no room beside the headline.
 export const watchedHtml = (watched: Watched): string =>
-  `<p class="watched"><a href="evidence/#${watched.id}"><span>Kubernetes on virtual servers: no change of a node or a pod</span> <span>in ${often(watched)}. Plain virtax: ${often(watched.plain)}</span></a></p>`
+  `<p class="watched"><a href="evidence/#${watched.id}"><span>Kubernetes on virtual servers: no change of a node or a pod</span> <span>in ${often(watched)}. virtax alone: ${often(watched.plain)}</span></a></p>`
 
 // A single button lets even the shortest part of the strip be read at leisure after the answer.
 function recoveryHtml({ recovery }: Run): string {

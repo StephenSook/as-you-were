@@ -32,7 +32,7 @@ for (const [path, id] of [['/', 'three'], ['/?run=real', 'real']] as const)
       const own = page.locator('.also .to-kubernetes')
       // Once is enough.
       await expect(page.locator('.watched')).toBeHidden()
-      await expect(own).toHaveText(`Kubernetes on virtual servers: no change of a node or a pod in ${often(watched)}. Plain virtax: ${often(watched.plain)}`)
+      await expect(own).toHaveText(`Kubernetes on virtual servers: no change of a node or a pod in ${often(watched)}. virtax alone: ${often(watched.plain)}`)
       for (const when of ['before', 'after']) {
         if (when === 'after') {
           await page.locator('.crash').click()
@@ -65,7 +65,7 @@ test('a screen without that room has them in two lines, the first ones under the
       await expect(page.locator('html.space[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
       await expect(page.locator('.also .to-kubernetes')).toBeHidden()
       const said = page.locator('.watched a')
-      await expect(said).toHaveText(`Kubernetes on virtual servers: no change of a node or a pod in ${often(watched)}. Plain virtax: ${often(watched.plain)}`)
+      await expect(said).toHaveText(`Kubernetes on virtual servers: no change of a node or a pod in ${often(watched)}. virtax alone: ${often(watched.plain)}`)
       const at = `${path} at ${width} x ${height}`
       // The arrow leads to where it can be read, over the heading and under the servers.
       await page.locator('.down').click()

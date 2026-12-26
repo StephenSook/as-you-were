@@ -28,11 +28,11 @@ test('beside the headline stand the count and the waits of the latest series of 
   const [short, long, same] = [{ ms: 1860, text: '1,860 ms' }, { ms: 3450, text: '3,450 ms' }, { ms: 2000, text: '2,000 ms' }]
   const beside = (shortest: object, longest: object, like = 'real'): string =>
     alsoHtml([{ like, id: 'later', went_on: counted(5), of: counted(6), shortest, longest } as Tally, ...films]).replace(/<[^>]*>/g, '')
-  expect(beside(short, long)).toContain('Real server: 5 of 6 times, silent for 1,860 to 3,450 ms. Plain virtax v0.1.19: 0 of 3')
+  expect(beside(short, long)).toContain('Real server: 5 of 6 times, silent for 1,860 to 3,450 ms. virtax v0.1.19 alone: 0 of 3')
   // How it went with virtax alone stands there too, once every round of that says it.
   const anew = { least: { ms: 65061 }, most: { ms: 68384 } }
   films[1]!.plain = { ...films[1]!.plain, anew } as Run['plain']
-  expect(beside(short, long)).toContain('Real server: 5 of 6 times, silent for 1,860 to 3,450 ms. Plain virtax: 0 of 3, connection lost, a new one after 65 to 68 s')
+  expect(beside(short, long)).toContain('Real server: 5 of 6 times, silent for 1,860 to 3,450 ms. virtax alone: 0 of 3, connection lost, a new one after 65 to 68 s')
   expect(beside(same, same)).toContain('5 of 6 times, silent for 2,000 ms at most. ')
   expect(beside({ ms: 1900, text: 'about 1.9 s' }, { ms: 3500, text: 'about 3.5 s' })).toContain('5 of 6 times, silent for about 3.5 s. ')
   expect(beside(short, long, 'three')).toContain('3 of 3 times, silent for 2,029 ms at most. ')
@@ -44,8 +44,8 @@ test('under the real server stands what a Kubernetes saw, and on a small screen 
   const watched = { id: 'k', unchanged: counted(4), went_on: counted(3), of: counted(5), plain: { version: 'vx 0.1.19', unchanged: counted(1), went_on: counted(0), of: counted(6) } } as Watched
   expect(alsoHtml(films)).not.toContain('Kubernetes')
   const [, said] = alsoHtml(films, watched).split('<a class="to-kubernetes" href="evidence/#k">')
-  expect(said!.replace(/<[^>]*>/g, '')).toBe('Kubernetes on virtual servers: no change of a node or a pod in 4 of 5. Plain virtax: 1 of 6')
-  expect(watchedHtml(watched).replace(/<[^>]*>/g, '')).toBe('Kubernetes on virtual servers: no change of a node or a pod in 4 of 5. Plain virtax: 1 of 6')
+  expect(said!.replace(/<[^>]*>/g, '')).toBe('Kubernetes on virtual servers: no change of a node or a pod in 4 of 5. virtax alone: 1 of 6')
+  expect(watchedHtml(watched).replace(/<[^>]*>/g, '')).toBe('Kubernetes on virtual servers: no change of a node or a pod in 4 of 5. virtax alone: 1 of 6')
 })
 
 test('a recorded run says when it was, on what, and that the crash was on purpose', () => {
@@ -104,7 +104,7 @@ test('the result is a count over all rounds, says how many rounds that were, and
   expect(outcome({ machine: one, went_on: counted(5), of: counted(5), rounds: counted(5) })).toBe('It went on 5 of 5 times.')
   // One that was lost is not hidden by the words.
   expect(outcome({ machine: { n: 1, of: 8 }, ...good, went_on: counted(23) })).toBe('23 of 24 machines went on, in 3 runs.')
-  expect(alone({ version: 'vx 0.1.19', ...lost })).toBe('Plain virtax v0.1.19: 0 of 24.')
+  expect(alone({ version: 'vx 0.1.19', ...lost })).toBe('virtax v0.1.19 alone: 0 of 24.')
 })
 
 test('a second Linux that is seen only after the machine runs did not wake just then', () => {

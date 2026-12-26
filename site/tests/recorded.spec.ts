@@ -72,7 +72,7 @@ for (const id of ids)
       expect(counts.map(({ n }) => n)).toEqual(counts.map(({ n }) => n).sort((a, b) => a - b))
       for (const words of [page.locator('h1'), result]) await expect(words).not.toContainText(/\d\s*(ms|s|seconds?|minutes?)\b/)
       await expect(result).toContainText(`${data.went_on.value} of ${data.of.value} ${id === 'three' ? `machines went on, in ${data.rounds.value} runs.` : 'times.'}`)
-      await expect(result).toContainText(`Plain virtax v0.1.19: ${data.plain.went_on.value} of ${data.plain.of.value}.`)
+      await expect(result).toContainText(`virtax v0.1.19 alone: ${data.plain.went_on.value} of ${data.plain.of.value}.`)
 
       // The result, the servers over it, the line under it and the way down keep clear of one another. All in one frame: the screen shakes when a server falls.
       const { slab, line, down, fallen } = await page.evaluate(() => {
@@ -206,10 +206,10 @@ test('the table has a pair of rows for each series, and the one of three has no 
     // The later builds come first. What stands beside them is the control of the same crash, further down.
     'One real server crashes, with my change',
     'Three virtual servers crash together, with my change', 'One of three virtual servers crashes, with my change',
-    'One real server crashes, with my change', 'The same on plain virtax v0.1.19',
-    'Three virtual servers crash together, with my change', 'The same on plain virtax v0.1.19', 'One virtual server crashes, with my change', 'The same on plain virtax v0.1.19',
-    'One of three virtual servers crashes, with my change', 'The same on plain virtax v0.1.19',
-    'One virtual server crashes on a public computer of GitHub, with my change', 'The same on plain virtax v0.1.21',
+    'One real server crashes, with my change', 'The same on virtax v0.1.19 alone',
+    'Three virtual servers crash together, with my change', 'The same on virtax v0.1.19 alone', 'One virtual server crashes, with my change', 'The same on virtax v0.1.19 alone',
+    'One of three virtual servers crashes, with my change', 'The same on virtax v0.1.19 alone',
+    'One virtual server crashes on a public computer of GitHub, with my change', 'The same on virtax v0.1.21 alone',
   ])
   await expect(page.locator('main section[id] h2')).toHaveText(['A transaction, open while the server panics', 'A small Kubernetes in the machines', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
 })
@@ -220,7 +220,7 @@ test('the first screen has the count and the waits of the latest crashes of the 
   await expect(page.locator('.also .to-real')).toContainText(`${shown(went_on.value)} of ${shown(of.value)} times, silent for ${shown(shortest!.ms)} to ${longest!.text}. `)
   // Beside it stands what the caller of virtax alone met, in whole seconds. The proof has the ms and the lines that hold them.
   const { anew, went_on: none, of: alone } = run('real').plain
-  await expect(page.locator('.also .to-real')).toContainText(`Plain virtax: ${none.value} of ${alone.value}, connection lost, a new one after ${(anew!.least.ms / 1000).toFixed(0)} to ${(anew!.most.ms / 1000).toFixed(0)} s`)
+  await expect(page.locator('.also .to-real')).toContainText(`virtax alone: ${none.value} of ${alone.value}, connection lost, a new one after ${(anew!.least.ms / 1000).toFixed(0)} to ${(anew!.most.ms / 1000).toFixed(0)} s`)
   // That series has no film. The way leads to the run that has one.
   await page.locator('.also .to-real').click()
   await expect(page).toHaveURL(/\?run=real$/)
