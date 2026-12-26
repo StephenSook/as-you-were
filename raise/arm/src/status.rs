@@ -294,19 +294,23 @@ fn crashes(
     let went: Option<Went> = one(went::FILE, went, &mut torn);
     let refused: Option<Last> = one(LAST, last, &mut torn);
     let asleep = wake.as_ref().and_then(|wake| wake.asleep);
+    // Only the list has this, and LAST can be of the same crash.
+    let hardware = |boot: &str| {
+        let unclear = wake.as_ref().filter(|wake| wake.boot == boot).and_then(|wake| wake.unclear.as_ref());
+        unclear.map(|why| format!(". Look at the server's hardware: {why}")).unwrap_or_default()
+    };
     let refused = refused.map(|last| {
-        let text = format!("nothing went on: {}{}", last.why, because(&last.boot));
+        let text = format!("nothing went on: {}{}{}", last.why, hardware(&last.boot), because(&last.boot));
         (last.boot, Crash { utc: last.utc, text })
     });
-    let woke = wake.map(|wake| {
+    let woke = wake.as_ref().map(|wake| {
         let text = match went.filter(|went| went.boot == wake.boot) {
             _ if !wake.went_on => format!("nothing went on: {}", wake.reasons.join("; ")),
             Some(went) => went.text(),
             None => "every check passed, and nothing is written down of how it went on".into(),
         };
-        let unclear = wake.unclear.map(|why| format!(". Look at the server's hardware: {why}")).unwrap_or_default();
-        let text = text + &unclear + &because(&wake.boot);
-        (wake.boot, Crash { utc: wake.utc, text })
+        let text = text + &hardware(&wake.boot) + &because(&wake.boot);
+        (wake.boot.clone(), Crash { utc: wake.utc, text })
     });
     let newest = match (woke, refused) {
         // Both can be of one crash, and then this one was written later.
@@ -616,6 +620,19 @@ mod tests {
         let text = crashes(&line, WENT, "", |_| ". y".into()).1.expect("a crash").text;
         let end = "it is torn. Look at the server's hardware: what ended the dead Linux is not known: x. y";
         assert!(text.ends_with(end), "{text}");
+    }
+
+    #[test]
+    fn a_person_is_sent_there_also_when_another_reason_ended_it_all() {
+        let line = OFF.replace(r#""reasons""#, r#""unclear":"what ended the dead Linux is not known: z","reasons""#);
+        assert_ne!(line, OFF);
+        let told = |last: &str| crashes(&line, "", last, |_| ". w".into()).1.expect("a crash").text;
+        let look = "nothing went on: x; y. Look at the server's hardware: what ended the dead Linux is not known: z. w";
+        assert_eq!(told(""), look);
+        // Both files are of this crash, and only the list says what is not known.
+        assert_eq!(told(r#"{"boot":"b","utc":200,"why":"x; y"}"#), look);
+        // Of another crash the list says nothing.
+        assert_eq!(told(r#"{"boot":"z","utc":300,"why":"v"}"#), "nothing went on: v. w");
     }
 
     #[test]
