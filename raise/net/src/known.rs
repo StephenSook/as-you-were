@@ -199,8 +199,7 @@ impl Known {
     /// as after a restart of itself, when this server's own system has made the device again. A server alone has a pair of
     /// its own for both.
     pub fn waits(&self) -> Vec<String> {
-        const UNTIL: &str =
-            "until this server's own system has made that device again, some seconds longer than with a card";
+        const UNTIL: &str = "until this server's own system has made that device again, longer than with a card";
         let mut found = Vec::new();
         if self.alone.is_some() {
             return found;
@@ -896,6 +895,8 @@ mod tests {
         }
         let both = with(&["bond0", "enp1s0", "eth0.2063"]).waits();
         assert!(matches!(&both[..], [one, two] if one.starts_with("bond0, ") && two.starts_with("eth0.2063, ")), "{both:?}");
+        // How much longer is known of two crashes only, and no promise.
+        assert!(both.iter().all(|note| note.contains(" again, longer than with a card") && !note.contains("seconds")));
         // The address in the cluster is on a bond, so no card has it.
         list.cards[1].addresses.clear();
         let begins = "192.0.2.7, this server's address in the cluster, is on no card";
