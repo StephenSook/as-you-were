@@ -833,6 +833,11 @@ html:not(.js) .act .kernel,
     bottom: 78px;
   }
 
+  /* It is higher than its row, and the line of the second button stands right below. */
+  .after {
+    align-self: end;
+  }
+
   .label {
     bottom: 14px;
   }
