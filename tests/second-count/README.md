@@ -12,7 +12,8 @@ From the repository root, with Python 3.12 and its standard library, run
 
     python3 tests/second-count/count.py --table
 
-The rows follow the original order, r1 to r8.
+The rows follow the original order, r1 to r8. The program ends with 1 when it cannot
+decide a round, and with 0 when each one went on or began anew.
 
 | Round | Boot | A | B | Data ms | Reply ms | Matched | Blocks | Clock ms | Verdict |
 |---|---|---|---|---:|---:|---:|---:|---:|---|

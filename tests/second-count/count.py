@@ -10,6 +10,7 @@ See RULES.md for the cut points and the timing allowance.
 import argparse
 import json
 import struct
+import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from hashlib import sha256
@@ -607,7 +608,8 @@ def main():
         for result in results:
             print()
             print(result.details())
+    return int(any(result.verdict == "NOT KNOWN" for result in results))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

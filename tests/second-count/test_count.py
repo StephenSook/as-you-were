@@ -273,3 +273,19 @@ def test_wrap_overlap_and_reordering():
 
     sent = [packet(2**32 - 3, 0, 2), packet(1, 2), packet(2**32 - 2, 3), packet(1, 2)]
     assert count.coverage(sent, []) == count.Coverage(holes=0, overlap=2, content=5)
+
+
+def ended_with(monkeypatch, *folders):
+    monkeypatch.setattr("sys.argv", ["count.py", "--table", *map(str, folders)])
+    return count.main()
+
+
+def test_a_round_that_it_cannot_decide_ends_with_1(copy, monkeypatch):
+    change_log(copy, "guest", lambda rows: rows.pop(10))
+    changed(copy)
+    assert ended_with(monkeypatch, SOURCE, copy) == 1
+
+
+def test_the_eight_rounds_end_with_0(monkeypatch):
+    # In five of them the machine began anew. That is an answer too.
+    assert ended_with(monkeypatch) == 0
