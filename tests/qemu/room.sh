@@ -85,10 +85,15 @@ read -r _ _ _ name < <(grep -- '-x86_64\.tar\.xz$' "$from/release.txt")
 tar -xJf "$from/$name" -C "$dir"
 server up "$n" --fresh --virtax "$dir" --mem "$mem" --cpus 4 > "$out/up.txt" 2>&1
 server ssh "$n" 'mkdir package && tar -xJ -C package' < "$from/$name"
+# Linux puts itself at a random address at each start. On a server this small it can lie in the middle of the only stretch that is
+# long enough for the second one. Then there is none, and the server's own Linux has the memory that was meant for it.
+# shellcheck disable=SC2016 # read by the server
+on 'echo "GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX nokaslr\"" > /etc/default/grub.d/90-one-address.cfg'
 on "cd package && bash raise/install/install.sh --region $region --keep $keep --programs raise/bin 2>&1" > "$out/install.txt"
 restart
 for _ in $(seq 180); do on 'raise loaded' > /dev/null && break; sleep 1; done
-takes 'a second Linux waits' on 'raise loaded'
+# Without a second one the memory is not divided as docs/INSTALL.md says, and nothing below would tell of such a server.
+on 'raise loaded' || { on 'raise status'; exit 2; }
 net=$(on 'vx network create --json | jq -r .id')
 look 'no machine'
 fill
@@ -141,4 +146,4 @@ machines=()
 make $each
 look "after the restart, a machine: $([ -n "$made" ] && echo made || echo no room)"
 on 'raise status' > "$out/status.txt" 2>&1 || true # ignored: it says so itself when the server is not protected
-finish room 4
+finish room 3
