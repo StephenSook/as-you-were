@@ -2,16 +2,17 @@
 
 A static page that shows recorded crashes: the servers fall at the times of the round, their memory stays lit, the caller's count goes on.
 Beside it stands the same crash on virtax as its makers publish it. Every number comes from a file under `results/`. No number is typed in.
+At `count/` the visitor's own browser counts the hundred crashes again.
 
 ## Commands
 
-Node 22.18 or newer.
+Node 22.18 or newer, and Python 3 as `python3`.
 
 | Command | What it does |
 |---|---|
 | `npm ci` | installs the pinned tools |
-| `npm run build` | reads the rounds that `rounds.json` names, writes `public/data/`, builds `dist/`. Stops when one of them is missing or cannot be trusted |
-| `npm run publish-check` | stops when `dist/` holds sample data or the address of a computer. Run it before every publish, after `npm run build`: the tests leave the sample in `dist/` |
+| `npm run build` | reads the rounds that `rounds.json` names, writes `public/data/` and `public/hundred/`, builds `dist/`. Stops when one of them is missing or cannot be trusted |
+| `npm run publish-check` | stops when `dist/` holds sample data, the address of a computer, or another recording than the one that `count/` counts. Run it before every publish, after `npm run build`: the tests leave the sample in `dist/` |
 | `npm run build:sample` | the same build from the made-up rounds in `tests/rounds/sample/`. The page then says "Sample data. Not a run." in large letters |
 | `npm test` | all tests, the pages in Chromium. The page tests build two pages first: `dist/` from the sample, on which most tests run, and `dist-recorded/` from the recorded rounds, which `recorded.spec.ts` looks at. `npm test -- tokens` runs one group |
 | `BROWSERS=all npm test` | the pages in Firefox and WebKit too. Install them with `npx playwright install firefox webkit`. On Windows WebKit has to run on a Linux, `playwright.config.ts` says how |
@@ -115,6 +116,23 @@ Without them the page says nothing about it, and the build prints a note.
 A link to a raw file leads to the commit that holds the file as it is now, not to the commit of the program that wrote it.
 
 A round is refused, and nothing is written, when for example: a folder or a file is missing, git does not hold it as it is, a judge did not say PASS (or, for virtax alone, the machine was not lost), somebody helped by hand, a console was not checked or does not show the panic and the Linux after it, a time or the count goes back, an answer is not the one to its question, there is a silence before the crash or at the end, the count after the silence is not the one before it plus 1, a confirmed write is not on the disk, or the facts and the files say different things. `tests/build-run.test.ts` has the whole list, each with a round that has this one fault.
+
+## The page that counts
+
+`count/` loads the lines that the caller got on its two connections in [the hundred crashes](../results/hundred/README.md), and the times of the panics. It does so only when the button is pressed.
+The visitor can then take one line out, send it twice or change the start that it names, and the page says which line is wrong.
+
+| File | What it does |
+|---|---|
+| `scripts/count-data.py` | `npm run data:hundred`, and a part of each build: unpacks the files of `results/hundred/hundred-1`, compares them with `src/count/recording.json` and packs them for the browser. Another file is refused |
+| `src/count/recording.json` | the SHA-256 of each file as it is unpacked. The browser compares what it got with it before it counts, and `npm run publish-check` does the same with `dist/` |
+| `src/count/counter.ts` | the count. Its rules are those of [`count.py`](../tests/hundred/count.py): a panic needs a silence of its own that is longer than 600 ms <!-- not a result: the rule of the count -->, and a last line can still come within a second after it |
+| `src/count/worker.ts` | loads, compares and counts beside the page |
+| `src/count/main.ts` | draws the two silences of each crash and shows what was found |
+
+What it cannot find: it reads what the caller wrote down, and neither the packets nor the machine's own file nor the consoles. `count.py` reads those too. A long wait without a panic is counted, but the page does not show it.
+The connection that asks has no word at its end. When its last line is gone, only the number of the original says so.
+The browser compares the hashes only over HTTPS or on the computer itself. Elsewhere the page says that it cannot read the recording.
 
 ## Drawings
 
