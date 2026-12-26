@@ -345,6 +345,82 @@ async fn a_called_off_machine_the_vmm_cannot_resume_stays_paused_says_why_and_is
     bench.end().await;
 }
 
+/// The cluster takes a stop also while a machine moves. It holds when the move
+/// is called off.
+#[tokio::test]
+async fn a_machine_whose_stop_is_ordered_while_its_move_is_called_off_is_stopped() {
+    let bench = CalledOff::running("stop-meanwhile").await;
+    bench
+        .until("the machine runs", Duration::from_secs(10), |bench| {
+            bench.vmm() == Some(machine::Phase::Running)
+        })
+        .await;
+    bench.move_it();
+    bench
+        .until(
+            "the moving machine's disks are let go and the machine is held still",
+            Duration::from_secs(30),
+            |bench| bench.dropped() && bench.vmm() == Some(machine::Phase::Paused),
+        )
+        .await;
+    bench
+        .local
+        .change(|state| {
+            let machine = state.machines.get_mut(&MachineId::from(bench.name));
+            machine.expect("the machine").wanted = Phase::Stopped;
+        })
+        .unwrap();
+    bench
+        .until(
+            "the machine is stopped",
+            STILL_AFTER + Duration::from_secs(30),
+            |bench| bench.machine().phase == Phase::Stopped && bench.vmm().is_none(),
+        )
+        .await;
+    bench.end().await;
+}
+
+/// A machine that its owner paused moves paused, and its call-off lets it not
+/// run.
+#[tokio::test]
+async fn a_paused_machine_whose_move_is_called_off_stays_paused_all_the_while() {
+    let bench = CalledOff::running("paused-stays").await;
+    want(
+        &bench.local,
+        Want::Want {
+            machine: bench.name.into(),
+            phase: Phase::Paused,
+        },
+    )
+    .await;
+    bench
+        .until("the machine is paused", Duration::from_secs(10), |bench| {
+            bench.machine().phase == Phase::Paused
+        })
+        .await;
+    bench.move_it();
+    let paused = |bench: &CalledOff| {
+        assert_eq!(bench.vmm(), Some(machine::Phase::Paused), "it never runs");
+        true
+    };
+    bench
+        .until(
+            "the move is called off",
+            STILL_AFTER + Duration::from_secs(30),
+            |bench| paused(bench) && bench.dropped() && bench.machine().moving.is_none(),
+        )
+        .await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    paused(&bench);
+    let machine = bench.machine();
+    assert_eq!(
+        (machine.wanted, machine.phase),
+        (Phase::Paused, Phase::Paused)
+    );
+    assert_eq!(machine.on, Some("worker-0".into()));
+    bench.end().await;
+}
+
 #[tokio::test]
 async fn a_source_whose_hand_over_is_called_off_reports_nothing_that_says_it_stopped() {
     let bench = CalledOff::running("no-stop-off").await;
