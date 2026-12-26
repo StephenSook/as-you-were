@@ -184,8 +184,9 @@ export function alsoHtml(series: (Run | Tally)[]): string {
   const later: Run | Tally = series.find((one) => !isRun(one) && one.like === real.id) ?? real
   // A phone has no room for the words that are said by the rest.
   const spare = (text: string): string => `<span class="spare"> ${text}</span>`
-  const link = (kind: string, href: string, what: string, { id, went_on, of }: Run | Tally, { machine }: Run, more = ''): string =>
-    `<a class="${kind}" href="${href}" data-tally="${id}"><span class="where">${what}:</span> ${shown(went_on.value)} of ${shown(of.value)}${machine.of === 1 ? ' times' : spare('machines')}${more}</a>`
+  // The count can be of a series without a film. What a visitor can play is the run beside it.
+  const link = (kind: string, href: string, what: string, { id, went_on, of }: Run | Tally, { id: film, machine }: Run, more = ''): string =>
+    `<a class="${kind}" href="${href}" data-tally="${id}" data-film="${film}"><span class="where">${what}:</span> ${shown(went_on.value)} of ${shown(of.value)}${machine.of === 1 ? ' times' : spare('machines')}${more}</a>`
   // Beside the headline there is room for the whole pair: how long the caller waited, and the same crash with virtax alone.
   // Seconds were rounded by the judges, so nothing can be said to be the most.
   const [least, most] = ['shortest' in later ? later.shortest : undefined, later.longest]

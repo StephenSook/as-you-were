@@ -216,6 +216,11 @@ test('the first screen has the count and the waits of the latest crashes of the 
   const { went_on, of, shortest, longest } = run('real-later') as unknown as Tally
   await page.goto('/')
   await expect(page.locator('.also .to-real')).toContainText(`${shown(went_on.value)} of ${shown(of.value)} times, silent for ${shown(shortest!.ms)} to ${longest!.text}. `)
+  // That series has no film. The way leads to the run that has one.
+  await page.locator('.also a:visible').click()
+  await expect(page).toHaveURL(/\?run=real$/)
+  await expect(page.locator('.stage[data-run="real"] .crash')).toBeEnabled()
+  await expect(page.locator('.notice')).toHaveCount(0)
   await page.goto('/evidence/')
   await expect(page.locator('tr[data-tally="real-later"] [data-head="Longest wait of a caller"] a')).toHaveAttribute('href', new RegExp(`/blob/${longest!.kept}/${longest!.path}#L${longest!.line}$`))
   await expect(page.locator('main p', { hasText: 'a second caller' })).toHaveText('On the real server the longest wait was the one of a second caller. Its machine is not counted.')

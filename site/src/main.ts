@@ -68,7 +68,7 @@ async function open(): Promise<void> {
   }
   // With scripts the real server falls here too. The link has the name of its run.
   const real = stage.querySelector<HTMLAnchorElement>('.also .to-real')
-  if (real) real.href = `./?run=${real.dataset.tally!}`
+  if (real) real.href = `./?run=${real.dataset.film!}`
   const scene = mount(stage, run)
   space(run, scene)
   await enter(stage, scene)
