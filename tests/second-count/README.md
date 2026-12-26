@@ -45,3 +45,5 @@ They compare every verdict and, where the machine went on, the gap between answe
     python3 tests/second-count/count.py --table results/rented-3/e-?/judged/?-panic
 
 It ends with 0 and says `WENT ON` for each of them, as both judges do.
+
+What a second count shows: the saved files agree with each other. It cannot show that they were not made up.
