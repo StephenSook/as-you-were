@@ -101,7 +101,7 @@ def test_it_waits_as_long_as_its_judge_asks():
 
 
 def test_only_postgres_has_a_disk():
-    """With virtax alone each container is started again, and what was committed has to be there all the same."""
+    """A container that is started again begins with an empty folder. Only what lies on the disk of its node is still there."""
     for name, folders in ("postgres", ["/var/lib/postgresql/data"]), ("redis", []):
         spec = k3s.parts(name)[0]["spec"]["template"]["spec"]
         container, = spec["containers"]
