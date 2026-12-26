@@ -2,7 +2,9 @@
 
 When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.18.
 
-**State on 26 December 2026: it works, and this page is behind.** When the server's Linux panics, a second Linux takes over, and the machine goes on with its memory and its open connections. The finished page and the release follow in the next days. Until then, two things to look at on side branches:
+**State on 26 December 2026: it works, and this page is behind.** When the server's Linux panics, a second Linux takes over, and the machine goes on with its memory and its open connections. The release follows in the next days, and the whole page comes to this branch with it. Until then, three things to look at on side branches:
+
+- [The whole page as it stands now](https://github.com/StephenSook/as-you-were/tree/suite/front#readme), with the code of our build, its raw files and its tests. Its commands run in a clone of that branch: `git clone -b suite/front https://github.com/StephenSook/as-you-were.git` <!-- not a result: a link and a command -->
 
 - [Ten crashes of one virtual server with no restart in between](https://github.com/StephenSook/as-you-were/blob/suite/again-1/results/again/README.md). The machine ran on each time, on the same two connections. <!-- not a result: the page behind the link has the files -->
 - [The plan for 100 crashes of a rented server](https://github.com/StephenSook/as-you-were/blob/wip/many/results/rented-4/before.md), public before the first one. What comes out goes on this page, whatever it is. <!-- not a result: a plan -->
