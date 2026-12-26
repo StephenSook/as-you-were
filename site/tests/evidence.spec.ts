@@ -57,8 +57,11 @@ test('the table of all rounds has one row for my change and one for virtax alone
     await expect(table.locator(`tr[data-round="${mine.plain!.folder}"] a`, { hasText: 'started again' }))
       .toHaveAttribute('href', new RegExp(`/${mine.plain!.folder}/${again.file}#L${again.line}$`))
   }
-  // One column has one unit.
-  for (const id of counted) expect(run(id).longest!.text).toMatch(/^\d+\.\d s$/)
+  // Each wait stands there as its row has it, in ms or in seconds, and is not rounded once more.
+  for (const id of counted) {
+    const { text, holds } = run(id).longest!
+    expect(holds).toContain(text.endsWith(' ms') ? `"silence_ms":${text.replace(/\D/g, '')}` : `silent for ${text}`)
+  }
   expect(await page.content()).not.toContain('verdict.json')
   // The reader has to know which machines are counted when some servers stayed up. No film and no chart is there to tell it.
   await expect(page.locator('p', { hasText: 'only its own machines are counted' })).toHaveText('Where one of three virtual servers crashes, only its own machines are counted.')

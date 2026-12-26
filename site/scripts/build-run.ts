@@ -127,8 +127,8 @@ class Results {
   }
 }
 
-// One silence of a caller as a row of a file has it: in the words of that row.
-type Silence = { ms: number; holds: string; file: string; line: number }
+// One silence of a caller as a row of a file has it: in the unit and in the words of that row.
+type Silence = { ms: number; text: string; holds: string; file: string; line: number }
 
 const same = (id: string, fact: number[], own: number[]): void => {
   if (fact.join() !== own.join()) throw new Refused(`${id} says ${fact.join(' of ')}, and the rounds themselves say ${own.join(' of ')}`)
@@ -154,7 +154,7 @@ function overCluster(results: Results, name: string, commit: string | null): Ove
     if (!verdict) return
     went.push(verdict === 'PASS')
     const silent = /silent for (\d+(?:\.\d+)?) s\b/.exec(text)
-    if (silent) silences.push({ ms: Math.round(Number(silent[1]) * 1000), holds: silent[0], file: summary, line: i + 1 })
+    if (silent) silences.push({ ms: Math.round(Number(silent[1]) * 1000), text: `${silent[1]} s`, holds: silent[0], file: summary, line: i + 1 })
   })
   const id = `${series}-went-on`
   const fact = results.fact(id)
@@ -196,7 +196,7 @@ function overSingle(results: Results, name: string, raw: Raw): Overall {
     if (ms === null || verdict !== 'PASS') return []
     const about = `${series}-silence-${basename(all[i]!)}`
     same(about, [results.fact(about).value], [ms])
-    return [{ ms, ...results.words(`${all[i]!}/judged/rounds.jsonl`, line, /"silence_ms": ?\d+/) }]
+    return [{ ms, text: `${ms.toLocaleString('en-US')} ms`, ...results.words(`${all[i]!}/judged/rounds.jsonl`, line, /"silence_ms": ?\d+/) }]
   })
   // Nobody has to have counted the writes. Then the page says that they are not counted. Both counts of the same rounds have the
   // same end of their names.
@@ -207,12 +207,13 @@ function overSingle(results: Results, name: string, raw: Raw): Overall {
 const overall = (results: Results, name: string, raw: Raw): Overall =>
   raw.machine.of > 1 ? overCluster(results, name, raw.commit) : overSingle(results, name, raw)
 
-// The longest wait of a caller in all rounds. Some rows have it in ms, and some in seconds, rounded to a tenth. The page has one unit.
+// The longest wait of a caller in all rounds. Some rows have it in ms, and some in seconds, rounded to a tenth. The page says it
+// as the row does: ms made into seconds could be less than the wait was, and the page calls it the longest one.
 function longestOf(results: Results, silences: Silence[]): { ms: number; longest: Run['longest'] } {
   if (silences.length === 0) throw new Refused('no silence stands in the rows of the series')
-  const { ms, holds, file, line } = silences.reduce((most, one) => (one.ms > most.ms ? one : most))
+  const { ms, text, holds, file, line } = silences.reduce((most, one) => (one.ms > most.ms ? one : most))
   const { folder: path, kept } = results.at(file)
-  return { ms, longest: { text: `${(ms / 1000).toFixed(1)} s`, holds, path, line, to: line, kept } }
+  return { ms, longest: { text, holds, path, line, to: line, kept } }
 }
 
 const refuseOther = (sample: boolean, is: boolean): void => {

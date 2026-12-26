@@ -82,7 +82,7 @@ export type Run = Round & {
   // [last answer before, first answer after] for each time in which the caller asked and got no answer.
   silences: [number, number][]
   recovery?: Recovery[]
-  // The longest silence of all machines in all rounds, in seconds, and the row that has it, in its own words.
+  // The longest silence of all machines in all rounds, in the unit of the row that has it, and the words of that row.
   longest: { text: string; holds: string } & Omit<Counted, 'value' | 'unit'>
   plain: Control
 }

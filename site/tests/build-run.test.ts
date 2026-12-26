@@ -134,8 +134,8 @@ test('one server that crashes becomes one run, with a round of another form besi
   // The second Linux is seen only when somebody can log in. The first answer says earlier that the machine runs.
   expect(run.events.map((e) => [e.step, e.t_ms])).toEqual([['panic', 3003], ['machine_runs', 4100], ['second_linux', 4200], ['full_server', 4380], ['protected', 6900]])
   expect([run.rounds.value, run.went_on.value, run.of.value]).toEqual([2, 2, 2])
-  // The judges have it in ms, and the page has one unit for all.
-  expect(run.longest).toMatchObject({ text: '1.3 s', holds: '"silence_ms":1260', path: 'site/tests/rounds/sample/vx/h-2/judged/rounds.jsonl' })
+  // The judges have it in ms, and so has the page: rounded it would say less than is true.
+  expect(run.longest).toMatchObject({ text: '1,260 ms', holds: '"silence_ms":1260', path: 'site/tests/rounds/sample/vx/h-2/judged/rounds.jsonl' })
   expect(run.plain).toMatchObject({ role: 'control', servers: 1, answers: 'caller.jsonl', lost: { t_ms: 9000 }, again: { text: '"count":1', file: 'after.jsonl' } })
   expect([run.plain.went_on.value, run.plain.of.value]).toEqual([0, 2])
   expect(run.plain.console.lines.at(-1)!.text).toBe('[    0.000000] Command line: BOOT_IMAGE=/sample')
@@ -153,7 +153,7 @@ test('one real server becomes a run of its own, beside virtax alone on the same 
   expect(run.caller).toMatchObject({ text: 'in the same data centre', path: 'site/tests/rounds/sample/rented/README.md', line: 7 })
   expect(run.events.map((e) => [e.step, e.t_ms, e.server])).toEqual([['panic', 3004, 1], ['machine_runs', 5100, 1], ['second_linux', 12_600, 1]])
   expect([run.rounds.value, run.went_on.value, run.of.value, run.writes?.kept.value, run.writes?.of.value]).toEqual([2, 2, 2, 2180, 2180])
-  expect(run.longest).toMatchObject({ text: '2.3 s', path: 'site/tests/rounds/sample/rented/r-2/judged/rounds.jsonl' })
+  expect(run.longest).toMatchObject({ text: '2,300 ms', path: 'site/tests/rounds/sample/rented/r-2/judged/rounds.jsonl' })
 
   // Virtax alone. The connection did not break: nobody answered on it any more, until another start of the machine answered on a new one.
   expect(run.plain).toMatchObject({

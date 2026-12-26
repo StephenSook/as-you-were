@@ -99,7 +99,7 @@ Counts of the same rounds have the same end of their names, so `<series>-went-on
 
 It counts the same once more, from the folders beside the round or from the line that `summary.txt` has for each machine, and stops when the two differ. A machine whose server did not crash is not counted.
 
-The longest wait of a caller comes from the rows of the judges themselves: `silent for ... s` in the `summary.txt` of three servers, `silence_ms` in the `rounds.jsonl` of one. The page has seconds with one decimal for both, and links to the row.
+The longest wait of a caller comes from the rows of the judges themselves: `silent for ... s` in the `summary.txt` of three servers, `silence_ms` in the `rounds.jsonl` of one. The page says it in the unit of the row, not rounded once more, and links to the row.
 
 No file of a round names the fourth server, which holds the shared storage and does not crash. The page takes that sentence from `docs/CLUSTER-TEST.md` and links to its line. Without the sentence there, three servers are refused.
 
