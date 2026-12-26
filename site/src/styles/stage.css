@@ -343,9 +343,14 @@
   }
 }
 
-/* The number comes near to it here. */
+/* The number comes near to it here, and the words beside the button have less room. */
 @media (min-width: 1100px) and (max-width: 1199px) {
   .about {
+    font-size: 14px;
+  }
+
+  .stage .act .kernel {
+    padding-inline: var(--s-8) var(--s-16);
     font-size: 14px;
   }
 }
