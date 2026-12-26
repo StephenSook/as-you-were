@@ -14,6 +14,7 @@ TESTS = Path(__file__).resolve().parents[1]
 JUDGE = "rounds/judge.py"
 DISK = "rounds/disk_judge.py"
 DISKS = "rounds/disks_judge.py"
+CLUSTER = "rounds/cluster_judge.py"
 STOCK = "rounds/stock_judge.py"
 K3S = "rounds/k3s_judge.py"
 GO = "rounds/recheck.go"
@@ -30,6 +31,7 @@ FILES = {
     GO: COMMON + " witness.jsonl server.json close.json cases.json SHA256SUMS",
     DISK: "lives 1 2",
     DISKS: "cases.json key-scan.json machine-before.json machine-after.json dmesg.txt mounts.txt",
+    CLUSTER: "cases.json",
     STOCK: "orders.jsonl",
     K3S: "orders.jsonl",
     "rounds/cpu/count.py": "round.json console.txt far.txt tap.txt apart.txt arm.txt wake.jsonl vectors.txt",
@@ -49,7 +51,7 @@ FILES = {
 
 def readers():
     # These particular pytest suites also end in _judge.py. Do not exempt new matches.
-    suites = {"rounds/test_disk_judge.py", "rounds/test_judge.py", "rounds/test_k3s_judge.py"}
+    suites = {"rounds/test_cluster_judge.py", "rounds/test_disk_judge.py", "rounds/test_judge.py", "rounds/test_k3s_judge.py"}
     return {p.relative_to(TESTS).as_posix()
             for pattern in ("count.py", "judge.py", "*_judge.py", "recheck.go")
             for p in TESTS.rglob(pattern) if p.is_file()} - suites
@@ -220,7 +222,7 @@ SUCCESS = re.compile(
 
 
 # Some of the programs say what they found in words and end with 0. Then the word has to say that nothing was shown.
-NO = re.compile(r"\b(INCOMPLETE|NOT SHOWN|NOT KNOWN|INVALID)\b")
+NO = re.compile(r"\b(INCOMPLETE|NOT SHOWN|NOT KNOWN|INVALID|its_files_are_not_here)\b")
 
 
 def failure(result):
@@ -255,7 +257,7 @@ def test_nothing(tmp_path):
             played.add((program, case))
             if problem:
                 failures.append(f"{program} [{case}] {problem}")
-    # 12 x 4 basic cases, 4 pairs of plans, 3 disk runs, 2 empty order lists, 1 default series.
-    if len(played) < 62:
-        failures.append(f"only {len(played)} of at least 62 distinct cases reached a reader")
+    # 13 x 4 basic cases, 4 pairs of plans, 3 disk runs, 2 empty order lists, 1 default series.
+    if len(played) < 66:
+        failures.append(f"only {len(played)} of at least 66 distinct cases reached a reader")
     assert not (failures or blocked), "\n" + "\n".join(failures + blocked)
