@@ -41,11 +41,11 @@ away none before the cluster has said that it stays. When the cluster has it on 
 and what the machine had run on the server that it is taken back from is a second copy too. The counts are read every 20 ms, so what a
 copy did in the last moment before its end can be missing. A copy that had run rightly until the cluster's word is counted from the
 first look after it, 1.5 s later at most, and the times of two computers are held against each other to 0.1 s. A round in which the
-counts cannot be read, or whose servers were not looked at, is INCOMPLETE. This holds for the time that nobody touches the machine. For
-what the operator does after that there are the older rules: the answers, the disk, and no second at work for 1.5 s. The first look at
-a server comes when one can log in to its second Linux, 5 to 17 s after the crash. The counts go back to the beginning of each copy
-that is there then. What was there before and had ended has to be told by the second Linux itself. The first rounds had only the time
-that the monitor used, which can be for work of its own.
+counts cannot be read, whose servers were not looked at, or in which a monitor had its machine only before the first look, is
+INCOMPLETE. This holds for the time that nobody touches the machine. For what the operator does after that there are the older rules:
+the answers, the disk, and no second at work for 1.5 s. The first look at a server comes when one can log in to its second Linux, 5 to
+17 s after the crash. The counts go back to the beginning of each copy that is there then. What was there before and had ended has to be
+told by the second Linux itself. The first rounds had only the time that the monitor used, which can be for work of its own.
 
 It says PASS when one copy went on by itself and never two, the one connection from outside answered to the end, no page of the
 machine's memory is wrong and each line that it had confirmed is on its disk. It says FAIL with the name of each fault:
@@ -681,12 +681,17 @@ def counted(files, begun, given_away, stopped):
             unknown.append(f"a monitor of the machine ended, and what it had counted at its end on server {server} was not seen")
         else:
             time_, exits = (max(one[count] - had.get(one["pid"], {count: 0})[count] for one in seen) for count in ("guest", "exits"))
+            # A monitor that has no machine yet has no count either, and neither has one that had its machine only before the first look.
+            none = {one["pid"] for one in seen} - {one["pid"] for one in seen if one["kvm"]}
             sent = [one["sent"] for one in seen if one.get("sent") is not None]
-            words = (f"the copy on server {server}, {which}, had run for {time_:.2f} s, and KVM counted {exits} exits of it"
+            words = (f"the copy on server {server}, {which}, had run for {time_:.2f} s, and "
+                     + ("KVM's count of it is not known, because it had no machine at any look" if none else f"KVM counted {exits} exits of it")
                      + (f"; its network cards had sent {max(sent)} frames" if sent and not had else "")
                      + (f"; the first look came {rows[0]['up']:.1f} s after its Linux began" if "up" in rows[0] else ""))
             if time_ or exits:
                 faults.append((name, words))
+            elif none:
+                unknown.append(f"a monitor of the machine had no machine at any look at server {server}, so a copy there, {which}, may have run")
             else:
                 notes.append(words)
     if off and given_away and (seen := ran_first(looks(files, "a", begun))):

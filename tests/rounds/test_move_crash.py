@@ -95,8 +95,8 @@ def test_without_a_crash_there_is_no_step():
 
 def watched(boot, begin, used, guest=None, pid=7):
     """A server's rows, twice a second, with the processor time that the monitor of the machine had used at each. `guest` is how much of
-    it was the machine's own, with KVM's count of it. The rows of the first rounds have neither."""
-    more = itertools.repeat({}) if guest is None else (dict(guest=one, exits=round(one * 1000)) for one in guest)
+    it was the machine's own, with KVM's folder and count of it. The rows of the first rounds have neither."""
+    more = itertools.repeat({}) if guest is None else (dict(guest=one, exits=round(one * 1000), kvm=f"{pid}-9") for one in guest)
     return [dict(ns=int((begin + at / 2) * 1e9), boot=boot, monitors=[] if one is None else [dict(pid=pid, used=one, **has)])
             for (at, one), has in zip(enumerate(used), more)]
 
@@ -315,8 +315,26 @@ def test_a_copy_that_ran_where_the_cluster_did_not_want_it_is_seen_however_short
 def test_what_a_monitor_had_counted_last_before_it_ended_is_looked_at_too():
     has = counted(*AGREED)
     has["watch-a"] = without(has["watch-a"], 108, 300)
-    has["watch-a"][12].update(gone=[dict(pid=7, up=1, guest=0.0, exits=3)])
+    has["watch-a"][12].update(gone=[dict(pid=7, up=1, guest=0.0, exits=3, kvm="7-9")])
     assert [name for name, _ in move_crash.judge(has)[0]] == ["two_copies"]
+
+
+@pytest.mark.parametrize("ran, wrong", [(0, []), (0.07, ["two_copies"])])
+def test_a_copy_that_had_no_machine_at_any_look_is_not_said_to_have_a_count(ran, wrong):
+    """In the control of 26 December the old copy had run and lost its disk before one could log in to its server. The monitor was still
+    there, without a machine, and it was said that KVM had counted 0 exits."""
+    has = counted(*AGREED, a=ran, b=9)
+    for row in has["watch-a"][6:]:
+        row["monitors"][0].update(exits=0, kvm=None)
+    if not wrong:
+        with pytest.raises(move_crash.Incomplete, match="had no machine at any look at server a"):
+            move_crash.judge(has)
+        for row in has["watch-a"][9:]:  # It had not made it yet at the first looks.
+            row["monitors"][0].update(kvm="7-9")
+        assert move_crash.judge(has)[0] == []
+        return
+    faults, _, _ = move_crash.judge(has)
+    assert [name for name, _ in faults] == wrong and "had run for 0.07 s, and KVM's count of it is not known" in faults[0][1]
 
 
 def test_a_copy_whose_last_counts_nothing_told_is_not_said_to_have_stood_still():
@@ -488,7 +506,7 @@ def test_two_that_run_on_one_server_are_two_copies():
         row["monitors"].append(dict(row["monitors"][0], pid=8))
     assert [name for name, _ in move_crash.judge(has)[0]] == ["two_copies"]
     has = counted(*CALLED_OFF, then=0.1)  # One ends and the next one begins within the same half second.
-    has["watch-a"][30]["monitors"].append(dict(pid=8, used=0, guest=0, exits=0))
+    has["watch-a"][30]["monitors"].append(dict(pid=8, used=0, guest=0, exits=0, kvm=None))
     has["watch-a"][31]["monitors"].append(dict(has["watch-a"][31]["monitors"][0], pid=8))
     for row in has["watch-a"][32:]:
         row["monitors"][0]["pid"] = 8
@@ -656,7 +674,7 @@ def test_an_old_copy_that_runs_is_seen(wrong, has):
 def test_the_old_copy_is_told_from_the_new_start_of_the_machine(ran, wrong):
     has = returned((119, "two", 1, 7))
     has["watch-a"] = watched("one", 90, WORK, WORK) + watched("two", 117, [0.4, 0.4], [ran] * 2) + watched("two", 118, range(1, 165), range(1, 165), pid=8)
-    has["watch-a"][8].update(gone=[dict(pid=7, up=1, guest=ran, exits=round(ran * 1000))])
+    has["watch-a"][8].update(gone=[dict(pid=7, up=1, guest=ran, exits=round(ran * 1000), kvm="7-9")])
     assert [name for name, _ in move_crash.judge(has)[0]] == wrong
 
 
