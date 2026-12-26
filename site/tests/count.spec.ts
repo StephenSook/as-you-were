@@ -1,0 +1,186 @@
+// The page on which the visitor's own browser counts the hundred crashes. What the counter itself finds is in count.test.ts.
+import type { Page } from '@playwright/test'
+import { readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
+import known from '../src/count/recording.json' with { type: 'json' }
+import { count, ms } from '../src/count/counter.ts'
+import { numbersIn, unknown } from './numbers.ts'
+import { dist, expect, said, shown, test } from './serve.ts'
+import { recording } from './recording.ts'
+
+const repo = join(import.meta.dirname, '..', '..')
+const files = ['panics.txt', 'asks.txt.gz', 'listens.txt.gz']
+const whole = count(recording())
+const good = `No. The caller got ${shown(whole.asks.lines)} lines by asking and ${shown(whole.listens.lines)} by listening, each once and in order, from one start of the machine.`
+const verdict = (page: Page) => page.getByRole('status')
+
+async function counted(page: Page): Promise<void> {
+  await page.goto('/count/')
+  await page.getByRole('button', { name: 'Count the lines' }).click()
+  await expect(verdict(page)).toHaveText(good, { timeout: 20_000 })
+}
+
+test('the page says what happened before anything is loaded, and the answer comes with the click', async ({ page, context, baseURL }) => {
+  const asked: string[] = []
+  const wrong: string[] = []
+  page.on('pageerror', (error) => wrong.push(error.message))
+  context.on('request', (request) => asked.push(request.url().replace(baseURL!, '')))
+  await page.goto('/count/', { waitUntil: 'networkidle' })
+  await expect(page).toHaveTitle('Did 100 crashes lose a line? As You Were')
+  await expect(page.locator('h1')).toHaveText('Did 100 crashes lose a line?')
+  await expect(page.locator('.lead')).toHaveText('A caller held two connections to one virtual machine while the servers under it crashed 100 times.')
+  const bytes = files.reduce((sum, name) => sum + statSync(join(dist, 'hundred', name)).size, 0)
+  await expect(page.locator('#hint')).toHaveText(`Loads the ${(bytes / 1e6).toFixed(2)} MB recording and counts in this browser. Nothing is sent back.`)
+  for (const id of ['board', 'proof', 'spoil']) await expect(page.locator(`#${id}`)).toBeHidden()
+  await expect(verdict(page)).toBeEmpty()
+  expect(asked.length).toBeGreaterThan(4)
+  expect(asked.filter((url) => /hundred|worker/.test(url))).toEqual([])
+
+  // Drawn crash by crash, and said once.
+  await page.evaluate(() => {
+    const log = { steps: 0, said: 0 }
+    Object.assign(window, { log })
+    new MutationObserver(() => document.querySelector('#result')!.textContent && log.said++).observe(document.querySelector('#result')!, { childList: true })
+    new MutationObserver((all) => all.forEach(({ addedNodes }) => (log.steps += addedNodes.length))).observe(document.querySelector('#bars')!, { childList: true })
+  })
+  await page.getByRole('button', { name: 'Count the lines' }).click()
+  await expect(verdict(page)).toHaveText(good, { timeout: 20_000 })
+  expect(await page.evaluate(() => (window as unknown as { log: object }).log)).toEqual({ steps: whole.pairs.length, said: 1 })
+  expect(asked.filter((url) => url.startsWith('/hundred/')).sort()).toEqual(files.map((name) => `/hundred/${name}`).sort())
+  await expect(page.locator('dd')).toHaveText([shown(whole.counts.lines), '0', '0', '0', '1'])
+  await expect(page.locator('dd.fault')).toHaveCount(0)
+  expect(wrong).toEqual([])
+})
+
+test('every number on it is in what the other counter said, in the plan or in the size of the files', async ({ page }) => {
+  await counted(page)
+  const read = (path: string): string => readFileSync(join(repo, path), 'utf8').replace(/,(?=\d{3})/g, '')
+  const from = { numbers: new Set(numbersIn([read('results/hundred/hundred-1/second-count.txt'), read('results/hundred/hundred-1/rounds.txt'), read('results/hundred/orders.txt')].join('\n'))), ids: [read('results/hundred/orders.txt').match(/\b[0-9a-f]{40}\b/)![0]] }
+  const own = [
+    /Loads the (\S+) MB/.exec((await page.locator('#hint').textContent())!)![1]!, // the size, held against the files above
+    '256', // SHA-256
+    '25', '75', // marks of the axis
+    String(whole.asks.lines + whole.listens.lines), // the sum of two that are there
+  ]
+  const text = await said(page)
+  expect(numbersIn(text).length).toBeGreaterThan(10)
+  expect(unknown(text, from).filter((n) => !own.includes(n))).toEqual([])
+})
+
+test('the two silences of each crash can be read with the keyboard, and are the ones that the loop wrote down', async ({ page }) => {
+  await counted(page)
+  await expect(page.locator('#bars i')).toHaveCount(2 * whole.pairs.length)
+  await page.locator('#run').focus()
+  await page.keyboard.press('Tab')
+  const slider = page.getByRole('slider', { name: 'Crash' })
+  await expect(slider).toBeFocused()
+  for (const [key, n] of [['End', whole.pairs.length], ['Home', 1], ['ArrowRight', 2]] as const) {
+    await slider.press(key)
+    const { server, asks, listens } = whole.pairs[n - 1]!
+    await expect(slider).toHaveAttribute('aria-valuetext', `Crash ${n} (${server}), asks ${shown(ms(asks))} ms, listens ${shown(ms(listens))} ms`)
+    await expect(page.locator('figcaption')).toContainText(`Crash ${n} (${server})`)
+    await expect(page.locator('.legend b')).toHaveText([`${shown(ms(asks))} ms`, `${shown(ms(listens))} ms`])
+  }
+  // The pointer reads them too.
+  const box = (await slider.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.995, box.y + box.height / 2)
+  await expect(page.locator('#readout')).toHaveText(`Crash ${whole.pairs.length} (${whole.pairs.at(-1)!.server})`)
+})
+
+test('the files are compared with the hashes in the repository, and each link leads to the commit that holds its file', async ({ page }) => {
+  await counted(page)
+  await page.locator('#proof summary').click()
+  await expect(page.locator('.hashes code')).toHaveText([known.asks, known.asks, known.listens, known.listens, known.panics, known.panics])
+  const links = await page.locator('main a[href^="https"]').evaluateAll((all) => all.map((a) => a.getAttribute('href')!))
+  expect(links.length).toBeGreaterThan(8)
+  for (const link of links) {
+    const [, kind, path] = /^https:\/\/github\.com\/[^/]+\/[^/]+\/(blob|tree)\/[0-9a-f]{40}\/(.+)$/.exec(link)!
+    expect(statSync(join(repo, path!)).isDirectory(), link).toBe(kind === 'tree')
+  }
+})
+
+for (const [width, height, colorScheme, reducedMotion] of [[1440, 900, 'light', 'no-preference'], [375, 812, 'dark', 'reduce']] as const)
+  test(`at ${width} px, ${colorScheme}, one line can be spoiled and put back, and nothing more is loaded`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height })
+    await page.emulateMedia({ colorScheme, reducedMotion })
+    await counted(page)
+    const asked: string[] = []
+    context.on('request', (request) => asked.push(request.url()))
+    const middle = Math.ceil(whole.asks.last / 2)
+    const spoil = async (kind: string, line: number, caller: string, reason: string, field: string, value: string): Promise<void> => {
+      await page.getByRole('button', { name: kind }).press('Enter')
+      await expect(verdict(page)).toHaveText(`Line ${shown(line)} ${reason} (caller ${caller}).`)
+      await expect(page.locator(`#${field}`)).toHaveText(value)
+      await expect(page.locator(`#${field}`)).toHaveClass('fault')
+      await expect(verdict(page)).toBeInViewport()
+      await page.getByRole('button', { name: 'Put it back' }).press('Enter')
+      await expect(verdict(page)).toHaveText(good)
+      await expect(page.locator('dd.fault')).toHaveCount(0)
+    }
+    await expect(page.locator('#line')).toHaveValue(String(middle))
+    await spoil('Take it out', middle, 'asks', 'is missing', 'missing', '1')
+    await spoil('Send it twice', middle, 'asks', 'came twice', 'twice', '1')
+    await spoil('Change the start', middle, 'asks', 'names another start of the machine', 'starts', '2')
+    await page.locator('#side').selectOption('listens')
+    await page.locator('#line').fill(String(whole.listens.last))
+    await spoil('Take it out', whole.listens.last, 'listens', 'is missing', 'missing', '1')
+    // A line that is not there cannot be chosen.
+    await page.locator('#line').fill(String(whole.listens.last + 1))
+    await page.getByRole('button', { name: 'Take it out' }).click()
+    expect(await page.locator('#line').evaluate((el) => (el as HTMLInputElement).validity.rangeOverflow)).toBe(true)
+    await expect(verdict(page)).toHaveText(good)
+    expect(asked).toEqual([])
+  })
+
+test('nothing of it can be pushed sideways at any width, also with the hashes open', async ({ page }) => {
+  await counted(page)
+  await page.locator('#proof summary').click()
+  for (const width of [1920, 1280, 1024, 850, 768, 681, 480, 390, 375, 360, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), `at ${width} px`).toBe(width)
+  }
+})
+
+for (const [what, answer, words] of [
+  ['is missing', { status: 404, body: 'not found' }, 'The browser could not read the recording.'],
+  ['ends in the middle', { body: readFileSync(join(dist, '..', 'public', 'hundred', 'listens.txt.gz')).subarray(0, 100_000) }, 'The browser could not read the recording.'],
+  ['is another one', { body: gzipSync('different text') }, 'The recording differs from the files in the repository.'],
+] as const)
+  test(`when a file of the recording ${what}, the page says so and gives no answer, also after a good count`, async ({ page, context }) => {
+    await counted(page)
+    await context.route('**/listens.txt.gz', (route) => route.fulfill(answer))
+    await page.locator('#run').click()
+    await expect(verdict(page)).toHaveText(words)
+    for (const id of ['board', 'proof', 'spoil']) await expect(page.locator(`#${id}`)).toBeHidden()
+    // It can be tried again.
+    await context.unroute('**/listens.txt.gz')
+    await page.locator('#run').click()
+    await expect(verdict(page)).toHaveText(good, { timeout: 20_000 })
+  })
+
+test('a host that unpacks the files on their way does no harm', async ({ page, context }) => {
+  const data = recording()
+  for (const name of ['asks', 'listens'] as const) await context.route(`**/${name}.txt.gz`, (route) => route.fulfill({ body: data[name] }))
+  await counted(page)
+})
+
+test('without the script of the page, or without its counter, the page says what does not work', async ({ page, context, browser, baseURL }) => {
+  await context.route('**/assets/worker*.js', (route) => route.abort())
+  await page.goto('/count/')
+  await expect(page.locator('.missing')).toBeHidden()
+  await page.locator('#run').click()
+  await expect(verdict(page)).toHaveText('The browser could not finish the count.')
+  await context.route('**/assets/*.js', (route) => route.abort())
+  await page.reload()
+  await expect(page.getByRole('alert')).toHaveText('The script of this page could not be loaded, so it cannot count. Load the page again')
+  await expect(page.getByRole('button')).toHaveCount(0)
+
+  const plain = await browser.newContext({ javaScriptEnabled: false, baseURL })
+  const still = await plain.newPage()
+  await still.goto('/count/')
+  await expect(still.getByRole('link', { name: 'the recordings' })).toBeVisible()
+  await expect(still.getByRole('button')).toHaveCount(0)
+  await expect(still.getByRole('alert')).toHaveCount(0)
+  await plain.close()
+})

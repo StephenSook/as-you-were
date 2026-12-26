@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { keptIn } from './scripts/build-run.ts'
 import { isRun, isSession, type Run, type Session, type Tally } from './src/data/run.ts'
+import { escape } from './src/data/link.ts'
 import { evidenceHtml } from './src/evidence/page.ts'
 import { roadHtml } from './src/road/road.ts'
 import { alsoHtml, stageHtml } from './src/stage/render.ts'
@@ -20,13 +21,17 @@ function changedInVirtax(): string[] {
   return execFileSync('git', ['diff', '--name-only', imported, '--', 'virtax/'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean)
 }
 
-// A file that docs/LIMITS.md links to, or a part of it, at the commit that holds it.
+// A file or a folder of the repository, at the commit that holds it as it is here.
+function inRepository(file: string, from: string): string {
+  const [name, kept] = [relative(root, file).replaceAll('\\', '/'), keptIn(root)(file)]
+  if (!kept) throw new Error(`${from} links to ${name}, and git does not hold it as it is`)
+  return `${repository}/${statSync(file).isDirectory() ? 'tree' : 'blob'}/${kept}/${name}`
+}
+
+// A file that docs/LIMITS.md links to, or a part of it.
 function fromDocs(path: string): string {
   const [, own, part = ''] = /^([^#]*)(#.*)?$/.exec(path)!
-  const file = join(root, 'docs', own || 'LIMITS.md')
-  const [name, kept] = [relative(root, file).replaceAll('\\', '/'), keptIn(root)(file)]
-  if (!kept) throw new Error(`docs/LIMITS.md links to ${name}, and git does not hold it as it is`)
-  return `${repository}/blob/${kept}/${name}${part}`
+  return inRepository(join(root, 'docs', own || 'LIMITS.md'), 'docs/LIMITS.md') + part
 }
 
 // The series in the order of rounds.json, and those of the sample in the order of its own list. The first page shows the first run, and the others have a link with ?run=<id>.
@@ -68,11 +73,29 @@ function runPages(): Plugin {
   }
 }
 
+// Tells the page that counts the hundred crashes how much it loads, and where its links to the repository lead.
+function countPage(): Plugin {
+  return {
+    name: 'count-page',
+    transformIndexHtml(html) {
+      if (!html.includes('<!--megabytes-->')) return html
+      const files = ['asks.txt.gz', 'listens.txt.gz', 'panics.txt'].map((name) => join(site, 'public', 'hundred', name))
+      if (!files.every((file) => existsSync(file))) throw new Error('no recording in public/hundred: run "npm run data:hundred"')
+      const bytes = files.reduce((sum, file) => sum + statSync(file).size, 0)
+      return html
+        // The marks for tests/claims.py are for who writes the page.
+        .replace(/ *<!-- fact: [^>]*-->/g, '')
+        .replace('<!--megabytes-->', (bytes / 1e6).toFixed(2))
+        .replace(/"\{repository\}\/([^"]+)"/g, (_, path: string) => `"${escape(inRepository(join(root, path), 'count/index.html'))}"`)
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [runPages()],
+  plugins: [runPages(), countPage()],
   build: {
     target: 'es2023',
     assetsInlineLimit: 0,
-    rollupOptions: { input: [join(site, 'index.html'), join(site, '404.html'), join(site, 'evidence', 'index.html')] },
+    rollupOptions: { input: [join(site, 'index.html'), join(site, '404.html'), join(site, 'evidence', 'index.html'), join(site, 'count', 'index.html')] },
   },
 })
