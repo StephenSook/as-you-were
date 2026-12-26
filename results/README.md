@@ -32,6 +32,7 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 | [`full-disk-59704e324`](full-disk-59704e324/) | The kept disk is full when a machine starts: the machine runs, and the lack of room is named. 3 of 3 runs of one test, without a crash | counted |
 | [`full-region-59704e324`](full-region-59704e324/) | A program needs one more page when the kept memory is full: it is ended, and what was written there before stays. 4 of 4 runs of one test, without a crash | counted |
 | [`late-stop`](late-stop/) | A fault of this build, made to happen on purpose: a machine goes on with a state from two moments. In `installed` are seven crashes with installed builds, six of them with a late stop: this build took the machine for whole (one crash), and two later ones, 1ffdd662f and 56b716047, refused it (two and three crashes). The seventh does not count | not counted |
+| [`unlike-halves`](unlike-halves/) | Four crashes of a virtual server whose processor has two halves with unlike caches. After a crash on the other half than the one where the second Linux was loaded no machine went on, with the build 59704e324 and with 56b716047 (one crash each); with the repair the machine went on (one crash). After one on the same half both machines went on | not counted |
 | [`two-builds`](two-builds/) | Why callers of the cluster waited longer than with the build before: it seems to be the computer | not counted |
 
 ## One virtual server crashes
