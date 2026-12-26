@@ -248,8 +248,9 @@ def test_the_six_orders_are_those_of_the_plan():
     assert {order["build"] for order in orders if order["run"].endswith("ours")} == {build}
 
 
-def test_the_six_rounds_say_today_what_they_said(capsys):
-    results = THIRD.parent.parent / "results/k3s"
+def test_the_six_rounds_say_today_what_they_said(capsys, monkeypatch):
+    monkeypatch.chdir(THIRD.parent.parent)  # The page names the command as it is typed there.
+    results = Path("results/k3s")
     k3s_judge.main(results, True)
     said = capsys.readouterr().out
     facts = [json.loads(line[5:]) for line in said.splitlines() if line.startswith("FACT ")]
