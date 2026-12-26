@@ -78,8 +78,10 @@ impl Keeper {
             _ => known::kernel()?,
         };
         self.kernel = Some(kernel.clone());
-        let now = Known::of(kernel, look)?;
-        let Some(new) = next(Known::read(&self.file).ok(), now) else { return Ok(None) };
+        // One of an earlier start too: it says what the owner had set before a crash.
+        let last = Known::read(&self.file).ok();
+        let now = Known::of(kernel, look, last.as_ref().map_or(&[], |last| last.settings.as_slice()))?;
+        let Some(new) = next(last, now) else { return Ok(None) };
         new.write(&self.file).map(|()| Some(new))
     }
 }
@@ -310,7 +312,7 @@ fn reasons(file: &Path) -> Vec<String> {
     }
     let lacks = || {
         let last = Known::read(file).map_err(|why| format!("there is no list of the network: {why}"))?;
-        Known::now(last.kernel.clone()).map(|now| last.lacks(&now))
+        Known::now(&last).map(|now| last.lacks(&now))
     };
     match settled(kept == Ok(true), lacks, thread::sleep) {
         Ok(missing) => found.extend(missing),
@@ -319,7 +321,7 @@ fn reasons(file: &Path) -> Vec<String> {
             return found;
         }
     }
-    let read = || living::check(&Known::now(Known::read(file)?.kernel)?);
+    let read = || living::check(&Known::now(&Known::read(file)?)?);
     // Something can change while it is read, so one look that finds everything is enough.
     if let Err(why) = read().or_else(|_| read()).or_else(|_| read()) {
         found.push(format!(
