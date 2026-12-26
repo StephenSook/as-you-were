@@ -213,9 +213,9 @@ export function alsoHtml(series: (Run | Tally)[], watched?: Watched): string {
 
 const often = ({ unchanged, of }: Pick<Watched, 'unchanged' | 'of'>): string => `${shown(unchanged.value)} of ${shown(of.value)}`
 
-// The same in one line, for the screens that have no room beside the headline.
+// The same in two lines, for the screens that have no room beside the headline.
 export const watchedHtml = (watched: Watched): string =>
-  `<p class="watched"><a href="evidence/#${watched.id}">Kubernetes on virtual servers: ${often(watched)}. Plain virtax: ${often(watched.plain)}</a></p>`
+  `<p class="watched"><a href="evidence/#${watched.id}"><span>Kubernetes on virtual servers: no change of a node or a pod</span> <span>in ${often(watched)}. Plain virtax: ${often(watched.plain)}</span></a></p>`
 
 // A single button lets even the shortest part of the strip be read at leisure after the answer.
 function recoveryHtml({ recovery }: Run): string {

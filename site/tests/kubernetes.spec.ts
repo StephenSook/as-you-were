@@ -1,4 +1,4 @@
-// What a small Kubernetes saw: beside the headline of a wide screen, in the first line under the stage of the others, and on /evidence/.
+// What a small Kubernetes saw: beside the headline of a wide screen, in the first two lines under the stage of the others, and on /evidence/.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
@@ -55,7 +55,7 @@ for (const [path, id] of [['/', 'three'], ['/?run=real', 'real']] as const)
     }
   })
 
-test('a screen without that room has them in one line, the first one under the stage, and the run keeps its place', async ({ page, run }) => {
+test('a screen without that room has them in two lines, the first ones under the stage, and the run keeps its place', async ({ page, run }) => {
   test.slow()
   const watched = run('kubernetes') as unknown as Watched
   for (const path of ['/', '/?run=real'])
@@ -65,7 +65,7 @@ test('a screen without that room has them in one line, the first one under the s
       await expect(page.locator('html.space[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
       await expect(page.locator('.also .to-kubernetes')).toBeHidden()
       const said = page.locator('.watched a')
-      await expect(said).toHaveText(`Kubernetes on virtual servers: ${often(watched)}. Plain virtax: ${often(watched.plain)}`)
+      await expect(said).toHaveText(`Kubernetes on virtual servers: no change of a node or a pod in ${often(watched)}. Plain virtax: ${often(watched.plain)}`)
       const at = `${path} at ${width} x ${height}`
       // The arrow leads to where it can be read, over the heading and under the servers.
       await page.locator('.down').click()
@@ -82,7 +82,10 @@ test('a screen without that room has them in one line, the first one under the s
       expect.soft(share, `${at}, the middle`).toBeGreaterThan(0.35)
       expect.soft(share, `${at}, the middle`).toBeLessThan(0.65)
       expect.soft(heading!.bottom, at).toBeLessThanOrEqual(height)
-      expect.soft(line!.bottom - line!.top, `${at}, one line`).toBeLessThan(30)
+      const rows = await said.locator('span').evaluateAll((all) => all.map((one) => { const words = document.createRange(); words.selectNodeContents(one); return words.getBoundingClientRect() }))
+      expect(rows).toHaveLength(2)
+      for (const row of rows) expect.soft(row.bottom - row.top, `${at}, two lines`).toBeLessThan(30)
+      expect.soft(rows[1]!.top, `${at}, two lines`).toBeGreaterThanOrEqual(rows[0]!.bottom - 3)
       expect.soft(Number(await page.locator('.watched').evaluate((el) => getComputedStyle(el).opacity)), at).toBe(1)
       // Its box holds all of the words, or a browser may draw a part of them only.
       const [whole, part] = await page.locator('.watched').evaluate((el) => {

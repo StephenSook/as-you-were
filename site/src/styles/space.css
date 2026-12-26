@@ -158,8 +158,9 @@
   left: calc(var(--left) + var(--road) / 2);
   width: max-content;
   translate: -50% 0;
-  font-size: calc(min(15px, 3.4vw) * var(--far));
+  font-size: calc(min(15px, 3.3vw) * var(--far));
   line-height: 1.4;
+  text-align: center;
 }
 
 /* The dashes beside the road end before its words. */
