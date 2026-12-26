@@ -595,7 +595,7 @@ so. Its folder has files of its own:
 |---|---|
 | `answers.jsonl` | One line for each question: which control node it went to (`control`), how long the answer took in seconds (`took`), and the part of the answer that says whether the server is protected (`protection`), or the `error`. |
 | `status.jsonl` | What `raise status` said on the server itself, every two seconds: its lines (`said`), its exit code (`code`, 0 is ready) and the boot ID (`boot`) of the Linux it ran in. There have to be three of them. |
-| `steps.jsonl` `stages.jsonl` | When each thing was ordered. And after each step what `vx node get` showed a person (`vx`) beside what the server said. |
+| `steps.jsonl` `stages.jsonl` | When each thing was ordered, with the load of the computer under the servers (`load`, the average of a minute). And after each step what `vx node get` showed a person (`vx`) beside what the server said. |
 | `crash.json` | How the server crashed, and when that was seen. |
 | `session.cast` | A terminal at the desk, as it looked. asciinema plays it. |
 | `SHA256SUMS` | Of all files of the round. The check refuses a folder in which one is changed. |

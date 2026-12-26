@@ -131,6 +131,33 @@ def test_a_yes_is_right_again_once_raise_says_so_on_the_server():
         assert names(wrong) == ["yes_after_the_crash"], "raise said it long after, or long before"
 
 
+def test_a_server_that_gets_ready_for_the_next_crash_by_itself_is_no_and_then_yes():
+    files = good()
+    assert protected.judge(files)[1]["yes_by_itself_s"] is None
+    for one in files["status"]:
+        if 280 * S <= one["ns"] < 325 * S:
+            one.update(code=0, said=["ready"])
+    files["answers"] = [heard(one["ns"] / S, one["control"], "yes", 2, 1) if 282 * S <= one["ns"] < 325 * S else one
+                        for one in files["answers"]]
+    faults, numbers = protected.judge(files)
+    assert faults == [] and 20 <= numbers["yes_by_itself_s"] <= 21
+    after = numbers["after_the_crash"]
+    assert after["no"] > 70 and after["yes"] > 200 and after["not-known"] > 25
+    # The same yes with a server that was not ready by then, for each of these answers.
+    for one in files["status"]:
+        if 262 * S <= one["ns"] < 325 * S:
+            one.update(code=1, said=[f"not ready: {REASON}"])
+    assert names(files) == ["yes_after_the_crash"]
+
+
+def test_the_load_stands_beside_the_calls_and_a_round_from_before_has_none():
+    files = good()
+    assert protected.judge(files)[1]["load_at_the_crash_and_at_the_restart"] == [None, None]
+    for number, one in enumerate(files["steps"]):
+        one["load"] = number + 0.5
+    assert protected.judge(files)[1]["load_at_the_crash_and_at_the_restart"] == [6.5, 9.5]
+
+
 def test_a_reason_that_raise_does_not_give_after_the_crash_is_found():
     files = good()
     files["answers"].append(heard(265, 0, "no", 2, because=["no second Linux is loaded"]))

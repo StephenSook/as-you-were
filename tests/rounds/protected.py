@@ -106,8 +106,8 @@ class Round(elsewhere.Round):
         self.plain, self.made, self.listening, self.callers = False, [], [], []
 
     def step(self, what):
-        """What is about to be done, with the time before it is ordered."""
-        self.save("steps.jsonl", dict(ns=now(), utc=time.strftime("%T", time.gmtime()), what=what))
+        """What is about to be done, with the time before it is ordered, and how busy the computer under the servers is."""
+        self.save("steps.jsonl", dict(ns=now(), utc=time.strftime("%T", time.gmtime()), what=what, load=round(os.getloadavg()[0], 1)))
         print(time.strftime("%T", time.gmtime()), what, flush=True)
 
     def said(self, answers, machines, since, seconds=WAITS):
@@ -340,6 +340,7 @@ def judge(files):
 
     # From the crash until the worker answered again.
     silent = first((YES, NO), seen)
+    loads = {one["what"]: one.get("load") for one in files["steps"]}
     numbers = dict(answers=len(answers), yes=sum(a == YES for _, a, _ in said), no=len(noes), not_known=sum(a == NOT_KNOWN for _, a, _ in said),
                    no_before_the_crash=len(early),
                    without_an_answer=len(files["answers"]) - len(answers), wrong_yes=sum(name.startswith("yes_") for name, _ in faults),
@@ -351,7 +352,9 @@ def judge(files):
                    after_the_crash={word: sum(answer == word for _, answer in crashed) for word in (YES, NO, NOT_KNOWN)},
                    no_word_after_the_crash_s=silent, longest_and_middle_call_in_the_calm_ms=calls(calm, calm_ends),
                    longest_and_middle_call_without_a_word_ms=calls(seen, seen + (silent or 0) * 1e9),
-                   ready_before_the_restart=any(ns < restart for ns in readies), yes_after_the_restart_s=until_yes(restart, 2, float("inf")),
+                   load_at_the_crash_and_at_the_restart=[loads["the crash is ordered"], loads["the restart is ordered"]],
+                   ready_before_the_restart=any(ns < restart for ns in readies), yes_by_itself_s=until_yes(seen, 2, restart),
+                   yes_after_the_restart_s=until_yes(restart, 2, float("inf")),
                    watched_s=round((end - seen) / 1e9, 1))
     return faults, numbers
 
