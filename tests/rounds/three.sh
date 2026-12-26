@@ -14,6 +14,9 @@
 #                                            on one server and was moved to another. Then the first one crashes (away_crash.py)
 #   three.sh move-crash <new folder> <our release> --step <step> [--alone] --from <server> --to <server> --seed <n>
 #                                            both servers, or only the first one, crash in a step of a live move (move_crash.py)
+#   three.sh protected <new folder> <our release> [--cases]   does `vx node get` ever say that a server is protected when it is
+#                                            not? Machines come and go on it, and then it crashes (protected.py). With --cases
+#                                            what it says in ten cases (protected_cases.py). The servers are of no use afterwards
 #   three.sh behind <new folder> [options]   one worker crashes again and again: when does it follow the cluster again?
 #   three.sh mixed <new folder> <our release>   nothing crashes. Not every server has our build, as while a cluster changes to
 #                                            it: where do machines go? (mixed.py). The servers are of no use afterwards
@@ -171,7 +174,7 @@ round() { # round <folder> <program> <its words...>: in a network without anythi
 }
 
 case ${1:-} in
-  plain | ours | behind | ways | page | elsewhere | away | away-crash | move-crash | mixed)
+  plain | ours | behind | ways | page | elsewhere | away | away-crash | move-crash | mixed | protected)
     kind=$1 folder=${2:-}
     [ -n "$folder" ] && [ ! -e "$folder" ] || usage
     shift 2
@@ -197,6 +200,12 @@ case ${1:-} in
         else
           set -- --from 61 --to 62 --either --plain "$@"
         fi ;;
+      protected)
+        program=(protected.py run)
+        [ "${2:-}" != --cases ] || program=(protected_cases.py run)
+        [ $# = 1 ] || [ "$#,$2" = 2,--cases ] || usage
+        our_release "$1"
+        set -- --from 61 --to 62 ;;
       away | away-crash)
         program=("${kind/-/_}.py" run)
         if [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; then

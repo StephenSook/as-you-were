@@ -345,17 +345,20 @@ impl Service for Api {
         {
             return Ok(Response::new(NodeAnswer {
                 node: Some(node_answer::Node::Control(control)),
+                protection: None,
             }));
         }
-        self.with_held(given(&self.state()))
+        let state = self.state();
+        let member = self
+            .with_held(given(&state))
             .into_iter()
             .find(|member| member_name(member) == name)
-            .map(|member| {
-                Response::new(NodeAnswer {
-                    node: Some(node_answer::Node::Member(member)),
-                })
-            })
-            .ok_or_else(|| no_such_node(&name))
+            .ok_or_else(|| no_such_node(&name))?;
+        let protection = self.protection_of(&name, &state).await;
+        Ok(Response::new(NodeAnswer {
+            node: Some(node_answer::Node::Member(member)),
+            protection,
+        }))
     }
 
     async fn undrain(&self, request: Request<UndrainRequest>) -> Result<Response<Member>, Status> {

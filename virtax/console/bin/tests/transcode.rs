@@ -144,7 +144,10 @@ impl Cluster for Fake {
                 ..Member::default()
             }),
         };
-        Ok(Response::new(NodeAnswer { node: Some(answer) }))
+        Ok(Response::new(NodeAnswer {
+            node: Some(answer),
+            protection: None,
+        }))
     }
 
     async fn events(

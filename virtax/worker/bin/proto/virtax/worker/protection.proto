@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package virtax.worker;
+
+// Asked by a control node when somebody asks it for a worker: a service of its
+// own, so that a worker without it says that it does not know it. A worker
+// that does not keep its machines for a crash does not have it either.
+service Protecting {
+  rpc Protection(ProtectionRequest) returns (ProtectionSaid);
+}
+
+message ProtectionRequest {}
+
+// Whether the machines on this worker would go on should the Linux of its
+// server end now. What is left out is no yes.
+message ProtectionSaid {
+  // What the server itself lacks, a line for each; none when it is ready.
+  repeated string server_lacks = 1;
+  // Why it is not known whether the server is ready.
+  optional string server_unknown = 2;
+  // How long before this answer the machines began to be asked; absent when
+  // they have not all been asked since the worker started.
+  optional uint64 asked_ms_ago = 3;
+  repeated MachineProtection machines = 4;
+  // Said in so many words: the server lacks nothing.
+  bool server_ready = 5;
+  // How far this worker followed the cluster when the machines began to be
+  // asked: of what was agreed after that, no word here speaks. Absent as
+  // asked_ms_ago is.
+  optional uint64 as_of = 6;
+  // How far it follows the cluster as it answers: whoever has not come that
+  // far does not know which machines are here.
+  optional uint64 view = 7;
+  // The name of this worker: another server can have its address by now.
+  string worker = 8;
+}
+
+message MachineProtection {
+  string machine = 1;
+  // Why it would not go on, a line for each; none when it would.
+  repeated string lacks = 2;
+  // Why it is not known whether it would.
+  optional string unknown = 3;
+  // Its monitor said in so many words that it would.
+  bool ready = 4;
+}
