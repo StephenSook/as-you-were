@@ -1,4 +1,5 @@
 """Two small K3s rounds. Change one answer at a time and ask for both drawings again."""
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -559,3 +560,15 @@ def test_text_fits(tmp_path, files):
                 x, y, end, under = marks.pop(0)
                 assert x <= left and top >= y and end >= right and bottom <= under, e.text
         assert not marks
+
+
+def test_the_pictures_are_those_that_the_rounds_give_today(tmp_path):
+    root = Path(__file__).resolve().parents[2]
+    there = root / "docs/pictures"
+    assert k.main([str(root / "results/k3s"), "--into", str(tmp_path), "--no-png"]) == 0
+    made = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
+    assert sorted(made) == ["kubernetes-narrow.svg", "kubernetes.svg"]
+    for name, data in made.items():
+        assert (there / name).read_bytes() == data, f"{name}: python3 tests/pictures/kubernetes.py results/k3s"
+    digest = hashlib.sha256(made["kubernetes.svg"]).hexdigest()
+    assert f"sha256 of the SVG: {digest}".encode() in (there / "kubernetes.png").read_bytes()

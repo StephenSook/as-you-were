@@ -16,8 +16,8 @@ PICTURES = ROOT / "docs/pictures"
 NAMES = ("contrast", "commit", "silences", "answers", "console", "how")
 # Those that are drawn once more for a narrow screen.
 TWICE = ("contrast", "commit", "silences")
-# Made by a program of its own beside draw.py, wide and narrow, without a PNG.
-ELSEWHERE = ("two-seconds", "hundred", "hundred-strip")
+# Made by a program of its own beside draw.py, wide and narrow. Only kubernetes has a PNG, and its own test looks at that.
+ELSEWHERE = ("two-seconds", "hundred", "hundred-strip", "kubernetes")
 
 
 def load(path):

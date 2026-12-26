@@ -1023,6 +1023,16 @@ The bars are the three crashes of `results/rented-2`, from the caller's last ans
 
 From [`results/rented-2/two-seconds.txt`](../../results/rented-2/two-seconds.txt). A program of its own makes it, wide and narrow: `python3 tests/pictures/two_seconds.py`.
 
+## kubernetes
+
+![kubernetes, told in words below](kubernetes.svg)
+
+A small Kubernetes in two machines of one virtual server whose Linux crashed, once with each build. With virtax alone both nodes started again and Kubernetes mended itself: each of its three containers was started a second time, the open transaction of `psql` and the counter in the memory of Redis were gone, and so were the rows of the last seconds. With As You Were both nodes are in the Linux that they had, each container is the one from before, `psql` committed its transaction, and Redis counted on without a gap.
+
+These are the topmost round of each kind in the list of orders. How often it went so stands in [`results/k3s`](../../results/k3s/README.md). That the rows of the last seconds are gone with virtax alone is how virtax is meant to work: its flush waits neither for the worker's own disk nor for the pool.
+
+From `results/k3s/1-plain` and `results/k3s/1-ours` (`events.jsonl`, `kube.jsonl`, `clients.jsonl`, `old.json`), with `orders.jsonl`. A program of its own makes it, wide, [narrow](kubernetes-narrow.svg) and as PNG: `python3 tests/pictures/kubernetes.py results/k3s`.
+
 ## hundred
 
 ![hundred, told in words below](hundred.svg)
