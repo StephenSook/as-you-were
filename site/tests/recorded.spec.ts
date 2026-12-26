@@ -52,7 +52,7 @@ for (const id of ids)
       })
       // What the number is stands above the button until the servers fall there. Then the button says what the caller waits for.
       const intro = page.locator('.intro')
-      await expect(intro).toHaveText(`The number counts the answers of one virtual machine. When ${id === 'three' ? 'a' : 'the'} server's own Linux panics, the one under ${id === 'three' ? 'all ' : ''}its machines, a second Linux takes over.`)
+      await expect(intro).toHaveText(`The number: answers of one virtual machine, counted by a caller. When ${id === 'three' ? 'a' : 'the'} server's Linux panics, a second Linux in the same server takes over. ${id === 'three' ? 'Its machines keep their' : 'The machine keeps its'} memory.`)
       const button = page.locator('.crash')
       await button.click()
       await expect(intro).toBeHidden()
@@ -170,11 +170,12 @@ test('what the number is can be read between the servers and the button on every
     await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
     for (const [width, height] of screens) {
       await page.setViewportSize({ width, height })
-      const { words, feet, button, size } = await page.evaluate(() => {
+      const { words, rows, feet, button, size } = await page.evaluate(() => {
         const text = document.createRange()
         text.selectNodeContents(document.querySelector('.intro')!)
         return {
           words: text.getBoundingClientRect(),
+          rows: Math.round(text.getBoundingClientRect().height / parseFloat(getComputedStyle(document.querySelector('.intro')!).lineHeight)),
           feet: Math.max(...[...document.querySelectorAll('.server .second .front')].map((el) => el.getBoundingClientRect().bottom)),
           button: document.querySelector('.crash')!.getBoundingClientRect().top,
           size: parseFloat(getComputedStyle(document.querySelector('.intro')!).fontSize),
@@ -182,6 +183,7 @@ test('what the number is can be read between the servers and the button on every
       })
       const at = `${path} at ${width} x ${height}`
       expect.soft(words.height, at).toBeGreaterThan(10)
+      expect.soft(rows, `the lines, ${at}`).toBeLessThanOrEqual(4)
       expect.soft(words.top, `the servers, ${at}`).toBeGreaterThanOrEqual(feet)
       expect.soft(words.bottom, `the button, ${at}`).toBeLessThanOrEqual(button)
       expect.soft(words.left, `the edge, ${at}`).toBeGreaterThanOrEqual(8)

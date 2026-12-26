@@ -620,6 +620,12 @@ html:not(.js) .crash,
 }
 
 @media (max-width: 640px) {
+  /* Four lines on every phone. */
+  .intro {
+    inset-inline: var(--s-12);
+    font-size: clamp(14px, 4.2vw, 16px);
+  }
+
   .after {
     font-stretch: 58%;
     font-size: min(30px, 6.7vw);
@@ -705,6 +711,11 @@ html:not(.js) .crash,
     margin-top: var(--s-8);
   }
 
+  .intro {
+    bottom: calc(var(--foot) + 4px);
+    line-height: 1.2;
+  }
+
   .act {
     bottom: 78px;
   }
@@ -730,12 +741,6 @@ html:not(.js) .crash,
 
   .also {
     font-size: 12px;
-  }
-
-  .intro {
-    bottom: calc(var(--foot) + 4px);
-    font-size: 14px;
-    line-height: 1.2;
   }
 
   .label {

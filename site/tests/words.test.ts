@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Counted, Run, Tally, Watched } from '../src/data/run.ts'
 import { plainHtml } from '../src/evidence/page.ts'
-import { alone, alsoHtml, crashOf, headline, label, outcome, says, waits, watchedHtml, whose, wordOf } from '../src/stage/render.ts'
+import { alone, alsoHtml, crashOf, headline, intro, label, outcome, says, waits, watchedHtml, whose, wordOf } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
   date_utc: '2026-12-20', servers: 3, real: false, cpu: 'AMD EPYC Processor', machine: { n: 1, of: 8 }, sample: false, samples: [] as Run['samples'],
@@ -46,6 +46,14 @@ test('under the real server stands what a Kubernetes saw, and on a small screen 
   const [, said] = alsoHtml(films, watched).split('<a class="to-kubernetes" href="evidence/#k">')
   expect(said!.replace(/<[^>]*>/g, '')).toBe('Kubernetes on virtual servers: no change of a node or a pod in 4 of 5. virtax alone: 1 of 6')
   expect(watchedHtml(watched).replace(/<[^>]*>/g, '')).toBe('Kubernetes on virtual servers: no change of a node or a pod in 4 of 5. virtax alone: 1 of 6')
+})
+
+test('over the button stands who counts, and that the second Linux is in the server that crashed', () => {
+  const said = (parts: Partial<Run>): string => intro(run(parts)).replace(/<[^>]*>/g, '')
+  const number = 'The number: answers of one virtual machine, counted by a caller. '
+  expect(said({})).toBe(`${number}When a server's Linux panics, a second Linux in the same server takes over. Its machines keep their memory.`)
+  expect(said({ servers: 1, machine: one })).toBe(`${number}When the server's Linux panics, a second Linux in the same server takes over. The machine keeps its memory.`)
+  expect(said({ servers: 1 })).toMatch(/When the server's .* Its machines keep their memory\.$/)
 })
 
 test('a recorded run says when it was, on what, and that the crash was on purpose', () => {
