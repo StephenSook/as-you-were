@@ -45,7 +45,7 @@ const SIGN_EACH: Duration = LOOK_AT_ALL;
 pub struct Keeper {
     file: PathBuf,
     /// Open for as long as this one writes.
-    _alone: File,
+    alone: File,
     /// Where things lie in the kernel. To ask for it takes most of the time, so it is kept also when a list fails.
     kernel: Option<Shape>,
 }
@@ -66,7 +66,7 @@ impl Keeper {
         }
         match fs::set_permissions(file, fs::Permissions::from_mode(known::OWNERS)) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(format!("{}: {error}", file.display())),
-            _ => Ok(Self { file: file.to_owned(), _alone: alone, kernel: None }),
+            _ => Ok(Self { file: file.to_owned(), alone, kernel: None }),
         }
     }
 
@@ -86,6 +86,16 @@ impl Keeper {
         }
         now.number += 1;
         now.write(&self.file).map(|()| Some(now))
+    }
+}
+
+impl Drop for Keeper {
+    /// To close the file is not enough: a program that another thread is just starting has it too until it is loaded.
+    fn drop(&mut self) {
+        let mut asked = whole(libc::F_UNLCK);
+        // SAFETY: the file is open, and the kernel reads one such structure.
+        // ignored: then it is free as soon as the last one that has it is loaded or ends
+        let _ = unsafe { libc::fcntl(self.alone.as_raw_fd(), libc::F_OFD_SETLK, &raw mut asked) };
     }
 }
 
@@ -450,6 +460,19 @@ mod tests {
         drop(first);
         assert_eq!(is_kept(&file), Ok(false));
         assert!(Keeper::new(&file, false).is_ok());
+        fs::remove_dir_all(&folder).expect("the folder goes away");
+    }
+
+    #[test]
+    fn a_program_that_is_just_started_does_not_keep_the_list() {
+        let folder = std::env::temp_dir().join(format!("raise-net-started-{}", std::process::id()));
+        let file = folder.join("net.json");
+        let first = Keeper::new(&file, false).expect("the first one");
+        let as_a_child_has_it = first.alone.try_clone().expect("the same open file");
+        drop(first);
+        assert_eq!(is_kept(&file), Ok(false));
+        assert!(Keeper::new(&file, false).is_ok());
+        drop(as_a_child_has_it);
         fs::remove_dir_all(&folder).expect("the folder goes away");
     }
 
