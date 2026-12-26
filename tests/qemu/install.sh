@@ -613,10 +613,11 @@ check 'beside a unit of a person that takes its place it only looks' '1 1 1' "$(
 on 'rm /etc/systemd/system/raise-arm.service; systemctl daemon-reload'
 check 'and without that one it loads again' '0 0 0' "$(watched)"
 on 'systemctl stop raise-watch.timer; mv /usr/lib/raise/raise-first first; sysctl -q kernel.panic_on_oops=0'
-check 'what does not go away stays the reason, and so does what is missing' '1 1 2' "$(watched)"
+# Three lines for the two: the program that is gone is named, and that no image can be made without it.
+check 'what does not go away stays the reason, and so does what is missing' '1 1 3' "$(watched)"
 check 'it is said once' '1 1 0' "$(watched)"
 on 'touch -d "61 minutes ago" /run/raise/told'
-check 'and after an hour once more' '1 1 2' "$(watched)"
+check 'and after an hour once more' '1 1 3' "$(watched)"
 on 'mv first /usr/lib/raise/raise-first; sysctl -q kernel.panic_on_oops=1; rm /run/raise/tried; systemctl start raise-watch.timer'
 check 'until it is right again' '0 0 0' "$(watched)"
 on 'systemctl stop raise-watch.timer; : > /run/raise/unready/state'
