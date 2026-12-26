@@ -35,9 +35,17 @@ export function press(servers: number): string {
 export const pressHtml = ({ servers, sample }: Pick<Run, 'servers' | 'sample'>): string =>
   `<button class="crash" type="button" disabled>${burst}<span class="press">${press(servers)}</span>${sample ? '' : ' <small>Recorded, in real time</small>'}</button>`
 
-// Which one of the recorded machines is shown. It is a rule from before the runs, not a choice.
-export const rule = ({ machine }: Pick<Run, 'machine'>): string =>
-  machine.of === 1 ? 'Shown: the first run.' : `Shown: first run, machine ${machine.n}.`
+// The server on which a machine ran again after the crash.
+const homeOf = ({ events }: Pick<Run, 'events'>, machine: number): number | undefined =>
+  events.find((e) => e.step === 'machine_runs' && e.machine === machine)?.server
+
+// Which one of the recorded runs and machines is shown, and of which build of mine. It is a rule from before the runs, not a choice.
+const which = (run: Pick<Run, 'machine' | 'version' | 'events'>): string => {
+  const { of, n } = run.machine
+  const home = homeOf(run, n)
+  return `first run of ${buildOf(run)}${of === 1 ? '' : `, machine ${n}${home ? `, on Server ${home}` : ''}`}`
+}
+export const rule = (run: Pick<Run, 'machine' | 'version' | 'events'>): string => `Shown: ${run.machine.of === 1 ? 'the ' : ''}${which(run)}.`
 
 // What the large number is, and what will happen. It stands where the servers fall, so it is there only before the press.
 // The second Linux is in the server that crashed: no other computer stands by.
@@ -48,8 +56,7 @@ export const intro = ({ servers, machine }: Pick<Run, 'servers' | 'machine'>): s
 // the line at the foot says it, with whose answer it was.
 export const waits = (run: Run): string => `Waiting for answer ${shown(span(run).after)}`
 export const came = (run: Run): string => `Answer ${shown(span(run).after)} after ${shown(run.pause_ms)} ms`
-export const whose = (run: Run): string =>
-  `First run${run.machine.of === 1 ? '' : `, machine ${run.machine.n}`}: ${came(run).replace('A', 'a')}.`
+export const whose = (run: Run): string => `${which(run).replace('f', 'F')}: ${came(run).replace('A', 'a')}.`
 
 // How it ended, over all the machines of this series, and how the same crash ended on virtax alone.
 export function outcome({ machine, went_on, of, rounds }: Pick<Run, 'machine' | 'went_on' | 'of' | 'rounds'>): string {
@@ -63,7 +70,7 @@ export const alone = ({ version, went_on, of }: Pick<Control, 'version' | 'went_
 export const fourth = 'A fourth, with the shared storage, stays up.'
 export const near = ({ text }: NonNullable<Run['caller']>): string => `The caller was another server ${text}.`
 
-export function label(run: Run, which = rule(run)): string {
+export function label(run: Run, shows = rule(run)): string {
   // The band above can be cut off a picture. This line then still says what the numbers are.
   if (run.sample) return `Made-up sample of ${run.servers} server${run.servers === 1 ? '' : 's'}. Not a run.`
   const date = new Date(run.date_utc).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -75,14 +82,16 @@ export function label(run: Run, which = rule(run)): string {
     planted ? `I crashed ${run.servers === 1 ? 'it' : 'them'} on purpose.` : '',
     run.storage ? fourth : '',
     run.caller ? near(run.caller) : '',
-    which,
+    shows,
   ].filter(Boolean).join(' ')
 }
 
-// With one more sentence the line is too long for a phone. The style sheet leaves these words out there.
-export const labelHtml = (run: Run, which?: string): string => {
-  const text = escape(label(run, which))
-  return run.storage || run.caller ? text.replace(' on purpose', '<span class="spare">$&</span>') : text
+// With one more sentence the line is too long for a phone. The style sheet leaves these words out there: "Recorded 25 December,
+// 3 virtual servers." The headline and the button say that the crash was ordered.
+export const labelHtml = (run: Run, shows?: string): string => {
+  const text = escape(label(run, shows))
+  if (!run.storage && !run.caller) return text
+  return [/ run,/, / \d{4}(?=,)/, /(?: on \w+)?\. I crashed \w+ on purpose/].reduce((all, words) => all.replace(words, '<span class="spare">$&</span>'), text)
 }
 
 // What a server's line says after each step of the run.

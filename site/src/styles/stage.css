@@ -665,7 +665,7 @@ html:not(.js) .act .kernel,
   }
 }
 
-@media (min-width: 641px) and (max-width: 800px) {
+@media (min-width: 641px) and (max-width: 820px) {
   .label {
     inset-inline: 24px 88px;
   }

@@ -4,10 +4,10 @@ import { expect, test } from '@playwright/test'
 import type { Counted, Run, Watched } from '../src/data/run.ts'
 import { plainHtml } from '../src/evidence/page.ts'
 import { kernelsIn } from '../src/data/kernels.ts'
-import { alone, alsoHtml, crashOf, headline, intro, kernelHtml, kernelNote, label, otherHtml, outcome, pressHtml, says, waits, watchedHtml, whose, wordOf } from '../src/stage/render.ts'
+import { alone, alsoHtml, crashOf, headline, intro, kernelHtml, kernelNote, label, labelHtml, otherHtml, outcome, pressHtml, says, waits, watchedHtml, whose, wordOf } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
-  date_utc: '2026-12-20', servers: 3, real: false, cpu: 'AMD EPYC Processor', machine: { n: 1, of: 8 }, sample: false, samples: [] as Run['samples'],
+  date_utc: '2026-12-20', servers: 3, real: false, cpu: 'AMD EPYC Processor', machine: { n: 1, of: 8 }, sample: false, samples: [] as Run['samples'], version: 'vx 0.1.19+ayw.0123456789ab',
   events: [{ t_ms: 1, server: 1, step: 'panic', count: null, text: '', file: 'f', line: 1, kind: 'planted crash' }],
   ...parts,
 } as Run)
@@ -64,27 +64,34 @@ test('how many builds of the kernel are accepted is counted in the source, and a
 })
 
 test('a recorded run says when it was, on what, and that the crash was on purpose', () => {
-  expect(label(run({}))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD. I crashed them on purpose. Shown: first run, machine 1.')
-  expect(label(run({ servers: 1, real: true, cpu: 'Intel(R) Xeon(R)', machine: one }))).toBe('Recorded run, 20 December 2026, 1 real server on Intel. I crashed it on purpose. Shown: the first run.')
+  expect(label(run({}))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD. I crashed them on purpose. Shown: first run of build 0123456789ab, machine 1.')
+  expect(label(run({ servers: 1, real: true, cpu: 'Intel(R) Xeon(R)', machine: one }))).toBe('Recorded run, 20 December 2026, 1 real server on Intel. I crashed it on purpose. Shown: the first run of build 0123456789ab.')
   const caller = { text: 'in the same data centre', path: 'results/x/README.md', line: 9, kept: 'c' }
-  expect(label(run({ servers: 1, real: true, machine: one, caller }))).toBe('Recorded run, 20 December 2026, 1 real server on AMD. I crashed it on purpose. The caller was another server in the same data centre. Shown: the first run.')
+  expect(label(run({ servers: 1, real: true, machine: one, caller }))).toBe('Recorded run, 20 December 2026, 1 real server on AMD. I crashed it on purpose. The caller was another server in the same data centre. Shown: the first run of build 0123456789ab.')
   // A processor that does not say its maker is not given one.
   expect(label(run({ cpu: 'QEMU Virtual CPU' }))).toContain('3 virtual servers. ')
 })
 
-test('once the run is played, the line says which answer came after the silence, whose it was, and how long the silence was', () => {
-  const data = { pause_ms: 1938, silences: [[62, 2000]], samples: [[1, 1070], [62, 1071], [2000, 1072]], events: [{ ...run({}).events[0]!, t_ms: 70 }] } as unknown as Partial<Run>
+test('once the run is played, the line says which answer came after the silence, whose it was and of which build, and how long the silence was', () => {
+  const panic = { ...run({}).events[0]!, t_ms: 70 }
+  // The machine that is shown need not be on the first server.
+  const events = [panic, { ...panic, t_ms: 1990, server: 3, step: 'machine_runs', machine: 3 }, { ...panic, t_ms: 2000, server: 2, step: 'machine_runs', machine: 1 }]
+  const data = { pause_ms: 1938, silences: [[62, 2000]], samples: [[1, 1070], [62, 1071], [2000, 1072]], events } as unknown as Partial<Run>
   expect(waits(run(data))).toBe('Waiting for answer 1,072')
-  expect(whose(run(data))).toBe('First run, machine 1: answer 1,072 after 1,938 ms.')
-  expect(whose(run({ ...data, machine: one }))).toBe('First run: answer 1,072 after 1,938 ms.')
-  expect(label(run(data), whose(run(data)))).toMatch(/^Recorded run, .* on purpose\. First run, machine 1: answer 1,072 after 1,938 ms\.$/)
+  expect(whose(run(data))).toBe('First run of build 0123456789ab, machine 1, on Server 2: answer 1,072 after 1,938 ms.')
+  expect(whose(run({ ...data, events: [panic] }))).toBe('First run of build 0123456789ab, machine 1: answer 1,072 after 1,938 ms.')
+  expect(whose(run({ ...data, machine: one }))).toBe('First run of build 0123456789ab: answer 1,072 after 1,938 ms.')
+  expect(label(run(data), whose(run(data)))).toMatch(/^Recorded run, .* First run of build 0123456789ab, machine 1, on Server 2: answer 1,072 after 1,938 ms\.$/)
   // The made-up sample says of itself only that it is one.
   expect(label(run({ ...data, sample: true }), whose(run(data)))).toBe('Made-up sample of 3 servers. Not a run.')
 })
 
 test('for three servers it says that a fourth one stays up', () => {
   const storage = { text: 'fourth server, with the pool, stays up', path: 'docs/CLUSTER-TEST.md', line: 9, kept: 'c' }
-  expect(label(run({ storage }))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD. I crashed them on purpose. A fourth, with the shared storage, stays up. Shown: first run, machine 1.')
+  expect(label(run({ storage }))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD. I crashed them on purpose. A fourth, with the shared storage, stays up. Shown: first run of build 0123456789ab, machine 1.')
+  // A phone leaves out what the style sheet hides, and it still says that this is a recording, of when, and of what.
+  const phone = labelHtml(run({ storage })).replace(/<span class="spare">[^<]*<\/span>/g, '')
+  expect(phone).toBe('Recorded 20 December, 3 virtual servers. A fourth, with the shared storage, stays up. Shown: first run of build 0123456789ab, machine 1.')
   expect(label(run({ storage, sample: true }))).toBe('Made-up sample of 3 servers. Not a run.')
 })
 

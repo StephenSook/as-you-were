@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import type { Session, Tally, Watched } from '../src/data/run.ts'
-import { span } from '../src/stage/render.ts'
+import { buildOf, span } from '../src/stage/render.ts'
 import { aroundPause, emptiest, expect, named, openAt, recorded, rest, said, shown, sources, still, test } from './serve.ts'
 import { numbersIn, unknown } from './numbers.ts'
 import { panicStays } from './panic.ts'
@@ -36,11 +36,13 @@ for (const id of ids)
       await page.goto(`/?run=${id}`)
       await expect(page.locator(`.stage[data-run="${id}"] .crash`)).toBeEnabled()
       const label = page.locator('.label')
-      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD\\. I crashed (it|them) on purpose\\. ${id === 'three' ? 'A fourth, with the shared storage, stays up\\. ' : id === 'real' ? 'The caller was another server in the same data centre\\. ' : ''}Shown: ${id === 'three' ? 'first run, machine 1' : 'the first run'}\\.$`))
+      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD\\. I crashed (it|them) on purpose\\. ${id === 'three' ? 'A fourth, with the shared storage, stays up\\. ' : id === 'real' ? 'The caller was another server in the same data centre\\. ' : ''}Shown: ${id === 'three' ? '' : 'the '}first run of ${buildOf(data)}${id === 'three' ? ', machine 1, on Server 2' : ''}\\.$`))
       // On a phone the line has less room. What stays up is never left out, and nothing is for one server.
       const seen = await label.innerText()
       expect(seen.includes('A fourth, with the shared storage, stays up.')).toBe(id === 'three')
       expect(seen.includes('1 real server')).toBe(id === 'real')
+      expect(seen).toMatch(/^Recorded( run,)? 2\d December( 2026)?, \d (real|virtual) servers?/)
+      expect(seen).toContain(`irst run of ${buildOf(data)}`)
       expect(seen.includes('in the same data centre')).toBe(id === 'real')
       expect(seen.includes(' on purpose')).toBe(id === 'one' || size.width > 640)
       const { before, after } = aroundPause(data)
@@ -74,7 +76,7 @@ for (const id of ids)
       await expect(button).toHaveText(new RegExp(`^${came} ${small}$`, 'i'), { timeout: 10_000 })
       const result = page.locator('.after')
       await expect(result).toBeVisible({ timeout: 15_000 })
-      expect(await label.innerText()).toMatch(new RegExp(`First run${id === 'three' ? ', machine 1' : ''}: ${came}\\.$`))
+      expect(await label.innerText()).toMatch(new RegExp(`First run of ${buildOf(data)}${id === 'three' ? ', machine 1, on Server 2' : ''}: ${came}\\.$`))
       // The answers come every few ms after the crash, so not each of them has a frame of its own.
       const counts = (await page.evaluate(() => (window as unknown as { counts: [number, string][] }).counts)).map(([t, n]) => ({ t, n: Number(n.replaceAll(',', '')) }))
       const next = counts.findIndex(({ n }) => n > before)
