@@ -295,6 +295,9 @@ PY
       ip link set "$(basename "$card")" up
     done
     ;;
+  rate) # rate <seconds> <port>: how much the same load as in busy gets from this drive and this card
+    python3 -I plant/busy.py work "$2" 192.168.76.2 "$3" /dev/nvme0n1
+    ;;
   busy) # busy <seconds> <port>: more load on the drive and on the second card, whose bytes are looked at. Then the pieces again
     # that nobody may get
     complaints() { dmesg | grep -cE 'AMD-Vi: Event logged|IO_PAGE_FAULT|DMAR: .*fault|I/O error|NETDEV WATCHDOG|nvme.*(timeout|controller is down)' || true; } # ignored: 0 is an answer

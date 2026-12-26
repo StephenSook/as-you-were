@@ -139,6 +139,7 @@ held: page tables: pages 9, changed 0, written over 0, given 0
 held: kept region: pages 262144, changed 0, written over 0, given 0
 held: kept keep: pages 262144, changed 90, written over 0, given 0
 """
+USUAL = "busy: 15 s, drive 2500 MiB, network 750 MiB there and back, 0 pieces wrong\n"
 HOLE = "127 MiB at 0x40000000 stay away: a part of it was no memory of the dead Linux\n"
 NOTHING = FURTHER.replace("came: 30 blocks of 128 MiB, pages 1250000, written over 1200000", "came: 0 blocks of 128 MiB, pages 0, written over 0").replace("after 5900000", "after 900000")
 TAKEN_TOO = FURTHER.replace("page tables: pages 9, changed 0, written over 0, given 0", "page tables: pages 9, changed 9, written over 9, given 9")
@@ -168,7 +169,7 @@ def reason(wake, boot="b1", why=None):
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1), third=None, hole=False, busy=None, mounts=None):
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1), third=None, hole=False, busy=None, mounts=None, usual=USUAL):
     """The word that count.py has for this round."""
     if last is None:
         last = "" if OWN in console or kind in ("stranger", "stuck") or not wake or not wake["processors"] else reason(wake)
@@ -179,6 +180,7 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         (Path(folder) / "twice-1/round.json").write_text(json.dumps({"khz": KHZ, "crash": processors[0]}))
         for name in "twice-1", f"{kind}-1":
             (Path(folder) / name / "first.txt").write_text(first)
+        (Path(folder) / "twice-1/busy.txt").write_text(usual)
         (to / "further.txt").write_text(further)
         (to / "third.txt").write_text(further if third is None else third)
         loaded_by, at_load, at_crash, held = load
@@ -239,11 +241,11 @@ def third(text):
     return "again", PANIC + LOOK2, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (1, 1), text
 
 
-def busy(old="", new=""):
+def busy(old="", new="", usual=USUAL):
     """The second of two crashes, with a minute of full load before it."""
     text = BUSY.replace(old, new) if old else BUSY
     assert not old or text != BUSY, old
-    return "again", PANIC + LOOK2, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (1, 1), None, False, text
+    return "again", PANIC + LOOK2, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (1, 1), None, False, text, None, usual
 
 
 def broken_piece(name, hole=True):
@@ -375,6 +377,13 @@ CASES = [
     ("a minute of full load after raise grow", "as it has to be", busy()),
     ("a load that ended early", "WRONG", busy("busy: 60 s", "busy: 20 s")),
     ("no word of the load", "WRONG", busy("busy: ", "")),
+    ("a card that is slow, and was so before the first crash", "as it has to be",
+     busy("network 3000", "network 200", "busy: 15 s, drive 2500 MiB, network 52 MiB there and back, 0 pieces wrong\n")),
+    ("a card that got much slower", "WRONG",
+     busy("network 3000", "network 200", "busy: 15 s, drive 2500 MiB, network 110 MiB there and back, 0 pieces wrong\n")),
+    ("a card that was nearly none before either", "WRONG",
+     busy("network 3000", "network 50", "busy: 15 s, drive 2500 MiB, network 9 MiB there and back, 0 pieces wrong\n")),
+    ("nobody measured the load before the first crash", "WRONG", busy(usual="")),
     ("a drive that stood still", "WRONG", busy("drive 9000", "drive 200")),
     ("a card that stood still", "WRONG", busy("network 3000", "network 200")),
     ("bytes that came back as others", "WRONG", busy(" 0 pieces", " 1 pieces")),

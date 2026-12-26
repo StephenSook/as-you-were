@@ -92,7 +92,8 @@
 # the middle of the server's memory is broken, as the firmware says it of some, and nobody may ever get that.
 # With NODES=2 the server has two nodes, and memory has to come back to the one that it belongs to.
 # With LOAD the drive and the second network card are at full load for so many seconds between `raise grow` and the crash after
-# it, in twice. Each byte has to come back as it was sent, and what nobody may get has to stay as it was.
+# it, in twice. Each byte has to come back as it was sent, and what nobody may get has to stay as it was. The same load goes
+# over both for 15 s before the first crash too, and after it at least half of that has to get through in a second.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -306,6 +307,9 @@ round() { # round <kind> <number>
   flood=$!
   if [ "$kind" = again ] && [ -n "${LOAD:-}" ]; then
     on "bash /root/still/server.sh busy $LOAD $port" > "$to/busy.txt" 2>&1 || true # ignored: count.py reads how far it came
+  elif [ "$kind" = twice ] && [ -n "${LOAD:-}" ]; then
+    sleep 2
+    on "bash /root/still/server.sh rate 15 $port" > "$to/busy.txt" 2>&1 || true # ignored: and here too
   else
     sleep 2
   fi

@@ -218,21 +218,32 @@ def grown_wrong(text, first):
     return wrong, seen + f", {sum(numbers[0] for numbers in held.values())} pages held back in {len(held)} kinds"
 
 
-# So much a second has to go there and back, or the load was none. In MiB.
-BUSY = 5
+# So much a second has to go there and back, or the load was none: at least this part of what the same load got from the same
+# drive and card before the first crash, and in MiB. A card that QEMU plays is slow, and how slow depends on the computer below.
+PART, BUSY = 0.5, 1
 WORK = re.compile(r"^busy: (\d+) s, drive (\d+) MiB, network (\d+) MiB there and back, (\d+) pieces wrong$", re.M)
 
 
-def busy_wrong(text, seconds):
-    """What is not as it has to be after so many seconds of full load on a server that has grown, and what was seen."""
+def busy_wrong(text, seconds, first):
+    """What is not as it has to be after so many seconds of full load on a server that has grown, and what was seen. `first` is
+    what the same load said there before the first crash."""
     held = {what: tuple(map(int, numbers)) for what, *numbers in HELD.findall(text)}
     work, kernel = WORK.search(text), re.search(r"^kernel: (\d+) lines about ", text, re.M)
+    usual = WORK.search(first)
     if not (work and kernel and "kept region" in held):
         return ["the load did not get to its end"], ""
+    if not usual:
+        return ["nobody measured what the same load gets before a crash"], ""
     took, drive, network, broken = map(int, work.groups())
     wrong = []
-    if took != seconds or min(drive, network) < BUSY * seconds:
-        wrong.append(f"less load than {BUSY} MiB a second")
+    if took != seconds:
+        wrong.append(f"the load took {took} s")
+    of = ""
+    for what, done, had in ("drive", drive, usual[2]), ("card", network, usual[3]):
+        now, before = done / took, int(had) / int(usual[1])
+        of += f", the {what} {now:.1f} MiB a second and {before:.1f} before the first crash"
+        if now < max(BUSY, PART * before):
+            wrong.append(f"less load on the {what} than before the first crash")
     if broken:
         wrong.append(f"{broken} pieces came back with other bytes")
     if kernel[1] != "0":
@@ -240,7 +251,7 @@ def busy_wrong(text, seconds):
     for what, (_, changed, over, given) in held.items():
         if given or over or (changed and what not in IN_USE):
             wrong.append(f"{what}: {changed} pages changed, {over} written over, {given} given out under load")
-    return wrong, f", {took} s of load with {drive} MiB on the drive and {network} MiB on the card there and back"
+    return wrong, f", {took} s of load with {drive} MiB on the drive and {network} MiB on the card there and back{of}"
 
 
 def judge(folder):
@@ -352,7 +363,7 @@ def judge(folder):
         if kind == "again":
             missing += load_wrong(folder, meta["loaded_by"], console)
             if meta.get("load"):
-                wrong, then = busy_wrong((folder / "busy.txt").read_text(), meta["load"])
+                wrong, then = busy_wrong((folder / "busy.txt").read_text(), meta["load"], (before / "busy.txt").read_text())
                 missing, more = missing + wrong, more + then
             seen += f", into the image of raise {meta['loaded_by']}"
             text = (folder / "third.txt").read_text()
