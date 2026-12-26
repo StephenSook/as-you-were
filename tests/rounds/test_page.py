@@ -426,6 +426,13 @@ def test_one_control_node_is_enough_to_be_wrong():
     assert not page.as_it_should_be(dict(said, marked_later=False)) and not page.as_it_should_be(dict(said, ended=[]))
 
 
+def test_a_server_that_dies_of_the_planted_fault_did_not_die_of_the_error():
+    """The program of the machine can end at the first report. Then this Linux is dead before anybody looks for its panic."""
+    ours, own = "die: planted by a test: interrupt\n", "Kernel panic - not syncing: "
+    assert not page.of_the_hardware(ours + own + "Fatal exception in interrupt\n")
+    assert page.of_the_hardware(own + "Fatal local machine check\n") and not page.of_the_hardware("Memory failure: 0x7: recovery action\n")
+
+
 class Waits:
     """The connection to the server that waits for the end of a program."""
 

@@ -139,6 +139,11 @@ def dealt_with(page):
     return re.compile(rb"Memory failure: %#x: recovery action|Kernel panic - not syncing" % page)
 
 
+def of_the_hardware(text):
+    """Did Linux panic because of the error, and not because of the fault that this test planted after it?"""
+    return "Kernel panic" in text.split("die: planted by a test")[0]
+
+
 def marked(page):
     """Is it marked as broken? The kernel says it of ordinary memory, and our module of the kept region, once it can."""
     return HIT.call("ssh", shlex.join(["python3", "-I", "-c", f"""
@@ -374,8 +379,9 @@ def run(args, stack):
         print(f"now server {SERVER}: page {page:#x} of one machine is broken ({args.case})", flush=True)
         report(REPORTS[args.case], page)
         heard = died.alarm(begun, words=dealt_with(page))
-        time.sleep(3)
-        panicked = "Kernel panic" in died.both_words(begun)[0]
+        if not at_once:
+            time.sleep(3)
+        panicked = of_the_hardware(died.both_words(begun)[0])
         if not panicked:
             if args.case in ("read", "read-panic"):
                 times = read_again(page, its)
