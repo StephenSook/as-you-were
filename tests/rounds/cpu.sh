@@ -245,6 +245,7 @@ round() { # round <kind> <number>
   on 'cat /root/cpu/start.txt' > "$to/start.txt"
   kept=$(sed -n 's/^round: kept //p' "$to/start.txt")
   if [ -n "${DRY:-}" ]; then
+    [ "$far" = none ] || kill "$far" 2> /dev/null || true # ignored: it may have ended by itself
     if [ -z "$kept" ] || ! grep -q 'machines can be kept' "$to/arm.txt"; then
       say "the machine is not protected: $(tail -n 1 "$to/start.txt")"
       dry=2
