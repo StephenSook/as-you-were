@@ -300,6 +300,25 @@
   display: none;
 }
 
+/* On the free ground where the servers will fall. It is there from the start, so it can be read while they come down. */
+.intro {
+  position: absolute;
+  inset-inline: var(--s-16);
+  bottom: calc(var(--foot) + var(--s-8));
+  font: 600 clamp(16px, 1.4vw, 20px) / 1.25 var(--type-text);
+  text-wrap: balance;
+}
+
+@media (min-width: 641px) {
+  .intro span {
+    display: block;
+  }
+}
+
+.stage[data-pressed] .intro {
+  display: none;
+}
+
 .act {
   position: absolute;
   left: 0;
@@ -376,7 +395,10 @@
   transform: translate3d(0, 2px, -1px);
 }
 
+/* It has more to say now: which answer is waited for, and then how long that took. */
 .crash[aria-disabled='true'] {
+  padding-inline: var(--s-16);
+  font-size: clamp(16px, 4.8vw, 24px);
   cursor: default;
 }
 
@@ -535,6 +557,12 @@ html:not(.js) .crash,
     bottom: 84px;
   }
 
+  /* The line under the result says more than the one before the press, and takes one row more. */
+  .stage[data-played] .after {
+    position: relative;
+    bottom: 14px;
+  }
+
   .crash {
     min-width: 228px;
     padding-inline: var(--s-16);
@@ -596,6 +624,11 @@ html:not(.js) .crash,
   /* The line takes the room beside the way down, or it is too high. */
   .label {
     inset-inline: 12px 60px;
+  }
+
+  /* Name and way have one row between them. */
+  .name {
+    font-size: 18px;
   }
 
   .also {
@@ -686,6 +719,10 @@ html:not(.js) .crash,
 
   .also {
     font-size: 12px;
+  }
+
+  .intro {
+    font-size: 14px;
   }
 
   .label {

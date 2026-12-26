@@ -35,9 +35,16 @@ export function press(servers: number): string {
 export const rule = ({ machine }: Pick<Run, 'machine'>): string =>
   machine.of === 1 ? 'Shown: the first run.' : `Shown: first run, machine ${machine.n}.`
 
-// The same rule under the large number, with what that number is.
-const counts = ({ machine }: Pick<Run, 'machine'>): string =>
-  `The number counts ${machine.of === 1 ? "the machine's answers" : `the answers of machine ${machine.n}`}, first run.`
+// What the large number is, and what will happen. It stands where the servers fall, so it is there only before the press.
+const intro = ({ machine }: Pick<Run, 'machine'>): string =>
+  `<span>The number counts the answers of one virtual machine.</span> <span>When Linux panics, a second Linux takes over the machine${machine.of === 1 ? '' : 's'}.</span>`
+
+// What the button says once it is pressed: which answer the caller waits for, and how long that took. At the end of the run
+// the line at the foot says it, with whose answer it was.
+export const waits = (run: Run): string => `Waiting for answer ${shown(span(run).after)}`
+export const came = (run: Run): string => `Answer ${shown(span(run).after)} after ${shown(run.pause_ms)} ms`
+export const whose = (run: Run): string =>
+  `First run${run.machine.of === 1 ? '' : `, machine ${run.machine.n}`}: ${came(run).replace('A', 'a')}.`
 
 // How it ended, over all the machines of this series, and how the same crash ended on virtax alone.
 export function outcome({ machine, went_on, of, rounds }: Pick<Run, 'machine' | 'went_on' | 'of' | 'rounds'>): string {
@@ -51,7 +58,7 @@ export const alone = ({ version, went_on, of }: Pick<Control, 'version' | 'went_
 export const fourth = 'A fourth, with the shared storage, stays up.'
 export const near = ({ text }: NonNullable<Run['caller']>): string => `The caller was another server ${text}.`
 
-export function label(run: Run, which = counts(run)): string {
+export function label(run: Run, which = rule(run)): string {
   // The band above can be cut off a picture. This line then still says what the numbers are.
   if (run.sample) return `Made-up sample of ${run.servers} server${run.servers === 1 ? '' : 's'}. Not a run.`
   const date = new Date(run.date_utc).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -68,8 +75,8 @@ export function label(run: Run, which = counts(run)): string {
 }
 
 // With one more sentence the line is too long for a phone. The style sheet leaves these words out there.
-const labelHtml = (run: Run): string => {
-  const text = escape(label(run))
+export const labelHtml = (run: Run, which?: string): string => {
+  const text = escape(label(run, which))
   return run.storage || run.caller ? text.replace(/, real time| on purpose/g, '<span class="spare">$&</span>') : text
 }
 
@@ -175,14 +182,14 @@ export function alsoHtml(runs: Run[]): string {
   // A phone has no room for the words that are said by the rest.
   const spare = (text: string): string => `<span class="spare"> ${text}</span>`
   const link = (kind: string, href: string, what: string, { id, machine, went_on, of }: Run, more = ''): string =>
-    `<a class="${kind}" href="${href}" data-tally="${id}"><span class="where">${what}:</span> ${shown(went_on.value)} of ${shown(of.value)}${spare(machine.of === 1 ? 'times' : 'machines')}${more}</a>`
+    `<a class="${kind}" href="${href}" data-tally="${id}"><span class="where">${what}:</span> ${shown(went_on.value)} of ${shown(of.value)}${machine.of === 1 ? ' times' : spare('machines')}${more}</a>`
   // Beside the headline there is room for the whole pair: how long the caller waited, and the same crash with virtax alone.
   // Seconds were rounded by the judges, so nothing can be said to be the most.
   const wait = real.longest && `silent for ${escape(real.longest.text)}${real.longest.text.startsWith('about ') ? '' : ' at most'}.`
   const pair = `<span class="against">${wait ? `, <span class="where">${wait}</span>` : '.'}` +
     ` <span class="where">${alone(real.plain).replace(/\.$/, '')}</span></span>`
   const all = first.servers === 1 ? 'One virtual server' : `${first.servers === 2 ? 'Both' : `All ${words[first.servers] ?? first.servers}`}${spare('servers')}`
-  return `<p class="also">${link('to-real', `evidence/#${real.id}`, 'On a real server', real, pair)}${link('to-first', './', all, first)}</p>`
+  return `<p class="also">${link('to-real', `evidence/#${real.id}`, 'Real server', real, pair)}${link('to-first', './', all, first)}</p>`
 }
 
 // A single button lets even the shortest part of the strip be read at leisure after the answer.
@@ -217,13 +224,14 @@ ${`<i class="deep" data-n="${shown(first)}" aria-hidden="true"></i>`.repeat(DEPT
 ${Array.from({ length: run.servers }, (_, i) => server(i + 1, run.servers, digits)).join('\n')}
 </ol>
 </div></div>
+<p class="intro">${intro(run)}</p>
 <div class="act">
 <button class="crash" type="button" disabled>${burst}${press(run.servers)}</button>
 <p class="after">${outcome(run)} <span class="alone">${alone(run.plain)}${proof}</span></p>
 </div>
 <p class="label">${labelHtml(run)}</p>
 ${has.also}
-<a class="down" href="#run" aria-label="The run, event by event">${arrow}</a>
+<a class="down" href="#run" aria-label="Same run, event by event">${arrow}</a>
 <p class="said" role="status" aria-live="polite"></p>
 ${run.recovery ? '<div class="heard" role="log" aria-label="During the silence" aria-live="polite" aria-relevant="additions"></div>' : ''}
 </section>`

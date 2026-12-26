@@ -3,7 +3,7 @@
 import type { Run } from '../data/run.ts'
 import { type Camera, sheet } from './light.ts'
 import { onBeam } from './recovery.ts'
-import { says, shown, span, wordOf } from './render.ts'
+import { came, labelHtml, says, shown, span, waits, whose, wordOf } from './render.ts'
 import { type ServerNow, type State, stateAt } from './state.ts'
 
 export type Scene = {
@@ -33,13 +33,15 @@ export function mount(stage: HTMLElement, run: Run): Scene {
   const button = stage.querySelector<HTMLButtonElement>('.crash')!
   const said = stage.querySelector<HTMLElement>('.said')!
   const recovery = run.recovery && onBeam(stage, run.recovery, run.pause_ms)
-  const { lead, from, to } = span(run)
+  const { lead, from, to, after: next } = span(run)
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
   const floor = sheet(world)
   const camera: Camera = { look: parseFloat(getComputedStyle(world).getPropertyValue('--look')), back: 0, lift: 0, turn: 0, near: 0 }
   let lit = 1
   let last: State | undefined
+  // Whether the button says that the answer came. It says so only after the press.
+  let answered: boolean | undefined
 
   // The words change their colour when the edge of the light goes by behind them.
   const relight = (): void => {
@@ -69,6 +71,10 @@ export function mount(stage: HTMLElement, run: Run): Scene {
       const text = shown(now.count)
       count.textContent = text
       for (const copy of copies) copy.dataset.n = text
+    }
+    if ('pressed' in stage.dataset && (now.count >= next) !== answered) {
+      answered = now.count >= next
+      button.textContent = answered ? came(run) : waits(run)
     }
     if (now.light !== last?.light) light(now.light)
     if (now.recovery !== last?.recovery || now.silent !== last?.silent) recovery?.(now.recovery, now.silent)
@@ -108,6 +114,7 @@ export function mount(stage: HTMLElement, run: Run): Scene {
     after = Infinity
     show()
     stage.dataset.played = ''
+    stage.querySelector('.label')!.innerHTML = labelHtml(run, whose(run))
     stage.dispatchEvent(new Event('played'))
   }
 

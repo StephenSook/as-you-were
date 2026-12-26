@@ -13,6 +13,7 @@ test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other on
 
 const site = join(import.meta.dirname, '..')
 const ids = ['three', 'real', 'one'] as const
+const screens = [[1440, 900], [1366, 768], [1280, 720], [1152, 720], [1024, 768], [900, 700], [768, 1024], [700, 500], [640, 900], [414, 896], [390, 844], [375, 667], [360, 740], [320, 568]] as const
 const sizes = [{ width: 1440, height: 900 }, { width: 390, height: 844 }]
 
 test('nothing in it is a sample, so it may go out', async ({ page }) => {
@@ -34,7 +35,7 @@ for (const id of ids)
       await page.goto(`/?run=${id}`)
       await expect(page.locator(`.stage[data-run="${id}"] .crash`)).toBeEnabled()
       const label = page.locator('.label')
-      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD, real time\\. I crashed (it|them) on purpose\\. ${id === 'three' ? 'A fourth, with the shared storage, stays up\\. ' : id === 'real' ? 'The caller was another server in the same data centre\\. ' : ''}The number counts the (answers of machine 1|machine's answers), first run\\.$`))
+      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD, real time\\. I crashed (it|them) on purpose\\. ${id === 'three' ? 'A fourth, with the shared storage, stays up\\. ' : id === 'real' ? 'The caller was another server in the same data centre\\. ' : ''}Shown: ${id === 'three' ? 'first run, machine 1' : 'the first run'}\\.$`))
       // On a phone the line has less room. What stays up is never left out, and nothing is for one server.
       const seen = await label.innerText()
       expect(seen.includes('A fourth, with the shared storage, stays up.')).toBe(id === 'three')
@@ -49,9 +50,18 @@ for (const id of ids)
         Object.assign(window, { counts })
         new MutationObserver(() => counts.push([performance.now(), el.textContent!])).observe(el, { childList: true, characterData: true, subtree: true })
       })
-      await page.locator('.crash').click()
+      // What the number is stands above the button until the servers fall there. Then the button says what the caller waits for.
+      const intro = page.locator('.intro')
+      await expect(intro).toHaveText(`The number counts the answers of one virtual machine. When Linux panics, a second Linux takes over the machine${id === 'three' ? 's' : ''}.`)
+      const button = page.locator('.crash')
+      await button.click()
+      await expect(intro).toBeHidden()
+      await expect(button).toHaveText(`Waiting for answer ${shown(after)}`, { timeout: 1000 })
+      const came = `answer ${shown(after)} after ${shown(data.pause_ms)} ms`
+      await expect(button).toHaveText(new RegExp(`^${came}$`, 'i'), { timeout: 10_000 })
       const result = page.locator('.after')
       await expect(result).toBeVisible({ timeout: 15_000 })
+      expect(await label.innerText()).toMatch(new RegExp(`First run${id === 'three' ? ', machine 1' : ''}: ${came}\\.$`))
       // The answers come every few ms after the crash, so not each of them has a frame of its own.
       const counts = (await page.evaluate(() => (window as unknown as { counts: [number, string][] }).counts)).map(([t, n]) => ({ t, n: Number(n.replaceAll(',', '')) }))
       const next = counts.findIndex(({ n }) => n > before)
@@ -134,7 +144,7 @@ test('the line at the foot keeps clear of the button, of the result, of the way 
       await page.locator('.crash').click()
       await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
     }
-    for (const [width, height] of [[1440, 900], [1366, 768], [1280, 720], [1152, 720], [1024, 768], [900, 700], [768, 1024], [700, 500], [640, 900], [414, 896], [390, 844], [375, 667], [360, 740], [320, 568]] as const) {
+    for (const [width, height] of screens) {
       await page.setViewportSize({ width, height })
       const { line, above, down, end } = await page.evaluate((over) => {
         const words = document.createRange()
@@ -149,6 +159,33 @@ test('the line at the foot keeps clear of the button, of the result, of the way 
       expect.soft(line.bottom, `the end at ${width}`).toBeLessThanOrEqual(end)
     }
     await page.setViewportSize({ width: 1440, height: 900 })
+  }
+})
+
+test('what the number is can be read between the servers and the button on every screen', async ({ page }) => {
+  for (const path of ['/', '/?run=real']) {
+    await page.goto(path)
+    await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
+    for (const [width, height] of screens) {
+      await page.setViewportSize({ width, height })
+      const { words, feet, button, size } = await page.evaluate(() => {
+        const text = document.createRange()
+        text.selectNodeContents(document.querySelector('.intro')!)
+        return {
+          words: text.getBoundingClientRect(),
+          feet: Math.max(...[...document.querySelectorAll('.server .second .front')].map((el) => el.getBoundingClientRect().bottom)),
+          button: document.querySelector('.crash')!.getBoundingClientRect().top,
+          size: parseFloat(getComputedStyle(document.querySelector('.intro')!).fontSize),
+        }
+      })
+      const at = `${path} at ${width} x ${height}`
+      expect.soft(words.height, at).toBeGreaterThan(10)
+      expect.soft(words.top, `the servers, ${at}`).toBeGreaterThanOrEqual(feet)
+      expect.soft(words.bottom, `the button, ${at}`).toBeLessThanOrEqual(button)
+      expect.soft(words.left, `the edge, ${at}`).toBeGreaterThanOrEqual(8)
+      expect.soft(words.right, `the edge, ${at}`).toBeLessThanOrEqual(width - 8)
+      expect.soft(size, at).toBeGreaterThanOrEqual(14)
+    }
   }
 })
 

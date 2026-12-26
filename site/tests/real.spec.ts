@@ -11,7 +11,7 @@ test('the first screen says that it also happened on a real server, how often, a
   await expect(way).toHaveCount(1)
   // What a visitor sees first: both counts, and how long the caller waited at most.
   await expect(way).toHaveText(
-    `On a real server: ${shown(went_on.value)} of ${shown(of.value)} times, silent for ${longest!.text} at most. ` +
+    `Real server: ${shown(went_on.value)} of ${shown(of.value)} times, silent for ${longest!.text} at most. ` +
       `Plain virtax ${plain.version.replace('vx ', 'v')}: ${shown(plain.went_on.value)} of ${shown(plain.of.value)}`,
   )
   for (const one of await way.locator('.against .where').all()) await expect(one).toBeInViewport({ ratio: 1 })
@@ -28,7 +28,7 @@ test('the first screen says that it also happened on a real server, how often, a
   // From the one virtual server the way leads to the real one too.
   await page.goto('/?run=one')
   await expect(page.locator('.stage[data-run="one"] .crash')).toBeEnabled()
-  await expect(way).toHaveText(/^On a real server/)
+  await expect(way).toHaveText(/^Real server: /)
 })
 
 test('without scripts the way leads to where the real server is shown without them', async ({ browser, baseURL }) => {
