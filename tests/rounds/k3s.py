@@ -3,7 +3,7 @@
 `one` is server and agent, `two` is an agent. Postgres is a pod on `one` and Redis a pod on `two`, each with a Service in
 front. From outside each is reached by way of the other node, so a session needs both machines and the network between
 their pods. The clients and their questions are those of stock.py: a transaction that is open over the crash, and a counter
-that is in the memory of a pod alone.
+that is in the memory of a pod alone. What Postgres commits is on the disk of its node.
 
 Kubernetes is asked before the crash, as soon as the clients have their answers after it, and once more when more time has
 gone by than it gives a silent node. How long that is stands in settings.json, by the configuration that runs. It is asked
@@ -48,13 +48,17 @@ def parts(name):
     alive = dict(exec=dict(command=["redis-cli", "ping"] if name == "redis" else ["pg_isready", "-U", "postgres"]))
     container = dict(name=name, image=stock.IMAGES[name], ports=[dict(containerPort=port)],
                      readinessProbe=alive, livenessProbe=alive)
+    volumes = []
     if name == "redis":  # Without a file on the disk, so what it has is in its memory alone.
         container["args"] = ["redis-server", "--save", "", "--appendonly", "no"]
     else:
         container["env"] = [dict(name="POSTGRES_HOST_AUTH_METHOD", value="trust")]
+        # On the disk of its node. A container that Kubernetes starts again has an empty folder of its own.
+        container["volumeMounts"] = [dict(name="data", mountPath="/var/lib/postgresql/data")]
+        volumes = [dict(name="data", hostPath=dict(path="/var/lib/postgres", type="DirectoryOrCreate"))]
     wish = dict(weight=100, preference=dict(matchExpressions=[
         dict(key="kubernetes.io/hostname", operator="In", values=[node])]))
-    spec = dict(containers=[container],
+    spec = dict(containers=[container], volumes=volumes,
                 affinity=dict(nodeAffinity=dict(preferredDuringSchedulingIgnoredDuringExecution=[wish])))
     label = dict(app=name)
     return [dict(apiVersion="apps/v1", kind="Deployment", metadata=dict(name=name),

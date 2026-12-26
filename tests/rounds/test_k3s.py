@@ -100,6 +100,15 @@ def test_it_waits_as_long_as_its_judge_asks():
     assert k3s.SILENT >= k3s_judge.BARS["seconds"]
 
 
+def test_only_postgres_has_a_disk():
+    """With virtax alone each container is started again, and what was committed has to be there all the same."""
+    for name, folders in ("postgres", ["/var/lib/postgresql/data"]), ("redis", []):
+        spec = k3s.parts(name)[0]["spec"]["template"]["spec"]
+        container, = spec["containers"]
+        on_the_node = {v["name"] for v in spec["volumes"] if v["hostPath"]["path"].startswith("/var/lib/")}
+        assert [m["mountPath"] for m in container.get("volumeMounts", []) if m["name"] in on_the_node] == folders
+
+
 @pytest.mark.parametrize("said,long", [("50s", 50), ("1m20s", 80), ("2h0m1s", 7201)])
 def test_how_long_kubernetes_waits_for_a_silent_node(said, long):
     # As K3s v1.37.4 answers, the parts that this does not need left out.
