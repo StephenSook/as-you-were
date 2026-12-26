@@ -17,6 +17,12 @@ Node 22.18 or newer.
 | `BROWSERS=all npm test` | the pages in Firefox and WebKit too. Install them with `npx playwright install firefox webkit`. On Windows WebKit has to run on a Linux, `playwright.config.ts` says how |
 | `npm run tokens` | writes `src/styles/tokens.css` again after a change in `tokens/tokens.json` |
 
+## Publishing
+
+`.github/workflows/pages.yml` puts the site on GitHub Pages. It starts by hand and from `main` alone.
+It builds the site from the rounds of that commit and stops for sample data or the address of a computer.
+Then `tests/ci/served.py` asks the public address for each file that was built and compares the bytes.
+
 ## Which rounds the page shows
 
 `rounds.json` is the only place that names them:
