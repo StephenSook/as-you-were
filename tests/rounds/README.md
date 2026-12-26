@@ -584,6 +584,7 @@ the same judges as any other round. What the rounds have in common lies beside t
 | `N-live.jsonl` | Only with `--only`: how a machine beside the crash answered on new connections meanwhile, one line for each look. |
 | `programs.txt` | Only with our release: the SHA-256 of virtax's programs on each server, compared with the release's manifest.json. |
 | `way.json` | Only of `three.sh ways`: how the one server died, and what became of its machines. |
+| `mixed.jsonl` | Only of `three.sh mixed`, which has none of the other files and in which nothing crashes. A line for each of the four mixes of builds (`mixed.py` says which): what virtax and the servers say of their memory without machines (`empty`) and when there was room for no more (`full`), how many machines each worker got (`machines`), and what is not as it has to be (`wrong`). |
 | `faults.json` | 0 for each server that did not die by itself, 3 for one that did. |
 
 Under results/ each run is packed (`1.tar.xz`), and a folder with several of them has a `summary.txt`,
