@@ -163,9 +163,11 @@ pub fn plan(known: &Known) -> Result<Plan, String> {
     // This kernel refuses a piece in which it has any name (virtax_next_wrong in next.c). A later one has not this one's.
     let (place, low) = place(&whole, &free(&|_| true), size, known.second);
     let free = without(&common(&free(&|name| name != NOBODY), &own), low.as_slice());
+    // The small piece can also come out of what an earlier Linux left in the same block, and that was never counted here.
+    let of_dead = common(low.as_slice(), &dead);
     for left in &mut left {
         let block = [Span { at: left.at, bytes: size }];
-        left.bytes -= common(low.as_slice(), &block).iter().map(|span| span.bytes).sum::<u64>();
+        left.bytes -= common(&of_dead, &block).iter().map(|span| span.bytes).sum::<u64>();
         left.free = common(&free, &block);
         left.free.retain(|span| span.bytes >= SMALL);
     }
@@ -715,12 +717,22 @@ mod tests {
     }
 
     /// Several Linuxes in a row on one server, each the second one of the one before it: how many MiB stay away after each
-    /// crash. What one of them has is what its kernel's list names: whole blocks, also where devices still use a page.
-    fn row(first: &[Span], firmware: &[Span], kept: Span, used: &[Area], next: (Span, Span), crashes: u32) -> Vec<u64> {
+    /// crash. What one of them has is what its kernel's list names: whole blocks, also where devices still use a page. What
+    /// stays away has to be what `raise grow` names, but for less than 1 MiB.
+    fn row(
+        size: u64,
+        first: &[Span],
+        firmware: &[Span],
+        kept: Span,
+        used: &[Area],
+        next: (Span, Span),
+        crashes: u32,
+    ) -> Vec<u64> {
         let bytes = |all: &[Span]| all.iter().map(|span| span.bytes).sum::<u64>();
         // The installer asks for so much, and the kernel had set it aside there.
         let (mut place, mut low, second) = (next.0, Some(next.1), next.0.bytes);
         let (mut has, mut spare, mut list, mut away) = (first.to_vec(), Vec::new(), None, Vec::new());
+        let mut named = 0;
         for crash in 1..=crashes {
             let next = join(low.into_iter().chain([place]).collect());
             // Below 1 MiB each one has the same, and the list of the memory lies at the begin of its place.
@@ -729,8 +741,8 @@ mod tests {
             let names = firmware.iter().chain(&own).map(|span| (*span, "a name".to_owned()));
             let ends = own.iter().map(Span::end).filter(|end| *end > MIB && end % (64 * MIB) != 0);
             let plan = plan(&Known {
-                size: SIZE,
-                own: &own.iter().flat_map(|span| span.at / SIZE..span.end().div_ceil(SIZE)).collect(),
+                size,
+                own: &own.iter().flat_map(|span| span.at / size..span.end().div_ceil(size)).collect(),
                 dead: &without(&without(&has, &next), &[span(0, MIB)]),
                 named: &names.chain(ends.map(behind)).collect::<Vec<_>>(),
                 kept: &[kept],
@@ -740,14 +752,19 @@ mod tests {
                 second,
             })
             .expect("a plan");
-            own.extend(plan.blocks.iter().map(|block| span(block.at, SIZE)));
+            // As raise/arm writes it down: what this one leaves, and what those before it had left without what it takes of that.
+            named += plan.left.iter().map(|left| left.bytes).sum::<u64>();
+            named -= bytes(&common(&spare, &plan.taken()));
+            own.extend(plan.blocks.iter().map(|block| span(block.at, size)));
             has = join(own);
             list = Some(place.at);
             place = plan.place.expect("a place");
             low = plan.low;
             let all = join(has.iter().copied().chain([place]).chain(low).collect());
             assert!(without(&all, first).is_empty(), "{crash}: memory that the first one had not");
-            away.push(bytes(&without(first, &all)) / MIB);
+            let missing = bytes(&without(first, &all));
+            assert!(missing.abs_diff(named) < MIB, "{crash}: {missing} bytes stay away, and {named} are named");
+            away.push(missing / MIB);
             spare = without(&spare, &all);
             spare.extend(plan.left.iter().flat_map(|left| left.free.clone()));
             spare = join(spare);
@@ -763,9 +780,44 @@ mod tests {
         let first = [span(0x1000, 0x9_f000), span(MIB, 0x7ffd_a000 - MIB), span(0x1_8000_0000, 4352 * MIB)];
         let firmware = [span(0x7ffd_a000, 0x2_6000), span(0xfeff_c000, 0x4000)];
         let next = (span(0x1_ab00_0000, 1824 * MIB), span(0x6f00_0000, 256 * MIB));
-        let away = row(&first, &firmware, span(BELOW_4G, 2048 * MIB), &[], next, 5);
+        let away = row(SIZE, &first, &firmware, span(BELOW_4G, 2048 * MIB), &[], next, 5);
         // From the second crash on it is the first block and the one with the firmware's piece, and nothing else.
         assert_eq!(away, [351, 255, 255, 255, 255]);
+    }
+
+    #[test]
+    fn in_blocks_of_2_gib_a_low_piece_is_free_again_after_the_linux_that_woke_in_it() {
+        // A virtual server with 66 GiB, as two crashes in a row found it. Below 4 GiB it has no whole block, so each next
+        // second Linux gets its low piece out of what an earlier one left, and that lies in the block that this one woke in.
+        let first = [span(0x1000, 0x9_f000), span(MIB, 0x7ffd_a000 - MIB), span(0x1_8000_0000, 0xf_8000_0000)];
+        let firmware = [span(0x7ffd_a000, 0x2_6000), span(0xfeff_c000, 0x4000)];
+        let next = (span(0x10_8900_0000, 1824 * MIB), span(0x6f00_0000, 256 * MIB));
+        // Far more than one server will see. Each one has to find a place for the next.
+        let away = row(2048 * MIB, &first, &firmware, span(BELOW_4G, 2048 * MIB), &[], next, 100);
+        assert_eq!((away[0], &away[1..]), (1759, &[1535; 99][..]));
+    }
+
+    #[test]
+    fn a_low_piece_out_of_what_an_earlier_one_left_is_not_taken_from_what_this_one_leaves() {
+        let gib = 1024 * MIB;
+        let mut server = Server {
+            own: [0, 63].into(),
+            dead: vec![span(1100 * MIB, 100 * MIB), span(6 * gib, 120 * gib)],
+            named: vec![(span(800 * MIB, 256 * MIB), "System RAM".into())],
+            spare: vec![span(200 * MIB, 300 * MIB)],
+            second: 1824 * MIB,
+            ..Server::new()
+        };
+        let plan = server.in_blocks(2 * gib);
+        assert_eq!(plan.low, Some(span(240 * MIB, 256 * MIB)));
+        assert_eq!((plan.left[0].at, plan.left[0].bytes / MIB), (0, 100));
+        assert_eq!(plan.left[0].free, [span(1100 * MIB, 100 * MIB)]);
+        // One that lies in both is taken from each.
+        server.spare = vec![span(900 * MIB, 200 * MIB)];
+        server.named.clear();
+        let plan = server.in_blocks(2 * gib);
+        assert_eq!(plan.low, Some(span(944 * MIB, 256 * MIB)));
+        assert_eq!(plan.left.iter().map(|left| left.bytes).sum::<u64>(), 0);
     }
 
     #[test]
@@ -865,7 +917,7 @@ mod tests {
         // The IOMMU goes on with what the first one had given it.
         let used = [area(0x4_0020_0000, 2 * MIB), area(0x4_1234_5000, 2 * PAGE), area(0x7_0000_1000, PAGE)];
         let next = (span(0x7_8900_0000, 2880 * MIB), span(0x5c00_0000, 256 * MIB));
-        let away = row(&first, &firmware, span(BELOW_4G, 10240 * MIB), &used, next, 12);
+        let away = row(SIZE, &first, &firmware, span(BELOW_4G, 10240 * MIB), &used, next, 12);
         // The second one has the parts of them that it woke in. Seven blocks have something of the firmware's in them.
         assert_eq!((away[0], &away[1..]), (548, &[612; 11][..]));
     }
