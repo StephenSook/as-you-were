@@ -78,7 +78,7 @@ def good():
     return dict(
         meta=dict(every=10, plain=True, a=dict(worker="worker-1"), b=dict(worker="worker-2")),
         crash=dict(asked_ns=str(CRASH * S), panic_after_ns=str(CRASH * S + 1), panic="sysrq triggered crash"),
-        steps=[dict(what="ordered", ns=CRASH * S - 1), dict(what="crashed", ns=SEEN), dict(what=points.OVER, ns=(CRASH + 60) * S)],
+        steps=[dict(what=points.BEGUN, ns=(BEGIN + 1) * S), dict(what="ordered", ns=CRASH * S - 1), dict(what="crashed", ns=SEEN), dict(what=points.OVER, ns=(CRASH + 60) * S)],
         keeper=keeper, old=old, new=new, looks=looks, pulse=pulse, **ends,
         **{"lines-old": points.lines_of(OLD), "lines-new": points.lines_of(NEW)})
 
@@ -156,6 +156,7 @@ def test_a_round_is_counted_with_its_numbers():
     assert numbers["same_boot_id"] and numbers["same_port"] and not numbers["same_address"] and not numbers["same_id"]
     # The new caller's last answer before came at 124.801.
     assert numbers["new_silent_s"] == 3.4 and "old_silent_s" not in numbers and numbers["panic_unsure_ms"] == 60
+    assert numbers["answered_on_ms"] == 0
 
 
 def test_our_half_is_counted_by_the_same_judge():
@@ -274,6 +275,37 @@ def test_an_answer_that_came_before_the_panic_was_seen_ends_no_silence():
     early = dict(next(row for row in files["new"] if "answer" in row), ns=round((CRASH + 0.01) * S), asked=CRASH * S)
     files["new"] = sorted([*files["new"], early], key=lambda row: row["ns"])
     assert points.judge(files)[1]["silent_s"] == 3.19
+
+
+def answered_on(files, *after):
+    """The first machine's last words: answers that came so many seconds after the panic was seen."""
+    last = [row for row in files["new"] if row["ns"] < CRASH * S][-1]
+    late = [dict(last, ns=SEEN + round(second * S), asked=SEEN + round((second - 0.02) * S)) for second in after]
+    files["new"] = sorted([*files["new"], *late], key=lambda row: row["ns"])
+
+
+@pytest.mark.parametrize("made, silent", [(good, 3.12), (ours, 2.12)])
+def test_a_machine_that_answers_for_a_moment_after_the_panic_has_not_come_back(made, silent):
+    files = made()
+    answered_on(files, 0.001, 0.02)
+    found, numbers = points.judge(files)
+    # The last one came 80 ms after the panic, and the silence begins with it. It is one of those that nobody may forget.
+    assert found == [] and numbers["answered_on_ms"] == 80 and numbers["silent_s"] == silent and numbers["went_on"]
+    assert numbers["answers_gone"] == (99 + 25 + 2 if made is good else 0)
+
+
+def test_a_machine_that_answers_on_and_on_after_the_panic_shows():
+    files = good()
+    answered_on(files, *(n / 5 for n in range(1, 7)))
+    assert "answered_on" in faults(files)
+
+
+def test_a_pause_before_the_count_begins_is_not_told_as_one_of_the_machine():
+    files = good()
+    files["pulse"] = [ns for ns in files["pulse"] if not (BEGIN + 0.2) * S < ns < (BEGIN + 0.7) * S]
+    assert points.judge(files)[1]["otherwise_most_ms"] == 5
+    files["pulse"] = [ns for ns in files["pulse"] if not (BEGIN + 1.2) * S < ns < (BEGIN + 1.7) * S]
+    assert points.judge(files)[1]["otherwise_most_ms"] >= 500
 
 
 def test_whoever_is_answered_first_ends_the_silence():
@@ -398,7 +430,7 @@ def looked_at_another(files):
 
 
 def answered_too_early(files):
-    row = next(row for row in files["new"] if row["ns"] > SEEN)
+    row = next(row for row in files["new"] if row["ns"] > (CRASH + 1) * S)
     row["answer"] = dict(files["new"][0]["answer"], q=row["q"])
 
 

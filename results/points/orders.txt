@@ -54,10 +54,11 @@ What is counted, from the files alone (points.py check):
     how many of them are still on the disk of the first machine
   - the time from the last answer before the crash to the first one with the memory of before, whichever caller gets it, and the
     same for each caller. The one with new connections begins a try every 0.1 s, also while others still wait, and each has a
-    second. So a try that hangs makes no silence longer
+    second. So a try that hangs makes no silence longer. How long the first try took that was answered is said beside it
   - what became of the connection that was open at the crash, in the 60 s after it
   - the longest pause between two of the numbers that the machine sends every 5 ms, while each point was taken and at any other
-    time before the crash. A caller measures it, so what the network does in between is in it too
+    time before the crash, from 5 s after the callers began. A caller measures it, so what the network does in between is in it
+    too
 
 From the panic on, a round counts, whatever ends it. What cannot be said of it is written beside the numbers that hold. Each is
 played once. One that did not get that far, or whose server died of the computer under it, stays in this list with its reason and

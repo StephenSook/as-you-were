@@ -58,7 +58,10 @@ from elsewhere import SERVER, Incomplete, Listens, now, on, part, tree  # noqa: 
 
 # In seconds: how long the machine has to go on, and how long after the crash the callers go on in any case.
 BACK, WATCHED = 120, 60
-OVER = "the watch is over"
+# A Linux that panics says so first and stops its processors after that. So a machine can answer for a moment longer. The first
+# pause of more than QUIET after the panic is the crash's. It has to begin within STOPPED.
+QUIET, STOPPED = 0.5, 1
+BEGUN, OVER = "it counts from here", "the watch is over"
 FILES = ("meta.json", "begin.json", "crash.json", "steps.jsonl", "keeper.jsonl", "old.jsonl", "new.jsonl", "looks.jsonl",
          "end.json")
 LINES = "lines-new.txt", "lines-old.txt"
@@ -185,6 +188,7 @@ class Round(away.Round):
         self.make(a["worker"], b["worker"])
         self.callers_begin()
         time.sleep(5)
+        self.note(BEGUN)
         begun = now()
         if self.plain:
             begun = self.keep()
@@ -223,7 +227,7 @@ class Round(away.Round):
             raise Incomplete(f"the server did not crash: {said.stderr.strip()[-300:]}")
         self.save("steps.jsonl", dict(ns=crashed, what="crashed"))
         copy = self.from_a_point() if self.plain else None
-        self.until("the machine answers again", lambda: self.new.last["ns"] > crashed, BACK)
+        self.until("the machine answers again", lambda: self.new.last["asked"] > crashed + QUIET * 1e9, BACK)
         self.look("after")
         time.sleep(max(0, WATCHED - (now() - crashed) / 1e9))
         self.note(OVER)
@@ -306,11 +310,14 @@ class Case:
     def __init__(self, files):
         self.files, self.plain, crash = files, files["meta"]["plain"], files["crash"]
         self.steps = {row["what"]: row["ns"] for row in files["steps"]}
-        # The panic came after `panic`, and it had been seen by `seen`. What arrived until then was sent before it.
+        # The panic came after `panic`, and it had been seen by `seen`. The last answer before the silence came at `last`.
         self.asked, self.panic, self.seen = int(crash["asked_ns"]), int(crash["panic_after_ns"]), self.steps["crashed"]
         rows = {who: [row for row in files[who] if "answer" in row] for who in ("old", "new")}
-        self.before = {who: [row for row in had if row["ns"] <= self.seen] for who, had in rows.items()}
-        self.after = {who: [row for row in had if row["ns"] > self.seen] for who, had in rows.items()}
+        came = sorted(row["ns"] for had in rows.values() for row in had)
+        came = [ns for ns in came if ns <= self.seen][-1:] + [ns for ns in came if ns > self.seen]
+        self.last = next((a for a, b in zip(came, [*came[1:], float("inf")]) if b - a > QUIET * 1e9), self.seen)
+        self.before = {who: [row for row in had if row["ns"] <= self.last] for who, had in rows.items()}
+        self.after = {who: [row for row in had if row["ns"] > self.last] for who, had in rows.items()}
         self.runs = {row["answer"]["run"] for had in self.before.values() for row in had}
         self.numbers = dict(every=files["meta"]["every"], panic_unsure_ms=round((self.seen - self.panic) / 1e6, 1))
         # Each step of the program at the desk with each point. One that was refused was asked for again: the last time counts.
@@ -333,14 +340,18 @@ class Case:
             yield "started_before", "the machine started more than once before the crash"
         if self.at.get("lost", self.panic) < self.panic:
             yield "lost_before", "the program took the machine for lost before the crash"
+        self.numbers["answered_on_ms"] = round(max(0, self.last - self.panic) / 1e6, 1)
+        if self.last > self.seen + STOPPED * 1e9:
+            yield "answered_on", f"the machine answered for {self.numbers['answered_on_ms'] / 1000} s after the panic without a pause"
 
     def cost(self):
         """What the points cost before the crash, as a caller sees it."""
         begun = [at for at in self.points.values() if at["asked"] < self.asked]
         self.numbers.update(points=len(self.whole), points_failed=sum(at.get("failed", self.asked) < self.asked for at in begun))
         pulse, windows = self.files["pulse"], [(at["asked"], at["ready"]) for at in self.whole.values()]
-        if pulse[0] > min([at["asked"] for at in begun] or [self.before["new"][0]["ns"] + 2e9]):
+        if pulse[0] > self.steps[BEGUN]:
             raise Incomplete("the pulse began too late")
+        pulse = [ns for ns in pulse if ns >= self.steps[BEGUN]]
         still, other = pauses(pulse, windows, self.asked)
         self.numbers.update(still_ms=still, otherwise_most_ms=other)
         if still:
@@ -418,7 +429,7 @@ class Case:
         nothing: then the round itself tidies up."""
         over = self.steps[OVER]
         end = next((row for row in self.files["old"] if "error" in row and row["ns"] <= over), None)
-        said = [row["ns"] for row in self.after["old"] if row["ns"] <= over and row["asked"] > self.seen]
+        said = [row["ns"] for row in self.after["old"] if row["ns"] <= over]
         self.numbers["old_went_on"] = False
         if end and end["ns"] < self.asked:
             yield "ended_before", "the open connection had ended before the crash"

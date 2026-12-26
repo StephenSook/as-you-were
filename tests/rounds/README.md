@@ -637,6 +637,10 @@ and `points_sum.py` counts the rounds of a folder.
 | `begin.json` `end.json` | What virtax says of the machine and of its public port before the crash, and of the machine that went on and of the port at the end. |
 | `crash.json` `steps.jsonl` `journal-*.txt` | As above. |
 
+A Linux that panics says so first and stops its processors after that. So a machine can still answer for some milliseconds, and
+the judge says for how many. The silence begins with the last answer before the first pause of more than half a second. The
+pauses that a point makes are compared with those from the step "it counts from here" on, when the machine has long started.
+
 ## A crash of the server that a machine left
 
 A machine opens a connection to the outside on one worker and is moved to the other one. virtax goes on sending that
