@@ -27,7 +27,7 @@ In these cases the release, commit de53afe1b, says yes and should say no. We fou
 - **The time counters of the processors do not agree any more,** and Linux has given them up while it ran ("Marking TSC unstable" in its log). A machine can be refused after a crash, or its clock can be wrong.
 - **The file system of `/keep` has found an error in itself** and takes nothing new. What the second Linux finds there is old.
 - **A watchdog runs that has a driver of the old kind,** one that is not in `/sys/class/watchdog`. It can restart the server in the middle of a comeback.
-- **virtax's kernel module does not have a running machine on its list, and the machine's monitor says that it does.** After a crash that machine starts again from its disk.
+- **virtax's kernel module does not have a running machine on its list, and the machine's monitor says that it does.** After a crash that machine does not go on. It stays down until a person stops it, and then it can be started from its disk. If no machine of that server goes on, the server restarts, and its machines start from their disks.
 - **A drive of a RAID1 could not write a block, and Linux has not noted that yet:** it is "faulty" and "in_sync" at once for a moment. The second Linux may then start from an old copy.
 - **Linux gives an error for the list of watchdogs, or for whether KVM encrypts machines.** The release takes both for "none". So it does when `sed`, `sort` or `nproc` fails while it lists the units that save a crash dump, or counts the processors.
 - **Somebody has put a file `raise` into `system-generators` under `/run`, `/etc` or `/usr/local/lib` of systemd.** systemd takes that one in place of ours, and after a crash virtax's own programs start without our settings.
