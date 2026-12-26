@@ -3,6 +3,7 @@
 // them and the ground before them. Then the scroll drives the ground along under them.
 // The scroll is the browser's own. This file only follows it, and finishes a move that was left half way.
 import type { Run } from '../data/run.ts'
+import { span } from '../stage/render.ts'
 import type { Scene } from '../stage/stage.ts'
 import { lay, type Way } from './way.ts'
 
@@ -79,6 +80,7 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
   const flat = road.cloneNode(true) as HTMLElement
   const over = new AbortController()
   const { signal } = over
+  const { from: standing } = span(run)
   const rail = road.querySelector<HTMLElement>('.rail')!
   const heading = road.querySelector<HTMLElement>('h2')!
   const steps = [...road.querySelectorAll<HTMLElement>('.step')]
@@ -184,7 +186,8 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
       return scene.scrub(null)
     }
     const own = scene.own()
-    const t = own + (way.timeAt(line + drive + eye) - own) * share
+    // Never to a moment before the one at which the stage stood when the button was there to be pressed.
+    const t = own + (Math.max(standing, way.timeAt(line + drive + eye)) - own) * share
     const step = t - clock
     clock = t
     if (step !== 0) {

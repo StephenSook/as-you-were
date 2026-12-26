@@ -157,7 +157,7 @@ Boxes in space, folded from flat HTML elements by the style sheets. No pictures.
 | `src/space/way.ts` | lays the run on that ground |
 
 Scrolling is time. The scene shows the run at the time that lies at the lower edge of the screen: what has gone by has happened, and
-back up the road it goes backwards. Button and scroll use the same `stateAt(run, t)`. The count is always a line of `guest.jsonl`. It is
+back up the road it goes backwards, but never to before the number at which the first screen stands. Button and scroll use the same `stateAt(run, t)`. The count is always a line of `guest.jsonl`. It is
 never made up between two lines. When the scroll rests, a move that has begun goes on to its end, but no event starts and the count stands.
 
 The road is to the scale of the time, but no stretch of it is without a word for more than a third of a screen. A longer one is made shorter. In the pause, between the crash and the first answer after it, lies the length of the pause.
