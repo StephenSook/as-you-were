@@ -2206,6 +2206,48 @@ fn known_gap_a_write_after_a_freeze_that_the_cluster_did_not_hear_of_is_gone_whe
     assert_eq!(read, [0; 4096]);
 }
 
+/// A gap that is known and open: docs/LIMITS.md, "a disk can be refused with a
+/// reason that is not true". A live move had brought the disk here before a
+/// freeze that the cluster did not hear of. The storage server alone starts
+/// again, or Linux crashed and the disk was not opened before the worker was
+/// back. The refusal is wrong, but without it the write after the freeze would
+/// be gone and nothing would say so.
+#[test]
+fn known_gap_a_disk_that_a_move_brought_here_is_called_anothers_after_an_unheard_freeze() {
+    for (now, crashed) in [("a", None), ("b", Some("a"))] {
+        let place = Place::small();
+        let volume = VolumeName::from("v");
+        opened_by(&place, Some(HERE));
+        let first = Server::boots(&place, "a", None);
+        let disk = first.engine.warm(&volume).expect("a volume warms");
+        for block in [0, 2, 3] {
+            disk.write(block * 4096, &pattern(1, 4096))
+                .expect("a write");
+        }
+        disk.flush().expect("a flush");
+        // The server before this one had left it here with that much.
+        super::follow::left_at(&place, "v-0", 3 * 4096, 3);
+        let frozen = first.engine.freeze(&volume, LayerName::from("v-1"));
+        frozen.expect("a freeze");
+        disk.write(4096, &pattern(2, 4096)).expect("a write");
+        disk.flush().expect("a flush");
+        drop(disk);
+        first.ends();
+
+        let next = Server::boots(&place, now, crashed);
+        next.keep.worker_is_back().expect("told");
+        let opened = next.engine.warm(&volume).map(|disk| {
+            let mut read = vec![0; 4096];
+            disk.read(4096, &mut read).expect("a read");
+            read == pattern(2, 4096)
+        });
+        let why = opened.expect_err("true: with the write, false: without it");
+        assert!(why.to_string().contains("another server had it"), "{why}");
+        assert!(next.engine.agree_or_old(&volume).expect("a word"));
+        next.ends();
+    }
+}
+
 /// An opening whose last step failed left this server's copy of a log held
 /// aside, and it has more than the pool. While it cannot be told whether there
 /// is such a copy, the disk is not opened from the pool, and nothing says that
