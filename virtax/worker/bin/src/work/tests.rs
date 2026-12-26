@@ -430,6 +430,7 @@ mod giving_up;
 mod gone;
 mod handover;
 mod held;
+mod held_in_a_move;
 mod hibernation;
 mod known;
 mod lacking;

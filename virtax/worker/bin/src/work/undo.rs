@@ -15,9 +15,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     /// storage server says one of its disks is let go as it is, or it is
     /// wanted running and the cluster has it moving elsewhere. A machine
     /// wanted paused that moves is paused by its owner, not by a switch, and
-    /// moves as any machine does.
+    /// moves as any machine does: but not one that came back after this
+    /// server's Linux ended, whose state may have been handed out before.
     pub(super) fn half_switched(&self, id: &MachineId, wanted: &Machine) -> bool {
-        let _ = id;
         let node = self.node();
         let moving_away = wanted.moving.as_ref().is_some_and(|to| *to != node);
         let released = self.parts.link.heard.read(|heard| {
@@ -26,7 +26,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 .iter()
                 .any(|disk| heard.released.contains_key(&disk.volume))
         });
-        released || (moving_away && wanted.wanted == crate::state::Phase::Running)
+        released
+            || (moving_away
+                && (wanted.wanted == crate::state::Phase::Running || self.may_have_come_back(id)))
     }
 
     /// Undoes what a switch cut short left: first settles in the cluster

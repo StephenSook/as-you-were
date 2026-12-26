@@ -3792,8 +3792,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// is kept as it is, and the worker the machine moved to is told to run
     /// it (harmless when it runs there already), again at every pass until it
     /// says it does; then the copy is ended. A copy whose machine the state
-    /// places here again is ended too, never resumed. Answers each copy, and
-    /// whether it is ended now.
+    /// places here again is ended too, never resumed. One that came back after
+    /// this server's Linux ended is ended too, and not sent: its state is from
+    /// before the crash, and the cluster has agreed on the other server.
+    /// Answers each copy, and whether it is ended now.
     fn still_copies(
         &mut self,
         state: &State,
@@ -3810,6 +3812,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                         .seen
                         .as_ref()
                         .is_some_and(|seen| seen.phase == Phase::Paused)
+                    && !self.raised.elsewhere.contains_key(*id)
                     && (here.contains(*id) || still_elsewhere(state, id, node).is_some())
                     && (!here.contains(*id) || self.copies.contains_key(*id))
             })
@@ -8311,16 +8314,26 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         if local == Some(Phase::Running) && wanted.on.as_ref() == Some(&self.node()) {
             self.resume_held(id).await;
         }
-        if local == Some(Phase::Paused)
+        let stays;
+        let wanted = if local == Some(Phase::Paused)
             && matches!(
                 wanted.wanted,
                 Phase::Running | Phase::Paused | Phase::Hibernated
             )
             && self.half_switched(id, wanted)
-            && !self.undo_half_switch(id, wanted).await?
         {
-            return Ok(());
-        }
+            if !self.undo_half_switch(id, wanted).await? {
+                return Ok(());
+            }
+            // Its move is called off: what follows is for a machine that stays.
+            stays = Machine {
+                moving: None,
+                ..wanted.clone()
+            };
+            &stays
+        } else {
+            wanted
+        };
         if wanted.wanted == Phase::Hibernated && wanted.arriving.is_some() {
             waiting::says(
                 id,

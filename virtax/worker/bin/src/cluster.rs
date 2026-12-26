@@ -485,6 +485,9 @@ pub struct Local {
     /// What happens as the view is next asked whether it follows.
     #[cfg(test)]
     as_asked: Mutex<Option<AsAsked>>,
+    /// What is agreed right before where a machine belongs is decided next.
+    #[cfg(test)]
+    agreed_first: Mutex<Option<AsAsked>>,
     /// The machines with the label `recovery=strict`.
     #[cfg(test)]
     strict: Arc<Mutex<std::collections::BTreeSet<MachineId>>>,
@@ -533,6 +536,8 @@ impl Local {
             #[cfg(test)]
             as_asked: Mutex::default(),
             #[cfg(test)]
+            agreed_first: Mutex::default(),
+            #[cfg(test)]
             strict: Arc::default(),
             #[cfg(test)]
             own_word: Mutex::default(),
@@ -578,6 +583,16 @@ impl Local {
     #[cfg(test)]
     pub fn when_asked(&self, change: impl FnOnce(&Self) + Send + 'static) {
         *self.as_asked.lock().expect("the view is not poisoned") = Some(Box::new(change));
+    }
+
+    /// Has the cluster agree to `change` right before it next decides where a
+    /// machine belongs.
+    #[cfg(test)]
+    pub fn agrees_first(&self, change: impl FnOnce(&Self) + Send + 'static) {
+        *self
+            .agreed_first
+            .lock()
+            .expect("the changes are not poisoned") = Some(Box::new(change));
     }
 
     /// Has the view, which is behind, be `agreed` and follow the cluster at
@@ -668,6 +683,7 @@ impl Local {
             behind: std::sync::atomic::AtomicBool::new(false),
             #[cfg(test)]
             as_asked: Mutex::default(),
+            agreed_first: Mutex::default(),
             strict: self.strict.clone(),
             own_word: Mutex::default(),
             #[cfg(test)]
@@ -964,6 +980,17 @@ impl Cluster for Local {
         machine: &MachineId,
     ) -> (Result<(), String>, Option<Placement>) {
         proposing(&reported::reporting(&change));
+        #[cfg(test)]
+        {
+            let first = self
+                .agreed_first
+                .lock()
+                .expect("the changes are not poisoned")
+                .take();
+            if let Some(first) = first {
+                first(self);
+            }
+        }
         let decided = match self.change(|state| state.apply(&change)) {
             Ok(Ok(())) => Ok(()),
             Ok(Err(refused)) => Err(refused.to_string()),

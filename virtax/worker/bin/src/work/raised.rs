@@ -430,6 +430,17 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         self.not_started(id).or_else(|| self.stands_still(id))
     }
 
+    /// Whether `id` may have come back here after this server's Linux ended,
+    /// and where it belongs is not agreed since: it has its file still.
+    pub(super) fn may_have_come_back(&self, id: &MachineId) -> bool {
+        self.raised
+            .as_ref()
+            .is_some_and(|records| match records.entry(id) {
+                Ok(_) => true,
+                Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+            })
+    }
+
     /// Why `id` is not to be started here, as its file says now.
     pub(super) fn not_started(&self, id: &MachineId) -> Option<String> {
         let records = self.raised.as_ref()?;
@@ -594,7 +605,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 match one {
                     // Where it belongs the cluster has agreed only then. Until
                     // then the file is what tells that it came back.
-                    Ok(()) if !view.has_settled(&node, id) => {
+                    Ok(()) if !view.has_settled(&node, id) || self.stands_in_a_move(id, &view) => {
                         if let Some(judged) = judged {
                             self.raised.taken_back.insert(id.clone(), judged);
                         }
@@ -939,6 +950,14 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         slot.running = None;
         slot.seen = None;
         false
+    }
+
+    /// Whether `id` stands still here while the cluster has it on its way to
+    /// another worker: whether it moved is agreed only with the next word.
+    fn stands_in_a_move(&self, id: &MachineId, view: &View) -> bool {
+        let machine = view.state.machines.get(id);
+        let to = machine.and_then(|machine| machine.moving.as_ref());
+        to.is_some_and(|to| *to != self.shared.node()) && self.phase_of(id) == Some(Phase::Paused)
     }
 
     /// Whether the machine found running as `id` is the one `entry` means,
