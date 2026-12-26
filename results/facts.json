@@ -8590,6 +8590,166 @@
     "value": 6.3,
     "worst": 4.1
   },
+  "ways-to-die-no-second-linux-swap-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "ways-to-die-no-second-linux-swap",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:54",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "ways-to-die-no-second-linux-swap-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "ways-to-die-no-second-linux-swap",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:59",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.4
+  },
+  "ways-to-die-no-second-linux-swap-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "ways-to-die-no-second-linux-swap",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:57",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "ways-to-die-no-second-linux-swap-login-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "ways-to-die-no-second-linux-swap",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:60",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "seconds",
+    "value": 18.9,
+    "worst": 18.9
+  },
+  "ways-to-die-no-second-linux-swap-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "ways-to-die-no-second-linux-swap",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:56",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "ways-to-die-no-second-linux-swap-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "ways-to-die-no-second-linux-swap",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:58",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "seconds",
+    "value": 25.8,
+    "worst": 26.1
+  },
+  "ways-to-die-no-second-linux-swap-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "ways-to-die-no-second-linux-swap",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:55",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "ways-to-die-no-second-linux-swap-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "ways-to-die-no-second-linux-swap",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:61",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "seconds",
+    "value": 19.1,
+    "worst": 19.2
+  },
+  "ways-to-die-no-second-linux-twice-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "ways-to-die-no-second-linux-twice",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:62",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "ways-to-die-no-second-linux-twice-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "ways-to-die-no-second-linux-twice",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:67",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.4
+  },
+  "ways-to-die-no-second-linux-twice-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "ways-to-die-no-second-linux-twice",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:65",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "ways-to-die-no-second-linux-twice-login-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "ways-to-die-no-second-linux-twice",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:68",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "seconds",
+    "value": 19.1,
+    "worst": 19.6
+  },
+  "ways-to-die-no-second-linux-twice-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "ways-to-die-no-second-linux-twice",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:64",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "ways-to-die-no-second-linux-twice-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "ways-to-die-no-second-linux-twice",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:66",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "seconds",
+    "value": 26.6,
+    "worst": 27.8
+  },
+  "ways-to-die-no-second-linux-twice-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "ways-to-die-no-second-linux-twice",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:63",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "ways-to-die-no-second-linux-twice-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "ways-to-die-no-second-linux-twice",
+    "source_line": "results/ways-to-die/no-second-linux/summary.txt:69",
+    "source_sha256": "dd7242678244a796778579700851db19c404e5e8c3354a0fb6785bee9825b6c2",
+    "unit": "seconds",
+    "value": 19.3,
+    "worst": 19.8
+  },
   "ways-to-die-ours-35828c8be-hang-alarm-s": {
     "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
     "n": 1,

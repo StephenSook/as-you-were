@@ -81,7 +81,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | --- | --- | --- | --- |
 | [`cluster-ours`](cluster-ours/) | All three crash, three runs: 24 of 24 machines went on | 00354d0e3820 | counted |
 | [`one-of-three`](one-of-three/) | One of three crashes, three runs: 12 of 12 went on. One run with virtax v0.1.19 alone beside it: 0 of 4 | 00354d0e3820 | counted |
-| [`ways-to-die`](ways-to-die/) | One server is reset, switched off or hangs, with our build and with virtax v0.1.19 alone. After a hang its machines went on with ours. After a reset or without power none did, on both sides | 35828c8be2ca and older | counted |
+| [`ways-to-die`](ways-to-die/) | One server is reset, switched off or hangs, with our build and with virtax v0.1.19 alone. After a hang its machines went on with ours. After a reset or without power none did, on both sides. Four more runs, not counted, are about a crash while no second Linux waits: the machines started again from their disks | 35828c8be2ca and older, the four with de53afe1b208 | counted |
 | [`elsewhere`](elsewhere/) | A machine is given to another server right after its own crashed: a fault of ours, and its repair | 00354d0e3820, 35828c8be2ca | not counted |
 | [`cluster-ours-22907e04d`](cluster-ours-22907e04d/) | All three crash, one run with a build from before. It is never added to the others | 22907e04d | not counted |
 | [`cluster-ours-one-normal`](cluster-ours-one-normal/) | All three crash, and one of them has nothing of ours that waits | 00354d0e3820 | control |

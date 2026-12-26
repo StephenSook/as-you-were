@@ -4,8 +4,9 @@
 
 Each round has four answers, and each is yes or no:
 
-  crash        The answer to COMMIT was on the wire first. Then came the order to crash, then the drive was kept as it was, and
-               only later did the next Linux find that drive. The server's first panic is the one that was ordered.
+  crash        The one sync of the series was over before the row was written. The answer to COMMIT was on the wire, then came the
+               order to crash, then the drive was kept as it was, and only later did the next Linux begin. The server's first
+               panic is the one that was ordered.
   connection   The psql that got the answer has its row, from the same process of Postgres over the same connection.
   open one     The transaction that was open during the crash is the same one after it, could be committed, and its row is there.
   drive        A Postgres that started from the kept drive alone has every row that was confirmed and no other, and not the row of
@@ -30,7 +31,6 @@ RESTART = 10  # s. After a panic virtax alone starts again after so long, and th
 SEC = 10**9
 PANIC = re.compile(r"Kernel panic - not syncing: (\S+)")
 NEXT = re.compile(r"\] Linux version \d")
-DRIVE = re.compile(r"\[vda\] \d+ 512-byte")
 START = "starting PostgreSQL"
 RECOVERED = "automatic recovery in progress"
 
@@ -65,13 +65,12 @@ class Round:
 
     def crash(self):
         commit = self.line("one", "commit")
-        order = [commit.get("sent_ns"),
-                 *(self.times.get(name) for name in ("answer_ns", "ordered_ns", "kept_ns", "drive_not_yet_ns"))]
+        order = [self.times.get("synced_ns"), self.line("one", "row").get("sent_ns"), commit.get("sent_ns"),
+                 *(self.times.get(name) for name in ("answer_ns", "ordered_ns", "kept_ns", "next_not_yet_ns"))]
         panic, second = PANIC.search(self.console), self.line("the server", "second")
         return (commit.get("said") == ["COMMIT"] and None not in order and order == sorted(order)
-                and (self.kind != "plain" or order[3] - order[1] < RESTART * SEC)
+                and (self.kind != "plain" or self.times["kept_ns"] - self.times["answer_ns"] < RESTART * SEC)
                 and panic is not None and panic[1].startswith("NMI") and NEXT.search(self.console, panic.end()) is not None
-                and DRIVE.search(self.console, panic.end()) is not None
                 and "said" in second and bool(second["said"]) == (self.kind != "plain"))
 
     def connection(self):

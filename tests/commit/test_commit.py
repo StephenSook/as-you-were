@@ -25,6 +25,7 @@ import commit_judge as judge  # noqa: E402
 import commit_loop as loop  # noqa: E402
 
 PORT, OWN = 5432, 40404
+SECOND = "\n[ 0.000000] Linux version 7.0.0\nraise-first: all 4 processors of the dead Linux stopped\n"  # It is told to be quiet.
 BOOTS = "\n[ 0.000000] Linux version 7.0.0\n[ 0.7] virtio_blk virtio2: [vda] 8 512-byte logical blocks\n"
 ALL = dict.fromkeys(judge.ASKED, True)
 KINDS = pytest.mark.parametrize("kind", judge.EXPECTED)
@@ -43,6 +44,8 @@ class World:
         self.memory, self.drive, self.kept = ({"confirmed": [], "opened": []} for _ in range(3))
         self.starts = self.orders = 0
         self.log, self.linux, self.sessions, self.missing = "", None, [], None
+        # Who may log in stands in a file that the image writes at its first start and does not sync. How far has it come?
+        self.written, self.lets_in = dict(machine=False, server=False, kept=False), True
         self.start("shut down")
         self.wire, self.sender = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
         folder.mkdir()
@@ -88,6 +91,7 @@ class World:
         elif execute == "blockdev-snapshot-sync":
             assert arguments == {"device": "virtio0", "snapshot-file": str(self.folder / "later.qcow2"), "format": "qcow2"}
             self.kept = deepcopy(self.drive)
+            self.written["kept"] = self.written["server" if self.kind == "plain" else "machine"]
             if "lost row" in self.faults:
                 self.kept["confirmed"].pop()
             if "old row lost" in self.faults and len(self.kept["confirmed"]) > 1:
@@ -100,14 +104,20 @@ class World:
     def next_linux(self):
         if self.kind == "plain" or "machine lost" in self.faults:
             self.start("automatic recovery in progress")
+            self.lets_in = self.written["kept"]
         elif "new process" in self.faults:
             for one in self.sessions:
                 one.process += 100
         self.linux = None if self.kind == "plain" or "no second" in self.faults else {"boot": "x"}
         self.orders += 1
-        self.prints(BOOTS)
+        self.prints(BOOTS if self.kind == "plain" else SECOND)
 
     def ask(self, question):
+        if not self.lets_in:
+            raise RuntimeError('psql ended with 2: FATAL:  no pg_hba.conf entry for host "192.168.170.1"')
+        if question == "COPY (SELECT 1) TO PROGRAM 'sync'":
+            self.written["machine"] = True
+            return ["COPY 1"]
         if found := re.search(r"FROM (\w+)$", question):
             if found[1] == self.missing:
                 raise RuntimeError("psql ended with 1")
@@ -128,10 +138,12 @@ class World:
             assert args == ("--virtax", "release", "--mem", "8192", "--cpus", "4")
             self.orders += 1
             self.linux = None
-            self.drive = deepcopy(self.kept)
+            self.drive, self.lets_in = deepcopy(self.kept), self.written["kept"]
             self.missing = "confirmed" if "table gone" in self.faults else None
             if "not anew" not in self.faults:
                 self.start("the database system was shut down" if "calm" in self.faults else "automatic recovery in progress")
+        if (action, *args) == ("ssh", "sync"):
+            self.written["server"] = self.written["machine"]
         return f"boot {self.orders}\n"
 
     def again(self, ask, *args, **kind):
@@ -207,6 +219,7 @@ def play(tmp_path, monkeypatch):
         monkeypatch.setattr(loop, "session", lambda name: nullcontext())
         monkeypatch.setattr(loop, "startup", nullcontext)
         monkeypatch.setattr(loop, "PAUSE", pause)
+        monkeypatch.setattr(loop.Loop.there, "__defaults__", (1,))
         world.build = "1" * 40
         args = kind, str(tmp_path / "out"), "--server", "1", "--rounds", str(rounds), *more
         monkeypatch.setattr(sys, "argv", ["commit_loop.py", *args])
@@ -277,12 +290,12 @@ def test_a_round_that_begins_with_other_rows_than_the_last_one_left_is_no_round(
         judge.series(tmp_path / "out")
 
 
-@pytest.mark.parametrize("name", ["answer_ns", "ordered_ns", "kept_ns", "drive_not_yet_ns"])
+@pytest.mark.parametrize("name", ["synced_ns", "answer_ns", "ordered_ns", "kept_ns", "next_not_yet_ns"])
 def test_a_time_that_is_missing_or_out_of_order_is_no_crash_that_counts(play, tmp_path, name):
     play("ours", rounds=1)
     path = tmp_path / "out/1/times.json"
     times = json.loads(path.read_text())
-    for other in ({k: v for k, v in times.items() if k != name}, {**times, name: 1 if name != "answer_ns" else 1 << 62}):
+    for other in ({k: v for k, v in times.items() if k != name}, {**times, name: 1 << 62 if name in ("synced_ns", "answer_ns") else 1}):
         path.write_text(json.dumps(other))
         assert judge.series(tmp_path / "out")[1] == [{**ALL, "crash": False}]
 
@@ -292,7 +305,7 @@ def test_a_drive_that_was_kept_too_late_for_virtax_alone_does_not_count(play, tm
     path = tmp_path / "out/1/times.json"
     times = json.loads(path.read_text())
     late = times["answer_ns"] + judge.RESTART * judge.SEC
-    path.write_text(json.dumps({**times, "kept_ns": late, "drive_not_yet_ns": late + 1}))
+    path.write_text(json.dumps({**times, "kept_ns": late, "next_not_yet_ns": late + 1}))
     assert not judge.series(tmp_path / "out")[1][0]["crash"]
 
 
@@ -340,18 +353,19 @@ def test_a_refusal_of_qemu_ends_the_round(tmp_path):
     assert "no room" in trigger.failed and "kept_ns" not in trigger.found
 
 
-def test_the_console_says_when_the_next_linux_had_not_found_the_drive_yet(tmp_path):
+def test_the_console_says_when_the_next_linux_had_not_begun_yet(tmp_path):
+    """In the trial it waited for the line on the drive that Linux writes at a start. Our second Linux is told to be quiet, so that
+    line never came, and the round had no crash."""
     path = tmp_path / "console.txt"
-    path.write_text("[ 0.0] Linux version 7.0\n[ 0.6] virtio_blk virtio2: [vda] 8 512-byte\n")
+    path.write_text(BOOTS)
     console = loop.Console(path)
     for more, seen in (("", set()), ("[ 9.0] Kernel panic - not syncing: NMI: Not continuing\n", {"panic_ns"}),
-                       ("[ 0.0] Linux version 7.0\n", {"panic_ns", "next_ns"}),
-                       ("[ 0.6] virtio_blk virtio2: [vda] 8 512-byte\n", {"panic_ns", "next_ns", "drive_ns"})):
+                       (SECOND, {"panic_ns", "next_ns"})):
         with path.open("a") as f:
             f.write(more)
         console.look()
         assert {name for name in console.found if "not_yet" not in name} == seen
-    assert console.found["next_ns"] < console.found["drive_ns"] and console.found["drive_not_yet_ns"] < console.found["drive_ns"]
+    assert console.found["panic_ns"] < console.found["next_ns"] and console.found["next_not_yet_ns"] < console.found["next_ns"]
 
 
 def test_the_server_starts_again_as_it_was_started():
