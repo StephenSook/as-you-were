@@ -620,6 +620,7 @@ the same judges as any other round. What the rounds have in common lies beside t
 | `way.json` | Only of `three.sh ways`: how the one server died, and what became of its machines. |
 | `last-words.txt` | Only of `three.sh ways` with a planted fault: what the server's console showed from the order on, up to the next Linux. |
 | `next-words.txt` | Beside it: what the next Linux wrote there after that, ours or the server's own. Empty when there was none. |
+| `first-words.txt` | Only with the way `twice`: the same as `last-words.txt`, for the first of its two crashes. |
 | `faults.json` | 0 for each server that did not die by itself, 3 for one that did. |
 
 Under results/ each run is packed (`1.tar.xz`), and a folder with several of them has a `summary.txt`,

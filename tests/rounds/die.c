@@ -4,19 +4,23 @@
  * is told (died.py). Everything it does is a planted fault, and it says so on
  * the console before.
  */
+#include <linux/crash_core.h>
 #include <linux/delay.h>
 #include <linux/irq_work.h>
 #include <linux/irqflags.h>
+#include <linux/kexec.h>
+#include <linux/kprobes.h>
 #include <linux/module.h>
 #include <linux/netdevice.h>
 #include <linux/skbuff.h>
 #include <linux/string.h>
 #include <net/net_namespace.h>
 #include <asm/desc_defs.h>
+#include <asm/ptrace.h>
 
 static char *way = "";
 module_param(way, charp, 0400);
-MODULE_PARM_DESC(way, "interrupt, program, receive, stack or triple");
+MODULE_PARM_DESC(way, "interrupt, program, receive, stack, triple or swap");
 
 static void wrong_write(struct irq_work *work)
 {
@@ -66,6 +70,25 @@ static void triple(void)
 	asm volatile("lidt %0; int3" : : "m" (none));
 }
 
+/*
+ * raise arm takes the second Linux out and then puts another one in, in two
+ * calls. This ends the server as the second call begins. The kernel gets the
+ * caller's registers in one argument, and the fifth of them has the flags.
+ */
+static int between(struct kprobe *probe, struct pt_regs *regs)
+{
+	unsigned long flags = ((struct pt_regs *)regs->di)->r8;
+
+	if ((flags & KEXEC_FILE_ON_CRASH) && !(flags & KEXEC_FILE_UNLOAD))
+		panic("planted by a test: swap, %s second Linux is loaded", kexec_crash_loaded() ? "a" : "no");
+	return 0;
+}
+
+static struct kprobe swap = {
+	.symbol_name = "__x64_sys_kexec_file_load",
+	.pre_handler = between,
+};
+
 static int __init die(void)
 {
 	pr_emerg("die: planted by a test: %s\n", way);
@@ -83,6 +106,8 @@ static int __init die(void)
 		return deeper(0);
 	} else if (!strcmp(way, "triple")) {
 		triple();
+	} else if (!strcmp(way, "swap")) {
+		return register_kprobe(&swap);
 	}
 	return -EINVAL;
 }

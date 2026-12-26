@@ -25,7 +25,8 @@ def found(way, takeover=True, **more):
                 for i, on in enumerate(["worker-2", "worker-3"] * 4)]
     if way in died.SAYS:
         no_word = way == "triple" or way == "stack" and takeover
-        more = dict(dict(planted=True, named=not no_word, said_s=None if no_word else 0.0, lived=becomes == "lives"), **more)
+        first = dict(first=dict(login_s=9.0, answered_s=11.0)) if way == "twice" else {}
+        more = dict(dict(planted=True, named=not no_word, said_s=None if no_word else 0.0, lived=becomes == "lives", **first), **more)
     return dict(dict(way=way, takeover=takeover, second_linux=becomes == "second", load=1.0, login_s=9.0, worker_s=11.0,
                      leader=["ctl-1", "ctl-2"], guests=[{"worker-2": 4, "worker-3": 4}] * 2, machines=machines), **more)
 
@@ -41,7 +42,7 @@ def test_as_the_limits_say(way, takeover):
 def test_what_becomes_of_a_server():
     """Only a wrong write in a program's call is nothing that a server as Ubuntu sets it up dies of."""
     assert {way for way in died.WAYS if died.expected(way, False) != "again"} == {"program"}
-    assert {way for way in died.WAYS if died.expected(way, True) == "again"} == {"reset", "off", "triple"}
+    assert {way for way in died.WAYS if died.expected(way, True) == "again"} == {"reset", "off", "triple", "swap", "twice"}
     assert "its Linux ran on after" in died.words(found("program", False)) and "login" not in died.words(found("program", False))
 
 
@@ -49,11 +50,76 @@ def test_what_becomes_of_a_server():
     ("interrupt", True, dict(planted=False)), ("interrupt", False, dict(named=False)), ("hardware", True, dict(named=False)),
     ("stack", False, dict(named=False)), ("triple", True, dict(planted=False)), ("program", False, dict(lived=False)),
     ("receive", False, dict(lived=True)), ("memory", True, dict(second_linux=False)), ("triple", True, dict(second_linux=True)),
-    ("program", True, dict(second_linux=False, lived=True))])
+    ("program", True, dict(second_linux=False, lived=True)), ("swap", True, dict(named=False)), ("twice", True, dict(first=None)),
+    ("twice", True, dict(second_linux=True)), ("swap", True, dict(first=dict(login_s=9.0, answered_s=11.0)))])
 def test_a_server_that_died_of_something_else_does_not_count(way, takeover, edit):
     said = dict(found(way, takeover), **edit)
     assert not died.as_promised(said) and died.words(said).endswith("\nNOT as expected")
     assert ("does not show the planted fault" in died.words(said)) == ("planted" in edit)
+
+
+@pytest.mark.parametrize("way", PLANTED)
+def test_a_machine_without_what_was_on_its_disk_is_not_as_expected(way):
+    said = found(way)
+    said["machines"][1]["marker"] = False
+    assert not died.as_promised(said)
+
+
+@pytest.mark.parametrize("way", died.ONLY_OURS)
+def test_what_is_about_our_second_linux_needs_our_release(monkeypatch, tmp_path, capsys, way):
+    monkeypatch.setattr("sys.argv", ["died.py", way, str(tmp_path / "new")])
+    with pytest.raises(SystemExit) as end:
+        died.main()
+    assert end.value.code == 2 and "needs our release" in capsys.readouterr().err and not (tmp_path / "new").exists()
+
+
+def test_the_panic_of_a_swap_counts_only_when_nothing_was_loaded():
+    text = (Path(died.__file__).parent / "die.c").read_text()
+    said, = re.findall(r'panic\("(.*)", kexec_crash_loaded\(\) \? "a" : "no"\);', text)
+    line = "[  91.0] Kernel panic - not syncing: "
+    assert [bool(died.SAYS["swap"].search((line + said.replace("%s", word)).encode())) for word in ("no", "a")] == [True, False]
+
+
+OOPS = (STOPS / "oops-1/console.txt").read_bytes().decode(errors="replace")
+OOPS = "die: planted by a test: interrupt\n" + OOPS[OOPS.index("BUG: kernel NULL pointer dereference"):]
+
+
+@pytest.mark.parametrize("second,starts,text,ends_well", [
+    (True, "aa", OOPS, True), (None, "aa", OOPS, False), (True, "ab", OOPS, False), (True, "a-", OOPS, False),
+    (True, "aa", "die: planted by a test: interrupt\n", False)])
+def test_the_second_crash_waits_for_every_machine(monkeypatch, tmp_path, second, starts, text, ends_well):
+    """Machines 1 and 3 are on the server that dies. An answer from before the crash is none."""
+    (tmp_path / "console.txt").write_text("login: ")
+    monkeypatch.setattr(died, "folder_of_the_server", lambda: tmp_path)
+    monkeypatch.setattr(died, "boot", lambda rig: "another")
+    monkeypatch.setattr(died, "HIT", SimpleNamespace(second=lambda: second))
+
+    def die(way, call):
+        assert way == "interrupt"
+        for i, start in zip((1, 3), starts):
+            for later, one in ((0, "a"), (5 * SEC, None if start == "-" else start)):
+                save(tmp_path / f"{i}.jsonl", dict(at_ns=died.clock() + later, took_ms=1, boot=one, disk="d"))
+        with (tmp_path / "console.txt").open("a") as f:
+            f.write(text)
+    monkeypatch.setattr(died, "die", die)
+
+    def wait(probe, end):
+        said = probe()
+        return (died.clock(), said) if said else (None, None)
+    with nullcontext() if ends_well else pytest.raises(RuntimeError, match="the first of the two crashes"):
+        assert set(died.first_of_two(tmp_path, "this", {1: "a", 3: "a"}, None, wait)) == {"login_s", "answered_s"}
+    assert "die: planted by a test: interrupt" in (tmp_path / "first-words.txt").read_text()
+
+
+def test_a_second_crash_is_not_made_where_another_linux_waits(monkeypatch):
+    """The order goes out only when the server says that none is loaded."""
+    monkeypatch.setattr(died.subprocess, "Popen", lambda *a, **k: pytest.fail("it was crashed"))
+
+    def call(kind, command, timeout):
+        assert "kexec_crash_loaded) = 0" in command
+        raise RuntimeError("ssh failed (1)")
+    with pytest.raises(RuntimeError, match="ssh failed"):
+        died.die("twice", call)
 
 
 @pytest.mark.parametrize("folder,of", [("oops-1", "interrupt"), ("oops-2", "interrupt"), ("program-1", "program"), ("program-2", "program")])
@@ -108,7 +174,8 @@ def test_nobody_waits_for_the_connection_that_dies_with_the_server(monkeypatch, 
         assert died.clock() - began < 5 * SEC and order.poll() is None
         while not (tmp_path / "order").exists() or not (tmp_path / "order").read_text().endswith("\n"):
             assert died.clock() - began < 20 * SEC
-        assert ("held.append" if way == "memory" else f"die.ko way={way}\n") in (tmp_path / "order").read_text()
+        words = dict(memory="held.append", swap="die.ko way=swap && exec /usr/lib/raise/raise arm\n", twice="echo c > /proc/sysrq-trigger\n")
+        assert words.get(way, f"die.ko way={way}\n") in (tmp_path / "order").read_text()
     finally:
         order.terminate()
         order.wait()
@@ -116,7 +183,7 @@ def test_nobody_waits_for_the_connection_that_dies_with_the_server(monkeypatch, 
 
 def test_the_module_knows_each_way_that_is_asked_of_it():
     text = (Path(died.__file__).parent / "die.c").read_text()
-    assert {way for way in PLANTED if f'!strcmp(way, "{way}")' in text} == set(PLANTED) - {"memory", "hardware"}
+    assert {way for way in PLANTED if f'!strcmp(way, "{way}")' in text} == set(PLANTED) - {"memory", "hardware", "twice"}
 
 
 def test_the_module_says_what_the_test_looks_for():

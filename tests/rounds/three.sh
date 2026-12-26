@@ -198,6 +198,7 @@ case ${1:-} in
         fi ;;
       ways | page)
         [ $# -ge 1 ] || usage
+        [[ $kind != ways || $1 != @(swap|twice) || $# -ge 2 ]] || { echo "$1 needs our release" >&2; exit 2; }
         program=(died.py "$1")
         [ "$kind" = ways ] || program=(page.py "$1")
         shift

@@ -43,8 +43,8 @@ def owners(control, root):
     return mine
 
 
-def machine(root, i, before, after):
-    """What became of one machine, from what its caller wrote down."""
+def machine(root, i, before, after, since):
+    """What became of one machine, from what its caller wrote down. Its silence is counted from that time on."""
     looks = rows(root / f"{i}.jsonl")
     good = [look for look in looks if look["boot"]]
     if not good:
@@ -59,7 +59,7 @@ def machine(root, i, before, after):
     old = json.loads((root / str(i) / "verdict.json").read_text())
     return dict(machine=i, on=before[1], then_on=after[1], phase=after[2], starts=len(starts),
                 went_on=len(starts) == 1 and old["verdict"] == "PASS", old_connections=old["reason"],
-                marker=looks[-1]["disk"] == good[0]["disk"], silent_s=max(b - a for a, b in zip(ends, ends[1:])) / SEC,
+                marker=looks[-1]["disk"] == good[0]["disk"], silent_s=max(b - a for a, b in zip(ends, ends[1:]) if b > since) / SEC,
                 looks=len(looks), answered=len(good), boots=starts,
                 gone_s=(looks[-1]["at_ns"] - ends[-1]) / SEC if looks[-1] is not good[-1] else None)
 
@@ -69,7 +69,8 @@ def judge(root):
     told, control = json.loads((root / "way.json").read_text()), rows(root / "control.jsonl")
     servers = {row["server"]: row for row in rows(root / "servers.jsonl")}
     before, after = (owners(row, root) for row in (control[0], control[-1]))
-    machines = [machine(root, i, before[i], after[i]) for i in range(died.MACHINES)]
+    since = told["asked_ns"] if told["way"] == "twice" else 0  # The second of its two crashes.
+    machines = [machine(root, i, before[i], after[i], since) for i in range(died.MACHINES)]
     found = dict(told, machines=machines)
     if [{k: m[k] for k in ("machine", "on", "then_on", "phase", "starts", "went_on", "marker", "old_connections")} for m in machines] \
             != [{k: m[k] for k in ("machine", "on", "then_on", "phase", "starts", "went_on", "marker", "old_connections")}
@@ -84,6 +85,8 @@ def judge(root):
     if told["way"] in died.SAYS and (told["planted"], told["named"]) != died.of_the_fault(
             told["way"], (root / "last-words.txt").read_text()):
         raise ValueError(f"{root}: way.json says something else of the fault than the server's console")
+    if told["way"] == "twice" and died.of_the_fault("interrupt", (root / "first-words.txt").read_text()) != (True, True):
+        raise ValueError(f"{root}: the server's console does not show the first of the two crashes")
     return found
 
 

@@ -15,6 +15,11 @@ And through a fault that die.c plants, or this file:
   triple     a processor that has no place for its exceptions any more: it gives up, and the computer starts again
   hardware   the processor reports an error of its own that nobody can repair. QEMU makes that, and no module is in it
 
+Two are only there with our build. They are about the time in which no second Linux waits:
+
+  swap       raise arm puts one second Linux in the place of another, and the server dies between the two
+  twice      it dies as by interrupt, its machines go on in the second Linux, and that one dies too
+
 In these a server starts again by itself 10 s after its Linux has ended (kernel.panic), with our build and without. Ubuntu
 leaves that at 0, and then the server stands still until somebody presses reset.
 
@@ -55,7 +60,8 @@ PATIENCE = 90  # s without a sign of life, then somebody presses reset
 SEC = 10**9
 # Does a machine of the dead server go on, with a second Linux of ours there? Without one it never does.
 WAYS = dict(reset=False, hang=True, off=False, interrupt=True, program=True, receive=True, memory=True, stack=True,
-            triple=False, hardware=True)
+            triple=False, hardware=True, swap=False, twice=False)
+ONLY_OURS = ("swap", "twice")
 HUNG = re.compile(b"detected hard LOCKUP")
 WRONG = b"BUG: kernel NULL pointer dereference"
 # What Linux itself writes on its console when it dies of the planted fault, and of no other. A triple fault leaves no word.
@@ -64,7 +70,10 @@ SAYS = dict(interrupt=re.compile(WRONG + b".*<IRQ>.*sysvec_irq_work", re.DOTALL)
             receive=re.compile(WRONG + b".*net_rx_action", re.DOTALL),
             memory=re.compile(b"Kernel panic - not syncing: Out of memory: system-wide panic_on_oom is enabled"),
             stack=re.compile(b"stack guard page was hit"), triple=None,
-            hardware=re.compile(b"Kernel panic - not syncing: Fatal local machine check"))
+            hardware=re.compile(b"Kernel panic - not syncing: Fatal local machine check"),
+            swap=re.compile(b"Kernel panic - not syncing: planted by a test: swap, no second Linux is loaded"),
+            twice=re.compile(b"Kernel panic - not syncing: sysrq triggered crash"))
+FIRST = 45  # s for the first of two crashes, until each machine has answered after it. Else the old connections get too old.
 SWITCHES = ("kernel.panic", "kernel.panic_on_oops", "kernel.unknown_nmi_panic", "vm.panic_on_oom")
 FILL = "held = []\nwhile True: held.append(b'1' * (16 << 20))"
 # Processor 1, its bank 1. Of the status: valid, not repaired, reported, and the state of the processor is damaged. Then: an
@@ -155,6 +164,12 @@ def ready_to_die(call, way):
 def die(way, call):
     """Plants the fault. The server says so on its console before, in the words of die.c."""
     order = f"timeout 3 insmod /root/die/die.ko way={way}"
+    if way == "swap":
+        order += " && exec /usr/lib/raise/raise arm"
+    if way == "twice":
+        # This Linux is the second one. It must be so that no other one waits behind it, or this is another test.
+        call("ssh", "sysctl -qw kernel.panic=10; test $(cat /sys/kernel/kexec_crash_loaded) = 0", timeout=10)
+        order = f"echo '<0>die: planted by a test: {way}' > /dev/kmsg; sleep .2; echo c > /proc/sysrq-trigger"
     if way in ("memory", "hardware"):
         call("ssh", f"echo '<0>die: planted by a test: {way}' > /dev/kmsg", timeout=10)
         order = f'exec python3 -I -c "{FILL}"'
@@ -235,6 +250,29 @@ def came_back(before, wait=wait_for):
     return wait(lambda: boot(HIT) != before, time.monotonic() + 180)[0], pressed
 
 
+def answers(root, i, since):
+    """From which of its starts a machine answered last, if it did after that time."""
+    looks = [json.loads(line) for line in (root / f"{i}.jsonl").read_text().splitlines()]
+    return next((r["boot"] for r in reversed(looks) if r["boot"] and r["at_ns"] > since), None)
+
+
+def first_of_two(root, before, mine, call, wait=wait_for):
+    """The crash that our second Linux goes on from. The second one is about nothing if a machine is not there before it, so
+    a run in which one is missing breaks off here. Mine: the start of each machine on this server, by its number."""
+    asked, begun = clock(), (folder_of_the_server() / "console.txt").stat().st_size
+    end = time.monotonic() + FIRST
+    die("interrupt", call)
+    there, _ = wait(lambda: boot(HIT) != before and HIT.second(), end)
+    every, _ = wait(lambda: there and all(answers(root, i, there) == start for i, start in mine.items()), end)
+    text, _ = both_words(begun)
+    (root / "first-words.txt").write_text(text)
+    planted, named = of_the_fault("interrupt", text)
+    if not (every and planted and named):
+        raise RuntimeError(f"the first of the two crashes did not end as it should: second Linux {bool(there)}, "
+                           f"its machines went on {bool(every)}, planted {planted}, named {named}")
+    return dict(login_s=round((there - asked) / SEC, 1), answered_s=round((every - asked) / SEC, 1))
+
+
 def made_for(takeover):
     """The eight machines. Each asks virtax for its version, and which one is right depends on whose build it is."""
     rigs = [Machine(i) for i in range(MACHINES)]
@@ -292,8 +330,13 @@ def run(args, stack):
     event.beside.wait(timeout=120)
     begun, heard = (folder_of_the_server() / "console.txt").stat().st_size, None
     its_words = HUNG if args.way == "hang" else SAYS.get(args.way)
+    first = None
     with dying(event):
         print(f"now server {SERVER}: {args.way}", flush=True)
+        if args.way == "twice":
+            first = first_of_two(root, before, {i: w.identity["boot"] for i, (rig, w) in enumerate(zip(rigs, witnesses))
+                                                if rig.worker == f"worker-{SERVER}"}, HIT.call)
+            begun, before, event.asked = (folder_of_the_server() / "console.txt").stat().st_size, boot(HIT), clock()
         {"reset": reset, "hang": hang, "off": off}.get(args.way, lambda: die(args.way, HIT.call))()
         if its_words:
             heard = stack.enter_context(ThreadPoolExecutor(1)).submit(alarm, begun, words=its_words)
@@ -317,7 +360,8 @@ def run(args, stack):
         (root / "last-words.txt").write_text(text)
         (root / "next-words.txt").write_text(after)
         planted, named = of_the_fault(args.way, text)
-        more = dict(said_s=heard, switches=switches, lived=boot(HIT) == before, planted=planted, named=named)
+        more = dict(said_s=heard, switches=switches, lived=boot(HIT) == before, planted=planted, named=named,
+                    **(dict(first=first) if first else {}))
     found = dict(way=args.way, takeover=args.takeover, stray_nmi=args.stray_nmi, asked_ns=event.asked, second_linux=second, load=os.getloadavg()[0],
                  reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1), **more,
                  login_s=there and round((there - event.asked) / SEC, 1),
@@ -340,6 +384,8 @@ def as_promised(found):
         silent = SAYS[way] is None or way == "stack" and becomes == "second"
         if not found["planted"] or not (found["named"] or silent) or found["lived"] != (becomes == "lives"):
             return False
+        if (way == "twice") != bool(found.get("first")) or not all(m["marker"] for m in found["machines"]):
+            return False
     return (all(m["went_on"] and m["starts"] == 1 for m in found["machines"] if m["on"] != "worker-3")
             and all(m["went_on"] == goes_on and m["phase"] == "running" for m in mine)
             and bool(found["second_linux"]) == (becomes == "second")
@@ -355,6 +401,9 @@ def words(found):
              + (f" after a reset by hand at {found['reset_by_hand_s']} s" if found.get("reset_by_hand_s") else "")
              + ("" if found.get("lived") else
                 f", login after {found['login_s']} s, virtax's worker after {found['worker_s']} s") + f", load {found['load']:.0f}"]
+    if first := found.get("first"):
+        lines[0] += (f". Before that it had died as by interrupt: login after {first['login_s']} s, and each of its machines had "
+                     f"answered and gone on after {first['answered_s']} s")
     if not found.get("planted", True):
         lines[0] += ". Its console does not show the planted fault"
     for m in found["machines"]:
@@ -374,6 +423,8 @@ def main():
     p.add_argument("--stray-nmi", action="store_true")
     p.add_argument("--crash-at", type=float, default=90, help="not before the servers are up for so many seconds")
     args = p.parse_args()
+    if args.way in ONLY_OURS and not args.takeover:
+        p.error(f"{args.way} is about our second Linux, so it needs our release")
     os.umask(0o077)
     args.folder.mkdir(parents=True)
     with ExitStack() as stack:
