@@ -169,7 +169,11 @@ $as_root "${qemu[@]}" -smp "${VIRTAX_TRY_CPUS:-4}" -m "$memory" -nographic -no-r
     -append "console=$console rdinit=/init panic=-1 quiet$line" | tee "$cache/module-vm.log"
 if [ "$keep" -ne 0 ]; then
     grep -q "virtax-try: the kept region: armed" "$cache/module-vm.log"
-    [ "$(grep -c "virtax-try: region refused: " "$cache/module-vm.log")" -eq "$(wc -l <"$initramfs/refused")" ]
+    refused=$(grep -c "virtax-try: region refused: " "$cache/module-vm.log" || true) # ignored: 0 is an answer
+    [ "$refused" -eq "$(wc -l <"$initramfs/refused")" ] || {
+        echo "virtax-try: FAILED: the module refused $refused of the $(wc -l <"$initramfs/refused") regions that it must not use"
+        exit 1
+    }
 fi
 grep -q "virtax-try: the test passed" "$cache/module-vm.log"
 grep -q "virtax-try: unloaded" "$cache/module-vm.log"
