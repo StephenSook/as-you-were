@@ -732,7 +732,9 @@ html:not(.js) .crash,
   }
 
   .intro {
+    bottom: calc(var(--foot) + 4px);
     font-size: 14px;
+    line-height: 1.2;
   }
 
   .label {

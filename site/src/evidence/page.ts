@@ -83,6 +83,9 @@ export type Evidence = {
 // Its own words, so that nobody takes the lost writes for a fault. docs/CLUSTER-TEST.md has the same sentence.
 const design = '"<a href="https://docs.virtax.dev/concepts/disks">A worker that fails without warning loses what it hadn\'t pushed, at most 2 GiB per disk.</a>"'
 
+// Nor for the lost machines.
+const failed = 'virtax\'s page on <a href="https://docs.virtax.dev/setup/worker-failure">a failed worker</a> says: "Its machines can\'t be started on another worker, so you bring the worker back, and it starts its machines again."'
+
 // The limits that a reader has to know before anything else, each in the words with which its paragraph begins in docs/LIMITS.md.
 export const firstLimits = (markdown: string): string[] =>
   [...(/^## What to know first$([^]*?)(?=^## |$(?![^]))/m.exec(markdown)?.[1] ?? '').matchAll(/^- \*\*(.+?)\*\*/gm)].map(([, said]) => said!)
@@ -147,6 +150,9 @@ export function evidenceHtml(e: Evidence): string {
   const part = e.series.find((one) => !isRun(one) && one.among !== undefined && one.among !== one.servers)
   // The wait of the caller whose machine no judge looked at stands in a list of its own.
   const second = e.series.some((one) => one.longest?.path.endsWith('/longest-wait.txt'))
+  // And what the caller of virtax alone met there, from the rounds that stand beside those of mine.
+  const alone = e.series.filter(isRun).find((run) => run.real)?.plain.anew
+  const wait = (one: Run['longest']): string => `<a href="${linesOf(e.repo, one)}">${one.text}</a>`
   const changed = e.changed.length === 0
     ? '<p>No file of virtax is changed yet.</p>'
     : `<p>These files differ from the ones that I took from virtax, or are new.</p>
@@ -172,9 +178,9 @@ ${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 ${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}${e.watched ? `\n${kubernetesHtml(e.watched, e.kubernetes, e.repo)}\n` : ''}
 <section>
 <h2 id="counts">What I counted</h2>
-<p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing.</p>
+<p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing. ${failed}</p>
 ${buildsIn(e.series).size > 1 ? '<p>My rounds are from more than one build. The table has the name of the build over its rows.</p>\n' : ''}${countsHtml(e.series, e.repo, releaseIn(e.limits))}
-${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${second ? '<p>On the real server the longest wait was the one of a second caller. Its machine is not counted.</p>\n' : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
+${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${second ? '<p>On the real server the longest wait was the one of a second caller. Its machine is not counted.</p>\n' : ''}${alone ? `<p class="anew">There virtax alone lost the caller's connection, and a new one had an answer after ${alone.least.ms === alone.most.ms ? '' : `${wait(alone.least)} to `}${wait(alone.most)}.</p>\n` : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
 ${e.series.some((one) => one.real) ? '' : '<p>All of this ran on virtual servers. A crash of a real one is not counted here yet.</p>\n'}<p>One machine went through a hundred crashes of its servers. <a href="../count/">Count the lines in your own browser</a></p>
 </section>
 

@@ -52,7 +52,7 @@ for (const id of ids)
       })
       // What the number is stands above the button until the servers fall there. Then the button says what the caller waits for.
       const intro = page.locator('.intro')
-      await expect(intro).toHaveText(`The number counts the answers of one virtual machine. When Linux panics, a second Linux takes over the machine${id === 'three' ? 's' : ''}.`)
+      await expect(intro).toHaveText(`The number counts the answers of one virtual machine. When ${id === 'three' ? 'a' : 'the'} server's own Linux panics, the one under all its machines, a second Linux takes over.`)
       const button = page.locator('.crash')
       await button.click()
       await expect(intro).toBeHidden()
@@ -218,6 +218,9 @@ test('the first screen has the count and the waits of the latest crashes of the 
   const { went_on, of, shortest, longest } = run('real-later') as unknown as Tally
   await page.goto('/')
   await expect(page.locator('.also .to-real')).toContainText(`${shown(went_on.value)} of ${shown(of.value)} times, silent for ${shown(shortest!.ms)} to ${longest!.text}. `)
+  // Beside it stands what the caller of virtax alone met, in whole seconds. The proof has the ms and the lines that hold them.
+  const { anew, went_on: none, of: alone } = run('real').plain
+  await expect(page.locator('.also .to-real')).toContainText(`Plain virtax: ${none.value} of ${alone.value}, connection lost, a new one after ${(anew!.least.ms / 1000).toFixed(0)} to ${(anew!.most.ms / 1000).toFixed(0)} s`)
   // That series has no film. The way leads to the run that has one.
   await page.locator('.also .to-real').click()
   await expect(page).toHaveURL(/\?run=real$/)
@@ -226,6 +229,11 @@ test('the first screen has the count and the waits of the latest crashes of the 
   await page.goto('/evidence/')
   await expect(page.locator('tr[data-tally="real-later"] [data-head="Longest wait of a caller"] a')).toHaveAttribute('href', new RegExp(`/blob/${longest!.kept}/${longest!.path}#L${longest!.line}$`))
   await expect(page.locator('main p', { hasText: 'a second caller' })).toHaveText('On the real server the longest wait was the one of a second caller. Its machine is not counted.')
+  // That machines are lost there is how virtax is made, and its own page says so.
+  const own = page.locator('main a[href="https://docs.virtax.dev/setup/worker-failure"]')
+  await expect(own).toHaveCount(1)
+  await expect(page.locator('main p').filter({ has: own })).toContainText('virtax\'s page on a failed worker says: "Its machines can\'t be started on another worker, so you bring the worker back, and it starts its machines again."')
+  await expect(page.locator('main .anew')).toHaveText(`There virtax alone lost the caller's connection, and a new one had an answer after ${anew!.least.text} to ${anew!.most.text}.`)
 })
 
 test('every number on it comes from a file of a round', async ({ page }) => {
@@ -320,18 +328,19 @@ test('every link to a file leads to lines that git holds, and they hold what the
     if (!files.has(at)) files.set(at, spawnSync('git', ['show', at], { cwd: site, encoding: 'utf8', maxBuffer: 1 << 28 }).stdout.split('\n'))
     return files.get(at)!
   }
-  let [checked, derived, waits] = [0, 0, 0]
+  let [checked, derived, waits, fresh] = [0, 0, 0, 0]
   const whole: string[] = []
   for (const path of ['/', '/?run=real', '/?run=one', '/evidence/']) {
     await page.goto(path)
     if (path !== '/evidence/') await expect(page.locator('.crash')).toBeEnabled()
     const links = await page.locator('a[href*="/blob/"]').evaluateAll((all) => all.map((a) => ({
       href: a.getAttribute('href')!,
+      anew: a.closest('.anew') !== null,
       // On the road the text of the line stands beside the link, and the link has the name of the file.
       text: (a.closest('.events > li')?.querySelector('code') ?? a).textContent!.trim(),
     })))
     expect(links.length).toBeGreaterThan(2)
-    for (const { href, text } of links) {
+    for (const { href, text, anew } of links) {
       const [, commit, file, from, to] = /\/blob\/([0-9a-f]{40})\/([^#]+)(?:#L(\d+)(?:-L(\d+))?)?(?:#[a-z-]+)?$/.exec(href)!
       // The whole text of a session, and what the page of limits names, are whole files and no line.
       if (!from) {
@@ -347,6 +356,13 @@ test('every link to a file leads to lines that git holds, and they hold what the
       // For one server it was counted how often virtax alone lost the machine, and the page says how often it went on.
       const waited = /^about (\d+\.\d) s$|^([\d,]+) ms$/.exec(text)
       if (waited) {
+        // The connection that was lost has no end. What the page says of virtax alone is when a new one had its first answer.
+        if (anew) {
+          expect(/"new_connection_ms": ?(\d+)/.exec(lines)?.[1], href).toBe(waited[2]!.replaceAll(',', ''))
+          expect(lines, href).toMatch(/"case": ?"panic".*"connection_(reset|closed)".*"verdict": ?"FAIL"/)
+          fresh += 1
+          continue
+        }
         // The longest wait. The rows have it in seconds or in ms, and the page says what the row says. Where a series has a table
         // of its waits, the longest one of a crash is the last number of its row.
         const [, s, plain, last] = /silent for ([\d.]+) s\b|"silence_ms": ?(\d+)|^\S+(?: +[\d,]+)* +([\d,]+)$/.exec(lines)!
@@ -375,6 +391,7 @@ test('every link to a file leads to lines that git holds, and they hold what the
   expect(whole).toEqual([...[talk, talk.plain].map(({ folder, file }) => `${folder}/${file}`), ...limits])
   const rounds = JSON.parse(readFileSync(join(site, 'rounds.json'), 'utf8')) as object
   // Each series whose wait was measured has the longest one in the table.
+  expect(fresh).toBe(2)
   expect(waits).toBe(Object.keys(rounds).filter((id) => (run(id) as Tally).longest).length)
   expect(derived).toBeLessThan(checked / 5)
   expect(checked).toBeGreaterThan(200)

@@ -62,6 +62,9 @@ export type Control = Round & {
   // of the machine answered on a new one. And what shows that the machine began anew.
   lost: { t_ms: number; text: string; file: string; line: number; broke: boolean }
   again: { text: string; file: string; line: number }
+  // How long it took from the crash until a new connection had an answer, in the round that was the quickest and in the one that
+  // was the slowest. Only where every round says that the old connection was lost, and how long that took.
+  anew: { least: Run['longest']; most: Run['longest'] } | null
 }
 
 // Durations on the server's clock, with the end of each interval placed on the caller's clock.

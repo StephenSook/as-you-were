@@ -220,6 +220,20 @@ function besideJudged(results: Results, series: string): Silence[] {
   return waits
 }
 
+// On virtax alone the old connection of the caller is lost, and a new one has an answer once the machine is there anew.
+function anewOver(results: Results, name: string): Control['anew'] {
+  const waits = results.series(name).flatMap((other): Silence[] => {
+    const file = `${other}/judged/rounds.jsonl`
+    const rows = results.lines(file).flatMap((text, i) => (/"case": ?"panic"/.test(text) ? [{ text, line: i + 1 }] : []))
+    return rows.flatMap(({ text, line }) => {
+      const ms = Number(/"new_connection_ms": ?(\d+)/.exec(text)?.[1])
+      return ms && /"connection_(reset|closed)"/.test(text) ? [{ ms, text: `${ms.toLocaleString('en-US')} ms`, ...results.words(file, line, /"new_connection_ms": ?\d+/) }] : []
+    })
+  })
+  if (waits.length === 0 || waits.length !== results.series(name).length) return null
+  return { least: placed(results, waits.reduce((a, b) => (b.ms < a.ms ? b : a))), most: longestOf(results, waits) }
+}
+
 const overall = (results: Results, name: string, raw: Raw): Overall =>
   raw.machine.of > 1 ? overCluster(results, name, raw.commit) : overSingle(results, name, raw)
 
@@ -309,7 +323,8 @@ function toControl(name: string, results: Results, sample: boolean): Control {
   }
   const { silences: _, ...counts } = overall(results, name, raw)
   refuseKept(counts)
-  return { role: 'control', ...results.at(name), ...control, ...counts, lost: raw.lost, again: raw.again }
+  const anew = raw.machine.of === 1 && raw.commit !== null ? anewOver(results, name) : null
+  return { role: 'control', ...results.at(name), ...control, ...counts, lost: raw.lost, again: raw.again, anew }
 }
 
 // One side of a series that only the table shows.

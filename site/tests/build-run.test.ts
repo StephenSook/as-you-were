@@ -280,6 +280,23 @@ test('a series that does not say where its caller was gets no word about it, and
   expect(build('--sample', '--out', out).stdout).not.toContain('does not say where')
 })
 
+test('how long a new connection waited on virtax alone is taken from every round of it, or not at all', () => {
+  const [at, out] = [copy(), temp('data')]
+  const rows = 'rented-controls/c-makers/judged/rounds.jsonl'
+  const anew = () => {
+    expect(build('--results', at, '--rounds', samples, '--out', out)).toMatchObject({ status: 0, stderr: '' })
+    return load(out, 'real').plain.anew
+  }
+  // The sample has rows from before the judges measured it.
+  expect(anew()).toBe(null)
+  edit(at, rows, (text) => text.replace('"silence_ms":69000', '"new_connection_ms":68384,$&'))
+  const wait = { ms: 68_384, text: '68,384 ms', holds: '"new_connection_ms":68384', path: `results/${rows}`, line: 1 }
+  expect(anew()).toMatchObject({ least: wait, most: wait })
+  // Without the word of the judges that the old connection was lost there is nothing to say.
+  edit(at, rows, (text) => text.replace('"connection_reset",', ''))
+  expect(anew()).toBe(null)
+})
+
 test('the writes of one server are counted as soon as the facts have them for its own rounds', () => {
   const out = temp('data')
   const about = (more: object) => (all: string) => {
@@ -603,6 +620,8 @@ test('the README and the page say the same of how often a machine went on', () =
   const series = Object.keys(rounds).map((id) => load(out, id) as Series)
   expect(differences(readme, facts, series, own)).toEqual([])
   expect(series.length).toBeGreaterThan(5)
+  const { least, most } = (series.find(({ id }) => id === 'real') as Run).plain.anew!
+  expect(readme).toContain(`A new one got an answer after ${(least.ms / 1000).toFixed(0)} to ${(most.ms / 1000).toFixed(0)} s`)
 
   // Each of these has to be found.
   const [three, jobs] = [series.find(({ id }) => id === 'three')!, series.find(({ id }) => id === 'public') as Tally]

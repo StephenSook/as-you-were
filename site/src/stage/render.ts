@@ -36,8 +36,9 @@ export const rule = ({ machine }: Pick<Run, 'machine'>): string =>
   machine.of === 1 ? 'Shown: the first run.' : `Shown: first run, machine ${machine.n}.`
 
 // What the large number is, and what will happen. It stands where the servers fall, so it is there only before the press.
-const intro = ({ machine }: Pick<Run, 'machine'>): string =>
-  `<span>The number counts the answers of one virtual machine.</span> <span>When Linux panics, a second Linux takes over the machine${machine.of === 1 ? '' : 's'}.</span>`
+// Whose Linux dies is said here too: not the one in a machine.
+const intro = ({ servers }: Pick<Run, 'servers'>): string =>
+  `<span>The number counts the answers of one virtual machine.</span> <span>When ${servers === 1 ? 'the' : 'a'} server's own Linux panics, the one under all its machines, a second Linux takes over.</span>`
 
 // What the button says once it is pressed: which answer the caller waits for, and how long that took. At the end of the run
 // the line at the foot says it, with whose answer it was.
@@ -185,19 +186,28 @@ export function alsoHtml(series: (Run | Tally)[], watched?: Watched): string {
   // A phone has no room for the words that are said by the rest.
   const spare = (text: string): string => `<span class="spare"> ${text}</span>`
   // The count can be of a series without a film. What a visitor can play is the run beside it.
-  const link = (kind: string, href: string, what: string, { id, went_on, of }: Run | Tally, { id: film, machine }: Run, more = ''): string =>
-    `<a class="${kind}" href="${href}" data-tally="${id}" data-film="${film}"><span class="where">${what}:</span> ${shown(went_on.value)} of ${shown(of.value)}${machine.of === 1 ? ' times' : spare('machines')}${more}</a>`
+  const link = (kind: string, href: string, { id }: Run | Tally, film: Run, said: string): string =>
+    `<a class="${kind}" href="${href}" data-tally="${id}" data-film="${film.id}">${said}</a>`
+  const count = ({ went_on, of }: Pick<Run, 'went_on' | 'of'>): string => `${shown(went_on.value)} of ${shown(of.value)}`
+  // Each of these is one line where the screen is wide enough.
+  const lines = (...all: string[]): string => all.map((one) => `<span class="where">${one}</span>`).join(' ')
   // Beside the headline there is room for the whole pair: how long the caller waited, and the same crash with virtax alone.
   // Seconds were rounded by the judges, so nothing can be said to be the most.
   const [least, most] = ['shortest' in later ? later.shortest : undefined, later.longest]
   const exact = [least, most].every((one) => !one?.text.startsWith('about '))
   const wait = most && `silent for ${exact && least && least.ms < most.ms ? `${shown(least.ms)} to ` : ''}${escape(most.text)}${exact && !(least && least.ms < most.ms) ? ' at most' : ''}.`
-  const pair = `<span class="against">${wait ? `, <span class="where">${wait}</span>` : '.'}` +
-    ` <span class="where">${alone(real.plain).replace(/\.$/, '')}</span></span>`
+  const { anew } = real.plain
+  const [soon, late] = [anew?.least, anew?.most].map((one) => shown(Math.round((one?.ms ?? 0) / 1000)))
+  const plain = anew
+    ? [`Plain virtax: ${count(real.plain)}, connection`, `lost, a new one after ${soon === late ? '' : `${soon} to `}${late} s`]
+    : [alone(real.plain).replace(/\.$/, '')]
+  const times = `Real server: ${count(later)} ${real.machine.of === 1 ? 'times' : 'machines'}`
+  const pair = `${lines(`${times}<span class="against">${wait ? ',' : '.'}</span>`)}<span class="against"> ${lines(...(wait ? [wait] : []), ...plain)}</span>`
   const all = first.servers === 1 ? 'One virtual server' : `${first.servers === 2 ? 'Both' : `All ${words[first.servers] ?? first.servers}`}${spare('servers')}`
+  const back = `${lines(`${all}:`)} ${count(first)}${first.machine.of === 1 ? ' times' : spare('machines')}`
   // Under it, where the screen is wide enough. On the others a line of its own lies under the stage.
-  const kubernetes = watched ? `<a class="to-kubernetes" href="evidence/#${watched.id}"><span class="where">Kubernetes on virtual servers:</span> <span class="where">no change of a node or a pod</span> <span class="where">in ${often(watched)}. Plain virtax: ${often(watched.plain)}</span></a>` : ''
-  return `<p class="also">${link('to-real', `evidence/#${real.id}`, 'Real server', later, real, pair)}${link('to-first', './', all, first, first)}${kubernetes}</p>`
+  const kubernetes = watched ? `<a class="to-kubernetes" href="evidence/#${watched.id}">${lines('Kubernetes on virtual servers:', 'no change of a node or a pod', `in ${often(watched)}. Plain virtax: ${often(watched.plain)}`)}</a>` : ''
+  return `<p class="also">${link('to-real', `evidence/#${real.id}`, later, real, pair)}${link('to-first', './', first, first, back)}${kubernetes}</p>`
 }
 
 const often = ({ unchanged, of }: Pick<Watched, 'unchanged' | 'of'>): string => `${shown(unchanged.value)} of ${shown(of.value)}`

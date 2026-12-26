@@ -29,6 +29,10 @@ test('beside the headline stand the count and the waits of the latest series of 
   const beside = (shortest: object, longest: object, like = 'real'): string =>
     alsoHtml([{ like, id: 'later', went_on: counted(5), of: counted(6), shortest, longest } as Tally, ...films]).replace(/<[^>]*>/g, '')
   expect(beside(short, long)).toContain('Real server: 5 of 6 times, silent for 1,860 to 3,450 ms. Plain virtax v0.1.19: 0 of 3')
+  // How it went with virtax alone stands there too, once every round of that says it.
+  const anew = { least: { ms: 65061 }, most: { ms: 68384 } }
+  films[1]!.plain = { ...films[1]!.plain, anew } as Run['plain']
+  expect(beside(short, long)).toContain('Real server: 5 of 6 times, silent for 1,860 to 3,450 ms. Plain virtax: 0 of 3, connection lost, a new one after 65 to 68 s')
   expect(beside(same, same)).toContain('5 of 6 times, silent for 2,000 ms at most. ')
   expect(beside({ ms: 1900, text: 'about 1.9 s' }, { ms: 3500, text: 'about 3.5 s' })).toContain('5 of 6 times, silent for about 3.5 s. ')
   expect(beside(short, long, 'three')).toContain('3 of 3 times, silent for 2,029 ms at most. ')
