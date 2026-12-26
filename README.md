@@ -179,7 +179,7 @@ We made them happen in tests and have not seen them on a server in use. This tre
 - **One real server, and each panic was ordered.** It was an AMD EPYC 4245P that had just been started, with one, three or eight small machines on it. Everything else ran on virtual servers.
 - **Processors by AMD and one build of the kernel:** `7.0.0-56-generic` of Ubuntu 24.04. On another one the server is not protected, and `raise status` says so.
 - **After a hard reset or a power cut** the machines start again from their disks, as with virtax alone.
-- **For two kinds of network card** it is taken on trust that the reset of the second Linux stopped them.
+- **For cards of two drivers**, `virtio-pci` and `uhci_hcd` (old USB controllers), it is taken on trust that the reset of the second Linux stopped them.
 - **Connections through virtax's own channel** (`vx run`, `vx ssh`) and through `vx host` always end.
 
 [`docs/LIMITS.md`](docs/LIMITS.md) has the whole list.
