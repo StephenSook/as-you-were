@@ -71,7 +71,7 @@ After a recovery the server is not protected again until it restarts. To keep th
 
 **No spare server, no copy.** The machine's memory stays where it is, in a part of the server's memory that the server's own Linux leaves alone. There is no second copy of it, and no other server has to stand by to run the machine. A live move needs the Linux under the machine to work still, and here it has crashed. A copy kept up to date on a second server would survive that, but it needs that server. Here the same machine goes on from the memory it had.
 
-**Processors.** KVM's copy of a register can be stale. So each processor saves its live registers while the kernel is failing, and one of them jumps into the second Linux with `kexec`. If any processor does not report that it stopped, no machine is brought back.
+**Processors.** KVM's copy of a register can be stale. So each processor saves its live registers while the kernel is failing, and one of them jumps into the second Linux with `kexec`. If any processor does not report that it stopped, no machine is brought back. Every panic in our tests was ordered on purpose, so we cannot say how often a real one leaves such a processor.
 
 **Disk.** A drive can finish a write just before the panic, while the machine still waits for the answer. We keep the list of open requests. The storage server can repeat the write and publish one answer.
 
