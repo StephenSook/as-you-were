@@ -659,11 +659,12 @@ fn drives(root: &Path) -> String {
     mounts.map(|line| format!("{line}\n")).collect()
 }
 
-/// These two are copied to the server's own drive by `arm.sh remember`.
+/// What `raise status` says of a crash comes from these. The kept disk can be made anew, so `arm.sh remember` copies what
+/// has to outlive it to the server's own drive.
 fn crashes(root: &Path) -> [(String, String); 1] {
     let mut hash = Sha256::new();
     for folder in ["keep/raise", "var/lib/raise"] {
-        for file in ["wakes.jsonl", "went.json"] {
+        for file in ["wakes.jsonl", "went.json", "words.json", "crashes.jsonl"] {
             tree(&root.join(folder).join(file), 0, &mut hash);
         }
     }
@@ -883,6 +884,21 @@ mod tests {
             seen(&root, |root| symlink("/nowhere", root.join("usr/local/bin/virtax-vmm")).expect("a link")),
             ["the programs of virtax"]
         );
+        fs::remove_dir_all(root).expect("the folder of this test");
+    }
+
+    #[test]
+    fn a_new_word_on_a_crash_is_seen() {
+        let root = server("crashes");
+        for folder in ["keep/raise", "var/lib/raise"] {
+            fs::create_dir_all(root.join(folder)).expect(folder);
+            for file in ["wakes.jsonl", "went.json", "words.json", "crashes.jsonl"] {
+                let before = crashes(&root);
+                assert_eq!(crashes(&root), before);
+                fs::write(root.join(folder).join(file), "{}").expect(file);
+                assert_ne!(crashes(&root), before, "{folder}/{file}");
+            }
+        }
         fs::remove_dir_all(root).expect("the folder of this test");
     }
 
