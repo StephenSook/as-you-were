@@ -682,6 +682,9 @@ files of `stock.py`, and these in its folder of the clients:
 - `watch-nodes.jsonl`, `watch-pods.jsonl`: two requests that were open before the crash, in which Kubernetes tells of each
   change. Each line is kept as it came, with its time by the clock of the witness, also when the request breaks off.
 - `said.json`: what is different at the end.
+- `old.json`: whether a row is there at the end that Postgres had committed a minute before the clients began. Both machines
+  write everything to their disks after it, and then nothing is asked for that minute, so that the server's Linux has it on
+  its own disk too. A Kubernetes that has just been made would not start again from its disks otherwise.
 - `settings.json`, in the folder of the run: the configuration of the Kubernetes that ran, asked of its own programs. How long
   it waits for a silent node stands there (`NodeMonitorGracePeriod`), and how long a lease holds (`nodeLeaseDurationSeconds`).
 

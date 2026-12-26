@@ -84,6 +84,7 @@ def save(folder, r):
         write(folder / f"watch-{what}.jsonl", r.watches[what])
     still = {what: bool(lines) and lines[-1]["t_ns"] > LAST for what, lines in r.watches.items()}
     write(folder / "said.json", [dict(nodes=same(2), pods=same(3), new_events=[], watch_still_open=still)])
+    write(folder / "old.json", [dict(said="1")])
     if r.cut:
         path = folder / r.cut
         path.write_bytes(path.read_bytes()[:-5])
@@ -102,7 +103,7 @@ def test_everything_stayed_as_before(tmp_path):
     ready(r.node).update(lastHeartbeatTime=LATER)
     r.lines[0]["items"][1]["spec"]["taints"] = [dict(key="gone")]
     assert save(tmp_path, r) == dict(verdict="PASS", reasons=["kubernetes_saw_nothing"], nodes="2/2", pods="3/3",
-                                     open=dict(nodes=True, pods=True), warnings=0)
+                                     open=dict(nodes=True, pods=True), warnings=0, old=True)
 
 
 FAIL = {
@@ -278,7 +279,17 @@ def test_early_end_and_warnings_are_told(tmp_path):
     r.events.extend([warning("twice", 2), warning("later"), dict(warning("normal"), type="Normal")])
     out = save(tmp_path, r)
     assert judge.line("1-ours", "panic", out).split() == [
-        "1-ours", "panic", "PASS", "2/2", "3/3", "yes/no", "3", "kubernetes_saw_nothing"]
+        "1-ours", "panic", "PASS", "2/2", "3/3", "yes/no", "3", "yes", "kubernetes_saw_nothing"]
+
+
+@pytest.mark.parametrize("answer,told", [('{"said": "1"}\n', "yes"), ('{"said": ""}\n', "no"), ('{"said": 1}\n', "-"),
+                                         ('{"ended": "RuntimeError"}\n', "-"), ('{"said": "1"', "-"), (None, "-")])
+def test_the_old_row_is_told_and_fails_nothing(tmp_path, answer, told):
+    save(tmp_path, played())
+    (tmp_path / "old.json").unlink()
+    if answer:
+        (tmp_path / "old.json").write_text(answer)
+    assert judge.line("1-ours", "panic", judge.report(tmp_path, ORDER)).split()[-2:] == [told, "kubernetes_saw_nothing"]
 
 
 def test_summary_is_checked_even_if_a_watch_is_missing(tmp_path):

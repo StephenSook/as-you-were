@@ -167,6 +167,13 @@ def warnings(looks):
     return len((found[1] | found[2]) - found[0])
 
 
+def old_row(path):
+    """Is the row there that Postgres had committed a minute before the clients began?"""
+    answer, = rows(path)
+    need(isinstance(answer["said"], str))
+    return answer["said"] == "1"
+
+
 def meanwhile(path, before, start, end):
     """Was the watch open at the last look, and did it show another one, a deletion or a loss of Ready in that time?"""
     changed, broken, ended, last = False, False, False, 0
@@ -197,7 +204,7 @@ def begun(ordered, sent, back):
 
 
 def incomplete(reason):
-    return dict(verdict="INCOMPLETE", reasons=[reason], nodes="-", pods="-", open={}, warnings=None)
+    return dict(verdict="INCOMPLETE", reasons=[reason], nodes="-", pods="-", open={}, warnings=None, old=None)
 
 
 def evidence(folder, ordered):
@@ -217,6 +224,10 @@ def evidence(folder, ordered):
     if len(looks) < len(QUESTIONS):
         missing.append("missing_answers")
     out["warnings"] = ask("missing_answers", warnings, looks)
+    try:
+        out["old"] = old_row(folder / "old.json")
+    except BAD:
+        out["old"] = None  # Told as no answer. It fails nothing.
     start = ask("missing_order", begun, ordered, sent, back)
     for what, name in WATCHES.items():
         found = ask("missing_" + what, compare, looks, what)
@@ -273,10 +284,11 @@ def order_at(witness, event):
 
 
 def line(name, case, result, left_out=False):
-    opened = "/".join({True: "yes", False: "no", None: "-"}[result["open"].get(w)] for w in WATCHES)
+    told = {True: "yes", False: "no", None: "-"}
+    opened = "/".join(told[result["open"].get(w)] for w in WATCHES)
     warnings, why = result["warnings"], result["reasons"] + ["not_counted"] * left_out
     return (f"{name + ' ' + case:<15} {result['verdict']:<11} {result['nodes']:<6} {result['pods']:<6} "
-            f"{opened:<15} {'-' if warnings is None else warnings!s:<9} {' '.join(why)}")
+            f"{opened:<15} {'-' if warnings is None else warnings!s:<9} {told[result['old']]:<8} {' '.join(why)}")
 
 
 def counted(sessions, orders):
@@ -293,7 +305,7 @@ def table(root, runs, orders, different, inside):
     """One line for each round, and how often Kubernetes saw nothing in those of `inside`."""
     command = f"python3 tests/rounds/k3s_judge.py {root.as_posix()}"
     text = [f"What Kubernetes said: {command}", "",
-            "round           verdict     nodes  pods   open node/pod   warnings  reasons"]
+            "round           verdict     nodes  pods   open node/pod   warnings  old row  reasons"]
     passed = set()
     for name, run in runs.items():
         text.append(line(name, "live", report(run / "1-live-clients", different=different)))

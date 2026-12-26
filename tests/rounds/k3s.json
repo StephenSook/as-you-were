@@ -42,6 +42,7 @@
   "measured": {
     "nodes, pods": "So many of those before the crash are as they were.",
     "open": "Whether each of the two requests was still open at the last look.",
-    "warnings": "Events of the kind Warning that were not there before the crash. They fail nothing."
+    "warnings": "Events of the kind Warning that were not there before the crash. They fail nothing.",
+    "old row": "Whether a row is there at the end that Postgres had committed a minute before the clients began. It fails nothing. What was committed in the moments before the crash is asked by stock_judge.py: postgres_writes_lost. With virtax alone those are not safe yet, as its makers write: a flush waits neither for the server's own disk nor for the pool."
   }
 }

@@ -32,6 +32,7 @@ from witness import clock, save
 
 K3S = "docker.io/rancher/k3s:v1.37.4-k3s1@sha256:df13d70f3ae9f8b4fc60516ef6c78d6f7da7367e41016611ed9a7f2e9b804f9a"
 SILENT = 75  # seconds to wait after the first answers: longer than Kubernetes waits for a silent node.
+OLD = 60  # seconds that what is written gets before the clients begin. Linux on the server needs about 35, as Ubuntu sets it.
 BACK = 400  # seconds for K3s and its pods to be there again after a start from their disks
 # Kubernetes keeps its pods in cgroups, and nothing has mounted them here.
 START = "mount -t cgroup2 cgroup2 /sys/fs/cgroup && exec k3s "
@@ -163,10 +164,13 @@ class Cluster(stock.Databases):
                 or self.sql("show fsync") != "on" or self.sql("show synchronous_commit") != "on"):
             raise ValueError("a setting of Redis or Postgres")
         # K3s has unpacked its images and written its keys within the last minute, and Linux writes such files to the disk
-        # when it finds the time. After a crash so soon a start from the disks finds many of them empty, and K3s does not
-        # get up from that. In machines that have run for longer they are on the disks, so here they are written before.
+        # when it finds the time, the one in the machine and the one of the server. After a crash so soon a start from the
+        # disks finds many of them empty, and K3s does not get up from that. In machines that have run for longer they are on
+        # the disks, so here they are too before anything crashes. The row tells of what was committed that long before.
+        self.sql("CREATE TABLE old (n int); INSERT INTO old VALUES (1)")
         for machine in self.machines.values():
             rig.vx("machine", "exec", machine, "--", "sync", timeout=120)
+        time.sleep(OLD)
 
     def told(self, root):
         """Does a file hold the token with which a server can join this Kubernetes?"""
@@ -282,6 +286,11 @@ class Clients(stock.Clients):
             still = {what: watch.child.poll() is None for what, watch in self.watches.items()}
             self.look("later")
             save(self.folder / "said.json", dict(different(self.folder), watch_still_open=still), "x")
+            try:
+                old = dict(said=self.db.sql("SELECT n FROM old"))
+            except stock.LOST as e:
+                old = dict(ended=type(e).__name__)
+            save(self.folder / "old.json", old, "x")
 
     def start_again(self, rig, out):
         """Not here: Postgres is no machine of its own."""
