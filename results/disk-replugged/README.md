@@ -2,6 +2,12 @@
 
 A machine writes to a disk, and virtax confirms the flush. The disk is unplugged and goes to a machine on another server. Does it have what was confirmed? Not when it was unplugged and plugged in again on its first server just before. That is virtax's own way, with v0.1.20 and v0.1.21 unchanged and with a build of ours. We told virtax on 25 December 2026, with the script of this folder: [issue 2062](https://github.com/boxd-sh/virtax/issues/2062#issuecomment-8069781954).
 
+**What virtax's makers answered** on 26 December 2026 ([their comment](https://github.com/boxd-sh/virtax/issues/2062#issuecomment-8099896374)):
+
+- An unplug alone does not lead to this. Our first text in that issue said that it does. Their own check agrees with our correction, and they closed the issue without a change for it.
+- From v0.1.22 on the second plug is refused with `DiskNotLetGo` until the server has let the disk go, into the same machine as into another one. So by their word the way that this page shows is closed there. We did not play v0.1.22. By reading, `replug.sh` ends with 2 there, at that plug.
+- One sentence of our comment does not hold. We had written, from reading the code, that no second order to let the disk go comes after the last unplug. They tried it, and one comes. No round here and no number in the tables rests on that sentence.
+
 virtax lets an unplugged disk go in the background. The server writes the rest of the disk to the pool first, and then says that it let go. A plug on the same server is allowed in that time, and the server gets the disk again in the cluster's record. Then the old word arrives and takes the server out of the record. The machine goes on writing to the disk, and the record has no holder for it. After the next unplug another server gets it at once.
 
 Each round with v0.1.20 and with our build, on virtual servers with two workers and one pool:

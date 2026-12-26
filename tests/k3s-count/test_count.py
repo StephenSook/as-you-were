@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -11,7 +12,11 @@ import pytest
 
 from count import count
 
-ROUNDS = Path(__file__).parent / "rounds"
+# The recordings lie packed beside this file. Each run unpacks them into a folder of its own, which goes with it.
+UNPACKED = TemporaryDirectory()
+with tarfile.open(Path(__file__).with_name("rounds.tar.xz")) as packed:
+    packed.extractall(UNPACKED.name, filter="data")
+ROUNDS = Path(UNPACKED.name) / "rounds"
 
 
 def read(path):

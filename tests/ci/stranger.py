@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Type the commands of the front page, in its order, as somebody would who has only the page and a terminal.
+"""Type the commands of the front page and of two pages behind it, as somebody would who has only them and a terminal.
 
-Only a command that the list below has word for word reaches the shell. A line of the page that clones the repository is
-where a reader can begin, so it is typed in an empty folder of its own.
+They are typed in the order of the pages, each one once, at the first place that has it. Only a command that the list below
+has word for word reaches the shell. A line that clones the repository is where a reader can begin, so it is typed in an
+empty folder of its own. What needs our files waits for the first such line. A reader comes to the other pages by a link of
+the front page alone, so there has to be one.
 
 --list shows the plan. --type FOLDER types it: use a computer that nobody needs. --no-kvm types what a laptop can do.
 --from URL COMMIT clones another state, for a try before the release.
@@ -26,16 +28,21 @@ class Type(NamedTuple):
     laptop_skip: str = ''
 
 
+# In this order what docs/NUMBERS.md names is typed in the folder that the front page's line has made.
+PAGES = ('README.md', 'docs/NUMBERS.md', 'docs/TESTS.md')
 CLONE = 'git clone https://github.com/StephenSook/as-you-were.git'
 CHECK = CLONE + ' && cd as-you-were && ./try check'
 START = CLONE + ' && cd as-you-were && ./try'
 SERVER = 'needs x86-64 Linux and KVM'
 REPAIR = 'Shall I run it now? [Y/n]'
+OURS = ('./', 'python3 ', 'tests/', 'raise/', 'virtax/')  # So begins a command that needs our files.
 RULES = {
     'raise status': 'needs a server with raise installed',
     CHECK: Type(900),
     'python3 tests/second-count/count.py --table': Type(120),
     'vx machine back --silent': 'can start a second copy of a running machine',
+    'vx machine create --wait': 'needs a cluster and a machine',
+    'vx port': 'needs a cluster and a machine',
     'vx run': 'needs a cluster and a machine',
     'vx ssh': 'needs a cluster and a machine',
     'vx host': 'needs a virtax cluster',
@@ -44,6 +51,9 @@ RULES = {
     './try': 'the text names it again, and the line above it has run it',
     './try plain': Type(1800, REPAIR, SERVER),
     './try forget': Type(120, '', 'needs the Linux test servers'),
+    './try check': 'the text names it again, and the line that clones has run it',
+    './try ours': 'the second half of ./try, which the line that clones has run',
+    './try --yes': 'the text says what jobs of GitHub ran',
 }
 
 
@@ -93,25 +103,45 @@ def commands(page):
         raise ValueError(f'line {first}: unclosed fence')
 
 
-def plan(page, rules, laptop):
-    rows = []
-    seen = set()
-    errors = []
-    for number, command in commands(page):
-        seen.add(command)
-        if command not in rules:
-            errors.append(f'line {number}: no rule for {command}')
-            continue
-        rule = rules[command]
-        if laptop and isinstance(rule, Type) and rule.laptop_skip:
-            rule = rule.laptop_skip
-        rows.append((number, command, rule))
-    if not seen:
-        errors.append('no commands on the page')
-    errors.extend(f'no longer on the page: {name}' for name in rules if name not in seen)
+def links(page):
+    """The files that a reader of the page can go to, as the page names them."""
+    seen = re.sub(r'<!--.*?(?:-->|\Z)|^ *(`{3,}|~{3,}).*?^ *\1', '', page, flags=re.S | re.M)
+    return {target.split('#')[0] for target in re.findall(r'\]\(([^)\s]+)\)', seen)}
+
+
+def plan(pages, rules, laptop):
+    """Each command of the pages as its place, itself and its rule, in the order in which they are typed."""
+    rows, seen, errors = [], {}, []
+    front, first_page = next(iter(pages.items()))
+    for name, page in pages.items():
+        if name != front and name not in links(first_page):
+            errors.append(f'{name}: no link of {front} leads there')
+        try:
+            found = list(commands(page))
+        except ValueError as error:
+            raise ValueError(f'{name} {error}') from None
+        if not found:
+            errors.append(f'no commands on {name}')
+        for number, command in found:
+            place = f'{name} line {number}'
+            first = seen.get(command)
+            seen.setdefault(command, place)
+            if command not in rules:
+                errors.append(f'{place}: no rule for {command}')
+                continue
+            rule = rules[command]
+            if laptop and isinstance(rule, Type) and rule.laptop_skip:
+                rule = rule.laptop_skip
+            if isinstance(rule, Type) and first:
+                rule = f'the same as {first}'
+            rows.append((place, command, rule))
+    errors.extend(f'on none of these pages: {name}' for name in rules if name not in seen)
     if errors:
         raise ValueError('\n'.join(errors))
-    return rows
+    # Whoever reads a command before the line that brings our files can type it only after that line.
+    begins = next((i for i, (_, command, rule) in enumerate(rows) if isinstance(rule, Type) and command.startswith(CLONE)), 0)
+    waits = [row for row in rows[:begins] if isinstance(row[2], Type) and row[1].startswith(OURS)]
+    return [row for row in rows[:begins] if row not in waits] + rows[begins:begins + 1] + waits + rows[begins + 1:]
 
 
 def before_release(command, source):
@@ -198,9 +228,9 @@ def run(rows, folder, source):
     terminal, readers = Terminal(), 0
     with subprocess.Popen(['sh'], cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=terminal.theirs, start_new_session=True) as shell:
-        for number, command, rule in rows:
+        for place, command, rule in rows:
             if isinstance(rule, str):
-                print(f'line {number}: {command} ({rule})')
+                print(f'{place}: {command} ({rule})')
                 continue
             if command.startswith(CLONE):
                 readers += 1
@@ -208,12 +238,12 @@ def run(rows, folder, source):
                 begin.mkdir()
                 type_one(shell, terminal, f'cd {shlex.quote(str(begin))}', Type(5))
             command = before_release(command, source)
-            print(f'line {number}: {command}', flush=True)
+            print(f'{place}: {command}', flush=True)
             code, problem, said = type_one(shell, terminal, command, rule)
-            print(f'line {number}: exit {code}', flush=True)
+            print(f'{place}: exit {code}', flush=True)
             if code or problem:
                 if problem:
-                    print(f'line {number}: {problem}')
+                    print(f'{place}: {problem}')
                 print(*said.splitlines()[-40:], sep='\n')
                 return 1
     terminal.close()
@@ -225,13 +255,16 @@ def main(argv, rules=RULES):
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--list', action='store_true')
     mode.add_argument('--type', type=Path, metavar='FOLDER')
-    here = Path(__file__).resolve().parent
-    parser.add_argument('--page', type=Path, default=here.parent.parent / 'README.md')
+    root = Path(__file__).resolve().parent.parent.parent
+    parser.add_argument('--page', type=Path, nargs='+', default=[root / name for name in PAGES], metavar='FILE',
+                        help='the front page, and the pages behind it')
     parser.add_argument('--no-kvm', action='store_true')
     parser.add_argument('--from', dest='source', nargs=2, metavar=('URL', 'COMMIT'))
     args = parser.parse_args(argv)
     try:
-        rows = plan(args.page.read_text(encoding='utf-8'), rules, args.no_kvm)
+        # Named as the front page's links name them.
+        rows = plan({Path(os.path.relpath(page, args.page[0].parent)).as_posix(): page.read_text(encoding='utf-8')
+                     for page in args.page}, rules, args.no_kvm)
         if args.source:
             address, commit = args.source
             if not re.fullmatch('[0-9a-fA-F]{40}', commit):
@@ -240,8 +273,8 @@ def main(argv, rules=RULES):
                 raise ValueError('--from needs the clone command')
             print(f'*** BEFORE RELEASE: CLONE FROM {address} AT {commit} ***')
         if args.list:
-            for number, command, rule in rows:
-                print(f'{number}\t{command}\t{"typed" if isinstance(rule, Type) else rule}')
+            for place, command, rule in rows:
+                print(f'{place}\t{command}\t{"typed" if isinstance(rule, Type) else rule}')
             return 0
         return run(rows, args.type, args.source)
     except (OSError, ValueError) as error:
