@@ -25,6 +25,9 @@ const SMALL_BLOCKS: u64 = 64 << 30;
 const LOW: u64 = 256 << 20;
 /// Where such a piece may begin that is no whole block (VIRTAX_NEXT_LOW_ALIGN in virtax/worker/kernel/c/next.h).
 const LOW_ALIGN: u64 = 16 << 20;
+/// The larger piece of two has at least this, as at the start of the server (raise/install/place.sh): it holds all that is
+/// loaded, the kernel and its image.
+const LEAST_PLACE: u64 = 512 << 20;
 /// The most that the list of a dead Linux' memory takes: one entry for each processor and each piece of memory that the
 /// kernel can have, in whole pages (crash_load_segments in arch/x86/kernel/crash.c, with 8192 of each).
 const LIST: u64 = (64 + 56 * (2 + 8192 + 8192u64)).next_multiple_of(PAGE);
@@ -184,8 +187,9 @@ pub fn plan(known: &Known) -> Result<Plan, String> {
 /// but above [`SMALL_BLOCKS`] only when nothing else is left.
 ///
 /// The small one is only written down as set aside. This Linux never reads or writes it, so it need not get that memory in
-/// whole blocks, and `free` are the pieces of the blocks that stay away. Where blocks are large it comes out of these. Such
-/// a piece lies below the other one: the kernel takes no place that ends above all the memory it has (next.c).
+/// whole blocks, and `free` are the pieces of the blocks that stay away. Where blocks are large it comes out of these, and
+/// where memory is short it is whole blocks and such a piece beside them. Such a piece lies below the other one: the kernel
+/// takes no place that ends above all the memory it has (next.c).
 fn place(whole: &BTreeSet<u64>, free: &[Span], size: u64, second: u64) -> (Result<Span, String>, Option<Span>) {
     let row = |bytes: u64, below: u64, beside: Span| {
         let bytes = bytes.next_multiple_of(size);
@@ -225,6 +229,30 @@ fn place(whole: &BTreeSet<u64>, free: &[Span], size: u64, second: u64) -> (Resul
     let found = [SMALL_BLOCKS, u64::MAX]
         .into_iter()
         .find_map(|below| two(second, LOW, below).or_else(|| lows().find_map(|low| two(second - low, low, below))));
+    // A whole block that only a part of the small one lies in would be lost for this Linux.
+    let cuts = |at: u64| !at.is_multiple_of(size) && whole.contains(&(at / size * size));
+    let blocks = whole.iter().map(|at| Span { at: *at, bytes: size });
+    let both = join(blocks.chain(free.iter().copied()).collect());
+    let beside = |place: Span, low: u64| {
+        let highest = |span: &Span| {
+            let last = span.end().min(BELOW_4G).min(place.at).checked_sub(low)? / LOW_ALIGN;
+            let first = span.at.div_ceil(LOW_ALIGN);
+            (first..=last).rev().map(|at| at * LOW_ALIGN).find(|at| !cuts(*at) && !cuts(at + low))
+        };
+        both.iter().rev().find_map(highest).map(|at| Span { at, bytes: low })
+    };
+    let less = || {
+        let places = (1..=second / size).rev().map(|blocks| blocks * size).take_while(|bytes| *bytes >= LEAST_PLACE);
+        places.map(|bytes| (bytes, (second - bytes).next_multiple_of(LOW_ALIGN))).filter(|(_, low)| *low >= LOW)
+    };
+    let found = found.or_else(|| {
+        [SMALL_BLOCKS, u64::MAX].into_iter().find_map(|below| {
+            less().find_map(|(bytes, low)| {
+                let place = row(bytes, below, nothing)?;
+                Some((place, beside(place, low)?))
+            })
+        })
+    });
     if let Some((place, low)) = found {
         return (Ok(place), Some(low));
     }
@@ -562,13 +590,89 @@ mod tests {
         // Three are in one piece below.
         server.second = 1408 * MIB;
         assert_eq!(server.plan().low, Some(span(SIZE, 3 * SIZE)));
+        // What stays away beside them is memory for the low piece too, all but the first MiB.
         server.second = 1409 * MIB;
-        assert!(server.plan().place.is_err_and(|why| why.contains("nowhere are 1409 MiB")));
+        let plan = server.plan();
+        assert_eq!((plan.place, plan.low), (Ok(span(32 * SIZE, 8 * SIZE)), Some(span(112 * MIB, 400 * MIB))));
+        server.second = 1521 * MIB;
+        assert!(server.plan().place.is_err_and(|why| why.contains("nowhere are 1521 MiB")));
         // Both below 4 GiB, and not one in the other.
         server.dead.pop();
         server.second = 640 * MIB;
         let plan = server.plan();
         assert_eq!((plan.place, plan.low), (Ok(span(SIZE, 3 * SIZE)), Some(span(6 * SIZE, 2 * SIZE))));
+    }
+
+    /// 7680 MiB after the first crash of the round once-6db2bdf1b0-26-2129. In whole blocks alone 1920 MiB are the most.
+    fn small_server() -> Server {
+        let (low, high) = (span(1328 * MIB, 704 * MIB), span(0x1_df00_0000, 1248 * MIB));
+        Server {
+            own: [0, 10, 11, 12, 13, 14, 15, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69].into(),
+            dead: vec![
+                span(MIB, low.at - MIB),
+                span(0x1_c000_0000, high.at - 0x1_c000_0000),
+                span(high.end(), 0x2_6000_0000 - high.end()),
+            ],
+            named: vec![(low, "System RAM".into()), (high, "System RAM".into())],
+            kept: vec![span(BELOW_4G, 3072 * MIB)],
+            used: Vec::new(),
+            spare: Vec::new(),
+            list: None,
+            second: 1952 * MIB,
+        }
+    }
+
+    #[test]
+    fn a_low_piece_can_be_whole_blocks_and_what_stays_away_beside_them() {
+        let mut server = small_server();
+        let plan = server.plan();
+        assert_eq!(plan.place, Ok(span(0x2_3000_0000, 768 * MIB)));
+        // The highest begin, at 144 MiB, is within a whole block: this Linux would lose the rest of that one.
+        assert_eq!(plan.low, Some(span(SIZE, 1184 * MIB)));
+        assert_eq!(numbers(&plan), [56, 57, 58]);
+        // The rest of the last block that it reaches into is free for a later one.
+        let rest = plan.left.iter().find(|left| left.at == 10 * SIZE).expect("a block that stays away");
+        assert_eq!((rest.bytes, rest.free.clone()), (16 * MIB, vec![span(1312 * MIB, 16 * MIB)]));
+        // What is loaded needs 512 MiB in one piece.
+        server.dead.remove(1);
+        server.dead[1] = span(0x2_3000_0000, 512 * MIB);
+        server.second = 1712 * MIB;
+        assert_eq!(server.plan().place, Ok(span(0x2_3000_0000, 512 * MIB)));
+        server.dead[1] = span(0x2_3000_0000, 384 * MIB);
+        server.second = 1584 * MIB;
+        assert!(server.plan().place.is_err_and(|why| why.contains("nowhere are 1584 MiB")));
+    }
+
+    #[test]
+    fn what_is_not_free_is_never_in_a_low_piece() {
+        // Beside the whole blocks: a page that a device uses, then something with a name. It ends before that.
+        let mut server = small_server();
+        server.used = vec![area(1300 * MIB, PAGE)];
+        assert_eq!(server.plan().low, Some(span(112 * MIB, 1184 * MIB)));
+        server.used.clear();
+        server.named.push((span(1300 * MIB, PAGE), "Reserved".into()));
+        assert_eq!(server.plan().low, Some(span(112 * MIB, 1184 * MIB)));
+        // On its other side too: from there on 1168 MiB are free, and that is too little.
+        server.named.push((span(128 * MIB - PAGE, PAGE), "ACPI Tables".into()));
+        assert!(server.plan().place.is_err_and(|why| why.contains("nowhere are 1952 MiB")));
+        server.second = 1936 * MIB;
+        assert_eq!(server.plan().low, Some(span(SIZE, 1168 * MIB)));
+        // In a whole block: this Linux gets that one, with a hole, and nothing of it is set aside.
+        let mut server = small_server();
+        server.used = vec![area(1200 * MIB, PAGE)];
+        assert!(server.plan().place.is_err_and(|why| why.contains("nowhere are 1952 MiB")));
+        server.second = 1888 * MIB;
+        let plan = server.plan();
+        assert_eq!(plan.low, Some(span(32 * MIB, 1120 * MIB)));
+        assert_eq!(numbers(&plan), [9, 56, 57, 58]);
+        // It ends before what is kept.
+        let mut server = small_server();
+        server.kept.push(span(1200 * MIB, 2 * MIB));
+        let plan = server.plan();
+        assert_eq!(plan.low, Some(span(16 * MIB, 1184 * MIB)));
+        assert_eq!(numbers(&plan), [56, 57, 58]);
+        server.kept.push(span(1184 * MIB, 2 * MIB));
+        assert!(server.plan().place.is_err_and(|why| why.contains("nowhere are 1952 MiB")));
     }
 
     #[test]
