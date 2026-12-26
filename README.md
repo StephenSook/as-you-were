@@ -101,7 +101,8 @@ It was silent for 3.057 s at the longest. Both servers were virtual, on one comp
 
 We crashed the **rented server** four times with [eight machines at once](results/rented-traps-1/README.md). Across those runs 32 of 32 machines resumed. Without a planted fault, 24 of 24 missed no hardware breakpoint. <!-- fact: rented-traps-1-went-on, rented-traps-1-whole -->
 
-On GitHub's virtual servers with an earlier build, [one connection stopped answering](docs/TESTS.md#how-long-the-machines-and-connections-lasted) after the machine resumed. We don't know why. We could have missed a later loss.
+On [GitHub's virtual servers](results/github-ours/README.md), our earlier build `9f075e0ac7ff` kept the machine and connection after 21 of 22 judged crashes. Another 11 ended without a verdict. <!-- fact: ours-public-carried-on --> <!-- fact: ours-public-not-judged -->
+In the lost round the machine went on, but [the connection stopped answering](docs/TESTS.md#how-long-the-machines-and-connections-lasted) 19.7 s after the crash. We don't know why. We could have missed a later loss. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
 
 [Test tables and controls](docs/TESTS.md) | [Builds and raw files](docs/NUMBERS.md) | [Power cuts on virtual servers](results/disk-forgets-2/README.md) | [All pictures](docs/pictures/README.md)
 
