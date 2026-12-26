@@ -23,7 +23,7 @@ use raise_first::{consoles, host};
 use raise_state::record::Record;
 use raise_state::room::Room;
 use raise_state::state;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::{PermissionsExt, symlink};
@@ -329,6 +329,8 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Arc
     let written = |number| record.as_ref().is_ok_and(|record| state::only(record, number).is_ok());
     let taps_of = |machine: &String| (machine.clone(), machines::taps_of(&Path::new(MACHINES).join(machine), written));
     let taps: BTreeMap<_, _> = kept.iter().map(taps_of).collect();
+    let handed_out = |machine: &&String| machines::handed_out(&Path::new(MACHINES).join(machine));
+    let elsewhere: BTreeSet<_> = kept.iter().filter(handed_out).cloned().collect();
     // Its name leads to nothing any more once this program has gone over to the server's own drive.
     let program = File::open(NET).map_err(|error| format!("{NET}: {error}"));
     let all: Vec<_> = taps.values().flatten().cloned().collect();
@@ -392,14 +394,24 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Arc
     })?;
     // One that ran again and was ended is not among them: to start the server again would bring nothing back.
     let all_refused = refused.len() == kept.len();
-    // Their connections came back with the network, and nobody would answer in them.
-    let left: Vec<_> = refused.keys().filter_map(|machine| taps.get(machine)).flatten().cloned().collect();
+    let left = unanswered(&refused, &taps, &elsewhere);
     if back && !left.is_empty() && !all_refused {
         let done = program.and_then(|program| end(&program, &left));
         steps.done(&done.map_or_else(|why| why, |()| format!("the connections over {} are ended", left.join(", "))));
     }
     later(rest, steps);
     if all_refused { Err(none(&refused, storage)) } else { Ok(()) }
+}
+
+/// The taps of the machines that do not go on. Their connections came back with the network, and nobody would answer in
+/// them. Those of a machine that may run on another server are not among them: there it may answer in them.
+fn unanswered(
+    refused: &BTreeMap<String, String>,
+    taps: &BTreeMap<String, Vec<String>>,
+    elsewhere: &BTreeSet<String>,
+) -> Vec<String> {
+    let here = refused.keys().filter(|machine| !elsewhere.contains(*machine));
+    here.filter_map(|machine| taps.get(machine)).flatten().cloned().collect()
 }
 
 /// raise-first and `raise status` read these words, with `NETWORK` and the ones of `nothing_kept`.
@@ -567,6 +579,16 @@ mod tests {
         let mib = |mib: u64| Bytes(mib << 20);
         assert_eq!(may_take([(mib(768), mib(100)), (mib(768), mib(0)), (mib(256), mib(256))].into_iter()), 1436 << 20);
         assert_eq!(may_take(std::iter::empty()), 0);
+    }
+
+    #[test]
+    fn a_machine_that_may_run_elsewhere_keeps_its_connections() {
+        let names = |names: &[&str]| -> BTreeSet<String> { names.iter().map(|name| (*name).to_owned()).collect() };
+        let refused = names(&["gone", "moved"]).into_iter().map(|machine| (machine, "it is broken".into())).collect();
+        let taps = ["back", "gone", "moved"].map(|machine| (machine.to_owned(), vec![format!("tap-{machine}")]));
+        let taps = BTreeMap::from(taps);
+        assert_eq!(unanswered(&refused, &taps, &names(&["moved", "back"])), ["tap-gone"]);
+        assert_eq!(unanswered(&refused, &taps, &names(&[])), ["tap-gone", "tap-moved"]);
     }
 
     #[test]

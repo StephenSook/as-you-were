@@ -59,14 +59,24 @@ pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
 /// that an earlier crash ended can still be there. The network does not wait for the rest of a machine to be read, and
 /// what that shows is not known here.
 pub fn taps_of(directory: &Path, written: impl Fn(u64) -> bool) -> Vec<String> {
-    let order = record::newest(&directory.join(ORDER)).ok().flatten();
-    let order = order.and_then(|(_, order)| Order::decode(&order[..]).ok()).unwrap_or_default();
-    let runs = matches!(order.phase(), Phase::Running | Phase::Paused);
-    if !runs || !order.unprotected.is_empty() || !written(order.crash) {
+    let order = order_in(directory);
+    let whole = order.phase() != Phase::Starting;
+    if !whole || !order.unprotected.is_empty() || !written(order.crash) {
         return Vec::new();
     }
     // One whose devices cannot be read does not go on either, and says so itself.
     keep::taps(order, directory).unwrap_or_default()
+}
+
+/// Whether the machine may run on another server: its state was handed out for a move.
+pub fn handed_out(directory: &Path) -> bool {
+    order_in(directory).phase() == Phase::HandedOut
+}
+
+/// What the monitor wrote down to start the machine with again. One that cannot be read counts as still being started.
+fn order_in(directory: &Path) -> Order {
+    let order = record::newest(&directory.join(ORDER)).ok().flatten();
+    order.and_then(|(_, order)| Order::decode(&order[..]).ok()).unwrap_or_default()
 }
 
 /// What became of a machine that its monitor had back.
@@ -817,6 +827,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("raise-next-taps-of-{}", std::process::id()));
         fs::create_dir_all(&folder).expect("a folder");
         assert!(taps_of(&folder, |_| true).is_empty(), "nothing is there");
+        assert!(!handed_out(&folder));
         let taps = [("eth0", "tap7"), ("eth1", "tap9")];
         let taps = taps.map(|(net, tap)| Tap { net: net.into(), tap: tap.into(), ..Default::default() }).into();
         let prepare = PrepareRequest { fittings: Some(Fittings { taps, ..Default::default() }), ..Default::default() };
@@ -842,8 +853,10 @@ mod tests {
         };
         assert_eq!(named(Phase::Running, &[], 0x57), ["tap7", "tap9"]);
         assert_eq!(named(Phase::Paused, &[], 0x57), ["tap7", "tap9"]);
+        assert!(!handed_out(&folder));
         assert!(named(Phase::Starting, &[], 0x57).is_empty());
-        assert!(named(Phase::HandedOut, &[], 0x57).is_empty());
+        assert_eq!(named(Phase::HandedOut, &[], 0x57), ["tap7", "tap9"], "it comes back held");
+        assert!(handed_out(&folder));
         assert!(named(Phase::Running, &["it has a shadow stack"], 0x57).is_empty());
         assert!(named(Phase::Running, &[], 0x58).is_empty(), "the crash wrote another one down");
         // As when the Linux ended between the order for a net and its device.
