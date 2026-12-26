@@ -3,6 +3,7 @@
 
 use std::sync::Mutex;
 
+use virtax_cluster::NotProposed;
 use virtax_cluster::apply::Outcome;
 use virtax_cluster::proto::change::Change as Kind;
 use virtax_cluster::proto::{self as cluster, Change, Member};
@@ -122,15 +123,21 @@ impl Bench {
         leading(&self.controls.iter().collect::<Vec<_>>()).await
     }
 
-    /// Has the cluster agree on `kind`, or says why it refuses it.
+    /// Has the cluster agree on `kind`, or says why it refuses it. While one
+    /// control node takes over from another there can be none that takes a
+    /// change. Then it was not made, and is tried again.
     async fn agree(&self, kind: Kind) -> Result<(), String> {
-        let (_, outcome) = self
-            .leader()
-            .await
-            .proposer()
-            .propose(Change { change: Some(kind) })
-            .await
-            .expect("the change is agreed");
+        let change = Change { change: Some(kind) };
+        let began = Instant::now();
+        let outcome = loop {
+            let leader = self.leader().await;
+            match leader.proposer().propose(change.clone()).await {
+                Err(NotProposed::NoLeader) if began.elapsed() < PATIENCE => {
+                    tokio::time::sleep(EVERY).await;
+                }
+                proposed => break proposed.expect("the change is agreed").1,
+            }
+        };
         match outcome {
             Some(Outcome::Refused(refusal)) => Err(refusal.reason),
             _ => Ok(()),
