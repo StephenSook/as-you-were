@@ -24,7 +24,7 @@ TAG = "user.ayw"
 
 
 class Refused(Exception):
-    """The provider has said no. So it has made nothing, and nothing of it has to be taken away."""
+    """The other side said no and made nothing. So there is nothing to look for, and nothing to remove."""
 
 
 def resolve(label, fetch):

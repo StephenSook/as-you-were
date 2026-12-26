@@ -20,7 +20,8 @@
 #
 # The options are those of: cluster.py run (--only N: that server alone crashes, --normal N: server N comes back without a
 # second Linux, --moved: one of the machines was moved between the workers before, --point: one was made from a point of
-# another one), died.py and behind.py. What the files in the folder mean is in README.md.
+# another one, --spread 2@0,1@1.5,3@20: each server crashes at its own time, --new worker-2: one more machine is made after
+# the crash, and has to answer), died.py and behind.py. What the files in the folder mean is in README.md.
 #
 # <our release> is the word "release", for our published build that tests/qemu/release.txt names (it is loaded once), or
 # the unpacked archive with the programs that tests/qemu/release.sh made. The release.txt that it wrote lies beside this
@@ -33,6 +34,9 @@
 #                           The ones with our release have a folder of their own
 # AYW_NET                   the number of their network (160)
 # AYW_RIG=metal             the same on four rented servers, see tests/metal/cluster.sh. They have a network already
+# WORKER_MEM, REGION, OVERCOMMIT   only with our release: the memory of a server with a worker in MiB (8704), the part of it
+#                           that is kept for machines in GiB (3), and virtax's setting of that name (its own). docs/INSTALL.md
+#                           says how they belong together. Servers of other sizes need another AYW_STATE
 # AYW_WORDS                 more words for the command line of server 3's Linux, in this round only (page.py). It is started once
 #                           more with them, and they are taken away at the end
 # THEN                      a program to run at the end, while the servers are still there. It is told how the run ended:
@@ -73,11 +77,12 @@ if not clean:
 PY
 }
 
-# With our release each worker has 3 GiB for the memory of its machines, 1 GiB for the kept disk and 2 GiB for the second
+# With our release each worker has REGION for the memory of its machines, 1 GiB for the kept disk and 2 GiB for the second
 # Linux, and server 1, which has no machines, the last two. What is left is for the Linux that runs.
 up() {
   if [ -n "${OURS:-}" ]; then
-    "$cluster" up 3 --virtax "$OURS" --worker-mem 8704 --control-mem 5632
+    "$cluster" up 3 --virtax "$OURS" --worker-mem "${WORKER_MEM:-8704}" --control-mem 5632 \
+      ${OVERCOMMIT:+--overcommit "$OVERCOMMIT"}
   else
     "$cluster" up 3
   fi
@@ -229,6 +234,8 @@ case ${1:-} in
     made=$AYW_STATE/cluster-$AYW_NET/prepared
     export has_words=$AYW_STATE/cluster-$AYW_NET/words
     release=$([ -z "${OURS:-}" ] || sha256sum < "$OURS/manifest.json")
+    [ -z "${OURS:-}" ] || [ -z "${WORKER_MEM:-}${REGION:-}${OVERCOMMIT:-}" ] ||
+      release+=" sizes ${WORKER_MEM:-8704} ${REGION:-3} ${OVERCOMMIT:-}"
     if [ ! -e "$made" ]; then
       (
         trap '"$cluster" down' EXIT
@@ -238,7 +245,7 @@ case ${1:-} in
       )
       echo "$release" > "$made"
     elif [ "$(cat "$made")" != "$release" ]; then
-      echo "the servers in $AYW_STATE were made with another virtax: name another AYW_STATE" >&2
+      echo "the servers in $AYW_STATE were made with another virtax, or with other sizes: name another AYW_STATE" >&2
       exit 2
     fi
     [ ! -e "$has_words" ] || { echo "server 3 still has words of an earlier round: $(cat "$has_words")" >&2; exit 2; }

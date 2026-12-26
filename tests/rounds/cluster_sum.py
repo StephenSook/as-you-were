@@ -24,7 +24,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
-from cluster_judge import Run, expected, judge, whole, words
+from cluster_judge import Run, expected, judge, trials, whole, words
 from judge import read
 import ordered
 import record
@@ -72,7 +72,7 @@ def pack(source, target):
         checker = record.build(Path(d) / "recheck")
         for run in found:
             whole = not broke_off(judge(run))
-            for i, trial in enumerate(json.loads((run / "cases.json").read_text())):
+            for i, trial in enumerate(trials(run)):
                 path = run / f"{trial['round']}-{trial['case']}"
                 if whole or all((path / name).is_file() for name in record.RAW):
                     record.pack(path, Path(d) / f"run-{run.name}-{i}", checker)
@@ -175,6 +175,16 @@ def numbers(name, found, commit):
         middle, worst, n = spread([m["longest_wait_ms"] for m in beside])
         lines["beside-slowest-ms"] = (middle, "milliseconds", n, worst)
         lines["called-dead"] = (sum(len(f["gave_up"]) for f in found), "servers", sum(len(f["back"]) for f in found), None)
+    if new := [f["new"] for f in found if f["new"]]:
+        lines["new-answered"] = (sum(one["answered"] for one in new), "machines", len(new), None)
+        middle, worst, n = spread([one["ready_s"] for one in new])
+        lines["new-ready-s"] = (middle, "seconds", n, worst)
+    if apart := [f for f in found if f["spread"]]:
+        lines["called-dead"] = (sum(len(f["gave_up"]) for f in apart), "servers", sum(len(f["back"]) for f in apart), None)
+        pauses = [ms / 1000 for f in apart for m in f["machines"].values() for ms in (m.get("pauses_ms") or {}).values() if ms]
+        middle, worst, n = spread(pauses)
+        if n:
+            lines["pause-at-a-crash-s"] = (round(middle, 1), "seconds", n, round(worst, 1))
     # From the order to crash until virtax's worker on that server runs again.
     worker = [f["times"].get(f"server {n} virtax") for f in found for n in f["back"] if beside and n != "1"]
     for key, values in (("beside-pause-s", [m["longest_pause_ms"] / 1000 for m in beside]), ("worker-s", worker),

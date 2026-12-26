@@ -1,6 +1,7 @@
 """Crash servers of the cluster at once and see how each one comes back, on the same clock as server.sh.
 
-  cluster_crash.py 1 2 3    all three, or only the named ones
+  cluster_crash.py 1 2 3            all three, or only the named ones
+  cluster_crash.py 2@0 1@1.5 3@20   all three, each at a moment of its own, in seconds after the first one
 
 With AYW_RIG=metal they are rented ones: no computer under them tells of a reset, so another Linux that can be logged in to
 says it. Firmware needs minutes, and not the same time on each server."""
@@ -132,6 +133,32 @@ def observe_metal(n, folder, seconds=1500):
 
 
 SEC = 1_000_000_000  # nanoseconds
+LONGEST = 60  # s from the first crash to the last one
+
+
+def planned(words):
+    """Which server crashes when, as `2@0 1@1.5 3@20` says it: each of the three once, in the order of their crashes."""
+    found = [re.fullmatch(r"([123])@(\d\d?(?:\.\d)?)", word) for word in words]
+    plan = {int(one[1]): float(one[2]) for one in found if one}
+    times = list(plan.values())
+    if len(found) != len(ALL) or sorted(plan) != list(ALL) or times != sorted(times) or times[0] != 0 or times[-1] > LONGEST:
+        raise ValueError("each of the three servers once, the first at 0, and the last not after a minute")
+    return plan
+
+
+def apart(rows, plan):
+    """Each of the three crashes by itself. The answer is how long after the first order each one was given, in seconds. An
+    order may be a second beside its time, and each server was away when its panic was seen."""
+    if [r["server"] for r in rows] != list(ALL) or sorted(plan) != list(ALL):
+        raise ValueError("missing server")
+    asked, seen, back = ({r["server"]: int(r[k]) for r in rows} for k in ("asked_ns", "panic_seen_ns", "back_ns"))
+    after = {n: (asked[n] - min(asked.values())) / SEC for n in plan}
+    for n, wanted in plan.items():
+        if not asked[n] <= seen[n] <= asked[n] + SEC or back[n] <= seen[n]:
+            raise ValueError(f"invalid panic of server {n}")
+        if abs(after[n] - wanted) > 1:
+            raise ValueError(f"server {n} crashed {after[n]:.1f} s after the first one, and not {wanted} s")
+    return after
 
 
 def bound(rows, servers=ALL):
@@ -154,8 +181,13 @@ def bound(rows, servers=ALL):
     return width
 
 
-def main(servers):
-    if not servers or servers != sorted(set(servers) & set(ALL)):
+def main(words):
+    try:
+        plan = planned(words) if "@" in "".join(words) else None
+        servers = list(ALL) if plan else [int(n) for n in words]
+    except ValueError as exc:
+        raise SystemExit(f"{exc}\n{__doc__}") from exc
+    if not servers or servers != sorted(set(servers) & set(ALL)) or plan and METAL:
         raise SystemExit(__doc__)
     with ExitStack() as stack:
         if not (Path(os.environ["AYW_STATE"]) / ("cluster-" + os.environ["AYW_NET"]) / "owner").is_file():
@@ -166,13 +198,18 @@ def main(servers):
             see, watched = observe_metal, [Path(os.environ["AYW_STATE"])] * len(servers)
         else:
             see, watched = observe, [monitor(n + 59, stack) for n in servers]
+        begin = time.monotonic()
+
+        def crash(n, watching):
+            time.sleep(max(0, begin + plan[n] - time.monotonic()) if plan else 0)
+            return see(n + 59, watching)
+
         with ThreadPoolExecutor(len(servers)) as workers:
-            rows = list(workers.map(see, (n + 59 for n in servers), watched))
+            rows = list(workers.map(crash, servers, watched))
     for row in rows:
         print(json.dumps(row), flush=True)
-    width = bound(rows, servers)
-    print(json.dumps({"panic_window_ns": width}))
+    print(json.dumps({"after_s": apart(rows, plan)} if plan else {"panic_window_ns": bound(rows, servers)}))
 
 
 if __name__ == "__main__":
-    main([int(n) for n in sys.argv[1:]])
+    main(sys.argv[1:])
