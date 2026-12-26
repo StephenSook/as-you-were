@@ -153,9 +153,18 @@ fn a_ready_server_whose_machines_all_lack_nothing_is_protected() {
         machines: Vec::new(),
         ..ready()
     };
-    let empty = cluster().of("worker-9", heard(0, none));
+    let empty = cluster().of("worker-9", heard(0, none.clone()));
     let empty = empty.expect("it says so");
     assert_eq!((empty.answer(), empty.machines), (Answer::Yes, 0));
+    // That it has none is from the same round, and gets old as well.
+    let lately = "were not asked in the last 30 s";
+    for asked_ms_ago in [None, Some(30_000)] {
+        let old = ProtectionSaid {
+            asked_ms_ago,
+            ..none.clone()
+        };
+        not_known_for(cluster().of("worker-9", heard(0, old)), lately);
+    }
 }
 
 #[test]
@@ -279,11 +288,22 @@ fn a_health_or_a_phase_that_is_not_known_here_is_no_yes() {
     let mut sick = cluster();
     is_as_well_as(&mut sick.state, 7);
     not_known_for(sick.of(W, heard(0, ready())), "dead for the cluster");
-    let mut strange = cluster();
-    crate::machines_held::change(&mut strange.state, 0, |machine| machine.phase = 9);
-    let answer = strange.of(W, heard(0, ready()));
-    assert_eq!(answer.as_ref().map(|answer| answer.machines), Some(2));
-    not_known_for(answer, "does not know how web runs");
+    // One that is to stop holds its memory until it is said to have stopped,
+    // also when the worker does not name it any more.
+    let mut unnamed = ready();
+    unnamed.machines.remove(0);
+    for wanted in [Phase::Running, Phase::Stopped] {
+        let mut strange = cluster();
+        crate::machines_held::change(&mut strange.state, 0, |machine| {
+            machine.phase = 9;
+            machine.set_wanted(wanted);
+        });
+        for said in [ready(), unnamed.clone()] {
+            let answer = strange.of(W, heard(0, said));
+            assert_eq!(answer.as_ref().map(|answer| answer.machines), Some(2));
+            not_known_for(answer, "does not know how web runs");
+        }
+    }
 }
 
 /// While the turns were waited for, one more machine started: the state that is
