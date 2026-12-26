@@ -10,7 +10,7 @@ one crash in one step, so it says what can happen in that step, not how often.
 
 | Round | The crash came | Which servers | Expected | What the machine did | Its caller had no answer for | Confirmed lines on the disk |
 |---|---|---|---|---|---|---|
-| `7-copying` | while its memory was copied for the first time | both | goes on at the old server | went on there, one copy, the same connection | 3.65 s | 2229 of 2229 |
+| `7-copying` | while its memory was copied for the first time | both | goes on at the old server | went on there, and 20 s after the crash at the new one, one copy, the same connection | 3.65 s | 2229 of 2229 |
 | `6-rounds` | wanted: while what it wrote meanwhile was copied again | both | goes on at the old server | no result: there was no crash | | |
 | `5-paused` | when it stood still, 0.1 ms after that | both | goes on at the old server, once the cluster has agreed that it stays | went on there, one copy, the same connection | 17.73 s | 1858 of 1858 |
 | `1-taken-alone` | when its state had been given out, 0.1 ms after that | only the old one | does not go on | did not go on | | 328 of 328 |
@@ -18,9 +18,11 @@ one crash in one step, so it says what can happen in that step, not how often.
 | `3-ran` | 0.1 ms after it was let run at the new server | both | does not go on | did not go on | | 220 of 220 |
 | `4-resumed` | 300 ms after that | both | goes on at the new server | went on there, one copy, the same connection | 3.38 s | 1821 of 1821 |
 
-What was expected stands in [`expected.txt`](expected.txt), written before the first round. All six rounds with a crash came as
-expected there. Left open there was whether the caller's connection goes on in `4-resumed`, and it did. The step "taken" with both
-servers stands there too and is not in this series.
+What was expected stands in [`expected.txt`](expected.txt), written before the first round. Five of the six rounds with a crash came as
+expected there. In `7-copying` the machine went on at the old server, as expected. But the move was not over: virtax finished it, and
+from about 20 s after the crash the machine ran at the new server. An earlier text of this page did not say that. What was expected leaves
+open whether the caller's connection goes on in `4-resumed`, and it did. The step "taken" with both servers stands there too and is not
+in this series.
 
 On each server ran a second machine that was not moved. All twelve of them went on in the six rounds with a crash. At the end of each of
 these rounds a new machine was made, and it answered 4.6 to 5.2 s after the first order for it.
