@@ -24,6 +24,7 @@ pub const NO_NETWORK: &str = "there is no list of the network";
 pub const ORDER: &str = "order";
 /// What the steps say, after its name, of a machine that an earlier crash had ended.
 const DOWN: &str = "was down before this crash and stays down: ";
+const UNNAMED: &str = "no step after the crash names it";
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Went {
@@ -74,14 +75,16 @@ impl Went {
     /// person has to hear then.
     pub fn whole(&mut self, kept: Vec<String>, steps: &str) {
         for machine in kept {
-            if !self.machines.contains(&machine) && !self.refused.contains_key(&machine) {
-                let start = format!("machine {machine} {DOWN}");
-                let down = steps.lines().filter_map(step).find_map(|step| step.strip_prefix(&*start));
-                let why =
-                    down.map_or("nothing is known of it".into(), |why| format!("it was down before this crash: {why}"));
+            if !self.names(&machine) {
+                let why = down(&machine, steps);
+                let why = why.map_or(UNNAMED.into(), |why| format!("it was down before this crash: {why}"));
                 self.refused.insert(machine, why);
             }
         }
+    }
+
+    fn names(&self, machine: &str) -> bool {
+        self.machines.iter().any(|on| on == machine) || self.refused.contains_key(machine)
     }
 
     /// In one line for a person.
@@ -104,6 +107,17 @@ impl Went {
     }
 }
 
+fn down<'a>(machine: &str, steps: &'a str) -> Option<&'a str> {
+    let start = format!("machine {machine} {DOWN}");
+    steps.lines().filter_map(step).find_map(|step| step.strip_prefix(&*start))
+}
+
+/// Whether the steps say nothing of a machine that was kept. It can run all the same, when a step could not be written.
+pub fn silent(kept: &[String], steps: &str) -> bool {
+    let went = Went::read(steps);
+    kept.iter().any(|machine| !went.names(machine) && down(machine, steps).is_none())
+}
+
 /// The names of all machines that were kept. A name that begins with a dot is none (docs/KEPT.md).
 pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
     let failed = |error: io::Error| format!("{}: {error}", folder.display());
@@ -116,10 +130,10 @@ pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
     for entry in entries {
         let entry = entry.map_err(failed)?;
         let name = entry.file_name();
-        let name = name.to_str().ok_or_else(|| format!("{name:?} is no name of a machine"))?;
-        if !name.starts_with('.') && entry.path().join(ORDER).exists() {
-            names.push(name.to_owned());
+        if name.as_encoded_bytes().starts_with(b".") || !entry.path().join(ORDER).exists() {
+            continue;
         }
+        names.push(name.into_string().map_err(|name| format!("{name:?} is no name of a machine"))?);
     }
     names.sort();
     Ok(names)
@@ -156,6 +170,8 @@ fn step(line: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
 
     const STEPS: &str = "   702 ms the worker is told of 3 machines\n   \
         812 ms the storage server is started\n   \
@@ -235,22 +251,25 @@ mod tests {
         went.whole(kept(), &steps);
         assert_eq!(
             went.text(),
-            "it went on in a second Linux with 2 of 5 machines; lost did not go on: nothing is known of it; web-2 did not \
-             go on: its monitor ended: exit status: 1; web-4 did not go on: it was down before this crash: its tap is not \
-             there"
+            "it went on in a second Linux with 2 of 5 machines; lost did not go on: no step after the crash names it; web-2 \
+             did not go on: its monitor ended: exit status: 1; web-4 did not go on: it was down before this crash: its tap \
+             is not there"
         );
+        // Then the monitors are asked, and only then: a step that could not be written says nothing of a machine that runs.
+        assert!(silent(&kept(), &steps));
+        assert!(!silent(&["db", "web-1", "web-2", "web-4"].map(String::from), &steps));
         // The steps can end in the middle. What the monitors say of a machine counts, and the others are named all the same.
         let mut went = Went::read("  1034 ms machine web-1 goes on\n");
         went.only(vec!["db".into()]);
         went.whole(kept(), "  1034 ms machine web-1 goes on\n");
         assert_eq!((went.machines.len(), went.refused.len()), (1, 4));
         assert_eq!(went.refused["web-1"], "it ran again, and then it ended");
-        assert_eq!(went.refused["web-4"], "nothing is known of it");
+        assert_eq!(went.refused["web-4"], UNNAMED);
         // The name of one machine can be the beginning of another one's.
         let steps = "   690 ms machine web-10 was down before this crash and stays down: it is torn\n";
         let mut went = Went::read(steps);
         went.whole(vec!["web-1".into()], steps);
-        assert_eq!(went.refused["web-1"], "nothing is known of it");
+        assert_eq!(went.refused["web-1"], UNNAMED);
         let mut none = Went::read("");
         none.whole(vec![], "");
         assert_eq!(none, Went::default());
@@ -264,8 +283,14 @@ mod tests {
             fs::write(folder.join(name).join(if name == "ended" { "access" } else { ORDER }), "").expect("a file");
         }
         fs::write(folder.join("note"), "").expect("a file");
+        // What nobody can read is only in the way when it is a machine.
+        for name in [&b".\xff"[..], &b"\xff"[..]] {
+            fs::create_dir(folder.join(OsStr::from_bytes(name))).expect("a folder");
+        }
         assert_eq!(kept(&folder), Ok(vec!["one".into(), "two".into()]));
         assert!(kept(&folder.join("note")).is_err_and(|why| why.contains("raise-first-machines")));
+        fs::write(folder.join(OsStr::from_bytes(b"\xff")).join(ORDER), "").expect("a file");
+        assert!(kept(&folder).is_err_and(|why| why.contains("is no name of a machine")));
         fs::remove_dir_all(&folder).expect("removed");
         assert_eq!(kept(&folder), Ok(vec![]));
     }

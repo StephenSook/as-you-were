@@ -392,8 +392,10 @@ fn go_on(wake: &Wake) -> String {
     }
     let folders = fs::read_dir(KEPT).map_or(0, Iterator::count);
     let limit = LIMIT + EACH * u32::try_from(folders).unwrap_or(u32::MAX);
-    // Before anything goes on: the folder of one that ends later has nothing in it any more that says it was kept.
-    let kept = went::kept(Path::new(KEPT)).unwrap_or_else(|why| {
+    // Before anything goes on: the folder of one that ends later has nothing in it any more that says it was kept. On a
+    // server that keeps connections a folder can be left from before.
+    let kept = if wake.keeps == Keeps::Machines.name() { went::kept(Path::new(KEPT)) } else { Ok(Vec::new()) };
+    let kept = kept.unwrap_or_else(|why| {
         say(&format!("{why}, so a machine that no step names is not counted"));
         Vec::new()
     });
@@ -412,7 +414,7 @@ fn go_on(wake: &Wake) -> String {
         Err(error) => Some(format!("{NEXT}: {error}")),
     };
     let mounted = is_mounted();
-    let living = if wrong.is_some() { living() } else { None };
+    let living = if wrong.is_some() || went::silent(&kept, &steps) { living() } else { None };
     match wrong {
         // A machine that runs again must not end because of something else, nor because nobody can say that it runs.
         Some(why) if mounted && living.as_ref().is_none_or(|living| !living.is_empty()) => {
@@ -429,9 +431,10 @@ fn go_on(wake: &Wake) -> String {
     sys::switch(REAL, &["/dev", "/proc", "/sys", "/run", "/keep"], "/sbin/init")
 }
 
-/// Which machines run now. `NEXT` can have been ended between the start of a machine and its line about it, and a machine
-/// that has such a line can have ended since. So the monitors are asked, by a second start of that program. When this one
-/// does not get there either, every machine counts whose monitor listens. None when that cannot be found out as well.
+/// Which machines run now. `NEXT` can have been ended between the start of a machine and its line about it, that line can
+/// have found no room, and a machine that has one can have ended since. So the monitors are asked, by a second start of
+/// that program. When this one does not get there either, every machine counts whose monitor listens. None when that
+/// cannot be found out as well.
 fn living() -> Option<Vec<String>> {
     let ask = || -> std::io::Result<Option<String>> {
         let mut asking = Command::new(NEXT).arg("living").stdout(fs::File::create(LIVING)?).spawn()?;
