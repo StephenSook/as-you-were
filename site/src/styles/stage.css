@@ -761,7 +761,11 @@ html:not(.js) .act .kernel,
   /* Low, for the line under it has one row more than before the press. The link has its own room below. */
   .stage:has([data-hit]:not([data-full])) .after {
     margin-top: 2px;
-    padding: 2px var(--s-12) 0;
+    padding: 7px var(--s-12) 1px;
+  }
+
+  .after a {
+    padding-block: 6px;
   }
 
   /* The line takes the room beside the way down, or it is too high. */
