@@ -152,7 +152,7 @@ Boxes in space, folded from flat HTML elements by the style sheets. No pictures.
 | `src/stage/light.ts` | the light on the floor: one circle around the foot of each memory, painted on one flat sheet as the camera sees it |
 | `src/styles/stage.css` | the sizes, the camera, and all that is flat |
 | `src/styles/room.css` | the beam with the count, the memory, and the two systems of a server |
-| `src/entrance.ts` | the entrance, once in a session. Any key, press or wheel ends it at once |
+| `src/entrance.ts` | the entrance, for someone who comes to the site. Any key, press or wheel ends it at once |
 | `src/space/tilt.ts` | tips the page back with the scroll until it is the ground of the servers, then drives along it. The scene stays in the upper part of the screen |
 | `src/space/way.ts` | lays the run on that ground |
 

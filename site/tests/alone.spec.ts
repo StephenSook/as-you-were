@@ -20,7 +20,7 @@ function hear(page: Page): { asked: string[]; cookies: string[] } {
 }
 const others = (asked: string[], own: string): string[] => asked.filter((url) => !url.startsWith(`${own}/`) && !/^(data|blob):/.test(url))
 
-test('no page asks another address, sets a cookie, keeps anything but the mark of the entrance, or wants a login', async ({ page, context, baseURL }) => {
+test('no page asks another address, sets a cookie, keeps anything in the browser, or wants a login', async ({ page, context, baseURL }) => {
   const heard = hear(page)
   for (const path of paths) {
     const answer = await page.goto(path)
@@ -42,7 +42,7 @@ test('no page asks another address, sets a cookie, keeps anything but the mark o
     const kept = await page.evaluate(() => ({ cookie: document.cookie, local: Object.keys(localStorage), session: Object.keys(sessionStorage) }))
     expect(kept.cookie, path).toBe('')
     expect(kept.local, path).toEqual([])
-    expect(kept.session.filter((name) => name !== 'entered'), path).toEqual([])
+    expect(kept.session, path).toEqual([])
   }
   expect(heard.asked.length).toBeGreaterThan(20)
   expect(others(heard.asked, baseURL!)).toEqual([])
