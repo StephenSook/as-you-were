@@ -47,6 +47,10 @@ for (const [path, id] of [['/', 'three'], ['/?run=real', 'real']] as const)
           const apart = way!.left >= other.right + 6 || way!.right <= other.left - 6 || way!.top >= other.bottom - 1 || way!.bottom <= other.top + 1
           expect.soft(apart, `${name} ${at}: ${JSON.stringify({ way, other })}`).toBe(true)
         }
+        // Beside the large letters of the headline that is too little: there each of the two has 24 px, or it lies as far under it.
+        const [beside, title] = [others[0]!, others[1]!]
+        for (const note of [way!, beside])
+          expect.soft(Math.max(note.left - title.right, note.top - title.bottom), `the headline ${at}: ${JSON.stringify({ note, title })}`).toBeGreaterThanOrEqual(24)
       }
     }
   })

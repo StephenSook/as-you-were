@@ -279,8 +279,9 @@
     margin: 0;
   }
 
+  /* It leaves the notes beside it a gap that can be seen. */
   .stage h1 {
-    --beside: calc((100vw - 460px) / var(--ems));
+    --beside: calc((100vw - 544px) / var(--ems));
     margin-top: var(--s-12);
   }
 
