@@ -217,7 +217,9 @@ fn ask_as_before_in(root: &Path, before: &Path) -> Result<Vec<String>, String> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         text => text.map_err(|error| failed(error.to_string()))?,
     };
-    let was: Vec<(String, String)> = serde_json::from_str(&text).map_err(|error| failed(error.to_string()))?;
+    // An empty one is by a program that was ended before it had changed anything.
+    let text = if text.is_empty() { "[]" } else { &text };
+    let was: Vec<(String, String)> = serde_json::from_str(text).map_err(|error| failed(error.to_string()))?;
     let refused = set_in(root, &was);
     fs::remove_file(before).map_err(|error| failed(error.to_string()))?;
     Ok(refused)
@@ -375,5 +377,20 @@ mod tests {
         assert_eq!(ask_as_before_in(&next, &before), Ok(vec![]));
         assert_eq!(["one", "new"].map(|card| asks(&next, card)), ["900 5 4096", "1000 3 212992"]);
         [crashed, next].iter().for_each(|root| fs::remove_dir_all(root).expect("removed"));
+    }
+
+    #[test]
+    fn a_program_that_was_ended_before_it_changed_anything_leaves_nothing_to_put_back() {
+        let folder = kernel("ended", &[("one", "1000 3 212992")]);
+        let before = folder.join("before.json");
+        fs::write(&before, "").expect("a file");
+        assert_eq!(ask_as_before_in(&folder, &before), Ok(vec![]));
+        assert!(!before.exists());
+        assert_eq!(asks(&folder, "one"), "1000 3 212992");
+        // Anything else that is no list is told, and stays for a person to read.
+        fs::write(&before, "[").expect("a file");
+        assert!(ask_as_before_in(&folder, &before).is_err_and(|why| why.contains("before.json: ")));
+        assert!(before.exists());
+        fs::remove_dir_all(&folder).expect("removed");
     }
 }
