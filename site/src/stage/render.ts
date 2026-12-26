@@ -38,7 +38,7 @@ export const rule = ({ machine }: Pick<Run, 'machine'>): string =>
 // What the large number is, and what will happen. It stands where the servers fall, so it is there only before the press.
 // Whose Linux dies is said here too: not the one in a machine.
 const intro = ({ servers }: Pick<Run, 'servers'>): string =>
-  `<span>The number counts the answers of one virtual machine.</span> <span>When ${servers === 1 ? 'the' : 'a'} server's own Linux panics, the one under all its machines, a second Linux takes over.</span>`
+  `<span>The number counts the answers of one virtual machine.</span> <span>When ${servers === 1 ? 'the' : 'a'} server's own Linux panics, the one under ${servers === 1 ? '' : 'all '}its machines, a second Linux takes over.</span>`
 
 // What the button says once it is pressed: which answer the caller waits for, and how long that took. At the end of the run
 // the line at the foot says it, with whose answer it was.

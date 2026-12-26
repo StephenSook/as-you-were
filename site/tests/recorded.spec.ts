@@ -52,7 +52,7 @@ for (const id of ids)
       })
       // What the number is stands above the button until the servers fall there. Then the button says what the caller waits for.
       const intro = page.locator('.intro')
-      await expect(intro).toHaveText(`The number counts the answers of one virtual machine. When ${id === 'three' ? 'a' : 'the'} server's own Linux panics, the one under all its machines, a second Linux takes over.`)
+      await expect(intro).toHaveText(`The number counts the answers of one virtual machine. When ${id === 'three' ? 'a' : 'the'} server's own Linux panics, the one under ${id === 'three' ? 'all ' : ''}its machines, a second Linux takes over.`)
       const button = page.locator('.crash')
       await button.click()
       await expect(intro).toBeHidden()
@@ -230,7 +230,7 @@ test('the first screen has the count and the waits of the latest crashes of the 
   await expect(page.locator('tr[data-tally="real-later"] [data-head="Longest wait of a caller"] a')).toHaveAttribute('href', new RegExp(`/blob/${longest!.kept}/${longest!.path}#L${longest!.line}$`))
   await expect(page.locator('main p', { hasText: 'a second caller' })).toHaveText('On the real server the longest wait was the one of a second caller. Its machine is not counted.')
   // That machines are lost there is how virtax is made, and its own page says so.
-  const own = page.locator('main a[href="https://docs.virtax.dev/setup/worker-failure"]')
+  const own = page.locator('a[href="https://docs.virtax.dev/setup/worker-failure"]')
   await expect(own).toHaveCount(1)
   await expect(page.locator('main p').filter({ has: own })).toContainText('virtax\'s page on a failed worker says: "Its machines can\'t be started on another worker, so you bring the worker back, and it starts its machines again."')
   await expect(page.locator('main .anew')).toHaveText(`There virtax alone lost the caller's connection, and a new one had an answer after ${anew!.least.text} to ${anew!.most.text}.`)
