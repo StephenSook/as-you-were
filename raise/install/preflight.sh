@@ -191,6 +191,14 @@ if [ "$keeps" = machines ]; then
   [ "$carries" -ge 0 ] || carries=0
   [ "$carries" -ge "$most" ] ||
     printf 'note  %-13s %s\n' 'own memory' "about $left MiB are left for this server's own Linux: enough for about $carries machines, and the region is meant for up to $most. With fewer and larger machines that is no loss"
+  # The worker's file is what virtax-install made of cluster.toml. A line from a release that did not tell virtax of the region was
+  # reckoned from another memory.
+  times=$(awk '/^\[/ { own = $0 == "[own]" } own && $1 == "overcommit" { print $3 }' /etc/virtax/worker.toml 2> /dev/null)
+  case ${times//\"/} in
+    '' | 1 | 1.0) ;;
+    disabled) printf 'note  %-13s %s\n' overcommit "is \"disabled\" for this server in cluster.toml, so virtax promises the region without a limit. docs/INSTALL.md says what comes of it" ;;
+    *) printf 'note  %-13s %s\n' overcommit "is $times for this server in cluster.toml, and that is now of the region: virtax promises it $times times. A line that an earlier release needed has to go (docs/INSTALL.md)" ;;
+  esac
 fi
 if [ "$asked" != 0 ]; then
   wanted=${SECOND_WORDS:-crashkernel=${asked}M}

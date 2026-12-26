@@ -105,6 +105,12 @@ check 'the server has what is needed' 'failures: 0' "$(tail -1 <<< "$out")"
 check 'what is left for its own Linux is enough for these machines' 0 "$(grep -c '^note  own memory' <<< "$out")"
 check 'with a region of 4 GiB it is not, and that is said' 1 \
   "$(on 'sudo bash tree/raise/install/preflight.sh --region 4 --keep 1' | grep -c '^note  own memory .* are left for this server')"
+check 'nothing is said of an overcommit that nobody has written' 0 "$(grep -c '^note  overcommit' <<< "$out")"
+for times in 2.2 1.0 '\"disabled\"'; do
+  check "with overcommit = $times it is said, unless it is 1.0" "$([ "$times" = 1.0 ] && echo 0 || echo 1)" \
+    "$(on "sudo unshare -m sh -c 'mkdir -p /etc/virtax && mount -t tmpfs none /etc/virtax && printf \"[own]\\novercommit = %s\\n[common]\\n\" $times > /etc/virtax/worker.toml &&
+      bash tree/raise/install/preflight.sh $sizes'" | grep -c '^note  overcommit')"
+done
 check 'and the dump tool is named' 1 "$(grep -c '^note .*kdump-tools.service .*udev rule' <<< "$out")"
 out=$(on "sed 's/\\bsvm\\b/vmx/' /proc/cpuinfo > intel; sudo unshare -m sh -c 'mount --bind intel /proc/cpuinfo && bash tree/raise/install/preflight.sh $sizes'")
 check 'one by Intel is refused, with the reason' '1 failures: 1' \
