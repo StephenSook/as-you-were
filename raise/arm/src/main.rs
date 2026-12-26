@@ -216,8 +216,7 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
     reasons.extend(server::reasons(keeps, false, system));
     let own = if machines { for_machines() } else { for_connections() };
     let own = own.map_err(|reason| reasons.push(reason));
-    let hardware = kernel::hardware().map_err(|reason| reasons.push(reason));
-    let (Ok(own), Ok(hardware), true) = (own, hardware, reasons.is_empty()) else { return Err(reasons) };
+    let (Ok(own), true) = (own, reasons.is_empty()) else { return Err(reasons) };
     let rate = if MEASURE_AGAIN { None } else { processor::rate().ok() };
     let mut line = line::line(&running, &areas, &told, rate).map_err(one)?;
     if STOP_WATCHDOG {
@@ -231,13 +230,12 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
         list += &devices::told_before(Path::new(devices::PCI), &told, &cards).map_err(one)?;
     }
     let keep = format!("{:#x} {} {}\n", areas.keep.0, areas.keep.1, areas.keep_id);
-    let (dogs, hardware) = (dogs.join("\n"), hardware.to_string());
-    let mut files = vec![
-        ("raise/cards", list.as_bytes()),
-        ("raise/keep", keep.as_bytes()),
-        ("raise/watchdogs", dogs.as_bytes()),
-        ("raise/hardware", hardware.as_bytes()),
-    ];
+    let dogs = dogs.join("\n");
+    let mut files =
+        vec![("raise/cards", list.as_bytes()), ("raise/keep", keep.as_bytes()), ("raise/watchdogs", dogs.as_bytes())];
+    // Without it all goes on after a crash, and `raise status` says then that a person has to look at the hardware.
+    let hardware = kernel::hardware().map(|places| places.to_string());
+    files.extend(hardware.iter().map(|places| ("raise/hardware", places.as_bytes())));
     let left = match fs::read(grow::LEFT) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
         text => Some(text.map_err(|error| one(format!("{}: {error}", grow::LEFT)))?),
@@ -280,6 +278,9 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
         say("CONTROL BUILD: the second Linux gets no rate of the time counter and measures it itself");
     }
     beside(&record).iter().for_each(|note| say(&format!("note: {note}")));
+    if let Err(why) = &hardware {
+        say(&format!("note: after a crash nothing will count whether a machine check ended this Linux: {why}"));
+    }
     if let Some(Err(why)) = own_copy.map(|bytes| keep_copy(&bytes, &release)) {
         say(&format!("note: after a crash the next second Linux is not loaded before somebody asks for it: {why}"));
     }

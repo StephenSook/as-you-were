@@ -160,11 +160,7 @@ pub fn hardware() -> Result<Places<{ HARDWARE.len() }>, String> {
     let at = [address(HARDWARE[0])?, address(HARDWARE[1])?];
     match word(&Memory::open()?.at(at[1], 4)?, 0) {
         Some(0) => Ok(Places { build: build()?, at }),
-        there => Err(format!(
-            "{} is {there:?} in this kernel, and 0 was expected: whether a machine check ended it could not be told after \
-             a crash",
-            HARDWARE[1]
-        )),
+        there => Err(format!("{} is {there:?} in this kernel, and 0 was expected", HARDWARE[1])),
     }
 }
 
