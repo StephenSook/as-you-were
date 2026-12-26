@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The row of crashes in ../chain, without a server."""
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -9,6 +10,7 @@ import pytest
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "chain"))
 import chain  # noqa: E402
+import page  # noqa: E402
 
 SHELL = HERE.parent / "chain/chain.sh"
 
@@ -63,3 +65,23 @@ THREE = "LOST: the machine\nLOST: asks\nLOST: listens"
 def test_a_row_is_good_only_when_all_three_counts_are(tmp_path, what, ended, second, whole, good):
     done = played(tmp_path, what, ended, second, whole)
     assert (done.returncode == 0) == good, done.stdout + done.stderr
+
+
+def test_the_page_has_each_crash_and_the_name_of_all_that_stays_away(tmp_path):
+    def crash(number, protected, away, left, wrong):
+        return dict(crash=number, processor=1, of=4, panic_utc=f"09:3{number}:49.708", late_s=0.4 * number, silent_ms=1500 + number, listener_silent_ms=1200, processors=3,
+                    after_panic_ms=dict(answers=1500, protected=protected, in_cluster=protected + 400), away_mib=away, wrong=wrong, load=[0.5 * number, 1, 1],
+                    left=[dict(at=0, bytes=mib << 20, why=why) for mib, why in left])
+    rounds = [crash(1, 7100, 351.7, [(352, "it woke there")], []),
+              crash(2, 15600, None, [(100, "it woke there"), (284, "a card uses it"), (1, "it woke there")], ["one thing", "another"])]
+    (tmp_path / "rounds.jsonl").write_text("".join(json.dumps(one) + "\n" for one in rounds))
+    (tmp_path / "looks").mkdir()
+    (tmp_path / "looks/0.json").write_text(json.dumps(dict(memory=[[0, 4 << 30]], place=[[3 << 30, 5 << 30]], processors=4)))
+    text = page.page(tmp_path)
+    for line in ["the server had 5,120 MiB, the place of the second Linux with it, and 4 processors.",
+                 "| 1 | 09:31:49 | 1 of 4 | 1,501 | 1,200 | 7.1 | 3 | 352 | yes |",
+                 "| 2 | 09:32:49 | 1 of 4 | 1,502 | 1,200 | 15.6 | 3 | not known | no: one thing; another |",
+                 "| to a server that calls itself protected again | 7,100 | 11,350 | 15,600 |",
+                 "|---|---|\n| a card uses it | 284 |\n| it woke there | 101 |\n",
+                 "at most 0.8 s after its time. The load of the computer was 0.5 to 1.0."]:
+        assert line in text
