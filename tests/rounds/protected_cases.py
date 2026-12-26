@@ -174,7 +174,8 @@ class Cases(protected.Round):
         on(server, "systemctl start virtax-worker", 60)
         self.yes_of_one(server, 120)
 
-        on(server, f"install -d /etc/raise && echo off > {SWITCH}")
+        # What is not on the disk when Linux crashes is gone after it, and the word has to stand there then.
+        on(server, f"install -d /etc/raise && echo off > {SWITCH} && sync {SWITCH} /etc/raise /etc", 60)
         before = self.boot()
         self.step("the crash is ordered")
         self.save("crash.json", self.crash())
