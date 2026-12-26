@@ -27,8 +27,9 @@ machines=()
 look() { # look <what> [<more, as JSON>]: a row with what the server, its region and virtax say now
   on "jq -cn --arg what '$1' --argjson more '${2:-null}' --arg at \"\$(date -u +%T)\" \
     --argjson memory \"\$(awk '/^Mem(Total|Available):/ {printf \"%s%d\", (n++ ? \",\" : \"[\"), \$2 / 1024} END {print \"]\"}' /proc/meminfo)\" \
+    --argjson kernel \"\$(awk '/^(PageTables|SecPageTables|Slab):/ {n += \$2} END {print n}' /proc/meminfo)\" \
     --argjson region \"\$(raise status --json | jq -c .region)\" --argjson node \"\$(vx node get worker-0 --json)\" \
-    '{at: \$at, what: \$what, machines: ${#machines[@]}, linux_mib: \$memory[0], linux_free_mib: \$memory[1],
+    '{at: \$at, what: \$what, machines: ${#machines[@]}, linux_mib: \$memory[0], linux_free_mib: \$memory[1], kernel_kib: \$kernel,
       region_left_mib: (\$region.left / 1048576 | floor), may_take_mib: (\$region.may_take / 1048576 | floor),
       vx: (\$node | {memoryTotal, memoryInUse, memoryGiven} | map_values((. // 0) / 1048576 | floor)), overcommit: \$node.overcommit, more: \$more}'" |
     tee -a "$out/rows.jsonl"
@@ -112,12 +113,14 @@ if [ $(((${#machines[@]} + 2) * each)) -lt $((region * 1024)) ]; then
 fi
 
 same > "$out/start-3.txt"
+look 'before the machines write'
 # Each machine writes all the memory that its Linux has free but 32 MiB, and keeps it.
 all="import re, time; free = int(re.search('MemAvailable: *([0-9]+)', open('/proc/meminfo').read())[1]); x = bytearray(b'x') * ((free << 10) - (32 << 20)); time.sleep(86400)"
 for machine in "${machines[@]}"; do
   on "systemd-run --quiet --collect vx machine exec $machine -- python3 -I -c \"$all\""
 done
 sleep 45
+# What the pages cost the server's own Linux: kernel_kib here less that of the row before, by the pages that the region lost.
 look 'each machine has written its memory'
 same > "$out/start-4.txt"
 takes 'every machine answers with its memory written' cmp "$out/start-3.txt" "$out/start-4.txt"

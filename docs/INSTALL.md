@@ -23,6 +23,8 @@ The second Linux gets as much memory as it needs for the machines that the regio
 
 On a protected server the region is the memory of its machines, and virtax is told so. `vx node get` shows the region as the memory of this server, and virtax gives it away once. You set nothing for that.
 
+The region has to hold all machines of this server at once. Count each with the most memory that it may ever have (`--most-memory`), not with what it gets now.
+
 | The server has | `--region` | `--keep` | The second Linux takes | Left for its own Linux, about | Machines, up to |
 |---|---|---|---|---|---|
 | 16 GiB, 8 processors | 6 | 2 | 2,560 MiB | 4.6 GiB | 24 <!-- not a result: worked out from the sizes --> |
