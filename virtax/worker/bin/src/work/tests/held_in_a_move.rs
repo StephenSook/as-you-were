@@ -294,6 +294,100 @@ async fn it_never_runs_when_the_machine_was_on_the_other_worker_and_is_here_agai
     }
 }
 
+/// The same machine when it did not come back, in this Linux or in one before
+/// it: its file says why, and no vmm has it.
+async fn down(name: &str) -> Host {
+    let host = held(name, Phase::Running).await;
+    host.lose_the_vmms();
+    host.write(&Record {
+        handed_out: true,
+        ..host.refused("its tap is not there")
+    });
+    host
+}
+
+async fn starts_from_its_disks(host: &Host, case: &str) {
+    soon(&format!("{case}: it starts from its disks"), || {
+        host.wake();
+        host.starts() == 2 && !host.file().exists()
+    })
+    .await;
+}
+
+/// It stands still, whichever worker looks, until a person stops it.
+#[tokio::test]
+async fn one_that_did_not_come_back_and_was_nowhere_else_waits_for_a_person() {
+    let host = down("down").await;
+    for _ in ["the worker after the crash", "one after that"] {
+        let working = host.work(raised::NOW);
+        host.is_told(&["its tap is not there", "not started from its disks"])
+            .await;
+        working.passes(10, &host).await;
+        assert_eq!((host.starts(), host.file().exists()), (1, true));
+        working.end().await;
+    }
+    let working = host.work(raised::NOW);
+    host.wants(Phase::Stopped).await;
+    soon("the file is gone", || {
+        host.wake();
+        !host.file().exists()
+    })
+    .await;
+    assert_eq!(host.starts(), 1, "a stop starts nothing");
+    host.wants(Phase::Running).await;
+    starts_from_its_disks(&host, "stopped").await;
+    working.end().await;
+    host.end();
+}
+
+/// It may have been on the other worker since, so what was lost here is not
+/// known to be its last state: nothing of it is a person's to give up.
+#[tokio::test]
+async fn one_that_did_not_come_back_starts_by_itself_when_it_may_have_been_elsewhere() {
+    for (at, again) in [
+        Again::Over(Phase::Stopped),
+        Again::Undone,
+        Again::CalledOffThere,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let case = format!("{again:?}");
+        let host = down(&format!("down-again-{at}")).await;
+        came_round(&host.local, &host.machine, again);
+        let working = host.work(raised::NOW);
+        starts_from_its_disks(&host, &case).await;
+        does_what_is_wanted(&host, &working, Phase::Running, &case).await;
+        working.end().await;
+        host.end();
+    }
+}
+
+/// Its move is called off while it is down. The worker that knew before that it
+/// was nowhere else leaves it down. The next one cannot tell that call-off from
+/// one that came after a switch.
+#[tokio::test]
+async fn one_that_did_not_come_back_starts_by_itself_after_a_later_call_off() {
+    let host = down("down-called-off").await;
+    let working = host.work(raised::NOW);
+    host.is_told(&["its tap is not there"]).await;
+    working.passes(5, &host).await;
+    let id = host.machine.clone();
+    host.local
+        .change(|state| {
+            let machine = state.machines.get_mut(&id).unwrap();
+            (machine.moving, machine.called_off) = (None, CalledOff::At("since".into()));
+        })
+        .unwrap();
+    working.passes(10, &host).await;
+    assert_eq!((host.starts(), host.file().exists()), (1, true));
+    working.end().await;
+    let working = host.work(raised::NOW);
+    starts_from_its_disks(&host, "another worker").await;
+    working.end().await;
+    host.end();
+}
+
 /// A strict machine whose move was undone is not started without what it had in
 /// its memory: that it was brought back is no word of a person for that. It
 /// starts once it was stopped.
