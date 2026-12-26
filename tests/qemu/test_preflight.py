@@ -53,6 +53,19 @@ def test_only_this_release_and_our_builds_of_it(version, fits):
     assert (ended.returncode == 0) == fits
 
 
+@pytest.mark.parametrize("words, right", [
+    ("", True), ("mem_encrypt=off", True), ("mem_encrypt=on", False), ("mem_encrypt=on quiet mem_encrypt=on", False),
+    ("mem_encrypt=off mem_encrypt=on", False), ("mem_encrypt=on mem_encrypt=off", True),
+])
+def test_encrypted_memory_is_seen_also_when_the_word_is_there_twice(tmp_path, words, right):
+    lines = re.findall(r"^(?:encryption=|need encryption ).*$", PREFLIGHT.read_text(), re.M)
+    assert len(lines) == 2
+    (tmp_path / "cmdline").write_text(f"root=/dev/vda1 {words} ro\n")
+    text = "\n".join(['need() { shift 2; "$@"; }', *lines]).replace("/proc/cmdline", '"$1"')
+    ended = subprocess.run(["bash", "-uo", "pipefail", "-c", text, "-", tmp_path / "cmdline"], check=False)
+    assert (ended.returncode == 0) == right
+
+
 def answer(tmp_path, function, **words):
     """What one of the script's functions says of the server whose files are in tmp_path."""
     text = re.search(rf"^{function}\(\) \{{\n.*?^\}}", PREFLIGHT.read_text(), re.M | re.S).group()

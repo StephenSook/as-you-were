@@ -115,7 +115,8 @@ if [ "$keeps" = machines ]; then
   else need processor "${why#NOT PROTECTED: }" false; fi
 fi
 
-encryption=$(grep -ow 'mem_encrypt=[a-z]*' /proc/cmdline)
+# Of two such words Linux takes the last one.
+encryption=$(grep -ow 'mem_encrypt=[a-z]*' /proc/cmdline | tail -n 1)
 need encryption "${encryption:-not switched on} (wanted: off, the second Linux has another key)" test "$encryption" != mem_encrypt=on
 
 version=$(head -n 1 "/var/lib/virtax/installed-server-version-$role" 2> /dev/null)
