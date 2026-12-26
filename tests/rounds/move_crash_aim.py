@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Runs in a server while a machine moves. It reads what the machine's monitor keeps of it on /keep and what the worker says of
 # the rounds, tells each change to the outside, and in the wanted moment it tells the other server and panics this one's Linux.
-# A log line alone would come too late for that: the log hands it on up to a quarter of a second after it was written.
+# `journalctl` would come too late for that: it hands a line on up to a quarter of a second after it was written. So the lines are read
+# from the journal's own file.
 import json
 import mmap
 import os
 from pathlib import Path
 import re
 import socket
-import subprocess
 import sys
 import threading
 import time
@@ -52,6 +52,19 @@ def phase(kept, at):
     return PHASES[said]
 
 
+def written(journal, end):
+    """What was put into a journal's file from the byte `end` on, up to its last object, and where that one begins. The header has its
+    place at 136 (systemd's JOURNAL_FILE_FORMAT). It is not read yet: journald may still write it, and an entry follows each line."""
+    last = int.from_bytes(journal[136:144], "little")
+    return journal[end:last], max(last, end)
+
+
+def begun(machine, text):
+    """The numbers of the rounds that the worker says it begins with the machine. A short line lies there as it was written."""
+    lines = (re.sub(rb"\x1b\[[0-9;]*m", b"", line) for line in re.findall(rb"[^\0\n]*a round of the move begins[^\0\n]*", text))
+    return [int(re.search(rb"\bround=(\d+)", line)[1]) for line in lines if machine.encode() in line]
+
+
 class Aim:
     def __init__(self, name, machine, outside, other, when, wait_ms):
         self.name, self.machine, self.outside, self.other, self.when, self.wait = name, machine, outside, other, when, wait_ms / 1000
@@ -82,12 +95,21 @@ class Aim:
             self.trigger.write(b"c")
 
     def rounds(self):
-        log = subprocess.Popen(["journalctl", "-f", "-n", "0", "-o", "cat", "-u", "virtax-worker"], stdout=subprocess.PIPE, text=True,
-                               errors="replace")
-        for line in log.stdout:
-            if self.machine in line and "a round of the move begins" in line:
-                plain = re.sub(r"\x1b\[[0-9;]*m", "", line)
-                self.saw("round " + re.search(r"\bround=(\d+)", plain)[1])
+        path = Path("/var/log/journal") / Path("/etc/machine-id").read_text().strip() / "system.journal"
+        inode, journal, end = None, b"", 0
+        while True:
+            at = path.stat()
+            if at.st_ino != inode or at.st_size != len(journal):
+                with path.open("rb") as file:
+                    journal = mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ)
+                # The first file is read from here on, and one that journald begins when that is full from its beginning.
+                end = written(journal, 0)[1] if inode is None else end if at.st_ino == inode else 0
+                inode = at.st_ino
+            for _ in range(20):
+                text, end = written(journal, end)
+                for number in begun(self.machine, text):
+                    self.saw(f"round {number}")
+                time.sleep(0.001)
 
     def phases(self):
         path, kept, inode, had, turn = Path("/keep/machines") / self.machine / "order", None, None, None, 0

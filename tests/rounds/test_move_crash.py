@@ -49,6 +49,38 @@ def test_a_record_that_is_being_written_does_not_count():
     assert aim.phase(data, aim.PAGE + SLOT) == "RUNNING"
 
 
+def journal(*objects):
+    """A file as journald writes it: a header of 272 bytes with the place of the last object at 136, then the objects."""
+    data, last = bytearray(272), 0
+    for body in objects:
+        data += bytes(-len(data) % 8)
+        last = len(data)
+        data += b"\1" + bytes(7) + (64 + len(body)).to_bytes(8, "little") + bytes(48) + body
+    data[136:144] = last.to_bytes(8, "little")
+    return bytes(data)
+
+
+def test_a_round_is_heard_from_the_file_of_the_journal():
+    def line(machine, number):
+        return (f"MESSAGE=\x1b[2m2026-12-26T22:00:00Z\x1b[0m INFO a round of the move begins \x1b[3mid\x1b[0m\x1b[2m=\x1b[0m{machine} "
+                f"\x1b[3mround\x1b[0m\x1b[2m=\x1b[0m{number} units=3").encode()
+    before = [b"MESSAGE=something else", b"an entry"]
+    _, end = aim.written(journal(*before), 0)
+    now = [*before, line("mch_1", 0), b"an entry", line("mch_2", 7), b"an entry"]
+    text, then = aim.written(journal(*now), end)
+    assert aim.begun("mch_1", text) == [0] and aim.begun("mch_2", text) == [7]
+    text, then = aim.written(journal(*now, line("mch_1", 1)), then)
+    assert aim.begun("mch_1", text) == []  # The last object can be half written.
+    text, then = aim.written(journal(*now, line("mch_1", 1), b"an entry"), then)
+    assert aim.begun("mch_1", text) == [1]
+    assert aim.written(journal(*now, line("mch_1", 1), b"an entry"), then) == (b"", then)
+
+
+def test_the_words_of_a_round_are_those_of_the_worker():
+    said = (Path(__file__).resolve().parents[2] / "virtax/worker/bin/src/work.rs").read_text()
+    assert said.count('"a round of the move begins"') == 1 and re.search(r'%id, %to, round, [^;]*"a round of the move begins"', said)
+
+
 def test_the_phases_are_those_of_the_monitor():
     said = (Path(__file__).resolve().parents[2] / "virtax/worker/vmm/proto/virtax/vmm/kept.proto").read_text()
     enum = said[said.index("enum Phase {"):]
