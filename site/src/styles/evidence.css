@@ -1,4 +1,4 @@
-/* The evidence page: light, flat, one column. Nothing moves here. */
+/* The evidence page: light, flat, one column. Nothing moves here but the one picture that has a button to stop it. */
 .paper {
   background: var(--frost);
   color: var(--ink);
@@ -36,6 +36,31 @@
   text-decoration: none;
 }
 
+/* The name, and across from it the ways to what stands far down. */
+.evidence > header:has(nav) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.evidence nav {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: clamp(12px, 2vw, 24px);
+  font: var(--type-label) var(--type-text);
+}
+
+.evidence nav a {
+  padding-block: var(--s-12);
+}
+
+@media (max-width: 640px) {
+  .evidence nav {
+    font-size: 14px;
+  }
+}
+
 .evidence h1,
 .evidence h2 {
   font-family: var(--type-display);
@@ -45,10 +70,11 @@
 
 .evidence h1 {
   margin-block: var(--s-48) var(--s-16);
-  font-size: clamp(64px, 11vw, 144px);
+  font-size: clamp(44px, 7vw, 96px);
   font-weight: 900;
   font-stretch: 62%;
-  line-height: 0.9;
+  line-height: 0.95;
+  text-wrap: balance;
 }
 
 .evidence h2 {
@@ -291,6 +317,74 @@
 
 .evidence .small {
   font: 500 16px/25px var(--type-text);
+}
+
+/* The picture has a headline of its own, so the one of its section steps back. */
+.evidence section:has(> :is(.moving, .drawn)) > h2 {
+  font-size: 30px;
+}
+
+/* The picture has an edge of its own colour around it. It is cut off here, so that its words begin where the others do. */
+.moving {
+  margin: var(--s-32) 0;
+  overflow: hidden;
+}
+
+.moving img {
+  display: block;
+  width: 108%;
+  max-width: none;
+  height: auto;
+  margin-left: -4.3%;
+}
+
+/* This one is dark up to its edge. */
+.drawn {
+  margin: var(--s-32) 0 var(--s-24);
+}
+
+.drawn img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.moving button {
+  min-height: 44px;
+  padding: 0 var(--s-16);
+  border: 2px solid var(--ink);
+  border-radius: var(--shape-button);
+  background: none;
+  color: var(--ink);
+  font: var(--type-label) var(--type-text);
+  cursor: pointer;
+}
+
+.moving button:is(:hover, :active) {
+  background: var(--ink);
+  color: var(--frost);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moving button {
+    display: none;
+  }
+}
+
+/* Without scripts nothing could stop it. The two charts say the same. */
+@media (scripting: none) and (prefers-reduced-motion: no-preference) {
+  .moving {
+    display: none;
+  }
+}
+
+/* The row that a link leads to, and over it the name of its build. */
+.evidence tr[id] {
+  scroll-margin-top: var(--s-96);
+}
+
+.evidence tr:target :is(th, td) {
+  background: var(--fog);
 }
 
 /* The chart, and beside it what the console said. */

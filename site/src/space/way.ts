@@ -1,16 +1,17 @@
 // Lays the run on the ground in front of the servers. Down the road is later. Each server has a lane, and the rule over its
 // item lies at its own time. The dashes beside the lanes are the answers that the caller got, one dash for each. In the
 // pause there are none, and in the middle of it lie the words that say how long it was.
-// The road has one scale: so many pixels for a millisecond. Where the items of a step need more room it gets longer, and a
+// The road has one scale: so many pixels for a millisecond. Between its heading and the crash hardly any time goes by. Where the items of a step need more room it gets longer, and a
 // long time in which nothing happens but the count gets shorter.
 import type { Run } from '../data/run.ts'
-import { comeback } from '../stage/render.ts'
+import { comeback, span } from '../stage/render.ts'
 
 export type Way = {
   // For each step: where its statement begins, where its first and its last rule lie, and where its last word ends.
   steps: { el: HTMLElement; top: number; rule: number; last: number; end: number }[]
-  // The statements, the items, the words in the pause and the closing line, each with its place.
-  parts: { el: HTMLElement; top: number; end: number }[]
+  // The line before the heading, the statements, the items, the words in the pause and the closing line, each with its place.
+  // It fades when its top comes to the servers, or when another place does.
+  parts: { el: HTMLElement; top: number; end: number; fades?: number }[]
   end: number
   // The time of the run at a place of the ground.
   timeAt(y: number): number
@@ -27,11 +28,16 @@ export type Ground = {
   lean: number
   // The dashes end in front of the servers.
   front: number
+  // When the page has just become the ground: how far a fallen server reaches, the place that is half way from the servers to
+  // another one on the screen, and the words of an element in their true size at a place.
+  free: number
+  half(y: number): number
+  scale(el: HTMLElement, y: number): void
 }
 
 export const PX_PER_MS = 1.5
 // The room for the heading before the first step, and between two steps.
-const HEAD = 720
+const HEAD = 480
 const GAP = 90
 // The longest stretch without a word, in screens. A reader who sees more free road than that thinks that nothing comes any more.
 const LONGEST = 0.6
@@ -55,6 +61,18 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   const heading = road.querySelector<HTMLElement>('h2')!
   heading.style.top = px(start - 60 - heading.offsetHeight * long(heading))
 
+  // A line that is not about this run lies in the free field before the heading, so nothing of the run moves for it.
+  const aside = road.querySelector<HTMLElement>('.watched')
+  const parts: Way['parts'] = []
+  if (aside && aside.offsetHeight > 0) {
+    const middle = ground.half(heading.offsetTop)
+    ground.scale(aside, middle)
+    const half = (aside.offsetHeight * long(aside)) / 2
+    aside.style.top = px(middle - half)
+    // It can be read as long as the servers stand, and is gone before the first one falls on it.
+    parts.push({ el: aside, top: middle - half, end: middle + half, fades: ground.free + 6 })
+  }
+
   // Letters that lie on the ground lean towards the point where all its lines meet. They are set against it, word by word
   // where they are large, so that they stand upright on the screen.
   const close = road.querySelector<HTMLElement>('.close')!
@@ -68,8 +86,8 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
 
   // Places and times that belong together, in the order of both.
   const knots: { t: number; y: number }[] = []
-  const zero = run.events[0]!.t_ms
-  const early = Math.max(run.samples[0]![0], zero - HEAD / PX_PER_MS)
+  // The road begins at the moment at which the stage stands before the press, so nobody is taken back by scrolling on.
+  const early = span(run).from
   knots.push({ t: early, y: start })
 
   const pause = comeback(run)
@@ -79,7 +97,6 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   let free = start + HEAD
   let before = early
   let ended = start
-  const parts: Way['parts'] = []
   const steps = [...road.querySelectorAll<HTMLElement>('.step')].map((el) => {
     const stretch = long(el)
     // The words of the pause lie before the step that ends it.
@@ -149,8 +166,8 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
     const y = placeOf(t)
     if (y < line) return
     const next = run.samples[i + 1]?.[0]
-    // The last one is as long as the one before it.
-    const room = next === undefined ? y - placeOf(t - usual) : placeOf(Math.min(next, t + usual)) - y
+    // The last one is as long as the one before it. Those before the road begins do not reach into it: there the time stands almost still.
+    const room = next === undefined ? y - placeOf(t - usual) : t <= early ? Math.min(next - t, usual) * PX_PER_MS : placeOf(Math.min(next, t + usual)) - y
     const dash = Math.max(2, room * 0.5)
     // On a phone the words need the whole width of the road.
     const covered = y + dash > end - closing - 12 || steps.some((step) => y + dash > step.top - 12 && y < (phone ? step.end : step.rule) + 4)

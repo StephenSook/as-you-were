@@ -276,6 +276,19 @@ function told(): Files {
       fact('stock-went-on-plain', 0, 2, 'crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19)'),
     ],
   }
+  // The same talks over a Kubernetes, and then what that one saw.
+  const watched = (arm: string, how: string) => [1, 2].map((n) => `${n}-${arm} panic    ${how}`)
+  const [users, saw] = ['crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on', 'orders to crash after which Kubernetes saw no change']
+  sums['k3s/again.txt'] = {
+    rows: [
+      ...talks('ours', 'PASS        yes'), ...talks('plain', 'FAIL        no'), '', 'What Kubernetes said:', '',
+      ...watched('ours', 'PASS        2/2    3/3    kubernetes_saw_nothing'), ...watched('plain', 'FAIL        0/2    0/3    nodes_changed pods_changed'),
+    ],
+    facts: [
+      fact('k3s-went-on-ours', 2, 2, `${users} (vx 0.1.19+sample)`), fact('k3s-went-on-plain', 0, 2, `${users} (vx 0.1.19)`),
+      fact('k3s-kubernetes-saw-nothing-ours', 2, 2, saw), fact('k3s-kubernetes-saw-nothing-plain', 0, 2, saw),
+    ],
+  }
   const judged = (run: number, job: number, says: string, after: string) => `${run} | ${job} | AMD EPYC, a sample | ${says} | ${after}`
   sums['jobs/all-rounds.txt'] = {
     rows: [

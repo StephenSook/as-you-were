@@ -62,6 +62,9 @@ export type Control = Round & {
   // of the machine answered on a new one. And what shows that the machine began anew.
   lost: { t_ms: number; text: string; file: string; line: number; broke: boolean }
   again: { text: string; file: string; line: number }
+  // How long it took from the crash until a new connection had an answer, in the round that was the quickest and in the one that
+  // was the slowest. Only where every round says that the old connection was lost, and how long that took.
+  anew: { least: Run['longest']; most: Run['longest'] } | null
 }
 
 // Durations on the server's clock, with the end of each interval placed on the caller's clock.
@@ -82,8 +85,8 @@ export type Run = Round & {
   // [last answer before, first answer after] for each time in which the caller asked and got no answer.
   silences: [number, number][]
   recovery?: Recovery[]
-  // The longest silence of all machines in all rounds, in the unit of the row that has it, and the words of that row.
-  longest: { text: string; holds: string } & Omit<Counted, 'value' | 'unit'>
+  // The longest silence of all machines in all rounds, in ms and in the unit of the row that has it, and the words of that row.
+  longest: { ms: number; text: string; holds: string } & Omit<Counted, 'value' | 'unit'>
   plain: Control
 }
 
@@ -92,6 +95,9 @@ type Count = Pick<Round, 'folder' | 'kept' | 'version' | 'servers' | 'real' | 'r
 export type Tally = Count & Pick<Run, 'id'> & {
   // Null: nobody measured it.
   longest: Run['longest'] | null
+  // The series that this one is the same crash as, with another build, and the shortest silence in it.
+  like?: string
+  shortest?: Run['longest']
   // Null: nothing stands beside this series.
   plain: (Count & Pick<Control, 'role' | 'again'>) | null
   // Rounds that were jobs on public computers: whose computers, what the judge says of each lost one and when its last answer came
@@ -109,14 +115,24 @@ export type Side = Pick<Round, 'folder' | 'kept' | 'version' | 'real' | 'went_on
 }
 export type Session = Side & { id: string; plain: Side }
 
-export const isSession = (one: Run | Tally | Session): one is Session => 'lines' in one
-export const isRun = (one: Run | Tally | Session): one is Run => 'samples' in one
+// Crashes of a server with a Kubernetes in its machines: after so many of all the open sessions of its users went on, and after so
+// many it saw no change of a node or a pod.
+type Watch = Pick<Round, 'folder' | 'kept' | 'version' | 'went_on' | 'of' | 'sample'> & { unchanged: Counted }
+export type Watched = Watch & { id: string; plain: Watch }
+
+export type Series = Run | Tally | Session | Watched
+
+export const isSession = (one: Series): one is Session => 'lines' in one
+export const isWatched = (one: Series): one is Watched => 'unchanged' in one
+export const isRun = (one: Series): one is Run => 'samples' in one
+// The series of which the pages have a row in the table.
+export const isCounted = (one: Series): one is Run | Tally => !isSession(one) && !isWatched(one)
 
 export async function loadRun(id: string): Promise<Run> {
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(id)) throw new Error(`not a run id: ${id}`)
   const answer = await fetch(`${import.meta.env.BASE_URL}data/${id}.json`)
   if (!answer.ok) throw new Error(`run ${id}: ${answer.status}`)
-  const run = (await answer.json()) as Run | Tally | Session
+  const run = (await answer.json()) as Series
   if (!isRun(run)) throw new Error(`${id} has no film`)
   return run
 }

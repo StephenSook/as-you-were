@@ -7,11 +7,11 @@ test('the first screen says that it also happened on a real server, how often, a
   const { went_on, of, longest, plain } = run('real')
   await page.goto('/')
   await expect(page.locator('html[data-loader="done"]')).toBeAttached({ timeout: 10_000 })
-  const way = page.locator('.also a:visible')
+  const way = page.locator('.also a:not(.to-kubernetes):visible')
   await expect(way).toHaveCount(1)
   // What a visitor sees first: both counts, and how long the caller waited at most.
   await expect(way).toHaveText(
-    `On a real server: ${shown(went_on.value)} of ${shown(of.value)} times, silent for ${longest!.text} at most. ` +
+    `Real server: ${shown(went_on.value)} of ${shown(of.value)} times, silent for ${longest!.text} at most. ` +
       `Plain virtax ${plain.version.replace('vx ', 'v')}: ${shown(plain.went_on.value)} of ${shown(plain.of.value)}`,
   )
   for (const one of await way.locator('.against .where').all()) await expect(one).toBeInViewport({ ratio: 1 })
@@ -28,14 +28,14 @@ test('the first screen says that it also happened on a real server, how often, a
   // From the one virtual server the way leads to the real one too.
   await page.goto('/?run=one')
   await expect(page.locator('.stage[data-run="one"] .crash')).toBeEnabled()
-  await expect(way).toHaveText(/^On a real server/)
+  await expect(way).toHaveText(/^Real server: /)
 })
 
 test('without scripts the way leads to where the real server is shown without them', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto('/')
-  await page.locator('.also a:visible').click()
+  await page.locator('.also a:not(.to-kubernetes):visible').click()
   await expect(page).toHaveURL(/\/evidence\/#real$/)
   await expect(page.locator('#real h2')).toBeInViewport()
   await context.close()

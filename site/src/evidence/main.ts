@@ -2,6 +2,7 @@ import '../styles/tokens.css'
 import '../styles/base.css'
 import '../styles/evidence.css'
 import { plot } from './chart.ts'
+import { drawn, play, still, stop } from './moving.ts'
 
 // The reading under the pointer: the answer nearest in time, or the silence.
 for (const figure of document.querySelectorAll<HTMLElement>('.round')) {
@@ -42,5 +43,17 @@ for (const figure of document.querySelectorAll<HTMLElement>('.round')) {
   chart.addEventListener('pointerleave', () => {
     probe.setAttribute('hidden', '')
     readout.textContent = ''
+  })
+}
+
+// A picture in a file cannot be told to stop. The button puts the still one in its place, which has the same size.
+for (const figure of document.querySelectorAll<HTMLElement>('.moving')) {
+  const button = figure.querySelector('button')!
+  const [phone, desk] = [figure.querySelector<HTMLSourceElement>('source:last-of-type')!, figure.querySelector('img')!]
+  button.addEventListener('click', () => {
+    const files = button.textContent === stop ? still : drawn
+    phone.setAttribute('srcset', `../pictures/${files.narrow}`)
+    desk.setAttribute('src', `../pictures/${files.wide}`)
+    button.textContent = files === still ? play : stop
   })
 }

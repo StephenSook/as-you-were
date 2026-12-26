@@ -2,18 +2,19 @@
 
 A static page that shows recorded crashes: the servers fall at the times of the round, their memory stays lit, the caller's count goes on.
 Beside it stands the same crash on virtax as its makers publish it. Every number comes from a file under `results/`. No number is typed in.
+At `count/` the visitor's own browser counts the hundred crashes again.
 
 ## Commands
 
-Node 22.18 or newer.
+Node 22.18 or newer, and Python 3 as `python3`.
 
 | Command | What it does |
 |---|---|
 | `npm ci` | installs the pinned tools |
-| `npm run build` | reads the rounds that `rounds.json` names, writes `public/data/`, builds `dist/`. Stops when one of them is missing or cannot be trusted |
-| `npm run publish-check` | stops when `dist/` holds sample data or the address of a computer. Run it before every publish, after `npm run build`: the tests leave the sample in `dist/` |
+| `npm run build` | reads the rounds that `rounds.json` names, writes `public/data/` and `public/hundred/`, builds `dist/`. Stops when one of them is missing or cannot be trusted |
+| `npm run publish-check` | stops when `dist/` holds sample data, the address of a computer, or another recording than the one that `count/` counts. Run it before every publish, after `npm run build`: the tests leave the sample in `dist/` |
 | `npm run build:sample` | the same build from the made-up rounds in `tests/rounds/sample/`. The page then says "Sample data. Not a run." in large letters |
-| `npm test` | all tests, the pages in Chromium. The page tests build two pages first: `dist/` from the sample, on which most tests run, and `dist-recorded/` from the recorded rounds, which `recorded.spec.ts` looks at. `npm test -- tokens` runs one group |
+| `npm test` | all tests, the pages in Chromium. The page tests build three pages first: `dist/` from the sample, on which most tests run, `dist-recorded/` from the recorded rounds, which `recorded.spec.ts`, `moving.spec.ts` and `kubernetes.spec.ts` look at, and `dist-folder/`, the same for a folder of the host, which `folder.spec.ts` and `ways.spec.ts` look at. `npm test -- tokens` runs one group |
 | `BROWSERS=all npm test` | the pages in Firefox and WebKit too. Install them with `npx playwright install firefox webkit`. On Windows WebKit has to run on a Linux, `playwright.config.ts` says how |
 | `npm run tokens` | writes `src/styles/tokens.css` again after a change in `tokens/tokens.json` |
 
@@ -34,21 +35,26 @@ Then `tests/ci/served.py` asks the public address for each file that was built a
 | `one` | `?run=one` | one virtual server |
 | `one-of-three` | none, it is only in the table on `/evidence/` | one of three servers |
 | `public` | none, it is only in the table on `/evidence/` | one virtual server in each job on GitHub's public computers |
-| `three-release`, `one-of-three-release` | none, they are only in the table on `/evidence/` | three servers, and one of three, with the build of the release |
+| `real-later`, `three-later`, `one-of-three-later` | none, they are only in the table on `/evidence/` | one real server, three virtual ones, and one of three, each with a later build |
 | `session` | none, it is the first thing on `/evidence/` | one virtual server, under an open transaction of `psql` |
+| `kubernetes` | none, it is on `/evidence/` with the picture of `docs/pictures/` | one virtual server, under a small Kubernetes |
 
 Each entry has the folder of a round with my change (`ours`) and the folder of one with virtax alone (`plain`), as paths in `results/`.
 The rule is fixed: the first round of a series, and in it the first machine. The page says so.
 An entry with `"table": true` has no film. One with `"text": true` is the text of an open session.
 One with `"jobs": true` was played on public computers. Its `plain` may be missing: then the page says that nothing stands beside it.
 One with `"like": "<id>"` is the crash of that entry once more, with another build. It has only `ours`, and only a row in the table.
+One with `"watched": true` was watched by a Kubernetes. The page has only its count and its picture, which has to name both rounds.
 
 The rounds need not be of one build. The table on `/evidence/` has the name of the build over its rows, and each chart names its own. The name comes from the version that the server gave (`vx 0.1.19+ayw.<commit>`).
 For another series, change the path here and nothing else. Its numbers must be in `results/facts.json` first.
 The sample has a list of its own, `tests/rounds/rounds.json`, with the same ids. So a change here does not touch the tests on the sample.
 
-The first screen has a link to the first run of a real server, with its count, and there the same place leads back. Which run is one of a real server is in its files (`"rig": "metal"`).
+The first screen has a link to the first run of a real server, and there the same place leads back. Its count and its waits are of the latest series of that crash. Which run is one of a real server is in its files (`"rig": "metal"`).
 Without scripts the link leads to that run on `/evidence/`.
+
+There the moving picture of `docs/pictures/` stands over the charts of the real server. The build takes its two files as they are and makes a still one of each, for the button that stops it and for who asked for reduced motion.
+It stops when the picture does not show the round that `rounds.json` names as `real`. Then draw it again first (`docs/pictures/README.md`).
 
 ## What the build reads from a round
 
@@ -76,7 +82,7 @@ With `plain` it also reads `counted.txt` of a series of jobs with virtax alone.
 
 For the same crash with another build (`"like"`) it reads only `summary.txt`: the name of the build, a line for each machine, and how many servers crashed in each run.
 
-`tests/build-run.test.ts` compares the page with the `README.md` of the repository. A count of machines that went on in one of them has to be in the other, with the same number.
+`tests/build-run.test.ts` compares the page with the `README.md` of the repository and with `docs/TESTS.md`. A count of machines that went on in one of these has to be on the page, with the same number, or in the list of the test with the reason why not.
 
 For the open transaction it reads `1-panic-clients/psql.txt`, `1-panic/meta.json` and `rounds.jsonl` of each side. It takes these lines from `psql.txt`, word for word: the first two, the last question and
 answer before the panic, the panic, the next question and what came of it, and the last lines. The page has dots where the file has other lines between them, and each time is a link to its line.
@@ -116,6 +122,23 @@ A link to a raw file leads to the commit that holds the file as it is now, not t
 
 A round is refused, and nothing is written, when for example: a folder or a file is missing, git does not hold it as it is, a judge did not say PASS (or, for virtax alone, the machine was not lost), somebody helped by hand, a console was not checked or does not show the panic and the Linux after it, a time or the count goes back, an answer is not the one to its question, there is a silence before the crash or at the end, the count after the silence is not the one before it plus 1, a confirmed write is not on the disk, or the facts and the files say different things. `tests/build-run.test.ts` has the whole list, each with a round that has this one fault.
 
+## The page that counts
+
+`count/` loads the lines that the caller got on its two connections in [the hundred crashes](../results/hundred/README.md), and the times of the panics. It does so only when the button is pressed.
+The visitor can then take one line out, send it twice or change the start that it names, and the page says which line is wrong.
+
+| File | What it does |
+|---|---|
+| `scripts/count-data.py` | `npm run data:hundred`, and a part of each build: unpacks the files of `results/hundred/hundred-1`, compares them with `src/count/recording.json` and packs them for the browser. Another file is refused |
+| `src/count/recording.json` | the SHA-256 of each file as it is unpacked. The browser compares what it got with it before it counts, and `npm run publish-check` does the same with `dist/` |
+| `src/count/counter.ts` | the count. Its rules are those of [`count.py`](../tests/hundred/count.py): a panic needs a silence of its own that is longer than 600 ms <!-- not a result: the rule of the count -->, and a last line can still come within a second after it |
+| `src/count/worker.ts` | loads, compares and counts beside the page |
+| `src/count/main.ts` | draws the two silences of each crash and shows what was found |
+
+What it cannot find: it reads what the caller wrote down, and neither the packets nor the machine's own file nor the consoles. `count.py` reads those too. A long wait without a panic is counted, but the page does not show it.
+The connection that asks has no word at its end. When its last line is gone, only the number of the original says so.
+The browser compares the hashes only over HTTPS or on the computer itself. Elsewhere the page says that it cannot read the recording.
+
 ## Drawings
 
 `art/server_block.py` builds one server as a 3D model from its own numbers and writes the line drawing `art/server-block.svg`.
@@ -134,12 +157,12 @@ Boxes in space, folded from flat HTML elements by the style sheets. No pictures.
 | `src/stage/light.ts` | the light on the floor: one circle around the foot of each memory, painted on one flat sheet as the camera sees it |
 | `src/styles/stage.css` | the sizes, the camera, and all that is flat |
 | `src/styles/room.css` | the beam with the count, the memory, and the two systems of a server |
-| `src/entrance.ts` | the entrance, once in a session. Any key, press or wheel ends it at once |
+| `src/entrance.ts` | the entrance, for someone who comes to the site. Any key, press or wheel ends it at once |
 | `src/space/tilt.ts` | tips the page back with the scroll until it is the ground of the servers, then drives along it. The scene stays in the upper part of the screen |
 | `src/space/way.ts` | lays the run on that ground |
 
 Scrolling is time. The scene shows the run at the time that lies at the lower edge of the screen: what has gone by has happened, and
-back up the road it goes backwards. Button and scroll use the same `stateAt(run, t)`. The count is always a line of `guest.jsonl`. It is
+back up the road it goes backwards, but never to before the number at which the first screen stands. Button and scroll use the same `stateAt(run, t)`. The count is always a line of `guest.jsonl`. It is
 never made up between two lines. When the scroll rests, a move that has begun goes on to its end, but no event starts and the count stands.
 
 The road is to the scale of the time, but no stretch of it is without a word for more than a third of a screen. A longer one is made shorter. In the pause, between the crash and the first answer after it, lies the length of the pause.

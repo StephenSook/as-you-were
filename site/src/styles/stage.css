@@ -233,8 +233,11 @@
 
 .also a {
   display: block;
+  /* As wide as its words, so that it covers nothing beside them. */
+  width: fit-content;
   /* Room for a finger. */
   margin: calc(-1 * var(--s-12));
+  margin-left: auto;
   padding: var(--s-12);
 }
 
@@ -255,9 +258,9 @@
   }
 }
 
-/* The whole pair of the real server has room beside the headline alone. */
+/* The whole pair of the real server has room beside the headline alone, and so has what Kubernetes saw. */
 @media (max-width: 1099px) {
-  .also .against {
+  .also :is(.against, .to-kubernetes) {
     display: none;
   }
 }
@@ -276,8 +279,9 @@
     margin: 0;
   }
 
+  /* It leaves the notes beside it a gap that can be seen. */
   .stage h1 {
-    --beside: calc((100vw - 460px) / var(--ems));
+    --beside: calc((100vw - 544px) / var(--ems));
     margin-top: var(--s-12);
   }
 
@@ -297,6 +301,25 @@
 }
 
 .stage h1 br {
+  display: none;
+}
+
+/* On the free ground where the servers will fall. It is there from the start, so it can be read while they come down. */
+.intro {
+  position: absolute;
+  inset-inline: var(--s-16);
+  bottom: calc(var(--foot) + var(--s-8));
+  font: 600 clamp(16px, 1.4vw, 20px) / 1.25 var(--type-text);
+  text-wrap: balance;
+}
+
+@media (min-width: 641px) {
+  .intro span {
+    display: block;
+  }
+}
+
+.stage[data-pressed] .intro {
   display: none;
 }
 
@@ -376,7 +399,10 @@
   transform: translate3d(0, 2px, -1px);
 }
 
+/* It has more to say now: which answer is waited for, and then how long that took. */
 .crash[aria-disabled='true'] {
+  padding-inline: var(--s-16);
+  font-size: clamp(16px, 4.8vw, 24px);
   cursor: default;
 }
 
@@ -402,7 +428,18 @@ html:not(.js) .crash,
 }
 
 .after a {
+  display: inline-block;
   margin-left: var(--s-12);
+}
+
+.after .spare a {
+  margin-left: 0;
+}
+
+@media (max-width: 1099px) {
+  .after .spare {
+    display: none;
+  }
 }
 
 /* The first server still lies there, with the cracks around it. The result then stands on the slab of the button. */
@@ -589,13 +626,20 @@ html:not(.js) .crash,
     word-spacing: 0.06em;
   }
 
+  /* Low, for the line under it has one row more than before the press. The link has its own room below. */
   .stage:has([data-hit]:not([data-full])) .after {
-    padding-inline: var(--s-12);
+    margin-top: 2px;
+    padding: 2px var(--s-12) 0;
   }
 
   /* The line takes the room beside the way down, or it is too high. */
   .label {
     inset-inline: 12px 60px;
+  }
+
+  /* Name and way have one row between them. */
+  .name {
+    font-size: 18px;
   }
 
   .also {
@@ -686,6 +730,12 @@ html:not(.js) .crash,
 
   .also {
     font-size: 12px;
+  }
+
+  .intro {
+    bottom: calc(var(--foot) + 4px);
+    font-size: 14px;
+    line-height: 1.2;
   }
 
   .label {

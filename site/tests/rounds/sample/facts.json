@@ -269,6 +269,46 @@
     "sample": true,
     "source_line": "site/tests/rounds/sample/stock/again.txt:14"
   },
+  "k3s-went-on-ours": {
+    "value": 2,
+    "n": 2,
+    "unit": "crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19+sample)",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "k3s",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/k3s/again.txt:20"
+  },
+  "k3s-went-on-plain": {
+    "value": 0,
+    "n": 2,
+    "unit": "crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19)",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "k3s",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/k3s/again.txt:21"
+  },
+  "k3s-kubernetes-saw-nothing-ours": {
+    "value": 2,
+    "n": 2,
+    "unit": "orders to crash after which Kubernetes saw no change",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "k3s",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/k3s/again.txt:22"
+  },
+  "k3s-kubernetes-saw-nothing-plain": {
+    "value": 0,
+    "n": 2,
+    "unit": "orders to crash after which Kubernetes saw no change",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "k3s",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/k3s/again.txt:23"
+  },
   "jobs-carried-on": {
     "value": 2,
     "n": 3,

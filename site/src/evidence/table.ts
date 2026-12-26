@@ -12,7 +12,10 @@ export function buildsIn(series: Tally[]): Map<string, Tally[]> {
   return builds
 }
 
-export function countsHtml(series: Tally[], repo: string): string {
+// Where the row of a series can be found.
+export const rowOf = ({ id }: Pick<Tally, 'id'>): string => `row-${id}`
+
+export function countsHtml(series: Tally[], repo: string, release: string): string {
   const number = (one: Counted): string => link(linesOf(repo, one), shown(one.value))
   // Two numbers that stand on one line are one link.
   const share = (some: Counted, all: Counted): string =>
@@ -22,7 +25,7 @@ export function countsHtml(series: Tally[], repo: string): string {
   const heads = ['Rounds', 'Machines that went on', 'Longest wait of a caller', 'Confirmed writes that survived']
   const row = (id: string, what: string, round: Tally | NonNullable<Tally['plain']>, wait: string): string => {
     const cells = [number(round.rounds), share(round.went_on, round.of), wait, round.writes ? share(round.writes.kept, round.writes.of) : 'not counted']
-    return `<tr role="row" data-tally="${id}" data-round="${round.folder}"${'role' in round ? ' class="control"' : ''}>
+    return `<tr role="row"${'role' in round ? ' class="control"' : ` id="${rowOf({ id })}"`} data-tally="${id}" data-round="${round.folder}">
 <th role="rowheader" scope="row">${what}</th>
 ${cells.map((cell, i) => `<td role="cell" class="${/>\d/.test(cell) ? 'num' : 'none'}" data-head="${heads[i]}">${cell}</td>`).join('\n')}
 </tr>`
@@ -37,7 +40,7 @@ ${cells.map((cell, i) => `<td role="cell" class="${/>\d/.test(cell) ? 'num' : 'n
   }
   // The rounds are not all of one build, and nobody may take one for another. So the name of the build stands over its rows.
   const groups = [...buildsIn(series)].map(([build, own]) => `<tbody role="rowgroup">
-<tr role="row"><th class="build" role="rowheader" scope="rowgroup" colspan="${heads.length + 1}">My ${build}</th></tr>
+<tr role="row"><th class="build" role="rowheader" scope="rowgroup" colspan="${heads.length + 1}">My ${build}${build.startsWith(`build ${release}`) ? ', the release' : ''}</th></tr>
 ${own.flatMap(rows).join('\n')}
 </tbody>`)
   return `<table class="counts" role="table">
