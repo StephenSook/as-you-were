@@ -1,0 +1,4 @@
+f1dc561f2458f20e2c8d360658f55022b8c23e2cf29eb7823fe22c04c988716a  first/as-you-were-de53afe1b208-x86_64.tar.xz
+f1dc561f2458f20e2c8d360658f55022b8c23e2cf29eb7823fe22c04c988716a  second/as-you-were-de53afe1b208-x86_64.tar.xz
+82 files are in both, 82 of them the same
+GREEN: 82 of 82 files and the archives are the same

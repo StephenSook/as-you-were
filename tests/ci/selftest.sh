@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Proves that each check goes green on a clean tree and red on a planted fault.
-# selftest.sh <group> runs one group; without a word those that need only git, python and shellcheck
+# selftest.sh <group> runs one group, and "selftest.sh site <fault>" one fault of that group; without a word those that need only git, python and shellcheck
 # run side by side. The groups rust, zig, module and headers need tools that not every machine has, and
 # are run by their jobs.
 set -euo pipefail
@@ -217,10 +217,12 @@ base() { # a repository that stands for ours right after virtax came in
 named_tree() { # named_tree <name>: a repository whose two papers name what is there, and one word more than that each
   local at
   fresh "$1"
-  mkdir -p "$repo/code" "$repo/results/round-1"
+  mkdir -p "$repo/code" "$repo/results/round-1" "$repo/results/built-1"
   printf 'raw\n' > "$repo/results/round-1/raw.txt"
+  printf 'tree 0123456789abcdef0123456789abcdef01234567\n' > "$repo/results/built-1/where.txt"
+  printf 'planted\tcode/a.rs\tby_hand\tnot run\tneeds a server\n' >> "$repo/tests/ci/virtax-ignored.txt"
   {
-    printf '// fn only_in_a_comment() {}\n'
+    printf '// fn only_in_a_comment() {}\n#[test]\nfn by_hand() {}\n'
     for at in $(seq 200); do printf '#[test]\nfn case_%s() {}\n' "$at"; done
   } > "$repo/code/a.rs"
   # shellcheck disable=SC2016 # the backticks are part of the papers
@@ -309,6 +311,23 @@ papers_group() {
     # Made of parts, because this script is code in that repository too.
     named "\`case_$((200 + 1))\`" 'no file of code has the word case_2' 'a word that no code has'
     named 'See [this](GONE.md).' 'the link GONE.md leads to nothing' 'a link that leads to nothing'
+    local idle='no job runs code/a.rs::by_hand, and no result'
+    named 'Red without it: `code/a.rs::by_hand`' "DESIGN.md:202: $idle stands beside it" 'a test that no job runs, without a result'
+    named 'Red without it: `code/a.rs::by_hand`, `results/round-1`' "$idle beside it says its build" 'one whose result says no build'
+    named $'- `code/a.rs::by_hand`\n- `results/built-1`' "$idle stands beside it" 'one with the result of another line'
+    # A test of ours has no list: its own mark says that no job runs it.
+    named_tree named-marked
+    printf '#[test]\n#[ignore = "needs root"]\nfn marked() {}\n' >> "$repo/code/a.rs"
+    printf 'Red without it: `code/a.rs::marked`\n' >> "$repo/docs/DESIGN.md"
+    want 1 'no job runs code/a.rs::marked, and no result stands beside it' 'named: a test of ours that is marked as ignored' \
+      python3 "$repo/tests/ci/named.py" "$repo"
+    named_tree named-idle
+    printf 'See `code/a.rs::by_hand`, `results/built-1/where.txt`.\n' >> "$repo/docs/SECURITY.md"
+    printf '\n**1. A point.**\n- Red without it: `code/a.rs::by_hand`\n- Also: `results/built-1`\n\n' >> "$repo/docs/DESIGN.md"
+    want 0 '0 wrong' 'named: a test that no job runs, with a result of a named build' python3 "$repo/tests/ci/named.py" "$repo"
+    sed -i 's/\tnot run\t/\tkvm\t/' "$repo/tests/ci/virtax-ignored.txt"
+    want 1 'has no test that is not run' 'named: a list that no longer says which tests no job runs' \
+      python3 "$repo/tests/ci/named.py" "$repo"
     named_tree named-few
     tail -50 "$repo/docs/DESIGN.md" > "$repo/docs/few"
     mv "$repo/docs/few" "$repo/docs/DESIGN.md"
@@ -853,25 +872,43 @@ site_base() { # a copy of the repository with the page as it is
   cp -a "$here/../.." "$at"
 }
 
-site_group() {
-  local at run="$here/site.sh"
-
+# One fault each, so that they can run side by side: a copy of the page and a browser take a minute. Of the tests only the
+# files run that the fault is for. That none is left out of the parts is what site_count proves.
+site_number() {
   site_base number
   sed -i 's|</main>|<p>It took 987654 ms.</p></main>|' "$at/site/index.html"
-  want 1 'no run file holds' 'site: a number that no run holds' bash "$run" "$at"
+  want 1 'no run file holds' 'site: a number that no run holds' bash "$run" only 'tests/numbers\.spec' "$at"
+}
 
+site_types() {
   site_base types
   echo 'const planted: number = "x"' >> "$at/site/src/main.ts"
   want 1 'error TS' 'site: a type error' bash "$run" "$at"
+}
 
+site_skipped() {
   site_base skipped
   printf "import { test } from '@playwright/test'\ntest.skip('planted', () => {})\n" > "$at/site/tests/planted.test.ts"
-  want 1 'was skipped' 'site: a test that is skipped' bash "$run" "$at"
+  want 1 'was skipped' 'site: a test that is skipped' bash "$run" only 'tests/tokens\.test tests/planted\.test' "$at"
+}
 
+site_none() {
   site_base none
   find "$at/site/tests" -name '*.test.ts' -delete
   find "$at/site/tests" -name '*.spec.ts' -delete
   want 1 'there is no test' 'site: an empty list of tests' bash "$run" "$at"
+}
+
+site_count() { # what the job says that waits for all parts. It needs no page and no browser
+  local said='{"tests-1": "3 of 10", "tests-2": "3 of 10", "tests-3": "3 of 10", "tests-4": "1 of 10", "number": "found", "types": "found", "skipped": "found", "none": "found"}'
+  whole() { env RESULT="$1" SAID="$(jq "$2" <<< "$said")" bash "$run" whole; }
+  want 0 '8 parts, 10 of 10 tests' 'site: every part said what it did' whole success .
+  want 1 "ended with 'failure'" 'site: a part that went red' whole failure .
+  want 1 'the part tests-3 did not say' 'site: a part with tests that is missing' whole success 'del(.["tests-3"])'
+  want 1 'the part skipped did not say' 'site: a planted fault that is missing' whole success 'del(.skipped)'
+  want 1 'the parts ran 9 tests of 10' 'site: a test that is in no part' whole success '.["tests-1"] = "2 of 10"'
+  want 1 'do not agree' 'site: parts of two lists of tests' whole success '.["tests-2"] = "3 of 11"'
+  want 1 'no part called tests-5' 'site: a part that is not in the list' bash "$run" part tests-5
 }
 
 suite_crate() { # suite_crate <folder> <package> <text of lib.rs>
@@ -905,6 +942,7 @@ suite_base() { # virtax with three crates: one that runs in halves, one with a t
   : > "$repo/tests/ci/alone.txt"
   : > "$repo/tests/ci/alone-root.txt"
   : > "$repo/tests/ci/as-root.txt"
+  : > "$repo/tests/ci/flushed.txt"
 }
 
 workflow_group() {
@@ -1132,6 +1170,37 @@ CARGO
     env "PATH=$work/bin:$PATH" AYW_TIMES=10 "$python" "$repo/tests/ci/chance.py" run 0 "$work/bad-tree" "$work/good-tree" "$work/root.tsv"
   want 0 - 'chance: ten lines for each tree' bash -c \
     '[ "$(grep -c "ours	failed" "$1")" = 10 ] && [ "$(grep -c "unchanged	passed" "$1")" = 10 ]' - "$work/run.tsv"
+}
+
+controls_group() {
+  local of="$here/../../results/crash-controls-1" at
+  controls_base() { # the judge of cpu.sh and the controls that it has to refuse
+    fresh "$1"
+    at="$repo/results/crash-controls-1"
+    mkdir -p "$at" "$repo/tests/rounds/cpu"
+    cp "$here/../rounds/cpu/count.py" "$repo/tests/rounds/cpu/"
+    cp -R "$of"/CONTROL-* "$at/"
+  }
+
+  controls_base clean
+  want 0 'controls: 3 judged' 'controls: the kept ones are wrong for their own reasons' bash "$here/controls.sh" "$repo"
+
+  controls_base fewer
+  rm -r "$at/CONTROL-clock-1"
+  want 1 'only 2 were judged' 'controls: one of them is gone' bash "$here/controls.sh" "$repo"
+
+  # A round whose timers went on and that is wrong for another reason, as if a timer had been taken away in it.
+  controls_base another
+  rm -r "$at/CONTROL-timer-1"
+  cp -R "$of/2-busy-1" "$at/CONTROL-timer-1"
+  sed -i 's/"kind":"[^"]*"/"kind":"CONTROL-timer"/' "$at/CONTROL-timer-1/round.json"
+  printf '\nround: planted by this test: Timer\n' >> "$at/CONTROL-timer-1/console.txt"
+  want 1 'CONTROL-timer: 1 rounds, 0 as it has to be' 'controls: one that is wrong, and not for its own reason' \
+    bash "$here/controls.sh" "$repo"
+
+  controls_base blind
+  : > "$repo/tests/rounds/cpu/count.py"
+  want 1 'only 0 were judged' 'controls: a judge that judges nothing and ends with 0' bash "$here/controls.sh" "$repo"
 }
 
 keys_group() {
@@ -1439,6 +1508,31 @@ suite_group() {
     bash "$suite" part rest-3 "$repo"
   printf 'planted-new\t--lib\tgone\n' >> "$repo/tests/ci/alone.txt"
   want 1 'is not the name of one test' 'suite: a name in the list of tests that run alone' bash "$suite" part net "$repo"
+
+  suite_base flushed
+  printf '#[test]\nfn kept() { assert!(std::process::Command::new("python3").args(["-c", include_str!("kept.py")]).status().unwrap().success()); }\n' \
+    >> "$repo/virtax/newplace/src/lib.rs"
+  printf 'planted-new\t--lib\tkept\n' >> "$repo/tests/ci/flushed.txt"
+  # Writes as storage does, at two places of a file in a folder "layers".
+  printf 'import os, tempfile\nat = tempfile.mkdtemp() + "/layers"\nos.mkdir(at)\nlog = os.open(at + "/0", os.O_RDWR | os.O_CREAT)\n' \
+    > "$work/kept.py"
+  cp "$work/kept.py" "$repo/virtax/newplace/src/"
+  printf 'os.pwritev(log, [b"a"], %s, os.RWF_DSYNC)\n' 0 1 >> "$repo/virtax/newplace/src/kept.py"
+  want 0 'on the drive before its answer: planted-new kept: ok' 'suite: a test whose writes are on the drive' \
+    bash "$suite" part rest-3 "$repo"
+  want 0 '2 tests in this part' 'suite: and it is counted once' bash "$suite" part rest-3 "$repo"
+  sed -i '$s/os.RWF_DSYNC/0/' "$repo/virtax/newplace/src/kept.py"
+  want 1 'flushed: 2 writes into the log, 1 of them answered before' 'suite: a write that is only in memory' \
+    bash "$suite" part rest-3 "$repo"
+  sed -i '$s/.*/os.pwrite(log, b"a", 1)/' "$repo/virtax/newplace/src/kept.py"
+  want 1 'on the drive before its answer: planted-new kept: FAILED' 'suite: and one by another call' \
+    bash "$suite" part rest-3 "$repo"
+  cp "$work/kept.py" "$repo/virtax/newplace/src/"
+  want 1 'flushed: 0 writes into the log' 'suite: a test that no longer writes' bash "$suite" part rest-3 "$repo"
+  printf 'planted-new\t--lib\tgone\n' >> "$repo/tests/ci/flushed.txt"
+  want 1 'is not the name of one test' 'suite: a name in the list of tests whose writes are watched' \
+    bash "$suite" part net "$repo"
+  want 0 'virtax-storage' 'suite: the real list has a test of storage' grep '^virtax-storage' "$here/flushed.txt"
 
   suite_base order
   mkdir -p "$repo/virtax/cluster/src" "$repo/virtax/cluster/examples"
@@ -1757,8 +1851,13 @@ case $group in
       echo 'site: no site/ folder here yet, so there is nothing to plant'
       exit 0
     fi
-    planned=4
-    site_group
+    at='' run="$here/site.sh"
+    case ${2:-} in
+      '') planned=11; for fault in number types skipped none count; do "site_$fault"; done ;;
+      number | types | skipped | none) planned=1; "site_$2" ;;
+      count) planned=7; site_count ;;
+      *) echo "the group site has no fault called $2"; exit 1 ;;
+    esac
     ;;
   merge)
     planned=36
@@ -1769,7 +1868,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=80
+    planned=87
     suite_group
     ;;
   workflow)
@@ -1783,6 +1882,10 @@ case $group in
   trees)
     planned=13
     trees_group
+    ;;
+  controls)
+    planned=4
+    controls_group
     ;;
   keys)
     planned=5
@@ -1821,7 +1924,7 @@ case $group in
     module_group
     ;;
   papers)
-    planned=28
+    planned=34
     papers_group
     ;;
   text)

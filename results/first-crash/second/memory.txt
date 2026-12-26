@@ -1,0 +1,6 @@
+-- qemu 831996 began 07:07:05, planted crashes in it until now: 1
+-- before s1f, 07:13:50, qemu 831996: MemFree: 23640 MiB, Cached: 15278 MiB, allocstall_normal 1020741,pgscan_direct 1281624747,compact_stall 7386767,thp_fault_alloc 8522664,thp_fault_fallback 1925751
+-- before s1f, qemu Rss: 5440912 kB,AnonHugePages: 3944448 kB
+-- after s1f, 07:14:37, qemu 831996: MemFree: 23883 MiB, Cached: 14517 MiB, allocstall_normal 1020741,pgscan_direct 1281627674,compact_stall 7387520,thp_fault_alloc 8522671,thp_fault_fallback 1926000
+-- after s1f, qemu Rss: 5962336 kB,AnonHugePages: 3958784 kB
+-- qemu 831996 began 07:07:05, planted crashes in it until now: 2

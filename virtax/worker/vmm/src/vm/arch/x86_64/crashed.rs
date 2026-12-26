@@ -292,6 +292,24 @@ mod tests {
         assert!(why.to_string().contains("was reset"), "{why}");
     }
 
+    /// The numbers are worked out by hand from what KVM does: the ratio is
+    /// cut to its bits, and so is the product. No server is needed that runs
+    /// a machine at another rate than its own.
+    #[test]
+    fn a_count_is_scaled_as_kvm_does_it_with_32_and_with_48_bits() {
+        let of = |bits, to, from, count| Scale { bits, to, from }.of(count);
+        let count = 1_000_000_000_000_000;
+        assert_eq!(of(0, 3_915_000, 4_350_000, count), count);
+        assert_eq!(of(32, 3_915_000, 4_350_000, count), 899_999_999_906_867);
+        assert_eq!(of(48, 3_915_000, 4_350_000, count), 899_999_999_999_998);
+        assert_eq!(of(32, 2_900_000, 4_350_000, count), 666_666_666_511_446);
+        assert_eq!(of(48, 2_900_000, 4_350_000, count), 666_666_666_666_664);
+        // A counter that runs over its 64 bits goes on from 0.
+        for bits in [32, 48] {
+            assert_eq!(of(bits, 4_350_000, 2_900_000, 3 << 62), 1 << 61);
+        }
+    }
+
     #[test]
     fn kvm_s_clock_goes_on_only_where_it_is_the_date() {
         let told = |edx| {

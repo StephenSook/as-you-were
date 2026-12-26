@@ -1,0 +1,16 @@
+one-of-three/ours/summary.txt
+sample, not a run: made by make-sample.ts
+
+machine 9 on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 90 ms for an answer
+machine 3 on worker-4, 60.3 s old: PASS crash_survived; confirmed 1340, on its disk 1340; marker True; silent for 1.2 s
+machine 4 on worker-5, 60.4 s old: PASS crash_survived; confirmed 1340, on its disk 1340; marker True; silent for 1.2 s
+PASS: 3 of 3 machines went on
+machine 9 on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 90 ms for an answer
+machine 3 on worker-4, 60.3 s old: PASS crash_survived; confirmed 1340, on its disk 1340; marker True; silent for 1.2 s
+machine 4 on worker-5, 60.4 s old: PASS crash_survived; confirmed 1340, on its disk 1340; marker True; silent for 1.6 s
+PASS: 3 of 3 machines went on
+
+FACT {"id":"one-of-three-ours-runs","value":2,"n":2,"unit":"runs","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"one-of-three-ours-went-on","value":4,"n":4,"unit":"machines","worst":2,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"one-of-three-ours-silent-s","value":1.2,"n":4,"unit":"seconds","worst":1.6,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"one-of-three-ours-confirmed-before-on-disk","value":5360,"n":5360,"unit":"writes","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}

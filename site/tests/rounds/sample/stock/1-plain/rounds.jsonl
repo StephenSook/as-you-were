@@ -1,0 +1,2 @@
+{"sample":true,"case":"panic","key_scan":"checked","verdict":"FAIL","reasons":["psql_ended"]}
+{"sample":true,"case":"live","key_scan":"checked","verdict":"PASS","reasons":["no_crash"]}

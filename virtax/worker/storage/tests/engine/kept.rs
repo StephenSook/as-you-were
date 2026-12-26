@@ -645,6 +645,89 @@ fn a_disk_whose_log_ends_before_the_pools_after_lost_power_is_refused() {
     }
 }
 
+fn copied(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).expect("a folder");
+    for entry in std::fs::read_dir(from).expect("a folder").flatten() {
+        let (path, to) = (entry.path(), to.join(entry.file_name()));
+        match path.is_dir() {
+            true => copied(&path, &to),
+            false => drop(std::fs::copy(&path, &to).expect("a file")),
+        }
+    }
+}
+
+/// The storage server is killed while it appends a write to the log: the first
+/// `cut` bytes of the batch are there, and behind them what was there before.
+/// Every sector is as it was, or every one is new.
+#[test]
+fn a_write_that_a_kill_cuts_anywhere_in_the_log_is_there_whole_or_not_at_all() {
+    const BLOCK: usize = 4096;
+    let (at, len) = (BLOCK + 512, 10 * 512);
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    let old = pattern(1, 16 * BLOCK);
+    let mut new = old.clone();
+    new[at..at + len].copy_from_slice(&pattern(2, len));
+    let folders = [HERE, "kept"].map(|name| place.dir.path().join(name));
+    let as_they_were = place.dir.path().join("as-they-were");
+    let log = folders[0].join("layers").join("v-0").join("0");
+
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    place.set_broken(true);
+    disk.write(0, &old).expect("a write");
+    for folder in &folders {
+        copied(folder, &as_they_were.join(folder.file_name().unwrap()));
+    }
+    let before = std::fs::read(&log).expect("the log");
+    disk.write(at as u64, &new[at..at + len]).expect("a write");
+    let after = std::fs::read(&log).expect("the log");
+    drop(disk);
+    first.ends();
+    place.set_broken(false);
+
+    let begins = before.iter().zip(&after).position(|(was, is)| was != is);
+    let begins = begins.expect("the batch") / BLOCK * BLOCK;
+    let batch = &after[begins..begins + BLOCK + len.next_multiple_of(BLOCK)];
+    assert!(batch.starts_with(b"VXLB") && before[begins..].iter().all(|byte| *byte == 0));
+    // In its head: in the count, in the entry, in the data's checksum and in the
+    // head's own. Then around each border of a sector or a block of the data.
+    let mut cuts = vec![0, 7, 33, 49, BLOCK - 2];
+    for border in [0, 512, 2560, BLOCK, len] {
+        cuts.extend([BLOCK + border - 1, BLOCK + border, BLOCK + border + 1]);
+    }
+    cuts.push(batch.len());
+    let mut whole = 0;
+    // A segment that is used again has older bytes there.
+    for (cut, there) in cuts.iter().flat_map(|cut| [(*cut, 0), (*cut, 0xa5)]) {
+        for folder in &folders {
+            std::fs::remove_dir_all(folder).expect("a folder");
+            copied(&as_they_were.join(folder.file_name().unwrap()), folder);
+        }
+        let mut left = before.clone();
+        left[begins..begins + batch.len()].fill(there);
+        left[begins..begins + cut].copy_from_slice(&batch[..cut]);
+        std::fs::write(&log, left).expect("the log");
+
+        let second = Server::boots(&place, "b", Some("a"));
+        let disk = second.engine.warm(&volume).expect("a volume warms");
+        let mut read = vec![0; old.len()];
+        disk.read(0, &mut read).expect("a read");
+        assert!(read == old || read == new, "cut at {cut} before {there}");
+        whole += usize::from(read == new);
+        // Its machine was not answered: it is done again.
+        disk.write(at as u64, &new[at..at + len]).expect("a write");
+        disk.read(0, &mut read).expect("a read");
+        assert!(read == new, "cut at {cut} before {there}, done again");
+        drop(disk);
+        second.ends();
+    }
+    // The whole batch, or all but some of what fills its last block.
+    println!("{} cuts, {whole} of them behind the data", 2 * cuts.len());
+    assert!(whole > 0 && whole < cuts.len());
+}
+
 /// The pool has nothing yet of what the machine was told is written, or only
 /// the beginning, and a crash leaves this server's drive without the end of
 /// it, or without all.

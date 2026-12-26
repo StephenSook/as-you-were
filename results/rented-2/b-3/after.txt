@@ -1,0 +1,72 @@
+2026-12-25T17:31:08Z
+Linux server-a 7.0.0-56-generic #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 x86_64 x86_64 x86_64 GNU/Linux
+elfcorehdr=0x789000000 memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3892685 setcpuid=tsc_known_freq raise.still=01c5f3e4a62f2ecf@0x101e00000 raise.boot=fb452c79-af3a-4117-8300-6000100b4989
+boot 9bf24aa3-d279-4176-9126-799a70b0128f
+ 17:31:08 up 1 min,  1 user,  load average: 0.24, 0.10, 0.03
+console ttyS1 tty0
+vx 0.1.19+ayw.59704e324c85, built from 59704e324c8510093f8a6c4f6685b693088d2d46.
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress  x86-64        10.255.255.250  serving                alive   f4b34be023851dd2  5-9
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+ID                        NAME    KIND  PHASE    CPUS  MEMORY   WORKER    WAITING FOR
+mch_c01afdd4c75946a7cb6d  deaf    oci   running  2     512 MiB  worker-0  a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)
+mch_3d7ab13ddcbde50d0b95  long-1  oci   running  2     512 MiB  worker-0  a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)
+Personalities : [raid1] 
+md0 : active raid1 nvme1n1p2[0] nvme0n1p2[2]
+      937162055 blocks super 1.2 [2/2] [UU]
+      bitmap: 4/7 pages [16KB], 65536KB chunk
+
+unused devices: <none>
+limit 200000 (system) action idle state active mismatches 0
+same virtax-control
+same virtax-worker
+same virtax-vmm
+same virtax-ingress
+same raise
+same raise-first
+same raise-net
+same raise-next
+same raise-state
+same release
+the makers own virtax-console
+d5cd4626ffb288bd81a4593a8e693bfd9d47ace3329561ad811e3ebf39ba8d78  /usr/lib/raise/raise
+6dbf634a29aa00fad05d2a2e900e7804b55e040ad9555f157028dad6248807c5  /usr/lib/raise/raise-first
+41aa15dda6a830b06f9715f2295e1ff5a81a1c8ec27fb82dc6555770e5956246  /usr/lib/raise/raise-net
+4f474b00c64eb19931fe992d68317f50a352bfc89b5adb1f6c6575321e52a664  /usr/lib/raise/raise-next
+c61752e97bfe79a7e2c5800955246ca5018d0574c6335e2f2ff212a23932c46a  /usr/lib/raise/raise-state
+98b1e05959a662130dfecc2eb926fa3da5916cad13a100a0a059e58cb25e146c  /usr/lib/raise/second-7.0.0-56-generic.img
+836b10f7b2c201f034a55184abcfec02a4871fa3143dd83cc2eba8e0c59c2a59  /usr/local/bin/virtax-console
+03f61aaee0a4aa16929455e9910ff2c17209abb51b78b32a304a672f901cc5e5  /usr/local/bin/virtax-control
+b4ec4ababe4bf707e8e680ba0957aeaf875816189f04d1398020cd7e3db65e8c  /usr/local/bin/virtax-ingress
+76ecc9db9e53ed4e9ea3659aac1217b40a1f83bd5664569c9a34cbef1bb71433  /usr/local/bin/virtax-vmm
+d1903ca8926dd20420ed66dff38e3ee90fbcf4b34e7186de7592366473a9e04f  /usr/local/bin/virtax-worker
+c9321bf508a691d228dbaf30a9de0d5a9b5d95899abf1d7bb66b9bbd5a7f35bd  /root/ayw/release-59704e324/release.txt
+running control 03f61aaee0a4aa16929455e9910ff2c17209abb51b78b32a304a672f901cc5e5  -
+running worker d1903ca8926dd20420ed66dff38e3ee90fbcf4b34e7186de7592366473a9e04f  -
+running ingress b4ec4ababe4bf707e8e680ba0957aeaf875816189f04d1398020cd7e3db65e8c  -
+running storage d1903ca8926dd20420ed66dff38e3ee90fbcf4b34e7186de7592366473a9e04f  -
+module EB0526870AE2BFCDC00DB4D EB0526870AE2BFCDC00DB4D 0.1.19+ayw.3658ac0a0e87
+second Linux loaded 0
+d5cd4626ffb288bd81a4593a8e693bfd9d47ace3329561ad811e3ebf39ba8d78  raise
+6dbf634a29aa00fad05d2a2e900e7804b55e040ad9555f157028dad6248807c5  raise-first
+41aa15dda6a830b06f9715f2295e1ff5a81a1c8ec27fb82dc6555770e5956246  raise-net
+4f474b00c64eb19931fe992d68317f50a352bfc89b5adb1f6c6575321e52a664  raise-next
+c61752e97bfe79a7e2c5800955246ca5018d0574c6335e2f2ff212a23932c46a  raise-state
+03f61aaee0a4aa16929455e9910ff2c17209abb51b78b32a304a672f901cc5e5  virtax-control
+b4ec4ababe4bf707e8e680ba0957aeaf875816189f04d1398020cd7e3db65e8c  virtax-ingress
+0fba9187fc49f8d928f2762a7e091e2e67f87017dd145dafe35fe8b29ffcbc05  virtax-install
+76ecc9db9e53ed4e9ea3659aac1217b40a1f83bd5664569c9a34cbef1bb71433  virtax-vmm
+d1903ca8926dd20420ed66dff38e3ee90fbcf4b34e7186de7592366473a9e04f  virtax-worker
+3658ac0a0e8740fe05be02bb7edb29ff58092605d77da01eba5df9cec9fe56a9  virtax_host
+cat: /run/raise/load.json: No such file or directory
+
+/usr/lib/raise/raise-state
+
+/etc/systemd/system/virtax-storage.service.d/:
+50-virtax-single-node.conf
+of the rig here: 1 files, on: ; gateway given: no; trial link: 0
+2026-12-25T17:30:01+00:00 server-a systemd[1]: raise-arm.service - A second Linux waits for a crash of this one was skipped because of an unmet condition check (ConditionKernelCommandLine=!elfcorehdr).
+card in 663211 out 1339924
+firewall: Status: active, 10 lines, 7 of run A; watchdog inactive SP5100 TCO timer
+kept region: size 8192 MiB, free 7797 MiB, layers 2, regions 2, for pages of machines 8018 MiB, armed 1, found 1

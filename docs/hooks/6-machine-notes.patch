@@ -1,0 +1,568 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Stephen Sookra <188732960+StephenSook@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 19:11:51 -0500
+Subject: [PATCH] Let a worker leave a machine alone while a local note says
+ why
+
+---
+ virtax/README.md                          |  10 +
+ virtax/worker/bin/src/main.rs             |   4 +
+ virtax/worker/bin/src/waiting.rs          |   2 +
+ virtax/worker/bin/src/work.rs             |  39 ++++
+ virtax/worker/bin/src/work/notes.rs       |  64 ++++++
+ virtax/worker/bin/src/work/tests.rs       |   9 +-
+ virtax/worker/bin/src/work/tests/notes.rs | 254 ++++++++++++++++++++++
+ 7 files changed, 381 insertions(+), 1 deletion(-)
+ create mode 100644 virtax/worker/bin/src/work/notes.rs
+ create mode 100644 virtax/worker/bin/src/work/tests/notes.rs
+
+diff --git a/virtax/README.md b/virtax/README.md
+index 544edbf75..02120ea0e 100644
+--- a/virtax/README.md
++++ b/virtax/README.md
+@@ -183,6 +183,16 @@ $ vx machine create dsk_e7b2c4198a3f4d60b5c9 --point pnt_a83c0e6d27f14b59c6e2 --
+ 
+ `web-2` gets an address of its own on the network. [Points](https://docs.virtax.dev/concepts/points) says what else a machine from a point keeps and what changes.
+ 
++### Looking after one machine by hand
++
++To look after `web-1` yourself, give the `virtax-worker` on its server a directory for notes: `--machine-notes /etc/virtax/notes`. Make the directory before, owned by root and with mode 0700, on a disk that keeps it over a restart: while it is missing, the worker leaves every machine alone. Without the flag it looks for no notes.
++
++A note is a file with the machine's ID as its name, here `mch_4e2d81f6a09c4b37d512.txt`, and the reason in it: one line of UTF-8, at most 1024 bytes. Write it under another name in the same directory and rename it.
++
++Wait until `vx machine get mch_4e2d81f6a09c4b37d512` shows your reason under `Waiting for`. Work under way is finished first, but a machine that has not shut down in time is no longer ended. From then on, the worker neither starts nor stops the machine, and all other work for it waits too: moves, hibernation, captures, resizing. A running machine runs on, but if it ends by itself, nobody is told before the note is gone. A machine that is to move to this worker stays where it is. Remove the file, and the worker does what is wanted of the machine by then.
++
++A note that cannot be read, or that is a symbolic link, holds its machine too, and `Waiting for` says what is wrong with it. A note for a machine that is not here waits for it to come.
++
+ ## More examples
+ 
+ The SDKs come with short programs for the things people build most:
+diff --git a/virtax/worker/bin/src/main.rs b/virtax/worker/bin/src/main.rs
+index 746e2b0da..a510e7cdb 100644
+--- a/virtax/worker/bin/src/main.rs
++++ b/virtax/worker/bin/src/main.rs
+@@ -132,6 +132,9 @@ struct NodeFlags {
+     link: PathBuf,
+     #[arg(long, default_value = VMMS)]
+     vmms: PathBuf,
++    /// A directory of notes saying which machines to leave alone and why
++    #[arg(long)]
++    machine_notes: Option<PathBuf>,
+     #[arg(long)]
+     vmm: Option<PathBuf>,
+     #[arg(long, default_value = virtax_storage::BLOCKS)]
+@@ -1226,6 +1229,7 @@ async fn serve<C: cluster::Cluster>(
+         },
+     })?
+     .with_guests(guests)
++    .with_machine_notes(flags.machine_notes)
+     .with_longest(usize::try_from(own.longest())?)
+     .with_move_way(own.move_way)
+     .with_stills(move_still, move_still_at_most)
+diff --git a/virtax/worker/bin/src/waiting.rs b/virtax/worker/bin/src/waiting.rs
+index 18d0388c2..261af134c 100644
+--- a/virtax/worker/bin/src/waiting.rs
++++ b/virtax/worker/bin/src/waiting.rs
+@@ -7,6 +7,8 @@ use crate::names::MachineId;
+ /// the reasons of all of them together, in this order.
+ #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+ pub enum Source {
++    /// A note on this worker says to leave the machine alone.
++    Note,
+     /// The worker cannot make the machine as the state wants it.
+     Worker,
+     /// A capture of the machine asked for has not gone through on this
+diff --git a/virtax/worker/bin/src/work.rs b/virtax/worker/bin/src/work.rs
+index 6e918753d..1e760806a 100644
+--- a/virtax/worker/bin/src/work.rs
++++ b/virtax/worker/bin/src/work.rs
+@@ -1029,6 +1029,7 @@ pub struct Parts<C, P> {
+ /// What this worker shares between the work for each of its machines.
+ struct Shared<C, P> {
+     parts: Parts<C, P>,
++    machine_notes: Option<PathBuf>,
+     held: Mutex<Held>,
+     spares: Mutex<Vec<PathBuf>>,
+     stocking: AtomicBool,
+@@ -1220,6 +1221,9 @@ pub struct Worker<C, P> {
+     /// at every pass, and until then no machine without a vmm known here is
+     /// started.
+     unanswered: BTreeSet<PathBuf>,
++    /// The vmms built ahead for a machine that a note says to leave alone:
++    /// they are looked at again at every pass, and hold up no other machine.
++    deferred: BTreeMap<MachineId, Vec<PathBuf>>,
+     /// The nets of the machines found running at start, whose taps take this
+     /// worker's program once the first pass has applied the routes.
+     found_running: Option<Vec<(MachineId, Vec<crate::state::Net>)>>,
+@@ -2782,6 +2786,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
+                 look_applies: AtomicBool::new(false),
+                 taps_here,
+                 parts,
++                machine_notes: None,
+                 held: Mutex::new(held),
+                 spares: Mutex::default(),
+                 stocking: AtomicBool::new(false),
+@@ -2864,6 +2869,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
+             absent: None,
+             woken,
+             unanswered: BTreeSet::new(),
++            deferred: BTreeMap::new(),
+             found_running: Some(Vec::new()),
+             copies: BTreeMap::new(),
+             send_again: BTreeMap::new(),
+@@ -3704,6 +3710,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
+                 lock(&self.shared.spares).push(socket);
+             }
+             Ok(Holding::Machine(id, Phase::Stopped, has, _, _, _, true)) => {
++                if self.shared.may_act(&id).is_err() {
++                    self.deferred.entry(id).or_default().push(socket);
++                    return;
++                }
+                 tracing::warn!(%id, socket = %socket.display(), "found a vmm holding a machine built ahead for its move here and never run: what came of it went with this worker's restart, so the vmm is ended with its taps; the machine is neither reported stopped nor are its disks let go here");
+                 if let Err(error) = self
+                     .shared
+@@ -4133,6 +4143,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
+         for socket in std::mem::take(&mut self.unanswered) {
+             self.take_in(socket).await;
+         }
++        for socket in std::mem::take(&mut self.deferred).into_values().flatten() {
++            self.take_in(socket).await;
++        }
+         if self.unanswered.is_empty() {
+             runs::ready(&self.shared.runs);
+         }
+@@ -4232,6 +4245,28 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
+             .cloned()
+             .collect();
+         for id in ids {
++            // Work under way finishes. Every other machine is looked at, a
++            // quiet one too: a note comes and goes without a change in the
++            // cluster.
++            if self.slots.get(&id).is_none_or(|slot| slot.busy.is_none())
++                && (self.deferred.contains_key(&id) || self.shared.may_act(&id).is_err())
++            {
++                // The cluster drops the reason when the machine is stopped
++                // and started again, so it is told again at each tick.
++                if ticked {
++                    waiting::found(&id);
++                }
++                // Once the note is gone, a start given up before is tried.
++                if let Some(slot) = self.slots.get_mut(&id) {
++                    slot.failing = None;
++                }
++                if let Some(asks) = self.asks.remove(&id) {
++                    for asking in asks {
++                        let _ = asking.answer.send(Err(notes::Noted.to_string()));
++                    }
++                }
++                continue;
++            }
+             if let Some(slot) = self.slots.get(&id)
+                 && slot.busy.is_some()
+                 && state
+@@ -7043,6 +7078,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+                             waiting::over(id, waiting::Source::Worker);
+                         }
+                     }
++                    Err(error) if error.is::<notes::Noted>() => {}
+                     Err(error) if self.stopping.is_cancelled() && self.running.is_none() => {
+                         tracing::info!(%id, "what the machine was waiting for is left: it is wanted stopped ({error:#})");
+                         waiting::over(id, waiting::Source::Worker);
+@@ -11226,7 +11262,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
+     }
+ 
+     /// Ends `id` at once; a machine its vmm already holds stopped is ended.
++    /// Not one that got a note while it was given time to shut down.
+     async fn end_now(&mut self, id: &MachineId) -> anyhow::Result<()> {
++        self.may_act(id)?;
+         let Err(error) = self.order(id, Steer::Stop { power_button: None }).await else {
+             return Ok(());
+         };
+@@ -11611,6 +11649,7 @@ mod guard;
+ mod laying;
+ mod left_over;
+ mod module_calls;
++mod notes;
+ mod redirect;
+ pub mod runs;
+ mod stopping;
+diff --git a/virtax/worker/bin/src/work/notes.rs b/virtax/worker/bin/src/work/notes.rs
+new file mode 100644
+index 000000000..5600d8272
+--- /dev/null
++++ b/virtax/worker/bin/src/work/notes.rs
+@@ -0,0 +1,64 @@
++use std::fs::File;
++use std::io::{ErrorKind, Read};
++use std::os::unix::fs::OpenOptionsExt;
++use std::path::{Path, PathBuf};
++
++use super::{Cluster, MachineId, Processes, Shared, Worker, lock, waiting};
++
++const MOST: usize = 1024;
++
++#[derive(Debug, thiserror::Error)]
++#[error("a note says to leave the machine alone")]
++pub(super) struct Noted;
++
++impl<C: Cluster, P: Processes> Worker<C, P> {
++    #[must_use]
++    pub fn with_machine_notes(mut self, folder: Option<PathBuf>) -> Self {
++        self.shared_mut().machine_notes = folder;
++        self
++    }
++}
++
++impl<C: Cluster, P: Processes> Shared<C, P> {
++    pub(super) fn may_act(&self, id: &MachineId) -> Result<(), Noted> {
++        let Some(folder) = &self.machine_notes else {
++            return Ok(());
++        };
++        // A move here that this worker agreed to is work under way: left
++        // alone now, the machine would be held still on both workers.
++        if lock(&self.expecting).contains_key(id) {
++            return Ok(());
++        }
++        let why = match read(folder, id) {
++            Ok(None) => {
++                waiting::over(id, waiting::Source::Note);
++                return Ok(());
++            }
++            Ok(Some(why)) => why,
++            Err(error) => format!("the note {id}.txt does not read: {error:#}"),
++        };
++        waiting::says(id, waiting::Source::Note, why);
++        Err(Noted)
++    }
++}
++
++/// Only a missing note in a directory we can look in lets the worker act.
++fn read(folder: &Path, id: &MachineId) -> anyhow::Result<Option<String>> {
++    anyhow::ensure!(!id.0.contains('/'), "the machine id contains a slash");
++    let file = File::options()
++        .read(true)
++        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
++        .open(folder.join(format!("{id}.txt")));
++    let file = match file {
++        Err(error) if error.kind() == ErrorKind::NotFound && folder.is_dir() => return Ok(None),
++        other => other?,
++    };
++    anyhow::ensure!(file.metadata()?.is_file(), "it is not a regular file");
++    let mut why = String::new();
++    let size = file.take((MOST + 1) as u64).read_to_string(&mut why)?;
++    anyhow::ensure!(size <= MOST, "it holds more than {MOST} bytes");
++    let why = why.trim();
++    anyhow::ensure!(!why.is_empty(), "it gives no reason");
++    anyhow::ensure!(!why.contains(char::is_control), "expected one line");
++    Ok(Some(why.to_owned()))
++}
+diff --git a/virtax/worker/bin/src/work/tests.rs b/virtax/worker/bin/src/work/tests.rs
+index 4c1b27db0..08955efcc 100644
+--- a/virtax/worker/bin/src/work/tests.rs
++++ b/virtax/worker/bin/src/work/tests.rs
+@@ -430,6 +430,7 @@ mod last;
+ mod layers;
+ mod let_go;
+ mod machines;
++mod notes;
+ mod overtaken;
+ mod pages;
+ mod pool;
+@@ -6384,6 +6385,8 @@ struct Bench {
+     /// What the worker knows of whether it runs each machine, as Reach.Runs
+     /// reads it.
+     runs: crate::work::runs::Runs,
++    /// Asks this worker what other workers ask it.
++    peers: crate::peers::Peers,
+     processes: Arc<FakeProcesses>,
+     memory: FakeMemory,
+     here: Arc<Mutex<Here>>,
+@@ -6437,6 +6440,7 @@ impl Bench {
+             .await
+         });
+         before(directory.path(), &local, &here);
++        let notes = directory.path().join("notes");
+         let processes = Arc::new(FakeProcesses::default());
+         let memory = FakeMemory::default();
+         let worker = Worker::new(Parts {
+@@ -6458,9 +6462,11 @@ impl Bench {
+             nets: nets(),
+         })
+         .unwrap()
++        .with_machine_notes(notes.is_dir().then_some(notes))
+         .with_silences(silences);
+         let runs = crate::work::runs::Runs::default();
+-        let worker = worker.with_runs(runs.clone());
++        let (peers, asked) = crate::peers::peers();
++        let worker = worker.with_runs(runs.clone()).answering(asked);
+         let shared = Arc::clone(&worker.shared);
+         let working = tokio::spawn(worker.work(stop.clone()));
+         Self {
+@@ -6468,6 +6474,7 @@ impl Bench {
+             _directory: directory,
+             local,
+             runs,
++            peers,
+             processes,
+             memory,
+             here,
+diff --git a/virtax/worker/bin/src/work/tests/notes.rs b/virtax/worker/bin/src/work/tests/notes.rs
+new file mode 100644
+index 000000000..5c37b004f
+--- /dev/null
++++ b/virtax/worker/bin/src/work/tests/notes.rs
+@@ -0,0 +1,254 @@
++use super::overtaken::{eventually, holders};
++use super::*;
++
++#[tokio::test]
++async fn only_a_missing_note_allows_a_start() {
++    let directory = tempfile::tempdir().unwrap();
++    let folder = directory.path().join("notes");
++    let cluster = recorded(directory.path());
++    let worker = maker_worker(directory.path(), cluster, Arc::new(FakeMaker))
++        .with_machine_notes(Some(folder.clone()));
++    let id = MachineId::from("mch_unreadable");
++    assert!(worker.shared.may_act(&id).is_err());
++    std::fs::create_dir(&folder).unwrap();
++    let file = folder.join("mch_unreadable.txt");
++    for bytes in [b" ".as_slice(), b"one\ntwo", &[0xff], &[b'x'; 1025]] {
++        std::fs::write(&file, bytes).unwrap();
++        assert!(worker.shared.may_act(&id).is_err());
++        let why = waiting::reason(&id, waiting::Source::Note).unwrap();
++        assert!(why.contains("mch_unreadable.txt"), "{why}");
++    }
++    std::fs::remove_file(file).unwrap();
++    worker.shared.may_act(&id).unwrap();
++    assert!(!waiting::holds(&id, waiting::Source::Note));
++}
++
++#[tokio::test]
++async fn only_the_machine_named_waits_and_it_starts_once_its_note_is_gone() {
++    let bench = Bench::prepared(Silences::default(), |directory, _, _| {
++        let notes = directory.join("notes");
++        std::fs::create_dir(&notes).unwrap();
++        std::fs::write(notes.join("mch_wait.txt"), "checking its disk\n").unwrap();
++        std::fs::write(notes.join("mch_away.txt"), "elsewhere").unwrap();
++    })
++    .await;
++    let id = MachineId::from("mch_wait");
++    bench.create(&id.0, "10.64.0.3").await;
++    bench.create("mch_other", "10.64.0.4").await;
++    want(&bench.local, phase_of("mch_other", Phase::Running)).await;
++    assert_eq!(bench.processes.starts.asked.load(Ordering::SeqCst), 1);
++    assert_eq!(bench.phase(&id.0), Phase::Stopped);
++    assert_eq!(
++        waiting::told(&id).last(),
++        Some(&Some("checking its disk".into()))
++    );
++    assert!(waiting::told(&"mch_away".into()).is_empty());
++
++    let notes = bench._directory.path().join("notes");
++    let file = notes.join("mch_wait.txt");
++    std::fs::remove_file(&file).unwrap();
++    want(&bench.local, phase_of(&id.0, Phase::Running)).await;
++    assert_eq!(waiting::told(&id).last(), Some(&None));
++    assert!(notes.join("mch_away.txt").exists());
++
++    std::fs::write(&file, "checking its network").unwrap();
++    want(
++        &bench.local,
++        Want::Want {
++            machine: id.clone(),
++            phase: Phase::Stopped,
++        },
++    )
++    .await;
++    eventually("the running machine says why its stop waits", || {
++        waiting::reason(&id, waiting::Source::Note).as_deref() == Some("checking its network")
++    })
++    .await;
++    assert!(bench.processes.power_buttons.lock().unwrap().is_empty());
++    assert_eq!(holders(&bench.processes, &id.0), 1);
++    std::fs::remove_file(file).unwrap();
++    want(&bench.local, phase_of(&id.0, Phase::Stopped)).await;
++    assert_eq!(holders(&bench.processes, &id.0), 0);
++    bench.end().await;
++}
++
++#[tokio::test]
++async fn a_start_given_up_before_the_note_is_tried_again_after_it() {
++    let bench = Bench::prepared(Silences::default(), |directory, _, _| {
++        std::fs::create_dir(directory.join("notes")).unwrap();
++    })
++    .await;
++    let starts = &bench.processes.starts;
++    starts.refusing.store(true, Ordering::SeqCst);
++    let id = MachineId::from("mch_broken");
++    bench.create(&id.0, "10.64.0.3").await;
++    eventually("its start is given up", || {
++        starts.asked.load(Ordering::SeqCst) == TRIES as usize
++    })
++    .await;
++    let file = bench._directory.path().join("notes/mch_broken.txt");
++    std::fs::write(&file, "repairing its disk").unwrap();
++    eventually("the note is seen", || {
++        waiting::holds(&id, waiting::Source::Note)
++    })
++    .await;
++    starts.refusing.store(false, Ordering::SeqCst);
++    std::fs::remove_file(file).unwrap();
++    want(&bench.local, phase_of(&id.0, Phase::Running)).await;
++    bench.end().await;
++}
++
++#[tokio::test]
++async fn a_note_for_a_running_machine_keeps_its_vmm_even_when_it_should_leave() {
++    let directory = tempfile::tempdir().unwrap();
++    let id = MachineId::from("mch_by_hand");
++    let (worker, processes, socket) = super::slowed::served(directory.path(), &id.0).await;
++    let mut worker = worker.with_machine_notes(Some(directory.path().to_owned()));
++    worker.shared_mut().parts.spare = 0;
++    worker.take_in(socket.clone()).await;
++    let file = directory.path().join("mch_by_hand.txt");
++    std::fs::write(&file, "under repair").unwrap();
++    worker.pass(true).await;
++    assert!(worker.slots[&id].busy.is_none());
++    assert!(processes.running.lock().unwrap().contains_key(&socket));
++    assert_eq!(
++        waiting::reason(&id, waiting::Source::Note).as_deref(),
++        Some("under repair")
++    );
++    let told = waiting::told(&id).len();
++    worker.pass(false).await;
++    assert_eq!(waiting::told(&id).len(), told);
++    worker.pass(true).await;
++    assert_eq!(waiting::told(&id).len(), told + 1, "again at each tick");
++
++    std::fs::remove_file(file).unwrap();
++    worker.pass(false).await;
++    let leaving = worker.slots.get_mut(&id).unwrap().busy.take().unwrap();
++    leaving.await.unwrap();
++    assert_eq!(processes.count(), 0);
++    assert!(!waiting::holds(&id, waiting::Source::Note));
++}
++
++#[tokio::test]
++async fn an_unreadable_note_keeps_even_a_vmm_built_ahead_until_the_note_is_removed() {
++    let directory = tempfile::tempdir().unwrap();
++    let id = MachineId::from("mch_ahead");
++    let (worker, processes, socket) = super::slowed::served(directory.path(), &id.0).await;
++    let mut worker = worker.with_machine_notes(Some(directory.path().to_owned()));
++    worker.shared_mut().parts.spare = 0;
++    for (_, vmm) in processes.running.lock().unwrap().values() {
++        let mut held = vmm.0.lock().unwrap();
++        held.holding.as_mut().unwrap().1 = machine::Phase::Stopped.into();
++        held.prepared = Some((vmm::AsBuilt::default(), None));
++    }
++    let file = directory.path().join("mch_ahead.txt");
++    std::os::unix::fs::symlink("missing", &file).unwrap();
++    worker.take_in(socket).await;
++    assert_eq!(processes.count(), 1);
++    assert!(worker.unanswered.is_empty(), "other machines can start");
++    assert!(
++        waiting::reason(&id, waiting::Source::Note)
++            .is_some_and(|why| why.contains("mch_ahead.txt"))
++    );
++    std::fs::remove_file(file).unwrap();
++    worker.pass(true).await;
++    assert_eq!(processes.count(), 0);
++    assert!(!waiting::holds(&id, waiting::Source::Note));
++}
++
++#[tokio::test]
++async fn a_note_that_comes_while_a_machine_shuts_down_keeps_it_from_being_ended() {
++    let bench = Bench::prepared(Silences::default(), |directory, _, _| {
++        std::fs::create_dir(directory.join("notes")).unwrap();
++    })
++    .await;
++    let id = MachineId::from("mch_slow");
++    let gently = |grace: Option<Duration>| {
++        let begin = begin_of("mch_slow", &[]);
++        let change = |state: &mut State| {
++            let machine = state.machines.get_mut(&id).unwrap();
++            (machine.begin, machine.gently) = (Some(begin), grace);
++        };
++        bench.local.change(change).unwrap();
++    };
++    bench.create(&id.0, "10.64.0.3").await;
++    want(&bench.local, phase_of(&id.0, Phase::Running)).await;
++    *bench.processes.stop_takes.lock().unwrap() = Duration::from_secs(30);
++    gently(Some(Duration::from_secs(30)));
++    let stop = Want::Want {
++        machine: id.clone(),
++        phase: Phase::Stopped,
++    };
++    want(&bench.local, stop).await;
++    eventually("init is asked to shut it down", || {
++        !bench.processes.stops.lock().unwrap().is_empty()
++    })
++    .await;
++
++    let file = bench._directory.path().join("notes/mch_slow.txt");
++    std::fs::write(&file, "taking a copy of it").unwrap();
++    gently(None);
++    eventually("the machine says why it is not ended", || {
++        waiting::reason(&id, waiting::Source::Note).as_deref() == Some("taking a copy of it")
++    })
++    .await;
++    tokio::time::sleep(Duration::from_millis(500)).await;
++    assert_eq!(bench.phase(&id.0), Phase::Running);
++    assert_eq!(holders(&bench.processes, &id.0), 1);
++
++    std::fs::remove_file(file).unwrap();
++    want(&bench.local, phase_of(&id.0, Phase::Stopped)).await;
++    assert_eq!(holders(&bench.processes, &id.0), 0);
++    bench.end().await;
++}
++
++#[tokio::test]
++async fn a_note_turns_a_coming_machine_away_but_not_once_it_is_expected() {
++    use crate::proto::workers_server::Workers;
++    let bench = Bench::prepared(Silences::default(), |directory, _, _| {
++        std::fs::create_dir(directory.join("notes")).unwrap();
++        std::fs::write(directory.join("notes/mch_coming.txt"), "not here").unwrap();
++    })
++    .await;
++    let id = MachineId::from("mch_coming");
++    bench.create(&id.0, "10.64.0.3").await;
++    bench
++        .local
++        .change(|state| {
++            let machine = state.machines.get_mut(&id).unwrap();
++            machine.on = Some("worker-1".into());
++            machine.moving = Some("worker-0".into());
++            machine.wanted = Phase::Stopped;
++        })
++        .unwrap();
++    let expect = || {
++        bench
++            .peers
++            .expect(tonic::Request::new(crate::proto::ExpectRequest {
++                machine: id.0.clone(),
++                from: "worker-1".into(),
++                ..Default::default()
++            }))
++    };
++    let refused = expect().await.unwrap_err();
++    assert_eq!(refused.message(), crate::work::notes::Noted.to_string());
++    assert!(bench.processes.taps.lock().unwrap().is_empty());
++
++    let file = bench._directory.path().join("notes/mch_coming.txt");
++    std::fs::remove_file(&file).unwrap();
++    expect().await.expect("without a note it is expected");
++    std::fs::write(&file, "too late for this move").unwrap();
++    let forget = crate::proto::ForgetRequest {
++        machine: id.0.clone(),
++        from: "worker-1".into(),
++        ..Default::default()
++    };
++    bench
++        .peers
++        .forget(tonic::Request::new(forget))
++        .await
++        .expect("a move agreed to goes on to its end");
++    assert!(bench.processes.taps.lock().unwrap().is_empty());
++    expect().await.expect_err("the next one is turned away");
++    bench.end().await;
++}

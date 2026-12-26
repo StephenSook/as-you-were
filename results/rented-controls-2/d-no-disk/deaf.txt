@@ -1,0 +1,2 @@
+SILENT: none of 704 new connections to the machine was answered from 10 s to 113 s after the crash
+the same start of the machine before and after

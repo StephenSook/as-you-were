@@ -1,0 +1,4 @@
+test: 5 right
+d-no-disk 4-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+d-no-disk 4-panic {"clocks": "fit", "exchanges": 638, "room_ms": 4.1, "before_hole": [6108.4, 6115.4], "after_hole": [6108.7, 6112.5], "hole_ms": 752.3}
+d-no-disk 4-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

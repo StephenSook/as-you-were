@@ -1,0 +1,20 @@
+outbound-reset: a connection that a machine had opened, and a restart of the server it was moved away from
+
+outside-1, began at 2026-12-25T21:07:17Z
+RESET by the restarted server itself (TTL 64), 0.50 ms after the outside had sent the same 1006 bytes 6 times
+seconds after the machine's last packet: the server's address answers at 4.41, the reset comes at 6.40, its network is open at 7.22 at the earliest
+the machine had 1015 lines, and its side of the connection had not ended when it was stopped, 40 s after the reset
+
+outside-2, began at 2026-12-25T21:22:07Z
+RESET by the restarted server itself (TTL 64), 0.05 ms after the outside had sent the same 1006 bytes 6 times
+seconds after the machine's last packet: the server's address answers at 4.40, the reset comes at 6.45, its network is open at 7.13 at the earliest
+the machine had 1062 lines, and its side of the connection had not ended when it was stopped, 40 s after the reset
+
+outside-3, began at 2026-12-25T21:24:34Z
+RESET by the restarted server itself (TTL 64), 0.07 ms after the outside had sent the same 1006 bytes 6 times
+seconds after the machine's last packet: the server's address answers at 4.80, the reset comes at 6.40, its network is open at 7.19 at the earliest
+the machine had 1073 lines, and its side of the connection had not ended when it was stopped, 41 s after the reset
+
+outside-still, began at 2026-12-25T21:27:02Z
+the connection WENT ON for 47 s after the order, and no server was restarted: the machine never waited longer than 0.33 s for the next line
+the machine had 1757 lines, and its side of the connection had not ended

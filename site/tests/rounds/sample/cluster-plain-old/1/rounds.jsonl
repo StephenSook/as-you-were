@@ -1,0 +1,4 @@
+{"sample":true,"round":1,"case":"live","verdict":"PASS"}
+{"sample":true,"round":1,"case":"panic","by_hand":[],"console_scan":"checked","key_scan":"checked","hits":1,"rig":"qemu","expected":"FAIL","verdict":"FAIL","reason":"guest_restarted","reasons":["guest_restarted","connection_reset","machine_started_again"],"confirmed":2680,"on_disk":0,"silence_ms":7000}
+{"sample":true,"round":2,"case":"live","verdict":"PASS"}
+{"sample":true,"round":2,"case":"panic","by_hand":[],"console_scan":"checked","key_scan":"checked","hits":1,"rig":"qemu","expected":"FAIL","verdict":"FAIL","reason":"guest_restarted","reasons":["guest_restarted","connection_reset","machine_started_again"],"confirmed":2680,"on_disk":0,"silence_ms":7000}

@@ -1,0 +1,32 @@
+{"machine": "stays", "began": 1798221851.116}
+{"machine": "wide", "began": 1798221853.063}
+{"machine": "wide-2", "began": 1798221853.063}
+{"machine": "wide-3", "began": 1798221853.063}
+{"machine": "wide-4", "began": 1798221853.063}
+{"machine": "wide-5", "began": 1798221853.063}
+{"machine": "wide-6", "began": 1798221853.063}
+{"machine": "wide-7", "began": 1798221853.064}
+{"machine": "wide-9", "began": 1798221853.064}
+{"machine": "wide-8", "began": 1798221853.064}
+{"machine": "broken", "began": 1798221854.784}
+{"machine": "wide", "silent_from": 1798221855.92, "seconds": 1.127}
+{"machine": "wide-2", "silent_from": 1798221855.92, "seconds": 1.128}
+{"machine": "wide-3", "silent_from": 1798221855.92, "seconds": 1.129}
+{"machine": "wide-4", "silent_from": 1798221855.92, "seconds": 1.129}
+{"machine": "wide-5", "silent_from": 1798221855.92, "seconds": 1.129}
+{"machine": "wide-6", "silent_from": 1798221855.92, "seconds": 1.132}
+{"machine": "wide-7", "silent_from": 1798221855.92, "seconds": 1.134}
+{"machine": "wide-9", "silent_from": 1798221855.92, "seconds": 1.134}
+{"machine": "wide-8", "silent_from": 1798221855.92, "seconds": 1.134}
+{"machine": "stays", "silent_from": 1798221855.885, "seconds": 1.171}
+{"machine": "broken", "last": 1798221855.888, "count": 23, "out_of_order": 0, "boots": ["6dd952e0-f7b2-4683-9044-8117dd67859f"], "ended": "ConnectionResetError", "at": 1798221857.629}
+{"machine": "stays", "last": 1798221903.801, "count": 1026, "out_of_order": 0, "boots": ["c6d6d06c-bef2-482c-ac3f-ff28fe4b8dbf"], "ended": null}
+{"machine": "wide", "last": 1798221903.806, "count": 971, "out_of_order": 0, "boots": ["48da58b8-3993-47bb-abfd-1ce6b01c86c2"], "ended": null}
+{"machine": "wide-2", "last": 1798221903.806, "count": 971, "out_of_order": 0, "boots": ["48da58b8-3993-47bb-abfd-1ce6b01c86c2"], "ended": null}
+{"machine": "wide-3", "last": 1798221903.806, "count": 971, "out_of_order": 0, "boots": ["48da58b8-3993-47bb-abfd-1ce6b01c86c2"], "ended": null}
+{"machine": "wide-4", "last": 1798221903.806, "count": 971, "out_of_order": 0, "boots": ["48da58b8-3993-47bb-abfd-1ce6b01c86c2"], "ended": null}
+{"machine": "wide-5", "last": 1798221903.806, "count": 971, "out_of_order": 0, "boots": ["48da58b8-3993-47bb-abfd-1ce6b01c86c2"], "ended": null}
+{"machine": "wide-6", "last": 1798221903.806, "count": 971, "out_of_order": 0, "boots": ["48da58b8-3993-47bb-abfd-1ce6b01c86c2"], "ended": null}
+{"machine": "wide-7", "last": 1798221903.806, "count": 971, "out_of_order": 0, "boots": ["48da58b8-3993-47bb-abfd-1ce6b01c86c2"], "ended": null}
+{"machine": "wide-8", "last": 1798221903.806, "count": 971, "out_of_order": 0, "boots": ["48da58b8-3993-47bb-abfd-1ce6b01c86c2"], "ended": null}
+{"machine": "wide-9", "last": 1798221903.806, "count": 971, "out_of_order": 0, "boots": ["48da58b8-3993-47bb-abfd-1ce6b01c86c2"], "ended": null}

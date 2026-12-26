@@ -186,6 +186,12 @@ class Doctor(unittest.TestCase):
             self.assertIsNone(report.repair())
 
     def test_what_an_older_version_left_saves_no_room(self):
+        """How much is needed is another number when our build is published, so it is held against a computer that has nothing."""
+        def needed(cache, state):
+            run = subprocess.run([TRY, "doctor"], env={**os.environ, "AYW_CACHE": str(cache), "AYW_STATE": str(state), "AYW_NET": NET},
+                                 stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            return float(re.search(r"([0-9.]+) GB of disk are needed", run.stdout)[1])
+
         cache, state = self.folder / "cache", self.folder / "state"
         (state / NAME).mkdir(parents=True)
         cache.mkdir()
@@ -193,9 +199,9 @@ class Doctor(unittest.TestCase):
             folder.chmod(0o700)
         (cache / "base-000000000000.qcow2").touch()
         (state / NAME / "installed-virtax-0.1.17.000000000000.qcow2").touch()
-        run = subprocess.run([TRY, "doctor"], env={**os.environ, "AYW_CACHE": str(cache), "AYW_STATE": str(state), "AYW_NET": NET},
-                             stdin=subprocess.DEVNULL, capture_output=True, text=True)
-        self.assertRegex(run.stdout, r"8\.0 GB of disk are needed")
+        nothing = needed(self.folder / "no-cache", self.folder / "no-state")
+        self.assertGreaterEqual(nothing, 8.0)
+        self.assertEqual(needed(cache, state), nothing)
 
     def test_what_is_here_cannot_be_looked_at(self):
         (self.folder / "sha256sum").write_text("#!/bin/sh\necho planted >&2\nexit 1\n")
@@ -455,10 +461,11 @@ class Workflow(unittest.TestCase):
             body.append(line[10:])
         return "\n".join(body) + "\n"
 
-    def job(self, script, published=False, flags="svm constant_tsc nonstop_tsc xsave", processor="a planted one", ask=""):
+    def job(self, script, published=False, flags="svm constant_tsc nonstop_tsc xsave", processor="a planted one", ask="", event="push"):
         """All steps of the job one after the other, on a checkout in which ./try is this script and all else is what it is.
         $1 is a new round's folder, $2 a recorded round, $3 and $4 the same with our build. It may be published there or not,
-        and the processor has these flags and this name. `ask` is what somebody asked for who started it by hand."""
+        and the processor has these flags and this name. `ask` is what somebody asked for who started it by hand, `event` what
+        started it."""
         folder = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder)
         checkout, temp, given = folder / "checkout", folder / "temp", folder / "given"
@@ -497,7 +504,7 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T00
         for name in steps:
             more = dict(line.split("=", 1) for line in given.read_text().splitlines()) if given.exists() else {}
             run = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step(name)], cwd=checkout, capture_output=True, text=True,
-                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary"), "GITHUB_ENV": str(given), "RUNNER_TEMP": str(temp), "SEEN": str(folder), "ASK": ask, **more})
+                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary"), "GITHUB_ENV": str(given), "RUNNER_TEMP": str(temp), "SEEN": str(folder), "ASK": ask, "GITHUB_EVENT_NAME": event, **more})
             said += run.stdout + run.stderr
             if run.returncode:
                 break
@@ -554,6 +561,33 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T00
         step, code, said = self.job(first, True, processor=other)
         self.assertEqual((step, code), ("./try check", 1), said)
         self.assertIn("0 rounds of ours are there", said)
+
+    def test_the_run_of_each_day_plays_virtax_alone_and_says_so(self):
+        """A lost round of our build belongs into a counted series, and not into a mark that is red one day by chance."""
+        first = 'cp -R "$2" "$1"; as_of "$1" "$tree"'
+        both = f'{first}; cp -R "$4" "$3"; as_of "$3" "$tree"'
+        for flags in ("svm constant_tsc nonstop_tsc xsave", "vmx constant_tsc nonstop_tsc xsave"):
+            with self.subTest(flags):
+                step, code, said = self.job(first, True, flags, event="schedule")
+                self.assertEqual((step, code), ("No key in what is given out", 0), said)
+                self.assertIn("asked for: plain --yes\n", said)
+                last = next(line for line in said.splitlines() if line.startswith("::notice title=0"))
+                self.assertRegex(last, r"the control ran.* With our build: not played in the run of each day\. .*results/github-ours.*results/github-long")
+        # Whoever starts it, by a push or by hand, gets both halves, and the first alone is red there.
+        for event in ("push", "workflow_dispatch"):
+            with self.subTest(event):
+                step, code, said = self.job(both, True, event=event)
+                self.assertEqual((step, code), ("No key in what is given out", 0), said)
+                self.assertIn("asked for: --yes\n", said)
+                self.assertIn("title=0, both halves ran", said)
+                step, code, said = self.job(first, True, event=event)
+                self.assertEqual((step, code), ("./try check", 1), said)
+        # The half that is played each day is judged as before.
+        for code in (1, 2, 3):
+            step, got, said = self.job(f"{first}; exit {code}", True, event="schedule")
+            self.assertEqual((step, got), ("./try --yes", code), said)
+            self.assertNotIn("::notice", said)
+        self.assertEqual(self.job("", True, event="schedule")[:2], ("./try check", 1))
 
     def test_a_long_look_plays_our_half_alone_also_on_the_slow_processor(self):
         ours, slow = 'cp -R "$4" "$3"; as_of "$3" "$tree"', "AMD EPYC 7763 64-Core Processor"

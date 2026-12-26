@@ -1,0 +1,8 @@
+   741 ms the worker is told of 2 machines
+   742 ms this program's place among those that are ended when memory runs out: -999
+   798 ms the server's own drives are there
+   809 ms the storage server is started
+  1633 ms the network is there
+  1641 ms machine mch_c25472a6c95b482ff22a goes on
+  1641 ms machine mch_8c8c5db7a2f4852199f5 goes on
+  1644 ms 4 processors run

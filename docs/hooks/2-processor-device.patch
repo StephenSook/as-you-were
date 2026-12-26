@@ -1,0 +1,499 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Stephen Sookra <188732960+StephenSook@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 19:12:00 -0500
+Subject: [PATCH] Let a VMM give a device each processor's KVM file before the
+ machine runs
+
+---
+ virtax/README.md                              | 29 ++++++++
+ virtax/worker/vmm/src/main.rs                 | 12 ++-
+ virtax/worker/vmm/src/orders.rs               | 22 +++++-
+ virtax/worker/vmm/src/orders/tests.rs         | 29 ++++++++
+ virtax/worker/vmm/src/vm/mod.rs               | 38 ++++++++--
+ virtax/worker/vmm/src/vm/processor_device.rs  | 74 +++++++++++++++++++
+ .../vmm/src/vm/processor_device/tests.rs      | 69 +++++++++++++++++
+ 7 files changed, 259 insertions(+), 14 deletions(-)
+ create mode 100644 virtax/worker/vmm/src/vm/processor_device.rs
+ create mode 100644 virtax/worker/vmm/src/vm/processor_device/tests.rs
+
+diff --git a/virtax/README.md b/virtax/README.md
+index 544edbf75..789c1576d 100644
+--- a/virtax/README.md
++++ b/virtax/README.md
+@@ -212,6 +212,35 @@ The SDKs come with short programs for the things people build most:
+ 
+ Every node runs Linux on x86-64 or arm64, and one cluster can have workers of both: a Debian-based distribution such as Ubuntu 24.04 or later or Debian 13, Fedora 43 or later, or RHEL 10 and its rebuilds on a newer kernel than their own 6.12. Workers need KVM and a kernel of 6.17 or later, which DKMS builds virtax's host module for. Every node, and the computer `vx` and `virtax-install` run on, needs the GNU C library 2.34 or later (Ubuntu 22.04, Debian 12 and later); `up` refuses a node with an older one. On 2.34 to 2.38, `virtax-worker`, `virtax-ingress` and `vx` print "weak version \`GLIBC_2.39' not found" when they start: it is harmless, and names a function they use only where the library has it. [Install a cluster](https://docs.virtax.dev/setup/install) says how to set up a cluster from a release. To build everything from this repository on Ubuntu 24.04, run `./setup` once to install what the build needs, then `./check`, which builds every program and runs its tests.
+ 
++### Giving processors to a device
++
++If you run the monitor yourself, you can give a trusted host device each processor's KVM file.
++
++```sh
++virtax-vmm --orders /run/virtax/web.sock --processor-device /dev/example
++```
++
++The monitor opens the device for reading and writing when it builds a machine. Before any processor runs, it calls the device for every processor in order, including those reserved for growth. For a move this happens during preparation. The restore uses the same open device. Without the flag the monitor skips this step.
++
++`virtax-worker` has no such flag. For its machines, let its `--vmm` name a script that starts `virtax-vmm` with the flag and passes on what the worker gives it. A monitor that the worker started before that does not have the device.
++
++```c
++#include <linux/ioctl.h>
++#include <linux/types.h>
++
++struct virtax_processor {
++    char machine[64];
++    __u32 number;
++    __s32 file;
++    char why[128];
++};
++#define VIRTAX_PROCESSOR _IOWR('x', 5, struct virtax_processor)
++```
++
++`machine` is the machine ID (1 to 63 UTF-8 bytes followed by a zero byte). `number` starts at zero. `file` is the KVM vCPU file descriptor in the calling process. The monitor owns it. The driver must take any reference it needs during the call and release it when the device closes.
++
++Return zero and leave `why` empty to accept. To refuse, return zero with a zero-terminated UTF-8 reason in `why`, or return a negative errno. The first failure closes the device and the start or prepare order reports the error. On success the monitor keeps the device open until it drops the machine.
++
+ ## Documentation
+ 
+ The documentation at [docs.virtax.dev](https://docs.virtax.dev) explains each part in more detail:
+diff --git a/virtax/worker/vmm/src/main.rs b/virtax/worker/vmm/src/main.rs
+index 3c33bc1ef..a0fb12937 100644
+--- a/virtax/worker/vmm/src/main.rs
++++ b/virtax/worker/vmm/src/main.rs
+@@ -19,6 +19,9 @@ struct Flags {
+     storage: PathBuf,
+     #[arg(long, default_value = virtax_vmm::assets::CACHE)]
+     assets: PathBuf,
++    /// Give each processor's KVM file to this device before the machine runs.
++    #[arg(long)]
++    processor_device: Option<PathBuf>,
+ }
+ 
+ /// For tests: how long the closing waits before it closes the telemetry (VIRTAX_VMM_TEST_CLOSE_DELAY_MS), so that
+@@ -81,8 +84,13 @@ async fn run(
+         Err(error) => return (Err(error.into()), Closing::Closed),
+     };
+     let storage = Storage::new(&flags.storage, tokio::runtime::Handle::current());
+-    let orders =
+-        Orders::with_telemetry(storage, flags.assets, stop.clone(), Some(telemetry.sink()));
++    let orders = Orders::configured(
++        storage,
++        flags.assets,
++        stop.clone(),
++        Some(telemetry.sink()),
++        flags.processor_device,
++    );
+     let layer = GrpcServerLayer::new(
+         GrpcTrust::Internal,
+         virtax_vmm::proto::METHODS,
+diff --git a/virtax/worker/vmm/src/orders.rs b/virtax/worker/vmm/src/orders.rs
+index 9df44643a..1361794d0 100644
+--- a/virtax/worker/vmm/src/orders.rs
++++ b/virtax/worker/vmm/src/orders.rs
+@@ -20,6 +20,7 @@ use crate::fitting::{Fittings, Largest, Mismatch, Saved, Tap, TapName};
+ use crate::proto::{self, vmm_server};
+ use crate::storage::Storage;
+ use crate::vm::bus::lock;
++use crate::vm::vcpu::Wanted;
+ use crate::vm::{
+     Backing, Beginning, Ending, NotRestored, Prepared, Room, Setup, Shape, Unresizable, Vm,
+ };
+@@ -50,6 +51,7 @@ enum Holding {
+ struct Shared {
+     storage: Storage,
+     assets: PathBuf,
++    processor_device: Option<PathBuf>,
+     holding: Mutex<Holding>,
+     /// Told whenever a machine that ended itself is stopped, for what waits
+     /// for that without holding `holding`.
+@@ -545,6 +547,16 @@ impl Orders {
+         assets: PathBuf,
+         stopping: CancellationToken,
+         telemetry: Option<virtax_program::telemetry::VmmSink>,
++    ) -> Self {
++        Self::configured(storage, assets, stopping, telemetry, None)
++    }
++
++    pub fn configured(
++        storage: Storage,
++        assets: PathBuf,
++        stopping: CancellationToken,
++        telemetry: Option<virtax_program::telemetry::VmmSink>,
++        processor_device: Option<PathBuf>,
+     ) -> Self {
+         let (out, mut written) = mpsc::unbounded_channel::<Vec<u8>>();
+         let (console, _) = broadcast::channel(CONSOLE_BACKLOG);
+@@ -563,6 +575,7 @@ impl Orders {
+             shared: Arc::new(Shared {
+                 storage,
+                 assets,
++                processor_device,
+                 holding: Mutex::new(holding),
+                 ended: std::sync::Condvar::new(),
+                 changes,
+@@ -702,9 +715,10 @@ impl Shared {
+             out: self.out.clone(),
+             endings,
+         };
+-        let start = if paused { Vm::start_paused } else { Vm::start };
++        let wanted = if paused { Wanted::Pause } else { Wanted::Run };
++        let device = self.processor_device.as_deref();
+         let vm = match state {
+-            None => start(setup, Beginning::Boot)?,
++            None => Vm::start_as(setup, Beginning::Boot, wanted, device)?,
+             Some(saved) => {
+                 let decoding = std::time::Instant::now();
+                 let state = crate::saved::decode(&saved.0)
+@@ -715,7 +729,7 @@ impl Shared {
+                     bytes = saved.0.len(),
+                     "the machine's state is read"
+                 );
+-                start(setup, Beginning::Carry(&state))?
++                Vm::start_as(setup, Beginning::Carry(&state), wanted, device)?
+             }
+         };
+         self.install(held, vm, ended);
+@@ -751,7 +765,7 @@ impl Shared {
+             out: self.out.clone(),
+             endings,
+         };
+-        let prepared = Vm::prepare(setup, shape)?;
++        let prepared = Vm::prepare_with(setup, shape, self.processor_device.as_deref())?;
+         held.prepared = Some((prepared, ended));
+         Ok(())
+     }
+diff --git a/virtax/worker/vmm/src/orders/tests.rs b/virtax/worker/vmm/src/orders/tests.rs
+index 72a8724b2..cef3d484b 100644
+--- a/virtax/worker/vmm/src/orders/tests.rs
++++ b/virtax/worker/vmm/src/orders/tests.rs
+@@ -398,6 +398,35 @@ fn preparing(from: &Path, assets: Option<&SeenName>) -> proto::PrepareRequest {
+     }
+ }
+ 
++#[tokio::test]
++#[ignore = "needs /dev/kvm"]
++async fn a_machine_whose_processor_the_device_refuses_does_not_start() {
++    let two = two();
++    let cache = tempfile::tempdir().expect("a directory");
++    let disk = cache.path().join("disk");
++    fs::write(&disk, vec![0; 1 << 20]).expect("write");
++    let mut taken = taking(&two.first, None, None);
++    let fittings = taken.fittings.as_mut().expect("fittings");
++    fittings.files.push(proto::File {
++        block: "boot".into(),
++        file: disk.display().to_string(),
++    });
++    let orders = Orders::configured(
++        Storage::new(Path::new("/nowhere"), tokio::runtime::Handle::current()),
++        cache.path().to_path_buf(),
++        CancellationToken::new(),
++        None,
++        Some("/dev/null".into()),
++    );
++    orders.take(Request::new(taken)).await.expect("taken");
++    let refused = orders
++        .start(Request::new(proto::StartRequest::default()))
++        .await
++        .expect_err("/dev/null takes no processor");
++    let why = refused.message();
++    assert!(why.contains("/dev/null refused processor 0"), "{why}");
++}
++
+ async fn spare(orders: &Orders) -> bool {
+     matches!(
+         orders
+diff --git a/virtax/worker/vmm/src/vm/mod.rs b/virtax/worker/vmm/src/vm/mod.rs
+index 001940248..8ed8f6c16 100644
+--- a/virtax/worker/vmm/src/vm/mod.rs
++++ b/virtax/worker/vmm/src/vm/mod.rs
+@@ -5,12 +5,14 @@ pub mod hotplug;
+ pub mod interrupts;
+ pub mod memory;
+ pub mod pci;
++mod processor_device;
+ pub mod processors;
+ pub mod serial;
+ pub mod vcpu;
+ pub mod virtio;
+ 
+-use std::fs::OpenOptions;
++use std::fs::{File, OpenOptions};
++use std::path::Path;
+ use std::sync::{Arc, Mutex};
+ 
+ use anyhow::Context;
+@@ -85,6 +87,7 @@ pub enum Unresizable {
+ 
+ pub struct Vm {
+     processors: Processors,
++    _processor_device: Option<File>,
+     root: Arc<Mutex<pci::Root>>,
+     serial: Arc<Mutex<serial::Port>>,
+     clock: Arc<Mutex<arch::Clock>>,
+@@ -671,6 +674,7 @@ struct Built {
+     buses: Arc<Buses>,
+     endings: UnboundedSender<Ending>,
+     vcpus: Vec<kvm_ioctls::VcpuFd>,
++    processor_device: Option<File>,
+     irqchip: arch::Irqchip,
+     room: Room,
+     giver: Arc<memory::Giver>,
+@@ -696,7 +700,12 @@ fn processors(
+ }
+ 
+ impl Built {
+-    fn make(setup: Setup<'_>, shape: Shape, defer: bool) -> anyhow::Result<Self> {
++    fn make(
++        setup: Setup<'_>,
++        shape: Shape,
++        defer: bool,
++        device: Option<&Path>,
++    ) -> anyhow::Result<Self> {
+         let Setup {
+             machine,
+             fittings,
+@@ -893,6 +902,7 @@ impl Built {
+             Some(vcpus) => vcpus,
+             None => processors(&vm, &irqchip, room.cpus)?,
+         };
++        let processor_device = processor_device::register(device, machine.id.as_str(), &vcpus)?;
+         steps.mark("processors");
+         Ok(Self {
+             shape,
+@@ -921,6 +931,7 @@ impl Built {
+             buses,
+             endings,
+             vcpus,
++            processor_device,
+             irqchip,
+             room,
+             giver,
+@@ -1021,6 +1032,7 @@ impl Built {
+             buses,
+             endings,
+             vcpus,
++            processor_device,
+             irqchip,
+             room,
+             giver,
+@@ -1098,6 +1110,7 @@ impl Built {
+         Ok(Vm {
+             paused_us: std::sync::atomic::AtomicU64::new(0),
+             processors,
++            _processor_device: processor_device,
+             root,
+             serial,
+             clock,
+@@ -1172,22 +1185,23 @@ impl Prepared {
+ 
+ impl Vm {
+     pub fn start(setup: Setup<'_>, beginning: Beginning<'_>) -> anyhow::Result<Self> {
+-        Self::start_as(setup, beginning, Wanted::Run)
++        Self::start_as(setup, beginning, Wanted::Run, None)
+     }
+ 
+     pub fn start_paused(setup: Setup<'_>, beginning: Beginning<'_>) -> anyhow::Result<Self> {
+-        Self::start_as(setup, beginning, Wanted::Pause)
++        Self::start_as(setup, beginning, Wanted::Pause, None)
+     }
+ 
+-    fn start_as(
++    pub(crate) fn start_as(
+         setup: Setup<'_>,
+         beginning: Beginning<'_>,
+         wanted: Wanted,
++        device: Option<&Path>,
+     ) -> anyhow::Result<Self> {
+         match beginning {
+             Beginning::Boot => {
+                 let shape = Shape::of_machine(setup.machine)?;
+-                let mut built = Built::make(setup, shape, false)?;
++                let mut built = Built::make(setup, shape, false, device)?;
+                 comeback::booted(&built.guest)?;
+                 let entry = arch::boot(
+                     &built.guest,
+@@ -1207,7 +1221,7 @@ impl Vm {
+             Beginning::Carry(state) => {
+                 let shape = Shape::of_state(state)?;
+                 fits(state, shape.room.cpus, setup.memory)?;
+-                let mut built = Built::make(setup, shape, false)?;
++                let mut built = Built::make(setup, shape, false, device)?;
+                 comeback::carried(&built.guest)?;
+                 built.set(state)?;
+                 built.finish(wanted, How::Carried)
+@@ -1218,11 +1232,19 @@ impl Vm {
+     /// Builds a machine of `shape` with all but its state, to be restored
+     /// from a state of a machine built the same.
+     pub fn prepare(setup: Setup<'_>, shape: Shape) -> anyhow::Result<Prepared> {
++        Self::prepare_with(setup, shape, None)
++    }
++
++    pub(crate) fn prepare_with(
++        setup: Setup<'_>,
++        shape: Shape,
++        device: Option<&Path>,
++    ) -> anyhow::Result<Prepared> {
+         anyhow::ensure!(
+             setup.memory.keeps_contents(),
+             "a machine is restored only into memory that holds what was written into it, and plain memory starts empty"
+         );
+-        let mut built = Built::make(setup, shape, true)?;
++        let mut built = Built::make(setup, shape, true, device)?;
+         built.steps.log("prepared");
+         built.steps = Steps::new();
+         Ok(Prepared(built))
+diff --git a/virtax/worker/vmm/src/vm/processor_device.rs b/virtax/worker/vmm/src/vm/processor_device.rs
+new file mode 100644
+index 000000000..0bb29514f
+--- /dev/null
++++ b/virtax/worker/vmm/src/vm/processor_device.rs
+@@ -0,0 +1,74 @@
++use std::ffi::CStr;
++use std::fs::File;
++use std::io;
++use std::os::fd::{AsRawFd, RawFd};
++use std::path::Path;
++
++use anyhow::Context;
++use vmm_sys_util::ioctl::ioctl_with_mut_ref;
++
++#[repr(C)]
++struct Request {
++    machine: [u8; 64],
++    number: u32,
++    file: RawFd,
++    why: [u8; 128],
++}
++
++vmm_sys_util::ioctl_iowr_nr!(VIRTAX_PROCESSOR, 0x78, 5, Request);
++
++/// The device keeps the processors only for as long as the file is open.
++pub(super) fn register(
++    path: Option<&Path>,
++    machine: &str,
++    processors: &[impl AsRawFd],
++) -> anyhow::Result<Option<File>> {
++    offer(path, machine, processors, |device, request| {
++        // SAFETY: the device reads and writes one Request, live throughout the call.
++        unsafe { ioctl_with_mut_ref(device, VIRTAX_PROCESSOR(), request) }
++    })
++}
++
++fn offer(
++    path: Option<&Path>,
++    machine: &str,
++    processors: &[impl AsRawFd],
++    mut ask: impl FnMut(&File, &mut Request) -> i32,
++) -> anyhow::Result<Option<File>> {
++    let Some(path) = path else {
++        return Ok(None);
++    };
++    let mut name = [0; 64];
++    anyhow::ensure!(
++        !machine.is_empty() && machine.len() < name.len() && !machine.as_bytes().contains(&0),
++        "the processor device needs a machine id of 1 to 63 bytes without a zero byte"
++    );
++    name[..machine.len()].copy_from_slice(machine.as_bytes());
++    let device = File::options()
++        .read(true)
++        .write(true)
++        .open(path)
++        .with_context(|| format!("cannot open the processor device {}", path.display()))?;
++    for (id, processor) in processors.iter().enumerate() {
++        let mut request = Request {
++            machine: name,
++            number: u32::try_from(id)?,
++            file: processor.as_raw_fd(),
++            why: [0; 128],
++        };
++        let refused = || format!("{} refused processor {id} of {machine}", path.display());
++        match ask(&device, &mut request) {
++            0 => {}
++            -1 => return Err(io::Error::last_os_error()).with_context(refused),
++            answer => anyhow::bail!("{}: unexpected answer {answer}", refused()),
++        }
++        if request.why[0] != 0 {
++            let why = CStr::from_bytes_until_nul(&request.why).with_context(refused)?;
++            anyhow::bail!("{}: {}", refused(), why.to_string_lossy());
++        }
++    }
++    Ok(Some(device))
++}
++
++#[cfg(test)]
++mod tests;
+diff --git a/virtax/worker/vmm/src/vm/processor_device/tests.rs b/virtax/worker/vmm/src/vm/processor_device/tests.rs
+new file mode 100644
+index 000000000..54be2085e
+--- /dev/null
++++ b/virtax/worker/vmm/src/vm/processor_device/tests.rs
+@@ -0,0 +1,69 @@
++use super::*;
++
++#[test]
++fn one_open_device_gets_every_processor_of_the_machine_in_order() {
++    let path = tempfile::NamedTempFile::new().unwrap();
++    let processors = [tempfile::tempfile().unwrap(), tempfile::tempfile().unwrap()];
++    let mut given = Vec::new();
++    let device = offer(Some(path.path()), "web", &processors, |device, request| {
++        assert_eq!(&request.machine[..4], b"web\0");
++        assert_eq!(request.why, [0; 128]);
++        given.push((device.as_raw_fd(), request.number, request.file));
++        0
++    })
++    .unwrap()
++    .unwrap();
++    let fd = device.as_raw_fd();
++    assert_eq!(
++        given,
++        [
++            (fd, 0, processors[0].as_raw_fd()),
++            (fd, 1, processors[1].as_raw_fd()),
++        ]
++    );
++}
++
++#[test]
++fn the_first_refusal_says_which_processor_and_why_and_stops_there() {
++    let path = tempfile::NamedTempFile::new().unwrap();
++    let processors = [(); 3].map(|_| tempfile::tempfile().unwrap());
++    let mut asked = Vec::new();
++    let error = offer(Some(path.path()), "web", &processors, |_, request| {
++        asked.push(request.number);
++        if request.number == 1 {
++            request.why[..7].copy_from_slice(b"no room");
++        }
++        0
++    })
++    .unwrap_err();
++    assert_eq!(asked, [0, 1]);
++    let why = format!("{error:#}");
++    assert!(why.contains("processor 1"), "{why}");
++    assert!(why.contains("no room"), "{why}");
++}
++
++#[test]
++fn without_a_device_no_name_is_needed_and_with_one_it_is_never_cut_short() {
++    let path = tempfile::NamedTempFile::new().unwrap();
++    let processors = [tempfile::tempfile().unwrap()];
++    assert!(register(None, "", &processors).unwrap().is_none());
++    let at = Some(path.path());
++    for machine in ["", "a\0b", "x".repeat(64).as_str()] {
++        let error = offer(at, machine, &processors, |_, _| unreachable!()).unwrap_err();
++        assert!(error.to_string().contains("machine"), "{error}");
++    }
++}
++
++#[test]
++fn opening_a_missing_device_and_asking_an_ordinary_file_both_fail() {
++    let path = tempfile::NamedTempFile::new().unwrap();
++    let processors = [tempfile::tempfile().unwrap()];
++    let error = register(Some(path.path()), "web", &processors).unwrap_err();
++    let cause = error.downcast_ref::<io::Error>().unwrap();
++    assert_eq!(cause.raw_os_error(), Some(libc::ENOTTY));
++    let missing = path.path().to_owned();
++    path.close().unwrap();
++    let error = register(Some(&missing), "web", &processors).unwrap_err();
++    let cause = error.downcast_ref::<io::Error>().unwrap();
++    assert_eq!(cause.kind(), io::ErrorKind::NotFound);
++}

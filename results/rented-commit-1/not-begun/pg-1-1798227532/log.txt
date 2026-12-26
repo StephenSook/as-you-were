@@ -1,0 +1,1 @@
+2026-12-25T19:36:16Z STOPPED: ten pings are not good enough: server-b: 9 of 10 answered, median 49 ms, longest 1091 ms: NOT GOOD ENOUGH

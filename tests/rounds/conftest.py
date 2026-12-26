@@ -54,7 +54,7 @@ def pytest_sessionfinish(session, exitstatus):
     session.config.failed = session.testsfailed > 0
 
 
-collect_ignore_glob = ["*/*_test.py"]  # Programs of other tests, which have a script that runs them.
+collect_ignore_glob = ["*/*_test.py"]  # Programs of other tests, which the job "text" runs.
 
 
 @pytest.fixture

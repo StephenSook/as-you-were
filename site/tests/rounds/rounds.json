@@ -1,0 +1,9 @@
+{
+  "three-next": { "ours": "next/all", "like": "three" },
+  "three": { "ours": "cluster-ours/1", "plain": "cluster-plain-old/1" },
+  "real": { "ours": "rented/r-1", "plain": "rented-controls/c-makers" },
+  "one": { "ours": "vx/h-1", "plain": "plain-0.1.19-1" },
+  "one-of-three": { "ours": "one-of-three/ours/1", "plain": "one-of-three/plain/1", "table": true },
+  "public": { "ours": "jobs", "plain": "jobs-plain", "jobs": true },
+  "session": { "ours": "stock/1-ours", "plain": "stock/1-plain", "text": true }
+}

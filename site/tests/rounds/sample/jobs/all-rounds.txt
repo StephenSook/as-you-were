@@ -1,0 +1,14 @@
+jobs/all-rounds.txt
+sample, not a run: made by make-sample.ts
+
+# run | job | processor | what the judge says | last answer, s after the crash
+1 | 1 | AMD EPYC, a sample | CARRIED ON: connection kept, value kept | 4.1
+1 | 3 | AMD EPYC, a sample | CARRIED ON: connection kept, value kept | 4.1
+2 | 4 | AMD EPYC, a sample | LOST: connection broken off, value kept | 4.1
+2 | 5 | AMD EPYC, a sample | INCOMPLETE: no answer shortly before the crash | 4.0
+2 | 6 | AMD EPYC, a sample | INCOMPLETE: the round broke off: no answer at all | -
+2 | 7 | AMD EPYC, a sample | INCOMPLETE: the round broke off: no answer at all | -
+
+FACT {"id":"jobs-carried-on","value":2,"n":3,"unit":"crashes planted on public computers of GitHub and judged, after which the machine went on","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"jobs-lost","value":1,"n":3,"unit":"crashes planted on public computers of GitHub and judged LOST","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"jobs-not-judged","value":3,"n":6,"unit":"rounds on public computers of GitHub that ended without a verdict","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}

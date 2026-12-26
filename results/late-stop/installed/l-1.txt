@@ -1,0 +1,35 @@
+== l-1 begins 22:28:51, two1a is of commit 1ffdd662f77f303547134b7192f4e33266427bcf, tests of f3307a0609572c0678b3d84c289c81058d4360e0, changed files: 0
+server 5: starting
+server 5: it is up at 192.168.91.15, virtax: virtax-ours-c2971e3073cf
+qemu runs on: 0-3,8-11
+│ Creating machine mch_e7210ecc763d3fcbaf0b
+22:29:09.259 machine mch_e7210ecc763d3fcbaf0b, public port 32127
+22:29:17.352 processor 3 of the server gets no time now, and processor 0 panics
+22:29:30.970 f410b2f2-3647-43fe-9c7d-c01e525b42ff
+22:29:34.672 a machine answers
+the panic 22:29:17.765586, processor 3 had no time 1 times, the last time for 3000 ms
+     4.082 s  [    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+     4.099 s  raise-first: all 4 processors of the dead Linux stopped, 4088 ms ago; processor 0 had crashed
+     4.140 s  raise-first: 32 MiB of the kept disk are free for what is written now
+     4.251 s  raise-first: virtax's module found 1 regions and 1 layers of the dead Linux again, with 111173632 bytes
+     4.255 s  raise-next:   4245 ms the worker is told of 1 machines
+     4.257 s  raise-next:   4247 ms this program's place among those that are ended when memory runs out: -999
+     4.450 s  raise-next:   4441 ms the server's own drives are there
+     4.503 s  raise-next:   4495 ms the storage server is started
+     4.588 s  raise-next:   4578 ms machine mch_e7210ecc763d3fcbaf0b does NOT go on: processor 1: the server's processor 3 stopped only when the copying had begun
+     5.991 s  raise-next:   5981 ms the network is there
+     5.991 s  raise-next:   5981 ms 4 processors run
+     5.995 s  raise-next:   5984 ms no machine goes on: mch_e7210ecc763d3fcbaf0b: processor 1: the server's processor 3 stopped only when the copying had begun
+     5.997 s  raise-next: no machine goes on: mch_e7210ecc763d3fcbaf0b: processor 1: the server's processor 3 stopped only when the copying had begun
+     6.026 s  raise-first: no machine goes on: mch_e7210ecc763d3fcbaf0b: processor 1: the server's processor 3 stopped only when the copying had begun (/next ended: exit status: 1); the server starts again
+     6.028 s  raise-first: nothing went on: no machine goes on: mch_e7210ecc763d3fcbaf0b: processor 1: the server's processor 3 stopped only when the copying had begun (/next ended: exit status: 1)
+     6.030 s  raise-first: the copy of the crash path's room is taken away
+     6.032 s  raise-first: the reason is in /var/lib/virtax/raised/last.json
+     6.059 s  raise-first: iTCO_wdt ends this restart if it hangs
+     7.050 s  [    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+answers: 161 before the panic, 436 later than 4 s after it, the first of these 16.6 s after it
+on its disk: the start 1ad31332 of before wrote from -8.9 s to -0.9 s, 79 times
+on its disk: the start 24160469 wrote from +16.6 s to +36.8 s, 199 times
+the console names the processor: True. `vx machine get` names it: True. The start of before ran on: False
+REFUSED the machine was not brought back, the reason stands in both places, and virtax started it again from its disk
+== l-1 rc 0 22:29:56

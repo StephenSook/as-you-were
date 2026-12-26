@@ -1,0 +1,26 @@
+2026-12-25T18:40:32Z turn to no-capture, release 59704e324
+2026-12-25T18:40:34Z $ sha256sum /usr/lib/raise/raise-state && chmod a-x /usr/lib/raise/raise-state && ls -l /usr/lib/raise/raise-state && sha256sum /usr/lib/raise/raise-state
+c61752e97bfe79a7e2c5800955246ca5018d0574c6335e2f2ff212a23932c46a  /usr/lib/raise/raise-state
+-rw-r--r-- 1 root root 656584 Dec 25 18:28 /usr/lib/raise/raise-state
+c61752e97bfe79a7e2c5800955246ca5018d0574c6335e2f2ff212a23932c46a  /usr/lib/raise/raise-state
+2026-12-25T18:40:36Z exit 0
+2026-12-25T18:40:37Z $ python3 -I /root/ayw/rig/tests/metal/watchdog.py restart 900
+runs, 898 s left
+2026-12-25T18:40:41Z exit 0
+2026-12-25T18:40:41Z systemctl reboot
+2026-12-25T18:41:50Z back after 68 s, the same server by its own mark, in its usual Linux
+2026-12-25T18:41:50Z $ python3 -I /root/ayw/rig/tests/metal/watchdog.py off
+off
+2026-12-25T18:41:51Z exit 0
+2026-12-25T18:42:04Z $ raise status; cat /sys/kernel/kexec_crash_loaded
+protected against a crash of this server's Linux: no
+protected against the loss of the whole server: no
+NOT PROTECTED: after a crash no machine could go on: /usr/lib/raise/arm.sh: line 44: /usr/lib/raise/raise-state: Permission denied
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-25T18:41:32Z, in the usual way
+since then it was 19.2 s without a second Linux
+comebacks written down: 0; the last crash 2026-12-25T18:37:52Z: nothing went on: no machine goes on: mch_2fc3433fe7baa8a870b8: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine; mch_79a4db35821a90a52131: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine; mch_bf8bcf63d3eb3e6b8a18: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine (/next ended: exit status: 1)
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+1
+2026-12-25T18:42:07Z exit 0
+2026-12-25T18:42:07Z turned
