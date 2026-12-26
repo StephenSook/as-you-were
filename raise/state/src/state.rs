@@ -1387,6 +1387,35 @@ mod tests {
     }
 
     #[test]
+    fn the_rights_of_protection_keys_are_taken_from_where_they_are() {
+        // The server's processor has 1, the module's note of the last entry says 2, and KVM's field 3.
+        let mut made = Made::on_a_host(6_999, 7_000);
+        let host = word(&made.raw, offset_of!(Head, hosts)) as usize + size_of::<record::Host>();
+        made.word(host + offset_of!(record::Host, flags), record::HAS_PKRU);
+        made.word(host + offset_of!(record::Host, pkru), 1);
+        made.entry(offset_of!(record::Processor, pkru), 2);
+        made.entry(offset_of!(record::Processor, pkru_in), 5);
+        made.set(record::SVM, VCPU_PKRU, 3);
+        let rights = |made: &Made| made.ask(|processor| (processor.phase, processor.pkru()));
+        // As long as the guest may not use them, KVM leaves the server's in the processor.
+        assert_eq!(rights(&made), (Phase::Entering, Ok(3)));
+        made.set(record::SVM, VCPU_CR4, 1 << 22);
+        assert_eq!(rights(&made), (Phase::Entering, Ok(1)));
+        made.entry(offset_of!(record::Processor, inside), 1);
+        made.set(record::VMCB, VMCB_EXIT, 0x61);
+        assert_eq!(rights(&made), (Phase::Inside, Ok(1)));
+        made.entry(offset_of!(record::Processor, inside), 0);
+        made.set(record::SVM, VCPU_LEFT, 700);
+        made.entry(offset_of!(record::Processor, left), 700);
+        assert_eq!(rights(&made), (Phase::Leaving, Ok(2)));
+        // A note of an entry before that one says nothing.
+        made.entry(offset_of!(record::Processor, pkru_in), 4);
+        assert_eq!(rights(&made), (Phase::Leaving, Ok(3)));
+        made.set(record::SVM, VCPU_LEFT, 701);
+        assert_eq!(rights(&made), (Phase::Away, Ok(3)));
+    }
+
+    #[test]
     fn a_number_that_two_machines_have_is_the_one_of_none() {
         let mut raw = record::tests::empty();
         let first = raw.len();
