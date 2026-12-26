@@ -29,9 +29,9 @@ its disks by itself, and `vx machine start` is refused. Once its owner has stopp
 
   That was written at 20:21 UTC on 26 December 2026, after the first round of read-at-once and before the second. For the first one
   we had expected that virtax starts the machine again by itself, so that the word "running" is true again after WORST seconds. We
-  had read the wrong part of virtax's worker (work/again.rs). A machine that our second Linux did not bring back is one for
-  work/raised.rs, which waits for its owner, and docs/LIMITS.md says so. Its phase stays "running" until that stop. How long that
-  was is written down and is no part of the verdict any more. On a server with virtax alone the first expectation still stands.
+  had read that in the wrong place. A machine that our second Linux did not bring back waits for its owner, and docs/LIMITS.md says
+  so. Its phase stays "running" until that stop. How long that was is written down and is no part of the verdict any more. On a
+  server with virtax alone the first expectation still stands.
 
 With --looks our build has to look at what ended Linux (died.py). After an error of the hardware that ended it no machine goes
 on, as in kernel, or in read on a processor that cannot recover. An error that it survived is no reason, as in read-panic,
@@ -71,7 +71,7 @@ CASES = {"read": False, "read-panic": True, "read-at-once": True, "found-panic":
 PROCESSOR, BESIDE = 1, 8
 MOST = 5  # times that the same read is reported. A machine that runs on after that does not end.
 WORST = 60  # s after the crash. Written down before the first round of read-at-once, and the same for the second.
-WHY = "it ran when this server's Linux ended and did not come back"  # The words of virtax/worker/bin/src/work/raised.rs.
+WHY = "it ran when this server's Linux ended and did not come back"  # The reason that `waiting` gives.
 WAITS = 30  # s that a server waits for the end of a program with which it is to die.
 # The bank of registers that reports it, its status, and the state of the processor.
 # Of the status: valid, not repaired, reported, with an address, a read of data that was known to be bad. The state of the
