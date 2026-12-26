@@ -48,9 +48,12 @@ export function chartSvg(round: Run | Control, beside: Run): string {
   const before = (row: typeof first): string => `${end(row)}<text class="value" x="${at(x(row.t) - 12)}" y="${at(y(row.count) - 12)}" text-anchor="end">${shown(row.count)}</text>`
   const drawn = control
     ? [`${shade(last.t, to, 'no answer any more')}${before(last)}`]
-    // Only the silence of the crash has its words. A shorter one after it is seen, and is in the rows.
-    : holes.map(([left, right], i) => i > 0 ? shade(left.t, right.t, '') : `${shade(left.t, right.t, `no answer for ${shown(right.t - left.t)} ms`)}
-${before(left)}${end(right)}<text class="value next" x="${at(x(right.t) + 12)}" y="${at(y(right.count) + 24)}">${shown(right.count)}</text>`)
+    // Only the silence of the crash has its words. One that begins where it ends has its length alone, and any other is seen, and is
+    // in the rows. What was answered lies over all of them.
+    : [
+      ...holes.map(([left, right], i) => shade(left.t, right.t, i === 0 ? `no answer for ${shown(right.t - left.t)} ms` : left === holes[0]![1] ? `${shown(right.t - left.t)} ms` : '')),
+      ...holes.map(([left, right], i) => i > 0 ? end(right) : `${before(left)}${end(right)}<text class="value next" x="${at(x(right.t) + 12)}" y="${at(y(right.count) + 24)}">${shown(right.count)}</text>`),
+    ]
   const said = control
     ? ['Then no answer came any more.']
     : holes.map(([a, b]) => `Then no answer came for ${shown(b.t - a.t)} ms. The count went on with ${shown(b.count)} at ${shown(b.t)} ms.`)

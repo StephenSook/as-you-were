@@ -481,6 +481,11 @@
   opacity: 0.55;
 }
 
+/* A later one is told from it by its lighter ground. */
+.chart .silence ~ .silence {
+  opacity: 0.3;
+}
+
 .chart .panic {
   stroke: var(--server);
   stroke-width: 1.5;
@@ -570,6 +575,11 @@
 
   .chart :is(.tick, .note) {
     font-size: 30px;
+  }
+
+  /* There is no room for both lengths. The rows under the chart have the second one. */
+  .chart .silence ~ .silence + .note {
+    display: none;
   }
 
   .chart .value {

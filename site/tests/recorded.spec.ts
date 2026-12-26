@@ -283,6 +283,26 @@ test('the proof says whose the longest wait on the real server was, and what the
   await expect(page.locator('main .anew')).toHaveText(`There virtax alone lost the caller's connection, and a new one had an answer after ${anew!.least.text} to ${anew!.most.text}.`)
 })
 
+test('the caller waited twice, and the road and the chart say how long each time', async ({ page, run }) => {
+  const { pause_ms, then_ms, silences } = run('three')
+  expect(silences[1]![0]).toBe(silences[0]![1])
+  expect(silences[1]![1] - silences[1]![0]).toBe(then_ms)
+  await page.goto('/')
+  await expect(page.locator('.road .silence p')).toHaveText([`No answer for ${shown(pause_ms)} ms.`, `The next one took ${shown(then_ms!)} ms more.`])
+  await page.goto('/evidence/')
+  const chart = page.locator('svg[data-run="three"]')
+  await expect(chart.locator('rect.silence')).toHaveCount(2)
+  await expect(chart.locator('.silence + .note')).toHaveText([`no answer for ${shown(pause_ms)} ms`, `${shown(then_ms!)} ms`])
+  // The answer between them is not under the ground of the second one.
+  expect(await chart.locator('.end').evaluateAll((all) => all.every((end) => end.compareDocumentPosition(end.parentElement!.querySelector('.silence ~ .silence')!) === Node.DOCUMENT_POSITION_PRECEDING))).toBe(true)
+  // The two words over it keep clear of each other. A phone has room for the first alone.
+  const [first, second] = await chart.locator('.silence + .note').evaluateAll((all) => all.map((text) => { const { left, right } = text.getBoundingClientRect(); return { left, right } }))
+  expect(second!.left - first!.right).toBeGreaterThan(8)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(chart.locator('.silence + .note').first()).toBeVisible()
+  await expect(chart.locator('.silence + .note').last()).toBeHidden()
+})
+
 test('where virtax alone ran on another computer, the proof names both processors', async ({ page, run }) => {
   await page.goto('/evidence/')
   let apart = 0
