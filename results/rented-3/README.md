@@ -33,6 +33,8 @@ In 3 of 3 crashes the machine went on. <!-- fact: rented-3-went-on-metal-de53afe
 
 **The round that does not count** is `first-3`, played before the three to see that release, judges and console work together. Its files are in `first-3/first-3`. Both judges say PASS, the caller heard nothing for 1,887 ms, the second machine was WHOLE and the third one WENT ON. <!-- not a result: uncounted --> After its judges had said their word we also looked once at the clock of the server's processors.
 
+**The computer that gave the orders** also recorded the console, and it was not idle all the time. For about two minutes at 10:04 UTC, before e-1, and from about 10:25 to 10:30 UTC, after the judges had said their word on e-2, other work ran on it. It can have made the times in the console's recording late there. The callers, the judges and the pings ran on `server-b` and not on it. <!-- not a result: from our own notes -->
+
 **The script that plays a round** is `play.sh`, on the computer that starts the series. It is no judge and is not in this repository. It was the same in all four rounds, SHA-256 `dad42f7ba2609fbe27210a1a1de4277f404f9c151a3e76bd80e9790cfe882200`.
 
 **What did not come back.** The graphics part inside the server's processor (PCI `1002:13c0`, driver `amdgpu`) has no driver in the second Linux, as in `results/rented-2`. Its driver writes "Fatal error during GPU init" in each round (`console.txt`).
