@@ -1,9 +1,9 @@
 // The words of the first screen that depend on what kind of run it shows.
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import type { Counted, Run, Tally, Watched } from '../src/data/run.ts'
+import type { Counted, Run, Watched } from '../src/data/run.ts'
 import { plainHtml } from '../src/evidence/page.ts'
-import { alone, alsoHtml, crashOf, headline, intro, label, outcome, pressHtml, says, waits, watchedHtml, whose, wordOf } from '../src/stage/render.ts'
+import { alone, alsoHtml, crashOf, headline, intro, label, otherHtml, outcome, pressHtml, says, waits, watchedHtml, whose, wordOf } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
   date_utc: '2026-12-20', servers: 3, real: false, cpu: 'AMD EPYC Processor', machine: { n: 1, of: 8 }, sample: false, samples: [] as Run['samples'],
@@ -13,39 +13,27 @@ const run = (parts: Partial<Run>): Run => ({
 const one = { n: 1, of: 1 }
 const counted = (value: number) => ({ value }) as Counted
 
-test('only a wait that the judges have in ms is called the longest one, for the seconds of a row were rounded before', () => {
-  const beside = (text: string): string => {
-    const more = { went_on: counted(3), of: counted(3), plain: { version: 'v0.1.19', went_on: counted(0), of: counted(3) } }
-    return alsoHtml([run(more as Partial<Run>), run({ ...more, id: 'real', real: true, servers: 1, machine: one, longest: { text } } as Partial<Run>)]).replace(/<[^>]*>/g, '')
-  }
-  expect(beside('2,029 ms')).toContain('3 of 3 times, silent for 2,029 ms at most. ')
-  expect(beside('about 2.3 s')).toContain('3 of 3 times, silent for about 2.3 s. ')
+test('the second button says what the run is that it opens, and has no count, for the newest one is of another build', () => {
+  const [first, real] = [run({ id: 'first' } as Partial<Run>), run({ id: 'real', real: true, servers: 1, machine: one } as Partial<Run>)]
+  const ways = (...runs: Run[]): string[][] => [...otherHtml(runs).matchAll(/<a class="([^"]*)" href="([^"]*)"[^>]*>(.*?)<\/a>/g)].map(([, kind, href, said]) => [kind!, href!, said!.replace(/<[^>]*>/g, '')])
+  expect(ways(first, real)).toEqual([
+    ['to-real', 'evidence/#real', 'A crash of the real server, recorded'],
+    ['to-first', './', 'A crash of three virtual servers, recorded'],
+  ])
+  expect(ways({ ...first, servers: 1 }, real)[1]![2]).toBe('A crash of one virtual server, recorded')
+  // A made-up run was not recorded.
+  expect(ways({ ...first, sample: true }, { ...real, sample: true }).map(([, , said]) => said)).toEqual(['A crash of the real server', 'A crash of three virtual servers'])
+  // Without a second run there is no second button, and also when the page begins with the real one.
+  expect([[], [first], [first, first], [real, first]].map((runs) => otherHtml(runs))).toEqual(['', '', '', ''])
 })
 
-test('beside the headline stand the count and the waits of the latest series of that crash', () => {
-  const more = { of: counted(3), plain: { version: 'v0.1.19', went_on: counted(0), of: counted(3) } }
-  const films = [run({ ...more, went_on: counted(3) } as Partial<Run>), run({ ...more, went_on: counted(3), id: 'real', real: true, servers: 1, machine: one, longest: { text: '2,029 ms' } } as Partial<Run>)]
-  const [short, long, same] = [{ ms: 1860, text: '1,860 ms' }, { ms: 3450, text: '3,450 ms' }, { ms: 2000, text: '2,000 ms' }]
-  const beside = (shortest: object, longest: object, like = 'real'): string =>
-    alsoHtml([{ like, id: 'later', went_on: counted(5), of: counted(6), shortest, longest } as Tally, ...films]).replace(/<[^>]*>/g, '')
-  expect(beside(short, long)).toContain('Real server: 5 of 6 times, silent for 1,860 to 3,450 ms. virtax v0.1.19 alone: 0 of 3')
-  // How it went with virtax alone stands there too, once every round of that says it.
-  const anew = { least: { ms: 65061 }, most: { ms: 68384 } }
-  films[1]!.plain = { ...films[1]!.plain, anew } as Run['plain']
-  expect(beside(short, long)).toContain('Real server: 5 of 6 times, silent for 1,860 to 3,450 ms. virtax alone: 0 of 3, connection lost, a new one after 65 to 68 s')
-  expect(beside(same, same)).toContain('5 of 6 times, silent for 2,000 ms at most. ')
-  expect(beside({ ms: 1900, text: 'about 1.9 s' }, { ms: 3500, text: 'about 3.5 s' })).toContain('5 of 6 times, silent for about 3.5 s. ')
-  expect(beside(short, long, 'three')).toContain('3 of 3 times, silent for 2,029 ms at most. ')
-})
-
-test('under the real server stands what a Kubernetes saw, and on a small screen the same in two lines', () => {
-  const more = { went_on: counted(3), of: counted(3), plain: { version: 'v0.1.19', went_on: counted(0), of: counted(3) } }
-  const films = [run(more as Partial<Run>), run({ ...more, id: 'real', real: true, servers: 1, machine: one, longest: { text: '2,029 ms' } } as Partial<Run>)]
+test('across from the name stands what a Kubernetes saw, and on a small screen the same in two lines', () => {
   const watched = { id: 'k', unchanged: counted(4), went_on: counted(3), of: counted(5), plain: { version: 'vx 0.1.19', unchanged: counted(1), went_on: counted(0), of: counted(6) } } as Watched
-  expect(alsoHtml(films)).not.toContain('Kubernetes')
-  const [, said] = alsoHtml(films, watched).split('<a class="to-kubernetes" href="evidence/#k">')
-  expect(said!.replace(/<[^>]*>/g, '')).toBe('Kubernetes on virtual servers: no change of a node or a pod in 4 of 5. virtax alone: 1 of 6')
-  expect(watchedHtml(watched).replace(/<[^>]*>/g, '')).toBe('Kubernetes on virtual servers: no change of a node or a pod in 4 of 5. virtax alone: 1 of 6')
+  for (const [html, rows] of [[alsoHtml(watched), 3], [watchedHtml(watched), 2]] as const) {
+    expect(html).toContain('<a href="evidence/#k" data-tally="k">')
+    expect(html.match(/<span>/g)).toHaveLength(rows)
+    expect(html.replace(/<[^>]*>/g, '')).toBe('Kubernetes on virtual servers: no change of a node or a pod in 4 of 5. virtax alone: 1 of 6')
+  }
 })
 
 test('over the button stands who counts, and that the second Linux is in the server that crashed', () => {

@@ -50,8 +50,8 @@ The rounds need not be of one build. The table on `/evidence/` has the name of t
 For another series, change the path here and nothing else. Its numbers must be in `results/facts.json` first.
 The sample has a list of its own, `tests/rounds/rounds.json`, with the same ids. So a change here does not touch the tests on the sample.
 
-The first screen has a link to the first run of a real server, and there the same place leads back. Its count and its waits are of the latest series of that crash. Which run is one of a real server is in its files (`"rig": "metal"`).
-Without scripts the link leads to that run on `/evidence/`.
+The second button of the first screen opens the first run of a real server, and there the same button leads back. It has no count: the newest one, in the table on `/evidence/`, is of another build than that run. Which run is one of a real server is in its files (`"rig": "metal"`).
+Without scripts the button leads to that run on `/evidence/`.
 
 There the moving picture of `docs/pictures/` stands over the charts of the real server. The build takes its two files as they are and makes a still one of each, for the button that stops it and for who asked for reduced motion.
 It stops when the picture does not show the round that `rounds.json` names as `real`. Then draw it again first (`docs/pictures/README.md`).

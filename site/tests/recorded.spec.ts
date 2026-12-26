@@ -227,18 +227,9 @@ test('the table has a pair of rows for each series, and the one of three has no 
   await expect(page.locator('main section[id] h2')).toHaveText(['A transaction, open while the server panics', 'A small Kubernetes in the machines', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
 })
 
-test('the first screen has the count and the waits of the latest crashes of the real server, and the proof says whose the longest was', async ({ page, run }) => {
-  const { went_on, of, shortest, longest } = run('real-later') as unknown as Tally
-  await page.goto('/')
-  await expect(page.locator('.also .to-real')).toContainText(`${shown(went_on.value)} of ${shown(of.value)} times, silent for ${shown(shortest!.ms)} to ${longest!.text}. `)
-  // Beside it stands what the caller of virtax alone met, in whole seconds. The proof has the ms and the lines that hold them.
-  const { anew, went_on: none, of: alone } = run('real').plain
-  await expect(page.locator('.also .to-real')).toContainText(`virtax alone: ${none.value} of ${alone.value}, connection lost, a new one after ${(anew!.least.ms / 1000).toFixed(0)} to ${(anew!.most.ms / 1000).toFixed(0)} s`)
-  // That series has no film. The way leads to the run that has one.
-  await page.locator('.also .to-real').click()
-  await expect(page).toHaveURL(/\?run=real$/)
-  await expect(page.locator('.stage[data-run="real"] .crash')).toBeEnabled()
-  await expect(page.locator('.notice')).toHaveCount(0)
+test('the proof says whose the longest wait on the real server was, and what the caller of virtax alone met there', async ({ page, run }) => {
+  const { longest } = run('real-later') as unknown as Tally
+  const { anew } = run('real').plain
   await page.goto('/evidence/')
   await expect(page.locator('tr[data-tally="real-later"] [data-head="Longest wait of a caller"] a')).toHaveAttribute('href', new RegExp(`/blob/${longest!.kept}/${longest!.path}#L${longest!.line}$`))
   await expect(page.locator('main p', { hasText: 'a second caller' })).toHaveText('On the real server the longest wait was the one of a second caller. Its machine is not counted.')
@@ -307,7 +298,7 @@ const differs = (page: Page, one: Buffer, other: Buffer) =>
   }, [one, other].map((picture) => picture.toString('base64')))
 
 // The label says that this is a recording. When the server has fallen it has to be read as well as before.
-test('no crack runs through the words of the label or through the arrow, on every screen', { tag: '@picture' }, async ({ page }) => {
+test('no crack runs through the words of the label or of the second button, or through the arrow, on every screen', { tag: '@picture' }, async ({ page }) => {
   test.slow()
   await page.clock.install({ time: 0 })
   for (const path of ['/', '/?run=real'])
@@ -322,10 +313,18 @@ test('no crack runs through the words of the label or through the arrow, on ever
       await page.clock.runFor(900)
       await expect(page.locator('.server[data-hit]')).not.toHaveCount(0)
       // Without the words themselves: only the ground on which they lie.
-      await page.addStyleTag({ content: '.label, .down { visibility: hidden }' })
+      await page.addStyleTag({ content: '.label, .down { visibility: hidden } .other a { color: transparent; text-decoration: none }' })
       const seen: { what: string; clip: Clip; before: Buffer }[] = []
-      for (const what of ['.label', '.down']) {
-        const clip = (await page.locator(what).boundingBox())!
+      for (const what of ['.label', '.other a:visible', '.down']) {
+        // The second button has a ground of its own, as far as its words go.
+        const clip = what.startsWith('.other')
+          ? await page.locator(what).evaluate((el) => {
+              const words = document.createRange()
+              words.selectNodeContents(el)
+              const { x, y, width, height } = words.getBoundingClientRect()
+              return { x, y, width, height }
+            })
+          : (await page.locator(what).boundingBox())!
         seen.push({ what, clip, before: await page.screenshot({ clip }) })
       }
       await page.addStyleTag({ content: '.crack { visibility: hidden }' })

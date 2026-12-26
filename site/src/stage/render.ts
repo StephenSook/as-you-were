@@ -1,7 +1,7 @@
 // The stage as HTML text. The build writes it into the page, and the browser writes it again for another run,
 // so the page without scripts and the page with scripts hold the same words.
 import { escape } from '../data/link.ts'
-import { type Control, isRun, type Run, type RunEvent, type Step, type Tally, type Watched } from '../data/run.ts'
+import type { Control, Run, RunEvent, Step, Watched } from '../data/run.ts'
 
 const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
@@ -180,46 +180,26 @@ const mark = '<svg class="mark" viewBox="0 0 39 26" aria-hidden="true"><path fil
 const burst = '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--coral)" d="m16 0 3 8 8-3-3 8 8 3-8 3 3 8-8-3-3 8-3-8-8 3 3-8-8-3 8-3-3-8 8 3z"/></svg>'
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M4.5 12.5l7.5 7.5 7.5-7.5" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>'
 
-// The way to the first crash of a real server, and from there back to the first run. Both are in the page, and the style sheet
-// shows the one that leads away from what is there. Without scripts the page has no other run to play, but the proof shows it.
-export function alsoHtml(series: (Run | Tally)[], watched?: Watched): string {
-  const runs = series.filter(isRun)
-  const [first, real] = [runs[0]!, runs.find((run) => run.real)]
-  if (!real || first.real) return ''
-  // The same crash was played once more with a later build. Then the count and the waits are of that one.
-  const later: Run | Tally = series.find((one) => !isRun(one) && one.like === real.id) ?? real
-  // A phone has no room for the words that are said by the rest.
-  const spare = (text: string): string => `<span class="spare"> ${text}</span>`
-  // The count can be of a series without a film. What a visitor can play is the run beside it.
-  const link = (kind: string, href: string, { id }: Run | Tally, film: Run, said: string): string =>
-    `<a class="${kind}" href="${href}" data-tally="${id}" data-film="${film.id}">${said}</a>`
-  const count = ({ went_on, of }: Pick<Run, 'went_on' | 'of'>): string => `${shown(went_on.value)} of ${shown(of.value)}`
-  // Each of these is one line where the screen is wide enough.
-  const lines = (...all: string[]): string => all.map((one) => `<span class="where">${one}</span>`).join(' ')
-  // Beside the headline there is room for the whole pair: how long the caller waited, and the same crash with virtax alone.
-  // Seconds were rounded by the judges, so nothing can be said to be the most.
-  const [least, most] = ['shortest' in later ? later.shortest : undefined, later.longest]
-  const exact = [least, most].every((one) => !one?.text.startsWith('about '))
-  const wait = most && `silent for ${exact && least && least.ms < most.ms ? `${shown(least.ms)} to ` : ''}${escape(most.text)}${exact && !(least && least.ms < most.ms) ? ' at most' : ''}.`
-  const { anew } = real.plain
-  const [soon, late] = [anew?.least, anew?.most].map((one) => shown(Math.round((one?.ms ?? 0) / 1000)))
-  const plain = anew
-    ? [`virtax alone: ${count(real.plain)}, connection`, `lost, a new one after ${soon === late ? '' : `${soon} to `}${late} s`]
-    : [alone(real.plain).replace(/\.$/, '')]
-  const times = `Real server: ${count(later)} ${real.machine.of === 1 ? 'times' : 'machines'}`
-  const pair = `${lines(`${times}<span class="against">${wait ? ',' : '.'}</span>`)}<span class="against"> ${lines(...(wait ? [wait] : []), ...plain)}</span>`
-  const all = first.servers === 1 ? 'One virtual server' : `${first.servers === 2 ? 'Both' : `All ${words[first.servers] ?? first.servers}`}${spare('servers')}`
-  const back = `${lines(`${all}:`)} ${count(first)}${first.machine.of === 1 ? ' times' : spare('machines')}`
-  // Under it, where the screen is wide enough. On the others a line of its own lies under the stage.
-  const kubernetes = watched ? `<a class="to-kubernetes" href="evidence/#${watched.id}">${lines('Kubernetes on virtual servers:', 'no change of a node or a pod', `in ${often(watched)}. virtax alone: ${often(watched.plain)}`)}</a>` : ''
-  return `<p class="also">${link('to-real', `evidence/#${real.id}`, later, real, pair)}${link('to-first', './', first, first, back)}${kubernetes}</p>`
+// The second button: to the first crash of a real server, and from there back to the first run. Both ways are in the page, and
+// the style sheet shows the one that leads away from what is there. Without scripts the page has no other run to play, but the
+// proof shows it. It says what that run is, and no count: the newest one is of another build than the run that opens.
+export function otherHtml(runs: Run[]): string {
+  const [first, real] = [runs[0], runs.find((run) => run.real)]
+  if (!first || !real || first.real) return ''
+  // Three rows beside the first button, and one under it.
+  const way = (kind: string, href: string, { id, sample }: Run, crash: string, servers: string): string =>
+    `<a class="${kind}" href="${href}" data-film="${id}"><span>${crash}</span> <span>${servers}${sample ? '' : ','}</span>${sample ? '' : ' <span>recorded</span>'}</a>`
+  const back = [`A crash of ${words[first.servers] ?? first.servers}`, `virtual server${first.servers === 1 ? '' : 's'}`] as const
+  return `<p class="other">${way('to-real', `evidence/#${real.id}`, real, 'A crash of the', 'real server')}${way('to-first', './', first, ...back)}</p>`
 }
 
 const often = ({ unchanged, of }: Pick<Watched, 'unchanged' | 'of'>): string => `${shown(unchanged.value)} of ${shown(of.value)}`
 
-// The same in two lines, for the screens that have no room beside the headline.
+// What a small Kubernetes saw, beside the headline of a wide screen. The others have it in two lines under the stage.
+export const alsoHtml = (watched: Watched): string =>
+  `<p class="also"><a href="evidence/#${watched.id}" data-tally="${watched.id}"><span>Kubernetes on virtual servers:</span> <span>no change of a node or a pod</span> <span>in ${often(watched)}. virtax alone: ${often(watched.plain)}</span></a></p>`
 export const watchedHtml = (watched: Watched): string =>
-  `<p class="watched"><a href="evidence/#${watched.id}"><span>Kubernetes on virtual servers: no change of a node or a pod</span> <span>in ${often(watched)}. virtax alone: ${often(watched.plain)}</span></a></p>`
+  `<p class="watched"><a href="evidence/#${watched.id}" data-tally="${watched.id}"><span>Kubernetes on virtual servers: no change of a node or a pod</span> <span>in ${often(watched)}. virtax alone: ${often(watched.plain)}</span></a></p>`
 
 // A single button lets even the shortest part of the strip be read at leisure after the answer.
 function recoveryHtml({ recovery }: Run): string {
@@ -231,7 +211,7 @@ function recoveryHtml({ recovery }: Run): string {
 </button>`
 }
 
-export function stageHtml(run: Run, has: { proof: boolean; also: string }): string {
+export function stageHtml(run: Run, has: { proof: boolean; other: string; also: string }): string {
   // A phone has no room for the second way here. The end of the road has it too.
   const proof = has.proof ? ' <a href="evidence/">See the proof</a><span class="spare">, or <a href="count/">count a hundred crashes</a></span>' : ''
   const { first, last, before, after } = span(run)
@@ -258,6 +238,7 @@ ${Array.from({ length: run.servers }, (_, i) => server(i + 1, run.servers, digit
 <div class="act">
 ${pressHtml(run)}
 <p class="after">${outcome(run)} <span class="alone">${alone(run.plain)}${proof}</span></p>
+${has.other}
 </div>
 <p class="label">${labelHtml(run)}</p>
 ${has.also}

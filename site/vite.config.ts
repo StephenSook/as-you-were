@@ -9,7 +9,7 @@ import { kubernetes } from './src/evidence/kubernetes.ts'
 import { drawn, still, stillOf } from './src/evidence/moving.ts'
 import { evidenceHtml } from './src/evidence/page.ts'
 import { roadHtml } from './src/road/road.ts'
-import { alsoHtml, stageHtml, watchedHtml } from './src/stage/render.ts'
+import { alsoHtml, otherHtml, stageHtml, watchedHtml } from './src/stage/render.ts'
 
 const site = import.meta.dirname
 const repository = (JSON.parse(readFileSync(join(site, 'package.json'), 'utf8')) as { repository: string }).repository
@@ -73,7 +73,7 @@ function runPages(): Plugin {
       const proof = existsSync(join(site, 'evidence', 'index.html'))
       const watched = proof ? series.find(isWatched) : undefined
       return page
-        .replace('<!--stage-->', () => stageHtml(first, { proof, also: proof ? alsoHtml(series.filter(isCounted), watched) : '' }))
+        .replace('<!--stage-->', () => stageHtml(first, { proof, other: proof ? otherHtml(series.filter(isRun)) : '', also: watched ? alsoHtml(watched) : '' }))
         .replace('<!--road-->', () => roadHtml(first, repository, { proof, watched: watched ? watchedHtml(watched) : '' }))
     },
   }

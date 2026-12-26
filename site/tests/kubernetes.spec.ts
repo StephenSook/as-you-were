@@ -19,7 +19,7 @@ const boxes = (page: Page, names: string[]) => page.evaluate((all) => all.map((n
 }), names)
 
 for (const [path, id] of [['/', 'three'], ['/?run=real', 'real']] as const)
-  test(`${path}: a wide screen has both counts beside the headline, and they keep clear of all else before and after the crash`, async ({ page, run }) => {
+  test(`${path}: a wide screen has its count beside the headline, and it keeps clear of all else before and after the crash`, async ({ page, run }) => {
     const watched = run('kubernetes') as unknown as Watched
     const sizes = [[1920, 1080], [1440, 900], [1366, 768], [1280, 720], [1180, 820], [1152, 720], [1100, 900], [1100, 700]] as const
     // The recorded run plays at its own length, once at each size.
@@ -29,7 +29,7 @@ for (const [path, id] of [['/', 'three'], ['/?run=real', 'real']] as const)
       await page.setViewportSize({ width, height })
       await page.goto(path)
       await expect(page.locator(`html[data-loader="done"] .stage[data-run="${id}"] .crash`)).toBeEnabled({ timeout: 10_000 })
-      const own = page.locator('.also .to-kubernetes')
+      const own = page.locator('.also a')
       // Once is enough.
       await expect(page.locator('.watched')).toBeHidden()
       await expect(own).toHaveText(`Kubernetes on virtual servers: no change of a node or a pod in ${often(watched)}. virtax alone: ${often(watched.plain)}`)
@@ -39,7 +39,7 @@ for (const [path, id] of [['/', 'three'], ['/?run=real', 'real']] as const)
           await expect(page.locator('.after')).toBeVisible({ timeout: plays })
           await expect(page.locator('.count')).toHaveText(shown(run(id).samples.at(-1)![1]), { timeout: 15_000 })
         }
-        const [way, ...others] = await boxes(page, ['.also .to-kubernetes', `.also .${id === 'real' ? 'to-first' : 'to-real'}`, '.stage h1', '.stage .count', '.stage .beam', '.stage .name', '.stage .act'])
+        const [way, ...others] = await boxes(page, ['.also a', '.stage h1', '.stage .count', '.stage .beam', '.stage .name', '.stage .act'])
         const at = `${when} the crash at ${width} x ${height}`
         expect.soft(way!.left, at).toBeGreaterThanOrEqual(0)
         expect.soft(way!.right, at).toBeLessThanOrEqual(width - 8)
@@ -47,10 +47,9 @@ for (const [path, id] of [['/', 'three'], ['/?run=real', 'real']] as const)
           const apart = way!.left >= other.right + 6 || way!.right <= other.left - 6 || way!.top >= other.bottom - 1 || way!.bottom <= other.top + 1
           expect.soft(apart, `${name} ${at}: ${JSON.stringify({ way, other })}`).toBe(true)
         }
-        // Beside the large letters of the headline that is too little: there each of the two has 24 px, or it lies as far under it.
-        const [beside, title] = [others[0]!, others[1]!]
-        for (const note of [way!, beside])
-          expect.soft(Math.max(note.left - title.right, note.top - title.bottom), `the headline ${at}: ${JSON.stringify({ note, title })}`).toBeGreaterThanOrEqual(24)
+        // Beside the large letters of the headline that is too little: there it has 24 px, or it lies as far under it.
+        const title = others[0]!
+        expect.soft(Math.max(way!.left - title.right, way!.top - title.bottom), `the headline ${at}: ${JSON.stringify({ way, title })}`).toBeGreaterThanOrEqual(24)
       }
     }
   })
@@ -63,7 +62,7 @@ test('a screen without that room has them in two lines, the first ones under the
       await page.setViewportSize({ width, height })
       await page.goto(path)
       await expect(page.locator('html.space[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
-      await expect(page.locator('.also .to-kubernetes')).toBeHidden()
+      await expect(page.locator('.also')).toBeHidden()
       const said = page.locator('.watched a')
       await expect(said).toHaveText(`Kubernetes on virtual servers: no change of a node or a pod in ${often(watched)}. virtax alone: ${often(watched.plain)}`)
       const at = `${path} at ${width} x ${height}`
@@ -112,7 +111,7 @@ test('both ways lead to its proof: the counts with their lines, and the picture 
   await page.goto('/')
   await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
   await expect(page.locator('.watched a')).toHaveAttribute('href', 'evidence/#kubernetes')
-  await page.locator('.also .to-kubernetes').click()
+  await page.locator('.also a').click()
   await expect(page).toHaveURL(/\/evidence\/#kubernetes$/)
   await expect(page.locator('#kubernetes h2')).toBeInViewport()
   const counts = [watched.unchanged, watched.went_on, watched.plain.unchanged, watched.plain.went_on]

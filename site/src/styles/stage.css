@@ -10,7 +10,9 @@
 :root {
   /* One unit for the whole scene. It follows the width and the height of the screen, so that the first screen holds the button. */
   --stage-h: max(100svh, 560px);
-  --u: min(0.93vw, (var(--stage-h) - var(--band) - 230px) / 46);
+  --u: min(0.93vw, (var(--stage-h) - var(--band) - 230px - var(--second)) / 46);
+  /* The row under the button for the second one. Beside the first there is room for it on a wide screen only. */
+  --second: 0px;
   /* The height of the band that says "sample", and its ground: amber, with the stripes of a warning at both ends. */
   --band: 0px;
   --stripes: repeating-linear-gradient(-55deg, var(--ink) 0 11px, transparent 11px 22px);
@@ -22,11 +24,11 @@
   /* The camera stands as far away as the scene is large, so every screen sees the same picture. */
   --lens: calc(var(--u) * 130);
   /* The line where the servers stand, from the top of the stage. The camera looks at it. */
-  --spare: max(0px, var(--stage-h) - var(--band) - 230px - 46 * var(--u));
+  --spare: max(0px, var(--stage-h) - var(--band) - 230px - var(--second) - 46 * var(--u));
   --ground-y: calc(var(--stage-h) - var(--front) - var(--foot) - 0.5 * var(--spare));
   /* How far a fallen server reaches down the screen, and the room for button and label under it. */
   --front: calc(var(--u) * 11);
-  --foot: 146px;
+  --foot: calc(146px + var(--second));
 
   /* From the middle of one server to the middle of the next, in units, and as a length. */
   --pitch-u: 21.6;
@@ -67,6 +69,12 @@
   --band: 68px;
 }
 
+@media (max-width: 1099px) {
+  :root:has(.other) {
+    --second: 24px;
+  }
+}
+
 @media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
   :root[data-sample] {
     --band: 40px;
@@ -87,7 +95,7 @@
     /* On a phone only the height gives way when the screen is low. */
     --flat: 382px;
     --round: 34;
-    --h: clamp(24 * var(--u), (var(--stage-h) - var(--band) - var(--flat) - var(--round) * var(--u)) / 1.5, 56 * var(--u));
+    --h: clamp(24 * var(--u), (var(--stage-h) - var(--band) - var(--flat) - var(--second) - var(--round) * var(--u)) / 1.5, 56 * var(--u));
     --d: calc(var(--u) * 8.6);
     --beam-h: 62px;
     --bar-w: calc(var(--u) * 3.6);
@@ -95,7 +103,7 @@
     --led: calc(var(--u) * 1.3);
     --air: calc(var(--u) * 5);
     --front: calc(var(--h) * 0.56 + var(--u) * 8);
-    --foot: 162px;
+    --foot: calc(162px + var(--second));
     --type-number-size: 25;
     --spare: 0px;
   }
@@ -106,7 +114,7 @@
     --pitch-u: 60;
     --round: 39;
     --w: calc(var(--u) * 44);
-    --h: clamp(24 * var(--u), (var(--stage-h) - var(--band) - var(--flat) - var(--round) * var(--u)) / 1.5, 56 * var(--u));
+    --h: clamp(24 * var(--u), (var(--stage-h) - var(--band) - var(--flat) - var(--second) - var(--round) * var(--u)) / 1.5, 56 * var(--u));
     --d: calc(var(--u) * 11);
     --bar-w: calc(var(--u) * 7);
     --rim: calc(var(--u) * 4);
@@ -221,7 +229,7 @@
   margin-top: 0;
 }
 
-/* The way to the crash of a real server, and back from it. It stands across from the name. */
+/* What Kubernetes saw. Only a wide screen has room for it, across from the name. */
 .also {
   position: absolute;
   right: var(--s-24);
@@ -233,17 +241,13 @@
 
 .also a {
   display: block;
-  /* As wide as its words, so that it covers nothing beside them. */
-  width: fit-content;
   /* Room for a finger. */
   margin: calc(-1 * var(--s-12));
-  margin-left: auto;
   padding: var(--s-12);
 }
 
-.stage:not([data-real]) .to-first,
-.stage[data-real] .to-real {
-  display: none;
+.also span {
+  display: block;
 }
 
 /* The headline is so many times as long as its letters are high. Above the width of a phone it is one line. */
@@ -258,19 +262,14 @@
   }
 }
 
-/* The whole pair of the real server has room beside the headline alone, and so has what Kubernetes saw. */
 @media (max-width: 1099px) {
-  .also :is(.against, .to-kubernetes) {
+  .also {
     display: none;
   }
 }
 
 /* Beside the headline where both have room, over it where not. */
 @media (min-width: 1100px) {
-  .also .where {
-    display: block;
-  }
-
   .stage .name {
     font-size: 17px;
     position: absolute;
@@ -328,13 +327,14 @@
   left: 0;
   right: 0;
   bottom: 62px;
-  height: 74px;
   display: grid;
+  /* The first button and the result stand in the middle, and the second button in the room beside them. */
+  grid-template: 74px / minmax(0, 1fr) auto minmax(0, 1fr);
   place-items: center;
 }
 
 .act > * {
-  grid-area: 1 / 1;
+  grid-area: 1 / 2;
 }
 
 /* A slab like the servers, seen from the front. */
@@ -422,6 +422,36 @@ html:not(.js) .crash,
   display: none;
 }
 
+/* The second button is the outline of a slab. It leads to another run. */
+.other {
+  grid-area: 1 / 3;
+  justify-self: start;
+  margin: 0 0 var(--shape-edge) var(--s-16);
+  font: 600 15px / 18px var(--type-text);
+  white-space: nowrap;
+}
+
+.other a {
+  display: grid;
+  align-content: center;
+  min-height: 62px;
+  padding-inline: 10px;
+  border: 2px solid;
+  border-radius: var(--shape-button);
+  /* The ground of the stage, so that no crack runs through its words. */
+  background: var(--teal);
+  text-decoration: none;
+}
+
+.other a:hover {
+  text-decoration: underline;
+}
+
+.stage:not([data-real]) .to-first,
+.stage[data-real] .to-real {
+  display: none;
+}
+
 .after {
   font-family: var(--type-display);
   font-weight: 900;
@@ -450,6 +480,46 @@ html:not(.js) .crash,
   .after .spare {
     display: none;
   }
+
+  /* No room beside the first button: a line under it. */
+  .act {
+    grid-template: 74px var(--second) / minmax(0, 1fr);
+  }
+
+  .act > * {
+    grid-area: 1 / 1;
+  }
+
+  .other {
+    grid-area: 2 / 1;
+    justify-self: center;
+    margin: 0;
+  }
+
+  .other a {
+    display: block;
+    min-height: 0;
+    /* Room for a finger, more of it below, where nothing else can be pressed. */
+    margin: -4px calc(-1 * var(--s-12)) calc(-1 * var(--s-12));
+    padding: 4px var(--s-12) var(--s-12);
+    border: 0;
+    background-clip: content-box;
+    text-decoration: underline;
+  }
+}
+
+/* The result is higher than its row here. */
+@media (min-width: 641px) and (max-width: 1099px) {
+  .other {
+    align-self: end;
+  }
+}
+
+/* The result leaves room beside it for the second button, and that one keeps clear of the way down. */
+@media (min-width: 1100px) {
+  .after {
+    font-size: min(40px, 2.8vw);
+  }
 }
 
 /* The first server still lies there, with the cracks around it. The result then stands on the slab of the button. */
@@ -461,7 +531,7 @@ html:not(.js) .crash,
 }
 
 .js .stage:not([data-played]) .after {
-  visibility: hidden;
+  display: none;
 }
 
 /* The way down stands beside it. */
@@ -502,27 +572,9 @@ html:not(.js) .crash,
   white-space: nowrap;
 }
 
-/* Over the headline the name and the way to the real server have one row, one at each end. The keys come to the button first,
-   so the way is behind it in the page and stands here only for the eye. */
 @media (max-width: 1099px) {
-  .sample-flag,
-  .name,
-  .also {
-    order: -1;
-  }
-
   .name {
     align-self: flex-start;
-  }
-
-  .also {
-    position: relative;
-    right: auto;
-    top: auto;
-    align-self: flex-end;
-    height: 22px;
-    margin: calc(-22px - var(--under)) 0 var(--under);
-    line-height: 22px;
   }
 }
 
@@ -653,22 +705,16 @@ html:not(.js) .crash,
     inset-inline: 12px 60px;
   }
 
-  /* Name and way have one row between them. */
   .name {
     font-size: 18px;
   }
 
-  .also {
+  .other {
     font-size: 14px;
-    letter-spacing: -0.01em;
-  }
-
-  .also .spare {
-    display: none;
   }
 }
 
-/* A narrow phone: the name and the way beside it get smaller. */
+/* A narrow phone: the name gets smaller. */
 @media (max-width: 380px) {
   .name {
     font-size: 16px;
@@ -722,7 +768,7 @@ html:not(.js) .crash,
   }
 
   .intro {
-    bottom: calc(var(--foot) + 4px);
+    bottom: var(--foot);
     line-height: 1.2;
   }
 
@@ -737,7 +783,11 @@ html:not(.js) .crash,
 
 @media (max-width: 340px) {
   .act {
-    bottom: 80px;
+    bottom: 74px;
+  }
+
+  .intro {
+    bottom: calc(var(--foot) - 6px);
   }
 
   .name {
@@ -747,10 +797,6 @@ html:not(.js) .crash,
   .mark {
     height: 12px;
     margin-right: 6px;
-  }
-
-  .also {
-    font-size: 12px;
   }
 
   .label {
