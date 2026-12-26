@@ -524,11 +524,15 @@ def second(machine, console):
 
 
 def still_moved(record, after, on):
-    """The last time after this one at which the cluster had the machine on its way from the worker `on`, or None."""
+    """The last time after this one at which the cluster had the machine on its way from the worker `on`, or None. A move that it has
+    after it said that there is none is another one: the round orders one at its end."""
     last = None
     for row, then in itertools.zip_longest(record, record[1:]):
-        if row["asked"] > after and row["said"].get("moving") and row["said"].get("on") == on:
-            last = max(row["asked"], (then or {}).get("before") or 0)
+        if row["asked"] <= after or "error" in row["said"]:
+            continue
+        if not row["said"].get("moving") or row["said"].get("on") != on:
+            break
+        last = max(row["asked"], (then or {}).get("before") or 0)
     return last
 
 

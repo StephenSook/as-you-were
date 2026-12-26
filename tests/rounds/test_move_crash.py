@@ -178,6 +178,13 @@ def test_one_that_answers_while_the_cluster_has_it_on_its_way_was_let_run_too_ea
     assert [name for name, _ in move_crash.judge(has)[0]] == ["ran_before_the_word"] * wrong
 
 
+@pytest.mark.parametrize("came, wrong", [(107, True), (110, False)])
+def test_a_later_move_of_it_is_not_the_one_that_the_crash_cut_short(came, wrong):
+    later = (170, MOVES), (171, MOVED)
+    has = dict(still((came, "one", 7, 1)), record=record((99, MOVES), (104, MOVES), (109, STAYS), *later))
+    assert [name for name, _ in move_crash.judge(has)[0]] == ["ran_before_the_word"] * wrong
+
+
 def test_an_answer_from_where_it_moved_to_is_not_too_early():
     has = dict(still((102, "one", 7, 1)), record=record((99, MOVES), (103, MOVED)))
     assert move_crash.judge(has)[0] == []
