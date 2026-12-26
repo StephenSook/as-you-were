@@ -103,6 +103,7 @@ Linux and has to come from the kept memory.
 | The cards' drivers and their firmware | udev | nothing | the same way |
 | `/sys/fs/bpf` | systemd | nothing | `put` mounts it |
 | The host's settings for networks: `net.core.default_qdisc`, `net.ipv4.conf` of all, default, lo and the cards, `net.netfilter` | sysctl.d, udev, systemd-networkd | what they were | `put`, before it makes a device |
+| Three of the host's settings for the neighbours of each card, `net.ipv4.neigh.<card>`: `retrans_time_ms`, `mcast_solicit`, `unres_qlen_bytes` | sysctl.d | what they were. `put` gives them other values for the time until then, see "Hardware addresses of the neighbours" | `raise-net follow`, when it starts in the server's own system |
 | The card's name | udev | the name before | `put` names it, by its hardware address, and waits up to 10 s for the driver to find it <!-- not a result: a limit set in raise/net/src/ground.rs --> |
 | The card's addresses, routes, up | systemd-networkd | what they were | `put`, as they were when `take` ran; the card goes up last |
 | `net.ipv4.ip_forward=1` on the host | `ingress/bin/src/single_node.rs:353`, or the installer's file on a server of a cluster | settings | `put`, before the other settings, because the kernel changes some of them with it |
