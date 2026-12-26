@@ -22,6 +22,7 @@ Where to begin: [`rented-3`](rented-3/) is the real server with the release, [`r
 | [`resized`](resized/) | A machine is made larger while it runs, and its server crashes some seconds later (two rounds) or 0.1 s after the order (one): it went on with its new size | not counted |
 | [`first-crash`](first-crash/) | Whether the first crash of a virtual server takes longer: its QEMU takes more memory then, and the silence was not 3 s | not counted |
 | [`unlike-halves`](unlike-halves/) | Four crashes of a virtual server whose processor has two halves with unlike caches. After a crash on the other half than the one where the second Linux was loaded no machine went on, with the build 59704e324 and with 56b716047 (one crash each); with the repair the machine went on (one crash). After one on the same half both machines went on | not counted |
+| [`machine-check`](machine-check/) | The processor of a virtual server reports an error that ends Linux, two rounds: the machines went on both times, and they should not, because their state can be damaged then | not counted |
 | [`release-gates`](release-gates/) | What was played on the release before it was used | not counted |
 
 Its `virtax/` is that of the build in the next table byte for byte, and its `raise/` has further checks.
@@ -30,7 +31,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 
 | Folder | What it shows | Counts |
 | --- | --- | --- |
-| [`rented-2`](rented-2/) | The Linux of a rented real server panics: the machine went on in 3 of 3 crashes. The picture at the top of the front page is made from this folder and the next, and `two-seconds.txt` in this one says where the time of the silence went | counted |
+| [`rented-2`](rented-2/) | The Linux of a rented real server panics: the machine went on in 3 of 3 crashes. The picture at the top of the front page is made from this folder and the next, and in this one `two-seconds.txt` says where the time of the silence went and `longest-wait.txt` how long two callers waited | counted |
 | [`rented-controls-2`](rented-controls-2/) | The same server with virtax v0.1.19 alone (went on in 0 of 3) and with a part of ours left out (0 of 2) | control |
 | [`rented-traps-1`](rented-traps-1/) | The same server with eight machines, four crashes: 32 of 32 went on. The fourth is the control: four writes were left out on purpose, and the answer named them | counted |
 | [`rented-commit-1`](rented-commit-1/) | One COMMIT of Postgres on that server, one crash, recorded | not counted |
