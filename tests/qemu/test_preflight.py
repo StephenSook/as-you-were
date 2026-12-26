@@ -125,7 +125,7 @@ def test_with_the_programs_the_program_that_reads_the_machines_decides(tmp_path)
     ours = tried()[0]
     assert kernel(tmp_path, ours, program=f"echo '{ours} (machines are kept on: {ours})'") == (
         True, f"{ours} (machines are kept on: {ours})")
-    for why in ("the state of a machine was never read on Linux 7.0.0-44-generic",
+    for why in ("the state of a machine was never read on Linux 7.0.0-43-generic",
                 f"the kvm_amd of this Linux {ours} is build 01, and 02 was tried"):
         assert kernel(tmp_path, ours, program=f"echo 'raise-state: {why}' >&2; exit 1") == (False, why)
 
@@ -133,14 +133,14 @@ def test_with_the_programs_the_program_that_reads_the_machines_decides(tmp_path)
 @pytest.mark.parametrize("program", [None, "echo 'raise-state arm' >&2; exit 2"])
 def test_without_a_program_that_can_tell_the_name_decides_and_that_is_said(tmp_path, program):
     ours = tried()[0]
-    for release, right in ((ours, True), ("7.0.0-44-generic", False), ("6.17.0-42-generic", False), (f"{ours}-other", False),
+    for release, right in ((ours, True), ("7.0.0-43-generic", False), ("6.17.0-41-generic", False), (f"{ours}-other", False),
                            (ours[1:], False), ("", False)):
         fits, said = kernel(tmp_path, release, program=program)
-        assert (fits, said.startswith(f"{release} (machines are kept on: {ours})")) == (right, True), release
+        assert (fits, said.startswith(f"{release} (machines are kept on: {', '.join(tried())})")) == (right, True), release
         assert "--programs" in said
 
 
-@pytest.mark.parametrize("release, right", [("7.0.0-56-generic", True), ("7.0.0-44-generic", True), ("6.17.0-42-generic", False)])
+@pytest.mark.parametrize("release, right", [("7.0.0-56-generic", True), ("7.0.0-43-generic", True), ("6.17.0-41-generic", False)])
 def test_a_server_that_keeps_no_machines_reads_none_so_the_program_is_not_asked(tmp_path, release, right):
     assert kernel(tmp_path, release, "connections", "exit 1")[0] == right
 

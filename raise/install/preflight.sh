@@ -90,7 +90,7 @@ kernel_fits() { # says what it has found
     echo "${said#raise-state: }"
     return "$rc"
   fi
-  echo "$release (machines are kept on: $tried). Which build of it this is, only the programs can tell (--programs)"
+  echo "$release (machines are kept on: ${tried// /, }). Which build of it this is, only the programs can tell (--programs)"
   [[ " $tried " == *" $release "* ]]
 }
 if runs=$(kernel_fits); then need kernel "$runs" true; else need kernel "$runs" false; fi

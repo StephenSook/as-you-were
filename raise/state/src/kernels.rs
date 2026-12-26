@@ -69,7 +69,7 @@ mod tests {
         let right = said("right", release, all).expect("the build that was tried");
         assert!(right.starts_with(&format!("{release} ")) && !right.contains("not compared"), "{right}");
         // Another build of the same line, and the line before it.
-        for other in ["7.0.0-44-generic", "7.0.0-560-generic", "6.17.0-42-generic"] {
+        for other in ["7.0.0-43-generic", "7.0.0-560-generic", "6.17.0-41-generic"] {
             let why = said("other", other, all).expect_err("another release");
             assert!(why.contains(&format!("never read on Linux {other}")) && why.contains(release), "{why}");
         }
