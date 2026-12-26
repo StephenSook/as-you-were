@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use tokio_util::sync::CancellationToken;
 use virtax_cluster::{Overcommit, Usage};
-use virtax_host_module::Control;
+use virtax_host_module::{Control, KeepStatus};
 
 use crate::cluster::Cluster;
 use crate::metered::HostPressure;
@@ -102,6 +102,16 @@ struct Region {
     free: u64,
 }
 
+/// What is known of this host's kept region.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kept {
+    /// The module is there and has not said yet whether it has one.
+    NotHeard,
+    /// There is none, or no module.
+    Nothing,
+    Region(Region),
+}
+
 /// The module's newest answer, and when it came.
 #[derive(Debug, Clone, Copy)]
 struct Heard {
@@ -114,11 +124,21 @@ static HEARD: Mutex<Option<Heard>> = Mutex::new(None);
 /// The kept region, on a host whose module has one: each page of a machine
 /// comes from it then, and none from the memory that /proc/meminfo counts,
 /// which does not have the region in it.
-fn region() -> Option<Region> {
+fn region() -> Kept {
     static ASKS: Once = Once::new();
     ASKS.call_once(ask_on_own_thread);
     let heard = *HEARD.lock().unwrap_or_else(PoisonError::into_inner);
-    holds(heard?, Instant::now())
+    known(heard, Instant::now())
+}
+
+/// What is known at `now` by what was `heard`. Nothing heard is not the same
+/// as no region: /proc/meminfo would then stand for memory that no machine
+/// gets.
+fn known(heard: Option<Heard>, now: Instant) -> Kept {
+    match heard {
+        None => Kept::NotHeard,
+        Some(heard) => holds(heard, now).map_or(Kept::Nothing, Kept::Region),
+    }
 }
 
 /// For so long the module's answer says what is free.
@@ -145,10 +165,7 @@ fn ask_on_own_thread() {
         .name(String::from("virtax-region"))
         .spawn(move || {
             loop {
-                if let Some(region) = asked() {
-                    let at = Instant::now();
-                    *HEARD.lock().unwrap_or_else(PoisonError::into_inner) =
-                        Some(Heard { region, at });
+                if hear() {
                     let _ = first.send(());
                 }
                 std::thread::sleep(EVERY / 2);
@@ -158,14 +175,27 @@ fn ask_on_own_thread() {
         Ok(_) => {
             let _ = came.recv_timeout(DEADLINE);
         }
-        Err(error) => tracing::warn!(%error, "the host module is not asked for its kept region"),
+        Err(error) => {
+            tracing::warn!(%error, "the host module is asked for its kept region once and not again");
+            hear();
+        }
     }
 }
 
-/// The kept region as the module says it now; none when it does not say. No
+/// Asks the module once and keeps what it says. Whether it said anything.
+fn hear() -> bool {
+    let Some(region) = answer(Control::open().and_then(|control| control.keep_status())) else {
+        return false;
+    };
+    let at = Instant::now();
+    *HEARD.lock().unwrap_or_else(PoisonError::into_inner) = Some(Heard { region, at });
+    true
+}
+
+/// The kept region by what the module `said`; none when that is no answer. No
 /// module, and one that does not know the question, keep nothing.
-fn asked() -> Option<Option<Region>> {
-    match Control::open().and_then(|control| control.keep_status()) {
+fn answer(said: std::io::Result<KeepStatus>) -> Option<Option<Region>> {
+    match said {
         Ok(kept) => Some(kept.armed.then_some(Region {
             pages: kept.pages.0,
             free: kept.free.0,
@@ -202,14 +232,23 @@ fn takes(region: Region, available: u64) -> u64 {
 /// The memory the worker tells: all of it, what is in use and what could be
 /// reclaimed. With a kept region that is the region: all that a machine
 /// cannot get of it now is in use. Its size is the same in the small second
-/// Linux after a crash, where /proc/meminfo has another one.
-fn told(meminfo: &str, region: Option<Region>) -> (Option<u64>, Option<u64>, Option<u64>) {
-    let Some(region) = region else {
-        return (
-            memory_total(meminfo),
-            memory_in_use(meminfo),
-            memory_reclaimable(meminfo),
-        );
+/// Linux after a crash, where /proc/meminfo has another one. As long as the
+/// module has not said whether there is one, all is in use, so no machine
+/// comes that the region may have no room for.
+fn told(meminfo: &str, kept: Kept) -> (Option<u64>, Option<u64>, Option<u64>) {
+    let region = match kept {
+        Kept::Region(region) => region,
+        Kept::Nothing => {
+            return (
+                memory_total(meminfo),
+                memory_in_use(meminfo),
+                memory_reclaimable(meminfo),
+            );
+        }
+        Kept::NotHeard => {
+            let total = memory_total(meminfo);
+            return (total, total, Some(0));
+        }
     };
     let available = bytes(meminfo, "MemAvailable:").unwrap_or(0);
     let in_use = region.pages - takes(region, available);
@@ -234,14 +273,15 @@ pub fn ratio_written(path: &Path) -> bool {
 ///
 /// A kept region is promised once, unless that ratio was `written` there:
 /// when a region is full, the next machine that needs a page stands still,
-/// also one that has run for long, and there is no swap to help it.
+/// also one that has run for long, and there is no swap to help it. Before the
+/// module has said whether there is one, the same holds.
 pub fn promises(ratio: Overcommit, written: bool) -> Overcommit {
     promises_with(ratio, written, region())
 }
 
-fn promises_with(ratio: Overcommit, written: bool, region: Option<Region>) -> Overcommit {
-    match region {
-        Some(_) if !written => Overcommit::Times(1.0),
+fn promises_with(ratio: Overcommit, written: bool, kept: Kept) -> Overcommit {
+    match kept {
+        Kept::Region(_) | Kept::NotHeard if !written => Overcommit::Times(1.0),
         _ => ratio,
     }
 }

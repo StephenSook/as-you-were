@@ -13,13 +13,13 @@ fn meminfo(total: u64, available: u64) -> String {
     )
 }
 
-fn region(pages: u64, free: u64) -> Option<Region> {
-    Some(Region { pages, free })
+fn region(pages: u64, free: u64) -> Kept {
+    Kept::Region(Region { pages, free })
 }
 
 /// What is left for a machine by what the worker tells.
-fn left(meminfo: &str, region: Option<Region>) -> u64 {
-    let (total, in_use, _) = told(meminfo, region);
+fn left(meminfo: &str, kept: Kept) -> u64 {
+    let (total, in_use, _) = told(meminfo, kept);
     total.unwrap() - in_use.unwrap()
 }
 
@@ -27,7 +27,7 @@ fn left(meminfo: &str, region: Option<Region>) -> u64 {
 fn a_host_without_a_region_tells_what_its_kernel_counts() {
     let meminfo = meminfo(2000, 500);
     assert_eq!(
-        told(&meminfo, None),
+        told(&meminfo, Kept::Nothing),
         (Some(2000 * MIB), Some(1500 * MIB), Some(250 * MIB))
     );
 }
@@ -74,15 +74,52 @@ fn a_host_whose_own_memory_cannot_be_read_takes_no_machine() {
 #[test]
 fn an_old_answer_says_how_large_the_region_is_and_not_what_it_has_free() {
     let at = Instant::now();
-    let heard = Heard {
-        region: region(32 * GIB, 20 * GIB),
-        at,
-    };
-    assert_eq!(holds(heard, at), heard.region);
-    assert_eq!(holds(heard, at + 2 * EVERY), heard.region);
-    assert_eq!(holds(heard, at + 4 * EVERY), region(32 * GIB, 0));
-    let nothing = Heard { region: None, at };
-    assert_eq!(holds(nothing, at + 4 * EVERY), None);
+    let heard = |region| Some(Heard { region, at });
+    let full = heard(Some(Region {
+        pages: 32 * GIB,
+        free: 20 * GIB,
+    }));
+    assert_eq!(known(full, at), region(32 * GIB, 20 * GIB));
+    assert_eq!(known(full, at + 2 * EVERY), region(32 * GIB, 20 * GIB));
+    assert_eq!(known(full, at + 4 * EVERY), region(32 * GIB, 0));
+    assert_eq!(known(heard(None), at + 4 * EVERY), Kept::Nothing);
+}
+
+/// The first question can take longer than the first report waits, or fail.
+#[test]
+fn before_the_module_has_answered_no_machine_is_taken() {
+    let now = Instant::now();
+    let yet = known(None, now);
+    for meminfo in [meminfo(2048, 1024), meminfo(64_000, 60_000)] {
+        assert_eq!(left(&meminfo, yet), 0);
+    }
+    assert_eq!(
+        promises_with(Overcommit::default(), false, yet),
+        Overcommit::Times(1.0)
+    );
+    // With the answer it is as on any host: here there is no region.
+    let answered = known(
+        Some(Heard {
+            region: None,
+            at: now,
+        }),
+        now,
+    );
+    assert_eq!(left(&meminfo(64_000, 60_000), answered), 60_000 * MIB);
+    assert_eq!(
+        promises_with(Overcommit::default(), false, answered),
+        Overcommit::default()
+    );
+}
+
+#[test]
+fn only_a_missing_module_and_one_that_does_not_know_the_question_say_that_there_is_no_region() {
+    let failed = |number| answer(Err(std::io::Error::from_raw_os_error(number)));
+    assert_eq!(failed(libc::ENOENT), Some(None));
+    assert_eq!(failed(libc::ENOTTY), Some(None));
+    for other in [libc::EINTR, libc::EBUSY, libc::EIO, libc::ENOMEM] {
+        assert_eq!(failed(other), None, "{other} is no answer");
+    }
 }
 
 #[test]
@@ -112,7 +149,7 @@ fn without_a_region_the_ratio_is_the_one_of_the_configuration() {
             Overcommit::Times(1.5),
             Overcommit::Disabled,
         ] {
-            assert_eq!(promises_with(ratio, written, None), ratio);
+            assert_eq!(promises_with(ratio, written, Kept::Nothing), ratio);
         }
     }
 }
