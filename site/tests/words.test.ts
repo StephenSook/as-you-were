@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Counted, Run } from '../src/data/run.ts'
 import { plainHtml } from '../src/evidence/page.ts'
-import { alone, crashOf, headline, label, outcome, says, wordOf } from '../src/stage/render.ts'
+import { alone, crashOf, headline, label, outcome, rule, says, wordOf } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
   date_utc: '2026-12-20', servers: 3, real: false, cpu: 'AMD EPYC Processor', machine: { n: 1, of: 8 }, sample: false,
@@ -14,17 +14,19 @@ const one = { n: 1, of: 1 }
 const counted = (value: number) => ({ value }) as Counted
 
 test('a recorded run says when it was, on what, and that the crash was on purpose', () => {
-  expect(label(run({}))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD, real time. I crashed them on purpose. Shown: first run, machine 1.')
-  expect(label(run({ servers: 1, real: true, cpu: 'Intel(R) Xeon(R)', machine: one }))).toBe('Recorded run, 20 December 2026, 1 real server on Intel, real time. I crashed it on purpose. Shown: the first run.')
+  expect(label(run({}))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD, real time. I crashed them on purpose. The number counts the answers of machine 1, first run.')
+  expect(label(run({ servers: 1, real: true, cpu: 'Intel(R) Xeon(R)', machine: one }))).toBe('Recorded run, 20 December 2026, 1 real server on Intel, real time. I crashed it on purpose. The number counts the machine\'s answers, first run.')
   const caller = { text: 'in the same data centre', path: 'results/x/README.md', line: 9, kept: 'c' }
-  expect(label(run({ servers: 1, real: true, machine: one, caller }))).toBe('Recorded run, 20 December 2026, 1 real server on AMD, real time. I crashed it on purpose. The caller was another server in the same data centre. Shown: the first run.')
+  expect(label(run({ servers: 1, real: true, machine: one, caller }))).toBe('Recorded run, 20 December 2026, 1 real server on AMD, real time. I crashed it on purpose. The caller was another server in the same data centre. The number counts the machine\'s answers, first run.')
+  // Where a chart stands beside the line there is no such number, and the line says only which round it is.
+  expect([run({}), run({ machine: one })].map((of) => label(of, rule(of)))).toEqual([expect.stringMatching(/purpose\. Shown: first run, machine 1\.$/), expect.stringMatching(/purpose\. Shown: the first run\.$/)])
   // A processor that does not say its maker is not given one.
   expect(label(run({ cpu: 'QEMU Virtual CPU' }))).toContain('3 virtual servers, real time.')
 })
 
 test('for three servers it says that a fourth one stays up', () => {
   const storage = { text: 'fourth server, with the pool, stays up', path: 'docs/CLUSTER-TEST.md', line: 9, kept: 'c' }
-  expect(label(run({ storage }))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD, real time. I crashed them on purpose. A fourth, with the shared storage, stays up. Shown: first run, machine 1.')
+  expect(label(run({ storage }))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD, real time. I crashed them on purpose. A fourth, with the shared storage, stays up. The number counts the answers of machine 1, first run.')
   expect(label(run({ storage, sample: true }))).toBe('Made-up sample of 3 servers. Not a run.')
 })
 
@@ -52,12 +54,13 @@ test('the headline speaks of machines only when there were several, and says "al
   expect([1, 2].map((servers) => crashOf({ servers, among: 3, real: false }))).toEqual(['One of three virtual servers crashes', 'Two of three virtual servers crash together'])
 })
 
-test('the result is a count over all rounds, and never a time', () => {
-  const [good, lost] = [{ went_on: counted(24), of: counted(24) }, { went_on: counted(0), of: counted(24) }]
-  expect(outcome({ machine: { n: 1, of: 8 }, ...good })).toBe('24 of 24 machines went on.')
-  expect(outcome({ machine: one, went_on: counted(5), of: counted(5) })).toBe('It went on 5 of 5 times.')
+test('the result is a count over all rounds, says how many rounds that were, and is never a time', () => {
+  const [good, lost] = [{ went_on: counted(24), of: counted(24), rounds: counted(3) }, { went_on: counted(0), of: counted(24) }]
+  expect(outcome({ machine: { n: 1, of: 8 }, ...good })).toBe('24 of 24 machines went on, in 3 runs.')
+  expect(outcome({ machine: { n: 1, of: 8 }, went_on: counted(8), of: counted(8), rounds: counted(1) })).toBe('8 of 8 machines went on, in 1 run.')
+  expect(outcome({ machine: one, went_on: counted(5), of: counted(5), rounds: counted(5) })).toBe('It went on 5 of 5 times.')
   // One that was lost is not hidden by the words.
-  expect(outcome({ machine: { n: 1, of: 8 }, ...good, went_on: counted(23) })).toBe('23 of 24 machines went on.')
+  expect(outcome({ machine: { n: 1, of: 8 }, ...good, went_on: counted(23) })).toBe('23 of 24 machines went on, in 3 runs.')
   expect(alone({ version: 'vx 0.1.19', ...lost })).toBe('Plain virtax v0.1.19: 0 of 24.')
 })
 

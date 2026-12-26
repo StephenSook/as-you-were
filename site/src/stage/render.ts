@@ -35,10 +35,14 @@ export function press(servers: number): string {
 export const rule = ({ machine }: Pick<Run, 'machine'>): string =>
   machine.of === 1 ? 'Shown: the first run.' : `Shown: first run, machine ${machine.n}.`
 
+// The same rule under the large number, with what that number is.
+const counts = ({ machine }: Pick<Run, 'machine'>): string =>
+  `The number counts ${machine.of === 1 ? "the machine's answers" : `the answers of machine ${machine.n}`}, first run.`
+
 // How it ended, over all the machines of this series, and how the same crash ended on virtax alone.
-export function outcome({ machine, went_on, of }: Pick<Run, 'machine' | 'went_on' | 'of'>): string {
+export function outcome({ machine, went_on, of, rounds }: Pick<Run, 'machine' | 'went_on' | 'of' | 'rounds'>): string {
   const all = `${shown(went_on.value)} of ${shown(of.value)}`
-  return machine.of === 1 ? `It went on ${all} times.` : `${all} machines went on.`
+  return machine.of === 1 ? `It went on ${all} times.` : `${all} machines went on, in ${shown(rounds.value)} run${rounds.value === 1 ? '' : 's'}.`
 }
 export const alone = ({ version, went_on, of }: Pick<Control, 'version' | 'went_on' | 'of'>): string =>
   `Plain virtax ${version.replace('vx ', 'v')}: ${shown(went_on.value)} of ${shown(of.value)}.`
@@ -47,7 +51,7 @@ export const alone = ({ version, went_on, of }: Pick<Control, 'version' | 'went_
 export const fourth = 'A fourth, with the shared storage, stays up.'
 export const near = ({ text }: NonNullable<Run['caller']>): string => `The caller was another server ${text}.`
 
-export function label(run: Run): string {
+export function label(run: Run, which = counts(run)): string {
   // The band above can be cut off a picture. This line then still says what the numbers are.
   if (run.sample) return `Made-up sample of ${run.servers} server${run.servers === 1 ? '' : 's'}. Not a run.`
   const date = new Date(run.date_utc).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -59,14 +63,14 @@ export function label(run: Run): string {
     planted ? `I crashed ${run.servers === 1 ? 'it' : 'them'} on purpose.` : '',
     run.storage ? fourth : '',
     run.caller ? near(run.caller) : '',
-    rule(run),
+    which,
   ].filter(Boolean).join(' ')
 }
 
 // With one more sentence the line is too long for a phone. The style sheet leaves these words out there.
 const labelHtml = (run: Run): string => {
   const text = escape(label(run))
-  return run.storage || run.caller ? text.replace(', real time', '<span class="spare">, real time</span>') : text
+  return run.storage || run.caller ? text.replace(/, real time| on purpose/g, '<span class="spare">$&</span>') : text
 }
 
 // What a server's line says after each step of the run.

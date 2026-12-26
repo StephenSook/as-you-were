@@ -390,8 +390,9 @@ html:not(.js) .crash,
   font-family: var(--type-display);
   font-weight: 900;
   font-stretch: 92%;
-  font-size: 40px;
+  font-size: min(40px, 3.6vw);
   line-height: 1;
+  white-space: nowrap;
 }
 
 .after .alone {
@@ -486,11 +487,21 @@ html:not(.js) .crash,
 }
 
 /* The line at the foot has two rows here, and the result stands low. */
-@media (min-width: 641px) and (max-width: 1340px) {
+@media (min-width: 641px) and (max-width: 1800px) {
   .label {
     bottom: 12px;
     font-size: clamp(13px, 1.1vw, 15px);
     line-height: 18px;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 800px) {
+  .label {
+    inset-inline: 24px 88px;
+  }
+
+  .label .spare {
+    display: none;
   }
 }
 
@@ -539,7 +550,6 @@ html:not(.js) .crash,
   .after {
     font-stretch: 72%;
     font-size: min(30px, 7.4vw);
-    white-space: nowrap;
   }
 
   .after .alone {
@@ -573,6 +583,21 @@ html:not(.js) .crash,
 }
 
 @media (max-width: 640px) {
+  .after {
+    font-stretch: 58%;
+    font-size: min(30px, 6.7vw);
+    word-spacing: 0.06em;
+  }
+
+  .stage:has([data-hit]:not([data-full])) .after {
+    padding-inline: var(--s-12);
+  }
+
+  /* The line takes the room beside the way down, or it is too high. */
+  .label {
+    inset-inline: 12px 60px;
+  }
+
   .also {
     font-size: 14px;
     letter-spacing: -0.01em;
@@ -583,7 +608,7 @@ html:not(.js) .crash,
   }
 }
 
-/* A narrow phone: the line takes the room beside the way down, or it is too high. The name and the way beside it get smaller. */
+/* A narrow phone: the name and the way beside it get smaller. */
 @media (max-width: 380px) {
   .name {
     font-size: 16px;
@@ -592,10 +617,6 @@ html:not(.js) .crash,
   .mark {
     height: 14px;
     margin-right: 7px;
-  }
-
-  .label {
-    inset-inline: 12px 60px;
   }
 }
 
@@ -650,6 +671,10 @@ html:not(.js) .crash,
 }
 
 @media (max-width: 340px) {
+  .act {
+    bottom: 80px;
+  }
+
   .name {
     font-size: 14px;
   }

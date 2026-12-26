@@ -1,7 +1,7 @@
 // The evidence page as HTML text, written by the build.
 import { escape, lineOf, linesOf } from '../data/link.ts'
 import { isRun, type Run, type Said, type Session, type Tally } from '../data/run.ts'
-import { crashOf, fourth, label, near, shown } from '../stage/render.ts'
+import { crashOf, fourth, label, near, rule, shown } from '../stage/render.ts'
 import { roundHtml } from './round.ts'
 import { sessionHtml } from './session.ts'
 import { buildsIn, countsHtml } from './table.ts'
@@ -88,7 +88,7 @@ function beside(run: Run, repo: string): string {
 
 // What the label says of the things around the servers is written down in the repository, and here these words lead there.
 function labelled(run: Run, repo: string): string {
-  const said = escape(label(run))
+  const said = escape(label(run, rule(run)))
   if (run.storage) return said.replace(fourth, `<a href="${linesOf(repo, run.storage)}">${fourth}</a>`)
   if (run.caller) return said.replace(near(run.caller), near({ ...run.caller, text: `<a href="${linesOf(repo, run.caller)}">${run.caller.text}</a>` }))
   return said
