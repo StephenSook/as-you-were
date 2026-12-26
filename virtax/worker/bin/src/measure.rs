@@ -1,5 +1,5 @@
 use std::path::Path;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, Once, PoisonError};
 use std::time::{Duration, Instant};
 
 use tokio_util::sync::CancellationToken;
@@ -102,20 +102,70 @@ struct Region {
     free: u64,
 }
 
+/// The module's newest answer, and when it came.
+#[derive(Debug, Clone, Copy)]
+struct Heard {
+    region: Option<Region>,
+    at: Instant,
+}
+
+static HEARD: Mutex<Option<Heard>> = Mutex::new(None);
+
 /// The kept region, on a host whose module has one: each page of a machine
 /// comes from it then, and none from the memory that /proc/meminfo counts,
-/// which does not have the region in it. It is there for as long as the
-/// module is, so what was heard last holds when the question fails once.
+/// which does not have the region in it.
 fn region() -> Option<Region> {
-    static LAST: Mutex<Option<Region>> = Mutex::new(None);
-    let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Ok(kept) = Control::open().and_then(|control| control.keep_status()) {
-        *last = kept.armed.then_some(Region {
+    static ASKS: Once = Once::new();
+    ASKS.call_once(ask_on_own_thread);
+    let heard = *HEARD.lock().unwrap_or_else(PoisonError::into_inner);
+    holds(heard?, Instant::now())
+}
+
+/// What still holds at `now` of what was heard.
+fn holds(heard: Heard, _now: Instant) -> Option<Region> {
+    heard.region
+}
+
+/// Asks the module again and again, and is back when it has answered once.
+/// The question waits while the module does something long, such as writing a
+/// layer to a file, and the report that says that this worker is there must
+/// not wait with it. So it has a thread of its own.
+fn ask_on_own_thread() {
+    let (first, came) = std::sync::mpsc::channel();
+    let asks = std::thread::Builder::new()
+        .name(String::from("virtax-region"))
+        .spawn(move || {
+            loop {
+                if let Some(region) = asked() {
+                    let at = Instant::now();
+                    *HEARD.lock().unwrap_or_else(PoisonError::into_inner) =
+                        Some(Heard { region, at });
+                    let _ = first.send(());
+                }
+                std::thread::sleep(EVERY / 2);
+            }
+        });
+    match asks {
+        Ok(_) => {
+            let _ = came.recv_timeout(DEADLINE);
+        }
+        Err(error) => tracing::warn!(%error, "the host module is not asked for its kept region"),
+    }
+}
+
+/// The kept region as the module says it now; none when it does not say. No
+/// module, and one that does not know the question, keep nothing.
+fn asked() -> Option<Option<Region>> {
+    match Control::open().and_then(|control| control.keep_status()) {
+        Ok(kept) => Some(kept.armed.then_some(Region {
             pages: kept.pages.0,
             free: kept.free.0,
-        });
+        })),
+        Err(error) => match error.raw_os_error() {
+            Some(libc::ENOENT | libc::ENOTTY) => Some(None),
+            _ => None,
+        },
     }
-    *last
 }
 
 /// What a machine takes of the host's own Linux beside its memory: its

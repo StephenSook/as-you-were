@@ -59,9 +59,30 @@ fn an_own_linux_that_is_short_takes_no_machine_however_much_the_region_has() {
     let least = 320;
     assert_eq!(left(&meminfo(2048, least - 100), region), 0);
     assert_eq!(left(&meminfo(2048, least), region), 0);
-    // A machine of 1 GiB needs 4 MiB of tables, and there are 8.
-    assert_eq!(left(&meminfo(2048, least + 8), region), 2 * GIB);
-    assert_eq!(left(&meminfo(2048, least + 128), region), 32 * GIB);
+    // Each page of a machine costs 32 bytes there, so 1 GiB costs 8 MiB.
+    assert_eq!(left(&meminfo(2048, least + 8), region), GIB);
+    assert_eq!(left(&meminfo(2048, least + 128), region), 16 * GIB);
+    assert_eq!(left(&meminfo(2048, least + 512), region), 32 * GIB);
+}
+
+#[test]
+fn a_host_whose_own_memory_cannot_be_read_takes_no_machine() {
+    let (total, in_use, _) = told("", region(32 * GIB, 20 * GIB));
+    assert_eq!((total, in_use), (Some(32 * GIB), Some(32 * GIB)));
+}
+
+#[test]
+fn an_old_answer_says_how_large_the_region_is_and_not_what_it_has_free() {
+    let at = Instant::now();
+    let heard = Heard {
+        region: region(32 * GIB, 20 * GIB),
+        at,
+    };
+    assert_eq!(holds(heard, at), heard.region);
+    assert_eq!(holds(heard, at + 2 * EVERY), heard.region);
+    assert_eq!(holds(heard, at + 4 * EVERY), region(32 * GIB, 0));
+    let nothing = Heard { region: None, at };
+    assert_eq!(holds(nothing, at + 4 * EVERY), None);
 }
 
 #[test]
