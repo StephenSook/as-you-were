@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""The tables of a played series for its page, from what the loop wrote down: rounds.jsonl and second-linux.txt.  page.py <folder>"""
+"""The tables of a played series for its page, from what the loop wrote down: rounds.jsonl and second-linux.txt.
+
+    page.py <folder>          the tables
+    page.py <folder> facts    its facts.txt, which tests/facts.py reads. There are none when a counter did not say HELD.
+"""
 import json
 from pathlib import Path
 import re
@@ -79,7 +83,26 @@ def page(folder):
         growth(read(folder, "second-linux.txt").decode())])
 
 
+def facts(folder):
+    rounds = [json.loads(line) for line in read(folder, "rounds.jsonl").splitlines()]
+    if not read(folder, "second-count.txt").endswith(b"\nHELD\n") or read(folder, "own-count.txt").count(b": HELD: ") != 2:
+        sys.exit(f"{folder}: a counter did not say HELD")
+    build = re.search(r"The build is ([0-9a-f]{40})", (folder.parent / "orders.txt").read_text())[1]
+
+    def fact(name, value, unit, worst=None):
+        one = {"id": f"hundred-{name}", "value": value, "unit": unit, "n": len(rounds), "worst": worst, "commit": build, "run": folder.name}
+        return f"FACT {json.dumps(one)}\n"
+
+    def silent(name, key):
+        waits = [one[key] for one in rounds]
+        return fact(f"{name}-silent-s", statistics.median(waits) / 1000, "seconds", max(waits) / 1000)
+    return fact("held", len(rounds), "rounds") + silent("asks", "silent_ms") + silent("listens", "listener_silent_ms")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) == 2:
+        print(page(Path(sys.argv[1])))
+    elif sys.argv[2:] == ["facts"]:
+        print(facts(Path(sys.argv[1])), end="")
+    else:
         sys.exit(__doc__)
-    print(page(Path(sys.argv[1])))

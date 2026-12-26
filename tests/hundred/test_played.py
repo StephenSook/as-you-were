@@ -54,6 +54,27 @@ def test_its_page_has_the_tables_of_its_rounds(folder):
     assert page.page(folder) in (PLAYED / "README.md").read_text()
 
 
+@pytest.mark.parametrize("folder", SERIES, ids=lambda one: one.name)
+def test_the_facts_are_those_of_its_rounds(folder):
+    assert page.facts(folder) == (folder / "facts.txt").read_text()
+    facts = {one["id"]: one for one in (json.loads(line[5:]) for line in page.facts(folder).splitlines())}
+    rounds = rounds_of(folder)
+    assert facts["hundred-held"]["value"] == facts["hundred-held"]["n"] == len(rounds)
+    for name, silent in ("asks", "silent_ms"), ("listens", "listener_silent_ms"):
+        waits = [one[silent] for one in rounds]
+        fact = facts[f"hundred-{name}-silent-s"]
+        assert (fact["value"], fact["worst"]) == (statistics.median(waits) / 1000, max(waits) / 1000)
+
+
+def test_a_round_that_did_not_hold_is_not_counted_as_held(tmp_path):
+    for file in "rounds.jsonl", "own-count.txt":
+        (tmp_path / file).write_bytes((SERIES[0] / file).read_bytes())
+    said = tmp_path / "second-count.txt"
+    said.write_text((SERIES[0] / said.name).read_text().replace("\nHELD\n", "\nLOST\n"))
+    with pytest.raises(SystemExit):
+        page.facts(tmp_path)
+
+
 def test_the_page_says_what_each_of_the_three_programs_said():
     folder = PLAYED / "hundred-1"
     own, second = (folder / "own-count.txt").read_text(), (folder / "second-count.txt").read_text()

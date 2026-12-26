@@ -99,8 +99,8 @@ The folders of the drives that grew by 1 MiB or more from the first look at a se
 
 ## Count it again
 
-    python tests/hundred/count.py results/hundred/hundred-1
-    python tests/hundred/page.py results/hundred/hundred-1
+    python3 tests/hundred/count.py results/hundred/hundred-1
+    python3 tests/hundred/page.py results/hundred/hundred-1
 
 The first gives [`second-count.txt`](hundred-1/second-count.txt), the second the tables above. `tests/hundred/test_played.py` does both
 and holds each round against the plan.
@@ -115,4 +115,5 @@ and holds each round against the plan.
 | `rounds.jsonl`, `rounds.txt` | each round and the time of each of its steps |
 | `second-linux.txt.xz` | what the second Linux held of its memory in each round |
 | `own-count.txt`, `second-count.txt`, `third-count.txt.xz` | what the three programs said |
+| `facts.txt` | the three numbers that other pages name, from `page.py` with the word `facts` |
 | `meta.json` | the programs on the servers by their SHA-256, the seed, and the two connections |
