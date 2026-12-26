@@ -334,6 +334,41 @@ async fn measure<C: Cluster>(
 #[cfg(test)]
 mod own_thread_tests;
 
+/// What the host module's kept region has for machines: the worker does not
+/// look at it yet, and tells what /proc/meminfo counts, as without one.
+#[cfg(test)]
+#[derive(Debug, Clone, Copy)]
+#[expect(dead_code, reason = "only the tests know of it yet")]
+struct Region {
+    pages: u64,
+    free: u64,
+}
+
+#[cfg(test)]
+fn told(meminfo: &str, _: Option<Region>) -> (Option<u64>, Option<u64>, Option<u64>) {
+    (
+        memory_total(meminfo),
+        memory_in_use(meminfo),
+        memory_reclaimable(meminfo),
+    )
+}
+
+#[cfg(test)]
+use virtax_cluster::Overcommit;
+
+#[cfg(test)]
+fn promises_with(said: Overcommit, _: bool, _: Option<Region>) -> Overcommit {
+    said
+}
+
+#[cfg(test)]
+fn ratio_written(_: &std::path::Path) -> bool {
+    false
+}
+
+#[cfg(test)]
+mod region_tests;
+
 #[cfg(test)]
 mod tests {
     use super::*;
