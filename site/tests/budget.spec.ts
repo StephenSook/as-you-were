@@ -1,12 +1,16 @@
 // The rule, written before the first measurement: a cold load of the first page moves at most 700,000 bytes,
 // and its first paint comes after at most 1,200 ms (median of 5 cold loads). The verdict is the one from the public address.
+// The page that counts the hundred crashes has the same limit until its button is pressed. The recording has 7,000,000 bytes at most.
 import type { Browser } from '@playwright/test'
-import { expect, test } from './serve.ts'
+import { readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { dist, expect, test } from './serve.ts'
 
 const MAX_BYTES = 700_000
 const MAX_PAINT_MS = 1200
+const MAX_RECORDING = 7_000_000
 
-async function coldLoad(browser: Browser, baseURL: string, heavier = 0): Promise<{ bytes: number; files: number; paint: number }> {
+async function coldLoad(browser: Browser, baseURL: string, heavier = 0, path = '/'): Promise<{ bytes: number; files: number; asked: string[]; paint: number }> {
   const context = await browser.newContext({ baseURL })
   const page = await context.newPage()
   let planted = false
@@ -24,14 +28,16 @@ async function coldLoad(browser: Browser, baseURL: string, heavier = 0): Promise
   await wire.send('Network.enable')
   let bytes = 0
   let files = 0
+  const asked: string[] = []
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname))
   wire.on('Network.loadingFinished', (done) => {
     bytes += done.encodedDataLength
     files += 1
   })
-  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.goto(path, { waitUntil: 'networkidle' })
   const paint = await page.evaluate(() => performance.getEntriesByName('first-paint')[0]?.startTime ?? Infinity)
   await context.close()
-  return { bytes, files, paint }
+  return { bytes, files, asked, paint }
 }
 
 test('a cold load of the first page stays under the byte limit', async ({ browser, baseURL }) => {
@@ -40,6 +46,20 @@ test('a cold load of the first page stays under the byte limit', async ({ browse
   expect(load.files).toBeGreaterThanOrEqual(4)
   expect(load.bytes).toBeGreaterThan(20_000)
   expect(load.bytes).toBeLessThanOrEqual(MAX_BYTES)
+})
+
+test('no page loads the recording of the hundred crashes by itself, and it stays under its own limit', async ({ browser, baseURL }) => {
+  for (const path of ['/', '/evidence/', '/count/']) {
+    const load = await coldLoad(browser, baseURL!, 0, path)
+    expect(load.asked.length).toBeGreaterThanOrEqual(4)
+    expect(load.asked.filter((asked) => /hundred|worker/.test(asked)), path).toEqual([])
+    if (path === '/count/') expect(load.bytes).toBeLessThanOrEqual(MAX_BYTES)
+  }
+  const packed = join(dist, 'hundred')
+  const bytes = readdirSync(packed).reduce((sum, name) => sum + statSync(join(packed, name)).size, 0)
+  console.log(`recording: ${bytes} bytes, limit ${MAX_RECORDING}`)
+  expect(bytes).toBeGreaterThan(1_000_000)
+  expect(bytes).toBeLessThanOrEqual(MAX_RECORDING)
 })
 
 test('a planted file of 800 KB breaks the byte limit', async ({ browser, baseURL }) => {

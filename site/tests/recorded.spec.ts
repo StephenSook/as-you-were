@@ -18,7 +18,7 @@ const sizes = [{ width: 1440, height: 900 }, { width: 390, height: 844 }]
 test('nothing in it is a sample, so it may go out', async ({ page }) => {
   const check = spawnSync(process.execPath, [join(site, 'scripts', 'publish-check.ts'), recorded], { encoding: 'utf8' })
   expect(check).toMatchObject({ status: 0, stderr: '', stdout: expect.stringContaining('3 run file(s)') })
-  for (const path of ['/', '/?run=real', '/?run=one', '/evidence/']) {
+  for (const path of ['/', '/?run=real', '/?run=one', '/evidence/', '/count/']) {
     await page.goto(path)
     await expect(page.locator('h1')).toBeVisible()
     await expect(page.locator('.sample-flag')).toHaveCount(0)

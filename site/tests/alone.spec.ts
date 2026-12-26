@@ -6,7 +6,7 @@ import { expect, recorded, still, test } from './serve.ts'
 test.use({ built: recorded })
 test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other one')
 
-const paths = ['/', '/?run=real', '/?run=one', '/evidence/', '/no-such-page']
+const paths = ['/', '/?run=real', '/?run=one', '/evidence/', '/count/', '/no-such-page']
 
 // Every address that the page asks, and every cookie that an answer wants to set.
 function hear(page: Page): { asked: string[]; cookies: string[] } {
@@ -32,7 +32,13 @@ test('no page asks another address, sets a cookie, keeps anything but the mark o
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
       await still(page)
     }
-    await expect(page.locator('form, input, textarea, iframe, object, embed')).toHaveCount(0)
+    if (path === '/count/') {
+      // It counts, and its two fields only choose a line of what is loaded: they are in no form and are sent nowhere.
+      await page.locator('#run').click()
+      await expect(page.locator('#result')).toHaveText(/^No\. /, { timeout: 20_000 })
+      await expect(page.locator('input:not(#probe, #line)')).toHaveCount(0)
+    } else await expect(page.locator('input')).toHaveCount(0)
+    await expect(page.locator('form, textarea, iframe, object, embed')).toHaveCount(0)
     const kept = await page.evaluate(() => ({ cookie: document.cookie, local: Object.keys(localStorage), session: Object.keys(sessionStorage) }))
     expect(kept.cookie, path).toBe('')
     expect(kept.local, path).toEqual([])
