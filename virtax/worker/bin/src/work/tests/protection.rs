@@ -1059,7 +1059,7 @@ async fn the_cluster_is_told_whether_the_host_is_ready_as_it_is_now() {
     let keeps = host.keeps();
     let (lacks, why) = of_the_host(&keeps);
     assert!(
-        lacks.is_empty() && why.contains("does not read"),
+        lacks.is_empty() && why.starts_with("nothing has looked at that"),
         "{lacks:?} {why}"
     );
     host.is_ready(&[], true);
