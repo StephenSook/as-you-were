@@ -21,7 +21,7 @@ A second Linux waits in memory of its own on that server and takes over. The mac
 
 With [the release](results/rented-3/README.md), `de53afe1b208`, the machine went on in 3 of 3 more crashes of that server. <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1 -->
 Its caller heard nothing for 3,367, 2,036 and 1,860 ms. <!-- fact: rented-3-silence-e-1, rented-3-silence-e-2, rented-3-silence-e-3 -->
-In all six crashes, with both builds, a second caller on one old connection to another machine heard nothing for 3,401 to 3,450 ms. <!-- fact: rented-3-longest-wait-third, rented-2-longest-wait-third --> [Why these differ](docs/NUMBERS.md#how-long-callers-wait)
+In each of these crashes, with either build, a second caller on one old connection to another machine heard nothing for 3,401 to 3,450 ms. <!-- fact: rented-3-longest-wait-third, rented-2-longest-wait-third --> [Why these differ](docs/NUMBERS.md#how-long-callers-wait)
 
 <details>
 <summary>Both crashes as a still picture, the right one to its last answer</summary>
