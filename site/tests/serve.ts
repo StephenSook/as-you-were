@@ -165,17 +165,29 @@ export async function emptiest(page: Page, path: string, size: { width: number; 
       const { top, bottom } = el.getBoundingClientRect()
       return Number(getComputedStyle(el.closest('.silence') ?? el).opacity) >= 0.5 && Math.min(bottom, foot) - top >= Math.min(24, (bottom - top) * 0.7)
     })
-    // The ground has come to its place after a little more than half a screen.
-    let [y, longest, since, from] = [Math.ceil(innerHeight * 0.53), 0, -1, 0]
-    const end = document.documentElement.scrollHeight - innerHeight
-    for (; y <= end; y += 20) {
+    const readAt = async (y: number): Promise<boolean> => {
       scrollTo(0, y)
       await frames(3)
-      if (read()) since = -1
+      return read()
+    }
+    let [longest, since, from] = [0, -1, 0]
+    const note = (y: number, words: boolean): void => {
+      if (words) since = -1
       else {
         if (since < 0) since = y
         if (y - since > longest) [longest, from] = [y - since, since]
       }
+    }
+    // The ground has come to its place after a little more than half a screen. From there on every 20 px count. A place between two
+    // that are alike is left out: it could only hide a gap of less than 40 px, and to look at each of them takes twice as long.
+    const [first, step] = [Math.ceil(innerHeight * 0.53), 20]
+    const last = first + Math.floor((document.documentElement.scrollHeight - innerHeight - first) / step) * step
+    let was = true
+    for (let y = first; y <= last; y = y === last ? Infinity : Math.min(y + 2 * step, last)) {
+      const words = await readAt(y)
+      if (words !== was && y > first) note(y - step, await readAt(y - step))
+      note(y, words)
+      was = words
     }
     return { screens: longest / innerHeight, from }
   })
