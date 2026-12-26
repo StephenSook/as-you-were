@@ -8,7 +8,7 @@ These scripts check the repository and test whether GitHub reports a failure whe
 | [suite.sh](suite.sh) | A `suite` job turns red if a virtax test program ends without its summary. |
 | [jump.py](jump.py) | `papers` fails if a link to a function no longer leads to its line. `--write` puts it right. |
 | [theirs.py](theirs.py) | `papers` fails if one of virtax's own Rust tests is gone from our tree. It names those that we changed. |
-| [stranger.py](stranger.py) | `stranger` turns red if a command of the front page fails as it stands there, or if the program's list does not know it. |
+| [stranger.py](stranger.py) | `stranger` turns red if a command of the front page, or of the two pages with the other commands, fails as it stands there, if the program's list does not know it, or if the front page has no link to one of the two. |
 | [selftest.sh](selftest.sh) | The job running a check fails if the check accepts a planted fault. |
 
 The other files check builds, licenses, history and secrets, or compare tests with unchanged virtax.

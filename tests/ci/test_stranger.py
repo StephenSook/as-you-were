@@ -1,4 +1,4 @@
-"""A small front page, and what happens when a stranger follows it."""
+"""A small front page, and what happens when a stranger follows it. At the end the real pages."""
 import contextlib
 import importlib.util
 import io
@@ -49,9 +49,11 @@ Again, `./try check`.
         rules = {name: Type(5) for name in ('./try check', 'python3 count.py', 'cd here', 'echo "two  spaces"')}
         rules.update({'raise status': 'server', 'vx ssh': 'machine', 'curl example.org': 'network'})
         self.assertEqual(self.say(page, rules, '--list'), (0, (
-            '2\t./try check\ttyped\n2\tpython3 count.py\ttyped\n9\tcd here\ttyped\n'
-            '10\techo "two  spaces"\ttyped\n12\traise status\tserver\n12\tvx ssh\tmachine\n'
-            '12\tcurl example.org\tnetwork\n13\t./try check\ttyped\n')))
+            'README.md line 2\t./try check\ttyped\nREADME.md line 2\tpython3 count.py\ttyped\n'
+            'README.md line 9\tcd here\ttyped\n'
+            'README.md line 10\techo "two  spaces"\ttyped\nREADME.md line 12\traise status\tserver\n'
+            'README.md line 12\tvx ssh\tmachine\nREADME.md line 12\tcurl example.org\tnetwork\n'
+            'README.md line 13\t./try check\tthe same as README.md line 2\n')))
 
     def test_no_unknown_command_even_after_a_good_one(self):
         for command in ('git status', 'python count.py', './try next', 'python3 count.py --new'):
@@ -70,16 +72,16 @@ Again, `./try check`.
     def test_a_continuation_is_one_command(self):
         command = 'echo one \\\n  two'
         page = f'```sh\n{command}\n```'
-        self.assertEqual(self.say(page, {command: Type(5)}, '--list'), (0, f'2\t{command}\ttyped\n'))
+        self.assertEqual(self.say(page, {command: Type(5)}, '--list'), (0, f'README.md line 2\t{command}\ttyped\n'))
 
     def test_old_rules_fail_too(self):
         for rule in (Type(5), 'needs a server'):
             code, said = self.say('Run `git status`.', {'git status': Type(5), 'gone': rule}, '--list')
             self.assertEqual(code, 1)
-            self.assertIn('no longer on the page: gone', said)
+            self.assertIn('on none of these pages: gone', said)
 
     def test_no_commands(self):
-        self.assertEqual(self.say('See `README.md`.', {}, '--list'), (1, 'stranger: no commands on the page\n'))
+        self.assertEqual(self.say('See `README.md`.', {}, '--list'), (1, 'stranger: no commands on README.md\n'))
 
     def test_nothing_left_to_type(self):
         code, said = self.say('Run `./try`.', {'./try': Type(5, '', 'KVM')}, '--no-kvm')
@@ -94,7 +96,7 @@ Again, `./try check`.
         code, said = self.say(page, {first: Type(5), ask: Type(5, 'Shall I?'), last: Type(5)})
         self.assertEqual(code, 0, said)
         self.assertEqual((self.work / 'sub/result').read_text(), 'done\n')
-        self.assertIn(f'line 3: {ask}\nline 3: exit 0', said)
+        self.assertIn(f'README.md line 3: {ask}\nREADME.md line 3: exit 0', said)
 
     def test_a_question_that_the_list_does_not_name_gets_no_answer(self):
         ask = 'printf "Delete all? " && read -r reply && echo "$reply" > result'
@@ -116,7 +118,7 @@ Again, `./try check`.
         code, said = self.say(page, {name: Type(5) for name in (first, fail, last)})
         self.assertEqual(code, 1)
         self.assertEqual(said.splitlines(), [
-            f'line 2: {first}', 'line 2: exit 0', f'line 3: {fail}', 'line 3: exit 7',
+            f'README.md line 2: {first}', 'README.md line 2: exit 0', f'README.md line 3: {fail}', 'README.md line 3: exit 7',
             *map(str, range(5, 45))])
         self.assertFalse((self.work / 'later').exists())
 
@@ -165,16 +167,88 @@ Again, `./try check`.
         self.assertEqual(code, 1)
         self.assertIn('full commit id', said)
 
-    def test_front_page(self):
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(stranger.main(['--list']), 0)
-        rows = [row.split('\t') for row in out.getvalue().splitlines()]
-        self.assertEqual([command for _, command, how in rows if how == 'typed'], [
-            stranger.CHECK, 'python3 tests/second-count/count.py --table', 'python3 tests/ci/theirs.py',
-            stranger.START, './try plain', './try forget'])
-        # What needs our files stands behind the line that brings them.
-        first = next(command for _, command, _ in rows if command.startswith(('./', 'python3', 'git')))
-        self.assertTrue(first.startswith(stranger.CLONE), first)
+    def behind(self, front, more, rules, *options):
+        """The same for a front page and a page docs/MORE.md."""
+        other = self.page.parent / 'docs/MORE.md'
+        other.parent.mkdir(exist_ok=True)
+        self.page.write_text(front, encoding='utf-8')
+        other.write_text(more, encoding='utf-8')
+        args = ['--page', str(self.page), str(other), *(options or ('--type', str(self.work)))]
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(out):
+            return stranger.main(args, rules), out.getvalue()
+
+    def test_a_page_behind_the_front_page(self):
+        front = 'See [more](docs/MORE.md#there).\n```sh\necho one > one\n```'
+        more = '```sh\necho two > two\necho one > one\n```'
+        rules = {'echo one > one': Type(5), 'echo two > two': Type(5)}
+        self.assertEqual(self.behind(front, more, rules, '--list'), (0, (
+            'README.md line 3\techo one > one\ttyped\ndocs/MORE.md line 2\techo two > two\ttyped\n'
+            'docs/MORE.md line 3\techo one > one\tthe same as README.md line 3\n')))
+        code, said = self.behind(front, more, rules)
+        self.assertEqual(code, 0, said)
+        self.assertEqual((self.work / 'two').read_text(), 'two\n')
+        self.assertEqual(said.count('exit 0'), 2)
+
+    def test_a_page_that_no_link_leads_to(self):
+        rules = {'echo one': Type(5), 'echo two': Type(5)}
+        for front in ('docs/MORE.md', '[more](docs/MORE.md.old)', '<!-- [more](docs/MORE.md) -->',
+                      '<!--\n[more](docs/MORE.md)\n-->', '```text\n[more](docs/MORE.md)\n```'):
+            with self.subTest(front=front):
+                code, said = self.behind(front + '\n```sh\necho one\n```', '```sh\necho two\n```', rules, '--list')
+                self.assertEqual((code, said), (1, 'stranger: docs/MORE.md: no link of README.md leads there\n'))
+
+    def test_an_unknown_command_behind_the_front_page(self):
+        front, more = '[more](docs/MORE.md)\n```sh\necho one\n```', '```sh\necho two\n```'
+        code, said = self.behind(front, more, {'echo one': Type(5)}, '--list')
+        self.assertEqual((code, said), (1, 'stranger: docs/MORE.md line 2: no rule for echo two\n'))
+
+    def test_what_needs_our_files_waits_for_the_line_that_brings_them(self):
+        linux, any_computer = stranger.CLONE + ' && echo linux', stranger.CLONE + ' && echo any'
+        front = f'Run `python3 count.py` in a clone. [more](docs/MORE.md)\n```sh\necho first\n{linux}\n```'
+        more = f'```sh\n{any_computer}\n```'
+        rules = {linux: Type(5, '', 'KVM'), any_computer: Type(5), 'python3 count.py': Type(5), 'echo first': Type(5)}
+        for options, order in (((), ['echo first', linux, 'python3 count.py', any_computer]),
+                               (('--no-kvm',), ['echo first', any_computer, 'python3 count.py'])):
+            code, said = self.behind(front, more, rules, '--list', *options)
+            self.assertEqual(code, 0, said)
+            self.assertEqual([row.split('\t')[1] for row in said.splitlines() if row.endswith('\ttyped')], order)
+
+    def real(self, *options, change=None):
+        """The plan for the real pages, or for copies of them after a change of one."""
+        root = Path(stranger.__file__).resolve().parents[2]
+        texts = {name: (root / name).read_text(encoding='utf-8') for name in stranger.PAGES}
+        if change:
+            name, old, new = change
+            self.assertIn(old, texts[name])
+            texts[name] = texts[name].replace(old, new)
+        for name, text in texts.items():
+            (self.page.parent / name).parent.mkdir(exist_ok=True)
+            (self.page.parent / name).write_text(text, encoding='utf-8')
+        pages = ['--page', *(str(self.page.parent / name) for name in texts)] if change else []
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(out):
+            return stranger.main([*pages, '--list', *options]), out.getvalue()
+
+    def test_the_real_pages(self):
+        count, theirs = 'python3 tests/second-count/count.py --table', 'python3 tests/ci/theirs.py'
+        for options, typed in (((), [
+                ('README.md', stranger.START), ('README.md', theirs), ('README.md', count),
+                ('docs/NUMBERS.md', './try plain'), ('docs/NUMBERS.md', './try forget'), ('docs/TESTS.md', stranger.CHECK)]), (
+                ('--no-kvm',), [('docs/TESTS.md', stranger.CHECK), ('README.md', theirs), ('README.md', count)])):
+            code, said = self.real(*options)
+            self.assertEqual(code, 0, said)
+            rows = [row.split('\t') for row in said.splitlines()]
+            self.assertEqual([(place.split()[0], command) for place, command, how in rows if how == 'typed'], typed)
+
+    def test_a_command_gone_from_a_real_page_is_seen(self):
+        for name, command in (('docs/TESTS.md', stranger.CHECK), ('docs/NUMBERS.md', './try plain')):
+            code, said = self.real(change=(name, command, 'gone'))
+            self.assertEqual(code, 1, said)
+            self.assertIn(f'on none of these pages: {command}\n', said)
+
+    def test_a_real_page_without_its_link_is_seen(self):
+        for name in stranger.PAGES[1:]:
+            code, said = self.real(change=('README.md', f']({name}', '](docs/ELSEWHERE.md'))
+            self.assertEqual((code, said), (1, f'stranger: {name}: no link of README.md leads there\n'))
 
 
 if __name__ == '__main__':
