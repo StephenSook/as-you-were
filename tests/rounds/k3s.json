@@ -36,8 +36,8 @@
   ],
   "series": {
     "ours": 3,
-    "plain": 1,
-    "means": "Three crashes with our second Linux and one of virtax alone. Every order to crash counts, also one after which something broke off, and no round is made again under its old name. What Kubernetes saw is one number and the open sessions are another. A round of virtax alone is in neither in the two cases that stock.json names, and the table says not_counted."
+    "plain": 3,
+    "means": "Three crashes with our second Linux and three of virtax alone, in pairs, and the order within a pair changes. Every order to crash counts, also one after which something broke off, and no round is made again under its old name. What Kubernetes saw is one number and the open sessions are another. A round of virtax alone is in neither in the two cases that stock.json names, and the table says not_counted."
   },
   "measured": {
     "nodes, pods": "So many of those before the crash are as they were.",
