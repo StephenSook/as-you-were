@@ -25,6 +25,8 @@ virtax gives a machine a place by the memory that the server's own Linux has. On
 
 The rule: `overcommit` of this worker is the region divided by what is left for the server's own Linux. Never write more, and never `"disabled"`.
 
+The region has to hold all machines of this server at once. Count each with the most memory that it may ever have (`--most-memory`), not with what it gets now.
+
 | The server has | `--region` | `--keep` | The second Linux takes | Left for its own Linux, about | `overcommit` | virtax gives machines, about |
 |---|---|---|---|---|---|---|
 | 16 GiB, 8 processors | 6 | 2 | 2,560 MiB | 4.6 GiB | 1.3 | 5 of 6 GiB <!-- not a result: worked out from the sizes --> |
