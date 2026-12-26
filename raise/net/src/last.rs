@@ -14,9 +14,9 @@ use serde::Serialize;
 use virtax_network_maps::names;
 
 use crate::hash::{self, Entry};
-use crate::known::{self, Known, PLACE, POSITION, Tap, address, is_here, number};
+use crate::known::{self, Known, PLACE, Tap, address, is_here, number};
 use crate::shape::Shape;
-use crate::tables::Table;
+use crate::tables::{Table, still_says};
 
 const DIFFERENT: &str = "the list and the crashed Linux do not say the same";
 const UNREAD: &str = "what the crashed Linux had cannot be read";
@@ -67,7 +67,7 @@ pub struct Waits {
 }
 
 /// The network at the end, as far as it is sure.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct End {
     pub known: Known,
     pub keys: Keys,
@@ -231,30 +231,21 @@ fn compare<M: Memory>(
     (waiting, unread.is_some())
 }
 
-/// The value, if both say the same. The position in the entry of a net is that of the whole cluster, so it moves without
-/// the net. virtax writes over an entry only from the same position on, so the earlier one is taken.
+/// The value, if both say the same. Where they differ in the position of a net alone, the earlier one is taken, whichever
+/// of the two has it: virtax writes over an entry only from the same position on.
 fn both(map: &str, list: &[u8], last: &[u8]) -> Option<Vec<u8>> {
-    let position = |value: &[u8]| Some(u64::from_ne_bytes(value.get(POSITION)?.try_into().ok()?));
-    let mut value = last.to_vec();
-    if map == names::NETS
-        && let (Some(one), Some(two)) = (position(list), position(last))
-    {
-        let earlier = one.min(two).to_ne_bytes();
-        value[POSITION].copy_from_slice(&earlier);
-        let mut list = list.to_vec();
-        list[POSITION].copy_from_slice(&earlier);
-        return (list == value).then_some(value);
-    }
-    (list == last).then_some(value)
+    let earlier = if still_says(map, list, last) { list } else { last };
+    (still_says(map, list, last) || still_says(map, last, list)).then(|| earlier.to_vec())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::hash::{Map, made_up};
+    use crate::known::POSITION;
     use crate::known::made_up::a_list;
     use raise_dead::made_up::{BEGINS, BUILD, Pages, TOLD};
-    use virtax_network_maps::place;
+    use virtax_network_maps::{Net, place};
 
     const PORT: [u8; 8] = [192, 0, 2, 7, 0x78, 0xa8, 6, 0];
     const LATER: [u8; 8] = [192, 0, 2, 7, 0x78, 0xa9, 6, 0];
@@ -326,6 +317,24 @@ mod tests {
         assert_eq!(entries(&known, names::PUBLIC), [(PORT.to_vec(), ONE.to_vec())]);
         assert_eq!(entries(&known, names::NETS)[0].1, net(place::HERE, 7, 5), "virtax has to be able to write over it");
         assert_eq!((keys, waits), (Keys { same: 5, ..Keys::default() }, Waits::default()));
+    }
+
+    /// The one that a crash meets: the list is behind by a position, or by a change that came with one.
+    #[test]
+    fn a_machine_comes_back_from_a_list_that_is_behind_by_a_position_alone() {
+        use crate::known::made_up::{a_net, bytes, harmful};
+        let of = |list: Net, last: Net| both(names::NETS, &bytes(list), &bytes(last));
+        for (list, last) in [(5, 5), (5, 6), (5, u64::MAX), (6, 5)] {
+            let earlier = bytes(a_net(list.min(last)));
+            assert_eq!(of(a_net(list), a_net(last)), Some(earlier), "{list} and {last}");
+        }
+        for at in [4, 5, 6] {
+            for (what, net) in harmful(at) {
+                assert_eq!((of(a_net(5), net), of(net, a_net(5))), (None, None), "{what}, {at}");
+            }
+        }
+        // In any other table those bytes are something else.
+        assert_eq!(both(names::EGRESS, &bytes(a_net(5)), &bytes(a_net(6))), None);
     }
 
     #[test]

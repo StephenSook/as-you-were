@@ -1,7 +1,7 @@
 //! The Linux that runs, read in the way in which the next one has to read it. What cannot be read now cannot be read
 //! after a crash either, and then every public port and machine waits for virtax. That has to be known before.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io;
 use std::os::unix::fs::FileExt;
@@ -13,7 +13,7 @@ use virtax_network_maps::PIN_DIRECTORY;
 
 use crate::known::{INGRESS_PINS, Known, Node};
 use crate::shape::Shape;
-use crate::tables::{Pinned, Table};
+use crate::tables::{Pinned, Table, still_says};
 use crate::{flows, hash, nat};
 
 const MEMORY: &str = "/proc/kcore";
@@ -139,8 +139,10 @@ fn state<M: Memory>(kernel: &Dead<M>, known: &Known) -> Result<(), String> {
         if let Some(why) = held.broken.why {
             return Err(format!("{name}: {why}"));
         }
-        let held: HashSet<_> = held.entries.into_iter().collect();
-        match table.entries.iter().filter(|entry| !held.contains(entry)).count() {
+        // The memory is read after the table was, and virtax goes on meanwhile.
+        let held: HashMap<_, _> = held.entries.into_iter().collect();
+        let stands = |key: &Vec<u8>, before: &[u8]| held.get(key).is_some_and(|now| still_says(name, before, now));
+        match table.entries.iter().filter(|(key, before)| !stands(key, before)).count() {
             0 => Ok(()),
             lacks => {
                 Err(format!("{name}: {lacks} of {} entries are not there or say something else", table.entries.len()))
@@ -204,9 +206,9 @@ mod tests {
 
     use super::*;
     use crate::hash::{Map, made_up};
-    use crate::known::made_up::a_list;
+    use crate::known::made_up::{a_list, a_net, bytes, harmful};
     use raise_dead::made_up::{BEGINS, BUILD, TOLD};
-    use virtax_network_maps::names;
+    use virtax_network_maps::{Net, names};
 
     #[test]
     fn a_table_that_cannot_be_read_is_named_before_the_crash() {
@@ -230,6 +232,28 @@ mod tests {
         let why = told(&entries).expect_err("a row breaks off");
         assert!(why.starts_with("VIRTAX_NETS: row ") && why.contains(" 0x"), "{why}");
         assert!(!without_places(&why).contains("0x") && without_places(&why).starts_with("VIRTAX_NETS: row "));
+    }
+
+    /// virtax goes on between the two readings.
+    #[test]
+    fn a_net_whose_position_goes_on_meanwhile_is_no_reason() {
+        let map = Map { name: names::NETS.to_owned(), id: 64, key: 4, value: 24, most: 8 };
+        let entry = |net| (vec![10, 64, 0, 2], bytes(net));
+        let told = |before: Net, now: Net| {
+            let (pages, shape) = made_up::kernel(&[(map.clone(), vec![entry(now)])]);
+            let mut list = a_list(shape);
+            (list.ingress, list.alone, list.tapped) = (None, None, None);
+            list.worker.as_mut().expect("it has one").tables =
+                vec![Table { map: map.clone(), entries: vec![entry(before)] }];
+            let kernel = Dead::new(&pages, TOLD, BUILD, BEGINS).expect("it is the kernel that was asked");
+            state(&kernel, &list)
+        };
+        let other = Err("VIRTAX_NETS: 1 of 1 entries are not there or say something else".to_owned());
+        assert_eq!((told(a_net(5), a_net(5)), told(a_net(5), a_net(6))), (Ok(()), Ok(())));
+        assert_eq!(told(a_net(5), a_net(4)), other, "one that went back");
+        for (what, net) in harmful(6) {
+            assert_eq!(told(a_net(5), net), other, "{what}");
+        }
     }
 
     #[test]

@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{fs, io, thread};
 
-use crate::known::{self, Known};
+use crate::known::{self, Known, Look};
 use crate::left;
 use crate::living;
 use crate::shape::Shape;
@@ -70,23 +70,28 @@ impl Keeper {
         }
     }
 
-    /// Writes the list if it is not what the file says, and gives it then.
-    pub fn take(&mut self) -> Result<Option<Known>, String> {
+    /// Writes the list with virtax' tables as they were at this look, if the file does not say that already, and gives it
+    /// then.
+    pub fn take(&mut self, look: &Look) -> Result<Option<Known>, String> {
         let kernel = match self.kernel.take() {
             Some(kernel) if known::stands(&kernel) => kernel,
             _ => known::kernel()?,
         };
         self.kernel = Some(kernel.clone());
-        let mut now = Known::now(kernel)?;
-        // The file may have been taken away or be from an earlier start.
-        let last = Known::read(&self.file).ok().filter(|last| last.boot == now.boot);
-        now.number = last.as_ref().map_or(0, |last| last.number);
-        if last.as_ref() == Some(&now) {
-            return Ok(None);
-        }
-        now.number += 1;
-        now.write(&self.file).map(|()| Some(now))
+        let now = Known::of(kernel, look)?;
+        let Some(new) = next(Known::read(&self.file).ok(), now) else { return Ok(None) };
+        new.write(&self.file).map(|()| Some(new))
     }
+}
+
+/// The list to write when there is this now, or none if the last one still says it. There may be no last one, and one of an
+/// earlier start is none.
+fn next(last: Option<Known>, now: Known) -> Option<Known> {
+    let last = last.filter(|last| last.boot == now.boot);
+    if last.as_ref().is_some_and(|last| last.still(&now)) {
+        return None;
+    }
+    Some(Known { number: last.map_or(0, |last| last.number) + 1, ..now })
 }
 
 impl Drop for Keeper {
@@ -105,11 +110,12 @@ pub fn follow(file: &Path, mut say: impl FnMut(Result<&Known, &str>)) -> Result<
     let mut keeper = begin(file, &mut sign)?;
     let messages = Messages::open()?;
     let mut said = None;
-    turns(&messages, known::look, || {
-        // What changes while the list is made may be missing there, so the time from before that counts.
-        let from = since_start();
-        let taken = keeper.take();
-        sign.after(from, taken.is_ok());
+    // What changes while virtax' tables are read may be missing in the list, so the time from before that counts.
+    let look = || (since_start(), Look::now());
+    let still = |(_, before): &(Duration, Look), (_, now): &(Duration, Look)| before.still(now);
+    turns(&messages, look, still, |(from, look)| {
+        let taken = keeper.take(look);
+        sign.after(*from, taken.is_ok());
         match taken {
             Err(why) if said.as_ref() == Some(&why) => {}
             Err(why) => {
@@ -208,16 +214,19 @@ fn clock(which: libc::clockid_t) -> Duration {
     Duration::from_secs(time.tv_sec.unsigned_abs()) + Duration::from_nanos(time.tv_nsec.unsigned_abs())
 }
 
-/// Looks again and again, and takes everything when a look finds something new, when the kernel says so, or after a while.
-fn turns<T: PartialEq>(
+/// Looks again and again, and takes everything when a look does not say what the last one that was taken `still` says, when
+/// the kernel says so, or after a while. `take` gets what the look found and reads none of it again: or what is there for a
+/// moment alone could get into the list, and the next look would find all as before.
+fn turns<T>(
     messages: &Messages,
     look: impl Fn() -> T,
-    mut take: impl FnMut(),
+    still: impl Fn(&T, &T) -> bool,
+    mut take: impl FnMut(&T),
 ) -> Result<Infallible, String> {
     // The first list asks the kernel where things lie, and that costs more than hundreds of looks. It is made once in a start
     // and is not counted: or what comes right after a start would not be seen for ten seconds.
     let mut before = look();
-    take();
+    take(&before);
     let mut share = Share::new();
     loop {
         let from = Instant::now();
@@ -229,12 +238,12 @@ fn turns<T: PartialEq>(
             }
             // What changes from here on is seen by the next look, also while the list is written.
             let now = share.of(&look);
-            if told || now != before || from.elapsed() >= LOOK_AT_ALL {
+            if told || !still(&before, &now) || from.elapsed() >= LOOK_AT_ALL {
                 break now;
             }
         };
         // What the look before this found is not old yet, so this does not wait for its part: it is counted afterwards.
-        share.of(&mut take);
+        share.of(|| take(&before));
     }
 }
 
@@ -449,11 +458,12 @@ impl Messages {
 mod tests {
     use std::cell::Cell;
     use std::sync::atomic::{AtomicU32, Ordering};
-    use std::sync::{Arc, RwLock};
+    use std::sync::{Arc, Mutex, RwLock};
 
     use super::*;
     use crate::known::Card;
-    use crate::known::made_up::a_list;
+    use crate::known::made_up::{a_list, a_net, harmful, with_nets};
+    use virtax_network_maps::Net;
 
     /// After a comeback a person asks while the list is written. It has to be seen soon after it is there.
     #[test]
@@ -674,6 +684,76 @@ mod tests {
         assert!(!folder.exists(), "to ask makes nothing");
     }
 
+    #[test]
+    fn a_list_is_written_for_each_change_and_for_no_position_alone() {
+        let list = with_nets(a_net(5), a_net(5));
+        let number = |now: Known| next(Some(list.clone()), now).map(|new| new.number);
+        assert_eq!(number(with_nets(a_net(6), a_net(9))), None);
+        assert_eq!(number(with_nets(a_net(4), a_net(5))), Some(4), "one that went back");
+        for at in [4, 5, 6] {
+            for (what, net) in harmful(at) {
+                for now in [with_nets(net, a_net(6)), with_nets(a_net(6), net)] {
+                    let new = next(Some(list.clone()), now.clone()).expect(what);
+                    assert_eq!((new.number, new.still(&now), list.still(&now)), (4, true, false), "{what}, {at}");
+                }
+            }
+        }
+        // Without a list of this start there is a new one, whatever it says.
+        assert_eq!(next(None, list.clone()).map(|new| new.number), Some(1));
+        let earlier = Known { boot: "another".to_owned(), ..list.clone() };
+        assert_eq!(next(Some(earlier), list.clone()).map(|new| new.number), Some(1));
+    }
+
+    /// A server with one net, whose position goes on between any two looks. `during` gets the net while a list is being made,
+    /// after all for it was read, with the number of the list before. Gives the last list, and the net a moment later.
+    fn followed(during: impl Fn(u64, &mut Net) + Send + 'static) -> (Known, Net) {
+        let _together = COUNTED.read();
+        let net = Arc::new(Mutex::new(a_net(5)));
+        let list = Arc::new(Mutex::new(None));
+        let (of_it, written) = (Arc::clone(&net), Arc::clone(&list));
+        thread::spawn(move || {
+            let messages = Messages::open().expect("a socket");
+            let look = || {
+                let mut net = of_it.lock().expect("a net");
+                net.at += 1;
+                *net
+            };
+            let still = |before: &Net, now: &Net| with_nets(*before, a_net(5)).still(&with_nets(*now, a_net(5)));
+            turns(&messages, look, still, |seen| {
+                let mut list = written.lock().expect("a list");
+                during(list.as_ref().map_or(0, |list: &Known| list.number), &mut of_it.lock().expect("a net"));
+                if let Some(new) = next(list.clone(), with_nets(*seen, a_net(5))) {
+                    *list = Some(new);
+                }
+            })
+        });
+        thread::sleep(6 * LOOK);
+        let list = list.lock().expect("a list").clone().expect("the first one");
+        let net = *net.lock().expect("a net");
+        (list, net)
+    }
+
+    #[test]
+    fn a_change_that_comes_while_the_list_is_written_gets_into_the_next_one() {
+        for which in 0..4 {
+            let (list, net) = followed(move |number, net| {
+                if number == 0 {
+                    *net = harmful(net.at + 1)[which].1;
+                }
+            });
+            let (what, _) = harmful(0)[which];
+            assert!(list.still(&with_nets(net, a_net(5))), "{what}: {net:?} and {list:?}");
+            assert_eq!(list.number, 2, "{what}");
+        }
+    }
+
+    #[test]
+    fn positions_that_go_on_write_no_list() {
+        let (list, net) = followed(|_, _| {});
+        assert!(net.at >= 8, "it was looked at again and again: {net:?}");
+        assert_eq!((list.number, list.still(&with_nets(net, a_net(5)))), (1, true));
+    }
+
     /// What a program costs is counted for the whole process, so for all tests that run at that moment. The one that runs
     /// such a program holds this alone.
     static COUNTED: RwLock<()> = RwLock::new(());
@@ -698,7 +778,8 @@ mod tests {
                 look();
                 of_it[0].fetch_add(1, Ordering::Relaxed)
             };
-            turns(&messages, looked, || {
+            let still = |before: &u32, now: &u32| before == now;
+            turns(&messages, looked, still, |_| {
                 take();
                 of_it[1].fetch_add(1, Ordering::Relaxed);
             })
