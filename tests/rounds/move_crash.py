@@ -78,6 +78,7 @@ AGE, LEFT_ALONE = (5, 15), 60
 CUT = 45  # So long the first server has no network, in seconds.
 NO_NETWORK, NETWORK = "server a has no network", "server a has its network again"
 TO_START = "the machine is to start on the server that it left"
+CONTROL = "60"  # This server has the control node that vx asks. It never crashes, and its clock gives the cluster's history its times.
 LET_GO = 2  # The disk is let go so long after the state was taken, in ms, by the worker's own log of an ordinary move.
 PANIC = "Kernel panic - not syncing: sysrq triggered crash"
 BESIDE = {"a": "the machine beside it on the first server", "b": "the machine beside it on the other server"}
@@ -393,13 +394,11 @@ class Round(away.Round):
             (self.folder / f"journal-{name}-{when}.txt").write_text(said)
 
     def events(self):
-        """What the cluster has written down of this machine, each with its place in the cluster's history, from a control node on the
-        server that never crashes; and that server's clock, which gives them their times."""
+        """What the cluster has written down of this machine, each with its place in the cluster's history, and the clock behind its times."""
         try:
-            clock = dict(asked=now(), unix_ns=int(on(self.desk, "date +%s%N", 20)), answered=now())
             said = on(self.desk, f"timeout 5 vx cluster events --machine {self.machine} --after 0 --json; true", 30)
-            return dict(clock=clock, events=[json.loads(line) for line in said.splitlines()])
-        except (RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
+            return dict(clock=clock(CONTROL), events=[json.loads(line) for line in said.splitlines()])
+        except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as error:
             return dict(error=str(error)[:300])
 
     def says(self, *words, seconds=100):
@@ -569,6 +568,18 @@ def both(a, b):
     return longest / 1e9
 
 
+def clock(server):
+    """What time it is on this server: the quickest of five answers over one connection, with when it was asked and had answered."""
+    rows = []
+    with subprocess.Popen(["timeout", "20", *reach(server, "while read -r x; do date +%s%N; done")], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, text=True) as asks:
+        for _ in range(5):
+            asked = now()
+            print(file=asks.stdin, flush=True)
+            rows.append(dict(server=server, asked=asked, unix_ns=int(asks.stdout.readline()), answered=now()))
+    return min(rows, key=lambda row: row["answered"] - row["asked"])
+
+
 def decided(files):
     """Whether the cluster called the move off or agreed to it, whichever came first, by what it said of the machine: the last time at
     which it was asked and had the machine on its way, and when it had said that it has not. None when it said neither."""
@@ -593,19 +604,22 @@ def decision(files, fired, notes, numbers):
         numbers.update(decided=what, decided_s=[round((ns - fired) / 1e9, 2) for ns in when])
         notes.append(f"by its own answers the cluster {what}, and that came first: between {numbers['decided_s'][0]} s and "
                      f"{numbers['decided_s'][1]} s after the crash")
-    history, told = files.get("events", {}), []
+    history, told, unknown = files.get("events", {}), [], False
     for row in history.get("events", []):
-        what = {"machine-moved": "agreed to a move", "machine-called-off": "called the move off" if row.get("doing") == "move" else None}.get(row["what"])
-        if what:
-            clock = history["clock"]
+        word = {"machine-moved": "agreed to the move", "machine-called-off": "called the move off" if row.get("doing") == "move" else None}.get(row["what"])
+        if word:
+            read = history["clock"]
+            unknown = "server" not in read  # The clock of another server than the one that gave these times.
             at = datetime.datetime.fromisoformat(row["time"].rstrip("Z")[:26] + "+00:00").timestamp() * 1e9
-            told.append((int(row["at"]), what, round((at - clock["unix_ns"] + (clock["asked"] + clock["answered"]) / 2 - fired) / 1e9, 2)))
+            told.append((int(row["at"]), word, round((at - read["unix_ns"] + (read["asked"] + read["answered"]) / 2 - fired) / 1e9, 2)))
     if told:
         told.sort()
-        numbers.update(history_at=told[0][0], history=told[0][1], history_s=told[0][2])
+        numbers.update(history_at=told[0][0], history=told[0][1], **({} if unknown else dict(history_s=told[0][2])))
         notes.append("by the cluster's own history it " + ", and ".join(
-            f"{what} at place {at}{' of its history' * (not n)}, {abs(s):.2f} s {'before' if s < 0 else 'after'} the crash"
-            for n, (at, what, s) in enumerate(told)))
+            f"{word} at place {at}{' of its history' * (not n)}" + ("" if unknown else f", {abs(s):.2f} s {'before' if s < 0 else 'after'} the crash")
+            for n, (at, word, s) in enumerate(told)) + (", and it is not known when, because the clock of another server was read" if unknown else ""))
+        if first and not unknown and not (what == told[0][1] and numbers["decided_s"][0] - 0.1 <= told[0][2] <= numbers["decided_s"][1] + 0.1):
+            notes.append("these two do not fit: one of them is read wrongly")
     elif "events" in files:
         notes.append(f"the cluster's own history has no word of a move{': ' * ('error' in history)}{history.get('error', '')}")
 

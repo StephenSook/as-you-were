@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import time
 
 import pytest
 
@@ -208,16 +209,40 @@ EVENTS = [event(7, "16:36", "machine-created"), event(9, "18:25.500000001", "mac
 
 
 @pytest.mark.parametrize("events, first, said", [
-    (EVENTS, ("called the move off", 9, 8.5), "called the move off at place 9 of its history, 8.50 s after the crash, and agreed to a move at place 12"),
-    ([event(8, "18:16.9", **MOVE)], ("agreed to a move", 8, -0.1), "agreed to a move at place 8 of its history, 0.10 s before the crash"),
+    (EVENTS, ("called the move off", 9, 8.5), "called the move off at place 9 of its history, 8.50 s after the crash, and agreed to the move at place 12"),
+    ([event(8, "18:16.9", **MOVE)], ("agreed to the move", 8, -0.1), "agreed to the move at place 8 of its history, 0.10 s before the crash"),
     ([event(9, "18:25.5", "machine-called-off", doing="hibernation")], (None, None, None), "has no word of a move")])
 def test_the_order_and_the_time_of_the_decision_are_those_of_the_clusters_own_history(events, first, said):
     # The clock of the round is 1000 s late, and the one of the server that was asked is 3 s behind that.
     has, s = still((110, "one", 7, 1)), 10 ** 9
-    has["events"] = dict(clock=dict(asked=150 * s, answered=150 * s, unix_ns=1147 * s), events=events)
+    has["events"] = dict(clock=dict(server="60", asked=150 * s, answered=150 * s, unix_ns=1147 * s), events=events)
     _, notes, numbers = move_crash.judge(has)
     assert tuple(numbers.get(name) for name in ("history", "history_at", "history_s")) == first
     assert any("the cluster's own history " in note and said in note for note in notes)
+
+
+def test_a_history_whose_clock_was_read_on_another_server_gives_the_order_and_no_time():
+    has, s = still((110, "one", 7, 1)), 10 ** 9
+    has["events"] = dict(clock=dict(asked=150 * s, answered=150 * s, unix_ns=1147 * s), events=EVENTS)
+    _, notes, numbers = move_crash.judge(has)
+    assert (numbers["history"], numbers["history_at"], numbers.get("history_s")) == ("called the move off", 9, None)
+    assert any("it called the move off at place 9 of its history, and agreed to the move at place 12, and it is not known when" in note for note in notes)
+
+
+@pytest.mark.parametrize("behind, fits", [(3, True), (4, False)])
+def test_a_time_of_the_history_that_the_answers_contradict_is_pointed_out(behind, fits):
+    has, s = still((110, "one", 7, 1)), 10 ** 9
+    has["record"] = record((97, STAYS), (98, MOVES), (107, MOVES), (109, STAYS))
+    has["events"] = dict(clock=dict(server="60", asked=150 * s, answered=150 * s, unix_ns=(1150 - behind) * s), events=EVENTS[:2])
+    _, notes, _ = move_crash.judge(has)
+    assert any("do not fit" in note for note in notes) != fits
+
+
+@pytest.mark.skipif(not hasattr(time, "clock_gettime_ns"), reason="Linux has this clock")
+def test_the_clock_of_a_server_is_read_in_one_connection(monkeypatch):
+    monkeypatch.setattr(move_crash, "reach", lambda server, command: ["bash", "-c", command])
+    clock = move_crash.clock("60")
+    assert clock["server"] == "60" and clock["asked"] < clock["answered"] and abs(clock["unix_ns"] - time.time_ns()) < 5 * 10 ** 9
 
 
 def test_an_answer_from_where_it_moved_to_is_not_too_early():
