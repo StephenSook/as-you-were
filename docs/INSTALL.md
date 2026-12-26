@@ -49,6 +49,8 @@ name = "worker-0"
 overcommit = 2.2
 ```
 
+On a single server do this before you make machines. `virtax-install` changes nothing there while machines run, because they have nowhere to move, and asks you to stop them.
+
 Without that line virtax takes 2.0. Then it leaves a part of a larger region empty, and of a smaller one it promises more than there is. With too large a number it promises too much as well. A machine that runs then stands still as soon as it needs one more page of a full region, and it goes on when another one gives memory back (`docs/LIMITS.md`).
 
 A new machine also needs as much free memory in the server's own Linux as it is to get, although it gets its memory from the region. So your largest machine says how much has to be left at least. Each machine that runs takes a little of it: 50 to 56 MiB for one of 512 MiB on a virtual server. <!-- not a result: one trial with four machines, counts for no number -->
