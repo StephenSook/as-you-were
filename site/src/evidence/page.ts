@@ -139,7 +139,7 @@ function again(run: Run, { series, limits }: Evidence): string {
 
 // Both sides are the same crash, and need not have been on the same computer.
 const computers = ({ cpu, plain }: Run): string => (cpu === plain.cpu ? ''
-  : `<p>Virtax alone ran on another computer. Its processor was an ${escape(plain.cpu)}, and the one of my run an ${escape(cpu)}.</p>\n`)
+  : `<p>virtax alone ran on another computer. Its processor was an ${escape(plain.cpu)}, and the one of my run an ${escape(cpu)}.</p>\n`)
 
 function crash(run: Run, e: Evidence): string {
   const { repo } = e

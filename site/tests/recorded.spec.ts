@@ -311,7 +311,7 @@ test('where virtax alone ran on another computer, the proof names both processor
     const said = page.locator(`#${id} > p`, { hasText: 'another computer' })
     if (cpu === plain.cpu) await expect(said).toHaveCount(0)
     else {
-      await expect(said).toHaveText(`Virtax alone ran on another computer. Its processor was an ${plain.cpu}, and the one of my run an ${cpu}.`)
+      await expect(said).toHaveText(`virtax alone ran on another computer. Its processor was an ${plain.cpu}, and the one of my run an ${cpu}.`)
       apart += 1
     }
   }
