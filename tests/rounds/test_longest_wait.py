@@ -26,15 +26,18 @@ def change(path, new):
     path.write_text("".join(json.dumps(row) + "\n" for row in new(rows)), encoding="utf-8")
 
 
-def test_the_kept_list_is_what_the_files_say():
-    run = subprocess.run([sys.executable, "-I", ROOT / "tests/rounds/longest_wait.py", SERIES], capture_output=True, text=True)
-    assert run.returncode == 0 and run.stdout == (SERIES / "longest-wait.txt").read_text(), run.stderr
+@pytest.mark.parametrize("series", ["rented-2", "rented-3"])
+def test_the_kept_list_is_what_the_files_say(series):
+    folder = ROOT / "results" / series
+    run = subprocess.run([sys.executable, "-I", ROOT / "tests/rounds/longest_wait.py", folder], capture_output=True, text=True)
+    assert run.returncode == 0 and run.stdout == (folder / "longest-wait.txt").read_text(), run.stderr
 
 
 def test_the_wait_of_the_old_connection_is_the_one_that_the_round_was_told():
-    for name in ("e-1", "e-2", "e-3"):
-        said = (SERIES / name / "old.txt").read_text(encoding="utf-8")
-        assert f"silent for {longest_wait.look(SERIES / name)[1] / 1000:.2f} s until" in said
+    for name in ("rented-2/b-1", "rented-2/b-2", "rented-2/b-3", "rented-3/e-1", "rented-3/e-2", "rented-3/e-3"):
+        folder = ROOT / "results" / name
+        said = (folder / "old.txt").read_text(encoding="utf-8")
+        assert f"silent for {longest_wait.look(folder)[1] / 1000:.2f} s until" in said
 
 
 def test_an_answer_that_is_missing_is_an_error(copy):

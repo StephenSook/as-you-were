@@ -5520,6 +5520,26 @@
     "value": 58,
     "worst": null
   },
+  "rented-2-longest-wait-judged": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 tests/rounds/longest_wait.py results/rented-2",
+    "source_line": "results/rented-2/longest-wait.txt:11",
+    "source_sha256": "57048df31187fe70384759429babb7da3bbaa5aa6a056a573c2b55b65f4e3a2a",
+    "unit": "ms that the caller of the judged machine heard nothing, the longest of the rounds, worst: the shortest",
+    "value": 2029,
+    "worst": 1931
+  },
+  "rented-2-longest-wait-third": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 3,
+    "run": "python3 tests/rounds/longest_wait.py results/rented-2",
+    "source_line": "results/rented-2/longest-wait.txt:12",
+    "source_sha256": "57048df31187fe70384759429babb7da3bbaa5aa6a056a573c2b55b65f4e3a2a",
+    "unit": "ms that the caller of a third machine, over one old connection, heard nothing, the longest of the rounds, worst: the shortest",
+    "value": 3447,
+    "worst": 3418
+  },
   "rented-2-new-b-1": {
     "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
     "n": 1,
@@ -5548,6 +5568,36 @@
     "source_sha256": "91d38254c76c9874fba3a394853bb966fc60a3cfc3bf790391522afd471fd174",
     "unit": "ms from the order to crash to an answer on a new connection",
     "value": 2533,
+    "worst": null
+  },
+  "rented-2-old-wait-b-1": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/longest_wait.py results/rented-2",
+    "source_line": "results/rented-2/longest-wait.txt:8",
+    "source_sha256": "57048df31187fe70384759429babb7da3bbaa5aa6a056a573c2b55b65f4e3a2a",
+    "unit": "ms that the caller of a third machine, over one old connection, heard nothing",
+    "value": 3418,
+    "worst": null
+  },
+  "rented-2-old-wait-b-2": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/longest_wait.py results/rented-2",
+    "source_line": "results/rented-2/longest-wait.txt:9",
+    "source_sha256": "57048df31187fe70384759429babb7da3bbaa5aa6a056a573c2b55b65f4e3a2a",
+    "unit": "ms that the caller of a third machine, over one old connection, heard nothing",
+    "value": 3447,
+    "worst": null
+  },
+  "rented-2-old-wait-b-3": {
+    "commit": "59704e324c8510093f8a6c4f6685b693088d2d46",
+    "n": 1,
+    "run": "python3 tests/rounds/longest_wait.py results/rented-2",
+    "source_line": "results/rented-2/longest-wait.txt:10",
+    "source_sha256": "57048df31187fe70384759429babb7da3bbaa5aa6a056a573c2b55b65f4e3a2a",
+    "unit": "ms that the caller of a third machine, over one old connection, heard nothing",
+    "value": 3441,
     "worst": null
   },
   "rented-2-silence-b-1": {
