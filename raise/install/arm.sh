@@ -102,7 +102,11 @@ now() {
   # The list is right only when virtax has made its network, some time after its services have started.
   doing 'virtax has not made all of its network yet'
   until said=$(timeout -k 2 20 "$lib/raise-net" status /keep/raise/net.json); do
-    [ "$SECONDS" -lt "$end" ] || fail image "${said:-NOT PROTECTED: raise-net status does not say what is wrong}"
+    if [ "$SECONDS" -ge "$end" ]; then
+      # It says besides what it left out and what a person should know, and those are no reasons.
+      said=$(sed -n '/^NOT PROTECTED: /p' <<< "$said")
+      fail image "${said:-NOT PROTECTED: raise-net status does not say what is wrong}"
+    fi
     sleep 1
   done
   doing 'its image is made'

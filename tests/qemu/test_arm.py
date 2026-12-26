@@ -97,3 +97,18 @@ def test_nobody_else_reads_them_when_the_copy_fails(server):
     assert remember(server, "sync").wait(60) == 1
     assert {file.name: file.stat().st_mode & 0o777 for file in copies.iterdir() if file.stat().st_mode & 0o077} == {}
     assert (copies / "wakes.jsonl").read_text() == FIRST
+
+
+@pytest.mark.parametrize("told, reasons", [
+    ("LEFT OUT: a\nNOT PROTECTED: b\nNOTE: c\nNOT PROTECTED: d\n", "NOT PROTECTED: b\nNOT PROTECTED: d\n"),
+    ("NOTE: c\n", "NOT PROTECTED: raise-net status does not say what is wrong\n"),
+])
+def test_only_the_reasons_of_the_network_are_written_down(tmp_path, told, reasons):
+    program = tmp_path / "raise-net"
+    (tmp_path / "told").write_text(told)
+    program.write_text(f"#!/bin/sh\ncat {tmp_path}/told\nexit 1\n")
+    program.chmod(0o755)
+    loop = re.search(r"^  until said=.*?^  done$", ARM.read_text(), re.M | re.S).group()
+    text = f'fail() {{ echo "$2"; exit 1; }}\nlib={tmp_path} end=0\n{loop}'
+    done = subprocess.run(["bash", "-euo", "pipefail", "-c", text], capture_output=True, text=True, timeout=60)
+    assert (done.returncode, done.stdout) == (1, reasons)
