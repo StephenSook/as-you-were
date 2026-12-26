@@ -1,5 +1,6 @@
 # made by the build and the tests
 public/data/
+public/hundred/
 dist-recorded/
 test-results/
 playwright-report/
