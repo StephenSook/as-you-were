@@ -177,12 +177,13 @@ def alarm(begun, wait=wait_for, words=HUNG):
     return wait(said, time.monotonic() + PATIENCE)[0]
 
 
-def last_words(begun):
-    """What the server's Linux wrote on its console from then on, up to the start of the next one."""
+def both_words(begun):
+    """What the server's Linux wrote on its console from then on, and all that the next one wrote after it."""
     with (folder_of_the_server() / "console.txt").open("rb") as f:
         f.seek(begun)
         text = f.read().replace(b"\0", b"").replace(b"\r", b"").decode(errors="replace")
-    return re.split(r"^.*\bLinux version \d", text, maxsplit=1, flags=re.MULTILINE)[0]
+    last, *after = re.split(r"^(?=.*\bLinux version \d)", text, maxsplit=1, flags=re.MULTILINE)
+    return last, "".join(after)
 
 
 def of_the_fault(way, text):
@@ -312,7 +313,9 @@ def run(args, stack):
     heard = heard and round((heard - event.asked) / SEC, 1)
     more = dict(alarm_s=heard)
     if args.way in SAYS:
-        (root / "last-words.txt").write_text(text := last_words(begun))
+        text, after = both_words(begun)
+        (root / "last-words.txt").write_text(text)
+        (root / "next-words.txt").write_text(after)
         planted, named = of_the_fault(args.way, text)
         more = dict(said_s=heard, switches=switches, lived=boot(HIT) == before, planted=planted, named=named)
     found = dict(way=args.way, takeover=args.takeover, stray_nmi=args.stray_nmi, asked_ns=event.asked, second_linux=second, load=os.getloadavg()[0],

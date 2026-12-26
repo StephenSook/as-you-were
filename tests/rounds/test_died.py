@@ -67,9 +67,13 @@ def test_the_last_words_end_where_the_next_linux_begins(monkeypatch, tmp_path):
     before, end = b"login: ", b"[   90.1] die: planted by a test: stack\r\n[   90.3] BUG: TASK stack guard page was hit\r\n\0"
     again = b"[    0.000000] Linux version 7.0.0\r\n[    9.0] die: planted by a test: triple\r\n"
     (tmp_path / "console.txt").write_bytes(before + end + again)
-    text = died.last_words(len(before))
+    text, after = died.both_words(len(before))
     assert text == "[   90.1] die: planted by a test: stack\n[   90.3] BUG: TASK stack guard page was hit\n"
     assert died.of_the_fault("stack", text) == (True, True) and died.of_the_fault("triple", text) == (False, False)
+    assert after == again.decode().replace("\r", "")
+    # A server that never showed another Linux has no such words.
+    (tmp_path / "console.txt").write_bytes(before + end)
+    assert died.both_words(len(before)) == (text, "")
 
 
 @pytest.mark.parametrize("way", PLANTED)
