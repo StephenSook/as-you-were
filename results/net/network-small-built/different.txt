@@ -1,0 +1,18 @@
+- sysctl host net.ipv4.neigh.enp0s1.mcast_solicit = 3
+- sysctl host net.ipv4.neigh.enp0s1.retrans_time_ms = 1000
+- sysctl host net.ipv4.neigh.enp0s1.unres_qlen = 101
+- sysctl host net.ipv4.neigh.enp0s1.unres_qlen_bytes = 212992
+- sysctl host net.ipv4.neigh.enp0s2.mcast_solicit = 3
+- sysctl host net.ipv4.neigh.enp0s2.retrans_time_ms = 1000
+- sysctl host net.ipv4.neigh.enp0s2.unres_qlen = 101
+- sysctl host net.ipv4.neigh.enp0s2.unres_qlen_bytes = 212992
++ pin folder /sys/fs/bpf/virtax-ingress/doors
++ pin folder /sys/fs/bpf/virtax-net/doors
++ sysctl host net.ipv4.neigh.enp0s1.mcast_solicit = 100
++ sysctl host net.ipv4.neigh.enp0s1.retrans_time_ms = 50
++ sysctl host net.ipv4.neigh.enp0s1.unres_qlen = 501
++ sysctl host net.ipv4.neigh.enp0s1.unres_qlen_bytes = 1048576
++ sysctl host net.ipv4.neigh.enp0s2.mcast_solicit = 100
++ sysctl host net.ipv4.neigh.enp0s2.retrans_time_ms = 50
++ sysctl host net.ipv4.neigh.enp0s2.unres_qlen = 501
++ sysctl host net.ipv4.neigh.enp0s2.unres_qlen_bytes = 1048576
