@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The judge of points.py against output that is made up here: a good round, and the same with one thing wrong."""
+import argparse
 import copy
 import hashlib
 import json
@@ -215,7 +216,7 @@ def test_tries_that_hang_make_no_silence_longer(tmp_path):
 
 def test_the_program_at_the_desk_acts_2_s_after_the_last_answer():
     code = (Path(points.__file__).parent / "points_keeper.py").read_text()
-    door, told = Door(), dict(machine="m", name="n", net="t", on="w", every=60, address="127.0.0.1", port_id="p")
+    door, told = Door(), dict(machine="m", name="n", net="t", on="w", every=60, address="127.0.0.1", port_id="p", list=False)
     # Without vx no point is taken, so all that it says after `lost` is that there is none to start from.
     with subprocess.Popen([sys.executable, "-I", "-c", code, "part", json.dumps(dict(told, port=door.port))], stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, env=dict(os.environ, PATH=""), text=True) as keeper:
@@ -228,6 +229,122 @@ def test_the_program_at_the_desk_acts_2_s_after_the_last_answer():
             keeper.kill()
             door.door.close()
     assert line and 1.6 < took < 2.4
+
+
+# A vx whose machine runs 0.7 s after it was asked for, and whose command says so later, or fails. {python} and {then} are put in.
+VX = """#!{python}
+import json, sys, time
+from pathlib import Path
+asked, words = Path(__file__).with_name("asked"), " ".join(sys.argv[1:3])
+if words == "machine create":
+    asked.touch()
+    {then}
+since = time.time() - asked.stat().st_mtime if asked.exists() else None
+new = [] if since is None else [dict(id="mch_2", name="n-again", phase="running" if since > 0.7 else "starting")]
+said = {{"machine capture": dict(id="pnt_1"), "point wait": dict(disks=[dict(name="boot", disk="dsk_1")]), "disk copy": dict(id="dsk_2"),
+        "machine create": dict(id="mch_2"), "machine list": dict(machines=[dict(id="mch_1", name="n", phase="running"), *new])}}
+print(json.dumps(said.get(words, {{}})))
+"""
+
+
+def desk(folder, by_list, then):
+    """What the program at the desk says from the moment on in which it takes the machine for lost."""
+    (folder / "vx").write_text(VX.format(python=sys.executable, then=then))
+    (folder / "vx").chmod(0o755)
+    with socket.socket() as nobody:  # Bound and not listening: whoever asks there is refused.
+        nobody.bind(("127.0.0.1", 0))
+        told = dict(machine="mch_1", name="n", net="t", on="w", every=60, address="127.0.0.1", port=nobody.getsockname()[1], port_id="p",
+                    list=by_list)
+        done = subprocess.run([sys.executable, "-I", "-c", (Path(points.__file__).parent / "points_keeper.py").read_text(), "part",
+                               json.dumps(told)], capture_output=True, text=True, timeout=30, env=dict(os.environ, PATH=str(folder)))
+    rows = [json.loads(row) for row in done.stdout.splitlines()]
+    return {row["what"]: row for row in rows[next(n for n, row in enumerate(rows) if row["what"] == "lost"):]}
+
+
+@pytest.mark.parametrize("by_list, seconds, by, least, most", [(True, 3, "the list", 0.7, 2), (True, 0, "the command", 0, 0.6),
+                                                               (False, 3, "the command", 3, 4.5)])
+def test_with_the_list_the_program_goes_on_with_whichever_says_first_that_the_machine_runs(tmp_path, by_list, seconds, by, least, most):
+    said = desk(tmp_path, by_list, f"time.sleep({seconds})")
+    assert said["runs"]["machine"] == "mch_2" and said["runs"]["by"] == by and "routed" in said
+    assert least <= said["runs"]["t"] - said["starts"]["t"] < most
+
+
+@pytest.mark.parametrize("by_list", [True, False])
+def test_a_machine_that_was_refused_is_not_started_whichever_way_the_program_looks(tmp_path, by_list):
+    said = desk(tmp_path, by_list, "sys.exit('no room')")
+    assert "no room" in said["not started"]["why"] and not {"runs", "routed"} & said.keys()
+
+
+def a_round(folder, monkeypatch, machines):
+    """A round without servers. `machines` is what vx lists. Gives the round, and the list to which it writes what it does."""
+    did, args = [], argparse.Namespace(source="62", to="61", desk="63", plain=True, list=True, every=10, part=0.5, points=None)
+    one = points.Round(folder, args)
+    one.meta = {}
+    said = {("node", "list"): dict(leader="ctl-2"), ("machine", "list"): dict(machines=machines)}
+    monkeypatch.setattr(points, "part", lambda server, _: dict(second="0", control=f"ctl-{server}", worker=f"worker-{server}"))
+    monkeypatch.setattr(points, "on", lambda *_: "")
+    monkeypatch.setattr(points, "tree", lambda: "")
+    monkeypatch.setattr(one, "vx", lambda *words: said[words])
+    for name in ("make", "stage", "journals"):
+        monkeypatch.setattr(one, name, lambda *_, name=name: did.append(name))
+    monkeypatch.setattr(one, "faults", lambda _: "")
+    monkeypatch.setattr(one, "callers_begin", lambda: pytest.fail("the round went on"))
+    return one, did
+
+
+def test_a_round_beside_another_machine_breaks_off_before_it_makes_one(tmp_path, monkeypatch):
+    one, did = a_round(tmp_path, monkeypatch, [dict(id="mch_9", name="points-1-again")])
+    with pytest.raises(Incomplete, match="not of this round: mch_9$"):
+        one.run()
+    assert not did
+    one, did = a_round(tmp_path, monkeypatch, [])
+    with pytest.raises(pytest.fail.Exception, match="the round went on"):
+        one.run()
+    assert did == ["make"]
+
+
+@pytest.mark.parametrize("why, seconds, asked", [(points.NO_ROOM, 3, 4), (points.NO_ROOM, 90, 62), ("no such disk", 3, 1)])
+def test_only_a_machine_that_has_no_room_yet_is_asked_for_again_and_not_for_ever(tmp_path, monkeypatch, why, seconds, asked):
+    one, _ = a_round(tmp_path, monkeypatch, [])
+    clock, times = [0], []
+    monkeypatch.setattr(points.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(points.time, "sleep", lambda some: clock.__setitem__(0, clock[0] + some))
+
+    def vx(*words):
+        times.append(words)
+        if clock[0] < seconds:
+            raise RuntimeError(f"vx on a server: exit 5: {why}")
+        return dict(id="mch_1")
+
+    monkeypatch.setattr(one, "vx", vx)
+    if why == points.NO_ROOM and seconds < 60:
+        assert one.with_room("machine", "create")["id"] == "mch_1"
+    else:
+        with pytest.raises(RuntimeError, match=why):
+            one.with_room("machine", "create")
+    assert times == [("machine", "create")] * asked
+
+
+@pytest.mark.parametrize("stopped", [True, False])
+def test_nothing_of_a_round_is_left_also_when_nobody_said_the_id_of_the_new_machine(tmp_path, monkeypatch, stopped):
+    listed = [dict(id="mch_1", name="n"), dict(id="mch_2", name="n-again"), dict(id="mch_3", name="else-again"), dict(id="mch_4")]
+    one, did = a_round(tmp_path, monkeypatch, listed)
+    if stopped:
+        (tmp_path / "stopped.txt").write_text("no machine was started from a point: the program said nothing")
+
+    def undo(kind, word, which):
+        did.append(which)
+        if which == "dsk_2":
+            raise RuntimeError("in use")
+
+    monkeypatch.setattr(one, "undo", undo)
+    one.told, one.made = dict(name="n"), [("disk", "remove", "dsk_1"), ("machine", "remove", "mch_1")]
+    heard = [dict(what="captured", id="pnt_1"), dict(what="copying", disk="dsk_2"), dict(what="starts")]
+    one.keeper = argparse.Namespace(heard=heard, close=lambda: did.append("closed"))
+    one.end()
+    files = ["stage", "journals"] if stopped else []
+    assert did == ["closed", *files, "mch_2", "dsk_2", "pnt_1", "mch_1", "dsk_1"]
+    assert "in use" in (tmp_path / "left.txt").read_text()
 
 
 def test_our_half_can_lose_too():
