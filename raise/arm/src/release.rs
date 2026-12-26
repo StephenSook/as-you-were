@@ -72,20 +72,20 @@ impl Release {
             Ok(own) => reasons.extend(self.other("raise", "raise itself", &own)),
             Err(error) => reasons.push(format!("raise itself: {error}")),
         }
-        reasons.extend(self.on_drive(Path::new(PROGRAMS), "virtax-", |name| needed(name, keeps)));
-        reasons.extend(self.on_drive(Path::new(OURS), "raise-", |name| needed(name, keeps)));
+        reasons.extend(self.on_drive(Path::new(PROGRAMS), "virtax-", keeps));
+        reasons.extend(self.on_drive(Path::new(OURS), "raise-", keeps));
         reasons
     }
 
     /// The same for the programs in one folder whose names begin like that.
-    fn on_drive(&self, folder: &Path, begin: &str, needed: impl Fn(&str) -> bool) -> Vec<String> {
+    fn on_drive(&self, folder: &Path, begin: &str, keeps: Keeps) -> Vec<String> {
         let mut reasons = Vec::new();
         for name in self.0.keys().filter(|name| name.starts_with(begin)) {
             let file = folder.join(name);
             match sha256(&file) {
                 Ok(there) => reasons.extend(self.other(name, &format!("{} on the drive", file.display()), &there)),
                 // A release has programs too that not every server needs.
-                Err(error) if error.kind() == io::ErrorKind::NotFound && !needed(name) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound && !needed(name, keeps) => {}
                 Err(error) => reasons.push(format!("{}: {error}", file.display())),
             }
         }
@@ -346,7 +346,7 @@ mod tests {
         for name in ours.iter().chain(&["raise-other", "virtax-vmm"]) {
             fs::write(root.join(name), "right").expect("a program");
         }
-        let kept = |keeps| release.on_drive(&root, "raise-", |name| needed(name, keeps));
+        let kept = |keeps| release.on_drive(&root, "raise-", keeps);
         let said = || kept(Keeps::Machines);
         assert_eq!(said(), [""; 0]);
         for name in ours {
