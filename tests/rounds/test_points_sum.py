@@ -75,6 +75,22 @@ def test_rounds_with_our_build_are_counted_by_themselves_and_with_their_own_comm
     assert {row["commit"] for row in rows if "-ours-" not in row["id"]} == {"0123abcd"}
 
 
+def test_rounds_whose_program_also_looked_at_the_list_are_counted_by_themselves(series):
+    files = good()
+    files["meta"].update(utc="2026-12-24T08:21:20Z", every=10, part=0.5, virtax="vx 0.1.21", list=True)
+    (series / "c-1").mkdir()
+    saved(series / "c-1", files)
+    (series / "orders.txt").write_text(LIST + """A second list was written at 08:20:30.200. Tests of commit 89abcdef.
+  c-1 points NEW --from 61 --to 62 --every 10 --part 0.5 --list
+  08:21:00 c-1 begins
+  08:26:00 c-1 ended with 0
+""")
+    text = points_sum.summary(series)
+    had = facts(text)
+    assert had["10s-list-went-on"] == (1, 1, None) and had["10s-went-on"] == (1, 2, None)
+    assert "a point every 10 s, and a look at the list of machines" in text
+
+
 def test_a_round_is_left_out_only_with_a_reason_in_the_list(series):
     (series / "a-1/broke_off.txt").write_text("a server was not there\n")
     summed(series / "a-1")

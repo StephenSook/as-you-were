@@ -3,9 +3,12 @@
 # point to the other worker (https://docs.virtax.dev/build/start-instantly), which answers at once and is waited for by
 # nothing. All that can be done before is done before. It also asks the machine five times a second. When no answer came for
 # NOTICED seconds it starts a machine from the newest point that is ready then, on the other worker, and routes the public port
-# to that, as https://docs.virtax.dev/build/rollback says. Each step is one line of JSON, and so is each thing that it made or
-# removed: whoever tidies up goes by these lines.
+# to that, as https://docs.virtax.dev/build/rollback says. When it is told to go by the list, it does not only wait for the
+# command that starts the machine: it also looks with `vx machine list`, as a person would, and goes on with whichever says first
+# that the new machine runs. Each step is one line of JSON, and so is each thing that it made or removed: whoever tidies up goes
+# by these lines.
 import json
+import queue
 import re
 import socket
 import subprocess
@@ -13,7 +16,7 @@ import sys
 import threading
 import time
 
-NOTICED, KEPT = 2, 3
+NOTICED, KEPT, LISTED = 2, 3, 100
 # What vx ends with when it refuses as things are, or when the cluster cannot answer now. The same can work a moment later.
 LATER = 4, 7
 told = json.loads(sys.argv[2])
@@ -148,11 +151,45 @@ def again():
     else:
         raise Failed("no point is ready")
     say("starts", point=one["point"])
-    made = vx("machine", "create", one["copy"], "--point", one["id"], "--name", f"{told['name']}-again",
-              "--net", f"eth0={told['net']}", "--on", told["on"], "--wait", again=20)
-    say("runs", machine=made["id"])
-    vx("port", "route", told["port_id"], "--to", f"{made['id']}:eth0:8080", again=20)
+    name = f"{told['name']}-again"
+    create = ("machine", "create", one["copy"], "--point", one["id"], "--name", name, "--net", f"eth0={told['net']}",
+              "--on", told["on"], "--wait")
+    machine, by = by_the_list(create, name) if told["list"] else (vx(*create, again=20)["id"], "the command")
+    say("runs", machine=machine, by=by)
+    vx("port", "route", told["port_id"], "--to", f"{machine}:eth0:8080", again=20)
     say("routed")
+
+
+def by_the_list(create, name):
+    """The new machine as soon as the list says that it runs, or as soon as the command says so, whichever is first. Each look
+    is a command of its own and one begins every 0.25 s, so one that hangs holds up none after it."""
+    said, end = queue.SimpleQueue(), time.monotonic() + LISTED
+
+    def command():
+        try:
+            said.put((vx(*create, again=20)["id"], "the command"))
+        except BAD as error:
+            said.put(error)
+
+    def look():
+        try:
+            for machine in vx("machine", "list", seconds=5)["machines"]:
+                if machine.get("name") == name and machine["phase"] == "running":
+                    said.put((machine["id"], "the list"))
+        except BAD as error:
+            say("not listed", why=f"{type(error).__name__}: {error}")
+
+    threading.Thread(target=command, daemon=True).start()
+    while (left := end - time.monotonic()) > 0:
+        threading.Thread(target=look, daemon=True).start()
+        try:
+            first = said.get(timeout=min(0.25, left))
+        except queue.Empty:
+            continue
+        if isinstance(first, Exception):
+            raise first
+        return first
+    raise Failed(f"{name} did not run {LISTED} s after it was asked for")
 
 
 threading.Thread(target=take, daemon=True).start()

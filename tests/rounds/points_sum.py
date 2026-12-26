@@ -9,9 +9,11 @@
 
 The list that was written before the rounds began (orders.txt) and what it has to say of each: as in elsewhere_sum.py.
 
-Rounds with the same time between two points are counted together, and those with our build are counted by themselves. Counted is every round that came to its crash. A round that
-ended before that, or whose computer failed, is shown with its reason and is in no number. Each number is the middle one of
-its rounds, and `worst` the largest. The pauses are those of all points in these rounds."""
+Rounds with the same time between two points are counted together. Those whose program also looked at the list of machines
+(--list) are counted by themselves, and so are those with our build.
+Counted is every round that came to its crash. A round that ended before that, or whose computer failed, is shown with its
+reason and is in no number. Each number is the middle one of its rounds, and `worst` the largest. The pauses are those of all
+points in these rounds."""
 import json
 from pathlib import Path
 import statistics
@@ -52,8 +54,9 @@ def summary(folder):
                 raise ValueError(f"{root.name}: of a round that counts for nothing the list says why it broke off, and of no other")
             if code != run["code"]:
                 lines.append(f"It ended with {run['code']}. The judge was changed since, and says now:")
-            kind = f"{meta['every']}s" if meta["plain"] else "ours"
-            took = f"a point every {meta['every']} s" if meta["plain"] else f"our build and no points, by the times of one every {meta['every']} s"
+            by_list = bool(meta.get("list"))
+            kind = f"{meta['every']}s" + "-list" * by_list if meta["plain"] else "ours"
+            took = f"a point every {meta['every']} s" + ", and a look at the list of machines" * by_list if meta["plain"] else f"our build and no points, by the times of one every {meta['every']} s"
             lines.append(f"{meta['virtax']}, {took}, and the crash when {meta['part']} of the time to the next one was over")
             lines += [words, *([f"  {json.dumps(had)}"] if had else []), ""]
             if code in (0, 1):

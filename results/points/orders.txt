@@ -99,3 +99,25 @@ The seven expectations above were written before the practice, and none was chan
 virtax alone the open connection to the first machine was reset 6.7 s after the panic.
 
 The rounds are played in this order: ten-1, ours-1, sixty-1, ours-2, sixty-2, ten-2, sixty-3, ten-3, ours-3.
+
+The list was written at 09:52:31.607. Tests of commit e1fd7ba2369c59d59c8111b8e91527e47919a611, on the branch wip/points-play.
+These are virtax v0.1.21 alone.
+
+  ten-1 points NEW --from 61 --to 62 --every 10 --part 0.16667
+  sixty-1 points NEW --from 61 --to 62 --every 60 --part 0.16667
+  sixty-2 points NEW --from 62 --to 61 --every 60 --part 0.5
+  ten-2 points NEW --from 62 --to 61 --every 10 --part 0.5
+  sixty-3 points NEW --from 61 --to 62 --every 60 --part 0.83333
+  ten-3 points NEW --from 61 --to 62 --every 10 --part 0.83333
+
+The list was written at 09:52:31.607. Tests of commit 2c686239e0920b82f2587a786d87cf45ca3d6ea8, on this branch.
+release is the build de53afe1b208, its release.txt has the SHA-256
+673a3d2ef063125aeae753ed8a5239d169278d4e594ed5a6e0704eaa5c2ae570.
+
+  ours-1 points NEW release --from 61 --to 62 --every 10 --part 0.16667
+  ours-2 points NEW release --from 62 --to 61 --every 10 --part 0.5
+  ours-3 points NEW release --from 61 --to 62 --every 10 --part 0.83333
+
+If the control node that leads is on the server that is to crash, the test names the two servers the other way round.
+
+What the program that works through the lists writes down:

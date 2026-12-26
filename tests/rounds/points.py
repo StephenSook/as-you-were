@@ -9,7 +9,9 @@ for, since whoever knows virtax will ask that first.
 All of it is virtax as its makers publish it, used the way their own pages say. A program at the desk (points_keeper.py) takes
 a point every `--every` seconds, has the copy of its disk ready before it is needed, and pins the point to the other worker.
 The points lie in the pool that all servers share. When the machine has not answered for 2 s, the program starts a new one from
-the last point that is ready, on the other worker, and routes the public port to it. No person would be as quick.
+the last point that is ready, on the other worker, and routes the public port to it. No person would be as quick. With `--list` it
+does not only wait for the command that starts the machine: it also looks with `vx machine list`, as a person would, and routes
+the port as soon as one of the two says that the machine runs.
 
 Without `--plain` it is the same machine with the same callers and the same crash, but with our build and its second Linux.
 Then no points are taken, and no new machine is made.
@@ -19,12 +21,13 @@ connection for each question. A third one gets a number every 5 ms, so its longe
 machine still. The machine says at the end which of their questions it remembers.
 
   points.py run <folder> --from <server> --to <server> --every <seconds> --part <0 to 1>
-                [--plain] [--points <n>] [--desk <server>]
+                [--plain [--list]] [--points <n>] [--desk <server>]
         One round, with its raw output in the new folder. A server is a number of tests/qemu/server.sh. `--from` has the
         machine and crashes. If the control node that leads is on it, the two are named the other way round: a cluster that
         has to choose a leader first would answer the program later. With `--plain` it starts again by itself 10 s after the
         panic. The crash comes when `--part` of the time from point `--points` to the next one is over (3 points, or as many as
-        a minute has). With our build it comes as long after the begin. `--desk` is where vx is (63).
+        a minute has). With our build it comes as long after the begin. `--desk` is where vx is (63). A round does not begin
+        when there is another machine in the cluster, and it leaves none, also when it stopped.
   points.py check <folder>...
         What the raw output shows, counted again from the files.
 
@@ -62,6 +65,7 @@ BACK, WATCHED = 120, 60
 # silence is the pause STOPPED after the panic was seen. One that is no longer than QUIET says nothing of a crash.
 QUIET, STOPPED = 0.5, 1
 BEGUN, OVER = "it counts from here", "the watch is over"
+NO_ROOM = "no worker has room for the machine"
 PROGRAMS = "programs.txt"
 # What three.sh finds on the three servers, the desk first.
 THERE = {(n, f"virtax-{name}") for n, names in enumerate(("control ingress", "control worker vmm", "control worker vmm"), 1)
@@ -137,7 +141,7 @@ def ask(at, question, seconds):
 class Round(away.Round):
     def __init__(self, folder, args):
         self.folder, self.source, self.target, self.desk = folder, args.source, args.to, args.desk
-        self.plain, self.every, self.part = args.plain, args.every, args.part
+        self.plain, self.list, self.every, self.part = args.plain, args.list, args.every, args.part
         self.points = args.points or max(3, 60 // args.every + 1)
         self.machine = self.old = self.new = self.pulse = self.keeper = self.far = self.memory = None
         self.made, self.callers = [], []
@@ -149,8 +153,9 @@ class Round(away.Round):
         self.until("the machine's disk is ready", lambda: self.vx("disk", "get", disk)["ready"], 120)
         net = self.vx("network", "create", "--name", name)["id"]
         self.made.append(("network", "remove", net))
-        self.machine = self.vx("machine", "create", disk, "--name", name, "--cpus", "2", "--memory", "1G", "--net", f"eth0={net}",
-                               "--on", worker, "--", "python", "-I", "-c", (HERE / "points_guest.py").read_text())["id"]
+        self.machine = self.with_room("machine", "create", disk, "--name", name, "--cpus", "2", "--memory", "1G",
+                                      "--net", f"eth0={net}", "--on", worker, "--",
+                                      "python", "-I", "-c", (HERE / "points_guest.py").read_text())["id"]
         self.made.append(("machine", "remove", self.machine))
         port = self.vx("port", "allocate", "ports", "tcp", "--to", f"{self.machine}:eth0:8080")
         self.made.append(("port", "release", port["id"]))
@@ -160,7 +165,18 @@ class Round(away.Round):
         self.port_id = port["id"]
         self.save("begin.json", self.shown())
         self.told = dict(machine=self.machine, name=name, net=net, on=other, every=self.every, address=port["address"],
-                         port=port["port"], port_id=port["id"])
+                         port=port["port"], port_id=port["id"], list=self.list)
+
+    def with_room(self, *words):
+        """A cluster that has just started refuses a machine for a moment: it does not know yet what room its workers have."""
+        end = time.monotonic() + 60
+        while True:
+            try:
+                return self.vx(*words)
+            except RuntimeError as error:
+                if NO_ROOM not in str(error) or time.monotonic() > end:
+                    raise
+            time.sleep(1)
 
     def shown(self):
         return dict(machine=self.get(), port=self.vx("port", "get", self.port_id))
@@ -186,10 +202,12 @@ class Round(away.Round):
         if leader == a["control"]:
             self.source, self.target, a, b = self.target, self.source, b, a
         self.meta = dict(utc=time.strftime("%FT%TZ", time.gmtime()), a=a, b=b, crashes=self.source, every=self.every, part=self.part,
-                         points=self.points, plain=self.plain, tree=tree(), virtax=on(self.desk, "vx version").strip(),
+                         points=self.points, plain=self.plain, list=self.list, tree=tree(), virtax=on(self.desk, "vx version").strip(),
                          leader=leader, load_before=os.getloadavg())
         if {a["second"], b["second"]} != ({"0"} if self.plain else {"1"}):
             raise Incomplete("both servers need a second Linux of ours that waits, and with --plain neither may have one")
+        if beside := self.machines():
+            raise Incomplete(f"there are machines that are not of this round: {' '.join(one['id'] for one in beside)}")
         self.make(a["worker"], b["worker"])
         self.callers_begin()
         time.sleep(5)
@@ -255,18 +273,36 @@ class Round(away.Round):
             raise Incomplete(f"no machine was started from a point: {said.get('why', 'the program said nothing')}")
         return self.keeper.until(self.heard("runs"), 1)["machine"]
 
+    def machines(self):
+        return self.vx("machine", "list")["machines"]
+
+    def undone(self, does):
+        """What cannot be done is written down, and the rest is done all the same."""
+        try:
+            return does()
+        except (RuntimeError, Incomplete, ValueError, KeyError, subprocess.SubprocessError) as error:
+            with (self.folder / "left.txt").open("a") as file:
+                file.write(f"{type(error).__name__}: {error}\n")
+
     def end(self):
+        """Nothing of a round is left in the servers, also when it stopped: the next one would run beside its machines."""
         if self.keeper:
             heard = self.keeper.heard
             gone = {one["id"] for one in heard if one["what"] == "removed"}
             self.made += [("point", "remove", one["id"]) for one in heard if one["what"] == "captured" and one["id"] not in gone]
             self.made += [("disk", "remove", one["disk"]) for one in heard if one["what"] == "copying" and one["disk"] not in gone]
             machines = [one["machine"] for one in heard if one["what"] in ("left", "runs")]
-            self.made += [("machine", "remove", one) for one in dict.fromkeys(machines)]
             self.keeper.close()
+            # When the command that starts a machine does not come back, nobody says the machine's id. Its name is known.
+            machines += [one["id"] for one in self.undone(self.machines) or [] if one.get("name") == f"{self.told['name']}-again"]
+            self.made += [("machine", "remove", one) for one in dict.fromkeys(machines)]
         if self.pulse:
             self.pulse.over.set()
         super().end()
+        # away.py leaves a round that stopped as it is. By now its files say all that is asked of it here.
+        if (self.folder / "stopped.txt").exists():
+            for words in reversed(self.made):
+                self.undone(lambda words=words: self.undo(*words))
 
     def undo(self, kind, word, which):
         mine, self.machine = self.machine, which if kind == "machine" else self.machine
@@ -583,6 +619,7 @@ def main():
     r.add_argument("--every", type=int, required=True)
     r.add_argument("--part", type=float, required=True)
     r.add_argument("--plain", action="store_true")
+    r.add_argument("--list", action="store_true")
     r.add_argument("--points", type=int)
     r.add_argument("--desk", default="63")
     c = does.add_parser("check")
@@ -590,6 +627,8 @@ def main():
     args = p.parse_args()
     if args.what == "check":
         return max(check(folder) for folder in args.folders)
+    if args.list and not args.plain:
+        p.error("--list is for --plain: with our build no machine is started from a point")
     if not (args.source.isdigit() and args.to.isdigit() and elsewhere.virtual()):
         p.error("only virtual servers of tests/qemu/server.sh: the machine's port is open to everybody who can reach them")
     os.umask(0o077)
