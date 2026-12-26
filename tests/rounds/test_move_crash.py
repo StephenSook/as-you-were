@@ -135,3 +135,11 @@ def test_one_that_goes_on_where_its_state_was_given_away_is_a_second_copy():
 def test_an_answer_that_is_given_twice_is_a_second_copy():
     faults, _, _ = move_crash.judge(files((101, "one", 6, 1)))
     assert "two_copies" in [name for name, _ in faults]
+
+
+def test_a_server_that_takes_no_new_machine_is_a_fault():
+    has = files((120, "two", 1, 7))
+    faults, _, _ = move_crash.judge(dict(has, made=dict(server="b", asked=0, ended=9, error="RuntimeError: no")))
+    assert [name for name, _ in faults] == ["goes_on_nowhere", "no_new_machine"]
+    faults, notes, numbers = move_crash.judge(dict(has, made=dict(server="b", asked=0, ended=3 * 10 ** 9, machine="mch_2")))
+    assert [name for name, _ in faults] == ["goes_on_nowhere"] and numbers["new_machine_s"] == 3

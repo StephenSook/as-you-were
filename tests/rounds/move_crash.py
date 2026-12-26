@@ -31,7 +31,7 @@ machine's memory is wrong and each line that it had confirmed is on its disk. It
 `goes_on_nowhere` when no copy went on (also when virtax started it again from its disk), `two_copies` when two ran. INCOMPLETE is a round without a crash in a move. Exit code: 0, 1
 or 2, and 3 when a server died of the computer under it. Nothing is done for a minute. Then the machine is stopped and started
 from its disk, as an operator would do it, to see whether that has all that was confirmed. When it does not start so, both servers
-are restarted first.
+are restarted first. In the end a new machine is made on one of the two servers, which the seed gives, and has to answer.
 
 Only for the virtual servers of server.sh: the machine's port is open to everybody who can reach them."""
 import argparse
@@ -64,7 +64,7 @@ PANIC = "Kernel panic - not syncing: sysrq triggered crash"
 BESIDE = {"a": "the machine beside it on the first server", "b": "the machine beside it on the other server"}
 FILES = "meta.json", "steps.jsonl", "aim.jsonl", "moves.jsonl", "record.jsonl", "stages.jsonl", "old.jsonl", "new.jsonl", "far.jsonl"
 LATER = ("crash.json", "watch-a.jsonl", "watch-b.jsonl", "operator.jsonl", "reads.json", "started.json", "blob.json", "stopped.txt",
-         "lines-running.txt", "lines-started.txt", "console-a.txt", "console-b.txt", "beside-a.jsonl", "beside-b.jsonl")
+         "lines-running.txt", "lines-started.txt", "console-a.txt", "console-b.txt", "beside-a.jsonl", "beside-b.jsonl", "made.json", "beside-new.jsonl")
 BROKE = Incomplete, RuntimeError, ValueError, KeyError, OSError, subprocess.SubprocessError
 
 
@@ -154,9 +154,10 @@ class Round(away.Round):
         self.step, self.alone, self.age = args.step, args.alone, round(random.Random(args.seed).uniform(*AGE), 1)
         self.heard = self.record = None
         self.aims, self.watched, self.empty, self.beside = [], {}, args.empty, []
+        self.newest = random.Random(args.seed + 1).choice("ab")
 
     def neighbour(self, name, worker):
-        """Another machine, which stays where it is, and a caller of it with one connection."""
+        """Another machine, which stays where it is, and a caller of it with one connection. Gives its ID."""
         source, called = on(self.desk, "cat python.disk").strip(), f"beside-{name}-{secrets.token_hex(4)}"
         disk = self.vx("disk", "copy", source, "--name", called)["id"]
         self.made.append(("disk", "remove", disk))
@@ -328,6 +329,16 @@ class Round(away.Round):
         self.save("reads.json", dict(reads, started=self.lines("lines-started.txt")))
         self.save("blob.json", {name: on(self.desk, f"vx machine exec {self.machine} --no-terminal -- {words}", 60).split()[0]
                                 for name, words in (("has", "sha256sum /blob"), ("want", "cat /blob.sum"))})
+        self.one_more()
+
+    def one_more(self):
+        """The two servers have to take a new machine too. Whether they did is written down either way."""
+        said = dict(server=self.newest, asked=now())
+        try:
+            said["machine"] = self.neighbour("new", self.meta[self.newest]["worker"])
+        except BROKE as error:
+            said["error"] = f"{type(error).__name__}: {error}"[-600:]
+        self.save("made.json", dict(said, ended=now()))
 
     def end(self):
         for one in self.watched.values():
@@ -507,6 +518,12 @@ def judge(files):
         elif after:
             silent = away.longest([row["ns"] for row in rows], begun, after["ns"] - 5e9)
             notes.append(f"{BESIDE[server]} went on, its caller had no answer for {silent / 1e3:.2f} s at most")
+
+    if "made" in files and "error" in files["made"]:
+        fault("no_new_machine", f"none could be made on server {files['made']['server']} in the end: {files['made']['error']}")
+    elif "made" in files:
+        numbers["new_machine_s"] = round((files["made"]["ended"] - files["made"]["asked"]) / 1e9, 1)
+        notes.append(f"a new machine on server {files['made']['server']} answered in the end, {numbers['new_machine_s']} s after the first order for it")
 
     # Its disk: each line whole and in its place, and each one that was confirmed.
     for name in ("running", "started"):
