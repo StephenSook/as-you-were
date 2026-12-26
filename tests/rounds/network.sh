@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Is every network object of a virtax server there again in a second Linux after a crash?
 #
-#   network.sh <n> [--leave-out all|net|memory|card|start|silence]
+#   network.sh <n> [--leave-out all|net|memory|card|start|silence|away]
 #
 # Server n runs already (tests/qemu/server.sh up <n> --append "crashkernel=2G") and has at least one machine, or it is the
 # ingress node of a cluster. Its Linux crashes, a second one starts, and in that only raise-net runs. The list of objects
@@ -12,6 +12,7 @@
 #   card   a card is looked for by another hardware address than it has
 #   start  the list is of another start of the server
 #   silence  raise-net's order to be silent does not get to the kernel (with LATE_CARD)
+#   away   the card is not taken away (with LATE_CARD): the round never gets to its question, so it has no verdict
 # RAISE_NET   the program (default: raise/net/target/x86_64-unknown-linux-gnu/release/raise-net)
 # SERVER      tests/qemu/server.sh
 # SMALL       when set, the second Linux starts from raise's own image, which has only what raise/net/image.sh put into it.
@@ -22,13 +23,15 @@
 #             for the card
 # LATE        a command that changes something of virtax, run here after the list was taken: the crash comes before the list
 #             can have it
+# EXPECTED    a file with the lines that differ after each such round, written before this one, in the form of different.txt.
+#             PASS then says that nothing beside them differs, and that each of them is there
 # OUT         folder for the results
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 n=${1:?the number of the server}
 shift
 left_out=''
-[ "${1:-}" != --leave-out ] || left_out=${2:?all, net, memory, card, start or silence}
+[ "${1:-}" != --leave-out ] || left_out=${2:?all, net, memory, card, start, silence or away}
 server=${SERVER:-$here/../qemu/server.sh}
 program=${RAISE_NET:-$here/../../raise/net/target/x86_64-unknown-linux-gnu/release/raise-net}
 for file in "$server" "$program"; do
@@ -37,7 +40,7 @@ done
 [ -z "${SMALL:-}" ] || SMALL=$program
 [ -z "${SMALL:-}" ] || [ "$left_out" != all ] || { echo 'the image always puts something back'; exit 2; }
 [ -z "${LATE_CARD:-}" ] || [ -n "${SMALL:-}" ] || { echo 'LATE_CARD needs SMALL'; exit 2; }
-[ "$left_out" != silence ] || [ -n "${LATE_CARD:-}" ] || { echo 'without LATE_CARD nobody asks for the silence'; exit 2; }
+[[ $left_out != silence && $left_out != away ]] || [ -n "${LATE_CARD:-}" ] || { echo "without LATE_CARD nobody asks for that: $left_out"; exit 2; }
 out=${OUT:-$(mktemp -d)}
 mkdir -p "$out"
 # shellcheck source=/dev/null
@@ -77,8 +80,10 @@ if [ -n "${LATE_CARD:-}" ]; then
   port=$(on "jq -r '.alone.up | join(\" \")' /root/known.json" | sed -nE 's/.*--public-ports[ =]([0-9]+)-.*/\1/p')
   [ -n "$port" ] || { say 'its list has no ports for machines'; exit 2; }
   address=$(bash "$server" show "$n" | sed -n 's/^address=//p')
-  hardware=$(on "ip -j -4 address show | jq -r '.[] | select(any(.addr_info[]; .local == \"$address\")) | .address'")
-  [ -n "$address" ] && [ -n "$hardware" ] || { say 'its card is not known'; exit 2; }
+  # Not with -4: that list has no hardware addresses, and then no card is taken away.
+  hardware=$(on "ip -j address show | jq -r '.[] | select(any(.addr_info[]; .local == \"$address\")) | .address'")
+  [ -n "$address" ] && [[ $hardware =~ ^([0-9a-f]{2}:){5}[0-9a-f]{2}$ ]] || { say "its card is not known: ${hardware:-nothing}"; exit 2; }
+  [ "$left_out" != away ] || { say 'PLANTED: no card has the address that is looked for'; hardware=null; }
   on "echo '$LATE_CARD $hardware $address $port' > /root/late-card"
 fi
 if [ -n "${LATE:-}" ]; then
@@ -118,16 +123,25 @@ for one in "${lists[@]}"; do on "cat /root/objects.$one" > "$out/$one.txt"; done
 bash "$server" console "$n" | sed '/Copyright/d' > "$out/console.txt"
 different=0
 python3 -I "$here/objects.py" compare --second-linux "$out/before.txt" "$out/after.txt" > "$out/different.txt" 2> "$out/counted.txt" || different=$?
+beside=''
+if [ -n "${EXPECTED:-}" ]; then
+  different=0
+  cmp "$EXPECTED" "$out/different.txt" || different=$?
+  beside=" (beside the $(wc -l < "$EXPECTED") expected lines)"
+fi
 lost=0
 python3 -I "$here/objects.py" answer "$out/second.txt" > "$out/lost.txt" || lost=$?
 verdict=PASS
 grep -qx 'exit 0' "$out/second.txt" && [ "$different" = 0 ] && [ "$lost" = 0 ] || verdict=FAIL
+missing=''
 if [ -n "${LATE_CARD:-}" ]; then
   meanwhile() { grep -q "^while the card was looked for: $1" "$out/second.txt"; }
   # Was it planted? And what the caller of nobody's port is told shows that an answer would have come to the one of the
   # machine's port too.
-  { meanwhile 'the card is gone' && meanwhile 'raise-net still waits' && meanwhile 'port 9: .*refused'; } || verdict=INCOMPLETE
-  [ "$left_out" != silence ] || meanwhile 'the silence was left out' || { say 'the silence was not left out'; verdict=INCOMPLETE; }
+  for sign in 'the card is gone' 'raise-net still waits' 'port 9: .*refused'; do
+    meanwhile "$sign" || { say "not seen while the card was looked for: $sign"; missing=yes; }
+  done
+  [ "$left_out" != silence ] || meanwhile 'the silence was left out' || { say 'the silence was not left out'; missing=yes; }
   meanwhile "port $port: nothing$" || { say "a caller of port $port was answered while the card was looked for"; verdict=FAIL; }
   took() { sed -nE "s/.*\[\"$1\",([0-9]+)\].*/\1/p" "$out/second.txt"; }
   # That wait goes on after the cards have their names, until these three are over too.
@@ -147,5 +161,7 @@ if [ -z "${SMALL:-}" ]; then
   python3 -I "$here/objects.py" compare --second-linux "$out/before.txt" "$out/empty.txt" > /dev/null 2>&1 || nothing=$?
   [ "$nothing" = 3 ] || verdict=INCOMPLETE
 fi
-echo "$verdict machines=$taps left_out=${left_out:-nothing} $(cat "$out/counted.txt"); connections: $(cat "$out/lost.txt"); results in $out"
+# Without its fault the round has not asked its question, whatever else it found.
+[ -z "$missing" ] || verdict=INCOMPLETE
+echo "$verdict machines=$taps left_out=${left_out:-nothing} $(cat "$out/counted.txt")$beside; connections: $(cat "$out/lost.txt"); results in $out"
 [ "$verdict" = PASS ]
