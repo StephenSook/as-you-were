@@ -1,0 +1,222 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What k3s.py makes of the words of Kubernetes, and that it keeps them as they came. No Kubernetes runs here."""
+from contextlib import ExitStack
+import copy
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import tarfile
+
+import pytest
+
+import k3s
+import k3s_judge
+
+THIRD = Path(__file__).parent.parent / "k3s-count"
+AT, LATER = "2026-12-25T20:00:00Z", "2026-12-25T20:05:00Z"
+STARTED = dict(running=dict(startedAt=AT))
+
+
+def node(name):
+    conditions = [dict(type=kind, status=status, lastTransitionTime=AT, lastHeartbeatTime=AT)
+                  for kind, status in (("Ready", "True"), ("MemoryPressure", "False"))]
+    return dict(metadata=dict(uid="node-" + name, name=name), spec={},
+                status=dict(nodeInfo=dict(bootID="boot-" + name), conditions=conditions))
+
+
+def pod(name):
+    container = dict(name=name, containerID="containerd://1", ready=True, restartCount=0, state=STARTED)
+    return dict(metadata=dict(uid="pod-" + name, name=name), spec=dict(nodeName="one"),
+                status=dict(phase="Running", startTime=AT, containerStatuses=[container],
+                            conditions=[dict(type="Ready", status="True", lastTransitionTime=AT)]))
+
+
+def event(uid, count=1):
+    return dict(metadata=dict(uid=uid), type="Warning", reason="Unhealthy", message="no answer", count=count,
+                involvedObject=dict(kind="Pod", name="redis"))
+
+
+@pytest.fixture
+def asked(tmp_path):
+    """The same answers before the crash and at the end. `change` gets those of the end."""
+    def ask(change=lambda later: None):
+        before = dict(nodes=[node("one"), node("two")], pods=[pod("postgres"), pod("redis")], events=[event("old")])
+        later = copy.deepcopy(before)
+        change(later)
+        with (tmp_path / "kube.jsonl").open("w") as f:
+            for when, said in ("before", before), ("later", later):
+                for what, items in said.items():
+                    f.write(json.dumps(dict(when=when, what=what, **(dict(items=items) if items is not None
+                                                                     else dict(ended="RuntimeError")))) + "\n")
+        return k3s.different(tmp_path)
+    return ask
+
+
+def test_nothing_changed(asked):
+    def beat(later):
+        later["nodes"][0]["status"]["conditions"][0]["lastHeartbeatTime"] = LATER
+    same = dict(before=2, as_before=2, gone=[], new=[], changed={})
+    assert asked(beat) == dict(nodes=same, pods=same, new_events=[])
+
+
+def test_a_node_that_was_not_ready_for_a_moment_is_named(asked):
+    def away(later):
+        later["nodes"][1]["status"]["conditions"][0]["lastTransitionTime"] = LATER
+    found = asked(away)["nodes"]
+    assert (found["as_before"], found["changed"]) == (1, dict(two=dict(Ready=[["True", AT], ["True", LATER]])))
+
+
+def test_a_node_with_another_linux_or_a_taint_is_named(asked):
+    def other(later):
+        later["nodes"][0]["status"]["nodeInfo"]["bootID"] = "another"
+        later["nodes"][1]["spec"]["taints"] = [dict(key="node.kubernetes.io/unreachable")]
+    assert asked(other)["nodes"]["changed"] == dict(
+        one=dict(boot=["boot-one", "another"]), two=dict(taints=[[], ["node.kubernetes.io/unreachable"]]))
+
+
+def test_a_container_that_was_started_again_is_named(asked):
+    def again(later):
+        later["pods"][1]["status"]["containerStatuses"][0].update(restartCount=1, containerID="containerd://2")
+    found = asked(again)["pods"]
+    assert found["as_before"] == 1
+    assert found["changed"] == dict(redis=dict(redis=[["containerd://1", True, 0, STARTED],
+                                                      ["containerd://2", True, 1, STARTED]]))
+
+
+def test_a_pod_in_the_place_of_another_is_not_the_same_pod(asked):
+    def replace(later):
+        later["pods"][0]["metadata"].update(uid="another", name="postgres-2")
+    found = asked(replace)["pods"]
+    assert (found["as_before"], found["gone"], found["new"]) == (1, ["postgres"], ["postgres-2"])
+
+
+def test_new_events_are_those_that_are_new_or_came_again(asked):
+    def more(later):
+        later["events"] = [event("old", 2), event("new")]
+    assert [(e["about"], e["count"]) for e in asked(more)["new_events"]] == [("Pod/redis", 2), ("Pod/redis", 1)]
+
+
+def test_no_answer_is_not_the_same_as_no_change(asked):
+    assert asked(lambda later: later.update(dict.fromkeys(later))) == dict.fromkeys(("nodes", "pods", "new_events"), "no answer")
+
+
+def test_it_waits_as_long_as_its_judge_asks():
+    assert k3s.SILENT >= k3s_judge.BARS["seconds"]
+
+
+def test_only_postgres_has_a_disk():
+    """A container that is started again begins with an empty folder. Only what lies on the disk of its node is still there."""
+    for name, folders in ("postgres", ["/var/lib/postgresql/data"]), ("redis", []):
+        spec = k3s.parts(name)[0]["spec"]["template"]["spec"]
+        container, = spec["containers"]
+        on_the_node = {v["name"] for v in spec["volumes"] if v["hostPath"]["path"].startswith("/var/lib/")}
+        assert [m["mountPath"] for m in container.get("volumeMounts", []) if m["name"] in on_the_node] == folders
+
+
+@pytest.mark.parametrize("said,long", [("50s", 50), ("1m20s", 80), ("2h0m1s", 7201)])
+def test_how_long_kubernetes_waits_for_a_silent_node(said, long):
+    # As K3s v1.37.4 answers, the parts that this does not need left out.
+    parts = {"cloudcontrollermanager.config.k8s.io": dict(NodeLifecycleController=dict(NodeMonitorPeriod="5s")),
+             "componentconfig": dict(kind="KubeSchedulerConfiguration"),
+             "kubecontrollermanager.config.k8s.io": dict(NodeLifecycleController=dict(NodeMonitorGracePeriod=said))}
+    assert k3s.grace(dict(controller=parts, one=parts, two={})) == long
+
+
+def test_a_watch_keeps_each_line_as_it_came_also_when_it_breaks(tmp_path):
+    kubectl = tmp_path / "kubectl"
+    kubectl.write_text("""#!/bin/sh
+echo '{"type": "MODIFIED", "object": {"n": 1}}'
+printf '{"type": "MODI'
+echo 'unexpected EOF' >&2
+exit 1
+""")
+    kubectl.chmod(0o755)
+
+    class Kubernetes:
+        def command(self, tool):
+            return [str(tmp_path / tool)]
+    with ExitStack() as stack:
+        k3s.Watch(stack, Kubernetes(), tmp_path, "pods").thread.join(timeout=10)
+    whole, broken, end = (json.loads(line) for line in (tmp_path / "watch-pods.jsonl").read_text().splitlines())
+    assert (whole["said"], broken["said"]) == (dict(type="MODIFIED", object=dict(n=1)), '{"type": "MODI')
+    assert (end["ended"], end["why"]) == (1, "unexpected EOF\n")
+
+
+@pytest.mark.parametrize("table,rows,found", [("t", "1", True), ("t", "0", False), ("f", "", False)])
+def test_the_old_row_is_written_and_asked_for_with_words_that_have_an_answer(tmp_path, table, rows, found):
+    """This psql says nothing to a statement that gives no row, as the real one does, and `sql` takes that for a failure."""
+    psql = tmp_path / "psql"
+    psql.write_text(f"""#!/bin/sh
+case "$2" in
+*RETURNING*) echo 1 ;;
+*to_regclass*) echo {table} ;;
+*count*) [ {table} = t ] && echo {rows} ;;
+esac
+""")
+    psql.chmod(0o755)
+    cluster = k3s.Cluster(tmp_path)
+    cluster.command = lambda tool: [str(tmp_path / tool)]
+    cluster.write_old()
+    (tmp_path / "old.json").write_text(json.dumps(cluster.ask_old()) + "\n")
+    assert k3s_judge.old_row(tmp_path / "old.json") is found
+
+
+def test_a_file_with_the_token_of_the_kubernetes_is_found(tmp_path):
+    cluster = k3s.Cluster(tmp_path)
+    (tmp_path / "one.log").write_text("level=info\n")
+    assert cluster.told(tmp_path) == []
+    (tmp_path / "two.log").write_text(f"--token {cluster.token}\n")
+    assert cluster.told(tmp_path) == [tmp_path / "two.log"]
+
+
+def test_the_program_of_the_third_count_is_the_one_that_its_page_names():
+    """It was written before the first round, so it must not change after it."""
+    assert hashlib.sha256((THIRD / "count.py").read_bytes()).hexdigest() in (THIRD / "README.md").read_text()
+
+
+@pytest.fixture
+def given():
+    spec = importlib.util.spec_from_file_location("given", THIRD / "given.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def a_run(root, orders=1):
+    root.mkdir(parents=True)
+    (root / "settings.json").write_bytes(b'{"a": 1}\n')
+    for case, asked in ("live", []), ("panic", [7_000] * orders):
+        (root / f"1-{case}").mkdir()
+        steps = [dict(step="dispatch", data={})] + [dict(step="panic", data=dict(asked_ns=ns)) for ns in asked]
+        (root / f"1-{case}" / "events.jsonl").write_text("".join(json.dumps(s) + "\n" for s in steps))
+        (root / f"1-{case}-clients").mkdir()
+        for name in "clients.jsonl", "old.json", "verdict.json":
+            (root / f"1-{case}-clients" / name).write_bytes(f"{case} {name}\r\n".encode())
+    return root
+
+
+def test_the_third_count_gets_each_case_as_it_was_written(tmp_path, given, capsys):
+    a_run(tmp_path / "1-ours")
+    with tarfile.open(tmp_path / "1-plain.tar.xz", "w:xz") as packed:
+        packed.add(a_run(tmp_path / "there" / "1-plain"), "1-plain")
+    given.main([tmp_path / "1-ours", tmp_path / "1-plain.tar.xz"], tmp_path / "out")
+    for run in "1-ours", "1-plain":
+        for case, asked in ("live", None), ("panic", 7_000):
+            folder = tmp_path / "out" / f"{run}-{case}"
+            assert sorted(p.name for p in folder.iterdir()) == ["clients.jsonl", "old.json", "order.json", "settings.json"]
+            assert json.loads((folder / "order.json").read_text()) == dict(asked_ns=asked)
+            assert (folder / "clients.jsonl").read_bytes() == f"{case} clients.jsonl\r\n".encode()
+    assert "1-plain-panic: no kube.jsonl" in capsys.readouterr().err
+
+
+def test_the_third_count_gets_no_crash_that_was_not_ordered(tmp_path, given, capsys):
+    """It would take one without an order for a round in which nothing was to happen, and say CALM."""
+    given.main([a_run(tmp_path / "1-ours", orders=0)], tmp_path / "out")
+    assert [p.name for p in (tmp_path / "out").iterdir()] == ["1-ours-live"]
+    assert "1-ours 1-panic: no order to crash" in capsys.readouterr().err
+
+
+def test_the_third_count_gets_no_round_with_two_orders(tmp_path, given):
+    with pytest.raises(SystemExit, match="1-ours 1-panic: 2 orders to crash"):
+        given.main([a_run(tmp_path / "1-ours", orders=2)], tmp_path / "out")
