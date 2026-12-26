@@ -916,4 +916,30 @@ mod tests {
         assert_eq!(who, [(0, 1), (1, 1)]);
         assert_eq!(numbers.read(1), Some([2, 2, 0]));
     }
+
+    /// Whoever comes after a vmm that ended in the device's part finds the
+    /// mark, and does not make the access a second time.
+    #[test]
+    fn an_access_has_its_number_and_then_its_mark_before_the_device_has_it() {
+        let directory = tempfile::tempdir().expect("a folder");
+        let numbers = Numbers::create(&directory.path().join("access"), 1).expect("made");
+        let access = kept::Access {
+            port: true,
+            write: true,
+            size: 1,
+            count: 2,
+            ..Default::default()
+        };
+        let marked = std::cell::Cell::new(false);
+        let mark = || {
+            assert_eq!(numbers.read(0), Some([1, 0, 0]));
+            marked.set(true);
+        };
+        let mut parts = 0;
+        numbered(&numbers, access, mark, &mut [0; 2], |_| {
+            assert!(marked.get(), "the device has it before it is marked");
+            parts += 1;
+        });
+        assert_eq!(parts, 2);
+    }
 }
