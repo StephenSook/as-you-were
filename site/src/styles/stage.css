@@ -136,7 +136,7 @@
   }
 
   :root:has(.stage[data-servers='1']) {
-    --round: 34;
+    --round: 32;
     --type-number-size: 22;
   }
 }
@@ -338,6 +338,13 @@
 @media (min-width: 641px) {
   .intro span {
     display: block;
+  }
+}
+
+/* The number comes near to it here. */
+@media (min-width: 1100px) and (max-width: 1199px) {
+  .about {
+    font-size: 14px;
   }
 }
 
