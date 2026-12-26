@@ -9,26 +9,28 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::Path;
 use std::process::Command;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use raise_dead::Vmcore;
+use raise_dead::{Vmcore, words};
 use raise_first::keeps::{self, Keeps};
 use raise_first::last::{LAST, Last};
 use raise_first::order::Order;
 use raise_first::went::Went;
 use raise_first::{
-    consoles, counted, devices, disks, host, last, limits, monitors, named, needed, order, processor, spare, still,
-    watchdogs, went,
+    consoles, counted, devices, disks, hardware, host, last, limits, monitors, named, needed, order, processor, spare,
+    still, watchdogs, went,
 };
 use serde::Serialize;
 
 /// What the loader puts beside this program: the cards; the kept disk's place, size and id; the drivers of the
-/// watchdogs; how KVM was set and what it offered; and the words of virtax's own module.
+/// watchdogs; how KVM was set and what it offered; the words of virtax's own module; and where the dead kernel counts the
+/// processors that ended it for a machine check.
 const CARDS: &str = "/raise/cards";
 const KEEP: &str = "/raise/keep";
 const WATCHDOGS: &str = "/raise/watchdogs";
 const KVM: &str = "/raise/kvm";
 const HOST: &str = "/raise/host";
+const HARDWARE: &str = "/raise/hardware";
 /// And on a server without that module: where the dead kernel has what it counted at the stop.
 const COUNTED: &str = "/raise/counted";
 /// The image's kernel modules. Beside them is a list for each driver, with what it needs, in the order of loading.
@@ -91,6 +93,10 @@ struct Wake {
     /// What virtax's module found in the kept memory. Empty when it was not loaded, because there was a reason before.
     found: Option<host::Found>,
     went_on: bool,
+    /// Why nothing says what ended the dead Linux, so that a person looks at the hardware.
+    unclear: Option<String>,
+    /// How long it took to look at that.
+    looked_us: Option<u128>,
     /// Why the machines may not go on; empty when they may.
     reasons: Vec<String>,
 }
@@ -119,6 +125,7 @@ fn main() {
         }
     }
     let same = if machines { same_processor(&mut wake) } else { Ok(()) };
+    let sound = no_error_of_the_hardware(&mut wake);
     // Without the kept disk or the boot id nothing is known about disks, and the reason for that is there already.
     let leave = if machines && kept.is_ok() && !wake.boot.is_empty() {
         let give = || disks::give_leave(Path::new(disks::KEPT), Path::new(disks::LEAVE), &wake.boot);
@@ -126,7 +133,8 @@ fn main() {
     } else {
         Ok(())
     };
-    wake.reasons.extend([keeps.map(drop), begun, wound, kept.clone(), same, leave].into_iter().filter_map(Result::err));
+    wake.reasons
+        .extend([keeps.map(drop), begun, wound, kept.clone(), same, sound, leave].into_iter().filter_map(Result::err));
     if machines && wake.reasons.is_empty() {
         match machine_devices() {
             Ok(found) => wake.found = Some(found),
@@ -262,7 +270,7 @@ fn answered(wake: &mut Wake, line: &str) -> Result<(), String> {
 
 /// The dead kernel itself has counted how many of its processors still have to stop.
 fn counted_out(wake: &mut Wake) -> Result<(), String> {
-    let places = counted::Places::read(&read(COUNTED)?)?;
+    let places = counted::Places::read(&read(COUNTED)?, counted::NAMES)?;
     let (memory, told) = Vmcore::open()?;
     let processors = counted::judge(memory, &told, &places)?;
     wake.processors = Some(processors);
@@ -318,6 +326,24 @@ fn same_processor(wake: &mut Wake) -> Result<(), String> {
             wake.differences[0]
         )),
     }
+}
+
+/// Nothing goes on after an error of the hardware that ended the dead Linux, no machine and no connection. When it is not
+/// known what ended it, or that cannot be read, they go on, and `raise status` says so afterwards.
+fn no_error_of_the_hardware(wake: &mut Wake) -> Result<(), String> {
+    let begun = Instant::now();
+    let count = || {
+        let places = counted::Places::read(&read(HARDWARE)?, hardware::NAMES)?;
+        let (memory, told) = Vmcore::open()?;
+        hardware::checks(memory, &told, &places)
+    };
+    let judged = hardware::judge(count(), words::last());
+    wake.looked_us = Some(begun.elapsed().as_micros());
+    wake.unclear = judged?;
+    if let Some(unclear) = &wake.unclear {
+        say(unclear);
+    }
+    Ok(())
 }
 
 /// Gets every device that machines need, virtax's own last: its module writes into kept memory, so it loads only when

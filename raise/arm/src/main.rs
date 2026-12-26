@@ -27,6 +27,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use raise_dead::{Dead, Vmcore};
+use raise_first::counted::Places;
 use raise_first::devices::{self, Card};
 use raise_first::keeps::Keeps;
 use raise_first::{host, iommu, processor, spare, watchdogs};
@@ -240,6 +241,8 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
     let dogs = dogs.join("\n");
     let mut files =
         vec![("raise/cards", list.as_bytes()), ("raise/keep", keep.as_bytes()), ("raise/watchdogs", dogs.as_bytes())];
+    let checks = count_of_checks(kernel::hardware());
+    files.extend(checks.iter().map(|(name, places)| (*name, places.as_bytes())));
     let left = match fs::read(grow::LEFT) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
         text => Some(text.map_err(|error| one(format!("{}: {error}", grow::LEFT)))?),
@@ -282,6 +285,9 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
         say("CONTROL BUILD: the second Linux gets no rate of the time counter and measures it itself");
     }
     beside(&record).iter().for_each(|note| say(&format!("note: {note}")));
+    if let Err(note) = &checks {
+        say(&format!("note: {note}"));
+    }
     if let Some(Err(why)) = own_copy.map(|bytes| keep_copy(&bytes, &release)) {
         say(&format!("note: after a crash the next second Linux is not loaded before somebody asks for it: {why}"));
     }
@@ -315,6 +321,13 @@ fn for_machines() -> Result<Own, String> {
 fn for_connections() -> Result<Own, String> {
     let places = kernel::counted(load::running()?)?;
     Ok(Own { files: vec![("raise/counted", places.to_string())], ..Own::default() })
+}
+
+/// Where this kernel counts its machine checks, as a file of the image, or what a person should know. No reason against
+/// protection: without the file all goes on after a crash, and `raise status` says then that a person has to look.
+fn count_of_checks(places: Result<Places<2>, String>) -> Result<(&'static str, String), String> {
+    let only = "after a crash only the words in its log can tell whether a machine check ended this Linux";
+    places.map(|places| ("raise/hardware", places.to_string())).map_err(|why| format!("{only}: {why}"))
 }
 
 /// What is no reason against protection, but what a person should know.
@@ -551,5 +564,15 @@ mod tests {
         let (_, image) = files(&["--image", "second.img"]).expect("two files");
         assert_eq!(image, std::env::current_dir().expect("a folder").join("second.img"));
         assert!(files(&["--image"]).is_err());
+    }
+
+    #[test]
+    fn a_kernel_without_a_count_of_machine_checks_is_only_worth_a_note() {
+        let (name, text) = count_of_checks(Ok(Places { build: "ab0c".into(), at: [0x1000, 0x2004] })).expect("a file");
+        assert_eq!((name, text.as_str()), ("raise/hardware", "ab0c 0x1000 0x2004"));
+        let read = Places::read(&text, raise_first::hardware::NAMES).expect("as the first program reads it");
+        assert_eq!(read.at, [0x1000, 0x2004]);
+        let note = count_of_checks(Err("this kernel has no mce_panicked".into())).expect_err("no file");
+        assert!(note.ends_with("whether a machine check ended this Linux: this kernel has no mce_panicked"), "{note}");
     }
 }

@@ -4,6 +4,7 @@ use std::fs::{self, File};
 use std::os::unix::fs::FileExt;
 
 use raise_first::counted::{NAMES as COUNTED, Places};
+use raise_first::hardware::NAMES as HARDWARE;
 use serde::{Deserialize, Serialize};
 
 use crate::pace;
@@ -152,6 +153,15 @@ pub fn counted(running: usize) -> Result<Places, String> {
         ));
     }
     Ok(Places { build, at })
+}
+
+/// Where this kernel will count the processors that end it for a machine check. None has yet.
+pub fn hardware() -> Result<Places<{ HARDWARE.len() }>, String> {
+    let at = [address(HARDWARE[0])?, address(HARDWARE[1])?];
+    match word(&Memory::open()?.at(at[1], 4)?, 0) {
+        Some(0) => Ok(Places { build: build()?, at }),
+        there => Err(format!("{} is {there:?} in this kernel, and 0 was expected", HARDWARE[1])),
+    }
 }
 
 /// In hexadecimal digits, as a dead kernel tells it.
