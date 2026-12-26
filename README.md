@@ -143,6 +143,11 @@ Recordings of the two sessions, [with virtax alone](results/psql-pair/plain/psql
 **A hundred crashes in a row.** One machine went through [100 crashes of its servers](results/hundred/README.md), and virtax moved it to the other server after each. All 100 held, with one start and the same two connections. <!-- fact: hundred-held -->
 It was silent for 3.057 s at the longest. Both servers were virtual, on one computer, with a newer build, `56b716047fa7`. <!-- fact: hundred-listens-silent-s -->
 
+<picture>
+<source media="(max-width: 640px)" srcset="docs/pictures/hundred-strip-narrow.svg">
+<img alt="Two bars for each of 100 crashes, one for the connection that asks and one for the one that only listens: how long no line came. 190 of the 200 are between 1,450 and 1,850 ms. The longest are at crash 2, with 2,937 and 3,057 ms. Both connections stayed open." src="docs/pictures/hundred-strip.svg">
+</picture>
+
 **One lost connection.** On [GitHub's virtual servers](results/github-ours/README.md), our earlier build `9f075e0ac7ff` kept the machine and connection after 21 of 22 judged crashes. Another 11 ended without a verdict. <!-- fact: ours-public-carried-on --> <!-- fact: ours-public-not-judged -->
 In the lost round the machine went on, but the connection gave its last answer 19.7 s after the crash. We don't know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
 In the rounds that passed, the latest recorded answer came 20.8 s after the crash. We could have missed a later loss. <!-- fact: ours-public-last-answer-longest -->

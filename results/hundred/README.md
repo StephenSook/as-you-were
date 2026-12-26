@@ -7,6 +7,8 @@ connections to the machine from before the first crash until after the last.
 **All 100 rounds held.** The machine's Linux and its program started once. Both connections stayed open and were never opened again.
 None of their 285,079 lines is missing, and none came twice. No page of the 80 MiB that the machine looks at was wrong, in 2,023 looks.
 
+![Two bars for each of 100 crashes, how long no line came on the connection that asks and on the one that listens. The longest are at crash 2.](../../docs/pictures/hundred.svg)
+
 This is build 56b716047fa7d9220ab708bf66078172541d99a5, and the result stands for that build.
 
 [`orders.txt`](orders.txt) is the plan: the number, the seed, each round's server, processor and time, and what counts as held. It was
