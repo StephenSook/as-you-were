@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use super::*;
 
 const MIB: u64 = 1 << 20;
@@ -85,40 +87,56 @@ fn an_old_answer_says_how_large_the_region_is_and_not_what_it_has_free() {
     assert_eq!(known(heard(None), at + 4 * EVERY), Kept::Nothing);
 }
 
+/// What is known before the first answer, and what when it says that there is
+/// no region.
+fn before_and_after() -> (Kept, Kept) {
+    let at = Instant::now();
+    (known(None, at), known(Some(Heard { region: None, at }), at))
+}
+
 /// The first question can take longer than the first report waits, or fail.
 #[test]
 fn before_the_module_has_answered_no_machine_is_taken() {
-    let now = Instant::now();
-    let yet = known(None, now);
+    let (before, after) = before_and_after();
     for total in [2048, 64_000] {
+        let meminfo = meminfo(total, total / 2);
         assert_eq!(
-            told(&meminfo(total, total / 2), yet),
+            told(&meminfo, before),
             (Some(total * MIB), Some(total * MIB), Some(0)),
             "all of it is in use, and none could be reclaimed"
         );
+        assert_eq!(left(&meminfo, after), total / 2 * MIB);
     }
-    assert_eq!(
-        promises_with(Overcommit::default(), false, yet),
-        Overcommit::Times(1.0)
-    );
-    assert_eq!(
-        promises_with(Overcommit::Times(3.5), true, yet),
-        Overcommit::Times(3.5),
-        "a ratio that is written stands"
-    );
-    // With the answer it is as on any host: here there is no region.
-    let answered = known(
-        Some(Heard {
-            region: None,
-            at: now,
-        }),
-        now,
-    );
-    assert_eq!(left(&meminfo(64_000, 60_000), answered), 60_000 * MIB);
-    assert_eq!(
-        promises_with(Overcommit::default(), false, answered),
-        Overcommit::default()
-    );
+}
+
+#[test]
+fn before_the_module_has_answered_memory_is_promised_once_unless_the_configuration_says_more() {
+    let (before, after) = before_and_after();
+    let twice = Overcommit::default();
+    assert_eq!(promises_with(twice, false, before), Overcommit::Times(1.0));
+    assert_eq!(promises_with(twice, false, after), twice);
+    let written = Overcommit::Times(3.5);
+    assert_eq!(promises_with(written, true, before), written);
+}
+
+/// How often the module was asked when `ask_on_own_thread` is back.
+fn asked(start: impl FnOnce(Asks) -> std::io::Result<()>) -> usize {
+    let times = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&times);
+    let ask = move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+        true
+    };
+    ask_on_own_thread(ask, start);
+    times.load(Ordering::SeqCst)
+}
+
+/// The question can wait for the module, and whoever asks it waits too.
+#[test]
+fn without_a_thread_for_it_the_module_is_not_asked() {
+    assert_eq!(asked(on_a_thread), 1, "with one it is asked at once");
+    let none = |_| Err(std::io::Error::from_raw_os_error(libc::EAGAIN));
+    assert_eq!(asked(none), 0);
 }
 
 #[test]

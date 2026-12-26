@@ -126,7 +126,7 @@ static HEARD: Mutex<Option<Heard>> = Mutex::new(None);
 /// which does not have the region in it.
 fn region() -> Kept {
     static ASKS: Once = Once::new();
-    ASKS.call_once(ask_on_own_thread);
+    ASKS.call_once(|| ask_on_own_thread(hear, on_a_thread));
     let heard = *HEARD.lock().unwrap_or_else(PoisonError::into_inner);
     known(heard, Instant::now())
 }
@@ -155,25 +155,37 @@ fn holds(heard: Heard, now: Instant) -> Option<Region> {
     })
 }
 
+type Asks = Box<dyn FnOnce() + Send>;
+
+fn on_a_thread(asks: Asks) -> std::io::Result<()> {
+    std::thread::Builder::new()
+        .name(String::from("virtax-region"))
+        .spawn(asks)
+        .map(drop)
+}
+
 /// Asks the module again and again, and is back when it has answered once.
 /// The question waits while the module does something long, such as writing a
 /// layer to a file, and the report that says that this worker is there must
 /// not wait with it. So it has a thread of its own. Without that thread
 /// nothing is ever heard, and the host gets no new machine.
-fn ask_on_own_thread() {
+///
+/// `ask` asks once and says whether an answer came; `start` makes the thread.
+fn ask_on_own_thread(
+    ask: impl Fn() -> bool + Send + 'static,
+    start: impl FnOnce(Asks) -> std::io::Result<()>,
+) {
     let (first, came) = std::sync::mpsc::channel();
-    let asks = std::thread::Builder::new()
-        .name(String::from("virtax-region"))
-        .spawn(move || {
-            loop {
-                if hear() {
-                    let _ = first.send(());
-                }
-                std::thread::sleep(EVERY / 2);
+    let asks = start(Box::new(move || {
+        loop {
+            if ask() {
+                let _ = first.send(());
             }
-        });
+            std::thread::sleep(EVERY / 2);
+        }
+    }));
     match asks {
-        Ok(_) => {
+        Ok(()) => {
             let _ = came.recv_timeout(DEADLINE);
         }
         Err(error) => tracing::warn!(
