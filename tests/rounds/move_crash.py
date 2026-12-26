@@ -14,12 +14,15 @@ Afterwards one copy of the machine has to go on, never two. The crash comes in a
   resumed   it runs there with its disk
   none      no crash at all: an ordinary move, to see that the rest of the round works
 
-  move_crash.py run <folder> --step <step> [--alone] [--cut] [--held] [--start] [--empty] --from <server>
-                    --to <server> --seed <n> [--desk <server>]
+  move_crash.py run <folder> --step <step> [--alone] [--cut] [--returned] [--held] [--start] [--empty]
+                    --from <server> --to <server> --seed <n> [--desk <server>]
         One round, with its raw output in the new folder. A server is a number of tests/qemu/server.sh. The machine is moved
         from `--from` to `--to`. With `--alone` only `--from` crashes. A second machine runs on each of the two servers and is
         not moved: a second Linux in which no machine goes on starts its server again, and with one that goes on it stays.
         With `--cut` the server that it leaves has no network from the crash on for 45 s, so it hears nothing of the cluster.
+        With `--returned` that server has no network either, and the machine runs on the other one. There it writes, is stopped,
+        and is started again on the server that it left, all before that one hears of anything. What came back there of the
+        machine has an older memory than the disk and must never run: it has to be started from its disk.
         With `--held` the owner paused the machine before the move, and lets it run again a minute after the crash.
         With `--start` a machine that did not go on is stopped and started once before its server is restarted.
         `--empty` leaves them out. The seed gives how old the machine is at the move. `--desk` is where vx is, as in
@@ -34,8 +37,8 @@ the cluster says of the machine.
 It says PASS when one copy went on by itself and never two, the one connection from outside answered to the end, no page of the
 machine's memory is wrong and each line that it had confirmed is on its disk. It says FAIL with the name of each fault:
 `goes_on_nowhere` when no copy went on (also when virtax started it again from its disk), `two_copies` when two ran, and
-`ran_before_the_word` when one whose state was given away ran while the cluster still had it on its way. INCOMPLETE is a round
-without a crash in a move. Exit code: 0, 1 or 2, and 3 when a server died of the computer under it.
+`ran_before_the_word` when one whose state was given away ran while the cluster still had it on its way, and `old_copy_ran` when
+what was left of a machine that had run elsewhere since was let run. INCOMPLETE is a round without a crash in a move. Exit code: 0, 1 or 2, and 3 when a server died of the computer under it.
 
 Nothing is done for a minute. Then comes what an operator does. A server that runs in its second Linux has no room for another
 machine, so it is restarted, and the one that has the machine only after the machine was moved off it. Then the machine is stopped
@@ -72,6 +75,7 @@ STEPS = dict(copying=("a", "round 0", 0), rounds=("a", "round 1", 0), paused=("a
 # In seconds: how old the machine is when it is moved, and how long nobody touches it once the servers' workers run again.
 AGE, LEFT_ALONE = (5, 15), 60
 CUT = 45  # So long the first server has no network, in seconds.
+NO_NETWORK, NETWORK = "server a has no network", "server a has its network again"
 LET_GO = 2  # The disk is let go so long after the state was taken, in ms, by the worker's own log of an ordinary move.
 PANIC = "Kernel panic - not syncing: sysrq triggered crash"
 BESIDE = {"a": "the machine beside it on the first server", "b": "the machine beside it on the other server"}
@@ -180,7 +184,7 @@ class Round(away.Round):
         self.step, self.alone, self.age = args.step, args.alone, round(random.Random(args.seed).uniform(*AGE), 1)
         self.heard = self.record = None
         self.aims, self.watched, self.empty, self.beside = [], {}, args.empty, []
-        self.cut, self.held, self.start = args.cut, args.held, args.start
+        self.cut, self.held, self.start, self.returned, self.others = args.cut, args.held, args.start, args.returned, []
         self.newest = random.Random(args.seed + 1).choice("ab")
 
     def neighbour(self, name, worker):
@@ -256,7 +260,7 @@ class Round(away.Round):
     def run(self):
         self.begun = int(time.time())
         a, b = part(self.source, "facts"), part(self.target, "facts")
-        self.meta = dict(utc=time.strftime("%FT%TZ", time.gmtime()), a=a, b=b, step=self.step, alone=self.alone, cut=self.cut, held=self.held, empty=self.empty, seed=self.seed, age=self.age,
+        self.meta = dict(utc=time.strftime("%FT%TZ", time.gmtime()), a=a, b=b, step=self.step, alone=self.alone, cut=self.cut, returned=self.returned, held=self.held, empty=self.empty, seed=self.seed, age=self.age,
                          tree=tree(), leader=self.vx("node", "list")["leader"], load_before=os.getloadavg())
         if {a["second"], b["second"]} != {"1"}:
             raise Incomplete("both servers need a second Linux of ours that waits")
@@ -305,12 +309,15 @@ class Round(away.Round):
                 self.watched[name].again()
             if self.cut:
                 self.cable("down")
-                self.note("server a has no network")
+                self.note(NO_NETWORK)
                 try:
-                    time.sleep(CUT)
+                    if self.returned:
+                        self.give_back(a["worker"])
+                    else:
+                        time.sleep(CUT)
                 finally:
                     self.cable("up")
-                    self.note("server a has its network again")
+                    self.note(NETWORK)
             for (name, _), has in zip(crashed, (a, b)):
                 self.back(name, has["boot"])
         time.sleep(LEFT_ALONE)
@@ -320,11 +327,33 @@ class Round(away.Round):
             self.answered(now(), 60)
             time.sleep(5)
         self.stage("after")
+        self.include()
         self.journals("after")
         for name, server in self.servers():
             (self.folder / f"console-{name}.txt").write_text(self.console(server, "--from", str(sizes[name])))
             self.save(f"said-{name}.json", part(server, "said", self.machine))
         self.operate()
+
+    def give_back(self, worker):
+        """The machine is stopped where it runs now and started on the server that it left. The cluster holds a server for alive
+        until it has not heard of it for 30 s, and chooses it while the others take no machine."""
+        self.answered(now(), 15)
+        time.sleep(2)  # It writes there.
+        others = [one["name"] for one in self.vx("node", "list")["members"] if one["kind"] == "worker" and one["name"] != worker]
+        for other in others:
+            self.others.append(other)
+            self.vx("node", "exclude", other)
+        if self.says("stop", self.machine):
+            raise Incomplete("the machine could not be stopped where it went")
+        self.until("the machine is stopped where it went", lambda: self.get().get("phase") == "stopped", 20)
+        self.until("the machine may start", lambda: not self.says("start", self.machine), 10)
+        self.until("the machine is to start on the server that it left", lambda: self.get().get("on") == worker, 10)
+        self.note("the machine is to start on the server that it left")
+
+    def include(self):
+        while self.others:
+            self.vx("node", "include", self.others[-1])
+            self.others.pop()
 
     def cable(self, state):
         """Takes the network cable of the first server out, or puts it back in: the end of it that this computer has."""
@@ -416,6 +445,10 @@ class Round(away.Round):
         self.save("made.json", dict(said, ended=now()))
 
     def end(self):
+        try:
+            self.include()
+        except BROKE as error:
+            print(f"a worker still takes no machine: {error}", flush=True)
         for one in self.watched.values():
             one.close()
         if self.record:
@@ -519,6 +552,17 @@ def both(a, b):
     return longest / 1e9
 
 
+def given_back(files, worker):
+    """When the machine was stopped on the server it went to, for an order to start on the one that it left."""
+    cut = next((row["ns"] for row in files["steps"] if row["what"] == NETWORK), 0)
+    stop = next((row["asked"] for row in files.get("operator", []) if row["words"][0] == "stop" and row["code"] == 0), cut)
+    rows = [row for row in files["record"] if stop < row["asked"] and row["ns"] < cut]
+    stopped = next((row["ns"] for row in rows if row["said"].get("phase") == "stopped"), None)
+    if not stopped or not any(row["said"].get("on") == worker and row["said"].get("wanted") == "running" for row in rows if row["ns"] > stopped):
+        raise Incomplete("the machine was not given back while its server had no network")
+    return stopped
+
+
 def judge(files):
     """The faults, each with a name and what shows it, what else is worth a line, and the numbers. Raises Incomplete."""
     faults, notes, numbers = [], [], {}
@@ -549,6 +593,7 @@ def judge(files):
         notes.append(f"the crash of {'both servers' if len(seen) == 2 else 'the first server'} came in the step {step!r}, {numbers['after_ms']} ms after "
                      f"what shows it; it was aimed at {meta['step']!r}")
     numbers["step"] = step
+    stopped = given_back(files, meta["a"]["worker"]) if meta.get("returned") else None
     if "stopped" in files:
         fault("stopped", files["stopped"].strip())
 
@@ -558,6 +603,8 @@ def judge(files):
             word = second(machine, files[f"console-{server}"])
             kept = next((row["saw"] for row in reversed(aim) if row["server"] == server and row.get("saw") in ("RUNNING", "PAUSED", "HANDED_OUT", "STARTING")), "nothing")
             notes.append(f"server {server}: last kept as {kept}, and its second Linux says: {'; then: '.join(word) or 'nothing of the machine'}")
+            if server == "a" and stopped and not any(one.startswith("is back, and stands still") for one in word):
+                raise Incomplete("nothing of the machine came back on the server that it left")
             if server == "a" and kept == "HANDED_OUT":
                 if any(one.startswith(RAN) for one in word):
                     fault("two_copies", "the machine was let run where its state had been given away, and nobody had said that it stays")
@@ -587,12 +634,20 @@ def judge(files):
             raise Incomplete("the machine's monitor was not seen before the crash and after it")
         rate = (early[-1]["monitors"][0]["used"] - early[0]["monitors"][0]["used"]) / ((early[-1]["ns"] - early[0]["ns"]) / 1e9)
         used = late["monitors"][0]["used"]
+        when = {row["what"]: row["ns"] for row in files.get("steps", [])}
+        cut = (when[NETWORK] - when[NO_NETWORK]) / 1e9 if NO_NETWORK in when else CUT
         notes.append(f"when its server had its network again, its monitor there had used {used:.2f} s of a processor in all; before the crash it "
                      f"used {rate:.3f} s in a second")
         if rate < 0.02:
             raise Incomplete("the machine did too little before the crash to tell one that ran from one that stood still")
-        if used > rate * CUT / 2:
+        if used > rate * cut / 2:
             fault("ran_before_the_word", "the machine was at work while its server heard nothing of the cluster")
+        if stopped:
+            then = [one["used"] for row in rows if row["ns"] >= late["ns"] and row["boot"] == late["boot"] for one in row["monitors"]
+                   if one["pid"] == late["monitors"][0]["pid"]]
+            notes.append(f"the old copy's monitor used {max(then) - used:.2f} s of a processor from then on")
+            if max(then) - used > max(rate, 0.1):
+                fault("old_copy_ran", "the monitor of the old copy was at work after its server had its network again")
 
     # How many of it there were, and where.
     worked = {server: works(files.get(f"watch-{server}", []), begun) for server in "ab"}
@@ -607,6 +662,9 @@ def judge(files):
         fault("two_copies", f"{len(counts) - len(set(counts))} numbers of answers were given twice")
     if any(b["answer"]["count"] <= a["answer"]["count"] or b["answer"]["line"] < a["answer"]["line"] for a, b in zip(old, old[1:])):
         fault("went_backwards", "a later answer on the connection has a lower number or line")
+    if stopped and (late := [row for row in files["old"] + files["new"] if "answer" in row and row["asked"] > stopped and row["answer"]["boot"] == first]):
+        fault("old_copy_ran", f"{len(late)} answers came from the start of the machine that had been stopped, the first of them "
+                              f"{(min(row['ns'] for row in late) - stopped) / 1e9:.1f} s after that")
     after = stages.get("after")
     if after:
         look, get = after["look"].get("look"), after["get"]
@@ -616,6 +674,12 @@ def judge(files):
         anew = [row["ns"] for row in files["new"] if "answer" in row and row["answer"]["boot"] != first]
         if not look:
             fault("goes_on_nowhere", f"the machine did not answer: {after['look'].get('error')}")
+        elif stopped:
+            if after["look"]["boot"] == first:
+                fault("old_copy_ran", "a minute later the machine that answers is the old copy")
+            elif anew:
+                notes.append(f"it was started from its disk, and that one answered {(min(anew) - stopped) / 1e9:.1f} s after the machine was stopped "
+                             "where it went")
         elif after["look"]["boot"] != first:
             fault("goes_on_nowhere", "what it had in its memory is gone. virtax started it again from its disk, and that one answered "
                                      f"{(min(anew) - begun) / 1e9:.1f} s after the crash")
@@ -715,6 +779,7 @@ def main():
     r.add_argument("--step", choices=STEPS, required=True)
     r.add_argument("--alone", action="store_true")
     r.add_argument("--cut", action="store_true")
+    r.add_argument("--returned", action="store_true")
     r.add_argument("--held", action="store_true")
     r.add_argument("--start", action="store_true")
     r.add_argument("--empty", action="store_true")
@@ -734,6 +799,9 @@ def main():
         p.error("--alone crashes the server that the machine leaves, so the step has to be seen there")
     if (args.held or args.cut) and STEPS[args.step][1] != "HANDED_OUT":
         p.error("--held and --cut are for the steps in which the machine's state was taken")
+    if args.returned and (args.step != "agreed" or not args.alone or args.held):
+        p.error("--returned is for the step agreed with --alone, and not with --held")
+    args.cut = args.cut or args.returned
     os.umask(0o077)
     return run(args.folder, args)
 

@@ -209,6 +209,42 @@ def test_one_that_worked_while_its_server_heard_nothing_is_seen(used, wrong):
     assert [name for name, _ in move_crash.judge(has)[0]] == wrong
 
 
+def returned(*new, used=(0.4, 0.4, 0.4), there=True, before=True):
+    """A round in which the machine ran on the other server, was stopped there at 112 s, and is to start where it was from 114 s on.
+    That server has no network from 101 s to 116 s. `used` is what the monitor of the old copy had used from 117 s on."""
+    has, s = files(*new, second="is back, and stands still as it did" if there else "does NOT go on: the machine's state was handed out"), 10 ** 9
+    has["old"] = [dict(has["old"][0]), dict(ns=102 * s, asked=101 * s, answer=dict(has["old"][0]["answer"], count=7, line=2))]
+    has["new"] = [dict(one, asked=one["ns"] - s // 100) for one in has["new"]]
+    has["meta"] = dict(has["meta"], step="agreed", alone=True, cut=True, returned=True)
+    says = [(99, dict(MOVES, phase="running", wanted="running")), (101, dict(MOVED, phase="running", wanted="running")),
+            (111, dict(phase="stopped", wanted="stopped")), (113 if before else 118, dict(STAYS, phase="stopped", wanted="running"))]
+    has["record"] = [dict(row, ns=row["asked"] + s // 5) for row in record(*says)]
+    has["operator"] = [dict(words=[word], asked=at * s, answered=at * s, code=0, answer="") for word, at in (("stop", 104), ("start", 112))]
+    has["steps"] = [dict(ns=101 * s, what=move_crash.NO_NETWORK), dict(ns=116 * s, what=move_crash.NETWORK)]
+    has["watch-a"] = watched("one", 90, [n * 0.1 for n in range(20)]) + watched("two", 117, used)
+    return has
+
+
+def test_what_was_left_of_a_machine_that_ran_elsewhere_is_not_let_run():
+    faults, notes, _ = move_crash.judge(returned((119, "two", 1, 7)))
+    assert faults == [] and "7.8 s after the machine was stopped where it went" in " ".join(notes)
+
+
+@pytest.mark.parametrize("wrong, has", [
+    (["old_copy_ran"], returned((119, "one", 200, 7), (121, "two", 1, 7))),
+    (["old_copy_ran"], returned((119, "two", 1, 7), used=(0.4, 0.6, 0.8, 1.0, 1.2, 1.7))),
+    (["ran_before_the_word"], returned((119, "two", 1, 7), used=(4, 4))),
+    (["old_copy_ran", "old_copy_ran", "two_copies"], returned((119, "one", 7, 7)))])
+def test_an_old_copy_that_runs_is_seen(wrong, has):
+    assert sorted(name for name, _ in move_crash.judge(has)[0]) == wrong
+
+
+@pytest.mark.parametrize("more", [dict(there=False), dict(before=False)])
+def test_without_an_old_copy_or_without_the_order_in_time_the_round_shows_nothing(more):
+    with pytest.raises(move_crash.Incomplete):
+        move_crash.judge(returned((119, "two", 1, 7), **more))
+
+
 def test_an_answer_that_is_given_twice_is_a_second_copy():
     faults, _, _ = move_crash.judge(files((101, "one", 6, 1)))
     assert "two_copies" in [name for name, _ in faults]
