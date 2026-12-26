@@ -1,6 +1,7 @@
 """What died.py says of a server that died of something else than a panic. The machines are written down here by hand."""
 from contextlib import nullcontext
 import json
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -116,6 +117,15 @@ def test_nobody_waits_for_the_connection_that_dies_with_the_server(monkeypatch, 
 def test_the_module_knows_each_way_that_is_asked_of_it():
     text = (Path(died.__file__).parent / "die.c").read_text()
     assert {way for way in PLANTED if f'!strcmp(way, "{way}")' in text} == set(PLANTED) - {"memory", "hardware"}
+
+
+def test_the_module_says_what_the_test_looks_for():
+    """Linux puts no name of a module in front of its words, so the name has to stand in them."""
+    text = (Path(died.__file__).parent / "die.c").read_text()
+    said, = re.findall(r'pr_\w+\("(.*)\\n", way\);', text)
+    assert "pr_fmt" not in text
+    for way in PLANTED:
+        assert died.of_the_fault(way, "[   90.1] " + said.replace("%s", way))[0]
 
 
 def test_nobody_waits_for_the_connection_that_hangs_with_the_server(monkeypatch, tmp_path):

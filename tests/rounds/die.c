@@ -68,7 +68,7 @@ static void triple(void)
 
 static int __init die(void)
 {
-	pr_emerg("planted by a test: %s\n", way);
+	pr_emerg("die: planted by a test: %s\n", way);
 	/* After some of these ways nothing is printed any more. */
 	msleep(200);
 	if (!strcmp(way, "interrupt")) {
