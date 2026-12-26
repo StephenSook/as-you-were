@@ -73,8 +73,7 @@ impl Release {
             Err(error) => reasons.push(format!("raise itself: {error}")),
         }
         reasons.extend(self.on_drive(Path::new(PROGRAMS), "virtax-", |name| needed(name, keeps)));
-        // Whoever needs one of ours that is not there says so.
-        reasons.extend(self.on_drive(Path::new(OURS), "raise-", |_| false));
+        reasons.extend(self.on_drive(Path::new(OURS), "raise-", |name| needed(name, keeps)));
         reasons
     }
 
@@ -121,11 +120,12 @@ impl Release {
     }
 }
 
-/// Whether a server has to have this program of virtax.
+/// Whether a server has to have this program of virtax or of ours. The one for the network says so itself, where it is
+/// asked for.
 fn needed(name: &str, keeps: Keeps) -> bool {
     match keeps {
-        Keeps::Machines => NEEDED.contains(&name),
-        Keeps::Connections => name == INGRESS,
+        Keeps::Machines => NEEDED.contains(&name) || ["raise-next", "raise-state"].contains(&name),
+        Keeps::Connections => [INGRESS, "raise-first", "raise-next"].contains(&name),
     }
 }
 
@@ -346,7 +346,8 @@ mod tests {
         for name in ours.iter().chain(&["raise-other", "virtax-vmm"]) {
             fs::write(root.join(name), "right").expect("a program");
         }
-        let said = || release.on_drive(&root, "raise-", |_| false);
+        let kept = |keeps| release.on_drive(&root, "raise-", |name| needed(name, keeps));
+        let said = || kept(Keeps::Machines);
         assert_eq!(said(), [""; 0]);
         for name in ours {
             for wrong in ["", "older"] {
@@ -355,7 +356,15 @@ mod tests {
             }
             fs::write(root.join(name), "right").expect("a program");
         }
-        // Who needs one that is not there says so.
+        // Without it the next image could not be made, and nothing would say so before that.
+        for (name, connections_too) in [("raise-first", true), ("raise-next", true), ("raise-state", false)] {
+            fs::remove_file(root.join(name)).expect("removed");
+            let reason = format!("{}: No such file or directory (os error 2)", root.join(name).display());
+            assert_eq!(said(), [&*reason]);
+            assert_eq!(kept(Keeps::Connections).len(), usize::from(connections_too), "{name}");
+            fs::write(root.join(name), "right").expect("a program");
+        }
+        // Who asks this one says that it is not there.
         fs::remove_file(root.join("raise-net")).expect("removed");
         assert_eq!(said(), [""; 0]);
         fs::remove_dir_all(&root).expect("removed");
