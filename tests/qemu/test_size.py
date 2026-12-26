@@ -46,6 +46,20 @@ def test_without_a_number_of_machines_it_is_what_the_region_holds():
     assert size(0, 1) == size(0, 1, 0)
 
 
+def test_the_sizes_that_the_installation_names_add_up():
+    rows = re.findall(
+        r"^\| (\d+) GiB, (\d+) processors \| (\d+) \| (\d+) \| ([\d,]+) MiB \| ([\d.]+) GiB \| ([\d.]+) \| (\d+) of (\d+) GiB ",
+        (HERE.parents[1] / "docs" / "INSTALL.md").read_text(encoding="utf-8"), re.MULTILINE)
+    assert len(rows) >= 5
+    for row in rows:
+        server, processors, region, keep, second, left, times, given, whole = (float(word.replace(",", "")) for word in row)
+        assert size(int(region), int(keep), int(region) * 4, int(processors))[0] == second
+        # Our real server of 64 GiB shows 60.4 of them.
+        assert left == pytest.approx(server * 60.42 / 64 - region - keep - second / 1024, abs=0.06)
+        assert times == int(region / left * 10) / 10 >= 1
+        assert given == int(times * left) <= whole == region
+
+
 @pytest.mark.parametrize("wrong", [[], ["1"], ["1", "x"], ["1", "1", "-1"], ["1", "08"], ["1", "1", "1", "1", "1"]])
 def test_a_wrong_number_is_refused(wrong):
     assert subprocess.run(["bash", str(SIZE), *wrong], capture_output=True).returncode == 2

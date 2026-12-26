@@ -8,7 +8,7 @@ What it does was tried on virtual servers (`tests/qemu/install.sh`), and it put 
 
 To make a release yourself, call `bash tests/qemu/release.sh <commit> <folder>`. What it needs stands at the top of that file.
 
-Take a release apart and call these in its folder, as root. The sizes are examples in GiB. <!-- not a result: examples of sizes -->
+Take a release apart and call these in its folder, as root. The sizes are in GiB and fit a server with 64 GiB. What fits yours: "The two sizes" below. <!-- not a result: an example of sizes -->
 
 1. `bash raise/install/preflight.sh --region 32 --keep 8 --programs raise/bin` says for each need whether this server has it. It changes nothing.
 2. `bash raise/install/install.sh --region 32 --keep 8 --programs raise/bin` installs it. When a need is not met it says which one and writes nothing.
@@ -18,6 +18,38 @@ Take a release apart and call these in its folder, as root. The sizes are exampl
 `--region` is the memory for the machines: a machine that does not fit in the free part of it is not made. `--keep` is the memory for what else has to survive, as the open writes of disks. A server that only has an ingress node keeps connections and no machines, and gets no `--region`.
 
 The second Linux gets as much memory as it needs for the machines that the region can hold. `--machines` says how many there will be at most, and then it is less. `raise/install/size.sh 32 8` shows the sum.
+
+## The two sizes
+
+virtax gives a machine a place by the memory that the server's own Linux has. On a plain server that is all of it. Our region is not in that number. So leave that Linux enough, and tell virtax how much larger the region is.
+
+The rule: `overcommit` of this worker is the region divided by what is left for the server's own Linux. Never write more, and never `"disabled"`.
+
+| The server has | `--region` | `--keep` | The second Linux takes | Left for its own Linux, about | `overcommit` | virtax gives machines, about |
+|---|---|---|---|---|---|---|
+| 16 GiB, 8 processors | 6 | 2 | 2,560 MiB | 4.6 GiB | 1.3 | 5 of 6 GiB <!-- not a result: worked out from the sizes --> |
+| 32 GiB, 16 processors | 12 | 4 | 3,504 MiB | 10.8 GiB | 1.1 | 11 of 12 GiB <!-- not a result: worked out from the sizes --> |
+| 48 GiB, 16 processors | 20 | 8 | 4,624 MiB | 12.8 GiB | 1.5 | 19 of 20 GiB <!-- not a result: worked out from the sizes --> |
+| 64 GiB, 16 processors | 32 | 8 | 6,208 MiB | 14.4 GiB | 2.2 | 31 of 32 GiB <!-- not a result: worked out from the sizes --> |
+| 128 GiB, 32 processors | 72 | 8 | 11,744 MiB | 29.4 GiB | 2.4 | 70 of 72 GiB <!-- not a result: worked out from the sizes --> |
+
+Firmware and the kernel take a part of each server. Here it is as much as on our own real server, which has 64 GiB and shows 60.4. <!-- not a result: what /proc/meminfo says there -->
+
+A server with less than 16 GiB is good for a trial and does not pay otherwise. The second Linux needs about 2 GiB however small the region is, and so does the server's own. Of 8 GiB about 2 are left for machines. <!-- not a result: worked out from the sizes -->
+
+1. Install with the sizes of your server, and restart it.
+2. `grep MemTotal /proc/meminfo` now says what is left for its own Linux. Divide the region by it, and cut the result after one digit. virtax takes no number under 1.0, so the region has to be at least as large as what is left.
+3. Write it into `cluster.toml`, into the part of this worker, and call `./virtax-install up cluster.toml`:
+
+```toml
+[[worker]]
+name = "worker-0"
+overcommit = 2.2
+```
+
+Without that line virtax takes 2.0. Then it leaves a part of a larger region empty, and of a smaller one it promises more than there is. With too large a number it promises too much as well. A machine that runs then stands still as soon as it needs one more page of a full region, and it goes on when another one gives memory back (`docs/LIMITS.md`).
+
+A new machine also needs as much free memory in the server's own Linux as it is to get, although it gets its memory from the region. So your largest machine says how much has to be left at least. Each machine that runs takes a little of it: 50 to 56 MiB for one of 512 MiB on a virtual server. <!-- not a result: one trial with four machines, counts for no number -->
 
 ## A newer release over this one
 
