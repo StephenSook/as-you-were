@@ -128,6 +128,10 @@ An uncounted machine on the rented server [answered for ten minutes](../results/
 | Cluster: its servers crash at once | three virtual servers, 24 of 24 machines (`results/three-59704e324`) | real servers; the pool server crashing <!-- fact: three-59704e324-all-went-on --> |
 | Models: take-over by another server | searches inside small bounds (`models/results`) | that the code is right; that take-over is not in this tree |
 
+## Faults we planted
+
+We also spoilt things on purpose, to see whether our own checks notice it: parts of the product, its programs, result files, and what a server tells its Linux. [PLANTED.md](PLANTED.md) has one table of them. It begins with the faults that a check missed. One of these is open in the release: after a hardware error that says that a processor's state is damaged, the machines go on, and they should not.
+
 ## Tests we kept from virtax
 
 Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in our tree. We changed 31 and removed none. Count them in a clone with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
