@@ -1009,8 +1009,6 @@ From `{r.where()}/console.txt`.
 {alts['how']}
 
 From [`docs/DESIGN.md`](../DESIGN.md). The program looks for the code of each step before it draws.
-
-A picture of the project's own page comes here when that page is public.
 """
 
 
