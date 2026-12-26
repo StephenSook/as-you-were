@@ -9,7 +9,7 @@ Every folder here is one series of rounds with its raw files, and each stands on
 | measured | A time or a cost. Nothing passes or fails. |
 | not counted | A trial, a single look or a fault made on purpose. It says that something can happen, and not how often. |
 
-Where to begin: [`rented-3`](rented-3/) is the real server with the release, [`rented-2`](rented-2/) the same server beside virtax alone, [`three-59704e324`](three-59704e324/) the three servers, and [`tests/rounds/README.md`](../tests/rounds/README.md) says how to ask the judges about a folder again. [`docs/NUMBERS.md`](../docs/NUMBERS.md) goes the other way, from each number on the front page to its folder.
+Which of these ran on a real server and which on virtual ones stands in [`WHERE.md`](WHERE.md). Where to begin: [`rented-3`](rented-3/) is the real server with the release, [`rented-2`](rented-2/) the same server beside virtax alone, [`three-59704e324`](three-59704e324/) the three servers, and [`tests/rounds/README.md`](../tests/rounds/README.md) says how to ask the judges about a folder again. [`docs/NUMBERS.md`](../docs/NUMBERS.md) goes the other way, from each number on the front page to its folder.
 
 ## The release, de53afe1b208
 
@@ -243,5 +243,6 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 | [`facts.json`](facts.json) | Each number that a text may give, with its raw file and that file's hash. Made by `tests/facts.py` |
 | [`import.txt`](import.txt) | The proof that virtax came in unchanged. Made by `tests/import.sh` |
 | [`watched.txt`](watched.txt) | How long the old connections of each series were watched after the machine was back |
+| [`WHERE.md`](WHERE.md) | Where each series ran: on a real server, on virtual ones, or on none. `tests/rounds/test_where.py` holds each row against the files |
 | [`ten-github.txt`](ten-github.txt) | Ten jobs of `./try` on computers of GitHub with virtax v0.1.18 alone |
 | [`ten-github-2.txt`](ten-github-2.txt) | Ten later jobs, which recorded the packets and the console too |
