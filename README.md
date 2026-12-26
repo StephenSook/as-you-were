@@ -4,6 +4,11 @@ We made Linux panic on a rented virtax server. **The virtual machine on it kept 
 
 A second Linux waits in memory of its own on that server and takes over. The machine is not started again.
 
+<picture>
+<source media="(max-width: 640px)" srcset="docs/pictures/moving-narrow.svg">
+<img alt="Two host Linux panics, aligned. With virtax v0.1.19 alone, the caller gets answer 672, waits 68,465 ms and later sees a TCP reset. With As You Were, 1,931 ms pass between answers 636 and 637 on the same TCP connection. The VM keeps running." src="docs/pictures/moving.svg"> <!-- not a result: read from the raw files of the two rounds by tests/pictures/moving.py -->
+</picture>
+
 [How it works and what was hard](#how-it-works) | [Changes to virtax](#built-on-virtax) | [Six faults we found in it](#faults-we-found-in-virtax) | [More tests](#more-tests) | [How we tested](#how-it-was-tested) | [Cost](#on-a-day-without-a-crash) | [Limits](#limits) | [Try it](#try-it)
 
 ## On a real server
@@ -14,6 +19,9 @@ A second Linux waits in memory of its own on that server and takes over. The mac
 | Caller's connection | Lost. A new one got an answer after 65 to 68 s <!-- not a result: new_connection_ms of the three controls --> | Kept, and silent for [1,931, 2,029 and 2,019 ms](docs/NUMBERS.md#what-is-in-the-two-seconds-of-silence) <!-- not a result: rented-2-silence-b-1 to b-3 --> |
 | Confirmed writes found on disk | 0 of 1,044 | 920 of 920 <!-- fact: rented-controls-2-confirmed-before-on-disk-metal-plain-59704e32, rented-2-confirmed-before-on-disk-metal-59704e32-59704e32 --> |
 
+<details>
+<summary>Both crashes as a still picture, the right one to its last answer</summary>
+
 <!-- made by tests/pictures/draw.py -->
 
 <picture>
@@ -22,6 +30,8 @@ A second Linux waits in memory of its own on that server and takes over. The mac
 </picture>
 
 <!-- end of what draw.py made -->
+
+</details>
 
 The writes span a few seconds. By [design](https://docs.virtax.dev/internals/storage#writes-and-flushes), a virtax flush can return before the write reaches the drive. [Older writes survived](results/rented-controls-2/README.md) in a longer test. With `/keep`, we wait for the drive. [What that costs](#on-a-day-without-a-crash)
 

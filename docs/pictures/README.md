@@ -72,6 +72,21 @@ A drawing in three columns: before, the panic, after. On top a caller has one co
 
 From [`docs/DESIGN.md`](../DESIGN.md). The program looks for the code of each step before it draws.
 
+## moving
+
+<picture>
+<source media="(max-width: 640px)" srcset="moving-narrow.svg">
+<img alt="Two host Linux panics, aligned. With virtax v0.1.19 alone, the caller gets answer 672, waits 68,465 ms and later sees a TCP reset. With As You Were, 1,931 ms pass between answers 636 and 637 on the same TCP connection. The VM keeps running." src="moving.svg"> <!-- not a result: read from the raw files of the two rounds by tests/pictures/moving.py -->
+</picture>
+
+It plays both rounds of [contrast](#contrast) side by side on one clock, wide or [for a narrow screen](moving-narrow.svg). Both are from the same rented server. The dashed line is the panic on the server's console. The grey band is the time in which the caller heard nothing. Both charts have the same scale and begin one second before the picture does.
+
+Each counter shows the last answer that had come at that moment. A screen can skip answers between two of its pictures. The replay stops after 11 seconds and holds the result for 3 seconds. The left caller waited 68,465 ms in all, and the reset came later. [The still](contrast.svg) shows the round on the right to its last answer. <!-- not a result: the window of the replay, and the wait in the files of the plain round -->
+
+Who has asked their system for less motion sees the result and no movement. The picture has no script and loads nothing.
+
+`python3 tests/pictures/moving.py` draws both sizes from the raw files, and `--check` compares them byte for byte. `python3 tests/pictures/test_moving_picture.py` reads the times back out of the finished pictures, holds them against the files and tries spoiled copies.
+
 ## two-seconds
 
 ![two-seconds, told in words below](two-seconds.svg)

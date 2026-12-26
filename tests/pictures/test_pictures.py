@@ -17,7 +17,7 @@ NAMES = ("contrast", "commit", "silences", "answers", "console", "how")
 # Those that are drawn once more for a narrow screen.
 TWICE = ("contrast", "commit", "silences")
 # Made by a program of its own beside draw.py, wide and narrow, without a PNG.
-ELSEWHERE = ("two-seconds", "hundred", "hundred-strip")
+ELSEWHERE = ("moving", "two-seconds", "hundred", "hundred-strip")
 
 
 def load(path):
