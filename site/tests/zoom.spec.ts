@@ -119,7 +119,7 @@ test('a reader at the end of the road, or above it, is there again on the tall s
     await still(page)
     if (there) {
       // Measured by its box: the share that WebKit gives for something in space is wrong.
-      const link = (await end.locator('a').boundingBox())!
+      const link = (await end.locator('a').last().boundingBox())!
       expect(link.y).toBeGreaterThan(0)
       expect(link.y + link.height).toBeLessThanOrEqual(900)
     } else expect(await page.evaluate(() => scrollY)).toBe(0)
