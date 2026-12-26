@@ -1,0 +1,126 @@
+A hundred crashes under the live page and its visitors: what is fixed before the first of them.
+Written 26 December 2026, 14:57 UTC. All times are in UTC, by the clock of the computer that plays.
+
+WHY
+  The page is to be open to strangers for some days, with a crash every few minutes. This row asks whether the page, its visitors'
+  connections and the loop hold for a hundred crashes in one go. It is a try of the page and no judged series: nothing of it is
+  added to the crashes that are counted elsewhere here.
+
+THE NUMBER
+  100 rounds, one after the other, in one row. The number is not changed afterwards. When the row ends earlier, for whatever reason,
+  it is said after how many of the 100 it ended, and why.
+
+WHEN
+  After this text is public, as soon as the computer is free for it. It is meant for the night from 26 to 27 December 2026, and it
+  begins at the latest on 27 December at 12:00 UTC. No other program is built on this computer from the first crash to the last, and
+  the row begins when the last build has ended. A crash comes every 110 s by the clock, and later when a server is not ready yet:
+  184 minutes. The loop begins no round that could not end within 200 minutes after its own start.
+
+WHAT IS PLAYED
+  crowd.sh <the release> long-1 --seed 1 --stay 150 --come 49 --hours 3.4 -- --rounds 100 --every 110 --minutes 200
+  The programs are in tests/live, tests/rounds and tests/qemu, as they are in the commit 0cd6e8747e65e08066189b67368efb0c37d997b0,
+  from a clean clone of it. It lies right below this text in the same branch and became public with it. The ids of the three folders,
+  as `git rev-parse <commit>:tests/live` and so on print them:
+    tests/live    6adb40004cba99d43a03b5291bbc4446d866d746
+    tests/rounds  f145545d4f4e84d0bbe60f19482cf74925b53d54
+    tests/qemu    df73c40855c037f351c3cffbaaae3cf51ad48249
+  The build is the one of commit de53afe1b208c09a2c00ff13f55d13dd59431939. Its files are not public yet. Whoever has them later can
+  compare: the SHA-256 of its release.txt is 673a3d2ef063125aeae753ed8a5239d169278d4e594ed5a6e0704eaa5c2ae570, and that of the
+  manifest.json in its archive is 684adceeb17053a67e3287384d8cecc65fa2b5eea413d1e4ecc9b8cc54b264a0.
+  Everything runs on one rented computer. The servers are four virtual ones on it. A and B crash in turn, 50 times each. One has the
+  control node and the way in from outside, one has the shared pool, and those two never crash. One machine with 2 processors and
+  512 MiB of memory serves the page.
+  The servers' disks and all that is written during the row lie on a second drive of that computer. The image that these disks stand on
+  is only read, from its first drive. The row begins with fresh copies of the disks as the servers were made on 26 December, 09:41.
+  In a round the Linux of the server under the machine panics, by sysrq. The second Linux in that server runs the machine on. virtax
+  moves the machine to the other server. The crashed server is restarted in the usual way and has to call itself protected again.
+  Beside the servers console.py follows their serial consoles and tells two listeners what is written there.
+
+THE VISITORS AND THE SEED
+  199 at once at the most, each with an address of its own, behind the smallest proxy there can be. With the loop's own stream these
+  are all of the page's 200 places.
+  150     come at the beginning and stay to the end
+  49      places have one visitor after the other. The seed is 1. It says when each comes and after how long, from 1 to 40 minutes,
+          he wants to go, whatever the servers do at that moment: 467 visitors, of whom a few come after the last round.
+          `crowd.py plan --seed 1 --hours 3.4` prints them all, and what it prints has the SHA-256
+          2b7367b5d3d39fcb861f51f93344f1017b3c98dc4beff0c4e6b200eadf6c0e2e. Whoever comes later than planned, because the one
+          before him in his place stayed longer, stays as long as planned.
+  Every 2 s a newcomer asks for the page and for what is known.
+  No visitor asks a second time when his one answer ends.
+
+GOING BY HIMSELF
+  A visitor who wants to go does it only in the moment in which the next line has just come to him in its order, and not within 65 s
+  after a silence of more than 0.6 s. While nothing comes he stays, for as long as it takes. So a visitor whose stream is broken or
+  silent can not go by himself, and whoever was there at a panic stays until his link has come or is overdue. For every visitor and
+  every panic the raw files say whether he was there. Where they can not say that he held, he is LOST.
+
+WHAT COUNTS AS A LOSS
+  Of a visitor, by crowd_count.py from the raw files:
+  - his stream ended before the loop was over, and he had not gone by himself in the way above
+  - a line of it is missing, came twice or out of order
+  - no link came within 60 s after a panic at which he was there, or it does not lead by SHA-256 to the one before
+  - he noticed less than 0.6 s of silence at such a panic: then something is not understood
+  - when the loop is over, his last line is older than 5 s
+  - he asked and got no answer within 60 s, or an error, and at the moment of his question no server was dead
+  Of the loop: one of its own two connections ended, another start of the machine or of its program answers, an answer came twice or
+  out of order, a page of the machine's memory is wrong, the machine is on both servers or on none, or a step does not come to its end
+  in its time.
+  Of the consoles: a panic that did not come to both listeners within 30 s, or another number of panics in the consoles' files than
+  the loop ordered.
+
+WHAT IS NO LOSS AND IS SHOWN WITH ITS NUMBER
+  - beside: a visitor whose answer began less than 0.5 s before a panic, or who went by himself less than 0.5 s after it. The time of a
+    panic is known to about 0.05 s, and the machine may have him as one who was not there. His stream has to be alive after it all
+    the same, or he is LOST
+  - in vain: a visitor who asked after a panic and before the machine's first answer to the loop, and got no answer within 60 s or an
+    error
+  - no place: a visitor who was told that all places are taken
+  - a newcomer who asks while a server is dead waits until the machine speaks again, or gets an error 502 of the proxy. How many got
+    one, and how long the slowest of the others waited
+  - all silences
+
+WHAT STOPS IT
+  - The first loss of the loop. Then nothing begins again by itself, and the servers' disks stay as they are until somebody has
+    looked at them. A visitor's loss does not stop the row, and the row is not whole then.
+  - A second Linux that has more than 79 of 100 parts of its memory in use, or the end of the 200 minutes. That is no loss, and the
+    row is not whole either.
+  - A server that died of the computer under it. Then the row says nothing, and it is shown as that.
+  A second try, if there is one, is a second row beside the first and never replaces it. The programs are not changed between the first
+  round and the last.
+
+WHAT IS WRITTEN AFTERWARDS
+  One of these three sentences, with the numbers as they are, and before anything else about the row:
+  - all held:    "100 of 100 crashes. No visitor who was there was lost: N visitors, M times one went through a crash."
+                 Only when the row is whole: 100 rounds, and no loss of any of the three kinds.
+  - some lost:   "100 of 100 crashes were played, and the row did not hold: K of N visitors were lost," and at which crash and how for
+                 each. A loss of the consoles alone is said the same way: "at J crashes the page did not hear of the panic in time."
+  - broken off:  "The row ended after R of 100 crashes, because ...", with the loss, or that it was the time, the memory or the
+                 computer under it. Then "K of N visitors were lost until then" stands in the same sentence, also when K is 0.
+  A row that was broken off is never called a shorter row that held. When a loss turns out to be a fault of the test, the loss stays,
+  and the explanation stands behind it.
+
+WHAT IT CANNOT SHOW
+  Real browsers, real networks and a real proxy. The visitors are one program on the same computer. The row has one half of its
+  processors. On the other half smaller tests may run meanwhile, so the silences are shown and not promised.
+
+BEFORE THE ROW
+  One practice with the same servers and the same kind of visitors, seed 7, on 26 December from 13:38 to 14:06, uncounted:
+    14 of 14 crashes. No visitor who was there was lost: 231 visitors, 2719 times one went through a crash, 161 went through all 14.
+    1560 newcomers: 1552 got their page, the slowest after 3.2 s, and 8 got an error 502.
+    At the first two crashes the visitor in the middle heard nothing for 2.7 s and 3.2 s, at the other twelve for 1.4 to 1.9 s. The
+    longest silence of all was 3.4 s. Why the first two were longer is not known. Other programs were built on the computer from the
+    beginning to the end.
+    A crash came every 109.9 to 110.2 s.
+    It was played from another commit, which is not public, with these ids:
+      tests/live 96b8554e8ab41654196c40ac39413c3c441a95e3, tests/rounds 56149cc2a1bbf3656c5cdeb02784cedb4218b28b,
+      tests/qemu a3c30fd77c31eb7f585119b2444487f7f54141f7
+    Since then, of what the row uses: loop.py writes one number less into its rounds, and the page has one sentence more. The other
+    files that the row uses are the same, but for a comment and for lines that it does not run.
+  One short check of the commit above, from a clean clone and by the program that starts the row, seed 7, on 26 December from 14:49 to
+  14:56, uncounted:
+    2 of 2 crashes. No visitor who was there was lost: 199 visitors, 364 times one went through a crash, 168 went through both.
+    258 newcomers: 254 got their page, the slowest after 1.2 s, and 4 got an error 502. The longest silence was 1.5 s. Other programs
+    were built on the computer meanwhile.
+  One start before the practice, at 09:34, ended before a server was started: a file was missing in the copy of the programs.
+  On 25 December 20 crashes in one row with an earlier state of the programs and without these visitors: 20 of 20, nothing lost,
+  uncounted. Shorter tries while the programs were written are not listed.
