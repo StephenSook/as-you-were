@@ -1043,7 +1043,10 @@ mod tests {
         let at = 4 << 30;
         let plugged = plugged(4);
         plugged.request(4 * BLOCK);
-        assert_eq!(plugged.answer(&asks(PLUG, at, 4), 0, 0), Response::Ack.bytes());
+        assert_eq!(
+            plugged.answer(&asks(PLUG, at, 4), 0, 0),
+            Response::Ack.bytes()
+        );
         plugged.request(BLOCK);
         assert_eq!(
             plugged.answer(&asks(UNPLUG, at, 1), 1, 0),
