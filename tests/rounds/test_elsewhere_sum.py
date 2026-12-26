@@ -56,14 +56,16 @@ def test_a_list_that_says_something_else_is_refused(place, old, new, words):
 
 
 def test_a_round_that_is_not_shown_or_shown_twice_is_noticed(place):
-    one = place / "ours-00354d0e3/cut-2.tar.xz"
-    shutil.copy(one, place / "plain-0.1.19")
-    with pytest.raises(ValueError, match="as one of its own"):
-        elsewhere_sum.summary(place / "plain-0.1.19")
-    for path in (one, place / "plain-0.1.19/cut-2.tar.xz"):
-        path.unlink()
+    ours, other = place / "ours-00354d0e3", place / "other"
+    other.mkdir()
+    shutil.copy(ours / "cut-2.tar.xz", other)
+    for series in (ours, other):
+        with pytest.raises(ValueError, match="as one of its own"):
+            elsewhere_sum.summary(series)
+    for folder in (ours, other):
+        (folder / "cut-2.tar.xz").unlink()
     with pytest.raises(ValueError, match="does not say where cut-2 is"):
-        elsewhere_sum.summary(place / "plain-0.1.19")
+        elsewhere_sum.summary(ours)
 
 
 def test_a_file_that_was_changed_shows_nothing_any_more(place, tmp_path):
