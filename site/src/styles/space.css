@@ -237,6 +237,11 @@
   color: inherit;
 }
 
+/* A line of a log takes one row less so, and on a low screen the first items have no room for that one. */
+.space .step code {
+  letter-spacing: -0.03em;
+}
+
 /* The steps of the run, in front of everything: where the reader is, and how to get to another step. */
 .space .rail {
   position: absolute;
