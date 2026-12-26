@@ -1,0 +1,4 @@
+before: 65535 MiB with the place of the second Linux, 4 processors
+crash 1: WRONG, more than 768 MiB stay away; 1760 MiB less than at the start, 97.3 % are there, 3 processors; 1759 MiB: this Linux woke in a part of it; vda had [4, 256] and has [3, 64]; vdb had [4, 256] and has [3, 64]
+crash 2: WRONG, more than 768 MiB stay away; 1536 MiB less than at the start, 97.7 % are there, 3 processors; 1535 MiB: this Linux woke in a part of it; vda had [4, 256] and has [3, 64]; vdb had [4, 256] and has [3, 64]
+whole again after 0 of 2 crashes in a row

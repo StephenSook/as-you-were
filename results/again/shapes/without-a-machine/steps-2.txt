@@ -1,0 +1,36 @@
+   622 ms the kernel that crashed wrote nothing down about its machines
+   624 ms no machine was kept: the network comes back, then the server's own system starts
+   676 ms the server's own drives are there
+  1161 ms the network is there
+  1162 ms of this crash no machine is known to be the cause
+  1210 ms 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+  1211 ms what the dead Linux died of is kept
+  2781 ms card 0000:00:1f.2 (8086:2922) offers no reset: it has its driver now, ahci
+  2781 ms card 0000:00:1f.3 (8086:2930) has no driver here and never had the bus in the dead Linux: nothing to forget
+  2782 ms loaded: Linux 7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, 5 cards that can write
+  2782 ms line: memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=0d14ac819f0cf12c@0x101000000 raise.boot=0698b526-4a78-4289-a2f0-6299b49d7ccc
+  2783 ms note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+  2783 ms note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+  2784 ms this Linux has 3814 MiB and 3 processors, before it had 2022 MiB; the dead one had 3929 more
+  2785 ms 0 pieces with 0 bytes stay away because they are in use
+  2785 ms 127 MiB at 0x0 stay away since an earlier crash: this Linux woke in a part of it
+  2786 ms 15 MiB at 0x78000000 stay away since an earlier crash: this Linux woke in a part of it
+  2787 ms 112 MiB at 0x78000000 stay away: Reserved is in it
+  2787 ms 636 ms: looked
+  2788 ms 636 ms: marked
+  2789 ms 725 ms: place
+  2789 ms 725 ms: enough
+  2790 ms 1271 ms: loaded
+  2790 ms 1321 ms: memory
+  2791 ms 1566 ms: checked
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-26T16:42:50Z, as a second Linux after a crash
+since then it was 2.1 s without a second Linux
+comebacks written down: 2; the last crash 2026-12-26T16:42:50Z: it went on in a second Linux. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+note: 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+note: until the next start this server's drives and cards take fewer requests at a time, and 254 MiB of its memory stay away: raise grow says which
+status ends with 0
