@@ -10,6 +10,9 @@ first Linux had been told. Does `raise grow` keep that page away from everything
 of the page as it had been filled. Nothing in the kept memory or in `/keep` had been written over. Both crashes were as they had to be,
 by `tests/rounds/still/count.py`.
 
+The Linuxes of this round, build `53ff6ed174`, had nothing on their line that keeps them from writing. A later build has, and wrote no zeros in
+[two rounds](../../zeros-at-the-start/README.md).
+
 **What did not come.** When both crashes were over and judged, the test restarted the server, and it hung: its first processor ran in
 memory that holds no program, and the firmware never began. We ended that by hand at 13:10:47, with a reset through QEMU, and then the
 server started as usual. We think that it comes from the virtual server and have not shown it. So this round says nothing about a
