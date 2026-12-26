@@ -8,6 +8,8 @@ For a server that fails, [virtax's own runbook](https://docs.virtax.dev/setup/wo
 
 ## On a real server
 
+We rented a server and made its Linux panic, while a caller on another server talked to a machine on it.
+
 | After the panic | [virtax v0.1.19 alone](results/rented-controls-2/README.md) | [As You Were, release 59704e324c85](results/rented-2/README.md) |
 | --- | --- | --- |
 | Machine went on | 0 of 3 crashes. It restarted from disk | 3 of 3 crashes <!-- fact: rented-controls-2-went-on-metal-plain-59704e32, rented-2-went-on-metal-59704e32-59704e32 --> |
@@ -33,7 +35,7 @@ We left out the kept disk once and the processor record once. `raise status` war
 
 **Count again** with [`./try check`](docs/NUMBERS.md#the-other-ways-to-call-try). For just the eight crashes in this comparison, run `python tests/second-count/count.py --table`. <!-- not a result: rounds listed in tests/second-count/README.md -->
 
-The independent Python and Go judges agreed on which machines resumed. So did a [third count](tests/second-count/README.md) written from raw files alone. It counts blocks for the whole round. The table counts writes confirmed before the panic.
+Two judges, one in Python and one in Go, agreed on which machines resumed. So did a [third count](tests/second-count/README.md), written without sight of either. It counts blocks for the whole round. The table counts writes confirmed before the panic.
 
 [More tests, including a lost connection](#more-tests) | [Evidence for the main claims](CLAIMS.md)
 
