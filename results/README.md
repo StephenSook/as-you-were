@@ -38,6 +38,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`rented-cost-1`](rented-cost-1/) | What it costs on that server on a day without a crash, beside virtax v0.1.19 alone | measured |
 | [`three-59704e324`](three-59704e324/) | Three virtual servers, three runs of each kind. All three crash: 24 of 24 machines went on. One crashes: 12 of 12 | counted |
 | [`away`](away/) | After a comeback the machine is moved to another server and home again: 3 of 3, and 3 of 3 with virtax v0.1.19 alone, where nothing crashed | counted |
+| [`move-crash`](move-crash/) | Servers crash in the middle of a live move, seven rounds: never two copies and no confirmed line missing on the disk. In three the machine went on by itself, in three a person had to start it again from its disk, one round has no result | not counted |
 | [`away-crash`](away-crash/) | A machine is moved away in the middle of a download, and the server that it left crashes: each byte came in 3 of 3, and in 0 of 3 with virtax v0.1.19 alone. Only the outside sends | counted |
 | [`psql-pair`](psql-pair/) | The two recorded sessions of `psql` on the front page, one with virtax v0.1.19 alone | not counted |
 | [`release-gates-59704e324`](release-gates-59704e324/) | The same for this build | not counted |
@@ -164,7 +165,7 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 
 | Folder | What it shows | Our build | Counts |
 | --- | --- | --- | --- |
-| [`module`](module/) | The tests of our kernel module: a crash at each of its steps, and what it costs | several | counted |
+| [`module`](module/) | The tests of our kernel module: a crash at each of its steps, and what it costs. With the release: `crash-steps-de53afe1b.txt` has a crash at each step, and `crashes-de53afe1b.txt` 56 cases, and the five that failed first because the test was older than the module | several, and de53afe1b208 | counted |
 | [`state-4`](state-4/) | Is what we read of a machine what virtax itself saves of it? Compared byte by byte, with a control | tree f7d24abf13b8 | counted |
 | [`state-1`](state-1/) | The same, played before it | tree 3a6c821898a0 | counted |
 | [`state-2`](state-2/) | The same, played before it | tree 2cc31b57274d | counted |
@@ -178,6 +179,7 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 | [`watching-cost`](watching-cost/) | What our own look at the server costs, before and after a repair | 9f075e0ac, ee9d613b0, f8ffffaf5 | measured |
 | [`place`](place/) | Does the second Linux find a place in memory at each start? | 75e1748a9 | measured |
 | [`cold-starts`](cold-starts/) | Has a server its kept disk after the power was off? 50 of 50 starts | dffc49451 | counted |
+| [`zeros-at-the-start`](zeros-at-the-start/) | With UEFI the second Linux writes 16 zeros at its start into memory that can be a machine's. Made to happen twice, and with a repair no byte changed in the same two rounds | tree 652f43f19da6 | not counted |
 | [`boot`](boot/) | Ubuntu loses `/boot` at some starts after a crash, also without anything of ours, and what helps | our rule for udev alone | measured |
 | [`idle`](idle/) | Six virtual servers with nothing to do: a fault of QEMU, and how it is kept out | none | not counted |
 | [`stopped-try`](stopped-try/) | `./try` is stopped with Ctrl+C in each of its steps | 00354d0e3820 | not counted |

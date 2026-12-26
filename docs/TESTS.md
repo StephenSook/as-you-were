@@ -117,7 +117,7 @@ An uncounted machine on the rented server [answered for ten minutes](../results/
 
 | What was checked | On what | What that does not show |
 |---|---|---|
-| Memory module: finds its layers, regions and pages again | QEMU servers, no machine running on them: 390 of 390 and 1000 of 1000 crashes (`results/module`) | a running machine after the crash <!-- fact: module-crash-steps, module-crash-busy --> |
+| Memory module: finds its layers, regions and pages again | QEMU servers, no machine running on them: with the release 390 of 390 crashes, one at each step (`results/module/crash-steps-de53afe1b.txt`), and 56 of 56 cases (`results/module/crashes-de53afe1b.txt`); 1000 of 1000 at random moments with an older build (`results/module/crash-busy.txt`) | a running machine after the crash <!-- fact: module-crash-steps-release, module-crash-cases-release, module-crash-busy --> |
 | Monitor: a machine goes on | the five counted crashes, 5 of 5 (`results/vx`); 200 of 200 stops made each access once (`results/stops`), and 200 of 200 again on the build before the release (`results/stops-59704e324`) | a machine that sleeps at the crash <!-- fact: vx-went-on-qemu-00354d0e-00354d0e, counted-stops --> |
 | Storage: confirmed writes stay | the cluster runs, shared pool: 1,414 of 1,414 writes confirmed before the crash (`results/three-59704e324`) | lost power, a lying drive, a crash of the pool <!-- fact: three-59704e324-all-confirmed-before-on-disk --> |
 | Network: objects and connections are back | virtual servers: callers without a machine 3 of 3, objects 3 of 3 (`results/net`) | real network cards <!-- fact: counted-callers, counted-network-objects --> |
@@ -127,6 +127,12 @@ An uncounted machine on the rented server [answered for ten minutes](../results/
 | Gate: answers of a strict machine wait | one virtual server, virtax v0.1.18 (`results/hold-1`, `results/still-2`) | nothing opens it by itself; no receiver outside the server; two known ways past it when the machine resets its card (`docs/HOLD.md`, "Known gaps") |
 | Cluster: its servers crash at once | three virtual servers, 24 of 24 machines (`results/three-59704e324`) | real servers; the pool server crashing <!-- fact: three-59704e324-all-went-on --> |
 | Models: take-over by another server | searches inside small bounds (`models/results`) | that the code is right; that take-over is not in this tree |
+
+**Five of the module's 56 cases failed when they were first played with the release.** They load the module after a crash and asked whether it leaves the whole crash record as it was. Since 23 December the module takes two places of that record for the next crash when it starts, and what goes on with the machines has copied the record before that. The test now names those two places word by word, and every other word that changed is still an error. We checked it with two faults planted in the module: it named the right word both times. The release itself was not changed. `results/module/crashes-de53afe1b.txt` has the rounds that failed too. <!-- fact: module-crash-cases-release -->
+
+## Faults we planted
+
+We also spoilt things on purpose, to see whether our own checks notice it: parts of the product, its programs, result files, and what a server tells its Linux. [PLANTED.md](PLANTED.md) has one table of them. It begins with the faults that a check missed. One of these is open in the release: after a hardware error that says that a processor's state is damaged, the machines go on, and they should not.
 
 ## Tests we kept from virtax
 
@@ -145,8 +151,8 @@ If N rounds in a row go well, the true failure rate can still be as high as `1 -
 | every network object is there again | `results/net/network-1` and two more | 3 of 3 | 63% <!-- fact: counted-network-objects, counted-network-objects-bound --> |
 | callers' connections go on, without a machine | `results/net/callers-1` and two more | 3 of 3 | 63% <!-- fact: counted-callers, counted-callers-bound --> |
 | an access is made once although its monitor was stopped | `results/stops`, and again `results/stops-59704e324` | 200 of 200 each time, in ten cells of 20 | 1.5%, for one cell 14% <!-- fact: counted-stops, counted-stops-bound --> |
-| the module finds memory again after a crash at each of its steps | `results/module/crash-steps.txt` | 390 of 390 | not said: each step was tried once <!-- fact: module-crash-steps --> |
-| the same after a crash at a random moment, with 16 threads that write | `results/module/crash-busy.txt` | 1000 of 1000 | 0.3% <!-- fact: module-crash-busy, module-crash-busy-bound --> |
+| the module finds memory again after a crash at each of its steps | `results/module/crash-steps.txt`, and with the release `crash-steps-de53afe1b.txt` | 390 of 390 each time | not said: each step was tried once with each build <!-- fact: module-crash-steps, module-crash-steps-release --> |
+| the same after a crash at a random moment, with 16 threads that write, with an older build | `results/module/crash-busy.txt` | 1000 of 1000 | 0.3% <!-- fact: module-crash-busy, module-crash-busy-bound --> |
 | our reading of a machine is virtax's own save, but for timers that fired in between | `results/state-4`, `results/state-1`, `results/state-2` | 330 of 330 | 0.9% <!-- fact: counted-state, counted-state-bound --> |
 | virtax v0.1.19 without our parts loses the machine (control) | `results/plain-0.1.19-1` and two more | 3 of 3 | 63% <!-- fact: counted-plain-0.1.19, counted-plain-0.1.19-bound --> |
 

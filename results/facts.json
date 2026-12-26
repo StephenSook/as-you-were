@@ -4080,6 +4080,16 @@
     "value": 35,
     "worst": 35
   },
+  "module-crash-cases-release": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 56,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
+    "source_line": "results/module/crashes-de53afe1b.txt:120",
+    "source_sha256": "d1c399f4381be34f16cfe33f6da99fd170779d8799473bacf6ddf20656b0a685",
+    "unit": "of 56 crash cases came back as they must with the module of the release, kept region of 1 GiB",
+    "value": 56,
+    "worst": 56
+  },
   "module-crash-merges": {
     "commit": "5e1aba520975b51b66cc6669e8061c3161160074",
     "n": 748,
@@ -4097,6 +4107,16 @@
     "source_line": "results/module/crash-steps.txt:407",
     "source_sha256": "22a2e1855c2d95df03c9b4fad4a6ddf2a387f0a7928a01fb52f3bf6836cd1c65",
     "unit": "of 390 crashes, one at each step, came back as they must",
+    "value": 390,
+    "worst": 390
+  },
+  "module-crash-steps-release": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 390,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic steps@all",
+    "source_line": "results/module/crash-steps-de53afe1b.txt:406",
+    "source_sha256": "2b4e0719f6e4678b57cec10e2e506e7dae16fd6379156d18d14d5327d6a5e676",
+    "unit": "of 390 crashes, one at each step, came back as they must with the module of the release",
     "value": 390,
     "worst": 390
   },
