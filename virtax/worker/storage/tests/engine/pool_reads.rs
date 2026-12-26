@@ -20,10 +20,29 @@ enum Fails {
     PastHeaderOf(u64),
     /// Those that begin at this place.
     At(u64),
+    /// The first one that is of this kind of segment, and of its header or not.
+    OnlyOf(SegmentKind, bool),
+    /// That one and all after it.
+    FromOf(SegmentKind, bool),
 }
 
-/// A read of an opening: where, how much, and whether it failed.
-type Asked = (u64, usize, bool);
+/// What a read is of: the kind of its segment, and whether it is the segment's
+/// header. A place without a header is of no kind.
+type Kind = (String, bool);
+
+fn kind_of(pool: &dyn PoolIo, segment: u64, at: u64) -> Kind {
+    let head = at / segment * segment;
+    let mut header = vec![0; 4096];
+    let read = pool.read(head, &mut header);
+    let header = read.ok().and_then(|()| SegmentHeader::decode(&header).ok());
+    let kind = header.map(|header| format!("{:?}", header.kind));
+    (kind.unwrap_or_default(), at == head)
+}
+
+/// A read of an opening: where, how much, whether it failed, and what it was of
+/// when it was asked for. An opening that goes well has a closed layer made
+/// whole behind it, and a place that had no header then has one soon after.
+type Asked = (u64, usize, bool, Kind);
 
 /// A pool that counts the reads of an opening and fails those it is told to.
 struct Counted {
@@ -41,14 +60,19 @@ impl Counted {
         };
         let now = asked.len() + 1;
         let past_header = !at.is_multiple_of(self.segment);
+        let has_failed = asked.iter().any(|asked| asked.2);
+        let kind = kind_of(&*self.pool, self.segment, at);
+        let is_one = |of: SegmentKind, is_head| kind == (format!("{of:?}"), is_head);
         let fails = match *fails {
             Fails::Only(one) => now == one,
             Fails::From(first) => now >= first,
             Fails::PastHeaders => past_header,
             Fails::PastHeaderOf(of) => past_header && at / self.segment == of / self.segment,
             Fails::At(place) => at == place,
+            Fails::OnlyOf(of, is_head) => !has_failed && is_one(of, is_head),
+            Fails::FromOf(of, is_head) => has_failed || is_one(of, is_head),
         };
-        asked.push((at, len, fails));
+        asked.push((at, len, fails, kind));
         match fails {
             true => Err(PoolFailure(format!("read {now} {FAILED}"))),
             false => Ok(()),
@@ -364,17 +388,6 @@ impl Of {
         model
     }
 
-    /// What a read is of: the kind of its segment, and whether it is the head
-    /// of the segment.
-    fn is_of(place: &Place, at: u64) -> (String, bool) {
-        let segment = at / place.segment * place.segment;
-        let mut header = vec![0; 4096];
-        place.pool_read(segment, &mut header);
-        let header = virtax_storage::engine::SegmentHeader::decode(&header);
-        let kind = header.map(|header| format!("{:?}", header.kind));
-        (kind.unwrap_or_default(), at == segment)
-    }
-
     /// Opens the disk on a new place while those reads fail, for each `read`
     /// from the given one on, until an opening does not end with the error of
     /// its read. The disk has every block then, and what is written on there
@@ -405,10 +418,9 @@ impl Of {
             let fails = fails(&place, *read);
             let (opened, asked) = pool.opens(&server.engine, fails);
             *read += 1;
-            let is_of = |asked: &&Asked| Self::is_of(&place, asked.0);
             let those: Vec<_> = asked.iter().filter(|asked| asked.2).collect();
-            failed.extend(those.iter().map(is_of));
-            let first = those.first().map(|asked| (is_of(asked), asked.0, asked.1));
+            failed.extend(those.iter().map(|asked| asked.3.clone()));
+            let first = those.first().map(|asked| (&asked.3, asked.0, asked.1));
             let case = format!("{self:?}, {fails:?} of {}, first {first:?}", asked.len());
             let list = listed(&place);
             assert!(!list.contains("lacking"), "{case}: it is listed: {list}");
@@ -416,10 +428,11 @@ impl Of {
                 Err(why) if first.is_some() && why.to_string().contains(FAILED) => {}
                 Err(why) if first.is_some() && self.has_two_ends() && two_ends(&why) => {}
                 opened => {
-                    let all = first
-                        .is_none()
-                        .then(|| asked.iter().map(|asked| is_of(&asked)));
-                    break (opened, all.map(Iterator::collect), case);
+                    // One disk has a place without a header and the next has
+                    // none, so no number has to have met it.
+                    let kinds = asked.iter().map(|asked| asked.3.clone());
+                    let all = kinds.filter(|(kind, _)| !kind.is_empty()).collect();
+                    break (opened, first.is_none().then_some(all), case);
                 }
             }
         };
@@ -465,7 +478,8 @@ impl Of {
     /// Each read of an opening fails once alone, once with all after it, and
     /// once every one fails that is not of a segment's header. By its number a
     /// read is not always the same one on the next disk, so of each of the two
-    /// checkpoints its head and its map fail once alone too.
+    /// checkpoints its head and its map fail once alone too, and so does each
+    /// kind of read that no number met.
     fn is_whole_or_not_opened(self) {
         for (which, part) in [(0, 1), (0, 2), (1, 1), (1, 2)] {
             let mut failed = BTreeSet::new();
@@ -484,7 +498,11 @@ impl Of {
                 "{self:?}: checkpoint {which}, part {part}"
             );
         }
-        for fails in [Fails::Only, Fails::From] {
+        type ByNumber = fn(usize) -> Fails;
+        type ByKind = fn(SegmentKind, bool) -> Fails;
+        let both: [(ByNumber, ByKind); 2] =
+            [(Fails::Only, Fails::OnlyOf), (Fails::From, Fails::FromOf)];
+        for (fails, fails_of) in both {
             let (mut read, mut failed) = (1, BTreeSet::new());
             let all = loop {
                 if let Some(all) = self.opened(&mut read, &|_, read| fails(read), &mut failed) {
@@ -494,6 +512,21 @@ impl Of {
             let reads = read - 2;
             eprintln!("{self:?}, {:?}: {reads} reads", fails(reads));
             assert!(reads > 1, "{self:?}: {reads} reads");
+            for (kind, is_head) in [SegmentKind::Log, SegmentKind::Map, SegmentKind::Checkpoint]
+                .into_iter()
+                .flat_map(|kind| [(kind, true), (kind, false)])
+            {
+                let of = (format!("{kind:?}"), is_head);
+                if !all.contains(&of) || failed.contains(&of) {
+                    continue;
+                }
+                let by_kind = |_: &Place, read| match read {
+                    1 => fails_of(kind, is_head),
+                    _ => Fails::Only(usize::MAX),
+                };
+                eprintln!("{self:?}: no number met {of:?}, so it fails on another disk");
+                self.opened(&mut 1, &by_kind, &mut failed);
+            }
             assert!(failed.is_superset(&all), "{failed:?} failed of {all:?}");
         }
         let past_headers = |_: &Place, read| match read {
@@ -572,7 +605,7 @@ fn checkpoints_of(place: &Place) -> Vec<(u64, u64)> {
     let layer = AnyLayer::Disk(LayerName::from("v-0"));
     let places = place.record.places_of(&layer).into_iter();
     let mut checkpoints: Vec<(u64, u64)> = places
-        .filter(|(_, at)| Of::is_of(place, *at).0 == "Checkpoint")
+        .filter(|(_, at)| kind_of(&*place.base(), place.segment, *at).0 == "Checkpoint")
         .map(|(_, at)| {
             // Its first block says where in the log it was taken.
             let mut head = vec![0; 4096];
