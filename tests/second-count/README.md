@@ -3,9 +3,9 @@
 After the server crashed, did the machine keep running or start again?
 This program checks the replies on both connections and the writes on disk.
 
-The writer had only the raw files of eight rounds under shuffled names.
-The writer saw no code, verdicts or other words from either judge.
-The rules were committed before the program. After a first look at the files,
+It was written apart from both judges of [tests/rounds](../rounds/README.md), from the raw files
+of eight rounds under shuffled names. No code, verdict or other word of a judge was with them.
+The rules were written down before the program. After a first look at the files,
 five points changed. The end of [RULES.md](RULES.md) records each change and why.
 
 From the repository root, with Python 3.12 and its standard library, run

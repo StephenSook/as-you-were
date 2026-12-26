@@ -93,7 +93,7 @@ When a check of the server fails on the way, no machine goes on, and the server 
 
 ## How it was tested
 
-The counted rounds were ordered before they were played, and programs judge them from the raw files. Those of the first row have two judges, written apart from each other in Python and in Go.
+The counted rounds were ordered before they were played, and programs judge them from the raw files. Those of the first row have two judges, written apart from each other in Python and in Go, and [a third count](tests/second-count/README.md) that was written from the raw files alone, without a look at the judges. All three agree on them.
 
 | What happened to the server | With As You Were | The same without it, or without a part |
 | --- | --- | --- |
