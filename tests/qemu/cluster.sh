@@ -5,7 +5,8 @@
 #       --worker-mem <MiB>          memory of a server with a worker (5120)
 #       --control-mem <MiB>         memory of server 1, which has none (2048)
 #   cluster.sh check      show local services, pool, leader and each member
-#   cluster.sh crash 1 2 3   plant three panics and record how each server comes back. Or one: crash 2
+#   cluster.sh crash 1 2 3   plant three panics and record how each server comes back. Or one: crash 2. Or each at a time of
+#                            its own, in seconds after the first one: crash 2@0 1@1.5 3@20
 #   cluster.sh down       stop all four computers, keeping their disks for the next run
 # Use a private AYW_STATE and an unused AYW_NET. Numbers 60 to 63 belong to this cluster.
 # AYW_RIG=metal   the same on four rented servers: tests/metal/cluster.sh says what is another there, and what it needs
@@ -393,10 +394,10 @@ fi
 case "$*" in
   'up 3' | 'up 3 '*) up "${@:3}" ;;
   check) check ;;
-  'crash 1 2 3' | 'crash '[123])
+  'crash 1 2 3' | 'crash '[123] | 'crash '[123]@*' '[123]@*' '[123]@*)
     check >&2
     python3 -I "$here/cluster_crash.py" "${@:2}"
     ;;
   down) down ;;
-  *) die 'use up 3, check, crash 1 2 3, crash 1, 2 or 3, or down' ;;
+  *) die 'use up 3, check, crash 1 2 3, crash 1, 2 or 3, crash 2@0 1@1.5 3@20, or down' ;;
 esac

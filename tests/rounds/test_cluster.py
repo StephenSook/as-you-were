@@ -16,7 +16,8 @@ import pytest
 QEMU = Path(__file__).resolve().parents[1] / "qemu"
 sys.path.insert(0, str(QEMU))
 import cluster
-from cluster_crash import SEC, bound, comeback
+import cluster_crash
+from cluster_crash import SEC, apart, bound, comeback, planned
 
 NET = "199"
 # It notes what it is asked for. A server that was told to start is a server on somebody's bridge.
@@ -162,6 +163,62 @@ def test_the_firmware_of_a_rented_server_takes_its_own_time():
     assert bound(rows) == 3
     with pytest.raises(ValueError, match="second_linux"):
         bound([dict(r, back="second_linux") for r in rows])
+
+
+def test_each_server_has_its_time_in_the_words():
+    assert list(planned(["2@0", "1@1.5", "3@20"]).items()) == [(2, 0), (1, 1.5), (3, 20)]
+    assert planned(["1@0", "2@0", "3@60"]) == {1: 0, 2: 0, 3: 60}
+
+
+@pytest.mark.parametrize("words", ["2@0", "2@0 1@1", "2@0 1@1 2@3", "2@1 1@2 3@3", "2@0 1@9 3@8", "2@0 1@1 3@60.1", "2@0 1@1 3@x",
+                                   "2@0 1@-1 3@4", "2@0 1@1 4@4", "2@0 1@1 3", "2@0 1@1 3@4 1@5"])
+def test_a_time_that_is_no_plan(words):
+    with pytest.raises(ValueError, match="each of the three servers once"):
+        planned(words.split())
+
+
+def spread(**last):
+    rows = [dict(server=n, asked_ns=str(at * SEC), panic_seen_ns=at * SEC + 9, back_ns=(at + 2) * SEC) for n, at in ((1, 106), (2, 100), (3, 120))]
+    rows[-1].update(last)
+    return rows
+
+
+def test_three_crashes_each_at_its_time():
+    plan = {2: 0, 1: 5.5, 3: 20}
+    assert apart(spread(), plan) == {2: 0, 1: 6, 3: 20}
+    assert apart(spread(asked_ns=121 * SEC, panic_seen_ns=122 * SEC, back_ns=122 * SEC + 1), plan)[3] == 21
+    for last, why in ((dict(asked_ns=121 * SEC + 1, panic_seen_ns=122 * SEC, back_ns=123 * SEC), "server 3 crashed 21.0 s after"),
+                      (dict(asked_ns=118 * SEC, panic_seen_ns=118 * SEC), "server 3 crashed 18.0 s after"),
+                      (dict(panic_seen_ns=120 * SEC - 1), "invalid panic of server 3"),
+                      (dict(panic_seen_ns=121 * SEC + 1), "invalid panic of server 3"),
+                      (dict(back_ns=120 * SEC + 9), "invalid panic of server 3")):
+        with pytest.raises(ValueError, match=why):
+            apart(spread(**last), plan)
+    for rows, times in ((spread()[:-1], plan), (spread(), {}), (spread(), {2: 0, 1: 5.5})):
+        with pytest.raises(ValueError, match="missing server"):
+            apart(rows, times)
+
+
+def test_the_driver_crashes_each_server_at_its_time(tmp_path, monkeypatch, capsys):
+    (tmp_path / "cluster-199").mkdir()
+    (tmp_path / "cluster-199/owner").touch()
+    monkeypatch.setenv("AYW_STATE", str(tmp_path))
+    monkeypatch.setenv("AYW_NET", "199")
+    monkeypatch.setattr(cluster_crash, "monitor", lambda n, stack: n)
+
+    def observe(n, watched):
+        assert n == watched
+        now = cluster_crash.clock()
+        return dict(server=n - 59, asked_ns=now, panic_seen_ns=now, back_ns=now + 1)
+
+    monkeypatch.setattr(cluster_crash, "observe", observe)
+    cluster_crash.main(["2@0", "1@0.3", "3@1.2"])
+    *rows, last = map(json.loads, capsys.readouterr().out.splitlines())
+    assert [row["server"] for row in rows] == [1, 2, 3]
+    after = last["after_s"]
+    assert after["2"] == 0 and .3 <= after["1"] + .05 < .8 and 1.2 <= after["3"] + .05 < 1.7
+    with pytest.raises(SystemExit, match="each of the three servers once"):
+        cluster_crash.main(["2@0", "1@0.3"])
 
 
 class Dying:
