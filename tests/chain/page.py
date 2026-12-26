@@ -2,9 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """The tables of a played row for its page, from what chain.py wrote down (rounds.jsonl, looks/).
 
-    page.py <folder>"""
+    page.py <folder>          the tables
+    page.py <folder> facts    its facts.txt, which tests/facts.py reads. There are none when a counter did not say HELD.
+"""
 import json
 from pathlib import Path
+import re
 import statistics
 import sys
 
@@ -48,7 +51,30 @@ def page(folder):
         f"The load of the computer was {min(one['load'][0] for one in rounds):.1f} to {max(one['load'][0] for one in rounds):.1f}."])
 
 
+def facts(folder):
+    rounds = [json.loads(line) for line in read(folder, "rounds.jsonl").splitlines()]
+    if not read(folder, "second-count.txt").endswith(b"\nHELD\n") or read(folder, "own-count.txt").count(b": HELD: ") != 2:
+        sys.exit(f"{folder}: a counter did not say HELD")
+    build = re.search(r"of commit ([0-9a-f]{40})\.", (folder.parent / "orders.txt").read_text())[1]
+
+    def fact(name, value, unit, worst=None):
+        one = {"id": f"again-{name}", "value": value, "unit": unit, "n": len(rounds), "worst": worst, "commit": build, "run": folder.name}
+        return f"FACT {json.dumps(one)}\n"
+
+    def most(name, unit, values):
+        return fact(name, statistics.median(values), unit, max(values))
+    return (fact("held", len(rounds), "rounds held") + fact("whole", sum(not one["wrong"] for one in rounds), "rounds whole again")
+            + most("asks-silent-s", "seconds", [one["silent_ms"] / 1000 for one in rounds])
+            + most("listens-silent-s", "seconds", [one["listener_silent_ms"] / 1000 for one in rounds])
+            + most("protected-s", "seconds", [one["after_panic_ms"]["protected"] / 1000 for one in rounds])
+            + most("away-mib", "MiB", [one["away_mib"] for one in rounds])
+            + fact("processors", min(one["processors"] for one in rounds), "processors"))
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) == 2:
+        print(page(Path(sys.argv[1])))
+    elif sys.argv[2:] == ["facts"]:
+        print(facts(Path(sys.argv[1])), end="")
+    else:
         sys.exit(__doc__)
-    print(page(Path(sys.argv[1])))

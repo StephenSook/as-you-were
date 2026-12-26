@@ -1,4 +1,74 @@
 {
+  "again-asks-silent-s": {
+    "commit": "7a78a00dbe7d4a6004e0444825434afce309d002",
+    "n": 10,
+    "run": "ten",
+    "source_line": "results/again/ten/facts.txt:3",
+    "source_sha256": "46a13035506e5618a0cbc4e9a7bcd8d1b1aa5e2e33f89adc45fdb574c30d49f4",
+    "unit": "seconds",
+    "value": 1.7255,
+    "worst": 1.773
+  },
+  "again-away-mib": {
+    "commit": "7a78a00dbe7d4a6004e0444825434afce309d002",
+    "n": 10,
+    "run": "ten",
+    "source_line": "results/again/ten/facts.txt:6",
+    "source_sha256": "46a13035506e5618a0cbc4e9a7bcd8d1b1aa5e2e33f89adc45fdb574c30d49f4",
+    "unit": "MiB",
+    "value": 255.7,
+    "worst": 351.7
+  },
+  "again-held": {
+    "commit": "7a78a00dbe7d4a6004e0444825434afce309d002",
+    "n": 10,
+    "run": "ten",
+    "source_line": "results/again/ten/facts.txt:1",
+    "source_sha256": "46a13035506e5618a0cbc4e9a7bcd8d1b1aa5e2e33f89adc45fdb574c30d49f4",
+    "unit": "rounds held",
+    "value": 10,
+    "worst": null
+  },
+  "again-listens-silent-s": {
+    "commit": "7a78a00dbe7d4a6004e0444825434afce309d002",
+    "n": 10,
+    "run": "ten",
+    "source_line": "results/again/ten/facts.txt:4",
+    "source_sha256": "46a13035506e5618a0cbc4e9a7bcd8d1b1aa5e2e33f89adc45fdb574c30d49f4",
+    "unit": "seconds",
+    "value": 1.1315,
+    "worst": 1.206
+  },
+  "again-processors": {
+    "commit": "7a78a00dbe7d4a6004e0444825434afce309d002",
+    "n": 10,
+    "run": "ten",
+    "source_line": "results/again/ten/facts.txt:7",
+    "source_sha256": "46a13035506e5618a0cbc4e9a7bcd8d1b1aa5e2e33f89adc45fdb574c30d49f4",
+    "unit": "processors",
+    "value": 3,
+    "worst": null
+  },
+  "again-protected-s": {
+    "commit": "7a78a00dbe7d4a6004e0444825434afce309d002",
+    "n": 10,
+    "run": "ten",
+    "source_line": "results/again/ten/facts.txt:5",
+    "source_sha256": "46a13035506e5618a0cbc4e9a7bcd8d1b1aa5e2e33f89adc45fdb574c30d49f4",
+    "unit": "seconds",
+    "value": 5.159,
+    "worst": 7.769
+  },
+  "again-whole": {
+    "commit": "7a78a00dbe7d4a6004e0444825434afce309d002",
+    "n": 10,
+    "run": "ten",
+    "source_line": "results/again/ten/facts.txt:2",
+    "source_sha256": "46a13035506e5618a0cbc4e9a7bcd8d1b1aa5e2e33f89adc45fdb574c30d49f4",
+    "unit": "rounds whole again",
+    "value": 10,
+    "worst": null
+  },
   "age-bad": {
     "commit": "none, the programs are in results/metal/rig",
     "n": 32,
