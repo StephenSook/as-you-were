@@ -4040,6 +4040,16 @@
     "value": 390,
     "worst": 390
   },
+  "module-crash-steps-release": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 390,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic steps@all",
+    "source_line": "results/module/crash-steps-de53afe1b.txt:406",
+    "source_sha256": "2b4e0719f6e4678b57cec10e2e506e7dae16fd6379156d18d14d5327d6a5e676",
+    "unit": "of 390 crashes, one at each step, came back as they must with the module of the release",
+    "value": 390,
+    "worst": 390
+  },
   "module-second-crashes": {
     "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 400,
