@@ -88,6 +88,9 @@ build() { # build <folder>: everything the server gets, made from this tree
   # The second Linux: what goes on with the machine, with its libraries, the drivers of the server's
   # disk and what the machine's network card needs of the kernel.
   cp "$to/cpu-round" "$image/next"
+  # raise takes no image without it. This program finds the disk by itself.
+  mkdir "$image/raise"
+  echo '{"mounts": [{"at": "/"}], "cards": [], "drivers": []}' > "$image/raise/next.json"
   cp "$to/virtax-vmm" "$to/virtax-worker" "$image/cpu/"
   cp "$(command -v ip)" "$image/bin/ip"
   with_libraries "$image" "$image/next" "$image/cpu/virtax-vmm" "$image/cpu/virtax-worker" "$image/bin/ip"

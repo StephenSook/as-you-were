@@ -108,10 +108,12 @@ say() { printf '%s %s\n' "$(date -u +%T)" "$*" >&2; }
 
 build() { # build <folder>: what the server gets, made from this tree. What is made for a kernel is made in the server.
   local to=$1 cargo=${CARGO:-cargo} release control
-  mkdir -p "$to/plant" "$to/image" "$to/tree" "$to/kernel"
+  mkdir -p "$to/plant" "$to/image/raise" "$to/tree" "$to/kernel"
   cp "$here"/still/* "$to/plant/"
   "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/image/next" "$to/plant/look.c" "$to/plant/region.c"
   ln -s next "$to/image/mount"
+  # raise takes no image without it. What goes on after the checks here looks for no drive.
+  echo '{"mounts": [{"at": "/"}], "cards": [], "drivers": []}' > "$to/image/raise/next.json"
   "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/plant/stuck-first" "$to/plant/stuck-first.c"
   cp "$repo/raise/image/devices" "$to/image/look.devices"
   (cd "$repo" && cp -R --parents raise/install raise/image raise/net/{image.sh,raise-net.service} virtax/worker/storage/systemd "$to/tree/")

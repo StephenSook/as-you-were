@@ -10,7 +10,7 @@ use std::os::unix::fs::FileExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// In the image of the second Linux.
+/// In the image of the second Linux: raise_first::keeps::DRIVES, from the image's root.
 pub const SETTING: &str = "/raise/next.json";
 pub const REAL: &str = "/real";
 /// The drivers of the image, each with a list of what it needs in the order of loading (raise/image/build.sh).

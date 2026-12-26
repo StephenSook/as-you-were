@@ -45,8 +45,6 @@ const STRANGE: &str =
 const NETWORK: &str = "bin/raise-net";
 /// What of the image goes on after the checks.
 const NEXT: &str = "next";
-/// Where the front of an image has what is said of this server at each load. The image itself has nothing there.
-const OWN: &str = "raise/";
 /// The first program that Linux starts from an image.
 const FIRST: &str = "init";
 
@@ -374,10 +372,7 @@ fn read(plan: Plan) -> Result<New, String> {
     } = plan;
     let image_bytes = read_file(image)?;
     let image_sha256 = sha256(&image_bytes);
-    // The front lies before the image, and Linux unpacks what comes last over the rest.
-    if let Some(name) =
-        archive::files(&image_bytes).and_then(|files| files.into_keys().find(|name| name.starts_with(OWN)))
-    {
+    if let Some(name) = archive::files(&image_bytes).and_then(|files| keeps::older(files.into_keys())) {
         return Err(format!("{} has a {name} of its own, which would count and not the one of now", image.display()));
     }
     let mut initramfs_bytes = front.to_vec();
@@ -402,6 +397,10 @@ fn read(plan: Plan) -> Result<New, String> {
     };
     has(FIRST, "so nothing would start there")?;
     has(NEXT, "so nothing would go on after the checks")?;
+    if archive::find(&initramfs_bytes, keeps::DRIVES).is_none_or(|drives| !tells(drives)) {
+        let without = "so the server's own drives would not be found";
+        return Err(format!("{} has no {} that can be read, {without}", image.display(), keeps::DRIVES));
+    }
     let network = has(NETWORK, "and this server keeps nothing but connections");
     if keeps == Keeps::Connections {
         network.clone()?;
@@ -435,6 +434,12 @@ fn read(plan: Plan) -> Result<New, String> {
         boot,
     };
     Ok(New { kernel: kernel_bytes, initramfs: initramfs_bytes, record })
+}
+
+/// Whether something is said of at least one drive.
+fn tells(drives: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(drives)
+        .is_ok_and(|drives| drives["mounts"].as_array().is_some_and(|mounts| !mounts.is_empty()))
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>, String> {
@@ -779,8 +784,15 @@ mod tests {
     #[test]
     fn an_image_that_was_made_by_hand_has_to_have_each_program_and_nothing_of_this_server() {
         let keeps = format!("{}\n", Keeps::Connections.name());
-        let whole: Vec<(&str, &[u8])> =
-            vec![(keeps::FILE, keeps.as_bytes()), (FIRST, b"first"), (NEXT, b"next"), (NETWORK, b"network")];
+        let drives = br#"{"mounts": [{"at": "/", "kind": "ext4", "id": "a"}], "cards": [], "drivers": []}"#;
+        // As raise/install/arm.sh has it made.
+        let whole: Vec<(&str, &[u8])> = vec![
+            (keeps::FILE, keeps.as_bytes()),
+            (FIRST, b"first"),
+            (NEXT, b"next"),
+            (NETWORK, b"network"),
+            (keeps::DRIVES, drives),
+        ];
         assert_eq!(of_image("whole", &whole), Ok(()));
         for (name, says) in [
             (FIRST, "the image has no init, so nothing would start there"),
@@ -801,6 +813,13 @@ mod tests {
                 let packed = [archive::pack_as(0o755, &whole), last].concat();
                 assert_eq!(of_packed("bad", &packed), Err(says.clone()));
             }
+        }
+        let without: Vec<_> = whole.iter().copied().filter(|(file, _)| *file != keeps::DRIVES).collect();
+        let says = "the image has no raise/next.json that can be read, so the server's own drives would not be found";
+        assert_eq!(of_image("no drives", &without), Err(says.into()));
+        for bad in [&b""[..], &drives[..drives.len() - 1], b"{}", br#"{"mounts": []}"#] {
+            let bad: Vec<_> = without.iter().copied().chain([(keeps::DRIVES, bad)]).collect();
+            assert_eq!(of_image("bad drives", &bad), Err(says.into()));
         }
         for name in ["raise/counted", "raise/host", "raise/kvm"] {
             let older: Vec<_> = whole.iter().copied().chain([(name, &b"of another day"[..])]).collect();
