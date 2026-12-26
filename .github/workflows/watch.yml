@@ -1,0 +1,49 @@
+name: watch
+
+on:
+  schedule:
+    - cron: '7,27,47 * * * *'
+  workflow_dispatch:
+    inputs:
+      plant:
+        description: Add a missing page to prove the alarm
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  links:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check the judging dates before checkout
+        id: window
+        shell: python
+        run: |
+          import os
+          from datetime import datetime, timezone
+
+          now = datetime.now(timezone.utc)
+          if now >= datetime(2027, 1, 9, 12, tzinfo=timezone.utc):
+              print("Watch ended on 9 January 2027 at 12:00 UTC.")
+          elif now < datetime(2026, 12, 27, tzinfo=timezone.utc) and os.environ["GITHUB_EVENT_NAME"] == "schedule":
+              print("Watch starts on 27 December 2026.")
+          else:
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                  print("active=yes", file=output)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.window.outputs.active == 'yes'
+        with:
+          persist-credentials: false
+      - name: Check public links
+        if: steps.window.outputs.active == 'yes'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tests/ci/watch.py ${{ inputs.plant && '--plant' || '' }}

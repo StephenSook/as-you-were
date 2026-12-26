@@ -120,6 +120,8 @@ jobs:
       - run: python3 -B tests/ci/test_theirs.py
       - run: python3 -B tests/ci/test_stranger.py
       - run: python3 -B tests/ci/test_served.py
+      - run: python3 -B tests/ci/test_watch.py
+      - run: python3 -B tests/ci/test_watch_workflow.py
       - run: bash tests/ci/selftest.sh papers
 
   rust:
