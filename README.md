@@ -83,7 +83,7 @@ When a check of the server fails on the way, no machine goes on, and the server 
 ## For virtax's engineers
 
 - **What we changed.** 267 files of virtax, 103 of them new: 29,078 lines of code and 32,676 of tests. The largest part is the monitor, which writes down each device as it changes. <!-- not a result: counted with git diff --numstat -->
-- **What could leave your tree again.** [`docs/HOOKS.md`](docs/HOOKS.md) proposes six small hooks, says which files each one takes out, and what cannot become a hook.
+- **What could leave your tree again.** [`docs/HOOKS.md`](docs/HOOKS.md) names six small hooks, says which files each one takes out, and what cannot become a hook. Two are built, as [patches](docs/hooks) on v0.1.19, and [tried](results/two-hooks/README.md) on a server with it.
 - **What it costs in memory.** The machines' memory is set aside at boot. The second Linux needs 1,824 MiB more on a server with 4 processors and four machines. <!-- not a result: what raise/install/size.sh sums up -->
 - **What it costs at each write and at each exit** of a processor stands [above](#on-a-day-without-a-crash), measured on the real server. Our module hooks KVM's `kvm_entry` and `kvm_exit`.
 - **What has to be off.** Interrupt controllers in the processor (AVIC, which virtax's installer switches on), encrypted machines (SEV), Secure Boot, and tools that save a crash dump.
