@@ -542,6 +542,18 @@ The names that the caller can write besides those above: `guest_error` `oversize
 `malformed_reply` `original_connection_lost` `reconnected` `reconnect` `extra_reply`
 `shell_challenge` `missing_reply` `missing_boundary` `missing_transcript` `missing_devices`.
 
+## At which step a crash was played
+
+`barriers` in `cases.json` is a list of the moments at which a crash can hit our way through it: right before and right after
+each step that writes something down or hands it on. `state` says what became of each of them.
+
+- `built`: a program in this folder crashes the server there, at a random time.
+- `shown`: another test did it. `how` says which one and what died there: the server's Linux, or only the program that was
+  at work. `by` names the file under `results/` and the lines in it that say so.
+- `open`: no test aims at it. `left` says what is missing. A crash at a random time can have hit it, and nobody would know.
+
+`test_rounds.py` counts the lines of each `by` again, so none of them can point at nothing.
+
 ## Rounds of the memory alone
 
 `layers.sh` is a round of another kind. It has no caller and no connection, and no machine runs on. It
