@@ -65,9 +65,9 @@ def parts(name):
 
 
 def grace(settings):
-    """For how many seconds Kubernetes waits for a silent node."""
-    said, = [part["NodeLifecycleController"]["NodeMonitorGracePeriod"] for part in settings["controller"].values()]
-    return seconds(said)
+    """For how many seconds Kubernetes waits for a silent node. K3s is one program, and each part of it answers for all."""
+    waits = settings["controller"]["kubecontrollermanager.config.k8s.io"]["NodeLifecycleController"]
+    return seconds(waits["NodeMonitorGracePeriod"])
 
 
 def seconds(said):
@@ -189,7 +189,7 @@ class Cluster(stock.Databases):
 
     def settings(self, rig):
         """The configuration that runs: of what waits for a silent node, and of what reports for each node."""
-        waits = rig.vx("machine", "exec", self.machines["one"], "--", "k3s", "kubectl", "--server=https://127.0.0.1:10257",
+        waits = rig.vx("machine", "exec", self.machines["one"], "--", "kubectl", "--server=https://127.0.0.1:10257",
                        "--insecure-skip-tls-verify", "get", "--raw", "/configz")
         found = dict(controller=json.loads(waits), **{
             node: json.loads(self.kubectl("get", "--raw", f"/api/v1/nodes/{node}/proxy/configz")) for node in ("one", "two")})

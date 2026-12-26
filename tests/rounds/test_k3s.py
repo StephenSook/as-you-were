@@ -102,8 +102,11 @@ def test_it_waits_as_long_as_its_judge_asks():
 
 @pytest.mark.parametrize("said,long", [("50s", 50), ("1m20s", 80), ("2h0m1s", 7201)])
 def test_how_long_kubernetes_waits_for_a_silent_node(said, long):
-    part = dict(NodeLifecycleController=dict(NodeMonitorGracePeriod=said), Generic=dict(LeaderElection=False))
-    assert k3s.grace(dict(controller={"kubecontrollermanager.config.k8s.io": part}, one={}, two={})) == long
+    # As K3s v1.37.4 answers, the parts that this does not need left out.
+    parts = {"cloudcontrollermanager.config.k8s.io": dict(NodeLifecycleController=dict(NodeMonitorPeriod="5s")),
+             "componentconfig": dict(kind="KubeSchedulerConfiguration"),
+             "kubecontrollermanager.config.k8s.io": dict(NodeLifecycleController=dict(NodeMonitorGracePeriod=said))}
+    assert k3s.grace(dict(controller=parts, one=parts, two={})) == long
 
 
 def test_a_watch_keeps_each_line_as_it_came_also_when_it_breaks(tmp_path):
