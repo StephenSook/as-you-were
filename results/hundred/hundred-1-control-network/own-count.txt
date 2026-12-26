@@ -1,0 +1,2 @@
+asks: HELD: 1,468 lines on one connection from one start of the machine and of its program, none missing, none twice, no wrong page
+listens: LOST after 163 lines: no line of the machine came for 164: 'ConnectionError: no line came until the end'

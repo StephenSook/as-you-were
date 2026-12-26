@@ -17,6 +17,8 @@ second Linux put back has it. The caller that asks is nearly always of the first
 | `panics.py` | looks at the servers' consoles for it, and writes down when each panic was |
 | `hundred.sh` | starts the four virtual servers, plays the two controls, a trial and the series, and lets both count |
 | `test_hundred.py` | both counters with planted faults, without a server |
+| `page.py` | the tables of a played series, from its rounds |
+| `test_played.py` | counts the raw files in `results/hundred` again, and holds the played rounds against the plan |
 
     AYW_STATE=<folder> AYW_NET=<free number> hundred.sh prepare <our release>
     AYW_STATE=<folder> AYW_NET=<same number> hundred.sh play <our release> <new folder> --seed 1 --rounds 100
