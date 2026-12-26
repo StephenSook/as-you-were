@@ -44,7 +44,7 @@ class World:
         self.memory, self.drive, self.kept = ({"confirmed": [], "opened": []} for _ in range(3))
         self.starts = self.orders = 0
         self.log, self.linux, self.sessions, self.missing = "", None, [], None
-        # Who may log in stands in a file that the image writes at its first start and does not sync: how far it is by now.
+        # Who may log in stands in a file that the image writes at its first start and does not sync. How far has it come?
         self.written, self.lets_in = dict(machine=False, server=False, kept=False), True
         self.start("shut down")
         self.wire, self.sender = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
@@ -354,12 +354,13 @@ def test_a_refusal_of_qemu_ends_the_round(tmp_path):
 
 
 def test_the_console_says_when_the_next_linux_had_not_begun_yet(tmp_path):
-    """In the trial it waited for the line on the drive that Linux writes at a start. Our second Linux is told to be quiet, so that line
-    never came, and the round had no crash."""
+    """In the trial it waited for the line on the drive that Linux writes at a start. Our second Linux is told to be quiet, so that
+    line never came, and the round had no crash."""
     path = tmp_path / "console.txt"
     path.write_text(BOOTS)
     console = loop.Console(path)
-    for more, seen in (("", set()), ("[ 9.0] Kernel panic - not syncing: NMI: Not continuing\n", {"panic_ns"}), (SECOND, {"panic_ns", "next_ns"})):
+    for more, seen in (("", set()), ("[ 9.0] Kernel panic - not syncing: NMI: Not continuing\n", {"panic_ns"}),
+                       (SECOND, {"panic_ns", "next_ns"})):
         with path.open("a") as f:
             f.write(more)
         console.look()

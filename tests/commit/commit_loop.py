@@ -12,13 +12,18 @@ Then two things are asked, and each has an answer of its own:
 
   the same connection   With our build the second Linux goes on with the machine. The psql that got the answer asks for its row,
                         from the same process of Postgres. The second one commits what it had begun.
-  the drive alone       Right after the panic, before the next Linux has found the server's drive, QEMU puts a new file over it.
+  the drive alone       Right after the panic, before the next Linux begins, QEMU puts a new file over the server's drive.
                         All that is written from then on goes there. So the old file is the drive as it was at the crash. When the
                         first answer is written down, QEMU is ended, with all the memory of the server, and the server starts from
                         the old file. A Postgres that never saw this crash reads its disk. The row has to be there, and all
                         before it.
 
 The next round goes on from there. So the database lives through a crash and a start from its disk in each round.
+
+Before the first round the machine and the server write out what they have in memory (sync). The image of Postgres writes at its
+first start who may log in (pg_hba.conf), and leaves it to Linux when that gets to the disk. A crash in the first half minute can
+take that line away, and then nobody can ask that Postgres anything. In our trial it did. The rows come later, and no round has a
+sync.
 
   ours    the server holds a second Linux of ours: tests/rounds/next.sh ready <n> <build>
   early   the same, and a control: that session tells Postgres to answer COMMIT before the row is on its disk
@@ -50,7 +55,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "rounds"), str(HERE.parent / "qemu"), str(HERE)]
-from commit_judge import ASKED, DRIVE, EXPECTED, NEXT, PANIC, RESTART, Round  # noqa: E402
+from commit_judge import ASKED, EXPECTED, NEXT, PANIC, RESTART, Round  # noqa: E402
 from packets import card, way  # noqa: E402
 import stock  # noqa: E402
 from stock import LOST, WHO, Book, Psql  # noqa: E402
@@ -129,8 +134,8 @@ class Trigger(threading.Thread):
 
 
 class Console(threading.Thread):
-    """When the panic stood on the server's console, when the next Linux began, and when that one had found the drive. For each
-    the look that found it is written down, and the beginning of the last one that did not."""
+    """When the panic stood on the server's console, and when the next Linux began. For each the look that found it is written down,
+    and the beginning of the last one that did not. A Linux says its version before it looks for drives."""
 
     def __init__(self, path):
         super().__init__(daemon=True)
@@ -143,7 +148,7 @@ class Console(threading.Thread):
             f.seek(self.begun + len(self.text))
             self.text += f.read()
         text, after = self.text.decode(errors="replace"), 0
-        for name, words in (("panic", PANIC), ("next", NEXT), ("drive", DRIVE)):
+        for name, words in (("panic", PANIC), ("next", NEXT)):
             seen = words.search(text, after) if after is not None else None
             after = seen.end() if seen else None
             if name + "_ns" not in self.found:
@@ -191,12 +196,14 @@ class Loop:
         self.there()
         if [self.ask(f"SHOW {name}") for name in ("fsync", "synchronous_commit", "full_page_writes")] != [["on"]] * 3:
             raise ValueError("this Postgres does not wait for its disk")
+        self.ask("COPY (SELECT 1) TO PROGRAM 'sync'")
+        rig.call("ssh", "sync", timeout=60)
 
     def ask(self, question):
         """By a psql of its own. Rows that were put into one line come back as a list."""
         done = subprocess.run([*self.psql, "-c", question], capture_output=True, text=True, timeout=20)
         if done.returncode:
-            raise RuntimeError(f"psql ended with {done.returncode}")
+            raise RuntimeError(f"psql ended with {done.returncode}: {done.stderr.strip()[-200:]}")
         return done.stdout.strip().split(",")
 
     def there(self, seconds=START):
