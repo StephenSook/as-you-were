@@ -1,0 +1,8 @@
+machine-1: 1746 answers, silent for 1731 ms, 81920 pages looked at, 3 processors, 592 MiB for its programs
+  before the crash: processors [0] at first, [0, 1, 2] then, 3 blocks of 128 MiB more
+  81920 of its 81920 pages lie in the memory that was added
+  at the end: processors [0, 1], 2 blocks more
+machine-2: 2037 answers, silent for 1113 ms, 8192 pages looked at, 1 processors, 145 MiB for its programs
+  at the end: processors [0], 0 blocks more
+the bit that was changed on purpose was found, in page 7 of machine-2
+WENT ON both machines, each with the size that it had

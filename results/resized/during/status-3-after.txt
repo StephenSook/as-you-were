@@ -1,0 +1,13 @@
+protected against a crash of this server's Linux: no
+protected against the loss of the whole server: no
+NOT PROTECTED: this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits
+NOT PROTECTED: the machine mch_515cce799be02630a05f: nothing writes its processors down as the host's kernel ends: it takes 0 of 1 processors, and not processor 0: the host module is not ready for it
+NOT PROTECTED: the machine mch_b19dd03e9c020ef9b709: nothing writes its processors down as the host's kernel ends: it takes 0 of 4 processors, and not processor 0: the host module is not ready for it
+this server keeps machines: 2 now
+Linux 7.0.0-56-generic started 2026-12-26T08:46:46Z, as a second Linux after a crash
+since then it was 7.5 s without a second Linux
+comebacks written down: 1; the last crash 2026-12-26T08:46:46Z: it went on in a second Linux with 2 of 2 machines
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+note: until the next start this server's own Linux has 1923 MiB of memory, and its drives and cards take fewer requests at a time. The machines keep their own memory
+raise status ends with 1
+raise loaded ends with 1

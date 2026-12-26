@@ -15,8 +15,6 @@ The third is the round of [a machine that was made larger](../resized/README.md)
 
 **What they do not show.** Why some rounds took about 3 s, as the second of [the hundred](../hundred/README.md) did with 2.9 s. We don't know why. No crash here took that long, and in the two first ones it was not the same step that was slow. <!-- not a result: four uncounted crashes, tests/rounds/test_first_crash.py -->
 
-A real server has all of its memory from the start, so there should be nothing of this on one. That is reasoning, we did not measure it.
-
 For the last one large files were read before, so that less memory would be free. We wanted less than 6 GiB, and it was 16. So a computer that is short of memory was not tried. <!-- not a result: what was wanted for one uncounted round -->
 
 | File in each folder | What it is |

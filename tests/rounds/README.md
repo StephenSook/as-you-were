@@ -583,7 +583,7 @@ server crashes:
 
 `resize_guest.py` runs in both machines. It fills memory with pages that name themselves, says in which block of the machine's
 memory each of them lies, and counts on each processor. With `during` instead of `before` the order for the new size is given
-100 ms before the crash. That form was not played yet. `results/resized/README.md` says what each file is.
+100 ms before the crash. It was played once. `results/resized/README.md` says what each file is.
 
 ## Three servers at once
 
