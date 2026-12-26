@@ -6,3 +6,15 @@ anew     08:08  Nothing crashed. 59704e324 was taken away with its own remove.sh
                 The computer that gave the orders was busy with other work.
 starts   08:16  Nothing crashed. One machine after the other was made and taken away again, ten times. From the order to its first answer it took 0.90 to
                 1.01 s, asked from server-a itself.
+console  08:43  Nothing crashed. A mark that server-a wrote to its serial port did not arrive in the recording. Nothing had been written there since 08:16, and
+                no login had ended or said an error. The login was made again and the next marks arrived. Each round begins with such a mark, and with
+                a new login if it is not heard.
+eight    09:47  Nothing crashed. The eight machines of results/rented-traps-2 were made, counted all 10,000 turns and were taken away again. All were
+                protected after 7 s. A line that we wrote ourselves stood in for the second Linux's line, so the test had to say of each of the
+                eight that it stood still at another time, and it did. Turns in which something was missed, without a crash: 0.
+first-3  09:53  The uncounted round of this plan (`first-3/`), with the seed 76977027 and three machines. Judges: live PASS, panic PASS (silent for
+                1887 ms), restart FAIL (it is there to be seen). Second machine: WHOLE, all 224 new connections were answered. Old connection: WENT ON,
+                the last answer 611.6 s after the order to crash. One long wait, the one of the comeback (3.42 s), after it 0.10 s at most, no
+                confirmed write lost. `stops.py` read all twelve processors: each had stopped before the copying began.
+                Beside it, after the judges had said their word, one look at the clock of the server's processors in the second Linux: the same driver
+                and the same speed as before the crash. It counts for nothing.
