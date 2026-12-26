@@ -1,4 +1,5 @@
 """Does next/whole.py see when a server is not whole again after a crash, and refuse a row that shows nothing?"""
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -35,11 +36,11 @@ def linux(number, **other):
     ) | other
 
 
-def judge(folder, *linuxes, crashes=None):
+def judge(folder, *linuxes, crashes=None, program=()):
     for number, one in enumerate(linuxes):
         # The order of the files says nothing.
         (folder / f"{9 - number}.json").write_text(json.dumps(one))
-    done = subprocess.run([sys.executable, "-I", JUDGE, "judge", folder, str(len(linuxes) - 1 if crashes is None else crashes)], capture_output=True, text=True)
+    done = subprocess.run([sys.executable, "-I", JUDGE, "judge", folder, str(len(linuxes) - 1 if crashes is None else crashes), *program], capture_output=True, text=True)
     assert not done.stderr, done.stderr
     return done.returncode, done.stdout
 
@@ -76,6 +77,64 @@ def test_what_is_not_whole(tmp_path, other, why):
     code, said = judge(tmp_path, linux(0), linux(1), linux(2, **other), linux(3))
     assert code == 1 and "whole again after 2 of 3" in said, said
     assert why in next(line for line in said.splitlines() if line.startswith("crash 2: WRONG")), said
+
+
+# What the module said of two regions on a virtual server, in MiB: the region, and what machines can have of it.
+@pytest.mark.parametrize("region, machines", [(2048, 1982), (8192, 8018)])
+def test_a_worker_that_asks_for_the_region_tells_what_machines_have_of_it(tmp_path, region, machines):
+    def one(number, told, **other):
+        kept = linux(number, tells_region=True, **other)
+        return kept | dict(line=f"memmap={region}M$0x100000000 memmap=1024M!0x180000000 {kept['line']}", worker=kept["worker"] | dict(memory=told))
+
+    right = machines * MIB
+    code, said = judge(tmp_path, one(0, right), one(1, right), one(2, right))
+    assert code == 0 and "whole again after 2 of 2" in said, said
+    # What Linux has is the wrong number then, and so is each other one, also when it is the same in all of them.
+    for wrong in (12_000_000 * 1024, right - 4096, right + 4096, region * MIB):
+        code, said = judge(tmp_path, one(0, wrong), one(1, wrong), one(2, right))
+        assert code == 1 and "whole again after 1 of 2" in said, said
+        assert f"the region has {right} bytes for machines" in said.splitlines()[1], said
+    # And for a worker that does not ask for the region its number is the wrong one.
+    code, said = judge(tmp_path, *[one(number, right) | dict(tells_region=False) for number in range(3)])
+    assert code == 1 and "whole again after 0 of 2" in said and "Linux has 12000000 KiB" in said, said
+
+
+def test_on_a_server_without_a_region_every_worker_tells_what_linux_has(tmp_path):
+    code, said = judge(tmp_path, linux(0, tells_region=True), linux(1, tells_region=True))
+    assert code == 0, said
+    code, said = judge(tmp_path, linux(0, tells_region=True), linux(1, tells_region=True, worker=dict(cpus=3, memory=1982 * MIB)))
+    assert code == 1, said
+
+
+def test_the_program_that_ran_says_what_older_answers_do_not(tmp_path):
+    asks, silent, looks = tmp_path / "asks", tmp_path / "silent", tmp_path / "looks"
+    asks.write_bytes(b"\x7fELF..the host module is not asked for its kept region, so..")
+    silent.write_bytes(b"\x7fELF....")
+    looks.mkdir()
+
+    def ran(program):
+        (tmp_path / "meta.json").write_text(json.dumps(dict(server=dict(programs={"virtax-worker": hashlib.sha256(program.read_bytes()).hexdigest()}))))
+
+    row = [linux(number, line=f"memmap=2048M$0x100000000 {linux(number)['line']}") for number in range(2)]
+    region = [one | dict(worker=one["worker"] | dict(memory=1982 * MIB)) for one in row]
+    ran(asks)
+    assert judge(looks, *region, program=[asks])[0] == 0
+    assert judge(looks, *row, program=[asks])[0] == 1
+    # Without the program they are read as before, and another program than the one that ran says nothing.
+    assert judge(looks, *region)[0] == 1
+    assert "NOTHING SHOWN" in judge(looks, *region, program=[silent])[1]
+    ran(silent)
+    assert judge(looks, *region, program=[silent])[0] == 1
+    assert judge(looks, *row, program=[silent])[0] == 0
+    # An answer that says it itself is not told otherwise.
+    assert "NOTHING SHOWN" in judge(looks, *[one | dict(tells_region=True) for one in row], program=[silent])[1]
+
+
+def test_the_words_are_those_of_a_worker_that_asks():
+    """In a tree whose worker asks the module for its region, that is. In an older one they are nowhere."""
+    source = (Path(__file__).resolve().parents[2] / "virtax/worker/bin/src/measure.rs").read_text(encoding="utf-8")
+    words = re.search(r'^ASKS = b"(.+)"$', JUDGE.read_text(encoding="utf-8"), re.M)[1]
+    assert ("keep_status()" in source) == (words in source)
 
 
 def test_what_stays_away_on_a_large_server_and_on_a_small_one(tmp_path):
