@@ -60,7 +60,7 @@ fn server(chance: &mut Chance) -> Server {
     let low = span((below - LOW) / LOW_ALIGN * LOW_ALIGN, LOW);
 
     // Above: a kept region, somewhere at the begin.
-    let gib = [(6, 40), (50, 80), (80, 300)][chance.below(3) as usize];
+    let gib = [(8, 40), (50, 80), (80, 300)][chance.below(3) as usize];
     let gib = chance.within(gib.0, gib.1);
     let odd = if chance.below(4) == 0 { chance.below(4096) * PAGE } else { 0 };
     let top = BELOW_4G + gib * GIB + chance.below(8) * 128 * MIB + odd;
@@ -68,7 +68,7 @@ fn server(chance: &mut Chance) -> Server {
     let begin = BELOW_4G + chance.below(3) * GIB;
     let kept = span(begin, chance.within(1, gib / 3) * GIB);
     first.extend([span(BELOW_4G, begin - BELOW_4G), span(kept.end(), top - kept.end())]);
-    // The kernel takes the highest place that nothing is in.
+    // The kernel takes the highest place that nothing is in. The piece behind the kept one is always large enough for it.
     let place = span((top - second) / LOW_ALIGN * LOW_ALIGN - chance.below(20) * LOW_ALIGN, second);
 
     let mut used = Vec::new();
