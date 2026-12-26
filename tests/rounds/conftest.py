@@ -235,6 +235,24 @@ def silence(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
+def untold(tmp_path_factory):
+    """The guest starts anew after a crash, and the caller hears that its old connections are gone only when it has
+    given up. In `played` that comes after a while, and on a crowded computer the caller still waits by then."""
+    rigs, farewell = [], witness.Witness.farewell
+
+    def prepare(rig):
+        rig.tells = None
+        rigs.append(rig)
+
+    def given_up(caller):
+        rigs[0].children[-2].kill()
+        farewell(caller)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(witness.Witness, "farewell", given_up)
+        return play(tmp_path_factory.mktemp("untold"), 1, "panic", new=True, prepare=prepare) / "1-panic"
+
+
+@pytest.fixture(scope="session")
 def hushed(tmp_path_factory):
     """No crash. The guest stands still, or only its old connection brings nothing more."""
     return play(tmp_path_factory.mktemp("hushed"), 1, "stopped", "cut", recovery=2, suite="S")

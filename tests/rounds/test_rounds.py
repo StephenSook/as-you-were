@@ -453,10 +453,12 @@ def test_pulse_waited_in_the_buffer(request, replay, words):
 @pytest.mark.parametrize("reason,silence,counts", [
     ("TimeoutError", 5000, False), ("TimeoutError", 119_999, False),
     ("TimeoutError", 120_000, True), ("new_start", 5000, True)])
-def test_silence_given_up_too_early(seeded, reason, silence, counts):
+def test_silence_given_up_too_early(untold, tmp_path, reason, silence, counts):
     from run import observed
-    path = seeded / "2-panic"
+    path = shutil.copytree(untold, tmp_path / "round")
     trial = json.loads((path / "meta.json").read_text())["trial"]
+    stopped, = [json.loads(line)["data"] for line in (path / "events.jsonl").read_text().splitlines() if '"traffic_stopped"' in line]
+    assert stopped == {"reason": "new_start"} and observed(path, trial)
     last = json.loads((path / "guest.jsonl").read_text().splitlines()[-1])["t_ms"]
     def wait(rows):
         n = next(n for n, e in enumerate(rows) if e["step"] == "traffic_stopped")
