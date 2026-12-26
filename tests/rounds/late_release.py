@@ -19,6 +19,8 @@ import time
 # The panic is on the console before the other processors stop, and the one that gets no time does not hear of it at all.
 SETTLED = 4.0
 LATE = re.compile(r"the server's processor 3 stopped only when the copying had begun")
+# It stopped after the crash path had looked who has stopped, so nothing leads from the machine to what it wrote down.
+UNSEEN = re.compile(r"processor 1: its registers were in a processor that did not write them down")
 
 
 def call(address, port, path):
@@ -114,15 +116,18 @@ def judge(folder):
         print(f"on its disk: the start {boot[:8]}{' of before' if boot == old else ''} wrote from {own[0] - panic:+.1f} s "
               f"to {own[-1] - panic:+.1f} s, {len(own)} times")
     ran_on = any(boot == old for _, boot in after) or any(boot == old and at > panic + SETTLED for at, boot in beats)
-    named = any(LATE.search(line) for at, line in said if at > panic)
-    waits = LATE.search((folder / "machine.txt").read_text()) is not None
+    why = UNSEEN if (folder / "unseen.txt").exists() else LATE
+    named = any(why.search(line) for at, line in said if at > panic)
+    waits = why.search((folder / "machine.txt").read_text()) is not None
     look = (folder / "look.txt").read_text() if (folder / "look.txt").exists() else ""
     for line in re.findall(r"^processor 3: .*$", look, re.M):
         print(f"what the crash wrote down, read in the second Linux: {line}")
-    print(f"the console names the processor: {named}. `vx machine get` names it: {waits}. The start of before ran on: {ran_on}")
+    print(f"the console names the {'reason' if why is UNSEEN else 'processor'}: {named}. `vx machine get` names it: {waits}. The start of before ran on: {ran_on}")
+    if why is UNSEEN and not re.search(r"^processor 3: .*TOO LATE", look, re.M):
+        return "INCOMPLETE nothing in the second Linux shows that processor 3 stopped after the copying had begun"
     if ran_on:
         return "WENT ON it is the same start of the machine as before the crash, and " + (
-            "the console names the processor" if named else "nothing says that a processor stopped too late")
+            "the console names the reason" if named and why is UNSEEN else "the console names the processor" if named else "nothing says that a processor stopped too late")
     if two:
         if beside(folder, panic) and named and waits and not after:
             return "REFUSED this machine alone was not brought back, the reason stands in both places, and the other one went on"
