@@ -45,6 +45,10 @@ const STRANGE: &str =
 const NETWORK: &str = "bin/raise-net";
 /// What of the image goes on after the checks.
 const NEXT: &str = "next";
+/// Where the front of an image has what is said of this server at each load. The image itself has nothing there.
+const OWN: &str = "raise/";
+/// The first program that Linux starts from an image.
+const FIRST: &str = "init";
 
 const UNLOAD: libc::c_ulong = 1;
 const ON_CRASH: libc::c_ulong = 2;
@@ -370,6 +374,10 @@ fn read(plan: Plan) -> Result<New, String> {
     } = plan;
     let image_bytes = read_file(image)?;
     let image_sha256 = sha256(&image_bytes);
+    // The front lies before the image, and Linux unpacks what comes last over the rest.
+    if let Some(name) = archive::files(&image_bytes).and_then(|files| files.into_keys().find(|name| name.starts_with(OWN))) {
+        return Err(format!("{} has a {name} of its own, which would count and not the one of now", image.display()));
+    }
     let mut initramfs_bytes = front.to_vec();
     initramfs_bytes.extend(image_bytes);
     let Some(made_for) = archive::find(&initramfs_bytes, keeps::FILE) else {
@@ -380,6 +388,9 @@ fn read(plan: Plan) -> Result<New, String> {
     }
     if build.is_some_and(|build| !has_build(&initramfs_bytes, &build)) {
         return Err(format!("{} does not have the build of {} that runs here", image.display(), host::NAME));
+    }
+    if archive::find(&initramfs_bytes, FIRST).is_none() {
+        return Err(format!("{} has no {FIRST}, so nothing would start there", image.display()));
     }
     if archive::find(&initramfs_bytes, NEXT).is_none() {
         return Err(format!("{} has no {NEXT}, so nothing would go on after the checks", image.display()));
@@ -725,6 +736,58 @@ mod tests {
         assert!(has_build(&image, b"build 1234"));
         assert!(!has_build(&image, b"build 1235"));
         assert!(!has_build(&archive::pack(&[("modules/other.ko", b"build 1234")]), b"build 1234"));
+    }
+
+    /// What `read` says of an image with these files, on a server that keeps connections.
+    fn of_image(name: &str, files: &[(&str, &[u8])]) -> Result<(), String> {
+        let folder = std::env::temp_dir().join(format!("raise-image-{name}-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        let image = folder.join("image");
+        fs::write(&image, archive::pack(files)).expect("an image");
+        let read = read(Plan {
+            keeps: Keeps::Connections,
+            kernel: Path::new("/a kernel"),
+            kernel_bytes: Vec::new(),
+            image: &image,
+            front: &archive::pack(&[("raise/cards", b"a card"), ("raise/counted", b"places")]),
+            line: "",
+            kvm: Vec::new(),
+            abilities: None,
+            module: Vec::new(),
+            build: None,
+            release: None,
+            switches: Default::default(),
+            cards: Vec::new(),
+            reach: Vec::new(),
+            watchdogs: Vec::new(),
+        });
+        fs::remove_dir_all(&folder).expect("removed");
+        read.map(drop).map_err(|why| why.replace(&*image.to_string_lossy(), "the image"))
+    }
+
+    #[test]
+    fn an_image_that_was_made_by_hand_has_to_have_each_program_and_nothing_of_this_server() {
+        let keeps = format!("{}\n", Keeps::Connections.name());
+        let whole: Vec<(&str, &[u8])> =
+            vec![(keeps::FILE, keeps.as_bytes()), (FIRST, b"first"), (NEXT, b"next"), (NETWORK, b"network")];
+        assert_eq!(of_image("whole", &whole), Ok(()));
+        for (name, says) in [
+            (FIRST, "the image has no init, so nothing would start there"),
+            (NEXT, "the image has no next, so nothing would go on after the checks"),
+            (NETWORK, "the image has no bin/raise-net, and this server keeps nothing but connections"),
+        ] {
+            let without: Vec<_> = whole.iter().copied().filter(|(file, _)| *file != name).collect();
+            assert_eq!(of_image("without", &without), Err(says.into()));
+            // A folder of that name is no program.
+            let inside = format!("{name}/a");
+            let folder: Vec<_> = without.iter().copied().chain([(&*inside, &b"a"[..])]).collect();
+            assert_eq!(of_image("folder", &folder), Err(says.into()));
+        }
+        for name in ["raise/counted", "raise/host", "raise/kvm"] {
+            let older: Vec<_> = whole.iter().copied().chain([(name, &b"of another day"[..])]).collect();
+            let says = format!("the image has a {name} of its own, which would count and not the one of now");
+            assert_eq!(of_image("older", &older), Err(says));
+        }
     }
 
     #[test]
