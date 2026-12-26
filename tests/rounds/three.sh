@@ -7,6 +7,8 @@
 #   three.sh ways <new folder> <way> [our release]   server 3 dies by a reset, a hang or without power (died.py)
 #   three.sh elsewhere <new folder> [our release] [--cut] [--alive] [--late]   a machine is given to another server while its own one
 #                                            is down, and comes back there too: there must not be two of it (elsewhere.py)
+#   three.sh protected <new folder> <our release>   does `vx node get` ever say that a server is protected when it is not?
+#                                            Machines come and go on it, and then it crashes (protected.py)
 #   three.sh behind <new folder> [options]   one worker crashes again and again: when does it follow the cluster again?
 #
 # The options are those of: cluster.py run (--only N: that server alone crashes, --normal N: server N comes back without a
@@ -128,7 +130,7 @@ round() { # round <folder> <program> <its words...>: in a network without anythi
 }
 
 case ${1:-} in
-  plain | ours | behind | ways | elsewhere)
+  plain | ours | behind | ways | elsewhere | protected)
     kind=$1 folder=${2:-}
     [ -n "$folder" ] && [ ! -e "$folder" ] || usage
     shift 2
@@ -149,6 +151,11 @@ case ${1:-} in
         else
           set -- --from 61 --to 62 --either --plain "$@"
         fi ;;
+      protected)
+        [ $# = 1 ] || usage
+        program=(protected.py run)
+        our_release "$1"
+        set -- --from 61 --to 62 ;;
       ways)
         [ $# -ge 1 ] || usage
         program=(died.py "$1")
