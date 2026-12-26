@@ -62,12 +62,18 @@ def rows(*said):
     ("rounds", "worker-1", [("a", 1, dict(saw="RUNNING")), ("a", 2, dict(saw="round 0")), ("b", 2, dict(saw="STARTING")), ("a", 3, dict(saw="round 1"))]),
     ("paused", "worker-1", [("a", 1, dict(saw="RUNNING")), ("a", 2, dict(saw="round 0")), ("a", 3, dict(saw="PAUSED"))]),
     ("taken", "worker-1", [("a", 1, dict(saw="PAUSED")), ("a", 2, dict(saw="HANDED_OUT"))]),
+    ("taken", "worker-1", [("a", 2, dict(saw="HANDED_OUT")), ("b", 2, dict(saw="STARTING"))]),
     ("agreed", "worker-2", [("a", 1, dict(saw="PAUSED")), ("a", 2, dict(saw="HANDED_OUT")), ("b", 2, dict(saw="STARTING"))]),
     ("ran", "worker-2", [("a", 1, dict(saw="HANDED_OUT")), ("b", 2, dict(saw="STARTING")), ("b", 3, dict(saw="RUNNING"))])])
 def test_the_step_is_what_the_files_show_and_not_what_was_wanted(step, on, said):
     last = said[-1][1]
     fires = [("a", last + 1, dict(panics="as wanted")), ("b", last + 1, dict(panics="the other one does"))]
     assert move_crash.met(META, rows(*said, *fires), dict(on=on)) == (step, 1.0)
+
+
+def test_some_ms_after_the_state_was_taken_the_disk_is_let_go():
+    said = rows(("a", 1, dict(saw="HANDED_OUT")), ("a", 4.5, dict(panics="as wanted")))
+    assert move_crash.met(META, said, dict(on="worker-1")) == ("let_go", 3.5)
 
 
 def test_a_machine_that_ran_there_for_longer_had_its_disk():
@@ -102,9 +108,16 @@ def test_one_after_the_other_are_not_two():
 
 def test_the_words_of_the_second_linux_are_found():
     console = "[    1.3] raise-first: 1568 ms machine mch_1 goes on\r\n[ 2.0] raise-first: machine mch_2 does NOT go on: the machine's state was handed out\r\n"
-    assert move_crash.second("mch_1", console) == "goes on"
-    assert move_crash.second("mch_2", console) == "does NOT go on: the machine's state was handed out"
-    assert move_crash.second("mch_3", console) is None
+    assert move_crash.second("mch_1", console) == ["goes on"]
+    assert move_crash.second("mch_2", console) == ["does NOT go on: the machine's state was handed out"]
+    assert move_crash.second("mch_3", console) == []
+    console = "raise-next: 9 ms machine mch_1 runs, and waits for its disks: boot\nraise-next: 12 ms machine mch_1 goes on\nmachine mch_1 is torn\n" * 2
+    assert move_crash.second("mch_1", console) == ["runs, and waits for its disks: boot", "goes on"]
+
+
+def test_the_words_are_those_that_the_second_linux_says():
+    said = (Path(__file__).resolve().parents[2] / "raise/next/src/main.rs").read_text()
+    assert all(f"machine {{machine}} {words}" in said for words in ("goes on", "does NOT go on: "))
 
 
 def files(*new, second="does NOT go on: the machine's state was handed out"):
@@ -128,9 +141,72 @@ def test_a_machine_that_is_started_from_its_disk_did_not_go_on():
     assert numbers["step"] == "taken"
 
 
-def test_one_that_goes_on_where_its_state_was_given_away_is_a_second_copy():
-    faults, _, _ = move_crash.judge(files((101, "one", 7, 1), second="goes on"))
+@pytest.mark.parametrize("words", ["goes on", "runs, and waits for its disks: boot", "does NOT go on: it ran again, and was ended: it is on its way"])
+def test_one_that_is_let_run_where_its_state_was_given_away_is_a_second_copy(words):
+    faults, _, _ = move_crash.judge(files((101, "one", 7, 1), second=words))
     assert "two_copies" in [name for name, _ in faults]
+
+
+def still(*new):
+    """A round after which the machine stood still first, and then answered on the one connection to the end."""
+    has = files(*new, second="is back, and stands still as it did")
+    last = has["old"][-1]
+    has["old"].append(dict(last, ns=201 * 10 ** 9, asked=201 * 10 ** 9, answer=dict(last["answer"], count=100)))
+    return has
+
+
+def record(*said):
+    """What the cluster said of the machine, asked each second: when it was first so, and when it was asked before that."""
+    return [dict(asked=at * 10 ** 9, before=(at - 1) * 10 ** 9, said=more) for at, more in said]
+
+
+MOVES, STAYS, MOVED = dict(on="worker-1", moving="worker-2"), dict(on="worker-1"), dict(on="worker-2")
+
+
+def test_one_that_stands_still_until_the_cluster_says_that_it_stays_goes_on():
+    has = dict(still((110, "one", 7, 1)), record=record((99, MOVES), (101, dict(error="no leader")), (104, MOVES), (109, STAYS)))
+    faults, notes, numbers = move_crash.judge(has)
+    assert faults == [] and numbers["step"] == "taken" and "its second Linux says: is back, and stands still as it did" in " ".join(notes)
+
+
+@pytest.mark.parametrize("came, wrong", [(107, True), (108, False), (110, False)])
+def test_one_that_answers_while_the_cluster_has_it_on_its_way_was_let_run_too_early(came, wrong):
+    has = dict(still((came, "one", 7, 1)), record=record((99, MOVES), (104, MOVES), (109, STAYS)))
+    assert [name for name, _ in move_crash.judge(has)[0]] == ["ran_before_the_word"] * wrong
+
+
+def test_an_answer_from_where_it_moved_to_is_not_too_early():
+    has = dict(still((102, "one", 7, 1)), record=record((99, MOVES), (103, MOVED)))
+    assert move_crash.judge(has)[0] == []
+
+
+def held(*new, phase="paused", **more):
+    has, s = still(*new), 10 ** 9
+    has["meta"] = dict(has["meta"], held=True)
+    has["stages"].insert(1, dict(stage="held", ns=170 * s, look={}, get=dict(on="worker-1", phase=phase, **more)))
+    return dict(has, record=record((101, MOVES), (105, STAYS)), new=[dict(one, asked=one["ns"] - s // 100) for one in has["new"]],
+                operator=[dict(words=["pause"], asked=95 * s, answered=96 * s, code=0, answer=""), dict(words=["resume"], asked=175 * s, answered=176 * s, code=0, answer="")])
+
+
+def test_what_its_owner_paused_stays_paused():
+    has = held((177, "one", 7, 1))
+    has["old"][0].update(ns=94 * 10 ** 9, asked=93 * 10 ** 9)
+    assert move_crash.judge(has)[0] == []
+    early = held((120, "one", 7, 1))
+    early["old"][0].update(ns=94 * 10 ** 9, asked=93 * 10 ** 9)
+    assert [name for name, _ in move_crash.judge(early)[0]] == ["ran_while_paused"]
+    for wrong in (dict(phase="running"), dict(moving="worker-2")):
+        has = held((177, "one", 7, 1), **wrong)
+        has["old"][0].update(ns=94 * 10 ** 9, asked=93 * 10 ** 9)
+        assert [name for name, _ in move_crash.judge(has)[0]] == ["pause_lost"]
+
+
+@pytest.mark.parametrize("used, wrong", [(0.4, []), (6, ["ran_before_the_word"])])
+def test_one_that_worked_while_its_server_heard_nothing_is_seen(used, wrong):
+    has = dict(still((150, "one", 7, 1)), record=record((101, MOVES), (149, STAYS)))
+    has["meta"] = dict(has["meta"], cut=True)
+    has["watch-a"] = watched("one", 90, [n * 0.1 for n in range(20)]) + watched("two", 146, [used] * 3)
+    assert [name for name, _ in move_crash.judge(has)[0]] == wrong
 
 
 def test_an_answer_that_is_given_twice_is_a_second_copy():
