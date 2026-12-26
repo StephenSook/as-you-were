@@ -336,7 +336,9 @@ impl<'a> Processor<'a> {
         // machine's does no harm: it had no time, and takes the order to stop before it does anything else. The same is so
         // for a thread that was out of KVM_RUN: all that is the guest's was in memory then. That the guest did not run
         // since the copy is seen by the notes, which are written in their place: the exit that was copied is the newest.
-        let out = phase == Phase::Away && fpstate.get(FPSTATE_IN_USE) == 0 && vcpu.get(VCPU_LEFT) > entry.left;
+        // The mark that its registers are still in that processor would say something else, so then it is not taken.
+        let in_memory = fpstate.get(FPSTATE_IN_USE) == 0 && fpstate.get(FPSTATE_LOADED) & record::LOADED == 0;
+        let out = phase == Phase::Away && in_memory && vcpu.get(VCPU_LEFT) > entry.left;
         if !out && host.as_ref().is_some_and(|host| host.counter > record.head.counter) {
             return Err(format!("the server's processor {} stopped only when the copying had begun", entry.host));
         }
@@ -1464,8 +1466,12 @@ mod tests {
         };
         assert_eq!(outside().whole().map(drop), Ok(()));
         type Set = fn(&mut Made);
-        let cases: [(&str, Set); 5] = [
+        let cases: [(&str, Set); 6] = [
             ("in KVM_RUN, at an exit", |made| made.set(record::FPSTATE, FPSTATE_IN_USE, 1)),
+            ("with its registers still in the processor", |made| {
+                let loaded = made.names.at(FPSTATE_LOADED).at as usize + 4;
+                made.word(made.processor[record::FPSTATE] + loaded, (record::LOADED >> 32) as u32);
+            }),
             ("in the guest since the copy", |made| made.entry(offset_of!(record::Processor, inside), 1)),
             ("in the guest and out again since the copy", |made| made.entry(offset_of!(record::Processor, left), 700)),
             ("that twice", |made| made.entry(offset_of!(record::Processor, left), 800)),
