@@ -219,7 +219,7 @@ Waiting for the drive may explain the slower writes. We [didn't measure that wai
 git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
 ```
 
-On x86-64 Linux with KVM. This page lies on the side branch `suite/front` until it moves to main, so clone that branch: put `-b suite/front` after `git clone`. Until our build is published, `./try` says so and runs only the half with virtax alone. The count below works now. [What it does and what it needs](docs/NUMBERS.md#try-it) | [On a boxd machine](docs/NUMBERS.md#on-a-boxd-machine) | [Install on your server](docs/INSTALL.md) | [Server console](docs/pictures/README.md#console)
+On x86-64 Linux with KVM. This page lies on the side branch suite/front until it moves to main, so clone that branch: add -b suite/front to the clone below. Until our build is published, `./try` says so and runs only the half with virtax alone. The count below works now. [What it does and what it needs](docs/NUMBERS.md#try-it) | [On a boxd machine](docs/NUMBERS.md#on-a-boxd-machine) | [Install on your server](docs/INSTALL.md) | [Server console](docs/pictures/README.md#console)
 
 Without a server, count [crashes of the rented one](tests/second-count/README.md) again from their saved packets, on any computer with Python 3.12:
 
