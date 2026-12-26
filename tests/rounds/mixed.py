@@ -133,6 +133,7 @@ def ask(kind):
     count = {name: sum(rows[one]["on"] == name for one in made) for name in WORKERS}
     silent = [one for one in made
               if on(DESK, f"timeout 20 vx machine exec {one} -- true > /dev/null 2>&1 && echo yes || echo no").strip() != "yes"]
+    # ignored: grep ends with 1 when it counted no line, and the number is read
     apart = {str(n - 59): int(on(n, f"journalctl -b -u virtax-control -o cat --no-pager | grep -c '{APART}' || true"))
              for n in SERVERS}
     for one in made:
