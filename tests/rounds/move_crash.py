@@ -878,7 +878,10 @@ def judge(files):
         still = min((row["ns"] for row in aim if row["server"] == "a" and row.get("saw") == "PAUSED" and row["ns"] > orders["pause"]["asked"]), default=None)
         if still is None:
             raise Incomplete("its monitor was not heard to say that it stands still")
-        between = [row for row in files["old"] + files["new"] if "answer" in row and still < row["asked"] and row["ns"] < orders["resume"]["asked"]]
+        notes.append(f"its monitor held it {(still - orders['pause']['asked']) / 1e9:.3f} s after the order to pause")
+        # One answer is always asked for in that moment. The machine can have given it before it stood still, but not long after that.
+        between = [row for row in files["old"] + files["new"] if "answer" in row and row["ns"] < orders["resume"]["asked"]
+                   and (still < row["asked"] or still + CLOCKS < row["ns"])]
         if between:
             fault("ran_while_paused", f"{len(between)} answers came while its owner had it paused")
         get = stages["held"]["get"]
@@ -916,6 +919,12 @@ def judge(files):
         wrong, more, unknown = counted(files, begun, given_away, stopped)
         faults += wrong
         notes += more
+        if meta.get("held"):  # From the crash on the counts are looked at above.
+            seen = [row["monitors"][0]["exits"] for row in files["watch-a"] if still + CLOCKS < row["ns"] <= begun and row["monitors"]]
+            if len(seen) < 2 or None in seen:
+                unknown.append("the machine was not looked at twice between the pause and the crash")
+            elif seen[-1] > seen[0]:
+                fault("ran_while_paused", f"KVM counted {seen[-1] - seen[0]} exits of it between the pause and the crash")
     worked = {server: works(files.get(f"watch-{server}", []), begun) for server in "ab"}
     if step != "none" and (long := both(worked["a"], worked["b"])) > 1.5:
         fault("two_copies", f"for {long:.1f} s at a stretch a monitor of the machine worked on each of the two servers")

@@ -607,7 +607,8 @@ def test_what_its_owner_paused_did_not_run_for_a_moment(ran, wrong, server):
     has, s = held((177, "one", 7, 1)), 10 ** 9
     has["old"][0].update(ns=94 * s, asked=93 * s)
     paused, runs = watched("two", 101, [1] * 149, [0] * 20 + [ran] * 129), watched("two", 175.5, WORK, WORK)
-    has["watch-a"] = watched("one", 90, WORK, WORK) + (paused + runs if server == "a" else watched("two", 101, [1] * 198, [0] * 198))
+    before = watched("one", 90, WORK, WORK) + watched("one", 97, [0.7] * 6, WORK[-1:] * 6)
+    has["watch-a"] = before + (paused + runs if server == "a" else watched("two", 101, [1] * 198, [0] * 198))
     has["watch-b"] = watched("other", 97, [1] * 206, [0] * 206) if server == "a" else [dict(row, boot="other") for row in paused + runs]
     if server == "b":
         has["record"] = record((99, STAYS), (99.5, MOVES), (101, MOVED))
@@ -624,6 +625,29 @@ def test_a_machine_is_paused_from_the_word_of_its_monitor_on(asked, wrong):
     has, s = held((177, "one", 7, 1)), 10 ** 9
     has["old"][0].update(ns=round((asked + 0.01) * s), asked=round(asked * s))
     assert [name for name, _ in move_crash.judge(has)[0]] == wrong
+
+
+@pytest.mark.parametrize("came, wrong", [(96.55, []), (98, ["ran_while_paused"])])
+def test_an_answer_that_was_asked_for_before_the_pause_does_not_come_long_after_it(came, wrong):
+    """One is always asked for at that moment, because the next one is asked for 20 ms after the last came."""
+    has, s = held((177, "one", 7, 1)), 10 ** 9
+    has["old"][0].update(ns=round(came * s), asked=round(96.499 * s))
+    faults, notes, _ = move_crash.judge(has)
+    assert [name for name, _ in faults] == wrong and "its monitor held it 1.500 s after the order to pause" in notes
+
+
+@pytest.mark.parametrize("more, wrong", [([0, 0, 0], []), ([0, 0, 0.001], ["ran_while_paused"])])
+def test_what_kvm_counts_between_the_pause_and_the_crash_is_looked_at(more, wrong):
+    has, s = held((177, "one", 7, 1)), 10 ** 9
+    has["old"][0].update(ns=94 * s, asked=93 * s)
+    runs = watched("two", 101, [1] * 149, [0] * 149) + watched("two", 175.5, WORK, WORK)
+    has["watch-a"] = watched("one", 94, WORK[:5], WORK[:5]) + watched("one", 97, [0.7] * 3, [0.7 + one for one in more]) + runs
+    has["watch-b"] = watched("other", 97, [1] * 206, [0] * 206)
+    faults, _, _ = move_crash.judge(has)
+    assert [name for name, _ in faults] == wrong and (not wrong or "KVM counted 1 exits of it between the pause and the crash" in faults[0][1])
+    has["watch-a"] = [row for row in has["watch-a"] if not 97.2 * s < row["ns"] < 100 * s]
+    with pytest.raises(move_crash.Incomplete, match="not looked at twice between the pause and the crash"):
+        move_crash.judge(has)
 
 
 def test_what_its_owner_paused_stays_paused():
