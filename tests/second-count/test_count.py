@@ -1,17 +1,13 @@
 """Change one observation per copy. The original recordings stay read-only."""
 
 import json
-import shutil
 import struct
 from itertools import pairwise
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import pytest
 
 import count
 
-ROOT = Path(__file__).resolve().parent
 SOURCE = count.RESULTS / "rented-2/b-1/judged/1-panic"
 
 
@@ -56,14 +52,19 @@ def test_against_both_judges(series, total):
         assert sorted(rounds) == sorted(count.ROUNDS)
 
 
+@pytest.fixture(scope="module")
+def recording():
+    names = ("caller.jsonl", "guest.jsonl", "tcp.jsonl", "events.jsonl", "packets.pcap")
+    return {name: (SOURCE / name).read_bytes() for name in names}
+
+
 @pytest.fixture
-def copy():
-    with TemporaryDirectory(dir=ROOT, prefix=".test-count-") as temp:
-        folder = Path(temp) / SOURCE.name
-        folder.mkdir()
-        for name in ("caller.jsonl", "guest.jsonl", "tcp.jsonl", "events.jsonl", "packets.pcap"):
-            shutil.copyfile(SOURCE / name, folder / name)
-        yield folder
+def copy(tmp_path, recording):
+    folder = tmp_path / SOURCE.name
+    folder.mkdir()
+    for name, data in recording.items():
+        (folder / name).write_bytes(data)
+    return folder
 
 
 def test_unchanged(copy):
