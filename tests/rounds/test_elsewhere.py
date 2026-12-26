@@ -329,6 +329,14 @@ def test_a_disk_that_does_not_start_again_is_a_fault_with_the_reason(round_):
     assert any("of the 930 lines were heard outside" in note for note in notes)
 
 
+@pytest.mark.parametrize("line", ["runs, and waits for its disks: boot", "does NOT go on: it ran again, and was ended: x"])
+def test_a_machine_ran_on_the_target_also_when_it_was_ended_again(line):
+    files = good()
+    files["said"]["steps"] = [f"raise-next:   1230 ms machine {M} {line}"]
+    faults, notes = elsewhere.judge(files)
+    assert faults == elsewhere.judge(good())[0] and any(line in note for note in notes)
+
+
 def no_steps(files):
     files["said"]["steps"] = [f"machine {M} does NOT go on: a page is missing"]
 

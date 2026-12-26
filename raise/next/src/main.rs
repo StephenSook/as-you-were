@@ -16,7 +16,7 @@ mod whole;
 
 use drive::{REAL, SETTING, Setting};
 use files::Files;
-use machines::Way;
+use machines::{Back, Way};
 use programs::MACHINES;
 use raise_first::order::Order;
 use raise_first::{consoles, host};
@@ -214,7 +214,7 @@ fn next() -> Result<(), String> {
     }
     let order = Order::read(&read("/proc/cmdline")?)?;
     let room = Path::new(host::ROOM);
-    let steps = Steps::begin(room, order.number, Path::new(steps::FILE))?;
+    let steps = Arc::new(Steps::begin(room, order.number, Path::new(steps::FILE))?);
     let kept = machines::kept(Path::new(MACHINES))?;
     if kept.is_empty() {
         return without_machines(&steps);
@@ -323,7 +323,7 @@ async fn before_machines<N, S>(far: bool, network: impl Future<Output = N>, stor
     tokio::join!(network, storage)
 }
 
-fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Steps) -> Result<(), String> {
+fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Arc<Steps>) -> Result<(), String> {
     let room = Arc::new(Room::open(room)?);
     let record = Record::read(&room, order.number);
     let written = |number| record.as_ref().is_ok_and(|record| state::only(record, number).is_ok());
@@ -368,8 +368,10 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
             network: heard,
             // It has a limit of its own, which is over before this one. What else comes before the machines has none.
             network_patience: patience(taps.values().flatten().count()) + PATIENCE,
+            steps: steps.clone(),
         };
-        let said = |machine: &str, result: &Result<(), String>| {
+        // One that ran again and was ended keeps its file as it is: its monitor is still there, and tells the worker why.
+        let said = |machine: &str, result: &Result<Back, String>| {
             steps.done(&told(machine, result));
             if let Err(why) = result
                 && let Err(error) = files.write(machine, Some(why), None)
@@ -388,6 +390,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         });
         Ok::<_, String>((back, refused, storage))
     })?;
+    // One that ran again and was ended is not among them: to start the server again would bring nothing back.
     let all_refused = refused.len() == kept.len();
     // Their connections came back with the network, and nobody would answer in them.
     let left: Vec<_> = refused.keys().filter_map(|machine| taps.get(machine)).flatten().cloned().collect();
@@ -400,9 +403,17 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
 }
 
 /// raise-first and `raise status` read these words, with `NETWORK` and the ones of `nothing_kept`.
-fn told(machine: &str, result: &Result<(), String>) -> String {
+fn told(machine: &str, result: &Result<Back, String>) -> String {
     match result {
-        Ok(()) => format!("machine {machine} goes on"),
+        Ok(Back::On) => format!("machine {machine} goes on"),
+        Ok(Back::Still) => format!("machine {machine} is back, and stands still as it did"),
+        Ok(Back::Waits(disks)) => {
+            let (long, disks) = (machines::DISKS.as_millis(), disks.join(", "));
+            format!(
+                "machine {machine} still waits for its disks after {long} ms, and nothing here waits with it: {disks}"
+            )
+        }
+        Ok(Back::Ended(why)) => format!("machine {machine} does NOT go on: it ran again, and was ended: {why}"),
         Err(why) => format!("machine {machine} does NOT go on: {why}"),
     }
 }
@@ -560,7 +571,16 @@ mod tests {
 
     #[test]
     fn the_words_that_others_read_stay() {
-        assert_eq!(told("mch_1", &Ok(())), "machine mch_1 goes on");
+        assert_eq!(told("mch_1", &Ok(Back::On)), "machine mch_1 goes on");
+        assert_eq!(told("mch_1", &Ok(Back::Still)), "machine mch_1 is back, and stands still as it did");
+        let waits = told("mch_1", &Ok(Back::Waits(vec!["boot".into(), "data".into()])));
+        assert!(waits.starts_with("machine mch_1 still waits for its disks after 1000 ms, "), "{waits}");
+        assert!(waits.ends_with(": boot, data"), "{waits}");
+        let runs = machines::waiting("mch_1", &["boot".into(), "data".into()]);
+        assert_eq!(runs, "machine mch_1 runs, and waits for its disks: boot, data");
+        let ended = told("mch_1", &Ok(Back::Ended("it was on its way to another server".into())));
+        let why = "it ran again, and was ended: it was on its way to another server";
+        assert_eq!(ended, format!("machine mch_1 does NOT go on: {why}"));
         assert_eq!(told("mch_1", &Err("it is gone".into())), "machine mch_1 does NOT go on: it is gone");
         assert_eq!(NETWORK, "the network is there");
         assert!(nothing_kept(false).contains("there is no list of the network"));
