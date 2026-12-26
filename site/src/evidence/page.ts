@@ -1,10 +1,11 @@
 // The evidence page as HTML text, written by the build.
 import { escape, lineOf, linesOf } from '../data/link.ts'
 import { isRun, type Run, type Said, type Session, type Tally } from '../data/run.ts'
-import { crashOf, fourth, label, near, shown } from '../stage/render.ts'
+import { buildOf, crashOf, fourth, label, near, shown } from '../stage/render.ts'
+import { movingHtml, type Pictures } from './moving.ts'
 import { roundHtml } from './round.ts'
 import { sessionHtml } from './session.ts'
-import { buildsIn, countsHtml } from './table.ts'
+import { buildsIn, countsHtml, rowOf } from './table.ts'
 
 // Where a link from docs/ to another file of the repository leads.
 type FileLink = (path: string) => string
@@ -67,6 +68,8 @@ export type Evidence = {
   // docs/LIMITS.md as it is in the repository, and where its links to other files lead.
   limits: string
   file: FileLink
+  // The moving picture of the real server, both files of it.
+  moving: Pictures
   // The files of virtax that differ from the import.
   changed: string[]
   // The command for a visitor's own computer, when it exists.
@@ -112,11 +115,24 @@ function jobsHtml({ jobs, of, plain }: Tally, repo: string): string {
   return said.length > 0 ? `<p>On the computers of GitHub: ${said.join(' ')}</p>\n` : ''
 }
 
-function crash(run: Run, repo: string): string {
+// The name that docs/LIMITS.md gives to one build. Any other one that came after a round is only a later one.
+const releaseIn = (limits: string): string => /\bthe release, commit ([0-9a-f]{7,40})\b/.exec(limits)?.[1] ?? 'none'
+
+// The crash of the one server was played again with another build. The reader of this round has to know how that went.
+function again(run: Run, { series, limits }: Evidence): string {
+  const later = series.find((one): one is Tally => !isRun(one) && one.like === run.id)
+  if (!later || run.servers > 1) return ''
+  const build = buildOf(later)
+  const which = build.startsWith(`build ${releaseIn(limits)}`) ? `The release, ${build},` : `A later one, ${build},`
+  return `<p>This was my ${buildOf(run)}. ${which} did it again in <a href="#${rowOf(later)}">${shown(later.went_on.value)} of ${shown(later.of.value)}</a> crashes.</p>\n`
+}
+
+function crash(run: Run, e: Evidence): string {
+  const { repo } = e
   return `<section id="${run.id}">
 <h2>${crashOf(run)}</h2>
 <p>${labelled(run, repo)} <a href="../?run=${run.id}">Play it</a></p>
-${beside(run, repo)}${roundHtml(run, run, repo)}
+${again(run, e)}${run.real && !run.sample ? movingHtml(run, e.moving) : ''}${beside(run, repo)}${roundHtml(run, run, repo)}
 ${roundHtml(run.plain, run, repo)}
 </section>`
 }
@@ -153,12 +169,12 @@ ${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}
 <section>
 <h2 id="counts">What I counted</h2>
 <p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing.</p>
-${buildsIn(e.series).size > 1 ? '<p>My rounds are from more than one build. The table has the name of the build over its rows.</p>\n' : ''}${countsHtml(e.series, e.repo)}
+${buildsIn(e.series).size > 1 ? '<p>My rounds are from more than one build. The table has the name of the build over its rows.</p>\n' : ''}${countsHtml(e.series, e.repo, releaseIn(e.limits))}
 ${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${second ? '<p>On the real server the longest wait was the one of a second caller. Its machine is not counted.</p>\n' : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
 ${e.series.some((one) => one.real) ? '' : '<p>All of this ran on virtual servers. A crash of a real one is not counted here yet.</p>\n'}<p>One machine went through a hundred crashes of its servers. <a href="../count/">Count the lines in your own browser</a></p>
 </section>
 
-${e.series.filter(isRun).map((run) => crash(run, e.repo)).join('\n\n')}
+${e.series.filter(isRun).map((run) => crash(run, e)).join('\n\n')}
 
 <section>
 <h2 id="limits">Limits</h2>

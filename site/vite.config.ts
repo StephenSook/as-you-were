@@ -5,6 +5,7 @@ import { defineConfig, type Plugin } from 'vite'
 import { keptIn } from './scripts/build-run.ts'
 import { isRun, isSession, type Run, type Session, type Tally } from './src/data/run.ts'
 import { escape } from './src/data/link.ts'
+import { drawn, type Pictures, still, stillOf } from './src/evidence/moving.ts'
 import { evidenceHtml } from './src/evidence/page.ts'
 import { roadHtml } from './src/road/road.ts'
 import { alsoHtml, stageHtml } from './src/stage/render.ts'
@@ -61,6 +62,7 @@ function runPages(): Plugin {
           repo: repository,
           limits: readFileSync(join(root, 'docs', 'LIMITS.md'), 'utf8'),
           file: fromDocs,
+          moving: { wide: picture('wide'), narrow: picture('narrow') },
           changed: changedInVirtax(),
           tryCommand: existsSync(join(root, 'try')) ? `git clone ${repository}.git && cd ${repository.split('/').at(-1)} && ./try` : null,
         }))
@@ -69,6 +71,28 @@ function runPages(): Plugin {
       return page
         .replace('<!--stage-->', () => stageHtml(first, { proof, also: proof ? alsoHtml(series.filter((one): one is Run | Tally => !isSession(one))) : '' }))
         .replace('<!--road-->', () => roadHtml(first, repository, { proof }))
+    },
+  }
+}
+
+// The moving picture goes out as it is in the repository, so that no second one can differ from it. Beside it goes the same one without
+// its movement.
+const picture = (which: keyof Pictures): string => readFileSync(join(root, 'docs', 'pictures', drawn[which]), 'utf8')
+const pictureFiles = (): [string, string][] => (['wide', 'narrow'] as const).flatMap((which) => [[drawn[which], picture(which)], [still[which], stillOf(picture(which))]])
+
+function movingPicture(): Plugin {
+  return {
+    name: 'moving-picture',
+    configureServer({ middlewares }) {
+      middlewares.use((request, response, next) => {
+        const [, source] = pictureFiles().find(([name]) => request.url?.endsWith(`/pictures/${name}`)) ?? []
+        if (!source) return next()
+        response.setHeader('Content-Type', 'image/svg+xml')
+        response.end(source)
+      })
+    },
+    generateBundle() {
+      for (const [name, source] of pictureFiles()) this.emitFile({ type: 'asset', fileName: `pictures/${name}`, source })
     },
   }
 }
@@ -92,7 +116,7 @@ function countPage(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [runPages(), countPage()],
+  plugins: [runPages(), movingPicture(), countPage()],
   build: {
     target: 'es2023',
     assetsInlineLimit: 0,
