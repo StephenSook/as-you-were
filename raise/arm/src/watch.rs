@@ -382,7 +382,7 @@ fn part(number: usize) -> Part {
         Err(why) => return Part::Wrong(vec![why]),
     };
     let keeps = kept(&record);
-    let mut checks = server::checks(keeps, record.network);
+    let mut checks = server::checks(keeps, record.network, server::System::Runs);
     if keeps == Keeps::Machines {
         checks.push(server::too_many);
     }

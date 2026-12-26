@@ -13,6 +13,10 @@ path = "src/main.rs"
 [features]
 # A control of tests/rounds/still.sh: the second Linux measures the time counter itself. It says so when it runs.
 control-measure-again = []
+# Another one: `raise grow` crashes the server after the step that RAISE_CRASH_AT names. It says so when it does.
+control-crash-at = []
+# And one that takes what devices still use too.
+control-take-used = []
 # Another one: the kernel stops a watchdog before it restarts the server, as most drivers want it.
 control-stop-watchdog = []
 

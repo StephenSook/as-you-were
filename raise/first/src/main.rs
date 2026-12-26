@@ -178,6 +178,16 @@ fn main() {
     sys::restart()
 }
 
+/// The loader's lists for `raise grow`: which cards there were, and what earlier ones left of the memory. A server's
+/// first Linux has left nothing.
+fn hand_on() -> std::io::Result<()> {
+    fs::create_dir_all("/run/raise")?;
+    [CARDS, "/raise/left.json"]
+        .into_iter()
+        .filter(|name| Path::new(name).exists())
+        .try_for_each(|name| fs::copy(name, format!("/run{name}")).map(drop))
+}
+
 /// Every check that needs nothing but memory and the bus, the most urgent one first.
 fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
     sys::own_root()?;
@@ -208,6 +218,10 @@ fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
     wake.quiet = !LEAVE_CARDS && list.is_ok() && quiet.reasons.is_empty();
     wake.cards = quiet.said;
     wake.reasons.extend(quiet.reasons);
+    // Without it `raise grow` takes nothing, and says so.
+    if let Err(error) = hand_on() {
+        say(&format!("the loader's lists cannot be handed on: {error}"));
+    }
     wake.reasons.extend(list.err());
 
     let line = read("/proc/cmdline")?;

@@ -12,6 +12,7 @@ use raise_first::last::LAST;
 use raise_first::went::{self, Went};
 use serde::{Deserialize, Serialize};
 
+use crate::grow::{self, Grown};
 use crate::server::{Region, Silent, Without};
 use crate::watch::Looks;
 use crate::{gap, load, server};
@@ -20,6 +21,9 @@ const WAKES: &str = "/keep/raise/wakes.jsonl";
 /// The same, and went::FILE, on the server's own drive (raise/install/arm.sh). /keep can be made anew at any start.
 const OLDER_WAKES: &str = "/var/lib/raise/wakes.jsonl";
 const OLDER_WENT: &str = "/var/lib/raise/went.json";
+/// The last words of the Linux that died last, and for which machine each one died (raise/next).
+const WORDS: &str = "/keep/raise/words.json";
+const CAUSES: &str = "/keep/raise/crashes.jsonl";
 /// Ends a restart that hangs (raise/install/restart.sh).
 const WATCHDOG: &str = "/dev/watchdog0";
 /// Where virtax's monitors keep what a machine is made of, a folder each. That of one that ended stays, without the file.
@@ -95,25 +99,39 @@ struct Last {
     why: String,
 }
 
+#[derive(Deserialize)]
+struct Words {
+    boot: String,
+    reason: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Cause {
+    boot: String,
+    machine: Option<String>,
+}
+
 /// `why` has every reason against protection, and `notes` what a person should know besides.
 pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Result<Status, String> {
     let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
     let since = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
     let (wakes, went) =
         remembered([&optional(WAKES)?, &optional(went::FILE)?], [&optional(OLDER_WAKES)?, &optional(OLDER_WENT)?]);
-    let (crashes, last_crash, asleep, torn) = crashes(&wakes, &went, &optional(LAST)?);
+    let because =
+        |boot: &str| because(boot, &optional(WORDS).unwrap_or_default(), &optional(CAUSES).unwrap_or_default());
+    let (crashes, last_crash, asleep, torn) = crashes(&wakes, &went, &optional(LAST)?, because);
     notes.extend(torn);
     if comeback && let Some(apic) = asleep {
         notes.push(left_out(load::running()?, load::processors(PRESENT)?, apic));
     }
     if comeback {
-        notes.extend(smaller(&read("/proc/meminfo")?));
+        notes.extend(smaller(&read("/proc/meminfo")?, grow::recorded().as_ref()));
     }
     if comeback && !Path::new(WATCHDOG).exists() {
         notes
             .push("there is no watchdog here: when a restart of this server hangs, somebody has to press reset".into());
     }
-    let keeps = server::keeps().ok();
+    let keeps = server::keeps(server::System::Runs).ok();
     let unprotected = match keeps {
         Some(Keeps::Connections) => Ok(Default::default()),
         _ => server::unprotected(),
@@ -169,7 +187,16 @@ fn left_out(running: usize, present: usize, apic: u32) -> String {
 }
 
 /// A second Linux begins in the memory that was set aside for it, and Linux gives each drive and card less in one.
-fn smaller(meminfo: &str) -> Option<String> {
+/// `raise grow` brings back the memory, and not that.
+fn smaller(meminfo: &str, grown: Option<&Grown>) -> Option<String> {
+    if let Some(grown) = grown {
+        let away: u64 = grown.left.iter().map(|left| left.bytes).sum();
+        return Some(format!(
+            "until the next start this server's drives and cards take fewer requests at a time, and {} MiB of its memory \
+             stay away: raise grow says which",
+            away >> 20
+        ));
+    }
     let kib: u64 =
         meminfo.lines().find_map(|line| line.strip_prefix("MemTotal:"))?.split_whitespace().next()?.parse().ok()?;
     Some(format!(
@@ -194,29 +221,68 @@ fn remembered(now: [&str; 2], older: [&str; 2]) -> (String, String) {
     (all, if went.trim().is_empty() { older_went } else { went }.to_owned())
 }
 
+/// What is known of why the Linux with this boot id died.
+fn because(boot: &str, words: &str, causes: &str) -> String {
+    let words = serde_json::from_str::<Words>(words).ok().filter(|words| words.boot == boot);
+    let mut lines = causes.lines().rev().filter_map(|line| serde_json::from_str::<Cause>(line).ok());
+    let machine = lines.find(|cause| cause.boot == boot).and_then(|cause| cause.machine);
+    let mut text = String::new();
+    if let Some(reason) = words.and_then(|words| words.reason) {
+        text += &format!(". It died of: {reason}");
+    }
+    if let Some(machine) = machine {
+        text += &format!(". It was at work for machine {machine} then");
+    }
+    text
+}
+
 /// How often a second Linux woke up, the last crash that is known, the processor that sleeps since then, and a note for
 /// each file that does not read: what it says could be about a newer crash than the one that is shown. The first program
 /// writes its checks down in `wakes`, and how it went on after them in `went`. `last` is on the server's own drive and
 /// outlives a restart, which what is in /keep may not.
-fn crashes(wakes: &str, went: &str, last: &str) -> (usize, Option<Crash>, Option<u32>, Vec<String>) {
+fn crashes(
+    wakes: &str,
+    went: &str,
+    last: &str,
+    because: impl Fn(&str) -> String,
+) -> (usize, Option<Crash>, Option<u32>, Vec<String>) {
     let mut torn = Vec::new();
     let wake: Option<Wake> = one(WAKES, wakes.lines().last().unwrap_or_default(), &mut torn);
     let went: Option<Went> = one(went::FILE, went, &mut torn);
     let refused: Option<Last> = one(LAST, last, &mut torn);
     let asleep = wake.as_ref().and_then(|wake| wake.asleep);
-    let refused =
-        refused.map(|last| (last.boot, Crash { utc: last.utc, text: format!("nothing went on: {}", last.why) }));
+    let refused = refused.map(|last| {
+        let text = format!("nothing went on: {}{}", last.why, because(&last.boot));
+        (last.boot, Crash { utc: last.utc, text })
+    });
     let woke = wake.map(|wake| {
         let text = match went.filter(|went| went.boot == wake.boot) {
             _ if !wake.went_on => format!("nothing went on: {}", wake.reasons.join("; ")),
             Some(went) => went.text(),
             None => "every check passed, and nothing is written down of how it went on".into(),
         };
+        let text = text + &because(&wake.boot);
         (wake.boot, Crash { utc: wake.utc, text })
     });
     let newest = match (woke, refused) {
-        // Both can be of one crash, and then this one was written later. A clock may have been set between two of them.
-        (Some(woke), Some(refused)) if refused.0 == woke.0 || refused.1.utc > woke.1.utc => Some(refused),
+        // Both can be of one crash, and then this one was written later.
+        (Some(woke), Some(refused)) if refused.0 == woke.0 => Some(refused),
+        (Some(woke), Some(refused)) => {
+            // The list has them in their order, whatever the clock said. A Linux that is not in it could not write there,
+            // or the list is a new one since then.
+            let boots = wakes.lines().filter_map(|line| serde_json::from_str::<Wake>(line).ok()).map(|wake| wake.boot);
+            if boots.into_iter().any(|boot| boot == refused.0) {
+                Some(woke)
+            } else {
+                torn.push(format!(
+                    "{LAST} tells of a crash that {WAKES} does not know, so only the clock says which was the last one: \
+                     that at {}, or that at {}",
+                    date(refused.1.utc),
+                    date(woke.1.utc)
+                ));
+                Some(if refused.1.utc > woke.1.utc { refused } else { woke })
+            }
+        }
         (woke, refused) => woke.or(refused),
     };
     (wakes.lines().count(), newest.map(|(_, crash)| crash), asleep, torn)
@@ -340,6 +406,7 @@ pub fn print(status: &Status) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::grow::Left;
 
     const ON: &str =
         r#"{"boot":"a","utc":100,"keeps":"machines","after_ms":900,"asleep":0,"went_on":true,"reasons":[]}"#;
@@ -350,7 +417,7 @@ mod tests {
     #[test]
     fn the_newest_crash_is_told() {
         let told = |wakes: &str, went: &str, last: &str| {
-            let (count, crash, asleep, torn) = crashes(wakes, went, last);
+            let (count, crash, asleep, torn) = crashes(wakes, went, last, |_| String::new());
             assert_eq!(torn, Vec::<String>::new());
             (count, crash, asleep)
         };
@@ -369,8 +436,12 @@ mod tests {
         let went =
             r#"{"boot":"a","ended":"no machine goes on: db: it is torn","machines":[],"refused":{},"network":null}"#;
         assert_eq!(told(&format!("{ON}\n"), went, "").1.map(|crash| crash.text).as_deref(), Some(why));
-        // An older one on the drive is not the last.
-        assert_eq!(told(&format!("{ON}\n"), WENT, r#"{"boot":"z","utc":50,"why":"z"}"#).1, Some(on));
+        // An older one on the drive is not the last, also when somebody has set the clock back between the two.
+        let before = OFF.replace("\"b\"", "\"z\"");
+        for utc in [50, 200] {
+            let last = format!(r#"{{"boot":"z","utc":{utc},"why":"z"}}"#);
+            assert_eq!(told(&format!("{before}\n{ON}\n"), WENT, &last).1, Some(on.clone()));
+        }
         // Lost power took /keep, and the drive still knows it.
         assert_eq!(told("", "", r#"{"boot":"a","utc":50,"why":"z"}"#).1.map(|crash| crash.utc), Some(50));
     }
@@ -380,7 +451,7 @@ mod tests {
         let line = format!("{ON}\n");
         let told = |now, older, last: &str| {
             let (wakes, went) = remembered(now, older);
-            let (count, crash, ..) = crashes(&wakes, &went, last);
+            let (count, crash, ..) = crashes(&wakes, &went, last, |_| String::new());
             (count, crash.map(|crash| crash.text).unwrap_or_default())
         };
         let on = "it went on in a second Linux with 1 of 2 machines; db did not go on: it is torn";
@@ -397,6 +468,17 @@ mod tests {
     }
 
     #[test]
+    fn where_only_the_clock_knows_the_order_that_is_said() {
+        for (utc, newest) in [(50, 100), (200, 200)] {
+            let last = format!(r#"{{"boot":"z","utc":{utc},"why":"z"}}"#);
+            let (_, crash, _, notes) = crashes(ON, WENT, &last, |_| String::new());
+            assert_eq!(crash.map(|crash| crash.utc), Some(newest));
+            assert_eq!(notes.len(), 1);
+            assert!(notes[0].starts_with(&format!("{LAST} tells of a crash that {WAKES} does not know")), "{notes:?}");
+        }
+    }
+
+    #[test]
     fn a_processor_that_linux_left_out_is_counted() {
         let said =
             "1 of 2 processors run: the one that this server started with (APIC id 0) stays out until the next start";
@@ -407,16 +489,21 @@ mod tests {
 
     #[test]
     fn a_second_linux_says_how_much_memory_it_has() {
-        let said = smaller("MemTotal:        3028992 kB\nMemFree:          100000 kB\n");
+        let said = smaller("MemTotal:        3028992 kB\nMemFree:          100000 kB\n", None);
         assert!(said.is_some_and(|said| said.contains("own Linux has 2958 MiB of memory, ")));
-        assert_eq!(smaller("MemFree: 1 kB\n"), None);
+        assert_eq!(smaller("MemFree: 1 kB\n", None), None);
+        let left = |mib: u64| Left { at: 0, bytes: mib << 20, why: "x".into(), by: "b".into(), free: vec![] };
+        let grown = Grown { left: vec![left(128), left(224)], ..Default::default() };
+        let said = smaller("MemTotal: 3028992 kB\n", Some(&grown)).expect("said");
+        assert!(said.contains("fewer requests") && said.contains(" 352 MiB of its memory stay away"), "{said}");
+        assert!(!said.contains("2958"), "{said}");
     }
 
     #[test]
     fn passed_checks_are_no_comeback() {
         let other = WENT.replace(r#""boot":"a""#, r#""boot":"z""#);
         for went in ["", &other] {
-            let text = crashes(ON, went, "").1.map(|crash| crash.text);
+            let text = crashes(ON, went, "", |_| String::new()).1.map(|crash| crash.text);
             assert_eq!(text.as_deref(), Some("every check passed, and nothing is written down of how it went on"));
         }
     }
@@ -424,10 +511,29 @@ mod tests {
     #[test]
     fn a_file_that_does_not_read_is_named() {
         let half = |text: &str| text[..text.len() / 2].to_owned();
-        let (count, crash, _, torn) = crashes(&format!("{ON}\n{}", half(OFF)), &half(WENT), &half(WENT));
+        let (count, crash, _, torn) =
+            crashes(&format!("{ON}\n{}", half(OFF)), &half(WENT), &half(WENT), |_| String::new());
         assert_eq!((count, crash), (2, None));
         let named: Vec<_> = torn.iter().filter_map(|note| note.split(' ').next()).collect();
         assert_eq!(named, [WAKES, went::FILE, LAST]);
+    }
+
+    #[test]
+    fn a_crash_is_told_with_its_own_cause_and_no_other() {
+        let words = r#"{"boot":"a","reason":"Kernel panic - not syncing: x","lines":["[    1.000000] y"]}"#;
+        let causes =
+            "{\"utc\":1,\"boot\":\"a\",\"machine\":\"mch_1\"}\n{\"utc\":2,\"boot\":\"b\",\"machine\":null}\nhalf";
+        let told = crashes(ON, WENT, "", |boot| because(boot, words, causes)).1.expect("a crash");
+        assert_eq!(
+            told.text,
+            "it went on in a second Linux with 1 of 2 machines; db did not go on: it is torn. It died of: Kernel panic - not \
+             syncing: x. It was at work for machine mch_1 then"
+        );
+        assert_eq!(
+            crashes(OFF, "", "", |boot| because(boot, words, causes)).1.expect("a crash").text,
+            "nothing went on: x; y"
+        );
+        assert_eq!(because("a", "", ""), "");
     }
 
     #[test]

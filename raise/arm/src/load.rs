@@ -4,6 +4,7 @@
 use std::ffi::CString;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Write};
+use std::num::TryFromIntError;
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
@@ -195,12 +196,56 @@ fn held() -> Result<Vec<(Range, Vec<u8>)>, String> {
     (0..count)
         .map(|number| {
             let piece = first + number * size;
-            let (at, bytes) = (memory.long(piece + at)?, memory.long(piece + filled)?);
-            let content = memory.physical(at, usize::try_from(bytes).map_err(|error| error.to_string())?)?;
+            let (at, bytes, most) =
+                (memory.long(piece + at)?, memory.long(piece + filled)?, memory.long(piece + whole)?);
+            let read = |bytes| {
+                memory.physical(at, usize::try_from(bytes).map_err(|error: TryFromIntError| error.to_string())?)
+            };
+            // The kernel makes its list longer when memory comes, and goes on naming the size that it had at the load.
+            let content = if at == list { whole_list(most, read)? } else { read(bytes)? };
             let sha256 = (at != list).then(|| sha256(&content));
             Ok((Range { at, bytes, sha256 }, content))
         })
         .collect()
+}
+
+/// The memory that the second Linux would find of this one, as the kernel has it in the list for it: address and bytes.
+pub fn listed() -> Result<Vec<(u64, u64)>, String> {
+    let held = held()?;
+    let list = held.iter().find(|(range, _)| range.sha256.is_none()).ok_or("the kernel holds no list of memory")?;
+    pieces(&list.1).ok_or("the kernel's list of memory is cut off".into())
+}
+
+/// The kernel's list as long as its own head says, but not longer than its place.
+fn whole_list(most: u64, read: impl Fn(u64) -> Result<Vec<u8>, String>) -> Result<Vec<u8>, String> {
+    let head = read(HEAD)?;
+    let entries = || Some((head.get(32..)?.first_chunk()?, head.get(56..)?.first_chunk()?));
+    let (first, count) = entries().ok_or("the kernel's list of memory has no head")?;
+    let end = u64::from_le_bytes(*first).saturating_add(u64::from(u16::from_le_bytes(*count)) * ENTRY as u64);
+    if end > most {
+        return Err(format!("the kernel's list of memory says that it has {end} bytes, and its place has {most}"));
+    }
+    read(end.max(HEAD))
+}
+
+/// The head of an ELF file of 64 bits, and an entry in its list of pieces.
+const HEAD: u64 = 64;
+const ENTRY: usize = 56;
+
+/// The pieces of memory in an ELF file of 64 bits.
+fn pieces(list: &[u8]) -> Option<Vec<(u64, u64)>> {
+    const MEMORY: u32 = 1;
+    let first = usize::try_from(u64::from_le_bytes(*list.get(32..)?.first_chunk()?)).ok()?;
+    let count = u16::from_le_bytes(*list.get(56..)?.first_chunk()?);
+    let mut pieces = Vec::new();
+    for number in 0..usize::from(count) {
+        let entry = list.get(first + number * ENTRY..)?.first_chunk::<ENTRY>()?;
+        let long = |at: usize| Some(u64::from_le_bytes(*entry[at..].first_chunk()?));
+        if entry[..4] == MEMORY.to_le_bytes() {
+            pieces.push((long(24)?, long(40)?));
+        }
+    }
+    Some(pieces)
 }
 
 fn ranges() -> Result<Vec<Range>, String> {
@@ -626,6 +671,46 @@ mod tests {
         assert!(is_ours("a", &[range(1, Some("b")), range(2, None), range(3, Some("a"))]));
         assert!(!is_ours("a", &[range(1, Some("b")), range(2, None)]));
         assert!(!is_ours("a", &[]));
+    }
+
+    #[test]
+    fn a_list_that_grew_is_read_to_its_end() {
+        // Its place, as the kernel leaves it when it had written seven pieces at the load and forty after it.
+        let mut place = vec![0; 1 << 16];
+        place[32] = 64;
+        place[56] = 40;
+        for number in 0..40_u64 {
+            let entry = &mut place[64 + usize::try_from(number).expect("small") * ENTRY..];
+            entry[0] = 1;
+            entry[24..32].copy_from_slice(&(number << 27).to_le_bytes());
+            entry[40..48].copy_from_slice(&(1_u64 << 27).to_le_bytes());
+        }
+        let read = |bytes: u64| Ok(place[..usize::try_from(bytes).expect("small")].to_vec());
+        assert_eq!(pieces(&read(64 + 7 * 56).expect("read")), None);
+        let all = pieces(&whole_list(1 << 16, read).expect("read")).expect("whole");
+        assert_eq!((all.len(), all[39]), (40, (39 << 27, 1 << 27)));
+        // The last byte still counts, and the one behind the place does not.
+        assert!(whole_list(64 + 40 * 56, read).is_ok());
+        let words = "the kernel's list of memory says that it has 2304 bytes, and its place has 2303";
+        assert_eq!(whole_list(64 + 40 * 56 - 1, read), Err(words.into()));
+    }
+
+    #[test]
+    fn the_list_of_memory_is_read() {
+        let mut list = vec![0; 64 + 3 * 56];
+        list[32..40].copy_from_slice(&64u64.to_le_bytes());
+        list[56..58].copy_from_slice(&3u16.to_le_bytes());
+        // The first one is about the processors and no memory.
+        for (number, kind, at, bytes) in [(0, 4u32, 7u64, 7u64), (1, 1, 0x1000, 0x2000), (2, 1, 1 << 32, 1 << 27)] {
+            let entry = 64 + number * 56;
+            list[entry..entry + 4].copy_from_slice(&kind.to_le_bytes());
+            list[entry + 24..entry + 32].copy_from_slice(&at.to_le_bytes());
+            list[entry + 40..entry + 48].copy_from_slice(&bytes.to_le_bytes());
+        }
+        assert_eq!(pieces(&list), Some(vec![(0x1000, 0x2000), (1 << 32, 1 << 27)]));
+        list.pop();
+        assert_eq!(pieces(&list), None);
+        assert_eq!(pieces(&[]), None);
     }
 
     #[test]

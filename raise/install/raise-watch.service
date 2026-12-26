@@ -1,4 +1,5 @@
-# Started by its timer. It fails as long as this server is not protected, and says why. After a crash it only says so.
+# Started by its timer. It fails as long as this server is not protected, and says why. After a crash it only says so until
+# raise grow is done.
 # Most of its looks find that nothing has changed since the last one, and start no other program (raise/arm/src/watch.rs).
 [Unit]
 Description=Whether a second Linux waits for a crash of this one

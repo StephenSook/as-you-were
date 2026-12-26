@@ -299,7 +299,7 @@ mod tests {
         let name = format!("modules/{}.ko", host::NAME);
         let order = format!("modules/{}", host::NAME);
         let network = b"the network's program";
-        let text = format!("{}  raise-net\n{text}", pace::sha256(network));
+        let text = format!("{}  raise-net\n{:064x}  raise-next\n{text}", pace::sha256(network), 9);
         let release = Release::read(&text).expect("a list");
         let with = |first: &[u8], module: &str, network: &[u8]| {
             archive::pack(&[
@@ -320,6 +320,10 @@ mod tests {
         assert_eq!(judged(image(b"", &module)), ["raise-first in the image is of another build"]);
         let folder = archive::pack(&[("raise-net/a", b"a file in a folder of that name")]);
         assert_eq!(judged([image(first, &module), folder].concat()), [""; 0]);
+        // Linux unpacks an archive behind the first one over it, so a program in there is the one that would run.
+        let behind = |name: &str| [image(first, &module), archive::pack(&[(name, b"planted")])].concat();
+        assert_eq!(judged(behind("init")), ["raise-first in the image is of another build"]);
+        assert_eq!(judged(behind("next")), ["raise-next in the image is of another build"]);
         let other = module.replace("ab", "ac");
         assert_eq!(judged(image(first, &other)), ["the kernel module is of another build"]);
         assert!(judged(image(first, "license=GPL\0"))[0].contains("does not say"));
