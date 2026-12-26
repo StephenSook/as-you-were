@@ -200,6 +200,12 @@ static const char *virtax_next_take(struct virtax_next_give *give, const struct 
 	 * 4 GiB holds something of the firmware's.
 	 */
 	if (give->use == VIRTAX_NEXT_LOW) {
+		/*
+		 * Nor is it this Linux' memory in that list. Whoever walks over all
+		 * memory there would come to pages that do not exist, and the kernel
+		 * then never makes the list behind /proc/kcore anew.
+		 */
+		((struct resource *)give->resource)->flags &= ~IORESOURCE_SYSRAM;
 		wrong = virtax_next_set(give, error);
 		give->given = wrong ? 0 : give->size;
 		return wrong;
