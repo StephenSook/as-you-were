@@ -63,7 +63,7 @@ After a recovery the server is not protected again until it restarts. The crashe
 
 ## How it works
 
-**No spare server, no copy.** The machine's memory stays where it is, in a part of the server's memory that the server's own Linux leaves alone. There is no second copy of it, and no other server has to stand by to run the machine.
+**No spare server, no copy.** The machine's memory stays where it is, in a part of the server's memory that the server's own Linux leaves alone. There is no second copy of it, and no other server has to stand by to run the machine. A live move, or a hand-over to a copy, needs a server whose Linux still works; here that Linux has already crashed, and the same machine goes on from the memory it had.
 
 **Processors.** KVM's copy of a register can be stale. So each processor saves its live registers while the kernel is failing, and one of them jumps into the second Linux with `kexec`. If any processor does not report that it stopped, no machine is brought back.
 
@@ -86,7 +86,7 @@ We use virtax's guest kernel and first program unchanged. We use `vx` to create,
 | Worker | [Takes back running machines](virtax/worker/bin/src/work/raised.rs) without starting them again. |
 | [`vx`](virtax/cli/src/machine.rs) | Asks the cluster before [`machine back --silent`](#limits). |
 
-Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in our tree. We changed 31 and removed none. Count them in a clone with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
+Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in our tree. We changed 31 and removed none. After you have [cloned the repository](#try-it), count them with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
 
 [Each call and what breaks without it](docs/VIRTAX-CALLS.md). Of [six proposed hooks](docs/HOOKS.md), we built [two as separate patches](docs/hooks) and [tried them](results/two-hooks/README.md) on virtax v0.1.19.
 

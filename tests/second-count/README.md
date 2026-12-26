@@ -39,3 +39,9 @@ first request after the gap. A `?` means the comparison was missing.
 
 The tests check both judges' `again.txt` tables for these and six unseen older rounds.
 They compare every verdict and, where the machine went on, the gap between answers.
+
+**The release.** The same program also counts the crashes of [the release, de53afe1b](../../results/rented-3/README.md). They were played after it was written, and it was not changed for them.
+
+    python3 tests/second-count/count.py --table results/rented-3/e-?/judged/?-panic
+
+It ends with 0 and says `WENT ON` for each of them, as both judges do.
