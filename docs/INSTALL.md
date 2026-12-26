@@ -83,7 +83,7 @@ It writes nothing and names the reason when:
 - **A unit that it does not know reads `/proc/vmcore`.** That can be a tool that saves a crash dump and then restarts the server, over the machines that went on. It can as well be something that this server needs. So a person has to look, and switch it off or change it. The tools that it knows (`kdump-tools`, `kdump`) it switches off itself, and `remove.sh` switches them on again.
 - **The memory is not enough** for the kept areas, the second Linux and the usual one. This is asked again at every change of a size.
 - **Secure Boot or lockdown is on, memory is encrypted, or the processor is of a kind that was not tried.**
-- **The kernel is not a `7.0.0-*-generic` of Ubuntu.** Look yourself too, with `uname -r`: machines are protected on `7.0.0-56-generic` alone. The installer of this release lets the other builds of 7.0.0 through, and only `raise status` says no there, after the restart. <!-- not a result: by reading preflight.sh and kernels.rs -->
+- **The kernel is not a `7.0.0-*-generic` of Ubuntu.** Look yourself too, with `uname -r`: machines are protected on `7.0.0-56-generic` alone. The installer of this release lets the other builds of 7.0.0 through, and only `raise status` says no there, after the restart: on a test server with `7.0.0-44-generic` it named that build as the reason. <!-- not a result: one installation of the release on another build, without a crash -->
 - **Another program changes packages** and does not end in two minutes. A new kernel can take an old one away, and the boot menu must not name one that is gone. <!-- not a result: a setting of packages.sh -->
 - **This Linux is the second one,** awake since a crash. Restart the server before.
 
