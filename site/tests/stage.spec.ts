@@ -268,6 +268,22 @@ test('the result can be read when the first server still lies on the ground', as
   }
 })
 
+// It stands where the edge of the light goes by, so it has a ground of its own and goes dark together with its words.
+test('the words of the second button can be read in the light and in the silence', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
+  const grounds: string[] = []
+  for (const light of ['running', 'silent']) {
+    if (light === 'silent') await page.locator('.crash').click()
+    await expect(page.locator(`.world[data-ground="${light}"]`)).toBeAttached()
+    const { ground, ink } = await page.locator('.other a:visible').evaluate((el) => ({ ground: getComputedStyle(el).backgroundColor, ink: getComputedStyle(el).color }))
+    expect(ground).toMatch(/^rgb\(/)
+    expect(contrast(hex(ink), hex(ground)), light).toBeGreaterThanOrEqual(4.5)
+    grounds.push(ground)
+  }
+  expect(new Set(grounds).size).toBe(2)
+})
+
 test('the beam and the number keep clear of the edges of every screen', async ({ page }) => {
   test.slow()
   for (const path of ['/', '/?run=one'])

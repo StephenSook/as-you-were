@@ -466,6 +466,11 @@ html:not(.js) .crash,
   text-decoration: none;
 }
 
+/* In the silence the ground is dark, and at its edge lies half light. */
+[data-ground='silent'] .other a {
+  background-color: var(--deep);
+}
+
 .other a:hover {
   text-decoration: underline;
 }
