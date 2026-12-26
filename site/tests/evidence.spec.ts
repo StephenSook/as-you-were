@@ -256,7 +256,7 @@ test('when the judges looked at one machine of several, the page says how many t
   await page.goto('/evidence/')
   const { on_server, folder, kept } = run('one')
   const said = page.locator('#one > p', { hasText: 'programs that judge' })
-  await expect(said).toHaveText(`This server ran ${on_server!.value} machines. The programs that judge a round looked at one of them, and the chart shows that one. Virtax alone had one machine, and another program measured it.`)
+  await expect(said).toHaveText(`This server ran ${on_server!.value} machines. The programs that judge a round looked at one of them, and the chart shows that one. virtax alone had one machine, and another program measured it.`)
   await expect(said.locator('a')).toHaveAttribute('href', new RegExp(`/blob/${kept}/${folder}/${on_server!.file}#L${on_server!.line}$`))
   // The real server had one machine, and the page says where the one was that called it.
   const real = run('real')

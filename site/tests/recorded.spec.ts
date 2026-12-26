@@ -275,7 +275,9 @@ test('the proof says whose the longest wait on the real server was, and what the
   await expect(page.locator('main p', { hasText: 'a second caller' })).toHaveText(`On the real server the longest wait was the one of a second caller, who asked the third machine: ${longest!.text} in round ${longest!.round}, and ${before.text} in round ${before.round}. That machine is not counted.`)
   // The chart shows the first of those rounds, and what that caller waited in it stands beside it.
   expect(third!.round).toBe(folder.split('/').at(-1))
-  await expect(page.locator('#real > p', { hasText: 'programs that judge' })).toContainText(`In this round the caller of the third machine waited ${third!.text}.`)
+  // On virtax alone the same three machines ran, and the same programs judged one of them. The older rounds are of another program.
+  await expect(page.locator('#real > p', { hasText: 'programs that judge' })).toContainText(`In this round the caller of the third machine waited ${third!.text}. The same programs judged one machine of virtax alone.`)
+  await expect(page.locator('#one > p', { hasText: 'programs that judge' })).toContainText('virtax alone had one machine, and another program measured it.')
   // That machines are lost there is how virtax is made, and its own page says so.
   const own = page.locator('a[href="https://docs.virtax.dev/setup/worker-failure"]')
   await expect(own).toHaveCount(1)

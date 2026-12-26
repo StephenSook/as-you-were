@@ -99,7 +99,7 @@ function beside(run: Run, repo: string): string {
   if (!all) return ''
   const link = `<a href="${lineOf(repo, run, all.file, all.line)}">${all.value} machine${all.value === 1 ? '' : 's'}</a>`
   return all.value === 1 ? `<p>This server ran ${link}.</p>
-` : `<p>This server ran ${link}. The programs that judge a round looked at one of them, and the chart shows that one. ${run.third ? `In this round the caller of the third machine waited <a href="${linesOf(repo, run.third)}">${run.third.text}</a>. ` : ''}Virtax alone had one machine, and another program measured it.</p>
+` : `<p>This server ran ${link}. The programs that judge a round looked at one of them, and the chart shows that one. ${run.third ? `In this round the caller of the third machine waited <a href="${linesOf(repo, run.third)}">${run.third.text}</a>. ` : ''}${run.plain.answers === run.answers ? 'The same programs judged one machine of virtax alone.' : 'virtax alone had one machine, and another program measured it.'}</p>
 `
 }
 
