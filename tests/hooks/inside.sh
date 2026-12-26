@@ -124,26 +124,26 @@ systemctl daemon-reload; systemctl stop virtax-worker
 pgrep -x virtax-vmm | xargs -r kill
 systemctl start virtax-worker
 check 'the worker is there with it' worker_up
-log() { journalctl -k -o short-monotonic --no-hostname --no-pager | grep 'processors: '; }
-given() { [ "$(log | grep -c "$1: processor [0-9]* is anon_inode")" = "$2" ]; }
+log() { journalctl -k -o short-monotonic --no-hostname --no-pager | grep 'test-processors: '; }
+given() { [ "$(log | grep -c "$1: processor [0-9]* is [a-z_:]*kvm-vcpu:[0-9]*$")" = "$2" ]; }
 closed() { [ "$(log | grep -c 'closed,')" = "$1" ]; }
 open_now() { [ "$(sed -n 's/^processors [0-9]* \([0-9]*\) .*/\1/p' /proc/modules)" = "$1" ]; }
 
 vx machine start "$plain" > /dev/null
 check 'a machine starts' in_time 60 is "$plain" running
 log
-check 'its processor was given, and nothing else' given "$plain" 1
+check 'its processor was given, and nothing else' in_time 5 given "$plain" 1
 check 'the device is open, once' open_now 1
 check 'the machine answers' in_time 30 answers "$plain"
 wide=$(make wide 2)
 check 'one with two processors starts' in_time 60 is "$wide" running
-check 'both were given' given "$wide" 2
+check 'both were given' in_time 5 given "$wide" 2
 check 'it has both' in_time 30 processors_of "$wide" 2
 linux=$(linux_of "$wide")
 vx machine hibernate "$wide" --wait > /dev/null
 check 'it is hibernated, and its two are let go' in_time 10 open_now 1
 vx machine wake "$wide" --wait > /dev/null
-check 'it is awake, and both were given again' given "$wide" 4
+check 'it is awake, and both were given again' in_time 5 given "$wide" 4
 check 'it is the same Linux' same_linux "$wide" "$linux"
 vx machine stop "$wide" --wait > /dev/null; vx machine stop "$plain" --wait > /dev/null
 check 'both are stopped, and nothing holds the device' in_time 10 open_now 0

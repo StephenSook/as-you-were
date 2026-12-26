@@ -4,6 +4,8 @@
  * keeps each file until its own is closed. It does nothing with a processor. `refuse` is the number of one to turn away.
  * It takes no lock: the one monitor that has it open asks for one processor after the other.
  */
+#define pr_fmt(text) "test-processors: " text
+
 #include <linux/file.h>
 #include <linux/fs.h>
 #include <linux/miscdevice.h>
@@ -86,4 +88,5 @@ static struct miscdevice device = {
 	.mode = 0600,
 };
 module_misc_device(device);
+MODULE_DESCRIPTION("A device for one test only");
 MODULE_LICENSE("GPL");
