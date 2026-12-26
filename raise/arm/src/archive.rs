@@ -72,7 +72,11 @@ fn with_modes(image: &[u8]) -> Option<BTreeMap<&str, (usize, &[u8])>> {
         if let Ok(own) = std::str::from_utf8(own) {
             let own = own.trim_start_matches("./");
             // The kernel walks to one of these as well, and here it would have another name than the file that it is.
-            if own.starts_with('/') || own.split('/').any(|part| part == "..") || own.contains("//") || own.contains("/./") {
+            if own.starts_with('/')
+                || own.split('/').any(|part| part == "..")
+                || own.contains("//")
+                || own.contains("/./")
+            {
                 return None;
             }
             if mode & KIND == FOLDER {
