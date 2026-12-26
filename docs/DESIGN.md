@@ -182,6 +182,8 @@ Recovery relies on these assumptions without checking them.
 
 virtax takes a saved point while a machine is paused. Suppose the machine confirms a write to a caller after that point. Restarting from the point takes the machine back before the write. The caller still has the reply.
 
+**When you do not need this.** If your program already runs on two servers at once, and callers may connect again, use that. This is for the machine that runs once.
+
 ## How it is built
 
 | Part | What it does |
