@@ -31,6 +31,7 @@ export function mount(stage: HTMLElement, run: Run): Scene {
   const copies = stage.querySelectorAll<HTMLElement>('.deep')
   const servers = [...stage.querySelectorAll<HTMLElement>('.server')]
   const button = stage.querySelector<HTMLButtonElement>('.crash')!
+  const press = button.querySelector<HTMLElement>('.press')!
   const said = stage.querySelector<HTMLElement>('.said')!
   const recovery = run.recovery && onBeam(stage, run.recovery, run.pause_ms)
   const { lead, from, to, after: next } = span(run)
@@ -74,7 +75,7 @@ export function mount(stage: HTMLElement, run: Run): Scene {
     }
     if ('pressed' in stage.dataset && (now.count >= next) !== answered) {
       answered = now.count >= next
-      button.textContent = answered ? came(run) : waits(run)
+      press.textContent = answered ? came(run) : waits(run)
     }
     if (now.light !== last?.light) light(now.light)
     if (now.recovery !== last?.recovery || now.silent !== last?.silent) recovery?.(now.recovery, now.silent)

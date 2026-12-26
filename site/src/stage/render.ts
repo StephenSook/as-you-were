@@ -31,6 +31,10 @@ export function press(servers: number): string {
   return `Crash all ${words[servers] ?? servers}`
 }
 
+// The button, and on it what it plays. The words of the crash give way to those of the answer, and this line stays.
+export const pressHtml = ({ servers, sample }: Pick<Run, 'servers' | 'sample'>): string =>
+  `<button class="crash" type="button" disabled>${burst}<span class="press">${press(servers)}</span>${sample ? '' : ' <small>Recorded, in real time</small>'}</button>`
+
 // Which one of the recorded machines is shown. It is a rule from before the runs, not a choice.
 export const rule = ({ machine }: Pick<Run, 'machine'>): string =>
   machine.of === 1 ? 'Shown: the first run.' : `Shown: first run, machine ${machine.n}.`
@@ -67,7 +71,7 @@ export function label(run: Run, which = rule(run)): string {
   const maker = /AMD|Intel/.exec(run.cpu)?.[0]
   const planted = run.events.some((e) => e.step === 'panic') && run.events.every((e) => e.step !== 'panic' || e.kind === 'planted crash')
   return [
-    `Recorded run, ${date}, ${run.servers} ${kind} server${run.servers === 1 ? '' : 's'}${maker ? ` on ${maker}` : ''}, real time.`,
+    `Recorded run, ${date}, ${run.servers} ${kind} server${run.servers === 1 ? '' : 's'}${maker ? ` on ${maker}` : ''}.`,
     planted ? `I crashed ${run.servers === 1 ? 'it' : 'them'} on purpose.` : '',
     run.storage ? fourth : '',
     run.caller ? near(run.caller) : '',
@@ -78,7 +82,7 @@ export function label(run: Run, which = rule(run)): string {
 // With one more sentence the line is too long for a phone. The style sheet leaves these words out there.
 export const labelHtml = (run: Run, which?: string): string => {
   const text = escape(label(run, which))
-  return run.storage || run.caller ? text.replace(/, real time| on purpose/g, '<span class="spare">$&</span>') : text
+  return run.storage || run.caller ? text.replace(' on purpose', '<span class="spare">$&</span>') : text
 }
 
 // What a server's line says after each step of the run.
@@ -252,7 +256,7 @@ ${Array.from({ length: run.servers }, (_, i) => server(i + 1, run.servers, digit
 </div></div>
 <p class="intro">${intro(run)}</p>
 <div class="act">
-<button class="crash" type="button" disabled>${burst}${press(run.servers)}</button>
+${pressHtml(run)}
 <p class="after">${outcome(run)} <span class="alone">${alone(run.plain)}${proof}</span></p>
 </div>
 <p class="label">${labelHtml(run)}</p>

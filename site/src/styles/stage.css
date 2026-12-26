@@ -370,6 +370,12 @@
   transform: rotate(45deg);
 }
 
+/* That it is a recording is said where the eye is when the hand presses. */
+.crash small {
+  display: block;
+  font: 600 14px / 16px var(--type-text);
+}
+
 /* Its thickness stays on the ground while the slab goes down on it. */
 .crash::before {
   content: '';
@@ -404,6 +410,10 @@
   padding-inline: var(--s-16);
   font-size: clamp(16px, 4.8vw, 24px);
   cursor: default;
+}
+
+.crash[aria-disabled='true'] svg {
+  display: none;
 }
 
 /* Without scripts nothing can replay, so the button is not offered. */

@@ -37,6 +37,8 @@ test('three servers stand, and after the press the count goes on at the run\'s o
   await expect(page.locator('.server[data-state="running"] > .bar')).toHaveCount(3)
   await expect(page.locator('h1')).toHaveText('Crash all three servers. The work goes on.')
   await expect(page.locator('.label')).toHaveText('Made-up sample of 3 servers. Not a run.')
+  // Of a made-up run no button says that it was recorded.
+  await expect(page.locator('.crash')).toHaveText('Crash all three')
 
   await watch(page)
   await page.locator('.crash').click()

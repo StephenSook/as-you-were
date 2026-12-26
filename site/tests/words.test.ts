@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Counted, Run, Tally, Watched } from '../src/data/run.ts'
 import { plainHtml } from '../src/evidence/page.ts'
-import { alone, alsoHtml, crashOf, headline, intro, label, outcome, says, waits, watchedHtml, whose, wordOf } from '../src/stage/render.ts'
+import { alone, alsoHtml, crashOf, headline, intro, label, outcome, pressHtml, says, waits, watchedHtml, whose, wordOf } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
   date_utc: '2026-12-20', servers: 3, real: false, cpu: 'AMD EPYC Processor', machine: { n: 1, of: 8 }, sample: false, samples: [] as Run['samples'],
@@ -57,12 +57,12 @@ test('over the button stands who counts, and that the second Linux is in the ser
 })
 
 test('a recorded run says when it was, on what, and that the crash was on purpose', () => {
-  expect(label(run({}))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD, real time. I crashed them on purpose. Shown: first run, machine 1.')
-  expect(label(run({ servers: 1, real: true, cpu: 'Intel(R) Xeon(R)', machine: one }))).toBe('Recorded run, 20 December 2026, 1 real server on Intel, real time. I crashed it on purpose. Shown: the first run.')
+  expect(label(run({}))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD. I crashed them on purpose. Shown: first run, machine 1.')
+  expect(label(run({ servers: 1, real: true, cpu: 'Intel(R) Xeon(R)', machine: one }))).toBe('Recorded run, 20 December 2026, 1 real server on Intel. I crashed it on purpose. Shown: the first run.')
   const caller = { text: 'in the same data centre', path: 'results/x/README.md', line: 9, kept: 'c' }
-  expect(label(run({ servers: 1, real: true, machine: one, caller }))).toBe('Recorded run, 20 December 2026, 1 real server on AMD, real time. I crashed it on purpose. The caller was another server in the same data centre. Shown: the first run.')
+  expect(label(run({ servers: 1, real: true, machine: one, caller }))).toBe('Recorded run, 20 December 2026, 1 real server on AMD. I crashed it on purpose. The caller was another server in the same data centre. Shown: the first run.')
   // A processor that does not say its maker is not given one.
-  expect(label(run({ cpu: 'QEMU Virtual CPU' }))).toContain('3 virtual servers, real time.')
+  expect(label(run({ cpu: 'QEMU Virtual CPU' }))).toContain('3 virtual servers. ')
 })
 
 test('once the run is played, the line says which answer came after the silence, whose it was, and how long the silence was', () => {
@@ -77,8 +77,15 @@ test('once the run is played, the line says which answer came after the silence,
 
 test('for three servers it says that a fourth one stays up', () => {
   const storage = { text: 'fourth server, with the pool, stays up', path: 'docs/CLUSTER-TEST.md', line: 9, kept: 'c' }
-  expect(label(run({ storage }))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD, real time. I crashed them on purpose. A fourth, with the shared storage, stays up. Shown: first run, machine 1.')
+  expect(label(run({ storage }))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD. I crashed them on purpose. A fourth, with the shared storage, stays up. Shown: first run, machine 1.')
   expect(label(run({ storage, sample: true }))).toBe('Made-up sample of 3 servers. Not a run.')
+})
+
+test('the button says that it plays a recording in real time, and on the made-up sample it does not', () => {
+  const said = (parts: Partial<Run>): string => pressHtml(run(parts)).replace(/<[^>]*>/g, '')
+  expect(said({})).toBe('Crash all three Recorded, in real time')
+  expect(said({ servers: 1 })).toBe('Crash it Recorded, in real time')
+  expect(said({ sample: true })).toBe('Crash all three')
 })
 
 test('a crash that was not planted is not called one', () => {
