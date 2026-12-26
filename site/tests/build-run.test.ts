@@ -108,7 +108,7 @@ test('three servers that crash together become one run on the clock of the machi
   ])
   expect([run.rounds.value, run.went_on.value, run.of.value, run.writes?.kept.value, run.writes?.of.value]).toEqual([1, 4, 4, 5358, 5358])
   // The longest wait of all the machines in all the rounds, and the row that holds it.
-  expect(run.longest).toMatchObject({ text: '1.4 s', holds: 'silent for 1.4 s', path: 'site/tests/rounds/sample/cluster-ours/summary.txt' })
+  expect(run.longest).toMatchObject({ text: 'about 1.4 s', holds: 'silent for 1.4 s', path: 'site/tests/rounds/sample/cluster-ours/summary.txt' })
 
   // What these servers need, and what did not crash with them. The sentence stands in the description of the test.
   expect(run.storage).toMatchObject({ text: 'fourth server, with the pool, stays up', path: 'docs/CLUSTER-TEST.md' })
@@ -223,7 +223,7 @@ test('the same crash with another build is counted by itself, and only from the 
   const next = load(out, 'three-next') as unknown as Tally
   expect(next).toMatchObject({
     id: 'three-next', folder: 'site/tests/rounds/sample/next/all', version: 'vx 0.1.19+sample.4', servers: 3, real: false, plain: null,
-    rounds: { value: 2 }, went_on: { value: 4 }, of: { value: 4 }, writes: { kept: { value: 5350 }, of: { value: 5350 } }, longest: { text: '3.1 s' },
+    rounds: { value: 2 }, went_on: { value: 4 }, of: { value: 4 }, writes: { kept: { value: 5350 }, of: { value: 5350 } }, longest: { text: 'about 3.1 s' },
   })
   expect(next).not.toHaveProperty('samples')
 })
@@ -282,7 +282,7 @@ test('of one server of three that crashes the pages get the count and no film', 
   expect(tally).not.toHaveProperty('samples')
   // Only the machines of the server that crashed, and not the ones beside it.
   expect([tally.rounds.value, tally.went_on.value, tally.of.value, tally.writes?.kept.value, tally.writes?.of.value]).toEqual([2, 4, 4, 5360, 5360])
-  expect(tally.longest).toMatchObject({ text: '1.6 s', holds: 'silent for 1.6 s', path: 'site/tests/rounds/sample/one-of-three/ours/summary.txt' })
+  expect(tally.longest).toMatchObject({ text: 'about 1.6 s', holds: 'silent for 1.6 s', path: 'site/tests/rounds/sample/one-of-three/ours/summary.txt' })
   expect(tally.plain).toMatchObject({ role: 'control', version: 'vx 0.1.19', servers: 1, among: 3, folder: 'site/tests/rounds/sample/one-of-three/plain/1', again: { text: 'machine_started_again', file: 'rounds.jsonl', line: 2 } })
   expect([tally.plain!.rounds.value, tally.plain!.went_on.value, tally.plain!.of.value, tally.plain!.writes?.kept.value]).toEqual([1, 0, 2, 0])
 })

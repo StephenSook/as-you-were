@@ -154,7 +154,7 @@ function overCluster(results: Results, name: string, commit: string | null): Ove
     if (!verdict) return
     went.push(verdict === 'PASS')
     const silent = /silent for (\d+(?:\.\d+)?) s\b/.exec(text)
-    if (silent) silences.push({ ms: Math.round(Number(silent[1]) * 1000), text: `${silent[1]} s`, holds: silent[0], file: summary, line: i + 1 })
+    if (silent) silences.push({ ms: Math.round(Number(silent[1]) * 1000), text: `about ${silent[1]} s`, holds: silent[0], file: summary, line: i + 1 })
   })
   const id = `${series}-went-on`
   const fact = results.fact(id)
@@ -208,7 +208,7 @@ const overall = (results: Results, name: string, raw: Raw): Overall =>
   raw.machine.of > 1 ? overCluster(results, name, raw.commit) : overSingle(results, name, raw)
 
 // The longest wait of a caller in all rounds. Some rows have it in ms, and some in seconds, rounded to a tenth. The page says it
-// as the row does: ms made into seconds could be less than the wait was, and the page calls it the longest one.
+// in the unit of the row, for ms made into seconds can be less than the wait was. So can the seconds of a row: "about".
 function longestOf(results: Results, silences: Silence[]): { ms: number; longest: Run['longest'] } {
   if (silences.length === 0) throw new Refused('no silence stands in the rows of the series')
   const { ms, text, holds, file, line } = silences.reduce((most, one) => (one.ms > most.ms ? one : most))

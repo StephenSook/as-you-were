@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Counted, Run } from '../src/data/run.ts'
 import { plainHtml } from '../src/evidence/page.ts'
-import { alone, crashOf, headline, label, outcome, rule, says, wordOf } from '../src/stage/render.ts'
+import { alone, alsoHtml, crashOf, headline, label, outcome, rule, says, wordOf } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
   date_utc: '2026-12-20', servers: 3, real: false, cpu: 'AMD EPYC Processor', machine: { n: 1, of: 8 }, sample: false,
@@ -12,6 +12,15 @@ const run = (parts: Partial<Run>): Run => ({
 } as Run)
 const one = { n: 1, of: 1 }
 const counted = (value: number) => ({ value }) as Counted
+
+test('only a wait that the judges have in ms is called the longest one, for the seconds of a row were rounded before', () => {
+  const beside = (text: string): string => {
+    const more = { went_on: counted(3), of: counted(3), plain: { version: 'v0.1.19', went_on: counted(0), of: counted(3) } }
+    return alsoHtml([run(more as Partial<Run>), run({ ...more, id: 'real', real: true, servers: 1, machine: one, longest: { text } } as Partial<Run>)]).replace(/<[^>]*>/g, '')
+  }
+  expect(beside('2,029 ms')).toContain('3 of 3 times, silent for 2,029 ms at most. ')
+  expect(beside('about 2.3 s')).toContain('3 of 3 times, silent for about 2.3 s. ')
+})
 
 test('a recorded run says when it was, on what, and that the crash was on purpose', () => {
   expect(label(run({}))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD, real time. I crashed them on purpose. The number counts the answers of machine 1, first run.')

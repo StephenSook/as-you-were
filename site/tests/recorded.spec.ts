@@ -291,7 +291,7 @@ test('every link to a file leads to lines that git holds, and they hold what the
       }
       const lines = held(commit!, file!).slice(Number(from) - 1, Number(to ?? from)).join('\n')
       // For one server it was counted how often virtax alone lost the machine, and the page says how often it went on.
-      const waited = /^(\d+\.\d) s$|^([\d,]+) ms$/.exec(text)
+      const waited = /^about (\d+\.\d) s$|^([\d,]+) ms$/.exec(text)
       if (waited) {
         // The longest wait. The rows have it in seconds or in ms, and the page says what the row says.
         const [, s, ms] = /silent for ([\d.]+) s\b|"silence_ms": ?(\d+)/.exec(lines)!
