@@ -18,6 +18,9 @@ MODULE_PARM_DESC(on, "The server's processor that panics");
 static unsigned int late = 3;
 module_param(late, uint, 0444);
 MODULE_PARM_DESC(late, "The one that gets no time");
+static bool waits = true;
+module_param(waits, bool, 0444);
+MODULE_PARM_DESC(waits, "Whether the look at the stopped processors waits for that one, so that it stops before the look is over");
 
 static atomic_t answers = ATOMIC_INIT(0);
 /* A bit for each processor that was told to stop and has done what virtax's module does then. */
@@ -39,7 +42,7 @@ static int late_waits(struct kprobe *probe, struct pt_regs *regs)
 	int ms;
 
 	/* The panic itself writes names too, but then nothing has stopped yet. */
-	if (raw_smp_processor_id() != on || !atomic_read(&stopped))
+	if (!waits || raw_smp_processor_id() != on || !atomic_read(&stopped))
 		return 0;
 	for (ms = 0; ms < 5000 && !(atomic_read(&stopped) & BIT(late)); ms++)
 		mdelay(1);

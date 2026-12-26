@@ -14,6 +14,9 @@
 # BESIDE       not empty: a second machine runs on processor 1 of the server, which stops in time. A caller has one connection to
 #              it that stays open and asks it for a value that is in its memory only (plain_guest.py, plain.py). Then REFUSED
 #              means that the first machine alone is refused, and that this one goes on in the second Linux
+# UNSEEN       not empty: the processor stops only after the crash path has looked which processors stopped, and before the second
+#              Linux reads their answers. So it gets no time for HOLD ms, 1450 when nothing is said. REFUSED is then said for the
+#              reason that fits: its registers are not in the record
 # AYW_SERVER   the server's driver (tests/qemu/server.sh)
 # What the crash wrote down about each processor of the server is read in the second Linux with stops.py, into look.txt.
 # It runs on the computer below that server as root, with the same Linux as the server's and what builds a module.
@@ -100,11 +103,13 @@ size=$(stat -c %s "$console")
 python3 -I "$here/late_release.py" record "$console" "$size" "$out/console.cast" &
 helpers+=($!)
 sleep 1
+hold=3000 waits=1
+[ -z "${UNSEEN:-}" ] || { hold=${HOLD:-1450} waits=0; echo "it stops after the look, after $hold ms" > "$out/unseen.txt"; }
 say 'processor 3 of the server gets no time now, and processor 0 panics'
 # late.ko looks for 20 s whether that processor answers, and once it did not notice that it was held. So this goes on until
 # there is a crash.
-{ on 'insmod /root/late.ko on=0 late=3' < /dev/null && for _ in 1 2 3 4; do
-    python3 -I "$here/cpu/hold.py" "$pid" 3 3000 && sleep 1 || break
+{ on "insmod /root/late.ko on=0 late=3 waits=$waits" < /dev/null && for _ in 1 2 3 4; do
+    python3 -I "$here/cpu/hold.py" "$pid" 3 "$hold" && sleep 1 || break
     ! grep -aq 'Kernel panic' < <(tail -c "+$((size + 1))" "$console") || break
   done; } > "$out/late.txt" 2>&1 ||
   true # ignored: late_release.py says whether that processor was held
