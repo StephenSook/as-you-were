@@ -296,7 +296,7 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
         Ok::<_, String>((opened, called, (parts, led)))
     })?;
     watch.step("cards up", || {
-        refused.extend(ground::ask_often(known.cards.iter().map(|card| card.name.as_str())));
+        refused.extend(ground::ask_often(&known.settings, known.cards.iter().map(|card| card.name.as_str())));
         known.cards.iter().try_for_each(raise)
     })?;
     watch.step("silence ended", || {
