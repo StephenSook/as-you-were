@@ -87,6 +87,9 @@ build() { # build <folder>: everything the server gets, made from this tree
   (cd "$repo" && cp -R --parents raise/install raise/image raise/net/image.sh raise/net/raise-net.service \
     virtax/worker/storage/systemd/keep.conf "$to/install/")
   cp "$here/still/server.sh" "$to/"
+  # What the steps of server.sh that are taken here ask for.
+  mkdir "$to/plant"
+  cp "$here/still/grown.py" "$here/still/door.py" "$to/plant/"
 
   # The second Linux: what goes on with the machine, with its libraries, the drivers of the server's
   # disk and what the machine's network card needs of the kernel.
@@ -161,7 +164,7 @@ setup() { # a new server with our areas in force and virtax's own services switc
     --qemu "-drive file=$work/pool.img,if=none,id=pool,format=raw -device nvme,serial=1,drive=pool"
   [ -n "${LOOSE:-}" ] || apart
   # shellcheck disable=SC2046 # names, or none
-  tar -C "$work" -c install server.sh virtax_host.ko virtax-vmm virtax-worker cpu-round raise raise-state guest second.img \
+  tar -C "$work" -c install server.sh plant virtax_host.ko virtax-vmm virtax-worker cpu-round raise raise-state guest second.img \
     $(planted | sed 's/$/.ko/') |
     on 'mkdir -p /root/cpu && tar -x -C /root/cpu && cp /usr/share/virtax/guest/bzImage /root/cpu/guest-kernel'
   on "bash /root/cpu/install/raise/install/install.sh --region $region --keep 1" > "$out/install.txt"
