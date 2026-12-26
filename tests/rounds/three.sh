@@ -15,7 +15,8 @@
 #
 # The options are those of: cluster.py run (--only N: that server alone crashes, --normal N: server N comes back without a
 # second Linux, --moved: one of the machines was moved between the workers before, --point: one was made from a point of
-# another one), died.py and behind.py. What the files in the folder mean is in README.md.
+# another one, --spread 2@0,1@1.5,3@20: each server crashes at its own time, --new worker-2: one more machine is made after
+# the crash, and has to answer), died.py and behind.py. What the files in the folder mean is in README.md.
 #
 # <our release> is the word "release", for our published build that tests/qemu/release.txt names (it is loaded once), or
 # the unpacked archive with the programs that tests/qemu/release.sh made. The release.txt that it wrote lies beside this

@@ -275,6 +275,108 @@ def test_a_server_that_virtax_gave_up_is_named(one_of_three, tmp_path, health, s
     assert f"virtax called {said}" in words(judge(root))
 
 
+@pytest.fixture
+def spread(copy):
+    """Server 1, which has no machine, crashed five seconds after the other two."""
+    def later(rows):
+        for key in ("asked_ns", "panic_seen_ns", "back_ns"):
+            rows[0][key] = int(rows[0][key]) + 5 * SEC
+
+    change(copy, "crash.jsonl", later)
+    change(copy, "times.json", lambda rows: [one.update({k: one[k] + 5 * SEC for k in ("login_ns", "unit_ns")})
+                                             for one in rows[0]["servers"]])
+    save(copy / "spread.json", {"2": 0, "3": 0, "1": 5})
+    return copy
+
+
+def test_three_crashes_one_after_the_other(spread):
+    found = judge(spread)
+    assert (found["verdict"], found["reasons"], found["gaps"], expected(found)) == ("PASS", [], [], True)
+    assert found["spread"] == {2: 0, 3: 0, 1: 5}
+    assert "planned, in seconds after the first crash: server 2 0, server 3 0, server 1 5" in words(found)
+    for m in found["machines"].values():
+        # Of the two crashes in the same moment it is one pause. When server 1 crashed the callers here had ended.
+        assert m["pauses_ms"]["2"] == m["pauses_ms"]["3"] > 0 and m["pauses_ms"]["1"] is None
+    assert "longest time without an answer at the crash of server 1: None ms, server 2: " in words(found)
+
+
+@pytest.mark.parametrize("plan,reason", [
+    ({"2": 0, "3": 0, "1": 3.9}, "not_the_planned_times"), ({"2": 0, "3": 0}, "not_the_planned_times"),
+    ({}, "not_the_planned_times"), (None, "not_one_crash")])
+def test_a_crash_at_another_time_than_the_plan_says(spread, plan, reason):
+    (spread / "spread.json").unlink()
+    if plan is not None:
+        save(spread / "spread.json", plan)
+    found = judge(spread)
+    assert (found["verdict"], found["gaps"]) == ("INCOMPLETE", [reason]) and not expected(found)
+
+
+@pytest.fixture(scope="session")
+def grown(kept, tmp_path_factory):
+    """After the crash a ninth machine is made on worker-3, and has a round of its own."""
+    folder = tmp_path_factory.mktemp("grown")
+    root, trial = shutil.copytree(kept, folder / "run"), cluster.after_all(True)
+    save(root / "cases.json", [*json.loads((root / "cases.json").read_text()), trial], "w")
+    save(root / "new.jsonl", dict(planned="worker-3"))
+    rig, asked = Member(folder, away=1, takeover=True), clock()
+    rig.number, rig.on, rig.machine, rig.boot = "62", "worker-3", "m-new", str(uuid4())
+    save(root / "new.jsonl", dict(on=rig.on, asked_ns=asked, id=rig.machine, error=None, ready_ns=asked + 1))
+    at = folder, dict(qemu_pid=1, start_ticks=1)
+    with pytest.MonkeyPatch.context() as patch, rig.keys(folder) as keys:
+        patch.setattr(run, "target", lambda rig: at)
+        patch.setattr(run, "origin", lambda: ("0" * 40, True))
+        try:
+            row, error = run.counted(rig, at, trial, root / "17-live", keys, nullcontext)
+        finally:
+            rig.stop()
+    assert error is None and row["hits"] == 1, row
+    return root
+
+
+@pytest.fixture
+def one_more(grown, tmp_path):
+    return shutil.copytree(grown, tmp_path / "copy")
+
+
+def test_a_new_machine_after_the_crash(one_more, capsys):
+    found = judge(one_more)
+    assert (found["verdict"], found["gaps"], found["of"], expected(found)) == ("PASS", [], 8, True)
+    assert "one more machine on worker-3: it ran 0.0 s after the order, and it answered" in words(found)
+    assert main([one_more]) == 0
+    (one_more / "17-live/guest.jsonl").unlink()
+    assert main([one_more]) == 1
+    assert "17-live: the two judges" in capsys.readouterr().out
+
+
+def test_a_machine_that_was_never_made_has_no_round(one_more, capsys):
+    shutil.rmtree(one_more / "17-live")
+    change(one_more, "new.jsonl", lambda rows: rows[1].update(id=None, error="RuntimeError: no room"))
+    assert main([one_more]) == 1
+    said = capsys.readouterr().out
+    assert "one more machine on worker-3: RuntimeError: no room, and nothing shows that it answered" in said
+    assert "FAIL: 8 of 8 machines went on; no_new_machine" in said and "the two judges" not in said
+
+
+@pytest.mark.parametrize("name,edit,verdict,reason", [
+    ("new.jsonl", lambda rows: rows.pop(), "INCOMPLETE", "new_machine_not_asked_for"),
+    ("new.jsonl", lambda rows: rows.clear(), "INCOMPLETE", "new_machine_not_asked_for"),
+    ("cases.json", lambda rows: rows[0].pop(), "INCOMPLETE", "new_machine_not_asked_for"),
+    ("new.jsonl", lambda rows: rows[1].update(id=None, error="RuntimeError: no room"), "FAIL", "no_new_machine"),
+    ("new.jsonl", lambda rows: rows[1].update(id=None), "FAIL", "no_new_machine"),
+    ("new.jsonl", lambda rows: rows[0].update(planned="worker-2"), "INCOMPLETE", "another_new_machine"),
+    ("new.jsonl", lambda rows: rows[1].update(asked_ns=rows[1]["asked_ns"] - 600 * SEC), "INCOMPLETE", "another_new_machine"),
+    ("new.jsonl", lambda rows: rows[1].update(ready_ns=rows[1]["ready_ns"] + 600 * SEC), "INCOMPLETE", "another_new_machine"),
+    ("new.jsonl", lambda rows: rows[1].update(id="m-3"), "INCOMPLETE", "another_new_machine"),
+    ("17-live/meta.json", lambda rows: rows[0]["before"].update(id="m-3"), "INCOMPLETE", "another_new_machine"),
+    ("17-live/caller.jsonl", lambda rows: rows[2].update(nonce="0" * 64), "FAIL", "new_machine_failed"),
+    ("17-live/guest.jsonl", lambda rows: rows.pop(), "INCOMPLETE", "new_machine_not_shown")])
+def test_a_new_machine_that_is_no_pass(one_more, name, edit, verdict, reason):
+    change(one_more, name, edit)
+    found = judge(one_more)
+    assert (found["verdict"], found["reasons"] + found["gaps"]) == (verdict, [reason]) and not expected(found)
+    assert found["new"] is None or not found["new"]["answered"]
+
+
 def control(when, **new):
     def edit(rows):
         said = next(row for row in rows if row["when"] == when)["said"]
