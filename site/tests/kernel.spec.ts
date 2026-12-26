@@ -9,7 +9,9 @@ test.use({ built: recorded })
 test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other one')
 
 const file = 'raise/state/src/kernels.rs'
-const kernels = kernelsIn(readFileSync(join(import.meta.dirname, '..', '..', file), 'utf8'))
+const root = join(import.meta.dirname, '..', '..')
+const kernels = kernelsIn(readFileSync(join(root, file), 'utf8'))
+const short = 'No custom kernel: the server keeps its Ubuntu kernel.'
 const words = /^No custom kernel: the server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file\. So far \S+ kernel builds? (is|are) accepted\.$/
 
 // The letters themselves, and not the room that a line has.
@@ -52,31 +54,50 @@ for (const path of ['/', '/?run=real'])
     await expect(said).toBeHidden()
   })
 
-test('the others have it under the stage, over the line on Kubernetes, and every line of it lies inside the screen', async ({ page }) => {
+test('the others have one line of it under the stage, over the one on Kubernetes, and it leads to the limits', async ({ page }) => {
   test.slow()
   for (const [width, height] of [[1024, 768], [768, 1024], [414, 896], [390, 844], [390, 664], [360, 740], [320, 568]] as const) {
     await page.setViewportSize({ width, height })
     await page.goto('/')
     await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
     await expect(page.locator('.act .kernel')).toBeHidden()
-    const said = page.locator('.notes .kernel')
-    await expect(said).toHaveText(words)
+    const said = page.locator('.notes .kernel a')
+    await expect(page.locator('.notes .kernel')).toHaveText(short)
+    await expect(said).toHaveText(short)
     const at = `${width} x ${height}`
     await page.locator('.down').click()
-    for (const part of await said.locator('span, a').all()) await expect.soft(part, at).toBeInViewport({ ratio: 0.99, timeout: 10_000 })
-    const [own, kubernetes] = await boxes(page, ['.notes .kernel', '.notes .watched'])
+    await expect.soft(said, at).toBeInViewport({ ratio: 0.99, timeout: 10_000 })
+    const [own, kubernetes] = await boxes(page, ['.notes .kernel a', '.notes .watched a'])
+    expect.soft(own!.bottom - own!.top, `one line, ${at}`).toBeLessThan(30)
+    expect.soft(own!.left, at).toBeGreaterThanOrEqual(8)
+    expect.soft(own!.right, at).toBeLessThanOrEqual(width - 8)
     expect.soft(own!.bottom, at).toBeLessThanOrEqual(kubernetes!.top + 1)
   }
+  await page.locator('.notes .kernel a').click()
+  await expect(page).toHaveURL(/\/evidence\/#limits$/)
 })
 
-test('its link leads to the limits, and there each build that is accepted has the line that says so', async ({ page }) => {
+test('its link leads to the limits, and there the three things that a server needs stand beside each other', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
   await page.locator('.act .kernel a').click()
   await expect(page).toHaveURL(/\/evidence\/#limits$/)
-  const links = page.locator('.kernels a')
+  const needs = page.locator('#limits + .needs > div')
+  await expect(needs.locator('dt')).toHaveText(['Kernel', 'Memory', 'Secure Boot'])
+  await expect(needs.locator('dd')).toHaveText([
+    `${kernels.map(({ release }) => release).join(', ')}. So far no other build is accepted.`,
+    'It is set aside at the start, which takes one restart.',
+    'It has to be off.',
+  ])
+  for (const need of await needs.all()) await expect(need).toBeInViewport({ ratio: 1 })
+  const tops = await needs.evaluateAll((all) => all.map((one) => one.getBoundingClientRect().top))
+  expect(new Set(tops).size).toBe(1)
+  // The steps of the installation have that one restart, and the check before it refuses a server with Secure Boot.
+  expect(readFileSync(join(root, 'docs', 'INSTALL.md'), 'utf8')).toContain('Install with the sizes of your server, and restart it.')
+  expect(readFileSync(join(root, 'raise', 'install', 'preflight.sh'), 'utf8')).toMatch(/^right_boot\(\) \{ \[ "\$boot" = 0 \].*\nneed 'secure boot' /m)
+  // Each build has the line that says so.
+  const links = needs.first().locator('a')
   await expect(links).toHaveText(kernels.map(({ release }) => release))
-  await expect(links.first()).toBeInViewport()
   for (const [i, { line }] of kernels.entries()) await expect(links.nth(i)).toHaveAttribute('href', new RegExp(`/blob/[0-9a-f]{40}/${file}#L${line}$`))
 })
 
@@ -87,7 +108,7 @@ test('without scripts it can be read on every screen, once', async ({ browser, b
   for (const width of [1440, 1100, 768, 390]) {
     await page.setViewportSize({ width, height: 844 })
     await expect(page.locator('.kernel:visible')).toHaveCount(1)
-    await expect(page.locator('.kernel:visible')).toHaveText(words)
+    await expect(page.locator('.kernel:visible')).toHaveText(short)
   }
   await context.close()
 })

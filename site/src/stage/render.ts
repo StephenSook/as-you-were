@@ -213,10 +213,12 @@ function recoveryHtml({ recovery }: Run): string {
 </button>`
 }
 
-// What the owner of a server asks first, with the limit of it. It says the same beside the button of a wide screen and, on the
-// others, under the stage.
+// What the owner of a server asks first. Beside the button of a wide screen it stands with its limit.
 export const kernelHtml = (accepted: number): string =>
   `<p class="kernel"><span>No custom kernel: the server keeps its Ubuntu kernel,</span> <span>and the second Linux starts from that same kernel file.</span> <a href="evidence/#limits">So far ${words[accepted] ?? shown(accepted)} kernel build${accepted === 1 ? ' is' : 's are'} accepted.</a></p>`
+
+// Under the stage of the others there is room for one line. The limit is behind it.
+export const kernelNote = '<p class="kernel"><a href="evidence/#limits">No custom kernel: the server keeps its Ubuntu kernel.</a></p>'
 
 export function stageHtml(run: Run, has: { proof: boolean; kernel: string; other: string; also: string }): string {
   // A phone has no room for the second way here. The end of the road has it too.

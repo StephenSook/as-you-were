@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 import type { Counted, Run, Watched } from '../src/data/run.ts'
 import { plainHtml } from '../src/evidence/page.ts'
 import { kernelsIn } from '../src/data/kernels.ts'
-import { alone, alsoHtml, crashOf, headline, intro, kernelHtml, label, otherHtml, outcome, pressHtml, says, waits, watchedHtml, whose, wordOf } from '../src/stage/render.ts'
+import { alone, alsoHtml, crashOf, headline, intro, kernelHtml, kernelNote, label, otherHtml, outcome, pressHtml, says, waits, watchedHtml, whose, wordOf } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
   date_utc: '2026-12-20', servers: 3, real: false, cpu: 'AMD EPYC Processor', machine: { n: 1, of: 8 }, sample: false, samples: [] as Run['samples'],
@@ -53,7 +53,9 @@ test('how many builds of the kernel are accepted is counted in the source, and a
   const always = 'No custom kernel: the server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file. '
   expect(said(1)).toBe(`${always}So far one kernel build is accepted.`)
   expect(said(3)).toBe(`${always}So far three kernel builds are accepted.`)
-  expect(kernelHtml(now.length)).toContain('<a href="evidence/#limits">')
+  for (const html of [kernelHtml(now.length), kernelNote]) expect(html).toContain('<a href="evidence/#limits">')
+  // The one line of a small screen begins as the wide one does.
+  expect(always).toContain(kernelNote.replace(/<[^>]*>/g, '').slice(0, -1))
   // One more build in the list, as rustfmt sets two of them. What stands behind the list does not count.
   const id = '"0123456789abcdef0123456789abcdef01234567",'
   const list = (...releases: string[]): string => `const TRIED: &[[&str; 4]] = &[\n${releases.map((one) => `    [\n        // Ubuntu 24.04, linux-image-9.9.9-9-generic.\n        "${one}",\n        ${id}\n        ${id}\n        ${id}\n    ],\n`).join('')}];\n\nlet other = "7.0.0-57-generic";\n`

@@ -190,7 +190,11 @@ ${e.series.filter(isRun).map((run) => crash(run, e)).join('\n\n')}
 
 <section>
 <h2 id="limits">Limits</h2>
-<p class="kernels">Kernel builds that are accepted so far: ${e.kernels.map(({ release, href }) => `<a href="${escape(href)}">${escape(release)}</a>`).join(', ')}</p>
+<dl class="needs">
+<div><dt>Kernel</dt><dd>${e.kernels.map(({ release, href }) => `<a href="${escape(href)}">${escape(release)}</a>`).join(', ')}. So far no other build is accepted.</dd></div>
+<div><dt>Memory</dt><dd>It is set aside at the start, which takes one restart.</dd></div>
+<div><dt>Secure Boot</dt><dd>It has to be off.</dd></div>
+</dl>
 <ul>
 ${firstLimits(e.limits).map((said) => `<li>${words(said, e.file)}</li>`).join('\n')}
 </ul>

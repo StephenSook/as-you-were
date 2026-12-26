@@ -164,7 +164,7 @@
 }
 
 /* The dashes beside the road end before its words. */
-.space .notes :is(a, .kernel span) {
+.space .notes a {
   padding-inline: 0.4em;
   background: var(--teal);
 }

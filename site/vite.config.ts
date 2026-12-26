@@ -10,7 +10,7 @@ import { kubernetes } from './src/evidence/kubernetes.ts'
 import { drawn, still, stillOf } from './src/evidence/moving.ts'
 import { evidenceHtml } from './src/evidence/page.ts'
 import { notesHtml, roadHtml } from './src/road/road.ts'
-import { alsoHtml, kernelHtml, otherHtml, stageHtml, watchedHtml } from './src/stage/render.ts'
+import { alsoHtml, kernelHtml, kernelNote, otherHtml, stageHtml, watchedHtml } from './src/stage/render.ts'
 
 const site = import.meta.dirname
 const repository = (JSON.parse(readFileSync(join(site, 'package.json'), 'utf8')) as { repository: string }).repository
@@ -83,7 +83,7 @@ function runPages(): Plugin {
       const kernel = proof ? kernelHtml(kernels().length) : ''
       return page
         .replace('<!--stage-->', () => stageHtml(first, { proof, kernel, other: proof ? otherHtml(series.filter(isRun)) : '', also: watched ? alsoHtml(watched) : '' }))
-        .replace('<!--road-->', () => roadHtml(first, repository, { proof, notes: proof ? notesHtml(kernel, watched ? watchedHtml(watched) : '') : '' }))
+        .replace('<!--road-->', () => roadHtml(first, repository, { proof, notes: proof ? notesHtml(kernelNote, watched ? watchedHtml(watched) : '') : '' }))
     },
   }
 }

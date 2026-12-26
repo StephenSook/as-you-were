@@ -121,10 +121,6 @@
   padding-block: var(--s-12);
 }
 
-.notes .kernel a {
-  padding-top: var(--s-4);
-}
-
 .notes span {
   display: block;
 }

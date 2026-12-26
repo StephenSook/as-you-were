@@ -53,7 +53,7 @@ The sample has a list of its own, `tests/rounds/rounds.json`, with the same ids.
 The second button of the first screen opens the first run of a real server, and there the same button leads back. It has no count: the newest one, in the table on `/evidence/`, is of another build than that run. Which run is one of a real server is in its files (`"rig": "metal"`).
 Without scripts the button leads to that run on `/evidence/`.
 
-The page also says that no custom kernel is needed: beside the first button on a wide screen, under the stage on the others. How many builds of the kernel are accepted is no text of the page. The build counts them in `raise/state/src/kernels.rs`, and `/evidence/#limits` names each one with its line.
+The page also says that no custom kernel is needed: beside the first button on a wide screen, and in one line under the stage on the others. How many builds of the kernel are accepted is no text of the page. The build counts them in `raise/state/src/kernels.rs`, and `/evidence/#limits` names each one with its line, beside the memory that is set aside and Secure Boot.
 
 There the moving picture of `docs/pictures/` stands over the charts of the real server. The build takes its two files as they are and makes a still one of each, for the button that stops it and for who asked for reduced motion.
 It stops when the picture does not show the round that `rounds.json` names as `real`. Then draw it again first (`docs/pictures/README.md`).

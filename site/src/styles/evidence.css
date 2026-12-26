@@ -109,6 +109,26 @@
   list-style: disc;
 }
 
+/* What a server has to have, side by side. */
+.evidence .needs {
+  display: grid;
+  gap: var(--s-12) var(--s-32);
+}
+
+.evidence .needs dt {
+  font-weight: 700;
+}
+
+.evidence .needs dd {
+  margin: 0;
+}
+
+@media (min-width: 641px) {
+  .evidence .needs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .evidence li + li {
   margin-top: var(--s-8);
 }
