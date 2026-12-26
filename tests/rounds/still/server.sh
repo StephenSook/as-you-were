@@ -2,6 +2,12 @@
 # The part of tests/rounds/still.sh that runs inside the test server, in /root/still.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
+again() { # in the second Linux, what raise-next does there on a real server before `raise grow`, and nobody else in this one
+  for processor in /sys/devices/system/cpu/cpu[0-9]*/online; do
+    echo 1 > "$processor" || echo "no $processor"
+  done
+  ./raise-state arm
+}
 [ "$(systemd-detect-virt)" != none ] || { echo 'this crashes the computer it runs on: only inside a virtual one' >&2; exit 2; }
 
 case $1 in
@@ -34,9 +40,15 @@ case $1 in
     done
     ;;
   module) # our kernel module in the place of virtax's own, with the words that the installer wrote for it
+    echo "memory: $(sed -n 's/^MemTotal: *//p' /proc/meminfo), processors $(nproc)"
+    python3 -I plant/grown.py lists
+    # The Linux after the next one reads it too, and a crash loses what is not on the drive yet.
+    python3 -I plant/grown.py ram ram.json
+    sync ram.json
     [ ! -d /sys/module/virtax_host ] || rmmod virtax_host
     # shellcheck disable=SC2046 # the line is a list of words
     insmod virtax_host.ko $(sed -n 's/^options virtax_host //p' /etc/modprobe.d/raise.conf)
+    python3 -I plant/door.py absent
     ./raise-state arm
     ;;
   image) # image <first program> [<file to lay over it> <its text>]...: the image with it, and where look has to look
@@ -62,6 +74,7 @@ for start, end in ram:
                 print("ram", hex(low), hex(high - low))
             start = b
 PY
+    [ "${LOOK:-}" != kept ] || : > look.places
     [ $((REGION_SIZE)) = 0 ] ||
       printf 'kept %#x %#x\nplant %#x 0\n' "$((REGION_AT))" "$((REGION_SIZE))" "$((REGION_AT + REGION_SIZE - (8 << 20)))" >> look.places
     first=$2 over=$(mktemp -d)
@@ -69,6 +82,8 @@ PY
     while [ $# -ge 2 ]; do mkdir -p "$over/$(dirname "$1")"; printf '%s' "$2" > "$over/$1"; shift 2; done
     # What comes later counts, also over what the loader puts in front.
     { cat "$first.img"; cpio -o -H newc --quiet <<< look.places; (cd "$over" && find . -mindepth 1 | cpio -o -H newc --quiet); } > second.img
+    # The next second Linux is made of it too, and a crash loses what is not on the drive yet.
+    sync second.img
     rm -r -- "$over"
     ;;
   watchdogs) # both watchdogs of this server strike in 60 s, unless somebody winds them
@@ -178,56 +193,56 @@ PY
     # ignored: a server without an IOMMU says nothing of one.
     dmesg | grep -i 'AMD-Vi' || true
     ;;
-  further) # in the second Linux: all processors and the dead one's memory for this one, and a place for the next
-    for processor in /sys/devices/system/cpu/cpu[0-9]*/online; do
-      echo 1 > "$processor" || echo "no $processor"
-    done
-    mkdir -p /run/raise
-    echo 'by a test' > /run/raise/given
-    # shellcheck source=/dev/null
-    . /var/lib/raise/areas
-    python3 -I - $((SECOND_MIB << 20)) > next.place << 'PY'
-# Every whole block of the dead one's memory that this Linux does not have. The highest ones in a row below 4 GiB are
-# for the next. This Linux' own place lies between them, and at every start somewhere else, so in a server as small as this
-# one there may be less than the installer asked for: 512 MiB are enough for the small programs of these rounds.
-import struct, sys
-from pathlib import Path
-MEMORY = Path("/sys/devices/system/memory")
-asked, block = int(sys.argv[1]), int((MEMORY / "block_size_bytes").read_text(), 16)
-free = []
-with open("/proc/vmcore", "rb") as core:
-    for _ in range(struct.unpack_from("<H", core.read(64), 56)[0]):
-        kind, _, _, _, at, _, there, _ = struct.unpack("<IIQQQQQQ", core.read(56))
-        if kind == 1:
-            free += range(-(-at // block) * block, (at + there) // block * block, block)
-free = [at for at in free if at and not (MEMORY / f"memory{at // block}").exists()]
-sizes = range(asked // block * block, (512 << 20) - 1, -block)
-rows = (range(at, at + size, block) for size in sizes for at in sorted(free, reverse=True) if at + size <= 1 << 32)
-place = next((row for row in rows if set(row) <= set(free)), None)
-assert place, [hex(at) for at in free]
-(MEMORY / "auto_online_blocks").write_text("online")
-for at in free:
-    if at not in place:
-        (MEMORY / "probe").write_text(hex(at))
-print(hex(place[0]), len(place) * block)
-PY
-    read -r place size < next.place
-    # In this Linux only that is what was asked for.
-    sed "s/^SECOND_MIB=.*/SECOND_MIB=$((size >> 20))/" /var/lib/raise/areas > /run/raise/areas
-    mount --bind /run/raise/areas /var/lib/raise/areas
-    insmod plant/next.ko at="$place" size="$size" resource="0x$(sed -n 's/ . crashk_res$//p' /proc/kallsyms)"
-    # And over the rest too: this Linux has never written to most of it.
-    python3 -I - << 'PY'
-import mmap
-from pathlib import Path
-PIECE, LEFT = 64 << 20, 384 << 20
-taken = []
-while int(Path("/proc/meminfo").read_text().split("MemAvailable:")[1].split()[0]) << 10 > LEFT + PIECE:
-    taken.append(mmap.mmap(-1, PIECE))
-    taken[-1].write(b"\xcc" * PIECE)
-print("written over:", len(taken) * PIECE >> 20, "MiB")
-PY
-    echo "processors $(nproc), memory $(sed -n 's/^MemTotal: *//p' /proc/meminfo), the next place:$(grep 'Crash kernel' /proc/iomem)"
+  further) # in the second Linux: all processors for this one, and then `raise grow`, looked at from outside
+    again
+    insmod plant/memory.ko
+    # ignored: count.py reads what it says.
+    python3 -I plant/door.py refuses || true
+    ./raise old | tee /dev/stderr | python3 -I plant/grown.py before grown.json
+    echo "too early: $(./raise arm --image second.img | head -n 1)"
+    python3 -I plant/lists.py begin
+    ./"${2:-raise}" grow --image second.img
+    python3 -I plant/lists.py end
+    ./"${2:-raise}" grow --image second.img > once-more.txt
+    echo "once more: $(head -n 1 once-more.txt)"
+    # Over everything that this Linux has got. The rest stays for the programs that run.
+    echo 64 > /sys/module/memory/parameters/fill
+    python3 -I plant/grown.py after grown.json ram.json
+    echo "processors $(nproc), the next place:$(grep 'Crash kernel' /proc/iomem | xargs echo)"
+    ;;
+  broken) # broken program <step> | broken kernel <function>:<which call of it> | broken skipped <the same> | broken after -
+    # `raise grow` with a crash in the middle, or after all of it
+    again
+    # Nothing of the dead Linux is looked at in these: their maps are of another start.
+    LOOK=kept bash server.sh image raise-first look.how 'real /dev/vda1'
+    said() { # What the server says of itself, again and again, on the console: that one outlives the crash.
+      while :; do
+        if ./raise loaded > /dev/null 2>&1; then echo 'still: protected: yes'; else echo 'still: protected: no'; fi > /dev/kmsg
+        sleep 0.05
+      done
+    }
+    said &
+    sleep 1
+    code=0
+    case $2 in
+      program) RAISE_CRASH_AT=$3 ./raise-crash-at grow --image second.img || code=$? ;;
+      kernel)
+        insmod plant/halt.ko at="${3%:*}" times="${3#*:}"
+        ./raise grow --image second.img || code=$?
+        ;;
+      skipped)
+        insmod plant/halt.ko at="${3%:*}" times="${3#*:}" skip=1
+        ./raise grow --image second.img || code=$?
+        ;;
+      after) ./raise grow --image second.img || code=$? ;;
+    esac
+    # A place that was never met ends in a crash too, which does not count as the planted one.
+    if [[ $2 = after || $2 = skipped ]]; then echo 'planted by a test: after all of it'; else echo "still: $3 was never met"; fi > /dev/kmsg
+    echo "still: raise grow ended with $code" > /dev/kmsg
+    # ignored: its reasons, when it does not call itself protected now, are what is wanted.
+    ./raise loaded || true
+    sleep 3
+    echo c > /proc/sysrq-trigger
     ;;
   monitors) # how the two stand-ins for monitors are, while the server's own system does what it does every day
     show() {
@@ -279,6 +294,16 @@ PY
       ip address replace 192.168.76.15/24 dev "$(basename "$card")"
       ip link set "$(basename "$card")" up
     done
+    ;;
+  busy) # busy <seconds> <port>: more load on the drive and on the second card, whose bytes are looked at. Then the pieces again
+    # that nobody may get
+    complaints() { dmesg | grep -cE 'AMD-Vi: Event logged|IO_PAGE_FAULT|DMAR: .*fault|I/O error|NETDEV WATCHDOG|nvme.*(timeout|controller is down)' || true; } # ignored: 0 is an answer
+    before=$(complaints)
+    # This test may have made the kept region anew since raise grow.
+    python3 -I plant/grown.py anew grown.json busy.json
+    python3 -I plant/busy.py work "$2" 192.168.76.2 "$3" /dev/nvme0n1
+    echo "kernel: $(($(complaints) - before)) lines about a refused access, a drive or a card"
+    python3 -I plant/grown.py held busy.json
     ;;
   crash) # crash <processor> <deaf processor or -1> <deaf for how many ms, 0 is for ever> [oops=1 | oops=2]
     # shellcheck source=/dev/null

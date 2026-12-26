@@ -8,8 +8,12 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.dont_write_bytecode = True  # still.sh copies every file that lies here
+import lists  # noqa: E402
+
 LIST = (HERE.parents[2] / "raise/image/devices").read_text().splitlines()
-DEVICES = len([name for name in LIST if not name.startswith("#")])
+DEVICES = len([name for name in LIST if name[:1] not in ("", "#")])
 PANIC = "[   14.9] Kernel panic - not syncing: planted by a test, on processor 1\n"
 OOPS = (
     "[   14.9] planted by a test: a wrong write in an interrupt, on processor 1\n"
@@ -37,7 +41,9 @@ KHZ = 3_792_854
 WAKE = {"keeps": "machines", "went_on": True, "reasons": [], "processors": 4, "asleep": 0, "counter_khz": KHZ, "after_ms": 900, "utc": 5, "differences": [], "found": FOUND}
 # The second crash of two: what was kept over the first one is there again too.
 BOTH = {**WAKE, "found": {"regions": 2, "layers": 2, "bytes": 524288}}
-LOOK2 = LOOK.replace("0 of 0 older", "1 of 1 older")
+LOOK2 = LOOK.replace("0 of 0 older", "1 of 1 older") + "look: my image is grow-1\n"
+# Who loaded the image of that crash, what was written down of it then and just before the crash, and what the kernel held.
+OWN_LOAD = "grow", "{sum of the one}", "{sum of the one}", "loaded: as written down\nends with 0\n"
 TAKEN = "raise-first: the copy of the crash path's room is taken away\n"
 LAYOUT = "the kept memory is not used again: 8 bytes at 0x10 are not used: the kernel that crashed had it laid out in another way"
 UNUSED = "virtax's module found nothing of the dead Linux in the kept memory"
@@ -109,6 +115,45 @@ LOOK3 = (
 LEFT = "1 of 4 processors did not answer the stop"
 
 
+FIRST = "memory: 6000000 kB, processors 4\nlists: memory 7200000 kB, place 1048576 kB\ndoor: module loaded True, device not there\n"
+FURTHER = """door: ok: owner, group and mode: 0 0 600
+door: 0 wrong
+too early: NOT PROTECTED: this Linux is the second one, awake since a crash, and none waits behind it: raise grow makes a place for one, or says why not
+once more: it was done already since this Linux started:
+127 MiB at 0x0 stay away: this Linux woke in a part of it
+held: table of devices: pages 512, changed 3, written over 0, given 0
+held: page tables: pages 9, changed 0, written over 0, given 0
+held: kept region: pages 262144, changed 0, written over 0, given 0
+held: kept keep: pages 262144, changed 40, written over 0, given 0
+held: no memory of this server: pages 1, changed 0, written over 0, given 0
+came: 30 blocks of 128 MiB, pages 1250000, written over 1200000
+memory: before 900000 kB, after 5900000 kB
+nodes: 2, blocks of another node than before 0
+lists: memory 7070000 kB, place 1048576 kB
+processors 3, the next place: 40000000-7fffffff : Crash kernel
+"""
+BUSY = """busy: 60 s, drive 9000 MiB, network 3000 MiB there and back, 0 pieces wrong
+kernel: 0 lines about a refused access, a drive or a card
+held: table of devices: pages 512, changed 3, written over 0, given 0
+held: page tables: pages 9, changed 0, written over 0, given 0
+held: kept region: pages 262144, changed 0, written over 0, given 0
+held: kept keep: pages 262144, changed 90, written over 0, given 0
+"""
+HOLE = "127 MiB at 0x40000000 stay away: a part of it was no memory of the dead Linux\n"
+NOTHING = FURTHER.replace("came: 30 blocks of 128 MiB, pages 1250000, written over 1200000", "came: 0 blocks of 128 MiB, pages 0, written over 0").replace("after 5900000", "after 900000")
+TAKEN_TOO = FURTHER.replace("page tables: pages 9, changed 0, written over 0, given 0", "page tables: pages 9, changed 9, written over 9, given 9")
+
+
+def sizes(first, after, away, place=1024, named=None):
+    """The two texts of a server with so many kB before the crash and so many after `raise grow`. In MiB: what did not come
+    back in whole blocks, how large the next place is, and what `raise grow` gave a reason for."""
+    pages = (after - 900000) // 4
+    grew = FURTHER.replace("pages 1250000, written over 1200000", f"pages {pages}, written over {pages}")
+    grew = grew.replace("after 5900000", f"after {after}").replace("127 MiB at 0x0", f"{away if named is None else named} MiB at 0x0")
+    grew = grew.replace("memory 7070000 kB, place 1048576", f"memory {first + 1200000 - away * 1024} kB, place {place * 1024}")
+    return grew, FIRST.replace("6000000", str(first)).replace("7200000", str(first + 1200000))
+
+
 COUNTS = "[   30.1] NMI watchdog: Enabled. Permanently consumes one hw-PMU counter.\n"
 NO_COUNTS = "[    0.4] NMI watchdog: Perf NMI watchdog permanently disabled\n"
 WORKED = "look: 3 processors worked for 40 s\n"
@@ -123,7 +168,7 @@ def reason(wake, boot="b1", why=None):
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", mounts=None):
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1), third=None, hole=False, busy=None, mounts=None):
     """The word that count.py has for this round."""
     if last is None:
         last = "" if OWN in console or kind in ("stranger", "stuck") or not wake or not wake["processors"] else reason(wake)
@@ -131,9 +176,17 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         to = Path(folder) / f"{kind}-1"
         to.mkdir()
         (Path(folder) / "twice-1").mkdir(exist_ok=True)
-        (Path(folder) / "twice-1/round.json").write_text(json.dumps({"khz": KHZ}))
+        (Path(folder) / "twice-1/round.json").write_text(json.dumps({"khz": KHZ, "crash": processors[0]}))
+        for name in "twice-1", f"{kind}-1":
+            (Path(folder) / name / "first.txt").write_text(first)
+        (to / "further.txt").write_text(further)
+        (to / "third.txt").write_text(further if third is None else third)
+        loaded_by, at_load, at_crash, held = load
+        for name, text in ("load.json", at_load), ("crash.load.json", at_crash), ("held.txt", held):
+            (to / name).write_text(text)
         khz, measured = clock
-        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": 1, "processors": 4, "boot": "b1", "khz": khz}))
+        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": processors[1], "processors": 4, "boot": "b1", "khz": khz, "hole": hole, "loaded_by": loaded_by, "load": 0 if busy is None else 60}))
+        (to / "busy.txt").write_text(busy or "")
         (to / "measured.txt").write_text(measured)
         (to / "console.txt").write_text(console)
         (to / "wake.jsonl").write_text(json.dumps(wake) + "\n" if wake else "")
@@ -164,6 +217,55 @@ def timed(kind, handed_on, measured, used=None):
     return kind, PANIC + look, {**wake, "counter_khz": used or KHZ}, "", "", "", "", None, "700 700 600\n", (handed_on, measured)
 
 
+def loaded(*load, image="grow-1"):
+    """The second of two crashes, into an image that was loaded in this way."""
+    look = LOOK2.replace("my image is grow-1", f"my image is {image}")
+    return "again", PANIC + look, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, load
+
+
+def crashed(first, second, asleep):
+    """The second of two crashes, on these processors."""
+    return "again", PANIC + LOOK2, {**BOTH, "asleep": asleep}, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (first, second)
+
+
+def grown(further=FURTHER, first=FIRST, kind="again"):
+    """A round in which only what `raise grow` did is of interest."""
+    look, wake = (LOOK2, BOTH) if kind == "again" else (LOOK + OWN, WAKE)
+    return kind, PANIC + look, wake, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", further, first
+
+
+def third(text):
+    """The second of two crashes, and this is what the third Linux did then."""
+    return "again", PANIC + LOOK2, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (1, 1), text
+
+
+def busy(old="", new=""):
+    """The second of two crashes, with a minute of full load before it."""
+    text = BUSY.replace(old, new) if old else BUSY
+    assert not old or text != BUSY, old
+    return "again", PANIC + LOOK2, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (1, 1), None, False, text
+
+
+def broken_piece(name, hole=True):
+    """A server of which a piece of memory is broken, and what the line of the second Linux says of it."""
+    look = LOOK.replace("memmap=1M$0x10 ", f"memmap=1M$0x10 {name}")
+    return "whole", PANIC + look, WAKE, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (1, 1), None, hole
+
+
+MEMORY = (
+    "[   14.8] planted by a test: broken memory at 0x12345000, on processor 1\n"
+    "[   14.9] mce: [Hardware Error]: CPU 1: Machine Check Exception: 5 Bank 4: be00000000000135\n"
+    "[   14.9] Kernel panic - not syncing: Fatal machine check on current CPU\n"
+)
+SMALL = "MemTotal:         894800 kB\n"
+NONE_TAKEN = 2 * (SMALL + "NOT PROTECTED: the dead Linux died of a machine check, and which memory is broken is not known here\n") + SMALL
+
+
+def broken(console=MEMORY, further=NONE_TAKEN):
+    """A crash of broken memory, and what `raise` said after it."""
+    return "memory", console + LOOK + OWN, WAKE, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", further
+
+
 def callers(kind, console, wake=CALLERS):
     """A round on a server without machines."""
     return kind, PANIC + console, wake, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "connections"
@@ -182,12 +284,12 @@ WROTE = LOOK3.replace(" 0 of 917210", " 12 of 917210").replace("counted 0", "cou
 
 def opened(kind, console, mounts, wake=None, modes="700 700\n"):
     """A round that has also counted how often the kept disk was mounted: before the crash, and after the second Linux."""
-    return kind, PANIC + console, wake, "", "", "", "", None, modes, (KHZ, ""), "machines", mounts
+    return kind, PANIC + console, wake, "", "", "", "", None, modes, (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (1, 1), None, False, None, mounts
 
 
 TOLD = {
     "protected": False,
-    "why": ["this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits"],
+    "why": ["this Linux is the second one, awake since a crash, and none waits behind it: raise grow makes a place for one, or says why not"],
     "comeback": True,
     "crashes": 1,
     "last_crash": {"utc": 5, "text": "it went on in a second Linux"},
@@ -209,6 +311,11 @@ CASES = [
     ("a round that is right", "as it has to be", ("whole", PANIC + LOOK)),
     ("a crash without a word of a panic", "as it has to be", ("oops", OOPS + LOOK)),
     ("the same in a program's call", "as it has to be", ("program", OOPS + LOOK)),
+    ("a page of memory that breaks", "as it has to be", broken()),
+    ("another crash than that", "WRONG", broken(PANIC)),
+    ("raise grow takes memory after it", "WRONG", broken(further=NONE_TAKEN[: -len(SMALL)] + SMALL.replace("894800", "2598668"))),
+    ("raise loaded forgets it", "WRONG", broken(further=NONE_TAKEN.replace("NOT PROTECTED", "protected", 1))),
+    ("nothing is said of it", "WRONG", broken(further="")),
     ("a panic where that was planted", "WRONG", ("program", PANIC + LOOK)),
     ("an oops where a panic was planted", "WRONG", ("whole", PANIC + OOPS[OOPS.index("[   14.9] BUG") :] + LOOK)),
     ("a second panic", "WRONG", ("whole", PANIC + LOOK + "[    2.0] Kernel panic - not syncing: Fatal exception\n")),
@@ -249,6 +356,38 @@ CASES = [
     ("two crashes, the second of them", "as it has to be", ("again", PANIC + LOOK2, BOTH)),
     ("the second one without what was kept over the first", "WRONG", ("again", PANIC + LOOK, WAKE)),
     ("the second one with what was kept before, but not as it was", "WRONG", ("again", PANIC + LOOK2.replace("1 of 1", "0 of 1"), BOTH)),
+    ("a crash into the image that raise arm put there after raise grow", "as it has to be", loaded("arm", "{one}", "{another}", OWN_LOAD[3], image="arm-1")),
+    ("another image than the one that raise grow loaded", "WRONG", loaded("grow", "{one}", "{another}", OWN_LOAD[3])),
+    ("one that the kernel does not hold as it was loaded", "WRONG", loaded("grow", "{one}", "{one}", "NOT PROTECTED: it changed\nends with 1\n")),
+    ("a Linux that woke from another image", "WRONG", loaded(*OWN_LOAD, image="arm-1")),
+    ("one that does not say from which image it is", "WRONG", ("again", PANIC + LOOK2.replace("look: my image", "look: an image"), BOTH)),
+    ("a raise arm that changed nothing", "WRONG", loaded("arm", "{one}", "{one}", OWN_LOAD[3], image="arm-1")),
+    ("nothing written down of the load", "WRONG", loaded("grow", "", "", OWN_LOAD[3])),
+    # The processor that the server started with sleeps from the first crash on that is not on it.
+    ("both crashes on processor 0, and none sleeps", "as it has to be", crashed(0, 0, None)),
+    ("both on processor 0, and one sleeps", "WRONG", crashed(0, 0, 0)),
+    ("the first on processor 0, and the second not", "as it has to be", crashed(0, 1, 0)),
+    ("the same, and no word of the one that sleeps", "WRONG", crashed(0, 1, None)),
+    # Its processor 0 is the one that had the crash before.
+    ("the second on processor 0, and the first not", "as it has to be", crashed(1, 0, 0)),
+    ("the same, and none sleeps", "WRONG", crashed(1, 0, None)),
+    # What the second Linux left out has no name in the third one any more.
+    ("a minute of full load after raise grow", "as it has to be", busy()),
+    ("a load that ended early", "WRONG", busy("busy: 60 s", "busy: 20 s")),
+    ("no word of the load", "WRONG", busy("busy: ", "")),
+    ("a drive that stood still", "WRONG", busy("drive 9000", "drive 200")),
+    ("a card that stood still", "WRONG", busy("network 3000", "network 200")),
+    ("bytes that came back as others", "WRONG", busy(" 0 pieces", " 1 pieces")),
+    ("an access that the IOMMU refused", "WRONG", busy("kernel: 0", "kernel: 2")),
+    ("a page table that changed under load", "WRONG", busy("pages 9, changed 0", "pages 9, changed 1")),
+    ("a kept page that was given out under load", "WRONG", busy("pages 262144, changed 0, written over 0, given 0", "pages 262144, changed 0, written over 0, given 1")),
+    ("nothing said of the kept region", "WRONG", busy("held: kept region", "held: another")),
+    ("the third Linux takes what was never memory", "WRONG", third(FURTHER.replace("server: pages 1, changed 0, written over 0, given 0", "server: pages 256, changed 0, written over 256, given 256"))),
+    ("it takes nothing", "WRONG", third(NOTHING)),
+    ("a hole that the second Linux had named already", "as it has to be", third(FURTHER + HOLE.replace("away:", "away since an earlier crash:"))),
+    ("it finds a hole where the second Linux had all", "WRONG", third(FURTHER + HOLE)),
+    ("it takes what devices use", "WRONG", third(TAKEN_TOO)),
+    ("nobody looked at what it did", "WRONG", third("")),
     ("a line with a place of the start before", "WRONG", ("again", PANIC + LOOK2.replace("is elf", "is elfcorehdr=0x5 elf"), BOTH)),
     ("others can read what is kept", "WRONG", ("whole", PANIC + LOOK, WAKE, "", "", "", "", None, "755 755 644\n")),
     ("another rate of the time counter", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "counter_khz": KHZ + 1})),
@@ -370,6 +509,36 @@ CASES += [("two monitors", "as it has to be", beside())] + [
         ("service-stop placed beats 70", "service-stop placed is gone"),
     ]
 ] + [
+    ("a broken piece of memory that the second Linux is told of", "as it has to be", broken_piece("memmap=1M%0x30-1+5 ")),
+    ("one that it is not told of", "WRONG", broken_piece("")),
+    ("one that is not there", "WRONG", broken_piece("memmap=1M%0x30-1+5 ", hole=False)),
+    ("memory that came back", "as it has to be", grown()),
+    ("memory that came back only in part", "WRONG", grown(*sizes(6000000, 5000000, 900))),
+    ("a page table that was given out", "WRONG", grown(TAKEN_TOO)),
+    ("the same where it has to be so", "as it has to be", grown(TAKEN_TOO, kind="CONTROL-grow")),
+    ("nothing given out where it has to be so", "WRONG", grown(kind="CONTROL-grow")),
+    ("a change in the kept region", "WRONG", grown(FURTHER.replace("262144, changed 0", "262144, changed 1"))),
+    ("a page that is somebody else's", "WRONG", grown(FURTHER.replace("pages 1, changed 0, written over 0, given 0", "pages 1, changed 0, written over 0, given 1"))),
+    ("new memory that was not written over", "WRONG", grown(FURTHER.replace("over 1200000", "over 400"))),
+    # The lists of the kernel show where the memory is that did not come back.
+    ("a small server, of which three blocks are a large part", "as it has to be", grown(*sizes(3005216, 2632204, 174, 1280))),
+    ("683 MiB less, and no list shows where they are", "WRONG", grown(*sizes(6000000, 5300000, 127))),
+    ("the same with a place that shows it", "as it has to be", grown(*sizes(6000000, 5300000, 127, 1600))),
+    ("blocks that stay away without a reason", "WRONG", grown(*sizes(6000000, 5600000, 384, named=127))),
+    ("blocks of which a part was left by an earlier Linux", "as it has to be", grown(*(text.replace("127 MiB at 0x0", "127 MiB at 0x0 stay away since an earlier crash: this Linux woke in a part of it\n257 MiB at 0x8") for text in sizes(6000000, 5600000, 384, named=127)))),
+    ("more than what may stay away on any server", "WRONG", grown(*sizes(33554432, 32374784, 1152))),
+    ("no list of the memory", "WRONG", grown(first=FIRST.replace("lists: ", "list: "))),
+    ("a server that got nothing", "WRONG", grown(NOTHING, first=FIRST.replace("6000000", "900000"))),
+    ("new pages, and no new memory", "WRONG", grown(FURTHER.replace("before 900000", "before 5900000"))),
+    ("two processors less", "WRONG", grown(FURTHER.replace("processors 3", "processors 2"))),
+    ("memory of the second node that went to the first", "WRONG", grown(FURTHER.replace("than before 0", "than before 9"))),
+    ("nobody looked at the nodes", "WRONG", grown(FURTHER.replace("nodes: 2,", "node: 2,"))),
+    ("it broke off", "WRONG", grown(FURTHER.partition("came:")[0])),
+    ("a door that lets somebody in", "WRONG", grown(FURTHER.replace("door: 0 wrong", "door: 1 wrong"))),
+    ("raise arm before it names another reason", "WRONG", grown(FURTHER.replace("this Linux is the second one", "this start found no single free piece"))),
+    ("nobody asked raise arm before it", "WRONG", grown(FURTHER.replace("too early: ", "later: "))),
+    ("a second call that does it once more", "WRONG", grown(FURTHER.replace("once more: it was done already", "once more: this Linux has"))),
+    ("a door in the first Linux", "WRONG", grown(first=FIRST.replace("not there", "THERE"))),
     ("monitors beside nothing", "INCOMPLETE", ("monitors", PANIC + LOOK + ENDS, WAKE, "", "", "", MONITORS)),
     ("monitors that do not end", "WRONG", beside(ends="")),
     ("a monitor without the tunnel once", "WRONG", beside(ends=ENDS.replace("tun 0", "tun 1", 1))),
@@ -379,20 +548,44 @@ CASES += [("two monitors", "as it has to be", beside())] + [
     ("one where a name was never there", "WRONG", beside("CONTROL-monitors", ends=GONE.replace("tun 80", "tun 90"))),
 ]
 
+ONCE = (
+    "           raise-901     [002] .....    40.999990: list_begin: (crash_handle_hotplug_event+0x4/0x260)\n"
+    "           raise-901     [002] .....    41.000420: list_end: (crash_memhp_notifier+0x5b/0x80 <- crash_handle_hotplug_event)\n"
+)
+LISTS = [
+    ("two lists", [430, 430], "# tracer: nop\n" + ONCE + ONCE),
+    ("one that did not end", None, ONCE + ONCE.splitlines()[0]),
+    ("one of which the begin was lost", None, ONCE.splitlines()[1]),
+    ("no list at all", None, "# tracer: nop\n"),
+]
+
+
+def spans(text):
+    try:
+        return lists.spans(text)
+    except ValueError:
+        return None
+
 
 def main():
     failed = 0
+    for what, want, case in LISTS:
+        got = spans(case)
+        failed += got != want
+        print(f"{'ok  ' if got == want else 'FAIL'}  {what}: {got}")
     for what, want, case in CASES:
         got = judged(*case)
         failed += got != want
         print(f"{'ok  ' if got == want else 'FAIL'}  {what}: {got}")
-    print(f"count: {len(CASES) - failed} ok, {failed} failed")
+    print(f"count: {len(CASES) + len(STEPS) + len(LISTS) - failed} ok, {failed} failed")
     sys.exit(failed > 0)
 
 
 def test_count_sees_what_is_wrong():
     for what, want, case in CASES:
         assert judged(*case) == want, what
+    for what, want, case in LISTS:
+        assert spans(case) == want, what
 
 
 if __name__ == "__main__":

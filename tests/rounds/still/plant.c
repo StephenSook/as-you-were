@@ -33,7 +33,7 @@ MODULE_PARM_DESC(deaf_ms, "for how long; 0 is for ever");
 
 static uint oops;
 module_param(oops, uint, 0400);
-MODULE_PARM_DESC(oops, "crash through a wrong write, which never prints that it is a panic: 1 in an interrupt, 2 in this program's call");
+MODULE_PARM_DESC(oops, "crash through a wrong write, which never prints that it is a panic: 1 in an interrupt, 2 in this program's call. 3: wait for somebody outside who breaks a page of memory");
 
 static unsigned long long region;
 module_param(region, ullong, 0400);
@@ -158,6 +158,20 @@ static int __init plant_init(void)
 	if (oops == 2) {
 		pr_emerg("planted by a test: a wrong write in a program's call, on processor %d\n", raw_smp_processor_id());
 		plant_oops(NULL);
+	}
+	if (oops == 3) {
+		struct page *page = alloc_page(GFP_KERNEL);
+		int seconds;
+
+		if (!page)
+			return -ENOMEM;
+		pr_emerg("planted by a test: broken memory at 0x%llx, on processor %d\n",
+			 page_to_phys(page), raw_smp_processor_id());
+		for (seconds = 0; seconds < 20; seconds++) {
+			mdelay(1000);
+			touch_nmi_watchdog();
+		}
+		return -ETIMEDOUT;
 	}
 	if (oops) {
 		static struct irq_work work = IRQ_WORK_INIT_HARD(plant_oops);
