@@ -618,6 +618,7 @@ the same judges as any other round. What the rounds have in common lies beside t
 | `N-live.jsonl` | Only with `--only`: how a machine beside the crash answered on new connections meanwhile, one line for each look. |
 | `programs.txt` | Only with our release: the SHA-256 of virtax's programs on each server, compared with the release's manifest.json. |
 | `way.json` | Only of `three.sh ways`: how the one server died, and what became of its machines. |
+| `raise-status.txt` | Only with `--looks` (died.py, page.py): what `raise status` said after all was over. |
 | `last-words.txt` | Only of `three.sh ways` with a planted fault: what the server's console showed from the order on, up to the next Linux. |
 | `next-words.txt` | Beside it: what the next Linux wrote there after that, ours or the server's own. Empty when there was none. |
 | `first-words.txt` | Only with the way `twice`: the same as `last-words.txt`, for the first of its two crashes. |

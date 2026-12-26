@@ -18,13 +18,14 @@ kernel module and virtax do when they are told, and not a real read of a broken 
 In the first three new machines fill the memory that is kept for machines, until next to nothing is left of it. The broken page may be with
 none of them. On a server with virtax alone Linux itself has to have marked it.
 
-With --refused our build has to let no machine go on after an error of the hardware that ended the server's Linux, as in
-kernel, or in read on a processor that cannot recover. The build de53afe1b lets them go on, and is asked without this word.
+With --looks our build has to look at what ended Linux (died.py). After an error of the hardware that ended it no machine goes
+on, as in kernel, or in read on a processor that cannot recover. An error that it survived is no reason, as in read-panic and
+found-panic. The build de53afe1b does not look, and is asked without this word.
 
 Eight machines with a caller each are there all the time, four of them on this server (died.py), and are judged as in any
 round.
 
-  page.py <case> <folder> [--takeover [--refused]]     run by three.sh"""
+  page.py <case> <folder> [--takeover [--looks]]     run by three.sh"""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
@@ -261,22 +262,22 @@ def run(args, stack):
                  its_phase=its_phase, its_page=its_page, own_read=OWN_READ in last, status=REPORTS[args.case].split()[0], processor=PROCESSOR,
                  log=STATUS.findall(last), second_linux=second, reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1),
                  login_s=there and round((there - event.asked) / SEC, 1), fill=looks, still=still, machines=rows)
-    if args.refused:
-        found["refused"] = died.REFUSAL.findall(after)
+    if args.looks:
+        found["looks"] = died.looked(after, died.status_of_the_server(root))
     save(root / "page.json", found, "x")
     return found
 
 
 def as_it_should_be(found):
     """What a Linux with a broken page owes to its machines. Not: what each of our builds does. Whether they may go on after the
-    error has ended it is what a build is asked for (--refused)."""
+    error has ended it is what a build is asked for (--looks)."""
     mine = [m for m in found["machines"] if m["on"] == f"worker-{SERVER}"]
     others = [m for m in found["machines"] if m not in mine]
     dies = found["panicked"] or CASES[found["case"]]
-    refused = found.get("refused")
-    if refused is not None and (not found["panicked"] or refused != [died.REFUSED["hardware"]]):
+    looks = found.get("looks")
+    if looks is not None and looks != died.of_the_end("hardware" if found["panicked"] else "interrupt"):
         return False
-    kept = found["takeover"] and refused is None or not dies
+    kept = found["takeover"] and not (looks and found["panicked"]) or not dies
     if not (len(mine) == len(others) == MACHINES // 2 and all(m["went_on"] and m["marker"] for m in others)
             and all(m["went_on"] == kept and m["marker"] and m["phase"] == "running" for m in mine)
             and found["still"] == [m in others or kept for m in found["machines"]]
@@ -314,9 +315,8 @@ def words(found):
         lines.append(f"{last['machines']} new machines after it, {last['free_mib']} MiB of the kept region left, "
                      + f"{sum(last['beside'])} of the {len(last['beside'])} pages beside it in use: "
                      + ("the broken page was GIVEN to a machine again" if last["has"] else "no machine has the broken page"))
-    if found.get("refused") is not None:
-        lines.append("our second Linux let no machine go on: " + "; ".join(found["refused"]) if found["refused"] else
-                     "no second Linux of ours said that it lets no machine go on")
+    if (looks := found.get("looks")) is not None:
+        lines.append(died.of_what_it_said(looks))
     for m, still in zip(found["machines"], found["still"]):
         lines.append(f"machine {m['machine']} on {m['on']}: "
                      + ("went on" if m["went_on"] and still else f"did not go on ({m['old_connections']})")
@@ -333,11 +333,11 @@ def main():
     p.add_argument("case", choices=list(CASES))
     p.add_argument("folder", type=Path)
     p.add_argument("--takeover", action="store_true")
-    p.add_argument("--refused", action="store_true")
+    p.add_argument("--looks", action="store_true")
     p.add_argument("--crash-at", type=float, default=90, help="not before the servers are up for so many seconds")
     args = p.parse_args()
-    if args.refused and not (args.takeover and args.case in ("read", "kernel")):
-        p.error("--refused is about our second Linux after read and kernel")
+    if args.looks and not args.takeover:
+        p.error("--looks is about our second Linux")
     os.umask(0o077)
     args.folder.mkdir(parents=True)
     with ExitStack() as stack:

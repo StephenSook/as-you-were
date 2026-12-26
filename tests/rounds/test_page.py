@@ -41,38 +41,45 @@ def test_what_a_linux_owes_to_its_machines(case, recovers, takeover):
     assert page.as_it_should_be(said) and page.words(said).endswith("\nas it should be")
 
 
-REASON = died.REFUSED["hardware"]
+SAW = died.of_the_end("hardware")
 
 
-def refused(case, recovers=True, **more):
-    """A build of ours that lets no machine go on: they start again, as with virtax alone."""
-    return dict(found(case, False, recovers), takeover=True, **dict(dict(refused=[REASON]), **more))
+def looked(case, recovers=True, **more):
+    """A build of ours that looks at what ended Linux. After an error of the hardware its machines start again."""
+    panicked = case == "kernel" or not recovers
+    return dict(found(case, not panicked, recovers), takeover=True, **dict(dict(looks=died.of_the_end("hardware" if panicked else "x")), **more))
 
 
 @pytest.mark.parametrize("case,recovers", [("kernel", True), ("read", False)])
-def test_a_build_that_refuses_says_why(case, recovers):
-    said = refused(case, recovers)
-    assert page.as_it_should_be(said) and f"let no machine go on: {REASON}" in page.words(said)
-    for edit in (dict(refused=[]), dict(refused=["another"]), dict(refused=[REASON, "another"]), dict(second_linux=True)):
+def test_a_build_that_looks_says_why_no_machine_goes_on(case, recovers):
+    said = looked(case, recovers)
+    assert page.as_it_should_be(said) and f"let no machine go on: {died.REFUSED['hardware']}" in page.words(said)
+    for edit in (dict(looks=died.of_the_end("x")), dict(looks=dict(SAW, told=[])), dict(looks=dict(SAW, refused=["another"])),
+                 dict(second_linux=True)):
         wrong = dict(said, **edit)
         assert not page.as_it_should_be(wrong) and page.words(wrong).endswith("\nNOT as it should be")
     # Asked without the word: it should have gone on.
-    del said["refused"]
+    del said["looks"]
     assert not page.as_it_should_be(said)
 
 
+@pytest.mark.parametrize("case", ["read", "read-panic", "found-panic"])
+def test_an_error_that_linux_survived_is_no_reason(case):
+    said = looked(case)
+    assert page.as_it_should_be(said) and "saw no error of the hardware" in page.words(said)
+    assert not page.as_it_should_be(dict(said, looks=SAW))
+
+
 def test_a_machine_that_goes_on_is_no_refusal():
-    assert not page.as_it_should_be(dict(found("kernel"), refused=[]))
-    # Its Linux ran on, so there was nothing to refuse.
-    assert not page.as_it_should_be(dict(found("read"), refused=[REASON]))
+    for looks in (SAW, died.of_the_end("x")):
+        assert not page.as_it_should_be(dict(found("kernel"), looks=looks))
 
 
-@pytest.mark.parametrize("words", [["kernel"], ["read-panic", "--takeover"]])
-def test_only_our_build_after_an_error_that_ended_linux_refuses(monkeypatch, tmp_path, capsys, words):
-    monkeypatch.setattr("sys.argv", ["page.py", words[0], str(tmp_path / "new"), "--refused", *words[1:]])
+def test_only_our_build_looks(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr("sys.argv", ["page.py", "kernel", str(tmp_path / "new"), "--looks"])
     with pytest.raises(SystemExit) as end:
         page.main()
-    assert end.value.code == 2 and "--refused is about" in capsys.readouterr().err and not (tmp_path / "new").exists()
+    assert end.value.code == 2 and "--looks is about" in capsys.readouterr().err and not (tmp_path / "new").exists()
 
 
 GIVEN = [dict(has=[], beside=[True] * 16, pages=9, free_mib=900, machines=0),

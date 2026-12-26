@@ -16,6 +16,8 @@ And through a fault that die.c plants, or this file:
   hardware   the processor reports an error of its own that nobody can repair. QEMU makes that, and no module is in it
   firmware   the server's firmware reports an error that it calls fatal. QEMU has no such firmware for these servers, so die.c
              ends Linux with the words of the driver for it (drivers/acpi/apei/ghes.c)
+  nmi        an interrupt from outside, as a person can send it through a server's own controller, on a server that is set to
+             panic then (kernel.unknown_nmi_panic, which Ubuntu leaves off)
 
 Two are only there with our build. They are about the time in which no second Linux waits:
 
@@ -28,8 +30,10 @@ leaves that at 0, and then the server stands still until somebody presses reset.
 A server that nobody hears of within 90 seconds gets a reset, as a person would do it, and that is written down. Not
 later: the program in each machine ends a connection on which nobody asked for 150 seconds (work.py).
 
-With --refused our build has to let no machine go on, and to say why: after hardware and firmware the state of a machine may
-be damaged. The build de53afe1b does not refuse that, and its rounds are played without this word.
+With --looks our build has to look at what ended Linux. After hardware and firmware the state of a machine may be damaged, so
+none goes on. An nmi can be a person's order or an error of the hardware, so they go on, and a person is told to look at the
+hardware. After every other way it says nothing of this. Both have to stand on the console, and in `raise status` later. The
+build de53afe1b does not look, and its rounds are played without this word.
 
 With --stray-nmi the hang meets a Linux that panics on an NMI that it does not know, as server.sh sets it up for its own
 tests. Ubuntu does not do that.
@@ -38,7 +42,7 @@ A caller asks each machine on new connections all the time, and asks on its two 
 for each way is in docs/LIMITS.md, and WAYS says it once more for the check: a machine goes on, or it starts again from
 its disk. What is written down is what was seen, also when it is something else.
 
-  died.py <way> <folder> [--takeover [--refused]] [--stray-nmi]     run by three.sh"""
+  died.py <way> <folder> [--takeover [--looks]] [--stray-nmi]     run by three.sh"""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
@@ -65,7 +69,7 @@ PATIENCE = 90  # s without a sign of life, then somebody presses reset
 SEC = 10**9
 # Does a machine of the dead server go on, with a second Linux of ours there? Without one it never does.
 WAYS = dict(reset=False, hang=True, off=False, interrupt=True, program=True, receive=True, memory=True, stack=True,
-            triple=False, hardware=True, firmware=True, swap=False, twice=False)
+            triple=False, hardware=True, firmware=True, nmi=True, swap=False, twice=False)
 ONLY_OURS = ("swap", "twice")
 HUNG = re.compile(b"detected hard LOCKUP")
 WRONG = b"BUG: kernel NULL pointer dereference"
@@ -77,12 +81,17 @@ SAYS = dict(interrupt=re.compile(WRONG + b".*<IRQ>.*sysvec_irq_work", re.DOTALL)
             stack=re.compile(b"stack guard page was hit"), triple=None,
             hardware=re.compile(b"Kernel panic - not syncing: Fatal local machine check"),
             firmware=re.compile(b"Kernel panic - not syncing: GHES: Fatal hardware error"),
+            nmi=re.compile(b"Kernel panic - not syncing: NMI: Not continuing"),
             swap=re.compile(b"Kernel panic - not syncing: planted by a test: swap, no second Linux is loaded"),
             twice=re.compile(b"Kernel panic - not syncing: sysrq triggered crash"))
-# What our second Linux says when it lets no machine go on, and the whole reason after an error of the hardware.
+# What our second Linux says when it lets no machine go on, or when it does not know what ended the first one. And the whole of
+# it after each way: after the others there is neither.
 REFUSAL = re.compile(r"^raise-first: NOT GOING ON: (.+)$", re.MULTILINE)
 REFUSED = {way: f"an error of the hardware ended the dead Linux ({how})"
            for way, how in dict(hardware="machine check", firmware="GHES: Fatal hardware error").items()}
+UNCLEAR = re.compile(r"^raise-first: (what ended the dead Linux is not known: .+)$", re.MULTILINE)
+NOT_KNOWN = dict(nmi="what ended the dead Linux is not known: "
+                     "it ended for an NMI, which can be a person's order or an error of the hardware")
 FIRST = 45  # s for the first of two crashes, until each machine has answered after it. Else the old connections get too old.
 SWITCHES = ("kernel.panic", "kernel.panic_on_oops", "kernel.unknown_nmi_panic", "vm.panic_on_oom")
 FILL = "held = []\nwhile True: held.append(b'1' * (16 << 20))"
@@ -102,11 +111,30 @@ def folder_of_the_server():
     return Path(os.environ["AYW_STATE"]).absolute() / f"ayw{os.environ['AYW_NET']}-{HIT.number}"
 
 
-def expected(way, takeover, refused=False):
+def looked(after, status):
+    """What our second Linux said of the end of the first one, and which of that `raise status` tells a person later."""
+    said = dict(refused=REFUSAL.findall(after), unclear=UNCLEAR.findall(after))
+    return dict(said, told=[why for whys in said.values() for why in whys if why in status])
+
+
+def of_the_end(way):
+    """The same, as it has to be."""
+    said = dict(refused=[REFUSED[way]] if way in REFUSED else [], unclear=[NOT_KNOWN[way]] if way in NOT_KNOWN else [])
+    return dict(said, told=said["refused"] + said["unclear"])
+
+
+def status_of_the_server(root):
+    """What `raise status` says there after all is over. Its exit code says whether the server is protected, which it is not."""
+    text = HIT.call("ssh", "/usr/lib/raise/raise status 2>&1; true", timeout=60)
+    (root / "raise-status.txt").write_text(text)
+    return text
+
+
+def expected(way, takeover, looks=False):
     """What becomes of the server: a second Linux goes on with the machines, it starts again as a computer does, or it lives."""
     if way == "program" and not takeover:
         return "lives"
-    return "second" if takeover and WAYS[way] and not refused else "again"
+    return "second" if takeover and WAYS[way] and not (looks and way in REFUSED) else "again"
 
 
 def qmp(command, arguments=None):
@@ -163,9 +191,9 @@ def hang():
 
 def ready_to_die(call, way):
     """Gives back the switches that decide what this server's Linux does when the fault comes."""
-    if way not in ("memory", "hardware"):
+    if way not in ("memory", "hardware", "nmi"):
         make_module(call, "die", (HERE / "die.c").read_text())
-    at_an_unknown_nmi(call, False)
+    at_an_unknown_nmi(call, way == "nmi")
     call("ssh", "sysctl -qw kernel.panic=10" + (" vm.panic_on_oom=1" if way == "memory" else ""), timeout=10)
     said = call("ssh", "sysctl -n " + " ".join(SWITCHES), timeout=10).split()
     return dict(zip(SWITCHES, map(int, said), strict=True))
@@ -180,12 +208,15 @@ def die(way, call):
         # This Linux is the second one. It must be so that no other one waits behind it, or this is another test.
         call("ssh", "sysctl -qw kernel.panic=10; test $(cat /sys/kernel/kexec_crash_loaded) = 0", timeout=10)
         order = f"echo '<0>die: planted by a test: {way}' > /dev/kmsg; sleep .2; echo c > /proc/sysrq-trigger"
-    if way in ("memory", "hardware"):
+    if way in ("memory", "hardware", "nmi"):
         call("ssh", f"echo '<0>die: planted by a test: {way}' > /dev/kmsg", timeout=10)
         order = f'exec python3 -I -c "{FILL}"'
     if way == "hardware":
         if said := qmp("human-monitor-command", {"command-line": ERROR}):
             raise RuntimeError(f"QEMU does not make such an error: {said}")
+        return None
+    if way == "nmi":
+        qmp("inject-nmi")
         return None
     # Nobody waits for this connection either.
     return subprocess.Popen(["timeout", "60", HERE.parent / "qemu/server.sh", "ssh", str(HIT.number), order],
@@ -371,7 +402,7 @@ def run(args, stack):
         (root / "next-words.txt").write_text(after)
         planted, named = of_the_fault(args.way, text)
         more = dict(said_s=heard, switches=switches, lived=boot(HIT) == before, planted=planted, named=named,
-                    **(dict(first=first) if first else {}), **(dict(refused=REFUSAL.findall(after)) if args.refused else {}))
+                    **(dict(first=first) if first else {}), **(dict(looks=looked(after, status_of_the_server(root))) if args.looks else {}))
     found = dict(way=args.way, takeover=args.takeover, stray_nmi=args.stray_nmi, asked_ns=event.asked, second_linux=second, load=os.getloadavg()[0],
                  reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1), **more,
                  login_s=there and round((there - event.asked) / SEC, 1),
@@ -384,14 +415,14 @@ def run(args, stack):
 
 def as_promised(found):
     """Is it what docs/LIMITS.md says? A machine of the other server never stops, and nothing runs twice."""
-    way, refused = found["way"], found.get("refused")
-    becomes = expected(way, found["takeover"], refused is not None)
+    way, looks = found["way"], found.get("looks")
+    becomes = expected(way, found["takeover"], looks is not None)
     goes_on = becomes != "again"
     mine = [m for m in found["machines"] if m["on"] == "worker-3"]
     if found["takeover"] and found.get("reset_by_hand_s"):
         return False
     # Another reason would have stopped the machines as well, and then nothing shows what this one does.
-    if refused is not None and refused != [REFUSED[way]]:
+    if looks is not None and looks != of_the_end(way):
         return False
     if way in SAYS:
         # On a full stack Linux puts its words off, and with a second Linux nothing prints them any more.
@@ -406,6 +437,13 @@ def as_promised(found):
             and None not in found["leader"] and sum(found["guests"][1].values()) == len(found["machines"]))
 
 
+def of_what_it_said(looks):
+    said = [*("our second Linux let no machine go on: " + why for why in looks["refused"]), *looks["unclear"]]
+    if not said:
+        return "Our second Linux saw no error of the hardware in the end of the first one"
+    return "; ".join(said) + ("" if len(looks["told"]) == len(said) else ". `raise status` does NOT say all of that")
+
+
 def words(found):
     lines = [f"{found['way']} of server {SERVER}, " + ("with" if found["takeover"] else "without") + " a second Linux of ours: "
              + ("that one came up" if found["second_linux"] else "its Linux ran on" if found.get("lived") else
@@ -418,9 +456,8 @@ def words(found):
     if first := found.get("first"):
         lines[0] += (f". Before that it had died as by interrupt: login after {first['login_s']} s, and each of its machines had "
                      f"answered and gone on after {first['answered_s']} s")
-    if found.get("refused") is not None:
-        lines[0] += (". Our second Linux let no machine go on: " + "; ".join(found["refused"]) if found["refused"] else
-                     ". No second Linux of ours said that it lets no machine go on")
+    if (looks := found.get("looks")) is not None:
+        lines[0] += ". " + of_what_it_said(looks)
     if not found.get("planted", True):
         lines[0] += ". Its console does not show the planted fault"
     for m in found["machines"]:
@@ -437,14 +474,14 @@ def main():
     p.add_argument("way", choices=sorted(WAYS))
     p.add_argument("folder", type=Path)
     p.add_argument("--takeover", action="store_true")
-    p.add_argument("--refused", action="store_true")
+    p.add_argument("--looks", action="store_true")
     p.add_argument("--stray-nmi", action="store_true")
     p.add_argument("--crash-at", type=float, default=90, help="not before the servers are up for so many seconds")
     args = p.parse_args()
     if args.way in ONLY_OURS and not args.takeover:
         p.error(f"{args.way} is about our second Linux, so it needs our release")
-    if args.refused and not (args.takeover and args.way in REFUSED):
-        p.error(f"--refused is about our second Linux after {' and '.join(REFUSED)}")
+    if args.looks and not (args.takeover and args.way in SAYS):
+        p.error(f"--looks is about our second Linux after {', '.join(SAYS)}")
     os.umask(0o077)
     args.folder.mkdir(parents=True)
     with ExitStack() as stack:

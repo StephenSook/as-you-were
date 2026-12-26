@@ -18,7 +18,7 @@ STOPS = Path(__file__).resolve().parents[2] / "results/stop-check/2"
 
 
 def found(way, takeover=True, **more):
-    becomes = died.expected(way, takeover, "refused" in more)
+    becomes = died.expected(way, takeover, "looks" in more)
     goes_on = becomes != "again"
     machines = [dict(machine=i, on=on, then_on=on, phase="running", went_on=on == "worker-2" or goes_on,
                      starts=1 if on == "worker-2" or goes_on else 2, old_connections="continuous", marker=True, silent_s=1)
@@ -58,43 +58,67 @@ def test_a_server_that_died_of_something_else_does_not_count(way, takeover, edit
     assert ("does not show the planted fault" in died.words(said)) == ("planted" in edit)
 
 
-@pytest.mark.parametrize("way", died.REFUSED)
-def test_a_build_that_refuses_says_why(way):
-    said = found(way, refused=[died.REFUSED[way]])
-    assert died.as_promised(said) and not said["second_linux"] and [m["went_on"] for m in said["machines"]] == [True, False] * 4
-    assert f"let no machine go on: {died.REFUSED[way]}" in died.words(said) and died.words(said).endswith("\nas expected")
+@pytest.mark.parametrize("way", PLANTED)
+def test_a_build_that_looks_says_what_it_saw(way):
+    """Only an error of the hardware is a reason, and only an NMI is not clear."""
+    said = found(way, looks=died.of_the_end(way))
+    assert died.as_promised(said) and died.words(said).endswith("\nas expected")
+    assert said["second_linux"] == (died.WAYS[way] and way not in ("hardware", "firmware"))
+    says = dict(hardware="let no machine go on: an error of the hardware ended the dead Linux (machine check), login",
+                firmware="let no machine go on: an error of the hardware ended the dead Linux (GHES: Fatal hardware error)",
+                nmi="is not known: it ended for an NMI, which can be a person's order or an error of the hardware")
+    assert says.get(way, "saw no error of the hardware").removesuffix(", login") in died.words(said).splitlines()[0]
 
 
-REASON = died.REFUSED["hardware"]
+REASON, NMI = died.REFUSED["hardware"], died.NOT_KNOWN["nmi"]
 
 
-@pytest.mark.parametrize("edit", [dict(refused=[]), dict(refused=["the kept disk is left alone"]), dict(refused=[REASON, "another"]),
-                                  dict(refused=[died.REFUSED["firmware"]]), dict(second_linux=True), dict(named=False)])
-def test_a_refusal_for_another_reason_does_not_count(edit):
-    said = dict(found("hardware", refused=[REASON]), **edit)
+@pytest.mark.parametrize("way,refused,unclear,told", [
+    ("hardware", [], [], []), ("hardware", [REASON], [], []), ("hardware", ["the kept disk is left alone"], [], None),
+    ("hardware", [REASON, "another"], [], None), ("hardware", [died.REFUSED["firmware"]], [], None), ("hardware", [], [NMI], None),
+    ("nmi", [], [], []), ("nmi", [], [NMI], []), ("nmi", [REASON], [], None), ("nmi", [], [NMI, NMI], None),
+    ("interrupt", [REASON], [], None), ("interrupt", [], [NMI], None),
+    ("interrupt", [], ["what ended the dead Linux is not known: its log has no line of a panic"], None)])
+def test_a_build_that_says_something_else_does_not_count(way, refused, unclear, told):
+    looks = dict(refused=refused, unclear=unclear, told=refused + unclear if told is None else told)
+    said = found(way, looks=looks)
     assert not died.as_promised(said) and died.words(said).endswith("\nNOT as expected")
-    assert ("No second Linux of ours said" in died.words(said)) == (edit == dict(refused=[]))
+    assert ("does NOT say all of that" in died.words(said)) == (told == [] and bool(refused + unclear))
 
 
 def test_a_machine_that_goes_on_is_no_refusal():
-    """What the build de53afe1b does, asked with the word for a build that refuses, and the other way round."""
-    assert not died.as_promised(dict(found("hardware"), refused=[]))
-    asked_without = found("hardware", refused=[REASON])
-    del asked_without["refused"]
+    """What the build de53afe1b does, asked as a build that looks, and the other way round."""
+    assert not died.as_promised(dict(found("hardware"), looks=dict(refused=[], unclear=[], told=[])))
+    assert not died.as_promised(dict(found("hardware"), looks=died.of_the_end("hardware")))
+    asked_without = found("hardware", looks=died.of_the_end("hardware"))
+    del asked_without["looks"]
     assert not died.as_promised(asked_without)
 
 
-@pytest.mark.parametrize("way,words", [("interrupt", ["--takeover"]), ("hardware", [])])
-def test_only_our_build_after_an_error_of_the_hardware_refuses(monkeypatch, tmp_path, capsys, way, words):
-    monkeypatch.setattr("sys.argv", ["died.py", way, str(tmp_path / "new"), "--refused", *words])
+@pytest.mark.parametrize("way,words", [("reset", ["--takeover"]), ("hardware", [])])
+def test_only_our_build_looks_and_only_after_a_planted_fault(monkeypatch, tmp_path, capsys, way, words):
+    monkeypatch.setattr("sys.argv", ["died.py", way, str(tmp_path / "new"), "--looks", *words])
     with pytest.raises(SystemExit) as end:
         died.main()
-    assert end.value.code == 2 and "--refused is about" in capsys.readouterr().err and not (tmp_path / "new").exists()
+    assert end.value.code == 2 and "--looks is about" in capsys.readouterr().err and not (tmp_path / "new").exists()
 
 
-def test_the_reasons_are_read_from_the_console():
+def test_what_our_second_linux_saw_is_read_from_the_server():
     text = f"[    0.9] mce: x\nraise-first: NOT GOING ON: {REASON}\nraise-first: nothing goes on; the server starts again\n"
-    assert died.REFUSAL.findall(text) == [REASON]
+    assert died.looked(text, f"the last crash: {REASON}.") == died.of_the_end("hardware")
+    assert died.looked(text, "no crash is written down") == dict(refused=[REASON], unclear=[], told=[])
+    text = f"raise-first: {NMI}\nraise-first: all 2 processors stopped\n"
+    assert died.looked(text, f"Look at the server's hardware: {NMI}") == died.of_the_end("nmi")
+    assert died.looked("raise-first: all 2 processors stopped\n", "") == died.of_the_end("interrupt")
+
+
+def test_an_nmi_is_sent_to_a_server_that_panics_on_it(monkeypatch):
+    sent, orders = [], []
+    monkeypatch.setattr(died, "qmp", lambda order: orders.append(order) or {})
+    died.ready_to_die(lambda kind, command, timeout: sent.append(command) or "10 1 1 0", "nmi")
+    assert "unknown_nmi_panic=1 > /etc/sysctl.d" in sent[0] and "die.ko" not in "".join(sent)
+    assert died.die("nmi", lambda kind, command, timeout: sent.append(command)) is None
+    assert orders == ["inject-nmi"] and "die: planted by a test: nmi" in sent[-1]
 
 
 @pytest.mark.parametrize("way", PLANTED)
@@ -222,7 +246,7 @@ def test_nobody_waits_for_the_connection_that_dies_with_the_server(monkeypatch, 
 
 def test_the_module_knows_each_way_that_is_asked_of_it():
     text = (Path(died.__file__).parent / "die.c").read_text()
-    assert {way for way in PLANTED if f'!strcmp(way, "{way}")' in text} == set(PLANTED) - {"memory", "hardware", "twice"}
+    assert {way for way in PLANTED if f'!strcmp(way, "{way}")' in text} == set(PLANTED) - {"memory", "hardware", "nmi", "twice"}
 
 
 def test_the_module_says_what_the_test_looks_for():
