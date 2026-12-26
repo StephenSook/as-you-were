@@ -35,7 +35,8 @@ Then `tests/ci/served.py` asks the public address for each file that was built a
 | `one` | `?run=one` | one virtual server |
 | `one-of-three` | none, it is only in the table on `/evidence/` | one of three servers |
 | `public` | none, it is only in the table on `/evidence/` | one virtual server in each job on GitHub's public computers |
-| `real-later`, `three-later`, `one-of-three-later` | none, they are only in the table on `/evidence/` | one real server, three virtual ones, and one of three, each with a later build |
+| `real-later`, `one-of-three-later` | none, they are only in the table on `/evidence/` | one real server, and one of three, each with a later build |
+| `three-earlier` | none, it is only in the table on `/evidence/` | three virtual servers, with the build before that of `three` |
 | `session` | none, it is the first thing on `/evidence/` | one virtual server, under an open transaction of `psql` |
 | `kubernetes` | none, it is on `/evidence/` with the picture of `docs/pictures/` | one virtual server, under a small Kubernetes |
 

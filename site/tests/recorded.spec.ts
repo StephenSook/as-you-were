@@ -225,12 +225,14 @@ test('the evidence says at the head of three servers that a fourth one stays up,
 test('the table has a pair of rows for each series, and the one of three has no film', async ({ page }) => {
   await page.goto('/evidence/')
   await expect(page.locator('table.counts tr[data-tally] th')).toHaveText([
-    // The later builds come first. What stands beside them is the control of the same crash, further down.
+    // The rows of one build stand together. A crash that was played with two builds has virtax alone beside one of them.
     'One real server crashes, with my change',
-    'Three virtual servers crash together, with my change', 'One of three virtual servers crashes, with my change',
+    'Three virtual servers crash together, with my change', 'The same on virtax v0.1.19 alone',
+    'One of three virtual servers crashes, with my change',
     'One real server crashes, with my change', 'The same on virtax v0.1.19 alone',
-    'Three virtual servers crash together, with my change', 'The same on virtax v0.1.19 alone', 'One virtual server crashes, with my change', 'The same on virtax v0.1.19 alone',
+    'One virtual server crashes, with my change', 'The same on virtax v0.1.19 alone',
     'One of three virtual servers crashes, with my change', 'The same on virtax v0.1.19 alone',
+    'Three virtual servers crash together, with my change',
     'One virtual server crashes on a public computer of GitHub, with my change', 'The same on virtax v0.1.21 alone',
   ])
   await expect(page.locator('main section[id] h2')).toHaveText(['A transaction, open while the server panics', 'A small Kubernetes in the machines', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])

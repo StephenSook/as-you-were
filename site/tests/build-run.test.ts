@@ -628,7 +628,7 @@ test('the README and the page say the same of how often a machine went on', () =
   expect(readme).toContain(said)
   expect(differences(readme.replaceAll(said, '5 of 5'), facts, series, own).join()).toMatch(/README does not say .* beside ours-public-carried-on/)
   expect(differences(readme, facts, series.map((one) => (one === jobs ? { ...jobs, went_on: { ...jobs.went_on, value: 5 }, of: { ...jobs.of, value: 5 } } : one)), own).join()).toMatch(/the page says 5 of 5/)
-  expect(differences(readme, facts, series.filter((one) => one !== three), own).join()).toMatch(/README has cluster-ours-went-on, and the page does not/)
+  expect(differences(readme, facts, series.filter((one) => one !== three), own).join()).toMatch(/README has three-59704e324-all-went-on, and the page does not/)
   expect(readme).toContain('one Postgres test')
   expect(differences(readme.replace('one Postgres test', 'two Postgres tests'), facts, series, own).join()).toMatch(/README does not say 1 of 1 beside rented-commit-1-went-on/)
   expect(readme).toContain('| 3 of 3 crashes <')
