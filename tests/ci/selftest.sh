@@ -99,6 +99,19 @@ history_group() {
   git -C "$repo" commit -q --allow-empty -m 'Nothing'
   want 1 'empty commit' 'history: a commit without a change' bash "$repo/tests/ci/history.sh" "$repo"
 
+  fresh emptied
+  git -C "$repo" commit -q --allow-empty -m 'Lost its change'
+  git -C "$repo" rev-parse HEAD >> "$repo/tests/ci/emptied.txt"
+  git -C "$repo" commit -qam 'Name it'
+  want 0 - 'history: an empty commit that tests/ci/emptied.txt names' bash "$repo/tests/ci/history.sh" "$repo"
+
+  fresh listed
+  printf 'y\n' >> "$repo/docs/LIMITS.md"
+  git -C "$repo" commit -qam 'A change'
+  git -C "$repo" rev-parse HEAD >> "$repo/tests/ci/emptied.txt"
+  git -C "$repo" commit -qam 'Name it wrongly'
+  want 1 'has a change' 'history: a commit in tests/ci/emptied.txt that is not empty' bash "$repo/tests/ci/history.sh" "$repo"
+
   fresh address
   printf 'x\n' >> "$repo/docs/LIMITS.md"
   git -C "$repo" -c user.email=someone@example.org commit -qam 'Other address'
@@ -2009,7 +2022,7 @@ case $group in
     text_group
     ;;
   history)
-    planned=5
+    planned=7
     history_group
     ;;
   secrets)
