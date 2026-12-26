@@ -193,7 +193,7 @@ Waiting for the drive may explain the slower writes. We [didn't measure that wai
 - [**Move the machine away**](docs/INSTALL.md#after-a-crash) before restarting and bring it home afterwards. In [3 of 3 virtual runs](results/away/README.md), one machine that wrote little kept its caller's connection throughout. <!-- fact: away-ours-59704e324-went-on -->
 - With `vx machine back --silent` just after a panic, **a machine can run twice** until its server hears from the cluster. Our [`vx`](virtax/cli/src/machine.rs) refuses while the cluster calls the server alive, but proceeds without an answer.
 - **Hard resets and power cuts** make machines start again from disk, as with virtax alone.
-- **After a fatal hardware error** our machines [go on, and they should not](results/machine-check/README.md): the processor's state can be damaged then. We saw it on a virtual server.
+- **After a fatal hardware error** nothing goes on, because the processor's state can be damaged then: the server starts again, and its machines from their disks. [We tried it](results/hardware-refusal/README.md) on virtual servers. The release de53afe1b still [goes on](results/machine-check/README.md).
 - **Connections through virtax's own channel** (`vx run`, `vx ssh`) and `vx host` end.
 
 **Where we tested**

@@ -132,7 +132,7 @@ An uncounted machine on the rented server [answered for ten minutes](../results/
 
 ## Faults we planted
 
-We also spoilt things on purpose, to see whether our own checks notice it: parts of the product, its programs, result files, and what a server tells its Linux. [PLANTED.md](PLANTED.md) has one table of them. It begins with the faults that a check missed. One of these is open in the release: after a hardware error that says that a processor's state is damaged, the machines go on, and they should not.
+We also spoilt things on purpose, to see whether our own checks notice it: parts of the product, its programs, result files, and what a server tells its Linux. [PLANTED.md](PLANTED.md) has one table of them. It begins with the faults that a check missed. One of these is open in the release de53afe1b: after a hardware error that says that a processor's state is damaged, the machines go on, and they should not. With the build after it nothing goes on then ([`hardware-refusal`](../results/hardware-refusal/README.md)).
 
 **A judge that had nothing to read must not say that all is well.** `tests/rounds/test_nothing.py` gives the 13 programs that judge or count our rounds too little: no folder, an empty one, empty files, or a plan of which no round was played, 66 cases in all. When we wrote it on 26 December, one program called a disk good after a plan without a single step, and three ended without a complaint when they had been given no round. All four say it now. The plans of our published disk rounds have steps, so no result changed. <!-- not a result: what a test of our own programs does -->
 
