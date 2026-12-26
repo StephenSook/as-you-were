@@ -52,7 +52,8 @@
 #                   it can be written over without a change in kept memory or in what devices still use (still/grown.py).
 #                   Then it crashes in turn, in rounds with an odd number into the very image that `raise grow` loaded, and
 #                   in the others into one that `raise arm` put there after it. This crash is counted on its own, as
-#                   `again`: as whole, and the line that the third Linux got has each word once. That one grows too
+#                   `again`: as whole, and the line that the third Linux got has each word once. That one grows too.
+#                   With ONCE=1 nothing grows, and after its one crash the server is restarted
 #   monitors        two programs that were started before the server's own system go on beside it: all the time they
 #                   open by name a file and a socket of their own, /dev/kvm, /dev/net/tun and a file in /keep, get no
 #                   signal and stay in the control group that they were put into
@@ -392,7 +393,7 @@ round() { # round <kind> <number>
     # The tool has loaded its own second Linux since the restart, and raise arm takes nobody else's away. The next crash
     # comes a moment later.
     CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off; kexec -p -u; sync' ;;
-    twice) round again "$number" ;;
+    twice) if [ -n "${ONCE:-}" ]; then restart --force; else round again "$number"; fi ;;
     CONTROL-grow | again | memory) restart --force ;;
   esac
 }
