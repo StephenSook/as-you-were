@@ -422,3 +422,182 @@ What the Linux after it wrote of that:
 `raise status` after the round:
   (not asked)
 
+ours-words-kernel-2, what the Linux that died wrote of its end:
+  [   97.554621] mce: [Hardware Error]: CPU 1: Machine Check Exception: 4 Bank 0: b400080000000000
+  [   97.554748] mce: [Hardware Error]: TSC 570a8ca15b ADDR 17730a000 
+  [   97.554863] mce: [Hardware Error]: PROCESSOR 2:b40f40 TIME 1798308114 SOCKET 0 APIC 1 microcode b404035
+  [   97.554965] mce: [Hardware Error]: Machine check: Uncorrected unrecoverable error in kernel context
+  [   97.555064] Kernel panic - not syncing: Fatal local machine check
+  [    0.464491] mce: [Hardware Error]: CPU 0: Machine Check Exception: 4 Bank 0: b400080000000000
+  [    0.464594] mce: [Hardware Error]: TSC 0 ADDR 17730a000 
+  [    0.464692] mce: [Hardware Error]: PROCESSOR 2:b40f40 TIME 1798308116 SOCKET 0 APIC 0 microcode 0
+What the Linux after it wrote of that:
+  [    0.005206] Kernel command line: elfcorehdr=0x24b000000 memmap=3072M$0x100000000 memmap=1024M!0x1c0000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=succor,overflow_recov,tsc_known_freq raise.still=479a592bed4cf1ac@0x101400000 raise.boot=876f0935-aaeb-4d7c-882f-f9e2206aa42d
+  raise-first: all 2 processors of the dead Linux stopped, 1127 ms ago; processor 1 had crashed
+  raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+  raise-first: 32 MiB of the kept disk are free for what is written now
+  raise-first: NOT GOING ON: an error of the hardware ended the dead Linux (machine check)
+  raise-first: nothing goes on; the server starts again in the old way
+  raise-first: the reason is in /var/lib/virtax/raised/last.json
+  raise-first: iTCO_wdt ends this restart if it hangs
+           Starting [0;1;39mraise-keep.service[0m - The …pt disk is looked at and mounted...
+  ;1;39mraise-keep.service[0m - The kept disk is looked at and mounted.
+  [[0;32m  OK  [0m] Started [0;1;39mraise-watch.timer[0m - Whethe…r a crash of this one, each minute.
+           Starting [0;1;39mraise-came-up.service[0m - The start with kept memory came up...
+  [[0;32m  OK  [0m] Finished [0;1;39mraise-came-up.service[0m - The start with kept memory came up.
+  [[0;32m  OK  [0m] Started [0;1;39mraise-net.service[0m - The li…ver's network for the second Linux.
+           Starting [0;1;39mraise-arm.service[0m - A sec…ux waits for a crash of this one...
+`raise status` after the round:
+  protected against a crash of this server's Linux: yes
+  protected against the loss of the whole server: no
+  this server keeps machines: 5 now
+  Linux 7.0.0-56-generic started 2026-12-26T18:01:57Z, in the usual way
+  since then it was 7.0 s without a second Linux
+  whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+  comebacks written down: 9; the last crash 2026-12-26T18:01:55Z: nothing went on: an error of the hardware ended the dead Linux (machine check)
+  note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+  note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+
+ours-words-read-panic-2, what the Linux that died wrote of its end:
+  [   98.221300] mce: [Hardware Error]: Machine check events logged
+  [   98.221581] mce: [Hardware Error]: CPU 1: Machine Check Exception: 7 Bank 1: b400080000000000
+  [   98.221792] mce: [Hardware Error]: TSC 57b0fb0377 ADDR 177ac8000 
+  [   98.222027] mce: [Hardware Error]: PROCESSOR 2:b40f40 TIME 1798308322 SOCKET 0 APIC 1 microcode b404035
+  [  102.147279] mce: [Hardware Error]: Machine check events logged
+  [  102.147526] mce: [Hardware Error]: CPU 1: Machine Check Exception: 7 Bank 1: b400080000000000
+  [  102.147751] mce: [Hardware Error]: TSC 5b28888347 ADDR 177ac8000 
+  [  102.147988] mce: [Hardware Error]: PROCESSOR 2:b40f40 TIME 1798308326 SOCKET 0 APIC 1 microcode b404035
+  [  104.571859] BUG: kernel NULL pointer dereference, address: 0000000000000000
+  [  104.574877] Oops: Oops: 0002 [#1] SMP NOPTI
+  [  104.606316]  arch_irq_work_raise+0x28/0x40
+What the Linux after it wrote of that:
+  [    0.005666] Kernel command line: elfcorehdr=0x24b000000 memmap=3072M$0x100000000 memmap=1024M!0x1c0000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=succor,overflow_recov,tsc_known_freq raise.still=58b8beb14c67717a@0x101400000 raise.boot=d409c143-84a1-4f9a-a60c-37bc0ce9fc49
+  raise-first: all 2 processors of the dead Linux stopped, 1248 ms ago; processor 0 had crashed
+  raise-first: 32 MiB of the kept disk are free for what is written now
+  raise-first: virtax's module found 4 regions and 4 layers of the dead Linux again, with 508608512 bytes
+  raise-next:   1431 ms the worker is told of 4 machines
+  raise-next:   1432 ms this program's place among those that are ended when memory runs out: -999
+  raise-next:   1570 ms the server's own drives are there
+  raise-next:   3053 ms the network is there
+  raise-next:   3178 ms the storage server is started
+  raise-next:   3221 ms machine mch_3bedcc99ac1d6cad1ee7 goes on
+  raise-next:   3226 ms machine mch_33cfb17f51dcc7322627 goes on
+  raise-next:   3227 ms machine mch_210f46835dd6f6f7b9cd goes on
+  raise-next:   3240 ms machine mch_ade268f30c428c0cd05c goes on
+  raise-next:   3244 ms of this crash no machine is known to be the cause
+  raise-next:   3245 ms 2 processors run
+  raise-next:   3249 ms what the dead Linux died of is kept
+  raise-next:   4460 ms card 0000:00:1f.2 (8086:2922) offers no reset: it has its driver now, ahci
+  raise-next:   4462 ms card 0000:00:1f.3 (8086:2930) has no driver here and never had the bus in the dead Linux: nothing to forget
+  raise-next:   4464 ms NOT PROTECTED: 2 pages of the dead Linux' memory were broken, and which memory is broken is not known here
+  raise-first: it went on in a second Linux with 4 of 4 machines
+  raise-first: the server's own system starts beside the machines
+`raise status` after the round:
+  protected against a crash of this server's Linux: no
+  protected against the loss of the whole server: no
+  NOT PROTECTED: 2 pages of the dead Linux' memory were broken, and which memory is broken is not known here
+  TOO SMALL: the machines here may still take 1673 MiB of the kept region, and 119 MiB are left. When it is full, a machine that needs one more page stands still until there is room again, with a crash or without one. Stop a machine, or give the region more: install.sh --region
+  this server keeps machines: 8 now
+  Linux 7.0.0-56-generic started 2026-12-26T18:05:30Z, as a second Linux after a crash
+  since then it was 217.7 s without a second Linux
+  whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+  comebacks written down: 10; the last crash 2026-12-26T18:05:30Z: it went on in a second Linux with 4 of 4 machines. It died of: a fault of its own (Oops): BUG: kernel NULL pointer dereference, address: 0000000000000000
+  note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+  note: until the next start this server's own Linux has 1894 MiB of memory, and its drives and cards take fewer requests at a time. The machines keep their own memory
+
+ours-alone-2 hardware, what the Linux that died wrote of its end:
+  [   10.625238] mce: [Hardware Error]: CPU 1: Machine Check Exception: 7 Bank 1: b200000000000000
+  [   10.625349] mce: [Hardware Error]: RIP 33:<000071e4434a1894> 
+  [   10.625447] mce: [Hardware Error]: TSC a5de4747f 
+  [   10.625544] mce: [Hardware Error]: PROCESSOR 2:b40f40 TIME 1798308636 SOCKET 0 APIC 1 microcode b404035
+  [   10.625643] mce: [Hardware Error]: Machine check: Processor Context Corrupt
+  [   10.625743] Kernel panic - not syncing: Fatal local machine check
+  [    0.272053] mce: [Hardware Error]: CPU 0: Machine Check Exception: 7 Bank 1: b200000000000000
+  [    0.272156] mce: [Hardware Error]: TSC 0 
+  [    0.272255] mce: [Hardware Error]: PROCESSOR 2:b40f40 TIME 1798308636 SOCKET 0 APIC 0 microcode 0
+What the Linux after it wrote of that:
+  [    0.005036] Kernel command line: elfcorehdr=0x194000000 memmap=1024M!0x100000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.boot=3621b3af-ddc9-4559-946b-da97d29d0fca
+  raise-first: all 2 processors of the dead Linux stopped, as it counted itself
+  raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+  raise-first: 32 MiB of the kept disk are free for what is written now
+  raise-first: NOT GOING ON: an error of the hardware ended the dead Linux (machine check)
+  raise-first: nothing goes on; the server starts again in the old way
+  raise-first: the reason is in /var/lib/virtax/raised/last.json
+  raise-first: iTCO_wdt ends this restart if it hangs
+           Starting [0;1;39mraise-keep.service[0m - The …pt disk is looked at and mounted...
+  ;1;39mraise-keep[    4.045650] audit: type=1400 audit(1798308641.810:110): apparmor="STATUS" operation="profile_load" profile="unconfined" name="unix-chkpwd" pid=685 comm="apparmor_parser"
+  [[0;32m  OK  [0m] Started [0;1;39mraise-watch.timer[0m - Whethe…r a crash of this one, each minute.
+  [[0;32m  OK  [0m] Started [0;1;39mraise-net.service[0m - The li…ver's network for the second Linux.
+           Starting [0;1;39mraise-came-up.service[0m - The start with kept memory came up...
+  [[0;32m  OK  [0m] Finished [0;1;39mraise-came-up.service[0m - The start with kept memory came up.
+           Starting [0;1;39mraise-arm.service[0m - A sec…ux waits for a crash of this one...
+`raise status` after the round:
+  protected against a crash of this server's Linux: no
+  protected against the loss of the whole server: no
+  NOT PROTECTED: no second Linux is loaded yet. One is being made ready for 1 s now: virtax has not made all of its network yet
+  NOT PROTECTED: /keep/raise/spare, which makes room for what is written after a crash, is not there: systemctl restart raise-arm
+  this server keeps connections, no machines
+  Linux 7.0.0-56-generic started 2026-12-26T18:10:38Z, in the usual way
+  since then it was 7.1 s without a second Linux
+  comebacks written down: 4; the last crash 2026-12-26T18:10:37Z: nothing went on: an error of the hardware ended the dead Linux (machine check)
+  note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+
+ours-alone-2 interrupt, what the Linux that died wrote of its end:
+  [  387.519432] BUG: kernel NULL pointer dereference, address: 0000000000000000
+  [  387.521963] Oops: Oops: 0002 [#1] SMP NOPTI
+  [  387.549220]  arch_irq_work_raise+0x28/0x40
+What the Linux after it wrote of that:
+  [    0.005832] Kernel command line: elfcorehdr=0x194000000 memmap=1024M!0x100000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.boot=17fdbeaf-8efe-45ff-b5ed-3fd6ac8b9824
+  raise-first: all 2 processors of the dead Linux stopped, as it counted itself
+  raise-first: 32 MiB of the kept disk are free for what is written now
+  raise-next:    626 ms this is the time since the second Linux began, which is later than the crash
+  raise-next:    627 ms no machine was kept: the network comes back, then the server's own system starts
+  raise-next:    689 ms the server's own drives are there
+  raise-next:   2331 ms the network is there
+  raise-next:   2332 ms 2 processors run
+  raise-next:   2333 ms what the dead Linux died of is kept
+  raise-next:   2340 ms NOT PROTECTED: /dev/virtax-next: No such file or directory (os error 2)
+  raise-first: it went on in a second Linux
+  raise-first: the server's own system starts beside the connections
+`raise status` after the round:
+  protected against a crash of this server's Linux: no
+  protected against the loss of the whole server: no
+  NOT PROTECTED: /dev/virtax-next: No such file or directory (os error 2)
+  this server keeps connections, no machines
+  Linux 7.0.0-56-generic started 2026-12-26T18:09:56Z, as a second Linux after a crash
+  since then it was 6.2 s without a second Linux
+  comebacks written down: 2; the last crash 2026-12-26T18:09:56Z: it went on in a second Linux. It died of: a fault of its own (Oops): BUG: kernel NULL pointer dereference, address: 0000000000000000
+  note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+  note: until the next start this server's own Linux has 1500 MiB of memory, and its drives and cards take fewer requests at a time. The machines keep their own memory
+
+ours-alone-2 unread, what the Linux that died wrote of its end:
+  [   13.011651] BUG: kernel NULL pointer dereference, address: 0000000000000000
+  [   13.014414] Oops: Oops: 0002 [#1] SMP NOPTI
+  [   13.043292]  arch_irq_work_raise+0x28/0x40
+What the Linux after it wrote of that:
+  [    0.005408] Kernel command line: elfcorehdr=0x194000000 memmap=1024M!0x100000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.boot=78c0a8cf-4211-46fe-9bf8-bc152c4c16a1
+  raise-first: all 2 processors of the dead Linux stopped, as it counted itself
+  raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+  raise-first: 32 MiB of the kept disk are free for what is written now
+  raise-first: what ended the dead Linux is not known: its count of machine checks cannot be read: /raise/hardware: No such file or directory (os error 2)
+  raise-next:    335 ms this is the time since the second Linux began, which is later than the crash
+  raise-next:    337 ms no machine was kept: the network comes back, then the server's own system starts
+  raise-next:    412 ms the server's own drives are there
+  raise-next:    829 ms the network is there
+  raise-next:    830 ms 1 of 2 processors run: the one that this server started with (APIC id 0) stays out until the next start
+  raise-next:    836 ms what the dead Linux died of is kept
+  raise-next:    841 ms NOT PROTECTED: /dev/virtax-next: No such file or directory (os error 2)
+  raise-first: it went on in a second Linux
+  raise-first: the server's own system starts beside the connections
+`raise status` after the round:
+  protected against a crash of this server's Linux: no
+  protected against the loss of the whole server: no
+  NOT PROTECTED: /dev/virtax-next: No such file or directory (os error 2)
+  this server keeps connections, no machines
+  Linux 7.0.0-56-generic started 2026-12-26T18:10:19Z, as a second Linux after a crash
+  since then it was 4.8 s without a second Linux
+  comebacks written down: 3; the last crash 2026-12-26T18:10:18Z: it went on in a second Linux. Look at the server's hardware: what ended the dead Linux is not known: its count of machine checks cannot be read: /raise/hardware: No such file or directory (os error 2). It died of: a fault of its own (Oops): BUG: kernel NULL pointer dereference, address: 0000000000000000
+  note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+  note: 1 of 2 processors run: the one that this server started with (APIC id 0) stays out until the next start
+  note: until the next start this server's own Linux has 1501 MiB of memory, and its drives and cards take fewer requests at a time. The machines keep their own memory
+

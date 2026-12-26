@@ -1,10 +1,10 @@
 # After an error of the hardware nothing goes on
 
-Nine rounds on virtual servers on 26 December 2026: eight with a build made after the release, commit 305660564, and one with the release de53afe1b beside them. None of them is counted: they say what happens, and not how often. Two of the eight have no verdict. <!-- not a result: uncounted rounds, tests/rounds/died.py -->
+Eleven rounds on virtual servers on 26 December 2026: ten with a build made after the release, commit 305660564, and one with the release de53afe1b beside them. None of them is counted: they say what happens, and not how often. Two of the ten have no verdict. We repaired the test and played both again. <!-- not a result: uncounted rounds, tests/rounds/died.py -->
 
 The release goes on with the machines after a processor reported that its state is damaged ([what we saw](../machine-check/README.md)). The later build looks at what ended Linux before anything goes on. When it was an error of the hardware, no machine and no connection goes on. The server starts again, and its machines start from their disks. `raise status` says why.
 
-In each round server 3 had four machines, and four more ran on another server. Those four went on in every round. We had written down before the first round what we expected of each (`orders.txt`).
+In each round server 3 had four machines, and four more ran on another server. Those four went on in every round. We had written down what we expected of each round before the first one began (`orders.txt`, and `orders-2.txt` for the rounds that we played again).
 
 | Round | What ended Linux on server 3 | Its four machines | What the server said of the hardware | No answer from them for |
 | --- | --- | --- | --- | --- |
@@ -31,27 +31,51 @@ Each of these seven crashes ended as we had expected. A line that each machine h
 
 <!-- not a result: sums of the uncounted rounds above and of the two of machine-check -->
 
-**Two more rounds have no verdict, because our test was wrong.** They were about a broken page in the memory of a fifth machine on server 3. <!-- not a result: two rounds without a verdict -->
+**A broken page in the memory of a machine.** In these two rounds server 3 had a fifth machine, and QEMU reported an error in one page of it. No page was really broken. <!-- not a result: two uncounted rounds -->
+
+| Round | What was reported | The five machines of server 3 | What the server said of the hardware | No answer from the four with a caller for |
+| --- | --- | --- | --- | --- |
+| `ours-words-kernel-2` | the page, in the form that Linux takes for a read of its own | 0 went on, 5 started from their disks | "an error of the hardware ended the dead Linux (machine check)" | 20.6 to 22.0 s |
+| `ours-words-read-panic-2` | the page, as read by its own machine. Linux gets over that. A few seconds later the test plants a wrong write in an interrupt | 4 went on. The fifth had ended before that | nothing | 4.1 to 4.3 s |
+
+<!-- not a result: uncounted rounds. Two builds ran on the same computer beside each of them, so these times are no measurement -->
+
+- `ours-words-kernel-2`: Linux wrote "Uncorrected unrecoverable error in kernel context" and ended. So an error in one page of one machine cost all five machines of that server a start from their disks. What virtax says at the fifth machine has the reason in it.
+- `ours-words-read-panic-2`, the page: it was reported twice, 3.9 s apart. After the first report our module wrote down that it does not give out the page again. After the second one that machine's program ended. When Linux had crashed and the four others had gone on, four new machines filled the kept region until 119 MiB were left. The 16 pages beside the broken one all had an owner then, and the broken one had none. For this the server was told to promise its kept memory 4 times (`overcommit = 4.0`). Without that there was no room for a new machine. <!-- not a result: one uncounted round -->
+- `ours-words-read-panic-2`, the server afterwards: `raise status` says "NOT PROTECTED: 2 pages of the dead Linux' memory were broken, and which memory is broken is not known here". So it has no second Linux until its restart. It was one page, reported twice. <!-- not a result: one uncounted round -->
+- `ours-words-read-panic-2`, the machine whose program ended: 1.3 s before the crash virtax already called it stopped, and it stayed so. Its owner started it 84 s after the crash (`vx machine start`). virtax put it on the other server and called it running 4 s later. The owner stopped it and started it again, and virtax called it running after 3 s. Our test looked for its program on server 3 only and wrote "it did NOT run within 30 s" both times. That was a fault of the test. Whether the program worked on the other server was not looked at. <!-- not a result: one uncounted round -->
+
+**The first try of these two rounds has no verdict, because our test was wrong.** <!-- not a result: two rounds without a verdict -->
 
 - `ours-words-kernel-1`: Linux itself was to read the broken page and end for it. The test reported the error in a place where this Linux takes every such error for one of a program. So Linux went on and ended only at the panic that the test planted next. All five machines went on, also the one with the broken page. This says nothing about the refusal. <!-- not a result: a round without a verdict -->
-- `ours-words-read-panic-1`: a machine read its own broken page, and Linux survived that. Our module wrote down that it does not give out the page again. The error was reported a second time 3.9 s later, and that machine's program ended. Then the test planted a panic. The four other machines went on. The fifth did not: our second Linux wrote `does NOT go on: the crash wrote nothing down about machine`. The cluster still called it "running" at the end, while that server ran four machines. Whether it starts again by itself later, no file of the round says. It had no caller, so what its user sees was not looked at. The test then broke off, because virtax had no room for one more machine and the test did not know that answer. <!-- not a result: a round without a verdict -->
+- `ours-words-read-panic-1`: the error was reported twice here too, the machine's program ended, and then the test planted a panic. The four other machines went on. The fifth did not: our second Linux wrote `does NOT go on: the crash wrote nothing down about machine`. The cluster still called it "running" at the end, while that server ran four machines. In the second round it called it stopped. Why the two differ is not known. Whether it starts again by itself later, no file of the round says. It had no caller, so what its user sees was not looked at. The test then broke off, because virtax had no room for one more machine and the test did not know that answer. <!-- not a result: a round without a verdict -->
 
-**A server that keeps only connections.** After `ours-hardware-2` the same was to be tried on server 1, which has no machine and keeps the connections of the callers. It was to die three times. The first time was a wrong write in an interrupt, and it went on and said nothing of the hardware, as expected (`ours-alone-1`). Such a server has no second Linux after a crash until its restart, and our test had forgotten that restart. So the two others were not played: a crash after which the count of machine checks cannot be read, and the error of the hardware. The entry `ours/hardware-2` stands in `orders.txt` with the end 1 for this reason alone. <!-- not a result: what was played on server 1 and what was not -->
+**A server that keeps only connections.** Server 1 has no machine and keeps the connections of the callers. It died three times (`ours-alone-2`) and was restarted between, because such a server has no second Linux after a crash until its restart.
 
-**The build was installed from its own files first,** on a new server, with `tests/qemu/package.sh` of its own commit (`package.log`). The tests are those of commit 70cda7a75. <!-- not a result: names of commits -->
+| What ended Linux on server 1 | Our second Linux | What the server said of the hardware |
+| --- | --- | --- |
+| a wrong write in an interrupt | went on | nothing |
+| the same, after the count of machine checks could not be found | went on | "what ended the dead Linux is not known: its count of machine checks cannot be read". `raise status` sends a person to look at the hardware |
+| a processor reports that its state is damaged | let nothing go on. The server started again | "an error of the hardware ended the dead Linux (machine check)" |
 
-**The look took 0.49 to 0.57 ms** before anything went on. That is `looked_us` in `/keep/raise/wakes.jsonl`, of the six rounds with a verdict and the crash of server 1. <!-- not a result: seven crashes on virtual servers that share a computer with builds -->
+<!-- not a result: three uncounted crashes -->
+
+One could log in there again 4.8 to 8.4 s after each crash, and virtax's ingress ran. What became of the callers' connections was not looked at. In the first list only the first of the three was played (`ours-alone-1`), because our test had forgotten the restart. The entry `ours/hardware-2` stands in `orders.txt` with the end 1 for this reason alone. <!-- not a result: what was played on server 1 and what was not -->
+
+**The build was installed from its own files first,** on a new server, with `tests/qemu/package.sh` of its own commit (`package.log`). The tests are those of commit 70cda7a75, and of 2f44562b5 for the rounds of `orders-2.txt`. <!-- not a result: names of commits -->
+
+**The look took 0.47 to 0.65 ms** before anything went on. That is `looked_us` in `/keep/raise/wakes.jsonl`, of the eight rounds with a verdict and the four crashes of server 1. <!-- not a result: twelve crashes on virtual servers that share a computer with builds -->
 
 **What this does not show.**
 
 - What a real error does. QEMU reported the errors, and the hardware below was whole. For the words of the firmware a module of ours wrote them and ended Linux: these virtual servers have no such firmware.
 - That every error of the hardware is seen. The words are those of Linux 7.0, and [the limits](../../docs/LIMITS.md#an-error-of-the-hardware) name the ones that only a test has read.
-- The refusal on a server without machines, and after an error that Linux met when it read a broken page itself.
+- How long the cluster calls a machine "running" whose program ends just as its server crashes. That round is not played yet.
 - What virtax alone does after such an error. We expect that the server starts again and its machines from their disks, and those rounds are not played yet.
 
 | File | What it is |
 | --- | --- |
-| `orders.txt` | The order of the rounds, written before the first, with what we expected, and below it how each one ended |
+| `orders.txt`, `orders-2.txt` | The two lists of rounds, each written before its first round, with what we expected, and below it how each one ended |
 | `package.log` | The installation from the build's own files |
 | `words.txt` | For each round: what the dying Linux wrote of its end, what the Linux after it said of that, and `raise status` after the round |
-| `*.tar.xz` | All files of a round, as in [`machine-check`](../machine-check/). `ours-alone-1` is server 1 |
+| `*.tar.xz` | All files of a round, as in [`machine-check`](../machine-check/). `ours-alone-1` and `ours-alone-2` are server 1 |

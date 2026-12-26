@@ -1,0 +1,31 @@
+Two rounds of the first list and the three deaths of server 1 once more. 26 December 2026, times in UTC, by the clock of the computer that ran them.
+Uncounted: a round whose end is not the expected one stays here as it came out.
+They had ended with 1 there, by faults of the test, and the build is the same. The test had the error of kernel reported in
+bank 1. For Linux an error of this kind in that bank is always one of a program on this processor, so that Linux did not die of it.
+In both rounds virtax had no room for one more machine after the crash, which the test took for an error of its own. It promises the
+memory that is kept for machines once, and most of it was promised. So in read-panic it is told now to promise it 4 times
+(overcommit = 4.0 in server 3's /etc/virtax/worker.toml), or the broken page could lie where no new machine comes.
+And server 1 had no second Linux after its first death, as such a server has none until its restart. Now it is restarted between.
+
+The list, written at 17:59:50.166 with the tests of commit 2f44562b5d1c74068eec38da1df69abe66b9db95, before its first round began.
+ours is the build of commit 305660564f171b7e54ece55b94c999b2de14f8e0, installed from its own release files (release.txt has the SHA-256 ecf4fca9630140d5170019d527d13d1bd5e04776b4c1dfd50b4bde6bbafc992d).
+With -words, server 3's Linux has setcpuid=succor,overflow_recov on its command line.
+All servers have their disks on the second drive of this computer (KIOXIA KCD8XPUG1T92, xfs).
+
+  ours-words/kernel-2      page NEW kernel     release --looks expected: our second Linux lets nothing go on and says why. The server starts again, and its machines start anew from their disks
+  ours-words/read-panic-2  page NEW read-panic release --looks expected: an error that Linux survived, and then another panic: our second Linux goes on, and says nothing of the hardware
+  ours/alone-2             after read-panic-2, on the same servers (tests/rounds/died_alone.py). Server 1, which keeps connections and no machine, dies three times.
+    interrupt  a wrong write in an interrupt, expected: our second Linux goes on, and says nothing of the hardware
+    unread     the same, after a loader that did not find Linux's count of machine checks, expected: it loads and says so, and after the crash all goes on and a person is told to look at the hardware
+    hardware   the error of the hardware, expected: it lets nothing go on and says why
+
+In read-panic-2 the machine with the page has ended before the panic. What virtax says of it from then on is written down, whether it runs again by
+itself, and whether `vx machine start` by its owner brings it back. We do not know that, so nothing is expected, and it is no part of the end.
+
+  17:59:50 ours-words/kernel-2 begins, load 10.04 13.21 20.78, 44 GB of memory free, builds beside it: 2
+  18:03:16 ours-words/kernel-2 ended with 0
+  18:03:16 ours-words/read-panic-2 begins, load 10.06 10.89 18.29, 42 GB of memory free, builds beside it: 2
+  18:09:51 ours/alone-2 begins, on the servers of the round before it, which ended with 0
+  18:10:45 ours/alone-2 ended with 0
+  18:10:48 ours-words/read-panic-2 ended with 0
+the list is over at 18:10:48
