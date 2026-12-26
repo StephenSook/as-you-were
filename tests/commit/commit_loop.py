@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """One database, and the answer to COMMIT crashes the server under it. Again and again, each time with one row more.
 
-  commit_loop.py ours|early|plain <new folder> --server <n> [--rounds <n>] [--seed <n>]
+  commit_loop.py ours|early|plain <new folder> --server <n> [--rounds <n>] [--seed <n>] [--skip <n>]
 
 The machine has the official image of Postgres, as it comes. One psql writes a row and asks for COMMIT. This program watches the
 network card. When it sees the server's answer to that COMMIT pass, it has QEMU send the server an interrupt that no driver knows,
@@ -29,7 +29,9 @@ The next round goes on from there. So the database lives through a crash and a s
 
 It crashes Linux and does not cut the power: what the server had handed to its drive counts as written, also what the drive had
 not yet put away for good. commit_judge.py says what came out, from the files. A series of ours ends at the first round that does
-not end as expected. The two others go on. It has to be root, because it reads packets, and the server has to be its own.
+not end as expected. The two others go on. The seed gives how long the transaction is open before each COMMIT. --skip leaves out
+the first so many of these times: a planned series can be played in two parts that way. It has to be root, because it reads
+packets, and the server has to be its own.
 Exit code: 0 all rounds ended as expected, 1 one did not, 2 it was broken off."""
 import argparse
 from contextlib import ExitStack, suppress
@@ -306,19 +308,20 @@ def main():
     p.add_argument("--server", type=int, required=True)
     p.add_argument("--rounds", type=int, default=1)
     p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--skip", type=int, default=0)
     args = p.parse_args()
     os.umask(0o077)
     args.folder.mkdir(parents=True)
     rig, draw = Rig(args.server, os.getenv("AYW_SERVER")), random.Random(args.seed)
     rig.takeover = args.kind != "plain"
-    save(args.folder / "series.json", dict(kind=args.kind, rounds=args.rounds, seed=args.seed, image=stock.IMAGES["postgres"],
-                                           build=rig.build if rig.takeover else None), "x")
-    good = 0
+    save(args.folder / "series.json", dict(kind=args.kind, rounds=args.rounds, seed=args.seed, skip=args.skip,
+                                           image=stock.IMAGES["postgres"], build=rig.build if rig.takeover else None), "x")
+    good, pauses = 0, [draw.uniform(*PAUSE) for _ in range(args.skip + args.rounds)][args.skip:]
     with session("commit-" + secrets.token_hex(3)) as owner:
         with startup():
             loop = Loop(args, rig, owner)
-        for n in range(1, args.rounds + 1):
-            good += (so := loop.round(n, draw.uniform(*PAUSE)))
+        for n, pause in enumerate(pauses, 1):
+            good += (so := loop.round(n, pause))
             if not so and args.kind == "ours":
                 break
     print(f"{good} of {args.rounds} rounds ended as expected")

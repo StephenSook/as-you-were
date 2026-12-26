@@ -8,6 +8,7 @@ from copy import deepcopy
 import gzip
 import json
 from pathlib import Path
+import random
 import re
 import socket
 import struct
@@ -193,7 +194,7 @@ class Session:
 def play(tmp_path, monkeypatch):
     worlds = []
 
-    def played(kind, *faults, rounds=2):
+    def played(kind, *faults, rounds=2, more=(), pause=(0, 0)):
         world = World(tmp_path / "server", kind, *faults)
         worlds.append(world)
         monkeypatch.setattr(loop, "Psql", lambda stack, book, name, args: Session(world, book, name))
@@ -205,9 +206,9 @@ def play(tmp_path, monkeypatch):
         monkeypatch.setattr(loop, "Rig", lambda number, script: world)
         monkeypatch.setattr(loop, "session", lambda name: nullcontext())
         monkeypatch.setattr(loop, "startup", nullcontext)
-        monkeypatch.setattr(loop, "PAUSE", (0, 0))
+        monkeypatch.setattr(loop, "PAUSE", pause)
         world.build = "1" * 40
-        args = kind, str(tmp_path / "out"), "--server", "1", "--rounds", str(rounds)
+        args = kind, str(tmp_path / "out"), "--server", "1", "--rounds", str(rounds), *more
         monkeypatch.setattr(sys, "argv", ["commit_loop.py", *args])
         code = loop.main()
         return code, *judge.series(tmp_path / "out")[1:]
@@ -226,6 +227,14 @@ def test_each_kind_ends_as_it_has_to(play, kind, tmp_path, capsys):
     assert code == 0 and len(rows) == (2 if kind == "ours" else 0)
     assert judge.main(tmp_path / "out") == 0
     assert "2 were, and 2 ended as expected" in capsys.readouterr().out
+
+
+def test_the_second_part_of_a_series_has_the_times_that_are_left(play, tmp_path):
+    draw = random.Random(7)
+    whole = [round(draw.uniform(0, 0.05), 3) for _ in range(3)]
+    play("plain", rounds=2, more=("--seed", "7", "--skip", "1"), pause=(0, 0.05))
+    assert [json.loads((tmp_path / "out" / n / "times.json").read_text())["pause_s"] for n in "12"] == whole[1:]
+    assert json.loads((tmp_path / "out" / "series.json").read_text())["skip"] == 1
 
 
 @pytest.mark.parametrize("fault, wrong", [
