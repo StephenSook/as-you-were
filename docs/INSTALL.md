@@ -55,9 +55,9 @@ Without that line virtax takes 2.0. Then it leaves a part of a larger region emp
 
 A new machine also needs as much free memory in the server's own Linux as it is to get, although it gets its memory from the region. So your largest machine says how much has to be left at least. Each machine that runs takes a little of it: 18 to 56 MiB for one of 512 MiB on the servers that we looked at. <!-- not a result: read from /proc/meminfo on four servers -->
 
-What we read on two servers with this release, so that you can compare yours. The left one was a play of `tests/qemu/room.sh`:
+What we read on two servers with this release, so that you can compare yours. The left one was a play of `tests/qemu/room.sh`: <!-- not a result: says where the numbers are from -->
 
-| | A virtual server of 14 GiB | Our real server of 32 GiB |
+| | A virtual server of 14 GiB | Our real server of 32 GiB <!-- not a result: the sizes of the servers --> |
 |---|---|---|
 | `--region` and `--keep` | 8 and 1 | 8 and 2 <!-- not a result: the sizes that we chose --> |
 | The second Linux takes | 2,736 MiB | 2,880 MiB <!-- not a result: what the installer worked out --> |
