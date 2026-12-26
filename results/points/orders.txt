@@ -80,7 +80,16 @@ What we expect:
   7. With our build: 3 of 3 go on, no answer and no line is gone, the open connection goes on, and the id and the address stay.
      Nothing answers for 1.5 to 4 s.
 
-One practice round of each kind is played before. They are in no number, and what they changed is written here before the first
-round.
+Four practice rounds were played before: two with a point every 10 s, one with a point every 60 s and one with our build. They
+are in no number. They changed nothing in what is played, and two things in what is counted:
+  - A Linux that panics says so first and stops its processors after that. So the machine still answered for 18 to 71 ms. The
+    first count took such an answer for the end of the silence. Now the silence begins with the last answer before the first
+    pause of more than 0.5 s, and it is said beside it how long the machine answered after the panic. What it answered in that
+    time counts like all the rest.
+  - In the first seconds of the callers, the numbers that the machine sends had pauses of up to 1.7 s, and of up to 1.4 s with our
+    build, where no point is taken. So the pauses at any other time are counted from 5 s after the callers began.
+
+The seven expectations above were written before the practice, and none was changed after it. In the practice the open connection
+to the first machine was reset 6.7 s after the panic.
 
 The rounds are played in this order: ten-1, ours-1, sixty-1, ours-2, sixty-2, ten-2, sixty-3, ten-3, ours-3.
