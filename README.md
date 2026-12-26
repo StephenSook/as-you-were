@@ -110,7 +110,7 @@ The counted rounds were ordered before they were played, and programs judge them
 
 All but the first two rows are virtual servers. In the two rows of the cluster a fourth server with the shared storage stays up.
 
-**The cluster waited longer with the release than in the runs before it:** 3.3 s in the middle, not 1.6. It seems to be the computer and not the build: the older build waited as long on it, in [two uncounted runs of each](docs/CLUSTER-TEST.md). <!-- fact: three-59704e324-all-silent-s, cluster-ours-silent-s -->
+**The cluster waited longer with the release than in the runs before it:** 2.7 to 5.6 s with 3.3 in the middle, not 1.4 to 2.3 with 1.6. It seems to be the computer and not the build: the older build waited as long on it, in [two uncounted runs of each](docs/CLUSTER-TEST.md). <!-- fact: three-59704e324-all-silent-s, cluster-ours-silent-s -->
 
 **The round that was lost:** on one of GitHub's computers the machine went on, but its caller's old connection gave its last answer 19.7 s after the crash. We do not know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after --> In the rounds there an old connection was asked until 20.8 s after the crash at the longest, so a loss that comes later would not have shown. <!-- fact: ours-public-last-answer-longest --> On the real server an old connection of a machine beside the counted one was asked for ten minutes after each of the three crashes, and it [answered to the end](results/rented-2/README.md) in all three. <!-- not a result: old.txt of the three rounds in results/rented-2 -->
 
