@@ -7,7 +7,8 @@
 //!
 //! A message leaves a note in the far end's kernel, which a program there gets when it asks for SO_ERROR. nginx does so
 //! before it uses a kept connection again, and would close it. Any ACK takes the note away whose own number is not an old
-//! one. So when the machine has said nothing new since the last message, its last ACK is said once more.
+//! one. So the machine's last ACK is said once more behind each message. The two can change places on the way, so it is
+//! said again a little later when the machine has said nothing new since the last message.
 //!
 //! Nothing here says anything about data, and into a tap nothing is sent. No machine waits for this, and without it
 //! everything goes on, only later.
@@ -285,22 +286,21 @@ impl Talks {
         }
         let mut say = Vec::new();
         for talk in &mut self.talks {
-            match (talk.next().filter(|(due, _)| *due <= now), talk.said) {
-                (Some((_, Step::Tell)), Some((packet, _))) => {
-                    (talk.told, talk.told_at) = (talk.told + 1, now);
-                    self.counted.told += 1;
-                    say.push((*talk.other.ip(), unreachable(talk, packet.waits_for)));
+            let Some((_, step)) = talk.next().filter(|(due, _)| *due <= now) else { continue };
+            let Some((packet, heard)) = talk.said else { continue };
+            if step == Step::Tell {
+                (talk.told, talk.told_at) = (talk.told + 1, now);
+                self.counted.told += 1;
+                say.push((*talk.other.ip(), unreachable(talk, packet.waits_for)));
+            } else {
+                talk.over = true;
+                // A later packet of the machine has taken the note away already, unless it was an old one.
+                if heard > talk.told_at && talk.newest(&packet) == packet.next {
+                    continue;
                 }
-                (Some((_, Step::OnceMore)), Some((packet, heard))) => {
-                    talk.over = true;
-                    // A later packet of the machine has taken the note away already, unless it was an old one.
-                    if heard <= talk.told_at || talk.newest(&packet) != packet.next {
-                        self.counted.once_more += 1;
-                        say.push((*talk.other.ip(), once_more(talk, &packet)));
-                    }
-                }
-                _ => {}
             }
+            self.counted.once_more += 1;
+            say.push((*talk.other.ip(), once_more(talk, &packet)));
         }
         say
     }
@@ -630,16 +630,17 @@ mod tests {
         let mut talks = talks();
         talks.hear(0, true, &of_machine(ACK, b"answer"), ms(30));
         talks.hear(0, false, &numbered(of_other(ACK, b""), 2000, 1006), ms(31));
-        let said = rest(&mut talks);
-        let (last, told) = said.split_last().expect("something");
-        let times: Vec<Duration> = told.iter().map(|(at, _)| *at).collect();
-        assert_eq!(times, TOLD_AT.map(|after| ms(30) + after));
-        assert!(told.iter().all(|(_, say)| is_told(say)), "{told:?}");
-        let (to, packet) = &last.1;
-        assert_eq!((last.0, to), (ms(30) + TOLD_AT[TOLD_AT.len() - 1] + ONCE_MORE, OTHER.ip()));
         // What the machine has said without its data: the same place behind the data, and the same number that it waits for.
-        assert_eq!(*packet, ack(PUBLIC, OTHER, [1006, 2000], [1, 2], &[]));
-        let done = Counted { connections: 1, spoke: 1, told: TOLD_AT.len(), once_more: 1, ..Counted::default() };
+        let last_ack = (*OTHER.ip(), ack(PUBLIC, OTHER, [1006, 2000], [1, 2], &[]));
+        let message = (*OTHER.ip(), unreachable(&talks.talks[0], 2000));
+        let mut wanted = Vec::new();
+        for at in TOLD_AT.map(|after| ms(30) + after) {
+            wanted.extend([(at, message.clone()), (at, last_ack.clone())]);
+        }
+        wanted.push((ms(30) + TOLD_AT[TOLD_AT.len() - 1] + ONCE_MORE, last_ack));
+        assert_eq!(rest(&mut talks), wanted, "behind each message its ACK, and one at the end");
+        let acks = TOLD_AT.len() + 1;
+        let done = Counted { connections: 1, spoke: 1, told: TOLD_AT.len(), once_more: acks, ..Counted::default() };
         assert_eq!((talks.counted, talks.listens(0)), (done, false));
     }
 
@@ -657,7 +658,7 @@ mod tests {
 
             let mut after = talks();
             after.hear(0, true, &of_machine(ACK, b""), ms(10));
-            assert_eq!(after.due(ms(10)).len(), 1);
+            assert_eq!(after.due(ms(10)).len(), 2);
             after.hear(0, false, &frame, ms(11));
             let said = rest(&mut after);
             assert_eq!(said.iter().filter(|(_, say)| is_told(say)).count(), if stops { 0 } else { TOLD_AT.len() - 1 });
@@ -675,7 +676,7 @@ mod tests {
         }
         talks.hear(0, true, &of_machine(ACK, b"more"), ms(10) + TOLD_AT[TOLD_AT.len() - 1] + ms(1));
         assert_eq!(rest(&mut talks), []);
-        assert_eq!((talks.counted.once_more, talks.listens(0)), (0, false));
+        assert_eq!((talks.counted.once_more, talks.listens(0)), (TOLD_AT.len(), false), "only behind the messages");
     }
 
     /// A far end drops a packet that ends before what it has confirmed, and does not look at its ACK.
@@ -732,7 +733,7 @@ mod tests {
         }
         again.hear(0, true, &of_machine(ACK, b"answer"), told_at + ms(1));
         again.hear(0, false, &numbered(of_other(ACK, b""), 2000, 5000), told_at + ms(2));
-        assert_eq!((last(&mut again).0, again.counted.once_more), (told_at + ONCE_MORE, 1));
+        assert_eq!((last(&mut again).0, again.counted.once_more), (told_at + ONCE_MORE, TOLD_AT.len() + 1));
     }
 
     #[test]
@@ -811,7 +812,7 @@ mod tests {
                 assert_eq!(rest(&mut before), [], "{what} {of_machine}");
                 let mut after = talks();
                 after.hear(0, true, &self::of_machine(ACK, b""), ms(10));
-                assert_eq!(after.due(ms(10)).len(), 1);
+                assert_eq!(after.due(ms(10)).len(), 2);
                 after.hear(0, of_machine, &frame(flags), ms(11));
                 assert_eq!(rest(&mut after), [], "{what} {of_machine}, in the middle");
             }
@@ -845,11 +846,11 @@ mod tests {
         // What was begun in time comes to its end.
         let mut just = talks();
         just.hear(0, true, &of_machine(ACK, b""), MOST - ms(1));
-        assert_eq!(rest(&mut just).len(), TOLD_AT.len() + 1);
+        assert_eq!(rest(&mut just).len(), 2 * TOLD_AT.len() + 1);
     }
 
-    /// Whatever comes in whatever order: at most as many messages as there are times and one ACK for each connection, and
-    /// nothing to an address that has none.
+    /// Whatever comes in whatever order: for each connection at most as many messages as there are times and one ACK more
+    /// than that, and nothing to an address that has none.
     #[test]
     fn it_is_never_a_flood() {
         let mut seed = 1_u64;
@@ -886,7 +887,8 @@ mod tests {
             }
             for ((to, kind), times) in sent {
                 assert!(to.octets()[..3] == [198, 51, 100] && to.octets()[3] < 20, "{to} has no connection");
-                let (all, most) = if kind == ICMP { (&mut told, TOLD_AT.len()) } else { (&mut once_more, 1) };
+                let (all, most) =
+                    if kind == ICMP { (&mut told, TOLD_AT.len()) } else { (&mut once_more, TOLD_AT.len() + 1) };
                 assert!(times <= most, "{times} of kind {kind} to {to}");
                 *all += times;
             }
@@ -899,7 +901,7 @@ mod tests {
         let one = Connection { tap: "one".to_owned(), machine: MACHINE, other: OTHER, from: PUBLIC };
         let mut talks = Talks::new(vec![one.clone(), one]);
         talks.hear(0, true, &of_machine(ACK, b""), ms(10));
-        assert_eq!((talks.counted.connections, rest(&mut talks).len()), (1, TOLD_AT.len() + 1));
+        assert_eq!((talks.counted.connections, rest(&mut talks).len()), (1, 2 * TOLD_AT.len() + 1));
     }
 
     #[test]
