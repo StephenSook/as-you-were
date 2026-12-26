@@ -447,6 +447,9 @@ impl Drop for Online {
 }
 
 #[cfg(test)]
+mod servers;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
