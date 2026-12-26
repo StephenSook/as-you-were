@@ -217,4 +217,7 @@ test('the rail leads to each step of the run, and nothing hidden can take the fo
   const hidden = page.locator('[aria-hidden="true"] :is(a[href], button, input, select, textarea, summary, [tabindex])')
   await expect(hidden).toHaveCount(0)
   expect(await page.locator('[aria-hidden="true"]').count()).toBeGreaterThan(0)
+  // Of a real server the second Linux was seen only when the machine ran on it already. The rail says so, or its order looks wrong.
+  await page.goto('/?run=real')
+  await expect(page.locator('nav.rail .step-name')).toContainText(['Crash', 'Machine runs', 'Second Linux seen'])
 })
