@@ -4,15 +4,20 @@ import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import known from '../src/count/recording.json' with { type: 'json' }
-import { count, ms } from '../src/count/counter.ts'
+import { count, ms, type Result } from '../src/count/counter.ts'
 import { numbersIn, unknown } from './numbers.ts'
 import { dist, expect, said, shown, test } from './serve.ts'
-import { recording } from './recording.ts'
+import { packed, recording } from './recording.ts'
 
 const repo = join(import.meta.dirname, '..', '..')
 const files = ['panics.txt', 'asks.txt.gz', 'listens.txt.gz']
-const whole = count(recording())
-const good = `No. The caller got ${shown(whole.asks.lines)} lines by asking and ${shown(whole.listens.lines)} by listening, each once and in order, from one start of the machine.`
+// Read when a test asks for it. tests/recording.setup.ts makes the files, and a fresh clone has none while its tests are listed.
+let whole: Result
+let good: string
+test.beforeAll(() => {
+  whole = count(recording())
+  good = `No. The caller got ${shown(whole.asks.lines)} lines by asking and ${shown(whole.listens.lines)} by listening, each once and in order, from one start of the machine.`
+})
 const verdict = (page: Page) => page.getByRole('status')
 
 async function counted(page: Page): Promise<void> {
@@ -143,13 +148,13 @@ test('nothing of it can be pushed sideways at any width, also with the hashes op
 })
 
 for (const [what, answer, words] of [
-  ['is missing', { status: 404, body: 'not found' }, 'The browser could not read the recording.'],
-  ['ends in the middle', { body: readFileSync(join(dist, '..', 'public', 'hundred', 'listens.txt.gz')).subarray(0, 100_000) }, 'The browser could not read the recording.'],
-  ['is another one', { body: gzipSync('different text') }, 'The recording differs from the files in the repository.'],
+  ['is missing', () => ({ status: 404, body: 'not found' }), 'The browser could not read the recording.'],
+  ['ends in the middle', () => ({ body: packed('listens.txt.gz').subarray(0, 100_000) }), 'The browser could not read the recording.'],
+  ['is another one', () => ({ body: gzipSync('different text') }), 'The recording differs from the files in the repository.'],
 ] as const)
   test(`when a file of the recording ${what}, the page says so and gives no answer, also after a good count`, async ({ page, context }) => {
     await counted(page)
-    await context.route('**/listens.txt.gz', (route) => route.fulfill(answer))
+    await context.route('**/listens.txt.gz', (route) => route.fulfill(answer()))
     await page.locator('#run').click()
     await expect(verdict(page)).toHaveText(words)
     for (const id of ['board', 'proof', 'spoil']) await expect(page.locator(`#${id}`)).toBeHidden()
