@@ -1,0 +1,12 @@
+diff --git a/virtax/worker/storage/src/vhost/room.rs b/virtax/worker/storage/src/vhost/room.rs
+index b7cf4f4..db2697b 100644
+--- a/virtax/worker/storage/src/vhost/room.rs
++++ b/virtax/worker/storage/src/vhost/room.rs
+@@ -408,6 +408,7 @@ impl Gate {
+             }
+             tracing::info!(volume = %self.name, held = holding.held.len(), "the vmm stops the disk's queues; what waits is written now");
+             holding.forced = true;
++            holding.behind.clear();
+         }
+         self.release();
+     }

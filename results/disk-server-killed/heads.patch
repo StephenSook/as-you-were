@@ -1,0 +1,28 @@
+diff --git a/virtax/worker/storage/src/vhost/inflight.rs b/virtax/worker/storage/src/vhost/inflight.rs
+index 3348180..2480f2b 100644
+--- a/virtax/worker/storage/src/vhost/inflight.rs
++++ b/virtax/worker/storage/src/vhost/inflight.rs
+@@ -470,8 +470,8 @@ impl Tracked {
+             .filter(|head| at.inflight(*head).load(Ordering::Acquire) == 1)
+             .map(|head| (at.counter(head).load(Ordering::Acquire), head))
+             .collect();
+-        marked.sort_unstable();
+-        let counter = marked.last().map_or(1, |(counter, _)| counter + 1);
++        marked.sort_unstable_by_key(|(_, head)| *head);
++        let counter = marked.iter().map(|(counter, _)| counter + 1).max().unwrap_or(1);
+         let heads: Vec<u16> = marked.into_iter().map(|(_, head)| head).collect();
+         Recovered {
+             next_avail: ring_used.wrapping_add(heads.len() as u16),
+diff --git a/virtax/worker/storage/src/vhost/queue.rs b/virtax/worker/storage/src/vhost/queue.rs
+index 4d792c8..dbead67 100644
+--- a/virtax/worker/storage/src/vhost/queue.rs
++++ b/virtax/worker/storage/src/vhost/queue.rs
+@@ -271,7 +271,7 @@ impl<B: Block> Shared<B> {
+                 && again
+                 && self.serving.gate.keeps_order()
+             {
+-                self.serving.gate.admit_again(waiting, tracked.when(head));
++                self.serving.gate.admit_again(waiting, u64::from(head));
+                 continue;
+             }
+             if let Some(now) = self.serving.gate.admit(waiting) {
