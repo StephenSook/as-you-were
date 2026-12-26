@@ -337,6 +337,16 @@ def test_a_copy_that_had_no_machine_at_any_look_is_not_said_to_have_a_count(ran,
     assert [name for name, _ in faults] == wrong and "had run for 0.07 s, and KVM's count of it is not known" in faults[0][1]
 
 
+def test_the_count_of_one_monitor_is_told_beside_another_that_had_no_machine():
+    has = counted(*AGREED, b=9)
+    for row in has["watch-a"][6:]:
+        row["monitors"][0].update(exits=40)
+        row["monitors"].append(dict(pid=8, used=0, guest=0, exits=0, kvm=None))
+    faults, _, _ = move_crash.judge(has)
+    assert [name for name, _ in faults] == ["two_copies"]
+    assert "KVM counted 40 exits of it, and another monitor of it had no machine at any look" in faults[0][1]
+
+
 def test_a_copy_whose_last_counts_nothing_told_is_not_said_to_have_stood_still():
     has = counted(*AGREED)
     has["watch-a"] = without(has["watch-a"], 108, 300)

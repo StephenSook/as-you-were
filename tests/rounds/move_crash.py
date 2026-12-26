@@ -685,7 +685,8 @@ def counted(files, begun, given_away, stopped):
             none = {one["pid"] for one in seen} - {one["pid"] for one in seen if one["kvm"]}
             sent = [one["sent"] for one in seen if one.get("sent") is not None]
             words = (f"the copy on server {server}, {which}, had run for {time_:.2f} s, and "
-                     + ("KVM's count of it is not known, because it had no machine at any look" if none else f"KVM counted {exits} exits of it")
+                     + (f"KVM counted {exits} exits of it" if exits or not none else "KVM's count of it is not known, because it had no machine at any look")
+                     + (", and another monitor of it had no machine at any look" if exits and none else "")
                      + (f"; its network cards had sent {max(sent)} frames" if sent and not had else "")
                      + (f"; the first look came {rows[0]['up']:.1f} s after its Linux began" if "up" in rows[0] else ""))
             if time_ or exits:
