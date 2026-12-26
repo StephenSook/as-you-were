@@ -329,7 +329,7 @@ fn same_processor(wake: &mut Wake) -> Result<(), String> {
 }
 
 /// Nothing goes on after an error of the hardware that ended the dead Linux, no machine and no connection. When it is not
-/// known what ended it, they go on, and `raise status` says so afterwards.
+/// known what ended it, or that cannot be read, they go on, and `raise status` says so afterwards.
 fn no_error_of_the_hardware(wake: &mut Wake) -> Result<(), String> {
     let begun = Instant::now();
     let count = || {

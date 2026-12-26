@@ -3,7 +3,8 @@
 //! again from their disks, and connections are lost.
 //!
 //! A machine check has a count of its own in the dead kernel. The other ways in which Linux ends for the hardware have
-//! only their words in its log. What is no error for Linux is none here either.
+//! only their words in its log. What is no error for Linux is none here either. And what cannot be read is no error: then
+//! all goes on, and a person is told to look at the hardware.
 
 use raise_dead::words::Word;
 use raise_dead::{Dead, Memory};
@@ -24,21 +25,30 @@ pub fn checks<M: Memory>(memory: M, told: &str, places: &Places<{ NAMES.len() }>
 /// can be a word for a person: why nothing says what ended the dead Linux.
 pub fn judge(count: Result<u32, String>, words: Result<Vec<Word>, String>) -> Result<Option<String>, String> {
     let ended = |how: &str| Err(format!("an error of the hardware ended the dead Linux ({how})"));
-    if count? > 0 {
+    if count.as_ref().is_ok_and(|count| *count > 0) {
         return ended("machine check");
     }
-    let why = match words.as_deref().map(end) {
+    let mut why = Vec::new();
+    match words.as_deref().map(end) {
         Ok(End::Hardware(how)) => return ended(how),
-        Ok(End::Unclear(why)) => why.into(),
-        Ok(End::Other) => return Ok(None),
-        Err(error) => format!("its log cannot be read: {error}"),
-    };
-    Ok(Some(format!("what ended the dead Linux is not known: {why}")))
+        Ok(End::Unclear(it)) => why.push(it.into()),
+        Ok(End::Other) => {}
+        Err(error) => why.push(format!("its log cannot be read: {error}")),
+    }
+    why.extend(count.err().map(|error| format!("its count of machine checks cannot be read: {error}")));
+    Ok((!why.is_empty()).then(|| format!("what ended the dead Linux is not known: {}", why.join("; "))))
 }
 
 const PANIC: &str = "Kernel panic - not syncing: ";
-/// How a panic for the hardware begins, in Linux 7.0.
-const ENDS: [&str; 5] = [
+/// The other line that can be the last one: Linux may end at an Oops, and then it writes no line of a panic
+/// (arch/x86/kernel/dumpstack.c).
+const OOPS: &str = "Oops: ";
+/// A machine check says so itself, but for two of its ends (arch/x86/kernel/cpu/mce/core.c).
+const CHECK: &str = "achine check";
+/// How the other panics for the hardware begin, in Linux 7.0.
+const ENDS: [&str; 7] = [
+    "Failed kernel mode recovery",
+    "MCA architectural violation",
     // The firmware found an error and calls it fatal (drivers/acpi/apei/ghes.c).
     "GHES: Fatal hardware error",
     // The chipset reports one, and kernel.panic_on_io_nmi is set (arch/x86/kernel/nmi.c).
@@ -49,10 +59,12 @@ const ENDS: [&str; 5] = [
     // Linux was told not to go on without a broken page (vm.memory_failure_recovery, mm/memory-failure.c).
     "Memory failure on page",
 ];
-/// An error on the bus ends it with the same words as an NMI that nobody knows. The line before says which it was
-/// (arch/x86/kernel/nmi.c).
+/// An error on the bus ends it with the same words as an NMI that nobody knows. The line before says which it was, and
+/// after an NMI that did not end it there is a line that says so (arch/x86/kernel/nmi.c).
 const NMI: &str = "NMI: Not continuing";
 const BUS: &str = "NMI: PCI system error (SERR)";
+const UNKNOWN: &str = "Uhhuh. NMI received";
+const SURVIVED: &str = "Dazed and confused";
 /// So does hpwdt, for every NMI that the server's own controller makes (drivers/watchdog/hpwdt.c).
 const CONTROLLER: &str = ": An NMI occurred. Depending on your system";
 
@@ -67,19 +79,28 @@ pub enum End<'a> {
 }
 
 pub fn end(words: &[Word]) -> End<'_> {
-    let Some(at) = words.iter().rposition(|word| word.text.starts_with(PANIC)) else {
-        return End::Unclear("its log has no line of a panic");
-    };
-    let end = &words[at].text[PANIC.len()..];
-    let bus = || words[..at].iter().any(|word| word.text.starts_with(BUS));
-    match end {
-        _ if ENDS.iter().any(|begin| end.starts_with(begin)) => End::Hardware(end),
-        NMI if bus() => End::Hardware("PCI system error (SERR)"),
-        _ if end == NMI || end.contains(CONTROLLER) => {
+    // Linux survives no panic. So each one in its log is about its end, also when it fell once more while it ended.
+    let panics = words.iter().enumerate().filter_map(|(at, word)| Some((&words[..at], word.text.strip_prefix(PANIC)?)));
+    if let Some(how) = panics.clone().find_map(|(before, end)| hardware(before, end)) {
+        return End::Hardware(how);
+    }
+    match words.iter().rfind(|word| [PANIC, OOPS].iter().any(|begin| word.text.starts_with(begin))) {
+        None => End::Unclear("its log has no line of its end"),
+        Some(last) if last.text.ends_with(NMI) || last.text.contains(CONTROLLER) => {
             End::Unclear("it ended for an NMI, which can be a person's order or an error of the hardware")
         }
-        _ => End::Other,
+        Some(_) => End::Other,
     }
+}
+
+/// Which error of the hardware a panic is about, when it is about one. `before` is the log up to it.
+fn hardware<'a>(before: &[Word], end: &'a str) -> Option<&'a str> {
+    let nmis = [BUS, UNKNOWN, SURVIVED];
+    let newest = || before.iter().rev().find_map(|word| nmis.into_iter().find(|begin| word.text.starts_with(begin)));
+    if end == NMI && newest() == Some(BUS) {
+        return Some("PCI system error (SERR)");
+    }
+    (end.contains(CHECK) || ENDS.iter().any(|begin| end.starts_with(begin))).then_some(end)
 }
 
 #[cfg(test)]
@@ -197,7 +218,7 @@ mod tests {
         let panic = "Kernel panic - not syncing: Fatal exception in interrupt";
         assert_eq!(end(&said(&[survived, firmware, panic])), End::Other);
         for lines in [&[survived, firmware][..], &[]] {
-            assert_eq!(end(&said(lines)), End::Unclear("its log has no line of a panic"));
+            assert_eq!(end(&said(lines)), End::Unclear("its log has no line of its end"));
         }
     }
 }
