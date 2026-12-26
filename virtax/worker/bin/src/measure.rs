@@ -1,8 +1,10 @@
-use std::sync::Arc;
+use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use tokio_util::sync::CancellationToken;
-use virtax_cluster::Usage;
+use virtax_cluster::{Overcommit, Usage};
+use virtax_host_module::Control;
 
 use crate::cluster::Cluster;
 use crate::metered::HostPressure;
@@ -90,6 +92,98 @@ fn memory_total(meminfo: &str) -> Option<u64> {
         .parse()
         .ok()?;
     Some(kib * 1024)
+}
+
+/// What the host module's kept region has for machines: the bytes of the
+/// pages it gives out, and of those it can give out now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Region {
+    pages: u64,
+    free: u64,
+}
+
+/// The kept region, on a host whose module has one: each page of a machine
+/// comes from it then, and none from the memory that /proc/meminfo counts,
+/// which does not have the region in it. It is there for as long as the
+/// module is, so what was heard last holds when the question fails once.
+fn region() -> Option<Region> {
+    static LAST: Mutex<Option<Region>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Ok(kept) = Control::open().and_then(|control| control.keep_status()) {
+        *last = kept.armed.then_some(Region {
+            pages: kept.pages.0,
+            free: kept.free.0,
+        });
+    }
+    *last
+}
+
+/// What a machine takes of the host's own Linux beside its memory: its
+/// monitor, its devices and what the kernel keeps for them.
+const BESIDE: u64 = 64 << 20;
+
+/// What the host's own Linux keeps free, whatever the region has.
+const SPARE: u64 = 256 << 20;
+
+/// A page of 4 KiB costs 8 bytes in the page table of its monitor and 8 in
+/// that of KVM.
+const TABLES: u64 = 4096 / 16;
+
+/// The largest machine a host with `region` can take now: what the region
+/// has free, or less where its own Linux, with `available` left, could not
+/// carry a machine of that size.
+fn takes(region: Region, available: u64) -> u64 {
+    let carries = available
+        .saturating_sub(SPARE + BESIDE)
+        .saturating_mul(TABLES);
+    region.free.min(region.pages).min(carries)
+}
+
+/// The memory the worker tells: all of it, what is in use and what could be
+/// reclaimed. With a kept region that is the region: all that a machine
+/// cannot get of it now is in use. Its size is the same in the small second
+/// Linux after a crash, where /proc/meminfo has another one.
+fn told(meminfo: &str, region: Option<Region>) -> (Option<u64>, Option<u64>, Option<u64>) {
+    let Some(region) = region else {
+        return (
+            memory_total(meminfo),
+            memory_in_use(meminfo),
+            memory_reclaimable(meminfo),
+        );
+    };
+    let in_use =
+        bytes(meminfo, "MemAvailable:").map(|available| region.pages - takes(region, available));
+    (Some(region.pages), in_use, Some(0))
+}
+
+/// Whether the configuration at `path` has a ratio for this worker. The
+/// configuration as it was read does not tell: without one it has virtax's
+/// own, 2.
+pub fn ratio_written(path: &Path) -> bool {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| text.parse::<toml::Table>().ok())
+        .is_some_and(|all| {
+            all.get("own")
+                .is_some_and(|own| own.get("overcommit").is_some())
+        })
+}
+
+/// How far placement may promise the memory the worker tells: `ratio`, which
+/// its configuration has.
+///
+/// A kept region is promised once, unless that ratio was `written` there:
+/// when a region is full, the next machine that needs a page stands still,
+/// also one that has run for long, and there is no swap to help it.
+pub fn promises(ratio: Overcommit, written: bool) -> Overcommit {
+    promises_with(ratio, written, region())
+}
+
+fn promises_with(ratio: Overcommit, written: bool, region: Option<Region>) -> Overcommit {
+    match region {
+        Some(_) if !written => Overcommit::Times(1.0),
+        _ => ratio,
+    }
 }
 
 /// Cumulative stall microseconds from a `/proc/pressure/*` line (`some` or `full`).
@@ -268,6 +362,7 @@ async fn measure<C: Cluster>(
 
         let after = ticks(&read("/proc/stat"));
         let meminfo = read("/proc/meminfo");
+        let (memory_total, memory_in_use, memory_reclaimable) = told(&meminfo, region());
         let away = putting_away.then(crate::away::held).flatten();
         let disk = heard.disk();
         let usage = Usage {
@@ -278,9 +373,9 @@ async fn measure<C: Cluster>(
             },
             memory: memory(&meminfo).unwrap_or(0.0),
             cpus: u32::try_from(cpus).unwrap_or(u32::MAX),
-            memory_total: memory_total(&meminfo).unwrap_or(0),
-            memory_in_use: memory_in_use(&meminfo),
-            memory_reclaimable: memory_reclaimable(&meminfo),
+            memory_total: memory_total.unwrap_or(0),
+            memory_in_use,
+            memory_reclaimable,
             memory_put_away: away.map(|(put_away, _)| put_away),
             put_away_room: away.map(|(_, room)| room),
             disk: disk.map(|disk| disk.size),
@@ -333,38 +428,6 @@ async fn measure<C: Cluster>(
 
 #[cfg(test)]
 mod own_thread_tests;
-
-/// What the host module's kept region has for machines: the worker does not
-/// look at it yet, and tells what /proc/meminfo counts, as without one.
-#[cfg(test)]
-#[derive(Debug, Clone, Copy)]
-#[expect(dead_code, reason = "only the tests know of it yet")]
-struct Region {
-    pages: u64,
-    free: u64,
-}
-
-#[cfg(test)]
-fn told(meminfo: &str, _: Option<Region>) -> (Option<u64>, Option<u64>, Option<u64>) {
-    (
-        memory_total(meminfo),
-        memory_in_use(meminfo),
-        memory_reclaimable(meminfo),
-    )
-}
-
-#[cfg(test)]
-use virtax_cluster::Overcommit;
-
-#[cfg(test)]
-fn promises_with(said: Overcommit, _: bool, _: Option<Region>) -> Overcommit {
-    said
-}
-
-#[cfg(test)]
-fn ratio_written(_: &std::path::Path) -> bool {
-    false
-}
 
 #[cfg(test)]
 mod region_tests;
