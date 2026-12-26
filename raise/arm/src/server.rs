@@ -307,17 +307,21 @@ pub fn made_together(keeps: Keeps) -> Vec<String> {
 
 /// Those of the reasons that take no other program and no hash to find.
 pub fn at_once(keeps: Keeps) -> Vec<String> {
-    let mut reasons: Vec<String> = if keeps == Keeps::Machines { encrypts() } else { None }.into_iter().collect();
+    let mut reasons: Vec<String> =
+        if keeps == Keeps::Machines { encrypts(Path::new(ENCRYPTED)) } else { None }.into_iter().collect();
     reasons.extend(set());
     reasons.extend(channels());
     reasons
 }
 
-fn encrypts() -> Option<String> {
-    // Only kvm_amd has it, so a server without the file is fine.
-    fs::read_to_string(ENCRYPTED)
-        .is_ok_and(|text| matches!(text.trim(), "Y" | "1"))
-        .then(|| "KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into())
+fn encrypts(file: &Path) -> Option<String> {
+    match fs::read_to_string(file) {
+        Ok(text) if matches!(text.trim(), "N" | "0") => None,
+        Ok(_) => Some("KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into()),
+        // Only kvm_amd has it, so a server without the file is fine.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => Some(format!("whether KVM can encrypt machines here is not known: {}: {error}", file.display())),
+    }
 }
 
 /// Whether the kept disk is there, the place for the second Linux too, and the kernel's switches are right.
@@ -692,6 +696,21 @@ mod tests {
             ["old-style DMA is in use (channel 1: planted), and after a crash nobody could stop it"]
         );
         assert_eq!(old_style(" 4: floppy\n").len(), 1);
+    }
+
+    #[test]
+    fn a_switch_of_kvm_that_does_not_read_is_not_taken_for_off() {
+        let file = std::env::temp_dir().join(format!("raise-arm-sev-{}", std::process::id()));
+        assert_eq!(encrypts(&file), None, "only kvm_amd has it");
+        for (says, fine) in [("N\n", true), ("0\n", true), ("Y\n", false), ("1\n", false), ("", false)] {
+            fs::write(&file, says).expect("written");
+            assert_eq!(encrypts(&file).is_none(), fine, "{says:?}");
+        }
+        fs::remove_file(&file).expect("removed");
+        fs::create_dir(&file).expect("a folder");
+        let unread = encrypts(&file);
+        fs::remove_dir(&file).expect("removed");
+        assert!(unread.as_ref().is_some_and(|why| why.contains("is not known")), "{unread:?}");
     }
 
     #[test]
