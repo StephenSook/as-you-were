@@ -74,19 +74,21 @@ for (const id of ids)
       await expect(result).toContainText(`${data.went_on.value} of ${data.of.value} ${id === 'three' ? `machines went on, in ${data.rounds.value} runs.` : 'times.'}`)
       await expect(result).toContainText(`Plain virtax v0.1.19: ${data.plain.went_on.value} of ${data.plain.of.value}.`)
 
-      // The result, the line under it and the way down keep clear of one another. All in one frame: the screen shakes when a server falls.
-      const { slab, line, down } = await page.evaluate(() => {
+      // The result, the servers over it, the line under it and the way down keep clear of one another. All in one frame: the screen shakes when a server falls.
+      const { slab, line, down, fallen } = await page.evaluate(() => {
         const box = (el: Element | Range) => {
           const { left, right, top, bottom } = el.getBoundingClientRect()
           return { left, right, top, bottom }
         }
         const words = document.createRange()
         words.selectNodeContents(document.querySelector('.label')!)
-        return { slab: box(document.querySelector('.after')!), line: box(words), down: box(document.querySelector('.down')!) }
+        return { slab: box(document.querySelector('.after')!), line: box(words), down: box(document.querySelector('.down')!), fallen: Math.max(...[...document.querySelectorAll('.first .top')].map((el) => box(el).bottom)) }
       })
       expect(slab.left).toBeGreaterThanOrEqual(0)
       expect(slab.right).toBeLessThanOrEqual(size.width)
       expect(slab.bottom).toBeLessThanOrEqual(line.top)
+      // The fallen one still lies there, and its edge may touch the slab.
+      expect(fallen - slab.top).toBeLessThanOrEqual(6)
       expect(line.bottom).toBeLessThanOrEqual(size.height)
       expect(line.right).toBeLessThanOrEqual(down.left)
 
