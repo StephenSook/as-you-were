@@ -117,8 +117,12 @@ test('a reader at the end of the road, or above it, is there again on the tall s
     await still(page)
     await page.setViewportSize({ width: 1024, height: 900 })
     await still(page)
-    if (there) await expect(end.locator('a')).toBeInViewport({ ratio: 0.99 })
-    else expect(await page.evaluate(() => scrollY)).toBe(0)
+    if (there) {
+      // Measured by its box: the share that WebKit gives for something in space is wrong.
+      const link = (await end.locator('a').boundingBox())!
+      expect(link.y).toBeGreaterThan(0)
+      expect(link.y + link.height).toBeLessThanOrEqual(900)
+    } else expect(await page.evaluate(() => scrollY)).toBe(0)
     await page.setViewportSize(low)
     await still(page)
     if (there) await expect(end).toBeInViewport()
