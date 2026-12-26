@@ -46,3 +46,10 @@ path = "docs/pictures/*.svg"
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Stephen Sookra", "2020 The Anybody Project Authors", "2022 The Instrument Sans Project Authors", "2020 The Martian Mono Project Authors"]
 SPDX-License-Identifier = "Apache-2.0 AND OFL-1.1"
+
+# Changes to virtax's core, with lines of it around them.
+[[annotations]]
+path = "docs/hooks/*.patch"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Azin Tech Operating Company B.V.", "2026 Stephen Sookra"]
+SPDX-License-Identifier = "PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception"

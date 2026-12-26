@@ -1,6 +1,6 @@
 # What virtax would need so that more of this could live beside it
 
-virtax's makers want "More integration points: eBPF programs, plugins for placement, custom API endpoints, metering, and many other places" ([`virtax/README.md`](../virtax/README.md)). This page names the ones that we would use. It is a proposal: none of the hooks is built.
+virtax's makers want "More integration points: eBPF programs, plugins for placement, custom API endpoints, metering, and many other places" ([`virtax/README.md`](../virtax/README.md)). This page names the six that we would use. Two are built, 6 and 2, each as one patch on virtax 0.1.19. The other four are a proposal. Our own build of virtax does not use the two yet.
 
 ## The problem
 
@@ -45,6 +45,8 @@ git diff --numstat 34a012b4f189629e1b08e8d0f232e2cc74b2e916 59704e324 -- virtax 
 
 Six, from the memory up to the worker. A file and line with "stock" before it is one of the import commit: `git show 34a012b4f:virtax/worker/<file>`, or the whole path where it begins with `virtax/`. "Takes out" counts whole files of ours by the same `git diff --numstat`.
 
+The two patches are in [`docs/hooks/`](hooks), under virtax's licence. `bash tests/hooks/apply.sh` shows that each one fits virtax 0.1.19 as its makers published it. [`tests/hooks/try.sh`](../tests/hooks/try.sh) tries both on a test server.
+
 ### 1. The kernel module takes its pages from another module
 
 - **What:** a table of functions that a second module registers before the first layer is made. As a sketch, never compiled: `take()`, `let_go(page)`, `placed(page, layer, index)`, `left(page)`, and one call each for a layer or region that is made, changed or gone. The way back is one more call into virtax's module: lay this page, which exists, into that layer.
@@ -55,10 +57,13 @@ Six, from the memory up to the worker. A file and line with "stock" before it is
 
 ### 2. The monitor hands its processors to a device
 
-- **What:** a flag of `virtax-vmm` that names a device. The monitor opens it and gives it each processor's KVM file, with a name for the machine, before that processor runs for the first time. It passes on the answer: taken, or why not.
-- **Where:** after stock `vmm/src/vm/mod.rs:690`, where the processors are made, and before `gate.set(wanted)` in `finish` (`:996`), which lets them run. Ours is [`keep/crash.rs`](../virtax/worker/vmm/src/keep/crash.rs), 86 lines. <!-- not a result: counted with git diff --numstat -->
-- **Takes out:** `c/crash.c`, `c/crash.h`, `c/still.c`, `c/still.h` and `zig/counters.zig`, 2,267 lines. They follow KVM and the kernel's crash path, and of the rest of the module they use only a place to write to. So they can be a module of their own. <!-- not a result: counted with git diff --numstat -->
-- **Without a crash:** one open of a device, and one call for each processor when a machine starts. What our module then does while machines run (it follows KVM at seven functions and two tracepoints) is our cost and not the hook's. We have not measured it by itself.
+- **Built:** [`2-processor-device.patch`](hooks/2-processor-device.patch), 132 lines of code and 98 of tests. <!-- not a result: counted with git diff --numstat -->
+- **What:** `virtax-vmm --processor-device <path>`. The monitor opens the device and gives it each processor's KVM file with the machine's id and the processor's number, before any of them runs. The device takes it, or says why not. Then the machine does not start, and the order to start it gives the device's reason. The device stays open until the monitor lets go of the machine, so a driver sees the end of a monitor that was killed too.
+- **Where:** in stock `vmm/src/vm/mod.rs`, after `:892`. There both ways of making processors meet: arm64 makes them early (`:719`), x86-64 late. `gate.set(wanted)` in `finish` (`:1039`) lets them run. A machine that is prepared for a move passes here too, so a device can be given processors that never run.
+- **What is not in it:** the worker has no flag for it. Its `--vmm` can name a script that starts `virtax-vmm` with the flag, and that is how we tried it.
+- **Takes out:** perhaps `c/crash.c`, `c/crash.h`, `c/still.c`, `c/still.h` and `zig/counters.zig`, 2,267 lines. They follow KVM and the kernel's crash path, and of the rest of the module they use only a place to write to. That they can be a module of their own is not shown: ours has another call ([`keep/crash.rs`](../virtax/worker/vmm/src/keep/crash.rs)), knows a machine by a number and not by its id, and can take a processor while its machine runs, when the module came after it. The hook asks once, before. <!-- not a result: counted with git diff --numstat -->
+- **Without a crash:** without the flag, nothing. With it, one open of a device and one call for each processor when a machine is made, the ones kept for growth included. What our module then does while machines run (it follows KVM at seven functions and two tracepoints) is our cost and not the hook's. We have not measured it by itself.
+- **Tried:** on the server of hook 6 (below), with a small kernel module that holds on to what it is given ([`tests/hooks/processors.c`](../tests/hooks/processors.c)). Machines with one and with two processors started and ran, and one was hibernated and woken. Each processor was given once each time a machine was made. When the module refused the second processor, that machine did not start and `vx machine get` gave the module's reason. When it took all again, the machine started by itself. After a stop, a hibernation and a monitor killed with SIGKILL, the device was closed.
 
 ### 3. A restore can say that it is the same run
 
@@ -83,12 +88,14 @@ Six, from the memory up to the worker. A file and line with "stock" before it is
 
 ### 6. The worker leaves a machine alone while a note says so
 
-- **What:** a folder with one small file for each such machine: which one, and why. While it is there, the worker neither starts the machine nor ends its monitor, and shows the reason as what the machine is waiting for. Ours is described in [`RAISED.md`](RAISED.md), with [an example](raised/mch_comes_back.json). The hook needs only the machine and the reason.
-- **Where:** stock `bin/src/work.rs:8664` (`start_now`). Its first check is such a refusal already, for a machine whose disks could not be opened. And `take_in` at `:3698`, where the worker finds the monitors that run. The text has its place too: a new `Source` in stock `bin/src/waiting.rs:9`.
-- **Takes out:** a part of `work/raised.rs`, 1,290 lines: how it reads our file, but not how it judges what it finds. <!-- not a result: counted with git diff --numstat -->
-- **Without a crash:** one look into an empty folder at each start of a machine.
+- **Built:** [`6-machine-notes.patch`](hooks/6-machine-notes.patch), 109 lines of code and 262 of tests. <!-- not a result: counted with git diff --numstat -->
+- **What:** `virtax-worker --machine-notes <folder>`. A file `<machine id>.txt` there holds one line, the reason. While it is there, the worker neither starts the machine nor ends its monitor, and `vx machine get` shows the reason under "Waiting for". Moves, hibernation and captures of it wait too. Work that has begun is finished first, but a machine that does not shut down in time is no longer ended. A note that cannot be read holds its machine, and a folder that is missing holds every machine.
+- **Where:** three places in stock `bin/src/work.rs`: `pass` (`:4083`), where the worker looks at each machine, `end_now` (`:11229`), and `take_in` (`:3698`), where it finds the monitors that run. We first named `start_now` (`:8664`) here. That was wrong: a refusal there counts as a start that failed, and after a few of them the worker gives up. The reason is a new `Source` in stock `bin/src/waiting.rs:9`.
+- **Takes out:** a part of `work/raised.rs`, 1,290 lines: how it reads our file, but not how it judges what it finds. Our file ([`RAISED.md`](RAISED.md), [an example](raised/mch_comes_back.json)) says more than a note. Whatever brings the machine back would write a note beside it. <!-- not a result: counted with git diff --numstat -->
+- **Without a crash:** without the flag, nothing. With it, one look for a file for each machine at every pass of the worker, which comes at least every 5 seconds, and not only at a start as we wrote here before. For a machine that is held, one report to the cluster every 5 seconds. We have not measured either. <!-- not a result: the worker's own interval, TICK in work.rs -->
+- **Tried:** on one server with virtax 0.1.19 and this worker ([`results/two-hooks/tried.txt`](../results/two-hooks/tried.txt)). A stop waited for as long as the note was there, also while the worker was started again, and was carried out when it was gone. So was a start. With the folder moved away, the worker left alone the machine without a note too. A second machine, without a note, did what was asked each time.
 
-We would begin with 6 and 2. They are small, they change nothing for whoever does not use them, and 2 lets a whole part of ours leave virtax's module.
+We began with 6 and 2. They are small, they change nothing for whoever does not use them, and with 2 a whole part of ours could leave virtax's module.
 
 ## What cannot become a hook
 
@@ -102,7 +109,7 @@ The network needs no hook. `raise-net` calls virtax's own library from outside (
 
 ## Which would be of use without us
 
-- **6, for anybody who looks after one machine by hand.** The worker has the refusal and the text already. What is missing is a way to ask for it from outside.
+- **6, for anybody who looks after one machine by hand.** The patch has a part for virtax's `README.md` that says how.
 - **1, for an update of the kernel module.** The installer refuses to change a module that still holds something, or waits for a drained worker to give it up, because unloading destroys layers and regions (stock `virtax/installer/node/install-node.sh:244` to `:290`). Pages that lie in another module could outlast that. It is only half of the way: the monitors have the memory mapped and would have to let go and come back.
 - **5, for a storage server that starts while the worker is away.** It asks the worker for each disk and waits for the answer (stock `storage/src/link.rs:708`). With kept answers it could begin before.
 - **4, for a server that loses its power.** Whoever would rather wait for the drive could choose that. A confirmed write is then still there, if the drive keeps what it says is written.
@@ -113,7 +120,9 @@ For 3 we know no use in virtax as it is today.
 
 ## What we did not try
 
-- None of the six is written as it stands here, and none was discussed with virtax's makers. The sketch of 1 is from reading, and so is every "takes out".
+- 1, 3, 4 and 5 are not written. None of the six was discussed with virtax's makers. The sketch of 1 is from reading, and so is every "takes out".
+- 6 with a move, a hibernation or a capture on real servers. Tests hold a move back, but no machine was moved to another server.
+- 2 with a move, and with a module behind it that does something with the processors. Whether our own part would work that way is open.
 - Whether 1 can do its work through function pointers without a cost that shows. Ours is compiled in.
 - An update of virtax's module with machines on the server. Ours cannot do it either: it gives its layers up when it is unloaded.
 - 2 without a hook. A program with the right to it can copy a file out of another process (`pidfd_getfd`), and so might get the processors from an unchanged monitor.
