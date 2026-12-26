@@ -1,8 +1,8 @@
 """What died.py says of a server that died of something else than a panic. The machines are written down here by hand."""
 from contextlib import nullcontext
 import json
-import re
 from pathlib import Path
+import re
 from types import SimpleNamespace
 
 import pytest
