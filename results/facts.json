@@ -3070,6 +3070,106 @@
     "value": 2478,
     "worst": 0
   },
+  "killed-server-faults-found": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 9,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,200 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/controls.txt:19",
+    "source_sha256": "8c4b1d57b9326ae6a30163d889205a3bf28c9cb6b532bac88b89ca2ea33124d4",
+    "unit": "planted faults that a machine could notice in at least one run",
+    "value": 7,
+    "worst": null
+  },
+  "killed-server-faults-least": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 200,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,200 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/controls.txt:20",
+    "source_sha256": "8c4b1d57b9326ae6a30163d889205a3bf28c9cb6b532bac88b89ca2ea33124d4",
+    "unit": "of 200 runs find the one of them that is hardest to find",
+    "value": 1,
+    "worst": null
+  },
+  "killed-server-kills": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 14500,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/runs.txt:35",
+    "source_sha256": "9b0b065079af66f625c2a6cfa10ffd26b92e6b1997ae7365681c073564638e11",
+    "unit": "times the disk server was killed",
+    "value": 43519,
+    "worst": null
+  },
+  "killed-server-links": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 14500,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/runs.txt:36",
+    "source_sha256": "9b0b065079af66f625c2a6cfa10ffd26b92e6b1997ae7365681c073564638e11",
+    "unit": "links broken while the disk server went on",
+    "value": 56421,
+    "worst": null
+  },
+  "killed-server-links-dropped": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 56421,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/runs.txt:38",
+    "source_sha256": "9b0b065079af66f625c2a6cfa10ffd26b92e6b1997ae7365681c073564638e11",
+    "unit": "broken links with requests that waited and were dropped",
+    "value": 40274,
+    "worst": null
+  },
+  "killed-server-links-early": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 56421,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/runs.txt:37",
+    "source_sha256": "9b0b065079af66f625c2a6cfa10ffd26b92e6b1997ae7365681c073564638e11",
+    "unit": "links broken before a ring with open requests was back",
+    "value": 24678,
+    "worst": null
+  },
+  "killed-server-requests": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 14500,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/runs.txt:39",
+    "source_sha256": "9b0b065079af66f625c2a6cfa10ffd26b92e6b1997ae7365681c073564638e11",
+    "unit": "requests of the machines, each answered once",
+    "value": 1740000,
+    "worst": null
+  },
+  "killed-server-ring-forced": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 21141,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/ring-stopped.txt:18",
+    "source_sha256": "f44bff223d9fa33724936d3d582b93db077cf4c521e1f0f294f885bb70bfa5d6",
+    "unit": "stops that sent requests on before those of a ring that was not back",
+    "value": 3120,
+    "worst": null
+  },
+  "killed-server-ring-runs-failed": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 6000,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/ring-stopped.txt:17",
+    "source_sha256": "f44bff223d9fa33724936d3d582b93db077cf4c521e1f0f294f885bb70bfa5d6",
+    "unit": "runs in which a machine could notice",
+    "value": 0,
+    "worst": 0
+  },
+  "killed-server-runs-failed": {
+    "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
+    "n": 14500,
+    "run": "VIRTAX_TEST_KILLED=<first seed>,500 cargo test -p virtax-storage --lib vhost::tests::killed -- --nocapture, in virtax/",
+    "source_line": "results/disk-server-killed/runs.txt:34",
+    "source_sha256": "9b0b065079af66f625c2a6cfa10ffd26b92e6b1997ae7365681c073564638e11",
+    "unit": "runs in which a machine could notice",
+    "value": 0,
+    "worst": 0
+  },
   "late-monitor-confirmed-before-on-disk-qemu-00354d0e-00354d0e": {
     "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
     "n": 22,
