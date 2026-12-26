@@ -201,16 +201,12 @@ impl Bench {
         }))
         .await
         .expect("the disk is made");
-        self.agree(Kind::Reported(cluster::Reported {
-            reported: Some(cluster::reported::Reported::Ready(cluster::ReadyDisk {
-                disk: disk.clone(),
-                size: 0,
-                says: None,
-            })),
-            ..Default::default()
+        self.reported(cluster::reported::Reported::Ready(cluster::ReadyDisk {
+            disk: disk.clone(),
+            size: 0,
+            says: None,
         }))
-        .await
-        .expect("the disk is ready");
+        .await;
         let made = Kind::CreateMachine(cluster::CreateMachine {
             id: id.to_owned(),
             start: Some(model::Start {
@@ -236,7 +232,8 @@ impl Bench {
             );
             tokio::time::sleep(EVERY).await;
         }
-        self.leader()
+        let on = self
+            .leader()
             .await
             .repository()
             .agreed()
@@ -244,7 +241,47 @@ impl Bench {
             .table::<virtax_cluster::state::Machines>()
             .get(&String::from(id))
             .and_then(|placed| placed.on.clone())
-            .expect("the machine is on a worker")
+            .expect("the machine is on a worker");
+        self.came_to(id, &on, model::Phase::Running).await;
+        on
+    }
+
+    /// Stops the machine `id` on `worker` and removes it.
+    async fn gone(&self, id: &str, worker: &str) {
+        self.agree(Kind::StopMachine(cluster::StopMachine {
+            machine: id.to_owned(),
+            force: true,
+            grace: 0,
+        }))
+        .await
+        .expect("the machine is to stop");
+        self.came_to(id, worker, model::Phase::Stopped).await;
+        self.agree(Kind::RemoveMachine(cluster::RemoveMachine {
+            machine: id.to_owned(),
+        }))
+        .await
+        .expect("the machine is removed");
+    }
+
+    /// `worker` says that the machine `id` runs, or that it stopped.
+    async fn came_to(&self, id: &str, worker: &str, phase: model::Phase) {
+        self.reported(cluster::reported::Reported::Transition(
+            cluster::Transition {
+                machine: id.to_owned(),
+                to: phase as i32,
+                on: worker.to_owned(),
+            },
+        ))
+        .await;
+    }
+
+    async fn reported(&self, reported: cluster::reported::Reported) {
+        self.agree(Kind::Reported(cluster::Reported {
+            reported: Some(reported),
+            ..Default::default()
+        }))
+        .await
+        .expect("the report is taken");
     }
 
     /// How often the memory of worker `n` was written down, as control node
@@ -307,12 +344,7 @@ async fn a_server_that_got_a_region_takes_a_machine_of_half_of_it_also_after_ano
         .expect("a control node leads");
     let gone = bench.controls.remove(gone);
     down(&gone).await;
-    bench
-        .agree(Kind::RemoveMachine(cluster::RemoveMachine {
-            machine: "before".to_owned(),
-        }))
-        .await
-        .expect("the machine is removed");
+    bench.gone("before", "worker-0").await;
     empty.has_free(GIB_FOR_MACHINES);
     bench.entry_follows(0, &empty).await;
     assert_eq!(bench.machine("after", 512 * MIB).await, "worker-0");
@@ -337,12 +369,7 @@ async fn the_room_of_a_machine_that_went_is_there_for_the_next_one_in_a_region_t
     bench.machine("small", 900 * MIB).await;
     region.has_free(100 * MIB);
     bench.entry_follows(0, &region).await;
-    bench
-        .agree(Kind::RemoveMachine(cluster::RemoveMachine {
-            machine: "small".to_owned(),
-        }))
-        .await
-        .expect("the machine is removed");
+    bench.gone("small", "worker-0").await;
     region.has_free(1000 * MIB);
     assert_eq!(bench.machine("next", 900 * MIB).await, "worker-0");
     bench.over().await;
