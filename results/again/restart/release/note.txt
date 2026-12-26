@@ -1,0 +1,1 @@
+2026-12-26T20:47:25Z: another test of ours compiled and ran on this computer from 20:45:28 to 20:46:07 UTC, not on the processor cores of these rounds. That is the last restart of round 3 (its outcome was read before this note) and the end of this server.

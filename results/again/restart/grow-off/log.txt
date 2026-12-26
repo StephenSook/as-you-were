@@ -1,0 +1,94 @@
+ 20:34:39 up 3 days, 18:13, 41 users,  load average: 10.78, 11.04, 11.08
+Mem:              60          29           8           0          22          30
+room on the drive before: 1408 GB
+20:34:39 a new server of 9472 MiB
+server 4: starting
+server 4: it is up at 192.168.99.14, virtax: virtax-ours-39ff5e0808ba
+ok    keeps         machines
+ok    kernel        7.0.0-56-generic (wanted: 7.0.0-*-generic of Ubuntu)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   not there (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 4345P 8-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.39ff5e0808ba (wanted: 0.1.19, or our build of it)
+ok    one build     virtax and these programs were made together
+ok    crash dumps   as it has to be
+ok    interrupts    as it has to be
+ok    own system    its drive can be brought back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB notes on ext2 that a start failed
+ok    memory        wants 3 GiB for the kept areas, 1952 MiB for the second Linux and 2 GiB for this one; has 8 GiB
+ok    kernel line   areas of others on it: none
+ok    second Linux  1952 MiB (at least 1952 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 8 for a region of 2 GiB + 256 for 8 machines + 256 to spare)
+failures: 0
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+At the next start 2 GiB at 0x100000000 and 1 GiB at 0x180000000 are kept, and 1952 MiB are set aside for the second Linux.
+Restart this server now. The kept disk is made then.
+If that start does not come up, press reset once: the start after it is as before the installation.
+starts without room for the second Linux: 0
+20:35:04 the server gets its second Linux ready by itself
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-26T20:34:55Z, in the usual way
+since then it was 12.4 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+20:35:10 server 4 is ready and keeps machines
+20:35:11 firmware: UEFI
+off
+raise grow is switched off here
+20:36:01 round 1: the switch did NOT work
+20:36:01 round 1, crash 1 on processor 1 of 4: goes on, protected again: not asked, second Linux: yes, memory 2050 MiB
+20:36:02 round 1: the machine is the same start
+20:36:16 round 1: restarted, back after 14 s, second Linux: no
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+raise grow is switched off here
+20:37:09 round 2: the switch did NOT work
+20:37:09 round 2, crash 1 on processor 2 of 4: goes on, protected again: not asked, second Linux: yes, memory 2050 MiB
+20:37:09 round 2: the machine is the same start
+20:37:24 round 2: restarted, back after 14 s, second Linux: no
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+raise grow is switched off here
+20:38:16 round 3: the switch did NOT work
+20:38:17 round 3, crash 1 on processor 3 of 4: goes on, protected again: not asked, second Linux: yes, memory 2050 MiB
+20:38:17 round 3: the machine is the same start
+20:38:31 round 3: restarted, back after 14 s, second Linux: no
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+raise grow is switched off here
+20:39:24 round 4: the switch did NOT work
+20:39:24 round 4, crash 1 on processor 0 of 4: goes on, protected again: not asked, second Linux: yes, memory 2049 MiB
+20:39:24 round 4: the machine is the same start
+20:39:39 round 4: restarted, back after 14 s, second Linux: no
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+raise grow is switched off here
+20:40:31 round 5: the switch did NOT work
+20:40:32 round 5, crash 1 on processor 1 of 4: goes on, protected again: not asked, second Linux: yes, memory 2050 MiB
+20:40:32 round 5: the machine is the same start
+20:40:46 round 5: restarted, back after 14 s, second Linux: no
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+raise grow is switched off here
+20:41:39 round 6: the switch did NOT work
+20:41:39 round 6, crash 1 on processor 2 of 4: goes on, protected again: not asked, second Linux: yes, memory 2050 MiB
+20:41:39 round 6: the machine is the same start
+20:41:49 round 6: restarted, back after 9 s, second Linux: no
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+20:41:54 back from 6 of 6 usual restarts (a restart that look.py had to help stands in look.txt)
+ 20:41:55 up 3 days, 18:20, 42 users,  load average: 8.74, 11.65, 11.74
+room on the drive after: 1391 GB
+20:41:55 ended with 0, faults 0
+20:41:56 down
