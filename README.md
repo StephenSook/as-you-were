@@ -90,6 +90,7 @@ When a check of the server fails on the way, no machine goes on, and the server 
 - **A hang.** Linux's own watchdog makes a panic of it after about half a minute. In two runs on virtual servers 8 of 8 machines then went on, with 31.6 s of silence at the longest. <!-- fact: ways-to-die-ours-hang-went-on, ways-to-die-ours-hang-silent-s -->
 - **Why not Linux's own Live Update.** [Live Update](https://docs.kernel.org/core-api/liveupdate.html) takes a running server from one kernel to the next, and the old kernel hands over what is to be kept. It needs the old kernel to work and to hand things over in order. After a panic it does neither.
 - **Why not a standby or a live move.** A standby holds a second copy of all memory on another server. A move needs a Linux that still runs. Here the memory is already where it has to be, and only the Linux is gone.
+- **Why not virtax's own points.** A point is a machine at one instant, and virtax holds the machine still to take it. A machine that starts again from its last point has lost all that it answered since. Here nothing is saved before the crash: the memory stays where it is ([more](docs/DESIGN.md#why-not-virtaxs-saved-points)).
 
 ## How it was tested
 
