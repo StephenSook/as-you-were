@@ -41,7 +41,7 @@ test('it is the picture of the repository, it stands over the charts of its own 
     expect(await answer.text()).toBe(inRepo(name))
     expect(await (await page.request.get(`/pictures/${name.replace('moving', 'still')}`)).text()).toBe(stillOf(inRepo(name)))
   }
-  await expect(picture(page)).toHaveAttribute('alt', new RegExp(`answer ${shown(real.plain.samples.at(-1)![1])}, .* ${shown(real.pause_ms)} ms pass between answers`))
+  await expect(picture(page)).toHaveAttribute('alt', new RegExp(`answer ${shown(real.plain.samples.at(-1)![1])} is the last, .* comes ${shown(real.pause_ms)} ms after answer `))
   const below = await page.locator('#real .round').first().boundingBox()
   expect((await picture(page).boundingBox())!.y).toBeLessThan(below!.y)
   // Only the real server has one, and nothing on the page is wider than the screen for it.
