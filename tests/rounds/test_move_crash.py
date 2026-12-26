@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """How move_crash.py finds the step in which a crash came, and how it tells one copy of a machine from two."""
 from pathlib import Path
+import re
 import subprocess
 import sys
+import tarfile
 
 import pytest
 
@@ -11,6 +13,7 @@ import move_crash  # noqa: E402
 import move_crash_aim as aim  # noqa: E402
 
 SLOT = 8192
+RECORDED = Path(__file__).resolve().parents[2] / "results/move-crash"
 
 
 def order(phase, prepared=b"\x08\x01" * 700):
@@ -266,3 +269,21 @@ def test_a_login_ends_with_all_that_it_started():
     move_crash.ended(child)
     assert child.communicate(timeout=5)[0] == ""  # It would wait for the sleep.
     move_crash.ended(child)
+
+
+def test_the_page_says_of_each_recorded_round_what_its_files_show(tmp_path):
+    with tarfile.open(RECORDED / "rounds.tar.xz") as packed:
+        packed.extractall(tmp_path, filter="data")
+    page = [[cell.strip() for cell in line.strip("|\n").split("|")] for line in (RECORDED / "README.md").read_text().splitlines()
+            if re.match(r"\| `\d-", line)]
+    rounds = sorted(path for path in (tmp_path / "rounds").iterdir() if path.is_dir())
+    assert len(rounds) == 7 and sorted(row[0].strip("`") for row in page) == [path.name for path in rounds]
+    for name, _, which, _, did, silent, lines in page:
+        code, faults, words, numbers = move_crash.look(tmp_path / "rounds" / name.strip("`"))
+        assert (code, faults) == {"went": (0, []), "did": (1, ["goes_on_nowhere"]), "no": (2, [])}[did.split()[0]], words
+        if code == 2:
+            continue
+        assert ("both servers" in words) == (which == "both") and words.count(" went on, its caller had no answer for") == 2
+        assert silent == (f"{numbers['silent_s']} s" if code == 0 else "")
+        assert "after a start from the disk alone: " in words and f"{lines} that were confirmed outside" in words
+        assert 4.6 <= numbers["new_machine_s"] <= 5.2
