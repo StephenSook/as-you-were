@@ -4,6 +4,8 @@ We made Linux panic on a rented virtax server. **The virtual machine on it kept 
 
 A second Linux waits in memory of its own on that server and takes over. The machine is not started again.
 
+An open [Postgres transaction](results/rented-commit-1/README.md) committed after such a panic. On virtual servers a small [Kubernetes](results/k3s/README.md) saw no change of a node or a pod in 3 of 3 crashes, and with virtax alone in 0 of 3. <!-- fact: rented-commit-1-went-on, k3s-kubernetes-saw-nothing-ours, k3s-kubernetes-saw-nothing-plain -->
+
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/moving-narrow.svg">
 <img alt="Two host Linux panics, aligned. With virtax v0.1.19 alone, the caller gets answer 672, waits 68,465 ms and later sees a TCP reset. With As You Were, 1,931 ms pass between answers 636 and 637 on the same TCP connection. The VM keeps running." src="docs/pictures/moving.svg"> <!-- not a result: read from the raw files of the two rounds by tests/pictures/moving.py -->
@@ -103,7 +105,7 @@ On servers that keep machines, our worker keeps the disk while the monitor is si
 
 ## More tests
 
-We ran a small **Kubernetes** (K3s) in two machines of one virtual server and crashed the server's Linux. In [3 of 3 rounds](results/k3s/README.md) the open sessions of `psql`, `redis-cli` and `curl` went on, no container was started again, and Kubernetes saw no change of a node or a pod. <!-- fact: k3s-went-on-ours, k3s-kubernetes-saw-nothing-ours -->
+**Kubernetes.** virtax plans apps such as ["managed databases, managed Kubernetes and AI sandboxes"](https://github.com/boxd-sh/virtax/blob/v0.1.21/README.md?plain=1#L245) on top of its machines. We ran a small Kubernetes (K3s) in two machines of one virtual server and crashed the server's Linux. In [3 of 3 rounds](results/k3s/README.md) the open sessions of `psql`, `redis-cli` and `curl` went on, no container was started again, and Kubernetes saw no change of a node or a pod. <!-- fact: k3s-went-on-ours, k3s-kubernetes-saw-nothing-ours -->
 With virtax alone it was 0 of 3. Kubernetes got well by itself in about half a minute, but every container was started again, and what was open or in memory was gone. <!-- fact: k3s-went-on-plain, k3s-kubernetes-saw-nothing-plain -->
 
 **Virtual cluster.** When all three nodes panicked within one second, 24 of 24 machines went on with the build `59704e324c85`. With virtax alone, 0 of 24 did. The fourth server, with shared storage, stayed up. [The controls ran on another computer](docs/TESTS.md#a-cluster-of-three). <!-- fact: three-59704e324-all-went-on, cluster-plain-old-went-on -->
