@@ -134,6 +134,11 @@ fn alone() -> bool {
     comeback() && (grow::busy().is_some() || server::has_no_place())
 }
 
+/// Whether it stays that way: nobody makes that place now, and only a restart of the server does then.
+fn is_stuck() -> bool {
+    alone() && grow::busy().is_none()
+}
+
 /// The kernel and the image to load.
 fn files(options: &[&str]) -> Result<(PathBuf, PathBuf), Vec<String>> {
     let one = |reason: String| vec![reason];

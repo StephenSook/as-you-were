@@ -41,6 +41,9 @@ struct Says {
     at_ms: u64,
     /// One line for each reason; none when it is ready.
     lacks: Vec<String>,
+    /// Whether only a restart of this host makes it ready again.
+    #[serde(default)]
+    restart: bool,
 }
 
 impl SecondLinux {
@@ -61,7 +64,7 @@ impl SecondLinux {
     /// Why a crash of this host would end its machines. What is not known
     /// counts as lacking.
     pub fn lacks(&self) -> Vec<String> {
-        match self.said() {
+        match self.said().map(|says| says.lacks) {
             Err(why) => vec![format!(
                 "whether this server is ready for a crash is not known: {why:#}"
             )],
@@ -72,8 +75,13 @@ impl SecondLinux {
         }
     }
 
-    /// What the file says is lacking now.
-    fn said(&self) -> anyhow::Result<Vec<String>> {
+    /// Whether it is known that only a restart of this host makes it ready.
+    pub fn needs_a_restart(&self) -> bool {
+        self.said().is_ok_and(|says| says.restart)
+    }
+
+    /// What the file says of now.
+    fn said(&self) -> anyhow::Result<Says> {
         let file = self.says.display();
         let says: Says = serde_json::from_str(&read(&self.says)?)
             .with_context(|| format!("{file} does not read"))?;
@@ -93,7 +101,7 @@ impl SecondLinux {
             "whoever looks at that has not looked for {} minutes",
             ago.as_secs() / 60
         );
-        Ok(says.lacks)
+        Ok(says)
     }
 
     fn is_loaded(&self) -> bool {
