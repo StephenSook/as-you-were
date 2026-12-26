@@ -1,0 +1,91 @@
+How these six rounds were ordered. 26 December 2026, times in UTC, by the clock of the computer that plays them.
+
+What is asked: a small Kubernetes runs in two machines of one server, and the Linux of that server panics. Do the open
+sessions of its users go on? And what does Kubernetes itself say of it?
+
+What is played: tests/rounds/k3s.py, on virtual servers of one computer, each round on a server made anew. It is K3s
+v1.37.4 as its makers publish it. Node "one" is server and agent, node "two" is an agent. Postgres is a pod on one, with
+its data on the disk of that node, and Redis is a pod on two, with what it has in its memory alone. psql, redis-cli and curl
+reach each by way of the other node, so a session needs both machines and the network between their pods. psql has a
+transaction open when the server crashes. redis-cli counts. curl downloads nothing: it holds one connection to Redis open
+(telnet://) and sends a numbered PING over it. In each round the server panics once, and once nothing happens to it. The
+program draws which comes before the other. Three rounds are with our release and a second Linux waiting, three with virtax
+v0.1.19 alone. They are played in pairs, and the order within a pair changes. Both kinds run the same program.
+
+K3s is under the Apache License 2.0. Nothing of it is in this repository, and nothing of Postgres, Redis or CoreDNS: each
+round fetches the images anew from Docker Hub, by these digests. That of CoreDNS is the one that this K3s itself brings up.
+  docker.io/rancher/k3s:v1.37.4-k3s1@sha256:df13d70f3ae9f8b4fc60516ef6c78d6f7da7367e41016611ed9a7f2e9b804f9a
+  docker.io/library/postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+  docker.io/library/redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+  docker.io/rancher/mirrored-coredns-coredns@sha256:0a9d8c8ddf34347eb59aad9a8784f0710de88d6d112726d11d271f9bc6daca26
+
+Before the clients begin, Postgres commits one row, both machines write everything to their disks (sync), and then nothing
+is asked for a minute. K3s has just unpacked its images and written its keys, and Linux takes about half a minute until such
+files are on a disk, the Linux in the machine and that of the server. A Kubernetes that has run for longer has them there.
+Without this wait it did not get up again with virtax alone (trial-4), and that was our test and not virtax.
+
+What counts: tests/rounds/k3s_judge.py decides from the files alone, by the bars in tests/rounds/k3s.json and stock.json. It
+gives two numbers, and one is never told as the other: in how many rounds the open sessions went on, and in how many
+Kubernetes saw no change of a node or a pod. A third program, tests/k3s-count/count.py, was written without sight of that
+judge. It reads the same files, and its words are shown beside those of the judge, also where they differ.
+
+What is no proof: that a node is Ready. This Kubernetes waits 50 s for a silent node before it says so (k3s.py asks the one
+that runs, and settings.json keeps the answer), and a pause of two seconds is far below that. With virtax alone the nodes were
+Ready again in time too. So the judge compares the boot of each node, and of each container its ID, its start and its number
+of restarts. And it asks for the lease that each node renews about every 10 s: that has to go on after the crash. Silence is
+no proof either: two requests stay open in which Kubernetes tells of each change of a node or a pod, and one that is cut off
+is silent too. So the time that Kubernetes gives for the last change of Ready has to be the same at the end as before.
+
+What is told and decides nothing: whether the row is there at the end that was committed a minute before the clients began.
+It stands in a column of its own, "old row". What was committed in the last seconds before the crash is another question.
+With virtax alone that is not safe yet when it is answered, as its page on writes and flushes says of a flush: "It waits
+neither for the worker's own disk nor for the pool." This is how virtax is meant to work, not a defect.
+
+From the order to crash on, a round counts, whatever ends it. stock.json names two exceptions, both for a round of virtax
+alone: when the computer under its server ran out of memory, and when the round of ours in its pair got no order to crash
+because its kept region was too small. Each round is played once. One that did not get as far as the order, or that is taken
+out by an exception, stays in this list with its reason and is not replaced.
+
+What was played before, and is in no number:
+  trial-1, trial-2, trial-5: ended before Kubernetes ran, by faults of the test. No crash.
+  trial-3, our build 59704e324: the sessions went on, Kubernetes saw no change. The leases were not asked for yet.
+  trial-4, virtax alone: K3s did not get up again. The crash came less than a minute after it had written its files. Since
+    then there is the sync, and since trial-8 the minute after it.
+  trial-6, virtax alone: Kubernetes mended itself in about half a minute. What Postgres had committed was gone, because its
+    pod had no folder on the disk of its node, and a container that is started again begins with an empty one. Now it has one.
+  trial-7, virtax alone, with that folder: Kubernetes mended itself again. The rows that Postgres had committed two and a half
+    seconds before the order to crash were gone all the same, see above. Since then the old row is asked for.
+  trial-8: broke off before any crash, by a fault of the test.
+  trial-9, virtax alone, and trial-10, our build de53afe1b, both with these tests as they are: still to come when this was
+    written, from 06:45 on. They are in no number either, whatever they give. If one of them shows a fault of the test, it is
+    repaired and tried again before the first of the six.
+
+What we expect:
+  1. ours: in 3 of 3 the sessions go on, after a pause of one to three seconds. In 3 of 3 Kubernetes sees no change.
+  2. virtax alone: Kubernetes mends itself within a minute. Both nodes boot anew, each container is started again and counts
+     one restart more. The sessions end, the open transaction is gone, and so are the rows committed in the last seconds and
+     what was in the memory of Redis. The old row is there. By the judge that is 0 of 3 and 0 of 3.
+
+What this does not ask: a real server, a Kubernetes whose nodes are on several servers, much work, or many pods. And K3s's own
+controller of network policies is off (--disable-network-policy). With the guest kernel used here it does not start:
+iptables-restore ends with "RULE_APPEND failed (No such file or directory)" at a rule with NFLOG.
+
+Other work runs on the other half of the computer's processors. So the times are those of a busy computer and no measurement.
+
+The list was written at 05:10. Tests of commit 7912741bda99892fe1174287a4a2366dc221fcf8.
+Those called ours are with our build
+de53afe1b208c09a2c00ff13f55d13dd59431939.
+The SHA-256 of its release.txt is
+673a3d2ef063125aeae753ed8a5239d169278d4e594ed5a6e0704eaa5c2ae570. The one called plain is with virtax v0.1.19
+alone. NEW is a server made anew.
+
+  1-ours NEW
+  1-plain NEW
+  2-plain NEW
+  2-ours NEW
+  3-ours NEW
+  3-plain NEW
+
+What the program that works through the list writes down:
+
+
