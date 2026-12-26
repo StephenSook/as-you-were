@@ -291,12 +291,17 @@ struct Own {
     build: Option<Vec<u8>>,
 }
 
-/// Their processor and KVM have to be the same after a crash, and virtax's module has to find them again.
+/// Their processor and KVM have to be the same after a crash, virtax's module has to find them again, and no error of the
+/// hardware may have ended Linux.
 fn for_machines() -> Result<Own, String> {
     let module = host::settings(Path::new(host::SYS))?;
     let (kvm, abilities) = (processor::settings(Path::new(processor::MODULES))?, processor::abilities()?);
     Ok(Own {
-        files: vec![("raise/kvm", [&kvm[..], &abilities].concat().join("\n")), ("raise/host", module.join("\n"))],
+        files: vec![
+            ("raise/kvm", [&kvm[..], &abilities].concat().join("\n")),
+            ("raise/host", module.join("\n")),
+            ("raise/hardware", kernel::hardware()?.to_string()),
+        ],
         kvm,
         abilities: Some(load::offered(&abilities)),
         module,

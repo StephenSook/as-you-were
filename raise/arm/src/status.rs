@@ -88,6 +88,8 @@ struct Wake {
     utc: u64,
     went_on: bool,
     asleep: Option<u32>,
+    /// An older build did not write it.
+    unclear: Option<String>,
     reasons: Vec<String>,
 }
 
@@ -263,7 +265,8 @@ fn crashes(
             Some(went) => went.text(),
             None => "every check passed, and nothing is written down of how it went on".into(),
         };
-        let text = text + &because(&wake.boot);
+        let unclear = wake.unclear.map(|why| format!(". Look at the server's hardware: {why}")).unwrap_or_default();
+        let text = text + &unclear + &because(&wake.boot);
         (wake.boot, Crash { utc: wake.utc, text })
     });
     let newest = match (woke, refused) {
@@ -518,6 +521,15 @@ mod tests {
         assert_eq!((count, crash), (2, None));
         let named: Vec<_> = torn.iter().filter_map(|note| note.split(' ').next()).collect();
         assert_eq!(named, [WAKES, went::FILE, LAST]);
+    }
+
+    #[test]
+    fn a_person_is_sent_to_the_hardware_when_nothing_says_what_ended_it() {
+        let line = ON.replace(r#""reasons""#, r#""unclear":"what ended the dead Linux is not known: x","reasons""#);
+        assert_ne!(line, ON);
+        let text = crashes(&line, WENT, "", |_| ". y".into()).1.expect("a crash").text;
+        let end = "it is torn. Look at the server's hardware: what ended the dead Linux is not known: x. y";
+        assert!(text.ends_with(end), "{text}");
     }
 
     #[test]
