@@ -12,6 +12,8 @@
 #   three.sh away-crash <new folder> [our release] --from <server> --to <server> --seed <n>   a machine opened a connection
 #                                            on one server and was moved to another. Then the first one crashes (away_crash.py)
 #   three.sh behind <new folder> [options]   one worker crashes again and again: when does it follow the cluster again?
+#   three.sh mixed <new folder> <our release>   nothing crashes. Not every server has our build, as while a cluster changes to
+#                                            it: where do machines go? (mixed.py). The servers are of no use afterwards
 #
 # The options are those of: cluster.py run (--only N: that server alone crashes, --normal N: server N comes back without a
 # second Linux, --moved: one of the machines was moved between the workers before, --point: one was made from a point of
@@ -132,7 +134,7 @@ round() { # round <folder> <program> <its words...>: in a network without anythi
 }
 
 case ${1:-} in
-  plain | ours | behind | ways | elsewhere | away | away-crash)
+  plain | ours | behind | ways | elsewhere | away | away-crash | mixed)
     kind=$1 folder=${2:-}
     [ -n "$folder" ] && [ ! -e "$folder" ] || usage
     shift 2
@@ -141,6 +143,11 @@ case ${1:-} in
     case $kind in
       plain) program=(cluster.py run) ;;
       behind) program=(behind.py) ;;
+      mixed)
+        [ $# = 1 ] || usage
+        program=(mixed.py)
+        our_release "$1"
+        set -- "$OURS" "$("$here/../qemu/image.sh" virtax release)" ;;
       ours)
         program=(cluster.py run)
         our_release "${1:-}"

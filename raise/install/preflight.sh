@@ -183,6 +183,23 @@ total=$((($(sed -n 's/^MemTotal: *\([0-9]*\) kB/\1/p' /proc/meminfo) + place / 1
 # Firmware and the kernel's own tables have taken some already, so half a GiB is forgiven.
 want=$(((region + keep) * 1024 + second + 2048 - 512))
 need memory "wants $((region + keep)) GiB for the kept areas, $second MiB for the second Linux and 2 GiB for this one; has $((total / 1024)) GiB" test "$total" -ge "$want"
+# Each machine takes a little of the server's own Linux too, and virtax's worker gives a machine no place without it (BESIDE, SPARE
+# and PAGES in virtax/worker/bin/src/measure.rs). 800 MiB is what that Linux and virtax's programs had taken without a machine.
+if [ "$keeps" = machines ]; then
+  left=$((total - (region + keep) * 1024 - second)) most=${machines:-$((region * 4))}
+  carries=$(((left - 800 - 256 - region * 8) / 64))
+  [ "$carries" -ge 0 ] || carries=0
+  [ "$carries" -ge "$most" ] ||
+    printf 'note  %-13s %s\n' 'own memory' "about $left MiB are left for this server's own Linux: enough for about $carries machines, and the region is meant for up to $most. With fewer and larger machines that is no loss"
+  # The worker's file is what virtax-install made of cluster.toml. A line from a release that did not tell virtax of the region was
+  # reckoned from another memory.
+  times=$(awk '/^\[/ { own = $0 == "[own]" } own && $1 == "overcommit" { print $3 }' /etc/virtax/worker.toml 2> /dev/null)
+  case ${times//\"/} in
+    '' | 1 | 1.0) ;;
+    disabled) printf 'note  %-13s %s\n' overcommit "is \"disabled\" for this server in cluster.toml, so virtax promises the region without a limit. docs/INSTALL.md says what comes of it" ;;
+    *) printf 'note  %-13s %s\n' overcommit "is $times for this server in cluster.toml, and that is now of the region: virtax promises it $times times. A line that an earlier release needed has to go (docs/INSTALL.md)" ;;
+  esac
+fi
 if [ "$asked" != 0 ]; then
   wanted=${SECOND_WORDS:-crashkernel=${asked}M}
   has=$((place >> 20))
