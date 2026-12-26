@@ -36,6 +36,12 @@ What this project says it does, and how far each sentence is shown. Only a PROVE
 | S27 | In the three crashes of S8 the caller of the machine heard nothing for 1,931, 2,029 and 2,019 ms. Of these, 785 to 813 ms passed until the first program of the second Linux ran, and another 1,037 to 1,062 ms until the drives, the network and the machine were back. <!-- fact: rented-2-went-on-metal-59704e32-59704e32, rented-2-silence-b-1, rented-2-silence-b-2, rented-2-silence-b-3, rented-2-within-linux, rented-2-within-back --> | raise/first/src/main.rs | The first program of the second Linux. | tests/rounds/test_two_seconds.py::test_the_kept_table_is_what_the_files_say | results/rented-2/two-seconds.txt | PROVEN |
 | S15 | It costs something on a day without a crash. On the real server a synced write took 1.8 times as long as with virtax v0.1.19 alone, and the one exit of a processor out of its machine that we timed, for CPUID, 1.06 times. <!-- fact: rented-cost-1-write-ratio, rented-cost-1-exit-ratio --> | virtax/worker/storage/src/engine/store.rs | fn write_through( | tests/rounds/test_claimed.py::test_the_costs_are_reckoned_again | results/rented-cost-1/facts.txt | PROVEN |
 
+## Shown on virtual servers, with the release, de53afe1b208
+
+| id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |
+|----|----------|------|--------|------|-------------|-------|
+| S32 | A server's Linux crashes under a small Kubernetes (K3s, two nodes in two machines of that virtual server): the open sessions of `psql`, `redis-cli` and `curl` go on in 3 of 3 rounds, and Kubernetes sees no change of a node or a pod in 3 of 3. With virtax v0.1.19 alone it was 0 of 3 and 0 of 3. There Kubernetes got well by itself, and what was open or in memory was gone. <!-- fact: k3s-went-on-ours, k3s-kubernetes-saw-nothing-ours, k3s-went-on-plain, k3s-kubernetes-saw-nothing-plain --> | raise/next/src/machines.rs | pub async fn go_on | tests/rounds/test_k3s.py::test_the_six_rounds_say_today_what_they_said | results/k3s/again.txt | PROVEN |
+
 ## Shown on virtual servers, with 59704e324c85, the build before the release
 
 | id | sentence <img width="560" height="1" alt=""> | file | marker | test | result file | state |

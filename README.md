@@ -4,6 +4,8 @@ We made Linux panic on a rented virtax server. **The virtual machine on it kept 
 
 A second Linux waits in memory of its own on that server and takes over. The machine is not started again.
 
+An open [Postgres transaction](results/rented-commit-1/README.md) committed after such a panic. On virtual servers a small [Kubernetes](results/k3s/README.md) saw no change of a node or a pod in 3 of 3 crashes, and with virtax alone in 0 of 3. <!-- fact: rented-commit-1-went-on, k3s-kubernetes-saw-nothing-ours, k3s-kubernetes-saw-nothing-plain -->
+
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/moving-narrow.svg">
 <img alt="Two host Linux panics, aligned. With virtax v0.1.19 alone, the caller gets answer 672, waits 68,465 ms and later sees a TCP reset. With As You Were, 1,931 ms pass between answers 636 and 637 on the same TCP connection. The VM keeps running." src="docs/pictures/moving.svg"> <!-- not a result: read from the raw files of the two rounds by tests/pictures/moving.py -->
@@ -21,7 +23,7 @@ A second Linux waits in memory of its own on that server and takes over. The mac
 
 With [the release](results/rented-3/README.md), `de53afe1b208`, the machine went on in 3 of 3 more crashes of that server. <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1 -->
 Its caller heard nothing for 3,367, 2,036 and 1,860 ms. <!-- fact: rented-3-silence-e-1, rented-3-silence-e-2, rented-3-silence-e-3 -->
-A second caller, on one old connection to another machine, heard nothing for up to 3,450 ms. <!-- fact: rented-3-longest-wait-third --> [Why these differ](docs/NUMBERS.md#how-long-callers-wait-with-the-release)
+With either build, a second caller on one old connection to another machine heard nothing for 3,401 to 3,450 ms. <!-- fact: rented-3-longest-wait-third, rented-2-longest-wait-third --> [Why these differ](docs/NUMBERS.md#how-long-callers-wait)
 
 <details>
 <summary>Both crashes as a still picture, the right one to its last answer</summary>
@@ -103,6 +105,9 @@ On servers that keep machines, our worker keeps the disk while the monitor is si
 
 ## More tests
 
+**Kubernetes.** virtax plans apps such as ["managed databases, managed Kubernetes and AI sandboxes"](https://github.com/boxd-sh/virtax/blob/v0.1.21/README.md?plain=1#L245) on top of its machines. We ran a small Kubernetes (K3s) in two machines of one virtual server and crashed the server's Linux. In [3 of 3 rounds](results/k3s/README.md) the open sessions of `psql`, `redis-cli` and `curl` went on, no container was started again, and Kubernetes saw no change of a node or a pod. <!-- fact: k3s-went-on-ours, k3s-kubernetes-saw-nothing-ours -->
+With virtax alone it was 0 of 3. Kubernetes got well by itself in about half a minute, but every container was started again, and what was open or in memory was gone. <!-- fact: k3s-went-on-plain, k3s-kubernetes-saw-nothing-plain -->
+
 **Virtual cluster.** When all three nodes panicked within one second, 24 of 24 machines went on with the build `59704e324c85`. With virtax alone, 0 of 24 did. The fourth server, with shared storage, stayed up. [The controls ran on another computer](docs/TESTS.md#a-cluster-of-three). <!-- fact: three-59704e324-all-went-on, cluster-plain-old-went-on -->
 
 **A hundred crashes in a row.** One machine went through [100 crashes of its servers](results/hundred/README.md), and virtax moved it to the other server after each. All 100 held, with one start and the same two connections. <!-- fact: hundred-held -->
@@ -180,7 +185,7 @@ Waiting for the drive may explain the slower writes. We [didn't measure that wai
 ## Limits
 
 - **After recovery** the server runs on the second Linux and `raise status` reports no protection until restart. A second crash or the restart ends the machines still there.
-- **The caller waits.** On the real server, with the release, it was 3,450 ms at the longest and 1,860 ms at the shortest. A client or a health check with a shorter time limit gives up before. <!-- fact: rented-3-longest-wait-third, rented-3-longest-wait-judged -->
+- **The caller waits.** On the real server, with both builds, it was 3,450 ms at the longest and 1,860 ms at the shortest. A client or a health check with a shorter time limit gives up before. <!-- fact: rented-3-longest-wait-third, rented-3-longest-wait-judged, rented-2-longest-wait-third, rented-2-longest-wait-judged -->
 - [**Move the machine away**](docs/INSTALL.md#after-a-crash) before restarting and bring it home afterwards. In [3 of 3 virtual runs](results/away/README.md), one machine that wrote little kept its caller's connection throughout. <!-- fact: away-ours-59704e324-went-on -->
 - With `vx machine back --silent` just after a panic, **a machine can run twice** until its server hears from the cluster. Our [`vx`](virtax/cli/src/machine.rs) refuses while the cluster calls the server alive, but proceeds without an answer.
 - **Hard resets and power cuts** make machines start again from disk, as with virtax alone.

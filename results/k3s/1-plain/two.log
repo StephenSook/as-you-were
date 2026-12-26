@@ -1,0 +1,282 @@
+time="2026-12-26T07:28:56Z" level=info msg="Found ip 10.64.0.4 from iface eth0"
+time="2026-12-26T07:28:56Z" level=info msg="Starting k3s agent v1.37.4+k3s1 (75430119)"
+time="2026-12-26T07:28:56Z" level=info msg="Updated load balancer k3s-agent-load-balancer default server: 10.64.0.3:6443"
+time="2026-12-26T07:28:56Z" level=info msg="Running load balancer k3s-agent-load-balancer 127.0.0.1:6444 -> [] [default: 10.64.0.3:6443]"
+time="2026-12-26T07:28:56Z" level=warning msg="Cluster CA certificate is not trusted by the host CA bundle, but the token does not include a CA hash. Use the full token from the server's node-token file to enable Cluster CA validation."
+time="2026-12-26T07:28:57Z" level=info msg="Load balancer k3s-agent-load-balancer uses policy first"
+time="2026-12-26T07:29:00Z" level=info msg="Module overlay was already loaded"
+time="2026-12-26T07:29:00Z" level=info msg="Module nf_conntrack was already loaded"
+time="2026-12-26T07:29:00Z" level=warning msg="Failed to load kernel module br_netfilter with modprobe"
+time="2026-12-26T07:29:00Z" level=warning msg="Failed to load kernel module iptable_nat with modprobe"
+time="2026-12-26T07:29:00Z" level=warning msg="Failed to load kernel module iptable_filter with modprobe"
+time="2026-12-26T07:29:00Z" level=warning msg="Failed to load kernel module nft-expr-counter with modprobe"
+time="2026-12-26T07:29:00Z" level=warning msg="Failed to load kernel module nfnetlink-subsys-11 with modprobe"
+time="2026-12-26T07:29:00Z" level=warning msg="Failed to load kernel module nft-chain-2-nat with modprobe"
+time="2026-12-26T07:29:00Z" level=info msg="Set sysctl 'net/netfilter/nf_conntrack_tcp_timeout_close_wait' to 3600"
+time="2026-12-26T07:29:00Z" level=info msg="Set sysctl 'net/ipv4/conf/all/forwarding' to 1"
+time="2026-12-26T07:29:00Z" level=info msg="Set sysctl 'net/netfilter/nf_conntrack_max' to 131072"
+time="2026-12-26T07:29:00Z" level=info msg="Set sysctl 'net/netfilter/nf_conntrack_tcp_timeout_established' to 86400"
+time="2026-12-26T07:29:00Z" level=info msg="Creating k3s-cert-monitor event broadcaster"
+time="2026-12-26T07:29:00Z" level=info msg="Logging containerd to /var/lib/rancher/k3s/agent/containerd/containerd.log"
+time="2026-12-26T07:29:00Z" level=info msg="Getting list of apiserver endpoints from server"
+time="2026-12-26T07:29:00Z" level=info msg="Running containerd -c /var/lib/rancher/k3s/agent/etc/containerd/config.toml"
+time="2026-12-26T07:29:00Z" level=info msg="Event occurred" apiVersion= fieldPath= kind=Node logger=k3s message="Node and Certificate Authority certificates managed by k3s are OK" object=two reason=CertificateExpirationOK type=Normal
+time="2026-12-26T07:29:00Z" level=info msg="Running kube-proxy --cluster-cidr=10.42.0.0/16 --conntrack-max-per-core=0 --conntrack-tcp-timeout-close-wait=0s --conntrack-tcp-timeout-established=0s --healthz-bind-address=127.0.0.1 --hostname-override=two --kubeconfig=/var/lib/rancher/k3s/agent/kubeproxy.kubeconfig --proxy-mode=iptables"
+time="2026-12-26T07:29:00Z" level=info msg="Got apiserver addresses from supervisor: [10.64.0.3:6443]"
+time="2026-12-26T07:29:00Z" level=info msg="Server 10.64.0.3:6443@STANDBY*->UNCHECKED from add to load balancer k3s-agent-load-balancer"
+time="2026-12-26T07:29:00Z" level=info msg="Updated load balancer k3s-agent-load-balancer server addresses -> [10.64.0.3:6443] [default: 10.64.0.3:6443]"
+time="2026-12-26T07:29:00Z" level=info msg="Connecting to proxy" url="wss://10.64.0.3:6443/v1-k3s/connect"
+time="2026-12-26T07:29:00Z" level=info msg="Connected to proxy" url="wss://10.64.0.3:6443/v1-k3s/connect"
+time="2026-12-26T07:29:00Z" level=info msg="Remotedialer connected to proxy" url="wss://10.64.0.3:6443/v1-k3s/connect"
+I1226 07:29:01.018352      43 shared_informer.go:524] "Waiting for caches to sync"
+time="2026-12-26T07:29:01Z" level=info msg="Server 10.64.0.3:6443@UNCHECKED*->RECOVERING from successful dial"
+I1226 07:29:01.120397      43 shared_informer.go:531] "Caches are synced"
+time="2026-12-26T07:29:01Z" level=info msg="containerd is now running"
+time="2026-12-26T07:29:01Z" level=info msg="Server 10.64.0.3:6443@RECOVERING*->ACTIVE from successful health check"
+time="2026-12-26T07:29:02Z" level=info msg="Running kubelet --cloud-provider=external --config-dir=/var/lib/rancher/k3s/agent/etc/kubelet.conf.d --hostname-override=two --kubeconfig=/var/lib/rancher/k3s/agent/kubelet.kubeconfig --node-ip=10.64.0.4 --node-labels= --read-only-port=0 --runtime-cgroups=/k3s"
+I1226 07:29:02.023790      43 server.go:256] "Effective KubeletConfiguration" config=<
+	address: 0.0.0.0
+	allowedUnsafeSysctls:
+	- net.ipv4.ip_forward
+	- net.ipv6.conf.all.forwarding
+	apiVersion: kubelet.config.k8s.io/v1beta1
+	authentication:
+	  anonymous:
+	    enabled: false
+	  webhook:
+	    cacheTTL: 2m0s
+	    enabled: true
+	  x509:
+	    clientCAFile: /var/lib/rancher/k3s/agent/client-ca.crt
+	authorization:
+	  mode: Webhook
+	  webhook:
+	    cacheAuthorizedTTL: 5m0s
+	    cacheUnauthorizedTTL: 30s
+	cgroupDriver: cgroupfs
+	cgroupsPerQOS: true
+	clusterDNS:
+	- 10.43.0.10
+	clusterDomain: cluster.local
+	configMapAndSecretChangeDetectionStrategy: Watch
+	containerLogMaxFiles: 5
+	containerLogMaxSize: 10Mi
+	containerLogMaxWorkers: 1
+	containerLogMonitorInterval: 10s
+	containerRuntimeEndpoint: unix:///run/k3s/containerd/containerd.sock
+	contentType: application/vnd.kubernetes.protobuf
+	cpuCFSQuota: true
+	cpuCFSQuotaPeriod: 100ms
+	cpuManagerPolicy: none
+	cpuManagerReconcilePeriod: 10s
+	crashLoopBackOff:
+	  maxContainerRestartPeriod: 5m0s
+	enableControllerAttachDetach: true
+	enableDebugFlagsHandler: true
+	enableDebuggingHandlers: true
+	enableProfilingHandler: true
+	enableServer: true
+	enableSystemLogHandler: true
+	enableSystemLogQuery: false
+	enforceNodeAllocatable:
+	- pods
+	eventBurst: 100
+	eventRecordQPS: 50
+	evictionHard:
+	  imagefs.available: 5%
+	  nodefs.available: 5%
+	evictionMinimumReclaim:
+	  imagefs.available: 10%
+	  nodefs.available: 10%
+	evictionPressureTransitionPeriod: 5m0s
+	failCgroupV1: true
+	failSwapOn: false
+	fileCheckFrequency: 20s
+	hairpinMode: promiscuous-bridge
+	healthzBindAddress: 127.0.0.1
+	healthzPort: 10248
+	httpCheckFrequency: 20s
+	imageGCHighThresholdPercent: 85
+	imageGCLowThresholdPercent: 80
+	imageMaximumGCAge: 0s
+	imageMinimumGCAge: 2m0s
+	imagePullCredentialsVerificationPolicy: NeverVerifyPreloadedImages
+	iptablesDropBit: 15
+	iptablesMasqueradeBit: 14
+	kind: KubeletConfiguration
+	kubeAPIBurst: 100
+	kubeAPIQPS: 50
+	kubeletCgroups: /k3s
+	localStorageCapacityIsolation: true
+	logging:
+	  flushFrequency: 5s
+	  format: text
+	  options:
+	    json:
+	      infoBufferSize: "0"
+	    text:
+	      infoBufferSize: "0"
+	  verbosity: 0
+	makeIPTablesUtilChains: true
+	maxOpenFiles: 1000000
+	maxPods: 110
+	memoryManagerPolicy: None
+	memoryReservationPolicy: None
+	memorySwap: {}
+	mergeDefaultEvictionSettings: false
+	nodeLeaseDurationSeconds: 40
+	nodeStatusMaxImages: 50
+	nodeStatusReportFrequency: 5m0s
+	nodeStatusUpdateFrequency: 10s
+	oomScoreAdj: -999
+	podLogsDir: /var/log/pods
+	podPidsLimit: -1
+	port: 10250
+	registerNode: true
+	registryBurst: 10
+	registryPullQPS: 5
+	resolvConf: /etc/resolv.conf
+	runtimeRequestTimeout: 2m0s
+	seccompDefault: false
+	serializeImagePulls: false
+	shutdownGracePeriod: 0s
+	shutdownGracePeriodCriticalPods: 0s
+	staticPodPath: /var/lib/rancher/k3s/agent/pod-manifests
+	streamingConnectionIdleTimeout: 4h0m0s
+	syncFrequency: 1m0s
+	tlsCertFile: /var/lib/rancher/k3s/agent/serving-kubelet.crt
+	tlsPrivateKeyFile: /var/lib/rancher/k3s/agent/serving-kubelet.key
+	topologyManagerPolicy: none
+	topologyManagerScope: container
+	volumePluginDir: /usr/libexec/kubernetes/kubelet-plugins/volume/exec/
+	volumeStatsAggPeriod: 1m0s
+ >
+I1226 07:29:02.025330      43 server.go:550] "Kubelet version" kubeletVersion="v1.37.4+k3s1"
+I1226 07:29:02.025359      43 server.go:552] "Golang settings" GOGC="" GOMAXPROCS="" GOTRACEBACK=""
+I1226 07:29:02.025559      43 watchdog_linux.go:94] "Systemd watchdog is not enabled"
+I1226 07:29:02.025635      43 watchdog_linux.go:137] "Systemd watchdog is not enabled or the interval is invalid, so health checking will not be started."
+I1226 07:29:02.031972      43 dynamic_cafile_content.go:161] "Starting controller" name="client-ca-bundle::/var/lib/rancher/k3s/agent/client-ca.crt"
+I1226 07:29:02.037111      43 server.go:1507] "Using cgroup driver setting received from the CRI runtime" cgroupDriver="cgroupfs"
+I1226 07:29:02.037603      43 cadvisor_linux.go:107] "PSI support not available"
+E1226 07:29:02.040061      43 info.go:113] Failed to get system UUID: open /etc/machine-id: no such file or directory
+W1226 07:29:02.040160      43 info.go:52] Couldn't collect info from any of the files in "/etc/machine-id,/var/lib/dbus/machine-id"
+I1226 07:29:02.040328      43 server.go:863] "--cgroups-per-qos enabled, but --cgroup-root was not specified.  Defaulting to /"
+I1226 07:29:02.040522      43 server.go:924] "NoSwap is set due to memorySwapBehavior not specified" memorySwapBehavior="" FailSwapOn=false
+I1226 07:29:02.041300      43 container_manager_linux.go:273] "Container manager verified user specified cgroup-root exists" cgroupRoot=[]
+I1226 07:29:02.041325      43 container_manager_linux.go:278] "Creating Container Manager object based on Node Config" nodeConfig={"NodeName":"two","RuntimeCgroupsName":"/k3s","SystemCgroupsName":"","KubeletCgroupsName":"/k3s","KubeletOOMScoreAdj":-999,"ContainerRuntime":"","CgroupsPerQOS":true,"CgroupRoot":"/","CgroupDriver":"cgroupfs","KubeletRootDir":"/var/lib/kubelet","ProtectKernelDefaults":false,"KubeReservedCgroupName":"","SystemReservedCgroupName":"","ReservedSystemCPUs":{},"EnforceNodeAllocatable":{"pods":{}},"KubeReserved":null,"SystemReserved":null,"HardEvictionThresholds":[{"Signal":"imagefs.available","Operator":"LessThan","Value":{"Quantity":null,"Percentage":0.05},"GracePeriod":0,"MinReclaim":null},{"Signal":"nodefs.available","Operator":"LessThan","Value":{"Quantity":null,"Percentage":0.05},"GracePeriod":0,"MinReclaim":null}],"QOSReserved":{},"CPUManagerPolicy":"none","CPUManagerPolicyOptions":null,"TopologyManagerScope":"container","CPUManagerReconcilePeriod":10000000000,"MemoryManagerPolicy":"None","MemoryManagerReservedMemory":null,"MemoryReservationPolicy":"None","MemoryThrottlingFactor":null,"PodPidsLimit":-1,"EnforceCPULimits":true,"CPUCFSQuotaPeriod":100000000,"TopologyManagerPolicy":"none","TopologyManagerPolicyOptions":null,"CgroupVersion":2}
+I1226 07:29:02.042121      43 topology_manager.go:183] "Creating topology manager with none policy"
+I1226 07:29:02.042142      43 container_manager_linux.go:310] "Creating device plugin manager"
+I1226 07:29:02.042510      43 container_manager_linux.go:319] "Creating Dynamic Resource Allocation (DRA) manager"
+I1226 07:29:02.044846      43 state_mem.go:45] "Initialized" logger="CPUManager state memory"
+I1226 07:29:02.045497      43 kubelet.go:512] "Attempting to sync node with API server"
+I1226 07:29:02.045555      43 kubelet.go:389] "Adding static pod path" path="/var/lib/rancher/k3s/agent/pod-manifests"
+I1226 07:29:02.046015      43 kubelet.go:400] "Adding apiserver pod source"
+I1226 07:29:02.046090      43 apiserver.go:41] "Waiting for node sync before watching apiserver pods"
+I1226 07:29:02.050495      43 kuberuntime_manager.go:315] "Container runtime initialized" containerRuntime="containerd" version="v2.3.8-k3s1" apiVersion="v1"
+I1226 07:29:02.052298      43 kubelet.go:1011] "ClusterTrustBundle informer will be started eventually once a trust bundle is requested"
+W1226 07:29:02.054341      43 probe.go:275] Flexvolume plugin directory at /usr/libexec/kubernetes/kubelet-plugins/volume/exec/ does not exist. Recreating.
+I1226 07:29:02.056879      43 podcertificatemanager.go:340] "podcertificate.IssuingManager starting up"
+I1226 07:29:02.060711      43 server.go:1340] "Started kubelet"
+I1226 07:29:02.066014      43 fs_resource_analyzer.go:69] "Starting FS ResourceAnalyzer"
+I1226 07:29:02.070510      43 server.go:196] "Starting to listen" address="0.0.0.0" port=10250
+I1226 07:29:02.072713      43 server.go:365] "Adding debug handlers to kubelet server"
+I1226 07:29:02.074391      43 ratelimit.go:56] "Setting rate limiting for endpoint" service="podresources" qps=100 burstTokens=10
+I1226 07:29:02.074694      43 server_v1.go:49] "podresources" method="list" useActivePods=true
+I1226 07:29:02.074873      43 server.go:267] "Starting to serve the podresources API" endpoint="unix:/var/lib/kubelet/pod-resources/kubelet.sock"
+I1226 07:29:02.075609      43 server.go:293] "Starting to serve the pods API" endpoint="unix:/var/lib/kubelet/pods-api/pods-api.sock"
+I1226 07:29:02.076789      43 dynamic_serving_content.go:135] "Starting controller" name="kubelet-server-cert-files::/var/lib/rancher/k3s/agent/serving-kubelet.crt::/var/lib/rancher/k3s/agent/serving-kubelet.key"
+I1226 07:29:02.077004      43 tlsconfig.go:243] "Starting DynamicServingCertificateController"
+I1226 07:29:02.078259      43 volume_manager.go:331] "Starting Kubelet Volume Manager"
+E1226 07:29:02.079063      43 kubelet_node_status.go:403] "Error getting the current node from lister" err="node \"two\" not found"
+E1226 07:29:02.079705      43 kubelet.go:3596] "Unable to register mirror pod because node is not registered yet" err="node \"two\" not found" node="two"
+I1226 07:29:02.081732      43 desired_state_of_world_populator.go:146] "Desired state populator starts to run"
+I1226 07:29:02.082129      43 reconciler.go:29] "Reconciler: start to sync state"
+I1226 07:29:02.086848      43 kubelet_network_linux.go:53] "Initialized iptables rules." protocol="IPv4"
+I1226 07:29:02.087231      43 kubelet_network_linux.go:53] "Initialized iptables rules." protocol="IPv6"
+I1226 07:29:02.087393      43 status_manager.go:283] "Starting to sync pod status with apiserver"
+I1226 07:29:02.087656      43 kubelet.go:2673] "Starting kubelet main sync loop"
+E1226 07:29:02.087895      43 kubelet.go:2697] "Skipping pod synchronization" err="[container runtime status check may not have completed yet, PLEG is not healthy: pleg has yet to be successful]"
+I1226 07:29:02.107380      43 factory.go:220] Registration of the crio container factory failed: Get "http://%2Fvar%2Frun%2Fcrio%2Fcrio.sock/info": dial unix /var/run/crio/crio.sock: connect: no such file or directory
+I1226 07:29:02.112043      43 factory.go:222] Registration of the containerd container factory successfully
+I1226 07:29:02.112132      43 factory.go:222] Registration of the systemd container factory successfully
+E1226 07:29:02.152818      43 kubelet.go:1754] "Image garbage collection failed once. Stats initialization may not have completed yet" err="invalid capacity 0 on image filesystem"
+E1226 07:29:02.153455      43 nodelease.go:50] "Failed to get node when trying to set owner ref to the node lease" err="nodes \"two\" not found" node="two"
+I1226 07:29:02.160053      43 cpu_manager.go:239] "Starting" policy="none"
+I1226 07:29:02.160102      43 cpu_manager.go:240] "Reconciling" reconcilePeriod="10s"
+I1226 07:29:02.160345      43 state_mem.go:45] "Initialized" logger="CPUManager state checkpoint.CPUManager state memory"
+I1226 07:29:02.160573      43 state_checkpoint.go:191] "trying to load v4 CPU manager checkpoint" logger="CPUManager state checkpoint"
+I1226 07:29:02.166102      43 policy_none.go:51] "Start"
+I1226 07:29:02.166294      43 memory_manager.go:209] "Starting memorymanager" policy="None"
+I1226 07:29:02.166719      43 state_mem.go:39] "Initializing new in-memory state store" logger="Memory Manager state checkpoint"
+I1226 07:29:02.170433      43 policy_none.go:47] "Start"
+E1226 07:29:02.174155      43 manager.go:550] "Failed to read data from checkpoint" err="checkpoint is not found" checkpoint="kubelet_internal_checkpoint"
+I1226 07:29:02.175029      43 eviction_manager.go:193] "Eviction manager: starting control loop"
+I1226 07:29:02.175342      43 container_log_manager.go:146] "Initializing container log rotate workers" workers=1 monitorPeriod="10s"
+E1226 07:29:02.179649      43 kubelet.go:3596] "Unable to register mirror pod because node is not registered yet" err="node \"two\" not found" node="two"
+I1226 07:29:02.180906      43 plugin_manager.go:121] "Starting Kubelet Plugin Manager"
+E1226 07:29:02.189570      43 eviction_manager.go:280] "eviction manager: failed to check if we have separate container filesystem. Ignoring." err="no imagefs label for configured runtime"
+E1226 07:29:02.189867      43 eviction_manager.go:305] "Eviction manager: failed to get summary stats" err="failed to get node info: node \"two\" not found"
+I1226 07:29:02.276891      43 kubelet_node_status.go:75] "Attempting to register node" node="two"
+E1226 07:29:02.279989      43 kubelet.go:3596] "Unable to register mirror pod because node is not registered yet" err="node \"two\" not found" node="two"
+I1226 07:29:02.284647      43 kubelet_node_status.go:78] "Successfully registered node" node="two"
+E1226 07:29:02.284675      43 kubelet_node_status.go:486] "Error updating node status, will retry" err="error getting node \"two\": node \"two\" not found"
+time="2026-12-26T07:29:02Z" level=info msg="Annotations and labels have been set successfully on node: two"
+time="2026-12-26T07:29:02Z" level=info msg="Starting flannel with backend vxlan"
+I1226 07:29:02.315705      43 kuberuntime_manager.go:2315] "Updating runtime config through cri with podcidr" CIDR="10.42.1.0/24"
+I1226 07:29:02.317952      43 kubelet_network.go:48] "Updating Pod CIDR" originalPodCIDR="" newPodCIDR="10.42.1.0/24"
+time="2026-12-26T07:29:02Z" level=info msg="Flannel found PodCIDR assigned for node two"
+time="2026-12-26T07:29:02Z" level=info msg="The interface eth0 with ipv4 address 10.64.0.4 will be used by flannel"
+I1226 07:29:02.349377      43 kube.go:139] Waiting 10m0s for node controller to sync
+I1226 07:29:02.349544      43 kube.go:537] Starting kube subnet manager
+I1226 07:29:02.354005      43 kube.go:561] Creating the node lease for IPv4. This is the n.Spec.PodCIDRs: [10.42.0.0/24]
+I1226 07:29:02.629395      43 kubelet_node_status.go:438] "Fast updating node status as it just became ready"
+I1226 07:29:03.050214      43 apiserver.go:51] "Watching apiserver"
+I1226 07:29:03.082231      43 desired_state_of_world_populator.go:154] "Finished populating initial desired state of world"
+I1226 07:29:03.121814      43 server.go:228] "Successfully retrieved NodeIPs" NodeIPs=["10.64.0.4"]
+E1226 07:29:03.122496      43 server.go:256] "Kube-proxy configuration may be incomplete or incorrect" err="nodePortAddresses is unset; NodePort connections will be accepted on all local IPs. Consider using `--nodeport-addresses primary`"
+I1226 07:29:03.127023      43 server.go:265] "kube-proxy running in dual-stack mode" primary ipFamily="IPv4"
+I1226 07:29:03.127144      43 server_linux.go:144] "Using iptables Proxier"
+I1226 07:29:03.129587      43 proxier.go:231] "Setting route_localnet=1 to allow node-ports on localhost; to change this either disable iptables.localhostNodePorts (--iptables-localhost-nodeports) or set nodePortAddresses (--nodeport-addresses) to filter loopback addresses" ipFamily="IPv4"
+E1226 07:29:03.130350      43 proxier.go:259] "Failed to create nfacct runner, nfacct based metrics won't be available" err="nfacct sub-system not available" ipFamily="IPv4"
+E1226 07:29:03.130624      43 proxier.go:259] "Failed to create nfacct runner, nfacct based metrics won't be available" err="nfacct sub-system not available" ipFamily="IPv6"
+I1226 07:29:03.130829      43 server.go:530] "Version info" version="v1.37.4+k3s1"
+I1226 07:29:03.130857      43 server.go:532] "Golang settings" GOGC="" GOMAXPROCS="" GOTRACEBACK=""
+I1226 07:29:03.136285      43 config.go:200] "Starting service config controller"
+I1226 07:29:03.142392      43 shared_informer.go:503] "Waiting for caches to sync" controller="service config"
+I1226 07:29:03.137358      43 config.go:403] "Starting serviceCIDR config controller"
+I1226 07:29:03.143737      43 shared_informer.go:503] "Waiting for caches to sync" controller="serviceCIDR config"
+I1226 07:29:03.139631      43 config.go:309] "Starting node config controller"
+I1226 07:29:03.143829      43 shared_informer.go:503] "Waiting for caches to sync" controller="node config"
+I1226 07:29:03.143837      43 shared_informer.go:510] "Caches are synced" controller="node config"
+I1226 07:29:03.137130      43 config.go:106] "Starting endpoint slice config controller"
+I1226 07:29:03.143863      43 shared_informer.go:503] "Waiting for caches to sync" controller="endpoint slice config"
+I1226 07:29:03.243947      43 shared_informer.go:510] "Caches are synced" controller="endpoint slice config"
+I1226 07:29:03.244188      43 shared_informer.go:510] "Caches are synced" controller="service config"
+I1226 07:29:03.245351      43 shared_informer.go:510] "Caches are synced" controller="serviceCIDR config"
+I1226 07:29:03.349914      43 kube.go:163] Node controller sync successful
+I1226 07:29:03.350298      43 vxlan.go:128] VXLAN config: VNI=1 Port=8472 GBP=false Learning=false DirectRouting=false
+I1226 07:29:03.355200      43 kube.go:710] List of node(two) annotations: map[string]string{"alpha.kubernetes.io/provided-node-ip":"10.64.0.4", "k3s.io/hostname":"k3s-1-plain-two", "k3s.io/internal-ip":"10.64.0.4", "k3s.io/node-args":"[\"agent\",\"--node-name\",\"two\",\"--flannel-iface\",\"eth0\",\"--server\",\"https://10.64.0.3:6443\"]", "k3s.io/node-config-hash":"V3USX3Q5WDYJLEI2UGTPFOI5UUBIIQNLMPJFU4ZBRXOBPZ7BT3HQ====", "k3s.io/node-env":"{\"K3S_FLANNEL_VXLAN_DIRECT_ROUTING\":\"false\",\"K3S_FLANNEL_VXLAN_PORT\":\"8472\",\"K3S_FLANNEL_VXLAN_VNI\":\"1\",\"K3S_TOKEN\":\"********\"}", "node.alpha.kubernetes.io/ttl":"0", "volumes.kubernetes.io/controller-managed-attach-detach":"true"}
+I1226 07:29:03.371915      43 kube.go:561] Creating the node lease for IPv4. This is the n.Spec.PodCIDRs: [10.42.1.0/24]
+I1226 07:29:03.372365      43 iptables.go:50] Starting flannel in iptables mode...
+time="2026-12-26T07:29:03Z" level=warning msg="no subnet found for key: FLANNEL_NETWORK in file: /run/flannel/subnet.env"
+time="2026-12-26T07:29:03Z" level=warning msg="no subnet found for key: FLANNEL_SUBNET in file: /run/flannel/subnet.env"
+time="2026-12-26T07:29:03Z" level=warning msg="no subnet found for key: FLANNEL_IPV6_NETWORK in file: /run/flannel/subnet.env"
+time="2026-12-26T07:29:03Z" level=warning msg="no subnet found for key: FLANNEL_IPV6_SUBNET in file: /run/flannel/subnet.env"
+I1226 07:29:03.372648      43 iptables.go:101] Current network or subnet (10.42.0.0/16, 10.42.1.0/24) is not equal to previous one (0.0.0.0/0, 0.0.0.0/0), trying to recycle old iptables rules
+I1226 07:29:03.379304      43 iptables.go:111] Setting up masking rules
+I1226 07:29:03.390505      43 iptables.go:358] bootstrap done
+I1226 07:29:03.390604      43 iptables.go:212] Changing default FORWARD chain policy to ACCEPT
+I1226 07:29:03.395938      43 iptables.go:358] bootstrap done
+time="2026-12-26T07:29:03Z" level=info msg="Wrote flannel subnet file to /run/flannel/subnet.env"
+time="2026-12-26T07:29:03Z" level=info msg="Running flannel backend"
+I1226 07:29:03.396455      43 vxlan_network.go:81] watching for new subnet leases
+I1226 07:29:03.396699      43 vxlan_network.go:184] starting vxlan device watcher
+I1226 07:29:03.397271      43 subnet.go:138] Batch elem [0] is { lease.Event{Type:0, Lease:lease.Lease{EnableIPv4:true, EnableIPv6:false, Subnet:ip.IP4Net{IP:0xa2a0000, PrefixLen:0x18}, IPv6Subnet:ip.IP6Net{IP:(*ip.IP6)(nil), PrefixLen:0x0}, Attrs:lease.LeaseAttrs{PublicIP:0xa400003, PublicIPv6:(*ip.IP6)(nil), BackendType:"vxlan", BackendData:json.RawMessage{0x7b, 0x22, 0x56, 0x4e, 0x49, 0x22, 0x3a, 0x31, 0x2c, 0x22, 0x56, 0x74, 0x65, 0x70, 0x4d, 0x41, 0x43, 0x22, 0x3a, 0x22, 0x61, 0x65, 0x3a, 0x38, 0x61, 0x3a, 0x35, 0x39, 0x3a, 0x37, 0x66, 0x3a, 0x64, 0x63, 0x3a, 0x36, 0x30, 0x22, 0x7d}, BackendV6Data:json.RawMessage(nil)}, Expiration:time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC), Asof:0}} }
+I1226 07:29:03.397517      43 vxlan_network.go:403] Received Subnet Event with VxLan: BackendType: vxlan, PublicIP: 10.64.0.3, PublicIPv6: (nil), BackendData: {"VNI":1,"VtepMAC":"ae:8a:59:7f:dc:60"}, BackendV6Data: (nil)
+time="2026-12-26T07:29:03Z" level=info msg="Tunnel authorizer set Kubelet Port 0.0.0.0:10250"
+I1226 07:29:03.925278      43 server.go:177] "Pod update broadcasted" podUID="753796fb-9b95-43f9-8b67-e85a1fe70083" type="ADDED"
+I1226 07:29:03.993233      43 reconciler_common.go:251] "operationExecutor.VerifyControllerAttachedVolume started for volume \"kube-api-access-bwblz\" (UniqueName: \"kubernetes.io/projected/753796fb-9b95-43f9-8b67-e85a1fe70083-kube-api-access-bwblz\") pod \"redis-58f5554f68-ppfn8\" (UID: \"753796fb-9b95-43f9-8b67-e85a1fe70083\") " pod="default/redis-58f5554f68-ppfn8"
+I1226 07:29:05.574684      43 server.go:177] "Pod update broadcasted" podUID="753796fb-9b95-43f9-8b67-e85a1fe70083" type="MODIFIED"
+I1226 07:29:09.025239      43 server.go:177] "Pod update broadcasted" podUID="753796fb-9b95-43f9-8b67-e85a1fe70083" type="MODIFIED"
+I1226 07:29:09.058045      43 pod_startup_latency_tracker.go:144] "Observed pod startup duration" pod="default/redis-58f5554f68-ppfn8" podStartSLOduration=2.9173102440000003 podStartE2EDuration="6.057581394s" totalImagesPullingTime="3.14027115s" totalInitContainerRuntime="0s" isStatefulPod=false podCreationTimestamp="2026-12-26 07:29:03 +0000 UTC" imagePullSessionsCount=1 imagePullSessionsStartsCount=0 observedRunningTime="2026-12-26 07:29:09.054545083 +0000 UTC m=+12.805291865" watchObservedRunningTime="2026-12-26 07:29:09.057581394 +0000 UTC m=+12.808328176"
+I1226 07:29:09.121445      43 server.go:177] "Pod update broadcasted" podUID="753796fb-9b95-43f9-8b67-e85a1fe70083" type="MODIFIED"

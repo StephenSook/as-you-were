@@ -8,7 +8,7 @@ What it does was tried on virtual servers (`tests/qemu/install.sh`), and it put 
 
 To make a release yourself, call `bash tests/qemu/release.sh <commit> <folder>`. What it needs stands at the top of that file.
 
-Take a release apart and call these in its folder, as root. The sizes are examples in GiB. <!-- not a result: examples of sizes -->
+Take a release apart and call these in its folder, as root. The sizes are in GiB and fit a server with 64 GiB. What fits yours: "The two sizes" below. <!-- not a result: an example of sizes -->
 
 1. `bash raise/install/preflight.sh --region 32 --keep 8 --programs raise/bin` says for each need whether this server has it. It changes nothing.
 2. `bash raise/install/install.sh --region 32 --keep 8 --programs raise/bin` installs it. When a need is not met it says which one and writes nothing.
@@ -18,6 +18,54 @@ Take a release apart and call these in its folder, as root. The sizes are exampl
 `--region` is the memory for the machines: a machine that does not fit in the free part of it is not made. `--keep` is the memory for what else has to survive, as the open writes of disks. A server that only has an ingress node keeps connections and no machines, and gets no `--region`.
 
 The second Linux gets as much memory as it needs for the machines that the region can hold. `--machines` says how many there will be at most, and then it is less. `raise/install/size.sh 32 8` shows the sum.
+
+## The two sizes
+
+virtax gives a machine a place by the memory that the server's own Linux has. On a plain server that is all of it. Our region is not in that number. So leave that Linux enough, and tell virtax how much larger the region is.
+
+The rule: `overcommit` of this worker is the region divided by what is left for the server's own Linux. Never write more, and never `"disabled"`.
+
+The region has to hold all machines of this server at once. Count each with the most memory that it may ever have (`--most-memory`), not with what it gets now.
+
+| The server has | `--region` | `--keep` | The second Linux takes | Left for its own Linux, about | `overcommit` | virtax gives machines, about |
+|---|---|---|---|---|---|---|
+| 16 GiB, 8 processors | 6 | 2 | 2,560 MiB | 4.6 GiB | 1.3 | 5 of 6 GiB <!-- not a result: worked out from the sizes --> |
+| 32 GiB, 16 processors | 12 | 4 | 3,504 MiB | 10.8 GiB | 1.1 | 11 of 12 GiB <!-- not a result: worked out from the sizes --> |
+| 48 GiB, 16 processors | 20 | 8 | 4,624 MiB | 12.8 GiB | 1.5 | 19 of 20 GiB <!-- not a result: worked out from the sizes --> |
+| 64 GiB, 16 processors | 32 | 8 | 6,208 MiB | 14.4 GiB | 2.2 | 31 of 32 GiB <!-- not a result: worked out from the sizes --> |
+| 128 GiB, 32 processors | 72 | 8 | 11,744 MiB | 29.4 GiB | 2.4 | 70 of 72 GiB <!-- not a result: worked out from the sizes --> |
+
+Firmware and the kernel take a part of each server. Here it is as much as on the computer that holds our virtual servers, which has 64 GiB and shows 60.4. <!-- not a result: what /proc/meminfo says there -->
+
+A server with less than 16 GiB is good for a trial and does not pay otherwise. The second Linux needs about 2 GiB however small the region is, and so does the server's own. Of 8 GiB about 2 are left for machines. <!-- not a result: worked out from the sizes -->
+
+1. Install with the sizes of your server, and restart it.
+2. `grep MemTotal /proc/meminfo` now says what is left for its own Linux. Divide the region by it, and cut the result after one digit. virtax takes no number under 1.0, so the region has to be at least as large as what is left.
+3. Write it into `cluster.toml`, into the part of this worker, and call `./virtax-install up cluster.toml`:
+
+```toml
+[[worker]]
+name = "worker-0"
+overcommit = 2.2
+```
+
+On a single server do this before you make machines. `virtax-install` changes nothing there while machines run, because they have nowhere to move, and asks you to stop them.
+
+Without that line virtax takes 2.0. Then it leaves a part of a larger region empty, and of a smaller one it promises more than there is. With too large a number it promises too much as well. A machine that runs then stands still as soon as it needs one more page of a full region, and it goes on when another one gives memory back (`docs/LIMITS.md`).
+
+A new machine also needs as much free memory in the server's own Linux as it is to get, although it gets its memory from the region. So your largest machine says how much has to be left at least. Each machine that runs takes a little of it: 18 to 56 MiB for one of 512 MiB on the servers that we looked at. <!-- not a result: read from /proc/meminfo on four servers -->
+
+What we read on two servers with this release, so that you can compare yours. The left one was a play of `tests/qemu/room.sh`: <!-- not a result: says where the numbers are from -->
+
+| | A virtual server of 14 GiB | Our real server of 32 GiB <!-- not a result: the sizes of the servers --> |
+|---|---|---|
+| `--region` and `--keep` | 8 and 1 | 8 and 2 <!-- not a result: the sizes that we chose --> |
+| The second Linux takes | 2,736 MiB | 2,880 MiB <!-- not a result: what the installer worked out --> |
+| Left for its own Linux | 2,182 MiB | 17,959 MiB <!-- not a result: read from /proc/meminfo --> |
+| Used of that with no machine | 1,107 MiB | 1,889 MiB <!-- not a result: read from /proc/meminfo --> |
+| Used of that with machines of 512 MiB | 1,494 MiB with 15 | 2,035 MiB with 8 <!-- not a result: read from /proc/meminfo --> |
+
+The region of the left one is almost four times what is left. Without the line virtax gave 8 machines a place on it, and with `overcommit = 3.7` it gave 15. <!-- not a result: one play, counts for no number --> A machine of 1,258 MiB got no place although the region was empty, because that Linux had less free. <!-- not a result: one play, counts for no number --> Then all 15 wrote nearly all of their memory, the server crashed, and all 15 went on. <!-- not a result: one play, counts for no number --> Other programs were compiled on the same computer meanwhile, from 11:51 to 11:58 UTC on 26 December. The numbers were read inside the virtual server.
 
 ## A newer release over this one
 
