@@ -815,8 +815,26 @@ static void virtax_keep_look_left(void)
 	WARN(virtax_keep_says() != virtax_keep_said,
 	     "virtax_host: notes or tables of the kernel that crashed were written while its machines were found\n");
 }
+
+/*
+ * Finding ended without memory and gave up all that it had made. Then each page
+ * has the region's reference alone: one that finding did not let go of is seen
+ * nowhere else, because the struct pages go with the region right after this.
+ */
+static void virtax_keep_look_let_go(void)
+{
+	unsigned long at, held = 0;
+
+	for (at = keep.first; at < keep.count; at++)
+		held += page_ref_count(keep.structs + at) != 1;
+	WARN(held, "virtax_host: finding gave up and did not let go of %lu pages\n", held);
+}
 #else
 static void virtax_keep_look_left(void)
+{
+}
+
+static void virtax_keep_look_let_go(void)
 {
 }
 #endif
@@ -958,6 +976,7 @@ void virtax_keep_init(void)
 		if (keep.find && (!virtax_keep_find() || virtax_keep_fails_yet())) {
 			/* Notes and tables stay: with more memory they are found another time. */
 			virtax_host_forget();
+			virtax_keep_look_let_go();
 			virtax_keep_exit();
 			refused = "there is too little memory to find the machines in it again";
 		}
