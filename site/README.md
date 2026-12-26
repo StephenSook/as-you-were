@@ -37,12 +37,14 @@ Then `tests/ci/served.py` asks the public address for each file that was built a
 | `public` | none, it is only in the table on `/evidence/` | one virtual server in each job on GitHub's public computers |
 | `real-later`, `three-later`, `one-of-three-later` | none, they are only in the table on `/evidence/` | one real server, three virtual ones, and one of three, each with a later build |
 | `session` | none, it is the first thing on `/evidence/` | one virtual server, under an open transaction of `psql` |
+| `kubernetes` | none, it is on `/evidence/` with the picture of `docs/pictures/` | one virtual server, under a small Kubernetes |
 
 Each entry has the folder of a round with my change (`ours`) and the folder of one with virtax alone (`plain`), as paths in `results/`.
 The rule is fixed: the first round of a series, and in it the first machine. The page says so.
 An entry with `"table": true` has no film. One with `"text": true` is the text of an open session.
 One with `"jobs": true` was played on public computers. Its `plain` may be missing: then the page says that nothing stands beside it.
 One with `"like": "<id>"` is the crash of that entry once more, with another build. It has only `ours`, and only a row in the table.
+One with `"watched": true` was watched by a Kubernetes. The page has only its count and its picture, which has to name both rounds.
 
 The rounds need not be of one build. The table on `/evidence/` has the name of the build over its rows, and each chart names its own. The name comes from the version that the server gave (`vx 0.1.19+ayw.<commit>`).
 For another series, change the path here and nothing else. Its numbers must be in `results/facts.json` first.

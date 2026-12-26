@@ -63,7 +63,7 @@ async function open(): Promise<void> {
     stage.outerHTML = stageHtml(run, { proof, also: stage.querySelector('.also')?.outerHTML ?? '' })
     stage = document.querySelector<HTMLElement>('.stage')!
     const road = document.querySelector<HTMLElement>('.road')
-    if (road) road.outerHTML = roadHtml(run, road.dataset.repo!, { proof })
+    if (road) road.outerHTML = roadHtml(run, road.dataset.repo!, { proof, watched: road.querySelector('.watched')?.outerHTML ?? '' })
     document.documentElement.toggleAttribute('data-sample', run.sample)
   }
   // With scripts the real server falls here too. The link has the name of its run.

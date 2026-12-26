@@ -112,14 +112,24 @@ export type Side = Pick<Round, 'folder' | 'kept' | 'version' | 'real' | 'went_on
 }
 export type Session = Side & { id: string; plain: Side }
 
-export const isSession = (one: Run | Tally | Session): one is Session => 'lines' in one
-export const isRun = (one: Run | Tally | Session): one is Run => 'samples' in one
+// Crashes of a server with a Kubernetes in its machines: after so many of all the open sessions of its users went on, and after so
+// many it saw no change of a node or a pod.
+type Watch = Pick<Round, 'folder' | 'kept' | 'version' | 'went_on' | 'of' | 'sample'> & { unchanged: Counted }
+export type Watched = Watch & { id: string; plain: Watch }
+
+export type Series = Run | Tally | Session | Watched
+
+export const isSession = (one: Series): one is Session => 'lines' in one
+export const isWatched = (one: Series): one is Watched => 'unchanged' in one
+export const isRun = (one: Series): one is Run => 'samples' in one
+// The series of which the pages have a row in the table.
+export const isCounted = (one: Series): one is Run | Tally => !isSession(one) && !isWatched(one)
 
 export async function loadRun(id: string): Promise<Run> {
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(id)) throw new Error(`not a run id: ${id}`)
   const answer = await fetch(`${import.meta.env.BASE_URL}data/${id}.json`)
   if (!answer.ok) throw new Error(`run ${id}: ${answer.status}`)
-  const run = (await answer.json()) as Run | Tally | Session
+  const run = (await answer.json()) as Series
   if (!isRun(run)) throw new Error(`${id} has no film`)
   return run
 }

@@ -7,5 +7,6 @@
   "one": { "ours": "vx/h-1", "plain": "plain-0.1.19-1" },
   "one-of-three": { "ours": "one-of-three/ours/1", "plain": "one-of-three/plain/1", "table": true },
   "public": { "ours": "github-ours", "plain": "github-plain-0.1.21", "jobs": true },
-  "session": { "ours": "stock/1-ours", "plain": "stock/1-plain", "text": true }
+  "session": { "ours": "stock/1-ours", "plain": "stock/1-plain", "text": true },
+  "kubernetes": { "ours": "k3s/1-ours", "plain": "k3s/1-plain", "watched": true }
 }

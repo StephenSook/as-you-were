@@ -100,8 +100,15 @@
   font-size: clamp(24px, 3.4vw, 48px);
 }
 
-.close .mark-of {
+.close :is(.mark-of, .watched) {
   font: var(--type-lead) var(--type-text);
+}
+
+/* A wide screen has it beside the headline. */
+@media (min-width: 1100px) {
+  .close .watched {
+    display: none;
+  }
 }
 
 /* One lane for each server that took this step. */

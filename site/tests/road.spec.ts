@@ -1,6 +1,7 @@
 // The road: the same run as a list, one item for each event, each with its line of the raw file.
 // The build writes it into the page, so it is there without scripts.
 import type { Page } from '@playwright/test'
+import type { Watched } from '../src/data/run.ts'
 import { aroundPause, emptiest, expect, shown, still, test } from './serve.ts'
 
 test('one item for each event, in the run\'s order, with its time and its line', async ({ page, run }) => {
@@ -155,9 +156,11 @@ for (const id of ['three', 'one'])
       expect(left).toBeLessThanOrEqual(1)
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
       await still(page)
-      await expect(page.locator('.close p')).toHaveText([
+      const watched = run('kubernetes') as unknown as Watched
+      await expect(page.locator('.close p:visible')).toHaveText([
         id === 'one' ? `It went on ${data.went_on.value} of ${data.of.value} times.` : `${data.went_on.value} of ${data.of.value} machines went on, in ${data.rounds.value} run${data.rounds.value === 1 ? '' : 's'}.`,
         `Plain virtax v0.1.19: ${data.plain.went_on.value} of ${data.plain.of.value}.`,
+        ...(size.width < 1100 ? [`On virtual servers a small Kubernetes saw no change in ${watched.unchanged.value} of ${watched.of.value} crashes, with virtax alone in ${watched.plain.unchanged.value} of ${watched.plain.of.value}.`] : []),
         'Each mark is one answer. See the proof, or count a hundred crashes.',
       ])
       // One dash for each answer. The ones of virtax alone end at the crash.
@@ -170,7 +173,7 @@ for (const id of ['three', 'one'])
       // All of it is on the screen at once, below the servers. Measured by its box: the share that WebKit gives for something in space is wrong.
       const feet = await page.locator('.server > .bar').first().evaluate((el) => el.getBoundingClientRect().bottom)
       const rail = size.width < 900 ? (await page.locator('.rail').boundingBox())!.y : size.height
-      for (const part of await page.locator('.close > *, .close a').all()) {
+      for (const part of await page.locator(':is(.close > *, .close a):visible').all()) {
         const line = (await part.boundingBox())!
         expect(line.x).toBeGreaterThanOrEqual(0)
         expect(line.x + line.width).toBeLessThanOrEqual(size.width)

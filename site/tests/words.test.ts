@@ -1,9 +1,9 @@
 // The words of the first screen that depend on what kind of run it shows.
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import type { Counted, Run, Tally } from '../src/data/run.ts'
+import type { Counted, Run, Tally, Watched } from '../src/data/run.ts'
 import { plainHtml } from '../src/evidence/page.ts'
-import { alone, alsoHtml, crashOf, headline, label, outcome, says, waits, whose, wordOf } from '../src/stage/render.ts'
+import { alone, alsoHtml, crashOf, headline, label, outcome, says, waits, watchedHtml, whose, wordOf } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
   date_utc: '2026-12-20', servers: 3, real: false, cpu: 'AMD EPYC Processor', machine: { n: 1, of: 8 }, sample: false, samples: [] as Run['samples'],
@@ -32,6 +32,16 @@ test('beside the headline stand the count and the waits of the latest series of 
   expect(beside(same, same)).toContain('5 of 6 times, silent for 2,000 ms at most. ')
   expect(beside({ ms: 1900, text: 'about 1.9 s' }, { ms: 3500, text: 'about 3.5 s' })).toContain('5 of 6 times, silent for about 3.5 s. ')
   expect(beside(short, long, 'three')).toContain('3 of 3 times, silent for 2,029 ms at most. ')
+})
+
+test('under the real server stands what a Kubernetes saw, and on a small screen the same in one sentence', () => {
+  const more = { went_on: counted(3), of: counted(3), plain: { version: 'v0.1.19', went_on: counted(0), of: counted(3) } }
+  const films = [run(more as Partial<Run>), run({ ...more, id: 'real', real: true, servers: 1, machine: one, longest: { text: '2,029 ms' } } as Partial<Run>)]
+  const watched = { id: 'k', unchanged: counted(4), went_on: counted(3), of: counted(5), plain: { version: 'vx 0.1.19', unchanged: counted(1), went_on: counted(0), of: counted(6) } } as Watched
+  expect(alsoHtml(films)).not.toContain('Kubernetes')
+  const [, said] = alsoHtml(films, watched).split('<a class="to-kubernetes" href="evidence/#k">')
+  expect(said!.replace(/<[^>]*>/g, '')).toBe('Kubernetes in virtual servers saw no change in 4 of 5 crashes. Plain virtax v0.1.19: 1 of 6')
+  expect(watchedHtml(watched).replace(/<[^>]*>/g, '')).toBe('On virtual servers a small Kubernetes saw no change in 4 of 5 crashes, with virtax alone in 1 of 6.')
 })
 
 test('a recorded run says when it was, on what, and that the crash was on purpose', () => {

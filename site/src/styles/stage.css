@@ -255,9 +255,9 @@
   }
 }
 
-/* The whole pair of the real server has room beside the headline alone. */
+/* The whole pair of the real server has room beside the headline alone, and so has what Kubernetes saw. */
 @media (max-width: 1099px) {
-  .also .against {
+  .also :is(.against, .to-kubernetes) {
     display: none;
   }
 }

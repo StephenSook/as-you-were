@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { type Counted, isRun, isSession, type Run, type Session, type Tally } from '../src/data/run.ts'
+import { type Counted, isRun, isSession, isWatched, type Run, type Series, type Session, type Tally } from '../src/data/run.ts'
 import { keptIn } from '../scripts/build-run.ts'
 import { alone, type Asked, caller, cluster, count, guest, jobs, makeSample, put, session, single } from './rounds/make-sample.ts'
 
@@ -73,7 +73,7 @@ test('the committed sample is the generated one, and every file of it says that 
 test('the folders of the rounds are named in one place', () => {
   // An entry with `like` is one of these crashes once more, with another build. There may be any number of them.
   const own = (named: Named) => Object.keys(named).filter((id) => !named[id]!.like)
-  expect(own(rounds)).toEqual(['three', 'real', 'one', 'one-of-three', 'public', 'session'])
+  expect(own(rounds)).toEqual(['three', 'real', 'one', 'one-of-three', 'public', 'session', 'kubernetes'])
   for (const { like } of Object.values(rounds)) if (like) expect(['three', 'real', 'one-of-three']).toContain(like)
   // What a page can show of the recorded rounds is also in the sample, on which most tests run.
   const sampled = JSON.parse(readFileSync(samples, 'utf8')) as Named
@@ -90,7 +90,7 @@ test('three servers that crash together become one run on the clock of the machi
   const made = build('--sample', '--out', out)
   expect(made.stderr).toBe('')
   expect(made.status).toBe(0)
-  expect(readdirSync(out).sort()).toEqual(['one-of-three.json', 'one.json', 'public.json', 'real.json', 'session.json', 'three-next.json', 'three.json'])
+  expect(readdirSync(out).sort()).toEqual(['kubernetes.json', 'one-of-three.json', 'one.json', 'public.json', 'real.json', 'session.json', 'three-next.json', 'three.json'])
   const run = load(out, 'three')
   expect(run).toMatchObject({ id: 'three', servers: 3, real: false, sample: true, machine: { n: 1, of: 2 }, pause_ms: 1200, silences: [[4000, 5200]], folder: 'site/tests/rounds/sample/cluster-ours/1' })
   expect(run.events.map((e) => [e.step, e.t_ms, e.server])).toEqual([
@@ -316,11 +316,12 @@ test('of one server of three that crashes the pages get the count and no film', 
 
 // Each text and each number that the page can show, with the line that it names.
 type Place = { file: string; line: number; to: number; holds: string }
-function places(one: Run | Tally | Session): Place[] {
+function places(one: Series): Place[] {
   const counted = ({ path, line, to, value }: Counted) => ({ file: path, line, to, holds: String(value) })
   if (isSession(one)) {
     return [one, one.plain].flatMap((side) => [...side.lines.map(({ line, text }) => ({ file: `${side.folder}/${side.file}`, line, to: line, holds: text })), counted(side.went_on), counted(side.of)])
   }
+  if (isWatched(one)) return [one, one.plain].flatMap(({ went_on, of, unchanged }) => [went_on, of, unchanged].map(counted))
   if ('jobs' in one) {
     const { place, lost, cause, unjudged } = one.jobs!
     return [
@@ -464,6 +465,14 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
     ['a transaction, and the other side is not the published virtax', /published/, (at) => edit(at, `${talk_}-plain/1-panic/meta.json`, (t) => t.replace('vx 0.1.19,', 'vx 0.1.19+ayw.1,'))],
     ['a transaction, and the rounds were counted in another way', /2 of 2.*1 of 2|1 of 2.*2 of 2/, (at) => edit(at, 'stock/again.txt', (t) => t.replace('2-ours panic    PASS', '2-ours panic    FAIL'))],
     ['a transaction, and the count is of another virtax', /vx 0\.1\.19\+sample/, (at) => edit(at, 'facts.json', (t) => t.replace(/("stock-went-on-ours".*?)\(vx 0\.1\.19\+sample\)/s, '$1(vx 0.1.19+other)'))],
+    // What a Kubernetes saw, of which there are only the lines of again.txt.
+    ['a Kubernetes, and it saw a change after one crash', /2 of 2.*1 of 2|1 of 2.*2 of 2/, (at) => edit(at, 'k3s/again.txt', (t) => t.replace('PASS        2/2    3/3', 'FAIL        2/2    2/3'))],
+    ['a Kubernetes that saw nothing, and a container is another one', /does not agree with itself/, (at) => edit(at, 'k3s/again.txt', (t) => t.replace('PASS        2/2    3/3', 'PASS        2/2    2/3'))],
+    ['a Kubernetes, and virtax alone kept a container', /1 are the same/, (at) => edit(at, 'k3s/again.txt', (t) => t.replace('FAIL        0/2    0/3', 'FAIL        0/2    1/3'))],
+    ['a Kubernetes, and a session of its users ended', /2 of 2.*1 of 2|1 of 2.*2 of 2/, (at) => edit(at, 'k3s/again.txt', (t) => t.replace('1-ours panic    PASS        yes', '1-ours panic    FAIL        no'))],
+    ['a Kubernetes, and nothing of what it said', /what Kubernetes said/, (at) => edit(at, 'k3s/again.txt', (t) => t.replace('What Kubernetes said:', ''))],
+    ['a Kubernetes, and the other side is not the published virtax', /published/, (at) => edit(at, 'facts.json', (t) => t.replace(/("k3s-went-on-plain".*?)\(vx 0\.1\.19\)/s, '$1(vx 0.1.19+ayw.1)'))],
+    ['a Kubernetes on a server that nobody calls virtual', /virtual server/, (at) => edit(at, 'facts.json', (t) => t.replace(/("k3s-went-on-ours".*?)a virtual server/s, '$1a server'))],
     // One of three servers, of which there is only the count.
     ['one of three without a folder', /not there/, (at) => rmSync(join(at, part_), { recursive: true })],
     ['one of three without virtax alone', /not there/, (at) => rmSync(join(at, `${part_}/plain`), { recursive: true })],
@@ -557,7 +566,8 @@ function differences(readme: string, facts: Facts, series: Series[], own: string
   const found: string[] = []
   // In facts.json a count can also be the one of the machines that were lost.
   const onPage = new Map<string, string>()
-  for (const { went_on, of } of series.flatMap((one) => (one.plain ? [one, one.plain] : [one]))) {
+  const sides = series.flatMap((one) => (one.plain ? [one, one.plain] : [one]))
+  for (const { went_on, of } of [...sides, ...sides.flatMap((one) => ('unchanged' in one ? [{ went_on: one.unchanged, of: one.of }] : []))]) {
     const at = went_on.path.endsWith('/facts.json') ? /"([^"]+)": \{/.exec(own[went_on.line - 1]!)?.[1] : undefined
     const id = at ?? Object.keys(facts).find((one) => facts[one]!.source_line === `${went_on.path}:${went_on.line}`) ?? `${went_on.path}:${went_on.line}`
     onPage.set(id, `${went_on.value} of ${of.value}`)
@@ -590,7 +600,7 @@ test('the README and the page say the same of how often a machine went on', () =
   expect(build('--out', out).stderr).toBe('')
   const text = readFileSync(join(repo, 'results', 'facts.json'), 'utf8')
   const [readme, facts, own] = [['README.md', 'docs/TESTS.md'].map((name) => readFileSync(join(repo, name), 'utf8')).join('\n'), JSON.parse(text) as Facts, text.split('\n')]
-  const series = Object.keys(rounds).map((id) => load(out, id) as Run | Tally | Session)
+  const series = Object.keys(rounds).map((id) => load(out, id) as Series)
   expect(differences(readme, facts, series, own)).toEqual([])
   expect(series.length).toBeGreaterThan(5)
 
@@ -618,7 +628,7 @@ test('the recorded rounds of this repository are taken', () => {
   const git = (...args: string[]) => spawnSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 26 })
   const held = new Map<string, string[]>()
   for (const id of Object.keys(rounds)) {
-    const run: Run | Tally | Session = load(out, id)
+    const run: Series = load(out, id)
     const [plain, jobs] = [run.plain, 'jobs' in run ? run.jobs as Tally['jobs'] : undefined]
     expect(run.sample).toBe(false)
     // Every one went on, but for the lost ones that the page names. With virtax alone none did.

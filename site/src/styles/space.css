@@ -198,7 +198,7 @@
   margin-block: calc(2px * var(--far)) calc(6px * var(--far));
 }
 
-.space .close .mark-of {
+.space .close :is(.mark-of, .watched) {
   font: 600 calc(var(--row) * 1.05 * var(--far)) / 1.3 var(--type-text);
   font-stretch: normal;
 }
@@ -303,7 +303,7 @@
     font-size: calc(var(--road) * 0.094);
   }
 
-  .space .close .mark-of {
+  .space .close :is(.mark-of, .watched) {
     font-size: calc(13px * var(--far));
   }
 

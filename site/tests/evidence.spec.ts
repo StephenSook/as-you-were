@@ -65,7 +65,7 @@ test('the table of all rounds has one row for my change and one for virtax alone
   expect(await page.content()).not.toContain('verdict.json')
   // The reader has to know which machines are counted when some servers stayed up. No film and no chart is there to tell it.
   await expect(page.locator('p', { hasText: 'only its own machines are counted' })).toHaveText('Where one of three virtual servers crashes, only its own machines are counted.')
-  await expect(page.locator('main section[id]:not(#session)')).toHaveCount(ids.length)
+  await expect(page.locator('main section[id]:not(#session, #kubernetes)')).toHaveCount(ids.length)
   // Virtax is built so that such a write can be lost, and its makers say it. The page lets them.
   const said = page.locator('p', { hasText: 'no fault of virtax' })
   const [theirs, where] = [said.locator('a'), 'https://docs.virtax.dev/concepts/disks']

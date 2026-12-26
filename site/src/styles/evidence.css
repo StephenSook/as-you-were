@@ -319,8 +319,8 @@
   font: 500 16px/25px var(--type-text);
 }
 
-/* Two crashes side by side. The picture has a headline of its own, so the one of its section steps back. */
-.evidence section:has(> .moving) > h2 {
+/* The picture has a headline of its own, so the one of its section steps back. */
+.evidence section:has(> :is(.moving, .drawn)) > h2 {
   font-size: 30px;
 }
 
@@ -336,6 +336,17 @@
   max-width: none;
   height: auto;
   margin-left: -4.3%;
+}
+
+/* This one is dark up to its edge. */
+.drawn {
+  margin: var(--s-32) 0 var(--s-24);
+}
+
+.drawn img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .moving button {

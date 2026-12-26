@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { type Control, type Counted, isRun, isSession, type Run, type Said, type Session, type Side, type Tally } from '../src/data/run.ts'
+import { type Control, type Counted, isCounted, isRun, type Run, type Said, type Series, type Side, type Tally, type Watched } from '../src/data/run.ts'
 import { type JobRound, type Raw, Refused, readJobs, readPart, readRound, readTalk, SILENT_MS } from './rounds.ts'
 import { recoveryOf } from './recovery.ts'
 
@@ -13,7 +13,7 @@ type Kept = (path: string) => string | null
 // One entry of rounds.json. With `table` the series is in the table only, with `text` it is the text of an open session. With
 // `jobs` it was played on public computers, and need not have anything beside it. With `like` it is the crash of another entry once
 // more, with another build.
-type Named = { ours: string } & ({ plain: string; table?: boolean; text?: boolean; jobs?: false } | { jobs: true; plain?: string; table?: undefined; text?: undefined } | { like: string })
+type Named = { ours: string } & ({ plain: string; table?: boolean; text?: boolean; jobs?: false } | { jobs: true; plain?: string; table?: undefined; text?: undefined } | { like: string } | { plain: string; watched: true })
 
 // The results: a folder on this computer, and the path at which the repository has it.
 class Results {
@@ -352,6 +352,36 @@ function toSide(name: string, results: Results, sample: boolean, ours: boolean):
   return side
 }
 
+// One side of the crashes under a Kubernetes. again.txt has two parts with a line for each round: what the sessions of the users say,
+// and what Kubernetes said, with how many of the nodes and of the containers are still the same ones.
+function toWatch(name: string, results: Results, sample: boolean, ours: boolean): Omit<Watched, 'id' | 'plain'> {
+  const [folder, arm] = [dirname(name), basename(name).replace(/^\d+-/, '')]
+  const [sessions, seen] = [`${folder}-went-on-${arm}`, `${folder}-kubernetes-saw-nothing-${arm}`]
+  const version = /^crashes of a virtual server .*\((vx \S+)\)$/.exec(results.fact(sessions).unit)?.[1]
+  if (!version) throw new Refused(`${sessions} does not say that a virtual server crashed, and with which virtax`)
+  if (!ours) refuseUnpublished(version)
+  if (results.fact(seen).commit !== results.fact(sessions).commit) throw new Refused(`${seen} and ${sessions} are about two commits`)
+  const lines = results.lines(`${folder}/again.txt`)
+  const parted = lines.findIndex((text) => text.startsWith('What Kubernetes said'))
+  if (parted < 0) throw new Refused(`${folder}/again.txt does not have what Kubernetes said`)
+  const rounds = (some: string[]): { pass: boolean; rest: string }[] => some.flatMap((text) => {
+    const [, of, how, rest] = /^\d+-(\S+) panic +(PASS|FAIL) +(.*)$/.exec(text) ?? []
+    return of === arm ? [{ pass: how === 'PASS', rest: rest! }] : []
+  })
+  const [went, unchanged] = [rounds(lines.slice(0, parted)), rounds(lines.slice(parted))]
+  for (const [id, some] of [[sessions, went], [seen, unchanged]] as const) same(id, [results.fact(id).value, results.fact(id).n], [some.filter(({ pass }) => pass).length, some.length])
+  if (went.length !== unchanged.length) throw new Refused(`${folder}/again.txt has ${went.length} rounds in one part and ${unchanged.length} in the other`)
+  // The page says that nothing changed with my build, and that with virtax alone each container was started again.
+  for (const { pass, rest } of unchanged) {
+    const [, nodes, allNodes, pods, allPods] = /^(\d+)\/(\d+) +(\d+)\/(\d+) /.exec(rest) ?? []
+    if (!allPods || pass !== (nodes === allNodes && pods === allPods)) throw new Refused(`${folder}/again.txt does not agree with itself about the nodes and pods of ${arm}: ${rest}`)
+    if (!ours && (nodes !== '0' || pods !== '0')) throw new Refused(`on virtax alone every node and every container must be another one, but ${nodes} and ${pods} are the same`)
+  }
+  const side = { ...results.at(name), version, sample, went_on: results.counted(sessions, 'value', 'crashes'), of: results.counted(sessions, 'n', 'crashes'), unchanged: results.counted(seen, 'value', 'crashes') }
+  if (!ours) refuseKept(side)
+  return side
+}
+
 // Rounds that were jobs on public computers. No page has a film of them, and nobody measured a wait there.
 function toJobs(id: string, name: string, plain: string | undefined, results: Results, sample: boolean): Tally {
   const { sample: is, commit, version, real, rounds } = readJobs(join(results.root, name))
@@ -461,7 +491,7 @@ function main(args: string[]): number {
   const inside = !/^\.\.|:/.test(relative(repo, root))
   const keptAt = sample || !inside ? () => newest : keptIn(repo)
 
-  const runs: (Run | Tally | Session)[] = []
+  const runs: Series[] = []
   let notes: string[] = []
   let name = 'the results'
   try {
@@ -472,9 +502,13 @@ function main(args: string[]): number {
     for (const [id, entry] of Object.entries(named).sort(([, a], [, b]) => Number(like(a)) - Number(like(b)))) {
       name = entry.ours
       if ('like' in entry) {
-        const other = runs.find((one): one is Run | Tally => one.id === entry.like && !isSession(one))
+        const other = runs.find((one): one is Run | Tally => one.id === entry.like && isCounted(one))
         if (!other) throw new Refused(`there is no series ${entry.like} to compare it with`)
         runs.push(toLike(id, name, other, results, sample))
+        continue
+      }
+      if ('watched' in entry) {
+        runs.push({ id, ...toWatch(name = entry.ours, results, sample, true), plain: toWatch(name = entry.plain, results, sample, false) })
         continue
       }
       const { ours, plain, table, text, jobs } = entry

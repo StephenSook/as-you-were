@@ -18,16 +18,25 @@ export function stillOf(svg: string): string {
   return svg.replace(moves, 'not all')
 }
 
+type Face = { size: string; alt: string }
+
+// What a page has to say of a picture before it is loaded: its size, and its own words for who cannot see it.
+export function faceOf(svg: string): Face {
+  const [, width, height] = /^<svg [^>]*\bwidth="(\d+)" height="(\d+)"/.exec(svg) ?? []
+  const alt = /<desc[^>]*>([^<]+)<\/desc>/.exec(svg)?.[1]
+  if (!width || !height || !alt) throw new Error('a picture of docs/pictures has no size or no words of its own')
+  return { size: `width="${width}" height="${height}"`, alt: alt.replaceAll('"', '&quot;') }
+}
+
 export function movingHtml(run: Run, svg: Pictures): string {
   const at = run.samples.findIndex(([t], i) => i > 0 && t - run.samples[i - 1]![0] === run.pause_ms)
   const [before, after] = [run.samples[at - 1]![1], run.samples[at]![1]]
   const shows = [`answer ${shown(run.plain.samples.at(-1)![1])},`, `${shown(run.pause_ms)} ms pass between answers ${shown(before)} and ${shown(after)} `]
   const [wide, narrow] = [svg.wide, svg.narrow].map((text) => {
-    const [, width, height] = /^<svg [^>]*\bwidth="(\d+)" height="(\d+)"/.exec(text) ?? []
-    const alt = /<desc[^>]*>([^<]+)<\/desc>/.exec(text)?.[1] ?? ''
-    if (!width || !shows.every((words) => alt.includes(words))) throw new Error(`the moving picture does not show the rounds ${run.folder} and ${run.plain.folder}: ${alt}`)
-    return { size: `width="${width}" height="${height}"`, alt: alt.replaceAll('"', '&quot;') }
-  }) as [{ size: string; alt: string }, { size: string; alt: string }]
+    const face = faceOf(text)
+    if (!shows.every((words) => face.alt.includes(words))) throw new Error(`the moving picture does not show the rounds ${run.folder} and ${run.plain.folder}: ${face.alt}`)
+    return face
+  }) as [Face, Face]
   // Who asked for less movement gets the still one by name. A file in a page does not hear of that wish in every browser.
   const [phone, less] = ['(max-width: 640px)', '(prefers-reduced-motion: reduce)']
   return `<figure class="moving">

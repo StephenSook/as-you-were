@@ -1,7 +1,7 @@
 // The stage as HTML text. The build writes it into the page, and the browser writes it again for another run,
 // so the page without scripts and the page with scripts hold the same words.
 import { escape } from '../data/link.ts'
-import { type Control, isRun, type Run, type RunEvent, type Step, type Tally } from '../data/run.ts'
+import { type Control, isRun, type Run, type RunEvent, type Step, type Tally, type Watched } from '../data/run.ts'
 
 const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
@@ -176,7 +176,7 @@ const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M4.5
 
 // The way to the first crash of a real server, and from there back to the first run. Both are in the page, and the style sheet
 // shows the one that leads away from what is there. Without scripts the page has no other run to play, but the proof shows it.
-export function alsoHtml(series: (Run | Tally)[]): string {
+export function alsoHtml(series: (Run | Tally)[], watched?: Watched): string {
   const runs = series.filter(isRun)
   const [first, real] = [runs[0]!, runs.find((run) => run.real)]
   if (!real || first.real) return ''
@@ -195,8 +195,16 @@ export function alsoHtml(series: (Run | Tally)[]): string {
   const pair = `<span class="against">${wait ? `, <span class="where">${wait}</span>` : '.'}` +
     ` <span class="where">${alone(real.plain).replace(/\.$/, '')}</span></span>`
   const all = first.servers === 1 ? 'One virtual server' : `${first.servers === 2 ? 'Both' : `All ${words[first.servers] ?? first.servers}`}${spare('servers')}`
-  return `<p class="also">${link('to-real', `evidence/#${real.id}`, 'Real server', later, real, pair)}${link('to-first', './', all, first, first)}</p>`
+  // Under it, where the screen is wide enough. On the others the end of the road says it.
+  const kubernetes = watched ? `<a class="to-kubernetes" href="evidence/#${watched.id}"><span class="where">Kubernetes in virtual servers</span> <span class="where">saw no change in ${often(watched)} crashes.</span> <span class="where">${alone({ ...watched.plain, went_on: watched.plain.unchanged }).replace(/\.$/, '')}</span></a>` : ''
+  return `<p class="also">${link('to-real', `evidence/#${real.id}`, 'Real server', later, real, pair)}${link('to-first', './', all, first, first)}${kubernetes}</p>`
 }
+
+const often = ({ unchanged, of }: Pick<Watched, 'unchanged' | 'of'>): string => `${shown(unchanged.value)} of ${shown(of.value)}`
+
+// The same in one sentence.
+export const watchedHtml = (watched: Watched): string =>
+  `<p class="watched">On virtual servers a small <a href="evidence/#${watched.id}">Kubernetes</a> saw no change in ${often(watched)} crashes, with virtax alone in ${often(watched.plain)}.</p>`
 
 // A single button lets even the shortest part of the strip be read at leisure after the answer.
 function recoveryHtml({ recovery }: Run): string {

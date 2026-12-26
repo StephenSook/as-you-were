@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
-import type { Session, Tally } from '../src/data/run.ts'
+import type { Session, Tally, Watched } from '../src/data/run.ts'
 import { span } from '../src/stage/render.ts'
 import { aroundPause, emptiest, expect, named, openAt, recorded, rest, said, shown, sources, still, test } from './serve.ts'
 import { numbersIn, unknown } from './numbers.ts'
@@ -96,7 +96,7 @@ for (const id of ids)
       await still(page)
       await expect(beam).toHaveText(shown(data.samples.at(-1)![1]))
       const feet = await page.locator('.server > .bar').first().evaluate((el) => el.getBoundingClientRect().bottom)
-      for (const part of await page.locator('.close > *, .close a').all()) {
+      for (const part of await page.locator(':is(.close > *, .close a):visible').all()) {
         const box = (await part.boundingBox())!
         expect(box.x).toBeGreaterThanOrEqual(0)
         expect(box.x + box.width).toBeLessThanOrEqual(size.width)
@@ -209,7 +209,7 @@ test('the table has a pair of rows for each series, and the one of three has no 
     'One of three virtual servers crashes, with my change', 'The same on plain virtax v0.1.19',
     'One virtual server crashes on a public computer of GitHub, with my change', 'The same on plain virtax v0.1.21',
   ])
-  await expect(page.locator('main section[id] h2')).toHaveText(['A transaction, open while the server panics', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
+  await expect(page.locator('main section[id] h2')).toHaveText(['A transaction, open while the server panics', 'A small Kubernetes in the machines', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
 })
 
 test('the first screen has the count and the waits of the latest crashes of the real server, and the proof says whose the longest was', async ({ page, run }) => {
@@ -217,7 +217,7 @@ test('the first screen has the count and the waits of the latest crashes of the 
   await page.goto('/')
   await expect(page.locator('.also .to-real')).toContainText(`${shown(went_on.value)} of ${shown(of.value)} times, silent for ${shown(shortest!.ms)} to ${longest!.text}. `)
   // That series has no film. The way leads to the run that has one.
-  await page.locator('.also a:visible').click()
+  await page.locator('.also .to-real').click()
   await expect(page).toHaveURL(/\?run=real$/)
   await expect(page.locator('.stage[data-run="real"] .crash')).toBeEnabled()
   await expect(page.locator('.notice')).toHaveCount(0)

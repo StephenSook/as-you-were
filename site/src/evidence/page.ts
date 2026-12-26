@@ -1,7 +1,8 @@
 // The evidence page as HTML text, written by the build.
 import { escape, lineOf, linesOf } from '../data/link.ts'
-import { isRun, type Run, type Said, type Session, type Tally } from '../data/run.ts'
+import { isRun, type Run, type Said, type Session, type Tally, type Watched } from '../data/run.ts'
 import { buildOf, crashOf, fourth, label, near, shown } from '../stage/render.ts'
+import { kubernetesHtml } from './kubernetes.ts'
 import { movingHtml, type Pictures } from './moving.ts'
 import { roundHtml } from './round.ts'
 import { sessionHtml } from './session.ts'
@@ -68,8 +69,11 @@ export type Evidence = {
   // docs/LIMITS.md as it is in the repository, and where its links to other files lead.
   limits: string
   file: FileLink
-  // The moving picture of the real server, both files of it.
+  // What a Kubernetes saw, when that is recorded.
+  watched: Watched | null
+  // The moving picture of the real server, and the one of Kubernetes, both files of each.
   moving: Pictures
+  kubernetes: Pictures
   // The files of virtax that differ from the import.
   changed: string[]
   // The command for a visitor's own computer, when it exists.
@@ -165,7 +169,7 @@ ${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 </header>
 <h1>${e.session ? 'An open Postgres transaction committed after the panic.' : 'The proof'}</h1>
 <p class="lead">Each number in a table is a link. It leads to the line of the raw file that holds it.</p>
-${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}
+${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}${e.watched ? `\n${kubernetesHtml(e.watched, e.kubernetes, e.repo)}\n` : ''}
 <section>
 <h2 id="counts">What I counted</h2>
 <p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing.</p>

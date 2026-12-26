@@ -7,7 +7,7 @@ test('the first screen says that it also happened on a real server, how often, a
   const { went_on, of, longest, plain } = run('real')
   await page.goto('/')
   await expect(page.locator('html[data-loader="done"]')).toBeAttached({ timeout: 10_000 })
-  const way = page.locator('.also a:visible')
+  const way = page.locator('.also a:not(.to-kubernetes):visible')
   await expect(way).toHaveCount(1)
   // What a visitor sees first: both counts, and how long the caller waited at most.
   await expect(way).toHaveText(
@@ -35,7 +35,7 @@ test('without scripts the way leads to where the real server is shown without th
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto('/')
-  await page.locator('.also a:visible').click()
+  await page.locator('.also a:not(.to-kubernetes):visible').click()
   await expect(page).toHaveURL(/\/evidence\/#real$/)
   await expect(page.locator('#real h2')).toBeInViewport()
   await context.close()

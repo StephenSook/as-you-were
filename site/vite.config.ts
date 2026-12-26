@@ -3,12 +3,13 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { keptIn } from './scripts/build-run.ts'
-import { isRun, isSession, type Run, type Session, type Tally } from './src/data/run.ts'
+import { isCounted, isRun, isSession, isWatched, type Series } from './src/data/run.ts'
 import { escape } from './src/data/link.ts'
-import { drawn, type Pictures, still, stillOf } from './src/evidence/moving.ts'
+import { kubernetes } from './src/evidence/kubernetes.ts'
+import { drawn, still, stillOf } from './src/evidence/moving.ts'
 import { evidenceHtml } from './src/evidence/page.ts'
 import { roadHtml } from './src/road/road.ts'
-import { alsoHtml, stageHtml } from './src/stage/render.ts'
+import { alsoHtml, stageHtml, watchedHtml } from './src/stage/render.ts'
 
 const site = import.meta.dirname
 const repository = (JSON.parse(readFileSync(join(site, 'package.json'), 'utf8')) as { repository: string }).repository
@@ -36,10 +37,10 @@ function fromDocs(path: string): string {
 }
 
 // The series in the order of rounds.json, and those of the sample in the order of its own list. The first page shows the first run, and the others have a link with ?run=<id>.
-function builtSeries(): (Run | Tally | Session)[] {
+function builtSeries(): Series[] {
   const read = (path: string): unknown => JSON.parse(readFileSync(join(site, path), 'utf8'))
   const there = (id: string): boolean => existsSync(join(site, 'public', 'data', `${id}.json`))
-  const inList = (list: string) => Object.keys(read(list) as object).filter(there).map((id) => read(`public/data/${id}.json`) as Run | Tally | Session)
+  const inList = (list: string) => Object.keys(read(list) as object).filter(there).map((id) => read(`public/data/${id}.json`) as Series)
   const recorded = inList('rounds.json')
   const series = recorded.some(({ sample }) => sample) ? inList('tests/rounds/rounds.json') : recorded
   if (!series.some(isRun)) throw new Error('no run in public/data: run "npm run data", or "npm run data:sample" for the sample')
@@ -57,32 +58,37 @@ function runPages(): Plugin {
       const page = html.replace('<html lang="en">', series.some((one) => one.sample) ? '<html lang="en" data-sample>' : '<html lang="en">')
       if (page.includes('<!--evidence-->')) {
         return page.replace('<!--evidence-->', () => evidenceHtml({
-          series: series.filter((one): one is Run | Tally => !isSession(one)),
+          series: series.filter(isCounted),
           session: series.find(isSession) ?? null,
+          watched: series.find(isWatched) ?? null,
           repo: repository,
           limits: readFileSync(join(root, 'docs', 'LIMITS.md'), 'utf8'),
           file: fromDocs,
-          moving: { wide: picture('wide'), narrow: picture('narrow') },
+          moving: { wide: picture(drawn.wide), narrow: picture(drawn.narrow) },
+          kubernetes: { wide: picture(kubernetes.wide), narrow: picture(kubernetes.narrow) },
           changed: changedInVirtax(),
           tryCommand: existsSync(join(root, 'try')) ? `git clone ${repository}.git && cd ${repository.split('/').at(-1)} && ./try` : null,
         }))
       }
       const proof = existsSync(join(site, 'evidence', 'index.html'))
+      const watched = proof ? series.find(isWatched) : undefined
       return page
-        .replace('<!--stage-->', () => stageHtml(first, { proof, also: proof ? alsoHtml(series.filter((one): one is Run | Tally => !isSession(one))) : '' }))
-        .replace('<!--road-->', () => roadHtml(first, repository, { proof }))
+        .replace('<!--stage-->', () => stageHtml(first, { proof, also: proof ? alsoHtml(series.filter(isCounted), watched) : '' }))
+        .replace('<!--road-->', () => roadHtml(first, repository, { proof, watched: watched ? watchedHtml(watched) : '' }))
     },
   }
 }
 
-// The moving picture goes out as it is in the repository, so that no second one can differ from it. Beside it goes the same one without
-// its movement.
-const picture = (which: keyof Pictures): string => readFileSync(join(root, 'docs', 'pictures', drawn[which]), 'utf8')
-const pictureFiles = (): [string, string][] => (['wide', 'narrow'] as const).flatMap((which) => [[drawn[which], picture(which)], [still[which], stillOf(picture(which))]])
+// The pictures go out as they are in the repository, so that no second one can differ from them. Beside the moving one goes the same one
+// without its movement.
+const picture = (name: string): string => readFileSync(join(root, 'docs', 'pictures', name), 'utf8')
+const pictureFiles = (): [string, string][] => (['wide', 'narrow'] as const).flatMap((which) => [
+  [drawn[which], picture(drawn[which])], [still[which], stillOf(picture(drawn[which]))], [kubernetes[which], picture(kubernetes[which])],
+])
 
-function movingPicture(): Plugin {
+function repositoryPictures(): Plugin {
   return {
-    name: 'moving-picture',
+    name: 'repository-pictures',
     configureServer({ middlewares }) {
       middlewares.use((request, response, next) => {
         const [, source] = pictureFiles().find(([name]) => request.url?.endsWith(`/pictures/${name}`)) ?? []
@@ -116,7 +122,7 @@ function countPage(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [runPages(), movingPicture(), countPage()],
+  plugins: [runPages(), repositoryPictures(), countPage()],
   build: {
     target: 'es2023',
     assetsInlineLimit: 0,
