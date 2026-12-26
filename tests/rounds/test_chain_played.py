@@ -69,13 +69,13 @@ def test_no_other_start_of_the_server_is_in_it(folder):
 
 @pytest.mark.parametrize("folder", SERIES, ids=lambda one: one.name)
 def test_its_page_has_the_tables_of_its_rounds(folder):
-    tables = said(TESTS / "chain/page.py", folder)
+    tables = said(TESTS / "chain/row_page.py", folder)
     assert "| crash |" in tables and tables.strip() in (PLAYED / "README.md").read_text()
 
 
 @pytest.mark.parametrize("folder", SERIES, ids=lambda one: one.name)
 def test_the_facts_are_those_of_its_rounds(folder):
-    text = said(TESTS / "chain/page.py", folder, "facts")
+    text = said(TESTS / "chain/row_page.py", folder, "facts")
     assert text and text == (folder / "facts.txt").read_text()
     facts, rounds = {one["id"]: one for one in (json.loads(line[5:]) for line in text.splitlines())}, rounds_of(folder)
     assert facts["again-held"]["value"] == facts["again-held"]["n"] == len(rounds)
@@ -86,7 +86,7 @@ def test_a_round_that_did_not_hold_is_not_counted_as_held(tmp_path):
     for file in "rounds.jsonl", "own-count.txt":
         (tmp_path / file).write_bytes((SERIES[0] / file).read_bytes())
     (tmp_path / "second-count.txt").write_text((SERIES[0] / "second-count.txt").read_text().replace("\nHELD\n", "\nLOST\n"))
-    assert said(TESTS / "chain/page.py", tmp_path, "facts") == ""
+    assert said(TESTS / "chain/row_page.py", tmp_path, "facts") == ""
 
 
 def test_the_page_says_what_each_of_the_three_programs_said():

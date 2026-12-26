@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The tables of a played row for its page, from what chain.py wrote down (rounds.jsonl, looks/).
 
-    page.py <folder>          the tables
-    page.py <folder> facts    its facts.txt, which tests/facts.py reads. There are none when a counter did not say HELD.
+    row_page.py <folder>          the tables
+    row_page.py <folder> facts    its facts.txt, which tests/facts.py reads. There are none when a counter did not say HELD.
 """
 import json
 from pathlib import Path

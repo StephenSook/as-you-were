@@ -112,7 +112,7 @@ with UEFI, and has its own page.
 ## Count it again
 
     python3 tests/hundred/count.py results/again/ten
-    python3 tests/chain/page.py results/again/ten
+    python3 tests/chain/row_page.py results/again/ten
 
 The first gives [`second-count.txt`](ten/second-count.txt), the second the tables above. `tests/rounds/test_chain_played.py` does
 both, holds each crash against the plan, and looks in the record of each Linux for the name of the one that died before it.
@@ -132,5 +132,5 @@ application in Ubuntu's own list of AppArmor profiles, `(name)`, because our che
 | `whole.txt` | those looks counted |
 | `own-count.txt`, `second-count.txt`, `third-count.txt.xz` | what the three programs said |
 | `../room.txt.xz` | the memory and the room on both drives of the computer under it, once a second |
-| `facts.txt` | the numbers that other pages name, from `page.py` with the word `facts` |
+| `facts.txt` | the numbers that other pages name, from `row_page.py` with the word `facts` |
 | `meta.json` | the programs on the server by their SHA-256, the seed, and the two connections |
