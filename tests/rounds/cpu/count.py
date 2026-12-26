@@ -432,6 +432,8 @@ class Round:
 
 
 def main():
+    if not sys.argv[1:]:
+        sys.exit("count.py <folder of a round>...: no round was given")
     worst, kinds, stood, last = 0, {}, {}, []
     for folder in sys.argv[1:]:
         this = Round(folder)
