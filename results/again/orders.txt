@@ -1,6 +1,8 @@
 Ten crashes of one server with no restart in between, under one machine with two open connections: what is fixed before the
 first of them.
-Written 26 December 2026, 11:29. All times are in UTC, by the clock of the computer that plays.
+Written 26 December 2026, 11:29, and changed once, on 26 December, 13:06, before any of these rounds was played: neither
+the control, nor the trial, nor one of the ten. What was changed and why stands at the end. All times are in UTC, by the clock of
+the computer that plays.
 
 THE NUMBER
   10 crashes, one after the other, in one series. The number is not changed afterwards. When the series ends earlier, for whatever
@@ -16,9 +18,9 @@ WHEN
 
 WHAT IS PLAYED
   chain.sh run <server> <folder> --seed 1 --crashes 10
-  The programs are in tests/chain, tests/hundred and tests/rounds, of commit 5c4e75be2dd4f9c92e61b58af4c5f895aff962e1.
-  The build is 24c403a05e1c308f47c58c5a9a71237ec7caabc5, from its release files. Their release.txt has the SHA-256
-  706090f35ef684400cbabd2694f4e9bfd231e508a017bab391b1e32bb4fcd26e.
+  The programs are in tests/chain, tests/hundred and tests/rounds, of commit 7a78a00dbe7d4a6004e0444825434afce309d002.
+  The build is that of the same commit, from its release files. Their release.txt has the SHA-256
+  c9458e290ba24f494205345e367b8fa61c8903853bab8f7f14bb47ad157fa101.
   One virtual server with 8,448 MiB of memory and 4 processors. Other tests may run on the same computer meanwhile, but no build is
   started there from the control to the end of the ten. The server has the control node, the worker and the way in from outside.
   One machine with 2 processors and 512 MiB of memory. The disk of the server and all files of the control, the trial and the ten
@@ -60,10 +62,12 @@ WHAT IS ASKED OF THE SERVER BESIDE THAT
   until it called itself protected again. "Whole" is said of a round when at most 768 MiB stay away of what it had at its start,
   each piece has a name, and at most one processor is missing. A server that is not whole is shown as that. It is no loss of the
   machine, so the series goes on, and the page says both numbers: how many rounds held and in how many the server was whole.
-  EXPECTED, from the five below: 352 of 6,399 MiB stay away after the first crash and 384 after each one from the second on. If it
-  grows further, the page says so. And one processor is missing from the first crash on that is not on the processor with which the
-  server had started. No other processor can start that one again, so it sleeps until the next restart. By the seed the first two
-  crashes are on it. So 4 processors are expected after crash 1 and 2, and 3 of 4 from crash 3 to the end.
+  EXPECTED, from the rounds below: after the first crash 352 or 480 of 6,399 MiB stay away, and 256 after each one from the second
+  on. Which of the two it is comes from where the start of the server puts the place of the second Linux: memory goes in blocks of
+  128 MiB, and that place begins and ends inside of one. If it is more, the page says so. And one processor is missing from the
+  first crash on that is not on the processor with which the server had started. No other processor can start that one again, so it
+  sleeps until the next restart. By the seed the first two crashes are on it. So 4 processors are expected after crash 1 and 2, and
+  3 of 4 from crash 3 to the end.
 
 WHAT STOPS IT
   - The first fault. After a crash the caller that asks gets 180 s for its next line, and the one that listens 60 s more. A step of a
@@ -104,7 +108,22 @@ WHAT WAS PLAYED BEFORE
     call itself protected again within 240 s, and it was not crashed a second time. The fault was ours, in how the module gives the
     kernel the place for the next second Linux, and it was repaired.
   - 09:13, build 5a1ca70aea, two crashes: held. The test itself said no, because it had counted each panic twice. That was repaired.
-  - 11:12, the build of this series, two crashes with the seed 11: held, and whole after both.
-  - 11:15, the build of this series, five crashes with the seed 12: held, and whole after all five. Each time the server was protected
-    again 5.2 to 7.1 s after the panic.
+  - 11:12, build 24c403a05e, two crashes with the seed 11: held, and whole after both.
+  - 11:15, build 24c403a05e, five crashes with the seed 12: held, and whole after all five. Each time the server was protected again
+    5.2 to 7.1 s after the panic. 352 MiB stayed away after the first crash and 384 after each later one.
+  - 12:58, the build of this series, two crashes with the seed 13: held, and whole after both. The server was protected again 6.4 and
+    4.9 s after the panic. 480 MiB stayed away after the first crash and 256 after the second.
   The control was not played with this build before.
+
+WHAT WAS CHANGED, AND WHY
+  The first plan named the build 24c403a05e. A round of another test with three Linuxes in a row, on a virtual server with an IOMMU,
+  ended after the second crash with "nowhere are 1824 MiB free" for the next second Linux (26 December, 11:20). The server said by
+  itself that it was not protected, and why. We found a fault of ours in that: Linux writes the name "RAM buffer" behind its own
+  memory, so that no card gets an address there. `raise grow` took that name for an owner, and so a block of 128 MiB stayed away
+  from the second crash on that did not have to. In the five rounds of 11:15 it cost 128 MiB and no machine. None of the rounds of
+  this plan had been played, so we could still repair it and change the build.
+  Beside that `raise grow` keeps the next second Linux away from a page into which Linux itself writes zeros at its start, on servers
+  with UEFI. The server of the ten has no UEFI.
+  So three things are different here from the first plan: the build with its hash, the commit of the programs, and the memory that is
+  expected to stay away. The programs that play and judge the ten are the same files as before. The number, the seed, the pauses,
+  what counts as held and what stops the series are as they were.
