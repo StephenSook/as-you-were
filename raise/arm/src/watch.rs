@@ -56,6 +56,12 @@ const KEEPER: &str = "/keep/raise/net.lock";
 const DEEP: usize = 6;
 /// Without this program systemd has none of our units after its next look at them (raise/install/generator.sh).
 const HANGS_IN: &str = "usr/lib/systemd/system-generators/raise";
+/// systemd looks into these folders before that one, and one of the same name there takes its place.
+const INSTEAD: [&str; 3] = [
+    "run/systemd/system-generators/raise",
+    "etc/systemd/system-generators/raise",
+    "usr/local/lib/systemd/system-generators/raise",
+];
 /// Units that a program made for this start. Each login puts one there too, and that is no service.
 const TRANSIENT: &str = "run/systemd/transient";
 const SERVICE: &str = ".service";
@@ -563,7 +569,8 @@ fn files(root: &Path) -> Marks {
                 "usr/lib/systemd/system",
                 "run/systemd/generator",
                 HANGS_IN,
-            ]) + &named(TRANSIENT, |name| name.contains(SERVICE)),
+            ]) + &of(&INSTEAD)
+                + &named(TRANSIENT, |name| name.contains(SERVICE)),
         ),
         ("the rules of udev", of(&["etc/udev/rules.d", "usr/lib/udev/rules.d"])),
         ("the programs of virtax", named("usr/local/bin", |name| name.starts_with("virtax"))),
@@ -863,6 +870,15 @@ mod tests {
             ["the units of systemd"]
         );
         assert_eq!(seen(&root, |root| fs::remove_file(root.join(HANGS_IN)).expect("gone")), ["the units of systemd"]);
+        for other in INSTEAD {
+            let folder = root.join(other).parent().expect("a folder").to_owned();
+            assert_eq!(seen(&root, |_| fs::create_dir_all(&folder).expect("a folder")), [""; 0]);
+            // A link to nothing hides ours too: that is how systemd is told to leave one out.
+            assert_eq!(
+                seen(&root, |root| symlink("/dev/null", root.join(other)).expect("a link")),
+                ["the units of systemd"]
+            );
+        }
         assert_eq!(
             seen(&root, |root| symlink("/nowhere", root.join("usr/local/bin/virtax-vmm")).expect("a link")),
             ["the programs of virtax"]
