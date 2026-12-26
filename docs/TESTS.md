@@ -55,6 +55,7 @@ The computer may explain the difference. On the same computer the older build wa
 | [Open sessions](../results/stock/) of `psql`, `redis-cli` and `curl` | All three went on after 3 of 3 crashes with build 35828c8be2ca <!-- fact: stock-went-on-ours --> | virtax v0.1.19 alone, 0 of 3 <!-- fact: stock-went-on-plain --> |
 | [A processor hangs](../results/ways-to-die/) | Linux's watchdog turned the hang into a panic after about half a minute. In two runs with build 00354d0e3820, 8 of 8 machines went on. The longest silence was 31.6 s. <!-- fact: ways-to-die-ours-hang-went-on, ways-to-die-ours-hang-silent-s --> | |
 | [Power cut](../results/disk-forgets-2/README.md) on drives that forget some or all unflushed writes | Of 328,119 confirmed blocks, none were lost in 60 cuts. The machine starts again from disk. <!-- fact: forgets-2-blocks-lost, forgets-2-blocks-confirmed --> | Without the flush the storage server refused the disk in 10 of 10 cuts. <!-- fact: forgets-2-no-flush-that-lack --> |
+| [Disk server killed](../results/disk-server-killed/README.md) at any moment, and its links broken between the kills | In 14,500 runs with 43,519 kills and 56,421 broken links no machine read a byte that it may not see. The disk is a plain file here, and the test plays the machine and the monitor. <!-- fact: killed-server-runs-failed, killed-server-kills, killed-server-links --> | 7 of 9 planted faults made runs fail. Neighbouring tests find the other two. <!-- fact: killed-server-faults-found --> |
 
 ### GitHub's public computers
 

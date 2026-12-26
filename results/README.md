@@ -89,6 +89,7 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 | [`disk-refused`](disk-refused/) | A disk whose log or pool is damaged or gone has to be refused: 5 of 5 | tree 39995fde18ce | counted |
 | [`disk-refused-kept`](disk-refused-kept/) | One start in between has ordinary memory in place of the kept disk: 5 of 5, nothing lost | tree 01635c219ddf | counted |
 | [`disk-given-away`](disk-given-away/) | A disk is given to another server while its old one still writes: 240 of 240 right | 830e0294c | counted |
+| [`disk-server-killed`](disk-server-killed/) | The process of the disk server is killed or loses its link at any moment, 20,500 runs: in none did a machine read a byte that it may not see. A test plays the machine and the monitor | tests on de53afe1b | counted |
 | [`disk-takeover`](disk-takeover/) | How long a disk is away when virtax's own storage server takes it over again, 20 times | fbfccbe62 | measured |
 | [`disk-takeover-waits-for-word`](disk-takeover-waits-for-word/) | The same with one repair taken out | fbfccbe62, one repair less | control |
 | [`disk-write-time`](disk-write-time/) | How long one write takes, with and without what we keep | fbfccbe62 | measured |
