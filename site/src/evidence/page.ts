@@ -141,7 +141,7 @@ ${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}
 <p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing.</p>
 ${buildsIn(e.series).size > 1 ? '<p>My rounds are from more than one build. The table has the name of the build over its rows.</p>\n' : ''}${countsHtml(e.series, e.repo)}
 ${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
-${e.series.some((one) => one.real) ? '' : '<p>All of this ran on virtual servers. A crash of a real one is not counted here yet.</p>'}
+${e.series.some((one) => one.real) ? '' : '<p>All of this ran on virtual servers. A crash of a real one is not counted here yet.</p>\n'}<p>One machine went through a hundred crashes of its servers. <a href="../count/">Count the lines in your own browser</a></p>
 </section>
 
 ${e.series.filter(isRun).map((run) => crash(run, e.repo)).join('\n\n')}

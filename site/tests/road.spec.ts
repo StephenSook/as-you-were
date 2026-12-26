@@ -158,7 +158,7 @@ for (const id of ['three', 'one'])
       await expect(page.locator('.close p')).toHaveText([
         id === 'one' ? `It went on ${data.went_on.value} of ${data.of.value} times.` : `${data.went_on.value} of ${data.of.value} machines went on, in ${data.rounds.value} run${data.rounds.value === 1 ? '' : 's'}.`,
         `Plain virtax v0.1.19: ${data.plain.went_on.value} of ${data.plain.of.value}.`,
-        'Each mark is one answer. See the proof',
+        'Each mark is one answer. See the proof, or count a hundred crashes yourself.',
       ])
       // One dash for each answer. The ones of virtax alone end at the crash.
       const dashes = page.locator('.close .dashes')
