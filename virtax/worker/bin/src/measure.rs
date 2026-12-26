@@ -121,9 +121,18 @@ fn region() -> Option<Region> {
     holds(heard?, Instant::now())
 }
 
-/// What still holds at `now` of what was heard.
-fn holds(heard: Heard, _now: Instant) -> Option<Region> {
-    heard.region
+/// For so long the module's answer says what is free.
+const HOLDS: Duration = Duration::from_secs(30);
+
+/// What still holds at `now` of what was heard. The region is there for as
+/// long as the module is. What it had free is no word on now when the module
+/// has not answered since, and then no machine is asked for.
+fn holds(heard: Heard, now: Instant) -> Option<Region> {
+    let old = now.saturating_duration_since(heard.at) > HOLDS;
+    heard.region.map(|region| Region {
+        free: if old { 0 } else { region.free },
+        ..region
+    })
 }
 
 /// Asks the module again and again, and is back when it has answered once.
@@ -175,9 +184,10 @@ const BESIDE: u64 = 64 << 20;
 /// What the host's own Linux keeps free, whatever the region has.
 const SPARE: u64 = 256 << 20;
 
-/// A page of 4 KiB costs 8 bytes in the page table of its monitor and 8 in
-/// that of KVM.
-const TABLES: u64 = 4096 / 16;
+/// A page of 4 KiB costs 8 bytes in the page table of its monitor, 8 in that
+/// of KVM, 9 in the module's list of the layer's pages (a node of 576 bytes
+/// for 64 of them) and 3 bits in its maps. With what is rounded up: 32 bytes.
+const PAGES: u64 = 4096 / 32;
 
 /// The largest machine a host with `region` can take now: what the region
 /// has free, or less where its own Linux, with `available` left, could not
@@ -185,7 +195,7 @@ const TABLES: u64 = 4096 / 16;
 fn takes(region: Region, available: u64) -> u64 {
     let carries = available
         .saturating_sub(SPARE + BESIDE)
-        .saturating_mul(TABLES);
+        .saturating_mul(PAGES);
     region.free.min(region.pages).min(carries)
 }
 
@@ -201,9 +211,9 @@ fn told(meminfo: &str, region: Option<Region>) -> (Option<u64>, Option<u64>, Opt
             memory_reclaimable(meminfo),
         );
     };
-    let in_use =
-        bytes(meminfo, "MemAvailable:").map(|available| region.pages - takes(region, available));
-    (Some(region.pages), in_use, Some(0))
+    let available = bytes(meminfo, "MemAvailable:").unwrap_or(0);
+    let in_use = region.pages - takes(region, available);
+    (Some(region.pages), Some(in_use), Some(0))
 }
 
 /// Whether the configuration at `path` has a ratio for this worker. The

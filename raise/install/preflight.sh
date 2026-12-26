@@ -183,11 +183,11 @@ total=$((($(sed -n 's/^MemTotal: *\([0-9]*\) kB/\1/p' /proc/meminfo) + place / 1
 # Firmware and the kernel's own tables have taken some already, so half a GiB is forgiven.
 want=$(((region + keep) * 1024 + second + 2048 - 512))
 need memory "wants $((region + keep)) GiB for the kept areas, $second MiB for the second Linux and 2 GiB for this one; has $((total / 1024)) GiB" test "$total" -ge "$want"
-# Each machine takes a little of the server's own Linux too, and virtax's worker gives a machine no place without it (BESIDE and
-# SPARE in virtax/worker/bin/src/measure.rs). 800 MiB is what that Linux and virtax's programs had taken without a machine.
+# Each machine takes a little of the server's own Linux too, and virtax's worker gives a machine no place without it (BESIDE, SPARE
+# and PAGES in virtax/worker/bin/src/measure.rs). 800 MiB is what that Linux and virtax's programs had taken without a machine.
 if [ "$keeps" = machines ]; then
   left=$((total - (region + keep) * 1024 - second)) most=${machines:-$((region * 4))}
-  carries=$(((left - 800 - 256) / 64))
+  carries=$(((left - 800 - 256 - region * 8) / 64))
   [ "$carries" -ge 0 ] || carries=0
   [ "$carries" -ge "$most" ] ||
     printf 'note  %-13s %s\n' 'own memory' "about $left MiB are left for this server's own Linux: enough for about $carries machines, and the region is meant for up to $most. With fewer and larger machines that is no loss"
