@@ -195,7 +195,7 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 It makes a virtual server with virtax v0.1.19 as published, talks to a machine there from outside, makes the server's Linux panic, and shows what became of the machine. Then it does the same with our build, once that is published, and prints both side by side.
 
 It names what the computer lacks and asks before it repairs it. It asks for 9.4 GB of free memory and 11 GB of disk. `./try plain`, with virtax alone, asks for 5 GB and 8 GB. <!-- not a result: estimates, rounded up -->
-`./try check` counts the recorded rounds again. `./try forget` takes the servers away and says what it leaves.
+`./try check` counts the recorded rounds again on any computer with Python, and ends with the eight crashes of the real server. `./try forget` takes the servers away and says what it leaves.
 On a processor by Intel only the half with virtax alone runs, and `./try` says so.
 
 **Without a computer of your own:** fork this repository, allow its workflows under **Actions**, choose **try** and then **Run workflow**. The page of the run ends with a line that says what came out, or why nothing did. That it runs in a fork was not tried.

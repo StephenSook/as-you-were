@@ -319,6 +319,30 @@ def test_what_was_not_counted_again_is_not_said_to_be(tmp_path):
     assert "asked again" not in run.stdout
 
 
+def test_the_crashes_of_the_real_server_are_counted_again_without_a_folder(capsys):
+    assert program.on_the_real_server() == 0
+    said = capsys.readouterr().out
+    assert "b-1  with As You Were: the machine went on, both old connections stayed, the longest wait for an answer was 1,931 ms, 1,494 of 1,494 blocks of its file" in said, said
+    assert "d-makers-1  virtax v0.1.19 alone: the machine started anew, both old connections were reset, 0 of 672 blocks of its file" in said, said
+    assert said.rstrip().endswith("went on after 3 of 3 with As You Were, 0 of 3 with virtax v0.1.19 alone, 0 of 2 with a part of ours left out"), said
+
+
+@pytest.mark.parametrize("was, planted", [("WENT ON", "BEGAN ANEW"), ("| b-2 |", "| b-9 |"), ("BEGAN ANEW", "WENT ON")])
+def test_a_count_of_the_real_server_that_says_something_else_is_red(tmp_path, capsys, was, planted):
+    said = subprocess.run([sys.executable, "-I", ROOT / "tests/second-count/count.py", "--table"], capture_output=True, text=True, check=True).stdout
+    (tmp_path / "tests/second-count").mkdir(parents=True)
+    (tmp_path / "tests/second-count/count.py").write_text(f"print({said.replace(was, planted, 1)!r})\n")
+    assert program.on_the_real_server(tmp_path) == 1, capsys.readouterr().out
+
+
+def test_a_count_of_the_real_server_that_cannot_run_is_not_said_to_be_one(tmp_path, capsys):
+    (tmp_path / "tests/second-count").mkdir(parents=True)
+    (tmp_path / "tests/second-count/count.py").write_text("raise SystemExit('a file is missing')\n")
+    assert program.on_the_real_server(tmp_path) == 1
+    said = capsys.readouterr().out
+    assert "a file is missing" in said and "went on" not in said, said
+
+
 def test_the_machines_beside_the_judged_one_went_on_as_the_readme_says():
     folders = sorted((ROOT / "results/vx").glob("h-[0-9]*"))
     assert len(folders) == 5

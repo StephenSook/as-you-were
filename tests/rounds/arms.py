@@ -262,7 +262,41 @@ def check(folders, results=ROOT / "results"):
             worst = max(worst, x["went_on"] != x["crashes"])
     if not named:
         print(on_public_computers(results / "github-ours/all-rounds.txt"))
+        worst = max(worst, on_the_real_server())
     return worst
+
+
+REAL = {"with As You Were": ("b-1", "b-2", "b-3"), "virtax v0.1.19 alone": ("d-makers-1", "d-makers-2", "d-makers-3"),
+        "a part of ours left out": ("d-no-disk", "d-no-capture")}
+
+
+def on_the_real_server(root=ROOT):
+    """The crashes of the first table of the README, by the count that was written apart from both judges. It needs Python alone, and it
+    stands last, where whoever calls this looks first."""
+    print("\nThe 8 crashes of the real server, counted from their raw files by a program that was written apart from both judges (tests/second-count):")
+    if sys.version_info < (3, 11):
+        print("  not counted here, Python 3.11 is needed")
+        return 0
+    run = subprocess.run([sys.executable, "-I", "-B", root / "tests/second-count/count.py", "--table"], capture_output=True, text=True)
+    rows = [[cell.strip() for cell in x.strip("| ").split("|")] for x in run.stdout.splitlines() if re.match(r"\| [bd]-", x)]
+    rows = {name: cells for name, *cells in rows}
+    if run.returncode or sorted(rows) != sorted(x for names in REAL.values() for x in names):
+        print("  not counted: " + (run.stderr.strip().splitlines() or ["it did not name these eight and no other"])[-1])
+        return 1
+    ends = {"on": "stayed", "RST": "were reset"}
+    after = {}
+    for kind, names in REAL.items():
+        after[kind] = [rows[name][-1] == "WENT ON" for name in names]
+        for name, on in zip(names, after[kind]):
+            _, first, second, _, wait, _, blocks, _, _ = rows[name]
+            there, of = blocks.rstrip("!").split("/")
+            old = {ends.get(x.split("/")[0], x) for x in (first, second)}
+            print(f"  {name}  {kind}: the machine {'went on' if on else 'started anew'}, "
+                  + (f"both old connections {old.pop()}" if len(old) == 1 else f"its old connections: {first} and {second}")
+                  + (f", the longest wait for an answer was {int(wait):,} ms" if on else "")
+                  + f", {int(there):,} of {int(of):,} blocks of its file were on the disk")
+    print("  The machine went on after " + ", ".join(f"{sum(x)} of {len(x)} {'' if kind.startswith('with ') else 'with '}{kind}" for kind, x in after.items()))
+    return int([(len(x), sum(x)) for x in after.values()] != [(3, 3), (3, 0), (2, 0)])
 
 
 def on_public_computers(path):
