@@ -37,6 +37,9 @@ pub const WRONG: &str = "/run/raise/unready/grow";
 /// Linux, so the server does not call itself protected before that, although most crashes would end well.
 const BUSY: &str = "/run/raise/growing";
 const LOCK: &str = "/run/raise/grow.lock";
+/// The owner's word: with `off` in it nothing of this is done. It lies on the server's own drive, so it holds also after a
+/// loss of power, and for each Linux that wakes after a crash.
+const SWITCH: &str = "/etc/raise/grow";
 
 /// Set only in a control of tests/rounds: the server crashes at the step that is named there.
 const CRASH_AT: Option<&str> = if cfg!(feature = "control-crash-at") { Some("RAISE_CRASH_AT") } else { None };
@@ -252,6 +255,24 @@ pub fn missing(file: &Path, busy: Option<String>) -> Vec<String> {
     ]
 }
 
+/// Why nothing is to be done here, when its owner has said so. Without a word it is done.
+fn switched_off(file: &Path) -> Option<String> {
+    let why = match fs::read_to_string(file) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
+        Err(error) => format!("{}: {error}", file.display()),
+        Ok(text) => match text.trim() {
+            "on" => return None,
+            "off" => format!("{} says off", file.display()),
+            // It can be an off with a mistake in it.
+            other => format!("{} says {other:?}, and only on and off mean something there", file.display()),
+        },
+    };
+    Some(format!(
+        "raise grow is switched off here ({why}), so this Linux keeps the little memory that it woke with, and only a \
+         restart of the server brings back the rest and the second Linux"
+    ))
+}
+
 /// Writes down why it did not end well, a line for each reason.
 fn write_down(file: &Path, reasons: &[String]) -> Result<(), String> {
     let lines: String = reasons.iter().map(|reason| reason.replace('\n', " ") + "\n").collect();
@@ -355,6 +376,8 @@ pub fn run(kernel: &Path, image: &Path, load: impl FnOnce() -> Result<(), Vec<St
     let grown = if let Some(grown) = done(Path::new(RECORD), Path::new(BUSY)).map_err(|reason| vec![reason])? {
         say("it was done already since this Linux started:");
         grown
+    } else if let Some(reason) = switched_off(Path::new(SWITCH)) {
+        return Err(broke_off(Path::new(WRONG), Path::new(BUSY), vec![reason]));
     } else {
         // Each of the two lies there as a file, as its copy, as the kernel's copy of that and once more to be compared.
         let done = grow(5 * (size(kernel)? + size(image)?), load, || {
@@ -518,6 +541,26 @@ mod tests {
             assert_eq!(said.recv_timeout(std::time::Duration::from_secs(20)), Ok("in"));
         });
         fs::remove_dir_all(file.parent().expect("a folder")).expect("removed");
+    }
+
+    #[test]
+    fn its_owner_can_switch_it_off() {
+        let folder = std::env::temp_dir().join(format!("raise-switch-{}", std::process::id()));
+        let file = folder.join("grow");
+        assert_eq!(switched_off(&file), None, "without a word it is done");
+        fs::create_dir_all(&folder).expect("a folder");
+        let said = |word: &str| {
+            fs::write(&file, word).expect("written");
+            switched_off(&file)
+        };
+        assert_eq!(said("on\n"), None);
+        assert!(said("off\n").is_some_and(|why| why.contains("grow says off), so this Linux keeps")));
+        // Whoever wrote one of these wanted something, and not doing it is the side that can be repaired.
+        for word in ["", "of\n", "OFF\n", "off # until Monday\n"] {
+            assert!(said(word).is_some_and(|why| why.contains("only on and off mean something")), "{word:?}");
+        }
+        assert!(switched_off(&folder).is_some_and(|why| why.contains("directory")), "what cannot be read is no yes");
+        fs::remove_dir_all(folder).expect("removed");
     }
 
     #[test]
