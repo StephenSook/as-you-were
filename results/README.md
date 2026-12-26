@@ -82,6 +82,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | --- | --- | --- | --- |
 | [`cluster-ours`](cluster-ours/) | All three crash, three runs: 24 of 24 machines went on | 00354d0e3820 | counted |
 | [`one-of-three`](one-of-three/) | One of three crashes, three runs: 12 of 12 went on. One run with virtax v0.1.19 alone beside it: 0 of 4 | 00354d0e3820 | counted |
+| [`points`](points/) | One of three crashes, and with virtax v0.1.21 alone its machine starts again from its last saved point. In the second series 6 of 6 came back from it, without what they had done after it. In the first 2 of 6 did, and its page says why. In the 3 rounds with our build nothing was gone | de53afe1b208 | counted |
 | [`ways-to-die`](ways-to-die/) | One server is reset, switched off or hangs, with our build and with virtax v0.1.19 alone. After a hang its machines went on with ours. After a reset or without power none did, on both sides | 35828c8be2ca and older | counted |
 | [`elsewhere`](elsewhere/) | A machine is given to another server right after its own crashed: a fault of ours, and its repair | 00354d0e3820, 35828c8be2ca | not counted |
 | [`cluster-ours-22907e04d`](cluster-ours-22907e04d/) | All three crash, one run with a build from before. It is never added to the others | 22907e04d | not counted |

@@ -2,6 +2,7 @@
 """What points_sum.py counts, over made-up rounds with a list, and over the recorded ones when there are any."""
 import json
 from pathlib import Path
+import re
 import tarfile
 
 import pytest
@@ -126,3 +127,28 @@ def test_the_packed_rounds_have_every_file_as_it_was_but_the_journals_of_the_ser
 @pytest.mark.parametrize("folder", RECORDED, ids=lambda path: path.name)
 def test_the_recorded_rounds_say_what_their_summary_says(folder):
     assert points_sum.summary(folder) == (folder / "summary.txt").read_text()
+
+
+def test_each_row_of_the_second_series_on_the_page_is_what_the_files_of_its_round_say():
+    folder = Path(__file__).resolve().parents[2] / "results/points/again"
+    page, lines_a_second, answers_a_second, wanted = (folder.parent / "README.md").read_text(), [], [], {}
+    with points_sum.runs(folder, points_sum.MARK) as roots:
+        for root in roots:
+            code, _, _, had = points_sum.points.look(root)
+            assert code == 0
+            row = [f"{had['silent_s']:.2f} s", f"{had['answers_gone']:,}", f"{had['writes_gone']:,}"]
+            if root.name.startswith("list-"):
+                assert had["old_ended"].startswith("ConnectionResetError") and had["writes_on_old_disk"] == had["writes_gone"]
+                lines_a_second.append(had["writes_gone"] / had["point_age_s"])
+                answers_a_second.append((had["answers_gone"] / had["point_age_s"], root.name))
+                more = [f"{had['point_age_s']:.2f} s", "reset", f"{had['after_notice_s']:.2f} s"]
+            else:
+                more = ["no point", f"went on, after {had['old_silent_s']:.2f} s without an answer", "no such wait"]
+            meta = json.loads((root / points_sum.MARK).read_text())
+            load = f"{meta['load_before'][0]:.0f} and {meta['load_after'][0]:.0f}"
+            wanted[root.name] = [load, more[0], row[1], row[2], more[1], row[0], more[2]]
+    rows = re.findall(r"^\| `((?:list|again)-[^`]+)`[^|]* \| (.*) \|$", re.sub(r" <!-- .*? -->", "", page), re.M)
+    assert len(rows) == 7 and {name: cells.split(" | ") for name, cells in rows} == wanted
+    assert f": {min(lines_a_second):.1f} to {max(lines_a_second):.1f} lines for each second" in page
+    (least, where), *others = sorted(answers_a_second)
+    assert f"{others[0][0]:.1f} to {others[-1][0]:.1f} were lost for each second in five rounds, and {least:.1f} in `{where}`" in page
