@@ -22,7 +22,8 @@ def main():
         lines = [line for line in said if line["machine"] == name]
         last = next((line for line in reversed(lines) if "ended" in line), None)
         silent = max((line["seconds"] for line in lines if "seconds" in line), default=0)
-        went_on = f"machine {ids[name]} goes on" in steps
+        # It runs in both: the first is said once each of its disks is attached, the second when one is not after a second.
+        went_on = any(f"machine {ids[name]} {words}" in steps for words in ("goes on", "still waits for its disks"))
         refused = f"machine {ids[name]} does NOT go on" in steps
         if last is None:
             wrong.append(f"{name}: nothing is known of its connection")
