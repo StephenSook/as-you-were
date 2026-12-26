@@ -145,7 +145,7 @@ It was silent for 3.057 s at the longest. Both servers were virtual, on one comp
 
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/hundred-strip-narrow.svg">
-<img alt="Two bars for each of 100 crashes, one for the connection that asks and one for the one that only listens: how long no line came. 190 of the 200 are between 1,450 and 1,850 ms. The longest are at crash 2, with 2,937 and 3,057 ms. Both connections stayed open." src="docs/pictures/hundred-strip.svg">
+<img alt="Two bars for each of 100 crashes, one for the connection that asks and one for the one that only listens: how long no line came. The longest are at crash 2, with 2.937 s and 3.057 s. Both connections stayed open." src="docs/pictures/hundred-strip.svg"> <!-- fact: hundred-held, hundred-asks-silent-s, hundred-listens-silent-s -->
 </picture>
 
 **One lost connection.** On [GitHub's virtual servers](results/github-ours/README.md), our earlier build `9f075e0ac7ff` kept the machine and connection after 21 of 22 judged crashes. Another 11 ended without a verdict. <!-- fact: ours-public-carried-on --> <!-- fact: ours-public-not-judged -->
