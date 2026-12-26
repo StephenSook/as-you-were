@@ -333,8 +333,11 @@ impl<'a> Processor<'a> {
         // Linux waits a second for the server's processors and then goes on without those that gave no answer. When this
         // one stopped only after that, the guest may have run on from the registers that were copied. Otherwise its stop
         // comes first: the one that crashed has seen it before it looks at the counter. A late one that ran nothing of the
-        // machine's does no harm: it had no time, and takes the order to stop before it does anything else.
-        if host.as_ref().is_some_and(|host| host.counter > record.head.counter) {
+        // machine's does no harm: it had no time, and takes the order to stop before it does anything else. The same is so
+        // for a thread that was out of KVM_RUN: all that is the guest's was in memory then. That the guest did not run
+        // since the copy is seen by the notes, which are written in their place: the exit that was copied is the newest.
+        let out = phase == Phase::Away && fpstate.get(FPSTATE_IN_USE) == 0 && vcpu.get(VCPU_LEFT) > entry.left;
+        if !out && host.as_ref().is_some_and(|host| host.counter > record.head.counter) {
             return Err(format!("the server's processor {} stopped only when the copying had begun", entry.host));
         }
         let hyperv = if vcpu.get(VCPU_HYPERV) == 0 {
@@ -1444,6 +1447,35 @@ mod tests {
         let loaded = other.names.at(FPSTATE_LOADED).at as usize + 4;
         other.word(other.processor[record::FPSTATE] + loaded, 0);
         assert_eq!(other.whole().map(drop), Ok(()));
+    }
+
+    #[test]
+    fn a_thread_outside_of_kvm_run_may_have_been_on_a_processor_that_stopped_late() {
+        let left = offset_of!(record::Processor, left);
+        let outside = || {
+            let mut made = Made::on_a_host(7_001, 7_000);
+            let loaded = made.names.at(FPSTATE_LOADED).at as usize + 4;
+            made.word(made.processor[record::FPSTATE] + loaded, 0);
+            made.set(record::VMCB, VMCB_EXIT, 0x61);
+            made.set(record::FPSTATE, FPSTATE_IN_USE, 0);
+            made.set(record::SVM, VCPU_LEFT, 700);
+            made.entry(left, 600);
+            made
+        };
+        assert_eq!(outside().whole().map(drop), Ok(()));
+        let cases: [(&str, fn(&mut Made)); 5] = [
+            ("in KVM_RUN, at an exit", |made| made.set(record::FPSTATE, FPSTATE_IN_USE, 1)),
+            ("in the guest since the copy", |made| made.entry(offset_of!(record::Processor, inside), 1)),
+            ("in the guest and out again since the copy", |made| made.entry(offset_of!(record::Processor, left), 700)),
+            ("that twice", |made| made.entry(offset_of!(record::Processor, left), 800)),
+            ("on the way into the guest", |made| made.set(record::VMCB, VMCB_EXIT, NOT_RUN)),
+        ];
+        for (name, set) in cases {
+            let mut made = outside();
+            set(&mut made);
+            let said = made.whole().map(drop).expect_err(name);
+            assert!(said.contains("stopped only when the copying had begun"), "{name}: {said}");
+        }
     }
 
     #[test]
