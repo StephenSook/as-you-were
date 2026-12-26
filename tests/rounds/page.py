@@ -1,0 +1,302 @@
+"""One page of a machine's memory is broken, and the hardware says so. Who ends, who goes on, and who gets the page next?
+
+QEMU reports the error (its order `mce`), inside a virtual server. The memory below is good. So this shows what Linux, the
+kernel module and virtax do when they are told, and not a real read of a broken place.
+
+  read         a machine that computes without a pause reads its own broken page, by what the processor says. A Linux whose
+               processor can recover from that ends this one machine. One whose processor cannot panics, and virtual servers
+               are of that kind. So the servers here get Linux' own word setcpuid=succor,overflow_recov for its command line
+               (AYW_WORDS of three.sh), which Linux calls "for TESTING ONLY". Without it the panic is what this shows
+  read-panic   the same, and then the server dies of a wrong write in an interrupt (die.c)
+  found-panic  an error that no program has read: the hardware found it, and Linux hears of it when it looks. Then the same
+               panic. The machine with the page goes on, and is stopped after that
+  kernel       the server's own Linux reads the broken page, and dies of that. It has told nobody else of the page by then
+
+In the first three new machines fill the memory that is kept for machines, until next to nothing is left of it. The broken page may be with
+none of them. On a server with virtax alone Linux itself has to have marked it.
+
+Eight machines with a caller each are there all the time, four of them on this server (died.py), and are judged as in any
+round.
+
+  page.py <case> <folder> [--takeover]     run by three.sh"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shlex
+import sys
+import time
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
+import died
+from cluster import DESK, MACHINES, SERVERS, Machine, control_plane, gateways, ready, stop_all, through, up_for, wait_for
+from died import HIT, SEC, SERVER
+from faults import boot
+from run import locked_server
+from virtax import Rig, session, startup
+from witness import save
+
+CASES = {"read": False, "read-panic": True, "found-panic": True, "kernel": True}  # Does the server die?
+PROCESSOR, BESIDE = 1, 8
+# Of the status: valid, not repaired, reported, with an address, a read of data that was known to be bad. The state of the
+# processor is good. And: the program can go on where it was, that place is known, and an exception is on its way.
+READ = "0xb400080000000000 0x7"
+# Valid, with an address, known to be bad, and no program has used it yet. No exception comes with that.
+FOUND = "0x8400180000000000 0x0"
+# As the first one, but the processor does not know where the program was. Linux takes that for a read of its own.
+OWN = "0xb400080000000000 0x4"
+REPORTS = {"read": READ, "read-panic": READ, "found-panic": FOUND, "kernel": OWN}
+OWN_READ = "Uncorrected unrecoverable error in kernel context"
+MIB = 1 << 20
+SPARE = 96  # MiB of the kept region that no new machine gets, or those with a caller could stand still.
+LEAST = 128  # MiB that a machine needs to run a program that fills it.
+UNUSED = 120  # MiB at most of a machine's memory that such a program leaves alone.
+
+VICTIM = """import mmap, sys
+page = mmap.mmap(-1, 4096)
+page[:] = sys.argv[1].encode() * 128
+while True: pass"""
+FULL = """import os, time
+def left(): return int(next(line for line in open('/proc/meminfo') if line.startswith('MemAvailable')).split()[1])
+held = []
+while left() > 40 << 10: held.append(os.urandom(4 << 20))
+while True: time.sleep(60)"""
+
+
+class More(Machine):
+    """A machine on the server that is hit, with a program that only this test needs, and without a caller."""
+
+    def __init__(self, memory, *program):
+        super().__init__(2 * (SERVER - 2))
+        self.cpus, self.memory, self.program = 1, memory, program
+
+    def create(self, owner):
+        disk = self.disk(owner)
+        net = self.make(owner, "network", "create")["id"]
+        self.machine = self.make(owner, "machine", "create", disk, "--name", owner.run, "--cpus", "1", "--memory", f"{self.memory}M",
+                                 "--net", "eth0=" + net, "--wait", command=("--", "python", "-I", "-c", *self.program))["id"]
+
+
+def on_it(name, *words, timeout=60):
+    """What a program of ours says on the server that is hit."""
+    return json.loads(HIT.call("ssh", shlex.join(["python3", "-I", "-c", (HERE / "next" / name).read_text(), *map(str, words)]),
+                               timeout=timeout))
+
+
+def monitors():
+    return set(map(int, HIT.guests()))
+
+
+def report(what, page):
+    """QEMU says something only when it does not do it."""
+    if said := died.qmp("human-monitor-command", {"command-line": f"mce {PROCESSOR} 1 {what} {page * 4096:#x} 0x0"}):
+        raise RuntimeError(f"QEMU does not make such an error: {said}")
+
+
+def dealt_with(page):
+    """When Linux said what it did about this very page, or that it dies."""
+    return re.compile(rb"Memory failure: %#x: recovery action|Kernel panic - not syncing" % page)
+
+
+def marked(page):
+    """Is it marked as broken? The kernel says it of ordinary memory, and our module of the kept region, once it can."""
+    return HIT.call("ssh", shlex.join(["python3", "-I", "-c", f"""
+import pathlib, struct
+kept = pathlib.Path("/sys/module/virtax_host/parameters/keep_broken")
+with open("/proc/kpageflags", "rb", buffering=0) as flags:
+    flags.seek({page} * 8)
+    said = flags.read(8)
+print("yes" if said and struct.unpack("Q", said)[0] >> 19 & 1 or
+      kept.exists() and {page * 4096} in [int(at, 16) for at in kept.read_text().split()] else "no")"""]), timeout=20).strip() == "yes"
+
+
+def left():
+    """MiB of the kept region that no machine has, or None on a server that keeps none."""
+    said = on_it("region.py")
+    return said["free"] // MIB if said["keeps"] else None
+
+
+def standing(ask, most=None, wait=time.sleep, looks=60):
+    """What it says when it says nearly the same twice, and no more than `most`: a new machine takes its time to begin."""
+    was = ask()
+    for _ in range(looks):
+        wait(1.5)
+        now = ask()
+        if now is None or abs(now - was) < 2 and (most is None or now <= most):
+            return now
+        was = now
+    raise TimeoutError("the kept region does not come to rest")
+
+
+def fill(stack, name, page):
+    """New machines take what is left, one after the other. Ends as soon as one of all machines has the page."""
+    looks, before, most = [], monitors(), None
+    while True:
+        free = standing(left, most)
+        now = on_it("pages.py", "who", page, BESIDE)
+        looks.append(dict(now, free_mib=free, machines=len(monitors() - before)))
+        print(f"new machines: {looks[-1]['machines']}, left of the kept region: {free} MiB, "
+              f"the page is with {now['has'] or 'no machine'}", flush=True)
+        size = min(768, free - SPARE) if free is not None else 512
+        if now["has"] or size < LEAST or free is None and len(looks) > 3:
+            return looks
+        rig = More(size, FULL)
+        owner = stack.enter_context(session(f"{name}-{MACHINES + 1 + len(looks)}"))
+        rig.create(owner)
+        if free is None:
+            time.sleep(15)
+        else:
+            most = free - size + UNUSED
+
+
+def run(args, stack):
+    root, dies = args.folder, CASES[args.case]
+    for n in (*SERVERS, DESK):
+        stack.enter_context(locked_server(Rig(n)))
+    recovers = "succor" in HIT.call("ssh", "grep -m1 ^flags /proc/cpuinfo", timeout=10).split()
+    if args.case in ("read-panic", "kernel") and not recovers:
+        raise ValueError("this server's Linux panics on any such error: its processor cannot recover from one")
+    died.ready_to_die(HIT.call, "interrupt")
+    HIT.call("ssh", "echo 1 > /sys/devices/system/machinecheck/machinecheck0/check_interval", timeout=10)
+    rigs = died.made_for(args.takeover)
+    owners = [stack.enter_context(session(f"{root.name}-{i + 1}")) for i in range(MACHINES)]
+    pool = stack.enter_context(ThreadPoolExecutor(MACHINES))
+    stack.callback(stop_all, rigs, pool)
+    gateways()
+    with startup(), ThreadPoolExecutor(4) as some:
+        list(some.map(lambda rig, owner: rig.create(owner), rigs, owners))
+    text, first = secrets.token_hex(16), monitors()
+    victim = More(256, VICTIM, text)
+    owner = stack.enter_context(session(f"{root.name}-{MACHINES + 1}"))
+    with startup():
+        victim.create(owner)
+    its, = monitors() - first
+    print("nine machines run", flush=True)
+    up_for(args.crash_at)
+    if (page := on_it("pages.py", "find", its, text)) is None:
+        raise RuntimeError("the machine has no page, or more than one, with what its program wrote")
+    # The processor that hears of the error is one where this machine computes.
+    HIT.call("ssh", f"for t in /proc/{its}/task/*; do taskset -pc {PROCESSOR} ${{t##*/}}; done > /dev/null", timeout=10)
+    args.only, args.normal = SERVER, None
+    ready(root, args)
+    control_plane(root, "before")
+    event, before = died.Event(MACHINES), boot(HIT)
+    witnesses = [through(rig, rig.witness(root / str(i), ("guest", "caller")[i % 2]), event, root / f"{i}.jsonl")
+                 for i, rig in enumerate(rigs)]
+    for w in witnesses:
+        stack.callback(w.close)
+        w.mark("boundary", {"case": args.case})
+    asks = [pool.submit(w.check) for w in witnesses]
+    event.beside.wait(timeout=120)
+    begun = (died.folder_of_the_server() / "console.txt").stat().st_size
+    ended = first_marked = None
+    with died.dying(event):
+        print(f"now server {SERVER}: page {page:#x} of one machine is broken ({args.case})", flush=True)
+        report(REPORTS[args.case], page)
+        heard = died.alarm(begun, words=dealt_with(page))
+        time.sleep(3)
+        panicked = "Kernel panic" in died.both_words(begun)[0]
+        if not panicked:
+            ended, first_marked = sorted((first | {its}) - monitors()), marked(page)
+            if dies:
+                died.die("interrupt", HIT.call)
+        there, pressed = died.came_back(before) if panicked or dies else (None, None)
+        works, _ = wait_for(lambda: HIT.call("ssh", "systemctl is-active virtax-worker || true",  # ignored: the word counts
+                                             timeout=6).strip() == "active", time.monotonic() + 120)
+        second = bool(HIT.second()) if there else None
+        event.back = works
+    results = [ask.result() for ask in asks]
+    control_plane(root, "after", seconds=120)
+    rows = [died.seen(root, rig, i, w, event.asked, said) for i, (rig, w, said) in enumerate(zip(rigs, witnesses, results))]
+    last, after = died.both_words(begun)
+    (root / "last-words.txt").write_text(last)
+    (root / "next-words.txt").write_text(after)
+    its_phase, looks = victim.phase()["phase"], []
+    # Does the machine still have the page, at the place where it was and with what was in it?
+    now = on_it("pages.py", "who", page, BESIDE)["has"]
+    its_page = len(now) == 1 and on_it("pages.py", "find", now[0], text) == page
+    if not panicked:
+        if args.case == "found-panic":
+            victim.stop()
+            victim.until("machine", victim.machine, lambda now: now["phase"] == "stopped")
+        looks = fill(stack, root.name, page)
+    # After all of that each one is asked once more: is it still the start that it was?
+    still = [rig.inspection()["boot"] == w.identity["boot"] for rig, w in zip(rigs, witnesses)]
+    found = dict(case=args.case, takeover=args.takeover, recovers=recovers, asked_ns=event.asked, load=os.getloadavg()[0],
+                 page=hex(page), dealt_s=heard and round((heard - event.asked) / SEC, 1), panicked=panicked,
+                 named=f"Memory failure: {page:#x}: recovery action" in last, planted="die: planted by a test: interrupt" in last,
+                 its_monitor=its, ended=ended, marked=first_marked, marked_later=None if panicked else marked(page),
+                 its_phase=its_phase, its_page=its_page, own_read=OWN_READ in last, second_linux=second, reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1),
+                 login_s=there and round((there - event.asked) / SEC, 1), fill=looks, still=still, machines=rows)
+    save(root / "page.json", found, "x")
+    return found
+
+
+def as_it_should_be(found):
+    """What a Linux with a broken page owes to its machines. Not: what each of our builds does."""
+    mine = [m for m in found["machines"] if m["on"] == f"worker-{SERVER}"]
+    others = [m for m in found["machines"] if m not in mine]
+    dies = found["panicked"] or CASES[found["case"]]
+    kept = found["takeover"] or not dies
+    if not (len(mine) == len(others) == MACHINES // 2 and all(m["went_on"] and m["marker"] for m in others)
+            and all(m["went_on"] == kept and m["marker"] and m["phase"] == "running" for m in mine)
+            and found["still"] == [m in others or kept for m in found["machines"]]
+            and bool(found["second_linux"]) == (dies and found["takeover"]) and not found["reset_by_hand_s"]):
+        return False
+    if found["case"] == "kernel":
+        return found["panicked"] and found["own_read"] and found["its_page"] == found["takeover"]
+    if found["panicked"]:  # Only a processor that cannot recover is a reason for that.
+        return found["case"] == "read" and not found["recovers"]
+    last, waits = found["fill"][-1], found["case"] == "found-panic"
+    return bool(found["named"] and found["planted"] == dies and found["ended"] == ([] if waits else [found["its_monitor"]])
+                and found["marked"] and len(found["fill"]) > 1 and not any(look["has"] for look in found["fill"])
+                # Whoever gives pages out was there: most of those beside it have an owner.
+                and (last["free_mib"] is None or sum(last["beside"]) > BESIDE))
+
+
+def words(found):
+    lines = [f"{found['case']} on server {SERVER}, " + ("with" if found["takeover"] else "without") + " a second Linux of ours, "
+             + f"on a processor that {'can' if found['recovers'] else 'cannot'} recover: "
+             + ("its Linux panicked" if found["panicked"] else "its Linux ran on" + (" until the planted panic" if found["planted"] else ""))
+             + f", load {found['load']:.0f}"]
+    if found["panicked"]:
+        lines.append(f"page {found['page']}: " + ("its machine has it again, with what was in it" if found["its_page"] else
+                                                  "no machine has it with what was in it"))
+    else:
+        others = [pid for pid in found["ended"] if pid != found["its_monitor"]]
+        lines.append(f"page {found['page']}: its machine " + ("ended" if found["its_monitor"] in found["ended"] else "went on")
+                     + (f", and {len(others)} more ended with it" if others else ", and no other one ended with it")
+                     + f"; {'marked' if found['marked'] else 'NOT marked'} as broken")
+        last = found["fill"][-1]
+        lines.append(f"{last['machines']} new machines after it, {last['free_mib']} MiB of the kept region left, {sum(last['beside'])} of the "
+                     + f"{len(last['beside'])} pages beside it in use: " + ("the broken page was GIVEN to a machine again" if last["has"]
+                                                                       else "no machine has the broken page"))
+    for m, still in zip(found["machines"], found["still"]):
+        lines.append(f"machine {m['machine']} on {m['on']}: " + ("went on" if m["went_on"] and still else f"did not go on ({m['old_connections']})")
+                     + f"; no answer for at most {m['silent_s']} s; marker on its disk {m['marker']}")
+    lines.append("as it should be" if as_it_should_be(found) else "NOT as it should be")
+    return "\n".join(lines)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("case", choices=list(CASES))
+    p.add_argument("folder", type=Path)
+    p.add_argument("--takeover", action="store_true")
+    p.add_argument("--crash-at", type=float, default=90, help="not before the servers are up for so many seconds")
+    args = p.parse_args()
+    os.umask(0o077)
+    args.folder.mkdir(parents=True)
+    with ExitStack() as stack:
+        found = run(args, stack)
+    print(words(found))
+    return 0 if as_it_should_be(found) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

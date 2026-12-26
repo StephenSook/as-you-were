@@ -5,6 +5,7 @@
 #   three.sh plain <new folder> [options]    virtax as its makers publish it. Every machine is lost: the control
 #   three.sh ours <new folder> <our release> [options]   our build with a second Linux on each server. All goes on
 #   three.sh ways <new folder> <way> [our release]   server 3 dies in one of the ways that died.py names, as by a reset
+#   three.sh page <new folder> <case> [our release]   the hardware says that a page of a machine on server 3 is broken (page.py)
 #   three.sh elsewhere <new folder> [our release] [--cut] [--alive] [--late]   a machine is given to another server while its own one
 #                                            is down, and comes back there too: there must not be two of it (elsewhere.py)
 #   three.sh away <new folder> [our release] --from <server> --to <server> --seed <n> --settle <s>   one server crashes, its
@@ -28,6 +29,8 @@
 #                           The ones with our release have a folder of their own
 # AYW_NET                   the number of their network (160)
 # AYW_RIG=metal             the same on four rented servers, see tests/metal/cluster.sh. They have a network already
+# AYW_WORDS                 more words for the command line of server 3's Linux, for page.py. They are there from its making on,
+#                           so servers with them have a state folder of their own
 # THEN                      a program to run at the end, while the servers are still there. It is told how the run ended:
 #                           0 is as planned
 set -euo pipefail
@@ -107,6 +110,11 @@ second_linux() { # on each of the three servers
   [ "$rig" = qemu ] || for n in "${begun[@]}"; do wait "$n"; done
 }
 
+words_of_linux() { # server 3 has them at its next start
+  # shellcheck disable=SC2016 # read by the server
+  "$server" ssh 62 "echo 'GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX $AYW_WORDS\"' > /etc/default/grub.d/91-words.cfg; update-grub 2>&1; sync"
+}
+
 round() { # round <folder> <program> <its words...>: in a network without anything, or on rented servers
   local folder=$1 said=0 n
   shift
@@ -132,7 +140,7 @@ round() { # round <folder> <program> <its words...>: in a network without anythi
 }
 
 case ${1:-} in
-  plain | ours | behind | ways | elsewhere | away | away-crash)
+  plain | ours | behind | ways | page | elsewhere | away | away-crash)
     kind=$1 folder=${2:-}
     [ -n "$folder" ] && [ ! -e "$folder" ] || usage
     shift 2
@@ -161,9 +169,10 @@ case ${1:-} in
         else
           set -- --plain "$@"
         fi ;;
-      ways)
+      ways | page)
         [ $# -ge 1 ] || usage
         program=(died.py "$1")
+        [ "$kind" = ways ] || program=(page.py "$1")
         shift
         if [ $# -gt 0 ]; then
           our_release "$1"
@@ -177,12 +186,13 @@ case ${1:-} in
     [ "$(id -u)" = 0 ] || { echo 'this needs root: it makes a network of its own' >&2; exit 2; }
     export OURS AYW_STATE=${AYW_STATE:-$HOME/.local/state/as-you-were-three${OURS:+-ours}}
     made=$AYW_STATE/cluster-$AYW_NET/prepared
-    release=$([ -z "${OURS:-}" ] || sha256sum < "$OURS/manifest.json")
+    release=$([ -z "${OURS:-}" ] || sha256sum < "$OURS/manifest.json")${AYW_WORDS:+ $AYW_WORDS}
     if [ ! -e "$made" ]; then
       (
         trap '"$cluster" down' EXIT
         up
         python3 -I "$here/cluster.py" prepare
+        [ -z "${AYW_WORDS:-}" ] || words_of_linux
         if [ -n "${OURS:-}" ]; then second_linux; fi
       )
       echo "$release" > "$made"
