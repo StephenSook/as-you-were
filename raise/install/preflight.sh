@@ -74,8 +74,26 @@ role=worker
 need keeps "$keeps" true
 
 release=$(uname -r)
-known_kernel() { [[ $release =~ ^7\.0\.0-[0-9]+-generic$ ]]; }
-need kernel "$release (wanted: 7.0.0-*-generic of Ubuntu)" known_kernel
+# KVM has the state of a machine at other places in each build of the kernel. The program that reads it knows the builds
+# with which that was tried, and tells them by more than their names.
+tried=7.0.0-56-generic # as in raise/state/src/kernels.rs: tests/qemu/test_preflight.py compares them
+kernel_fits() { # says what it has found
+  local said rc=2
+  if [ "$keeps" != machines ]; then
+    echo "$release (wanted: 7.0.0-*-generic of Ubuntu)"
+    [[ $release =~ ^7\.0\.0-[0-9]+-generic$ ]]
+    return
+  fi
+  if [ -f "$programs/raise-state" ]; then said=$("$programs/raise-state" kernel 2>&1); rc=$?; fi
+  # 2 is one that does not know this question yet.
+  if [ "$rc" != 2 ]; then
+    echo "${said#raise-state: }"
+    return "$rc"
+  fi
+  echo "$release (machines are kept on: $tried). Which build of it this is, only the programs can tell (--programs)"
+  [[ " $tried " == *" $release "* ]]
+}
+if runs=$(kernel_fits); then need kernel "$runs" true; else need kernel "$runs" false; fi
 
 missing=
 for option in KEXEC_FILE CRASH_HOTPLUG FUNCTION_TRACER KPROBES X86_PMEM_LEGACY FS_DAX PROC_KCORE DEVMEM FIRMWARE_MEMMAP; do

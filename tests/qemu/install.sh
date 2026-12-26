@@ -123,6 +123,11 @@ check 'one by Intel is refused, with the reason' '1 failures: 1' \
 check 'without the programs it does not say whether the own drive comes back' 1 "$(grep -c '^note  own system' <<< "$out")"
 out=$(on "sudo bash tree/raise/install/preflight.sh $sizes --programs tree/programs")
 check 'with them it does' '1 failures: 0' "$(grep -c '^ok    own system' <<< "$out") $(tail -1 <<< "$out")"
+check 'and they say that this kernel is one on which machines are kept' 1 \
+  "$(grep -c '^ok    kernel  *7.0.0-56-generic (machines are kept on: 7.0.0-56-generic)$' <<< "$out")"
+out=$(on "echo 7.0.0-44-generic > older; sudo unshare -m sh -c 'mount --bind older /proc/sys/kernel/osrelease && bash tree/raise/install/preflight.sh $sizes --programs tree/programs'")
+check 'on another build of that Linux nothing is installed, with the reason' '1 failures: 1' \
+  "$(grep -c '^FAIL  kernel  *the state of a machine was never read on Linux 7.0.0-44-generic (machines are kept on: 7.0.0-56-generic)$' <<< "$out") $(tail -1 <<< "$out")"
 other=$(on "cp -r tree/programs tree/other; sed -i 's/^[0-9a-f]*  virtax-worker$/$(printf '0%.0s' {1..64})  virtax-worker/' tree/other/release
   sudo bash tree/raise/install/preflight.sh $sizes --programs tree/other; rm -r tree/other")
 check 'a virtax of another build is named before the restart, and it can come later' '1 1 failures: 0' \

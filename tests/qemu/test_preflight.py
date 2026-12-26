@@ -97,6 +97,54 @@ def test_a_firmware_that_does_not_answer_is_not_taken_for_an_open_one(tmp_path, 
     assert answer(tmp_path, "secure_boot").split(",")[0] == said
 
 
+def kernel(tmp_path, release, keeps="machines", program=None):
+    """What the check of the kernel says of this one, and whether it is content. `program` stands for raise-state."""
+    text = re.search(r"^tried=.*?^\}", PREFLIGHT.read_text(), re.M | re.S).group()
+    if program is not None:
+        (tmp_path / "raise-state").write_text(f"#!/bin/sh\n[ \"$*\" = kernel ] || exit 9\n{program}\n")
+        (tmp_path / "raise-state").chmod(0o755)
+    ended = subprocess.run(["bash", "-uo", "pipefail", "-c", f"{text}\nkernel_fits"], check=False, capture_output=True, text=True,
+                           env=os.environ | {"release": release, "keeps": keeps, "programs": str(tmp_path)})
+    assert not ended.stderr
+    return ended.returncode == 0, ended.stdout.removesuffix("\n")
+
+
+def tried():
+    table = (ROOT / "raise/state/src/kernels.rs").read_text().split("const TRIED", 1)[1].split("];", 1)[0]
+    return re.findall(r'"(\d+\.\d+\.\d+-[^"]+)"', table)
+
+
+def test_the_kernels_of_the_check_are_those_that_were_tried():
+    releases = tried()
+    assert releases
+    assert re.search(r"^tried=('?)(.*?)\1 # ", PREFLIGHT.read_text(), re.M)[2].split() == releases
+
+
+def test_with_the_programs_the_program_that_reads_the_machines_decides(tmp_path):
+    # Its own tests ask it about each kind of build (raise/state/src/kernels.rs). Here its word counts, whatever the name is.
+    ours = tried()[0]
+    assert kernel(tmp_path, ours, program=f"echo '{ours} (machines are kept on: {ours})'") == (
+        True, f"{ours} (machines are kept on: {ours})")
+    for why in ("the state of a machine was never read on Linux 7.0.0-44-generic",
+                f"the kvm_amd of this Linux {ours} is build 01, and 02 was tried"):
+        assert kernel(tmp_path, ours, program=f"echo 'raise-state: {why}' >&2; exit 1") == (False, why)
+
+
+@pytest.mark.parametrize("program", [None, "echo 'raise-state arm' >&2; exit 2"])
+def test_without_a_program_that_can_tell_the_name_decides_and_that_is_said(tmp_path, program):
+    ours = tried()[0]
+    for release, right in ((ours, True), ("7.0.0-44-generic", False), ("6.17.0-42-generic", False), (f"{ours}-other", False),
+                           (ours[1:], False), ("", False)):
+        fits, said = kernel(tmp_path, release, program=program)
+        assert (fits, said.startswith(f"{release} (machines are kept on: {ours})")) == (right, True), release
+        assert "--programs" in said
+
+
+@pytest.mark.parametrize("release, right", [("7.0.0-56-generic", True), ("7.0.0-44-generic", True), ("6.17.0-42-generic", False)])
+def test_a_server_that_keeps_no_machines_reads_none_so_the_program_is_not_asked(tmp_path, release, right):
+    assert kernel(tmp_path, release, "connections", "exit 1")[0] == right
+
+
 @pytest.mark.parametrize("keeps, needed", [("machines", ["virtax-vmm", "virtax-worker"]), ("connections", ["virtax-ingress"])])
 def test_the_programs_of_virtax_that_another_build_made_are_named_and_those_that_are_missing(tmp_path, keeps, needed):
     here, ours = tmp_path / "usr/local/bin", tmp_path / "ours"

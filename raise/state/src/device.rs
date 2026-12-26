@@ -141,17 +141,43 @@ fn file(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
+const RELEASE: &str = "proc/sys/kernel/osrelease";
+/// Where the kernel, kvm and kvm_amd say which build each of them is.
+pub const NOTES: [&str; 3] =
+    ["sys/kernel/notes", "sys/module/kvm/notes/.note.gnu.build-id", "sys/module/kvm_amd/notes/.note.gnu.build-id"];
+
+fn id(path: &Path) -> Result<String, String> {
+    build_id(&file(path)?).ok_or_else(|| format!("{} does not say which build this is", path.display()))
+}
+
+/// Whether machines can be kept on the kernel that runs, before anything is installed. `root` is /, but in a test.
+pub fn kernel(root: &Path) -> Result<String, String> {
+    let release = text(&root.join(RELEASE))?;
+    let mut ids = [const { None }; 3];
+    let mut silent = Vec::new();
+    for (at, note) in NOTES.iter().enumerate() {
+        // Whichever is not loaded has no such file. The kernel has one always.
+        if at == 0 || root.join(note).exists() {
+            ids[at] = Some(id(&root.join(note))?);
+        } else {
+            silent.push(format!(". {} is not loaded, so its build was not compared", kernels::PARTS[at]));
+        }
+    }
+    let tried = kernels::tried();
+    kernels::compare(&release, ids.each_ref().map(Option::as_deref))
+        .map_err(|why| format!("{why} (machines are kept on: {tried})"))?;
+    Ok(format!("{release} (machines are kept on: {tried}){}", silent.concat()))
+}
+
 /// The kernel that runs, as it describes itself.
 pub fn build() -> Result<Build, String> {
-    let id = |path: &str| {
-        let notes = file(Path::new(path))?;
-        build_id(&notes).ok_or_else(|| format!("{path} does not say which build this is"))
-    };
+    let root = Path::new("/");
+    let [vmlinux, kvm, kvm_amd] = NOTES.map(|note| id(&root.join(note)));
     Ok(Build {
-        release: text(Path::new("/proc/sys/kernel/osrelease"))?,
-        vmlinux: id("/sys/kernel/notes")?,
-        kvm: id("/sys/module/kvm/notes/.note.gnu.build-id")?,
-        kvm_amd: id("/sys/module/kvm_amd/notes/.note.gnu.build-id")?,
+        release: text(&root.join(RELEASE))?,
+        vmlinux: vmlinux?,
+        kvm: kvm?,
+        kvm_amd: kvm_amd?,
         kvm_source: text(Path::new("/sys/module/kvm/srcversion"))?,
         kvm_amd_source: text(Path::new("/sys/module/kvm_amd/srcversion"))?,
     })
