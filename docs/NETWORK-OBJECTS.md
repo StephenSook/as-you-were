@@ -125,12 +125,12 @@ All of it follows from `/etc/virtax/single-node.env`. A second run keeps what is
 
 | Object | Made by | Content from |
 |---|---|---|
-| Tunnel `virtax-net-tun` (geneve, port 6082, hardware address by lot, `rp_filter=0`) | `worker/network/src/network.rs:30`, `:339-340` | settings |
+| Tunnel `virtax-net-tun` (geneve, port 6082, hardware address by lot, `rp_filter=0`) | `worker/network/src/network.rs:30`, `TUNNEL` in `Network::open_checking` | settings |
 | `virtax-net0` (dummy, no ARP, hardware address `02:00:` + gateway, the gateway /32) | `network.rs:31`, `:374-378` | settings |
-| Programs `from_other_hosts` (tunnel, incoming), `from_this_host` (`virtax-net0`, outgoing) | `network.rs:320-456` | settings |
+| Programs `from_other_hosts` (tunnel, incoming), `from_this_host` (`virtax-net0`, outgoing) | `Network::open_checking` in `network.rs` | settings |
 | 30 pinned maps | `network.rs:34-70` | see part 6 |
 | nft table `ip virtax-net`: set `nets`, masquerade of the machines' connections by the **name** of the card | `worker/network/src/outside.rs:13-48` | the rule: settings; the set: the machines |
-| Lock (flock) on the pin folder | `network.rs:2113` | none; the program that comes next takes it |
+| Lock (flock) on the pin folder | `hold_the_pins` in `network.rs` | none; the program that comes next takes it |
 | Listeners on the gateway, port 53, and on the worker's address, 7402 and 7403 | the worker | settings; back when the worker starts |
 
 With a fabric or a connected network there are also `virtax-net-fab`, `vxn-<number>` and the speaker's two maps. A one-server
@@ -148,15 +148,15 @@ this second network loses every connection through a public port: the answers of
 
 | Object | Made by | Content from |
 |---|---|---|
-| Tap `virtax-x` + hash of machine and net (`worker/bin/src/vmm.rs:260`): persistent, no packet information, network header, several queues, hardware address of the gateway, mtu 1450, `rp_filter=0`, no IPv6 address | `worker/network/src/network.rs:872-950`, `system.rs:74` | the machines |
+| Tap `virtax-x` + hash of machine and net (`tap_name` in `worker/bin/src/vmm.rs`): persistent, no packet information, network header, several queues, hardware address of the gateway, mtu 1450, `rp_filter=0`, no IPv6 address | `worker/network/src/network.rs::Network::tap`, `system.rs:74` | the machines |
 | Two queues and the offloads of the tap | the monitor, `worker/vmm/src/vm/virtio/tap.rs:67-85`, `:204` | the machine's own agreement with its card; the monitor sets it again |
-| Program `at_the_machine` (tap, incoming), pinned as `taps/<tap>` | `network.rs:872-950` | settings |
-| Entry in `VIRTAX_TAPS`: **number of the tap** to address | `network.rs:872-950` | the machines |
-| Entries in `VIRTAX_NETS` and `VIRTAX_EGRESS`; route to the machine's address over `virtax-net0` (protocol 157), on the host and in the namespace | `network.rs:1279` | the cluster's state |
+| Program `at_the_machine` (tap, incoming), pinned as `taps/<tap>` | `Network::tap` and `Program::at_the_tap` in `network.rs` | settings |
+| Entry in `VIRTAX_TAPS`: **number of the tap** to address | `Network::enter_tap` in `network.rs` | the machines |
+| Entries in `VIRTAX_NETS` and `VIRTAX_EGRESS`; route to the machine's address over `virtax-net0` (protocol 157), on the host and in the namespace | `Network::apply` in `network.rs` | the cluster's state |
 | Its address in the nft set `nets` | `outside.rs:36` | the machines |
-| Entry in `VIRTAX_PUBLIC` and `VIRTAX_SEGMENTS` of the ingress node for each public port | `network.rs:1279` | the cluster's state |
+| Entry in `VIRTAX_PUBLIC` and `VIRTAX_SEGMENTS` of the ingress node for each public port | `Network::apply` in `network.rs` | the cluster's state |
 
-A machine's frames to its gateway do not depend on the hardware address of the tap. The tap carries the program `at_the_machine` at `tc` ingress, set last (`network.rs:982` attaches it before the tap is brought up, and it stays through any later change of the device). Linux runs the `tc` ingress program as a frame comes in, before it reaches `ip_rcv_core`, where the kernel drops a frame whose destination hardware address is not the device's own (`PACKET_OTHERHOST`). The program ends every frame of the machine with one of two answers (`worker/ebpf/src/decision.rs`, `Decision::conclude`): it sends it on to another device (`bpf_redirect`, `bpf_redirect_peer`: the gateway device, a peer, the tunnel) or it drops it (`TC_ACT_SHOT`); it never lets a frame fall through to the host's own stack (no `TC_ACT_OK` in the program). A redirected frame leaves the tap before `ip_rcv_core`, a dropped one is freed, so the kernel's check of the tap's address never acts on it. The tap's own hardware address is therefore not on the path: whatever a race with udev leaves on the tap, the machine's frames still go on. The connections of the age trial all went on with none wrong and none backwards, which is this. It is virtax's own code.
+A machine's frames to its gateway do not depend on the hardware address of the tap. The tap carries the program `at_the_machine` at `tc` ingress, set last (`Network::tap` in `network.rs` attaches it before the tap is brought up, and it stays through any later change of the device). Linux runs the `tc` ingress program as a frame comes in, before it reaches `ip_rcv_core`, where the kernel drops a frame whose destination hardware address is not the device's own (`PACKET_OTHERHOST`). The program ends every frame of the machine with one of two answers (`worker/ebpf/src/decision.rs`, `Decision::conclude`): it sends it on to another device (`bpf_redirect`, `bpf_redirect_peer`: the gateway device, a peer, the tunnel) or it drops it (`TC_ACT_SHOT`); it never lets a frame fall through to the host's own stack (no `TC_ACT_OK` in the program). A redirected frame leaves the tap before `ip_rcv_core`, a dropped one is freed, so the kernel's check of the tap's address never acts on it. The tap's own hardware address is therefore not on the path: whatever a race with udev leaves on the tap, the machine's frames still go on. The connections of the age trial all went on with none wrong and none backwards, which is this. It is virtax's own code.
 
 The hardware address of `virtax-net0` is on that path. What a machine sends to its gateway or through it to the outside is handed to this device as if it had come in there (`Decision::Host`, `bpf_redirect` with `BPF_F_INGRESS`), addressed to the gateway. There Linux does compare, and drops it when the device has another address. virtax as published makes the device and sets its address a moment later. udev also gives a new device an address when it has only the kernel's random one, and when its look falls between the two, it writes its own over the right one. Then no machine of that worker opens a connection to the outside, and nothing says so (`results/net/device-address`, [our report](https://github.com/boxd-sh/virtax/issues/2199)). Here the address is in the message that makes the device (`netlink.rs`, `make`), so udev finds it set and leaves it alone. After a crash this could not happen before either, as long as the network came back early: `put` makes the device when no udev runs yet, and the worker takes the one that is there. When `raise-next` has no network to bring back, or cannot (`raise/next/src/main.rs`), the worker makes the device later and beside udev, as after any start, and there the old order had the same gap.
 

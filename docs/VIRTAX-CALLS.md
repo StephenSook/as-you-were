@@ -12,15 +12,15 @@ One line per virtax function that is called or changed on the path of a crash: f
 - `virtax/worker/kernel/zig/write.zig`, `pages`: zeros laid over a page of a layer below are a page of their own, since the shared page of zeros has no note.
 - `virtax/worker/kernel/c/fault.c`, `virtax_answer`: a page fault that finds the region full fails (SIGBUS), so the program that asked for the page gets an error at once. What a machine does when the region is full says `docs/LIMITS.md`.
 - `virtax/worker/kernel/zig/control.zig`, `createRegion` and `putAway`: a machine larger than what is free is refused with both numbers, and putting pages away is not permitted.
-- The controls use `virtax/cli/src/storage.rs:637,382` for the boot disk and network, `machine.rs:505,619,869,819` to create, inspect, stop and start the same guest, and `ports.rs:140` for a direct TCP connection.
+- The controls use `virtax/cli/src/storage.rs:637,382` for the boot disk and network, `machine.rs::Create::made`, `machine.rs::get`, `machine.rs::Stop::run` and `machine.rs::lifecycle` to create, inspect, stop and start the same guest, and `ports.rs:140` for a direct TCP connection.
 - Cleanup checks the label and ID before it releases a port or removes a machine, network or disk. See `virtax/cli/src/ports.rs:189,273`, `machine.rs:696,758` and `storage.rs:397,412,707,722`.
 - With the prepared guest disk, `virtax/cli/src/storage.rs:653` copies it before the witness writes its marker.
-- The outside caller listens with `vx machine console`, `virtax/cli/src/machine.rs:1252`. Without it the round only knows what the guest says that it printed. The line has to hold the number that was just asked for.
-- The number of processors that the machine was made with is `shape.cpus` of `vx machine get`, `virtax/cli/src/machine.rs:619`. Without it a guest that lost a processor could leave it out of its answers.
+- The outside caller listens with `vx machine console`, `console` in `virtax/cli/src/machine.rs`. Without it the round only knows what the guest says that it printed. The line has to hold the number that was just asked for.
+- The number of processors that the machine was made with is `shape.cpus` of `vx machine get`, `get` and `machine_item` in `virtax/cli/src/machine.rs`. Without it a guest that lost a processor could leave it out of its answers.
 - The disposable PostgreSQL machine uses the image environment option in `virtax/cli/src/words.rs:134-136`. The Redis machine passes its memory-only settings as command arguments in `virtax/cli/src/machine.rs:453-473`.
 - The rounds with Postgres and Redis keep what both programs wrote: `vx machine logs`, `virtax/cli/src/inside.rs:311`. A verdict comes only from what Postgres wrote after its last start. For that start its machine is stopped with `vx machine stop <id> --wait`, which sends the stop signal of the image and waits for as long as virtax does by default, `virtax/cli/src/machine.rs:847`, and started with `vx machine start <id> --wait`.
-- The rounds read a server's own name from `[own] name` in `/etc/virtax/worker.toml`, as `virtax/installer/src/render.rs:484` writes it, and compare it with `on` of `vx machine get`. If it moves, each new round is INCOMPLETE `missing_provenance`.
-- The file test transfers a static binary over `vx machine exec --input` (`virtax/cli/src/inside.rs:130-154,221-228`). Its hash is checked in the guest before each execution.
+- The rounds read a server's own name from `[own] name` in `/etc/virtax/worker.toml`, as `own_for_worker` in `virtax/installer/src/render.rs` writes it, and compare it with `on` of `vx machine get`. If it moves, each new round is INCOMPLETE `missing_provenance`.
+- The file test transfers a static binary over `vx machine exec --input` (`Exec::exec` in `virtax/cli/src/inside.rs`). Its hash is checked in the guest before each execution.
 
 In the storage server all of it is on only where `VIRTAX_KEEP_STORAGE` names a folder. Without one, writes, the order of requests and the request tables are as in virtax.
 
@@ -93,7 +93,7 @@ Network after a crash (`raise/net`), called:
 The crash and the kept memory:
 
 
-- `virtax/cli/src/machine.rs:936-964` requests the live move to the requested worker. The caller reads placement and challenges the original sockets after each move.
+- `Move::run` in `virtax/cli/src/machine.rs` requests the live move to the requested worker. The caller reads placement and challenges the original sockets after each move.
 - After a guest reset, `virtax/control/bin/src/cluster.rs:328-337` reads the elected leader and members. Check new Linux boot IDs and running workers separately because the member state can predate a reset.
 - The plain cluster control requests two processors per guest and checks placement on each worker. `virtax/cluster/src/apply/place.rs:180-196` checks processor count per machine and free memory per worker.
 - `virtax/sdk/rust/src/machine.rs:576-580,743-751` names the boot disk in the machine shape. The one-disk test records that ID separately from the marker read from the filesystem.
