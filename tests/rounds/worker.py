@@ -21,6 +21,7 @@ NAMES = ["stays", "lost", "strict", "plain"]
 KEPT = pathlib.Path("/keep/machines")
 FILES = pathlib.Path("/keep/worker" if KEPT.exists() else "/run/raised/worker")
 LAST = pathlib.Path("/var/lib/virtax/raised/last.json")
+SECOND = pathlib.Path("/run/raise/server.json")
 BOOT = pathlib.Path("/proc/sys/kernel/random/boot_id")
 WHY = "a test killed its monitor"
 WHY_ALL = "a test ended this Linux in name only"
@@ -112,15 +113,24 @@ def room():
     return {"pages": pages, "free": free} if keeps else {}
 
 
+def second():
+    """What the worker is told of the next second Linux, if somebody has looked since this Linux started."""
+    try:
+        told = json.loads(SECOND.read_text())
+    except FileNotFoundError:
+        return None
+    return {"lacks": told["lacks"], "restart": told["restart"]} if told["boot"] == BOOT.read_text().strip() else None
+
+
 def look(machines):
-    running, seen = monitors(), {}
+    told, running, seen = second(), monitors(), {}
     for name, machine in zip(NAMES, machines):
         got = get("machine", machine)
         seen[name] = {"get": got, "monitors": of(machine, running)}
         if seen[name]["monitors"]:
             seen[name]["inside"] = inside(machine)
     return {"at": time.time(), "boot": BOOT.read_text().strip(), "machines": seen, "monitors": running, "room": room(),
-            "worker": service("virtax-worker"), "files": sorted(p.name for p in FILES.iterdir())}
+            "worker": service("virtax-worker"), "files": sorted(p.name for p in FILES.iterdir()), "second": [told, second()]}
 
 
 def until(what, true, seconds):
@@ -306,9 +316,17 @@ def says(seen, name):
 
 
 def after_a_crash(seen, name):
-    """A machine that came back waits for nothing, and says that another crash would end it until the server is started again."""
+    """A machine that came back waits for nothing. While its server is not ready for another crash the machine says so, and when
+    only a restart of the server ends that, it says this first. A server can get ready during a look, so either answer is right."""
     said = says(seen, name)
-    return said.startswith(AFTER_A_CRASH) and "not protected: " in said
+
+    def fits(told):
+        if told and not told["lacks"]:
+            return said == ""
+        if told and told["restart"]:
+            return said.startswith(AFTER_A_CRASH) and "not protected: " in said
+        return said.startswith("not protected: ")
+    return any(map(fits, seen["second"]))
 
 
 def new_run(services, unit):
@@ -454,7 +472,7 @@ def judge_crash(folder, meta):
             one = seen["machines"][name]
             want(len(pids(seen, name)) == 1 and pids(seen, name) == pids(after, name) and one["get"]["phase"] == "running",
                  f"{at}: it runs, in one monitor {pids(seen, name)}")
-            want(after_a_crash(seen, name), f"{at}: it says that another crash would end it, and nothing else: {says(seen, name)!r}")
+            want(after_a_crash(seen, name), f"{at}: it says whether another crash would end it, and nothing else: {says(seen, name)!r}")
             want(guest(seen, name) == guest(before, name) and one["inside"]["code"] == 0,
                  f"{at}: exec works, the machine's own Linux is the same, its disk takes a write")
             want(starts(seen, name) == 1, f"{at}: nothing else was started from its disk: {starts(seen, name)} start")
