@@ -58,6 +58,28 @@ def test_unchanged_copy(copy):
     assert "repeated data packets=1 holes=0" in result
 
 
+def test_late_reply_and_catch_up():
+    result = read(ROOT / "runs/s4")
+    assert "uptime #3941..3942 guest=55.000 caller=2636.840" in result
+    assert "next interval #3942..3943 guest=2657.000 caller=92.518" in result
+    assert "difference=-739.370 ms in step=no" in result
+    assert result.endswith("HELD through 5\n")
+
+
+def test_identity_changes_are_located_to_the_end(copy):
+    path = copy / "listens.txt"
+    rows = path.read_bytes().splitlines()
+    for j in range(100, 140, 2):
+        fields = rows[j].split()
+        fields[6] = b"0"*len(fields[6])
+        rows[j] = b" ".join(fields)
+    path.write_bytes(b"\n".join(rows) + b"\n")
+    result = read(copy)
+    assert "listens program change line 140" in result
+    assert "identity transitions=40" in result
+    assert result.splitlines()[-1].startswith("LOST before panic 1")
+
+
 def test_disk_records_restart_after_last_answer():
     result = read(ROOT / "runs/s1")
     assert "disk start 2 line 480 after 315 asks and 163 says" in result

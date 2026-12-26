@@ -140,8 +140,7 @@ class Identity:
             for label, old, new in zip(("Linux", "program"), self.last, pair):
                 if old != new:
                     change = f"line {line} {old.decode()} -> {new.decode()}"
-                    if self.changes <= 12:
-                        print(f"  {self.name} {label} change {change}")
+                    print(f"  {self.name} {label} change {change}")
                     self.report.lost(when, f"{self.name} {label} changed", change)
         if self.last is None:
             print(f"{self.name} first Linux {pair[0].decode()} program {pair[1].decode()}")
