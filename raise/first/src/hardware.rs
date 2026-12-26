@@ -135,6 +135,21 @@ mod tests {
             "EDAC MC: UE instance: 0 block 0 count: 1 'L2'",
             "EDAC: PCI Parity Error",
             "Memory failure on page 1234",
+            // The ends of a machine check, each with its count in the dead kernel too.
+            "Panicing machine check CPU died",
+            "MCA architectural violation!",
+            "Fatal machine check",
+            "Fatal machine check from unknown source",
+            "Timeout: Not all CPUs entered broadcast exception handler",
+            "Timeout: Subject CPUs unable to finish machine check processing",
+            "Timeout: Monarch CPU unable to finish machine check processing",
+            "Timeout: Monarch CPU did not finish machine check processing",
+            "Too many consecutive machine checks while accessing user data",
+            "Consecutive machine checks to different user pages",
+            "Fatal local machine check",
+            "Fatal machine check on current CPU",
+            "Local fatal machine check!",
+            "Failed kernel mode recovery",
         ] {
             let line = format!("Kernel panic - not syncing: {words}");
             assert_eq!(end(&said(&["one", &line, "CPU: 1 UID: 0 PID: 0 Comm: swapper/1"])), End::Hardware(words));
