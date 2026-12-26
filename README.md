@@ -158,7 +158,7 @@ virtax runs the machines, their disks, their network and the cluster. This is wh
 - **`vx`**, used to make, move and reach machines. `vx machine back --silent` asks the cluster first now, and refuses while that still calls the machine's server alive. Without an answer it goes on as before ([`machine.rs`](virtax/cli/src/machine.rs)).
 - **The makers' guest**, its kernel and its first program, is used as published.
 
-`raise` is the program of ours that loads the second Linux and says whether a server is protected. The cases in which it says yes and should say no stand first in [`docs/LIMITS.md`](docs/LIMITS.md). [`docs/VIRTAX-CALLS.md`](docs/VIRTAX-CALLS.md) goes through the calls and changes one by one, and says what breaks without each.
+`raise` is the program of ours that loads the second Linux and says whether a server is protected. The cases in which it says yes and should say no stand near the top of [`docs/LIMITS.md`](docs/LIMITS.md). [`docs/VIRTAX-CALLS.md`](docs/VIRTAX-CALLS.md) goes through the calls and changes one by one, and says what breaks without each.
 
 ## Faults we found in virtax
 
@@ -181,6 +181,8 @@ We made them happen in tests and have not seen them on a server in use. This tre
 - **One real server, and each panic was ordered.** It was an AMD EPYC 4245P that had just been started, with one, three or eight small machines on it, each with one disk. Everything else ran on virtual servers.
 - **Processors by AMD and one build of the kernel:** `7.0.0-56-generic` of Ubuntu 24.04. On another one the server is not protected, and `raise status` says so.
 - **After a hard reset or a power cut** the machines start again from their disks, as with virtax alone.
+- **A machine can run twice when an operator gives it away.** After `vx machine back --silent` right after a crash, its own server can bring it back as well, until it hears from the cluster again. Our `vx` refuses that while the cluster still calls the server alive ([when it does not, and what is lost](docs/LIMITS.md)).
+- **It stands on virtax v0.1.19.** v0.1.20 and v0.1.21 came out on 24 and 25 December, after this tree was made. [`docs/LIMITS.md`](docs/LIMITS.md) names the faults that they repaired and this tree still has. <!-- not a result: dates of releases -->
 - **For cards of two drivers**, `virtio-pci` and `uhci_hcd` (old USB controllers), it is taken on trust that the reset of the second Linux stopped them.
 - **Connections through virtax's own channel** (`vx run`, `vx ssh`) and through `vx host` always end.
 
