@@ -33,13 +33,13 @@ The region has to hold all machines of this server at once. Count each with the 
 | 64 GiB, 16 processors | 32 | 8 | 6,208 MiB | 14.4 GiB | 128 <!-- not a result: worked out from the sizes --> |
 | 128 GiB, 32 processors | 72 | 8 | 11,744 MiB | 29.4 GiB | 288 <!-- not a result: worked out from the sizes --> |
 
-Firmware and the kernel take a part of each server. Here it is as much as on our own real server, which has 64 GiB and shows 60.4. <!-- not a result: what /proc/meminfo says there -->
+Firmware and the kernel take a part of each server. Here it is as much as on the computer that holds our virtual servers, which has 64 GiB and shows 60.4. <!-- not a result: what /proc/meminfo says there -->
 
-The last column is four machines for each GiB of the region. The second Linux is made for so many, unless `--machines` says another number. The server's own Linux needs some memory for each of them too: virtax's worker reckons with 64 MiB for a machine and 8 MiB for each GiB of its memory. When it could not carry one more, the server gets no new machine. A larger region than here is possible, and step 1 says how many machines it would then carry. <!-- not a result: numbers of measure.rs and size.sh -->
+The last column is four machines for each GiB of the region. The second Linux is made for so many, unless `--machines` says another number. The server's own Linux needs some memory for each of them too: virtax's worker reckons with 64 MiB for a machine and 8 MiB for each GiB of its memory. On the servers that we looked at, a machine of 512 MiB took 18 to 56 MiB. When it could not carry one more, the server gets no new machine. A larger region than here is possible, and step 1 says how many machines it would then carry. <!-- not a result: numbers of measure.rs and size.sh -->
 
 A server with less than 16 GiB is good for a trial and does not pay otherwise. The second Linux needs about 2 GiB however small the region is, and so does the server's own. Of 8 GiB about 2 are left for machines. <!-- not a result: worked out from the sizes -->
 
-virtax's `overcommit` in `cluster.toml` still works, and on a protected server it is a number of regions. Without a word there it is 1. With more than that virtax promises memory that is not there. A machine that runs then stands still as soon as it needs one more page of a full region, and it goes on when another one gives memory back (`docs/LIMITS.md`).
+virtax's `overcommit` in `cluster.toml` still works, and on a protected server it is a number of regions. Without a word there it is 1. On a single server `virtax-install` takes a new number only while no machine runs. With more than that virtax promises memory that is not there. A machine that runs then stands still as soon as it needs one more page of a full region, and it goes on when another one gives memory back (`docs/LIMITS.md`).
 
 ## A newer release over this one
 
