@@ -71,5 +71,3 @@ From `results/rented-2/b-1/console.txt`.
 A drawing in three columns: before, the panic, after. On top a caller has one connection to the server through all three, with a pause at the panic. In the middle the server's Linux runs virtax while a second Linux waits, then it panics and jumps, then the second Linux runs virtax. Below, one band of memory with the machines in it goes through all three.
 
 From [`docs/DESIGN.md`](../DESIGN.md). The program looks for the code of each step before it draws.
-
-A picture of the project's own page comes here when that page is public.
