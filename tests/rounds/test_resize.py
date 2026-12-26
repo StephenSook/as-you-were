@@ -200,3 +200,18 @@ def test_a_wrong_page_in_the_played_round(tmp_path):
         (tmp_path / f"{name}.txt").write_text("".join(f"{asked} {answered} {json.dumps(answer)}\n" for asked, answered, answer in rows))
     (tmp_path / "console.txt").write_text((RESULTS / "console.txt").read_text(encoding="utf-8"), encoding="utf-8")
     assert resize.judge(tmp_path).startswith("WRONG machine-1: 1 pages are wrong")
+
+
+@pytest.mark.parametrize("folder", ["after", "during"])
+def test_what_the_two_later_rounds_say(folder, capsys):
+    last = resize.judge(RESULTS / folder)
+    assert last.startswith("WENT ON both machines")
+    assert capsys.readouterr().out + last + "\n" == (RESULTS / folder / "verdict.txt").read_text(encoding="utf-8")
+    silent = [f"{int(line.split('silent for ')[1].split(' ms')[0]) / 1000:.3f} s" for line in (RESULTS / folder / "verdict.txt").read_text(encoding="utf-8").splitlines() if "silent for" in line]
+    assert f"| {', '.join(silent)} | [`{folder}`]({folder}/) " in (RESULTS / "README.md").read_text(encoding="utf-8")
+
+
+def test_the_crash_of_during_came_0_1_s_after_the_order():
+    began, answer, crashed = (RESULTS / "during" / "order.txt").read_text(encoding="utf-8").splitlines()
+    assert answer.endswith("has 3 processors and 640 MiB of memory.")
+    assert 0.1 <= float(crashed) - float(began) < 0.15

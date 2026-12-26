@@ -1,10 +1,16 @@
 # A machine that was made larger while it ran, and then its server crashed
 
-**One round, 26 December 2026, 07:15 UTC, with the build de53afe1b208. The machine went on with its new size, and nothing in it was lost.** <!-- not a result: one uncounted round -->
+**Three rounds on 26 December 2026 with the build de53afe1b208, each with one crash of a virtual server. In two the machine had its new size when the crash came, in the third the crash came 0.1 s after the order for it. It went on each time, with its new size, and nothing in it was lost.** <!-- not a result: three uncounted rounds -->
 
-This round is not counted: it is one crash of one virtual server, and its plan was not public before it.
+They are not counted: they are too few, and their plan was not public before them. A fourth one is void, because the program in our machines had a fault (below).
 
-## What was done
+| Round | The crash | Silence of the machine, and of the one beside it | Files |
+| --- | --- | ---: | --- |
+| 07:15 UTC | 15.5 s after the order | 1.780 s, 1.276 s | in this folder <!-- not a result: one uncounted round --> |
+| 08:47 UTC | 13.6 s after the order | 1.731 s, 1.113 s | [`after`](after/) <!-- not a result: one uncounted round --> |
+| 08:46 UTC | 0.1 s after the order | 1.706 s, 1.064 s | [`during`](during/) <!-- not a result: one uncounted round --> |
+
+## What was done in the first round
 
 1. A machine began with 1 processor and 256 MiB. It was made with `--most-cpus 4 --most-memory 768M`. A machine without that room cannot grow, crash or not.
 2. While it ran, `vx machine resize` gave it 3 processors and 640 MiB. It had them after 2.1 s. <!-- not a result: one uncounted round, told.txt -->
@@ -12,7 +18,7 @@ This round is not counted: it is one crash of one virtual server, and its plan w
 4. `raise status` said yes. Then the server's Linux was made to panic with `sysrq`.
 5. A second machine beside it was never changed. Each machine had one caller, with one connection that was never opened again.
 
-## What was there afterwards
+## What was there afterwards in the first round
 
 `python3 tests/rounds/resize.py judge results/resized` reads the files here and says:
 
@@ -35,14 +41,28 @@ After the crash the machine was told to grow to 4 processors. virtax refused at 
 
 Within 3 processors virtax took an order that we gave by hand afterwards: 512 MiB, and the machine itself then showed 3 processors and two added blocks. No file of that is kept.
 
+## The crash 0.1 s after the order
+
+In [`during`](during/) a program on the server gave the order for 3 processors and 640 MiB, waited 100 ms and made its Linux panic. `order.txt` has both moments and what virtax said between them: `has 3 processors and 640 MiB of memory`. So virtax had given the machine its new size. The machine itself has to switch the new processors and memory on, and in the round `after` it had them 1.9 s after the order. <!-- not a result: one uncounted round, during/order.txt and after/told.txt -->
+
+After the crash both machines went on. The first one had 1 processor and 256 MiB at the last look before the crash, and all 3 processors and 640 MiB at the first look after it. Its 16,384 pages were right, and they lay in the memory that it had from the start. Then it took one more order, to 4 processors and 768 MiB, and filled a part of that too. An order for 5 was refused with `more than the machine can be grown to`. <!-- not a result: one uncounted round, during/told.txt and during/verdict.txt -->
+
+The round `after` is the first one again, with the present form of the program. Its machine too got no fourth processor afterwards (`no worker has room for the machine`), and 3 processors with 768 MiB at once. <!-- not a result: one uncounted round, after/told.txt -->
+
+`verdict.txt` in both folders is what `resize.py judge` says of them.
+
+**The void one.** The first try of `during`, at 08:19 UTC, says nothing about the pages of a machine: its two machines never filled their memory. Our program asks Linux for small pages first (`madvise`), and the Linux of these machines was built without the large ones and answers with an error. The program took that for a failure (`OSError(22, 'madvise')`), and the round went on without a pattern. Now the program goes on at that answer, and a round whose machine cannot fill its memory stops. What that round told is in [`during-first-try`](during-first-try/).
+
 ## What this does not show
 
-- How often it goes well. It is one crash.
+- How often it goes well. These are three crashes. <!-- not a result: how many there were -->
 - A real server.
-- A crash in the middle of such a change. Here it was over for 13 s. <!-- not a result: one uncounted round, told.txt -->
+- At which step of the change the crash of `during` came. Nobody looked at the machine between the order and the crash.
 - A machine that was made smaller before the crash.
 
 ## The files
+
+The two other folders have the same ones, but no `memory.txt`.
 
 | File | What it is |
 | --- | --- |
@@ -53,6 +73,6 @@ Within 3 processors virtax took an order that we gave by hand afterwards: 512 Mi
 | `console.txt`, `steps.txt` | The server's console from the crash on, and the times of the comeback |
 | `memory.txt` | The memory of the computer under the server, for [another question](../first-crash/README.md) |
 
-The round was played by an earlier form of [`resize.py`](../../tests/rounds/resize.py) and [`resize_guest.py`](../../tests/rounds/resize_guest.py). Its steps were the same up to the first look after the crash. The judge was written afterwards, and reads the answers of the machines and the console alone.
+The first round was played by an earlier form of [`resize.py`](../../tests/rounds/resize.py) and [`resize_guest.py`](../../tests/rounds/resize_guest.py). Its steps were the same up to the first look after the crash. The judge was written afterwards, and reads the answers of the machines and the console alone.
 
-One word was taken out of `console.txt`, the name of an application in Ubuntu's own list of AppArmor profiles, because our check of what goes into this repository refuses it.
+One word was taken out of each `console.txt`, the name of an application in Ubuntu's own list of AppArmor profiles, because our check of what goes into this repository refuses it.
