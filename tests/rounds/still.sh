@@ -367,7 +367,7 @@ round() { # round <kind> <number>
   # What the dead Linux could still write to its disk about programs that died before the crash.
   # ignored: in most kinds none died.
   on "journalctl -k -o cat _BOOT_ID=${boot//-/} | grep segfault" > "$to/segfaults.txt" || true
-  printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"hole":%s,"loaded_by":"%s","load":%s,"utc":"%s"}\n' \
+  printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"hole":%s,"loaded_by":"%s","load":%s,"writers":1,"utc":"%s"}\n' \
     "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$hole" "$loaded_by" "${LOAD:-0}" "$(date -u +%FT%TZ)" > "$to/round.json"
   # ignored: whatever becomes of this Linux then, it is given what is not its own.
   [ "$kind" != CONTROL-grow ] || on 'bash /root/still/server.sh further raise-take-used' > "$to/further.txt" 2>&1 || true

@@ -126,18 +126,34 @@ held: page tables: pages 9, changed 0, written over 0, given 0
 held: kept region: pages 262144, changed 0, written over 0, given 0
 held: kept keep: pages 262144, changed 40, written over 0, given 0
 held: no memory of this server: pages 1, changed 0, written over 0, given 0
+wrote: raise grow: table of devices: 3 pages, the entry of a card that this Linux has a driver for
+wrote: raise grow: kept keep: 40 pages, the journal of the file system of /keep
 came: 30 blocks of 128 MiB, pages 1250000, written over 1200000
 memory: before 900000 kB, after 5900000 kB
 nodes: 2, blocks of another node than before 0
 lists: memory 7070000 kB, place 1048576 kB
 processors 3, the next place: 40000000-7fffffff : Crash kernel
 """
-BUSY = """busy: 60 s, drive 9000 MiB, network 3000 MiB there and back, 0 pieces wrong
+BUSY = """since: table of devices: pages 512, changed 0
+since: kept region: pages 262144, changed 0
+since: kept keep: pages 262144, changed 2
+wrote: since: kept keep: 1 pages, the first block of the file system of /keep
+wrote: since: kept keep: 1 pages, a file in /keep
+busy: 60 s, drive 9000 MiB, network 3000 MiB there and back, 0 pieces wrong
 kernel: 0 lines about a refused access, a drive or a card
+wrote: under load: table of devices: 3 pages, the entry of a card that this Linux has a driver for
+wrote: under load: kept keep: 80 pages, the journal of the file system of /keep
+wrote: under load: kept keep: 10 pages, the lists of the file system of /keep
 held: table of devices: pages 512, changed 3, written over 0, given 0
 held: page tables: pages 9, changed 0, written over 0, given 0
 held: kept region: pages 262144, changed 0, written over 0, given 0
 held: kept keep: pages 262144, changed 90, written over 0, given 0
+"""
+# Before raise arm the test makes another stand-in for a machine.
+NONE_MADE = "since: kept region: pages 262144, changed 0\n"
+MADE = """since: kept region: pages 262144, changed 68
+wrote: since: kept region: 64 pages, the stand-in of this test
+wrote: since: kept region: 4 pages, the module's lists about that stand-in
 """
 USUAL = "busy: 15 s, drive 2500 MiB, network 750 MiB there and back, 0 pieces wrong\n"
 HOLE = "127 MiB at 0x40000000 stay away: a part of it was no memory of the dead Linux\n"
@@ -169,7 +185,7 @@ def reason(wake, boot="b1", why=None):
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1), third=None, hole=False, busy=None, mounts=None, usual=USUAL):
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD, processors=(1, 1), third=None, hole=False, busy=None, mounts=None, usual=USUAL, writers=1):
     """The word that count.py has for this round."""
     if last is None:
         last = "" if OWN in console or kind in ("stranger", "stuck") or not wake or not wake["processors"] else reason(wake)
@@ -187,7 +203,7 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         for name, text in ("load.json", at_load), ("crash.load.json", at_crash), ("held.txt", held):
             (to / name).write_text(text)
         khz, measured = clock
-        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": processors[1], "processors": 4, "boot": "b1", "khz": khz, "hole": hole, "loaded_by": loaded_by, "load": 0 if busy is None else 60}))
+        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": processors[1], "processors": 4, "boot": "b1", "khz": khz, "hole": hole, "loaded_by": loaded_by, "load": 0 if busy is None else 60, "writers": writers}))
         (to / "busy.txt").write_text(busy or "")
         (to / "measured.txt").write_text(measured)
         (to / "console.txt").write_text(console)
@@ -241,11 +257,13 @@ def third(text):
     return "again", PANIC + LOOK2, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (1, 1), text
 
 
-def busy(old="", new="", usual=USUAL):
+def busy(old="", new="", usual=USUAL, by="grow"):
     """The second of two crashes, with a minute of full load before it."""
     text = BUSY.replace(old, new) if old else BUSY
     assert not old or text != BUSY, old
-    return "again", PANIC + LOOK2, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (1, 1), None, False, text, None, usual
+    load = OWN_LOAD if by == "grow" else ("arm", "{one}", "{another}", OWN_LOAD[3])
+    look = LOOK2.replace("my image is grow-1", f"my image is {by}-1")
+    return "again", PANIC + look, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, load, (1, 1), None, False, text, None, usual
 
 
 def broken_piece(name, hole=True):
@@ -391,6 +409,23 @@ CASES = [
     ("a page table that changed under load", "WRONG", busy("pages 9, changed 0", "pages 9, changed 1")),
     ("a kept page that was given out under load", "WRONG", busy("pages 262144, changed 0, written over 0, given 0", "pages 262144, changed 0, written over 0, given 1")),
     ("nothing said of the kept region", "WRONG", busy("held: kept region", "held: another")),
+    ("a stand-in that the test made before raise arm", "as it has to be", busy(NONE_MADE, MADE, by="arm")),
+    ("the same pages, and the test made none", "WRONG", busy(NONE_MADE, MADE)),
+    ("a stand-in that was made, and no page of it was seen", "WRONG", busy(by="arm")),
+    ("half of a stand-in", "WRONG", busy(NONE_MADE, MADE.replace("64 pages", "32 pages").replace("changed 68", "changed 36"), by="arm")),
+    ("one more page of the kept region before the load", "WRONG",
+     busy(NONE_MADE, MADE.replace("changed 68", "changed 69") + "wrote: since: kept region: 1 pages, UNKNOWN, in its pages\n", by="arm")),
+    ("one more that nobody was asked about", "WRONG", busy(NONE_MADE, MADE.replace("changed 68", "changed 69"), by="arm")),
+    ("nobody looked at the kept region before the load", "WRONG", busy(NONE_MADE, "")),
+    ("a page table that changed before the load", "WRONG",
+     busy(NONE_MADE, NONE_MADE + "since: page tables: pages 9, changed 1\nwrote: since: page tables: 1 pages, UNKNOWN\n")),
+    ("the entry of a card without a driver", "WRONG",
+     busy("devices: 3 pages, the entry of a card that this Linux has a driver for", "devices: 3 pages, UNKNOWN, the entry of 0000:00:06.0")),
+    ("changes in /keep whose writer nobody names", "WRONG", busy("wrote: under load: kept keep: 10 pages, the lists of the file system of /keep\n", "")),
+    ("a round from before the writers were asked for", "as it has to be",
+     (*busy(BUSY, "".join(line for line in BUSY.splitlines(True) if not line.startswith(("since: ", "wrote: ")))), 0)),
+    ("a table that raise grow leaves changed, and nobody says by whom", "WRONG",
+     third(FURTHER.replace("wrote: raise grow: table of devices: 3 pages, the entry of a card that this Linux has a driver for\n", ""))),
     ("the third Linux takes what was never memory", "WRONG", third(FURTHER.replace("server: pages 1, changed 0, written over 0, given 0", "server: pages 256, changed 0, written over 256, given 256"))),
     ("it takes nothing", "WRONG", third(NOTHING)),
     ("a hole that the second Linux had named already", "as it has to be", third(FURTHER + HOLE.replace("away:", "away since an earlier crash:"))),

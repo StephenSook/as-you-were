@@ -4,6 +4,7 @@
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 LOOK = re.compile(
@@ -156,6 +157,34 @@ def load_wrong(folder, by, console):
 HELD = re.compile(r"^held: (.+): pages (\d+), changed (\d+), written over (\d+), given (\d+)$", re.M)
 # This Linux uses the IOMMU's own three itself, with a driver that took them over, and the kept disk has a file system.
 IN_USE = "table of devices", "ring of commands", "log of events", "kept keep"
+# Who may write a page of these, by the words of grown.py. A round says so since 26 December 2026 ("writers").
+WRITERS = {
+    "table of devices": {"the entry of a card that this Linux has a driver for"},
+    "ring of commands": {"commands of this Linux to its IOMMU"},
+    "kept keep": {f"{which} of the file system of /keep" for which in ("the first block", "the journal", "the lists")} | {"a file in /keep"},
+}
+# The stand-in for a machine that this test makes: its pages, and what virtax's module writes down about it.
+STAND_IN, ABOUT_IT, PAGES = "the stand-in of this test", "the module's lists about that stand-in", 64
+SINCE = re.compile(r"^since: (.+): pages \d+, changed (\d+)$", re.M)
+WROTE = re.compile(r"^wrote: (since|under load|raise grow): (.+?): (\d+) pages, (.+)$", re.M)
+
+
+def unnamed(text, when, changed, made=False):
+    """Pages that are not as they were, and were not written by one who may. `changed` says how many each piece has, `made`
+    whether the test made a stand-in for a machine in that time."""
+    wrong = []
+    for what, number in changed.items():
+        told = Counter()
+        for time, piece, count, who in WROTE.findall(text):
+            if (time, piece) == (when, what):
+                told[who] += int(count)
+        may = {STAND_IN, ABOUT_IT} if made and what == "kept region" else WRITERS.get(what, set())
+        wrong += [f"{what}, {when}: {count} pages changed by {who}" for who, count in told.items() if who not in may]
+        if told.total() != number:
+            wrong.append(f"{what}, {when}: {number} pages changed, and the writers of {told.total()} are named")
+        if made and what == "kept region" and told[STAND_IN] != PAGES:
+            wrong.append(f"{told[STAND_IN]} of the {PAGES} pages that this test wrote there were seen, so others may be missing too")
+    return wrong
 
 
 # The most that may stay away, whatever the size of the server. In MiB: the block at address 0, the two at the ends of the
@@ -171,7 +200,7 @@ LEFT = re.compile(r"^(\d+) MiB at 0x[0-9a-f]+ stay away(?: since an earlier cras
 HOLE = re.compile(r"^\d+ MiB at (0x[0-9a-f]+) stay away: a part of it was no memory of the dead Linux$", re.M)
 
 
-def grown_wrong(text, first):
+def grown_wrong(text, first, writers):
     """What is not as it has to be after `raise grow`, and what was seen. `first` is what the server's first Linux had."""
     held = {what: tuple(map(int, numbers)) for what, *numbers in HELD.findall(text)}
     came = re.search(r"^came: (\d+) blocks of \d+ MiB, pages (\d+), written over (\d+)$", text, re.M)
@@ -192,6 +221,8 @@ def grown_wrong(text, first):
         wrong.append(f"{moved[1] if moved else 'nobody knows how many'} blocks of memory went to another node of the server")
     wrong += [f"{what}: {numbers[2]} pages written over" for what, numbers in held.items() if numbers[2]]
     wrong += [f"{what}: {numbers[1]} pages changed" for what, numbers in held.items() if numbers[1] and what not in IN_USE]
+    if writers:
+        wrong += unnamed(text, "raise grow", {what: numbers[1] for what, numbers in held.items()})
     if f"\ntoo early: NOT PROTECTED: {SECOND}\n" not in text:
         wrong.append("raise arm before it does not say that raise grow has to come")
     if "\nonce more: it was done already since this Linux started:\n" not in text:
@@ -224,9 +255,9 @@ PART, BUSY = 0.5, 1
 WORK = re.compile(r"^busy: (\d+) s, drive (\d+) MiB, network (\d+) MiB there and back, (\d+) pieces wrong$", re.M)
 
 
-def busy_wrong(text, seconds, first):
+def busy_wrong(text, seconds, first, by, writers):
     """What is not as it has to be after so many seconds of full load on a server that has grown, and what was seen. `first` is
-    what the same load said there before the first crash."""
+    what the same load said there before the first crash. Before `raise arm` this test makes a stand-in for a machine."""
     held = {what: tuple(map(int, numbers)) for what, *numbers in HELD.findall(text)}
     work, kernel = WORK.search(text), re.search(r"^kernel: (\d+) lines about ", text, re.M)
     usual = WORK.search(first)
@@ -251,6 +282,14 @@ def busy_wrong(text, seconds, first):
     for what, (_, changed, over, given) in held.items():
         if given or over or (changed and what not in IN_USE):
             wrong.append(f"{what}: {changed} pages changed, {over} written over, {given} given out under load")
+    if writers:
+        since = Counter()
+        for what, number in SINCE.findall(text):
+            since[what] += int(number)
+        if "kept region" not in since:
+            wrong.append("nobody looked at the kept region between raise grow and the load")
+        wrong += unnamed(text, "since", since, by == "arm")
+        wrong += unnamed(text, "under load", {what: numbers[1] for what, numbers in held.items()})
     return wrong, f", {took} s of load with {drive} MiB on the drive and {network} MiB on the card there and back{of}"
 
 
@@ -359,15 +398,17 @@ def judge(folder):
 
     if kind in ("again", "CONTROL-grow"):
         before = folder if kind == "CONTROL-grow" else folder.parent / folder.name.replace("again", "twice")
-        missing, more = grown_wrong((folder / "further.txt").read_text(), (before / "first.txt").read_text())
+        writers = meta.get("writers", 0)
+        missing, more = grown_wrong((folder / "further.txt").read_text(), (before / "first.txt").read_text(), writers)
         if kind == "again":
             missing += load_wrong(folder, meta["loaded_by"], console)
             if meta.get("load"):
-                wrong, then = busy_wrong((folder / "busy.txt").read_text(), meta["load"], (before / "busy.txt").read_text())
+                usual = (before / "busy.txt").read_text()
+                wrong, then = busy_wrong((folder / "busy.txt").read_text(), meta["load"], usual, meta["loaded_by"], writers)
                 missing, more = missing + wrong, more + then
             seen += f", into the image of raise {meta['loaded_by']}"
             text = (folder / "third.txt").read_text()
-            third, then = grown_wrong(text, (before / "first.txt").read_text())
+            third, then = grown_wrong(text, (before / "first.txt").read_text(), writers)
             third += [f"at {at} is a hole that the second Linux did not have" for at in HOLE.findall(text)]
             missing += [f"in the third Linux {what}" for what in third]
             more += then.replace(", memory", ", in the third Linux memory")
