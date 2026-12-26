@@ -375,7 +375,9 @@ fn read(plan: Plan) -> Result<New, String> {
     let image_bytes = read_file(image)?;
     let image_sha256 = sha256(&image_bytes);
     // The front lies before the image, and Linux unpacks what comes last over the rest.
-    if let Some(name) = archive::files(&image_bytes).and_then(|files| files.into_keys().find(|name| name.starts_with(OWN))) {
+    if let Some(name) =
+        archive::files(&image_bytes).and_then(|files| files.into_keys().find(|name| name.starts_with(OWN)))
+    {
         return Err(format!("{} has a {name} of its own, which would count and not the one of now", image.display()));
     }
     let mut initramfs_bytes = front.to_vec();

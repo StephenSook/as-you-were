@@ -719,7 +719,8 @@ mod tests {
             script(check)
         };
         assert_eq!(said(&format!("bad=0\n{last}")), [""; 0]);
-        let reason = format!("{check} check did not come to its end, so the file is not whole: call install.sh once more");
+        let reason =
+            format!("{check} check did not come to its end, so the file is not whole: call install.sh once more");
         for text in ["", "bad=0\n", "echo all is well\n"] {
             assert_eq!(said(text), [&*reason], "{text}");
         }
