@@ -1810,7 +1810,7 @@ case $group in
     tools_group
     ;;
   headers)
-    planned=9
+    planned=10
     headers_group
     ;;
   rust)
