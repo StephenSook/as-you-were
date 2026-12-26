@@ -112,6 +112,13 @@ impl Card {
         Ok(u16::from_le_bytes(bytes))
     }
 
+    /// The power management of an old chipset says that it is a bridge, has a driver, and moves nothing. A bridge counts
+    /// only when it has the bus.
+    fn idles(&self) -> Result<bool, String> {
+        let failed = |error| format!("{}: {error}", self.folder.display());
+        Ok(self.bridge && self.command().map_err(failed)? & MAY_WRITE == 0)
+    }
+
     /// Takes the bus away. The read after it also waits for everything that the card had already sent.
     fn quiet(&self) -> io::Result<bool> {
         let command = self.command()? & !MAY_WRITE;
@@ -181,11 +188,16 @@ pub fn reach(pci: &Path) -> Result<Vec<String>, String> {
             "the IOMMU holds no card back (iommu=pt): after a crash each can write to all memory {UNTIL} it"
         )]);
     }
-    let line = |card: &&Card| {
-        let driver = card.driver.as_deref().unwrap_or("no driver");
-        format!("card {} ({}, {driver}) goes past the IOMMU: it can write to all memory {UNTIL} it", card.at, card.id)
-    };
-    Ok(loose.iter().map(line).collect())
+    let mut lines = Vec::new();
+    for card in loose {
+        if !card.idles()? {
+            let Card { at, id, driver, .. } = card;
+            let driver = driver.as_deref().unwrap_or("no driver");
+            lines
+                .push(format!("card {at} ({id}, {driver}) goes past the IOMMU: it can write to all memory {UNTIL} it"));
+        }
+    }
+    Ok(lines)
 }
 
 /// Every card but those that write nothing of their own.
@@ -424,14 +436,12 @@ pub fn left_off(pci: &Path) -> Vec<String> {
 
 /// Before a Linux gets memory up to `end`: each card whose driver can name no memory there, in words for a person. What
 /// lies above its reach has to be copied for it, or go through the tables of an IOMMU. A driver may have decided this
-/// when it saw how little memory a second Linux has, so it is asked after that. A bridge counts only when it has the bus:
-/// the power management of an old chipset says that it is one, has a driver, and moves nothing.
+/// when it saw how little memory a second Linux has, so it is asked after that.
 pub fn narrow(pci: &Path, end: u64) -> Result<Vec<String>, String> {
     let mut found = Vec::new();
     for card in all(pci)?.iter().filter(|card| !card.held) {
         let Some(driver) = &card.driver else { continue };
-        let failed = |error| format!("{}: {error}", card.folder.display());
-        if card.bridge && card.command().map_err(failed)? & MAY_WRITE == 0 {
+        if card.idles()? {
             continue;
         }
         let path = card.folder.join("dma_mask_bits");
@@ -527,11 +537,12 @@ mod tests {
         // Memory of another computer lies behind these two, and a switch between graphics cards has the last kind too.
         bus.card("0000:01:00.0", "0x060940", Some("ntb_hw_amd"), 7);
         let other = bus.card("0000:02:00.0", "0x068000", Some("ntb_hw_intel"), 7);
-        assert_eq!(named(), ["0000:01:00.0", "0000:02:00.0"]);
+        bus.card("0000:03:00.0", "0x060a00", Some("mlx5_core"), 7);
+        assert_eq!(named(), ["0000:01:00.0", "0000:02:00.0", "0000:03:00.0"]);
         fs::remove_file(other.join("driver")).expect("no driver");
         let why: Vec<_> = writers(&bus.0).expect("a list").iter().filter_map(Card::unknown).collect();
         assert_eq!(why, ["card 0000:02:00.0 (8086:159b) may write into memory and has no driver"]);
-        let done = quiet(&bus.0, "0000:01:00.0 8086:159b ntb_hw_amd free\n");
+        let done = quiet(&bus.0, "0000:01:00.0 8086:159b ntb_hw_amd free\n0000:03:00.0 8086:159b mlx5_core free\n");
         assert!(done.reasons.iter().any(|why| why.starts_with("card 0000:02:00.0 ")), "{:?}", done.reasons);
         assert_eq!(fs::read(other.join("config")).expect("config")[4], 3);
     }
@@ -545,9 +556,16 @@ mod tests {
         assert_eq!(writers(&bus.0), Ok(vec![]));
         assert_eq!(narrow(&bus.0, 1 << 40), Ok(vec![]));
         assert_eq!(quiet(&bus.0, "").reasons, [""; 0]);
+        // Beside a card that a table holds back, it is not said of it that it can write to all memory.
+        let held = bus.card("0000:01:00.0", "0x020000", Some("ice"), 7);
+        fs::write(held.join("dma_mask_bits"), "64\n").expect("bits");
+        fs::create_dir(held.join("iommu_group")).expect("group");
+        fs::write(held.join("iommu_group/type"), "DMA-FQ\n").expect("type");
+        assert_eq!(reach(&bus.0), Ok(vec![]));
         // One of that kind that has the bus moves something of its own.
         fs::write(power.join("config"), [0, 0, 0, 0, 7, 0]).expect("config");
         assert_eq!(narrow(&bus.0, 1 << 40).map(|named| named.len()), Ok(1));
+        assert_eq!(reach(&bus.0).map(|told| told.len()), Ok(1));
     }
 
     #[test]
@@ -559,7 +577,8 @@ mod tests {
             ("0000:03:00.0", None, "32\n"),
             ("0000:04:00.0", Some("virtio-pci"), "44\n"),
         ] {
-            fs::write(bus.card(at, "0x020000", driver, 7).join("dma_mask_bits"), bits).expect("bits");
+            // Also one that does not write now.
+            fs::write(bus.card(at, "0x020000", driver, 3).join("dma_mask_bits"), bits).expect("bits");
         }
         // A bridge moves nothing of its own.
         bus.card("0000:00:02.1", "0x060400", Some("pcieport"), 7);

@@ -419,8 +419,10 @@ fn up(machines: &Path, down: &Path) -> io::Result<usize> {
     let mut count = 0;
     for folder in folders {
         let folder = folder?;
-        let up = folder.path().join(ORDER).exists() && !is_down(&folder.file_name().to_string_lossy());
-        count += usize::from(up);
+        let name = folder.file_name();
+        let name = name.to_string_lossy();
+        // One that begins with a dot is no machine (docs/KEPT.md).
+        count += usize::from(!name.starts_with('.') && folder.path().join(ORDER).exists() && !is_down(&name));
     }
     Ok(count)
 }
@@ -607,7 +609,7 @@ mod tests {
         let (machines, down) = (folder.join("machines"), folder.join("worker"));
         assert_eq!(up(&machines, &down).ok(), Some(0));
         fs::create_dir_all(&down).expect("a folder");
-        for name in ["runs", "came-back", "stays-down", "ended"] {
+        for name in ["runs", "came-back", "stays-down", "ended", ".gone"] {
             fs::create_dir_all(machines.join(name)).expect("a folder");
             if name != "ended" {
                 fs::write(machines.join(name).join(ORDER), "").expect("a file");
