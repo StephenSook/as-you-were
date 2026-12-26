@@ -72,7 +72,11 @@ for (const path of ['./', './?run=real'])
         if (part === 'close') await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
         else if (part === 'top' || part === 'rail') await page.locator('.down').evaluate((a: HTMLElement) => a.click())
         else await page.evaluate(() => scrollTo(0, 0))
-        await page.waitForTimeout(100)
+        // The scene follows the scroll. A click before it is there would scroll the page away again.
+        await expect.poll(() => one.evaluate((el) => {
+          const { left, right, top, bottom } = el.getBoundingClientRect()
+          return left >= -1 && right <= innerWidth + 1 && top >= -1 && bottom <= innerHeight + 1
+        }), { message: `${at}: it comes into the window` }).toBe(true)
         await still(page)
         const words = page.locator('.recovery .part')
         const was = part === 'after' && href === null ? await words.textContent() : ''
