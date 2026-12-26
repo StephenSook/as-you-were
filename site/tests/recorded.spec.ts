@@ -242,10 +242,14 @@ test('the table has a pair of rows for each series, and the one of three has no 
 
 test('the proof says whose the longest wait on the real server was, and what the caller of virtax alone met there', async ({ page, run }) => {
   const { longest } = run('real-later') as unknown as Tally
+  const { longest: before, third, folder } = run('real')
   const { anew } = run('real').plain
   await page.goto('/evidence/')
   await expect(page.locator('tr[data-tally="real-later"] [data-head="Longest wait of a caller"] a')).toHaveAttribute('href', new RegExp(`/blob/${longest!.kept}/${longest!.path}#L${longest!.line}$`))
-  await expect(page.locator('main p', { hasText: 'a second caller' })).toHaveText('On the real server the longest wait was the one of a second caller. Its machine is not counted.')
+  await expect(page.locator('main p', { hasText: 'a second caller' })).toHaveText(`On the real server the longest wait was the one of a second caller, who asked the third machine: ${longest!.text} in round ${longest!.round}, and ${before.text} in round ${before.round}. That machine is not counted.`)
+  // The chart shows the first of those rounds, and what that caller waited in it stands beside it.
+  expect(third!.round).toBe(folder.split('/').at(-1))
+  await expect(page.locator('#real > p', { hasText: 'programs that judge' })).toContainText(`In this round the caller of the third machine waited ${third!.text}.`)
   // That machines are lost there is how virtax is made, and its own page says so.
   const own = page.locator('a[href="https://docs.virtax.dev/setup/worker-failure"]')
   await expect(own).toHaveCount(1)
@@ -415,9 +419,11 @@ test('every link to a file leads to lines that git holds, and they hold what the
   const limits = [...readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8').matchAll(/\]\((?!https:)([^\s)#]+)(?:#[^\s)]*)?\)/g)].map(([, to]) => posix.join('docs', to!))
   expect(whole).toEqual([...[talk, talk.plain].map(({ folder, file }) => `${folder}/${file}`), ...limits])
   const rounds = JSON.parse(readFileSync(join(site, 'rounds.json'), 'utf8')) as object
-  // Each series whose wait was measured has the longest one in the table.
   expect(fresh).toBe(2)
-  expect(waits).toBe(Object.keys(rounds).filter((id) => (run(id) as Tally).longest).length)
+  // Each series whose wait was measured has the longest one in the table.
+  const longest = Object.keys(rounds).flatMap((id) => (run(id) as Tally).longest ?? [])
+  // Those of the second caller stand below the table once more, and the one of the round that is shown beside its chart.
+  expect(waits).toBe(longest.length + longest.filter(({ round }) => round).length + 1)
   expect(derived).toBeLessThan(checked / 5)
   expect(checked).toBeGreaterThan(200)
 })

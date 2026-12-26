@@ -99,7 +99,7 @@ function beside(run: Run, repo: string): string {
   if (!all) return ''
   const link = `<a href="${lineOf(repo, run, all.file, all.line)}">${all.value} machine${all.value === 1 ? '' : 's'}</a>`
   return all.value === 1 ? `<p>This server ran ${link}.</p>
-` : `<p>This server ran ${link}. The programs that judge a round looked at one of them, and the chart shows that one. Virtax alone had one machine, and another program measured it.</p>
+` : `<p>This server ran ${link}. The programs that judge a round looked at one of them, and the chart shows that one. ${run.third ? `In this round the caller of the third machine waited <a href="${linesOf(repo, run.third)}">${run.third.text}</a>. ` : ''}Virtax alone had one machine, and another program measured it.</p>
 `
 }
 
@@ -151,11 +151,11 @@ export function evidenceHtml(e: Evidence): string {
   const sample = [...e.series, e.session].some((one) => one?.sample)
   // Some servers stayed up.
   const part = e.series.find((one) => !isRun(one) && one.among !== undefined && one.among !== one.servers)
-  // The wait of the caller whose machine no judge looked at stands in a list of its own.
-  const second = e.series.some((one) => one.longest?.path.endsWith('/longest-wait.txt'))
   // And what the caller of virtax alone met there, from the rounds that stand beside those of mine.
   const alone = e.series.filter(isRun).find((run) => run.real)?.plain.anew
   const wait = (one: Run['longest']): string => `<a href="${linesOf(e.repo, one)}">${one.text}</a>`
+  // The wait of the caller whose machine no judge looked at.
+  const second = e.series.flatMap(({ longest }) => (longest?.round ? [`${wait(longest)} in round ${escape(longest.round)}`] : []))
   const changed = e.changed.length === 0
     ? '<p>No file of virtax is changed yet.</p>'
     : `<p>These files differ from the ones that I took from virtax, or are new.</p>
@@ -183,7 +183,7 @@ ${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}${e.watched ? `\n${ku
 <h2 id="counts">What I counted</h2>
 <p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing. ${failed}</p>
 ${buildsIn(e.series).size > 1 ? '<p>My rounds are from more than one build. The table has the name of the build over its rows.</p>\n' : ''}${countsHtml(e.series, e.repo, releaseIn(e.limits))}
-${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${second ? '<p>On the real server the longest wait was the one of a second caller. Its machine is not counted.</p>\n' : ''}${alone ? `<p class="anew">There virtax alone lost the caller's connection, and a new one had an answer after ${alone.least.ms === alone.most.ms ? '' : `${wait(alone.least)} to `}${wait(alone.most)}.</p>\n` : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
+${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${second.length > 0 ? `<p>On the real server the longest wait was the one of a second caller, who asked the third machine: ${second.join(', and ')}. That machine is not counted.</p>\n` : ''}${alone ? `<p class="anew">There virtax alone lost the caller's connection, and a new one had an answer after ${alone.least.ms === alone.most.ms ? '' : `${wait(alone.least)} to `}${wait(alone.most)}.</p>\n` : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
 ${e.series.some((one) => one.real) ? '' : '<p>All of this ran on virtual servers. A crash of a real one is not counted here yet.</p>\n'}<p>One machine went through a hundred crashes of its servers. <a href="../count/">Count the lines in your own browser</a></p>
 </section>
 

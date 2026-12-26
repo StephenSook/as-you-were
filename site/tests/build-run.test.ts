@@ -237,6 +237,7 @@ test('the one server crashed once more with another build: the longest wait of a
   expect(made()).toMatchObject({ status: 0, stderr: '' })
   const next = load(out, 'real-next') as unknown as Tally
   expect(next).toMatchObject({ like: 'real', servers: 1, real: true, went_on: { value: 2 }, of: { value: 2 }, longest: { text: '2,300 ms' }, plain: null })
+  expect(load(out, 'real').third).toBe(null)
   expect(next).not.toHaveProperty('samples')
   // A second caller waited longer. Its machine is not counted, and its wait is in a list of the series.
   writeFileSync(join(at, 'rented/longest-wait.txt'), 'The longest wait, ms\n\nround     the judged machine   the third machine\nr-1                    2,100               3,418\nr-2                    2,300               3,447\n')
@@ -246,7 +247,9 @@ test('the one server crashed once more with another build: the longest wait of a
   })
   third(3447)
   expect(made()).toMatchObject({ status: 0, stderr: '' })
-  for (const id of ['real', 'real-next']) expect(load(out, id)).toMatchObject({ longest: { text: '3,447 ms', holds: '3,447', path: 'results/rented/longest-wait.txt', line: 5 }, went_on: { value: 2 } })
+  for (const id of ['real', 'real-next']) expect(load(out, id)).toMatchObject({ longest: { text: '3,447 ms', holds: '3,447', path: 'results/rented/longest-wait.txt', line: 5, round: 'r-2' }, went_on: { value: 2 } })
+  // The run that is shown is the first round, and its page says what that caller waited in it.
+  expect(load(out, 'real').third).toMatchObject({ text: '3,418 ms', line: 4, round: 'r-1' })
   third(3446)
   expect(made()).toMatchObject({ status: 1, stderr: expect.stringMatching(/rented-longest-wait-third says 3446 of 2, .* 3447 of 2/) })
   third(3447)
@@ -358,6 +361,7 @@ function places(one: Series): Place[] {
       // With one server it was counted how often virtax alone lost the machine: each time.
       .map((each) => (each.holds === '0' && each.to > each.line ? { ...each, holds: 'lost' } : each)),
     { file: path, line, to, holds }, ...(one.plain ? [one.plain] : []).map(({ folder, again }) => ({ file: `${folder}/${again.file}`, line: again.line, to: again.line, holds: again.text })),
+    ...(isRun(one) && one.third ? [{ file: one.third.path, line: one.third.line, to: one.third.to, holds: one.third.holds }] : []),
     ...(isRun(one) ? [one.storage, one.caller] : []).flatMap((said) => (said ? [{ file: said.path, line: said.line, to: said.line, holds: said.text }] : [])),
   ]
 }
@@ -659,7 +663,7 @@ test('the recorded rounds of this repository are taken', () => {
       expect(new Set([...steps.matchAll(/ machine (\w+) goes on$/gm)].map(([, one]) => one)).size, id).toBe(run.on_server.value)
     }
     for (const { file, line, to, holds } of places(run)) {
-      const kept = [run, plain, run.went_on, run.of, plain?.went_on, plain?.of, run.writes?.kept, plain?.writes?.kept, run.longest, ...(isRun(run) ? [run.storage, run.caller] : []), ...(jobs ? [jobs.place, jobs.unjudged, jobs.cause, ...jobs.lost, ...jobs.unjudged.why] : [])]
+      const kept = [run, plain, run.went_on, run.of, plain?.went_on, plain?.of, run.writes?.kept, plain?.writes?.kept, run.longest, ...(isRun(run) ? [run.storage, run.caller, run.third] : []), ...(jobs ? [jobs.place, jobs.unjudged, jobs.cause, ...jobs.lost, ...jobs.unjudged.why] : [])]
         .find((one) => one && ('path' in one ? one.path === file : file.startsWith(`${one.folder}/`)))!.kept
       const at = `${kept}:${file}`
       if (!held.has(at)) held.set(at, git('show', at).stdout.split('\n'))

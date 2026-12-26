@@ -88,7 +88,10 @@ export type Run = Round & {
   then_ms: number | null
   recovery?: Recovery[]
   // The longest silence of all machines in all rounds, in ms and in the unit of the row that has it, and the words of that row.
-  longest: { ms: number; text: string; holds: string } & Omit<Counted, 'value' | 'unit'>
+  // With the name of a round it is the wait of a second caller, who asked a third machine of the same server.
+  longest: { ms: number; text: string; holds: string; round?: string } & Omit<Counted, 'value' | 'unit'>
+  // What that second caller waited in this round.
+  third: Run['longest'] | null
   plain: Control
 }
 

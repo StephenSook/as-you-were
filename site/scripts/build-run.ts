@@ -128,7 +128,7 @@ class Results {
 }
 
 // One silence of a caller as a row of a file has it: in the unit and in the words of that row.
-type Silence = { ms: number; text: string; holds: string; file: string; line: number }
+type Silence = { ms: number; text: string; holds: string; round?: string; file: string; line: number }
 
 const same = (id: string, fact: number[], own: number[]): void => {
   if (fact.join() !== own.join()) throw new Refused(`${id} says ${fact.join(' of ')}, and the rounds themselves say ${own.join(' of ')}`)
@@ -210,8 +210,8 @@ function overSingle(results: Results, name: string, raw: Raw): Overall {
 function besideJudged(results: Results, series: string): Silence[] {
   const file = `${series}/longest-wait.txt`
   const waits = results.lines(file).flatMap((text, i): Silence[] => {
-    const holds = /^\S+ +\d[\d,]* +(\d[\d,]*)$/.exec(text)?.[1]
-    return holds ? [{ ms: Number(holds.replaceAll(',', '')), text: `${holds} ms`, holds, file, line: i + 1 }] : []
+    const [, round, holds] = /^(\S+) +\d[\d,]* +(\d[\d,]*)$/.exec(text) ?? []
+    return holds ? [{ ms: Number(holds.replaceAll(',', '')), text: `${holds} ms`, holds, round, file, line: i + 1 }] : []
   })
   if (results.lines(file).length === 0) return []
   const id = `${series}-longest-wait-third`
@@ -244,9 +244,9 @@ function longestOf(results: Results, silences: Silence[]): Run['longest'] {
   return placed(results, silences.reduce((a, b) => (b.ms > a.ms ? b : a)))
 }
 
-function placed(results: Results, { ms, text, holds, file, line }: Silence): Run['longest'] {
+function placed(results: Results, { ms, text, holds, round, file, line }: Silence): Run['longest'] {
   const { folder: path, kept } = results.at(file)
-  return { ms, text, holds, path, line, to: line, kept }
+  return { ms, text, holds, ...(round ? { round } : {}), path, line, to: line, kept }
 }
 
 const refuseOther = (sample: boolean, is: boolean): void => {
@@ -302,6 +302,7 @@ function toRun(id: string, name: string, results: Results, sample: boolean, plai
 
   const { silences: waits, ...counts } = overall(results, name, raw)
   const longest = longestOf(results, waits)
+  const other = waits.find(({ round }) => round === basename(name))
   // A row in seconds is rounded.
   if (pause_ms > longest.ms + 50) throw new Refused(`the longest silence of all is ${longest.ms} ms, and the one that is shown is ${pause_ms} ms`)
   if (run.real !== plain.real) throw new Refused(`it is a ${run.real ? 'real' : 'virtual'} server, and the one of virtax alone a ${plain.real ? 'real' : 'virtual'} one`)
@@ -311,7 +312,7 @@ function toRun(id: string, name: string, results: Results, sample: boolean, plai
     recovery = recoveryOf(results.lines(file), name, raw.commit, silences.find(([a, b]) => b - a === pause_ms)!)
     results.at(file)
   }
-  return { id, storage: run.servers > 1 ? results.storage() : null, caller: run.real ? results.caller(name) : null, ...results.at(name), ...run, pause_ms, silences, then_ms, recovery, ...counts, longest, plain }
+  return { id, storage: run.servers > 1 ? results.storage() : null, caller: run.real ? results.caller(name) : null, ...results.at(name), ...run, pause_ms, silences, then_ms, recovery, ...counts, longest, third: other ? placed(results, other) : null, plain }
 }
 
 function toControl(name: string, results: Results, sample: boolean): Control {
