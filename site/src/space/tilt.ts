@@ -280,13 +280,16 @@ export function space(run: Run, scene: Scene): void {
   const byKey = (focus: FocusEvent): boolean => (focus.target as Element).matches(':focus-visible')
   road.addEventListener('focusin', (focus) => {
     if (!byKey(focus)) return
-    const link = focus.target as Node
+    const link = focus.target as HTMLElement
     const part = way.parts.find(({ el }) => el.contains(link))
     if (!part) return
-    // The step is driven to its place, and farther when the link lies below what can be seen there.
+    const { el, top, end } = part
+    // The step is driven to its place, and farther when the link lies below what can be seen there. A row is as high as the
+    // highest one beside it, so it is the link that counts. And not so far that the row fades before the servers.
     const i = steps.findIndex((step) => step.contains(link))
-    const seen = scrollFor(part.end + 36 - eye - line)
-    go(i < 0 ? seen : Math.max(place(i), seen), 500)
+    const foot = top + ((link.offsetTop + link.offsetHeight) * (end - top)) / el.offsetHeight
+    const seen = scrollFor(foot + 36 - eye - line)
+    go(i < 0 ? seen : Math.min(Math.max(place(i), seen), scrollFor(top - free - 6 - line)), 500)
   })
   stage.addEventListener('focusin', (focus) => {
     if (byKey(focus) && window.scrollY > 0) go(0, 500)

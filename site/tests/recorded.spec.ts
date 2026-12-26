@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import type { Session, Tally } from '../src/data/run.ts'
 import { span } from '../src/stage/render.ts'
-import { aroundPause, emptiest, expect, named, recorded, said, shown, sources, still, test } from './serve.ts'
+import { aroundPause, emptiest, expect, named, openAt, recorded, rest, said, shown, sources, still, test } from './serve.ts'
 import { numbersIn, unknown } from './numbers.ts'
 
 test.use({ built: recorded })
@@ -94,6 +94,37 @@ for (const id of ids)
         expect(box.y + box.height).toBeLessThanOrEqual(size.height)
       }
     })
+
+// What stands in front of the servers fades, and the first rows are the tallest ones.
+for (const [id, width, height] of [['three', 1440, 900], ['three', 1280, 720], ['three', 1024, 768], ['three', 768, 1024], ['three', 390, 844], ['real', 1280, 720], ['one', 1024, 768]] as const)
+  test(`${id} at ${width} x ${height}: a row of the road can be read while its link has the focus`, async ({ page, run }) => {
+    test.slow()
+    await page.setViewportSize({ width, height })
+    await openAt(page, `/?run=${id}`)
+    await page.locator('.down').focus()
+    await page.keyboard.press('Enter')
+    await rest(page)
+    const files = page.locator('.road .events a')
+    for (let i = 0; i < run(id).events.length; i++) {
+      do await page.keyboard.press('Tab')
+      while (await page.evaluate(() => !document.activeElement!.matches('.road .events a')))
+      await rest(page)
+      await expect(files.nth(i)).toBeFocused()
+      const { shows, parts, feet } = await files.nth(i).evaluate((link) => {
+        const row = link.closest('li')!
+        return {
+          shows: Number(getComputedStyle(row).opacity),
+          parts: [...row.children].map((el) => ({ text: el.textContent, ...(({ top, bottom }) => ({ top, bottom }))(el.getBoundingClientRect()) })),
+          feet: document.querySelector('.server > .bar')!.getBoundingClientRect().bottom,
+        }
+      })
+      expect.soft(shows, `row ${i + 1}`).toBe(1)
+      for (const { text, top, bottom } of parts) {
+        expect.soft(top, `row ${i + 1}: ${text}`).toBeGreaterThan(feet)
+        expect.soft(bottom, `row ${i + 1}: ${text}`).toBeLessThanOrEqual(height)
+      }
+    }
+  })
 
 test('the line at the foot keeps clear of the button, of the result, of the way down and of the edge on every screen', async ({ page }) => {
   await page.goto('/')
