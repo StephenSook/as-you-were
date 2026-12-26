@@ -57,7 +57,7 @@ The round `after` is the first one again, with the present form of the program. 
 
 - How often it goes well. These are three crashes. <!-- not a result: how many there were -->
 - A real server.
-- At which step of the change the crash of `during` came. Nobody looked at the machine between the order and the crash.
+- At which step of the change the crash of `during` came. The test did not look at the machine between the order and the crash.
 - A machine that was made smaller before the crash.
 
 ## The files
