@@ -81,7 +81,7 @@ Where to begin: [`rented-2`](rented-2/) is the real server, [`three-59704e324`](
 
 | Folder | What it shows | Our build | Counts |
 | --- | --- | --- | --- |
-| [`disk-forgets-2`](disk-forgets-2/) | The power is cut 60 times, on drives that forget what was not flushed: 0 of 328,119 confirmed blocks lost. Built from 3862bc7ddb6c, and its folder `virtax/` is that of 59704e324c85 | 231908b2ee70 | counted |
+| [`disk-forgets-2`](disk-forgets-2/) | The power is cut 60 times, on drives that forget all or part of what was not flushed: 0 of 328,119 confirmed blocks lost. Built from 3862bc7ddb6c, and its folder `virtax/` is that of 59704e324c85 | 231908b2ee70 | counted |
 | [`disk-forgets`](disk-forgets/) | The same with an older build: 0 of 308,190 | e7b5a6224 | counted |
 | [`disk-power`](disk-power/) | The same on drives that forget nothing: 0 of 58,182. Without our part, or with virtax v0.1.19 alone, blocks are lost | 9527884d4 | counted |
 | [`disk-kept`](disk-kept/) | Seven kinds of rounds in which the server of a disk crashes, 28 in all: nothing went wrong | tree 39995fde18ce | counted |

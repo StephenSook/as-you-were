@@ -128,7 +128,7 @@ The test switched that alarm on in both (`kernel.nmi_watchdog=1`), because Linux
 ## What a power cut leaves on the disks
 
 On a server with the folder `/keep` that our installer sets up, what was confirmed to a machine is safer after a power cut too: a write is on the server's own drive before it is confirmed. In 60 cuts of a virtual server none of 58,182 confirmed blocks was lost. Without `/keep` our build lost some in all 11 cuts, and virtax alone in both of its two. <!-- fact: power-cuts-blocks-lost, power-cuts-blocks-confirmed, power-cuts-not-kept-that-lost, power-cuts-unchanged-that-lost -->
-We made each cut by killing the virtual server. What its Linux had given to the drive by then stayed, so this is milder than a pulled plug ([how it was tried](../results/disk-power/README.md)). A harder test, on drives that forget what was not flushed, lost none of 328,119 confirmed blocks in 60 cuts ([how](../results/disk-forgets-2/README.md)). <!-- fact: forgets-2-blocks-lost, forgets-2-blocks-confirmed -->
+We made each cut by killing the virtual server. What its Linux had given to the drive by then stayed, so this is milder than a pulled plug ([how it was tried](../results/disk-power/README.md)). A harder test, on drives that forget all or part of what was not flushed, lost none of 328,119 confirmed blocks in 60 cuts ([how](../results/disk-forgets-2/README.md)). <!-- fact: forgets-2-blocks-lost, forgets-2-blocks-confirmed -->
 
 ## When one of the three has no second Linux
 
