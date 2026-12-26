@@ -155,6 +155,7 @@ This part is in work, and [`docs/HOLD.md`](../docs/HOLD.md) says how far it is.
 | [`traps`](traps/) | Traps that a machine misses without a crash, with our build and with virtax v0.1.19 alone | 35828c8be2ca | not counted |
 | [`traps-below`](traps-below/) | Where those traps are lost: below the server. In `after-a-crash` are ten crashes with a build of ours | virtax v0.1.19 alone, and ours | counted |
 | [`hooks`](hooks/) | Which functions of the kernel our module follows, and how long it takes to begin | 35828c8be2ca, cac01f198 | measured |
+| [`two-hooks`](two-hooks/) | Two of the hooks that virtax could offer us, each built as a patch and tried once on a virtual server | virtax v0.1.19 with the two patches | not counted |
 | [`exchange-gap`](exchange-gap/) | How long a server has no second Linux while another one is loaded | dffc49451 | measured |
 | [`watching-cost`](watching-cost/) | What our own look at the server costs, before and after a repair | 9f075e0ac, ee9d613b0, f8ffffaf5 | measured |
 | [`place`](place/) | Does the second Linux find a place in memory at each start? | 75e1748a9 | measured |
