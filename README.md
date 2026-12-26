@@ -63,6 +63,8 @@ After a recovery the server makes itself ready for the next crash, without a res
 
 ## How it works
 
+**No spare server, no copy.** The machine's memory stays where it is, in a part of the server's memory that the server's own Linux leaves alone. There is no second copy of it, and no other server has to stand by to run the machine.
+
 **Processors.** KVM's copy of a register can be stale. So each processor saves its live registers while the kernel is failing, and one of them jumps into the second Linux with `kexec`. If any processor does not report that it stopped, no machine is brought back.
 
 **Disk.** A drive can finish a write just before the panic, while the machine still waits for the answer. We keep the list of open requests. The storage server can repeat the write and publish one answer.

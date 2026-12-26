@@ -51,7 +51,7 @@ FILES = {
 
 def readers():
     # These particular pytest suites also end in _judge.py. Do not exempt new matches.
-    suites = {"rounds/test_cluster_judge.py", "rounds/test_disk_judge.py", "rounds/test_judge.py", "rounds/test_k3s_judge.py"}
+    suites = {f"rounds/test_{name}.py" for name in ("cluster_judge", "disk_judge", "judge", "k3s_judge")}
     return {p.relative_to(TESTS).as_posix()
             for pattern in ("count.py", "judge.py", "*_judge.py", "recheck.go")
             for p in TESTS.rglob(pattern) if p.is_file()} - suites
