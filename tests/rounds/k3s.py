@@ -158,6 +158,11 @@ class Cluster(stock.Databases):
                 or self.cli("CONFIG", "GET", "save") != "save"
                 or self.sql("show fsync") != "on" or self.sql("show synchronous_commit") != "on"):
             raise ValueError("a setting of Redis or Postgres")
+        # K3s has unpacked its images and written its keys within the last minute, and Linux writes such files to the disk
+        # when it finds the time. After a crash so soon a start from the disks finds many of them empty, and K3s does not
+        # get up from that. In machines that have run for longer they are on the disks, so here they are written before.
+        for machine in self.machines.values():
+            rig.vx("machine", "exec", machine, "--", "sync", timeout=120)
 
     def told(self, root):
         """Does a file hold the token with which a server can join this Kubernetes?"""
