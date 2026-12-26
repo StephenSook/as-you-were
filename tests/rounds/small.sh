@@ -38,11 +38,15 @@ ask() { # ask <port>
 }
 # PLANTED: the card is taken from its driver and comes back only after some seconds, as one that takes long to be found.
 # Halfway a caller asks at the server's address, on a way of its own: the card itself lets nothing through that early. One
-# port belongs to a machine, and the other one (9) to nobody, which shows that an answer would get to the caller.
-late_card() { # late_card <seconds> <address> <port of a machine>
-  local seconds=$1 address=$2 port=$3 device put
-  for device in /sys/bus/virtio/drivers/virtio_net/virtio*; do device=${device##*/}; done
-  echo "$device" > /sys/bus/virtio/drivers/virtio_net/unbind
+# port is of those that virtax gives to machines, and the other one (9) is nobody's, which shows that an answer would get to
+# the caller.
+late_card() { # late_card <seconds> <hardware address of the card> <address> <port for a machine>
+  local seconds=$1 hardware=$2 address=$3 port=$4 device='' one put cards=/sys/bus/virtio/drivers/virtio_net
+  for one in "$cards"/virtio*/net/*/address; do
+    [ "$(cat "$one")" != "$hardware" ] || device=${one#"$cards/"} device=${device%%/*}
+  done
+  [ -z "$device" ] || echo "$device" > "$cards/unbind"
+  if [ -n "$device" ] && [ ! -e "$cards/$device" ]; then echo 'the card is gone'; fi > /run/late-card.txt
   raise-net put /real/root/known.json > /run/put.txt 2>&1 &
   put=$!
   sleep "$((seconds / 2))"
@@ -54,12 +58,12 @@ late_card() { # late_card <seconds> <address> <port of a machine>
   ip -n caller address add 192.0.2.1/32 dev asks
   ip -n caller link set asks up
   ip -n caller route add "$address" dev asks
-  { ask "$port"; ask 9; } > /run/late-card.txt
+  { ask "$port"; ask 9; } >> /run/late-card.txt
   ip link del asked
   ip netns del caller
   sleep "$((seconds - seconds / 2 - 1))"
   if kill -0 "$put"; then echo 'raise-net still waits, and the card comes now'; fi >> /run/late-card.txt
-  echo "$device" > /sys/bus/virtio/drivers/virtio_net/bind
+  echo "$device" > "$cards/bind"
   wait "$put"
 }
 if [ -e /real/root/leave-out.silence ]; then
@@ -70,12 +74,13 @@ if [ -e /real/root/leave-out.silence ]; then
   chmod 755 /bin/nft
 fi
 if [ -e /real/root/late-card ]; then
-  # shellcheck disable=SC2046 # three words
+  # shellcheck disable=SC2046 # four words
   late_card $(< /real/root/late-card)
 else
   raise-net put /real/root/known.json > /run/put.txt 2>&1
 fi
 echo "$?" > /run/put.exit
+[ ! -e /run/nft.once ] || [[ "$(< /run/nft.once)" != *'tcp flags rst'*drop* ]] || echo 'the silence was left out' >> /run/late-card.txt
 echo "raise-net put ended with $(< /run/put.exit): $(< /run/put.txt)"
 cat /proc/meminfo > /run/put.memory
 exec switch_root /real /sbin/init

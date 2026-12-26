@@ -67,7 +67,7 @@ if [ -n "${SMALL:-}" ]; then
     grep -qE "^$driver\.ko( .*)? async_probe$" "$out/modules.txt" || { echo "FAIL the kernel looks for the card of $driver inside its loading"; exit 1; }
   done < "$out/cards.txt"
   # Any other module after such a driver would wait until its card is found.
-  if sed '1,/ async_probe$/d' "$out/modules.txt" | grep -v ' async_probe$'; then echo 'FAIL these modules wait for a card'; exit 1; fi
+  if sed '0,/ async_probe$/d' "$out/modules.txt" | grep -v ' async_probe$'; then echo 'FAIL these modules wait for a card'; exit 1; fi
   say "drivers of cards that are modules: $(paste -sd' ' "$out/cards.txt")"
 fi
 on "rm -f /root/leave-out.* /root/late-card; ${left_out:+touch /root/leave-out.$left_out;} python3 -I /root/objects.py take > /root/objects.before && raise-net take /root/known.json" > "$out/take.json"
@@ -76,7 +76,10 @@ if [ -n "${LATE_CARD:-}" ]; then
   # The first port that virtax can give to a machine here.
   port=$(on "jq -r '.alone.up | join(\" \")' /root/known.json" | sed -nE 's/.*--public-ports[ =]([0-9]+)-.*/\1/p')
   [ -n "$port" ] || { say 'its list has no ports for machines'; exit 2; }
-  on "echo '$LATE_CARD $(bash "$server" show "$n" | sed -n 's/^address=//p') $port' > /root/late-card"
+  address=$(bash "$server" show "$n" | sed -n 's/^address=//p')
+  hardware=$(on "ip -j -4 address show | jq -r '.[] | select(any(.addr_info[]; .local == \"$address\")) | .address'")
+  [ -n "$address" ] && [ -n "$hardware" ] || { say 'its card is not known'; exit 2; }
+  on "echo '$LATE_CARD $hardware $address $port' > /root/late-card"
 fi
 if [ -n "${LATE:-}" ]; then
   bash -c "$LATE" > "$out/late.txt" 2>&1 < /dev/null
@@ -121,12 +124,21 @@ verdict=PASS
 grep -qx 'exit 0' "$out/second.txt" && [ "$different" = 0 ] && [ "$lost" = 0 ] || verdict=FAIL
 if [ -n "${LATE_CARD:-}" ]; then
   meanwhile() { grep -q "^while the card was looked for: $1" "$out/second.txt"; }
-  # What the caller of nobody's port is told shows that an answer would have come to the one of the machine's port too.
-  { meanwhile 'raise-net still waits' && meanwhile 'port 9: .*refused'; } || verdict=INCOMPLETE
+  # Was it planted? And what the caller of nobody's port is told shows that an answer would have come to the one of the
+  # machine's port too.
+  { meanwhile 'the card is gone' && meanwhile 'raise-net still waits' && meanwhile 'port 9: .*refused'; } || verdict=INCOMPLETE
+  [ "$left_out" != silence ] || meanwhile 'the silence was left out' || { say 'the silence was not left out'; verdict=INCOMPLETE; }
   meanwhile "port $port: nothing$" || { say "a caller of port $port was answered while the card was looked for"; verdict=FAIL; }
-  waited=$(sed -nE 's/.*\["worker: waited for the cards",([0-9]+)\].*/\1/p' "$out/second.txt")
-  say "the machines' network was there ${waited:-0} us before the card"
-  [ "${waited:-0}" -ge 1000000 ] || { say 'the packet programs waited for the card'; verdict=FAIL; }
+  took() { sed -nE "s/.*\[\"$1\",([0-9]+)\].*/\1/p" "$out/second.txt"; }
+  # That wait goes on after the cards have their names, until these three are over too.
+  waited=$(took 'worker: waited for the cards')
+  waited=${waited:-0}
+  for step in settings "waited for the machines' programs" 'host and namespace'; do
+    long=$(took "$step")
+    waited=$((waited - ${long:-0}))
+  done
+  say "the machines' network was there $waited us before the card"
+  [ "$waited" -ge 1000000 ] || { say 'the packet programs waited for the card'; verdict=FAIL; }
 fi
 # The list itself has to be able to tell the two apart: in the second Linux before anything was put back it must differ.
 # With raise's own image there is no such moment for the list, and the other rounds have shown it.
