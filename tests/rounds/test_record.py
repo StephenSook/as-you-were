@@ -9,6 +9,7 @@ import pytest
 
 import cluster_judge
 from conftest import apart, change, recount
+import disks_judge
 from judge import VIRTAX, judge, report
 import record
 import run
@@ -250,6 +251,9 @@ def of_all(results, checker):
         elif of_three_servers(p):
             assert not differs(p), p
             judged[p] = "cluster_judge.py"
+        elif (p / "heard-boot-0.txt").exists():  # A machine with three disks.
+            assert said == disks_judge.report(p), p
+            judged[p] = "disks_judge.py"
         elif p not in judged:
             raise ValueError(f"{p}: no judge knows this verdict")
         elif (p / "caller.jsonl").exists():  # This is what the caller said by itself.
@@ -260,7 +264,8 @@ def of_all(results, checker):
 def test_every_counted_verdict_is_ours(checker, tmp_path):
     """A folder of results says only what the present judge says too, or it is set aside."""
     results = ROOT / "results"
-    assert set(of_all(results, checker).values()) == {"judge.py", "stock_judge.py", "cluster_judge.py", "both judges", "count.py"}
+    assert set(of_all(results, checker).values()) == {
+        "judge.py", "stock_judge.py", "cluster_judge.py", "disks_judge.py", "both judges", "count.py"}
     stock = stock_judge.unpacked(results / "stock", tmp_path)
     assert len(stock) > 5 and all(len(of_a_run(run)) == 4 for run in stock.values())
 
