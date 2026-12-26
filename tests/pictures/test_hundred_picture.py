@@ -547,9 +547,10 @@ def test_mismatched_console_rejects_the_run(tmp_path):
     (folder / "console-A.txt").write_bytes(record * 2)
     (folder / "console-B.txt").write_bytes(record)
     assert hundred.read_series(folder, "practice").rounds == 3
-    (folder / "console-B.txt").write_bytes(record * 2)
-    with pytest.raises(hundred.draw.Refused, match="console-B.txt"):
-        hundred.read_series(folder, "practice")
+    for wrong in record * 2, b"":
+        (folder / "console-B.txt").write_bytes(wrong)
+        with pytest.raises(hundred.draw.Refused, match="console-B.txt"):
+            hundred.read_series(folder, "practice")
 
 
 def test_check_reads_all_four_files_byte_for_byte(played, tmp_path, monkeypatch, capsys):

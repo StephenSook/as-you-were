@@ -78,14 +78,14 @@ class Series:
         return f"Both connections stayed open through {n} crashes."
 
 
-def raw(folder, name):
+def raw(folder, name, silent=False):
     copies = [folder / (name + ext) for ext in ("", ".gz", ".xz") if (folder / (name + ext)).is_file()]
     need(len(copies) == 1, f"{name}: expected one recording, found {len(copies)}")
     try:
         data = count.read(folder, name)
     except (OSError, EOFError, lzma.LZMAError, zlib.error) as exc:
         raise draw.Refused(f"{name}: cannot read the recording ({exc})") from exc
-    need(data, f"{name} is empty")
+    need(data or silent, f"{name} is empty")
     return data
 
 
@@ -109,7 +109,8 @@ def crashes(folder, target):
     # The short recordings do not include the consoles. If present, check both.
     if any(folder.glob("console-?.txt")):
         for i, server in enumerate("AB"):
-            console = raw(folder, f"console-{server}.txt").replace(b"\0", b"")
+            # The console of a server that did not crash may hold nothing.
+            console = raw(folder, f"console-{server}.txt", silent=not panics[i::2]).replace(b"\0", b"")
             found = re.findall(rb"(?<!end )Kernel panic - not syncing", console)
             need(len(found) == len(panics[i::2]), f"console-{server}.txt disagrees with panics.txt")
     return panics

@@ -84,9 +84,9 @@ From [`results/rented-2/two-seconds.txt`](../../results/rented-2/two-seconds.txt
 
 ![hundred, told in words below](hundred.svg)
 
-The virtual machine started once. Both TCP connections stayed open through 100 crashes. Two virtual servers on one computer took turns crashing. After each crash, virtax moved the machine to the other server as planned. <!-- fact: hundred-held -->
+The virtual machine started once. Both TCP connections stayed open through 100 crashes. Two virtual servers on one computer took turns crashing. After a crash virtax moved the machine to the other server, as planned. <!-- fact: hundred-held -->
 
-Each pair of bars shows the time between two lines at one crash, in milliseconds. On the left the caller asks for each line. On the right it only listens. Both waits were longest at crash 2. The caller waited 2,937 ms on the left and 3,057 ms on the right. <!-- fact: hundred-asks-silent-s, hundred-listens-silent-s -->
+A pair of bars shows the time between two lines at one crash, in milliseconds. On the left the caller asks for each line. On the right it only listens. Both waits were longest at crash 2. The caller waited 2.937 s on the left and 3.057 s on the right. <!-- fact: hundred-asks-silent-s, hundred-listens-silent-s -->
 
 The [strip](hundred-strip.svg) shows the same pairs without the table of times. On a narrow screen see the [full picture](hundred-narrow.svg) or the [strip](hundred-strip-narrow.svg).
 
