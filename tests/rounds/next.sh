@@ -7,8 +7,9 @@
 #   next.sh ready <n> <build>   server n of tests/qemu/server.sh, new, with this build: what tests/qemu/release.sh packs,
 #                               unpacked. Or virtax-vmm, virtax-worker and the module's package alone; then our own
 #                               programs come from the folder TOOLS, or are built here.
-#   next.sh placed <n>          before each round: starts server n again until its Linux has found room for the second one,
-#                               waits until that one is loaded, and says how many starts had no room
+#   next.sh placed <n>          before each round: starts server n again until its Linux has found as much room for the
+#                               second one as was asked for, waits until that one is loaded, and says how many starts had
+#                               not that much
 #   next.sh play <run> -- <command>
 #                               one round: the command that calls run.py with that name for --run. When it ends with 75 and
 #                               says NOT STARTED or NOT A RESULT, the computer under the server had no memory left. That is
@@ -20,7 +21,10 @@
 #                               when it cannot come back, or what is kept of it is damaged. Raw output into the new folder.
 #
 # REGION is the size of the kept region for machines in GiB (1), MACHINES how many the server may have at most. SECOND is
-# what is set aside for the second Linux in MiB: without it as much as raise/install/install.sh asks for by itself.
+# what is set aside for the second Linux in MiB: without it as much as raise/install/install.sh asks for by itself. MEM is
+# all memory of the server in MiB, for one that is to be larger than these need. A computer on which several tests run can
+# say in /etc/ayw-largest how large one may be: the MiB, and the slice of systemd for which that does not count, because
+# one test alone has it. A larger one is not started.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -74,11 +78,14 @@ room() { # what this Linux has set aside for the second one. While that is being
 # Linux puts itself at a random place at each start, and then no free piece may be left that is large enough. Such a
 # server is not protected and says so. That is no round, but how often it was so is part of the result.
 placed() {
-  local boot size none=0
+  local boot size asked none=0
+  # In MiB. When the first of two parts finds its place where Linux needs no second one, the room is less than that.
+  asked=$(on cat /proc/cmdline | tr ' ' '\n' | awk -F '[=M]' '$1 == "crashkernel" { all += $2 } END { print all + 0 }')
+  [ "$asked" -gt 0 ] || { echo 'this server asks for no room for the second Linux' >&2; exit 2; }
   size=$(room)
-  while [ "$size" = 0 ]; do
+  while [ $((size >> 20)) -lt "$asked" ]; do
     none=$((none + 1))
-    [ "$none" -lt 10 ] || { echo 'ten starts, and none had room for the second Linux' >&2; exit 2; }
+    [ "$none" -lt 10 ] || { echo 'ten starts, and none had room enough for the second Linux' >&2; exit 2; }
     boot=$(on cat /proc/sys/kernel/random/boot_id)
     on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
     restarted "$boot"
@@ -167,12 +174,24 @@ prepare() { # prepare <build>
   say "server $n is ready and keeps $keeps"
 }
 
+allowed() { # allowed <MiB>
+  local most slice file=${AYW_LARGEST:-/etc/ayw-largest}
+  [ -f "$file" ] || return 0
+  read -r most slice < "$file"
+  [ "$1" -le "$most" ] || grep -q "/$slice/" /proc/self/cgroup || {
+    echo "a server of $1 MiB is not started: outside $slice it is at most $most MiB here, and MEM sets it" >&2
+    exit 2
+  }
+}
+
 ready() {
+  local size=${MEM:-$((3328 + ${REGION:-1} * 1024 + 2 * ${SECOND:-2048}))}
   n=$1
-  say 'a new server'
+  say "a new server of $size MiB"
+  allowed "$size"
   # Linux puts itself somewhere else at each start. The second one needs a place in one piece, so there is room for it
   # on either side of the first, above the 2 GiB below 4 GiB and beside both kept areas.
-  server up "$n" --fresh --virtax "$2" --mem $((3328 + ${REGION:-1} * 1024 + 2 * ${SECOND:-2048})) --cpus 4
+  server up "$n" --fresh --virtax "$2" --mem "$size" --cpus 4
   prepare "$2"
 }
 
