@@ -28,11 +28,23 @@ pub fn last() -> Result<Vec<Word>, String> {
 }
 
 /// What it died of, in the kernel's own words: the line of the panic, and what led to it when that is another line.
+///
+/// An Oops has no line of a panic. Where it is to end the whole Linux, the kernel goes to the second one before it would
+/// write that line (oops_end in arch/x86/kernel/dumpstack.c). So it is named here, with its first line.
 pub fn reason(words: &[Word]) -> Option<String> {
-    let panic = words.iter().rposition(|word| word.text.starts_with("Kernel panic - not syncing"))?;
+    let last = |begin: &str| words.iter().rposition(|word| word.text.starts_with(begin));
+    let one_of = |word: &Word, causes: &[&str]| causes.iter().any(|cause| word.text.starts_with(cause));
+    let Some(panic) = last("Kernel panic - not syncing") else {
+        // In nanoseconds. Of what is older than that Linux had not died.
+        const TOGETHER: u64 = 1_000_000_000;
+        let oops = last("Oops: ")?;
+        let near = |word: &&Word| words[oops].at.saturating_sub(word.at) < TOGETHER;
+        let first = words[..oops].iter().filter(near).rfind(|word| one_of(word, &["BUG: ", "kernel BUG at"]));
+        return Some(format!("a fault of its own (Oops): {}", first.unwrap_or(&words[oops]).text));
+    };
     let causes =
         ["BUG: ", "kernel BUG at", "Oops: ", "general protection fault", "watchdog: ", "mce: [Hardware Error]"];
-    let led = words[..panic].iter().rfind(|word| causes.iter().any(|cause| word.text.starts_with(cause)));
+    let led = words[..panic].iter().rfind(|word| one_of(word, &causes));
     Some(led.map_or_else(|| words[panic].text.clone(), |led| format!("{}; {}", led.text, words[panic].text)))
 }
 
@@ -232,5 +244,26 @@ mod tests {
         assert_eq!(reason(&words(&["one", panic])), Some(panic.into()));
         assert_eq!(reason(&words(&["one", bug])), None);
         assert_eq!(reason(&[]), None);
+    }
+
+    /// In the first case the lines are those of a Linux 7.0 that a planted write to address 0 ended.
+    #[test]
+    fn the_reason_can_be_an_oops_that_no_line_of_a_panic_follows() {
+        let bug = "BUG: kernel NULL pointer dereference, address: 0000000000000000";
+        let oops = "Oops: Oops: 0002 [#1] SMP NOPTI";
+        let words = |lines: &[(u64, &str)]| -> Vec<Word> {
+            lines.iter().map(|(at, text)| Word { at: at * 1_000_000_000, text: (*text).to_owned() }).collect()
+        };
+        let whole = [(14, bug), (14, "#PF: supervisor write access in kernel mode"), (14, oops), (14, "RIP: 0010:x")];
+        assert_eq!(reason(&words(&whole)), Some(format!("a fault of its own (Oops): {bug}")));
+        let fault =
+            "Oops: general protection fault, probably for non-canonical address 0xdead000000000100: 0000 [#1] SMP";
+        // Linux had gone on after the older one.
+        assert_eq!(
+            reason(&words(&[(3, bug), (14, fault), (14, "RIP: 0010:x")])),
+            Some(format!("a fault of its own (Oops): {fault}"))
+        );
+        let panic = "Kernel panic - not syncing: Hard LOCKUP";
+        assert_eq!(reason(&words(&[(14, oops), (90, panic)])), Some(format!("{oops}; {panic}")));
     }
 }
