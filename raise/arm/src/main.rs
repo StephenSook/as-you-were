@@ -337,6 +337,7 @@ fn beside(record: &load::Record) -> Vec<String> {
 
 /// What has to be left alone when the dead Linux' memory is given to this one, a line for each area: address, bytes and
 /// what it is. Without a whole answer none of that memory may be given away.
+    notes.extend(devices::left_off(Path::new(devices::PCI)));
 fn old() -> ExitCode {
     let cards = devices::without_driver(Path::new(devices::PCI));
     for card in &cards.said {

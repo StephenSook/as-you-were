@@ -52,6 +52,9 @@ pub fn stops(driver: &str) -> bool {
 const HELD: &str = "held";
 const FREE: &str = "free";
 
+/// No driver has this name. The kernel offers a card with such a word in its `driver_override` to no other one.
+const NOBODY: &str = "off-until-the-restart";
+
 const COMMAND: u64 = 4;
 const MAY_WRITE: u16 = 1 << 2;
 
@@ -68,6 +71,8 @@ pub struct Card {
     others: Option<&'static str>,
     /// Its writes go through the tables of an IOMMU, so they land only where Linux let it write.
     pub held: bool,
+    /// It shows a picture, and nothing else needs it.
+    picture: bool,
     folder: PathBuf,
 }
 
@@ -116,6 +121,12 @@ impl Card {
     /// It forgets what it was asked for. The kernel keeps its place on the bus for it, and the bus stays taken away.
     fn reset(&self) -> io::Result<bool> {
         fs::write(self.folder.join("reset"), "1")?;
+        Ok(self.command()? & MAY_WRITE == 0)
+    }
+
+    /// No driver of this Linux gets it, so nobody gives it the bus back.
+    fn leave_off(&self) -> io::Result<bool> {
+        fs::write(self.folder.join("driver_override"), NOBODY)?;
         Ok(self.command()? & MAY_WRITE == 0)
     }
 }
@@ -200,6 +211,7 @@ fn all(pci: &Path) -> Result<Vec<Card>, String> {
             // The computer below writes for a virtio card, usually past these tables.
             held: group.is_ok_and(|kind| kind.starts_with("DMA")) && driver.as_deref() != Some("virtio-pci"),
             driver,
+            picture: kind >> 8 == 0x03,
             folder,
         };
         if kind >> 8 != 0x06 && kind != 0x0806 {
@@ -351,12 +363,33 @@ pub fn forget(pci: &Path, list: &str, load: impl Fn(&str) -> Result<(), String>)
                 .push(format!("{name} has no driver here and never had the bus in the dead Linux: nothing to forget"));
             continue;
         }
-        if card.folder.join("reset").exists() {
-            match card.reset() {
-                Ok(true) => done.said.push(format!("{name} has no driver here: off the bus, reset, still off")),
-                Ok(false) => done.reasons.push(format!("{name} is on the bus again after its reset")),
-                Err(error) => done.reasons.push(format!("{name} cannot be reset: {error}")),
+        let reset = card.folder.join("reset").exists().then(|| card.reset());
+        let why = match &reset {
+            None => "offers no reset".to_owned(),
+            Some(Err(error)) => format!("cannot be reset: {error}"),
+            Some(Ok(still_off)) => {
+                if *still_off {
+                    done.said.push(format!("{name} has no driver here: off the bus, reset, still off"));
+                } else {
+                    done.reasons.push(format!("{name} is on the bus again after its reset"));
+                }
+                continue;
             }
+        };
+        // Nothing says that the driver of one that shows a picture stops it before it gives it the bus.
+        if card.picture {
+            match card.leave_off() {
+                Ok(true) => done.said.push(format!(
+                    "{name} {why}: it only shows a picture, so it stays off the bus and without a driver until the \
+                     server is restarted"
+                )),
+                Ok(false) => done.reasons.push(format!("{name} {why}, and is on the bus again")),
+                Err(error) => done.reasons.push(format!("{name} {why}, and a driver can still take it: {error}")),
+            }
+            continue;
+        }
+        if reset.is_some() {
+            done.reasons.push(format!("{name} {why}"));
             continue;
         }
         // Its driver resets it before it uses it, and now everything that it could still write to is the dead Linux'.
@@ -371,6 +404,20 @@ pub fn forget(pci: &Path, list: &str, load: impl Fn(&str) -> Result<(), String>)
         }
     }
     done
+}
+
+/// Which cards `forget` left without a driver, in words for a person. The kernel has them by this word for as long as it runs.
+pub fn left_off(pci: &Path) -> Vec<String> {
+    let off = |card: &Card| {
+        fs::read_to_string(card.folder.join("driver_override")).is_ok_and(|name| name.trim_end() == NOBODY)
+    };
+    let line = |Card { at, id, .. }: &Card| {
+        format!(
+            "this server has no picture of its own until it is restarted: card {at} ({id}) could not be reset after the \
+             crash, so it is kept off the bus and gets no driver"
+        )
+    };
+    all(pci).unwrap_or_default().iter().filter(|card| off(card)).map(line).collect()
 }
 
 /// Before a Linux gets memory up to `end`: each card whose driver can name no memory there, in words for a person. What
@@ -728,6 +775,56 @@ mod tests {
         let done = forget(&bus.0, list, driver);
         assert_eq!(done.reasons, [""; 0]);
         assert_eq!(done.said, ["card 0000:00:1f.2 (8086:159b) offers no reset: it has its driver now, ahci"]);
+    }
+
+    /// The graphics of a processor share their place on the bus with other parts of it. The kernel offers a reset for them,
+    /// since it saw them before the others, and then refuses it (drivers/pci/pci.c, pci_parent_bus_reset).
+    #[test]
+    fn a_picture_that_cannot_be_reset_stays_without_a_driver() {
+        for (reset, why) in
+            [(true, "cannot be reset: No space left on device (os error 28)"), (false, "offers no reset")]
+        {
+            let bus = Bus::new();
+            let picture = bus.card("0000:07:00.0", "0x030000", None, 3);
+            fs::write(picture.join("driver_override"), "(null)\n").expect("the kernel's file for it");
+            if reset {
+                symlink("/dev/full", picture.join("reset")).expect("a reset that fails");
+            }
+            let list = "0000:07:00.0 8086:159b amdgpu free\n";
+            assert_eq!(left_off(&bus.0), [""; 0]);
+            let done = forget(&bus.0, list, NONE);
+            assert_eq!(done.reasons, [""; 0]);
+            let says = format!(
+                "card 0000:07:00.0 (8086:159b) {why}: it only shows a picture, so it stays off the bus and without a \
+                 driver until the server is restarted"
+            );
+            assert_eq!(done.said, [says]);
+            // As the kernel gives it back.
+            assert_eq!(fs::read_to_string(picture.join("driver_override")).expect("a name"), NOBODY);
+            fs::write(picture.join("driver_override"), format!("{NOBODY}\n")).expect("the kernel's file for it");
+            let words = left_off(&bus.0);
+            assert!(
+                matches!(&words[..], [one] if one.contains("no picture") && one.contains("0000:07:00.0")),
+                "{words:?}"
+            );
+            // One that a driver could still take, or that is on the bus, is no such card.
+            fs::remove_file(picture.join("driver_override")).expect("away");
+            fs::create_dir(picture.join("driver_override")).expect("nothing to write into");
+            let kept = forget(&bus.0, list, NONE).reasons;
+            assert!(
+                matches!(&kept[..], [one] if one.starts_with(&format!("card 0000:07:00.0 (8086:159b) {why}, and a driver"))),
+                "{kept:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_card_whose_reset_fails_is_named() {
+        let bus = Bus::new();
+        let card = bus.card("0000:01:00.0", "0x020000", None, 3);
+        symlink("/dev/full", card.join("reset")).expect("a reset that fails");
+        let reasons = forget(&bus.0, "0000:01:00.0 8086:159b ice free\n", NONE).reasons;
+        assert_eq!(reasons, ["card 0000:01:00.0 (8086:159b) cannot be reset: No space left on device (os error 28)"]);
     }
 
     #[test]
