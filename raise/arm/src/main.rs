@@ -301,10 +301,7 @@ fn for_machines() -> Result<Own, String> {
     let module = host::settings(Path::new(host::SYS))?;
     let (kvm, abilities) = (processor::settings(Path::new(processor::MODULES))?, processor::abilities()?);
     Ok(Own {
-        files: vec![
-            ("raise/kvm", [&kvm[..], &abilities].concat().join("\n")),
-            ("raise/host", module.join("\n")),
-        ],
+        files: vec![("raise/kvm", [&kvm[..], &abilities].concat().join("\n")), ("raise/host", module.join("\n"))],
         kvm,
         abilities: Some(load::offered(&abilities)),
         module,
