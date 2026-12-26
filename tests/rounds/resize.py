@@ -312,7 +312,9 @@ class Caller(threading.Thread):
     def fill(self, mib):
         areas = sum(what.startswith("filled ") for what in self.ask("look")["said"])
         self.ask("fill", mib=mib)
-        self.until(f"{mib} MiB are full of the pattern", lambda look: f"filled {areas}" in look["said"], 60)
+        said = self.until(f"{mib} MiB are full of the pattern", lambda look: {f"filled {areas}", "fill failed"} & look["said"].keys(), 60)["said"]
+        if f"filled {areas}" not in said:
+            sys.exit(f"{self.name} did not fill its memory: {said.get('fill failed')}")
         self.ask("count")
 
     def check(self, number):
