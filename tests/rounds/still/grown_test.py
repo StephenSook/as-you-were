@@ -126,11 +126,13 @@ def test_the_table_of_an_iommu(memory, tmp_path, capsys, monkeypatch, driver, wh
     (tmp_path / "cards" / "0000_01_02.3").mkdir(parents=True)
     monkeypatch.setattr(grown, "card", lambda number: tmp_path / "cards" / f"0000_{number >> 8:02x}_{number >> 3 & 31:02x}.{number & 7}")
     if driver:
-        (tmp_path / "cards" / "0000_01_02.3" / "driver").mkdir()
+        (tmp_path / "drivers" / "nvme").mkdir(parents=True)
+        (tmp_path / "cards" / "0000_01_02.3" / "driver").symlink_to(tmp_path / "drivers" / "nvme")
     entry = (1 << 8 | 2 << 3 | 3) * 32
     lines = said(tmp_path, capsys, lambda: memory.write(GIVEN + entry, b"\7" * 32), "table of devices", START + GIVEN, 4 * PAGE)
     assert lines[0] == "since: table of devices: pages 4, changed 1"
-    assert lines[1] == "wrote: since: table of devices: 1 pages, " + who
+    assert lines[1] == f"entry: 0000_01_02.3, {'nvme' if driver else 'no driver'}"
+    assert lines[2] == "wrote: since: table of devices: 1 pages, " + who
 
 
 def test_a_piece_that_has_no_writer(memory, tmp_path, capsys):

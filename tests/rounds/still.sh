@@ -95,6 +95,8 @@
 # With LOAD the drive and the second network card are at full load for so many seconds between `raise grow` and the crash after
 # it, in twice. Each byte has to come back as it was sent, and what nobody may get has to stay as it was. The same load goes
 # over both for as long before the first crash, and after it at least half of that has to get through in a second.
+# FEWER="<turns>" with it measures more, before the first crash and after it, and nothing is judged by that (fewer.txt): the settings of
+# this Linux, and the same load for each turn, as "4+beside 3+beside 3+alone": with so many processors, beside the other loads or alone.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -308,9 +310,11 @@ round() { # round <kind> <number>
   flood=$!
   if [ "$kind" = again ] && [ -n "${LOAD:-}" ]; then
     on "bash /root/still/server.sh busy $LOAD $port" > "$to/busy.txt" 2>&1 || true # ignored: count.py reads how far it came
+    [ -z "${FEWER:-}" ] || on "bash /root/still/server.sh fewer $LOAD $port $FEWER" > "$to/fewer.txt" 2>&1 || true # ignored: nothing is judged by it
   elif [ "$kind" = twice ] && [ -n "${LOAD:-}" ]; then
     sleep 2
     on "bash /root/still/server.sh rate $LOAD $port" > "$to/busy.txt" 2>&1 || true # ignored: and here too
+    [ -z "${FEWER:-}" ] || on "bash /root/still/server.sh fewer $LOAD $port $FEWER" > "$to/fewer.txt" 2>&1 || true # ignored: nothing is judged by it
   else
     sleep 2
   fi

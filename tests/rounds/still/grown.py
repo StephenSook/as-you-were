@@ -227,8 +227,10 @@ def in_table(start, changed, was):
         for at in range(0, PAGE, 32):
             if now[at : at + 32] != was[page - start + at :][:32]:
                 cards.append(card((page - start + at) // 32))
-        known = cards and all((one / "driver").exists() for one in cards)
-        yield page, ("the entry of a card that this Linux has a driver for" if known else
+        drivers = [(one / "driver").resolve().name if (one / "driver").exists() else None for one in cards]
+        for one, driver in zip(cards, drivers):
+            print(f"entry: {one.name}, {driver or 'no driver'}")
+        yield page, ("the entry of a card that this Linux has a driver for" if cards and all(drivers) else
                      f"UNKNOWN, the entry of {' '.join(one.name for one in cards) or 'no card'}")
 
 

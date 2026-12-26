@@ -287,10 +287,10 @@ PY
     done
     ;;
   load)
-    for _ in 1 2 3 4; do
-      systemd-run --quiet bash -c 'while dd if=/dev/nvme0n1 of=/dev/null bs=1M iflag=direct status=none; do sleep 0; done'
+    for number in 1 2 3 4; do
+      systemd-run --quiet --collect --unit "still-load-$number" bash -c 'while dd if=/dev/nvme0n1 of=/dev/null bs=1M iflag=direct status=none; do sleep 0; done'
     done
-    systemd-run --quiet bash -c 'while dd if=/dev/zero of=/var/tmp/load bs=1M count=256 oflag=direct status=none; do sleep 0; done'
+    systemd-run --quiet --collect --unit still-load-5 bash -c 'while dd if=/dev/zero of=/var/tmp/load bs=1M count=256 oflag=direct status=none; do sleep 0; done'
     for card in /sys/class/net/*; do
       [ "$(basename "$(readlink "$card/device/driver")")" = e1000e ] || continue
       ip address replace 192.168.76.15/24 dev "$(basename "$card")"
@@ -299,6 +299,34 @@ PY
     ;;
   rate) # rate <seconds> <port>: how much the same load as in busy gets from this drive and this card
     python3 -I plant/busy.py work "$2" 192.168.76.2 "$3" /dev/nvme0n1
+    ;;
+  fewer) # fewer <seconds> <port> <turns>: the load of rate for each turn, without the other loads (alone) or beside them, with
+    # so many processors as the turn says: 3+alone 4+beside. Nothing is judged by it
+    python3 -I plant/how.py settings /dev/nvme0n1
+    has=$(nproc)
+    processors() { # processors <how many>: only a Linux that has all of them is asked for less, so each number is there
+      for ((number = 1; $(nproc) != $1 && number < has; number++)); do
+        echo $((number < $1)) > "/sys/devices/system/cpu/cpu$number/online"
+      done
+    }
+    for turn in "${@:4}"; do
+      # A Linux that woke on another processor than the server started with cannot start that one, and there it has one less.
+      [ "${turn%+*}" -le "$has" ] || continue
+      processors "${turn%+*}"
+      if [ "${turn#*+}" = alone ]; then
+        systemctl stop 'still-load-*'
+        pkill -STOP -x cat || true # ignored: what the login takes in stands still, when there is one
+      fi
+      sleep 2
+      echo "with $(nproc) processors, ${turn#*+}:"
+      python3 -I plant/how.py beside python3 -I plant/busy.py work "$2" 192.168.76.2 "$3" /dev/nvme0n1 | sed 's/^/  /'
+      if [ "${turn#*+}" = alone ]; then
+        python3 -I plant/how.py speed /dev/nvme0n1 | sed 's/^/  /'
+        pkill -CONT -x cat || true # ignored: as above
+        bash "$0" load
+      fi
+    done
+    processors "$has"
     ;;
   busy) # busy <seconds> <port>: more load on the drive and on the second card, whose bytes are looked at. Then the pieces again
     # that nobody may get
