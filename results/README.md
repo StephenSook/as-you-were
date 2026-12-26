@@ -126,7 +126,7 @@ In the next folders one thing of ours is broken on purpose, and the test has to 
 
 ## Strict machines, whose answers wait at a gate
 
-This part is in work, and [`docs/HOLD.md`](../docs/HOLD.md) says how far it is.
+This part is in work: the tests close the gate, and no worker does yet. [`docs/HOLD.md`](../docs/HOLD.md) says how far it is.
 
 | Folder | What it shows | Our build | Counts |
 | --- | --- | --- | --- |

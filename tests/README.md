@@ -11,7 +11,7 @@ That one is virtax alone, so they say FAIL. `./try` in the root of the repositor
 - `qemu/` makes the virtual servers that may die, and tests the installer and the release on them.
 - `metal/` puts a rented server in the place of a virtual one. `raid/` is for a server with two drives.
 - `hooks/` lays the two patches of [docs/HOOKS.md](../docs/HOOKS.md) on virtax's own tree and tries them on a virtual server.
-- `strict/` is for the machines whose answers wait ([docs/HOLD.md](../docs/HOLD.md)), [`pictures/`](pictures/README.md) draws the pictures of the pages.
+- `strict/` tests the gate at which answers of a machine can wait. No worker closes it yet ([docs/HOLD.md](../docs/HOLD.md)). [`pictures/`](pictures/README.md) draws the pictures of the pages.
 - `ci/` has what GitHub runs on each change: `jobs.txt` names the jobs, and `selftest.sh` plants a fault for each check.
 - `facts.py` and `claims.py` hold the numbers and sentences of the pages against the raw files. `ours.sh` lists what we changed in virtax.
 
