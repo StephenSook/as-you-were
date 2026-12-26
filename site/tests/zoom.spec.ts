@@ -36,6 +36,8 @@ test('zoomed in to 200 percent the page scrolls to the result and to the proof, 
   await open(page, tall)
   await play(page)
   await page.setViewportSize(zoomed)
+  // Nobody scrolls in the very picture in which the page gets its new size.
+  await still(page)
   const result = page.locator('.after')
   await result.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await expect(result).toBeInViewport({ ratio: 1 })
