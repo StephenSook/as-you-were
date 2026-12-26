@@ -391,15 +391,20 @@ fn read(plan: Plan) -> Result<New, String> {
     if build.is_some_and(|build| !has_build(&initramfs_bytes, &build)) {
         return Err(format!("{} does not have the build of {} that runs here", image.display(), host::NAME));
     }
-    if archive::find(&initramfs_bytes, FIRST).is_none() {
-        return Err(format!("{} has no {FIRST}, so nothing would start there", image.display()));
-    }
-    if archive::find(&initramfs_bytes, NEXT).is_none() {
-        return Err(format!("{} has no {NEXT}, so nothing would go on after the checks", image.display()));
-    }
-    let network = archive::find(&initramfs_bytes, NETWORK).is_some();
-    if keeps == Keeps::Connections && !network {
-        return Err(format!("{} has no {NETWORK}, and this server keeps nothing but connections", image.display()));
+    let has = |name: &str, so: &str| {
+        if archive::is_program(&initramfs_bytes, name) {
+            return Ok(());
+        }
+        Err(match archive::find(&initramfs_bytes, name) {
+            Some(_) => format!("{name} in {} is empty or without the right to run, {so}", image.display()),
+            None => format!("{} has no {name}, {so}", image.display()),
+        })
+    };
+    has(FIRST, "so nothing would start there")?;
+    has(NEXT, "so nothing would go on after the checks")?;
+    let network = has(NETWORK, "and this server keeps nothing but connections");
+    if keeps == Keeps::Connections {
+        network.clone()?;
     }
     let strangers = release.map(|release| release.image(&initramfs_bytes, keeps)).unwrap_or_default();
     if !strangers.is_empty() {
@@ -426,7 +431,7 @@ fn read(plan: Plan) -> Result<New, String> {
         gone,
         reach,
         watchdogs,
-        network,
+        network: network.is_ok(),
         boot,
     };
     Ok(New { kernel: kernel_bytes, initramfs: initramfs_bytes, record })
@@ -742,10 +747,14 @@ mod tests {
 
     /// What `read` says of an image with these files, on a server that keeps connections.
     fn of_image(name: &str, files: &[(&str, &[u8])]) -> Result<(), String> {
+        of_packed(name, &archive::pack_as(0o755, files))
+    }
+
+    fn of_packed(name: &str, packed: &[u8]) -> Result<(), String> {
         let folder = std::env::temp_dir().join(format!("raise-image-{name}-{}", std::process::id()));
         fs::create_dir_all(&folder).expect("a folder");
         let image = folder.join("image");
-        fs::write(&image, archive::pack(files)).expect("an image");
+        fs::write(&image, packed).expect("an image");
         let read = read(Plan {
             keeps: Keeps::Connections,
             kernel: Path::new("/a kernel"),
@@ -784,6 +793,14 @@ mod tests {
             let inside = format!("{name}/a");
             let folder: Vec<_> = without.iter().copied().chain([(&*inside, &b"a"[..])]).collect();
             assert_eq!(of_image("folder", &folder), Err(says.into()));
+            // Nor is an empty one, or one that no program may start.
+            let so = says.split_once(", ").expect("what follows from it").1;
+            let says = format!("{name} in the image is empty or without the right to run, {so}");
+            for (rights, content) in [(0o755, &b""[..]), (0o644, b"a program")] {
+                let last = archive::pack_as(rights, &[(name, content)]);
+                let packed = [archive::pack_as(0o755, &whole), last].concat();
+                assert_eq!(of_packed("bad", &packed), Err(says.clone()));
+            }
         }
         for name in ["raise/counted", "raise/host", "raise/kvm"] {
             let older: Vec<_> = whole.iter().copied().chain([(name, &b"of another day"[..])]).collect();
