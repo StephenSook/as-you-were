@@ -567,6 +567,7 @@ def held(*new, phase="paused", **more):
     has, s = still(*new), 10 ** 9
     has["meta"] = dict(has["meta"], held=True)
     has["stages"].insert(1, dict(stage="held", ns=170 * s, look={}, get=dict(on="worker-1", phase=phase, **more)))
+    has["aim"].insert(0, dict(server="a", ns=round(96.5 * s), up_ns=0, saw="PAUSED"))
     return dict(has, record=record((101, MOVES), (105, STAYS)), new=[dict(one, asked=one["ns"] - s // 100) for one in has["new"]],
                 operator=[dict(words=["pause"], asked=95 * s, answered=96 * s, code=0, answer=""), dict(words=["resume"], asked=175 * s, answered=176 * s, code=0, answer="")])
 
@@ -587,6 +588,14 @@ def test_what_its_owner_paused_did_not_run_for_a_moment(ran, wrong, server):
     faults, notes, _ = move_crash.judge(has)
     assert [name for name, _ in faults] == wrong
     assert any(f"on server {server}, while its owner had it paused, had run for 0.00 s" in one for one in (*notes, *(why for _, why in faults)))
+
+
+@pytest.mark.parametrize("asked, wrong", [(96.4, []), (96.6, ["ran_while_paused"])])
+def test_a_machine_is_paused_from_the_word_of_its_monitor_on(asked, wrong):
+    """virtax's word for the order comes when the cluster has taken it, and that is some ms before the machine stands still."""
+    has, s = held((177, "one", 7, 1)), 10 ** 9
+    has["old"][0].update(ns=round((asked + 0.01) * s), asked=round(asked * s))
+    assert [name for name, _ in move_crash.judge(has)[0]] == wrong
 
 
 def test_what_its_owner_paused_stays_paused():

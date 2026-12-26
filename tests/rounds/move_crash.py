@@ -868,7 +868,11 @@ def judge(files):
         orders = {row["words"][0]: row for row in reversed(files.get("operator", []))}
         if "resume" not in orders or "held" not in stages:
             raise Incomplete("its owner did not let it run again")
-        between = [row for row in files["old"] + files["new"] if "answer" in row and orders["pause"]["answered"] < row["asked"] and row["ns"] < orders["resume"]["asked"]]
+        # The order is answered when the cluster has taken it. The machine stands still when its monitor has written that down.
+        still = min((row["ns"] for row in aim if row["server"] == "a" and row.get("saw") == "PAUSED" and row["ns"] > orders["pause"]["asked"]), default=None)
+        if still is None:
+            raise Incomplete("its monitor was not heard to say that it stands still")
+        between = [row for row in files["old"] + files["new"] if "answer" in row and still < row["asked"] and row["ns"] < orders["resume"]["asked"]]
         if between:
             fault("ran_while_paused", f"{len(between)} answers came while its owner had it paused")
         get = stages["held"]["get"]
