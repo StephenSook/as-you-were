@@ -51,6 +51,7 @@ html:has(.recount), .paper:has(.recount) {
 
 .wires { width: 26%; }
 .recount .lead { max-width: none; text-wrap: balance; }
+.setup { margin-top: var(--s-12); }
 .recount:has(#board:not([hidden])) header { margin-block: var(--s-16) var(--s-24); }
 .recount:has(#board:not([hidden])) h1 { font-size: clamp(46px, 6vw, 76px); }
 .recount:has(#board:not([hidden])) .wires { width: 17%; }
@@ -207,7 +208,7 @@ html:has(.recount), .paper:has(.recount) {
   line-height: 1.55;
 }
 .recount footer p { max-width: 100ch; }
-.recount footer p:nth-child(3) { margin-top: var(--s-12); }
+.recount footer p:nth-child(2) { margin-top: var(--s-12); }
 
 @media (max-width: 850px) {
   #board { grid-template-columns: 1fr; gap: var(--s-12); }
@@ -218,11 +219,12 @@ html:has(.recount), .paper:has(.recount) {
 
 @media (max-width: 680px) {
   .recount { padding-top: var(--s-12); }
-  .recount header { flex-direction: column; align-items: start; margin-block: var(--s-48) var(--s-24); }
+  .recount header { flex-direction: column; align-items: start; margin-block: var(--s-24); }
   .recount h1 { font-size: 13vw; }
-  .wires { width: 56%; margin: var(--s-32) auto var(--s-12); }
+  .wires { width: 50%; margin: var(--s-24) auto 0; }
   .recount:has(#board:not([hidden])) .wires { display: none; }
-  #hint { font-size: 16px; line-height: 1.45; min-height: 2.9em; }
+  .setup, #hint { font-size: 16px; line-height: 1.45; }
+  #hint { min-height: 4.35em; }
   #action { gap: var(--s-8); }
   #board { margin-top: var(--s-16); }
   .recount figure { padding: var(--s-12); font-size: 14px; }

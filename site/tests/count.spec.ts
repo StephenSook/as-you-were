@@ -22,7 +22,7 @@ const verdict = (page: Page) => page.getByRole('status')
 
 async function counted(page: Page): Promise<void> {
   await page.goto('/count/')
-  await page.getByRole('button', { name: 'Count the lines' }).click()
+  await page.getByRole('button', { name: 'Check the recording' }).click()
   await expect(verdict(page)).toHaveText(good, { timeout: 20_000 })
 }
 
@@ -36,7 +36,7 @@ test('the page says what happened before anything is loaded, and the answer come
   await expect(page.locator('h1')).toHaveText('Did 100 crashes lose a line?')
   await expect(page.locator('.lead')).toHaveText('A caller held two connections to one virtual machine while the servers under it crashed 100 times.')
   const bytes = files.reduce((sum, name) => sum + statSync(join(dist, 'hundred', name)).size, 0)
-  await expect(page.locator('#hint')).toHaveText(`Loads the ${(bytes / 1e6).toFixed(2)} MB recording and counts in this browser. Nothing is sent back.`)
+  await expect(page.locator('#hint')).toHaveText(`Your browser loads ${(bytes / 1e6).toFixed(2)} MB and looks for lines that are missing, repeated or out of order. Nothing is sent back.`)
   for (const id of ['board', 'proof', 'spoil']) await expect(page.locator(`#${id}`)).toBeHidden()
   await expect(verdict(page)).toBeEmpty()
   expect(asked.length).toBeGreaterThan(4)
@@ -49,7 +49,7 @@ test('the page says what happened before anything is loaded, and the answer come
     new MutationObserver(() => document.querySelector('#result')!.textContent && log.said++).observe(document.querySelector('#result')!, { childList: true })
     new MutationObserver((all) => all.forEach(({ addedNodes }) => (log.steps += addedNodes.length))).observe(document.querySelector('#bars')!, { childList: true })
   })
-  await page.getByRole('button', { name: 'Count the lines' }).click()
+  await page.getByRole('button', { name: 'Check the recording' }).click()
   await expect(verdict(page)).toHaveText(good, { timeout: 20_000 })
   expect(await page.evaluate(() => (window as unknown as { log: object }).log)).toEqual({ steps: whole.pairs.length, said: 1 })
   expect(asked.filter((url) => url.startsWith('/hundred/')).sort()).toEqual(files.map((name) => `/hundred/${name}`).sort())
@@ -63,7 +63,7 @@ test('every number on it is in what the other counter said, in the plan or in th
   const read = (path: string): string => readFileSync(join(repo, path), 'utf8').replace(/,(?=\d{3})/g, '')
   const from = { numbers: new Set(numbersIn([read('results/hundred/hundred-1/second-count.txt'), read('results/hundred/hundred-1/rounds.txt'), read('results/hundred/orders.txt')].join('\n'))), ids: [read('results/hundred/orders.txt').match(/\b[0-9a-f]{40}\b/)![0]] }
   const own = [
-    /Loads the (\S+) MB/.exec((await page.locator('#hint').textContent())!)![1]!, // the size, held against the files above
+    /loads (\S+) MB/.exec((await page.locator('#hint').textContent())!)![1]!, // the size, held against the files above
     '256', // SHA-256
     '25', '75', // marks of the axis
     String(whole.asks.lines + whole.listens.lines), // the sum of two that are there
@@ -119,20 +119,20 @@ for (const [width, height, colorScheme, reducedMotion] of [[1440, 900, 'light', 
       await expect(page.locator(`#${field}`)).toHaveText(value)
       await expect(page.locator(`#${field}`)).toHaveClass('fault')
       await expect(verdict(page)).toBeInViewport()
-      await page.getByRole('button', { name: 'Put it back' }).press('Enter')
+      await page.getByRole('button', { name: 'Restore the copy' }).press('Enter')
       await expect(verdict(page)).toHaveText(good)
       await expect(page.locator('dd.fault')).toHaveCount(0)
     }
     await expect(page.locator('#line')).toHaveValue(String(middle))
-    await spoil('Take it out', middle, 'asks', 'is missing', 'missing', '1')
-    await spoil('Send it twice', middle, 'asks', 'came twice', 'twice', '1')
+    await spoil('Remove the line', middle, 'asks', 'is missing', 'missing', '1')
+    await spoil('Repeat the line', middle, 'asks', 'came twice', 'twice', '1')
     await spoil('Change the start', middle, 'asks', 'names another start of the machine', 'starts', '2')
     await page.locator('#side').selectOption('listens')
     await page.locator('#line').fill(String(whole.listens.last))
-    await spoil('Take it out', whole.listens.last, 'listens', 'is missing', 'missing', '1')
+    await spoil('Remove the line', whole.listens.last, 'listens', 'is missing', 'missing', '1')
     // A line that is not there cannot be chosen.
     await page.locator('#line').fill(String(whole.listens.last + 1))
-    await page.getByRole('button', { name: 'Take it out' }).click()
+    await page.getByRole('button', { name: 'Remove the line' }).click()
     expect(await page.locator('#line').evaluate((el) => (el as HTMLInputElement).validity.rangeOverflow)).toBe(true)
     await expect(verdict(page)).toHaveText(good)
     expect(asked).toEqual([])

@@ -39,15 +39,16 @@
         </svg>
       </header>
       <p class="lead">A caller held two connections to one virtual machine while the servers under it crashed 100 times.</p> <!-- fact: hundred-held -->
+      <p class="setup">I crashed two virtual servers on one computer in turn. A second Linux ran the machine on, and then virtax moved it to the other server.</p> <!-- fact: hundred-held -->
       <noscript><p>With scripts off, you can read <a href="{repository}/results/hundred/hundred-1">the recordings</a> in the repository.</p></noscript>
       <p class="notice missing" role="alert">The script of this page could not be loaded, so it cannot count. <a href="./">Load the page again</a></p>
       <div id="action" hidden>
-        <button id="run">Count the lines</button>
-        <p id="hint">Loads the <!--megabytes--> MB recording and counts in this browser. Nothing is sent back.</p>
+        <button id="run">Check the recording</button>
+        <p id="hint">Your browser loads <!--megabytes--> MB and looks for lines that are missing, repeated or out of order. Nothing is sent back.</p>
       </div>
       <div id="board" hidden>
         <figure>
-          <figcaption><span>Silence at each crash</span><span id="readout"></span></figcaption> <!-- fact: hundred-held -->
+          <figcaption><span>Silence per crash</span><span id="readout"></span></figcaption> <!-- fact: hundred-held -->
           <div class="plot">
             <div id="bars" aria-hidden="true"></div>
             <input type="range" id="probe" min="1" max="100" value="1" aria-label="Crash" disabled />
@@ -81,19 +82,18 @@
       </details>
       <section id="spoil" hidden>
         <div class="pick">
-          <h2>Now spoil it</h2>
+          <h2>Test the counter on a copy</h2>
           <label>Caller <select id="side"><option>asks</option><option>listens</option></select></label>
           <label>Line <input id="line" type="number" inputmode="numeric" min="1" required /></label>
         </div>
         <div class="choices">
-          <button data-kind="remove">Take it out</button>
-          <button data-kind="repeat">Send it twice</button>
+          <button data-kind="remove">Remove the line</button>
+          <button data-kind="repeat">Repeat the line</button>
           <button data-kind="start">Change the start</button>
-          <button id="restore">Put it back</button>
+          <button id="restore">Restore the copy</button>
         </div>
       </section>
       <footer>
-        <p>I crashed two virtual servers in turn on one computer. After each crash, virtax moved the virtual machine as planned.</p> <!-- fact: hundred-held -->
         <p>26 December 2026 &nbsp; <a href="{repository}/results/hundred/orders.txt">Build 56b716047fa7</a></p>
         <p>This count reads the caller's lines on two TCP connections and the panic times.</p>
         <p><a href="{repository}/tests/hundred/count.py">My other counter</a> also reads the packets, the machine's file and the consoles.</p>
