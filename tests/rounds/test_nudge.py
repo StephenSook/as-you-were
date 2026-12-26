@@ -9,7 +9,7 @@ import tarfile
 
 import pytest
 
-NUDGE = Path(__file__).resolve().parents[2] / "results" / "nudge"
+RECORDED = Path(__file__).resolve().parents[2] / "results" / "nudge"
 SIX, TWELVE, SECOND = ([f"{turn}{number}" for number in range(1, most + 1)] for turn, most in (("n", 6), ("n", 12), ("v", 6)))
 
 
@@ -17,28 +17,28 @@ SIX, TWELVE, SECOND = ([f"{turn}{number}" for number in range(1, most + 1)] for 
 def rounds(tmp_path_factory):
     at = tmp_path_factory.mktemp("turns")
     for turn in ("first-turn", "second-turn"):
-        with tarfile.open(NUDGE / f"{turn}.tar.xz") as packed:
+        with tarfile.open(RECORDED / f"{turn}.tar.xz") as packed:
             packed.extractall(at, filter="data")
     return at
 
 
 def ask(rounds, program, *words):
     # The folder of the tests has a judge.py of its own, so these two run by themselves.
-    return subprocess.run([sys.executable, "-B", str(NUDGE / program), *words], cwd=rounds, capture_output=True, text=True)
+    return subprocess.run([sys.executable, "-B", str(RECORDED / program), *words], cwd=rounds, capture_output=True, text=True)
 
 
 def test_both_answers_come_out_again(rounds):
     six, twelve = (ask(rounds, "judge.py", "table", *names).stdout for names in (SIX, TWELVE))
-    assert f"{six}\n{twelve}" == (NUDGE / "first-turn.txt").read_text(encoding="utf-8")
+    assert f"{six}\n{twelve}" == (RECORDED / "first-turn.txt").read_text(encoding="utf-8")
     assert six.count(" 0 open: cannot show a gain") == 5
     said = ask(rounds, "answer.py", "say", *SECOND).stdout
-    assert said == (NUDGE / "second-turn.txt").read_text(encoding="utf-8")
+    assert said == (RECORDED / "second-turn.txt").read_text(encoding="utf-8")
     assert said.splitlines()[-1].startswith("NOT SHOWN: ")
 
 
 def test_the_page_says_what_the_files_say():
-    page = (NUDGE / "README.md").read_text(encoding="utf-8")
-    *said, answer = (NUDGE / "second-turn.txt").read_text(encoding="utf-8").splitlines()
+    page = (RECORDED / "README.md").read_text(encoding="utf-8")
+    *said, answer = (RECORDED / "second-turn.txt").read_text(encoding="utf-8").splitlines()
     rows = []
     for line in said:
         name, switch, away = re.match(r"(v\d) +(on|off) +away ([\d.]+) s", line).groups()
@@ -47,7 +47,7 @@ def test_the_page_says_what_the_files_say():
     assert re.findall(r"^\| `v\d` .*$", page, re.M) == rows and len(rows) == 6
     off, on = re.findall(r"([\d.]+ to [\d.]+) s in 3", answer)
     assert f"{off} s without it, {on} s with it" in page
-    twelve = (NUDGE / "first-turn.txt").read_text(encoding="utf-8").splitlines()[-1]
+    twelve = (RECORDED / "first-turn.txt").read_text(encoding="utf-8").splitlines()[-1]
     off, on = (json.loads(some) for some in re.findall(r"\[[\d, ]+\]", twelve))
     assert len(off) == len(on) == 6
     assert f"{off[0]} to {off[-1]:,} ms without the program, and {on[0]} to {on[-1]} ms with it" in page
@@ -55,7 +55,7 @@ def test_the_page_says_what_the_files_say():
 
 def test_no_crash_did_harm(rounds):
     folders = sorted(path.name for path in rounds.iterdir())
-    assert len(folders) == 23 and f"in all {len(folders)} crashes" in (NUDGE / "README.md").read_text(encoding="utf-8")
+    assert len(folders) == 23 and f"in all {len(folders)} crashes" in (RECORDED / "README.md").read_text(encoding="utf-8")
     for name in folders:
         done = ask(rounds, "judge.py", name)
         wrong = re.findall(r"^  WRONG: (.*)$", done.stdout, re.M)
