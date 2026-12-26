@@ -155,7 +155,7 @@ MADE = """since: kept region: pages 262144, changed 68
 wrote: since: kept region: 64 pages, the stand-in of this test
 wrote: since: kept region: 4 pages, the module's lists about that stand-in
 """
-USUAL = "busy: 15 s, drive 2500 MiB, network 750 MiB there and back, 0 pieces wrong\n"
+USUAL = "busy: 60 s, drive 10000 MiB, network 3000 MiB there and back, 0 pieces wrong\n"
 HOLE = "127 MiB at 0x40000000 stay away: a part of it was no memory of the dead Linux\n"
 NOTHING = FURTHER.replace("came: 30 blocks of 128 MiB, pages 1250000, written over 1200000", "came: 0 blocks of 128 MiB, pages 0, written over 0").replace("after 5900000", "after 900000")
 TAKEN_TOO = FURTHER.replace("page tables: pages 9, changed 0, written over 0, given 0", "page tables: pages 9, changed 9, written over 9, given 9")
@@ -396,12 +396,13 @@ CASES = [
     ("a load that ended early", "WRONG", busy("busy: 60 s", "busy: 20 s")),
     ("no word of the load", "WRONG", busy("busy: ", "")),
     ("a card that is slow, and was so before the first crash", "as it has to be",
-     busy("network 3000", "network 200", "busy: 15 s, drive 2500 MiB, network 52 MiB there and back, 0 pieces wrong\n")),
+     busy("network 3000", "network 200", "busy: 60 s, drive 10000 MiB, network 208 MiB there and back, 0 pieces wrong\n")),
     ("a card that got much slower", "WRONG",
-     busy("network 3000", "network 200", "busy: 15 s, drive 2500 MiB, network 110 MiB there and back, 0 pieces wrong\n")),
+     busy("network 3000", "network 200", "busy: 60 s, drive 10000 MiB, network 440 MiB there and back, 0 pieces wrong\n")),
     ("a card that was nearly none before either", "WRONG",
-     busy("network 3000", "network 50", "busy: 15 s, drive 2500 MiB, network 9 MiB there and back, 0 pieces wrong\n")),
+     busy("network 3000", "network 50", "busy: 60 s, drive 10000 MiB, network 36 MiB there and back, 0 pieces wrong\n")),
     ("nobody measured the load before the first crash", "WRONG", busy(usual="")),
+    ("a shorter load before the first crash", "WRONG", busy(usual=USUAL.replace("60 s, drive 10000 MiB, network 3000", "15 s, drive 2500 MiB, network 750"))),
     ("a drive that stood still", "WRONG", busy("drive 9000", "drive 200")),
     ("a card that stood still", "WRONG", busy("network 3000", "network 200")),
     ("bytes that came back as others", "WRONG", busy(" 0 pieces", " 1 pieces")),

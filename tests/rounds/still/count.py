@@ -251,6 +251,7 @@ def grown_wrong(text, first, writers):
 
 # So much a second has to go there and back, or the load was none: at least this part of what the same load got from the same
 # drive and card before the first crash, and in MiB. A card that QEMU plays is slow, and how slow depends on the computer below.
+# Before the crash it runs as long as after it: the computer below takes the first seconds into its own memory.
 PART, BUSY = 0.5, 1
 WORK = re.compile(r"^busy: (\d+) s, drive (\d+) MiB, network (\d+) MiB there and back, (\d+) pieces wrong$", re.M)
 
@@ -275,6 +276,8 @@ def busy_wrong(text, seconds, first, by, writers):
         of += f", the {what} {now:.1f} MiB a second and {before:.1f} before the first crash"
         if now < max(BUSY, PART * before):
             wrong.append(f"less load on the {what} than before the first crash")
+    if int(usual[1]) != seconds:
+        wrong.append(f"before the first crash the load took {usual[1]} s")
     if broken:
         wrong.append(f"{broken} pieces came back with other bytes")
     if kernel[1] != "0":
