@@ -379,11 +379,27 @@ check 'only the second Linux waits for any card, and not for long, has a watchdo
   for made in gen-second gen-now; do grep -hc -- "--any .*--timeout=15" $made/systemd-networkd-wait-online.service.d/raise.conf 2> /dev/null || echo 0; done
   ls gen-now/systemd-networkd-wait-online.service.d 2> /dev/null | wc -l; for made in gen-second gen-now; do find $made -name raise-came-up.service -path "*wants*" | wc -l; done
   for made in gen-second gen-now; do find $made -path "*wants*" \( -name raise-watchdog.service -o -name raise-remember.service \) | wc -l; done; rm -r gen-second gen-now second.line' | xargs)"
+# In a second Linux raise grow makes the place for the next one. Until then nothing can be loaded, and after that it is a
+# server like any other. A program stands here for raise and finds a reason each time, and one for the part that loads.
 # shellcheck disable=SC2016 # it runs over there
-check 'in a second Linux the minute timer says that none waits behind it, and its service does not fail' '0 1' \
-  "$(on 'sed "s/$/ raise.boot=x/" /proc/cmdline > second.line
-  unshare -m sh -c "mount --bind second.line /proc/cmdline; mount -t tmpfs none /run/raise; bash /usr/lib/raise/arm.sh watch" > said; echo $?
-  grep -c "^NOT PROTECTED: " said; rm second.line said' | xargs)"
+minute() { # minute <command>: the look of each minute in a second Linux after that command: how it ends, its reasons, its loads
+  on 'mkdir look; sed "s#^lib=[^ ]*#lib=$PWD/look#" /usr/lib/raise/arm.sh > look/timer; sed "s/$/ raise.boot=x/" /proc/cmdline > look/line; echo 0 > look/none
+    printf "#!/bin/sh\\necho NOT PROTECTED: planted\\nexit 1\\n" > look/raise; chmod 755 look/raise; echo "echo now >> $PWD/look/loads" > look/arm.sh; : > look/loads
+    unshare -m sh -c "cd look; mount --bind line /proc/cmdline; mount -t tmpfs none /run/raise; '"$1"'; bash timer watch" > said; echo $?
+    grep -cx "NOT PROTECTED: planted" said; wc -l < look/loads; rm -r look said' | xargs
+}
+none='mount --bind none /sys/kernel/kexec_crash_size' growing=': > /run/raise/growing'
+check 'in a second Linux without a place for the next one the minute timer says why, loads nothing, and its service does not fail' '0 1 0' "$(minute "$none")"
+check 'nor does it load one while raise grow is at work, although the place is there already' '0 1 0' "$(minute "$growing")"
+check 'when that is done and nothing is loaded it loads one, and fails like that of a usual start' '1 1 1' "$(minute :)"
+# shellcheck disable=SC2016 # it runs over there
+says() { # says <command> <reason>: how often raise itself says that there
+  on 'mkdir look; sed "s/$/ raise.boot=x/" /proc/cmdline > look/line; echo 0 > look/none
+    unshare -m sh -c "cd look; mount --bind line /proc/cmdline; mount -t tmpfs none /run/raise; '"$1"'; /usr/lib/raise/raise loaded" > said; echo $?; rm -r look
+    grep -c "^NOT PROTECTED: '"$2"'" said; rm said' | xargs
+}
+check 'raise says there that none waits behind it, or that the work is not done' '1 1 1 1' \
+  "$(says "$none" 'this Linux is the second one, awake since a crash, and none waits behind it') $(says "$growing" 'this Linux has not got all of ')"
 # shellcheck disable=SC2016 # it runs over there
 out=$(on 'sed "s/$/ raise.boot=x/" /proc/cmdline > second.line; second() { unshare -m sh -c "mount --bind second.line /proc/cmdline; exec \"\$@\"" - "$@"; echo "$?"; }
   second bash tree/raise/install/install.sh '"$sizes"'; second bash /usr/lib/raise/start.sh; rm second.line')
