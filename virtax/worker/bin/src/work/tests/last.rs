@@ -1399,18 +1399,23 @@ impl Coming {
     }
 }
 
-/// Whether `file` is on disk as it was last put in place or removed before the
-/// last window ended: synced before its rename (a synced write) or after it,
-/// and its directory after, all before it is written again. What is written
+/// Whether `file` is on disk as it was last written or removed before the last
+/// window ended. Put in place in the window, it is synced before its rename (a
+/// synced write) or after it, and its directory after. Only written beside its
+/// place there, it is synced, put in place and its directory synced, in that
+/// order. All of it is done before the file is written again. What is written
 /// later is another's, a sweep's for one, which syncs it itself and may be in
 /// the middle of that now: neither its writes nor its syncs count here.
 fn synced_after_written(steps: &[durable::recording::Step], file: &std::path::Path) -> bool {
     use durable::recording::Step;
+    let aside = std::path::PathBuf::from(format!("{}.new", file.display()));
+    let directory = Step::Sync(file.parent().unwrap().to_owned());
     let written = steps
         .iter()
         .rposition(|step| *step == Step::HeldStill(durable::Edge::Ends))
         .and_then(|ends| {
             steps[..ends].iter().rposition(|step| match step {
+                Step::Write(path) => *path == aside,
                 Step::Rename(_, to) => to == file,
                 Step::Remove(path) => path == file,
                 _ => false,
@@ -1419,25 +1424,30 @@ fn synced_after_written(steps: &[durable::recording::Step], file: &std::path::Pa
     let Some(written) = written else {
         return false;
     };
-    let aside = std::path::PathBuf::from(format!("{}.new", file.display()));
+    let after = &steps[written + 1..];
+    if steps[written] == Step::Write(aside.clone()) {
+        let in_place = Step::Rename(aside.clone(), file.to_owned());
+        let mut own = after.iter().take_while(|step| **step != steps[written]);
+        return [Step::Sync(aside), in_place, directory]
+            .iter()
+            .all(|step| own.any(|done| done == step));
+    }
     let before = written
         .checked_sub(1)
         .is_some_and(|before| steps[before] == Step::Sync(aside));
-    let after = &steps[written + 1..];
     let again = after.iter().position(|step| match step {
         Step::Rename(_, to) => to == file,
         Step::Remove(path) => path == file,
         _ => false,
     });
     let after = &after[..again.unwrap_or(after.len())];
-    let directory = file.parent().unwrap().to_owned();
     let synced = match (before, steps[written] == Step::Remove(file.to_owned())) {
         (true, _) | (_, true) => Some(0),
         (false, false) => after
             .iter()
             .position(|step| *step == Step::Sync(file.to_owned())),
     };
-    synced.is_some_and(|synced| after[synced..].contains(&Step::Sync(directory)))
+    synced.is_some_and(|synced| after[synced..].contains(&directory))
 }
 
 /// A window that leaves its file or its removal unsynced is seen, also when a
@@ -1449,10 +1459,12 @@ fn a_sync_of_a_later_write_does_not_count_for_the_one_before() {
     let aside = || std::path::PathBuf::from("/kept/left.json.new");
     let renamed = || Step::Rename(aside(), file.into());
     let directory = || Step::Sync("/kept".into());
-    let sweep = || vec![Step::Sync(aside()), renamed(), directory()];
+    let put = || vec![Step::Sync(aside()), renamed(), directory()];
+    let sweep = || [vec![Step::Write(aside())], put()].concat();
     for (written, own) in [
         (renamed(), vec![Step::Sync(file.into()), directory()]),
         (Step::Remove(file.into()), vec![directory()]),
+        (Step::Write(aside()), put()),
     ] {
         let window = [
             Step::HeldStill(durable::Edge::Starts),
@@ -1461,9 +1473,20 @@ fn a_sync_of_a_later_write_does_not_count_for_the_one_before() {
         ];
         let after = |more: Vec<Step>| synced_after_written(&[&window[..], &more].concat(), file);
         assert!(after(own.clone()));
-        assert!(after([own, sweep()].concat()));
+        assert!(after([own.clone(), sweep()].concat()));
         assert!(!after(Vec::new()));
         assert!(!after(sweep()));
+        for lacks in 0..own.len() {
+            let mut own = own.clone();
+            own.remove(lacks);
+            assert!(!after(own.clone()), "{own:?}");
+            assert!(!after([own.clone(), sweep()].concat()), "{own:?}, a sweep");
+        }
+        for later in 1..own.len() {
+            let mut own = own.clone();
+            own.swap(later - 1, later);
+            assert!(!after(own.clone()), "{own:?}");
+        }
         assert!(!after(
             [sweep(), vec![Step::Sync(file.into()), directory()]].concat()
         ));
