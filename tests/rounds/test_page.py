@@ -290,7 +290,7 @@ def test_the_region_is_promised_more_than_once_and_then_as_before(monkeypatch, t
     def call(action, command, **_):
         asked.append(command)
         if "sed" not in command:
-            return ""
+            return "yes\n" if "raise loaded" in command else ""
         return subprocess.run(["bash", "-c", command.replace("/etc/virtax/worker.toml", shlex.quote(str(toml)))], check=True,
                               capture_output=True, text=True).stdout
 
