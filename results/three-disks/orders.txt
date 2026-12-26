@@ -1,0 +1,51 @@
+Three crashes of a server under a machine with three disks: what is fixed before the first of them.
+Written 2026-12-26 05:31 UTC.
+
+THE QUESTION
+  Every machine that we crashed before, on any server, had one disk. Does a machine with three go on as well, and is each line that
+  it had confirmed on the disk where it belongs?
+
+THE NUMBER
+  3 rounds, one crash in each, one after the other on the same virtual server. Each is played once. The first one that does not
+  pass ends the series, whatever the reason is. It is not played again, and it is shown.
+
+THE BUILD
+  de53afe1b208c09a2c00ff13f55d13dd59431939, from its release files. Their release.txt has the SHA-256
+  673a3d2ef063125aeae753ed8a5239d169278d4e594ed5a6e0704eaa5c2ae570.
+  The virtual server has 4 processors and 12,544 MiB, with 4 GiB of kept memory and 2,560 MiB for the second Linux. It is made new
+  for this series. Before the second and the third round it is restarted in the usual way.
+
+THE PROGRAMS
+  Those in tests/rounds of the commit that adds this file. They are not changed until the third round is over:
+  cc321ef796b1fc5ace75ee0c5e59fb8080dd0c93d9b7643b4de0827a274a640e  disks.py
+  171b92eaabe2b5645f85cbef2119a2d841f03ea7b7679ac1dc40ee09452b2e5d  disks_guest.py
+  5c13ca238660aea5bfcc29877a68318938bc1949ad35ab203fd3bdf504fb6ad4  disks_look.py
+  40afdeefb2ec09d9109c8d863bb272200416ac8b3adfdd139413227d2e8e32a3  disks_judge.py
+  841a9780fd9c2e143a15720a288cf283c5dd6ee0bdb80d57ce0305f4466320de  judge.py
+  144f71536f165b08826caa8b345a5367d1e5cfd308fc15eca01a69deab5fe1d4  recheck.go
+
+WHAT IS PLAYED
+  Machine A has three disks: the one that it starts from, a second one that it was made with, and a third one that is attached while
+  it runs. Machine B beside it has one. In A seven writers write lines, two on the first disk, two on the second and three on the
+  third, of 4, 8 and 32 KiB. Each line is flushed before its number is said to this computer, over seven connections that are
+  opened once. Then Linux on the server panics, by sysrq. The writers go on until judge.py has what it asks of A and B, and 5 s more.
+  Then A is stopped and removed, and another machine reads its three disks from the first byte to the last.
+
+WHAT COUNTS AS A PASS
+  - A and B went on, as judge.py and recheck.go say of each. Neither was changed for this.
+  - None of the seven connections was opened again. No number is missing on any of them, and each writer has at least 20 lines
+    from before the order to crash and at least 20 from after the server was back.
+  - On each of the three disks a line was begun before the crash and confirmed after it, and it took more than 200 ms.
+  - On each disk are the lines that were confirmed, all of them and in their order, by their SHA-256. No line of another disk is
+    anywhere on it. e2fsck finds nothing to repair once the journal was played, and the machine's Linux named no error of a disk.
+  - The search for keys of the server in the files of the round says "checked".
+
+WHAT IS IN NO NUMBER
+  - Tries without a crash, and one crash on 26 December at 05:14 UTC with an earlier build, 56b716047. It passed. The first disk had
+    one writer then.
+  - After it one thing in disks_judge.py was changed: how the line is found that was open at the crash. Before, it was the longest
+    of the first ten lines of each writer after the server's last word. On a slow computer the open one is not always among them. Now
+    it has to be begun before the time in which no writer said a word, and confirmed after it. On the files of that crash both
+    ways give the same three numbers: 3,064, 3,002 and 3,007 ms.
+  - The control: virtax 0.1.19 alone, one crash, on 26 December at 05:28 UTC, with these programs. Both machines and all seven
+    connections were lost, as they had to be.
