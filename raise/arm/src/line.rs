@@ -71,9 +71,11 @@ const PROCESSOR: [&str; 47] = [
 /// want their drives started one after the other, and then Linux looks at one port after the other, 0.3 s each, and the
 /// server's own system waits for that. After a crash the drives run already. iommu=soft: a card that names only memory below
 /// 4 GiB gets its data copied, which a kernel that wakes below that sees no need for, and later it takes the dead one's
-/// memory above. The last two: a second Linux that fails starts the server again.
-const OWN: &str = "maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft reset_devices quiet \
-                   oops=panic panic=-1";
+/// memory above. no_ipi_broadcast=1: a crash stops the other processors each by its number, and only those that run. By a
+/// broadcast it also reaches the one that sleeps since the crash before. Without this word the usual restart of a virtual
+/// server with UEFI hung after two crashes in a row. The last two: a second Linux that fails starts the server again.
+const OWN: &str = "maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 \
+                   reset_devices quiet oops=panic panic=-1";
 
 /// A driver can hang while the server restarts. Without this word the kernel stops most watchdogs before the drivers.
 pub const STRIKES: &str = "watchdog.stop_on_reboot=0";
@@ -278,7 +280,7 @@ mod tests {
             line(RUNNING, &areas(), &order(), KHZ).as_deref(),
             Ok("memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0,115200 amd_iommu=on \
                 kvm_amd.avic=0 mitigations=off nosmt maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled \
-                libahci.ignore_sss=1 iommu=soft reset_devices quiet oops=panic panic=-1 \
+                libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 \
                 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=2994374 setcpuid=tsc_known_freq raise.still=0000000000000001@0x100000000 raise.boot=b")
         );
     }
@@ -291,6 +293,19 @@ mod tests {
         let next = answers(2, 0x1_0000_0000, "c");
         let third = line(&running, &areas(), &next, KHZ).expect("a line");
         assert_eq!(third, second.replace("=0000000000000001@", "=0000000000000002@").replace("boot=b", "boot=c"));
+    }
+
+    #[test]
+    fn each_linux_after_a_crash_stops_the_others_one_by_one() {
+        for word in ["", " no_ipi_broadcast=0", " no_ipi_broadcast=1"] {
+            let running = format!("{RUNNING}{word}");
+            let second = line(&running, &areas(), &order(), KHZ).expect("a line");
+            let third = line(&second, &areas(), &answers(2, 0x1_0000_0000, "c"), KHZ).expect("a line");
+            for made in [second, third] {
+                let words: Vec<&str> = made.split(' ').filter(|word| word.starts_with("no_ipi_broadcast")).collect();
+                assert_eq!(words, ["no_ipi_broadcast=1"], "beside{word}");
+            }
+        }
     }
 
     #[test]
