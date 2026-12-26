@@ -106,6 +106,8 @@ class Round:
 def series(folder):
     """The answers of each round that was played, in order, and what the rows of the last one were."""
     told = json.loads((folder / "series.json").read_text())
+    if told["rounds"] < 1:
+        raise ValueError("a series of no rounds says nothing")
     rows, found = [], []
     for n in range(1, told["rounds"] + 1):
         if not (folder / str(n) / "times.json").exists():
