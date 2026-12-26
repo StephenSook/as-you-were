@@ -197,6 +197,13 @@ pub fn give_away(what: &str) -> Result<(), String> {
     mark(Path::new(GIVEN), what)
 }
 
+/// Whether a card of this kind, the first two bytes of its class, writes nothing into memory of its own: a bridge that only
+/// passes on what others send (include/linux/pci_ids.h:58 to 67), or the IOMMU, which writes its own log. Memory of another
+/// computer can lie behind the bridges after those, and a switch between graphics cards is an "other" one as well.
+pub fn passes_on(kind: u32) -> bool {
+    matches!(kind, 0x0600..=0x0607 | 0x0806)
+}
+
 /// A card that no driver of this Linux has taken still works with the dead one's tables. The first program took the bus
 /// from it, but anybody may have given it back. `raise old` takes it away again.
 fn silent(cards: &Path) -> Result<(), String> {
@@ -205,8 +212,7 @@ fn silent(cards: &Path) -> Result<(), String> {
         let failed = |error: &dyn std::fmt::Display| format!("{}: {error}", card.display());
         let class = std::fs::read_to_string(card.join("class")).map_err(|error| failed(&error))?;
         let kind = u32::from_str_radix(class.trim().trim_start_matches("0x"), 16).map_err(|error| failed(&error))? >> 8;
-        // A bridge only passes on what others send, and the IOMMU writes its own log.
-        if card.join("driver").exists() || kind >> 8 == 0x06 || kind == 0x0806 {
+        if card.join("driver").exists() || passes_on(kind) {
             continue;
         }
         let mut command = [0; 2];
@@ -630,6 +636,12 @@ mod tests {
         card("0000:03:00.0", "0x030000\n", 7, false);
         let why = silent(&cards).expect_err("it may write");
         assert!(why.starts_with("card 0000:03:00.0 has no driver here"), "{why}");
+        std::fs::remove_dir_all(cards.join("0000:03:00.0")).expect("removed");
+        // Behind this kind of bridge is another computer, and the power management of an old chipset has it too.
+        card("0000:00:01.3", "0x068000\n", 3, false);
+        assert_eq!(silent(&cards), Ok(()));
+        card("0000:03:00.0", "0x068000\n", 7, false);
+        assert!(silent(&cards).is_err_and(|why| why.starts_with("card 0000:03:00.0 has no driver here")));
         // One that does not tell is no answer.
         std::fs::remove_file(cards.join("0000:03:00.0/config")).expect("removed");
         assert!(silent(&cards).is_err());

@@ -222,7 +222,7 @@ fn next() -> Result<(), String> {
     let order = Order::read(&read("/proc/cmdline")?)?;
     let room = Path::new(host::ROOM);
     let steps = Steps::begin(room, order.number, Path::new(steps::FILE))?;
-    let kept = machines::kept(Path::new(MACHINES))?;
+    let kept = raise_first::went::kept(Path::new(MACHINES))?;
     if kept.is_empty() {
         return without_machines(&steps, Some((&order, room)));
     }

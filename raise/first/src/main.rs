@@ -157,7 +157,7 @@ fn main() {
         }
         let why = sys::usual(|| go_on(&wake));
         say(&format!("{why}; the server starts again"));
-        note(&wake, Some(&why), None);
+        note(&wake, Some(&why), None, Vec::new());
         why
     } else {
         say("nothing goes on; the server starts again in the old way");
@@ -416,8 +416,13 @@ fn go_on(wake: &Wake) -> String {
     if !Path::new(NEXT).exists() {
         return format!("nothing in this image goes on with the {}", wake.keeps);
     }
-    let kept = fs::read_dir(KEPT).map_or(0, Iterator::count);
-    let limit = LIMIT + EACH * u32::try_from(kept).unwrap_or(u32::MAX);
+    let folders = fs::read_dir(KEPT).map_or(0, Iterator::count);
+    let limit = LIMIT + EACH * u32::try_from(folders).unwrap_or(u32::MAX);
+    // Before anything goes on: the folder of one that ends later has nothing in it any more that says it was kept.
+    let kept = went::kept(Path::new(KEPT)).unwrap_or_else(|why| {
+        say(&format!("{why}, so a machine that no step names is not counted"));
+        Vec::new()
+    });
     let mut next = Command::new(NEXT);
     let next = next.env("RAISE_BOOT", &wake.boot).env(keeps::VARIABLE, wake.keeps).spawn();
     let ended = next.and_then(|mut child| limits::ended(&mut child, limit));
@@ -444,7 +449,7 @@ fn go_on(wake: &Wake) -> String {
         None if !mounted => return format!("{NEXT} did not mount the server's own system on {REAL}"),
         None => {}
     }
-    note(wake, None, living);
+    note(wake, None, living, kept);
     say(&format!("the server's own system starts beside the {}", wake.keeps));
     consoles::finish();
     sys::switch(REAL, &["/dev", "/proc", "/sys", "/run", "/keep"], "/sbin/init")
@@ -477,12 +482,13 @@ fn living() -> Option<Vec<String>> {
 
 /// Writes down how it went on after the checks, or why it did not, and gives the steps to the kernel's log, from where
 /// the server's own system takes them into its journal.
-fn note(wake: &Wake, ended: Option<&str>, living: Option<Vec<String>>) {
+fn note(wake: &Wake, ended: Option<&str>, living: Option<Vec<String>>, kept: Vec<String>) {
     let steps = fs::read_to_string(STEPS).unwrap_or_default();
     let mut went = Went { boot: wake.boot.clone(), ended: ended.map(str::to_owned), ..Went::read(&steps) };
     if let Some(living) = living {
         went.only(living);
     }
+    went.whole(kept, &steps);
     say(&went.text());
     for line in steps.lines().map(str::trim_start).chain([&*went.text()]) {
         // Opened for each line: the kernel takes ten at once from an open file, and throws the next ones away.

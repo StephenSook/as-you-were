@@ -73,6 +73,8 @@ pub struct Card {
     pub held: bool,
     /// It shows a picture, and nothing else needs it.
     picture: bool,
+    /// One that does more than to pass on what others send, or a part of the server's chipset that says it is one.
+    bridge: bool,
     folder: PathBuf,
 }
 
@@ -186,8 +188,7 @@ pub fn reach(pci: &Path) -> Result<Vec<String>, String> {
     Ok(loose.iter().map(line).collect())
 }
 
-/// Every card but bridges, which only pass on what cards behind them send, and the IOMMU, which writes nothing but its
-/// own log.
+/// Every card but those that write nothing of their own.
 fn all(pci: &Path) -> Result<Vec<Card>, String> {
     let failed = |what: &Path, error: io::Error| format!("{}: {error}", what.display());
     let mut cards = Vec::new();
@@ -212,9 +213,10 @@ fn all(pci: &Path) -> Result<Vec<Card>, String> {
             held: group.is_ok_and(|kind| kind.starts_with("DMA")) && driver.as_deref() != Some("virtio-pci"),
             driver,
             picture: kind >> 8 == 0x03,
+            bridge: kind >> 8 == 0x06,
             folder,
         };
-        if kind >> 8 != 0x06 && kind != 0x0806 {
+        if !raise_dead::passes_on(kind) {
             cards.push(card);
         }
     }
@@ -422,11 +424,16 @@ pub fn left_off(pci: &Path) -> Vec<String> {
 
 /// Before a Linux gets memory up to `end`: each card whose driver can name no memory there, in words for a person. What
 /// lies above its reach has to be copied for it, or go through the tables of an IOMMU. A driver may have decided this
-/// when it saw how little memory a second Linux has, so it is asked after that.
+/// when it saw how little memory a second Linux has, so it is asked after that. A bridge counts only when it has the bus:
+/// the power management of an old chipset says that it is one, has a driver, and moves nothing.
 pub fn narrow(pci: &Path, end: u64) -> Result<Vec<String>, String> {
     let mut found = Vec::new();
     for card in all(pci)?.iter().filter(|card| !card.held) {
         let Some(driver) = &card.driver else { continue };
+        let failed = |error| format!("{}: {error}", card.folder.display());
+        if card.bridge && card.command().map_err(failed)? & MAY_WRITE == 0 {
+            continue;
+        }
         let path = card.folder.join("dma_mask_bits");
         let text = fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
         let bits: u32 = text.trim().parse().map_err(|error| format!("{}: {error}", path.display()))?;
@@ -507,6 +514,40 @@ mod tests {
              0000:04:00.0 8086:159b virtio-pci free\n"
         );
         assert_eq!(cards.iter().find_map(Card::unknown), None);
+    }
+
+    #[test]
+    fn only_a_bridge_that_passes_on_what_others_send_is_left_out() {
+        let bus = Bus::new();
+        for kind in 0..8 {
+            bus.card(&format!("0000:00:0{kind}.0"), &format!("0x060{kind}00"), None, 7);
+        }
+        let named = || writers(&bus.0).expect("a list").iter().map(|card| card.at.clone()).collect::<Vec<_>>();
+        assert_eq!(named(), [""; 0]);
+        // Memory of another computer lies behind these two, and a switch between graphics cards has the last kind too.
+        bus.card("0000:01:00.0", "0x060940", Some("ntb_hw_amd"), 7);
+        let other = bus.card("0000:02:00.0", "0x068000", Some("ntb_hw_intel"), 7);
+        assert_eq!(named(), ["0000:01:00.0", "0000:02:00.0"]);
+        fs::remove_file(other.join("driver")).expect("no driver");
+        let why: Vec<_> = writers(&bus.0).expect("a list").iter().filter_map(Card::unknown).collect();
+        assert_eq!(why, ["card 0000:02:00.0 (8086:159b) may write into memory and has no driver"]);
+        let done = quiet(&bus.0, "0000:01:00.0 8086:159b ntb_hw_amd free\n");
+        assert!(done.reasons.iter().any(|why| why.starts_with("card 0000:02:00.0 ")), "{:?}", done.reasons);
+        assert_eq!(fs::read(other.join("config")).expect("config")[4], 3);
+    }
+
+    #[test]
+    fn the_power_management_of_an_old_chipset_is_no_reason() {
+        let bus = Bus::new();
+        // As QEMU's older chipset has it: the kind of another bridge, a driver, and it never asks for the bus.
+        let power = bus.card("0000:00:01.3", "0x068000", Some("piix4_smbus"), 3);
+        fs::write(power.join("dma_mask_bits"), "32\n").expect("bits");
+        assert_eq!(writers(&bus.0), Ok(vec![]));
+        assert_eq!(narrow(&bus.0, 1 << 40), Ok(vec![]));
+        assert_eq!(quiet(&bus.0, "").reasons, [""; 0]);
+        // One of that kind that has the bus moves something of its own.
+        fs::write(power.join("config"), [0, 0, 0, 0, 7, 0]).expect("config");
+        assert_eq!(narrow(&bus.0, 1 << 40).map(|named| named.len()), Ok(1));
     }
 
     #[test]
