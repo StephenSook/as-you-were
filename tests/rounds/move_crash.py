@@ -41,11 +41,11 @@ away none before the cluster has said that it stays. When the cluster has it on 
 and what the machine had run on the server that it is taken back from is a second copy too. The counts are read every 20 ms, so what a
 copy did in the last moment before its end can be missing. A copy that had run rightly until the cluster's word is counted from the
 first look after it, 1.5 s later at most, and the times of two computers are held against each other to 0.1 s. A round in which the
-counts cannot be read, or whose servers were not looked at, is INCOMPLETE. This holds for the time that nobody touches the machine. For
-what the operator does after that there are the older rules: the answers, the disk, and no second at work for 1.5 s. The first look at
-a server comes when one can log in to its second Linux, 5 to 17 s after the crash. The counts go back to the beginning of each copy
-that is there then. What was there before and had ended has to be told by the second Linux itself. The first rounds had only the time
-that the monitor used, which can be for work of its own.
+counts cannot be read, whose servers were not looked at, or in which a monitor had its machine only before the first look, is
+INCOMPLETE. This holds for the time that nobody touches the machine. For what the operator does after that there are the older rules:
+the answers, the disk, and no second at work for 1.5 s. The first look at a server comes when one can log in to its second Linux, 5 to
+17 s after the crash. The counts go back to the beginning of each copy that is there then. What was there before and had ended has to be
+told by the second Linux itself. The first rounds had only the time that the monitor used, which can be for work of its own.
 
 It says PASS when one copy went on by itself and never two, the one connection from outside answered to the end, no page of the
 machine's memory is wrong and each line that it had confirmed is on its disk. It says FAIL with the name of each fault:
@@ -123,7 +123,7 @@ class Heard(threading.Thread):
         self.door.bind(("0.0.0.0", DOOR))
 
     def run(self):
-        with open(self.path, "w", buffering=1) as out:
+        with elsewhere.Lines(self.path) as out:
             while True:
                 try:
                     said = self.door.recv(4096)
@@ -146,7 +146,7 @@ class Record(threading.Thread):
 
     def run(self):
         had = before = None
-        with open(self.path, "w", buffering=1) as out:
+        with elsewhere.Lines(self.path) as out:
             while not self.over.is_set():
                 asked = now()
                 try:
@@ -169,7 +169,7 @@ class Watch(threading.Thread):
         self.server, self.machine, self.path, self.over, self.child, self.last = server, machine, path, threading.Event(), None, {}
 
     def run(self):
-        with open(self.path, "w", buffering=1) as out:
+        with elsewhere.Lines(self.path) as out:
             while not self.over.is_set():
                 self.child = subprocess.Popen(reach(self.server, f"python3 -I - part watch {self.machine}"), stdin=subprocess.PIPE,
                                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
@@ -511,8 +511,7 @@ def run(folder, args):
         one.end()
     if broke:
         (folder / "broke_off.txt").write_text(broke + "\n")
-    sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir()))
-    (folder / "SHA256SUMS").write_text(sums)
+    elsewhere.sums(folder)
     return check(folder)
 
 
@@ -681,12 +680,18 @@ def counted(files, begun, given_away, stopped):
             unknown.append(f"a monitor of the machine ended, and what it had counted at its end on server {server} was not seen")
         else:
             time_, exits = (max(one[count] - had.get(one["pid"], {count: 0})[count] for one in seen) for count in ("guest", "exits"))
+            # A monitor that has no machine yet has no count either, and neither has one that had its machine only before the first look.
+            none = {one["pid"] for one in seen} - {one["pid"] for one in seen if one["kvm"]}
             sent = [one["sent"] for one in seen if one.get("sent") is not None]
-            words = (f"the copy on server {server}, {which}, had run for {time_:.2f} s, and KVM counted {exits} exits of it"
+            words = (f"the copy on server {server}, {which}, had run for {time_:.2f} s, and "
+                     + (f"KVM counted {exits} exits of it" if exits or not none else "KVM's count of it is not known, because it had no machine at any look")
+                     + (", and another monitor of it had no machine at any look" if exits and none else "")
                      + (f"; its network cards had sent {max(sent)} frames" if sent and not had else "")
                      + (f"; the first look came {rows[0]['up']:.1f} s after its Linux began" if "up" in rows[0] else ""))
             if time_ or exits:
                 faults.append((name, words))
+            elif none:
+                unknown.append(f"a monitor of the machine had no machine at any look at server {server}, so a copy there, {which}, may have run")
             else:
                 notes.append(words)
     if off and given_away and (seen := ran_first(looks(files, "a", begun))):
@@ -868,7 +873,14 @@ def judge(files):
         orders = {row["words"][0]: row for row in reversed(files.get("operator", []))}
         if "resume" not in orders or "held" not in stages:
             raise Incomplete("its owner did not let it run again")
-        between = [row for row in files["old"] + files["new"] if "answer" in row and orders["pause"]["answered"] < row["asked"] and row["ns"] < orders["resume"]["asked"]]
+        # The order is answered when the cluster has taken it. The machine stands still when its monitor has written that down.
+        still = min((row["ns"] for row in aim if row["server"] == "a" and row.get("saw") == "PAUSED" and row["ns"] > orders["pause"]["asked"]), default=None)
+        if still is None:
+            raise Incomplete("its monitor was not heard to say that it stands still")
+        notes.append(f"its monitor held it {(still - orders['pause']['asked']) / 1e9:.3f} s after the order to pause")
+        # One answer is always asked for in that moment. The machine can have given it before it stood still, but not long after that.
+        between = [row for row in files["old"] + files["new"] if "answer" in row and row["ns"] < orders["resume"]["asked"]
+                   and (still < row["asked"] or still + CLOCKS < row["ns"])]
         if between:
             fault("ran_while_paused", f"{len(between)} answers came while its owner had it paused")
         get = stages["held"]["get"]
@@ -906,6 +918,12 @@ def judge(files):
         wrong, more, unknown = counted(files, begun, given_away, stopped)
         faults += wrong
         notes += more
+        if meta.get("held"):  # From the crash on the counts are looked at above.
+            seen = [row["monitors"][0]["exits"] for row in files["watch-a"] if still + CLOCKS < row["ns"] <= begun and row["monitors"]]
+            if len(seen) < 2 or None in seen:
+                unknown.append("the machine was not looked at twice between the pause and the crash")
+            elif seen[-1] > seen[0]:
+                fault("ran_while_paused", f"KVM counted {seen[-1] - seen[0]} exits of it between the pause and the crash")
     worked = {server: works(files.get(f"watch-{server}", []), begun) for server in "ab"}
     if step != "none" and (long := both(worked["a"], worked["b"])) > 1.5:
         fault("two_copies", f"for {long:.1f} s at a stretch a monitor of the machine worked on each of the two servers")

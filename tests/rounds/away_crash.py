@@ -64,7 +64,7 @@ class Outside(threading.Thread):
         self.path, self.door, self.enough, self.sent = path, socket.create_server(("0.0.0.0", PORT)), threading.Event(), 0
 
     def run(self):
-        with open(self.path, "w", buffering=1) as out:
+        with elsewhere.Lines(self.path) as out:
             def write(**more):
                 out.write(json.dumps(dict(ns=now(), **more)) + "\n")
             try:
@@ -183,8 +183,7 @@ def run(folder, args):
         one.end()
     if broke:
         (folder / "broke_off.txt").write_text(broke + "\n")
-    sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir()))
-    (folder / "SHA256SUMS").write_text(sums)
+    elsewhere.sums(folder)
     return check(folder)
 
 

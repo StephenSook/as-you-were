@@ -325,6 +325,39 @@ def part(server, *words, seconds=60):
     return json.loads(out) if out.strip() else None
 
 
+class Lines:
+    """The file of a thread that can outlive its round: it waits for a server that is gone, or hears a machine that was left as it is.
+    Once it is shut nothing more comes into it."""
+    every = []
+
+    def __init__(self, path):
+        self.file, self.lock = open(path, "w", buffering=1), threading.Lock()
+        self.every.append(self)
+
+    def write(self, text):
+        with self.lock:
+            if not self.file.closed:
+                self.file.write(text)
+
+    def shut(self):
+        with self.lock:
+            self.file.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.shut()
+
+
+def sums(folder):
+    """Writes down the sum of each file of a round, once all of them are shut."""
+    while Lines.every:
+        Lines.every.pop().shut()
+    said = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir()))
+    (folder / "SHA256SUMS").write_text(said)
+
+
 class Listens:
     """A part that goes on running in a server. Each of its lines is kept with the time by this computer's clock. Another program
     than this one can be sent there with `code`."""
@@ -380,7 +413,7 @@ class Caller(threading.Thread):
 
     def run(self):
         q = 0
-        with open(self.path, "w", buffering=1) as out:
+        with Lines(self.path) as out:
             while not self.over.is_set():
                 try:
                     with socket.create_connection(self.at, 1) as s, s.makefile("rw") as f:
@@ -678,8 +711,7 @@ def run(folder, args):
         one.end()
     if broke:
         (folder / "broke_off.txt").write_text(broke + "\n")
-    sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir()))
-    (folder / "SHA256SUMS").write_text(sums)
+    sums(folder)
     return check(folder)
 
 
