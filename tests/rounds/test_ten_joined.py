@@ -56,12 +56,21 @@ def test_every_crossed_limit_is_named_beside_its_row_and_there_is_no_other():
     assert crossed("three-10240") == [(1, "silent", 3657, 157)] and "crash 1 was silent for 3,657 ms, and the plan had said at most 3,500" in ROWS["three-10240"][5]
     assert crossed("ten") == [(1, "protected", 11004, 4)] and "after crash 1 this virtual server was protected again in 11.004 s, and the plan had said within 11" in ROWS["ten"][5]
     assert all(ROWS[name][5].startswith("**yes, one:**") for name in LIMITS)
+    first = {name: re.search(r"^(?:  1|LOST in round 2).*?silent ([\d,]+) and ([\d,]+) ms", (PAGE / name / "rounds.txt").read_text(), re.M).groups() for name in ("three-10240", "control", "ten")}
+    longest = {name: max(both, key=lambda one: int(one.replace(",", ""))) for name, both in first.items()}
+    longest["three-8960"] = max(re.findall(r"silences at a panic, from .*? to ([\d,]+) ms", (PAGE / "three-8960/second-count.txt").read_text()), key=lambda one: int(one.replace(",", "")))
+    assert f"was {longest['three-8960']}, {longest['three-10240']}, {longest['control']} and {longest['ten']} ms" in SAID
+    assert f"it was {max(json.loads((PAGE.parent / 'ten/rounds.jsonl').read_text().splitlines()[0])[key] for key in ('silent_ms', 'listener_silent_ms')):,} ms" in SAID
     assert not re.search(r"\bgreen\b", TEXT, re.I) and ROWS["three-8960"][4] == "**after 0 of 1. RED**"
 
 
 def test_every_sentence_about_being_protected_again_is_about_virtual_servers():
+    """And the one that is about a real server says that it was not."""
     sentences = [one for one in re.split(r"(?<=[.:|]) ", SAID) if "protected again" in one and "protected again after, s" not in one]
-    assert len(sentences) >= 8 and all(re.search(r"virtual|a real one is", one) for one in sentences), [one for one in sentences if not re.search(r"virtual|a real one is", one)]
+    others = [one for one in sentences if not re.search(r"virtual|a real one is", one)]
+    assert len(sentences) >= 9 and len(others) == 1, others
+    assert re.search(r"The machines went on after each of \w+ crashes, but the server was not protected again after any of them\.", others[0])
+    assert SAID.index("tried on a real server") < SAID.index("| Row |")
     assert "**No real server is among them, and nothing here says that a real one is protected again after a crash.**" in SAID
 
 
@@ -125,3 +134,5 @@ def test_both_tens_stand_side_by_side_with_their_own_numbers():
         assert f"| {what} | {both[0]} | {both[1]} |" in TEXT, both
     load = [one["load"][0] for one in rounds("ten")]
     assert f"The load of the computer was {min(load):.1f} to {max(load):.1f}." in SAID
+    before = [one["load"][0] for one in map(json.loads, (PAGE.parent / "ten/rounds.jsonl").read_text().splitlines())]
+    assert f"was {min(before):.1f} to {max(before):.1f} then and {min(load):.1f} to {max(load):.1f} now" in SAID
