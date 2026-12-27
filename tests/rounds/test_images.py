@@ -162,18 +162,24 @@ def ended(how):
     return on("ask", change)
 
 
+def longest(lines):
+    """The question of `java` that waited through the crash."""
+    return max((line for line in lines if line["client"] == "java" and line["what"] == "ask"), key=lambda line: line["t_ns"] - line["sent_ns"])
+
+
 def early(root):
-    """The clients ask nothing more once the crash is over."""
-    asked = [row["data"]["asked_ns"] for row in images_judge.rows(root / "1-panic/events.jsonl") if row["step"] == "panic"][0]
-    edit(root, "clients.jsonl", lambda lines: [line for line in lines if line["what"] != "ask" or line["client"] != "java"
-                                              or line["sent_ns"] < asked + 5 * 10**8])
+    """`java` is asked nothing more once it has answered again."""
+    def change(lines):
+        answered = longest(lines)["t_ns"]
+        return [line for line in lines if line["what"] != "ask" or line["client"] != "java" or line["sent_ns"] < answered]
+    edit(root, "clients.jsonl", change)
 
 
 def without_a_wait(root):
     """The one question of `java` that waited through the crash gets its answer at once."""
     def change(lines):
-        longest = max((line for line in lines if line["client"] == "java" and line["what"] == "ask"), key=lambda line: line["t_ns"] - line["sent_ns"])
-        longest["t_ns"] = longest["sent_ns"] + 1000
+        met = longest(lines)
+        met["t_ns"] = met["sent_ns"] + 1000
         return lines
     edit(root, "clients.jsonl", change)
 
