@@ -71,6 +71,7 @@
 .evidence h1 {
   margin-block: var(--s-48) var(--s-16);
   font-size: clamp(44px, 7vw, 96px);
+  font-kerning: none; /* The font has a colon so near to an r that the two become one sign. */
   font-weight: 900;
   font-stretch: 62%;
   line-height: 0.95;
@@ -374,6 +375,50 @@
   height: auto;
 }
 
+/* A long series: one bar for each crash, and what each load was. */
+.waited {
+  max-width: 880px;
+  margin: var(--s-32) 0 var(--s-16);
+}
+
+.waited figcaption {
+  max-width: 64ch;
+  margin-top: var(--s-12);
+}
+
+.waits {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.waits rect {
+  fill: var(--ink);
+}
+
+.waits .grid {
+  stroke: var(--fog);
+  stroke-width: 1;
+}
+
+.waits :is(.tick, .load) {
+  fill: var(--server);
+  font: 600 17px var(--type-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.evidence .loads {
+  max-width: 880px;
+}
+
+.evidence .loads tbody tr :is(th, td) {
+  border-bottom: 1px solid var(--fog);
+}
+
+.evidence .loads thead th:last-child {
+  text-align: right;
+}
+
 .moving button {
   min-height: 44px;
   padding: 0 var(--s-16);
@@ -582,7 +627,8 @@
     display: none;
   }
 
-  .chart .value {
+  .chart .value,
+  .waits :is(.tick, .load) {
     font-size: 38px;
   }
 
@@ -601,6 +647,13 @@
 
   .chart .edge {
     display: none;
+  }
+}
+
+/* The drawing is smaller there, and its letters are not. */
+@media (min-width: 481px) and (max-width: 700px) {
+  .waits :is(.tick, .load) {
+    font-size: 26px;
   }
 }
 

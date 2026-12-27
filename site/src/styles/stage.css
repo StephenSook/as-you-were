@@ -251,7 +251,7 @@
   white-space: nowrap;
 }
 
-/* What Kubernetes saw. Only a wide screen has room for it, across from the name. */
+/* The count of the long series. Only a wide screen has room for it, across from the name. */
 .also {
   position: absolute;
   right: var(--s-24);

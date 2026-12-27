@@ -3,14 +3,14 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { keptIn } from './scripts/build-run.ts'
-import { isCounted, isRun, isSession, isWatched, type Series } from './src/data/run.ts'
+import { isCounted, isLong, isRun, isSession, isWatched, type Series } from './src/data/run.ts'
 import { type Kernel, kernelsIn } from './src/data/kernels.ts'
 import { escape } from './src/data/link.ts'
 import { kubernetes } from './src/evidence/kubernetes.ts'
 import { drawn, still, stillOf } from './src/evidence/moving.ts'
 import { evidenceHtml } from './src/evidence/page.ts'
 import { notesHtml, roadHtml } from './src/road/road.ts'
-import { alsoHtml, kernelHtml, kernelNote, otherHtml, stageHtml, watchedHtml } from './src/stage/render.ts'
+import { alsoHtml, hundredHtml, kernelHtml, kernelNote, otherHtml, stageHtml } from './src/stage/render.ts'
 
 const site = import.meta.dirname
 const repository = (JSON.parse(readFileSync(join(site, 'package.json'), 'utf8')) as { repository: string }).repository
@@ -79,11 +79,11 @@ function runPages(): Plugin {
         }))
       }
       const proof = existsSync(join(site, 'evidence', 'index.html'))
-      const watched = proof ? series.find(isWatched) : undefined
+      const long = proof ? series.find(isLong) : undefined
       const kernel = proof ? kernelHtml(kernels()) : ''
       return page
-        .replace('<!--stage-->', () => stageHtml(first, repository, { proof, kernel, other: proof ? otherHtml(series.filter(isRun)) : '', also: watched ? alsoHtml(watched) : '' }))
-        .replace('<!--road-->', () => roadHtml(first, repository, { proof, notes: proof ? notesHtml(kernelNote, watched ? watchedHtml(watched) : '') : '' }))
+        .replace('<!--stage-->', () => stageHtml(first, repository, { proof, kernel, other: proof ? otherHtml(series.filter(isRun)) : '', also: long ? alsoHtml(long) : '' }))
+        .replace('<!--road-->', () => roadHtml(first, repository, { proof, notes: proof ? notesHtml(kernelNote, long ? hundredHtml(long) : '') : '' }))
     },
   }
 }
