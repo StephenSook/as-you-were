@@ -4,6 +4,7 @@
 use super::*;
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use virtax_storage::keep::{Keep, Kept};
 
@@ -645,14 +646,82 @@ fn a_disk_whose_log_ends_before_the_pools_after_lost_power_is_refused() {
     }
 }
 
-fn copied(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).expect("a folder");
-    for entry in std::fs::read_dir(from).expect("a folder").flatten() {
-        let (path, to) = (entry.path(), to.join(entry.file_name()));
+/// What is in `folder`: each folder, and each file with its bytes. An error
+/// when one goes away meanwhile.
+fn read_all(folder: &Path) -> std::io::Result<BTreeMap<PathBuf, Option<Vec<u8>>>> {
+    let mut all = BTreeMap::from([(folder.to_owned(), None)]);
+    for entry in std::fs::read_dir(folder)? {
+        let path = entry?.path();
         match path.is_dir() {
-            true => copied(&path, &to),
-            false => drop(std::fs::copy(&path, &to).expect("a file")),
+            true => all.extend(read_all(&path)?),
+            false => drop(all.insert(path.clone(), Some(std::fs::read(path)?))),
         }
+    }
+    Ok(all)
+}
+
+/// Copies `from` as it stands at one moment, though an engine works in it: as
+/// two looks one after the other find it.
+fn copied(from: &Path, to: &Path) {
+    let (began, mut before) = (Instant::now(), None);
+    let all = loop {
+        match read_all(from) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => before = None,
+            read => {
+                let now = read.expect("a folder");
+                if before.as_ref() == Some(&now) {
+                    break now;
+                }
+                before = Some(now);
+            }
+        }
+        assert!(
+            began.elapsed() < Duration::from_secs(60),
+            "it does not stand still"
+        );
+    };
+    for (path, bytes) in all {
+        let to = to.join(path.strip_prefix(from).expect("in it"));
+        match bytes {
+            None => std::fs::create_dir_all(to).expect("a folder"),
+            Some(bytes) => std::fs::write(to, bytes).expect("a file"),
+        }
+    }
+}
+
+/// The engine's own threads keep the places that they are granted: each time a
+/// file is written beside the one that it replaces, and gets its name then.
+#[test]
+fn a_folder_that_files_are_put_into_is_copied_as_it_stood_at_one_moment() {
+    for _ in 0..50 {
+        let places = tempfile::tempdir().expect("a folder");
+        let (from, to) = (places.path().join("from"), places.path().join("to"));
+        let put = |name: &str, number: u32| {
+            let beside = from.join(name).with_extension("next");
+            std::fs::write(&beside, number.to_string()).expect("a file");
+            std::fs::rename(&beside, from.join(name)).expect("its name");
+        };
+        std::fs::create_dir(&from).expect("a folder");
+        put("second", 0);
+        put("first", 0);
+        let begun = std::sync::Barrier::new(2);
+        thread::scope(|at_once| {
+            at_once.spawn(|| {
+                begun.wait();
+                for number in 1..=100 {
+                    put("first", number);
+                    put("second", number);
+                }
+            });
+            begun.wait();
+            copied(&from, &to);
+        });
+        let number = |name: &str| -> u32 {
+            let read = std::fs::read_to_string(to.join(name)).expect("a file");
+            read.parse().expect("a number, whole")
+        };
+        let (first, second) = (number("first"), number("second"));
+        assert!(first == second || first == second + 1, "{first} {second}");
     }
 }
 
