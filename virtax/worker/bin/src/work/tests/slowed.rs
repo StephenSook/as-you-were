@@ -240,7 +240,8 @@ async fn a_worker_keeps_its_last_healthy_round_rates_into_each_worker() {
 /// A fake vmm served for a machine named `slowed`, as a worker finds it again.
 async fn found(worker: &Worker<Local, FakeProcesses>, socket: &Path) -> Option<Running> {
     let id = MachineId::from("slowed");
-    worker.shared.sockets_insert(&id, socket);
+    // ignored: no worker comes after this one
+    let _ = worker.shared.sockets_insert(&id, socket);
     found_again(&worker.shared, &id).await
 }
 

@@ -2500,6 +2500,59 @@ async fn an_older_view_does_not_end_a_machine_that_came_back() {
     }
 }
 
+/// This server's Linux can end at any moment. A file that takes its name before
+/// its bytes are on disk is empty after that on some file systems, and no worker
+/// starts on an empty held.json. So its bytes are synced first each time, but
+/// while a move holds a machine still: that is synced as the move goes on.
+#[tokio::test]
+async fn what_the_worker_holds_is_on_disk_before_it_takes_its_name() {
+    use crate::work::durable::recording::{Recording, Step};
+    let mut bare = Vec::new();
+    for (how, file) in [("found", false), ("came-back", true)] {
+        let mut host = Host::new(&format!("on-disk-first-{how}")).await;
+        let held = host.directory.path().join("held.json");
+        let new = host.directory.path().join("held.json.new");
+        // The worker before ended before it wrote down which vmm has it.
+        let mut said: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&held).unwrap()).unwrap();
+        let its = said[&host.machine.0].as_object_mut().unwrap();
+        assert!(its.remove("vmm").is_some_and(|vmm| !vmm.is_null()));
+        std::fs::write(&held, said.to_string()).unwrap();
+        if file {
+            host.write(&host.record());
+        }
+        let steps = Arc::new(Recording::default());
+        host.steps = Some(steps.clone());
+        let mut looks = |what: String, from: usize| {
+            let steps = steps.steps().split_off(from);
+            let named = |step: &Step| matches!(step, Step::Rename(_, to) if *to == held);
+            let named: Vec<usize> = (0..steps.len()).filter(|at| named(&steps[*at])).collect();
+            assert!(!named.is_empty(), "{what}: it is written");
+            let synced = |at: &usize| {
+                let begins = steps[..*at]
+                    .iter()
+                    .rposition(|step| *step == Step::Write(new.clone()));
+                steps[begins.unwrap()..*at].contains(&Step::Sync(new.clone()))
+            };
+            if !named.iter().all(synced) {
+                bare.push(what);
+            }
+            from + steps.len()
+        };
+        let working = host.work(NOW);
+        soon("it is reached", || working.is_reached(&host)).await;
+        working.passes(3, &host).await;
+        let from = looks(how.into(), 0);
+        host.create(&format!("on-disk-first-beside-{how}"), "10.64.0.4")
+            .await;
+        working.passes(3, &host).await;
+        looks(format!("started beside {how}"), from);
+        working.end().await;
+        host.end();
+    }
+    assert_eq!(bare, [""; 0], "written without a sync before");
+}
+
 /// While a vmm here does not say which machine it has, no machine that it may
 /// have counts as one that did not come back: nothing of it is let go, it is
 /// not started, and the cluster is told that this vmm does not answer. Once the

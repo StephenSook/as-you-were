@@ -856,6 +856,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         if reads && !all.iter().any(comes) {
             self.clear_kept();
         }
+        let mut noted = false;
         for (id, socket) in std::mem::take(&mut self.raised.unreached) {
             if self.socket_of(&id).as_ref() != Some(&socket) {
                 continue;
@@ -866,8 +867,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 || self.raised.elsewhere.contains_key(&id)
             {
                 true => drop(self.raised.unreached.insert(id, socket)),
-                false => self.shared.sockets_insert(&id, &socket),
+                false => noted |= self.shared.sockets_insert(&id, &socket),
             }
+        }
+        if noted {
+            self.shared.keep_held(durable::Keeping::Synced);
         }
         view
     }
