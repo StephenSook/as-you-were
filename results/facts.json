@@ -5190,6 +5190,946 @@
     "value": 1,
     "worst": 1
   },
+  "points-again-10s-list-after-notice-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:54",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 1.31,
+    "worst": 1.4
+  },
+  "points-again-10s-list-answered-on-ms": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:59",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "ms",
+    "value": 57.9,
+    "worst": 77.3
+  },
+  "points-again-10s-list-answers-gone": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:48",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "answers",
+    "value": 314,
+    "worst": 505
+  },
+  "points-again-10s-list-connection-went-on": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:46",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "rounds",
+    "value": 0,
+    "worst": null
+  },
+  "points-again-10s-list-first-took-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:53",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 0.03,
+    "worst": 0.05
+  },
+  "points-again-10s-list-new-silent-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:52",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 3.13,
+    "worst": 3.43
+  },
+  "points-again-10s-list-noticed-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:55",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 1.92,
+    "worst": 2.05
+  },
+  "points-again-10s-list-old-ended-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:58",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 3.44,
+    "worst": 3.46
+  },
+  "points-again-10s-list-otherwise-most-ms": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:60",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "ms",
+    "value": 28.6,
+    "worst": 271.3
+  },
+  "points-again-10s-list-point-age-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:47",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 5.63,
+    "worst": 9.02
+  },
+  "points-again-10s-list-points-failed": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:61",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "points",
+    "value": 0,
+    "worst": 0
+  },
+  "points-again-10s-list-routed-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:57",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 0.01,
+    "worst": 0.06
+  },
+  "points-again-10s-list-silent-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:51",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 3.12,
+    "worst": 3.4
+  },
+  "points-again-10s-list-started-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:56",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 1.13,
+    "worst": 1.26
+  },
+  "points-again-10s-list-still-ms": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 21,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:62",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "ms",
+    "value": 81.7,
+    "worst": 114.9
+  },
+  "points-again-10s-list-went-on": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:45",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "rounds",
+    "value": 3,
+    "worst": null
+  },
+  "points-again-10s-list-writes-gone": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:49",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "lines",
+    "value": 106,
+    "worst": 174
+  },
+  "points-again-10s-list-writes-on-old-disk": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-10s-list",
+    "source_line": "results/points/again/summary.txt:50",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "lines",
+    "value": 106,
+    "worst": 174
+  },
+  "points-again-60s-list-after-notice-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:72",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 1.9,
+    "worst": 2.17
+  },
+  "points-again-60s-list-answered-on-ms": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:77",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "ms",
+    "value": 72.3,
+    "worst": 82.9
+  },
+  "points-again-60s-list-answers-gone": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:66",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "answers",
+    "value": 1733,
+    "worst": 2616
+  },
+  "points-again-60s-list-connection-went-on": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:64",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "rounds",
+    "value": 0,
+    "worst": null
+  },
+  "points-again-60s-list-first-took-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:71",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 0.04,
+    "worst": 0.05
+  },
+  "points-again-60s-list-new-silent-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:70",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 3.83,
+    "worst": 4.04
+  },
+  "points-again-60s-list-noticed-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:73",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 1.96,
+    "worst": 1.96
+  },
+  "points-again-60s-list-old-ended-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:76",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 6.68,
+    "worst": 6.69
+  },
+  "points-again-60s-list-otherwise-most-ms": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:78",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "ms",
+    "value": 33.9,
+    "worst": 367.2
+  },
+  "points-again-60s-list-point-age-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:65",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 30.71,
+    "worst": 50.77
+  },
+  "points-again-60s-list-points-failed": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:79",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "points",
+    "value": 0,
+    "worst": 0
+  },
+  "points-again-60s-list-routed-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:75",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 0.01,
+    "worst": 0.02
+  },
+  "points-again-60s-list-silent-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:69",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 3.81,
+    "worst": 4.03
+  },
+  "points-again-60s-list-started-s": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:74",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 1.68,
+    "worst": 2.01
+  },
+  "points-again-60s-list-still-ms": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 9,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:80",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "ms",
+    "value": 71.3,
+    "worst": 126.3
+  },
+  "points-again-60s-list-went-on": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:63",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "rounds",
+    "value": 3,
+    "worst": null
+  },
+  "points-again-60s-list-writes-gone": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:67",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "lines",
+    "value": 588,
+    "worst": 985
+  },
+  "points-again-60s-list-writes-on-old-disk": {
+    "commit": "565d888d0ea95c4ba023d519d0b146666dd9fe5c",
+    "n": 3,
+    "run": "points-again-60s-list",
+    "source_line": "results/points/again/summary.txt:68",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "lines",
+    "value": 588,
+    "worst": 985
+  },
+  "points-again-ours-answered-on-ms": {
+    "commit": "e04981c2b4601e75e3a45d5d9a28cc8fcbfe7b61",
+    "n": 1,
+    "run": "points-again-ours",
+    "source_line": "results/points/again/summary.txt:89",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "ms",
+    "value": 67.4,
+    "worst": 67.4
+  },
+  "points-again-ours-answers-gone": {
+    "commit": "e04981c2b4601e75e3a45d5d9a28cc8fcbfe7b61",
+    "n": 1,
+    "run": "points-again-ours",
+    "source_line": "results/points/again/summary.txt:83",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "answers",
+    "value": 0,
+    "worst": 0
+  },
+  "points-again-ours-connection-went-on": {
+    "commit": "e04981c2b4601e75e3a45d5d9a28cc8fcbfe7b61",
+    "n": 1,
+    "run": "points-again-ours",
+    "source_line": "results/points/again/summary.txt:82",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "rounds",
+    "value": 1,
+    "worst": null
+  },
+  "points-again-ours-first-took-s": {
+    "commit": "e04981c2b4601e75e3a45d5d9a28cc8fcbfe7b61",
+    "n": 1,
+    "run": "points-again-ours",
+    "source_line": "results/points/again/summary.txt:87",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 0.37,
+    "worst": 0.37
+  },
+  "points-again-ours-new-silent-s": {
+    "commit": "e04981c2b4601e75e3a45d5d9a28cc8fcbfe7b61",
+    "n": 1,
+    "run": "points-again-ours",
+    "source_line": "results/points/again/summary.txt:86",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 2.37,
+    "worst": 2.37
+  },
+  "points-again-ours-old-silent-s": {
+    "commit": "e04981c2b4601e75e3a45d5d9a28cc8fcbfe7b61",
+    "n": 1,
+    "run": "points-again-ours",
+    "source_line": "results/points/again/summary.txt:88",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 3.37,
+    "worst": 3.37
+  },
+  "points-again-ours-otherwise-most-ms": {
+    "commit": "e04981c2b4601e75e3a45d5d9a28cc8fcbfe7b61",
+    "n": 1,
+    "run": "points-again-ours",
+    "source_line": "results/points/again/summary.txt:90",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "ms",
+    "value": 14.1,
+    "worst": 14.1
+  },
+  "points-again-ours-points-failed": {
+    "commit": "e04981c2b4601e75e3a45d5d9a28cc8fcbfe7b61",
+    "n": 1,
+    "run": "points-again-ours",
+    "source_line": "results/points/again/summary.txt:91",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "points",
+    "value": 0,
+    "worst": 0
+  },
+  "points-again-ours-silent-s": {
+    "commit": "e04981c2b4601e75e3a45d5d9a28cc8fcbfe7b61",
+    "n": 1,
+    "run": "points-again-ours",
+    "source_line": "results/points/again/summary.txt:85",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "seconds",
+    "value": 2.32,
+    "worst": 2.32
+  },
+  "points-again-ours-went-on": {
+    "commit": "e04981c2b4601e75e3a45d5d9a28cc8fcbfe7b61",
+    "n": 1,
+    "run": "points-again-ours",
+    "source_line": "results/points/again/summary.txt:81",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "rounds",
+    "value": 1,
+    "worst": null
+  },
+  "points-again-ours-writes-gone": {
+    "commit": "e04981c2b4601e75e3a45d5d9a28cc8fcbfe7b61",
+    "n": 1,
+    "run": "points-again-ours",
+    "source_line": "results/points/again/summary.txt:84",
+    "source_sha256": "e046c7c5fffe5cfe710303162983a377e78ffce28080b50f6b041cc1692bbfdc",
+    "unit": "lines",
+    "value": 0,
+    "worst": 0
+  },
+  "points-rounds-10s-after-notice-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:68",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 2.03,
+    "worst": 2.03
+  },
+  "points-rounds-10s-answered-on-ms": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 3,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:73",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "ms",
+    "value": 51.0,
+    "worst": 54.1
+  },
+  "points-rounds-10s-answers-gone": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:62",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "answers",
+    "value": 322,
+    "worst": 322
+  },
+  "points-rounds-10s-connection-went-on": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 3,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:60",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "rounds",
+    "value": 0,
+    "worst": null
+  },
+  "points-rounds-10s-first-took-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:67",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 0.03,
+    "worst": 0.03
+  },
+  "points-rounds-10s-new-silent-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:66",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 3.92,
+    "worst": 3.92
+  },
+  "points-rounds-10s-noticed-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:69",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 1.94,
+    "worst": 1.94
+  },
+  "points-rounds-10s-old-ended-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:72",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 6.69,
+    "worst": 6.69
+  },
+  "points-rounds-10s-otherwise-most-ms": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 3,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:74",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "ms",
+    "value": 49.5,
+    "worst": 65.0
+  },
+  "points-rounds-10s-point-age-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:61",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 5.76,
+    "worst": 5.76
+  },
+  "points-rounds-10s-points-failed": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 3,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:75",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "points",
+    "value": 0,
+    "worst": 0
+  },
+  "points-rounds-10s-routed-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:71",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 0.01,
+    "worst": 0.01
+  },
+  "points-rounds-10s-silent-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:65",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 3.92,
+    "worst": 3.92
+  },
+  "points-rounds-10s-started-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:70",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 1.84,
+    "worst": 1.84
+  },
+  "points-rounds-10s-still-ms": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 21,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:76",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "ms",
+    "value": 87.6,
+    "worst": 174.8
+  },
+  "points-rounds-10s-went-on": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 3,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:59",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "rounds",
+    "value": 1,
+    "worst": null
+  },
+  "points-rounds-10s-writes-gone": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:63",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "lines",
+    "value": 111,
+    "worst": 111
+  },
+  "points-rounds-10s-writes-on-old-disk": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-10s",
+    "source_line": "results/points/rounds/summary.txt:64",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "lines",
+    "value": 111,
+    "worst": 111
+  },
+  "points-rounds-60s-after-notice-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:86",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 1.65,
+    "worst": 1.65
+  },
+  "points-rounds-60s-answered-on-ms": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 3,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:91",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "ms",
+    "value": 40.0,
+    "worst": 58.3
+  },
+  "points-rounds-60s-answers-gone": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:80",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "answers",
+    "value": 2938,
+    "worst": 2938
+  },
+  "points-rounds-60s-connection-went-on": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 3,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:78",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "rounds",
+    "value": 0,
+    "worst": null
+  },
+  "points-rounds-60s-first-took-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:85",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 0.03,
+    "worst": 0.03
+  },
+  "points-rounds-60s-new-silent-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:84",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 3.63,
+    "worst": 3.63
+  },
+  "points-rounds-60s-noticed-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:87",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 1.95,
+    "worst": 1.95
+  },
+  "points-rounds-60s-old-ended-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:90",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 6.67,
+    "worst": 6.67
+  },
+  "points-rounds-60s-otherwise-most-ms": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 3,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:92",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "ms",
+    "value": 60.9,
+    "worst": 100.4
+  },
+  "points-rounds-60s-point-age-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:79",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 50.72,
+    "worst": 50.72
+  },
+  "points-rounds-60s-points-failed": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 3,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:93",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "points",
+    "value": 0,
+    "worst": 0
+  },
+  "points-rounds-60s-routed-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:89",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 0.01,
+    "worst": 0.01
+  },
+  "points-rounds-60s-silent-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:83",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 3.55,
+    "worst": 3.55
+  },
+  "points-rounds-60s-started-s": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:88",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 1.43,
+    "worst": 1.43
+  },
+  "points-rounds-60s-still-ms": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 9,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:94",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "ms",
+    "value": 77.0,
+    "worst": 150.7
+  },
+  "points-rounds-60s-went-on": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 3,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:77",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "rounds",
+    "value": 1,
+    "worst": null
+  },
+  "points-rounds-60s-writes-gone": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:81",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "lines",
+    "value": 988,
+    "worst": 988
+  },
+  "points-rounds-60s-writes-on-old-disk": {
+    "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611",
+    "n": 1,
+    "run": "points-rounds-60s",
+    "source_line": "results/points/rounds/summary.txt:82",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "lines",
+    "value": 988,
+    "worst": 988
+  },
+  "points-rounds-ours-answered-on-ms": {
+    "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8",
+    "n": 2,
+    "run": "points-rounds-ours",
+    "source_line": "results/points/rounds/summary.txt:103",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "ms",
+    "value": 39.4,
+    "worst": 44.4
+  },
+  "points-rounds-ours-answers-gone": {
+    "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8",
+    "n": 2,
+    "run": "points-rounds-ours",
+    "source_line": "results/points/rounds/summary.txt:97",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "answers",
+    "value": 0.0,
+    "worst": 0
+  },
+  "points-rounds-ours-connection-went-on": {
+    "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8",
+    "n": 2,
+    "run": "points-rounds-ours",
+    "source_line": "results/points/rounds/summary.txt:96",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "rounds",
+    "value": 2,
+    "worst": null
+  },
+  "points-rounds-ours-first-took-s": {
+    "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8",
+    "n": 2,
+    "run": "points-rounds-ours",
+    "source_line": "results/points/rounds/summary.txt:101",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 0.22,
+    "worst": 0.28
+  },
+  "points-rounds-ours-new-silent-s": {
+    "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8",
+    "n": 2,
+    "run": "points-rounds-ours",
+    "source_line": "results/points/rounds/summary.txt:100",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 2.57,
+    "worst": 2.68
+  },
+  "points-rounds-ours-old-silent-s": {
+    "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8",
+    "n": 2,
+    "run": "points-rounds-ours",
+    "source_line": "results/points/rounds/summary.txt:102",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 3.35,
+    "worst": 3.36
+  },
+  "points-rounds-ours-otherwise-most-ms": {
+    "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8",
+    "n": 2,
+    "run": "points-rounds-ours",
+    "source_line": "results/points/rounds/summary.txt:104",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "ms",
+    "value": 42.4,
+    "worst": 61.8
+  },
+  "points-rounds-ours-points-failed": {
+    "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8",
+    "n": 2,
+    "run": "points-rounds-ours",
+    "source_line": "results/points/rounds/summary.txt:105",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "points",
+    "value": 0.0,
+    "worst": 0
+  },
+  "points-rounds-ours-silent-s": {
+    "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8",
+    "n": 2,
+    "run": "points-rounds-ours",
+    "source_line": "results/points/rounds/summary.txt:99",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "seconds",
+    "value": 2.52,
+    "worst": 2.59
+  },
+  "points-rounds-ours-went-on": {
+    "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8",
+    "n": 2,
+    "run": "points-rounds-ours",
+    "source_line": "results/points/rounds/summary.txt:95",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "rounds",
+    "value": 2,
+    "worst": null
+  },
+  "points-rounds-ours-writes-gone": {
+    "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8",
+    "n": 2,
+    "run": "points-rounds-ours",
+    "source_line": "results/points/rounds/summary.txt:98",
+    "source_sha256": "15be8a83d28d7e1dcc86d4cffa0095e01181c2c086ae81861f680eaedbdfc627",
+    "unit": "lines",
+    "value": 0.0,
+    "worst": 0
+  },
   "power-cuts-blocks-confirmed": {
     "commit": "9527884d4f0429f0981932650b341990cb52d675",
     "n": 60,

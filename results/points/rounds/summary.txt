@@ -1,0 +1,105 @@
+points-rounds: 9 rounds in which the server of a machine crashed, for a comparison with saved points
+
+ten-1 began at 2026-12-26 10:29:10 UTC, tests of commit e1fd7ba2369c59d59c8111b8e91527e47919a611
+vx 0.1.21, built from defc4b89c7bf02fb8206424f1e828d8444fabe9f., a point every 10 s, and the crash when 0.16667 of the time to the next one was over
+NOT BACK ten-1: not_back
+  not_back: no machine was started from a point: the program said nothing
+  The servers' own journals are not in this folder yet. No number is read from them: journal-a-stopped.txt journal-b-stopped.txt
+  {"every": 10, "panic_unsure_ms": 62.8, "answered_on_ms": 0.0, "points": 7, "points_failed": 0, "still_ms": [126.3, 54.3, 88.1, 92.3, 74.2, 92.0, 66.8], "otherwise_most_ms": 49.5, "still_middle_ms": 88.1, "still_most_ms": 126.3, "ready_middle_s": 0.17, "ready_most_s": 0.75, "went_on": false}
+
+ours-1 began at 2026-12-26 10:33:07 UTC, tests of commit 2c686239e0920b82f2587a786d87cf45ca3d6ea8
+vx 0.1.19+ayw.de53afe1b208, built from de53afe1b208c09a2c00ff13f55d13dd59431939., our build and no points, by the times of one every 10 s, and the crash when 0.16667 of the time to the next one was over
+COUNTED ours-1
+  The servers' own journals are not in this folder yet. No number is read from them: journal-a-end.txt journal-b-end.txt
+  {"every": 10, "panic_unsure_ms": 72.2, "answered_on_ms": 44.4, "points": 0, "points_failed": 0, "still_ms": [], "otherwise_most_ms": 23.0, "went_on": true, "silent_s": 2.59, "old_silent_s": 3.36, "new_silent_s": 2.68, "first_took_s": 0.28, "same_boot_id": true, "answers_gone": 0, "writes_gone": 0, "old_went_on": true, "same_id": true, "same_address": true, "same_port": true}
+
+sixty-1 began at 2026-12-26 10:36:06 UTC, tests of commit e1fd7ba2369c59d59c8111b8e91527e47919a611
+vx 0.1.21, built from defc4b89c7bf02fb8206424f1e828d8444fabe9f., a point every 60 s, and the crash when 0.16667 of the time to the next one was over
+NOT BACK sixty-1: not_back
+  not_back: no machine was started from a point: the program said nothing
+  The servers' own journals are not in this folder yet. No number is read from them: journal-a-stopped.txt journal-b-stopped.txt
+  {"every": 60, "panic_unsure_ms": 63.6, "answered_on_ms": 40.0, "points": 3, "points_failed": 0, "still_ms": [137.1, 51.0, 77.0], "otherwise_most_ms": 55.2, "still_middle_ms": 77.0, "still_most_ms": 137.1, "ready_middle_s": 0.24, "ready_most_s": 0.76, "went_on": false}
+
+ours-2 began at 2026-12-26 10:41:11 UTC, tests of commit 2c686239e0920b82f2587a786d87cf45ca3d6ea8
+vx 0.1.19+ayw.de53afe1b208, built from de53afe1b208c09a2c00ff13f55d13dd59431939., our build and no points, by the times of one every 10 s, and the crash when 0.5 of the time to the next one was over
+COUNTED ours-2
+  The servers' own journals are not in this folder yet. No number is read from them: journal-a-end.txt journal-b-end.txt
+  {"every": 10, "panic_unsure_ms": 62.8, "answered_on_ms": 34.4, "points": 0, "points_failed": 0, "still_ms": [], "otherwise_most_ms": 61.8, "went_on": true, "silent_s": 2.45, "old_silent_s": 3.34, "new_silent_s": 2.45, "first_took_s": 0.15, "same_boot_id": true, "answers_gone": 0, "writes_gone": 0, "old_went_on": true, "same_id": true, "same_address": true, "same_port": true}
+
+sixty-2 began at 2026-12-26 10:44:23 UTC, tests of commit e1fd7ba2369c59d59c8111b8e91527e47919a611
+vx 0.1.21, built from defc4b89c7bf02fb8206424f1e828d8444fabe9f., a point every 60 s, and the crash when 0.5 of the time to the next one was over
+NOT BACK sixty-2: not_back
+  not_back: no machine was started from a point: the program said nothing
+  The servers' own journals are not in this folder yet. No number is read from them: journal-a-stopped.txt journal-b-stopped.txt
+  {"every": 60, "panic_unsure_ms": 62.0, "answered_on_ms": 0.0, "points": 3, "points_failed": 0, "still_ms": [123.4, 81.3, 69.9], "otherwise_most_ms": 100.4, "still_middle_ms": 81.3, "still_most_ms": 123.4, "ready_middle_s": 0.34, "ready_most_s": 0.64, "went_on": false}
+
+ten-2 began at 2026-12-26 10:49:50 UTC, tests of commit e1fd7ba2369c59d59c8111b8e91527e47919a611
+vx 0.1.21, built from defc4b89c7bf02fb8206424f1e828d8444fabe9f., a point every 10 s, and the crash when 0.5 of the time to the next one was over
+COUNTED ten-2
+  The servers' own journals are not in this folder yet. No number is read from them: journal-a-end.txt journal-b-end.txt
+  {"every": 10, "panic_unsure_ms": 63.8, "answered_on_ms": 54.1, "points": 7, "points_failed": 0, "still_ms": [155.1, 129.1, 136.7, 100.6, 87.6, 74.1, 77.6], "otherwise_most_ms": 65.0, "still_middle_ms": 100.6, "still_most_ms": 155.1, "ready_middle_s": 0.27, "ready_most_s": 0.84, "went_on": true, "silent_s": 3.92, "new_silent_s": 3.92, "first_took_s": 0.03, "same_boot_id": true, "point_age_s": 5.76, "noticed_s": 1.94, "started_s": 1.84, "routed_s": 0.01, "after_notice_s": 2.03, "answers_gone": 322, "writes_gone": 111, "writes_on_old_disk": 111, "old_went_on": false, "old_ended_s": 6.69, "old_ended": "ConnectionResetError: [Errno 104] Connection reset by peer", "same_id": false, "same_address": false, "same_port": true}
+
+sixty-3 began at 2026-12-26 10:52:57 UTC, tests of commit e1fd7ba2369c59d59c8111b8e91527e47919a611
+vx 0.1.21, built from defc4b89c7bf02fb8206424f1e828d8444fabe9f., a point every 60 s, and the crash when 0.83333 of the time to the next one was over
+COUNTED sixty-3
+  The servers' own journals are not in this folder yet. No number is read from them: journal-a-end.txt journal-b-end.txt
+  {"every": 60, "panic_unsure_ms": 64.4, "answered_on_ms": 58.3, "points": 3, "points_failed": 0, "still_ms": [150.7, 68.5, 64.3], "otherwise_most_ms": 60.9, "still_middle_ms": 68.5, "still_most_ms": 150.7, "ready_middle_s": 0.31, "ready_most_s": 0.5, "went_on": true, "silent_s": 3.55, "new_silent_s": 3.63, "first_took_s": 0.03, "same_boot_id": true, "point_age_s": 50.72, "noticed_s": 1.95, "started_s": 1.43, "routed_s": 0.01, "after_notice_s": 1.65, "answers_gone": 2938, "writes_gone": 988, "writes_on_old_disk": 988, "old_went_on": false, "old_ended_s": 6.67, "old_ended": "ConnectionResetError: [Errno 104] Connection reset by peer", "same_id": false, "same_address": false, "same_port": true}
+
+ten-3 began at 2026-12-26 10:57:44 UTC, tests of commit e1fd7ba2369c59d59c8111b8e91527e47919a611
+vx 0.1.21, built from defc4b89c7bf02fb8206424f1e828d8444fabe9f., a point every 10 s, and the crash when 0.83333 of the time to the next one was over
+NOT BACK ten-3: not_back
+  not_back: no machine was started from a point: the program said nothing
+  The servers' own journals are not in this folder yet. No number is read from them: journal-a-stopped.txt journal-b-stopped.txt
+  {"every": 10, "panic_unsure_ms": 64.9, "answered_on_ms": 51.0, "points": 7, "points_failed": 0, "still_ms": [174.8, 108.6, 83.7, 62.3, 81.7, 80.1, 74.8], "otherwise_most_ms": 17.8, "still_middle_ms": 81.7, "still_most_ms": 174.8, "ready_middle_s": 0.23, "ready_most_s": 0.76, "went_on": false}
+
+ours-3 began at 2026-12-26 11:01:57 UTC, tests of commit 2c686239e0920b82f2587a786d87cf45ca3d6ea8
+vx 0.1.19+ayw.de53afe1b208, built from de53afe1b208c09a2c00ff13f55d13dd59431939., our build and no points, by the times of one every 10 s, and the crash when 0.83333 of the time to the next one was over
+INCOMPLETE ours-3: RuntimeError: vx on a server: exit 5: {"failure":"exhausted","reason":"no worker has room for the machine"}
+
+FACT {"id": "points-rounds-10s-went-on", "value": 1, "unit": "rounds", "n": 3, "worst": null, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-connection-went-on", "value": 0, "unit": "rounds", "n": 3, "worst": null, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-point-age-s", "value": 5.76, "unit": "seconds", "n": 1, "worst": 5.76, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-answers-gone", "value": 322, "unit": "answers", "n": 1, "worst": 322, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-writes-gone", "value": 111, "unit": "lines", "n": 1, "worst": 111, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-writes-on-old-disk", "value": 111, "unit": "lines", "n": 1, "worst": 111, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-silent-s", "value": 3.92, "unit": "seconds", "n": 1, "worst": 3.92, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-new-silent-s", "value": 3.92, "unit": "seconds", "n": 1, "worst": 3.92, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-first-took-s", "value": 0.03, "unit": "seconds", "n": 1, "worst": 0.03, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-after-notice-s", "value": 2.03, "unit": "seconds", "n": 1, "worst": 2.03, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-noticed-s", "value": 1.94, "unit": "seconds", "n": 1, "worst": 1.94, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-started-s", "value": 1.84, "unit": "seconds", "n": 1, "worst": 1.84, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-routed-s", "value": 0.01, "unit": "seconds", "n": 1, "worst": 0.01, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-old-ended-s", "value": 6.69, "unit": "seconds", "n": 1, "worst": 6.69, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-answered-on-ms", "value": 51.0, "unit": "ms", "n": 3, "worst": 54.1, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-otherwise-most-ms", "value": 49.5, "unit": "ms", "n": 3, "worst": 65.0, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-points-failed", "value": 0, "unit": "points", "n": 3, "worst": 0, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-10s-still-ms", "value": 87.6, "unit": "ms", "n": 21, "worst": 174.8, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-10s"}
+FACT {"id": "points-rounds-60s-went-on", "value": 1, "unit": "rounds", "n": 3, "worst": null, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-connection-went-on", "value": 0, "unit": "rounds", "n": 3, "worst": null, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-point-age-s", "value": 50.72, "unit": "seconds", "n": 1, "worst": 50.72, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-answers-gone", "value": 2938, "unit": "answers", "n": 1, "worst": 2938, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-writes-gone", "value": 988, "unit": "lines", "n": 1, "worst": 988, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-writes-on-old-disk", "value": 988, "unit": "lines", "n": 1, "worst": 988, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-silent-s", "value": 3.55, "unit": "seconds", "n": 1, "worst": 3.55, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-new-silent-s", "value": 3.63, "unit": "seconds", "n": 1, "worst": 3.63, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-first-took-s", "value": 0.03, "unit": "seconds", "n": 1, "worst": 0.03, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-after-notice-s", "value": 1.65, "unit": "seconds", "n": 1, "worst": 1.65, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-noticed-s", "value": 1.95, "unit": "seconds", "n": 1, "worst": 1.95, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-started-s", "value": 1.43, "unit": "seconds", "n": 1, "worst": 1.43, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-routed-s", "value": 0.01, "unit": "seconds", "n": 1, "worst": 0.01, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-old-ended-s", "value": 6.67, "unit": "seconds", "n": 1, "worst": 6.67, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-answered-on-ms", "value": 40.0, "unit": "ms", "n": 3, "worst": 58.3, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-otherwise-most-ms", "value": 60.9, "unit": "ms", "n": 3, "worst": 100.4, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-points-failed", "value": 0, "unit": "points", "n": 3, "worst": 0, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-60s-still-ms", "value": 77.0, "unit": "ms", "n": 9, "worst": 150.7, "commit": "e1fd7ba2369c59d59c8111b8e91527e47919a611", "run": "points-rounds-60s"}
+FACT {"id": "points-rounds-ours-went-on", "value": 2, "unit": "rounds", "n": 2, "worst": null, "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8", "run": "points-rounds-ours"}
+FACT {"id": "points-rounds-ours-connection-went-on", "value": 2, "unit": "rounds", "n": 2, "worst": null, "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8", "run": "points-rounds-ours"}
+FACT {"id": "points-rounds-ours-answers-gone", "value": 0.0, "unit": "answers", "n": 2, "worst": 0, "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8", "run": "points-rounds-ours"}
+FACT {"id": "points-rounds-ours-writes-gone", "value": 0.0, "unit": "lines", "n": 2, "worst": 0, "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8", "run": "points-rounds-ours"}
+FACT {"id": "points-rounds-ours-silent-s", "value": 2.52, "unit": "seconds", "n": 2, "worst": 2.59, "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8", "run": "points-rounds-ours"}
+FACT {"id": "points-rounds-ours-new-silent-s", "value": 2.57, "unit": "seconds", "n": 2, "worst": 2.68, "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8", "run": "points-rounds-ours"}
+FACT {"id": "points-rounds-ours-first-took-s", "value": 0.22, "unit": "seconds", "n": 2, "worst": 0.28, "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8", "run": "points-rounds-ours"}
+FACT {"id": "points-rounds-ours-old-silent-s", "value": 3.35, "unit": "seconds", "n": 2, "worst": 3.36, "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8", "run": "points-rounds-ours"}
+FACT {"id": "points-rounds-ours-answered-on-ms", "value": 39.4, "unit": "ms", "n": 2, "worst": 44.4, "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8", "run": "points-rounds-ours"}
+FACT {"id": "points-rounds-ours-otherwise-most-ms", "value": 42.4, "unit": "ms", "n": 2, "worst": 61.8, "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8", "run": "points-rounds-ours"}
+FACT {"id": "points-rounds-ours-points-failed", "value": 0.0, "unit": "points", "n": 2, "worst": 0, "commit": "2c686239e0920b82f2587a786d87cf45ca3d6ea8", "run": "points-rounds-ours"}
