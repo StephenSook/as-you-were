@@ -1060,6 +1060,20 @@ These are the topmost round of each kind in the list of orders. How often it wen
 
 From `results/k3s/1-plain` and `results/k3s/1-ours` (`events.jsonl`, `kube.jsonl`, `clients.jsonl`, `old.json`), with `orders.jsonl`. A program of its own makes it, wide, [narrow](kubernetes-narrow.svg) and as PNG: `python3 tests/pictures/kubernetes.py results/k3s`.
 
+## hundred-real
+
+![hundred-real, told in words below](hundred-real.svg)
+
+One bar for each of the 100 crashes of the rented server, in four groups by load, and in each group in the order played. A bar is the time in which the caller heard nothing. The machine went on after each crash, in 25 of 25 with each load. The silences are 1,842 to 3,535 ms long, half of them 2,121.5 ms or less. <!-- fact: rented-4-went-on-after-100, rented-4-idle-after-100, rented-4-net-after-100, rented-4-disk-after-100, rented-4-eight-after-100, rented-4-silent-after-100, rented-4-silent-half-after-100 -->
+
+In 10 of 100 rounds the caller heard nothing for more than three seconds. <!-- fact: rented-4-over-three -->
+The machine was not away for longer in them: it was sending again after 2.43 s at the latest. <!-- fact: rented-4-again -->
+[The report](../../results/rented-4/README.md#why-ten-rounds-were-silent-for-longer) says how the caller's TCP makes the rest of the wait.
+
+The scale is fixed, from 0 to 4,000 ms. The bars say nothing about other servers, and give no limit for the next crash. <!-- not a result: the height of the charts -->
+
+From `results/rented-4` (`order.txt`, and the files that [`count.py`](../../results/rented-4/count.py) reads), held against `results/facts.json`. A program of its own makes it, wide and [narrow](hundred-real-narrow.svg): `python3 tests/pictures/hundred_real.py`, and `--check` compares both byte for byte.
+
 ## hundred
 
 ![hundred, told in words below](hundred.svg)

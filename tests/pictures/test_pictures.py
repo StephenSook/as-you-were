@@ -19,7 +19,7 @@ NAMES = ("contrast", "commit", "silences", "answers", "console", "how")
 # Those that are drawn once more for a narrow screen.
 TWICE = ("contrast", "commit", "silences")
 # Made by a program of its own beside draw.py, wide and narrow. Only kubernetes has a PNG, and its own test looks at that.
-ELSEWHERE = ("moving", "two-seconds", "hundred", "hundred-strip", "kubernetes")
+ELSEWHERE = ("moving", "two-seconds", "hundred", "hundred-strip", "hundred-real", "kubernetes")
 
 
 def load(path):
