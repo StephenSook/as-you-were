@@ -4180,8 +4180,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         }
         let mut answers = asked.join_all().await;
         answers.sort_by_key(|(place, ..)| *place);
+        let mut noted = false;
         for (_, socket, orders, holds) in answers {
-            self.take_in(socket, orders, holds).await;
+            noted |= self.take_in(socket, orders, holds).await;
+        }
+        if noted {
+            self.shared.keep_held(durable::Keeping::Synced);
         }
         let mut asked = tokio::task::JoinSet::new();
         for (id, socket) in std::mem::take(&mut self.unasked) {
@@ -4199,13 +4203,15 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// that holds a machine is that machine's, and a socket nothing listens
     /// on any more is removed. A vmm that is there but does not answer, or
     /// answers with an error, keeps its socket and is looked at again at the
-    /// next pass.
+    /// next pass. Answers whether what this worker holds is to be written down
+    /// for what was found.
     async fn take_in(
         &mut self,
         socket: PathBuf,
         mut orders: Orders,
         mut holds: anyhow::Result<Holding>,
-    ) {
+    ) -> bool {
+        let mut noted = false;
         // It may have been given a machine since, or have let it run.
         if matches!(
             holds,
@@ -4248,7 +4254,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 if let Err(error) = self.end_unused(unused).await {
                     tracing::warn!(%id, socket = %socket.display(), "the vmm built ahead does not end; it is looked at again: {error:#}");
                     self.unanswered.insert(socket);
-                    return;
+                    return noted;
                 }
                 for net in &has.nets {
                     let tap =
@@ -4286,7 +4292,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 self.shared.says(&id, &socket);
                 match refused {
                     true => drop(self.raised.unreached.insert(id.clone(), socket.clone())),
-                    false => self.shared.sockets_insert(&id, &socket),
+                    false => noted = self.shared.sockets_insert(&id, &socket),
                 }
                 self.unasked.push((id.clone(), socket.clone()));
                 let slot = self.slots.entry(id).or_default();
@@ -4305,6 +4311,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 let _ = std::fs::remove_file(&socket);
             }
         }
+        noted
     }
 
     /// Ends a vmm found here in which no machine ever ran, as it says itself.
@@ -6199,13 +6206,16 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         lock(&self.windows).remove(id)
     }
 
-    fn sockets_insert(&self, id: &MachineId, socket: &Path) {
+    /// `id` is reached here at the vmm that listens on `socket`. Answers whether
+    /// what this worker holds is to be written down for that ([`Self::keep_held`]).
+    #[must_use]
+    fn sockets_insert(&self, id: &MachineId, socket: &Path) -> bool {
         self.parts
             .sockets
             .write()
             .expect("the sockets are not poisoned")
             .insert(id.clone(), socket.to_owned());
-        self.notes_its_vmm(id, socket);
+        self.notes_its_vmm(id, socket)
     }
 
     /// `id` is reached here no longer. Answers the socket of its vmm, if it
@@ -9759,7 +9769,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                         since,
                         holds,
                     }));
-                self.sockets_insert(id, &running.socket);
+                if self.sockets_insert(id, &running.socket) {
+                    self.keep_held(keeping);
+                }
                 self.running = Some(running);
                 if straight {
                     let ran = Instant::now();
@@ -11946,7 +11958,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             };
             if let Err(error) = ended {
                 // It is there still, or not known to be gone.
-                self.sockets_insert(id, &running.socket);
+                if self.sockets_insert(id, &running.socket) {
+                    self.keep_held(durable::Keeping::Synced);
+                }
                 self.running = Some(running);
                 runs::unsure(&self.shared.runs, id);
                 return Err(error);

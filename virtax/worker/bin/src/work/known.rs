@@ -19,9 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::raised::{Entry, WAITS_FOR_VIEW, another_ones};
-use super::{
-    Cluster, Expected, Hand, Holding, Job, Processes, Shared, Worker, durable, holding, lock,
-};
+use super::{Cluster, Expected, Hand, Holding, Job, Processes, Shared, Worker, holding, lock};
 use crate::names::{MachineId, NodeName, VolumeName};
 use crate::state::{Machine, Phase, State};
 use crate::vmm::Process;
@@ -453,23 +451,21 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         vmms.said.retain(|_, (_, process)| !process.is_gone());
     }
 
-    /// Notes, and writes down for the worker after this one, that the vmm at
-    /// `socket` has `id`. That worker does without it when it is not on disk.
-    pub(super) fn notes_its_vmm(&self, id: &MachineId, socket: &Path) {
+    /// Notes that the vmm at `socket` has `id`, and answers whether that has yet
+    /// to be written down, for the worker after this one.
+    #[must_use]
+    pub(super) fn notes_its_vmm(&self, id: &MachineId, socket: &Path) -> bool {
         if self.raised.is_none() {
-            return;
+            return false;
         }
         self.says(id, socket);
-        let noted = lock(&self.held).0.get_mut(id).is_some_and(|held| {
+        lock(&self.held).0.get_mut(id).is_some_and(|held| {
             let memory = held.regions.first().map(|region| region.name.clone());
             let vmm = memory.map(|memory| (memory, socket.to_owned()));
             let new = held.vmm != vmm;
             held.vmm = vmm;
             new
-        });
-        if noted {
-            self.keep_held(durable::Keeping::InHeldStill);
-        }
+        })
     }
 
     /// Whether a vmm is still there that listened on `socket`: its process,
