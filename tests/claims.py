@@ -3,8 +3,8 @@
 #   CLAIMS.md   each PROVEN claim has its code (file and marker), its test and its result file
 #   the texts   a line with a measured number names its fact, <!-- fact: id -->, and the number is that
 #               fact's in results/facts.json, in its unit; a sentence of a claim that is not PROVEN
-#               stays out of them; a line may say instead <!-- not a result: why -->, why in three words or
-#               more, and the report counts both
+#               stays out of them; a text may say instead <!-- not a result: why -->, why in three words or
+#               more, and the report counts both. Such a mark covers the text before it, back to the mark before
 #   our code    no stand-in on the path of a real run, no result of a command thrown away without why
 # tests/claims-allowed.txt names lines with such a word that are right: path, part of the line, why.
 #   claims.py --list <branch or folder>   each line with a measured number that has no right mark yet,
@@ -32,6 +32,7 @@ QUANTIFIED = re.compile(rf'\b(?:(?:all|every|each|{"|".join(WORDS)})\s+)(?:(?:of
 # A fact with one of these units counts how many of n went well.
 COUNTED = re.compile(r'(of|rounds|crashes|jobs|tests) ')
 NOT_A_RESULT = re.compile(r'<!-- not a result: (?:[^\s>]+\s+){2,}[^\s>][^>]*-->')
+MARK = re.compile(f'{NAMES_FACTS.pattern}|{NOT_A_RESULT.pattern}')
 CODE = ('.rs', '.c', '.h', '.zig', '.py', '.sh', '.ts', '.js')
 STAND_IN = re.compile(r'\b(mock\w*|fake\w*|stub\w*|fixtures?|dry.?run)\b', re.I)
 THROWN = re.compile(r'\blet _ =|\|\| true\b|^(?![^=]*=)(?!\s*return\b).*\.ok\(\);\s*$')
@@ -129,6 +130,16 @@ def check_words(where, text, names, facts):
                        'and that many (results/facts.json)')
 
 
+def held(line):
+    """The line without what its "not a result" marks cover: a number that names its fact is held against it, also beside one."""
+    kept, start = [], 0
+    for mark in MARK.finditer(line):
+        if not NOT_A_RESULT.fullmatch(mark.group(0)):
+            kept.append(line[start:mark.end()])
+        start = mark.end()
+    return ''.join([*kept, line[start:]])
+
+
 def check_numbers(where, text, facts):
     # The "6 crashes" of "5 of 6 crashes" is part of the share, which is held against the fact as one.
     of = {m.start(2) for m in OF.finditer(text)}
@@ -174,15 +185,14 @@ def show_list(where):
     count = 0
     for path in texts_of(files()):
         for number, line in enumerate(read(path).splitlines(), 1):
-            if NOT_A_RESULT.search(line):
-                continue
+            text = held(line)
             before = len(bad)
-            check_numbers('', line, facts)
+            check_numbers('', text, facts)
             if len(bad) == before:
                 continue
             count += 1
             print(f'{path}:{number}: {line.strip()}')
-            found = [m.group(1) for m in MEASURED.finditer(line)] + [m.group(1) for m in OF.finditer(line)]
+            found = [m.group(1) for m in MEASURED.finditer(text)] + [m.group(1) for m in OF.finditer(text)]
             for value in found:
                 same = [f'{name} ({fact["unit"]})' for name, fact in facts.items()
                         if digits(value) in (digits(fact['value']), digits(fact['worst']), digits(fact['n']))]
@@ -213,14 +223,13 @@ named = chosen = 0
 for path in texts:
     body = read(path)
     for number, line in enumerate(body.splitlines(), 1):
-        if NOT_A_RESULT.search(line):
-            chosen += 1
-            continue
-        if NAMES_FACTS.search(line) and (MEASURED.search(line) or OF.search(line)):
+        chosen += bool(NOT_A_RESULT.search(line))
+        text = held(line)
+        if NAMES_FACTS.search(text) and (MEASURED.search(text) or OF.search(text)):
             named += 1
         before = len(bad)
-        check_numbers(f'{path}:{number}', line, facts)
-        if '<!-- not a result' in line and len(bad) > before:
+        check_numbers(f'{path}:{number}', text, facts)
+        if '<!-- not a result' in text and len(bad) > before:
             bad.append(f'{path}:{number}: "not a result" needs a reason of three words or more')
     flat = ' '.join(body.split())
     bad += [f'{path}: says claim {r["id"]}, which is {r["state"]} and not PROVEN'
