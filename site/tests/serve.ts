@@ -89,6 +89,8 @@ export const still = (page: Page) =>
 export async function down(page: Page): Promise<void> {
   const hidden = await page.locator('.stage').evaluate((stage) => Math.max(0, (stage as HTMLElement).offsetHeight - innerHeight))
   if (hidden > 0) {
+    // After a taller window the mouse can stand outside of this one, and then Firefox does not scroll.
+    await page.mouse.move(8, 8)
     await page.mouse.wheel(0, hidden)
     await still(page)
   }
