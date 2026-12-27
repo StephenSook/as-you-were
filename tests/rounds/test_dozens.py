@@ -1,0 +1,181 @@
+# SPDX-License-Identifier: Apache-2.0
+"""PLAYED, on Linux loopback: the round with dozens of machines, with three of them. Played are the server and virtax. The
+machines' programs, their files and the callers are the real ones."""
+import argparse
+from contextlib import ExitStack
+import json
+from pathlib import Path
+import shutil
+import threading
+
+import pytest
+
+import disks
+import dozens
+import dozens_judge
+import run
+from stand import Stand
+
+SURVIVES = dict(away=1.5, takeover=True, lingers=0.1, boots=2)
+
+
+class Played(disks.Shared, Stand):
+    """The first one has the played server, and the others are machines on it."""
+
+    def __init__(self, folder, first=None, **kind):
+        self.server, self.others, self.waits = first or self, [], threading.Lock()
+        self.first = first
+        super().__init__(folder, **kind)
+        if first:
+            self.machine = "m-" + folder.name
+            first.others.append(self)
+
+    def create(self, owner):
+        self.inspection()
+
+    def call(self, action, *args, timeout=120):
+        if action != "wait":
+            return super().call(action, *args, timeout=timeout)
+        with self.server.waits:  # Linux starts once, whoever waits for it.
+            super().call(action, *args, timeout=timeout)
+            self.server.after_crash = ""
+        return ""
+
+    def strike(self):
+        said = super().strike()
+        for other in self.others:
+            other.dying = other.children[-1]
+            if self.new:
+                other.start()
+        return said
+
+    def described(self):
+        return dict(id=self.machine, phase="running", waiting=self.waiting, memory=2**27, cpus=1)
+
+    waiting = None
+
+
+for its in "text", "boot", "began", "second_boot", "loaded", "after_crash", "extra":
+    setattr(Played, its, property(lambda self, its=its: vars(self.server)["its " + its],
+                                  lambda self, value, its=its: vars(self.server).update({"its " + its: value})))
+
+
+def played(folder, crash=True, planted=lambda rigs: None, **kind):
+    root = folder / "results" / "1-played"
+    root.mkdir(parents=True)
+    rigs, places = [], [folder / name for name in "abc"]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.chdir(folder)
+        for place in places:
+            place.mkdir(0o700)
+            rigs.append(Played(place, first=rigs[0] if rigs else None, **kind))
+        planted(rigs)
+        bound = places[0], dict(qemu_pid=1, start_ticks=1)
+        patch.setattr(run, "target", lambda rig: bound)
+        patch.setattr(run, "origin", lambda: ("0" * 40, True))
+        patch.setattr(dozens, "LATER", 0)
+        try:
+            with ExitStack() as stack:
+                dozens.play(root, argparse.Namespace(takeover=kind.get("takeover", False), crash=crash), stack, rigs, bound)
+        finally:
+            for rig in rigs:
+                rig.stop()
+    return root
+
+
+@pytest.fixture(scope="session")
+def survived(tmp_path_factory):
+    return played(tmp_path_factory.mktemp("dozens"), **SURVIVES)
+
+
+@pytest.fixture
+def copy(survived, tmp_path):
+    return Path(shutil.copytree(survived, tmp_path / "run"))
+
+
+def test_every_machine_goes_on_and_has_its_own_silence(survived):
+    said = dozens_judge.report(survived)
+    assert (said["verdict"], said["reasons"], said["machines"], said["went_on"], said["not_on"]) == (
+        "PASS", ["every_machine_went_on"], 3, 3, [])
+    assert dozens_judge.expected(survived, said)
+    rows = [json.loads(line) for line in (survived / "rounds.jsonl").read_text().splitlines()]
+    assert said["silent_ms"] == {str(row["round"]): row["silence_ms"] for row in rows if row["case"] == "panic"}
+    line, = dozens_judge.lines(said)
+    assert f"{min(said['silent_ms'].values()):,} ms at the shortest" in line
+    memory = [json.loads(line) for line in (survived / "memory.jsonl").read_text().splitlines()]
+    assert [row["when"] for row in memory] == ["empty", "before", "after", "later"]
+    orders = [json.loads(line) for name in "abc" for line in (survived.parents[1] / name / "orders.jsonl").read_text().splitlines()]
+    assert len(orders) == len({order["event_id"] for order in orders}) == 3
+
+
+def test_both_judges_say_the_same_of_each_machine(survived, replay):
+    for case in "live", "panic":
+        assert [replay(survived / f"{number}-{case}")[0] for number in (1, 2, 3)] == ["PASS"] * 3
+
+
+def test_a_planted_loss_of_one_machine_is_found_and_named(tmp_path):
+    def lose(rigs):
+        rigs[1].reset = True
+    root = played(tmp_path, planted=lose, **SURVIVES)
+    said = dozens_judge.report(root)
+    assert (said["verdict"], said["went_on"], said["not_on"]) == ("FAIL", 2, [2])
+    assert not dozens_judge.expected(root, said) and "  not on: the machines of the rounds 2" in dozens_judge.lines(said)
+
+
+def test_the_control_without_our_part_has_to_lose_all(tmp_path):
+    root = played(tmp_path, new=True)
+    said = dozens_judge.report(root)
+    assert (said["verdict"], said["went_on"], said["not_on"]) == ("FAIL", 0, [1, 2, 3]) and dozens_judge.expected(root, said)
+    assert not dozens_judge.expected(root, dict(said, went_on=1))
+
+
+def test_no_crash_is_ordered_when_one_is_not_protected(tmp_path):
+    def bare(rigs):
+        rigs[2].waiting = "no room in the kept region"
+    with pytest.raises(dozens.Told, match="1 of 3 machines are not protected"):
+        played(tmp_path, planted=bare, **SURVIVES)
+    root = tmp_path / "results/1-played"
+    assert not list(root.glob("*-panic")) and dozens_judge.report(root)["verdict"] == "INCOMPLETE"
+
+
+def test_a_try_without_a_crash_counts_for_nothing(tmp_path):
+    root = played(tmp_path, crash=False, **SURVIVES)
+    said = dozens_judge.report(root)
+    assert (said["verdict"], said["reasons"]) == ("INCOMPLETE", ["no_crash"]) and dozens_judge.expected(root, said)
+
+
+def twice(root):
+    """The files of the first machine once more, as those of the third."""
+    shutil.rmtree(root / "3-panic")
+    shutil.copytree(root / "1-panic", root / "3-panic")
+
+
+def another_crash(root):
+    rows = [json.loads(line) for line in (root / "2-panic/events.jsonl").read_text().splitlines()]
+    for row in rows:
+        if row["step"] == "panic":
+            row["data"]["asked_ns"] += 1
+    (root / "2-panic/events.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+
+def another_plan(root):
+    (root / "cases.json").write_text(json.dumps(json.loads((root / "cases.json").read_text())[:-1]))
+
+
+@pytest.mark.parametrize("change,reason", [
+    (twice, "a_machine_is_there_twice"), (another_crash, "not_one_crash"), (another_plan, "another_plan"),
+    (lambda root: (root / "key-scan.json").unlink(), "not_searched_for_keys"),
+    (lambda root: shutil.rmtree(root / "3-panic"), "unreadable"),
+    (lambda root: (root / "3-panic/console-scan.log").unlink(), "witness_incomplete"), (lambda root: shutil.rmtree(root / "2-live"), "not_well_before")])
+def test_what_is_missing_or_wrong_is_no_pass(copy, change, reason):
+    change(copy)
+    said = dozens_judge.report(copy)
+    assert said["verdict"] == "INCOMPLETE" and said["reasons"][0] == reason and not dozens_judge.expected(copy, said)
+
+
+def test_a_small_machine_is_asked_for(monkeypatch):
+    asked = []
+    monkeypatch.setattr(dozens.Rig, "make", lambda self, owner, kind, *args, command=(): asked.append((kind, args)))
+    small = dozens.Small(1, 128)
+    small.make(None, "machine", "create", "d", "--cpus", str(small.cpus), "--memory", "512M", "--net", "512M")
+    assert asked == [("machine", ("create", "d", "--cpus", "1", "--memory", "128M", "--net", "512M"))]
