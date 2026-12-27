@@ -65,13 +65,14 @@ const which = (run: Shown): string => {
 export const rule = (run: Shown): string => `Shown: ${run.machine.of === 1 ? 'the ' : ''}${which(run)}.`
 
 // What the large number is, and what will happen. It stands where the servers fall, so it is there only before the press.
-// The second Linux is in the server that crashed: no other computer stands by.
+// The second Linux is in the server that crashed: no other computer stands by. Four lines on a phone of 320 px, also with the wider
+// letters of another system: the shortest words that still say all of it.
 export function intro(run: Pick<Run, 'servers' | 'machine' | 'on_server'>): string {
   const all = onServer(run)
   const [whose, when, keep] = all > 1
     ? [`one of its ${words[all] ?? shown(all)} machines`, 'its', 'The machines keep their']
     : run.servers === 1 ? ['one virtual machine', "the server's", 'The machine keeps its'] : ['one virtual machine', "a server's", 'Its machines keep their']
-  return `<span>The number: answers of ${whose}, counted by a caller.</span> <span>When ${when} Linux panics, a second Linux in the same server takes over. ${keep} memory.</span>`
+  return `<span>The number: answers of ${whose}, counted by a caller.</span> <span>If ${when} Linux panics, a second Linux in ${all > 1 ? 'the' : 'that'} server takes over. ${keep} memory.</span>`
 }
 
 // What the button says once it is pressed: which answer the caller waits for, and how long that took. At the end of the run

@@ -40,10 +40,10 @@ test('across from the name stands what a Kubernetes saw, and on a small screen t
 test('over the button stands who counts, and that the second Linux is in the server that crashed', () => {
   const said = (parts: Partial<Run>): string => intro(run(parts)).replace(/<[^>]*>/g, '')
   const number = 'The number: answers of one virtual machine, counted by a caller. '
-  expect(said({})).toBe(`${number}When a server's Linux panics, a second Linux in the same server takes over. Its machines keep their memory.`)
-  expect(said({ servers: 1, machine: one })).toBe(`${number}When the server's Linux panics, a second Linux in the same server takes over. The machine keeps its memory.`)
+  expect(said({})).toBe(`${number}If a server's Linux panics, a second Linux in that server takes over. Its machines keep their memory.`)
+  expect(said({ servers: 1, machine: one })).toBe(`${number}If the server's Linux panics, a second Linux in that server takes over. The machine keeps its memory.`)
   // The judges looked at one of several, and the number is of that one. The first page says so, and the page of proof too.
-  const of = (machines: number): string => `The number: answers of one of its ${machines === 3 ? 'three' : machines} machines, counted by a caller. When its Linux panics, a second Linux in the same server takes over. The machines keep their memory.`
+  const of = (machines: number): string => `The number: answers of one of its ${machines === 3 ? 'three' : machines} machines, counted by a caller. If its Linux panics, a second Linux in the server takes over. The machines keep their memory.`
   for (const value of [3, 12]) expect(said({ servers: 1, machine: one, on_server: { value } as Run['on_server'] })).toBe(of(value))
   expect(said({ servers: 1, machine: { n: 1, of: 3 } })).toBe(of(3))
   expect(said({ servers: 1, machine: one, on_server: { value: 1 } as Run['on_server'] })).toBe(said({ servers: 1, machine: one }))

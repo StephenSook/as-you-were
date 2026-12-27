@@ -59,7 +59,7 @@ for (const id of ids)
       })
       // What the number is stands above the button until the servers fall there. Then the button says what the caller waits for.
       const intro = page.locator('.intro')
-      await expect(intro).toHaveText(`The number: answers of ${id === 'three' ? 'one virtual machine' : `one of its ${id === 'real' ? 'three' : data.on_server!.value} machines`}, counted by a caller. When ${id === 'three' ? "a server's" : 'its'} Linux panics, a second Linux in the same server takes over. ${id === 'three' ? 'Its' : 'The'} machines keep their memory.`)
+      await expect(intro).toHaveText(`The number: answers of ${id === 'three' ? 'one virtual machine' : `one of its ${id === 'real' ? 'three' : data.on_server!.value} machines`}, counted by a caller. If ${id === 'three' ? "a server's" : 'its'} Linux panics, a second Linux in ${id === 'three' ? 'that' : 'the'} server takes over. ${id === 'three' ? 'Its' : 'The'} machines keep their memory.`)
       const button = page.locator('.crash')
       // What it plays stands on the button, before the press and until the end.
       const small = 'Recorded, at real speed'
