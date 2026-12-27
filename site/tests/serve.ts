@@ -52,7 +52,11 @@ export const test = base.extend<{ run: (id: string) => Run }, { built: string; b
       })
       await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
       await use(`http://127.0.0.1:${(server.address() as AddressInfo).port}${base.slice(0, -1)}`)
-      await new Promise((done) => server.close(done))
+      // A browser can hold a connection on which it never asked anything. Node does not count that one as idle, and would wait for it for ever.
+      await new Promise((done) => {
+        server.close(done)
+        server.closeAllConnections()
+      })
     },
     { scope: 'worker' },
   ],
