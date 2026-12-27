@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """A second panic while `raise grow` is at work (../chain/second-panic.sh), without a server."""
 import gzip
+import json
+import lzma
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -137,17 +140,31 @@ def test_the_page_says_what_its_files_say(capsys):
     said = capsys.readouterr().out
     assert "1,083 and 557 lines came to the callers, 0 of them are not in its file; the machine LOST, the connection that asks LOST, the connection that listens LOST" in said
     assert "1,158 and 597 lines came to the callers, 0 of them are not in its file; the machine HELD, the connection that asks LOST, the connection that listens LOST" in said
-    for name, lines, apart, words in (("none-waits", "1,640", "4.9", 18), ("one-waits", "1,755", "9.1", 62)):
-        first, second = (int(line.split()[0]) for line in (PAGE / name / "panics.txt").read_text().splitlines())
-        between = second_panic.console((PAGE / name / "console-A.txt").read_text(errors="replace"))[0]
-        assert f"{(second - first) / 1e9:.1f}" == apart and between.count("protected: no") == words and "protected: yes" not in between
-        row = next(line for line in (PAGE / "README.md").read_text().splitlines() if line.startswith(f"| [`{name}`]"))
-        assert f"0 of {lines}" in row and f"{apart} s" in row and f"{words} of {words}" in row
-    why = (PAGE / "one-waits/last-linux.txt").read_text()
+    table = [[cell.strip() for cell in line.strip("|").split("|")] for line in (PAGE / "README.md").read_text().splitlines() if line.startswith("| ")]
+    for column, name, lines, words in ((1, "none-waits", 1640, 18), (2, "one-waits", 1755, 62)):
+        folder, cells = PAGE / name, {row[0]: row[column] for row in table}
+        first, second = (int(line.split()[0]) for line in (folder / "panics.txt").read_text().splitlines())
+        assert cells["The second panic came"].startswith(f"{(second - first) / 1e9:.1f} s after the first")
+        between = second_panic.console((folder / "console-A.txt").read_text(errors="replace"))[0]
+        assert between.count("protected: no") == words and "protected: yes" not in between
+        assert f"{words} of {words} times" in cells['"Protected" on the console between both panics']
+        assert cells["Lines that came to the callers and are not in the machine's file"] == f"0 of {lines:,}"
+        # When each line came. The first one after a panic was on its way already.
+        came = [[int(line.split()[at]) for line in lzma.open(folder / f"{which}.txt.xz", "rt").read().splitlines() if line.split()[2].isdigit() and len(line.split()) > 9]
+                for which, at in (("asks", 1), ("listens", 1))]
+        after = [sum(first + 10**9 < at < second for at in one) for one in came]
+        assert f"{after[0]} and {after[1]} lines came" in cells["Between both panics"], after
+        assert f"load average: {cells['Load of the computer under it, at the start']}" in (folder / "server.txt").read_text()
+    assert between.count("loaded: 1") == 2 and "In the last 2 of them" in text and "85" in re.search(r"never came, 1 times: (\d+)", (folder / "second-count.txt").read_text())[1]
+    why = (folder / "last-linux.txt").read_text()
     for words in ("the machines go on without their network until virtax makes it anew", "the network did not come back with it"):
-        assert words in why and words in text
-    first = second_panic.console((PAGE / "first-try/console-A.txt").read_text(errors="replace"))
-    assert len(first) == 1 and "raise itself is of another build" in (PAGE / "first-try/last-linux.txt").read_text()
+        assert words in " ".join(why.split()) and words in text.replace('" ', '"')
+    assert (folder / "row-ended-with.txt").read_text() == "1\n"
+    one = second_panic.console((PAGE / "first-try/console-A.txt").read_text(errors="replace"))
+    assert len(one) == 1 and "raise itself is of another build" in (PAGE / "first-try/last-linux.txt").read_text()
+    assert "protected again after 14.0 s" in (PAGE / "first-try/rounds.txt").read_text()
+    protected = [json.loads(line)["after_panic_ms"]["protected"] for line in (PAGE.parent / "ten/rounds.jsonl").read_text().splitlines()]
+    assert f"it took {min(protected) / 1000:.1f} to {max(protected) / 1000:.1f} s in" in text
 
 
 def test_a_yes_right_after_the_next_one_is_loaded_is_good(tmp_path):

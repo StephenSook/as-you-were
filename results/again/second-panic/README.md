@@ -1,26 +1,39 @@
 # A second panic right after the first one, with a machine on the server
 
-**What a second panic costs depends on the moment. Only when the server has said "protected: yes" again do the machine and its connections both go on.** We played the two moments before that, once each,
-on 27 December 2026, on virtual servers with the build 592c7376d606. A crash was planted while the second Linux was still at work after the first one. One machine, two connections to it.
+**What a second panic costs depends on the moment.** On 27 December 2026 we planted one while the second Linux was still at work after the first crash, on virtual servers with the build 592c7376d606: once before the Linux that waits for
+the next crash was loaded, and once right after it. In the first play the machine started anew from its disk. In the second one it went on from the same start. **In both plays both connections were lost.** No line that had come to a caller is missing on
+the machine's disk. The server had not called itself protected at any time between the two panics.
 
-| When the second panic came | The machine | Both connections | Lines that came to the callers and are not on the machine's disk | What the server had said between both panics |
-|---|---|---|---|---|
-| [`none-waits`](none-waits), 4.9 s after the first: the machine ran again, and no next second Linux was loaded | started anew from its disk | lost | 0 of 1,640 | "protected: no", 18 of 18 times |
-| [`one-waits`](one-waits), 9.1 s after the first: the next second Linux had just been loaded | **went on, from the same start** | **lost, with a reset** | 0 of 1,755 | "protected: no", 62 of 62 times |
-| for comparison, [ten in a row](../README.md): after "protected: yes" | went on, 10 of 10 | held, 10 of 10 | 0 | "protected: yes" |
+| | [`none-waits`](none-waits) | [`one-waits`](one-waits) |
+|---|---|---|
+| The second panic came | 4.9 s after the first, before a Linux was loaded that waits for the next crash | 9.1 s after the first, right after that one was loaded |
+| Between both panics | the machine and both connections had gone on: 18 and 10 lines came | the machine and both connections had gone on: 90 and 47 lines came |
+| The machine after the second panic | started anew from its disk | **went on, from the same start** |
+| The connection that asks | lost, with a reset | **lost, with a reset** 6.7 s after the second panic |
+| The connection that listens | lost | **lost.** Nothing came any more, and after 10 s our test closed it. The machine wrote 85 more lines for it |
+| Lines that came to the callers and are not in the machine's file | 0 of 1,640 | 0 of 1,755 |
+| "Protected" on the console between both panics | "no", 18 of 18 times | "no", 62 of 62 times. In the last 2 of them the next Linux was loaded |
+| Load of the computer under it, at the start | 8.1 | 29.0 |
+
+When the server has called itself protected again, all goes on: that is what [ten crashes in a row](../README.md) show, 10 of 10.
 
 ## The second moment is not what we had expected
 
-We had written down before that all would be held there, because the next second Linux was loaded. It was not so. That Linux woke and brought the machine back. But the list of the network that it found was
-the one of the start before: "the list is of start ... of this server, and start ... crashed". It refuses such a list, because machines and ports can have come and gone since. So "the machines go on without
-their network until virtax makes it anew", and "the network did not come back with it". The callers got a reset.
+We had written down before that all would be held there, because the Linux that waits was loaded. It was not so. That Linux woke and brought the machine back. But it did not bring the network back.
 
-The new list is written when virtax's network is open again. Until then the server says that it is not protected, and names this reason. So no promise was broken. But our design page did not know this window. It does now
-([DESIGN](../../../docs/DESIGN.md)).
+It needs the list of the network for that: which machines, addresses and ports the server had. The list that it found was one start older. (A start is one run of the server's Linux, from its boot to its crash.) `last-linux.txt` says: "the
+list is of start ... of this server, and start ... crashed". It refuses such a list, because machines and ports can have come and gone since. So "the machines go on without their network until virtax makes it anew", and at the end "the network did not
+come back with it".
 
-That the machine ran again before the second panic of `none-waits` follows from the order of our steps: `raise grow` begins only after the machines go on. No file shows it, because what that Linux had noted was lost with it.
+The new list is written when virtax's network is open again, some seconds after a comeback. By the source `raise loaded` names just this as a reason why the server is not protected (`raise/net/src/known.rs`). The files here do not show the reason, only the
+"no". So no promise was broken, but [our design page](../../../docs/DESIGN.md) did not know this moment. It does now.
 
-In the ten in a row "protected: yes" came 4.9 to 7.8 s after each panic. So the time in which a second panic costs the connections, or the machine's memory as well, is that long after each crash.
+**We changed the judge after this play.** `tests/chain/second_panic.py` had called it wrong, because both connections were lost. The row itself ended with 1 (`row-ended-with.txt`). Now the judge asks that the machine goes on and that the server had not called itself
+protected, and it says what became of the connections.
+
+## How long that time is
+
+From a crash until "protected: yes" it took 4.9 to 7.8 s in [the first ten in a row](../README.md), and 14.0 s in [`first-try`](first-try). It is longer when the computer is busy. In that time a second crash can cost what this page shows.
 
 ## The first try of the second moment
 
@@ -30,8 +43,9 @@ connections went on through the one crash. After it we changed the test and wrot
 ## What this does not show
 
 - A real server, or how often it goes so. Each moment was played once.
-- A second panic after which not even the first lines of the next Linux come. That is a server that stands still, and no build of ours helps there.
-- A panic in the short moments in which the kernel writes its list for the next second Linux anew. [`tests/rounds/still/steps.txt`](../../../tests/rounds/still/steps.txt) has those, without a machine.
+- The time after the new list is written and before the server says "yes". We did not plant a panic there.
+- A panic in the short moments in which the kernel writes its own list for the Linux that waits. [`tests/rounds/still/steps.txt`](../../../tests/rounds/still/steps.txt) has those, without a machine.
+- A second panic in the first moments of the second Linux, before the machine runs again. It was not tried with a machine.
 
 ## The files
 

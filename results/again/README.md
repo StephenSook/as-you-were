@@ -70,6 +70,8 @@ The loop writes down whole milliseconds, so its middle of ten can be one higher.
 the hundred crashes (`results/hundred`), on the branch `wip/hundred-third-count`. [`third-count.txt`](ten/third-count.txt.xz) is
 all that it said.
 
+What a second panic costs before the server calls itself protected again is on [a page of its own](second-panic/README.md).
+
 ## What came before the series
 
 On the same computer and with the same build, each on a server started anew, and as the plan says:
