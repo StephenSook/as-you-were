@@ -2,7 +2,7 @@
 
 Three rounds on 27 December 2026, each with one crash of a virtual server that was made anew for it. They were played one after the other
 on the same computer. They are controls and no counted series, and no real server is among them. An
-[older page](https://github.com/StephenSook/as-you-were/blob/suite/front/results/first-crash/README.md) asks about first crashes too, with
+[older page](https://github.com/StephenSook/as-you-were/blob/77fe7b3ac6491bd5700e59a354bb0872c6f5beae/results/first-crash/README.md) asks about first crashes too, with
 four crashes of the release a day before. What it says for and against this one stands below.
 
 **What was asked.** In a round of that night, which is not here, a new build took 1.4 s after the first crash from the start of its storage
@@ -41,11 +41,14 @@ the round `joined`, and the machine was silent for half as long.
   | first crash of a new server | 1,241, 1,308, 1,387, 1,770 | 1,622, 1,789, 2,190, 2,383, 2,487, and later in the night 973 |
   | first crash after a later usual start | 549 to 645 in 5 crashes, the middle one 614 | 675 to 761 in 13 crashes, the middle one 732, and later in the night 456 |
 
-  Those servers differed in more than the build: 8,448 MiB with 1 GiB kept, and 9,472 MiB with 2 GiB kept. A control with both builds on
-  servers of one size is planned, and its rule is written down.
+  Of the six servers of the joined build one had `raise grow` switched off, and four had one word more in their program `raise`. One of these
+  four had a BIOS, and all others had UEFI. The servers of the two builds also differed in size: 8,448 MiB with 1 GiB kept, and 9,472 MiB with 2 GiB kept. A control with both builds on
+  servers of one size is planned. Its rule stands in our notes, which are not public.
 - The older page had the release too: 1,320 ms at the first crash of one server, 824 and 565 ms at the two after it, and 656 ms at
   the first crash of another. It also shows how much memory QEMU took from the computer in each round: 2.1 and 2.4 GiB more at the first
-  crashes, and 0.5 and 0.2 GiB at the later ones. That fits memory that is touched for the first time.
+  crashes, and 0.5 and 0.2 GiB at the later ones. The growth fits memory that is touched for the first time. The times do not follow it: the
+  crash with the most new memory, 2.4 GiB, took 656 ms, and one with 0.5 GiB took 824. The older page says that it does not know the
+  cause, and we do not know it either.
 - It is not true of each first crash. In the ten the step took 373 ms at the first crash and 276 to 373 ms at the later ones, and in the
   [control](../control) and the [trial](../trial) before them 399 and 337 ms at the first. The load of the computer was 0.4 to 1.6 in
   the ten, and 4.6 to 7.1 when these three began.
