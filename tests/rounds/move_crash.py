@@ -218,8 +218,7 @@ class Round(away.Round):
         machine = self.vx("machine", "create", disk, "--name", called, "--cpus", "1", "--memory", "512M", "--net", f"eth0={net}", "--on", worker,
                           "--", "python", "-I", "-c", (HERE / "elsewhere_guest.py").read_text())["id"]
         self.made.append(("machine", "remove", machine))
-        port = self.vx("port", "allocate", "ports", "tcp", "--to", f"{machine}:eth0:8080")
-        self.made.append(("port", "release", port["id"]))
+        port = self.port_to(machine)
         self.until("it runs", lambda: self.vx("machine", "get", machine).get("phase") == "running", 120)
 
         def opened():
@@ -1055,7 +1054,7 @@ def main():
     args = p.parse_args()
     if args.what == "check":
         return max(check(folder) for folder in args.folders)
-    if not (args.source.isdigit() and args.to.isdigit() and elsewhere.virtual()):
+    if not (elsewhere.virtual() and all(s.isdigit() for s in (args.source, args.to, args.desk))):
         p.error("only virtual servers of tests/qemu/server.sh: the machine's port is open to everybody who can reach them")
     if args.alone and STEPS[args.step][0] != "a":
         p.error("--alone crashes the server that the machine leaves, so the step has to be seen there")
