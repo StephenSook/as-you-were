@@ -1,0 +1,1 @@
+RIGHT one connection between two machines went on: 1326985 blocks of 64 KiB, none missing and none wrong, 746568 before the crash and 580417 after it, longest silence 1.86 s

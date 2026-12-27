@@ -1,0 +1,4 @@
+test: 5 right
+h-042 42-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-042 42-panic {"clocks": "fit", "exchanges": 1427, "room_ms": 4.1, "before_hole": [5658.9, 5662.8], "after_hole": [5656.7, 5667.3], "hole_ms": 2141.4}
+h-042 42-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

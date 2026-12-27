@@ -1,0 +1,12 @@
+release de53afe1b
+judge de53afe1b208c09a2c00ff13f55d13dd59431939
+plan results/rented-4/practice
+branch wip/many
+deaf de53afe1b208c09a2c00ff13f55d13dd59431939
+loads 758d8186941d8630a49f482f5af9da70c124afc4877c05dfef467d1867e768be
+
+# The release as tests/qemu/release.sh made it from that commit. SHA-256 of release.txt and the files it lists:
+sha256 673a3d2ef063125aeae753ed8a5239d169278d4e594ed5a6e0704eaa5c2ae570 release.txt
+# The two files of the test that counts traps, of the commit b3edf10351a0f83aa793b9e5ff4f4532ba2f58f4:
+sha256 4a4066e866a684260edd92f9761063cea886bc2427b78fbcbba83eb9487a532e traps-crash.sh
+sha256 90fea53d3940803bbf661a9f930598587f2feb5ce0c22a6db47d93bae8c4effe traps.py

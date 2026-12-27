@@ -1,0 +1,3 @@
+# Four crashes for practice before a long series
+
+They are played before the 100 rounds of the page above this one, by the same scripts, one with each load. In the first one the order to crash is held for at least 3 seconds, because that is new in these scripts, and the second is ordered only when the files of the first one were read. None of them counts, whatever it says. `order.txt` has their seeds, loads and waits, `what.txt` the release and the commit of the judges, and `trials.txt` of the page above names each with its end. After one that is not whole nothing more is ordered without the same yes as in the series. If one of them shows that a script of ours is wrong, the script is repaired before the series begins, and `trials.txt` says so.

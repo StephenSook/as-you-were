@@ -1,0 +1,5 @@
+planted crash on server 2, metal
+9-panic PASS crash_survived silent for 2104 ms, met a guest_line hits 1
+9-restart FAIL guest_restarted  hits 1
+9-live PASS no_crash_continuous  hits 1
+judge: exit 0

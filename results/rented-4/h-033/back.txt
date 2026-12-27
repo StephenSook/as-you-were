@@ -1,0 +1,11 @@
+SP5100 TCO timer
+60
+inactive
+RuntimeWatchdogUSec=0
+RebootWatchdogUSec=2min
+2026-12-27T02:00:10.272Z
+Connection to (address) closed by remote host.
+boot 28747591-abfa-4e7d-82f5-d0488d0af2d6
+2026-12-27T02:01:30Z
+ 02:01:30 up 0 min,  1 user,  load average: 0.75, 0.18, 0.06
+[    0.919245] x86/amd: Previous system reset reason [0x00080800]: software wrote 0x6 to reset control register 0xCF9

@@ -1,0 +1,301 @@
+Ten questions of the computer that gives the orders to each of the two servers, before each round.
+h-001
+  server-a: 10 of 10 answered, median 34.0 ms, longest 103 ms: good
+  server-b: 10 of 10 answered, median 36.5 ms, longest 45 ms: good
+h-002
+  server-a: 10 of 10 answered, median 39.0 ms, longest 91 ms: good
+  server-b: 10 of 10 answered, median 37.5 ms, longest 137 ms: good
+h-003
+  server-a: 10 of 10 answered, median 33.5 ms, longest 40 ms: good
+  server-b: 9 of 10 answered, median 32 ms, longest 36 ms: NOT GOOD ENOUGH
+h-004
+  server-a: 10 of 10 answered, median 32.5 ms, longest 43 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 42 ms: good
+h-005
+  server-a: 10 of 10 answered, median 34.0 ms, longest 39 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 123 ms: good
+h-006
+  server-a: 10 of 10 answered, median 35.5 ms, longest 61 ms: good
+  server-b: 9 of 10 answered, median 34 ms, longest 39 ms: NOT GOOD ENOUGH
+h-007
+  server-a: 10 of 10 answered, median 35.0 ms, longest 45 ms: good
+  server-b: 10 of 10 answered, median 32.5 ms, longest 47 ms: good
+h-008
+  server-a: 10 of 10 answered, median 34.0 ms, longest 35 ms: good
+  server-b: 10 of 10 answered, median 36.0 ms, longest 42 ms: good
+h-009
+  server-a: 10 of 10 answered, median 34.5 ms, longest 36 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 46 ms: good
+h-010
+  server-a: 10 of 10 answered, median 36.0 ms, longest 77 ms: good
+  server-b: 10 of 10 answered, median 34.5 ms, longest 82 ms: good
+h-011
+  server-a: 10 of 10 answered, median 35.5 ms, longest 42 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 43 ms: good
+h-012
+  server-a: 10 of 10 answered, median 34.0 ms, longest 46 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 37 ms: good
+h-013
+  server-a: 10 of 10 answered, median 32.0 ms, longest 37 ms: good
+  server-b: 10 of 10 answered, median 35.5 ms, longest 43 ms: good
+h-014
+  server-a: 10 of 10 answered, median 34.0 ms, longest 35 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 38 ms: good
+h-015
+  server-a: 10 of 10 answered, median 35.0 ms, longest 39 ms: good
+  server-b: 9 of 10 answered, median 35 ms, longest 60 ms: NOT GOOD ENOUGH
+h-016
+  server-a: 10 of 10 answered, median 34.0 ms, longest 46 ms: good
+  server-b: 10 of 10 answered, median 33.0 ms, longest 48 ms: good
+h-017
+  server-a: 10 of 10 answered, median 35.5 ms, longest 61 ms: good
+  server-b: 10 of 10 answered, median 36.0 ms, longest 45 ms: good
+h-018
+  server-a: 10 of 10 answered, median 34.0 ms, longest 183 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 38 ms: good
+h-019
+  server-a: 10 of 10 answered, median 35.0 ms, longest 47 ms: good
+  server-b: 10 of 10 answered, median 34.5 ms, longest 46 ms: good
+h-020
+  server-a: 10 of 10 answered, median 34.0 ms, longest 41 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 65 ms: good
+h-021
+  server-a: 10 of 10 answered, median 35.0 ms, longest 66 ms: good
+  server-b: 10 of 10 answered, median 34.5 ms, longest 52 ms: good
+h-022
+  server-a: 10 of 10 answered, median 35.0 ms, longest 49 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 40 ms: good
+h-023
+  server-a: 10 of 10 answered, median 33.5 ms, longest 45 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 44 ms: good
+h-024
+  server-a: 10 of 10 answered, median 35.5 ms, longest 42 ms: good
+  server-b: 10 of 10 answered, median 32.5 ms, longest 35 ms: good
+h-025
+  server-a: 10 of 10 answered, median 33.5 ms, longest 39 ms: good
+  server-b: 10 of 10 answered, median 33.0 ms, longest 45 ms: good
+h-026
+  server-a: 10 of 10 answered, median 35.0 ms, longest 36 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 49 ms: good
+h-027
+  server-a: 10 of 10 answered, median 34.5 ms, longest 39 ms: good
+  server-b: 10 of 10 answered, median 36.5 ms, longest 44 ms: good
+h-028
+  server-a: 10 of 10 answered, median 37.0 ms, longest 50 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 41 ms: good
+h-029
+  server-a: 10 of 10 answered, median 33.0 ms, longest 35 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 47 ms: good
+h-030
+  server-a: 10 of 10 answered, median 33.5 ms, longest 36 ms: good
+  server-b: 10 of 10 answered, median 36.0 ms, longest 45 ms: good
+h-031
+  server-a: 10 of 10 answered, median 34.5 ms, longest 75 ms: good
+  server-b: 10 of 10 answered, median 34.5 ms, longest 40 ms: good
+h-032
+  server-a: 10 of 10 answered, median 36.5 ms, longest 45 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 37 ms: good
+h-033
+  server-a: 10 of 10 answered, median 36.5 ms, longest 45 ms: good
+  server-b: 10 of 10 answered, median 37.5 ms, longest 89 ms: good
+h-034
+  server-a: 10 of 10 answered, median 35.0 ms, longest 49 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 41 ms: good
+h-035
+  server-a: 10 of 10 answered, median 33.0 ms, longest 35 ms: good
+  server-b: 10 of 10 answered, median 33.0 ms, longest 331 ms: good
+h-036
+  server-a: 10 of 10 answered, median 34.5 ms, longest 93 ms: good
+  server-b: 10 of 10 answered, median 38.5 ms, longest 121 ms: good
+h-037
+  server-a: 10 of 10 answered, median 40.5 ms, longest 183 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 42 ms: good
+h-038
+  server-a: 10 of 10 answered, median 33.0 ms, longest 134 ms: good
+  server-b: 10 of 10 answered, median 34.5 ms, longest 48 ms: good
+h-039
+  server-a: 10 of 10 answered, median 34.5 ms, longest 46 ms: good
+  server-b: 10 of 10 answered, median 33.5 ms, longest 54 ms: good
+h-040
+  server-a: 10 of 10 answered, median 32.0 ms, longest 46 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 90 ms: good
+h-041
+  server-a: 10 of 10 answered, median 36.0 ms, longest 404 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 40 ms: good
+h-042
+  server-a: 10 of 10 answered, median 55.5 ms, longest 391 ms: good
+  server-b: 10 of 10 answered, median 55.5 ms, longest 246 ms: good
+h-043
+  server-a: 10 of 10 answered, median 41.5 ms, longest 1137 ms: good
+  server-b: 10 of 10 answered, median 42.0 ms, longest 124 ms: good
+h-044
+  server-a: 10 of 10 answered, median 70.5 ms, longest 325 ms: good
+  server-b: 10 of 10 answered, median 84.5 ms, longest 340 ms: good
+h-045
+  server-a: 10 of 10 answered, median 36.0 ms, longest 46 ms: good
+  server-b: 10 of 10 answered, median 39.0 ms, longest 165 ms: good
+h-046
+  server-a: 10 of 10 answered, median 35.5 ms, longest 187 ms: good
+  server-b: 10 of 10 answered, median 37.0 ms, longest 159 ms: good
+h-047
+  server-a: 10 of 10 answered, median 39.0 ms, longest 543 ms: good
+  server-b: 10 of 10 answered, median 39.0 ms, longest 423 ms: good
+h-048
+  server-a: 10 of 10 answered, median 34.5 ms, longest 41 ms: good
+  server-b: 10 of 10 answered, median 37.0 ms, longest 335 ms: good
+h-049
+  server-a: 10 of 10 answered, median 35.5 ms, longest 46 ms: good
+  server-b: 9 of 10 answered, median 34 ms, longest 573 ms: NOT GOOD ENOUGH
+h-050
+  server-a: 10 of 10 answered, median 36.5 ms, longest 685 ms: good
+  server-b: 10 of 10 answered, median 41.0 ms, longest 420 ms: good
+h-051
+  server-a: 10 of 10 answered, median 34.5 ms, longest 172 ms: good
+  server-b: 10 of 10 answered, median 39.0 ms, longest 271 ms: good
+h-052
+  server-a: 10 of 10 answered, median 34.0 ms, longest 83 ms: good
+  server-b: 10 of 10 answered, median 36.0 ms, longest 279 ms: good
+h-053
+  server-a: 10 of 10 answered, median 36.5 ms, longest 81 ms: good
+  server-b: 10 of 10 answered, median 38.0 ms, longest 136 ms: good
+h-054
+  server-a: 8 of 10 answered, median 32.5 ms, longest 36 ms: NOT GOOD ENOUGH
+  server-b: 9 of 10 answered, median 36 ms, longest 42 ms: NOT GOOD ENOUGH
+h-055
+  server-a: 9 of 10 answered, median 38 ms, longest 64 ms: NOT GOOD ENOUGH
+  server-b: 10 of 10 answered, median 38.5 ms, longest 80 ms: good
+h-056
+  server-a: 10 of 10 answered, median 35.0 ms, longest 90 ms: good
+  server-b: 10 of 10 answered, median 33.5 ms, longest 42 ms: good
+h-057
+  server-a: 10 of 10 answered, median 36.5 ms, longest 75 ms: good
+  server-b: 10 of 10 answered, median 36.0 ms, longest 63 ms: good
+h-058
+  server-a: 10 of 10 answered, median 34.5 ms, longest 40 ms: good
+  server-b: 10 of 10 answered, median 34.5 ms, longest 175 ms: good
+h-059
+  server-a: 10 of 10 answered, median 33.5 ms, longest 725 ms: good
+  server-b: 9 of 10 answered, median 35 ms, longest 132 ms: NOT GOOD ENOUGH
+h-060
+  server-a: 10 of 10 answered, median 35.5 ms, longest 102 ms: good
+  server-b: 10 of 10 answered, median 35.5 ms, longest 46 ms: good
+h-061
+  server-a: 10 of 10 answered, median 33.0 ms, longest 55 ms: good
+  server-b: 10 of 10 answered, median 36.5 ms, longest 55 ms: good
+h-062
+  server-a: 10 of 10 answered, median 35.0 ms, longest 100 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 168 ms: good
+h-063
+  server-a: 10 of 10 answered, median 35.0 ms, longest 136 ms: good
+  server-b: 10 of 10 answered, median 34.5 ms, longest 124 ms: good
+h-064
+  server-a: 10 of 10 answered, median 35.0 ms, longest 37 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 47 ms: good
+h-065
+  server-a: 10 of 10 answered, median 35.0 ms, longest 256 ms: good
+  server-b: 10 of 10 answered, median 33.5 ms, longest 154 ms: good
+h-066
+  server-a: 10 of 10 answered, median 36.5 ms, longest 43 ms: good
+  server-b: 10 of 10 answered, median 35.5 ms, longest 42 ms: good
+h-067
+  server-a: 10 of 10 answered, median 33.5 ms, longest 42 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 137 ms: good
+h-068
+  server-a: 10 of 10 answered, median 57.5 ms, longest 405 ms: good
+  server-b: 10 of 10 answered, median 37.0 ms, longest 394 ms: good
+h-069
+  server-a: 10 of 10 answered, median 37.5 ms, longest 68 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 53 ms: good
+h-070
+  server-a: 10 of 10 answered, median 34.0 ms, longest 46 ms: good
+  server-b: 10 of 10 answered, median 35.5 ms, longest 42 ms: good
+h-071
+  server-a: 10 of 10 answered, median 37.5 ms, longest 42 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 42 ms: good
+h-072
+  server-a: 10 of 10 answered, median 33.0 ms, longest 38 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 46 ms: good
+h-073
+  server-a: 10 of 10 answered, median 33.5 ms, longest 131 ms: good
+  server-b: 10 of 10 answered, median 33.5 ms, longest 36 ms: good
+h-074
+  server-a: 10 of 10 answered, median 34.0 ms, longest 59 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 192 ms: good
+h-075
+  server-a: 10 of 10 answered, median 34.0 ms, longest 37 ms: good
+  server-b: 10 of 10 answered, median 34.5 ms, longest 38 ms: good
+h-076
+  server-a: 10 of 10 answered, median 34.5 ms, longest 36 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 46 ms: good
+h-077
+  server-a: 10 of 10 answered, median 33.5 ms, longest 43 ms: good
+  server-b: 10 of 10 answered, median 33.0 ms, longest 36 ms: good
+h-078
+  server-a: 10 of 10 answered, median 35.0 ms, longest 40 ms: good
+  server-b: 10 of 10 answered, median 33.0 ms, longest 42 ms: good
+h-079
+  server-a: 10 of 10 answered, median 35.0 ms, longest 36 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 37 ms: good
+h-080
+  server-a: 10 of 10 answered, median 34.5 ms, longest 37 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 37 ms: good
+h-081
+  server-a: 10 of 10 answered, median 33.0 ms, longest 44 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 41 ms: good
+h-082
+  server-a: 10 of 10 answered, median 33.5 ms, longest 35 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 38 ms: good
+h-083
+  server-a: 10 of 10 answered, median 33.0 ms, longest 45 ms: good
+  server-b: 10 of 10 answered, median 33.0 ms, longest 45 ms: good
+h-084
+  server-a: 10 of 10 answered, median 35.0 ms, longest 39 ms: good
+  server-b: 10 of 10 answered, median 32.5 ms, longest 35 ms: good
+h-085
+  server-a: 10 of 10 answered, median 32.5 ms, longest 37 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 39 ms: good
+h-086
+  server-a: 10 of 10 answered, median 33.5 ms, longest 41 ms: good
+  server-b: 10 of 10 answered, median 33.0 ms, longest 39 ms: good
+h-087
+  server-a: 10 of 10 answered, median 35.0 ms, longest 44 ms: good
+  server-b: 10 of 10 answered, median 33.0 ms, longest 35 ms: good
+h-088
+  server-a: 10 of 10 answered, median 34.5 ms, longest 40 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 45 ms: good
+h-089
+  server-a: 10 of 10 answered, median 35.5 ms, longest 37 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 39 ms: good
+h-090
+  server-a: 10 of 10 answered, median 33.5 ms, longest 37 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 37 ms: good
+h-091
+  server-a: 10 of 10 answered, median 33.5 ms, longest 60 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 36 ms: good
+h-092
+  server-a: 10 of 10 answered, median 32.0 ms, longest 35 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 52 ms: good
+h-093
+  server-a: 10 of 10 answered, median 33.0 ms, longest 36 ms: good
+  server-b: 10 of 10 answered, median 33.0 ms, longest 36 ms: good
+h-094
+  server-a: 10 of 10 answered, median 32.0 ms, longest 43 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 38 ms: good
+h-095
+  server-a: 10 of 10 answered, median 33.0 ms, longest 37 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 117 ms: good
+h-096
+  server-a: 10 of 10 answered, median 34.5 ms, longest 66 ms: good
+  server-b: 10 of 10 answered, median 34.0 ms, longest 40 ms: good
+h-097
+  server-a: 10 of 10 answered, median 34.5 ms, longest 41 ms: good
+  server-b: 10 of 10 answered, median 32.5 ms, longest 37 ms: good
+h-098
+  server-a: 10 of 10 answered, median 35.0 ms, longest 36 ms: good
+  server-b: 10 of 10 answered, median 34.5 ms, longest 38 ms: good
+h-099
+  server-a: 10 of 10 answered, median 33.5 ms, longest 36 ms: good
+  server-b: 10 of 10 answered, median 35.0 ms, longest 76 ms: good
+h-100
+  server-a: 10 of 10 answered, median 34.5 ms, longest 45 ms: good
+  server-b: 10 of 10 answered, median 34.5 ms, longest 35 ms: good

@@ -1,0 +1,4 @@
+test: 5 right
+h-041 41-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-041 41-panic {"clocks": "fit", "exchanges": 453, "room_ms": 4.8, "before_hole": [6167.1, 6171.5], "after_hole": [6166.5, 6172.5], "hole_ms": 1960.0}
+h-041 41-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

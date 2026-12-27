@@ -1,0 +1,133 @@
+h-001 disk: whole, silent for 1900 ms
+h-002 eight: whole, silent for 2066 ms
+h-003 idle: whole, silent for 1912 ms
+h-004 net: whole, silent for 1955 ms
+h-005 eight: whole, silent for 1982 ms
+h-006 disk: whole, silent for 2105 ms
+h-007 idle: whole, silent for 1917 ms
+h-008 net: whole, silent for 2008 ms
+h-009 idle: whole, silent for 2104 ms
+h-010 net: whole, silent for 2278 ms
+h-011 eight: whole, silent for 2326 ms
+h-012 disk: whole, silent for 1994 ms
+h-013 disk: whole, silent for 2158 ms
+h-014 eight: whole, silent for 2009 ms
+h-015 net: whole, silent for 1984 ms
+h-016 idle: whole, silent for 3361 ms
+h-017 idle: whole, silent for 2065 ms
+h-018 disk: whole, silent for 1973 ms
+h-019 net: whole, silent for 1912 ms
+h-020 eight: whole, silent for 2294 ms
+h-021 net: whole, silent for 2168 ms
+h-022 eight: whole, silent for 2224 ms
+h-023 disk: whole, silent for 2435 ms
+h-024 idle: whole, silent for 2075 ms
+h-025 eight: whole, silent for 2203 ms
+h-026 disk: whole, silent for 2108 ms
+h-027 net: whole, silent for 2201 ms
+h-028 idle: whole, silent for 1966 ms
+h-029 eight: whole, silent for 1992 ms
+h-030 net: whole, silent for 2120 ms
+h-031 disk: whole, silent for 1976 ms
+h-032 idle: whole, silent for 2158 ms
+h-033 idle: whole, silent for 2335 ms
+h-034 net: whole, silent for 2037 ms
+h-035 disk: whole, silent for 2083 ms
+h-036 eight: whole, silent for 2230 ms
+h-037 eight: whole, silent for 2266 ms
+h-038 disk: whole, silent for 2123 ms
+h-039 idle: whole, silent for 2003 ms
+h-040 net: whole, silent for 3532 ms
+h-041 eight: whole, silent for 2078 ms
+h-042 net: whole, silent for 2098 ms
+h-043 disk: whole, silent for 2168 ms
+h-044 idle: whole, silent for 3389 ms
+h-045 idle: whole, silent for 1848 ms
+h-046 eight: whole, silent for 3458 ms
+h-047 disk: whole, silent for 3458 ms
+h-048 net: whole, silent for 2219 ms
+h-049 idle: whole, silent for 2240 ms
+h-050 eight: whole, silent for 2212 ms
+h-051 disk: whole, silent for 3491 ms
+h-052 net: whole, silent for 2034 ms
+h-053 disk: whole, silent for 2182 ms
+h-054 idle: whole, silent for 1842 ms
+h-055 net: whole, silent for 2167 ms
+h-056 eight: whole, silent for 2078 ms
+h-057 eight: whole, silent for 2098 ms
+h-058 idle: whole, silent for 2173 ms
+h-059 disk: whole, silent for 2076 ms
+h-060 net: whole, silent for 3490 ms
+h-061 disk: whole, silent for 2265 ms
+h-062 net: whole, silent for 2050 ms
+h-063 eight: whole, silent for 2120 ms
+h-064 idle: whole, silent for 2077 ms
+h-065 net: whole, silent for 2232 ms
+h-066 idle: whole, silent for 2094 ms
+h-067 eight: whole, silent for 2175 ms
+h-068 disk: whole, silent for 2255 ms
+h-069 disk: whole, silent for 2070 ms
+h-070 net: whole, silent for 2217 ms
+h-071 eight: whole, silent for 1904 ms
+h-072 idle: whole, silent for 2180 ms
+h-073 disk: whole, silent for 2140 ms
+h-074 net: whole, silent for 2031 ms
+h-075 idle: whole, silent for 1929 ms
+h-076 eight: whole, silent for 2019 ms
+h-077 idle: whole, silent for 3349 ms
+h-078 eight: whole, silent for 2048 ms
+h-079 net: whole, silent for 2202 ms
+h-080 disk: whole, silent for 1879 ms
+h-081 net: whole, silent for 2067 ms
+h-082 eight: whole, silent for 2187 ms
+h-083 disk: whole, silent for 2316 ms
+h-084 idle: whole, silent for 3535 ms
+h-085 eight: whole, silent for 2266 ms
+h-086 idle: whole, silent for 2176 ms
+h-087 net: whole, silent for 2131 ms
+h-088 disk: whole, silent for 2141 ms
+h-089 idle: whole, silent for 2193 ms
+h-090 disk: whole, silent for 3492 ms
+h-091 eight: whole, silent for 2093 ms
+h-092 net: whole, silent for 1922 ms
+h-093 idle: whole, silent for 2325 ms
+h-094 eight: whole, silent for 2177 ms
+h-095 net: whole, silent for 1927 ms
+h-096 disk: whole, silent for 2388 ms
+h-097 net: whole, silent for 2068 ms
+h-098 disk: whole, silent for 2038 ms
+h-099 eight: whole, silent for 2024 ms
+h-100 idle: whole, silent for 2214 ms
+after 50: 50 of 50 went on, at least 92.8 of 100; 50 whole, 0 went on, and a trap was missed, 0 no verdict, 0 not whole
+  silent for 1848 to 3532 ms, half of them for 2106.5 ms or less
+  idle: 13 of 13 went on
+  net: 12 of 12 went on
+  disk: 12 of 12 went on
+  eight: 13 of 13 went on
+after 100: 100 of 100 went on, at least 96.3 of 100; 100 whole, 0 went on, and a trap was missed, 0 no verdict, 0 not whole
+  silent for 1842 to 3535 ms, half of them for 2121.5 ms or less
+  idle: 25 of 25 went on
+  net: 25 of 25 went on
+  disk: 25 of 25 went on
+  eight: 25 of 25 went on
+FACT {"id": "rented-4-went-on-after-50", "value": 50, "unit": "crashes of a real server after which the machine went on, after round 50", "n": 50, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-whole-after-50", "value": 50, "unit": "rounds in which everything beside the judged machine was right too, after round 50", "n": 50, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-least-after-50", "value": 92.8, "unit": "% of such crashes, the lower end of the 95% interval (Clopper-Pearson)", "n": 50, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-silent-after-50", "value": 3532, "unit": "ms that the caller heard nothing, the longest of the rounds, worst: the shortest, after round 50", "n": 50, "worst": 1848, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-silent-half-after-50", "value": 2106.5, "unit": "ms that the caller heard nothing, in half of the rounds this long or less, after round 50", "n": 50, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-idle-after-50", "value": 13, "unit": "crashes with the load idle after which the machine went on, after round 50", "n": 13, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-net-after-50", "value": 12, "unit": "crashes with the load net after which the machine went on, after round 50", "n": 12, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-disk-after-50", "value": 12, "unit": "crashes with the load disk after which the machine went on, after round 50", "n": 12, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-eight-after-50", "value": 13, "unit": "crashes with the load eight after which the machine went on, after round 50", "n": 13, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-went-on-after-100", "value": 100, "unit": "crashes of a real server after which the machine went on, after round 100", "n": 100, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-whole-after-100", "value": 100, "unit": "rounds in which everything beside the judged machine was right too, after round 100", "n": 100, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-least-after-100", "value": 96.3, "unit": "% of such crashes, the lower end of the 95% interval (Clopper-Pearson)", "n": 100, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-silent-after-100", "value": 3535, "unit": "ms that the caller heard nothing, the longest of the rounds, worst: the shortest, after round 100", "n": 100, "worst": 1842, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-silent-half-after-100", "value": 2121.5, "unit": "ms that the caller heard nothing, in half of the rounds this long or less, after round 100", "n": 100, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-idle-after-100", "value": 25, "unit": "crashes with the load idle after which the machine went on, after round 100", "n": 25, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-net-after-100", "value": 25, "unit": "crashes with the load net after which the machine went on, after round 100", "n": 25, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-disk-after-100", "value": 25, "unit": "crashes with the load disk after which the machine went on, after round 100", "n": 25, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-eight-after-100", "value": 25, "unit": "crashes with the load eight after which the machine went on, after round 100", "n": 25, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-raise-said-yes", "value": 100, "unit": "rounds in which raise status said yes right before the order", "n": 100, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-raise-to-panic", "value": 45.5, "unit": "s from the question to raise status to the panic, the longest of the rounds, worst: the shortest", "n": 100, "worst": 14.8, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
+FACT {"id": "rented-4-old-went-on", "value": 10, "unit": "rounds in which one old connection to one more machine was answered until 600 s after the comeback", "n": 10, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/counted.py"}
