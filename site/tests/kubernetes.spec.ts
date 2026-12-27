@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import type { Watched } from '../src/data/run.ts'
-import { expect, recorded, shown, still, test } from './serve.ts'
+import { down, expect, recorded, shown, still, test } from './serve.ts'
 
 test.use({ built: recorded })
 test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other one')
@@ -67,7 +67,7 @@ test('a screen without that room has them in two lines, the first ones under the
       await expect(said).toHaveText(`Kubernetes on virtual servers: no change of a node or a pod in ${often(watched)}. virtax alone: ${often(watched.plain)}`)
       const at = `${path} at ${width} x ${height}`
       // The arrow leads to where it can be read, over the heading and under the servers.
-      await page.locator('.down').click()
+      await down(page)
       await expect.poll(() => page.evaluate(() => scrollY), { message: at }).toBeGreaterThan(100)
       await still(page)
       const [line, notes, heading] = await boxes(page, ['.watched a', '.notes', '.road h2'])

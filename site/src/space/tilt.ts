@@ -95,6 +95,8 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
 
   let way: Way
   let screen = 0
+  // How much of the stage lies under the lower edge of a low screen. The first scroll brings it up, and only then the page tips.
+  let hidden = 0
   let line = 0
   let tilt = 0
   let lag = 0
@@ -120,8 +122,8 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
   // The start of the hint, and 0 when there is none.
   let hint = 0
 
-  const from = (): number => FROM * screen
-  const to = (): number => TO * screen
+  const from = (): number => hidden + FROM * screen
+  const to = (): number => hidden + TO * screen
   // The ground that has gone by at a place of the scroll. It starts softly, inside the tilt.
   const gone = (y: number): number => {
     const span = to() - from()
@@ -141,6 +143,8 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
     const css = getComputedStyle(root)
     const degrees = (name: string): number => parseFloat(css.getPropertyValue(name))
     screen = innerHeight
+    hidden = Math.max(0, stage.offsetHeight - screen)
+    world.style.setProperty('--hidden', `${hidden}px`)
     line = room.offsetTop
     tilt = degrees('--tilt')
     looks = [degrees('--look'), 90 - tilt]
@@ -223,6 +227,7 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
     // The dashes go by behind a window that ends at the servers.
     marks.style.transform = `translate3d(0, ${(lift * s).toFixed(2)}px, ${(-back * s).toFixed(2)}px) rotateX(${angle.toFixed(3)}deg)`
     ;(marks.firstElementChild as SVGElement).style.transform = `translateY(${(-drive).toFixed(2)}px)`
+    world.style.translate = hidden ? `0 ${(-Math.min(at, hidden) * (1 - s)).toFixed(2)}px` : ''
     world.style.perspectiveOrigin = p > 0 ? `50% ${(line + lift * s).toFixed(2)}px` : ''
     room.style.setProperty('--tip', `${angle.toFixed(3)}deg`)
     room.style.setProperty('--gone', `${drive.toFixed(2)}px`)
@@ -300,9 +305,9 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
   let down = true
   const settle = (): void => {
     const y = window.scrollY
-    if (touched || drive || y <= 0 || y >= to()) return
+    if (touched || drive || y <= hidden || y >= to()) return
     const p = clamp((y - from()) / (to() - from()))
-    go(p > (down ? 0.12 : 0.88) ? Math.ceil(to()) : 0, 520)
+    go(p > (down ? 0.12 : 0.88) ? Math.ceil(to()) : down ? hidden : 0, 520)
   }
   const wait = (): void => {
     clearTimeout(rest)
@@ -350,7 +355,8 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
     go(i < 0 ? seen : Math.min(Math.max(place(i), seen), scrollFor(top - free - 6 - line)), 500)
   })
   stage.addEventListener('focusin', (focus) => {
-    if (byKey(focus) && window.scrollY > 0) go(0, 500)
+    const y = (focus.target as Element).closest('.label, .other, .down') ? hidden : 0
+    if (byKey(focus) && window.scrollY !== y) go(y, 500)
   }, { signal })
 
   // The room turns a little with the pointer. From the press to the end of the run the camera is still.
@@ -412,7 +418,7 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
     road.replaceWith(flat)
     root.classList.remove('space', 'tipped', 'away')
     for (const [el, ...set] of [
-      [document.body, 'height'], [sheet, 'transform'], [world, 'perspective-origin', '--tipped', '--flat', '--late'],
+      [document.body, 'height'], [sheet, 'transform'], [world, 'translate', 'perspective-origin', '--hidden', '--tipped', '--flat', '--late'],
       [stage, '--nudge'], [room, '--tip', '--gone'],
     ] as [HTMLElement, ...string[]][]) for (const name of set) el.style.removeProperty(name)
     scene.scrub(null)

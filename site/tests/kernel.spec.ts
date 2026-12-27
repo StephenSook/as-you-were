@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { kernelLimit, kernelsIn } from '../src/data/kernels.ts'
-import { expect, still, recorded, test } from './serve.ts'
+import { down, expect, recorded, still, test } from './serve.ts'
 
 test.use({ built: recorded })
 test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other one')
@@ -65,9 +65,7 @@ test('the others have one line of it under the stage, over the one on Kubernetes
     await expect(page.locator('.notes .kernel')).toHaveText(short)
     await expect(said).toHaveText(short)
     const at = `${width} x ${height}`
-    // On the lowest phone the arrow lies under the first screen. There a visitor scrolls, and the page goes to the same place.
-    if (height > 600) await page.locator('.down').click()
-    else await page.mouse.wheel(0, 120)
+    await down(page)
     await expect.soft(said, at).toBeInViewport({ ratio: 0.99, timeout: 10_000 })
     const [own, kubernetes] = await boxes(page, ['.notes .kernel a', '.notes .watched a'])
     expect.soft(own!.bottom - own!.top, `one line, ${at}`).toBeLessThan(30)

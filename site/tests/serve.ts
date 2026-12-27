@@ -75,21 +75,32 @@ export const shown = (count: number): string => count.toLocaleString('en-US')
 // Waits until the page has come to rest: the ground has not moved for a while, and a slow browser has drawn some frames in it.
 export const still = (page: Page) =>
   page.evaluate(async () => {
-    const sheet = document.querySelector<HTMLElement>('[data-tilt]')!
+    const [sheet, world] = [document.querySelector<HTMLElement>('[data-tilt]')!, document.querySelector<HTMLElement>('.world')!]
     let [was, since, frames] = ['none yet', 0, 0]
     while (performance.now() - since < 250 || frames < 10) {
-      if (sheet.style.transform !== was) [was, since, frames] = [sheet.style.transform, performance.now(), 0]
+      const now = `${sheet.style.transform} ${world.style.translate}`
+      if (now !== was) [was, since, frames] = [now, performance.now(), 0]
       await new Promise(requestAnimationFrame)
       frames++
     }
   })
+
+// To the road by the arrow. On a screen that is lower than the stage the first scroll brings the arrow into view.
+export async function down(page: Page): Promise<void> {
+  const hidden = await page.locator('.stage').evaluate((stage) => Math.max(0, (stage as HTMLElement).offsetHeight - innerHeight))
+  if (hidden > 0) {
+    await page.mouse.wheel(0, hidden)
+    await still(page)
+  }
+  await page.locator('.down').click()
+}
 
 // The same for a page that was opened with openAt. It does not wait for real time, so it is much faster.
 // The browser tells of a scroll in real time, so it counts only when the page has heard of the last one.
 export async function rest(page: Page): Promise<void> {
   const place = () => page.locator('[data-tilt]').evaluate((sheet) => {
     const heard = (window as { heard?: number }).heard === scrollY
-    return heard ? `${(sheet as HTMLElement).style.transform} ${scrollY}` : ''
+    return heard ? `${(sheet as HTMLElement).style.transform} ${sheet.closest<HTMLElement>('.world')!.style.translate} ${scrollY}` : ''
   })
   let was = ''
   for (let same = 0; same < 2; ) {

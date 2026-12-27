@@ -9,7 +9,8 @@
   --tipped: 0;
   --late: 0;
   position: fixed;
-  inset: 0;
+  /* On a low screen it goes on under the edge, as far as the stage does. */
+  inset: 0 0 calc(-1 * var(--hidden, 0px));
   overflow: hidden;
   /* Not only hidden: a hidden part can still be scrolled to by a link with a # or by the focus, and the whole scene with it. */
   overflow: clip;
@@ -271,7 +272,7 @@
   position: absolute;
   z-index: 3;
   right: var(--s-24);
-  top: 50%;
+  top: calc(50% - var(--hidden, 0px) / 2);
   transform: translateY(-50%);
   opacity: var(--late);
   visibility: hidden;
@@ -394,7 +395,7 @@
   }
 
   .space .rail {
-    inset: auto 0 0;
+    inset: auto 0 var(--hidden, 0px);
     padding: 0 var(--s-4) env(safe-area-inset-bottom);
     transform: none;
     background: var(--teal);
