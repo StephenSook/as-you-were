@@ -817,6 +817,47 @@ which is outside of every repository. They name what lies on the server and are 
 
     python3 tests/rounds/disks_judge.py results/disks-1
 
+## Dozens of machines on one server
+
+`dozens.py` makes many small machines on one server (`--machines`, 32), each with one processor and little memory (`--memory`, 128
+MiB). Each one has the outside witness of this page for itself. All of them have a round without a crash first. Then the request of
+every caller is on its way, one order crashes the server's Linux, and all rounds are about that one crash.
+
+`dozens_judge.py` asks `judge.py` about each machine by itself. PASS is said only when every one went on. FAIL names the rounds of
+those that did not (`not_on`). A machine of which the files do not say it is in `unclear`, and whoever counts has to count it as one
+that did not go on. The rounds have to tell of one crash and of as many machines and disks as there are rounds. With virtax alone no
+machine may go on.
+
+- `memory.jsonl`: before there is a machine (`empty`), before the crash, after it, and a minute later: what the server's Linux says
+  (`MemTotal`, `MemAvailable`) and what the monitors of the machines take together, in KiB; what our module says of the kept region,
+  in bytes; and what the server's QEMU has of the computer under it.
+- `machines.json`: what virtax says of each machine before the crash. If one waits for something, no crash is ordered.
+- `status.txt`, `status-later.txt`, `steps.txt`: what `raise status` says before the crash and a minute after it, and what the second
+  Linux did.
+
+All callers run on the computer under the server, in one program. So the silences are those of a virtual server that shares its
+processors with its callers.
+
+    python3 tests/rounds/dozens_judge.py results/dozens-1
+
+## Six more stock images
+
+`images.py` starts nginx, MySQL, memcached, Vault in its dev mode, Node.js and Java from the images of their makers, unchanged and
+named by their digest, each in a machine of its own. Node.js and Java are no services by themselves: they run a few lines of ours,
+which stand in `images.py`. Each image has one client with one TCP connection that is never opened again, and it asks on through the
+crash. The outside witness runs beside them and says whether the crash was one.
+
+`images_judge.py` gives each image a verdict of its own, and its first lines say what a PASS needs. With virtax alone every
+connection has to be gone.
+
+- `clients.jsonl`: as in the round of Postgres and Redis. The answers are cut down to what is compared: `value` is what the program
+  has in its memory alone (for nginx the hash of its page, which is no such thing), and `n` is what it counts.
+- `processes.jsonl`: before and after, the boot ID of each machine and the processes of its program, each with its number and when it
+  started in ticks of that machine's Linux.
+- `images.json`: the images with their digests. `region.json` is the kept region, as in the round of Postgres and Redis.
+
+    python3 tests/rounds/images_judge.py results/images-1
+
 asks the judge again and prints a line for each disk.
 
 The rounds that count are in `results/three-disks`, with their plan. `disks_page.py` makes the tables of their page from the raw
