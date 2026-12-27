@@ -9,7 +9,9 @@ import tarfile
 
 import pytest
 
+import packets
 import record
+import repeats
 
 ROOT = Path(__file__).resolve().parents[2]
 RECORDED = ROOT / "results/kernels"
@@ -129,6 +131,72 @@ def test_the_joined_release_ran_as_it_is_handed_out(short, kernel):
         ran = record.rows(path)[0]["provenance"]
         assert (ran["kernel"], ran["build"], ran["commit"], ran["clean"]) == (kernel, JOINED, JOINED, True)
         assert {one: ran["programs"][f"/root/raise/programs/{one}"] for one in ours} == {one: release[one] for one in ours}
+
+
+SILENT = RECORDED / "joined-56-1/judged/1-panic"
+
+
+def why_silent(folder):
+    """The page's sentences on that silence, with the numbers that this folder has. The times of packets.pcap are those of
+    events.jsonl and guest.jsonl."""
+    found = packets.read(folder / "packets.pcap")
+    (_, away, soon, waited, _), (_, _, _, waited_too, pause) = sorted(repeats.waits(found), key=lambda one: one[2])
+    assert not waited and soon < 50e6, "neither connection had its question at once"
+    assert waited_too, "no connection waited for a later repeat"
+    answers = [row["t_ms"] for row in record.rows(folder / "guest.jsonl")]
+    silent, last = max((then - before, before) for before, then in zip(answers, answers[1:]))
+    back = min(when for when, sent, *_ in found if not sent and when > (last + 1000) * 1e6)
+    new, = [row["t_ms"] for row in record.rows(folder / "events.jsonl") if row["step"] == "new_connection"]
+    return [f"Of the {silent:,} ms the machine was away for about {away / 1e9:.1f} s.",
+            f"its TCP repeated them only {pause / 1e9:.1f} s later.",
+            f"A new connection was answered {new - back / 1e6:.0f} ms after the machine was back."]
+
+
+def test_the_longest_silence_was_a_wait_for_the_callers_next_repeat():
+    page = PAGE.read_text(encoding="utf-8")
+    assert [said for said in why_silent(SILENT) if said not in page] == []
+
+
+def test_a_planted_capture_without_that_wait_is_told_apart(tmp_path):
+    """The same crash, but the machine confirms the lost bytes when it is back. The page's reason would be wrong then."""
+    for name in ("guest.jsonl", "events.jsonl"):
+        (tmp_path / name).write_bytes((SILENT / name).read_bytes())
+    packed, at = bytearray((SILENT / "packets.pcap").read_bytes()), len(packets.START)
+    found = packets.read(SILENT / "packets.pcap")
+    ports = next(ports for ports, *_, waited, _ in repeats.waits(found) if waited)
+    lost = max((row for row in found if row[1] and row[2] == ports and row[6]),
+               key=lambda row: sum(row[4] == other[4] for other in found if other[2] == ports and other[1]))
+    first = min(row[0] for row in found if not row[1] and row[0] > lost[0] + 1000 * 10**6)
+    planted = 0
+    for when, sent, of, *_ in found:
+        kept = int.from_bytes(packed[at + 8:at + 12], "little")
+        if not sent and of == ports and when == first:
+            tcp = at + 16 + (packed[at + 16] & 15) * 4
+            packed[tcp + 8:tcp + 12] = (lost[4] + lost[6]).to_bytes(4, "big")
+            planted += 1
+        at += 16 + kept
+    assert planted == 1
+    (tmp_path / "packets.pcap").write_bytes(packed)
+    with pytest.raises(AssertionError, match="no connection waited"):
+        why_silent(tmp_path)
+
+
+def test_each_capture_says_again_what_the_list_says():
+    """repeats.txt has the captures that this repository had when it was written. Later ones are not in it."""
+    listed = (RECORDED / "repeats.txt").read_text(encoding="utf-8").splitlines(keepends=True)
+    assert listed[0] == repeats.HEAD
+    names = list(dict.fromkeys(line.split(" | ")[0] for line in listed[1:]))
+    files = dict.fromkeys(name.split(":")[0] if ":" in name else f"{name}/packets.pcap" for name in names)
+    assert list(repeats.lines(files)) == listed[1:]
+    rows = [line.rstrip("\n").split(" | ") for line in listed[1:]]
+    confirmed = [row for row in rows if row[6] in ("at once", "waited")]
+    waited = [row for row in rows if row[6] == "waited"]
+    real = {(row[0], row[1][:12]) for row in waited if row[2] == "metal"}
+    assert {build for _, build in real} == {"35828c8be2ca", "de53afe1b208"} and len(real) == 2
+    said = (f"In the {len(names)} captures of a crash that this repository had then, {len(confirmed)} connections had a question that "
+            f"was repeated at least twice and confirmed in the end. {len(waited)} of them, in {len({row[0] for row in waited})} crashes, "
+            "waited for a repeat that came after the machine was back. Two of those crashes were on the real server")
+    assert said in PAGE.read_text(encoding="utf-8")
 
 
 def test_the_try_before_it_never_came_to_a_crash(trial):

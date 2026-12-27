@@ -246,6 +246,10 @@ That is one crash with a usual Linux and one with odd registers there too, and n
 
 The silences stand there as they were measured. Each of the three was the first crash of its virtual server since that one's QEMU was started. [Another page](../again/first-crash/README.md) has what we know of such crashes.
 
+**Why `joined-56-1` was silent for so long.** Of the 6,747 ms the machine was away for about 3.4 s. The caller's packets on one of its two connections were lost in that time, and its TCP repeated them only 3.3 s later. A new connection was answered 134 ms after the machine was back. <!-- not a result: read out of packets.pcap and events.jsonl of the round, tests/rounds/test_kernels.py does so again --> Why the packets were lost on one of the two and not on the other, these files do not say.
+
+In the 123 captures of a crash that this repository had then, 88 connections had a question that was repeated at least twice and confirmed in the end. 10 of them, in 7 crashes, waited for a repeat that came after the machine was back. Two of those crashes were on the real server, with the older builds `35828c8be2ca` and `de53afe1b208`, so this wait is older than this build. <!-- not a result: counted in repeats.txt, tests/rounds/test_kernels.py reads each capture again --> [`repeats.txt`](repeats.txt) has a line for each of these connections, and [the numbers](../../docs/NUMBERS.md#how-long-callers-wait) say how TCP makes such waits.
+
 [`joined.txt`](joined.txt) and [`joined-56.txt`](joined-56.txt) have the commit and the sum of the release, written before each server was started, and what the installer and `raise status` said. Each round's `meta.json` names every program with its SHA-256, and they are those of the list in the release. The tests were those of the same commit, which is in this repository.
 
 ## What these rounds cannot show
