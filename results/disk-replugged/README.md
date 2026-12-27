@@ -1,16 +1,16 @@
 # A disk is plugged in again while virtax is still letting it go
 
-A machine writes to a disk, and virtax confirms the flush. The disk is unplugged and goes to a machine on another server. Does it have what was confirmed? Not when it was unplugged and plugged in again on its first server just before. That is virtax's own way, with v0.1.20 and v0.1.21 unchanged and with a build of ours. We told virtax on 25 December 2026, with the script of this folder: [issue 2062](https://github.com/boxd-sh/virtax/issues/2062#issuecomment-8069781954).
+A machine writes to a disk, and virtax confirms the flush. The disk is unplugged and goes to a machine on another server. Does it have what was confirmed? Not when it was unplugged and plugged in again on its first server just before. That is virtax's own way, with v0.1.20 and v0.1.21 unchanged and with a build of mine. I told virtax on 25 December 2026, with the script of this folder: [issue 2062](https://github.com/boxd-sh/virtax/issues/2062#issuecomment-8069781954).
 
 **What virtax's makers answered** on 26 December 2026 ([their comment](https://github.com/boxd-sh/virtax/issues/2062#issuecomment-8099896374)):
 
-- An unplug alone does not lead to this. Our first text in that issue said that it does. Their own check agrees with our correction, and they closed the issue without a change for it.
-- From v0.1.22 on the second plug is refused with `DiskNotLetGo` until the server has let the disk go, into the same machine as into another one. So by their word the way that this page shows is closed there. We did not play v0.1.22. By reading, `replug.sh` ends with 2 there, at that plug.
-- One sentence of our comment does not hold. We had written, from reading the code, that no second order to let the disk go comes after the last unplug. They tried it, and one comes. No round here and no number in the tables rests on that sentence.
+- An unplug alone does not lead to this. My first text in that issue said that it does. Their own check agrees with my correction, and they closed the issue without a change for it.
+- From v0.1.22 on the second plug is refused with `DiskNotLetGo` until the server has let the disk go, into the same machine as into another one. So by their word the way that this page shows is closed there. I did not play v0.1.22. By reading, `replug.sh` ends with 2 there, at that plug.
+- One sentence of my comment does not hold. I had written, from reading the code, that no second order to let the disk go comes after the last unplug. They tried it, and one comes. No round here and no number in the tables rests on that sentence.
 
 virtax lets an unplugged disk go in the background. The server writes the rest of the disk to the pool first, and then says that it let go. A plug on the same server is allowed in that time, and the server gets the disk again in the cluster's record. Then the old word arrives and takes the server out of the record. The machine goes on writing to the disk, and the record has no holder for it. After the next unplug another server gets it at once.
 
-Each round with v0.1.20 and with our build, on virtual servers with two workers and one pool:
+Each round with v0.1.20 and with my build, on virtual servers with two workers and one pool:
 
 1. A machine on worker-2 writes 1000 MiB, 256,000 blocks, and flushes. The disk is unplugged.
 2. After 0.2 or 8 seconds it is plugged into a second machine on worker-2. That one reads it, writes all blocks again and flushes. The disk is unplugged.
@@ -24,8 +24,8 @@ Each round with v0.1.20 and with our build, on virtual servers with two workers 
 | 103 | virtax v0.1.20 | 0.2 s | the same kill, and 15 s until the plug on worker-3 | 1 of 1 lost confirmed blocks |
 | 104 | virtax v0.1.20 | 0.2 s | no kill, and 15 s | nothing lost |
 | 105 | virtax v0.1.20 | 8 s | the same kill, and 15 s | nothing lost |
-| 111, 112, 113 | ours, f8ffffaf5d80 | 0.2 s | nothing | 3 of 3 lost confirmed blocks |
-| 114 | ours, f8ffffaf5d80 | 8 s | nothing | nothing lost |
+| 111, 112, 113 | mine, f8ffffaf5d80 | 0.2 s | nothing | 3 of 3 lost confirmed blocks |
+| 114 | mine, f8ffffaf5d80 | 8 s | nothing | nothing lost |
 
 A round that lost blocks lost between 78,242 and 126,905 of the 256,000. They read as the machine wrote them the time before. No plug and no reading gave an error. `table.txt` has each round.
 
@@ -58,7 +58,7 @@ So 8 of 8 rounds with 0.2 seconds lost confirmed blocks, and 0 of 6 with 8 secon
 
 Four more rounds had a kill of the storage server of worker-2:
 
-- 141, 142 and 143 have no second plug. The disk is written, flushed and unplugged, and the storage server is killed 8 to 14 ms after the unplug was answered. About 400 MB were not in the pool then. The other server was refused for 3.5 to 5.3 seconds, and then all 256,000 blocks were there, 3 of 3 times. So an unplug alone does not lead to this, also with a kill. Our first text in issue 2062 said that it does, and we corrected it there.
+- 141, 142 and 143 have no second plug. The disk is written, flushed and unplugged, and the storage server is killed 8 to 14 ms after the unplug was answered. About 400 MB were not in the pool then. The other server was refused for 3.5 to 5.3 seconds, and then all 256,000 blocks were there, 3 of 3 times. So an unplug alone does not lead to this, also with a kill. My first text in issue 2062 said that it does, and I corrected it there.
 - 151 went as the rounds 92, 96, 98 and 102 with v0.1.20, with the reading before the second write: the second plug into another machine after 0.2 seconds, and the kill right after the last unplug. 126,720 old blocks.
 
 ## To see it on another cluster
@@ -67,19 +67,19 @@ Four more rounds had a kill of the storage server of worker-2:
 
 ## What this does not show
 
-- Real servers. All of these are virtual, on one shared computer, with the pool on NVMe over TCP inside it. Other work of ours ran on that computer beside some of the rounds.
+- Real servers. All of these are virtual, on one shared computer, with the pool on NVMe over TCP inside it. Other work of mine ran on that computer beside some of the rounds.
 - How often it happens. The wait and the amount were chosen so that it does. An earlier list of 12 rounds with v0.1.20 wrote 512 MiB the second time. In 4 of its 8 quick rounds the disk was without a holder too, and nothing was lost in any (`virtax-0.1.20-earlier.txt`).
-- The restart of the storage server with our build. The rounds with a kill ran on v0.1.20 and v0.1.21 only.
-- The build that this folder is part of. `f8ffffaf5d80` is an earlier one, and what it does here is virtax's own code, which we did not change.
+- The restart of the storage server with my build. The rounds with a kill ran on v0.1.20 and v0.1.21 only.
+- The build that this folder is part of. `f8ffffaf5d80` is an earlier one, and what it does here is virtax's own code, which I did not change.
 - What becomes of the disk when the machine on worker-3 writes to it while worker-2 still writes the rest. That was not tried.
 
 ## The files
 
 `virtax-0.1.20.txt`, `ours-f8ffffaf5d80.txt` and `virtax-0.1.20-earlier.txt` are what the rounds printed, without the lines that have addresses. `table.txt` is made from the first two: `python3 -I results/disk-replugged/table.py <file>`. "Not in the pool" is the end of the log on worker-2's own drive minus what it has noted as written to the pool, read right after worker-3 had the disk, in 103 to 105 right after the last unplug.
 
-`replug-0.1.21.txt` is what the rounds 181 to 186 printed, without the lines that have addresses and one that has the path of the script. Its first lines are the sha256 of the script, of a program of ours beside it, and of the storage server on each worker.
+`replug-0.1.21.txt` is what the rounds 181 to 186 printed, without the lines that have addresses and one that has the path of the script. Its first lines are the sha256 of the script, of a program of mine beside it, and of the storage server on each worker.
 
-What the rounds 131 to 173 printed is not in this folder. We keep the two files. Their sha256:
+What the rounds 131 to 173 printed is not in this folder. I keep the two files. Their sha256:
 
 - `988a8fb8e5c7c66c0d31d6175a3ab3e353b9048051e9d6cbfc2c225189f36509` has 131 to 136, 141 to 143 and 151.
 - `f1e4ee1a9b43fbec7b2e8f31c27a6fbf8b87ec86272fce22f15b24b1e71a4b18` has 171 to 173 and 137.
