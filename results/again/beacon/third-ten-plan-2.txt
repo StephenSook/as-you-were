@@ -1,0 +1,99 @@
+THE THIRD TEN CRASHES IN A ROW, ON A VIRTUAL SERVER, WITH MOMENTS THAT A PUBLIC BEACON PICKS. THE SECOND TEXT
+Written 2026-12-27T22:04:15Z, before any crash of it. Not changed after it was public.
+
+WHY THERE IS A SECOND TEXT
+  third-ten-plan.txt, SHA-256 1c67f934aac2ea6c52398862a375faaf78732341e58c363aa4f86bde9826b97d, names the build
+  592c7376d606797c97b037ce492cca5baa9936fc. After that text was public a real server showed a fault of that build:
+  a graphics unit that has to stay off after a crash could get its driver again after a later one. The build below has a change that is
+  meant to repair it. When this was written, that build had not run on a real server.
+  So the first text is not played, and this one takes its place. By the first text no row could begin before 04:00 UTC on 28 December
+  2026, and this text was public before that. Nothing had been started by it. Other tests with that build were played on the same
+  evening, among them a second panic right after the first one and a graphics card on a virtual server. They are no rows of these plans.
+  Their page is not public yet.
+  This text changes the build, its sums, what is said about it and about the trial, and names the older texts from which the limits come.
+  The limits, the rule, the times and what stops a row are the same words.
+
+WHAT IT ASKS
+  Does one machine, with two connections to it, go on through ten crashes of its server's Linux in a row, with no restart in between,
+  and is this virtual server whole and protected again after each one? It is the third such row. The first two are
+  results/again/ten and results/again/ten-joined/ten, each with an earlier build. A real server is not asked here.
+  Held:  the machine's Linux and its program run on from the same start, both connections stay open, no line is missing or comes twice,
+         no page of the machine's memory is wrong, and the virtual server calls itself protected again within 240 s.
+  Whole: at most 768 MiB of the server's memory stay away, each piece with a name, and at most one processor is missing.
+
+THE BUILD
+  daaf1fff1e644e2eff229c471a316bc268c02798, unpacked from its release files. SHA-256 of release.txt:
+  867909221da0a2c3e78d1fee6597dbd0da26d8babbd6eb8221c4418c6759606b
+  New in it since the second ten, for a crash: three changes. They are meant to repair what a real server had shown with the two builds
+  before: with the first one it was not protected again after its crashes, and with the second one a graphics unit that has to stay off
+  got its driver again. What a real server does with this build is not shown by this row: no virtual server has its devices.
+  programs.txt beside this text has the SHA-256 of the files that play and judge. What else makes the server is in the release. Six of
+  the files are newer than on this branch. They become public with the release.
+
+A TRIAL BEFORE
+  These programs were tried together once, on a server of its own, with the `raise` programs of 592c7376d606 and virtax's from the
+  build before that. Of the five of raise only `raise` itself is another one in the build above. Two crashes on 27 December 2026,
+  21:05:00 and 21:05:34 UTC. Both were held, and the server was whole after both. The longer silences were 3.7 and
+  3.4 s, and it was protected again after 10.5 and 8.7 s. It is no part of the ten. Its files are not here yet: they come with the
+  page of the ten.
+
+WHO PICKS THE MOMENTS
+  drand is a public service that gives out a new signed random number every 3 s. Each one is called a round and has a number.
+  When the virtual server is protected, the program names the first round that is due 10 s later or more, writes its number down, and
+  asks the service for it at once. The service should say that it is not there yet (425). When the round is there, its signature gives
+  the pause and the processor, by tests/chain/beacon.py (commit 6f68360fa of this branch):
+    value     = SHA-256 of the signature, as a number
+    pause     = the rest of value divided by 30, in seconds. It counts from 2 s after the round is due
+    processor = the rest of (value divided by 30, without its rest) divided by 4, and then the rest of that divided by the number of
+                processors that the server has
+  So a crash comes 12 to 44 s after its round was named. With three processors number 0 is drawn twice as often as 1 or 2.
+  If the service does not answer, there is no crash until it does. After 600 s without an answer the row ends. The longest wait is told.
+  Every draw is in draws.jsonl of the row. `python3 tests/chain/beacon.py check <row> --ask` asks the service for each round again.
+  That proves the numbers. That a round was named before it was due is our own word, with the time in the file.
+  A draw that fails that check is named on the page. The crash counts all the same.
+
+1. THE CONTROL
+  chain.sh control <server> <row>
+  Two crashes. Before the second one the Linux that waits for the next crash is taken out. The second crash has to end the machine's
+  run and both connections. If it does not come like that, the ten do not begin, and the page says so.
+
+2. THE TEN
+  chain.sh run <server> <row> --crashes 10 --beacon <folder of beacon.py serve>
+  One row, no restart in between, on a new virtual server of 8,448 MiB with 1 GiB set aside for the memory of machines, 4 processors,
+  BIOS. One machine with 512 MiB, two connections. By our installer's own count about 2,470 MiB are left beside the kept areas and the
+  places of two second Linuxes, and it asks for 1,280.
+  EXPECTED
+    held 10 of 10, and whole and protected again 10 of 10
+    away: at most 481 MiB after the first crash, at most 257 after each later one, each piece named
+    processors: 4 until the first crash on another one than the server started with, and 3 of 4 from then on
+    each crash: silent at most 4.3 s, protected again within 13 s
+  WHERE THE LIMITS COME FROM
+    In the last four rows the first silence was 3.1 to 3.7 s. In the three of them that were protected again after it, that took 10.2
+    to 11.0 s. In ten-plan-2.txt and ten-plan-3.txt (results/again/ten-joined) one limit each was crossed at a first crash, so these
+    are wider. ten-plan-3.txt had 2.3 and 8 s for all later crashes. They do not fit here: with the beacon the next crash comes sooner
+    than in the rows before, and in the trial the second crash was over both. We think that is why. So one limit holds for all ten.
+    A time above a limit is no fault by the rule, and is told as crossed.
+
+ONE CONTROL AND ONE ROW, AND EACH START IS PUBLIC
+  - Before the virtual servers are made, a line with the time goes into starts.txt beside this text, and that is public before it.
+  - The first server that is made for the control and the first one for the ten are the ones that are used. We do not look at them and
+    make others.
+  - Every line there gets its end, in the same file within 6 hours after the row ended, and on the page. That holds also for a start
+    that ended before the first crash, and for one that a person stopped. Such a row counts as ended there.
+  - One control and one row are played by this text. One second start, for the control and the ten together, is allowed in one case
+    only: when no server could be made ready at all, so that chain.sh was never started. Our start script, which is not public, writes
+    NOT RUN or NOT STARTED then. A row that says NOT BEGUN is no such case: it counts as ended. The second start has a public line of
+    its own with the reason. Anything after that needs a new public text.
+
+WHEN
+  They begin between 04:00 and 08:00 UTC on 28 December 2026, in one turn of at most 40 minutes. We choose the hour inside that time.
+  If they have not begun by 08:00, they are not played by this text, and the page says so. A row that the end of the turn cuts off
+  counts as ended there.
+
+WHAT STOPS A ROW
+  The first fault. That is whatever breaks "held": a line that is missing or comes twice, a connection that ends, a wrong page, another
+  start of the machine or of its program. Also a panic that the callers do not notice, no next line within 180 s for the connection that
+  asks and 60 s more for the one that listens, 240 s without being protected, 600 s without the beacon, and each other step that has a
+  time in the program.
+  results/again/orders.txt has the same rules, but for one thing that is NOT taken over: a shortage of the computer under it is no
+  excuse here. It ends the row and is shown as its end. There is no second or third series.
