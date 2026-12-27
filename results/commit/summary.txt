@@ -1,0 +1,132 @@
+ours, counted: began at 06:17:00 UTC, tests of commit c4c0724cf3c884e9cd46feb1394dc81cc8a1625c, 0 builds beside it
+  20 rounds of ours were to be played, 20 were, and 20 ended as expected. Rows on the drive at the end: 20
+  crash: yes in 20 of 20, expected yes
+  connection: yes in 20 of 20, expected yes
+  open one: yes in 20 of 20, expected yes
+  drive: yes in 20 of 20, expected yes
+  round 1: ordered 0.6 ms after the answer, the drive kept 2.1 ms after the order, the next Linux began after 0.53 s, the same connection had its row after 2.02 s
+  round 2: ordered 0.6 ms after the answer, the drive kept 5.1 ms after the order, the next Linux began after 0.52 s, the same connection had its row after 1.11 s
+  round 3: ordered 0.6 ms after the answer, the drive kept 4.9 ms after the order, the next Linux began after 0.54 s, the same connection had its row after 1.40 s
+  round 4: ordered 0.5 ms after the answer, the drive kept 2.1 ms after the order, the next Linux began after 0.52 s, the same connection had its row after 1.40 s
+  round 5: ordered 0.7 ms after the answer, the drive kept 5.0 ms after the order, the next Linux began after 0.52 s, the same connection had its row after 1.40 s
+  round 6: ordered 0.6 ms after the answer, the drive kept 2.4 ms after the order, the next Linux began after 0.52 s, the same connection had its row after 1.42 s
+  round 7: ordered 0.6 ms after the answer, the drive kept 3.1 ms after the order, the next Linux began after 0.54 s, the same connection had its row after 1.40 s
+  round 8: ordered 0.5 ms after the answer, the drive kept 2.2 ms after the order, the next Linux began after 0.51 s, the same connection had its row after 1.41 s
+  round 9: ordered 0.6 ms after the answer, the drive kept 2.4 ms after the order, the next Linux began after 0.54 s, the same connection had its row after 1.44 s
+  round 10: ordered 0.5 ms after the answer, the drive kept 2.5 ms after the order, the next Linux began after 0.55 s, the same connection had its row after 1.42 s
+  round 11: ordered 0.6 ms after the answer, the drive kept 3.4 ms after the order, the next Linux began after 0.54 s, the same connection had its row after 1.45 s
+  round 12: ordered 0.6 ms after the answer, the drive kept 2.3 ms after the order, the next Linux began after 0.52 s, the same connection had its row after 1.40 s
+  round 13: ordered 0.5 ms after the answer, the drive kept 3.5 ms after the order, the next Linux began after 0.55 s, the same connection had its row after 1.43 s
+  round 14: ordered 0.5 ms after the answer, the drive kept 2.1 ms after the order, the next Linux began after 0.52 s, the same connection had its row after 1.41 s
+  round 15: ordered 0.6 ms after the answer, the drive kept 3.6 ms after the order, the next Linux began after 0.53 s, the same connection had its row after 1.45 s
+  round 16: ordered 0.6 ms after the answer, the drive kept 2.6 ms after the order, the next Linux began after 0.52 s, the same connection had its row after 1.41 s
+  round 17: ordered 0.6 ms after the answer, the drive kept 3.4 ms after the order, the next Linux began after 0.53 s, the same connection had its row after 1.44 s
+  round 18: ordered 0.4 ms after the answer, the drive kept 3.1 ms after the order, the next Linux began after 0.51 s, the same connection had its row after 1.43 s
+  round 19: ordered 0.6 ms after the answer, the drive kept 2.4 ms after the order, the next Linux began after 0.53 s, the same connection had its row after 1.12 s
+  round 20: ordered 0.6 ms after the answer, the drive kept 3.7 ms after the order, the next Linux began after 0.52 s, the same connection had its row after 1.42 s
+
+plain, counted: began at 06:25:00 UTC, tests of commit c4c0724cf3c884e9cd46feb1394dc81cc8a1625c, 0 builds beside it
+  5 rounds of plain were to be played, 5 were, and 5 ended as expected. Rows on the drive at the end: 0
+  crash: yes in 5 of 5, expected yes
+  connection: yes in 0 of 5, expected no
+  open one: yes in 0 of 5, expected no
+  drive: yes in 0 of 5, expected no
+  round 1: ordered 0.5 ms after the answer, the drive kept 1.8 ms after the order, the next Linux began after 11.12 s, the connection was gone
+  round 2: ordered 0.5 ms after the answer, the drive kept 2.5 ms after the order, the next Linux began after 11.09 s, the connection was gone
+  round 3: ordered 0.5 ms after the answer, the drive kept 2.9 ms after the order, the next Linux began after 11.07 s, the connection was gone
+  round 4: ordered 0.5 ms after the answer, the drive kept 2.1 ms after the order, the next Linux began after 11.09 s, the connection was gone
+  round 5: ordered 0.5 ms after the answer, the drive kept 2.3 ms after the order, the next Linux began after 11.10 s, the connection was gone
+
+early, NOT counted: began at 03:40:24 UTC, tests of commit fdbff6b6cbe11548c6e9b3ebefb6c2f711d6f60e, 2 builds beside it
+  5 rounds of early were to be played, 5 were, and 0 ended as expected. Rows on the drive at the end: 0
+  crash: yes in 5 of 5, expected yes
+  connection: yes in 0 of 5, expected yes
+  open one: yes in 0 of 5, expected yes
+  drive: yes in 0 of 5, expected no
+  round 1: ordered 0.5 ms after the answer, the drive kept 4.8 ms after the order, the next Linux began after 1.09 s, the row was asked for before that, too early to count
+  round 2: ordered 0.5 ms after the answer, the drive kept 3.7 ms after the order, the next Linux began after 1.22 s, the row was asked for before that, too early to count
+  round 3: ordered 0.4 ms after the answer, the drive kept 4.2 ms after the order, the next Linux began after 1.68 s, the row was asked for before that, too early to count
+  round 4: ordered 0.5 ms after the answer, the drive kept 4.1 ms after the order, the next Linux began after 1.25 s, the row was asked for before that, too early to count
+  round 5: ordered 0.5 ms after the answer, the drive kept 4.0 ms after the order, the next Linux began after 1.10 s, the row was asked for before that, too early to count
+
+early-2, NOT counted: began at 05:26:38 UTC, tests of commit a3ba553ce7055999cfabd65d203727321a5f828c, 1 builds beside it
+  5 rounds of early were to be played, 5 were, and 5 ended as expected. Rows on the drive at the end: 0
+  crash: yes in 5 of 5, expected yes
+  connection: yes in 5 of 5, expected yes
+  open one: yes in 5 of 5, expected yes
+  drive: yes in 0 of 5, expected no
+  round 1: ordered 0.6 ms after the answer, the drive kept 4.9 ms after the order, the next Linux began after 1.12 s, the same connection had its row after 2.89 s
+  round 2: ordered 0.6 ms after the answer, the drive kept 5.4 ms after the order, the next Linux began after 0.53 s, the same connection had its row after 1.40 s
+  round 3: ordered 0.6 ms after the answer, the drive kept 2.1 ms after the order, the next Linux began after 0.52 s, the same connection had its row after 1.39 s
+  round 4: ordered 0.5 ms after the answer, the drive kept 2.5 ms after the order, the next Linux began after 0.55 s, the same connection had its row after 1.42 s
+  round 5: ordered 0.5 ms after the answer, the drive kept 2.3 ms after the order, the next Linux began after 0.54 s, the same connection had its row after 1.42 s
+
+try-ours, NOT counted: began at 19:45:33 UTC, tests of commit 4670671c924a05c3088e09526a3bc57dddff8633, 2 builds beside it
+  1 rounds of ours were to be played, 1 were, and 0 ended as expected. Rows on the drive at the end: 0
+  crash: yes in 0 of 1, expected yes
+  connection: yes in 0 of 1, expected yes
+  open one: yes in 1 of 1, expected yes
+  drive: yes in 0 of 1, expected yes
+  round 1: ordered 0.6 ms after the answer, the drive kept 2.5 ms after the order, the next Linux began after 1.34 s, the row was asked for before that, too early to count
+
+try-ours-2, NOT counted: began at 03:39:25 UTC, tests of commit fdbff6b6cbe11548c6e9b3ebefb6c2f711d6f60e, 2 builds beside it
+  1 rounds of ours were to be played, 1 were, and 0 ended as expected. Rows on the drive at the end: 1
+  crash: yes in 1 of 1, expected yes
+  connection: yes in 0 of 1, expected yes
+  open one: yes in 0 of 1, expected yes
+  drive: yes in 1 of 1, expected yes
+  round 1: ordered 0.5 ms after the answer, the drive kept 2.7 ms after the order, the next Linux began after 1.12 s, the row was asked for before that, too early to count
+
+try-ours-3, NOT counted: began at 05:25:44 UTC, tests of commit a3ba553ce7055999cfabd65d203727321a5f828c, 1 builds beside it
+  1 rounds of ours were to be played, 1 were, and 1 ended as expected. Rows on the drive at the end: 1
+  crash: yes in 1 of 1, expected yes
+  connection: yes in 1 of 1, expected yes
+  open one: yes in 1 of 1, expected yes
+  drive: yes in 1 of 1, expected yes
+  round 1: ordered 0.5 ms after the answer, the drive kept 2.1 ms after the order, the next Linux began after 0.54 s, the same connection had its row after 2.28 s
+
+try-plain, NOT counted: began at 03:43:03 UTC, tests of commit fdbff6b6cbe11548c6e9b3ebefb6c2f711d6f60e, 2 builds beside it
+  1 rounds of plain were to be played, 1 were, and 1 ended as expected. Rows on the drive at the end: 0
+  crash: yes in 1 of 1, expected yes
+  connection: yes in 0 of 1, expected no
+  open one: yes in 0 of 1, expected no
+  drive: yes in 0 of 1, expected no
+  round 1: ordered 0.6 ms after the answer, the drive kept 2.6 ms after the order, the next Linux began after 11.33 s, the row was asked for before that, too early to count
+
+try-plain-2, NOT counted: began at 05:29:01 UTC, tests of commit a3ba553ce7055999cfabd65d203727321a5f828c, 1 builds beside it
+  1 rounds of plain were to be played, 1 were, and 1 ended as expected. Rows on the drive at the end: 0
+  crash: yes in 1 of 1, expected yes
+  connection: yes in 0 of 1, expected no
+  open one: yes in 0 of 1, expected no
+  drive: yes in 0 of 1, expected no
+  round 1: ordered 0.5 ms after the answer, the drive kept 2.3 ms after the order, the next Linux began after 11.15 s, the connection was gone
+
+uncounted-ours, NOT counted: began at 06:12:42 UTC, tests of commit c4c0724cf3c884e9cd46feb1394dc81cc8a1625c, 1 builds beside it
+  1 rounds of ours were to be played, 1 were, and 1 ended as expected. Rows on the drive at the end: 1
+  crash: yes in 1 of 1, expected yes
+  connection: yes in 1 of 1, expected yes
+  open one: yes in 1 of 1, expected yes
+  drive: yes in 1 of 1, expected yes
+  round 1: ordered 0.6 ms after the answer, the drive kept 2.7 ms after the order, the next Linux began after 0.53 s, the same connection had its row after 1.42 s
+
+uncounted-plain, NOT counted: began at 06:13:30 UTC, tests of commit c4c0724cf3c884e9cd46feb1394dc81cc8a1625c, 1 builds beside it
+  1 rounds of plain were to be played, 1 were, and 1 ended as expected. Rows on the drive at the end: 0
+  crash: yes in 1 of 1, expected yes
+  connection: yes in 0 of 1, expected no
+  open one: yes in 0 of 1, expected no
+  drive: yes in 0 of 1, expected no
+  round 1: ordered 0.5 ms after the answer, the drive kept 2.4 ms after the order, the next Linux began after 11.12 s, the connection was gone
+
+FACT {"id": "commit-ours-as-expected", "value": 20, "unit": "rounds of our build that ended as the plan says", "n": 20, "worst": null, "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c", "run": "python3 tests/commit/commit_judge.py results/commit/ours"}
+FACT {"id": "commit-ours-crash", "value": 20, "unit": "rounds of our build in which this answer was yes: crash", "n": 20, "worst": null, "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c", "run": "python3 tests/commit/commit_judge.py results/commit/ours"}
+FACT {"id": "commit-ours-connection", "value": 20, "unit": "rounds of our build in which this answer was yes: connection", "n": 20, "worst": null, "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c", "run": "python3 tests/commit/commit_judge.py results/commit/ours"}
+FACT {"id": "commit-ours-open-one", "value": 20, "unit": "rounds of our build in which this answer was yes: open one", "n": 20, "worst": null, "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c", "run": "python3 tests/commit/commit_judge.py results/commit/ours"}
+FACT {"id": "commit-ours-drive", "value": 20, "unit": "rounds of our build in which this answer was yes: drive", "n": 20, "worst": null, "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c", "run": "python3 tests/commit/commit_judge.py results/commit/ours"}
+FACT {"id": "commit-ours-order-ms", "value": 0.7, "unit": "ms from the answer to COMMIT on the wire to the order to crash, the longest", "n": 20, "worst": null, "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c", "run": "python3 tests/commit/commit_judge.py results/commit/ours"}
+FACT {"id": "commit-ours-back-s", "value": 2.02, "unit": "seconds from the order to crash until the same connection had its row, the longest", "n": 20, "worst": null, "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c", "run": "python3 tests/commit/commit_judge.py results/commit/ours"}
+FACT {"id": "commit-plain-as-expected", "value": 5, "unit": "rounds of virtax alone that ended as the plan says", "n": 5, "worst": null, "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c", "run": "python3 tests/commit/commit_judge.py results/commit/plain"}
+FACT {"id": "commit-plain-crash", "value": 5, "unit": "rounds of virtax alone in which this answer was yes: crash", "n": 5, "worst": null, "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c", "run": "python3 tests/commit/commit_judge.py results/commit/plain"}
+FACT {"id": "commit-plain-connection", "value": 0, "unit": "rounds of virtax alone in which this answer was yes: connection", "n": 5, "worst": null, "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c", "run": "python3 tests/commit/commit_judge.py results/commit/plain"}
+FACT {"id": "commit-plain-open-one", "value": 0, "unit": "rounds of virtax alone in which this answer was yes: open one", "n": 5, "worst": null, "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c", "run": "python3 tests/commit/commit_judge.py results/commit/plain"}
+FACT {"id": "commit-plain-drive", "value": 0, "unit": "rounds of virtax alone in which this answer was yes: drive", "n": 5, "worst": null, "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c", "run": "python3 tests/commit/commit_judge.py results/commit/plain"}
+FACT {"id": "commit-plain-order-ms", "value": 0.5, "unit": "ms from the answer to COMMIT on the wire to the order to crash, the longest", "n": 5, "worst": null, "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c", "run": "python3 tests/commit/commit_judge.py results/commit/plain"}
