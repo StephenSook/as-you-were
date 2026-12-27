@@ -74,4 +74,4 @@ python3 -I results/release-gates-0c6fcfa0f8/next-release/bindiff.py \
 - Whether somebody else gets the same bytes. Both builds were made by root on one computer.
 - Machines of virtax that go on after a crash of their server. No test in this folder has one, and those rounds are in other folders.
 - A real server. The cards, the IOMMU and the firmware are QEMU's.
-- That the two build ids follow from the rest of each file. The linkers make them so, and nobody computed them again here.
+- That the two build ids follow from the rest of each file. The linkers make them so, but this check did not compute them again.
