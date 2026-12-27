@@ -461,10 +461,11 @@ fn up(machines: &Path, down: &Path) -> io::Result<usize> {
     let mut count = 0;
     for folder in folders {
         let folder = folder?;
-        let name = folder.file_name();
+        let (name, at) = (folder.file_name(), folder.path());
         let name = name.to_string_lossy();
         // One that begins with a dot is no machine (docs/KEPT.md).
-        count += usize::from(!name.starts_with('.') && folder.path().join(ORDER).exists() && !is_down(&name));
+        let is_machine = !name.starts_with('.') && at.is_dir() && at.join(ORDER).try_exists()?;
+        count += usize::from(is_machine && !is_down(&name));
     }
     Ok(count)
 }
@@ -687,7 +688,12 @@ mod tests {
         }
         fs::write(down.join("came-back.json"), "{\"machine\":\"came-back\",\"why\":null}").expect("a file");
         fs::write(down.join("stays-down.json"), "{\"machine\":\"stays-down\",\"why\":\"so\"}").expect("a file");
+        fs::write(machines.join("note"), "").expect("a file");
         assert_eq!(up(&machines, &down).ok(), Some(2));
+        // Nobody can look whether this one has an order: a link that leads to itself.
+        fs::create_dir(machines.join("unread")).expect("a folder");
+        std::os::unix::fs::symlink(ORDER, machines.join("unread").join(ORDER)).expect("a link");
+        assert!(up(&machines, &down).is_err());
         fs::remove_dir_all(folder).expect("removed");
     }
 

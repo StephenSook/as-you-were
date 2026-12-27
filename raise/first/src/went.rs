@@ -150,13 +150,23 @@ pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
     for entry in entries {
         let entry = entry.map_err(failed)?;
         let name = entry.file_name();
-        if name.as_encoded_bytes().starts_with(b".") || !entry.path().join(ORDER).exists() {
+        if name.as_encoded_bytes().starts_with(b".") || !is_machine(&entry.path()) {
             continue;
         }
         names.push(name.into_string().map_err(|name| format!("{name:?} is no name of a machine"))?);
     }
     names.sort();
     Ok(names)
+}
+
+/// Whether a kept machine has this folder. One in which that cannot be looked at counts: it is named then, and whoever
+/// brings it back says why it does not go on. The others are not held up by it.
+fn is_machine(folder: &Path) -> bool {
+    match folder.join(ORDER).try_exists() {
+        // This is a file.
+        Err(error) if error.kind() == io::ErrorKind::NotADirectory => false,
+        there => there.unwrap_or(true),
+    }
 }
 
 /// Why it ended. Its own words come before how it ended, because they say more. When it was killed there are none, and
@@ -328,11 +338,14 @@ mod tests {
             fs::write(folder.join(name).join(if name == "ended" { "access" } else { ORDER }), "").expect("a file");
         }
         fs::write(folder.join("note"), "").expect("a file");
+        // Nobody can look whether this one has an order: a link that leads to itself.
+        fs::create_dir(folder.join("unread")).expect("a folder");
+        std::os::unix::fs::symlink(ORDER, folder.join("unread").join(ORDER)).expect("a link");
         // What nobody can read is only in the way when it is a machine.
         for name in [&b".\xff"[..], &b"\xff"[..]] {
             fs::create_dir(folder.join(OsStr::from_bytes(name))).expect("a folder");
         }
-        assert_eq!(kept(&folder), Ok(vec!["one".into(), "two".into()]));
+        assert_eq!(kept(&folder), Ok(vec!["one".into(), "two".into(), "unread".into()]));
         assert!(kept(&folder.join("note")).is_err_and(|why| why.contains("raise-first-machines")));
         fs::write(folder.join(OsStr::from_bytes(b"\xff")).join(ORDER), "").expect("a file");
         assert!(kept(&folder).is_err_and(|why| why.contains("is no name of a machine")));
