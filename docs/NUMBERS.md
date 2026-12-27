@@ -160,7 +160,9 @@ On an AMD EPYC 7763 no machine answered within a quarter of an hour in 3 of 10 r
 
 ## On a boxd machine
 
-With virtax v0.1.18 alone, `./try` took 393 seconds there from nothing. Most of that goes into making the server, which is done once. <!-- fact: try-from-nothing-3 -->
+On 27 December 2026 I ran `./try` from a fresh clone on a new boxd machine with 8 processors and 32 GiB of memory. Its kernel was 6.18.0-boxd6. My build is not published yet, so only the half with virtax v0.1.19 alone ran. It took 4 minutes and 34 seconds, after 17 seconds for the line that installs what is missing, and ended with exit code 0. This was one run. It is counted nowhere, and its files are not in this repository. <!-- not a result: one uncounted run, with the times that ./try printed -->
+
+On 24 December 2026, with virtax v0.1.18 alone, all steps took 393 seconds there from nothing. <!-- fact: try-from-nothing-3 --> Most of that goes into making the server, which is done once.
 
 ## Try it
 

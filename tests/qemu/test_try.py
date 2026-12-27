@@ -6,6 +6,7 @@ Start them in the foreground and with the system's own python3 first in PATH. Wh
 does what the tests start then: seven of them fail. Two look for python3 as another account, which cannot read a venv of root's.
 """
 import ast
+import calendar
 import contextlib
 import fcntl
 import importlib
@@ -1171,6 +1172,15 @@ class Timed(unittest.TestCase):
         self.assertEqual((steps - run["seconds"].keys(), run["seconds"].keys() - steps), ({"ours-build"}, {"repair"}))
         self.assertEqual(self.times.said("end"), f"{try_py.minutes(run['seconds']['end'])} on a boxd machine")
         self.assertEqual(self.times.said("ours-build"), "not timed yet")
+
+    def test_the_help_for_another_computer_names_the_run_that_the_times_are_from(self):
+        run = json.loads(try_py.ELSEWHERE.read_text())
+        text = (HERE / "elsewhere.txt").read_text()
+        year, month, day = map(int, run["day"].split("-"))
+        self.assertIn("a boxd machine", run["computer"])
+        self.assertTrue({"end", "ours-end"} <= run["seconds"].keys())
+        self.assertIn(f"Both halves ran on a boxd machine on {day} {calendar.month_name[month]} {year}, the second one with our build "
+                      f"{run['our build'].removeprefix('commit ')[:12]}.", text)
 
     def test_each_half_is_told_how_long_it_takes_by_itself(self):
         def said(there, build=None, after=None, second=False, ask=0):
