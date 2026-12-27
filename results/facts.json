@@ -3850,6 +3850,86 @@
     "value": 1,
     "worst": null
   },
+  "on-0121-confirmed-before-on-disk-qemu-036859a4-b7b2ed31": {
+    "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b",
+    "n": 115,
+    "run": "python3 tests/rounds/again.py results/on-0121",
+    "source_line": "results/on-0121/again.txt:16",
+    "source_sha256": "8ee70f8088c4d885507cbfe94407387888f96114f956f877f47160ba5752fa98",
+    "unit": "writes",
+    "value": 115,
+    "worst": null
+  },
+  "on-0121-new-on-0121-1": {
+    "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/on-0121",
+    "source_line": "results/on-0121/again.txt:10",
+    "source_sha256": "8ee70f8088c4d885507cbfe94407387888f96114f956f877f47160ba5752fa98",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 3127,
+    "worst": null
+  },
+  "on-0121-new-on-0121-2": {
+    "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/on-0121",
+    "source_line": "results/on-0121/again.txt:12",
+    "source_sha256": "8ee70f8088c4d885507cbfe94407387888f96114f956f877f47160ba5752fa98",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 2226,
+    "worst": null
+  },
+  "on-0121-new-on-0121-3": {
+    "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/on-0121",
+    "source_line": "results/on-0121/again.txt:14",
+    "source_sha256": "8ee70f8088c4d885507cbfe94407387888f96114f956f877f47160ba5752fa98",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 1825,
+    "worst": null
+  },
+  "on-0121-silence-on-0121-1": {
+    "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/on-0121",
+    "source_line": "results/on-0121/again.txt:9",
+    "source_sha256": "8ee70f8088c4d885507cbfe94407387888f96114f956f877f47160ba5752fa98",
+    "unit": "ms without an answer",
+    "value": 2546,
+    "worst": null
+  },
+  "on-0121-silence-on-0121-2": {
+    "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/on-0121",
+    "source_line": "results/on-0121/again.txt:11",
+    "source_sha256": "8ee70f8088c4d885507cbfe94407387888f96114f956f877f47160ba5752fa98",
+    "unit": "ms without an answer",
+    "value": 1840,
+    "worst": null
+  },
+  "on-0121-silence-on-0121-3": {
+    "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/on-0121",
+    "source_line": "results/on-0121/again.txt:13",
+    "source_sha256": "8ee70f8088c4d885507cbfe94407387888f96114f956f877f47160ba5752fa98",
+    "unit": "ms without an answer",
+    "value": 1508,
+    "worst": null
+  },
+  "on-0121-went-on-qemu-036859a4-b7b2ed31": {
+    "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b",
+    "n": 3,
+    "run": "python3 tests/rounds/again.py results/on-0121",
+    "source_line": "results/on-0121/again.txt:15",
+    "source_sha256": "8ee70f8088c4d885507cbfe94407387888f96114f956f877f47160ba5752fa98",
+    "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.21+ayw.036859a4fe9a)",
+    "value": 3,
+    "worst": null
+  },
   "one-of-three-ours-beside-answered": {
     "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb",
     "n": 2095,

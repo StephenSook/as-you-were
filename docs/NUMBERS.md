@@ -7,6 +7,7 @@ The build of a release is made once. Rounds were played while we built, so the n
 | What `README.md` shows | Our build | virtax beside it | Files |
 | --- | --- | --- | --- |
 | The session of `psql`, and those of `redis-cli` and `curl` | 35828c8be2ca | v0.1.19 | `results/stock` |
+| The line on v0.1.21 | 036859a4fe9a | v0.1.21 | `results/on-0121` |
 | The real server | 35828c8be2ca | v0.1.19 | `results/rented-1`, `results/rented-controls-1` |
 | The table of virtual servers | 00354d0e3820 | v0.1.19, one line on v0.1.18 | `results/vx`, `results/plain-0.1.19-1` and those beside it |
 | The cluster, and one server of three | 00354d0e3820 | v0.1.19 | `results/cluster-ours`, `results/cluster-plain-old`, `results/one-of-three` |

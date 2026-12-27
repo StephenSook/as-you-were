@@ -2,7 +2,7 @@
 
 The main branch is based on virtax v0.1.19. This branch has the same changes on v0.1.21, the release of 25 December 2026. Its source is commit `defc4b89c` of virtax, and import `38c71c1e6` has the same tree under `virtax/`, including file modes. Joined to it is the build `de53afe1b`. One repair of a test helper came after that. <!-- not a result: date of a release -->
 
-The numbers on the front page are from builds on v0.1.19. None of those runs was made again here.
+The numbers on the front page are from builds on v0.1.19, but for one line. With the build of this branch, commit `036859a4f`, we crashed a virtual server and its machine went on, with its memory and its open connections, after 3 of 3 crashes. <!-- fact: on-0121-went-on-qemu-036859a4-b7b2ed31 --> All writes that it had confirmed before them, 115 of 115, were on the disk afterwards. <!-- fact: on-0121-confirmed-before-on-disk-qemu-036859a4-b7b2ed31 --> [`results/on-0121`](../results/on-0121/README.md) has the rounds. The real server, the cluster and the power cuts were not played with this build.
 
 ## Repairs that come with the release
 
@@ -121,4 +121,4 @@ These are the changes from v0.1.20 to v0.1.21, grouped by the operation at risk,
 
 ## Version evidence
 
-The import count is in `results/import.txt`. The release checksum in `tests/qemu/virtax.txt` pins the makers' build. The numbers on the front page stay with v0.1.19. The only manifest that the release changes is the one of guest init, which gets Tokio's test utilities. Our own five lock files do not have that crate. The tests of our host module still need their two KVM crates.
+The import count is in `results/import.txt`. The release checksum in `tests/qemu/virtax.txt` pins the makers' build. The numbers on the front page stay with v0.1.19, but for the line that names v0.1.21. The only manifest that the release changes is the one of guest init, which gets Tokio's test utilities. Our own five lock files do not have that crate. The tests of our host module still need their two KVM crates.

@@ -2,7 +2,7 @@
 
 When the Linux of a virtax server panics, the machines on it carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.21. What has to hold for it is under [Limits](#limits).
 
-This is a branch. The numbers on this page are from builds on virtax v0.1.19, and none of those runs was made again on v0.1.21. [What is different here](docs/VIRTAX-0.1.21.md).
+This is a branch. The numbers below are from builds on virtax v0.1.19. With the same changes on v0.1.21 the machine went on after 3 of 3 crashes of a virtual server ([`results/on-0121`](results/on-0121/README.md)). [What is different here](docs/VIRTAX-0.1.21.md). <!-- fact: on-0121-went-on-qemu-036859a4-b7b2ed31 -->
 
 A Postgres transaction, open while the server under it panics:
 

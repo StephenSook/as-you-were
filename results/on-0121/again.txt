@@ -1,0 +1,16 @@
+What both judges say of these crashes today: python3 tests/rounds/again.py results/on-0121
+
+round  judge.py    recheck.go  went on  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons
+on-0121-1 PASS        PASS        yes      245        245          2546        -                         crash_survived
+on-0121-2 PASS        PASS        yes      225        225          1840        -                         crash_survived
+on-0121-3 PASS        PASS        yes      117        117          1508        -                         crash_survived
+A run of before form 6 whose files were not put here is not seen by this.
+
+FACT {"id": "on-0121-silence-on-0121-1", "value": 2546, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b", "run": "python3 tests/rounds/again.py results/on-0121"}
+FACT {"id": "on-0121-new-on-0121-1", "value": 3127, "unit": "ms from the order to crash to an answer on a new connection", "n": 1, "worst": null, "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b", "run": "python3 tests/rounds/again.py results/on-0121"}
+FACT {"id": "on-0121-silence-on-0121-2", "value": 1840, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b", "run": "python3 tests/rounds/again.py results/on-0121"}
+FACT {"id": "on-0121-new-on-0121-2", "value": 2226, "unit": "ms from the order to crash to an answer on a new connection", "n": 1, "worst": null, "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b", "run": "python3 tests/rounds/again.py results/on-0121"}
+FACT {"id": "on-0121-silence-on-0121-3", "value": 1508, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b", "run": "python3 tests/rounds/again.py results/on-0121"}
+FACT {"id": "on-0121-new-on-0121-3", "value": 1825, "unit": "ms from the order to crash to an answer on a new connection", "n": 1, "worst": null, "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b", "run": "python3 tests/rounds/again.py results/on-0121"}
+FACT {"id": "on-0121-went-on-qemu-036859a4-b7b2ed31", "value": 3, "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.21+ayw.036859a4fe9a)", "n": 3, "worst": null, "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b", "run": "python3 tests/rounds/again.py results/on-0121"}
+FACT {"id": "on-0121-confirmed-before-on-disk-qemu-036859a4-b7b2ed31", "value": 115, "unit": "writes", "n": 115, "worst": null, "commit": "b7b2ed31f20395d0f0b5d53e0042d58c57aa1a7b", "run": "python3 tests/rounds/again.py results/on-0121"}
