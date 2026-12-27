@@ -3,7 +3,7 @@
 // It stops the machine while it holds its registers, changes one of them behind its back, lets it go on, and it has to name
 // this one and no other. So it goes through all that the machine says it holds. A stop with nothing changed has to be right.
 //
-//   try <odd> <seed> [odd-calls]     ends with 0 when each of them was named, and prints what this processor does not have
+//   try <odd> <seed> [odd-calls|odd-listed]     ends with 0 when each of them was named, and prints what this processor does not have
 #include <elf.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -262,10 +262,11 @@ static int change(const struct way *way, u64 bits) {
 static struct held { char name[32]; u64 bits; } held[MOST];
 
 int main(int count, char **words) {
-  if (count < 3) fail("try <odd> <seed> [odd-calls]");
+  if (count < 3) fail("try <odd> <seed> [odd-calls|odd-listed]");
   char line[LONG];
   snprintf(line, sizeof line, "console=ttyS0 odd=%s %s", words[2], count > 3 ? words[3] : "");
-  calls = count > 3;
+  calls = count > 3 && !strcmp(words[3], "odd-calls");
+  int listed = count > 3 && !strcmp(words[3], "odd-listed");
   sigaction(SIGALRM, &(struct sigaction){.sa_handler = ring}, 0);
   begin(words[1], line);
   // virtax's monitor writes MISC_ENABLE before the first entry, and only then does KVM let a machine write it bit by bit.
@@ -312,6 +313,11 @@ int main(int count, char **words) {
     puts(said);
     if (strstr(said, "WRONG")) fail("it is not right again");
   }
+  // One that leaves the last branches alone names none of them, and has never made the processor note any.
+  for (u32 index = 0x1d9; listed && index <= 0x1de; index += index == 0x1d9 ? 2 : 1)
+    if (model(index, 0)) fail("register %x has a value, and the machine was to leave it alone", index);
+  for (int i = 0; listed && i < holds; i++)
+    if (!strcmp(held[i].name, "DEBUGCTL") || strstr(held[i].name, "BRANCH_") || strstr(held[i].name, "EXCEPTION_")) fail("it holds %s", held[i].name);
   printf("try: %d of %d changes were named, each alone\n", seen, holds);
   return seen != holds;
 }

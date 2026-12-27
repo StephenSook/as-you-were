@@ -673,13 +673,14 @@ crash() {
   # The line is looked for while the server writes it. Half of it would read like another panic than the planted one.
   # When a look finds none, the panic came after the beginning of that look. The last of these is what can be said of its time.
   yet=$at
-  until look=$(now); line=$(whole_line 'Kernel panic' < <(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r\0')); do
+  until look=$(now); line=$(planted_end "$by" < <(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r\0')); do
     yet=$look
     [ "$SECONDS" -lt "$end" ] || die "no panic on its console after 20 s"
     sleep 0.05
   done
   [ -z "$order" ] || kill "$order" 2> /dev/null || true # ignored: it may have ended by itself
-  [[ $line == *"Kernel panic - not syncing: $planted"* ]] || die "it panicked by itself, before the planted crash: $line"
+  # shellcheck disable=SC2154 # by_nmi is in common.sh
+  [[ $line == *"Kernel panic - not syncing: $planted"* || $line == *"$by_nmi"* ]] || die "it panicked by itself, before the planted crash: $line"
   # A planted crash, and it says so. Times are CLOCK_MONOTONIC_RAW of this computer in nanoseconds.
   printf 'planted=%s\nasked_ns=%s\npanic_after_ns=%s\nconsole_from=%s\nboot_before=%s\npanic=%s\n' "$by" "$at" "$yet" "$from" "$boot" "$line"
 }

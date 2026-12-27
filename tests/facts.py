@@ -181,7 +181,8 @@ def counted(found):
             ('registers-qemu-11.0.3', 'registers', ('shadow-stacks',), f'{held}, those of shadow stacks among them, under QEMU 11.0.3'),
             ('registers-qemu-11.1.4', 'registers', ('shadow-stacks-2', 'shadow-replays-2', 'shadow-nmi'),
              f'{held}, those of shadow stacks among them, under QEMU 11.1.4'),
-            ('kernel-44', 'kernels', ('places-44',), 'a machine went on whole on Linux 7.0.0-44-generic')):
+            ('kernel-44', 'kernels', ('places-44',), 'a machine went on whole on Linux 7.0.0-44-generic'),
+            ('kernel-617', 'kernels', ('places-617', 'places-617-rest', 'replays-617'), 'a machine went on whole on Linux 6.17.0-42-generic')):
         all_of = packed(ROOT / page)
         ended = [verdict for one in series for verdict, broken_off, control in all_of.get(one, []) if not (broken_off or control)]
         add(f'counted-{name}', ended.count('RIGHT'), len(ended), f'of the rounds: {what}', f'the trees that results/{page} names',

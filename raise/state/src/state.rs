@@ -387,7 +387,12 @@ impl<'a> Processor<'a> {
                 return Err(why.into());
             }
         }
-        Ok(())
+        match msrs::lost(self) {
+            Some(index) => {
+                Err(format!("it has a value in the register {index:#x}, and this kernel's KVM does not take it back"))
+            }
+            None => Ok(()),
+        }
     }
 
     fn state(&mut self) -> Result<saved::Processor, String> {
@@ -451,6 +456,7 @@ impl<'a> Processor<'a> {
         let used = self.vcpu.get(VCPU_XCR0) >> 9 & 1 != 0 || self.vcpu.get(VCPU_CR4) >> 22 & 1 != 0;
         let kept = self.vcpu.get(VCPU_PKRU) as u32;
         match self.phase {
+            _ if self.record.names.pkru_kept => Ok(kept),
             Phase::Entering | Phase::Inside if used => {
                 let host = self.host.as_ref().ok_or_else(Self::silent)?;
                 Ok(if host.flags & record::HAS_PKRU != 0 { host.pkru } else { kept })
@@ -1063,8 +1069,12 @@ mod tests {
         /// The guest's registers were in the server's processor 1. That one stopped, and the copying began, when the
         /// counter stood there.
         fn on_a_host(stopped: u32, copied: u32) -> Self {
+            Self::on_a_host_with(stopped, copied, |_| {})
+        }
+
+        fn on_a_host_with(stopped: u32, copied: u32, change: impl FnOnce(&mut Places)) -> Self {
             const SIZE: usize = size_of::<record::Host>();
-            let mut made = Self::new();
+            let mut made = Self::with(change);
             let hosts = made.raw.len();
             made.raw.resize(hosts + 2 * SIZE, 0);
             for (at, value) in [
@@ -1388,31 +1398,42 @@ mod tests {
 
     #[test]
     fn the_rights_of_protection_keys_are_taken_from_where_they_are() {
+        // Where they are always in KVM's field, they are taken from there at every step.
+        assert_eq!(rights_at_each_step(false), [Ok(3), Ok(1), Ok(1), Ok(2), Ok(3), Ok(3)]);
+        assert_eq!(rights_at_each_step(true), [Ok(3), Ok(3), Ok(3), Ok(3), Ok(3), Ok(3)]);
+    }
+
+    fn rights_at_each_step(always_kept: bool) -> [Result<u32, String>; 6] {
         // The server's processor has 1, the module's note of the last entry says 2, and KVM's field 3.
-        let mut made = Made::on_a_host(6_999, 7_000);
+        let mut made = Made::on_a_host_with(6_999, 7_000, |places| places.pkru_kept = always_kept);
         let host = word(&made.raw, offset_of!(Head, hosts)) as usize + size_of::<record::Host>();
         made.word(host + offset_of!(record::Host, flags), record::HAS_PKRU);
         made.word(host + offset_of!(record::Host, pkru), 1);
         made.entry(offset_of!(record::Processor, pkru), 2);
         made.entry(offset_of!(record::Processor, pkru_in), 5);
         made.set(record::SVM, VCPU_PKRU, 3);
-        let rights = |made: &Made| made.ask(|processor| (processor.phase, processor.pkru()));
+        let at = |made: &Made, phase| {
+            made.ask(|processor| {
+                assert_eq!(processor.phase, phase);
+                processor.pkru()
+            })
+        };
         // As long as the guest may not use them, KVM leaves the server's in the processor.
-        assert_eq!(rights(&made), (Phase::Entering, Ok(3)));
+        let unused = at(&made, Phase::Entering);
         made.set(record::SVM, VCPU_CR4, 1 << 22);
-        assert_eq!(rights(&made), (Phase::Entering, Ok(1)));
+        let entering = at(&made, Phase::Entering);
         made.entry(offset_of!(record::Processor, inside), 1);
         made.set(record::VMCB, VMCB_EXIT, 0x61);
-        assert_eq!(rights(&made), (Phase::Inside, Ok(1)));
+        let inside = at(&made, Phase::Inside);
         made.entry(offset_of!(record::Processor, inside), 0);
         made.set(record::SVM, VCPU_LEFT, 700);
         made.entry(offset_of!(record::Processor, left), 700);
-        assert_eq!(rights(&made), (Phase::Leaving, Ok(2)));
+        let leaving = at(&made, Phase::Leaving);
         // A note of an entry before that one says nothing.
         made.entry(offset_of!(record::Processor, pkru_in), 4);
-        assert_eq!(rights(&made), (Phase::Leaving, Ok(3)));
+        let noted_before = at(&made, Phase::Leaving);
         made.set(record::SVM, VCPU_LEFT, 701);
-        assert_eq!(rights(&made), (Phase::Away, Ok(3)));
+        [unused, entering, inside, leaving, noted_before, at(&made, Phase::Away)]
     }
 
     #[test]
@@ -1464,6 +1485,35 @@ mod tests {
                 Some(why) => assert!(said.as_ref().is_some_and(|said| said.contains(why)), "case {at}: {said:?}"),
                 None => assert_eq!(said, None, "case {at}"),
             }
+        }
+    }
+
+    #[test]
+    fn a_value_that_this_kvm_does_not_take_back_is_refused_by_name() {
+        const LAST: [(u32, Name); 5] = [
+            (0x1d9, VMCB_DEBUGCTL),
+            (0x1db, VMCB_BRANCH_FROM),
+            (0x1dc, VMCB_BRANCH_TO),
+            (0x1dd, VMCB_EXCEPTION_FROM),
+            (0x1de, VMCB_EXCEPTION_TO),
+        ];
+        let listed = |places: &mut Places| places.msrs.extend(LAST.map(|(index, _)| index));
+        // As in Linux 6.17, which lists none of them. A machine that never used them goes on.
+        assert_eq!(Made::new().whole().map(drop), Ok(()));
+        for (index, name) in LAST {
+            let mut made = Made::new();
+            made.set(record::VMCB, name, 1);
+            let said = made.whole().map(drop).expect_err("it would be lost");
+            assert!(
+                said.contains(&format!("it has a value in the register {index:#x}, and this kernel's KVM")),
+                "{said}"
+            );
+            // As in Linux 7.0, which lists all five: it goes on with the value.
+            let mut made = Made::with(listed);
+            made.set(record::VMCB, name, 1);
+            let whole = made.whole().expect("nothing is lost");
+            let msrs = &whole.state.processors[0].msrs;
+            assert_eq!(msrs.iter().find(|msr| msr.index == index).map(|msr| msr.data), Some(1), "{index:#x}");
         }
     }
 

@@ -13,7 +13,8 @@ The machine of a kind with -odd has no Linux and holds an unusual value in every
 came back changed, and in which turn it stood still (cpu/odd/odd.c).
 
 A CONTROL-<kind> has to be WRONG, and for its own reason. In a kind with -late the machine must not go on, and the reason
-has to name the processor of the server that stopped too late.
+has to name the processor of the server that stopped too late. In one with -unlisted it must not go on either, and the reason
+has to name a register that the server's KVM does not take back.
 """
 import json
 import pathlib
@@ -164,6 +165,9 @@ class Round:
         self.stopped(console)
         if about["kind"].endswith("-late") and self.refused(console, far):
             return self.verdict()
+        if about["kind"].endswith("-unlisted"):
+            self.not_taken_back(console)
+            return self.verdict()
         # What a card of the dead Linux had still under way comes to the second one, which has no use for it.
         late = re.compile(r"No irq handler for 0\.(\d+)")
         names = dict(line.split(" ", 1) for line in self.text("vectors.txt").splitlines())
@@ -267,6 +271,22 @@ class Round:
             return True
         self.wrong.append(f"processor {fell[0]} of the server stopped only during the copying, and nothing says so")
         return False
+
+    def not_taken_back(self, console):
+        """Whether the machine without a Linux stays away because it has a value in a register that this KVM does not list."""
+        before, after = self.text("start.txt"), console.partition("\nraise-first: ")[2]
+        held = set(re.findall(r"^odd: holds (\S+)", before, re.M))
+        if not {"DEBUGCTL"} | BRANCHES <= held or not re.search(r"^odd: turn=(\d+) right=\1 wrong=0$", before, re.M):
+            self.missing.append("the machine did not hold the last branches before the crash")
+        why = re.search(r"^round: FAILED refused: (processor 0: it has a value in the register 0x1d[9b-e], "
+                        r"and this kernel's KVM does not take it back)$", console, re.M)
+        if why:
+            self.facts["refused"] = why[1]
+        else:
+            self.wrong.append("the machine has values that this KVM does not take back, and nothing says so")
+        self.wrong += [f"it has to be refused, and goes on: {how}" for how in goes_on_after_all(console, "")]
+        if re.search(r"^odd: ", after, re.M):
+            self.wrong.append("it has to be refused, and goes on: its console says so")
 
     def exits(self, console):
         # Of each processor: why it had last left the guest, whether that was still to be answered, and whether it was
