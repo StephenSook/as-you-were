@@ -944,7 +944,7 @@ def page(r, p, alts, elsewhere):
         slow, fast = ("left", "right") if p.waits else ("right", "left")
         pace = (f"The {slow} line is lower than the {fast} one before the crash too. That comes from the test: the seed of a round says who speaks next, and in "
                 "the lower one the machine spoke every second time of itself, after a wait that the caller asked for "
-                "([`tests/rounds/witness.py`](../../tests/rounds/witness.py), `talk`). So the heights say nothing about the speed of virtax or of ours.\n\n")
+                "([`tests/rounds/witness.py`](../../tests/rounds/witness.py), `talk`). So the heights say nothing about the speed of virtax or of my build.\n\n")
     empty = ("The new start found its file of numbers empty. That virtax alone loses writes there is its documented design, as the "
              "[front page](../../README.md) says.\n\n") if p.empty else ""
     files = "`caller.jsonl`, `guest.jsonl`, `tcp.jsonl`, `events.jsonl`, `meta.json`"
@@ -986,8 +986,8 @@ What is not in it: the three rounds of virtax alone in the left column of the ta
 
 Also not in it, with As You Were:
 
-- {n(carried['n'])} judged crashes of `./try` on public computers of GitHub, with our build {carried['commit'][:12]}. `./try` writes files of another form, and most of these are only in the public runs. In {n(carried['value'])} of {n(carried['n'])} the machine and its caller's connection carried on, and {n(lost['value'])} of {n(lost['n'])} is lost: [`results/github-ours`](../../results/github-ours/README.md) lists them, and has the files of the lost one. In {n(short['value'])} of {n(short['n'])} that carried on we asked that connection only until {soonest['value']} to {latest['value']} s after the crash, so a loss as late as this one would not have shown there. <!-- fact: {", ".join(ELSEWHERE)} -->
-- Rounds in which we planted a fault, took a card away or left a part of ours out, and the machine did not go on: `results/rented-controls-1`, `results/rented-controls-2`, `results/late-monitor`, server 3 of `results/cluster-ours-one-normal`, `results/card-taken-away`.
+- {n(carried['n'])} judged crashes of `./try` on public computers of GitHub, with my build {carried['commit'][:12]}. `./try` writes files of another form, and most of these are only in the public runs. In {n(carried['value'])} of {n(carried['n'])} the machine and its caller's connection carried on, and {n(lost['value'])} of {n(lost['n'])} is lost: [`results/github-ours`](../../results/github-ours/README.md) lists them, and has the files of the lost one. In {n(short['value'])} of {n(short['n'])} that carried on I asked that connection only until {soonest['value']} to {latest['value']} s after the crash, so a loss as late as this one would not have shown there. <!-- fact: {", ".join(ELSEWHERE)} -->
+- Rounds in which I planted a fault, took a card away or left a part of mine out, and the machine did not go on: `results/rented-controls-1`, `results/rented-controls-2`, `results/late-monitor`, server 3 of `results/cluster-ours-one-normal`, `results/card-taken-away`.
 - Trials with programs that were still being changed. [`results/vx/orders.txt`](../../results/vx/orders.txt) lists them, with those in which a machine did not go on.
 
 The picture does not show how long a silence a connection can stand.

@@ -185,7 +185,7 @@ def test_what_is_said_about_the_right_column_is_so_in_its_rounds():
     """The list of what the table leaves out is written by hand. These are its sentences that another series of rounds makes untrue."""
     said = (ROOT / "docs/NUMBERS.md").read_text(encoding="utf-8")
     newest = program.judged(ROOT / "results/vx", "0.1.19")["qemu"][0]
-    assert ("Our test loaded the second Linux" in said) != newest["installed"]
+    assert ("My test loaded the second Linux" in said) != newest["installed"]
     assert ("- The dash means" in said) != bool(newest["new"])
 
 

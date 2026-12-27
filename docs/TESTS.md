@@ -4,29 +4,29 @@
 
 ## The rented server
 
-We rented a server and made its Linux panic, while a caller on another server talked to a machine on it.
+I rented a server and made its Linux panic, while a caller on another server talked to a machine on it.
 
-We published the [plan](../results/rented-2/before.md) before we ordered any crash. We used the same three seeds for our build and for virtax alone. The judges followed one machine. They looked for the same memory, open connections and writes confirmed before the panic. <!-- not a result: test setup -->
+I published the [plan](../results/rented-2/before.md) before I ordered any crash. I used the same three seeds for my build and for virtax alone. The judges followed one machine. They looked for the same memory, open connections and writes confirmed before the panic. <!-- not a result: test setup -->
 
 | What ran | Machine went on | What changed |
 | --- | --- | --- |
 | [The release, de53afe1b208](../results/rented-3/README.md) | 3 of 3 <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1 --> | The caller kept its connection. Other seeds, one day later. |
 | [As You Were, build 59704e324c85](../results/rented-2/README.md) | 3 of 3 <!-- fact: rented-2-went-on-metal-59704e32-59704e32 --> | The caller kept its connection. |
 | [virtax v0.1.19 alone](../results/rented-controls-2/README.md) | 0 of 3 <!-- fact: rented-controls-2-went-on-metal-plain-59704e32 --> | The machine started again from disk. The caller needed a new connection. |
-| [Our build with a part missing](../results/rented-controls-2/README.md) | 0 of 2 <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 --> | We left out the kept disk once and the record of the processors once. `raise status` warned us before both crashes. |
+| [My build with a part missing](../results/rented-controls-2/README.md) | 0 of 2 <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 --> | I left out the kept disk once and the record of the processors once. `raise status` warned me before both crashes. |
 | [Earlier build 35828c8be2ca](../results/rented-1/README.md) | 3 of 3 <!-- fact: rented-1-went-on-metal-35828c8b-35828c8b --> | One machine on the server. |
 
-Our script stopped the [initial control](../results/rented-controls-2/README.md) before the order to crash. We ran it again with the same seed. The log shows both starts.
+My script stopped the [initial control](../results/rented-controls-2/README.md) before the order to crash. I ran it again with the same seed. The log shows both starts.
 
 The [front page](../README.md#on-a-real-server) counts writes confirmed before the kernel reported the panic. The [independent count](../tests/second-count/README.md) compares the final file length with the blocks expected for the whole round. The counts agree on which machines went on.
 
-On a machine beside the one we judged, an old connection [kept answering for ten minutes](../results/rented-2/README.md) after the crash in all three runs. It did so again in [the three runs](../results/rented-3/README.md) with the release. We did not count that machine. <!-- not a result: old.txt of the rounds in results/rented-2 and results/rented-3 -->
+On a machine beside the judged one, an old connection [kept answering for ten minutes](../results/rented-2/README.md) after the crash in all three runs. It did so again in [the three runs](../results/rented-3/README.md) with the release. I did not count that machine. <!-- not a result: old.txt of the rounds in results/rented-2 and results/rented-3 -->
 
-### How we counted the crashes
+### How I counted the crashes
 
-We published the [plan](../results/rented-2/before.md) before the first panic and show all six runs. Both builds used the same three seeds. With virtax alone we ordered the panic 4 to 7 s after the caller started. The machine we judged wrote each number to disk and answered a caller on another server. <!-- fact: rented-controls-2-short-s -->
+I published the [plan](../results/rented-2/before.md) before the first panic and show all six runs. Both builds used the same three seeds. With virtax alone I ordered the panic 4 to 7 s after the caller started. The judged machine wrote each number to disk and answered a caller on another server. <!-- fact: rented-controls-2-short-s -->
 
-We left out the kept disk once and the processor record once. `raise status` warned us before both panics. The machine resumed in [0 of 2 controls](../results/rented-controls-2/README.md). <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 -->
+I left out the kept disk once and the processor record once. `raise status` warned me before both panics. The machine resumed in [0 of 2 controls](../results/rented-controls-2/README.md). <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 -->
 
 **Count again** from the raw files, on [any computer](NUMBERS.md#the-other-ways-to-call-try) with Git and Python:
 
@@ -38,29 +38,29 @@ For just the eight crashes in this comparison, run `python3 tests/second-count/c
 
 Two judges, one in Python and one in Go, agreed on which machines resumed. So did a [third count](../tests/second-count/README.md), written without sight of either. It counts blocks for the whole round. The table counts writes confirmed before the panic.
 
-### What we timed
+### What I timed
 
 The second Linux was running its startup program 785 to 813 ms after the order to stop the processors. The drives, network and machine came back in another 1,037 to 1,062 ms. [Where the time went in each run](NUMBERS.md#what-is-in-the-two-seconds-of-silence). <!-- fact: rented-2-within-linux, rented-2-within-back -->
 
-We timed a CPUID exit and return [without a crash](../results/rented-cost-1/README.md). The median in our initial measurement was 1.54 microseconds, compared with 1.45 microseconds for virtax alone. <!-- fact: rented-cost-1-exit-before-us, rented-cost-1-exit-makers-us -->
+I timed a CPUID exit and return [without a crash](../results/rented-cost-1/README.md). The median in my initial measurement was 1.54 microseconds, compared with 1.45 microseconds for virtax alone. <!-- fact: rented-cost-1-exit-before-us, rented-cost-1-exit-makers-us -->
 
 ### Eight machines at once
 
-We crashed the server four times while the machines counted hardware breakpoints. [32 of 32 machines went on](../results/rented-traps-1/README.md). In the runs without a planted fault, 24 of 24 missed no breakpoint. <!-- fact: rented-traps-1-went-on, rented-traps-1-whole -->
+I crashed the server four times while the machines counted hardware breakpoints. [32 of 32 machines went on](../results/rented-traps-1/README.md). In the runs without a planted fault, 24 of 24 missed no breakpoint. <!-- fact: rented-traps-1-went-on, rented-traps-1-whole -->
 
-With the release we did this [once more](../results/rented-traps-2/README.md): 8 of 8 went on, and 8 of 8 missed no breakpoint. <!-- fact: rented-traps-2-went-on, rented-traps-2-whole -->
+With the release I did this [once more](../results/rented-traps-2/README.md): 8 of 8 went on, and 8 of 8 missed no breakpoint. <!-- fact: rented-traps-2-went-on, rented-traps-2-whole -->
 
-In the last of the four runs we left out four writes in one machine on purpose. The test found those four and nothing else. <!-- not a result: planted omissions in results/rented-traps-1 -->
+In the last of the four runs I left out four writes in one machine on purpose. The test found those four and nothing else. <!-- not a result: planted omissions in results/rented-traps-1 -->
 
 ## Virtual servers
 
 ### A cluster of three
 
-A fourth server held the shared storage and stayed up. The [runs on the build before release](../results/three-59704e324/README.md) used a different computer from the earlier runs and their controls. Each of our builds had three runs of each kind. The table counts machines on the servers that panicked. <!-- not a result: cluster test setup -->
+A fourth server held the shared storage and stayed up. The [runs on the build before release](../results/three-59704e324/README.md) used a different computer from the earlier runs and their controls. Each of my builds had three runs of each kind. The table counts machines on the servers that panicked. <!-- not a result: cluster test setup -->
 
 | What crashed | Build 59704e324c85 | Earlier build 00354d0e3820 | virtax v0.1.19 alone |
 | --- | --- | --- | --- |
-| [All three within one second](CLUSTER-TEST.md#with-our-build-what-the-crash-does) | 24 of 24 | 24 of 24 | 0 of 24 <!-- fact: three-59704e324-all-went-on, cluster-ours-went-on, cluster-plain-old-went-on --> |
+| [All three within one second](CLUSTER-TEST.md#with-my-build-what-the-crash-does) | 24 of 24 | 24 of 24 | 0 of 24 <!-- fact: three-59704e324-all-went-on, cluster-ours-went-on, cluster-plain-old-went-on --> |
 | [One of the three](CLUSTER-TEST.md#when-one-server-crashes-and-the-others-stay-up) | 12 of 12 | 12 of 12 | 0 of 4 in one run <!-- fact: three-59704e324-one-went-on, one-of-three-ours-went-on, one-of-three-plain-went-on --> |
 
 When one server crashed with the build 59704e324c85, the other worker's machines answered 2,098 of 2,098 questions. The slowest answer took 128 ms. <!-- fact: three-59704e324-one-beside-answered, three-59704e324-one-beside-slowest-ms -->
@@ -84,14 +84,14 @@ The computer may explain the difference. On the same computer the older build wa
 
 | What `./try` ran | Judged crashes | Rounds without a verdict |
 | --- | --- | --- |
-| [Our earlier build 9f075e0ac7ff](../results/github-ours/README.md) | Machine and open connection went on after 21 of 22 <!-- fact: ours-public-carried-on --> | 11 <!-- fact: ours-public-not-judged --> |
+| [My earlier build 9f075e0ac7ff](../results/github-ours/README.md) | Machine and open connection went on after 21 of 22 <!-- fact: ours-public-carried-on --> | 11 <!-- fact: ours-public-not-judged --> |
 | [virtax v0.1.21 alone](../results/github-plain-0.1.21/README.md) | Machine started again and lost its memory and connection in 4 of 4 <!-- fact: plain-0.1.21-lost --> | 1 <!-- fact: plain-0.1.21-not-judged --> |
 
-In the lost round our machine went on. Its old connection gave its last answer 19.7 s after the crash. We do not know why it stopped. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
+In the lost round the machine went on. Its old connection gave its last answer 19.7 s after the crash. I do not know why it stopped. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
 
-In the rounds that passed, the latest answer we recorded was 20.8 s after the crash. A later loss would not have shown. [How long we watched](NUMBERS.md#the-crashes-with-our-build-on-computers-of-github). <!-- fact: ours-public-last-answer-longest -->
+In the rounds that passed, the latest answer I recorded was 20.8 s after the crash. A later loss would not have shown. [How long I watched](NUMBERS.md#the-crashes-with-my-build-on-computers-of-github). <!-- fact: ours-public-last-answer-longest -->
 
-[Tests on the release before we used it](../results/release-gates/README.md) and [the program that checks the figures](../tests/facts.py).
+[Tests on the release before I used it](../results/release-gates/README.md) and [the program that checks the figures](../tests/facts.py).
 
 ## How long the machines and connections lasted
 
@@ -105,9 +105,9 @@ It was silent for 3.057 s at the longest. Both servers were virtual, on one comp
 <img alt="Two bars for each of 100 crashes, one for the connection that asks and one for the one that only listens: how long no line came. The longest are at crash 2, with 2.937 s and 3.057 s. Both connections stayed open." src="pictures/hundred-strip.svg"> <!-- fact: hundred-held, hundred-asks-silent-s, hundred-listens-silent-s -->
 </picture>
 
-**One lost connection.** On [GitHub's virtual servers](../results/github-ours/README.md), our earlier build `9f075e0ac7ff` kept the machine and connection after 21 of 22 judged crashes. Another 11 ended without a verdict. <!-- fact: ours-public-carried-on --> <!-- fact: ours-public-not-judged -->
-In the lost round the machine went on, but the connection gave its last answer 19.7 s after the crash. We don't know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
-In the rounds that passed, the latest recorded answer came 20.8 s after the crash. We could have missed a later loss. <!-- fact: ours-public-last-answer-longest -->
+**One lost connection.** On [GitHub's virtual servers](../results/github-ours/README.md), my earlier build `9f075e0ac7ff` kept the machine and connection after 21 of 22 judged crashes. Another 11 ended without a verdict. <!-- fact: ours-public-carried-on --> <!-- fact: ours-public-not-judged -->
+In the lost round the machine went on, but the connection gave its last answer 19.7 s after the crash. I don't know why. <!-- fact: ours-public-lost, ours-public-lost-silent-after -->
+In the rounds that passed, the latest recorded answer came 20.8 s after the crash. I could have missed a later loss. <!-- fact: ours-public-last-answer-longest -->
 
 An uncounted machine on the rented server [answered for ten minutes](../results/rented-2/README.md) on one connection in all three runs. <!-- not a result: old.txt in results/rented-2 -->
 
@@ -128,17 +128,17 @@ An uncounted machine on the rented server [answered for ten minutes](../results/
 | Cluster: its servers crash at once | three virtual servers, 24 of 24 machines (`results/three-59704e324`) | real servers; the pool server crashing <!-- fact: three-59704e324-all-went-on --> |
 | Models: take-over by another server | searches inside small bounds (`models/results`) | that the code is right; that take-over is not in this tree |
 
-**Five of the module's 56 cases failed when they were first played with the release.** They load the module after a crash and asked whether it leaves the whole crash record as it was. Since 23 December the module takes two places of that record for the next crash when it starts, and what goes on with the machines has copied the record before that. The test now names those two places word by word, and every other word that changed is still an error. We checked it with two faults planted in the module: it named the right word both times. The release itself was not changed. `results/module/crashes-de53afe1b.txt` has the rounds that failed too. <!-- fact: module-crash-cases-release -->
+**Five of the module's 56 cases failed when they were first played with the release.** They load the module after a crash and asked whether it leaves the whole crash record as it was. Since 23 December the module takes two places of that record for the next crash when it starts, and what goes on with the machines has copied the record before that. The test now names those two places word by word, and every other word that changed is still an error. I checked it with two faults planted in the module: it named the right word both times. The release itself was not changed. `results/module/crashes-de53afe1b.txt` has the rounds that failed too. <!-- fact: module-crash-cases-release -->
 
-## Faults we planted
+## Faults I planted
 
-We also spoilt things on purpose, to see whether our own checks notice it: parts of the product, its programs, result files, and what a server tells its Linux. [PLANTED.md](PLANTED.md) has one table of them. It begins with the faults that a check missed. One of these is open in the release: after a hardware error that says that a processor's state is damaged, the machines go on, and they should not.
+I also spoilt things on purpose, to see whether my own checks notice it: parts of the product, its programs, result files, and what a server tells its Linux. [PLANTED.md](PLANTED.md) has one table of them. It begins with the faults that a check missed. One of these is open in the release: after a hardware error that says that a processor's state is damaged, the machines go on, and they should not.
 
-**A judge that had nothing to read must not say that all is well.** `tests/rounds/test_nothing.py` gives the 13 programs that judge or count our rounds too little: no folder, an empty one, empty files, or a plan of which no round was played, 66 cases in all. When we wrote it on 26 December, one program called a disk good after a plan without a single step, and three ended without a complaint when they had been given no round. All four say it now. The plans of our published disk rounds have steps, so no result changed. <!-- not a result: what a test of our own programs does -->
+**A judge that had nothing to read must not say that all is well.** `tests/rounds/test_nothing.py` gives the 13 programs that judge or count my rounds too little: no folder, an empty one, empty files, or a plan of which no round was played, 66 cases in all. When I wrote it on 26 December, one program called a disk good after a plan without a single step, and three ended without a complaint when they had been given no round. All four say it now. The plans of my published disk rounds have steps, so no result changed. <!-- not a result: what a test of my own programs does -->
 
-## Tests we kept from virtax
+## Tests I kept from virtax
 
-Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in our tree. We changed 31 and removed none. Count them in a clone with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
+Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in my tree. I changed 31 and removed none. Count them in a clone with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
 
 ## What N of N shows
 
@@ -146,7 +146,7 @@ If N rounds in a row go well, the true failure rate can still be as high as `1 -
 
 | What went well | Folder | Rounds | May still fail in up to |
 |---|---|---|---|
-| a quiet machine with one processor goes on, in our own rig | `results/crash-1` | 5 of 5 | 45% <!-- fact: counted-quiet-machine, counted-quiet-machine-bound --> |
+| a quiet machine with one processor goes on, in my own rig | `results/crash-1` | 5 of 5 | 45% <!-- fact: counted-quiet-machine, counted-quiet-machine-bound --> |
 | the same with a busy processor, crashed at one of 15 places in KVM's own work for that processor | `results/processors`, `one-1` and `one-2` | 30 of 30, two at each place | 9.5%, for one place 78% <!-- fact: counted-places, counted-places-bound --> |
 | the same after a panic out of the server's timer interrupt, on the processor that runs the machine | `results/processors`, `interrupt` | 10 of 10 | 26% <!-- fact: counted-interrupt, counted-interrupt-bound --> |
 | a machine with two busy processors goes on, crashed while KVM takes the timer's interrupt, each processor of the test server on one of its own | `results/traps-below/after-a-crash` | 10 of 10 | 26% <!-- fact: counted-timer-taken, counted-timer-taken-bound --> |
@@ -155,12 +155,12 @@ If N rounds in a row go well, the true failure rate can still be as high as `1 -
 | an access is made once although its monitor was stopped | `results/stops`, and again `results/stops-59704e324` | 200 of 200 each time, in ten cells of 20 | 1.5%, for one cell 14% <!-- fact: counted-stops, counted-stops-bound --> |
 | the module finds memory again after a crash at each of its steps | `results/module/crash-steps.txt`, and with the release `crash-steps-de53afe1b.txt` | 390 of 390 each time | not said: each step was tried once with each build <!-- fact: module-crash-steps, module-crash-steps-release --> |
 | the same after a crash at a random moment, with 16 threads that write, with an older build | `results/module/crash-busy.txt` | 1000 of 1000 | 0.3% <!-- fact: module-crash-busy, module-crash-busy-bound --> |
-| our reading of a machine is virtax's own save, but for timers that fired in between | `results/state-4`, `results/state-1`, `results/state-2` | 330 of 330 | 0.9% <!-- fact: counted-state, counted-state-bound --> |
-| virtax v0.1.19 without our parts loses the machine (control) | `results/plain-0.1.19-1` and two more | 3 of 3 | 63% <!-- fact: counted-plain-0.1.19, counted-plain-0.1.19-bound --> |
+| my reading of a machine is virtax's own save, but for timers that fired in between | `results/state-4`, `results/state-1`, `results/state-2` | 330 of 330 | 0.9% <!-- fact: counted-state, counted-state-bound --> |
+| virtax v0.1.19 without my parts loses the machine (control) | `results/plain-0.1.19-1` and two more | 3 of 3 | 63% <!-- fact: counted-plain-0.1.19, counted-plain-0.1.19-bound --> |
 
 With two busy processors it was 29 of 30 at the 15 places. In the other one the machine had missed traps before the crash (`results/processors`). <!-- fact: counted-places-two -->
 
-In these rounds of our own rig the second Linux ran on one processor of the test server. So after the comeback both processors of a machine shared that one, and the rows above do not show two that run at the same moment after a crash. <!-- not a result: a limit of those rounds -->
+In these rounds of my own rig the second Linux ran on one processor of the test server. So after the comeback both processors of a machine shared that one, and the rows above do not show two that run at the same moment after a crash. <!-- not a result: a limit of those rounds -->
 There are such rounds, but few. After each of the 3 crashes of a real server its second Linux had woken 11 of the 12 processors when the machine went on. The machine had two, and the judges asked each of them to run again and to have a timer fire (`results/rented-2`). It was not busy. <!-- fact: rented-2-went-on-metal-59704e32-59704e32 -->
 With both busy there are the four crashes with eight machines on that server, also with 11 of 12 processors awake: 32 of 32 machines went on, and in the three crashes without a planted fault 24 of 24 missed no trap (`results/rented-traps-1`). <!-- fact: rented-traps-1-went-on, rented-traps-1-whole --> And there is one round on a virtual server where all processors but one ran: the machine went on, and missed 24 traps of a hardware breakpoint (`results/traps-below/after-a-crash`, `whole-1`). It counts as WRONG. <!-- not a result: one round, told on its own page -->
 

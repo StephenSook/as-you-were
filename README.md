@@ -91,7 +91,7 @@ After a recovery the server is not protected again until it restarts. To keep th
 
 ## Built on virtax
 
-I use virtax's guest kernel and first program unchanged. I use `vx` to create, move and reach the machines. In the release, [my changes](docs/HOOKS.md#what-we-changed-in-it) span 267 virtax files, 103 of them new. <!-- not a result: counted with git diff --numstat against the import -->
+I use virtax's guest kernel and first program unchanged. I use `vx` to create, move and reach the machines. In the release, [my changes](docs/HOOKS.md#what-i-changed-in-it) span 267 virtax files, 103 of them new. <!-- not a result: counted with git diff --numstat against the import -->
 
 | Part I changed | What it does |
 | --- | --- |
@@ -195,7 +195,7 @@ I left out the kept disk once and the processor record once. `raise status` warn
 
 I also planted other faults to see whether my checks notice them. [The table](docs/PLANTED.md) begins with those that they missed.
 
-[Plan and independent count](docs/TESTS.md#how-we-counted-the-crashes) | [More tests, including a lost connection](#more-tests) | [Evidence for the main claims](CLAIMS.md)
+[Plan and independent count](docs/TESTS.md#how-i-counted-the-crashes) | [More tests, including a lost connection](#more-tests) | [Evidence for the main claims](CLAIMS.md)
 
 ## On a day without a crash
 
