@@ -91,8 +91,8 @@ The one that the disk took last. Neither had an answer, so the machine may not c
 
 A network card can still write into the old kernel's memory by DMA. The second Linux clears the PCI bus master bit and reads it back unless it trusts the driver's reset. An unlisted writer blocks recovery unless its driver shows it stopped. For listed cards with `virtio-pci` or `uhci_hcd`, the reset is an assumption.
 
-- **Code** [`raise/first/src/devices.rs::quiet`](../raise/first/src/devices.rs#L275)
-- **Test** [`raise/first/src/devices.rs::the_second_linux_stops_them_all`](../raise/first/src/devices.rs#L702) and `tests/rounds/still.sh::stuck`
+- **Code** [`raise/first/src/devices.rs::quiet`](../raise/first/src/devices.rs#L296)
+- **Test** [`raise/first/src/devices.rs::the_second_linux_stops_them_all`](../raise/first/src/devices.rs#L720) and `tests/rounds/still.sh::stuck`
 
 ### What if the note of a page was half written?
 
