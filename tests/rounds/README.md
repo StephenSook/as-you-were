@@ -669,7 +669,9 @@ and compares. Where a run lies there unpacked too, its folder has to be the pack
 
 `three.sh away` lets one of the two workers crash. Its machine goes on there in the second Linux, is moved to the other
 worker with virtax's own live move, waits there until the crashed server was restarted, and is moved home (`away.py`,
-with `away_guest.py` in the machine). `away.py check <folder>` says from the files alone what became of it.
+with `away_guest.py` in the machine). `away.py check <folder>` says from the files alone what became of it. That no time on the
+connection goes back, and that each look at the machine lies between its two steps, is asked since 27 December 2026, after the
+rounds that count. They say the same with and without these two rules. <!-- not a result: tests/rounds/test_away.py asks the three again -->
 
 | File | Meaning |
 |---|---|
@@ -908,7 +910,7 @@ each turn whether every write trapped.
 | `traps.sh` | Counts on one server, without a crash. `traps.py sum` holds the runs of two builds against each other. | Whether a machine on our build misses more than one on plain virtax. |
 | `below.sh` | Two servers with plain virtax at the same time. The threads of their processors run where Linux likes, each on a processor of its own, or are moved on purpose. | Whether traps are lost below a test server. A real server has no KVM below it. |
 | `paused.sh` | One server that runs on one processor, with plain virtax. The monitor of a machine is stopped 120 times for 1.3 s, without a crash. With `PLANTED` it leaves out some writes on purpose. | Whether a pause alone makes a machine miss some soon after, as after a crash. The rule and the answer stand in [results/traps-below](../../results/traps-below/README.md). |
-| `traps-crash.sh` | One machine, or several at once, on any server with our build, also a real one. Somebody else orders the crash, and it has to fall into the turn in which a machine stood still the longest. | Whether a machine misses a trap from the crash on. Each is judged by itself, but it is one crash: what they went through together says less than as many crashes. With `PLANTED` it has to name the last machine and the turn. |
+| `traps-crash.sh` | One machine, or several at once, on any server with our build, also a real one. Somebody else orders the crash, and it has to fall into the turn in which a machine stood still the longest. | Whether a machine misses a trap from the crash on. Each is judged by itself, but it is one crash: what they went through together says less than as many crashes. With `PLANTED` it has to name the last machine and the turn. That the standstill lasted a second or more is asked since 27 December 2026, after the counted crashes, and they say the same with and without it. |
 
 ## Tests
 

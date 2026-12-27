@@ -21,6 +21,10 @@ That shows which part of what a caller notices is virtax's own.
 It says PASS when the machine went on all the way: the one connection from outside answered to the end, it was one start of
 the machine and one run of its program, no page of its memory was wrong, each line that it had confirmed is on its disk, it was
 on one server at a time, and the server that crashed is ready for the next crash. It says FAIL with the name of each fault.
+
+Two faults were added on 27 December 2026, after the rounds that count: `times_go_back` on the one connection, and
+`look_out_of_time` when a look at the machine does not lie between its two steps. A server that was told to crash still
+answers for some ms, and in copies of the counted rounds the judge took an answer and a look that were put there.
 Once the order to crash was given (with --plain the order to move) a round counts, whatever ends it. INCOMPLETE is a round
 that ended before, or whose caller had no answer in the second before the crash was ordered. Exit code: 0, 1 or 2, and 3 when
 a server died of the computer under it.
@@ -455,6 +459,8 @@ def judge(files):
             raise Incomplete("the caller had no answer in the second before the order to crash")
 
     # The one connection from outside, and who answered on it.
+    if any(b < a for a, b in zip(at, at[1:])):
+        fault("times_go_back", "an answer on the connection came before the one that it follows")
     if ended := [row["error"] for row in files["old"] if "error" in row]:
         fault("connection_ended", f"{(files['old'][-1]['ns'] - begun) / 1e9:.1f} s after the start of it all: {ended[0]}")
     if len([row for row in files["old"] if "local" in row]) != 1:
@@ -479,6 +485,13 @@ def judge(files):
     due = ["before", *(["back"] if meta["settle"] and not plain else []), "away", "restarted", "home"]
     if [name for name, _ in looks] != due:
         raise ValueError(f"the stations are {[name for name, _ in looks]} and not {due}")
+    # Each look comes after its step, and before the next one was ordered.
+    dead = begun if plain else int(crash["panic_after_ns"])
+    order = dict(before=(0, begun), back=(dead, steps["moved away"]["asked"]), away=(steps["moved away"]["there"], steps["restart"]["asked"]),
+                 restarted=(steps["ready"]["ns"], steps["moved home"]["asked"]), home=(steps["moved home"]["there"], float("inf")))
+    for name, (after, until) in order.items():
+        if name in stages and not after < stages[name]["ns"] < until:
+            fault("look_out_of_time", f"{name}: the look at the machine does not lie between its two steps")
     for name, one in looks:
         look = one.get("look")
         if not look:
