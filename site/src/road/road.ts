@@ -45,11 +45,11 @@ function item(run: Run, repo: string, e: RunEvent, alike: boolean): string {
 </li>`
 }
 
-function step(run: Run, repo: string, events: RunEvent[], named = ''): string {
+function step(run: Run, repo: string, events: RunEvent[], place = ''): string {
   const first = events[0]!
   // What is the same for all of them is said once.
   const alike = events.every((e) => e.kind === first.kind)
-  return `<li class="step"${named} data-step="${first.step}">
+  return `<li class="step" data-step="${first.step}">${place}
 <h3>${says(run, first)}${alike ? kind(first) : ''}</h3>
 <ol class="events" style="--lanes:${run.servers}">
 ${events.map((e) => item(run, repo, e, alike)).join('\n')}
@@ -70,11 +70,14 @@ function answers(run: Run, of: Run | Control): string {
 }
 
 // The steps with the pause between them, where nothing happens but that no answer comes. The caller can have to wait once more after it.
-// #silence and #answer open the replay there (tape.ts), and lead to these two parts when there are no scripts.
+// #silence and #answer open the replay there (tape.ts), and lead to these two parts when there are no scripts. Only then do the parts
+// have these names: Firefox goes back to a part that the address names when the letters come, also after the page has scrolled away.
+const place = (name: string): string => `<noscript><a id="${name}"></a></noscript>`
+
 function stepsHtml(run: Run, repo: string, all: RunEvent[][]): string {
   const [, end] = run.silences.find(([a, b]) => b - a === run.pause_ms)!
   const after = all.findIndex(([e]) => e!.t_ms >= end)
-  return all.map((events, i) => (i === after ? `<li class="silence" id="silence"><p>No answer for ${shown(run.pause_ms)} ms.</p>${run.then_ms ? `<p class="then">The next one took ${shown(run.then_ms)} ms more.</p>` : ''}</li>\n` : '') + step(run, repo, events, i === after ? ' id="answer"' : '')).join('\n')
+  return all.map((events, i) => (i === after ? `<li class="silence">${place('silence')}<p>No answer for ${shown(run.pause_ms)} ms.</p>${run.then_ms ? `<p class="then">The next one took ${shown(run.then_ms)} ms more.</p>` : ''}</li>\n` : '') + step(run, repo, events, i === after ? place('answer') : '')).join('\n')
 }
 
 // What a small screen has no room for on the stage. It is not about this run.

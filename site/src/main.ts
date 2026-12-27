@@ -77,8 +77,7 @@ async function open(): Promise<void> {
   space(run, scene)
   await enter(stage, scene)
   scene.start()
-  // A link to a moment opens the replay there, and not at the words of the road that have its name without scripts.
-  for (const name of ['silence', 'answer']) document.getElementById(name)?.removeAttribute('id')
+  // A link to a moment opens the replay there. Without scripts it leads to the words of the road that have its name then.
   const played = run
   const linked = (): void => {
     const moment = momentOf(played, location.hash)

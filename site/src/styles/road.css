@@ -77,8 +77,12 @@
 
 /* What the pause was: no event, so it has no rule and no link. */
 /* A link to one of the two comes to rest under the line that stays in sight. */
-:is(.silence, .step) {
+.silence noscript a {
   scroll-margin-top: var(--s-48);
+}
+
+.step noscript a {
+  scroll-margin-top: calc(var(--s-48) + var(--s-24));
 }
 
 .silence p {
@@ -91,7 +95,7 @@
 }
 
 /* A second and shorter wait, right after the long one. */
-.silence:has(.then) p:first-child {
+.silence:has(.then) p:first-of-type {
   padding-bottom: var(--s-8);
 }
 

@@ -229,6 +229,20 @@ test('that it is a replay can be read on the stage and beside all steps of the r
   }
 })
 
+// With such a name in the page Firefox sometimes left the replay again when the letters came. It then stood on the road, or had no servers.
+test('with scripts no part of the page has the name of a moment, from the first one on', async ({ page }) => {
+  await page.addInitScript(() => addEventListener('DOMContentLoaded', () => (document.documentElement.dataset.named = String(document.querySelectorAll('#silence, #answer').length))))
+  for (const path of ['/', '/?run=real'])
+    for (const hash of ['#silence', '#answer']) {
+      await page.goto('about:blank')
+      await page.goto(`${path}${hash}`)
+      await expect(slider(page)).toBeEnabled({ timeout: 10_000 })
+      await expect(page.locator('html'), `${path}${hash}`).toHaveAttribute('data-named', '0')
+      await expect(page.locator('#silence, #answer'), `${path}${hash}`).toHaveCount(0)
+      expect(await page.evaluate(() => scrollY), `${path}${hash}`).toBe(0)
+    }
+})
+
 test('without scripts the bars are a picture, and the links to a moment lead to its words on the road', async ({ browser, baseURL, run }) => {
   const data = run('three')
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false })
@@ -240,10 +254,11 @@ test('without scripts the bars are a picture, and the links to a moment lead to 
   await expect(page.locator('.moment')).toBeHidden()
   for (const [hash, words] of [['#silence', `No answer for ${shown(data.pause_ms)} ms.`], ['#answer', 'Machines run again']] as const) {
     await page.goto(`/${hash}`)
-    const box = (await page.locator(hash).boundingBox())!
+    const part = page.locator('.steps > li').filter({ has: page.locator(hash) })
+    const box = (await part.boundingBox())!
     expect(box.y, hash).toBeGreaterThanOrEqual(0)
     expect(box.y, hash).toBeLessThan(400)
-    await expect(page.locator(hash)).toContainText(words)
+    await expect(part).toContainText(words)
   }
   await context.close()
 })
