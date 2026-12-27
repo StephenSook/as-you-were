@@ -51,6 +51,7 @@ on 'cat > /root/odd && mount --bind /root/odd /usr/share/virtax/guest/bzImage' <
 # shellcheck disable=SC2016 # the server's shell reads this
 machine=$(on 'disk=$(vx disk copy "$(cat /root/python.disk)" --json | jq -r .id) && vx disk wait "$disk" > /dev/null &&
   vx machine create "$disk" --name odd --cpus 1 --memory 256M --json | jq -r .id')
+[ -n "$machine" ] || { echo "virtax made no machine: a kept region of 1 GiB can have too little room for it (REGION of next.sh)" >&2; exit 2; }
 say "the machine is $machine"
 for _ in $(seq 60); do
   listen 6 "$to/before.txt"
