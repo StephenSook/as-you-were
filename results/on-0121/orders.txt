@@ -1,0 +1,72 @@
+Three crashes of a server with our build on virtax v0.1.21: what is fixed before the first of them.
+The server is a virtual one, on a computer that we rent.
+Written 27 December 2026, 01:39 UTC.
+
+THE QUESTION
+  What is handed in is our build on virtax v0.1.19. This branch has the same changes on v0.1.21. Does the machine keep running with
+  this build too, when Linux on its server panics?
+
+WHICH VIRTAX
+  - All three rounds here: v0.1.21 with our build, commit 036859a4fe9a of this branch.
+  - The numbers on the front page: v0.1.19 with our builds. They stay as they are, whatever comes out here, and no round of this
+    list is added to them. Until the third round is over, no page says that a machine went on with the build on v0.1.21.
+
+THE NUMBER
+  3 rounds, one crash in each, one after the other on the same virtual server. Each is played once. A round that does not pass
+  stays in the list as failed, and the next one is played all the same. There is no fourth.
+
+THE BUILD
+  036859a4fe9a6e50d002d94babf48367759d1c95, from its release files. Their release.txt has the SHA-256
+  e68d29b08b2ef96d63c2498d0dbd43c0a13e9ac6119d2e9e0b2a23d15ee4a8bb.
+  The virtual server has 4 processors and 8,448 MiB, with 1 GiB of kept memory and 2,048 MiB for the second Linux. It is made new
+  for this series. Before the second and the third round it is restarted in the usual way.
+
+THE PROGRAMS
+  Those in tests/ of the commit that adds this file. They are not changed until the third round is over:
+  3644a24a8ff88b022bcdf9d4937ac1e60b3b7feda3afafcbc64f17be6c9a8a78  tests/rounds/run.py
+  4f4f2058fb7cd6d68387d564ddfe52acbcaef8bf24689ef7a37d215d961cd21b  tests/rounds/virtax.py
+  8f1d27e3d572b93b1500cf1dbd5a282761b7cb4fa2105dd83c9f7f83d6b12ccb  tests/rounds/witness.py
+  841a9780fd9c2e143a15720a288cf283c5dd6ee0bdb80d57ce0305f4466320de  tests/rounds/judge.py
+  144f71536f165b08826caa8b345a5367d1e5cfd308fc15eca01a69deab5fe1d4  tests/rounds/recheck.go
+  bacc594bb8ee8a0e2a3975c5cccd42f591adecd9def5bda6f4273f066c46a1c9  tests/rounds/bars.json
+  1e71ca41063dfbe86b85b93a9b092923c0bc58b7c717c37047a61fc73d9a09d3  tests/rounds/packets.py
+  d6a1be8f495cca1b3a99dede3a480f7c1e5257c30ffdfe819ad1648ecf61d347  tests/rounds/drive.py
+  62e35096bd67825d2b60c6bde155682a818a561ca4e09663c312146e9db6021b  tests/rounds/work.py
+  956d014fd39197eea68a5df92de506a05b3afb61285681f2a6b7de117d53304b  tests/rounds/faults.py
+  7de2d5d937894f0d7882721dfae713ab371a823d550a76193526ae9da3418630  tests/rounds/record.py
+  d4a681dffed8f276b46bc00754de4dfafe38a5a64f916a9f350e8b4ddc402a6a  tests/rounds/again.py
+  2cf891a2ccb22d09437ac42881738cf13673a0112bba2153be4b6900dcc6a007  tests/rounds/next.sh
+  6dd686cc013d4870e9c20d40691f4100cea6ddcb76f397ec20e25b6372b88bab  tests/qemu/server.sh
+  3d5948bf7e4d422b0927be2a5d4db8538d7d473d9846594660fd0920508993eb  tests/qemu/session.py
+
+WHAT IS PLAYED
+  The usual round, run.py --rig qemu --suite A --takeover: one machine with one disk, and a caller outside the server with two
+  connections to it. A round has three cases, in an order that its seed gives: nothing happens (live), Linux on the server panics by
+  sysrq (panic), and virtax restarts the machine (restart), which both judges have to catch. In the second round virtax's worker is
+  started again before the crash, while the machine runs and both connections are open (--new-worker).
+
+WHAT COUNTS AS A PASS
+  - judge.py and recheck.go both say PASS of the crash, with all that tests/rounds/README.md asks under "When a crash round passes":
+    the same start of the machine with its memory, both old connections, and each confirmed write on the disk.
+  - Both judges say PASS of the case in which nothing happens, and both catch the restart.
+  - The search for keys of the server in the files of the round says "checked".
+  Neither judge was changed for this series, and no limit was.
+
+WHAT COUNTS
+  - Each order to crash counts, whatever the round ends with, also when a judge calls it incomplete.
+  - A round that breaks off before its order to crash has crashed nothing. It stays here with its reason, and is played once more
+    after the third one, under its name with a b behind it.
+  - If the build or the tests have to be changed, this list ends there. What was played stays.
+
+WHAT WILL BE WRITTEN
+  results/on-0121/README.md says "n of 3", whatever n is. Each round that failed is named there with the reasons of both judges, and
+  its files are there like those of the others. docs/VIRTAX-0.1.21.md says the same number.
+
+WHAT THIS IS NOT
+  - It is no comparison with virtax v0.1.21 alone. None is played here.
+  - It is not the rented server itself. Nothing here says how this build does on a real one.
+  - Three crashes are no rate. They say what happened three times.
+
+WHAT IS IN NO NUMBER
+  - One crash before this list, on another virtual server with the same build. It passed with both judges, and both caught the
+    restart. The try before it crashed nothing: that server could not be installed, since it had no way to the internet.
