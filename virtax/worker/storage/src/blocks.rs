@@ -198,6 +198,10 @@ enum Refused {
     NoSuchVolume,
     #[error("the volume cannot be served now")]
     CannotServe(#[source] Cause),
+    /// It may be served once the worker has answered: the caller is told what
+    /// it waits for.
+    #[error("the volume cannot be served yet: {0}")]
+    Waits(String),
     /// Trying again changes nothing.
     #[error(transparent)]
     NotServed(EngineError),
@@ -227,6 +231,15 @@ impl Refused {
             ),
             Self::CannotServe(cause) => {
                 tracing::warn!(%volume, %cause, "a volume cannot be served");
+                virtax_program::failure(
+                    tonic::Code::Unavailable,
+                    self,
+                    "virtax.storage.CannotServe",
+                    &crate::CannotServe { volume },
+                )
+            }
+            Self::Waits(why) => {
+                tracing::debug!(%volume, %why, "a volume cannot be served yet");
                 virtax_program::failure(
                     tonic::Code::Unavailable,
                     self,
@@ -374,7 +387,8 @@ impl Blocks {
     async fn attach(&self, pid: Pid, volume: VolumeName, block: BlockName) -> Result<u64, Refused> {
         let served = |error: EngineError| match error {
             EngineError::NoSuchVolume(_) => Refused::NoSuchVolume,
-            EngineError::Unanswered(_) | EngineError::Stopped => Cause::Stopping.into(),
+            EngineError::Unanswered(why) => Refused::Waits(why),
+            EngineError::Stopped => Cause::Stopping.into(),
             refused @ (EngineError::Refused { .. }
             | EngineError::NotAsAnswered { .. }
             | EngineError::Lacks { .. }) => Refused::NotServed(refused),
@@ -829,6 +843,41 @@ mod tests {
             assert_eq!(blocks.open_count(), u64::from(!word));
             blocks.stop();
         }
+    }
+
+    /// The monitor asks again after this answer, and writes down the reason
+    /// that it has. Once the worker's word is that the disk is another
+    /// server's, the answer is the last one.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_disk_that_a_move_was_bringing_here_says_what_its_attaching_waits_for() {
+        let lost = crate::keep::tests::Lost::since_a_crash_in_a_move();
+        let blocks = Blocks::new(
+            lost.engine.clone(),
+            crate::link::Link::new(),
+            vhost::Watcher::start(Arc::new(Plenty), vhost::BUDGET).unwrap(),
+            lost.folder().join("vhost"),
+            1,
+        );
+        let attach = async || {
+            let pid = Pid(std::process::id().cast_signed());
+            let attached = blocks.attach(pid, lost.volume.clone(), "boot".into());
+            let refused = attached.await.expect_err("it is not attached");
+            let last = matches!(refused, Refused::NotServed(_));
+            (last, refused.status(&lost.volume))
+        };
+        let (last, waits) = attach().await;
+        assert!(!last && waits.code() == tonic::Code::Unavailable);
+        let why = waits.message();
+        assert!(why.contains("a move was bringing the disk here"), "{why}");
+        let keep = lost.engine.kept().unwrap();
+        assert_eq!(
+            keep.worker_is_back().unwrap(),
+            std::slice::from_ref(&lost.volume)
+        );
+        lost.engine.agree(&lost.volume).unwrap();
+        let (last, refused) = attach().await;
+        assert!(last, "{refused:?}");
+        blocks.stop();
     }
 
     /// Which requests its machine still waits for is not known.

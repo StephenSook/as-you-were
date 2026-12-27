@@ -5,6 +5,7 @@
 //! and its hibernation waiting, for as long as nothing else changed it.
 
 use super::*;
+use crate::work::runs::{self, Answer};
 
 fn told(local: &Local, machine: &str) -> Vec<Phase> {
     let machine = MachineId::from(machine);
@@ -141,6 +142,37 @@ async fn a_said_phase_the_cluster_drops_leaves_the_machine_running_and_arriving_
 /// phases it said of `m` after starting again, once `settle` passed or it
 /// is no longer arriving, and whether the view still has it arriving.
 async fn started_again(paused: bool, kept_arriving: bool, settle: Duration) -> (Vec<Phase>, bool) {
+    let found = started_again_with(paused, kept_arriving, Disks::Open, settle).await;
+    (found.said, found.arriving)
+}
+
+/// What the worker started again hears of the disks of `m`.
+#[derive(PartialEq)]
+enum Disks {
+    Open,
+    /// Two seconds after it found the machine, that they are open.
+    Late,
+    /// Nothing: there is no storage server.
+    Unheard,
+}
+
+/// What [`started_again`] answers, what the worker then says to the one that
+/// `m` left, which asks it to run the machine, and what it says when it is
+/// asked whether the machine runs here.
+struct Found {
+    said: Vec<Phase>,
+    arriving: bool,
+    told_to_run: Result<(), String>,
+    runs: Answer,
+}
+
+/// The same, with the disks of `m` as `disks` says after the start again.
+async fn started_again_with(
+    paused: bool,
+    kept_arriving: bool,
+    disks: Disks,
+    settle: Duration,
+) -> Found {
     let directory = tempfile::tempdir().unwrap();
     let local = Arc::new(
         Local::open(
@@ -152,6 +184,7 @@ async fn started_again(paused: bool, kept_arriving: bool, settle: Duration) -> (
     );
     let serving_stop = CancellationToken::new();
     let link_at = directory.path().join("link.sock");
+    let here: Arc<Mutex<Here>> = Arc::default();
     let serving = {
         let (at, stop, storage) = (
             link_at.clone(),
@@ -159,7 +192,7 @@ async fn started_again(paused: bool, kept_arriving: bool, settle: Duration) -> (
             FakeStorage {
                 cluster: local.clone(),
                 kept: Arc::default(),
-                here: Arc::default(),
+                here: here.clone(),
                 lives: Arc::default(),
             },
         );
@@ -248,10 +281,24 @@ async fn started_again(paused: bool, kept_arriving: bool, settle: Duration) -> (
     if kept_arriving {
         std::fs::write(directory.path().join("arriving.json"), br#"["m"]"#).unwrap();
     }
+    let mut serving = Some(serving);
+    if disks == Disks::Late {
+        here.lock().unwrap().warmed.clear();
+    }
+    if disks == Disks::Unheard {
+        serving_stop.cancel();
+        // ignored: how the server that is no more ended is not what is tested
+        let _ = serving.take().unwrap().await;
+    }
     let before = told(&local, "m").len();
     let sockets = Sockets::default();
     let stop = CancellationToken::new();
-    let working = tokio::spawn(start(sockets.clone()).work(stop.clone()));
+    let (asking, asked) = mpsc::channel(1);
+    let guests = runs::Runs::default();
+    let again = start(sockets.clone())
+        .with_runs(guests.clone())
+        .answering(asked);
+    let working = tokio::spawn(again.work(stop.clone()));
     tokio::time::timeout(Duration::from_secs(10), async {
         while !sockets.read().unwrap().contains_key(&MachineId::from("m")) {
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -259,14 +306,67 @@ async fn started_again(paused: bool, kept_arriving: bool, settle: Duration) -> (
     })
     .await
     .expect("the vmm holding the machine is found again");
+    if disks == Disks::Late {
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert_eq!(told(&local, "m").len(), before, "its disks are not open");
+        let live = local.state().volumes[&VolumeName::from("m.root")]
+            .live
+            .clone();
+        let open = wire::told::Told::Warm(wire::TellWarm {
+            volume: "m.root".into(),
+            live: live.map(|live| live.0).unwrap_or_default(),
+            held: false,
+        });
+        let talking = here.lock().unwrap().talking.clone();
+        talking
+            .expect("the storage server talks to the worker")
+            .send(super::told(open))
+            .await
+            .unwrap();
+    }
     let _ = tokio::time::timeout(settle, no_longer_arriving(&local, "m")).await;
     let said = told(&local, "m")[before..].to_vec();
     let still = arriving(&local, "m").is_some();
+    let runs = runs::answer(&guests, &MachineId::from("m"), None, false);
+    let (ran, told_to_run) = tokio::sync::oneshot::channel();
+    // ignored: a run is answered in `ran`
+    let (answer, _) = tokio::sync::oneshot::channel();
+    let run = crate::peers::Asked::Run {
+        machine: "m".into(),
+        sends_again: false,
+        ran,
+    };
+    asking
+        .send(crate::peers::Asking {
+            asked: run,
+            answer,
+            since: Instant::now(),
+        })
+        .await
+        .unwrap();
+    let told_to_run = tokio::time::timeout(Duration::from_secs(5), told_to_run)
+        .await
+        .expect("the worker says whether the machine runs here")
+        .unwrap()
+        .map(drop)
+        .map_err(|not| format!("{not:?}"));
     stop.cancel();
     working.await.unwrap().unwrap();
     serving_stop.cancel();
-    let _ = serving.await;
-    (said, still)
+    if let Some(serving) = serving {
+        let _ = serving.await;
+    }
+    if kept_arriving {
+        let kept = std::fs::read(directory.path().join("arriving.json")).unwrap();
+        let kept: Vec<String> = serde_json::from_slice(&kept).unwrap();
+        assert_eq!(kept.contains(&String::from("m")), still);
+    }
+    Found {
+        said,
+        arriving: still,
+        told_to_run,
+        runs,
+    }
 }
 
 /// This worker started again after the machine ran here and before it said
@@ -291,4 +391,41 @@ async fn a_machine_kept_as_never_run_here_found_held_paused_after_a_start_again_
         started_again(true, true, Duration::from_secs(3)).await,
         (Vec::new(), true)
     );
+}
+
+/// A server's Linux can end in the moment after the machine began to run here
+/// and before this worker took it out of its own record of machines on their
+/// way here. What runs here has run here: it is said so, and the record goes.
+#[tokio::test]
+async fn a_machine_that_runs_is_said_to_run_here_though_it_is_kept_as_never_run_here() {
+    assert_eq!(
+        started_again(false, true, Duration::from_secs(10)).await,
+        (vec![Phase::Running], false)
+    );
+}
+
+/// The worker that it left asks this one to run it, and keeps its own copy
+/// until the answer is that it runs.
+#[tokio::test]
+async fn the_worker_that_a_machine_left_is_answered_that_it_runs_though_it_was_kept_as_never_run() {
+    let found = started_again_with(false, true, Disks::Open, Duration::from_secs(10)).await;
+    assert_eq!((found.told_to_run, found.runs), (Ok(()), Answer::Runs));
+}
+
+/// Once it is said, the machine can be moved, captured and copied. So it is
+/// not said while this worker does not hear that its disks are open.
+#[tokio::test]
+async fn a_machine_kept_as_never_run_here_is_not_said_to_run_here_before_its_disks_are_open() {
+    let found = started_again_with(false, true, Disks::Unheard, Duration::from_secs(3)).await;
+    assert_eq!((found.said, found.arriving), (Vec::new(), true));
+    assert!(
+        found.told_to_run.is_err(),
+        "and the worker it left keeps its copy"
+    );
+}
+
+#[tokio::test]
+async fn a_machine_kept_as_never_run_here_is_said_to_run_here_once_its_disks_are_open() {
+    let found = started_again_with(false, true, Disks::Late, Duration::from_secs(10)).await;
+    assert_eq!((found.said, found.arriving), (vec![Phase::Running], false));
 }

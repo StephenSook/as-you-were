@@ -430,7 +430,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Arc
         };
         // One that ran again and was ended keeps its file as it is: its monitor is still there, and tells the worker why.
         let said = |machine: &str, result: &Result<Back, String>| {
-            steps.done(&told(machine, result));
+            steps.done(&told_with(machine, result, &programs::socket(machine).with_extension("log")));
             if let Err(why) = result
                 && let Err(error) = files.write(machine, Some(why), None)
             {
@@ -486,6 +486,15 @@ fn told(machine: &str, result: &Result<Back, String>) -> String {
         }
         Ok(Back::Ended(why)) => format!("machine {machine} does NOT go on: it ran again, and was ended: {why}"),
         Err(why) => format!("machine {machine} does NOT go on: {why}"),
+    }
+}
+
+/// `told`, with the last line of its monitor's `log` for a machine that waits: there stands what a disk waits for.
+fn told_with(machine: &str, result: &Result<Back, String>, log: &Path) -> String {
+    let told = told(machine, result);
+    match result {
+        Ok(Back::Waits(_)) => programs::with_last_words(&told, log),
+        _ => told,
     }
 }
 
@@ -665,6 +674,20 @@ mod tests {
         assert_eq!(told("mch_1", &Err("it is gone".into())), "machine mch_1 does NOT go on: it is gone");
         assert_eq!(NETWORK, "the network is there");
         assert!(nothing_kept(false).contains("there is no list of the network"));
+    }
+
+    #[test]
+    fn a_machine_that_waits_for_its_disks_says_what_for() {
+        let log = std::env::temp_dir().join(format!("raise-next-waits-{}.log", std::process::id()));
+        fs::write(&log, "it runs\nboot: the volume cannot be served yet: a move was bringing it here\n")
+            .expect("written");
+        let said = |result| told_with("mch_1", &result, &log);
+        let waits = said(Ok(Back::Waits(vec!["boot".into()])));
+        assert!(waits.starts_with("machine mch_1 still waits for its disks after 1000 ms, "), "{waits}");
+        assert!(waits.ends_with("cannot be served yet: a move was bringing it here"), "{waits}");
+        assert_eq!(said(Ok(Back::On)), "machine mch_1 goes on");
+        assert_eq!(said(Err("it is gone".into())), "machine mch_1 does NOT go on: it is gone");
+        fs::remove_file(&log).expect("removed");
     }
 
     #[test]

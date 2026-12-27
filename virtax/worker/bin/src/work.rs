@@ -4491,14 +4491,26 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// has it arriving from the worker it moved from: a switch leaves it so,
     /// and the worker it moved to says that it runs it, or holds it paused,
     /// whatever phase the cluster already has it in, also when this worker
-    /// started again before saying so. Never for a machine this worker keeps
-    /// as on its way here and never run here (its `arriving` record): what a
-    /// vmm holds of it is not the machine, and the worker it left holds it
-    /// still. Only the phase the view has, which ends its arriving and
+    /// started again before saying so. Never for a paused machine this worker
+    /// keeps as on its way here and never run here (its `arriving` record):
+    /// what a vmm holds of it is not the machine, and the worker it left holds
+    /// it still. Only the phase the view has, which ends its arriving and
     /// changes nothing else. Every [`HEALING_EVERY`] at most, for as long as
     /// the view has it arriving.
+    /// A machine that runs here has run here, whatever that record says: the
+    /// server's Linux can end between the two. It is told, and taken out of
+    /// the record, once its disks are open here: it is not to be moved,
+    /// captured or copied before that.
     fn tell_arrived(&mut self, state: &State, node: &NodeName) {
         let kept_arriving = lock(&self.shared.arriving).clone();
+        let heard = &self.shared.parts.link.heard;
+        let runs_with_its_disks = |machine: &Machine| {
+            machine.phase == Phase::Running
+                && heard.read(|heard| {
+                    let mut disks = machine.disks.iter();
+                    disks.all(|disk| heard.warm.contains(&disk.volume))
+                })
+        };
         let mut seen = BTreeSet::new();
         for (id, slot) in &self.slots {
             let Some(phase) = slot.seen.as_ref().map(|seen| seen.phase) else {
@@ -4510,11 +4522,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 .filter(|machine| {
                     slot.busy.is_none()
                         && matches!(phase, Phase::Running | Phase::Paused)
-                        && !kept_arriving.contains(id)
                         && !self.raised.unreached.contains_key(id)
                         && machine.on.as_ref() == Some(node)
                         && machine.moving.is_none()
                         && machine.phase == phase
+                        && (!kept_arriving.contains(id) || runs_with_its_disks(machine))
                 })
                 .and_then(|machine| machine.arriving.clone())
             else {
@@ -4531,6 +4543,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             told.tries = told.tries.saturating_add(1);
             told.next = Instant::now() + HEALING_EVERY;
             tracing::info!(%id, %from, ?phase, try_ = told.tries, "a machine that moved here is here as the cluster has it, which still has it on its way from the worker it left: its phase is told");
+            self.shared.arriving(id, false);
+            // It runs with its disks open: nothing is left to make sure of.
+            if lock(&self.shared.unsettled).remove(id) {
+                let untold = self.raised.untold.contains(id);
+                runs::opening(&self.shared.runs, id, untold);
+            }
             self.shared.report(id, phase);
         }
         self.arrived.retain(|id, _| seen.contains(id));

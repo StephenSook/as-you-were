@@ -435,6 +435,92 @@ fn a_disk_that_comes_back_is_opened_with_no_place_that_it_had_after_the_crash() 
     }
 }
 
+/// The disk was taken over for a machine that a move brought here, and the
+/// server's Linux crashed before the machine could write to it. After the crash
+/// it opens with all that the server it came from had let go of, once the
+/// worker says that it is here, and not before. If it is another server's by
+/// then, or one wrote to it since, a machine from before the crash never gets
+/// it.
+#[test]
+fn a_disk_taken_over_in_a_move_opens_after_a_crash_once_the_worker_has_it_here() {
+    for (on, written) in [(HERE, false), ("worker-1", false), (HERE, true)] {
+        let place = Place::small();
+        let volume = VolumeName::from("v");
+        let mut model = Model::new(SIZE);
+        opened_by(&place, Some("worker-1"));
+        let source = place.worker("worker-1");
+        let disk = source.warm(&volume).expect("warm");
+        for at in 0..40 {
+            model.write(&disk, at * 64 * 1024, &pattern(at, 4096));
+        }
+        disk.flush().expect("a flush");
+        let first = Server::boots(&place, "a", None);
+        first.engine.follow(&volume, None).expect("a follow");
+        let released = source.release(&volume, Duration::from_secs(30));
+        let tail = released.expect("a release").tail;
+        // The cluster agrees to the move before the disk is taken over.
+        follow::switched(&place, "v-0", "worker-1", HERE);
+        follow::left_at(&place, "v-0", tail.end, tail.seq);
+        let taken = first.engine.take_over(&volume, &tail, true);
+        let taken = taken.expect("a take over");
+        assert!(taken.held());
+        drop(taken);
+        first.ends();
+        if on != HERE || written {
+            follow::switched(&place, "v-0", HERE, "worker-1");
+        }
+        if written {
+            // The machine was brought back there, and came here once more.
+            source.resume(&volume).expect("taken back");
+            model.write(&disk, 0, &pattern(98, 4096));
+            disk.flush().expect("a flush");
+            let released = source.release(&volume, Duration::from_secs(30));
+            let tail = released.expect("a release").tail;
+            follow::switched(&place, "v-0", "worker-1", HERE);
+            follow::left_at(&place, "v-0", tail.end, tail.seq);
+        }
+
+        let second = Server::boots(&place, "b", Some("a"));
+        for _ in 0..2 {
+            match second.engine.warm(&volume).map(drop) {
+                Err(EngineError::Unanswered(why)) => assert!(why.contains("a move"), "{why}"),
+                other => panic!("it does not wait: {other:?}"),
+            }
+        }
+        second.keep.worker_is_back().unwrap();
+        if on == HERE && !written {
+            assert!(second.engine.agree(&volume).expect("a word"));
+            let disk = second.engine.warm(&volume).expect("it is here");
+            assert!(!disk.held());
+            model.check(&disk);
+            model.write(&disk, 0, &pattern(99, 4096));
+            disk.flush().expect("a flush");
+            model.check(&disk);
+        } else {
+            let refused = |why: &str| match second.engine.warm(&volume).map(drop) {
+                Err(EngineError::Refused { why: said, .. }) => {
+                    assert!(said.to_string().contains(why), "{said}");
+                }
+                other => panic!("not refused: {other:?}"),
+            };
+            let why = match written {
+                true => "another server had it since",
+                false => "server worker-1 has it open",
+            };
+            refused(why);
+            follow::switched(&place, "v-0", "worker-1", HERE);
+            refused(why);
+            // An order alone opens it, as on a server that never had it.
+            assert!(second.engine.agree_or_old(&volume).expect("a word"));
+            let forgotten = second.engine.forget_old(&volume, Duration::from_secs(30));
+            forgotten.expect("forgotten");
+            let disk = second.engine.warm(&volume).expect("opened by an order");
+            model.check(&disk);
+        }
+        second.ends();
+    }
+}
+
 /// The disks are opened ahead of their machines while a worker comes back, who
 /// can say that one is another server's: none is opened by that word.
 #[test]
