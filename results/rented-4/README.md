@@ -21,7 +21,7 @@
 
 ## What was done
 
-Played from 26 December 2026, 21:24 UTC, to 27 December, 11:21 UTC, as `before.md` says. The plan, the order and the seeds were public before the first crash. All rounds that were ordered are here, and none was replaced.
+Played from 26 December 2026, 21:24 UTC, to 27 December, 11:21 UTC, as `before.md` says. The plan, the order and the seeds were public before the first crash. The plan is commit 3d8ac48ab on the branch `wip/many`, and `before.md` here is that file byte for byte. GitHub has its push at 21:06:49 UTC on 26 December 2026 (`gh api "repos/StephenSook/as-you-were/activity?ref=refs/heads/wip/many"`). The first of the 100 crashes was ordered at 21:27:38 (`orders.jsonl`). <!-- not a result: two times of that evening --> All rounds that were ordered are here, and none was replaced.
 
 The build is de53afe1b, the release. In each round a machine made with `vx` counted, wrote each number to its disk and answered a caller on another server over connections that stayed open. It alone is judged. A second machine was asked over new connections by `deaf.py`. Beside them ran one of the four loads. Then the running kernel was made to panic (sysrq c), and the server's second Linux took over. After each round the server was restarted into its first Linux.
 

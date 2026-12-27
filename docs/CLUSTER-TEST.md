@@ -2,7 +2,7 @@
 
 Three servers run one virtax cluster, with eight machines on two of them. A caller outside talks to each machine over TCP. Then all three servers crash with one order. This page says what became of the machines, who decides about it, and how to do it again. <!-- not a result: the set-up of the test -->
 
-With our build all machines went on, in each of six runs: three with the build 59704e324c85, and three before them with the build 00354d0e3820. With virtax alone none went on, in nine. The servers are virtual ones on one computer, and the crash is a panic of their Linux, not a loss of power.
+With my build all machines went on, in each of six runs: three with the build 59704e324c85, and three before them with the build 00354d0e3820. With virtax alone none went on, in nine. The servers are virtual ones on one computer, and the crash is a panic of their Linux, not a loss of power.
 
 **How long the callers waited.** With the newer build of the two, 59704e324c85, which is the one before the release, the silences are about twice as long as in the runs before it. A silence is the longest time without an answer that a caller saw on its one connection, and the middle value is the mean of the two in the middle.
 
@@ -20,7 +20,7 @@ With our build all machines went on, in each of six runs: three with the build 5
 | Pair 1, while other work was built beside it. Load 15.7 and 23.9 | 3.5 s | 3.5 s <!-- not a result: uncounted runs, results/two-builds --> |
 | Pair 2, with nothing beside it. Load 1.8 in both | 3.0 s | 3.4 s <!-- not a result: uncounted runs, results/two-builds --> |
 
-**Where the time goes.** The part that grew most is from the server's own drives to the network: 1.1 to 1.5 s there with both builds, and 0.33 to 0.44 s on the other computer. On a rented server, which is a real one, it took 583, 594 and 594 ms with the newer build. Most of it is the step that opens virtax's network again and loads its programs, which Linux checks as it takes them: 1.26 and 0.91 s in these virtual servers, seen in one run of the older build. On the rented server that step took 129 to 135 ms, and the longest one there is the loading of kernel modules (`docs/NUMBERS.md`). We have not measured how much of that is Linux's check, nor why it takes so much longer there. [`results/two-builds`](../results/two-builds/README.md) has the files and the steps. <!-- not a result: step times from the consoles, results/two-builds -->
+**Where the time goes.** The part that grew most is from the server's own drives to the network: 1.1 to 1.5 s there with both builds, and 0.33 to 0.44 s on the other computer. On a rented server, which is a real one, it took 583, 594 and 594 ms with the newer build. Most of it is the step that opens virtax's network again and loads its programs, which Linux checks as it takes them: 1.26 and 0.91 s in these virtual servers, seen in one run of the older build. On the rented server that step took 129 to 135 ms, and the longest one there is the loading of kernel modules (`docs/NUMBERS.md`). I have not measured how much of that is Linux's check, nor why it takes so much longer there. [`results/two-builds`](../results/two-builds/README.md) has the files and the steps. <!-- not a result: step times from the consoles, results/two-builds -->
 
 The silences also grew from run to run on the same servers ([the numbers](../results/three-59704e324/README.md)).
 
@@ -45,9 +45,9 @@ They are virtual servers on one computer, each with two processors. virtax comes
 
 Two programs in two languages judge each round from its files alone (`judge.py` and `recheck.go`, see [tests/rounds/README.md](../tests/rounds/README.md)). `cluster_judge.py` decides about the run: was it one crash, within one second, and did it meet a request on every machine? <!-- not a result: what the judge asks for -->
 
-## With our build: what the crash does
+## With my build: what the crash does
 
-On each of the three servers our build is installed, and a second Linux waits there. The machines, the crash, the callers and the judges are the ones described above. Three runs were made with the build 00354d0e3820 ([their order and its times](../results/cluster-ours/orders.txt)), and the same again with the build 59704e324c85, on another computer ([the list](../results/three-59704e324/orders.txt)). Both lists were written before the first of their runs began, and all runs of both are here. In each run one machine had been moved from the other worker before the crash, and one had been made from a point of another machine. <!-- not a result: how the runs were made -->
+On each of the three servers my build is installed, and a second Linux waits there. The machines, the crash, the callers and the judges are the ones described above. Three runs were made with the build 00354d0e3820 ([their order and its times](../results/cluster-ours/orders.txt)), and the same again with the build 59704e324c85, on another computer ([the list](../results/three-59704e324/orders.txt)). Both lists were written before the first of their runs began, and all runs of both are here. In each run one machine had been moved from the other worker before the crash, and one had been made from a point of another machine. <!-- not a result: how the runs were made -->
 
 The control in the last column is the kind "Old" of the next section. It is the one in which plain virtax keeps most.
 
@@ -61,7 +61,7 @@ The control in the last column is the kind "Old" of the next section. It is the 
 The moment at which a server's Linux stops is not known to the millisecond. What is known is when the order to crash was given and when the panic was seen on the server's console, about 0.3 s later. So the table counts the writes until each of the two. A write that was confirmed between them came while the order was on its way. <!-- fact: three-59704e324-all-last-panic-s, cluster-ours-last-panic-s, cluster-plain-old-last-panic-s -->
 From the first of these writes until the panic was seen it was 3.5 s at the longest. <!-- fact: three-59704e324-all-wrote-s, cluster-ours-wrote-s, cluster-plain-old-wrote-s -->
 That plain virtax does not have them afterwards is its documented design. Its page on [disks](https://docs.virtax.dev/concepts/disks) says: "A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk." <!-- not a result: a quote from virtax's page -->
-What it had written about two minutes earlier, the marker, was on every disk. With our build the callers wrote on after the crash. With those writes it is 2,524 of 2,524 with the newer build, and 2,897 of 2,897 with the build before it. <!-- fact: three-59704e324-all-confirmed-on-disk, cluster-ours-confirmed-on-disk -->
+What it had written about two minutes earlier, the marker, was on every disk. With my build the callers wrote on after the crash. With those writes it is 2,524 of 2,524 with the newer build, and 2,897 of 2,897 with the build before it. <!-- fact: three-59704e324-all-confirmed-on-disk, cluster-ours-confirmed-on-disk -->
 
 "Went on" means: the same start of the machine, with the two secrets that were only in its memory, and an answer on both old connections. With the newer build a request of the caller was on its way to 18 of 24 machines when their server died, and to the other 6 of 24 a line that the machine itself had to send. With the build before it, that was so for 18 of 24 and 6 of 24. <!-- fact: three-59704e324-all-met-request, three-59704e324-all-met-guest-line, cluster-ours-met-request, cluster-ours-met-guest-line -->
 
@@ -74,7 +74,7 @@ While it ran, a fault was found in that build: a machine's monitor could get its
 The runs are not alike in everything. With the newer build the machines were 68.2 s old when their servers crashed, with the build before it 64.3 s, and 141.9 s in the control (middle values). <!-- fact: three-59704e324-all-machine-age-s, cluster-ours-machine-age-s, cluster-plain-old-machine-age-s -->
 The servers had been up for 95.1 s, 87.8 s, and 160.9 s in the control. <!-- fact: three-59704e324-all-server-up-s, cluster-ours-server-up-s, cluster-plain-old-server-up-s -->
 The load of the computer under them, in the minute before the order, was 1.61, 1.17, and 0.59 in the control. The runs with the newer build had another computer than the others, and only half of its processors. <!-- fact: three-59704e324-all-load-before, cluster-ours-load-before, cluster-plain-old-load-before -->
-Server 1 has 5,632 MiB of memory with our build and 2,048 in the control, and servers 2 and 3 have 8,704 and 5,120, because the second Linux and what it keeps need room of their own. Only the runs with our build had a moved machine and one made from a point. <!-- not a result: what tests/rounds/three.sh gives the servers -->
+Server 1 has 5,632 MiB of memory with my build and 2,048 in the control, and servers 2 and 3 have 8,704 and 5,120, because the second Linux and what it keeps need room of their own. Only the runs with my build had a moved machine and one made from a point. <!-- not a result: what tests/rounds/three.sh gives the servers -->
 None of this can be why a machine of the control began anew. It was in the memory of a Linux that ended, and nothing was there to take it over, whatever its age and the size of that memory. Every one answered with another boot ID and without the secrets that were only in its memory, so 0 of 24 went on. <!-- fact: cluster-plain-old-went-on -->
 
 The files: [three runs with the newer build](../results/three-59704e324/all/summary.txt) and [three with the build before it](../results/cluster-ours/summary.txt), each with the log of its run. The logs of the older three end with what the second Linux of each server wrote down of its own steps. <!-- not a result: where the files lie -->
@@ -105,11 +105,11 @@ Server 1 did not crash by itself in any run. It has no machines, but all connect
 
 ## When a server dies in another way than a panic
 
-After a panic the machines go on, as said above. When a processor hangs they go on too, but only where Linux' own alarm for that is on and ends the server with a panic. Without the alarm the server stands still, and its machines with it. After a hard reset and after a power cut of a virtual server the machines do not go on. They start again from their disks, and for the machines our build is no better there than virtax alone. Of the writes that they had confirmed it lost none in 60 power cuts of a virtual server, with the kept folder `/keep`: `results/disk-power`. <!-- fact: power-cuts-blocks-lost, power-cuts-blocks-confirmed -->
+After a panic the machines go on, as said above. When a processor hangs they go on too, but only where Linux' own alarm for that is on and ends the server with a panic. Without the alarm the server stands still, and its machines with it. After a hard reset and after a power cut of a virtual server the machines do not go on. They start again from their disks, and for the machines my build is no better there than virtax alone. Of the writes that they had confirmed it lost none in 60 power cuts of a virtual server, with the kept folder `/keep`: `results/disk-power`. <!-- fact: power-cuts-blocks-lost, power-cuts-blocks-confirmed -->
 
-Server 3 died in each of these three ways, with its four machines, and the two others stayed up. The first two rows are one run with our build and one with virtax alone each, the third is two of each. So it shows what can happen, and not how often ([the lists, the files and what they do not show](../results/ways-to-die/README.md)). <!-- not a result: how the runs were made -->
+Server 3 died in each of these three ways, with its four machines, and the two others stayed up. The first two rows are one run with my build and one with virtax alone each, the third is two of each. So it shows what can happen, and not how often ([the lists, the files and what they do not show](../results/ways-to-die/README.md)). <!-- not a result: how the runs were made -->
 
-| What happened to server 3 | Its machines that went on, our build | virtax alone | Longest time without an answer, our build | virtax alone |
+| What happened to server 3 | Its machines that went on, my build | virtax alone | Longest time without an answer, my build | virtax alone |
 | --- | ---: | ---: | ---: | ---: |
 | A hard reset | 0 of 4 | 0 of 4 | 14.1 s | 13.4 s <!-- fact: ways-to-die-ours-reset-went-on, ways-to-die-plain-reset-went-on, ways-to-die-ours-reset-silent-s, ways-to-die-plain-reset-silent-s --> |
 | Switched off in an instant, and on again later | 0 of 4 | 0 of 4 | 61.5 s | 59.1 s <!-- fact: ways-to-die-ours-off-went-on, ways-to-die-plain-off-went-on, ways-to-die-ours-off-silent-s, ways-to-die-plain-off-silent-s --> |
@@ -120,27 +120,27 @@ In all these runs the four machines on server 2 went on, and each question to th
 **Reset and power.** The server was switched on again after 45 seconds, and virtax calls one dead after 30. Its machines waited for it all the same. The word "dead" stands at the server alone (`fn health` in `virtax/cluster/src/apply.rs`, line 1301), and a new machine is not put there (`virtax/cluster/src/apply/place.rs`, line 262). Nothing takes away the machines that it has. <!-- not a result: settings of the test and of virtax, and lines of its source -->
 That is virtax's documented way. Its page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." It names one exception, a machine that was being moved at that moment.
 
-**The hang.** With our build nearly all of the time is Linux' own watchdog, which has to find the hang. Its alarm came 30.0 s after the hang at the latest, and what comes after that is a few seconds, as after a panic. It looks only every so often, so a hang can also last somewhat longer than ours did. <!-- fact: ways-to-die-ours-hang-alarm-s -->
-With virtax alone Linux writes the hang into its log and stands still. Nothing starts that server again by itself. The test pressed reset after 121.7 s, as a person would do it at some time, and then its machines started again from their disks. How long that took is mostly our own hand, so it is not to be held against the time of our build. <!-- fact: ways-to-die-plain-hang-reset-by-hand-s -->
+**The hang.** With my build nearly all of the time is Linux' own watchdog, which has to find the hang. Its alarm came 30.0 s after the hang at the latest, and what comes after that is a few seconds, as after a panic. It looks only every so often, so a hang can also last somewhat longer than mine did. <!-- fact: ways-to-die-ours-hang-alarm-s -->
+With virtax alone Linux writes the hang into its log and stands still. Nothing starts that server again by itself. The test pressed reset after 121.7 s, as a person would do it at some time, and then its machines started again from their disks. How long that took is mostly my own hand, so it is not to be held against the time of my build. <!-- fact: ways-to-die-plain-hang-reset-by-hand-s -->
 
-The test switched that alarm on in both (`kernel.nmi_watchdog=1`), because Linux leaves it off in a virtual server. On the real server where we looked, with Ubuntu 24.04 and before our installer ran, it was on, and `kernel.hardlockup_panic` was 0. Such a server notices the hang, writes it down and stands still. Our installer sets the second one to 1. <!-- not a result: settings that were read, not measured -->
+The test switched that alarm on in both (`kernel.nmi_watchdog=1`), because Linux leaves it off in a virtual server. On the real server where I looked, with Ubuntu 24.04 and before my installer ran, it was on, and `kernel.hardlockup_panic` was 0. Such a server notices the hang, writes it down and stands still. My installer sets the second one to 1. <!-- not a result: settings that were read, not measured -->
 
 ## What a power cut leaves on the disks
 
-On a server with the folder `/keep` that our installer sets up, what was confirmed to a machine is safer after a power cut too: a write is on the server's own drive before it is confirmed. In 60 cuts of a virtual server none of 58,182 confirmed blocks was lost. Without `/keep` our build lost some in all 11 cuts, and virtax alone in both of its two. <!-- fact: power-cuts-blocks-lost, power-cuts-blocks-confirmed, power-cuts-not-kept-that-lost, power-cuts-unchanged-that-lost -->
-We made each cut by killing the virtual server. What its Linux had given to the drive by then stayed, so this is milder than a pulled plug ([how it was tried](../results/disk-power/README.md)). A harder test, on drives that forget all or part of what was not flushed, lost none of 328,119 confirmed blocks in 60 cuts ([how](../results/disk-forgets-2/README.md)). <!-- fact: forgets-2-blocks-lost, forgets-2-blocks-confirmed -->
+On a server with the folder `/keep` that my installer sets up, what was confirmed to a machine is safer after a power cut too: a write is on the server's own drive before it is confirmed. In 60 cuts of a virtual server none of 58,182 confirmed blocks was lost. Without `/keep` my build lost some in all 11 cuts, and virtax alone in both of its two. <!-- fact: power-cuts-blocks-lost, power-cuts-blocks-confirmed, power-cuts-not-kept-that-lost, power-cuts-unchanged-that-lost -->
+I made each cut by killing the virtual server. What its Linux had given to the drive by then stayed, so this is milder than a pulled plug ([how it was tried](../results/disk-power/README.md)). A harder test, on drives that forget all or part of what was not flushed, lost none of 328,119 confirmed blocks in 60 cuts ([how](../results/disk-forgets-2/README.md)). <!-- fact: forgets-2-blocks-lost, forgets-2-blocks-confirmed -->
 
 ## When one of the three has no second Linux
 
 The crash was the same as at the top of this page, but on server 3 no second Linux was waiting. The two others went on, and with them 4 of 8 machines. Server 3 started in the usual way, and its four machines started again from their disks, the last of them after 29.8 s. <!-- fact: cluster-ours-one-normal-went-on, cluster-ours-one-normal-started-again-s -->
 Of the writes that were confirmed until the panic was seen, 469 of 469 were on the disks afterwards, also on those of server 3. <!-- fact: cluster-ours-one-normal-confirmed-before-on-disk -->
-Our build writes each of them through to the server's own drive before it confirms it (`RWF_DSYNC` in `virtax/worker/storage/src/engine/store.rs`). So they came from that drive, and not from memory that was kept or from an earlier push to the pool.
+My build writes each of them through to the server's own drive before it confirms it (`RWF_DSYNC` in `virtax/worker/storage/src/engine/store.rs`). So they came from that drive, and not from memory that was kept or from an earlier push to the pool.
 
 This is one run, ordered before it began ([order](../results/cluster-ours-one-normal/orders.txt), [run](../results/cluster-ours-one-normal/summary.txt)).
 
 ## Plain virtax: what the crash does
 
-This is the control. virtax v0.1.19 runs as its makers publish it, and nothing of ours is in it. There are three kinds of runs, with three crashes each: <!-- not a result: how the control is made -->
+This is the control. virtax v0.1.19 runs as its makers publish it, and nothing of mine is in it. There are three kinds of runs, with three crashes each: <!-- not a result: how the control is made -->
 
 - **Old:** the machines are 141.9 s old when the servers crash. <!-- fact: cluster-plain-old-machine-age-s -->
 - **Young:** they are 21.5 s old. <!-- fact: cluster-plain-young-machine-age-s -->
@@ -181,11 +181,11 @@ Nothing that a machine confirmed in that time was on its disk afterwards, in all
 ## What this does not show
 
 - The servers are virtual, on one computer. They have one kind of processor and one clock, and their network is inside that computer. No real server is in these runs.
-- The crash is a panic planted by `sysrq`. It is not a loss of power: after that nothing is left in memory, and a machine starts from its disk with our build too, as shown above for one server. All three without power at once was not tried.
+- The crash is a panic planted by `sysrq`. It is not a loss of power: after that nothing is left in memory, and a machine starts from its disk with my build too, as shown above for one server. All three without power at once was not tried.
 - The second Linux was loaded on all three servers before the crash. On a server without it, the machines have nothing that they could go on from: one run above tried it. <!-- not a result: a condition of the runs -->
 - Each server crashed once since its last start. One on which machines came back has to be restarted in the usual way before it is ready for another crash. <!-- not a result: a limit of the test -->
 - How the cluster is made ready again after all three crashed was tried once with the build 59704e324c85, and is not counted. All machines were moved to server 3 and server 2 was restarted, then all to server 2 and server 3 was restarted, then one machine went home and server 1 was restarted. Both machines that had been there at the crash ran on with the same start, and no confirmed line was missing. From the order to restart a server it took about 11 s until a second Linux waited there, and a move took 2.8 to 5.1 s. The files of this round are not in the repository. <!-- not a result: one try that is not counted -->
-- The callers of our test cluster come in through one ingress node, server 1. A restart of that server ends their open connections. That was seen once, in the same round: they were reset 7.4 s after the order, the machines ran on, and new connections worked again after about 9 s. A cluster with more than one ingress node was not tried. <!-- not a result: one try that is not counted -->
+- The callers of my test cluster come in through one ingress node, server 1. A restart of that server ends their open connections. That was seen once, in the same round: they were reset 7.4 s after the order, the machines ran on, and new connections worked again after about 9 s. A cluster with more than one ingress node was not tried. <!-- not a result: one try that is not counted -->
 - The panics lie within one second. Crashes that are spread over a minute were not tried, and no server crashed while another one was coming back. <!-- not a result: what was not tried -->
 - No machine was on its way from one server to another when they crashed. The one that was moved had arrived before.
 - Server 1, with the ingress and without machines, did not crash alone.
@@ -195,7 +195,7 @@ Nothing that a machine confirmed in that time was on its disk afterwards, in all
 
 ## Run it
 
-On Ubuntu with KVM that allows virtual servers inside virtual servers, as root, in a `git clone` of this repository. An unpacked archive is refused, because the judges want to know which commit a round is from. The four servers take 14 GiB of memory, 24 with our release, and 8 processors. <!-- not a result: what tests/rounds/three.sh gives them -->
+On Ubuntu with KVM that allows virtual servers inside virtual servers, as root, in a `git clone` of this repository. An unpacked archive is refused, because the judges want to know which commit a round is from. The four servers take 14 GiB of memory, 24 with my release, and 8 processors. <!-- not a result: what tests/rounds/three.sh gives them -->
 
 ```bash
 apt-get update && apt-get install qemu-system-x86 qemu-utils jq curl xz-utils
@@ -207,13 +207,13 @@ tests/rounds/three.sh plain /tmp/three-1
 
 The call makes the servers, starts the eight machines, crashes the three servers, judges, prints a line for each machine and stops the servers. The folder must not be there yet. With the servers already made, one run takes between four and five minutes. <!-- not a result: from the clock of the runs above --> The first call also makes the servers and loads Ubuntu's image, virtax's release and the machines' image. The servers stay in `~/.local/state/as-you-were-three` for the next call.
 
-With our build, as in the three runs above:
+With my build, as in the three runs above:
 
 ```bash
 tests/rounds/three.sh ours /tmp/ours-1 release --moved --point
 ```
 
-`release` is our published build, which is loaded once. The servers for it lie in `~/.local/state/as-you-were-three-ours`, beside the plain ones.
+`release` is my published build, which is loaded once. The servers for it lie in `~/.local/state/as-you-were-three-ours`, beside the plain ones.
 
 The three kinds of plain virtax:
 
@@ -223,7 +223,7 @@ tests/rounds/three.sh plain /tmp/young-1 --create-at 130 --wait 0 --crash-at 150
 tests/rounds/three.sh plain /tmp/written-1 --create-at 130 --wait 0 --crash-at 150 --write-out
 ```
 
-It ends with 0 when the run is as planned. For plain virtax that is a run in which every machine is lost, every round is whole and nothing else went wrong. With our build every machine has to go on. What each file in the folder means is in [tests/rounds/README.md](../tests/rounds/README.md). <!-- not a result: what the exit code means -->
+It ends with 0 when the run is as planned. For plain virtax that is a run in which every machine is lost, every round is whole and nothing else went wrong. With my build every machine has to go on. What each file in the folder means is in [tests/rounds/README.md](../tests/rounds/README.md). <!-- not a result: what the exit code means -->
 
 The call asks `judge.py` alone. The second judge is written in Go. With Go on the computer, both of them read the same folder, and it ends with 0 only when they agree on every round and the run is as planned: <!-- not a result: what the script does -->
 

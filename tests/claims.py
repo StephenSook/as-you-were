@@ -26,7 +26,7 @@ NAMES_FACTS = re.compile(r'<!-- fact: ([\w.-]+(?:\s*,\s*[\w.-]+)*) -->')
 OF = re.compile(r'(?<![\w.])(\d[\d,]*) of (\d[\d,]*)(?![\w])')
 # A claim about how many times, said without a digit: "after all six crashes", "after every crash".
 WORDS = 'two three four five six seven eight nine ten eleven twelve'.split()
-QUANTIFIED = re.compile(rf'\b(?:(?:all|every|each|{"|".join(WORDS)})\s+)(?:(?:of\s+)?(?:the|our|these|those|its|their)\s+|(?<=all\s)of\s+|(?<=each\s)of\s+)?'
+QUANTIFIED = re.compile(rf'\b(?:(?:all|every|each|{"|".join(WORDS)})\s+)(?:(?:of\s+)?(?:the|our|my|these|those|its|their)\s+|(?<=all\s)of\s+|(?<=each\s)of\s+)?'
                         rf'(?:({"|".join(WORDS)})\s+)?(?:(?:counted|judged|real|recorded|planted)\s+)?'
                         r'(?:crash(?:es)?|rounds?|servers?)(?![\w/-]|\.\w)', re.I)
 # A fact with one of these units counts how many of n went well.
