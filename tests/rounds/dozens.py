@@ -185,6 +185,16 @@ def play(root, args, stack, rigs, bound):
             disks.keep(root, "status-later.txt", lambda: rigs[0].call("ssh", "/usr/lib/raise/raise status 2>&1; true", timeout=60))
 
 
+def only_left_behind(error):
+    """Did nothing go wrong but that the server did not take all machines away in time? A session has 30 s for that, and a server that
+    has just crashed can need longer. It is thrown away after the round. An error of the round itself is in the same chain and counts."""
+    while error:
+        if type(error) is not RuntimeError or not str(error).startswith("cleanup incomplete: "):
+            return False
+        error = error.__context__
+    return True
+
+
 def played(root, args):
     try:
         with ExitStack() as stack:
@@ -194,6 +204,10 @@ def played(root, args):
         save(root / "interrupted.json", dict(status="INCOMPLETE", why=str(e)), "x")
         print("INCOMPLETE", e, flush=True)
         return SMALL
+    except RuntimeError as e:
+        if not only_left_behind(e):
+            raise
+        print("left on the server, which is thrown away:", e, flush=True)
     said = report(root)
     save(root / "verdict.json", said, "x")
     print(args.run, said["verdict"], *said["reasons"], f"{said['went_on']} of {said['machines']} machines went on", flush=True)

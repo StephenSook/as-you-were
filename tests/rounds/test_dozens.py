@@ -2,7 +2,7 @@
 """PLAYED, on Linux loopback: the round with dozens of machines, with three of them. Played are the server and virtax. The
 machines' programs, their files and the callers are the real ones."""
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import json
 from pathlib import Path
 import shutil
@@ -209,6 +209,26 @@ def test_what_is_missing_or_wrong_is_no_pass(copy, change, reason):
     assert said["verdict"] == "INCOMPLETE" and said["reasons"][0] == reason and not dozens_judge.expected(copy, said)
 
 
+@contextmanager
+def left(what):
+    try:
+        yield
+    finally:
+        raise RuntimeError(what)
+
+
+@pytest.mark.parametrize("ends,error,only", [
+    (["cleanup incomplete: machine", "cleanup incomplete: machine, disk"], None, True), (["cleanup incomplete: machine"], ValueError("a round"), False),
+    (["cleanup incomplete: machine"], RuntimeError("the crash has no answer"), False), (["another", "cleanup incomplete: machine"], None, False)])
+def test_what_is_left_on_a_server_hides_no_other_error(ends, error, only):
+    with pytest.raises(RuntimeError) as raised, ExitStack() as stack:
+        for end in ends:
+            stack.enter_context(left(end))
+        if error:
+            raise error
+    assert dozens.only_left_behind(raised.value) is only
+
+
 def test_a_small_machine_is_asked_for(monkeypatch):
     asked = []
     monkeypatch.setattr(dozens.Rig, "make", lambda self, owner, kind, *args, command=(): asked.append((kind, args)))
@@ -234,6 +254,9 @@ def test_the_recorded_machines_are_counted_again():
 
 def test_both_judges_say_the_same_of_each_recorded_machine(recorded, replay):
     said = dozens_judge.report(recorded)
+    # The pause that count.txt gives is the silence that the judge measured, wherever a machine went on.
+    pauses = {str(number): pause for number, pause, _ in dozens_judge.each(recorded, said)}
+    assert {number: pauses[number] for number in said["silent_ms"]} == said["silent_ms"]
     for trial in json.loads((recorded / "cases.json").read_text()):
         verdict = replay(recorded / f"{trial['round']}-{trial['case']}")[0]
         lost = trial["case"] == "panic" and trial["round"] in {*said["not_on"]} - {*said["stopped_later"]}

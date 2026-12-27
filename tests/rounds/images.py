@@ -28,6 +28,7 @@ import traceback
 
 import disks
 from disks_judge import searched
+from dozens import only_left_behind
 from faults import catalog, new_seeds, schedule
 from images_judge import expected, lines, report
 from run import counted, locked_server
@@ -462,6 +463,10 @@ def played(root, args):
         save(root / "interrupted.json", dict(status="INCOMPLETE", why=str(e)), "x")
         print("INCOMPLETE", e, flush=True)
         return SMALL
+    except RuntimeError as e:
+        if not only_left_behind(e):
+            raise
+        print("left on the server, which is thrown away:", e, flush=True)
     said = report(root)
     save(root / "verdict.json", said, "x")
     print(*lines(said), sep="\n", flush=True)

@@ -135,13 +135,13 @@ def lines(said):
 
 
 def each(root, said):
-    """Of each machine: its longest pause between two answers in ms, which began at the crash, and how long after the order to crash the
-    last answer on its old connections came."""
+    """Of each machine: its longest pause between two answers in ms, of those that ended after the order to crash, and how long after that
+    order the last answer on its old connections came. A caller can be silent for longer before it, while it waits for all others."""
     for trial in rounds(root)[1]:
         r = judge.Round(path(root, trial))
         times = [row["t_ms"] for row in map(json.loads, (path(root, trial) / "guest.jsonl").read_text().splitlines())]
         asked = r.steps["panic"]["asked_ms"]
-        yield trial["round"], max(then - before for before, then in zip(times, times[1:])), times[-1] - asked
+        yield trial["round"], max((then - before for before, then in zip(times, times[1:]) if then > asked), default=0), times[-1] - asked
 
 
 def count(folder):
