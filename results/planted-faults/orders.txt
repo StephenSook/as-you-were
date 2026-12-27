@@ -1,0 +1,234 @@
+How the runs of these two folders were ordered, in which server 3 dies through a planted fault. 26 December 2026, times in UTC,
+by the clock of the computer that ran them. Uncounted: a run whose end is not the expected one stays here as it came out.
+
+The list, written at 09:47:07.973 with the tests of commit a82058a3c303abeafe74f43b45e277fb2e4d2795, before its first run began.
+ours is the release of commit de53afe1b208c09a2c00ff13f55d13dd59431939, whose release.txt has the SHA-256 673a3d2ef063125aeae753ed8a5239d169278d4e594ed5a6e0704eaa5c2ae570.
+plain is virtax v0.1.19 alone. The other four machines, on server 2, are expected to go on in every run.
+
+  plain/hardware-1     ways NEW hardware          expected: the server starts again, and its four machines start anew
+  ours/hardware-1      ways NEW hardware  release expected: our second Linux goes on with the four machines and their connections
+  plain/interrupt-1    ways NEW interrupt         expected: the server starts again, and its four machines start anew
+  ours/interrupt-1     ways NEW interrupt release expected: our second Linux goes on with the four machines and their connections
+  plain/program-1      ways NEW program           expected: the server lives, and its machines go on
+  ours/program-1       ways NEW program   release expected: our second Linux goes on with the four machines and their connections
+  plain/receive-1      ways NEW receive           expected: the server starts again, and its four machines start anew
+  ours/receive-1       ways NEW receive   release expected: our second Linux goes on with the four machines and their connections
+  plain/memory-1       ways NEW memory            expected: the server starts again, and its four machines start anew
+  ours/memory-1        ways NEW memory    release expected: our second Linux goes on with the four machines and their connections
+  plain/stack-1        ways NEW stack             expected: the server starts again, and its four machines start anew
+  ours/stack-1         ways NEW stack     release expected: our second Linux goes on with the four machines and their connections
+  ours/triple-1        ways NEW triple    release expected: the server starts again, and its four machines start anew
+  plain/triple-1       ways NEW triple            expected: the server starts again, and its four machines start anew
+  ours/hardware-2      ways NEW hardware  release expected: our second Linux goes on with the four machines and their connections
+  plain/hardware-2     ways NEW hardware          expected: the server starts again, and its four machines start anew
+  ours/interrupt-2     ways NEW interrupt release expected: our second Linux goes on with the four machines and their connections
+  plain/interrupt-2    ways NEW interrupt         expected: the server starts again, and its four machines start anew
+  ours/program-2       ways NEW program   release expected: our second Linux goes on with the four machines and their connections
+  plain/program-2      ways NEW program           expected: the server lives, and its machines go on
+  ours/receive-2       ways NEW receive   release expected: our second Linux goes on with the four machines and their connections
+  plain/receive-2      ways NEW receive           expected: the server starts again, and its four machines start anew
+  ours/memory-2        ways NEW memory    release expected: our second Linux goes on with the four machines and their connections
+  plain/memory-2       ways NEW memory            expected: the server starts again, and its four machines start anew
+  ours/stack-2         ways NEW stack     release expected: our second Linux goes on with the four machines and their connections
+  plain/stack-2        ways NEW stack             expected: the server starts again, and its four machines start anew
+  plain/triple-2       ways NEW triple            expected: the server starts again, and its four machines start anew
+  ours/triple-2        ways NEW triple    release expected: the server starts again, and its four machines start anew
+
+None of the runs above began. They were all held back: the module that plants the fault wrote "planted by a test" on the console,
+and the test looked for "die: planted by a test". That was found by reading, before the first run. The same runs are ordered again below.
+
+  plain/hardware-1 was held back: the test looked for another word than the module wrote
+  ours/hardware-1 was held back: the test looked for another word than the module wrote
+  plain/interrupt-1 was held back: the test looked for another word than the module wrote
+  ours/interrupt-1 was held back: the test looked for another word than the module wrote
+  plain/program-1 was held back: the test looked for another word than the module wrote
+  ours/program-1 was held back: the test looked for another word than the module wrote
+  plain/receive-1 was held back: the test looked for another word than the module wrote
+  ours/receive-1 was held back: the test looked for another word than the module wrote
+  plain/memory-1 was held back: the test looked for another word than the module wrote
+  ours/memory-1 was held back: the test looked for another word than the module wrote
+  plain/stack-1 was held back: the test looked for another word than the module wrote
+  ours/stack-1 was held back: the test looked for another word than the module wrote
+  ours/triple-1 was held back: the test looked for another word than the module wrote
+  plain/triple-1 was held back: the test looked for another word than the module wrote
+  ours/hardware-2 was held back: the test looked for another word than the module wrote
+  plain/hardware-2 was held back: the test looked for another word than the module wrote
+  ours/interrupt-2 was held back: the test looked for another word than the module wrote
+  plain/interrupt-2 was held back: the test looked for another word than the module wrote
+  ours/program-2 was held back: the test looked for another word than the module wrote
+  plain/program-2 was held back: the test looked for another word than the module wrote
+  ours/receive-2 was held back: the test looked for another word than the module wrote
+  plain/receive-2 was held back: the test looked for another word than the module wrote
+  ours/memory-2 was held back: the test looked for another word than the module wrote
+  plain/memory-2 was held back: the test looked for another word than the module wrote
+  ours/stack-2 was held back: the test looked for another word than the module wrote
+  plain/stack-2 was held back: the test looked for another word than the module wrote
+  plain/triple-2 was held back: the test looked for another word than the module wrote
+  ours/triple-2 was held back: the test looked for another word than the module wrote
+
+The list, written at 10:23:10.343 with the tests of commit 621e8f5e7d802d7478bf38571353a0d0bc3ffcb7, before its first run began.
+All runs of ours come first and those of plain after them, whenever there is room on the drive for the servers of plain. That was
+fixed before the first run, and for the reason of room alone. The fatal error of the hardware is the first one in each part.
+
+  ours/hardware-1      ways NEW hardware  release expected: our second Linux goes on with the four machines and their connections
+  ours/interrupt-1     ways NEW interrupt release expected: our second Linux goes on with the four machines and their connections
+  ours/program-1       ways NEW program   release expected: our second Linux goes on with the four machines and their connections
+  ours/receive-1       ways NEW receive   release expected: our second Linux goes on with the four machines and their connections
+  ours/memory-1        ways NEW memory    release expected: our second Linux goes on with the four machines and their connections
+  ours/stack-1         ways NEW stack     release expected: our second Linux goes on with the four machines and their connections
+  ours/triple-1        ways NEW triple    release expected: the server starts again, and its four machines start anew
+  ours/hardware-2      ways NEW hardware  release expected: our second Linux goes on with the four machines and their connections
+  ours/interrupt-2     ways NEW interrupt release expected: our second Linux goes on with the four machines and their connections
+  ours/program-2       ways NEW program   release expected: our second Linux goes on with the four machines and their connections
+  ours/receive-2       ways NEW receive   release expected: our second Linux goes on with the four machines and their connections
+  ours/memory-2        ways NEW memory    release expected: our second Linux goes on with the four machines and their connections
+  ours/stack-2         ways NEW stack     release expected: our second Linux goes on with the four machines and their connections
+  ours/triple-2        ways NEW triple    release expected: the server starts again, and its four machines start anew
+  plain/hardware-1     ways NEW hardware          expected: the server starts again, and its four machines start anew
+  plain/interrupt-1    ways NEW interrupt         expected: the server starts again, and its four machines start anew
+  plain/program-1      ways NEW program           expected: the server lives, and its machines go on
+  plain/receive-1      ways NEW receive           expected: the server starts again, and its four machines start anew
+  plain/memory-1       ways NEW memory            expected: the server starts again, and its four machines start anew
+  plain/stack-1        ways NEW stack             expected: the server starts again, and its four machines start anew
+  plain/triple-1       ways NEW triple            expected: the server starts again, and its four machines start anew
+  plain/hardware-2     ways NEW hardware          expected: the server starts again, and its four machines start anew
+  plain/interrupt-2    ways NEW interrupt         expected: the server starts again, and its four machines start anew
+  plain/program-2      ways NEW program           expected: the server lives, and its machines go on
+  plain/receive-2      ways NEW receive           expected: the server starts again, and its four machines start anew
+  plain/memory-2       ways NEW memory            expected: the server starts again, and its four machines start anew
+  plain/stack-2        ways NEW stack             expected: the server starts again, and its four machines start anew
+  plain/triple-2       ways NEW triple            expected: the server starts again, and its four machines start anew
+
+None of these runs began either. They were held back when this computer got a second drive for the servers' disks: a series does not
+change its drive. The same runs are ordered again below, in the same order. The tests are newer ones, which also ask of each run
+whether the server's console has the words of the planted fault.
+
+  ours/hardware-1 was held back: the servers got disks on another drive
+  ours/interrupt-1 was held back: the servers got disks on another drive
+  ours/program-1 was held back: the servers got disks on another drive
+  ours/receive-1 was held back: the servers got disks on another drive
+  ours/memory-1 was held back: the servers got disks on another drive
+  ours/stack-1 was held back: the servers got disks on another drive
+  ours/triple-1 was held back: the servers got disks on another drive
+  ours/hardware-2 was held back: the servers got disks on another drive
+  ours/interrupt-2 was held back: the servers got disks on another drive
+  ours/program-2 was held back: the servers got disks on another drive
+  ours/receive-2 was held back: the servers got disks on another drive
+  ours/memory-2 was held back: the servers got disks on another drive
+  ours/stack-2 was held back: the servers got disks on another drive
+  ours/triple-2 was held back: the servers got disks on another drive
+  plain/hardware-1 was held back: the servers got disks on another drive
+  plain/interrupt-1 was held back: the servers got disks on another drive
+  plain/program-1 was held back: the servers got disks on another drive
+  plain/receive-1 was held back: the servers got disks on another drive
+  plain/memory-1 was held back: the servers got disks on another drive
+  plain/stack-1 was held back: the servers got disks on another drive
+  plain/triple-1 was held back: the servers got disks on another drive
+  plain/hardware-2 was held back: the servers got disks on another drive
+  plain/interrupt-2 was held back: the servers got disks on another drive
+  plain/program-2 was held back: the servers got disks on another drive
+  plain/receive-2 was held back: the servers got disks on another drive
+  plain/memory-2 was held back: the servers got disks on another drive
+  plain/stack-2 was held back: the servers got disks on another drive
+  plain/triple-2 was held back: the servers got disks on another drive
+
+The list, written at 12:21:37.814 with the tests of commit d8582526e55a6739a9d99a6e27ece55ccebb4778, before its first run began.
+ours is the release of commit de53afe1b208c09a2c00ff13f55d13dd59431939, whose release.txt has the SHA-256 673a3d2ef063125aeae753ed8a5239d169278d4e594ed5a6e0704eaa5c2ae570.
+All servers have their disks on the second drive of this computer, of the same kind as the first (KIOXIA KCD8XPUG1T92, xfs), from the first run to the last.
+plain is virtax v0.1.19 alone. The other four machines, on server 2, are expected to go on in every run.
+All runs of ours come first and those of plain after them, as in the list before. The fatal error of the hardware is the first one in each part.
+
+  ours/hardware-1      ways NEW hardware  release expected: our second Linux goes on with the four machines and their connections
+  ours/interrupt-1     ways NEW interrupt release expected: our second Linux goes on with the four machines and their connections
+  ours/program-1       ways NEW program   release expected: our second Linux goes on with the four machines and their connections
+  ours/receive-1       ways NEW receive   release expected: our second Linux goes on with the four machines and their connections
+  ours/memory-1        ways NEW memory    release expected: our second Linux goes on with the four machines and their connections
+  ours/stack-1         ways NEW stack     release expected: our second Linux goes on with the four machines and their connections
+  ours/triple-1        ways NEW triple    release expected: the server starts again, and its four machines start anew
+  ours/hardware-2      ways NEW hardware  release expected: our second Linux goes on with the four machines and their connections
+  ours/interrupt-2     ways NEW interrupt release expected: our second Linux goes on with the four machines and their connections
+  ours/program-2       ways NEW program   release expected: our second Linux goes on with the four machines and their connections
+  ours/receive-2       ways NEW receive   release expected: our second Linux goes on with the four machines and their connections
+  ours/memory-2        ways NEW memory    release expected: our second Linux goes on with the four machines and their connections
+  ours/stack-2         ways NEW stack     release expected: our second Linux goes on with the four machines and their connections
+  ours/triple-2        ways NEW triple    release expected: the server starts again, and its four machines start anew
+  plain/hardware-1     ways NEW hardware          expected: the server starts again, and its four machines start anew
+  plain/interrupt-1    ways NEW interrupt         expected: the server starts again, and its four machines start anew
+  plain/program-1      ways NEW program           expected: the server lives, and its machines go on
+  plain/receive-1      ways NEW receive           expected: the server starts again, and its four machines start anew
+  plain/memory-1       ways NEW memory            expected: the server starts again, and its four machines start anew
+  plain/stack-1        ways NEW stack             expected: the server starts again, and its four machines start anew
+  plain/triple-1       ways NEW triple            expected: the server starts again, and its four machines start anew
+  plain/hardware-2     ways NEW hardware          expected: the server starts again, and its four machines start anew
+  plain/interrupt-2    ways NEW interrupt         expected: the server starts again, and its four machines start anew
+  plain/program-2      ways NEW program           expected: the server lives, and its machines go on
+  plain/receive-2      ways NEW receive           expected: the server starts again, and its four machines start anew
+  plain/memory-2       ways NEW memory            expected: the server starts again, and its four machines start anew
+  plain/stack-2        ways NEW stack             expected: the server starts again, and its four machines start anew
+  plain/triple-2       ways NEW triple            expected: the server starts again, and its four machines start anew
+
+  12:21:37 ours/hardware-1 begins, load 10.84 8.59 7.14, 42 GB of memory free, builds beside it: 2
+  12:24:39 ours/hardware-1 ended with 0
+  12:24:39 ours/interrupt-1 begins, load 5.44 7.60 7.06, 46 GB of memory free, builds beside it: 2
+  12:27:42 ours/interrupt-1 ended with 0
+  12:27:42 ours/program-1 begins, load 44.19 23.52 13.19, 44 GB of memory free, builds beside it: 2
+  12:30:45 ours/program-1 ended with 0
+  12:30:45 ours/receive-1 begins, load 17.00 19.24 13.36, 45 GB of memory free, builds beside it: 2
+  12:33:48 ours/receive-1 ended with 0
+  12:33:48 ours/memory-1 begins, load 16.60 18.85 14.28, 40 GB of memory free, builds beside it: 2
+  12:36:50 ours/memory-1 ended with 0
+  12:36:50 ours/stack-1 begins, load 5.94 13.86 13.25, 43 GB of memory free, builds beside it: 2
+  12:39:49 ours/stack-1 ended with 0
+  12:39:49 ours/triple-1 begins, load 2.03 8.79 11.41, 46 GB of memory free, builds beside it: 2
+  12:42:51 ours/triple-1 ended with 0
+  12:42:51 ours/hardware-2 begins, load 24.60 12.61 12.20, 45 GB of memory free, builds beside it: 2
+  12:45:55 ours/hardware-2 ended with 0
+  12:45:55 ours/interrupt-2 begins, load 15.28 13.02 12.41, 39 GB of memory free, builds beside it: 2
+  12:48:58 ours/interrupt-2 ended with 0
+  12:48:58 ours/program-2 begins, load 12.43 12.81 12.43, 42 GB of memory free, builds beside it: 2
+  12:52:00 ours/program-2 ended with 0
+  12:52:00 ours/receive-2 begins, load 8.39 11.41 12.01, 40 GB of memory free, builds beside it: 2
+  12:55:02 ours/receive-2 ended with 0
+  12:55:02 ours/memory-2 begins, load 9.00 9.93 11.30, 42 GB of memory free, builds beside it: 2
+  12:58:04 ours/memory-2 ended with 0
+
+The order of the rest was changed at 13:05, before any run of plain had begun: the 14 runs of plain come first, then ours/stack-2 and ours/triple-2.
+The reason: how virtax alone behaves after an error of the hardware is asked for first. No run was taken out and none was added.
+
+  20:06:33 plain/hardware-1 begins, load 6.29 6.81 7.37, 35 GB of memory free, builds beside it: 2
+  20:09:35 plain/hardware-1 ended with 0
+  20:09:35 plain/interrupt-1 begins, load 8.23 8.00 7.73, 40 GB of memory free, builds beside it: 2
+  20:12:36 plain/interrupt-1 ended with 0
+  20:12:36 plain/program-1 begins, load 4.47 6.67 7.29, 41 GB of memory free, builds beside it: 2
+  20:15:37 plain/program-1 ended with 0
+  20:15:37 plain/receive-1 begins, load 13.59 8.82 7.91, 39 GB of memory free, builds beside it: 2
+  20:18:38 plain/receive-1 ended with 0
+  20:18:38 plain/memory-1 begins, load 17.50 16.99 11.54, 36 GB of memory free, builds beside it: 2
+  20:21:47 plain/memory-1 ended with 0
+  20:21:47 plain/stack-1 begins, load 10.02 13.74 11.29, 34 GB of memory free, builds beside it: 2
+  20:24:48 plain/stack-1 ended with 0
+  20:24:48 plain/triple-1 begins, load 13.87 13.42 11.56, 38 GB of memory free, builds beside it: 2
+  20:27:50 plain/triple-1 ended with 0
+  From here on it is 27 December 2026.
+  03:44:39 plain/hardware-2 begins, load 8.54 6.24 7.05, 37 GB of memory free, builds beside it: 2
+  03:47:40 plain/hardware-2 ended with 0
+  03:47:40 plain/interrupt-2 begins, load 7.27 6.45 6.97, 39 GB of memory free, builds beside it: 2
+  03:50:42 plain/interrupt-2 ended with 0
+  03:50:42 plain/program-2 begins, load 7.31 6.29 6.77, 39 GB of memory free, builds beside it: 2
+  03:53:43 plain/program-2 ended with 0
+  03:53:43 plain/receive-2 begins, load 7.65 7.43 7.18, 34 GB of memory free, builds beside it: 2
+  03:56:44 plain/receive-2 ended with 0
+  03:56:44 plain/memory-2 begins, load 6.80 7.30 7.18, 44 GB of memory free, builds beside it: 2
+  03:59:52 plain/memory-2 ended with 0
+  03:59:52 plain/stack-2 begins, load 8.52 7.59 7.29, 42 GB of memory free, builds beside it: 2
+  04:02:52 plain/stack-2 ended with 0
+  04:02:52 plain/triple-2 begins, load 5.76 6.84 7.06, 41 GB of memory free, builds beside it: 2
+  04:05:53 plain/triple-2 ended with 0
+  04:05:53 ours/stack-2 begins, load 6.10 6.70 6.98, 36 GB of memory free, builds beside it: 2
+  04:08:53 ours/stack-2 ended with 0
+  04:08:53 ours/triple-2 begins, load 3.97 5.47 6.46, 40 GB of memory free, builds beside it: 2
+  04:11:54 ours/triple-2 ended with 0
+the list is over at 04:11:54
+
+Written after the list was over: a search of ours over a drive of this computer ran from 20:13:28 to 20:15:49 on 26 December,
+beside plain/program-1 and the first seconds of plain/receive-1.

@@ -80,11 +80,12 @@ One could log in there again 4.8 to 8.4 s after each crash, and virtax's ingress
 
 **The look took 0.47 to 0.65 ms** before anything went on. That is `looked_us` in `/keep/raise/wakes.jsonl`, of the ten rounds with a verdict and the four crashes of server 1. <!-- not a result: fourteen crashes on virtual servers that share a computer with builds -->
 
+**With virtax v0.1.19 alone** the server also starts again after such an error, and its machines start from their disks. 0 of 8 went on in two runs ([`planted-faults`](../planted-faults/README.md)). So the later build does here what virtax does by itself. <!-- fact: planted-faults-plain-hardware-went-on -->
+
 **What this does not show.**
 
 - What a real error does. QEMU reported the errors, and the hardware below was whole. For the words of the firmware a module of ours wrote them and ended Linux: these virtual servers have no such firmware.
 - That every error of the hardware is seen. The words are those of Linux 7.0, and [the limits](../../docs/LIMITS.md#an-error-of-the-hardware) name the ones that only a test has read.
-- What virtax alone does after such an error. We expect that the server starts again and its machines from their disks, and those rounds are not played yet.
 
 | File | What it is |
 | --- | --- |
