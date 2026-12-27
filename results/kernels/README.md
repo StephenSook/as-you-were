@@ -184,6 +184,8 @@ Then three crashes as before:
 | [`repaired-617-2`](repaired-617-2/judged/) | 1758240315 | PASS | yes | 1,009 ms <!-- fact: kernels-silence-repaired-617-2 --> |
 | [`repaired-617-3`](repaired-617-3/judged/) | 51172292 | PASS | yes | 1,154 ms <!-- fact: kernels-silence-repaired-617-3 --> |
 
+**The release that is made of this tree was not crashed on this kernel yet.** [What it has to show](PLAN-JOINED-6.17.md) was written before it was built, and the SHA-256 of that plan is `dac3e70120abf865c72563c304d654da721b2fc3d73f7a69a9bf5e14a17bfb03`. It is a crash with a usual Linux, by the same five points as on `7.0.0-44`, and one with the machine that holds an odd value in 75 registers.
+
 ### With the second program
 
 | Series | What was played | How it ended |
