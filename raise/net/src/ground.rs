@@ -27,7 +27,7 @@ const PINS: &CStr = c"/sys/fs/bpf";
 /// Only with the kept address of vx-ing, see results/metal/shut-way: the first answers leave earlier so, before udev looks at
 /// that device, and without the kept address the ingress node goes on sending to the one that udev takes away.
 const ASKS: [(&str, &str); 3] = [("retrans_time_ms", "50"), ("mcast_solicit", "100"), ("unres_qlen_bytes", "1048576")];
-/// What the cards had before the crash, until the server's own system runs. `/run` goes on into it.
+/// What the cards had before the crash, until it is put back in the server's own system. `/run` goes on into it.
 const ASKED: &str = "/run/raise/net-asked.json";
 /// A driver finds its card in a thread of its own, some of them only after they have waited for it.
 const CARD_COMES: Duration = Duration::from_secs(10);
@@ -99,11 +99,22 @@ fn pins() -> Result<(), String> {
 /// The kernel's settings for networks that the server's owner or its system can have changed, by their place in
 /// /proc/sys/net. They come back with that system, but a device takes its own from them when it is made, and a card its
 /// queue when it goes up.
-pub fn settings<'a>(cards: impl Iterator<Item = &'a str> + Clone) -> Result<Vec<(String, String)>, String> {
-    settings_in(Path::new(SETTINGS), cards)
+///
+/// `last` are those of the list before. What `ask_as_before` could not put back is taken from there and not from the
+/// kernel, where it is still `ask_often`'s and not the owner's. If it is not there either, it is left out.
+pub fn settings<'a>(
+    last: &[(String, String)],
+    cards: impl Iterator<Item = &'a str> + Clone,
+) -> Result<Vec<(String, String)>, String> {
+    settings_in(Path::new(SETTINGS), Path::new(ASKED), last, cards)
 }
 
-fn settings_in<'a>(root: &Path, cards: impl Iterator<Item = &'a str> + Clone) -> Result<Vec<(String, String)>, String> {
+fn settings_in<'a>(
+    root: &Path,
+    before: &Path,
+    last: &[(String, String)],
+    cards: impl Iterator<Item = &'a str> + Clone,
+) -> Result<Vec<(String, String)>, String> {
     let mut found = Vec::new();
     let mut keep = |place: String| {
         if let Ok(value) = fs::read_to_string(root.join(&place)) {
@@ -129,7 +140,16 @@ fn settings_in<'a>(root: &Path, cards: impl Iterator<Item = &'a str> + Clone) ->
         names.iter().for_each(|name| keep(format!("{folder}/{name}")));
     }
     // Of a card's settings for its neighbours those that `ask_often` changes.
-    asked(cards).for_each(|(place, _)| keep(place));
+    let left = not_put_back(before);
+    found.extend(asked(cards).filter_map(|(place, _)| {
+        // When nobody can read what is left, it can be each of them.
+        if left.as_ref().is_ok_and(|left| left.iter().all(|(other, _)| *other != place)) {
+            let value = fs::read_to_string(root.join(&place)).ok()?;
+            Some((place, value.trim().to_owned()))
+        } else {
+            last.iter().find(|(known, _)| *known == place).cloned()
+        }
+    }));
     Ok(found)
 }
 
@@ -206,23 +226,44 @@ fn ask_often_in<'a>(
     refused
 }
 
-/// For the time when the switch passes everything. Without a crash before it there is nothing to do.
+/// What `ask_often` changed and `ask_as_before` did not put back yet, with the values from before.
+fn not_put_back(before: &Path) -> Result<Vec<(String, String)>, String> {
+    let failed = |why: String| format!("{}: {why}", before.display());
+    match fs::read_to_string(before) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) => Err(failed(error.to_string())),
+        // By a program that was ended before it had changed anything.
+        Ok(text) if text.is_empty() => Ok(Vec::new()),
+        Ok(text) => serde_json::from_str(&text).map_err(|error| failed(error.to_string())),
+    }
+}
+
+/// For the time when the switch passes everything. Without a crash before it there is nothing to do. What the kernel
+/// refuses stays in the file, for `settings` and for the next try.
 pub fn ask_as_before() -> Result<Vec<String>, String> {
     ask_as_before_in(Path::new(SETTINGS), Path::new(ASKED))
 }
 
 fn ask_as_before_in(root: &Path, before: &Path) -> Result<Vec<String>, String> {
-    let failed = |why: String| format!("{}: {why}", before.display());
-    let text = match fs::read_to_string(before) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        text => text.map_err(|error| failed(error.to_string()))?,
+    let mut left = not_put_back(before)?;
+    let mut refused = Vec::new();
+    left.retain(|setting| {
+        let why = set_in(root, std::slice::from_ref(setting));
+        refused.extend_from_slice(&why);
+        !why.is_empty()
+    });
+    let done = if left.is_empty() {
+        fs::remove_file(before)
+    } else {
+        // The old file is there until the new one is whole.
+        let new = before.with_extension("new");
+        let text = serde_json::to_string(&left).map_err(io::Error::from);
+        text.and_then(|text| fs::write(&new, text)).and_then(|()| fs::rename(&new, before))
     };
-    // An empty one is by a program that was ended before it had changed anything.
-    let text = if text.is_empty() { "[]" } else { &text };
-    let was: Vec<(String, String)> = serde_json::from_str(text).map_err(|error| failed(error.to_string()))?;
-    let refused = set_in(root, &was);
-    fs::remove_file(before).map_err(|error| failed(error.to_string()))?;
-    Ok(refused)
+    match done {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(format!("{}: {error}", before.display())),
+        _ => Ok(refused),
+    }
 }
 
 /// Until it is there, or the time for a card is over.
@@ -306,6 +347,11 @@ mod tests {
         root
     }
 
+    /// The settings in the list that is written under this kernel after the list `last`.
+    fn list(root: &Path, last: &[(String, String)], cards: &[&str]) -> Vec<(String, String)> {
+        settings_in(root, &root.join("before.json"), last, cards.iter().copied()).expect("settings")
+    }
+
     fn asks(root: &Path, card: &str) -> String {
         let of = root.join("ipv4/neigh").join(card);
         ASKS.map(|(name, _)| fs::read_to_string(of.join(name)).expect("a setting").trim().to_owned()).join(" ")
@@ -314,7 +360,7 @@ mod tests {
     #[test]
     fn a_card_asks_often_until_the_server_is_whole_again() {
         let folder = kernel("asks", &[("one", "1000 3 212992"), ("two", "700 3 212992")]);
-        let known = settings_in(&folder, ["one", "two"].into_iter()).expect("settings");
+        let known = list(&folder, &[], &["one", "two"]);
         let before = folder.join("before.json");
         // Nobody would put it back, so it stays as it is.
         let refused = ask_often_in(&folder, &folder.join("no/before.json"), &known, ["one"].into_iter());
@@ -338,7 +384,7 @@ mod tests {
     #[test]
     fn what_the_owner_gave_a_card_is_back_after_the_crash() {
         let crashed = kernel("owner-crashed", &[("one", "1000 5 212992"), ("two", "1000 3 212992")]);
-        let known = settings_in(&crashed, ["one", "two"].into_iter()).expect("settings");
+        let known = list(&crashed, &[], &["one", "two"]);
         // The next kernel knows nothing of that.
         let next = kernel("owner-next", &[("one", "1000 3 212992"), ("two", "1000 3 212992")]);
         let before = next.join("before.json");
@@ -364,7 +410,7 @@ mod tests {
     #[test]
     fn a_card_that_is_new_after_the_crash_stays_as_the_kernel_has_it() {
         let crashed = kernel("new-crashed", &[("one", "900 5 4096")]);
-        let known = settings_in(&crashed, ["one"].into_iter()).expect("settings");
+        let known = list(&crashed, &[], &["one"]);
         let next = kernel("new-next", &[("one", "1000 3 212992"), ("new", "1000 3 212992")]);
         let before = next.join("before.json");
         // `put` lets the cards of the list ask often, and this one is not in it.
@@ -376,6 +422,57 @@ mod tests {
         assert_eq!(ask_often_in(&next, &before, &known, ["one", "new"].into_iter()), Vec::<String>::new());
         assert_eq!(ask_as_before_in(&next, &before), Ok(vec![]));
         assert_eq!(["one", "new"].map(|card| asks(&next, card)), ["900 5 4096", "1000 3 212992"]);
+        [crashed, next].iter().for_each(|root| fs::remove_dir_all(root).expect("removed"));
+    }
+
+    #[test]
+    fn what_the_owner_gave_a_card_is_back_after_a_second_crash_when_it_could_not_be_put_back_after_the_first() {
+        let first = kernel("twice-first", &[("one", "1000 5 212992")]);
+        let known = list(&first, &[], &["one"]);
+        let second = kernel("twice-second", &[("one", "1000 3 212992")]);
+        let before = second.join("before.json");
+        assert_eq!(ask_often_in(&second, &before, &known, ["one"].into_iter()), Vec::<String>::new());
+        fs::write(&before, "[").expect("a file");
+        assert!(ask_as_before_in(&second, &before).is_err());
+        assert_eq!(asks(&second, "one"), "50 100 1048576");
+        // The next list has what the owner gave it, and so has each one after it.
+        let next = list(&second, &known, &["one"]);
+        assert_eq!(next, known);
+        assert_eq!(list(&second, &next, &["one"]), next);
+        // Without a list from before nobody knows it, and then it is left out.
+        assert!(list(&second, &[], &["one"]).is_empty());
+
+        let third = kernel("twice-third", &[("one", "1000 3 212992")]);
+        let before = third.join("before.json");
+        assert_eq!(ask_often_in(&third, &before, &next, ["one"].into_iter()), Vec::<String>::new());
+        assert_eq!(ask_as_before_in(&third, &before), Ok(vec![]));
+        assert_eq!(asks(&third, "one"), "1000 5 212992");
+        [first, second, third].iter().for_each(|root| fs::remove_dir_all(root).expect("removed"));
+    }
+
+    #[test]
+    fn only_what_the_kernel_refused_to_take_back_is_left_for_the_next_try() {
+        let crashed = kernel("refused-crashed", &[("one", "1000 5 212992")]);
+        let known = list(&crashed, &[], &["one"]);
+        let next = kernel("refused-next", &[("one", "1000 3 212992")]);
+        let before = next.join("before.json");
+        assert_eq!(ask_often_in(&next, &before, &known, ["one"].into_iter()), Vec::<String>::new());
+        let of = next.join("ipv4/neigh/one");
+        // Nobody can write to a folder, root neither.
+        fs::remove_file(of.join("mcast_solicit")).expect("removed");
+        fs::create_dir(of.join("mcast_solicit")).expect("a folder");
+        let refused = ask_as_before_in(&next, &before).expect("the rest is put back");
+        assert!(refused.len() == 1 && refused[0].starts_with("ipv4/neigh/one/mcast_solicit=5: "), "{refused:?}");
+        // What was put back is the owner's again, also when the owner changes it now.
+        fs::write(of.join("unres_qlen_bytes"), "4096").expect("a setting");
+        let values = |list: Vec<(String, String)>| list.into_iter().map(|(_, value)| value).collect::<Vec<_>>();
+        assert_eq!(values(list(&next, &known, &["one"])), ["1000", "5", "4096"]);
+
+        fs::remove_dir(of.join("mcast_solicit")).expect("removed");
+        fs::write(of.join("mcast_solicit"), "100").expect("a setting");
+        assert_eq!(ask_as_before_in(&next, &before), Ok(vec![]));
+        assert_eq!(asks(&next, "one"), "1000 5 4096");
+        assert!(!before.exists());
         [crashed, next].iter().for_each(|root| fs::remove_dir_all(root).expect("removed"));
     }
 

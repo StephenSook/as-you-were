@@ -133,14 +133,15 @@ pub struct Tap {
 }
 
 impl Known {
-    /// Reads the network of the running server.
-    pub fn now(kernel: Shape) -> Result<Self, String> {
-        Self::of(kernel, &Look::now())
+    /// Reads the network of the running server. What is not read there anew is as in the last list.
+    pub fn now(last: &Self) -> Result<Self, String> {
+        Self::of(last.kernel.clone(), &Look::now(), &last.settings)
     }
 
-    /// The network of the running server, with virtax' tables as they were at this look. What this cannot make again is an
-    /// error, because a server with it would come back with less than it had.
-    pub fn of(kernel: Shape, look: &Look) -> Result<Self, String> {
+    /// The network of the running server, with virtax' tables as they were at this look, and with the settings of the last
+    /// list for `ground::settings`. What this cannot make again is an error, because a server with it would come back with
+    /// less than it had.
+    pub fn of(kernel: Shape, look: &Look, last: &[(String, String)]) -> Result<Self, String> {
         let pins = Path::new(PIN_DIRECTORY);
         let single = Path::new(SINGLE_NODE_PIN_DIRECTORY);
         let here = Networks::of(pins, Path::new(INGRESS_PINS), single)?;
@@ -191,7 +192,7 @@ impl Known {
         Ok(Self {
             boot: read(BOOT)?,
             number: 0,
-            settings: ground::settings(cards.iter().map(|card| card.name.as_str()))?,
+            settings: ground::settings(last, cards.iter().map(|card| card.name.as_str()))?,
             cards,
             alone: alone.transpose()?,
             worker,
