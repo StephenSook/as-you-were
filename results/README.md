@@ -31,6 +31,7 @@ Which of these ran on a real server and which on virtual ones stands in [`WHERE.
 | [`broken-pages`](broken-pages/) | The hardware calls a page of a machine broken, six ways, with a build after the release that keeps a list of such pages and with virtax v0.1.19 alone. When Linux got over the error, only the machine that had read its page was ended, and no new machine got the page, also not after a crash. When Linux did not get over it, everything of that server started again: so it was when Linux itself read the page, and with virtax alone on a processor that cannot recover. One run broke off by a fault of the test | not counted |
 | [`installer-halves`](installer-halves/) | What a crash leaves between the two halves of two steps of the installer, written by the test: before the two repairs the installer took it for done, and after its removal the dump tool stayed off. With the repairs every check passed | not counted |
 | [`release-gates`](release-gates/) | What was played on the release before it was used | not counted |
+| [`release-gates-0c6fcfa0f8`](release-gates-0c6fcfa0f8/) | The same for the release of 0c6fcfa0f832, made after this one: all seven passed | not counted |
 
 Its `virtax/` is that of the build in the next table byte for byte, and its `raise/` has further checks.
 

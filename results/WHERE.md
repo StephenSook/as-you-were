@@ -6,7 +6,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | --- | ---: |
 | [A real server](#a-real-server) | 10 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 17 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 121 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 122 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -142,6 +142,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`region-in-use`](region-in-use/) | QEMU ran four turns on an EPYC 4345P: four plays, a cluster with a plain server, the installer, and a crash with two machines. | [README.md](region-in-use/README.md) | `QEMU 8.2.2` |
 | [`registers`](registers/) | Test servers in QEMU on an EPYC 4345P ran the odd machine. | [README.md](registers/README.md) | `The servers are virtual ones` |
 | [`release-gates`](release-gates/) | QEMU ran the release checks on an EPYC 4345P. | [README.md](release-gates/README.md) | `QEMU 8.2.2` |
+| [`release-gates-0c6fcfa0f8`](release-gates-0c6fcfa0f8/) | QEMU ran the release checks on an EPYC 4345P. | [README.md](release-gates-0c6fcfa0f8/README.md) | `QEMU 8.2.2` |
 | [`release-gates-59704e324`](release-gates-59704e324/) | QEMU ran the release checks on an EPYC 4345P. | [README.md](release-gates-59704e324/README.md) | `QEMU 8.2.2` |
 | [`resized`](resized/) | A virtual server crashed after the resize. | [README.md](resized/README.md)<br>[console.txt](resized/console.txt) | `each with one crash of a virtual server`<br>`QEMU` |
 | [`restarted`](restarted/) | One virtual server was started again and then crashed. | [README.md](restarted/README.md) | `one virtual server on a shared computer` |

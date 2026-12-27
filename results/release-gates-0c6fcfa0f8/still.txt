@@ -1,0 +1,46 @@
+18:06:06 building
+18:06:06 a new server
+server 10: starting
+server 10: it is up, virtax: virtax-0.1.19
+region: made with 64 pages
+whole-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 1006 ms after the stop, the reason is on its own drive
+region: made with 64 pages
+less-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 639 ms after the stop, the reason is on its own drive
+region: made with 64 pages
+late-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 2130 ms after the stop, the reason is on its own drive
+region: made with 64 pages
+deaf-1: as it has to be: panics 1, faults 0, went on False, stand-ins for machines 0, reasons: processor 3 (APIC 3) did not answer the stop, times the kept disk was opened: 0, and it says that it leaves it alone, no reason on its own drive, counter measured [] kHz, handed on 3792854, used None
+region: made with 64 pages
+stranger-1: as it has to be: panics 1, faults 0, went on False, stand-ins for machines 0, reasons: card 0000:00:05.0 (1234:11e8) may write into memory and is not on the list of the loader, times the kept disk was opened: 1, checked 1083 ms after the stop, no reason on its own drive
+region: made with 64 pages
+CONTROL-deaf-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, reasons: processor 3 (APIC 3) did not answer the stop, pages written by others 2 of 1302234, deaf one counted 208568024, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, no reason on its own drive
+region: made with 64 pages
+whole-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 580 ms after the stop, the reason is on its own drive
+region: made with 64 pages
+less-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 554 ms after the stop, the reason is on its own drive
+region: made with 64 pages
+late-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 1998 ms after the stop, the reason is on its own drive
+region: made with 64 pages
+deaf-2: as it has to be: panics 1, faults 0, went on False, stand-ins for machines 0, reasons: processor 1 (APIC 1) did not answer the stop, times the kept disk was opened: 0, and it says that it leaves it alone, no reason on its own drive, counter measured [] kHz, handed on 3792854, used None
+region: made with 64 pages
+stranger-2: as it has to be: panics 1, faults 0, went on False, stand-ins for machines 0, reasons: card 0000:00:05.0 (1234:11e8) may write into memory and is not on the list of the loader, times the kept disk was opened: 1, checked 861 ms after the stop, no reason on its own drive
+region: made with 64 pages
+CONTROL-deaf-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, reasons: processor 1 (APIC 1) did not answer the stop, pages written by others 2 of 1302234, deaf one counted 216014106, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, no reason on its own drive
+CONTROL-deaf-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, reasons: processor 3 (APIC 3) did not answer the stop, pages written by others 2 of 1302234, deaf one counted 208568024, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, no reason on its own drive
+CONTROL-deaf-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, reasons: processor 1 (APIC 1) did not answer the stop, pages written by others 2 of 1302234, deaf one counted 216014106, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, no reason on its own drive
+deaf-1: as it has to be: panics 1, faults 0, went on False, stand-ins for machines 0, reasons: processor 3 (APIC 3) did not answer the stop, times the kept disk was opened: 0, and it says that it leaves it alone, no reason on its own drive, counter measured [] kHz, handed on 3792854, used None
+deaf-2: as it has to be: panics 1, faults 0, went on False, stand-ins for machines 0, reasons: processor 1 (APIC 1) did not answer the stop, times the kept disk was opened: 0, and it says that it leaves it alone, no reason on its own drive, counter measured [] kHz, handed on 3792854, used None
+late-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 2130 ms after the stop, the reason is on its own drive
+late-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 1998 ms after the stop, the reason is on its own drive
+less-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 639 ms after the stop, the reason is on its own drive
+less-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 554 ms after the stop, the reason is on its own drive
+stranger-1: as it has to be: panics 1, faults 0, went on False, stand-ins for machines 0, reasons: card 0000:00:05.0 (1234:11e8) may write into memory and is not on the list of the loader, times the kept disk was opened: 1, checked 1083 ms after the stop, no reason on its own drive
+stranger-2: as it has to be: panics 1, faults 0, went on False, stand-ins for machines 0, reasons: card 0000:00:05.0 (1234:11e8) may write into memory and is not on the list of the loader, times the kept disk was opened: 1, checked 861 ms after the stop, no reason on its own drive
+whole-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 1006 ms after the stop, the reason is on its own drive
+whole-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1302234, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 580 ms after the stop, the reason is on its own drive
+TOTAL CONTROL-deaf: 2 as it has to be, 0 wrong, 0 not complete
+TOTAL deaf: 2 as it has to be, 0 wrong, 0 not complete
+TOTAL late: 2 as it has to be, 0 wrong, 0 not complete
+TOTAL less: 2 as it has to be, 0 wrong, 0 not complete
+TOTAL stranger: 2 as it has to be, 0 wrong, 0 not complete
+TOTAL whole: 2 as it has to be, 0 wrong, 0 not complete
