@@ -17,6 +17,7 @@ DISKS = "rounds/disks_judge.py"
 CLUSTER = "rounds/cluster_judge.py"
 STOCK = "rounds/stock_judge.py"
 K3S = "rounds/k3s_judge.py"
+COMMIT = "commit/commit_judge.py"
 GO = "rounds/recheck.go"
 STILL = "rounds/still/count.py"
 SECOND = "second-count/count.py"
@@ -34,6 +35,7 @@ FILES = {
     CLUSTER: "cases.json",
     STOCK: "orders.jsonl",
     K3S: "orders.jsonl",
+    COMMIT: "series.json",
     "rounds/cpu/count.py": "round.json console.txt far.txt tap.txt apart.txt arm.txt wake.jsonl vectors.txt",
     STILL: (
         "round.json console.txt wake.jsonl segfaults.txt mounts.txt watchdogs.txt counters.txt "
@@ -159,6 +161,13 @@ def rented_inputs(script, case):
             assert reader["rented"](run).verdict == "BEGAN ANEW"
 
 
+def commit_inputs(root, case):
+    if case == "empty-files":
+        empty_files(root, FILES[COMMIT])
+    else:
+        write_rows(root / "series.json", dict(kind="ours", rounds=0 if case == "no-rounds" else 1))
+
+
 def cases(program):
     yield from ("no-arg", "missing", "empty", "empty-files")
     if program in (DISK, DISKS, STOCK, K3S):
@@ -167,6 +176,8 @@ def cases(program):
         yield from ("empty-run", "no-rounds", "empty-probe")
     if program in (STOCK, K3S):
         yield "empty-orders"
+    if program == COMMIT:
+        yield from ("no-rounds", "plan-only")
     if program == SECOND:
         yield "one-missing"  # no-arg already exercises the plan with zero rounds
 
@@ -197,6 +208,8 @@ def command(program, case, work, replay):
                 disks_inputs(root, case)
             elif program in (STOCK, K3S):
                 session_inputs(root, case, program)
+            elif program == COMMIT:
+                commit_inputs(root, case)
             else:
                 empty_files(root, FILES[program])
     args = [] if case == "no-arg" else [root.name]
@@ -257,7 +270,7 @@ def test_nothing(tmp_path):
             played.add((program, case))
             if problem:
                 failures.append(f"{program} [{case}] {problem}")
-    # 13 x 4 basic cases, 4 pairs of plans, 3 disk runs, 2 empty order lists, 1 default series.
-    if len(played) < 66:
-        failures.append(f"only {len(played)} of at least 66 distinct cases reached a reader")
+    # 14 x 4 basic cases, 5 pairs of plans, 3 disk runs, 2 empty order lists, 1 default series.
+    if len(played) < 72:
+        failures.append(f"only {len(played)} of at least 72 distinct cases reached a reader")
     assert not (failures or blocked), "\n" + "\n".join(failures + blocked)
