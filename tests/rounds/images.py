@@ -32,7 +32,7 @@ from faults import catalog, new_seeds, schedule
 from images_judge import expected, lines, report
 from run import counted, locked_server
 from session import ROUND
-from stock import KEY, SMALL, Book, region
+from stock import KEY, SMALL, Book, let_in, region
 from stock_judge import TIMES
 from virtax import Rig, Told, recovery, session, startup
 from witness import RECOVERY, clock, save
@@ -131,8 +131,8 @@ class Service:
         self.machine = rig.make(owner, "machine", "create", disk, "--name", f"{owner.run}-{self.name}", "--cpus", "1", "--memory",
                                 self.memory, "--net", "eth0=" + net, "--wait", *self.flags,
                                 command=("--", *self.command) if self.command else ())["id"]
-        port = rig.make(owner, "port", "allocate", "ports", "tcp", "--to", f"{self.machine}:eth0:{self.port}")
-        self.target = str(port["address"]), int(port["port"])
+        address, port = let_in(rig, owner, self.machine, self.port)
+        self.target = address, int(port)
 
     def open(self, wire):
         pass

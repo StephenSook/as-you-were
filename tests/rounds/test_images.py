@@ -16,6 +16,7 @@ import images
 import images_judge
 import run
 from stand import Stand
+import stock
 
 SURVIVES = dict(away=1.5, takeover=True, lingers=0.1, boots=2)
 COUNTS = """import secrets, socket, threading
@@ -219,3 +220,41 @@ def test_the_images_are_named_by_their_digest():
     assert len(images.IMAGES) == 6
     for name, (kind, image) in images.IMAGES.items():
         assert images.re.fullmatch(r"docker\.io/[a-z/-]+:[\w.-]+@sha256:[0-9a-f]{64}", image) and kind.program, name
+
+
+class Asked:
+    """What is asked of virtax to make a machine, and an answer for its port."""
+
+    def __init__(self, callers, address, let):
+        self.who, self.port, self.asked = callers, dict(id="p", address=address, port=30001, **({} if let is None else {"from": let})), []
+
+    def callers(self):
+        return self.who
+
+    def vx(self, *args, **kind):
+        return ""
+
+    def make(self, owner, kind, *args, command=()):
+        self.asked.append((kind, args))
+        return self.port if kind == "port" else dict(id=kind)
+
+
+HERE, OTHER = "203.0.113.7/32", "198.51.100.0/24"
+MAKERS = {name: lambda rig, owner, kind=kind, image=image: kind("one", image).create(rig, owner) for name, (kind, image) in images.IMAGES.items()}
+MAKERS["stock.py"] = lambda rig, owner: stock.service(rig, owner, "redis", 6379)
+
+
+@pytest.mark.parametrize("make", MAKERS.values(), ids=MAKERS)
+@pytest.mark.parametrize("callers,address,let,well", [
+    ([HERE], "8.8.8.8", [HERE], True), ([HERE], "8.8.8.8", None, False), ([HERE], "8.8.8.8", [], False), ([HERE], "8.8.8.8", [OTHER], False),
+    ([HERE], "8.8.8.8", [HERE, OTHER], False), ([], "192.168.177.11", None, True), ([], "8.8.8.8", None, False), ([], "192.168.177.11", [OTHER], False)])
+def test_no_port_of_an_image_is_open_to_others(make, callers, address, let, well):
+    """virtax takes a public port off the card before the server's firewall sees the packet. So the port itself has to say who may come."""
+    rig, owner = Asked(callers, address, let), argparse.Namespace(run="r")
+    if well:
+        make(rig, owner)
+    else:
+        with pytest.raises(ValueError, match="the port is open to others"):
+            make(rig, owner)
+    asked, = [args for kind, args in rig.asked if kind == "port"]
+    assert [asked[at + 1] for at, word in enumerate(asked) if word == "--from"] == callers
