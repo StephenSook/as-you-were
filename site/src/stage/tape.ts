@@ -39,7 +39,8 @@ export function here(run: Run, t: number): string {
 export function there(run: Run, t: number): string {
   // Which version that is stands under it, beside its file.
   const { count, past } = lastAt(run.plain, beside(run, t))
-  return `virtax alone: ${past ? 'connection ended at ' : ''}answer ${shown(count)}`
+  // The connection itself broke later, or stayed open without an answer. The count tells it for both.
+  return `virtax alone: ${past ? 'the count stops at' : 'answer'} ${shown(count)}`
 }
 
 // The round, the build and the line of the raw file, for each of the two.
