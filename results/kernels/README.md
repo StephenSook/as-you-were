@@ -76,7 +76,7 @@ What was installed is the finished build `6db2bdf1b09a`, by its own installer, w
 
 **The reader has changed since, for 6.17.0-42.** So the one of this tree is not the very one that was crashed on this build. On both builds of 7.0 it says the same as before, byte for byte, in all that we compared ([what our reader had to learn](#what-our-reader-had-to-learn)). It was not in a crash on this build yet.
 
-**What it does not speak for.** The other programs have changed since that build: the one that brings the machines back, the one that keeps the network, the first program of the second Linux, and virtax's worker and monitor. So has `preflight.sh`. They were not crashed on `7.0.0-44-generic`. That takes one more round, with the release that is made of this tree. [Its plan](PLAN-JOINED.md) was written before that release was built, and its SHA-256 is `a77755b2d373fa97b785b9687ea3892e1351bff22e83970b96f2d4620788940c`. Until it was played we do not say that the release protects machines on two builds of the kernel.
+**What it does not speak for.** The other programs have changed since that build: the one that brings the machines back, the one that keeps the network, the first program of the second Linux, and virtax's worker and monitor. So has `preflight.sh`. They were not crashed on `7.0.0-44-generic`. That takes a crash with a usual Linux and one with the machine that holds odd registers, with the release that is made of this tree. [Their plan](PLAN-JOINED.md) was written before that release was built, and its SHA-256 is `bdab64aeb66171cccc9f37f2eab1bfee2dd6588fe9a64285b0320a69908ffe63`. Until they were played we do not say that the release protects machines on two builds of the kernel.
 
 The tests were those of `3ab04ec26798`, a commit that is kept in our private repository and is not in this one. `meta.json` has the sum of each script that they used. `run.py` made the machine with `vx`, talked to it, and crashed the server's Linux. In each of the three runs it also played a round without a crash, and one in which the machine is started again. The judges have to say PASS to the first and FAIL to the second, and they did. [`again.txt`](again.txt) is what both judges say of these crashes from the raw files: `python3 tests/rounds/again.py results/kernels`.
 
@@ -184,7 +184,7 @@ Then three crashes as before:
 | [`repaired-617-2`](repaired-617-2/judged/) | 1758240315 | PASS | yes | 1,009 ms <!-- fact: kernels-silence-repaired-617-2 --> |
 | [`repaired-617-3`](repaired-617-3/judged/) | 51172292 | PASS | yes | 1,154 ms <!-- fact: kernels-silence-repaired-617-3 --> |
 
-**The release that is made of this tree was not crashed on this kernel yet.** [What it has to show](PLAN-JOINED-6.17.md) was written before it was built, and the SHA-256 of that plan is `dac3e70120abf865c72563c304d654da721b2fc3d73f7a69a9bf5e14a17bfb03`. It is a crash with a usual Linux, by the same five points as on `7.0.0-44`, and one with the machine that holds an odd value in 75 registers.
+**The release that is made of this tree was not crashed on this kernel yet.** [What it has to show](PLAN-JOINED-6.17.md) was written before it was built, and the SHA-256 of that plan is `dac3e70120abf865c72563c304d654da721b2fc3d73f7a69a9bf5e14a17bfb03`. It is a crash with a usual Linux, by the first five points of the plan for `7.0.0-44`, and one with the machine that holds an odd value in 75 registers.
 
 ### With the second program
 
