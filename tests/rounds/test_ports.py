@@ -3,8 +3,12 @@
 every address, whatever the server's firewall says. So on a real server virtax itself has to let in the one who asks and no other,
 and a program that does not know who asks is for virtual servers alone, whose addresses are private ones. stock.py and run.py have
 tests of their own for this. Nothing here is a server: what a program would ask of virtax is written down."""
+import json
 from pathlib import Path
+import runpy
+import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -26,6 +30,10 @@ PROGRAMS = {  # and its words for two virtual servers
     "loop.py": (loop, ["--servers", "61", "62"]),
 }
 EACH = pytest.mark.parametrize("name", PROGRAMS)
+
+
+class Reached(Exception):
+    """The program went on: past its look at who may reach the port."""
 
 
 def begun(name, monkeypatch, folder, *more, rig=None):
@@ -53,3 +61,26 @@ def test_no_round_where_vx_would_ask_a_real_server(name, rig, more, monkeypatch,
     with pytest.raises(SystemExit) as refused:
         begun(name, monkeypatch, tmp_path, *more, rig=rig)
     assert refused.value.code == 2
+
+
+@pytest.mark.parametrize("blocks, open_to_all", [
+    (["192.168.88.71/32"], False), (["198.18.160.70/32", "fd00::7/128"], False),
+    (["8.8.8.8/32"], True), (["192.168.88.71/32", "8.8.8.0/24"], True), (["0.0.0.0/0"], True), (["2600::7/128"], True)])
+def test_follow_opens_no_port_at_an_address_of_the_open_internet(blocks, open_to_all, monkeypatch):
+    """It runs in the server and opens ports without --from. It ends before its first change there."""
+    asked = []
+
+    def run(command, **_):
+        asked.append(command)
+        if command[0] != "vx":
+            raise Reached
+        return SimpleNamespace(returncode=0, stderr="", stdout=json.dumps(dict(
+            machines=[dict(id="mch_1", phase="running", shape=dict(devices=[dict(kind="net", name="eth0", network="net_1")]))],
+            ranges=[dict(name="ports", blocks=blocks)])))
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(sys, "argv", ["follow.py", "20", ""])
+    with pytest.raises(SystemExit if open_to_all else Reached) as ended:
+        runpy.run_path(str(HERE / "follow.py"))
+    assert not open_to_all or "open internet" in str(ended.value.code)
+    assert [command[1] for command in asked if command[0] == "vx"] == ["machine", "range"]
