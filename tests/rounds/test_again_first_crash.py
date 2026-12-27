@@ -162,6 +162,18 @@ def test_the_order_explains_the_counted_crashes_and_not_all_of_the_first_ones():
     assert len(left) == 4 and 190 < min(left) and max(left) < 310 and "still be 200 to 300 ms longer" in said
 
 
+def test_the_crashes_right_after_another_one_are_named_and_not_explained():
+    """Two crashes in a row, then a restart: so every second one came right after another. The first two of a console are a new server's."""
+    pairs = {one: network(lzma.open(PAGE.parent / "restart" / one / "console.txt.xz", "rt", errors="replace").read()) for one in ("two-crashes", "one-by-one", "processor-down", "bios")}
+    new = sorted(took[1] for took in pairs.values())
+    later = sorted(ms for took in pairs.values() for ms in took[3::2])
+    guilty = sorted(ms for one in (PAGE.parent / "guilty").glob("*/console.txt.xz") for ms in network(lzma.open(one, "rt", errors="replace").read())[1:])
+    said = " ".join(TEXT.split())
+    assert (len(later), len(new), len(guilty)) == (8, 4, 6)
+    assert f"took {later[0]} to {later[-1]} ms in 8 such crashes" in said and f"it took {new[0]} to {new[-1]} ms, and in the 6 of" in said
+    assert f"with three machines, {guilty[0]} to {guilty[-1]}. We do not know how much of that is the order." in said
+
+
 def test_the_loads_and_the_cards_of_the_real_server():
     for server in SERVERS:
         load = re.search(r"load average: ([0-9.]+)", (CONTROL / server / "server.txt").read_text())[1]
@@ -170,6 +182,6 @@ def test_the_loads_and_the_cards_of_the_real_server():
     for file in (PAGE.parents[1] / "rented-1").glob("r-*/kept.txt"):
         own = dict(json.loads(re.search(r'"steps_us":\s*(\[\[.*?\]\])', file.read_text(errors="replace").replace('\\"', '"'))[1]))
         assert net_step.WAITED not in own
-        took.append(own["modules"] // 1000)
+        took.append(round(own["modules"] / 1000))
     assert len(took) == 3 and f"the step with the cards' drivers took {min(took)} to {max(took)} ms" in " ".join(TEXT.split())
     assert "**On a real server this is not measured, and we cannot calculate it from these files.**" in TEXT

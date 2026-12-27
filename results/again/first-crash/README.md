@@ -72,7 +72,7 @@ middles of four counted crashes each, so the difference is 138 ms.
 
 The four servers were made anew, one after the other on the same computer: 9,472 MiB, 2 GiB kept, 4 processors, UEFI. Each crashed three times, on processor 1, then 2, then 3, with a usual
 restart after each crash. `raise grow` was switched off in the newer build, because the release has none: the test wrote `off` into `/etc/raise/grow`. After the crash that file was empty, and `raise` takes that for
-off too, as it says in each `net-*.txt`. The machine ran on after all 12 crashes, and no round was played again. No connection was listened to, so this control has no silence. The script that
+off too, as each `net-*.txt` of that build says. The machine ran on after all 12 crashes, and no round was played again. No connection was listened to, so this control has no silence. The script that
 played it is not in this repository.
 
 | Folder | Began, UTC | Load of the computer | Build | First crash, ms (does not count) | Second, ms | Third, ms | `raise-net` waited for its first programs, ms |
@@ -95,11 +95,12 @@ build's really took 750 to 774. So the order explains the difference in the coun
 - That one change alone did it. The new order came with commit 522f8a2d0, which is not public yet, but 1,052 commits lie between the two builds, and we played no round with only this one.
 - The whole of the first crash. In the older order the newer build's times would still be 200 to 300 ms longer than the release's there, and we do not know why.
 
-**Where it does not hold.** In a crash that comes right after another one, with no restart between, the newer build took 0.3 s, as fast as the ten (the round named at the top). And one crash of
-a joined build took 456 ms after a usual start, less than each crash of the release here. This control does not explain that one.
+**What it does not cover.** A crash that comes right after another one, with no restart between. There is no control for it. In the rounds of the [restart](../restart) that step took 328 to 360 ms in 8
+such crashes of a joined build with the newer order, about as long as in the ten. In the 4 that came right after the first crash of a new server it took 428 to 825 ms, and in the 6 of [`guilty`](../guilty), with three
+machines, 312 to 727. We do not know how much of that is the order. And one crash of a joined build took 456 ms after a usual start, less than each crash of the release here. This control does not explain that one.
 
 **On a real server this is not measured, and we cannot calculate it from these files.** The order was changed for servers whose network cards take long to appear. In these virtual servers they were there at once. In the three
-crashes of [a rented server](../../rented-1), with an older build, the step with the cards' drivers took 484 to 496 ms. The newer build loads its first set during that time. We expect it to save time
+crashes of [a rented server](../../rented-1), with an older build, the step with the cards' drivers took 485 to 496 ms. The newer build is made to load its first set during that time. We expect it to save time
 there, and only a crash can say how much.
 
 ## Count it again
