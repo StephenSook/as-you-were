@@ -350,11 +350,12 @@ def judge(files):
     if len(calm_said) < CALM:
         raise Incomplete(f"only {len(calm_said)} answers in the calm")
 
-    def until_yes(since, machines, stops):
-        """How long after the order a yes for so many machines had come by each control node, in s."""
+    def until_yes(order, machines, stops, since=0):
+        """How long after the order a yes for so many machines had come by each control node, in s. With `since` one to a question
+        from then on."""
         times = [min((one["ns"] for one, answer, count in said if one["control"] == control and answer == YES and count == machines
-                      and since < one["ns"] - one["took"] * 1e9 and one["ns"] < stops), default=None) for control in controls]
-        return None if None in times else round((max(times) - since) / 1e9, 1)
+                      and max(order, since) < one["ns"] - one["took"] * 1e9 and one["ns"] < stops), default=None) for control in controls]
+        return None if None in times else round((max(times) - order) / 1e9, 1)
 
     def calls(since, until):
         """The longest call that began in this time, and the one in the middle, in ms."""
@@ -382,7 +383,7 @@ def judge(files):
                    longest_and_middle_call_without_a_word_ms=calls(seen, seen + (silent or 0) * 1e9),
                    load_at_the_crash_and_at_the_restart=[loads["the crash is ordered"], loads["the restart is ordered"]],
                    ready_before_the_restart=any(ns < restart for ns in readies), yes_by_itself_s=until_yes(seen, 2, restart),
-                   yes_after_the_restart_s=until_yes(restart, 2, float("inf")),
+                   yes_after_the_restart_s=until_yes(restart, 2, float("inf"), third),
                    watched_s=round((end - seen) / 1e9, 1), calls_without_an_answer=without_an_answer(files["answers"], made))
     return faults, numbers
 

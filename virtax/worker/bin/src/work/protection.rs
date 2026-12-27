@@ -310,7 +310,7 @@ pub(super) fn told(id: &MachineId, answer: &Result<kept::Protection, String>) ->
 /// Which disks and networks the vmm at `socket` does not have yet, though
 /// `wanted` has them. They are agreed first and plugged in later, and the vmm
 /// knows nothing of them before that.
-async fn missing(wanted: &Machine, socket: &Path) -> Option<String> {
+pub(super) async fn missing(wanted: &Machine, socket: &Path) -> Option<String> {
     let Ok(Holding::Machine(_, _, has, ..)) = holding(&mut crate::vmm::orders(socket)).await else {
         return Some("its vmm does not say what it has".into());
     };
@@ -329,7 +329,7 @@ async fn missing(wanted: &Machine, socket: &Path) -> Option<String> {
 
 /// `told`, unless there is something `missing` that it says nothing of. What a
 /// machine lacks already stays said.
-fn unless(missing: Option<String>, mut told: MachineProtection) -> MachineProtection {
+pub(super) fn unless(missing: Option<String>, mut told: MachineProtection) -> MachineProtection {
     if let Some(why) = missing.filter(|_| told.ready) {
         told.ready = false;
         told.unknown = Some(why);

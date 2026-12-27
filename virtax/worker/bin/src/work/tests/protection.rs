@@ -904,6 +904,24 @@ async fn a_disk_that_is_not_plugged_in_yet_is_told_and_no_yes_goes_without_it() 
     host.end();
 }
 
+/// What a vmm has is asked for before how it keeps its machine. When only the
+/// first of the two gets no answer, the second is no yes by itself.
+#[tokio::test]
+async fn a_vmm_that_does_not_say_what_it_has_does_not_have_it_all() {
+    use crate::work::protection::{missing, unless};
+    let host = Host::new("says-nothing").await;
+    let wanted = host.local.state().machines[&host.machine].clone();
+    let silent = missing(&wanted, Path::new("/nowhere/vmm.sock")).await;
+    let keeps_it = MachineProtection {
+        ready: true,
+        ..Default::default()
+    };
+    let told = unless(silent, keeps_it);
+    let why = "its vmm does not say what it has";
+    assert_eq!((told.ready, told.unknown.as_deref()), (false, Some(why)));
+    host.end();
+}
+
 /// The vmm at a machine's socket answers for the machine it holds. What it
 /// says is of no other one, neither that it would go on nor why it would not.
 #[tokio::test]
@@ -998,17 +1016,27 @@ async fn a_round_says_how_far_its_worker_followed_the_cluster_as_it_began() {
     let asked = || host.processes.starts.keeping.lock().unwrap().questions;
     let before = asked();
     soon("its vmm is asked", || asked() > before).await;
-    let began = asked();
+    // The round that is under way began a good while before the change, and
+    // ends after it. The next one begins at once.
+    tokio::time::sleep(LATE / 4).await;
     let had = host.local.position();
-    host.wants(Phase::Paused).await;
-    want(&host.local, phase_of(&host.machine.0, Phase::Paused)).await;
-    let now = host.local.position();
+    let changes = |state: &mut State| {
+        let machine = state.machines.get_mut(&host.machine).expect("it is there");
+        machine.gently = Some(Duration::from_secs(7));
+    };
+    host.local.change(changes).unwrap();
+    let (changed, now) = (Instant::now(), host.local.position());
     assert!(now > had, "{now} and {had}");
     soon("a round knows it", || {
         tells(&working).as_of.is_some_and(|as_of| as_of >= now)
     })
     .await;
-    assert!(asked() > began, "the round that was under way does not");
+    let ago = tells(&working).asked_ms_ago.expect("all were asked");
+    let since = changed.elapsed().as_millis();
+    assert!(
+        u128::from(ago) <= since,
+        "it began {ago} ms ago and knows of a change made {since} ms ago"
+    );
     working.end().await;
     host.end();
 }
@@ -1057,6 +1085,8 @@ async fn the_cluster_is_told_whether_the_host_is_ready_as_it_is_now() {
     let mut host = Host::new("told-host").await;
     let of_the_host = |keeps: &Keeps| {
         let said = keeps.said();
+        let nothing = said.server_lacks.is_empty() && said.server_unknown.is_none();
+        assert_eq!(said.server_ready, nothing, "{said:?}");
         (said.server_lacks, said.server_unknown.unwrap_or_default())
     };
     let not_told = "the worker was not told whether this server is ready";
