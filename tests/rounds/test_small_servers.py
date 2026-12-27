@@ -14,7 +14,8 @@ SIZE = TESTS.parent / "results/again/size"
 PAGE = (SIZE / "README.md").read_text()
 FOLDERS = sorted(one for one in SIZE.iterdir() if one.is_dir())
 # In the order of the page: which build each server had, and whether it was restarted at the end.
-PLAYS = {"8960-mib": ("6db2bdf1b0", True), "8448-mib": ("cacfb9306c, `raise` of 376e6b61b1", False), "7680-mib": ("6db2bdf1b0", True)}
+PLAYS = {"8960-mib": ("6db2bdf1b0", True), "8448-mib": ("cacfb9306c, `raise` of 376e6b61b1", False), "7680-mib": ("6db2bdf1b0", True),
+         "7680-mib-low-part": ("d1fda1e7d5", True)}
 MIB = 1 << 20
 YES = "protected against a crash of this server's Linux: yes"
 
@@ -116,6 +117,16 @@ def test_the_smallest_one_found_no_place_after_its_crash_with_the_build_before()
     assert (folder / "stopped.txt").read_text().startswith("LOST in round 1 at ") and words in (folder / "stopped.txt").read_text()
     assert words in (folder / "server-status-after.txt").read_text()
     assert len((folder / "panics.txt").read_text().splitlines()) == 1 and f'"{words[15:]}"' in PAGE
+
+
+def test_the_newer_build_took_a_low_part_that_ends_inside_a_block():
+    looks = SIZE / "7680-mib-low-part/looks"
+    ends = []
+    for crash in (1, 2):
+        one = json.loads((looks / f"{crash}.json").read_text())
+        start, size = one["grown"]["low"]
+        ends.append((start + size) % one["block"] // MIB)
+    assert ends == [0, 32] and "the low part of 672 MiB ends 32 MiB into a block of 128 MiB" in " ".join(PAGE.split())
 
 
 def test_what_raise_grow_did_is_on_the_page():
