@@ -21,9 +21,9 @@ In both rounds, three minutes after the crash:
 - `raise status` named what stays as it is until the next restart: 350 MiB of memory stay away, and drives and cards take fewer requests at a time. In `processor-1` it named the missing processor too.
 - `raise grow` was called twice more at the same moment, beside a look of `raise-watch`. That changed nothing.
 
-**In the first 20 seconds virtax itself says "not protected".** Its worker wrote that about the machine 7.9 s after the start of the second Linux, and 6.6 s in the other round, because it did not know yet
-whether the server is ready. `raise-watch` tells it, and looks for the first time after about 21 s. That is later than the 4.3 and 3.7 s in the table, after which `raise status` counts the server as ready. The worker writes no line when
-that is over, and our test does not ask. So we do not know when virtax took it back.
+**For about the first 20 seconds after a comeback `vx` shows "not protected".** The worker of our build writes that; virtax alone has no such word. It waits for the first look of `raise-watch`, because until then it does not know
+whether the server is ready. That look began after about 21 s. By `raise status` the server was ready earlier: after the 4.3 and 3.7 s in the table. In the log of the server the worker wrote it about the machine 7.9 s after the start of the second Linux, and 6.6 s in
+the other round. That `vx machine list` and `vx machine get` show the same word is read in the code: we did not ask `vx` in those seconds. The worker writes no line when it takes the word back, so we do not know that moment.
 
 We had written down what we expected before the rounds, and each point came. That is our word: these notes are not public.
 
@@ -47,7 +47,7 @@ would have written down none of its machines. That holds for 376e6b61b, the buil
 | `checks.txt` | each question of the test and its answer |
 | `status.txt` | what `raise status` said after three minutes |
 | `watch.txt` | what `raise-watch` had written into the log since the crash: the names of the steps of its first look, as each began. None of them is a fault |
-| `journal-lines.txt` | the lines of the server's log about that first look, and the one in which virtax's worker says "not protected" |
+| `journal-lines.txt` | the lines of the server's log about that first look, and the one in which the worker of our build says "not protected" |
 | `steps.txt`, `net.txt` | what the second Linux and `raise-net` wrote down about the comeback |
 | `server.txt` | the load of the computer, the size of the server, and the hashes of our programs on it |
 
