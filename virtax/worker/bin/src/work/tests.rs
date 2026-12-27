@@ -1210,6 +1210,8 @@ struct FakeKeeping {
     lacks_once_it_ran: Vec<String>,
     /// The vmms are of a build that keeps no machine.
     old: bool,
+    /// The vmms name nothing that is lacking, and say nothing else either.
+    wordless: bool,
     /// Why every vmm ends a machine that runs in it.
     ended: Option<String>,
     /// No vmm answers that it let its machine run.
@@ -1338,11 +1340,16 @@ impl Keeping for FakeVmm {
         }
         let once_it_ran = keeping.lacks_once_it_ran.iter().filter(|_| held.ran);
         let lacks = held.not_kept.iter().chain(&keeping.lacks);
-        Ok(Response::new(kept::Protection {
+        let mut said = kept::Protection {
             lacks: lacks.chain(once_it_ran).cloned().collect(),
             ended: keeping.ended.clone().unwrap_or_default(),
             ..Default::default()
-        }))
+        };
+        if !keeping.wordless {
+            (said.processors, said.written, said.started) = (2, 2, 1);
+            said.since = u64::from(said.lacks.is_empty());
+        }
+        Ok(Response::new(said))
     }
 }
 

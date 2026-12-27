@@ -294,7 +294,7 @@ fn node_table(nodes: &[Row]) -> View {
     })
 }
 
-fn node_item(node: &Row) -> View {
+fn node_item(node: &Row, protection: Option<&api::Protection>) -> View {
     View::Item(Item {
         fields: vec![
             ("Name", node.name.as_str().into()),
@@ -305,6 +305,7 @@ fn node_item(node: &Row) -> View {
             ("Membership", shown(node.membership)),
             ("Placement", shown(node.placement)),
             ("Health", shown(node.health)),
+            ("Protected", protection.map(crate::protected::line).into()),
             ("Held up by", node.held.clone().into()),
             ("Processors", node.cpus.map(|cpus| cpus.to_string()).into()),
             ("Memory", node.memory.map(shown::bytes).into()),
@@ -438,7 +439,7 @@ impl Node {
                 };
                 out.answer(
                     json::of(&answer, "virtax.control.cluster.NodeAnswer"),
-                    node_item(&row),
+                    node_item(&row, answer.protection.as_ref()),
                 );
                 return Ok(0);
             }

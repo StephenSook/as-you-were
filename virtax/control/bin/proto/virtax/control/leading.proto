@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package virtax.control.leading;
+
+// What only the control node that leads can say, asked by the others when
+// somebody asks them. One that does not lead refuses.
+service Leading {
+  rpc Protection(ProtectionRequest) returns (ProtectionAnswer);
+}
+
+message ProtectionRequest {
+  // The name of a worker.
+  string worker = 1;
+  // Where the control node that asks has it. When another server has taken the
+  // name since, the answer is not of the one that it shows.
+  string at = 2;
+}
+
+message ProtectionAnswer {
+  // A virtax.control.cluster.Protection; absent when there is nothing to say
+  // of the worker.
+  optional bytes protection = 1;
+}

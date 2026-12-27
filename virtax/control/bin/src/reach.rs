@@ -477,7 +477,7 @@ mod progress_tests;
 
 /// The address of the worker named `name`: none when no member is a worker
 /// of that name.
-fn worker_address(state: &virtax_cluster::state::State, name: &str) -> Option<String> {
+pub(crate) fn worker_address(state: &virtax_cluster::state::State, name: &str) -> Option<String> {
     let member = state
         .table::<virtax_cluster::state::Members>()
         .get(&name.to_owned())?;

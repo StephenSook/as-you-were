@@ -629,6 +629,38 @@ the same judges as any other round. What the rounds have in common lies beside t
 | `mixed.jsonl` | Only of `three.sh mixed`, which has none of the other files and in which nothing crashes. A line for each of the four mixes of builds (`mixed.py` says which): what virtax and the servers say of their memory without machines (`empty`) and when there was room for no more (`full`), how many machines each worker got (`machines`), and what is not as it has to be (`wrong`). |
 | `faults.json` | 0 for each server that did not die by itself, 3 for one that did. |
 
+`three.sh protected` crashes nothing at first. It asks `vx node get` about one server the whole time while
+machines are made, stopped and started there, then crashes that server's Linux, and a minute later
+restarts it as usual (`protected.py`). The question is whether vx ever says "Protected: yes" when that is not
+so. Its folder has files of its own:
+
+| File | Meaning |
+|---|---|
+| `answers.jsonl` | One line for each question: which control node it went to (`control`), how long the answer took in seconds (`took`), and the part of the answer that says whether the server is protected (`protection`), or the `error`. An answer that vx called good and that does not read has its text there, and is a fault. |
+| `status.jsonl` | What `raise status` said on the server itself, every two seconds: its lines (`said`), its exit code (`code`, 0 is ready) and the boot ID (`boot`) of the Linux it ran in. There have to be three of them. |
+| `steps.jsonl` `stages.jsonl` | When each thing was ordered, with the load of the computer under the servers (`load`, the average of a minute). And after each step what `vx node get` showed a person (`vx`) beside what the server said. |
+| `crash.json` | How the server crashed, and when that was seen. |
+| `session.cast` | A terminal at the desk, as it looked. asciinema plays it. |
+| `SHA256SUMS` | Of all files of the round. The check refuses a folder in which one is changed. |
+
+virtax picks a worker for each machine that is started, also for one that ran before, and without help it may
+pick the other one here. The round is about machines on the server that crashes. So it does what a person can do
+too: `vx node exclude` for the other worker before that one start, and `vx node include` as soon as the machine
+runs. A round of 26 December 2026 did not do so yet: the machine did not start on that server again, and the round
+ended as INCOMPLETE before its crash.
+
+`protected.py check <folder>` reads these files and says PASS, FAIL with the name of each fault, or
+INCOMPLETE, and the numbers.
+
+`three.sh protected <folder> <release> --cases` plays ten cases, one after the other (`protected_cases.py`): a
+machine that never answers, a worker that is gone, a server whose owner switched `raise grow` off before it
+crashed, and others. `protected_cases.json` is the plan, from before the round: for each case the whole
+sentence that vx has to show at each of the three control nodes, whether there may be a yes at all, and what is
+red. The folder has a copy of the plan, and the check refuses a round that was played by another one. The word
+`off` is in a file of the server, and the round writes that file through to the disk (`sync`) before the crash:
+what is not on the disk when Linux crashes is gone. `cases.jsonl` has each case with what the servers said of
+themselves (`state`) and all that vx showed (`shown`).
+
 Under results/ each run is packed (`1.tar.xz`), and a folder with several of them has a `summary.txt`,
 written by `cluster_sum.py` from these files alone. `cluster_sum.py --check <folder>` reads them again
 and compares. Where a run lies there unpacked too, its folder has to be the packed one, byte for byte.

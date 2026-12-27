@@ -3351,8 +3351,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         self
     }
 
+    /// Where the vmms keep their machines for a crash of this host, if they
+    /// do.
     pub fn with_keeps(mut self, keeps: Option<protection::Keeps>) -> Self {
-        self.shared_mut().keeps = keeps;
+        let sockets = Arc::clone(&self.shared.parts.sockets);
+        self.shared_mut().keeps = keeps.map(|keeps| keeps.with_sockets(sockets));
         self
     }
 

@@ -79,6 +79,37 @@ message NodeAnswer {
     virtax.cluster.Control control = 1;
     virtax.cluster.Member member = 2;
   }
+  // Absent from a worker that does not keep its machines for a crash, and from
+  // every other node.
+  optional Protection protection = 3;
+}
+
+// Whether the machines on a worker would go on should the Linux of its server
+// end now.
+message Protection {
+  enum Answer {
+    ANSWER_NOT_KNOWN = 0;
+    // The server is ready, and each machine that runs on it would go on.
+    ANSWER_YES = 1;
+    ANSWER_NO = 2;
+  }
+  Answer answer = 1;
+  // Why it is not known, or what the server itself lacks, a line for each.
+  repeated string because = 2;
+  // How many machines run, stand still or are to run on the worker, as the
+  // cluster has it.
+  uint32 machines = 3;
+  // Those of them that would not go on though the server is ready.
+  repeated Unprotected unprotected = 4;
+  // How many milliseconds before this answer the worker began to ask its
+  // machines, at most; absent when they were not asked.
+  optional uint32 asked_ms_ago = 5;
+}
+
+message Unprotected {
+  string machine = 1;
+  string name = 2;
+  repeated string because = 3;
 }
 
 message UndrainRequest {
