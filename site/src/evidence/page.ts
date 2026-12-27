@@ -2,9 +2,10 @@
 import { type Kernel, kernelLimit } from '../data/kernels.ts'
 import { escape, lineOf, linesOf } from '../data/link.ts'
 import { buildIn, releaseIn } from '../data/release.ts'
-import { isRun, type Run, type Said, type Session, type Tally, type Watched } from '../data/run.ts'
-import { apart, buildOf, crashOf, fourth, label, near, shown } from '../stage/render.ts'
+import { isLong, isRun, type Run, type Said, type Session, type Tally, type Watched } from '../data/run.ts'
+import { apart, buildOf, crashOf, fourth, label, near, shown, wentOn } from '../stage/render.ts'
 import { kubernetesHtml } from './kubernetes.ts'
+import { loadsHtml } from './loads.ts'
 import { movingHtml, type Pictures } from './moving.ts'
 import { roundHtml } from './round.ts'
 import { sessionHtml } from './session.ts'
@@ -154,6 +155,8 @@ ${roundHtml(run.plain, run, repo)}
 
 export function evidenceHtml(e: Evidence): string {
   const sample = [...e.series, e.session].some((one) => one?.sample)
+  // The long series of the release opens the page.
+  const long = e.series.find(isLong)
   // Some servers stayed up.
   const part = e.series.find((one) => !isRun(one) && one.among !== undefined && one.among !== one.servers)
   // And what the caller of virtax alone met there, from the rounds that stand beside those of mine.
@@ -178,18 +181,18 @@ ${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <a href="#counts">Counts</a>
 <a href="#limits">Limits</a>
 <a href="#changes">Changes</a>
-<a href="../count/">A hundred crashes</a>
+<a href="../count/">Count it yourself</a>
 </nav>
 </header>
-<h1>${e.session ? 'An open Postgres transaction committed after the panic.' : 'The proof'}</h1>
+<h1>${long ? `${wentOn(long).join(' ')}.` : e.session ? 'An open Postgres transaction committed after the panic.' : 'The proof'}</h1>
 <p class="lead">Each number in a table is a link. It leads to the line of the raw file that holds it.</p>
-${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}${e.watched ? `\n${kubernetesHtml(e.watched, e.kubernetes, e.repo)}\n` : ''}
+${long ? `\n${loadsHtml(long, e.repo, releaseIn(e.limits) ?? 'none')}\n` : ''}${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}${e.watched ? `\n${kubernetesHtml(e.watched, e.kubernetes, e.repo)}\n` : ''}
 <section>
 <h2 id="counts">What I counted</h2>
 <p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing. ${failed}</p>
 ${buildsIn(e.series).size > 1 ? '<p>My rounds are from more than one build. The table has the name of the build over its rows.</p>\n' : ''}${countsHtml(e.series, e.repo, releaseIn(e.limits) ?? 'none')}
-${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${second.length > 0 ? `<p>On the real server the longest wait was the one of a second caller, who asked the third machine: ${second.join(', and ')}. That machine is not counted.</p>\n` : ''}${alone ? `<p class="anew">There virtax alone lost the caller's connection, and a new one had an answer after ${alone.least.ms === alone.most.ms ? '' : `${wait(alone.least)} to `}${wait(alone.most)}.</p>\n` : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design} The writes of a round span a few seconds, so a 0 says how short the round was. <a href="${escape(e.file('../results/rented-controls-2/README.md'))}">Older writes survived</a> in a longer test.</p>
-${e.series.some((one) => one.real) ? '' : '<p>All of this ran on virtual servers. A crash of a real one is not counted here yet.</p>\n'}<p>One machine went through a hundred crashes of its servers. <a href="../count/">Count the lines in your own browser</a></p>
+${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${second.length > 0 ? `<p>In the short series on the real server the longest wait was the one of a second caller, who asked the third machine: ${second.join(', and ')}. That machine is not counted.</p>\n` : ''}${alone ? `<p class="anew">There virtax alone lost the caller's connection, and a new one had an answer after ${alone.least.ms === alone.most.ms ? '' : `${wait(alone.least)} to `}${wait(alone.most)}.</p>\n` : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design} The writes of a round span a few seconds, so a 0 says how short the round was. <a href="${escape(e.file('../results/rented-controls-2/README.md'))}">Older writes survived</a> in a longer test.</p>
+${e.series.some((one) => one.real) ? '' : '<p>All of this ran on virtual servers. A crash of a real one is not counted here yet.</p>\n'}<p>One machine went through a hundred crashes of two virtual servers. <a href="../count/">Count the lines in your own browser</a></p>
 </section>
 
 ${e.series.filter(isRun).map((run) => crash(run, e)).join('\n\n')}

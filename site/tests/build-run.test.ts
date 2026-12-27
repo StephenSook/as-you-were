@@ -4,9 +4,9 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { type Counted, isRun, isSession, isWatched, type Run, type Series, type Session, type Tally } from '../src/data/run.ts'
+import { type Counted, type Loads, isRun, isSession, isWatched, type Run, type Series, type Session, type Tally } from '../src/data/run.ts'
 import { keptIn } from '../scripts/build-run.ts'
-import { alone, type Asked, caller, cluster, count, guest, jobs, makeSample, put, session, single } from './rounds/make-sample.ts'
+import { alone, type Asked, caller, cluster, count, guest, jobs, makeSample, put, rented, session, single } from './rounds/make-sample.ts'
 
 const site = join(import.meta.dirname, '..')
 const sample = join(site, 'tests', 'rounds', 'sample')
@@ -90,7 +90,7 @@ test('three servers that crash together become one run on the clock of the machi
   const made = build('--sample', '--out', out)
   expect(made.stderr).toBe('')
   expect(made.status).toBe(0)
-  expect(readdirSync(out).sort()).toEqual(['kubernetes.json', 'one-of-three.json', 'one.json', 'public.json', 'real.json', 'session.json', 'three-next.json', 'three.json'])
+  expect(readdirSync(out).sort()).toEqual(['kubernetes.json', 'one-of-three.json', 'one.json', 'public.json', 'real-hundred.json', 'real.json', 'session.json', 'three-next.json', 'three.json'])
   const run = load(out, 'three')
   expect(run).toMatchObject({ id: 'three', servers: 3, real: false, sample: true, machine: { n: 1, of: 2 }, pause_ms: 1200, silences: [[4000, 5200]], then_ms: null, folder: 'site/tests/rounds/sample/cluster-ours/1' })
   expect(run.events.map((e) => [e.step, e.t_ms, e.server])).toEqual([
@@ -335,8 +335,45 @@ test('of one server of three that crashes the pages get the count and no film', 
   expect([tally.plain!.rounds.value, tally.plain!.went_on.value, tally.plain!.of.value, tally.plain!.writes?.kept.value]).toEqual([1, 0, 2, 0])
 })
 
+test('a long series under several loads has its own count, each load by itself, and the wait of every crash', () => {
+  const out = temp('data')
+  expect(build('--sample', '--out', out)).toMatchObject({ status: 0, stderr: '' })
+  const long = load(out, 'real-hundred') as unknown as Tally
+  const path = 'site/tests/rounds/sample/loads/counted.txt'
+  expect(long).toMatchObject({
+    like: 'real', servers: 1, real: true, plain: null, rounds: { value: 4, path }, went_on: { value: 4, path }, of: { value: 4, path }, writes: { kept: { value: 4360 }, of: { value: 4360 } }, longest: { text: '3,200 ms' },
+    loads: {
+      each: [
+        { name: 'idle', words: { text: 'nothing beside it' }, went_on: { value: 2 }, of: { value: 2 }, waits: [['q-1', 2000], ['q-4', 1900]] },
+        { name: 'net', words: { text: 'one connection between two more machines' }, went_on: { value: 2 }, of: { value: 2 }, waits: [['q-2', 2400], ['q-3', 3200]] },
+      ],
+      shortest: { value: 1900 }, longest: { value: 3200 }, over: { value: 1 }, least: { value: 39.8 }, sure: { text: 'with 95% confidence' },
+    },
+  })
+  expect(long).not.toHaveProperty('samples')
+})
+
+test('a series whose large files are packed is read as the one that is not, and nothing of it stays on the computer', () => {
+  const [at, open, out, room] = [copy(), temp('data'), temp('data'), temp('room')]
+  const made = (to: string) => spawnSync(process.execPath, [join(site, 'scripts', 'build-run.ts'), '--results', at, '--rounds', samples, '--out', to], { encoding: 'utf8', cwd: site, env: { ...process.env, TMPDIR: room } })
+  expect(made(open)).toMatchObject({ status: 0, stderr: '' })
+  // The program is the one of the recorded series.
+  cpSync(join(site, '..', 'results', 'rented-4', 'raw.py'), join(at, 'loads', 'raw.py'))
+  expect(spawnSync('python3', ['-I', join(at, 'loads', 'raw.py'), 'pack', join(at, 'loads')], { encoding: 'utf8' })).toMatchObject({ status: 0, stderr: '' })
+  expect(files(join(at, 'loads', 'q-1')).filter((name) => /raw|caller|guest/.test(name))).toEqual(['raw.tar.xz'])
+  expect(made(out)).toMatchObject({ status: 0, stderr: '' })
+  expect(bytes(out)).toEqual(bytes(open))
+  // An archive that is not the one of the list is refused, also when it can be opened.
+  cpSync(join(at, 'loads/q-1/raw.tar.xz'), join(at, 'loads/q-2/raw.tar.xz'))
+  expect(made(out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/^refused loads\/q-1: raw\.py cannot unpack it: q-2\/raw\.tar\.xz is not the file that raw\.txt names$/m) })
+  expect(bytes(out)).toEqual(bytes(open))
+  expect(readdirSync(room)).toEqual([])
+})
+
 // Each text and each number that the page can show, with the line that it names.
 type Place = { file: string; line: number; to: number; holds: string }
+const inLoads = ({ each, shortest, longest, over, same, least, sure, plan }: Loads): { counted: Counted[]; said: { path: string; line: number; kept: string; text: string }[] } =>
+  ({ counted: [...each.flatMap(({ went_on, of }) => [went_on, of]), shortest, longest, over, least], said: [...each.map(({ words }) => words), same, sure, plan] })
 function places(one: Series): Place[] {
   const counted = ({ path, line, to, value }: Counted) => ({ file: path, line, to, holds: String(value) })
   if (isSession(one)) {
@@ -352,13 +389,14 @@ function places(one: Series): Place[] {
     ]
   }
   const { path, line, to, holds } = one.longest!
+  const loads = 'loads' in one ? inLoads(one.loads!) : { counted: [], said: [] }
   const shown = isRun(one) ? [one, one.plain].flatMap((round) => [
     ...(round.on_server ? [round.on_server] : []), ...round.events, ...round.console.lines.map((each) => ({ ...each, file: round.console.file })), ...('lost' in round ? [round.lost] : []),
   ].map(({ file, line, text }) => ({ file: `${round.folder}/${file}`, line, to: line, holds: text })).concat(
     round.samples.map(([, count], i) => ({ file: `${round.folder}/${round.answers}`, line: round.sample_lines[i]!, to: round.sample_lines[i]!, holds: `${count}` })),
   )) : []
   return [
-    ...shown,
+    ...shown, ...loads.counted.map(counted), ...loads.said.map(({ path, line, text }) => ({ file: path, line, to: line, holds: text })),
     ...[one, ...(one.plain ? [one.plain] : [])].flatMap(({ rounds, went_on, of, writes }) => [rounds, went_on, of, ...(writes ? [writes.kept, writes.of] : [])]).map(counted)
       // With one server it was counted how often virtax alone lost the machine: each time.
       .map((each) => (each.holds === '0' && each.to > each.line ? { ...each, holds: 'lost' } : each)),
@@ -371,7 +409,7 @@ function places(one: Series): Place[] {
 test('every text and every number of a run stands on the line that it names', () => {
   const out = temp('data')
   expect(build('--sample', '--out', out).status).toBe(0)
-  for (const [id, least] of [['three', 100], ['real', 100], ['one', 100], ['one-of-three', 11], ['public', 10], ['three-next', 5], ['session', 19]] as const) {
+  for (const [id, least] of [['three', 100], ['real', 100], ['one', 100], ['one-of-three', 11], ['public', 10], ['three-next', 5], ['real-hundred', 18], ['session', 19]] as const) {
     const all = places(load(out, id))
     expect(all.length).toBeGreaterThan(least)
     for (const { file, line, to, holds } of all) {
@@ -474,6 +512,24 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
     ['another build that has no name', /does not name its build/, (at) => edit(at, 'next/all/summary.txt', (t) => t.replace(', built from nothing.', '.'))],
     ['another build, and a run of it is not counted', /2.*3/, (at) => edit(at, 'next/all/summary.txt', (t) => t.replace('run 2, as planned', 'run 2, as planned\nrun 3, as planned'))],
     ['another build, and one more machine went on in the count', /5 of 5.*4 of 4/, (at) => { for (const name of ['facts.json', 'next/all/summary.txt']) edit(at, name, (t) => t.replace(/("next-all-went-on".*?"value": ?)4(.*?"n": ?)4/s, '$15$25')) }],
+    // A long series under several loads.
+    ['a long series, and its count leaves a round out', /each of the 4 rounds/, (at) => edit(at, 'loads/counted.txt', (t) => t.replace(/^q-2 .*\n/m, ''))],
+    ['a long series, and a round of it was not whole', /each of the 4 rounds/, (at) => edit(at, 'loads/counted.txt', (t) => t.replace('q-2 net: whole', 'q-2 net: not whole'))],
+    ['a long series, and its count has another wait', /q-2 waited 2399 ms.*2400 ms/, (at) => edit(at, 'loads/counted.txt', (t) => t.replace('for 2400 ms', 'for 2399 ms'))],
+    ['a long series, and a round had another load', /q-2 under the load net.*idle/, (at) => edit(at, 'loads/order.txt', (t) => t.replace('q-2 2 net', 'q-2 2 idle'))],
+    ['a long series, and the word of a round is another one', /q-2 whole.*LOST/, (at) => edit(at, 'loads/q-2/word.txt', (t) => t.replace('WHOLE', 'LOST'))],
+    ['a long series, and the judges say FAIL of one round', /4 of 4.*3 of 4/, (at) => edit(at, 'loads/q-3/judged/rounds.jsonl', (t) => t.replace('"verdict":"PASS","reason":"crash_survived"', '"verdict":"FAIL","reason":"crash_survived"'))],
+    ['a long series, and one load has another count', /1 of 2.*2 of 2/, (at) => { for (const name of ['facts.json', 'loads/counted.txt']) edit(at, name, (t) => t.replace(/("loads-net-after-4".*?"value": ?)2/s, '$11')) }],
+    ['a long series, and its own count is another one than that of the judges', /3 of 4.*4 of 4/, (at) => { for (const name of ['facts.json', 'loads/counted.txt']) edit(at, name, (t) => t.replace(/("loads-went-on-after-4".*?"value": ?)4/s, '$13')) }],
+    ['a long series, and the facts have another shortest wait', /1800 of 3200.*1900 of 3200/, (at) => { for (const name of ['facts.json', 'loads/counted.txt']) edit(at, name, (t) => t.replace(/("loads-silent-after-4".*?"worst": ?)1900/s, '$11800')) }],
+    ['a long series, and more callers waited for long in the facts', /loads-over-three says 2, .* 1$/m, (at) => { for (const name of ['facts.json', 'loads/counted.txt']) edit(at, name, (t) => t.replace(/("loads-over-three".*?"value": ?)1/s, '$12')) }],
+    ['a long series, and its README does not have one of the loads', /has the loads idle, and/, (at) => edit(at, 'loads/README.md', (t) => t.replace('`net`: ', 'net: '))],
+    ['a long series, and its README does not say how sure the share is', /95% confidence/, (at) => edit(at, 'loads/README.md', (t) => t.replace('95% confidence', 'confidence'))],
+    ['a long series, and a caller waited for longer than the drawing is high', /drawing ends at 4000 ms/, (at) => {
+      put(join(at, 'loads/q-3'), Object.fromEntries(Object.entries(rented(true, 1100, 7300)).map(([name, text]) => [name, text.replace(/"sample": ?true/g, '"sample":false')])))
+      for (const name of ['facts.json', 'loads/counted.txt']) edit(at, name, (t) => t.replace(/("loads-silent-after-4".*?"value": ?)3200/s, '$14300').replace('for 3200 ms', 'for 4300 ms'))
+      edit(at, 'facts.json', (t) => t.replace(/("loads-silence-q-3".*?"value": ?)3200/s, '$14300'))
+    }],
     // The open transaction.
     ['a transaction without its text', /no 1-panic-clients\/psql\.txt/, (at) => rmSync(join(at, `${talk_}-ours/1-panic-clients/psql.txt`))],
     ['a transaction, and another process answers after the crash', /41.*42|42.*41/, (at) => edit(at, `${talk_}-ours/1-panic-clients/psql.txt`, (t) => t.replace(/(3\.861 +)41 /, '$142 '))],
@@ -581,7 +637,6 @@ const elsewhere: Record<string, string> = {
   'rented-commit-1-went-on': 'one crash for one COMMIT, and no series',
   'three-disks-went-on': 'a machine with three disks, and no round of it is on the page',
   'away-ours-59704e324-went-on': 'the machine was moved after the crash',
-  'rented-4-went-on-after-100': 'a hundred crashes under four loads, counted by their own count.py, and the page has no series of them yet',
 }
 type Facts = Record<string, { value: number; n: number; unit: string; source_line: string }>
 // A sentence can say it in words when all of them went on: "after our three crashes", "after each of the 3 crashes", "in one Postgres test",
@@ -670,7 +725,7 @@ test('the recorded rounds of this repository are taken', () => {
       expect(new Set([...steps.matchAll(/ machine (\w+) goes on$/gm)].map(([, one]) => one)).size, id).toBe(run.on_server.value)
     }
     for (const { file, line, to, holds } of places(run)) {
-      const kept = [run, plain, run.went_on, run.of, plain?.went_on, plain?.of, run.writes?.kept, plain?.writes?.kept, run.longest, ...(isRun(run) ? [run.storage, run.caller, run.third] : []), ...(jobs ? [jobs.place, jobs.unjudged, jobs.cause, ...jobs.lost, ...jobs.unjudged.why] : [])]
+      const kept = [run, plain, run.went_on, run.of, plain?.went_on, plain?.of, run.writes?.kept, plain?.writes?.kept, run.longest, ...(isRun(run) ? [run.storage, run.caller, run.third] : []), ...(jobs ? [jobs.place, jobs.unjudged, jobs.cause, ...jobs.lost, ...jobs.unjudged.why] : []), ...('loads' in run ? Object.values(inLoads(run.loads as Loads)).flat() : [])]
         .find((one) => one && ('path' in one ? one.path === file : file.startsWith(`${one.folder}/`)))!.kept
       const at = `${kept}:${file}`
       if (!held.has(at)) held.set(at, git('show', at).stdout.split('\n'))

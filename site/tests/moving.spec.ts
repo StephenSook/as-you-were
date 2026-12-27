@@ -99,13 +99,14 @@ test('without scripts nothing could stop it, so only the charts are there', asyn
 
 test('the round over it names its build, and the way leads to how the release did', async ({ page, run }) => {
   await page.goto('/evidence/')
-  const later = run('real-later')
+  // The release did it in two series. The long one stands first in the table, and the way leads to that.
+  const later = run('real-hundred')
   const [own, next] = [run('real'), later].map(({ version }) => version.split('+ayw.')[1]!)
   const said = page.locator('#real > p', { hasText: 'did it again' })
   await expect(said).toHaveText(`This was my build ${own}. The release, build ${next}, did it again in ${shown(later.went_on.value)} of ${shown(later.of.value)} crashes.`)
   await said.locator('a').click()
   const row = page.locator('tr:target')
-  await expect(row).toHaveAttribute('data-tally', 'real-later')
+  await expect(row).toHaveAttribute('data-tally', 'real-hundred')
   await expect(row).toBeInViewport({ ratio: 1 })
   await expect(page.locator('table.counts .build', { hasText: next })).toHaveText(`My build ${next}, the release`)
   await expect(page.locator('table.counts .build', { hasText: next })).toBeInViewport({ ratio: 1 })
