@@ -9,9 +9,9 @@
         The Linux of the server panics, the second Linux runs the machine on, `raise grow` takes the dead one's memory and loads
         the next second Linux, and then that Linux panics. The next crash comes when the seed says so, and later when the server
         does not call itself protected yet. One that does not within PROTECTED seconds is not crashed, and the row ends there.
-  chain.py run <new folder> --server <n> --beacon <folder> [--crashes <n>]
+  chain.py run <new folder> --server <n> --beacon <folder> [--crashes <n>] [--hours <h>]
         The same, and a public beacon says when each crash comes and on which processor, not a seed (beacon.py). Each draw is
-        in draws.jsonl.
+        in draws.jsonl. With --hours no draw begins later than that after the start of the row, and then it ends as planned.
   chain.py control <new folder> --server <n>
         Two crashes, and before the second one the next second Linux is taken out again. So the first has to be held, and with the
         second the start of the machine and both connections have to be lost.
@@ -153,12 +153,14 @@ class Row(hundred.Loop):
         its, _, _ = self.look(0)
         if " raise.boot=" in its["line"]:
             raise Incomplete("the server has crashed since its last start, and a row begins with the Linux of a start")
-        self.meta.update(utc=time.strftime("%FT%TZ", time.gmtime()), what=self.args.what, seed=self.args.seed, beacon=self.args.beacon and beacon.URL, crashes_asked=self.args.rounds, server=self.facts["A"],
+        self.meta.update(utc=time.strftime("%FT%TZ", time.gmtime()), what=self.args.what, seed=self.args.seed, beacon=self.args.beacon and beacon.URL, hours=self.args.hours, crashes_asked=self.args.rounds, server=self.facts["A"],
                          tree=tree(), load_before=os.getloadavg(), first=dict(boot=its["boot"], line=its["line"], memory_kb=its["total_kb"], processors=its["processors"]))
         self.make(self.facts["A"]["worker"])
         self.meta.update(machine=self.machine, start=self.caller.own.who, connections=[one.port for one in self.watched])
-        before = now()
+        before = began = now()
         for number in range(1, self.args.rounds + 1):
+            if self.args.hours and now() - began >= self.args.hours * 3600 * 10**9:
+                break
             before = self.round(number, *self.moment(number, before))
 
 
@@ -172,7 +174,9 @@ def main():
     plays.add_argument("folder", type=Path)
     plays.add_argument("--server", required=True)
     does.add_parser("plan", parents=[draws])
-    does.add_parser("run", parents=[plays, draws]).add_argument("--beacon", type=Path)
+    runs = does.add_parser("run", parents=[plays, draws])
+    runs.add_argument("--beacon", type=Path)
+    runs.add_argument("--hours", type=float)
     does.add_parser("control", parents=[plays])
     does.add_parser("planted", parents=[plays])
     does.add_parser("check").add_argument("folder", type=Path)
@@ -186,7 +190,7 @@ def main():
         return 0 if all(good for _, good in found) else 1
     args.planted = args.what == "planted"
     if args.what in ("control", "planted"):
-        args.what, args.seed, args.rounds, args.without, args.beacon = "control", 1, 1 if args.planted else 2, "second", None
+        args.what, args.seed, args.rounds, args.without, args.beacon, args.hours = "control", 1, 1 if args.planted else 2, "second", None, None
     if args.beacon:
         args.seed = None
     if not (args.server.isdigit() and virtual()):
