@@ -37,7 +37,7 @@ const REASON: usize = 700;
 /// that an earlier crash ended can still be there. The network does not wait for the rest of a machine to be read, and
 /// what that shows is not known here.
 pub fn taps_of(directory: &Path, written: impl Fn(u64) -> bool) -> Vec<String> {
-    let order = order_in(directory);
+    let Some(order) = order_in(directory) else { return Vec::new() };
     let whole = order.phase() != Phase::Starting;
     if !whole || !order.unprotected.is_empty() || !written(order.crash) {
         return Vec::new();
@@ -46,15 +46,17 @@ pub fn taps_of(directory: &Path, written: impl Fn(u64) -> bool) -> Vec<String> {
     keep::taps(order, directory).unwrap_or_default()
 }
 
-/// Whether the machine may run on another server: its state was handed out for a move.
+/// Whether the machine may run on another server: its state was handed out for a move, or its order does not read. A read
+/// can fail once and not again when the machine is brought back, and only by this word does the worker ask the cluster
+/// whether it left.
 pub fn handed_out(directory: &Path) -> bool {
-    order_in(directory).phase() == Phase::HandedOut
+    order_in(directory).is_none_or(|order| order.phase() == Phase::HandedOut)
 }
 
-/// What the monitor wrote down to start the machine with again. One that cannot be read counts as still being started.
-fn order_in(directory: &Path) -> Order {
-    let order = record::newest(&directory.join(ORDER)).ok().flatten();
-    order.and_then(|(_, order)| Order::decode(&order[..]).ok()).unwrap_or_default()
+/// What the monitor wrote down to start the machine with again, or none when that does not read.
+fn order_in(directory: &Path) -> Option<Order> {
+    let (_, order) = record::newest(&directory.join(ORDER)).ok()??;
+    Order::decode(&order[..]).ok()
 }
 
 /// What became of a machine that its monitor had back.
@@ -849,7 +851,6 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("raise-next-taps-of-{}", std::process::id()));
         fs::create_dir_all(&folder).expect("a folder");
         assert!(taps_of(&folder, |_| true).is_empty(), "nothing is there");
-        assert!(!handed_out(&folder));
         let taps = [("eth0", "tap7"), ("eth1", "tap9")];
         let taps = taps.map(|(net, tap)| Tap { net: net.into(), tap: tap.into(), ..Default::default() }).into();
         let prepare = PrepareRequest { fittings: Some(Fittings { taps, ..Default::default() }), ..Default::default() };
@@ -884,6 +885,31 @@ mod tests {
         // As when the Linux ended between the order for a net and its device.
         has(&["eth0"]);
         assert_eq!(named(Phase::Running, &[], 0x57), ["tap7"]);
+        fs::remove_dir_all(&folder).expect("removed");
+    }
+
+    #[test]
+    fn a_machine_whose_order_does_not_read_may_run_on_another_server() {
+        let folder = std::env::temp_dir().join(format!("raise-next-unread-order-{}", std::process::id()));
+        let place = folder.join(ORDER);
+        // A read of it fails.
+        fs::create_dir_all(&place).expect("a folder");
+        assert!(handed_out(&folder));
+        fs::remove_dir(&place).expect("removed");
+        for bytes in [&b""[..], b"no record"] {
+            fs::write(&place, bytes).expect("written");
+            assert!(handed_out(&folder), "{bytes:?}");
+        }
+        fs::remove_file(&place).expect("removed");
+        // Nothing in it is whole yet, or what is whole is no order.
+        let mut kept = record::Record::create(&place, 4096).expect("a record");
+        assert!(handed_out(&folder));
+        assert!(kept.put(b"\xff"));
+        assert!(handed_out(&folder) && taps_of(&folder, |_| true).is_empty());
+        for phase in [Phase::Starting, Phase::Running, Phase::Paused] {
+            assert!(kept.put(&Order { phase: phase.into(), ..Default::default() }.encode_to_vec()));
+            assert!(!handed_out(&folder), "{phase:?}");
+        }
         fs::remove_dir_all(&folder).expect("removed");
     }
 
