@@ -209,6 +209,126 @@
     "sample": true,
     "source_line": "site/tests/rounds/sample/rented/again.txt:10"
   },
+  "loads-silence-q-1": {
+    "value": 2000,
+    "n": 1,
+    "unit": "ms without an answer",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "loads",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/loads/again.txt:9"
+  },
+  "loads-silence-q-2": {
+    "value": 2400,
+    "n": 1,
+    "unit": "ms without an answer",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "loads",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/loads/again.txt:10"
+  },
+  "loads-silence-q-3": {
+    "value": 3200,
+    "n": 1,
+    "unit": "ms without an answer",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "loads",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/loads/again.txt:11"
+  },
+  "loads-silence-q-4": {
+    "value": 1900,
+    "n": 1,
+    "unit": "ms without an answer",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "loads",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/loads/again.txt:12"
+  },
+  "loads-went-on-metal-sample": {
+    "value": 4,
+    "n": 4,
+    "unit": "crashes of a real server after which the machine went on (vx 0.1.19+sample)",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "loads",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/loads/again.txt:13"
+  },
+  "loads-confirmed-before-on-disk-metal-sample": {
+    "value": 4360,
+    "n": 4360,
+    "unit": "writes",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "loads",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/loads/again.txt:14"
+  },
+  "loads-went-on-after-4": {
+    "value": 4,
+    "n": 4,
+    "unit": "crashes after which the machine went on, after round 4",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "loads",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/loads/counted.txt:9"
+  },
+  "loads-idle-after-4": {
+    "value": 2,
+    "n": 2,
+    "unit": "crashes with the load idle after which the machine went on",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "loads",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/loads/counted.txt:10"
+  },
+  "loads-net-after-4": {
+    "value": 2,
+    "n": 2,
+    "unit": "crashes with the load net after which the machine went on",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "loads",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/loads/counted.txt:11"
+  },
+  "loads-silent-after-4": {
+    "value": 3200,
+    "n": 4,
+    "unit": "ms, the longest, worst: the shortest",
+    "worst": 1900,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "loads",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/loads/counted.txt:12"
+  },
+  "loads-least-after-4": {
+    "value": 39.8,
+    "n": 4,
+    "unit": "% of such crashes, the lower end of the 95% interval",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "loads",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/loads/counted.txt:13"
+  },
+  "loads-over-three": {
+    "value": 1,
+    "n": 4,
+    "unit": "rounds in which the caller heard nothing for more than 3 s",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "loads",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/loads/counted.txt:14"
+  },
   "rented-controls-went-on-metal-sample": {
     "value": 0,
     "n": 2,

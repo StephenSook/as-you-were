@@ -106,11 +106,28 @@ export type Tally = Count & Pick<Run, 'id'> & {
   longest: Run['longest'] | null
   // The series that this one is the same crash as, with another build.
   like?: string
+  // When the crashes were played under more than one load.
+  loads?: Loads
   // Null: nothing stands beside this series.
   plain: (Count & Pick<Control, 'role' | 'again'>) | null
   // Rounds that were jobs on public computers: whose computers, what the judge says of each lost one and when its last answer came
   // (in seconds after the crash), and how many more ended without a verdict and why. Those are not in the count.
   jobs?: { place: Said; lost: (Said & { after: string; alive: boolean })[]; cause: Said | null; unjudged: Counted & { why: (Said & { times: number })[] } }
+}
+
+// A long series of one crash under several loads: how each load went, how long every caller waited, and what such a count can show.
+export type Loads = {
+  // `words` are those of the README of the series. Each wait has the name of its round and is in ms.
+  each: { name: string; words: Said; went_on: Counted; of: Counted; waits: [string, number][] }[]
+  shortest: Counted
+  longest: Counted
+  // In so many rounds the caller waited for more than 3 s, and what the README says of the machine in them.
+  over: Counted
+  same: Said
+  // The least share in percent that the count can show, and with which certainty.
+  least: Counted
+  sure: Said
+  plan: Said
 }
 
 // What psql was asked and what it printed while the server crashed: some lines of the file that has it, word for word. Each one

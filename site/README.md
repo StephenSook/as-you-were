@@ -36,6 +36,7 @@ Then `tests/ci/served.py` asks the public address for each file that was built a
 | `one-of-three` | none, it is only in the table on `/evidence/` | one of three servers |
 | `public` | none, it is only in the table on `/evidence/` | one virtual server in each job on GitHub's public computers |
 | `real-later`, `one-of-three-later` | none, they are only in the table on `/evidence/` | one real server, and one of three, each with a later build |
+| `real-hundred` | none, it is on `/evidence/` with a part of its own, and in the table there | one real server a hundred times, under four loads |
 | `three-earlier` | none, it is only in the table on `/evidence/` | three virtual servers, with the build before that of `three` |
 | `session` | none, it is the first thing on `/evidence/` | one virtual server, under an open transaction of `psql` |
 | `kubernetes` | none, it is on `/evidence/` with the picture of `docs/pictures/` | one virtual server, under a small Kubernetes |
@@ -45,6 +46,7 @@ The rule is fixed: the first round of a series, and in it the first machine. The
 An entry with `"table": true` has no film. One with `"text": true` is the text of an open session.
 One with `"jobs": true` was played on public computers. Its `plain` may be missing: then the page says that nothing stands beside it.
 One with `"like": "<id>"` is the crash of that entry once more, with another build. It has only `ours`, and only a row in the table.
+One of these with `"loads": true` was played under several loads. It has a part of its own on `/evidence/`, with a bar for each crash.
 One with `"watched": true` was watched by a Kubernetes. The page has only its count and its picture, which has to name both rounds.
 
 The rounds need not be of one build. The table on `/evidence/` has the name of the build over its rows, and each chart names its own. The name comes from the version that the server gave (`vx 0.1.19+ayw.<commit>`).
@@ -87,6 +89,10 @@ For the same crash with another build (`"like"`) it reads only `summary.txt`: th
 
 `tests/build-run.test.ts` compares the page with the `README.md` of the repository and with `docs/TESTS.md`. A count of machines that went on in one of these has to be on the page, with the same number, or in the list of the test with the reason why not.
 
+For a long series under several loads it reads each of its rounds. Their large files are packed, so its own program [`raw.py`](../results/rented-4/raw.py) unpacks the series into a new folder first, and holds each file against `raw.txt`. The folder goes when the build ends.
+From `counted.txt` the build takes the load and the wait of each round. The wait has to be the one that the judges wrote into `judged/rounds.jsonl`, the load the one of the plan (`order.txt`), and the word of the round itself `WHOLE` (`word.txt`). The words for each load, and how sure the count is, are those of the `README.md` of the series.
+The drawing has a bar for each crash on a scale from 0 to 4 s. The scale is a rule from before the data. A longer wait stops the build.
+
 For the open transaction it reads `1-panic-clients/psql.txt`, `1-panic/meta.json` and `rounds.jsonl` of each side. It takes these lines from `psql.txt`, word for word: the first two, the last question and
 answer before the panic, the panic, the next question and what came of it, and the last lines. The page has dots where the file has other lines between them, and each time is a link to its line.
 It refuses a session in which another process, transaction or start of Postgres answers after the crash, one that does not end with `COMMIT`, and one of virtax alone that does not end with the end of `psql`.
@@ -105,6 +111,7 @@ It refuses a session in which another process, transaction or start of Postgres 
 |---|---|
 | `<series>-runs`, `<series>-went-on`, `<series>-silent-s`, `<series>-confirmed-before-on-disk` | three servers, and one of three. The name of the series is its folder, with `-` for `/` |
 | `<series>-went-on-*` with the version and the commit of the round, `<series>-silence-<round>`, and `<series>-confirmed-before-on-disk*` with its commit when there is one, else the page says "not counted" | one server |
+| `<series>-went-on-after-<n>`, `<series>-<load>-after-<n>`, `<series>-silent-after-<n>`, `<series>-least-after-<n>` and `<series>-over-three` | a long series under several loads, with `<n>` rounds. The first one is held against the count of the judges, too |
 | `counted-<series>` | one server, virtax alone: how many rounds lost the machine |
 | the one count whose line stands in `<series>/summary.txt` | the jobs. They are counted once more from the lines and the files of the jobs |
 | `<series>-went-on-ours` and `<series>-went-on-plain` | the open transaction. They are counted once more from `<series>/again.txt` |

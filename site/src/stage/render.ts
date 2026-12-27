@@ -6,7 +6,7 @@ import { buildIn } from '../data/release.ts'
 import type { Control, Run, RunEvent, Step, Watched } from '../data/run.ts'
 import { panicOf } from '../data/window.ts'
 
-const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
+export const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
 // Whose virtax it is. Mine is named by the commit from which it was built.
 export const buildOf = (run: { version: string }): string => `build ${buildIn(run)}`

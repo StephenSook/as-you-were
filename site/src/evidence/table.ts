@@ -2,6 +2,7 @@
 import { lineOf, linesOf } from '../data/link.ts'
 import type { Counted, Tally } from '../data/run.ts'
 import { buildOf, crashOf, plainOf, shown } from '../stage/render.ts'
+import { loadsOf } from './loads.ts'
 
 const link = (href: string, text: string): string => `<a href="${href}">${text}</a>`
 
@@ -32,9 +33,9 @@ ${cells.map((cell, i) => `<td role="cell" class="${/>\d/.test(cell) ? 'num' : 'n
   }
 
   const rows = (one: Tally): string[] => {
-    const { id, plain, longest, jobs } = one
+    const { id, plain, longest, jobs, loads } = one
     return [
-      row(id, `${crashOf(one)}${jobs ? ' on a public computer of GitHub' : ''}, with my change`, one, longest ? link(linesOf(repo, longest), longest.text) : 'not measured'),
+      row(id, `${crashOf(one)}${jobs ? ' on a public computer of GitHub' : ''}${loads ? ` under ${loadsOf(loads)}` : ''}, with my change`, one, longest ? link(linesOf(repo, longest), longest.text) : 'not measured'),
       ...(plain ? [row(id, `The same on ${plainOf(plain)}`, plain, link(lineOf(repo, plain, plain.again.file, plain.again.line), 'started again'))] : []),
     ]
   }

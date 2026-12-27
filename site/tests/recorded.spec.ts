@@ -278,6 +278,7 @@ test('the table has a pair of rows for each series, and the one of three has no 
   await page.goto('/evidence/')
   await expect(page.locator('table.counts tr[data-tally] th')).toHaveText([
     // The rows of one build stand together. A crash that was played with two builds has virtax alone beside one of them.
+    'One real server crashes under four loads, with my change',
     'One real server crashes, with my change',
     'Three virtual servers crash together, with my change', 'The same on virtax v0.1.19 alone',
     'One of three virtual servers crashes, with my change',
@@ -287,7 +288,7 @@ test('the table has a pair of rows for each series, and the one of three has no 
     'Three virtual servers crash together, with my change',
     'One virtual server crashes on a public computer of GitHub, with my change', 'The same on virtax v0.1.21 alone',
   ])
-  await expect(page.locator('main section[id] h2')).toHaveText(['A transaction, open while the server panics', 'A small Kubernetes in the machines', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
+  await expect(page.locator('main section[id] h2')).toHaveText(['A transaction, open while the server panics', '100 crashes of one real server', 'A small Kubernetes in the machines', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
 })
 
 test('the proof says whose the longest wait on the real server was, and what the caller of virtax alone met there', async ({ page, run }) => {
@@ -296,7 +297,7 @@ test('the proof says whose the longest wait on the real server was, and what the
   const { anew } = run('real').plain
   await page.goto('/evidence/')
   await expect(page.locator('tr[data-tally="real-later"] [data-head="Longest wait of a caller"] a')).toHaveAttribute('href', new RegExp(`/blob/${longest!.kept}/${longest!.path}#L${longest!.line}$`))
-  await expect(page.locator('main p', { hasText: 'a second caller' })).toHaveText(`On the real server the longest wait was the one of a second caller, who asked the third machine: ${longest!.text} in round ${longest!.round}, and ${before.text} in round ${before.round}. That machine is not counted.`)
+  await expect(page.locator('main p', { hasText: 'a second caller' })).toHaveText(`In the short series on the real server the longest wait was the one of a second caller, who asked the third machine: ${longest!.text} in round ${longest!.round}, and ${before.text} in round ${before.round}. That machine is not counted.`)
   // The chart shows the first of those rounds, and what that caller waited in it stands beside it.
   expect(third!.round).toBe(folder.split('/').at(-1))
   // On virtax alone the same three machines ran, and the same programs judged one of them. The older rounds are of another program.
@@ -307,6 +308,43 @@ test('the proof says whose the longest wait on the real server was, and what the
   await expect(own).toHaveCount(1)
   await expect(page.locator('main p').filter({ has: own })).toContainText('virtax\'s page on a failed worker says: "Its machines can\'t be started on another worker, so you bring the worker back, and it starts its machines again."')
   await expect(page.locator('main .anew')).toHaveText(`There virtax alone lost the caller's connection, and a new one had an answer after ${anew!.least.text} to ${anew!.most.text}.`)
+})
+
+test('the hundred crashes of the real server stand under the transaction, and can be read on every screen down to 320 px', async ({ page, run }) => {
+  const { loads, version } = run('real-hundred') as unknown as Tally
+  await page.goto('/evidence/')
+  await expect(page.locator('main > section').nth(1)).toHaveAttribute('id', 'real-hundred')
+  const part = page.locator('#real-hundred')
+  await expect(part.locator('p').first()).toHaveText(`I crashed its Linux under four loads. The machine went on after 100 of 100 crashes. This was the release, build ${buildIn({ version })}.`)
+  await expect(part.locator('td')).toHaveText(['25 of 25', '25 of 25', '25 of 25', '25 of 25'])
+  await expect(part.locator('figcaption')).toContainText('from 1,842 to 3,535 ms. In 10 of them it was more than 3 s.')
+  await expect(part.locator('p').last()).toContainText('at least 96.3%, with 95% confidence.')
+  await expect(part.locator('p').last().locator('a').last()).toHaveAttribute('href', /\/tree\/[0-9a-f]{40}\/results\/rented-4$/)
+  await expect(part.locator('svg.waits rect')).toHaveCount(100)
+  // The release is what was crashed.
+  expect(buildIn({ version }).startsWith(releaseIn(readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8'))!)).toBe(true)
+  for (const [width, height] of screens) {
+    await page.setViewportSize({ width, height })
+    const at = `at ${width}`
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), at).toBeLessThanOrEqual(width)
+    const { cut, small, hits, thin } = await part.evaluate((el) => {
+      const box = (one: Element) => one.getBoundingClientRect()
+      const words = [...el.querySelectorAll('svg text')]
+      const share = box(el.querySelector('svg')!).width / 880
+      const apart = (a: DOMRect, b: DOMRect) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top
+      return {
+        cut: [...el.querySelectorAll('h2, p, figcaption, svg, svg text, th, td')].filter((one) => box(one).left < 0 || box(one).right > innerWidth).map((one) => one.textContent!.slice(0, 40)),
+        small: Math.min(...words.map((one) => parseFloat(getComputedStyle(one).fontSize) * share)),
+        hits: words.filter((one) => words.some((other) => other !== one && !apart(box(one), box(other))) || [...el.querySelectorAll('rect')].some((bar) => !apart(box(one), box(bar)))).map((one) => one.textContent),
+        thin: Math.min(...[...el.querySelectorAll('rect')].map((bar) => box(bar).width)),
+      }
+    })
+    expect.soft(cut, at).toEqual([])
+    expect.soft(small, `the letters of the drawing, ${at}`).toBeGreaterThanOrEqual(12)
+    expect.soft(hits, `words that lie on one another or on a bar, ${at}`).toEqual([])
+    expect.soft(thin, `a bar, ${at}`).toBeGreaterThan(1.2)
+  }
+  expect(loads!.each.map(({ name }) => name)).toEqual(['idle', 'net', 'disk', 'eight'])
 })
 
 test('a run of a build from before the release says so, and the proof says whether the release was in the same crash', async ({ page, run }) => {
