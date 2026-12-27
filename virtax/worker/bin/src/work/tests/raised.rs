@@ -333,6 +333,22 @@ impl Host {
         self.folder().join(format!("{}.json", self.machine))
     }
 
+    /// What says that the vmm which the machine's file means was here: once
+    /// that one is gone, no worker of this Linux waits for it.
+    fn mark(&self) -> PathBuf {
+        self.folder().join(format!("{}.came", self.machine))
+    }
+
+    /// Has `mark` looked at each time a vmm is told to end, from now on.
+    fn looks_at_the_mark(&self) {
+        *self.processes.starts.looked_at.lock().unwrap() = Some(self.mark());
+    }
+
+    /// What stood in it each time.
+    fn was_marked(&self) -> Vec<String> {
+        self.processes.starts.stood_in_it.lock().unwrap().clone()
+    }
+
     /// The machine's file as whoever brings it back in the boot [`NOW`]
     /// writes it.
     pub(super) fn record(&self) -> Record {
@@ -2121,8 +2137,10 @@ async fn a_stop_ends_a_vmm_that_waits_for_its_machines_state_in_vain() {
         assert_eq!((host.starts(), host.processes.count()), (1, 1));
         assert!(host.file().exists());
 
+        host.looks_at_the_mark();
         host.stop().await;
         assert_eq!(host.processes.count(), 0, "{name}");
+        assert_eq!(host.was_marked(), [NOW], "{name}: as it was ended");
         soon("the file is gone", || !host.file().exists()).await;
         host.wants(Phase::Running).await;
         soon("it is started from its disks", || host.starts() == 2).await;
@@ -2621,6 +2639,7 @@ async fn a_vmm_that_says_nothing_is_ended_when_its_machine_is_not_this_workers_a
         if outlived {
             *host.processes.ends.lock().unwrap() = Ends::Outlived;
         }
+        host.looks_at_the_mark();
         // Not in a view that may be from before it came.
         host.local.behind(true);
         host.now(now);
@@ -2646,6 +2665,7 @@ async fn a_vmm_that_says_nothing_is_ended_when_its_machine_is_not_this_workers_a
         assert_eq!(host.let_go_once(), [host.volume()].into(), "{now}");
         assert_eq!(host.starts(), 1, "{now}");
         assert_eq!(host.told(), "", "nothing is told of it here");
+        assert_eq!(host.was_marked()[0], NOW, "{now}: as it was ended");
         working.end().await;
         host.end();
     }

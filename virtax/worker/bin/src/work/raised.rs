@@ -1128,6 +1128,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         if !self.unanswered.contains(socket) || !names_it {
             return;
         }
+        // Before it is ended: a worker after this one would wait for it.
+        self.has_come(records, id, judged, Some(socket));
         let ended = match self.shared.gate.may_end() {
             Ok(()) => {
                 let processes = &self.shared.parts.processes;
@@ -1140,7 +1142,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 tracing::error!(%id, vmm = %socket.display(), "the machine that came back in this vmm is not this worker's any more, and the vmm does not say which machine it has: it is ended. What the machine answered in between cannot be called back");
                 self.unanswered.remove(socket);
                 lock(&self.shared.vmms).silent.remove(socket);
-                self.has_come(records, id, judged, Some(socket));
             }
             Err(error) => {
                 tracing::error!(%id, vmm = %socket.display(), "a vmm that does not say which machine it has, and that may run one that is not this worker's any more, is not ended: {error:#}");
@@ -1187,6 +1188,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let Some(vmm) = vmm else {
             return;
         };
+        // Before it is ended: a worker after this one would wait for it.
+        self.has_come(records, id, judged, Some(&at));
         let ended = match self.shared.gate.may_end() {
             Ok(()) => {
                 let processes = &self.shared.parts.processes;
@@ -1199,7 +1202,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 tracing::warn!(%id, vmm = %at.display(), "the vmm that waited for what the machine was is ended: the machine was stopped, and nothing came");
                 self.raised.awaited.remove(&at);
                 self.raised.in_vain.remove(id);
-                self.has_come(records, id, judged, Some(&at));
             }
             Err(error) => {
                 tracing::error!(%id, vmm = %at.display(), "the vmm that waits for what the stopped machine was is not ended: {error:#}");
