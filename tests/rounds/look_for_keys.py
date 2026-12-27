@@ -6,7 +6,8 @@
 
 It only reads. It writes no file, starts no program, and says numbers alone: never a key, and never the name of a file with one.
 
-What is packed (gzip, xz, bzip2, zip, tar, also one in the other) is opened in memory. A key is searched for by each of its lines that
+What is packed (gzip, xz, bzip2, zip, tar, also one in the other or behind it) is opened in memory. What is in an archive and could not
+be read, or lies behind its end, is told. An archive in the middle of a file of another kind is not looked for. A key is searched for by each of its lines that
 belong to it alone, as tests/ci/keys.sh does. A line of hex digits is also searched for in capitals, as the bytes that it means, and as
 base64 of them. Before it looks, it plants each of these in a text of its own, as it is and packed in four ways, and has to find them all.
 
@@ -20,6 +21,7 @@ import lzma
 import os
 from pathlib import Path
 import re
+import struct
 import sys
 import tarfile
 import zipfile
@@ -46,31 +48,84 @@ def wanted(path):
     return found
 
 
-def unzip(data):
-    with zipfile.ZipFile(io.BytesIO(data)) as packed:
-        for name in packed.namelist():
-            yield name.encode()
-            yield packed.read(name)
+def more(data):
+    """What lies behind the end of an archive. Zeros fill it up. Another archive can follow, and is opened. All else is told."""
+    if data := data.lstrip(b"\0"):
+        if not inside(data):
+            raise ValueError("something else lies behind the end")
+        yield data
+
+
+def stream(new):
+    """Of gzip, xz and bzip2: one part after the other, and a line can begin in one and end in the next."""
+    def opens(data):
+        begins, out = data[:3], []
+        try:
+            while data.startswith(begins):
+                one = new()
+                out.append(one.decompress(data))
+                if not one.eof:
+                    raise ValueError("it is cut off")
+                data = one.unused_data.lstrip(b"\0")
+        finally:
+            yield b"".join(out)
+        yield from more(data)
+    return opens
 
 
 def untar(data):
-    with tarfile.open(fileobj=io.BytesIO(data)) as packed:
+    end = 0
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as packed:
         for one in packed:
-            yield one.name.encode()
+            yield one.name.encode(errors="surrogateescape")
             if one.isfile():
                 yield packed.extractfile(one).read()
+            elif one.type not in tarfile.SUPPORTED_TYPES:
+                raise ValueError("a kind of file that nobody knows")
+            end = one.offset_data + (0 if one.issym() or one.islnk() or one.isdir() or one.isdev() else -(-stored(one) // 512) * 512)
+    yield from more(data[end:])  # tarfile ends at the first head that it cannot read, and does not say so.
+
+
+def stored(one):
+    """How many bytes a file has in the tar. One with holes has less there than it is long."""
+    return sum(size for _, size in one.sparse) if one.sparse is not None else one.size
+
+
+def unzip(data):
+    with zipfile.ZipFile(io.BytesIO(data)) as packed:
+        at = 0
+        for one in sorted(packed.infolist(), key=lambda one: one.header_offset):  # Two of them can have one name.
+            yield one.filename.encode()
+            yield packed.read(one)
+            if one.header_offset != at:
+                raise ValueError("something lies between the files")
+            name, extra = struct.unpack_from("<HH", data, at + 26)
+            at += 30 + name + extra + one.compress_size
+            if one.flag_bits & 8:  # Its sum and its sizes come behind it, in one of four forms.
+                at = next((at + size for size in (12, 16, 20, 24) if data[at + size:at + size + 4] in (b"PK\3\4", b"PK\1\2")), -1)
+        if packed.start_dir != at:
+            raise ValueError("something lies between the files")
+        end = data.rindex(b"PK\5\6") + 22 + len(packed.comment)
+    yield from more(data[end:])
+
+
+def is_tar(data):
+    """An old one does not have the word ustar, but the sum of its first head is right."""
+    try:
+        return bool(tarfile.TarInfo.frombuf(data[:512], "utf-8", "surrogateescape"))
+    except tarfile.HeaderError:
+        return data[257:262] == b"ustar"
 
 
 def inside(data):
-    """The kind of this archive and what is in it, or nothing."""
-    for begins, kind, opens in ((b"\x1f\x8b\x08", "gzip", gzip.decompress), (XZ, "xz", lzma.decompress), (b"BZh", "bzip2", bz2.decompress)):
+    """The kind of this archive and what opens it, or nothing."""
+    for begins, kind, new in ((b"\x1f\x8b\x08", "gzip", lambda: zlib.decompressobj(31)), (XZ, "xz", lzma.LZMADecompressor),
+                              (b"BZh", "bzip2", bz2.BZ2Decompressor)):
         if data.startswith(begins):
-            return kind, lambda: [opens(data)]
-    if data[257:262] == b"ustar":
-        return "tar", lambda: untar(data)
+            return kind, stream(new)
     if data.startswith(b"PK\3\4"):
-        return "zip", lambda: unzip(data)
-    return None
+        return "zip", unzip
+    return ("tar", untar) if is_tar(data) else None
 
 
 def hits(data, lines, seen, deep=0):
@@ -82,10 +137,11 @@ def hits(data, lines, seen, deep=0):
         seen[kind] += 1
         try:
             if deep == DEEP:
-                raise ValueError
-            for part in opens():
+                raise ValueError("too deep")
+            for part in opens(data):
                 found |= hits(part, lines, seen, deep + 1)
-        except (OSError, ValueError, EOFError, RuntimeError, lzma.LZMAError, zlib.error, tarfile.TarError, zipfile.BadZipFile):
+        except (OSError, ValueError, EOFError, RuntimeError, NotImplementedError, struct.error, lzma.LZMAError, zlib.error, tarfile.TarError,
+                zipfile.BadZipFile):
             seen["not opened"] += 1
     seen["not opened"] += any(data.startswith(begins) for begins in CLOSED)
     return found
