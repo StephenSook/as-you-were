@@ -286,3 +286,7 @@ def test_the_page_says_what_was_counted():
     assert f"  {stopped['value']} disks were given none, and they are those of the {stopped['value']} machines that stopped later\n" in text
     assert room[1:6] == ("64", "32", "32", "5", "5") and facts["dozens-2-room-mib"] == dict(facts["dozens-2-room-mib"], value=5 * 64, worst=5 * 64, n=32)
     assert f"each disk took {facts['dozens-2-room-mib']['value']} MiB of new places after the crash, five places of 64 MiB" in page
+    # tests/claims.py holds no number of MiB against its fact, so the two sentences of the limits are held here.
+    limits = (RECORDED.parents[1] / "docs/LIMITS.md").read_text(encoding="utf-8")
+    assert f"each disk took {facts['dozens-2-room-mib']['value']} MiB of new places after the crash." in limits
+    assert f"The disks had been given {short[0]} new places of {short[1]} MiB within {short[6]} s, and then no more." in limits
