@@ -6,7 +6,10 @@ dozens.py wrote down.
 
 Each machine is judged by itself, by the judge of every other round. PASS: every one of them went on after the same crash, and
 each is another machine. FAIL: at least one did not, and `not_on` names the rounds of those. INCOMPLETE: of at least one the
-files do not say it, and `unclear` names those. Whoever counts has to count them as machines that did not go on."""
+files do not say it, and `unclear` names those. Whoever counts has to count them as machines that did not go on.
+
+A machine that came back can stop later. So a run that has plan.json asks each one again, a minute after the last round, and one that
+is not there then as the same machine is in `not_on` and in `stopped_later`. The first run, dozens-1, did not ask that."""
 import json
 from pathlib import Path
 import sys
@@ -52,8 +55,19 @@ def one_crash(found):
             raise Missing("a_machine_is_there_twice")
 
 
+def there_later(root, about):
+    """The rounds of the machines that were there a minute later too: the same start, and it knows the word that it was told before."""
+    if not (Path(root) / "plan.json").exists():
+        return {t["round"] for t in about}
+    rows = [json.loads(line) for line in (Path(root) / "later.jsonl").read_text().splitlines()]
+    if sorted(row["round"] for row in rows) != [t["round"] for t in about]:
+        raise Missing("not_asked_later")
+    boots = {t["round"]: judge.Round(path(root, t)).open["boot"] for t in about}
+    return {row["round"] for row in rows if row.get("boot") == boots[row["round"]] and row.get("word_ok") is True}
+
+
 def report(root):
-    said = dict(verdict="INCOMPLETE", reasons=[], machines=0, went_on=0, not_on=[], unclear=[], silent_ms={})
+    said = dict(verdict="INCOMPLETE", reasons=[], machines=0, went_on=0, not_on=[], unclear=[], stopped_later=[], silent_ms={})
     try:
         before, about, crash = rounds(root)
         said["machines"] = len(about)
@@ -64,12 +78,16 @@ def report(root):
         if not crash:
             raise Missing("no_crash")
         one_crash([judge.Round(path(root, t)) for t in about])
+        later = there_later(root, about)
         for trial in about:
             found = judge.report(path(root, trial))
             if found["verdict"] == "FAIL":
                 said["not_on"].append(trial["round"])
             elif found["verdict"] != "PASS" or not observed(path(root, trial), trial):
                 said["unclear"].append(trial["round"])
+            elif trial["round"] not in later:
+                said["not_on"].append(trial["round"])
+                said["stopped_later"].append(trial["round"])
             else:
                 said["went_on"] += 1
                 said["silent_ms"][str(trial["round"])] = found["silence_ms"]
@@ -106,6 +124,8 @@ def lines(said):
         yield f"  silent for {min(silent):,} ms at the shortest, {middle(silent):,} in the middle, {max(silent):,} at the longest"
     if said["not_on"]:
         yield "  not on: the machines of the rounds " + ", ".join(map(str, said["not_on"]))
+    if said["stopped_later"]:
+        yield "  among these came back and stopped later: " + ", ".join(map(str, said["stopped_later"]))
     if said["unclear"]:
         yield "  unclear: the machines of the rounds " + ", ".join(map(str, said["unclear"]))
 

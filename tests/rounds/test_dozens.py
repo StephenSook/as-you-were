@@ -106,6 +106,15 @@ def test_every_machine_goes_on_and_has_its_own_silence(survived):
     assert [row["when"] for row in memory] == ["empty", "before", "after", "later"]
     orders = [json.loads(line) for name in "abc" for line in (survived.parents[1] / name / "orders.jsonl").read_text().splitlines()]
     assert len(orders) == len({order["event_id"] for order in orders}) == 3
+    later = [json.loads(line) for line in (survived / "later.jsonl").read_text().splitlines()]
+    assert [(row["round"], row["word_ok"], row["waiting"]) for row in later] == [(1, True, None), (2, True, None), (3, True, None)]
+
+
+def test_a_run_from_before_the_later_look_is_judged_without_it(copy):
+    """dozens-1 has neither file."""
+    (copy / "plan.json").unlink()
+    (copy / "later.jsonl").unlink()
+    assert dozens_judge.report(copy)["verdict"] == "PASS"
 
 
 def test_both_judges_say_the_same_of_each_machine(survived, replay):
@@ -144,6 +153,31 @@ def test_a_try_without_a_crash_counts_for_nothing(tmp_path):
     assert (said["verdict"], said["reasons"]) == ("INCOMPLETE", ["no_crash"]) and dozens_judge.expected(root, said)
 
 
+@pytest.mark.parametrize("row", [dict(error="TimeoutError"), dict(boot="another", word_ok=False), dict(word_ok=False), dict(boot="another")])
+def test_a_machine_that_comes_back_and_stops_later_did_not_go_on(copy, row):
+    lines = [json.loads(line) for line in (copy / "later.jsonl").read_text().splitlines()]
+    lines[1] = dict(round=2, **row) if "error" in row else dict(lines[1], **row)
+    (copy / "later.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
+    said = dozens_judge.report(copy)
+    assert (said["verdict"], said["went_on"], said["not_on"], said["stopped_later"]) == ("FAIL", 2, [2], [2])
+    assert "  among these came back and stopped later: 2" in dozens_judge.lines(said)
+
+
+def test_a_machine_that_stops_after_its_round_is_found(tmp_path):
+    """Its round has ended well, and then it gives no answer any more, as one whose disk waits for room."""
+    def stop(rigs):
+        real, over = rigs[2].inspection, tmp_path / "results/1-played/3-panic/verdict.json"
+
+        def inspection(timeout=2):
+            if over.exists():
+                raise TimeoutError("inspection")
+            return real(timeout)
+        rigs[2].inspection = inspection
+    root = played(tmp_path, planted=stop, **SURVIVES)
+    said = dozens_judge.report(root)
+    assert (said["verdict"], said["not_on"], said["stopped_later"]) == ("FAIL", [3], [3])
+
+
 def twice(root):
     """The files of the first machine once more, as those of the third."""
     shutil.rmtree(root / "3-panic")
@@ -166,7 +200,8 @@ def another_plan(root):
     (twice, "a_machine_is_there_twice"), (another_crash, "not_one_crash"), (another_plan, "another_plan"),
     (lambda root: (root / "key-scan.json").unlink(), "not_searched_for_keys"),
     (lambda root: shutil.rmtree(root / "3-panic"), "unreadable"),
-    (lambda root: (root / "3-panic/console-scan.log").unlink(), "witness_incomplete"), (lambda root: shutil.rmtree(root / "2-live"), "not_well_before")])
+    (lambda root: (root / "3-panic/console-scan.log").unlink(), "witness_incomplete"),
+    (lambda root: (root / "later.jsonl").unlink(), "unreadable"), (lambda root: (root / "later.jsonl").write_text(""), "not_asked_later"), (lambda root: shutil.rmtree(root / "2-live"), "not_well_before")])
 def test_what_is_missing_or_wrong_is_no_pass(copy, change, reason):
     change(copy)
     said = dozens_judge.report(copy)

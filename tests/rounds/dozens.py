@@ -31,10 +31,10 @@ from run import counted, locked_server
 from session import ROUND
 from stock import KEY, SMALL, region
 from virtax import Rig, Told, recovery, session, startup
-from witness import RECOVERY, clock, save
+from witness import RECOVERY, Missing, clock, save
 
 AT_ONCE = 6  # So many logins to the server at a time. Its sshd turns some away when ten have begun and are not finished.
-LATER = 60  # seconds after the last round until its memory is read once more
+LATER = 60  # seconds after the last round until all machines are asked once more, and the memory is read again
 MEMORY = """import json, os
 said = dict(line.split(":") for line in open("/proc/meminfo"))
 machines = []
@@ -110,6 +110,24 @@ def used(root, rig, bound, when):
     save(root / "memory.jsonl", row)
 
 
+def once_more(root, rigs, trials, pool):
+    """A machine can come back and stop later, for example when the pool has no room for what it writes. So each one is asked again on
+    a new connection. For its answer it reads its disk and writes to it."""
+    def one(rig, trial):
+        try:
+            found = rig.inspection()
+            said = dict(boot=found["boot"], word_ok=found["word_ok"])
+        except (OSError, RuntimeError, ValueError, KeyError, Missing, subprocess.SubprocessError) as e:
+            said = dict(error=type(e).__name__)
+        try:
+            said["waiting"] = rig.described()["waiting"]
+        except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as e:
+            said["waiting"] = f"no answer: {type(e).__name__}"
+        return dict(round=trial["round"], **said)
+    for row in pool.map(one, rigs, trials):
+        save(root / "later.jsonl", row)
+
+
 def protected(root, rigs, pool):
     """Would all of them outlive a crash now, as virtax and `raise` say it? If not, none is ordered: the reason is the result."""
     disks.keep(root, "status.txt", lambda: rigs[0].call("ssh", "/usr/lib/raise/raise status 2>&1; true", timeout=60))
@@ -122,6 +140,7 @@ def protected(root, rigs, pool):
 def play(root, args, stack, rigs, bound):
     trials = plan(args.takeover, args.crash, len(rigs))
     save(root / "cases.json", trials, "x")
+    save(root / "plan.json", dict(later_s=LATER), "x")
     keys = stack.enter_context(rigs[0].keys(bound[0]))
     stack.callback(disks.search, keys, root)  # After all that is entered from here on, so that nothing is written behind it.
     owners = [stack.enter_context(session(f"dozens-{root.name}-{number}")) for number in range(1, len(rigs) + 1)]
@@ -159,6 +178,7 @@ def play(root, args, stack, rigs, bound):
         used(root, rigs[0], bound, "after")
     with recovery(LATER + ROUND):
         time.sleep(LATER if args.crash else 0)
+        once_more(root, rigs, through, pool)
         used(root, rigs[0], bound, "later")
         if args.takeover and args.crash:
             disks.keep(root, "steps.txt", lambda: rigs[0].call("ssh", "cat /run/raise/steps.txt", timeout=60))
