@@ -2,7 +2,7 @@
 sha256 867909221da0a2c3e78d1fee6597dbd0da26d8babbd6eb8221c4418c6759606b release.txt
 sha256 dabbebe7996839c18e3fd0597824e36204a4e11da4ed6934cf0a95982f071bee raise
 # The three programs of before.md that are not in the repository
-sha256 03e7f7ddf6c2f2e06ccafd2a889a3cf64f32f8cc77bf33f99cdb8f889c3644aa real.py
+sha256 ee877a816808f0b6c099c65c9c52fa446ff399a7820392bdb4c75556dd1456ee real.py
 sha256 368307d026c2681572bb8a44988a59a625c19fe82424bce5f8488c3277a6ecc8 real.sh
 sha256 222190a5460537cb9dafbda21d0b87ec8f35706979ed4487f337e79b454c14c2 servermem.py
 # What they stand on, unchanged from that commit
