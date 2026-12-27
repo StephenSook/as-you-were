@@ -151,6 +151,16 @@ def test_a_server_that_gets_ready_for_the_next_crash_by_itself_is_no_and_then_ye
     assert names(files) == ["yes_after_the_crash"]
 
 
+def test_the_yes_after_a_restart_is_of_the_linux_that_came_after_it_and_not_of_the_one_that_is_shut_down():
+    files = good()
+    for one in files["status"]:
+        if 280 * S <= one["ns"] < 325 * S:
+            one.update(code=0, said=["ready"])
+    files["answers"] += [heard(325.6, control, "yes", 2, ago=1) for control in range(3)]
+    faults, numbers = protected.judge(files)
+    assert faults == [] and 47 <= numbers["yes_after_the_restart_s"] <= 48
+
+
 def test_the_load_stands_beside_the_calls_and_a_round_from_before_has_none():
     files = good()
     assert protected.judge(files)[1]["load_at_the_crash_and_at_the_restart"] == [None, None]
