@@ -1274,6 +1274,12 @@ struct Shared<C, P> {
     /// switch is agreed is never started from its disks for want of what was
     /// sent, which a restart loses.
     arriving: Mutex<BTreeSet<MachineId>>,
+    /// Those of them that this worker then found running, or let run: the
+    /// server's Linux can end right after a machine began to run here. The file
+    /// goes on naming them until the cluster agreed that they are here, so that
+    /// a worker started again before that waits for their disks as this one
+    /// does.
+    ran: Mutex<BTreeSet<MachineId>>,
     /// The machines moved here whose disks this worker could not open, while
     /// the cluster still has them on their way here.
     unopened: Mutex<BTreeMap<MachineId, Unopened>>,
@@ -2676,9 +2682,38 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             .is_some_and(|held| !held.volumes.is_empty())
     }
 
+    /// The guest of `id` runs here: if it was kept as one that never ran here,
+    /// it is no more.
+    fn ran_here(&self, id: &MachineId) {
+        let mut kept = lock(&self.arriving);
+        if kept.remove(id) {
+            tracing::info!(%id, "it was kept as on its way here and never run here, but it runs");
+            lock(&self.ran).insert(id.clone());
+        }
+    }
+
+    /// The cluster agreed that `id`, one of those that `ran`, is on its way here
+    /// no more: the file loses it, and nothing is left to make sure of. `untold`
+    /// is whether nothing may be answered of it for another reason.
+    fn comes_no_more(&self, id: &MachineId, untold: bool) {
+        let kept = lock(&self.arriving);
+        let mut ran = lock(&self.ran);
+        if !ran.remove(id) {
+            return;
+        }
+        self.warn_not_kept(id, self.write_arriving(&kept, &ran));
+        drop((kept, ran));
+        lock(&self.unsettled).remove(id);
+        runs::opening(&self.runs, id, untold);
+    }
+
     /// Keeps `id` as arriving here, or no longer, across restarts.
     fn arriving(&self, id: &MachineId, arriving: bool) {
-        if let Err(error) = self.keep_arriving(id, arriving) {
+        self.warn_not_kept(id, self.keep_arriving(id, arriving));
+    }
+
+    fn warn_not_kept(&self, id: &MachineId, kept: Result<(), String>) {
+        if let Err(error) = kept {
             let path = arriving_path(&self.parts.paths.held);
             tracing::warn!(%id, path = %path.display(), "the machines arriving here are not kept: {error}");
         }
@@ -2687,14 +2722,26 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// The same, and an error where it is not on disk when this returns.
     fn keep_arriving(&self, id: &MachineId, arriving: bool) -> Result<(), String> {
         let mut kept = lock(&self.arriving);
+        let mut ran = lock(&self.ran);
         let changed = match arriving {
-            true => kept.insert(id.clone()),
+            true => {
+                ran.remove(id);
+                kept.insert(id.clone())
+            }
             false => kept.remove(id),
         };
         if !changed {
             return Ok(());
         }
-        let ids: Vec<&str> = kept.iter().map(|id| id.0.as_str()).collect();
+        self.write_arriving(&kept, &ran)
+    }
+
+    fn write_arriving(
+        &self,
+        kept: &BTreeSet<MachineId>,
+        ran: &BTreeSet<MachineId>,
+    ) -> Result<(), String> {
+        let ids: Vec<&str> = kept.union(ran).map(|id| id.0.as_str()).collect();
         let path = arriving_path(&self.parts.paths.held);
         serde_json::to_vec(&ids)
             .map_err(|error| error.to_string())
@@ -3184,6 +3231,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 arrivals: Mutex::default(),
                 unsettled: Mutex::new(arriving.clone()),
                 arriving: Mutex::new(arriving),
+                ran: Mutex::default(),
                 unopened: Mutex::default(),
                 unsettled_said: Mutex::default(),
                 landing: Arc::default(),
@@ -4491,25 +4539,33 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// has it arriving from the worker it moved from: a switch leaves it so,
     /// and the worker it moved to says that it runs it, or holds it paused,
     /// whatever phase the cluster already has it in, also when this worker
-    /// started again before saying so. Never for a paused machine this worker
-    /// keeps as on its way here and never run here (its `arriving` record):
-    /// what a vmm holds of it is not the machine, and the worker it left holds
-    /// it still. Only the phase the view has, which ends its arriving and
+    /// started again before saying so. Never for a machine this worker keeps
+    /// as on its way here and never run here (its `arriving` record): what a
+    /// vmm holds of it is not the machine, and the worker it left holds it
+    /// still. Only the phase the view has, which ends its arriving and
     /// changes nothing else. Every [`HEALING_EVERY`] at most, for as long as
     /// the view has it arriving.
-    /// A machine that runs here has run here, whatever that record says: the
-    /// server's Linux can end between the two. It is told, and taken out of
-    /// the record, once its disks are open here: it is not to be moved,
-    /// captured or copied before that.
-    fn tell_arrived(&mut self, state: &State, node: &NodeName) {
+    /// One that was in that record and `ran` here all the same is told so once
+    /// its disks are open here: it is not to be moved, captured or copied
+    /// before. When the cluster has agreed, that is over for it.
+    fn tell_arrived(&mut self, view: &known::View, node: &NodeName) {
+        let state = &view.state;
+        let mut ran = lock(&self.shared.ran).clone();
+        ran.retain(|id| {
+            let comes = view.still_comes(node, id);
+            if !comes {
+                let untold = self.raised.untold.contains(id);
+                self.shared.comes_no_more(id, untold);
+            }
+            comes
+        });
         let kept_arriving = lock(&self.shared.arriving).clone();
         let heard = &self.shared.parts.link.heard;
-        let runs_with_its_disks = |machine: &Machine| {
-            machine.phase == Phase::Running
-                && heard.read(|heard| {
-                    let mut disks = machine.disks.iter();
-                    disks.all(|disk| heard.warm.contains(&disk.volume))
-                })
+        let disks_open = |machine: &Machine| {
+            heard.read(|heard| {
+                let mut disks = machine.disks.iter();
+                disks.all(|disk| heard.warm.contains(&disk.volume))
+            })
         };
         let mut seen = BTreeSet::new();
         for (id, slot) in &self.slots {
@@ -4522,11 +4578,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 .filter(|machine| {
                     slot.busy.is_none()
                         && matches!(phase, Phase::Running | Phase::Paused)
+                        && !kept_arriving.contains(id)
                         && !self.raised.unreached.contains_key(id)
                         && machine.on.as_ref() == Some(node)
                         && machine.moving.is_none()
                         && machine.phase == phase
-                        && (!kept_arriving.contains(id) || runs_with_its_disks(machine))
+                        && (!ran.contains(id) || disks_open(machine))
                 })
                 .and_then(|machine| machine.arriving.clone())
             else {
@@ -4543,12 +4600,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             told.tries = told.tries.saturating_add(1);
             told.next = Instant::now() + HEALING_EVERY;
             tracing::info!(%id, %from, ?phase, try_ = told.tries, "a machine that moved here is here as the cluster has it, which still has it on its way from the worker it left: its phase is told");
-            self.shared.arriving(id, false);
-            // It runs with its disks open: nothing is left to make sure of.
-            if lock(&self.shared.unsettled).remove(id) {
-                let untold = self.raised.untold.contains(id);
-                runs::opening(&self.shared.runs, id, untold);
-            }
             self.shared.report(id, phase);
         }
         self.arrived.retain(|id, _| seen.contains(id));
@@ -4698,7 +4749,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let here: BTreeSet<MachineId> = state.here(&node).map(|(id, _)| id.clone()).collect();
         self.heal_open(&state, &node);
         self.know_store(&state, &node);
-        self.tell_arrived(&state, &node);
+        self.tell_arrived(&view, &node);
         self.shared
             .parts
             .cluster
@@ -7872,6 +7923,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             Ok(Holding::Machine(held, phase, has, boots, lost, reset, _)) if held == *id => {
                 running.phase = phase;
                 running.has = has;
+                if phase == Phase::Running {
+                    self.shared.ran_here(id);
+                }
                 if phase == Phase::Paused && !self.shared.standing.holds(id, Instant::now()) {
                     runs::paused_said(&self.shared.runs, id);
                 }
@@ -8584,6 +8638,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                         .await
                         .context("its disks are not ready to be resumed on")?;
                     self.resume_protected(id, wanted).await?;
+                    self.ran_here(id);
                     self.alter(state, id, wanted).await;
                     self.tell(id, wanted);
                     if self.reached(wanted) {

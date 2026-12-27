@@ -63,6 +63,14 @@ impl View {
                 .is_some_and(|machine| machine.on.as_ref() == Some(node) && machine.has_settled())
     }
 
+    /// Whether `id` is on `node` as the cluster agreed, and on its way there
+    /// still: this worker's own word that it is there does not end that.
+    pub(super) fn still_comes(&self, node: &NodeName, id: &MachineId) -> bool {
+        let agreed = self.agreed.machines.get(id);
+        agreed
+            .is_some_and(|machine| machine.on.as_ref() == Some(node) && machine.arriving.is_some())
+    }
+
     /// Whether the cluster agreed that `id` is over on `node`: there is no such
     /// machine, or it is not on that worker and not on its way there, or it
     /// rests there and is to. While that is not known it is not.
@@ -239,22 +247,13 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         self.look_whether_it_follows();
         let (seen, position) = (cluster.generation(), cluster.position());
         let (state, followed) = (cluster.state(), self.followed(position));
-        if self.raised.is_none() {
-            return View {
-                seen,
-                position,
-                agreed: Arc::clone(&state),
-                state,
-                followed,
-            };
-        }
         let agreed = cluster.agreed();
         View {
             seen,
             position,
             state: match followed {
-                Some(_) => without_own_word(state, &agreed, &self.node()),
-                None => state,
+                Some(_) if self.raised.is_some() => without_own_word(state, &agreed, &self.node()),
+                _ => state,
             },
             followed,
             agreed,
