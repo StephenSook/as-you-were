@@ -1,0 +1,29 @@
+machines can be kept on Linux 7.0.0-56-generic
+card 0000:00:05.0 (1234:11e8) has no driver here and never had the bus in the dead Linux: nothing to forget
+card 0000:00:06.0 (8086:25ab) has no driver here and never had the bus in the dead Linux: nothing to forget
+loaded: Linux 7.0.0-56-generic and /root/still/second.img, 7 cards that can write
+line: memmap=2048M$0x100000000 memmap=1024M!0x180000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=1e5041cd34d6e199@0x101200000 raise.boot=6990092a-6b99-49d8-afcf-43f06242fa1d
+note: the image has no bin/raise-net, so after a crash machines come back without their network
+note: /usr/lib/raise/release is not there, so nothing says whether these programs were made together
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+this Linux has 3327 MiB and 3 processors, before it had 2047 MiB; the dead one had 3993 more
+0 pieces with 0 bytes stay away because they are in use
+127 MiB at 0x0 stay away: this Linux woke in a part of it
+112 MiB at 0x68000000 stay away: this Linux woke in a part of it
+15 MiB at 0x78000000 stay away: this Linux woke in a part of it
+80 MiB at 0x240000000 stay away: this Linux woke in a part of it
+16 MiB at 0x2b8000000 stay away: this Linux woke in a part of it
+336 ms: looked
+336 ms: marked
+459 ms: place
+459 ms: enough
+1051 ms: loaded
+1089 ms: memory
+1246 ms: checked
+loaded: /boot/vmlinuz-7.0.0-56-generic and /root/still/second.img, as written down
+note: the image has no bin/raise-net, so after a crash machines come back without their network
+note: /usr/lib/raise/release is not there, so nothing says whether these programs were made together
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+client_loop: send disconnect: Broken pipe

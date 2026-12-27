@@ -14,7 +14,7 @@ import steps  # noqa: E402
 
 PAGE = ROOT / "results/again/steps"
 TEXT = (PAGE / "README.md").read_text(encoding="utf-8")
-ROWS = [[cell.strip(" `") for cell in line.strip("|").split("|")] for line in TEXT.splitlines() if re.match(r"\| `[a-z-]+` \| .* \| 27-\d{4} \|$", line)]
+ROWS = [[cell.strip(" `") for cell in line.strip("|").split("|")] for line in TEXT.splitlines() if re.match(r"\| `[a-z-]+` \| .* \| 27-\d{4}(?:, 27-\d{4})? \|$", line)]
 WHERE = {words[0]: words[1:3] for words in steps.LIST if words and words[0][0] != "#"}
 
 
@@ -36,10 +36,11 @@ def test_the_table_has_each_place_once_in_the_order_of_the_list():
 @pytest.mark.parametrize("row", ROWS, ids=lambda row: row[0])
 def test_a_place_ended_as_it_has_to_and_as_the_table_says(row):
     step, _, before, after, played = row
-    folder = PAGE / played
-    found = said(folder)[step]
-    assert found == ("1", before, after)
-    assert steps.wrong(step, steps.ENDS[step], found, folder) is None
+    assert (played == "27-0159, 27-0449") == (steps.ENDS[step] == "back")
+    for name in played.split(", "):
+        found = said(PAGE / name)[step]
+        assert found == ("1", before, after)
+        assert steps.wrong(step, steps.ENDS[step], found, PAGE / name) is None
 
 
 def test_six_places_were_wrong_at_first_and_by_the_test_itself():
@@ -54,11 +55,11 @@ def test_six_places_were_wrong_at_first_and_by_the_test_itself():
             assert "raise-first: virtax's module found 1 regions and 1 layers of the dead Linux again" in text
             assert re.search(r"look: FAILED memory at 0x[0-9a-f]+: Operation not permitted", text)
             assert "raise-first: /next ended: exit status: 1" in text
-    assert sorted(wrong) == sorted(step for step, ends in steps.ENDS.items() if ends == "back") == sorted(said(PAGE / "27-0159"))
+    assert sorted(wrong) == sorted(step for step, ends in steps.ENDS.items() if ends == "back") == sorted(said(PAGE / "27-0159")) == sorted(said(PAGE / "27-0449"))
     assert len(wrong) == 6
 
 
-@pytest.mark.parametrize("name", ["27-0103", "27-0108", "27-0159"])
+@pytest.mark.parametrize("name", ["27-0103", "27-0108", "27-0159", "27-0449"])
 def test_the_loop_wrote_down_what_the_console_says(name):
     folder = PAGE / name
     for step, (planted, before, after) in said(folder).items():
@@ -80,35 +81,38 @@ def test_how_often_the_server_said_it():
         times = [float(at) for at in re.findall(r"\[ *([\d.]+)\] still: protected", text) if float(at) < panic]
         gaps += [after - before for before, after in zip(times, times[1:])]
         last.append(round((panic - times[-1]) * 1000))
-    assert len(last) == 21 and f"The longest gap was {max(gaps):.1f} s, and the last word came {min(last)} to {max(last)} ms before" in TEXT
+    assert len(last) == 27 and f"The longest gap was {max(gaps):.1f} s, and the last word came {min(last)} to {max(last)} ms before" in TEXT
 
 
-def test_the_repeat_had_another_layout():
-    for name, step in [(name, step) for name in ("27-0103", "27-0108", "27-0159") for step, ends in steps.ENDS.items() if ends == "back" and step in said(PAGE / name)]:
+def test_the_first_repeat_had_another_layout_and_the_second_had_the_old_one():
+    for name, step in [(name, step) for name in ("27-0103", "27-0108", "27-0159", "27-0449") for step, ends in steps.ENDS.items() if ends == "back" and step in said(PAGE / name)]:
         text = console(PAGE / name, step)
         start = int(re.search(r"elfcorehdr=(0x[0-9a-f]+)", text)[1], 16)
         assert (start == 0x1C0000000) == (name != "27-0159")
-        if name != "27-0159":
+        if name in ("27-0103", "27-0108"):
             refused = int(re.search(r"look: FAILED memory at (0x[0-9a-f]+)", text)[1], 16)
             assert 39 <= (refused - start) >> 20 <= 272 and "marked pages whole" not in text
 
 
 def test_raise_grow_noticed_what_the_kernel_had_missed():
-    assert "NOT PROTECTED: 10 blocks of memory are not in the list for the second Linux" in (PAGE / "27-0159/unlisted.said.txt").read_text()
-    assert "NOT PROTECTED" not in (PAGE / "27-0159/end.said.txt").read_text()
-    assert ["still: raise grow ended with 1" in console(PAGE / "27-0159", step) for step in ("unlisted", "end")] == [True, False]
+    for name, blocks in (("27-0159", 10), ("27-0449", 6)):
+        assert f"NOT PROTECTED: {blocks} blocks of memory are not in the list for the second Linux" in (PAGE / name / "unlisted.said.txt").read_text()
+        assert "NOT PROTECTED" not in (PAGE / name / "end.said.txt").read_text()
+        assert ["still: raise grow ended with 1" in console(PAGE / name, step) for step in ("unlisted", "end")] == [True, False]
 
 
 def test_the_marked_pages_were_whole_where_it_came_back():
-    for step in said(PAGE / "27-0159"):
-        text = console(PAGE / "27-0159", step)
-        assert "look: marked pages whole: kept 1000, of the dead Linux 0" in text
-        assert "look: FAILED 0 of the 1 regions of kept memory are of this crash" in text
-        assert json.loads((PAGE / "27-0159" / f"{step}.wake.jsonl").read_text())["found"]["regions"] == 1
+    for name, region in (("27-0159", "look: FAILED 0 of the 1 regions of kept memory are of this crash"),
+                         ("27-0449", "look: 1 of 1 regions of kept memory of an older start have all their 64 pages as they were")):
+        assert len(said(PAGE / name)) == 6
+        for step in said(PAGE / name):
+            text = console(PAGE / name, step)
+            assert "look: marked pages whole: kept 1000, of the dead Linux 0" in text and region in text
+            assert json.loads((PAGE / name / f"{step}.wake.jsonl").read_text())["found"]["regions"] == 1
 
 
 def test_the_server_of_each_round():
-    for name, size in (("27-0103", 2), ("27-0108", 2), ("27-0159", 1)):
+    for name, size in (("27-0103", 2), ("27-0108", 2), ("27-0159", 1), ("27-0449", 2)):
         where = (PAGE / name / "where.txt").read_text()
         assert f"a kept region of {size} GiB, IOMMU: none" in where and "firmware: BIOS" in where
 
@@ -117,4 +121,5 @@ def test_two_of_the_programs_are_those_of_the_joined_build():
     hashes = {name: line for line, name in (one.split() for one in (PAGE / "27-0159/programs.txt").read_text().splitlines())}
     server = (PAGE.parent / "first-crash/joined/server.txt").read_text()
     assert [f"{hashes[name]}  /usr/lib/raise/{name}" in server for name in ("raise-first", "raise-state", "raise")] == [True, True, False]
-    assert [path.parent.name for path in PAGE.glob("*/programs.txt")] == ["27-0159"]
+    assert sorted(path.parent.name for path in PAGE.glob("*/programs.txt")) == ["27-0159", "27-0449"]
+    assert (PAGE / "27-0159/programs.txt").read_text() == (PAGE / "27-0449/programs.txt").read_text()
