@@ -81,8 +81,11 @@ def test_barriers_and_order():
     assert {r["case"] for r in a} == {"live", "restart", "panic"}
     verify_barriers(cases)
     verify_barriers(cases, {"A6", "A7", "A8"})
-    with pytest.raises(ValueError, match="open barrier commit_reply"):
-        verify_barriers(cases, {"B6"})
+    # A crash point that is shown does not hold its owner back. One that is open does.
+    verify_barriers(cases, {"B6"})
+    first = next(row for row in cases["barriers"] if row["state"] == "open")
+    with pytest.raises(ValueError, match="open barrier " + first["name"] + "$"):
+        verify_barriers(cases, {first["owner"]})
     cases["barriers"][0]["state"] = "built"
     with pytest.raises(ValueError, match="missing"):
         verify_barriers(cases)
