@@ -1,0 +1,103 @@
+How these thirty-three runs were ordered. 28 December 2026, times in UTC, by the clock of the computer that plays them.
+
+What is asked: the three servers of a cluster crash one after the other, all within a minute. In what order, and how long after
+each other, a seed drew. Do the machines go on, and can the cluster still make a new one afterwards?
+
+What is played: tests/rounds/three.sh, on virtual servers of one computer. Eight machines run on two servers, four on each. One
+of them was moved from the other worker before, and one was made from a point of another one. Server 1 has no machines. It has
+the caller's way in and one of the three control nodes, as each server does. Then each server panics once, at its own time. A
+server can be hit while another one is still away, and it can be the leader. Every machine has a caller of its own that asks on
+through all three crashes. After the last one, when the servers are back, one more machine is made on the worker that the list
+names, and it has to answer. It has one processor, the eight have two each. These servers have two themselves, and when the panic
+comes on another one than the server started with, one of them sleeps until the next restart (docs/LIMITS.md). virtax gives a
+server no machine with more processors than it has left. In trial-2 and trial-5 the ninth still asked for two, and was refused.
+So we changed that after the practice and before this plan.
+
+The thirty runs are the output of tests/rounds/spread.py 20261226. Each of the six orders of the servers comes five times. The
+time from one crash to the next is short (up to 3 s), middle (up to 12 s) or long (up to 30 s), and each pair of these comes
+three or six times. The three controls are the same with virtax v0.1.19 alone. Each has the times and the worker of one of the
+thirty and is played right after it, on the same computer: plain-1 after run-1, plain-2 after run-11, plain-3 after run-21.
+
+The size of the servers is what tests/rounds/three.sh gives them: 8704 MiB for one with a worker, of which 3 GiB are kept for
+machines. docs/INSTALL.md asks that the kept part holds all machines of a server at once. Here that is five of 512 MiB, the ninth
+with them. virtax's setting `overcommit` is not written: in this build a protected server tells virtax its kept part as its memory,
+and virtax gives that away once. The trials 1 to 7 were with an earlier build, which counted in another way.
+
+What counts: cluster_judge.py decides from the files alone, and judge.py and recheck.go each say it of every machine. A run is
+passed when all eight machines went on and the ninth was made and answered. If the ninth is not made within a minute or does not
+answer, the whole run is not passed, although the eight went on. The number of machines that went on is told beside it.
+
+From its first order to crash on, a run counts, whatever ends it, and also if the computer under the servers was the reason. Each
+is played once, in the order of this list. One that did not get as far as an order stays in the list with its reason. None is
+replaced or played again. What went wrong is not put right by hand.
+
+Before run-1, on the same day, one more trial is played with this build and these tests: trial-9, with the order and the worker
+of trial-8. The tests have changed since trial-8. It counts for no number and has no line in this list. If it does not pass, the
+series does not begin, and the reason is written below the list.
+
+What we expect, from the trials below and from earlier crashes of all three at once:
+  1. ours: 30 of 30 runs are passed, so 240 of 240 machines go on and 30 of 30 new ones answer. A machine is silent for one to
+     ten seconds at a crash of its own server or of the one its caller comes through. The longest pause in the trials was 8.4 s.
+     No run fails because a pause is long.
+  2. virtax alone: 0 of 3. Its servers restart, and its machines are started again from their disks. The new machine is made and
+     answers. It is virtax as its makers publish it, which was not made to keep a machine over a crash of its server.
+
+What was played before, and is in no number: trial-1 to trial-7 on 26 December with an earlier build and earlier tests, and
+trial-8 on 27 December with the build of cacfb9306 and the sizes of this plan.
+  trial-1, ours: passed. trial-2, ours: the eight went on, and virtax took no ninth for a minute, so it was not passed.
+  trial-3, virtax alone: none of the eight went on, and the ninth ran 4.1 s after its order. trial-4, ours: passed.
+  trial-5, ours: as trial-2. trial-6, ours: it broke off before any crash, because our own test machines of the trial before were
+  still on a worker. trial-7: not begun, the servers of the trial before had other sizes.
+  trial-8, ours, the order 3@0,2@1.5,1@3.4 and the ninth on worker-3: passed. The eight went on, silent for 4.1 to 6.0 s,
+  and the ninth, with one processor, ran 5.5 s after its order and answered. Two builds ran beside it on the same computer.
+
+What this does not ask: a real server, a server that crashes a second time before its restart, a cluster that is full, or a server
+that does not come back. Other work runs on the other half of the computer's processors. So the times are those of a busy
+computer and no measurement.
+
+Each run starts its virtual servers anew, so each crash is the first one of its server. The computer outside hands a virtual
+server its memory only when that is touched. In two rounds of another test, one of each kind, a machine was silent for 3.3 s, and
+for 1.6 s when the server had been given all its memory before its start (results/again/first-crash). That points to memory
+that is touched for the first time as a part of the silence, on a computer with other work, and does not prove it. We give these
+servers no memory before their start, so if it is a part, our pauses have it in them.
+
+The list was written on 27 December 2026 at 18:16:31 UTC. Tests of commit 0c6fcfa0f832384c4eae844b706a80969fa05be1.
+Those called ours are with our build 0c6fcfa0f832. The SHA-256 of its release.txt is
+51b690172b039c68a2e70d94c053f49c5ae3d11e620b2f5af283a8d9bda14ebf.
+
+  run-1 ours NEW release --moved --point --spread 1@0,3@2,2@4.8 --new worker-3
+  plain-1 plain NEW --moved --point --spread 1@0,3@2,2@4.8 --new worker-3
+  run-2 ours NEW release --moved --point --spread 1@0,2@0.3,3@7.3 --new worker-3
+  run-3 ours NEW release --moved --point --spread 3@0,2@4.4,1@11.5 --new worker-2
+  run-4 ours NEW release --moved --point --spread 2@0,1@21.1,3@23.5 --new worker-3
+  run-5 ours NEW release --moved --point --spread 3@0,1@10.9,2@23.4 --new worker-2
+  run-6 ours NEW release --moved --point --spread 2@0,3@2.1,1@23.4 --new worker-2
+  run-7 ours NEW release --moved --point --spread 3@0,2@12.3,1@13 --new worker-3
+  run-8 ours NEW release --moved --point --spread 3@0,1@22,2@49.7 --new worker-3
+  run-9 ours NEW release --moved --point --spread 3@0,2@0.5,1@2.1 --new worker-3
+  run-10 ours NEW release --moved --point --spread 1@0,3@0.7,2@2.8 --new worker-2
+  run-11 ours NEW release --moved --point --spread 2@0,3@3.2,1@4.2 --new worker-3
+  plain-2 plain NEW --moved --point --spread 2@0,3@3.2,1@4.2 --new worker-3
+  run-12 ours NEW release --moved --point --spread 1@0,2@15.9,3@39.8 --new worker-3
+  run-13 ours NEW release --moved --point --spread 2@0,3@1.4,1@12.2 --new worker-2
+  run-14 ours NEW release --moved --point --spread 3@0,2@10,1@12.9 --new worker-3
+  run-15 ours NEW release --moved --point --spread 2@0,1@1.6,3@7.2 --new worker-2
+  run-16 ours NEW release --moved --point --spread 1@0,3@1.6,2@2 --new worker-3
+  run-17 ours NEW release --moved --point --spread 2@0,1@13.9,3@17.2 --new worker-3
+  run-18 ours NEW release --moved --point --spread 1@0,2@6.1,3@7 --new worker-2
+  run-19 ours NEW release --moved --point --spread 2@0,1@5.5,3@11.5 --new worker-2
+  run-20 ours NEW release --moved --point --spread 1@0,2@2.3,3@29.2 --new worker-2
+  run-21 ours NEW release --moved --point --spread 3@0,1@7.9,2@17.6 --new worker-2
+  plain-3 plain NEW --moved --point --spread 3@0,1@7.9,2@17.6 --new worker-2
+  run-22 ours NEW release --moved --point --spread 3@0,1@4.8,2@27.8 --new worker-2
+  run-23 ours NEW release --moved --point --spread 2@0,3@22.7,1@28.1 --new worker-2
+  run-24 ours NEW release --moved --point --spread 1@0,3@27.9,2@32.2 --new worker-2
+  run-25 ours NEW release --moved --point --spread 2@0,3@6.9,1@27.4 --new worker-2
+  run-26 ours NEW release --moved --point --spread 1@0,3@24,2@53.6 --new worker-3
+  run-27 ours NEW release --moved --point --spread 1@0,2@25,3@27 --new worker-3
+  run-28 ours NEW release --moved --point --spread 3@0,1@0.2,2@2 --new worker-3
+  run-29 ours NEW release --moved --point --spread 2@0,1@1.2,3@3.9 --new worker-3
+  run-30 ours NEW release --moved --point --spread 3@0,2@1.7,1@25 --new worker-2
+
+What the program that works through the list writes down:
+

@@ -6,7 +6,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | --- | ---: |
 | [A real server](#a-real-server) | 11 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 17 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 109 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 110 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -72,6 +72,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`cluster-plain-old`](cluster-plain-old/) | The control ran in QEMU on an EPYC 4245P. | [meta.json](cluster-plain-old/1/1-live/meta.json) | `"rig":"qemu"` |
 | [`cluster-plain-young`](cluster-plain-young/) | The index puts the young machines on three virtual servers. | [summary.txt](cluster-plain-young/summary.txt)<br>[results/README.md](README.md) | `came back by reset`<br>`Three virtual servers` |
 | [`cluster-plain-young-written`](cluster-plain-young-written/) | The index puts the early writes on three virtual servers. | [summary.txt](cluster-plain-young-written/summary.txt)<br>[results/README.md](README.md) | `came back by reset`<br>`Three virtual servers` |
+| [`cluster-spread`](cluster-spread/) | The plan names virtual servers of one computer. | [orders.txt](cluster-spread/orders.txt) | `on virtual servers of one computer` |
 | [`cold-starts`](cold-starts/) | QEMU started the server on an EPYC 4345P. | [README.md](cold-starts/README.md) | `QEMU 8.2.2` |
 | [`commit`](commit/) | Both series ran on virtual servers of one computer. | [PLAN.md](commit/PLAN.md) | `Both run on virtual servers on one computer` |
 | [`crash-1`](crash-1/) | Linux reports a QEMU PC on an EPYC 4345P. | [console.txt](crash-1/1-quiet-1/console.txt) | `Hardware name: QEMU` |
