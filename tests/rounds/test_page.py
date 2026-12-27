@@ -42,10 +42,10 @@ def found(case, takeover=True, recovers=True, **more):
 def given_up(crash=100, then="running", why=17, stop=121, again=125, **first):
     """A server of ours that dies with the program of a machine, as in read-at-once-1. In seconds."""
     says = page.WHY + ": the crash wrote nothing down about machine 0x3a. It is not started from its disks by itself"
-    rows = [(-10, then, {}), *([(why, "running", dict(waiting=says))] if why else []), (stop, "stopped", {}), (again - 1, "running", {})]
+    rows = [(-10, then, {}), *([(why, None, dict(waiting=says))] if why else []), (stop, "stopped", {}), (again - 1, "running", {})]
     said = [dict(at_ns=(crash + at) * page.SEC, phase=phase, **more) for at, phase, more in rows]
     steps = [dict(order="start", asked_ns=(crash + 89) * page.SEC, ran_ns=None, said="error: the machine cannot do this in the phase it "
-                  "is in\n  phase: running\nit ended with 4") | first,
+                  "is in\nit ended with 4") | first,
              dict(order="stop --force --wait", asked_ns=(crash + stop) * page.SEC, ran_ns=None, said="it ended with 0"),
              # virtax had started that monitor before the crash, and put the machine into it two minutes after the crash.
              dict(order="start", asked_ns=(crash + stop + 1) * page.SEC, ran_ns=(crash + again) * page.SEC, age_s=208, on="worker-2",
@@ -412,29 +412,25 @@ def test_a_control_node_is_asked_by_itself(monkeypatch):
     assert asked == [(str(page.DESK), "VIRTAX_API=http://ctl-2 timeout 5 vx machine get mch_1 --json")]
 
 
-@pytest.mark.parametrize("edit,then,wrong,good", [
-    ({}, "running", 12, True),
-    # It never ran again, and was called running until nobody asked any more.
-    (dict(its_new_start=[dict(order="start", asked_ns=1, ran_ns=None, said="")]), "running", 100, False),
-    (at_once(again=161), "running", 61, False), (at_once(again=160), "running", 60, True),
+@pytest.mark.parametrize("edit,in_time,good", [
+    ({}, True, True),
+    (dict(its_new_start=[dict(order="start", asked_ns=1, ran_ns=None, said="")]), True, False),
     # virtax had written down the end before the crash: that is another question than the one of this round.
-    (at_once(then="stopped"), "stopped", 0, False), (at_once(then=None), None, 0, False)])
-def test_for_how_long_a_machine_without_a_program_is_called_running(edit, then, wrong, good):
+    (at_once(then="stopped"), False, False), (at_once(then=None), False, False)])
+def test_with_virtax_alone_that_machine_is_there_again_by_itself(edit, in_time, good):
     said = found("read-at-once", takeover=False, **edit)
-    assert page.falsely(said) == {f"ctl-{n}": dict(then=then, wrong_s=wrong, why_s=None) for n in (1, 2, 3)}
+    assert page.why_after(said) == {f"ctl-{n}": dict(in_time=in_time, why_s=None) for n in (1, 2, 3)}
     assert page.as_it_should_be(said) == good
-    text = page.words(said)
-    assert (f'"running" for {float(wrong)} s after that' in text) == (then == "running") != ("does NOT show what it says" in text)
+    assert ("does NOT show what becomes of such a machine" in page.words(said)) != in_time
 
 
-def test_a_monitor_that_waited_for_a_machine_does_not_make_its_program_older():
-    """read-at-once-1: the count took the age of that monitor for the time that the machine had run, 208 s, and so no node had called
-    it running without a program."""
+def test_the_words_say_from_when_on_the_reason_was_there_and_what_brought_the_machine_back():
+    """In read-at-once-1 the monitor of the new start was older than the crash, 208 s. It had waited for a machine."""
     said = found("read-at-once")
-    assert page.falsely(said) == {f"ctl-{n}": dict(then="running", wrong_s=122, why_s=17) for n in (1, 2, 3)}
+    assert page.why_after(said) == {f"ctl-{n}": dict(in_time=True, why_s=17) for n in (1, 2, 3)}
     text = page.words(said)
-    assert '"running" for 122.0 s after that while its program was nowhere, and said why it does not run from 17.0 s on' in text
-    assert "`vx machine start`: refused (the machine cannot do this in the phase it is in); `vx machine stop --force --wait`; " \
+    assert "ctl-3 had not heard of its end when the server crashed, and said why it does not run from 17.0 s on" in text
+    assert "its machine; `vx machine start`: refused (the machine cannot do this in the phase it is in); `vx machine stop --force --wait`; " \
            "`vx machine start`: its program ran 3.0 s later on worker-2" in text
 
 
@@ -459,21 +455,16 @@ def test_a_machine_that_did_not_come_back_is_there_after_a_stop_and_a_start():
     # And one node that does not say why is enough.
     silent = [row for row in said["its_nodes"]["ctl-2"] if "waiting" not in row]
     new = dict(said, its_nodes=dict(said["its_nodes"], **{"ctl-2": silent}))
-    assert page.as_it_should_be(said) and not page.as_it_should_be(new) and "without a word why" in page.words(new)
+    assert page.as_it_should_be(said) and not page.as_it_should_be(new) and "and did not say why it does not run" in page.words(new)
 
 
-def test_one_control_node_is_enough_to_be_wrong():
-    """And from the word "stopped" on it is right, also when the machine never runs again."""
-    said = found("read-at-once", takeover=False)
-    first, _ = said["its_nodes"]["ctl-1"]
-    for at, good in (150, True), (161, False):
-        nodes = dict(said["its_nodes"], **{"ctl-2": [first, dict(at_ns=at * page.SEC, phase="stopped")]})
-        new = dict(said, its_nodes=nodes, its_new_start=[dict(order="start", asked_ns=1, ran_ns=None, said="")])
-        assert page.falsely(new)["ctl-2"] == dict(then="running", wrong_s=at - 100, why_s=None)
-        nodes.update({"ctl-1": nodes["ctl-2"], "ctl-3": nodes["ctl-2"]})
-        assert page.as_it_should_be(new) == good
-    assert not page.as_it_should_be(dict(said, its_nodes={}))
+def test_one_control_node_that_had_heard_of_the_end_is_enough():
     said = found("read-at-once")
+    first, *later = said["its_nodes"]["ctl-1"]
+    for phase, good in ("running", True), ("stopped", False), (None, False):
+        nodes = dict(said["its_nodes"], **{"ctl-2": [dict(first, phase=phase), *later]})
+        assert page.as_it_should_be(dict(said, its_nodes=nodes)) == good
+    assert not page.as_it_should_be(dict(said, its_nodes={}))
     assert not page.as_it_should_be(dict(said, marked_later=False)) and not page.as_it_should_be(dict(said, ended=[]))
 
 

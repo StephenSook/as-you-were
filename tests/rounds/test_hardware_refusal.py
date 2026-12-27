@@ -213,7 +213,7 @@ def test_the_program_that_ends_just_as_the_server_crashes(roots, page):
     part = page[page.index("**The program of the machine with the broken page ends just as the server crashes.**"):]
     rows = [re.split(r" *\| *", line.strip("| ")) for line in part.splitlines() if line.startswith("| `ours-words-read-at-once-")]
     words = (RECORDED / "words.txt").read_text()
-    later = []
+    later, reasons = [], []
     for name, (round_, machines, silent, fifth) in zip(AT_ONCE, rows, strict=True):
         found, _ = page_as_recorded(roots[name])
         told = json.loads((roots[name] / "page.json").read_text())["machines"]
@@ -224,10 +224,17 @@ def test_the_program_that_ends_just_as_the_server_crashes(roots, page):
         assert re.search(r"machine \S+ does NOT go on: the crash wrote nothing down about machine", ours), name
         assert "did not go on: the crash wrote nothing down about machine" in ours
         assert "NOT PROTECTED: 2 pages of the dead Linux' memory were broken, and which memory is broken is not known here" in ours
+        nodes = broken_page.why_after(found).values()
+        assert len(nodes) == 3 and all(node["in_time"] for node in nodes) and broken_page.waited_for_its_owner(found)
+        reasons.append("{} to {} s".format(*(edge(node["why_s"] for node in nodes) for edge in (min, max))))
         _, _, last = found["its_new_start"]
         assert last["on"] == "worker-2"
         later.append(f"{(last['ran_ns'] - last['asked_ns']) / died.SEC:.1f} s")
     assert f"Its program ran {' and '.join(later)} after the order to start, on the other server" in part
+    assert "It was there {} after the crash in the first round and {} in the second".format(*reasons) in part
+    # The reason as the first round has it. Another machine has another name.
+    waiting = {row["waiting"] for row in json.loads((roots[AT_ONCE[0]] / "page.json").read_text())["its_nodes"]["ctl-1"] if row.get("waiting")}
+    assert len(waiting) == 1 and f'"{waiting.pop()}"' in part
 
 
 def test_the_three_deaths_of_server_1(roots, page):
@@ -268,10 +275,9 @@ def test_the_two_without_a_verdict_have_none(roots, page):
         assert f"raise-first: it went on in a second Linux with {many} of 5 machines" in after
         assert not REFUSAL.search(after) and not UNCLEAR.search(after)
         last = died_sum.rows(root / "control.jsonl")[-1]
-        # Also the one that had ended is still called "running" by all three, while its server runs four.
         assert last["guests"] == {"worker-2": 4, died_sum.HIT: many} and len(last["said"]) == 3
         for told in last["said"].values():
-            assert [m["phase"] for m in told["machine"] if m.get("on") == died_sum.HIT] == ["running"] * 5
+            assert len([m for m in told["machine"] if m.get("on") == died_sum.HIT]) == 5
         assert f"- `{name}`: " in page
     assert "does NOT go on: the crash wrote nothing down about machine" in after
 
