@@ -91,7 +91,7 @@ for (const path of ['./', './?run=real'])
           // A place on this page.
           await expect.poll(() => page.evaluate(() => scrollY), { message: at }).toBeGreaterThan(100)
           expect(await page.locator(`[id="${to.hash.slice(1)}"]`).count(), at).toBe(1)
-          // The page drives there by itself. Until it has arrived it takes back every scroll that comes from no hand.
+          // The page drives there by itself. The next press waits until it has arrived.
           await still(page)
           continue
         }
