@@ -31,12 +31,16 @@ MODULE_PARM_DESC(who, "How the name of the program begins that stands still, or 
 static int after = 1;
 module_param(after, int, 0444);
 MODULE_PARM_DESC(after, "At which time that it comes there");
+static unsigned int later;
+module_param(later, uint, 0444);
+MODULE_PARM_DESC(later, "For so many ms nothing that comes there is counted");
 static unsigned int on;
 module_param(on, uint, 0444);
 MODULE_PARM_DESC(on, "The server's processor that panics");
 
 static atomic_t came = ATOMIC_INIT(0);
 static int stands = -1;
+static unsigned long begin;
 
 static bool stand_is_it(void)
 {
@@ -47,7 +51,7 @@ static bool stand_is_it(void)
 static int stand_still(struct kprobe *probe, struct pt_regs *regs)
 {
 	if (!stand_is_it() || raw_smp_processor_id() == on ||
-	    (vector && regs->r12 != vector) || atomic_inc_return(&came) != after)
+	    time_before(jiffies, begin) || (vector && regs->r12 != vector) || atomic_inc_return(&came) != after)
 		return 0;
 	WRITE_ONCE(stands, raw_smp_processor_id());
 	for (;;)
@@ -94,7 +98,8 @@ static int __init stand_init(void)
 
 	probe.symbol_name = function;
 	probe.offset = offset;
-	end = jiffies + 20 * HZ;
+	begin = jiffies + msecs_to_jiffies(later);
+	end = begin + 20 * HZ;
 	hrtimer_setup(&looks, stand_panics, CLOCK_MONOTONIC, HRTIMER_MODE_REL_PINNED_HARD);
 	error = smp_call_function_single(on, stand_looks, NULL, 1);
 	if (error)
