@@ -10,7 +10,7 @@ But after a crash we read what the dead kernel's KVM knew of each machine, and t
 |---|---|---|---|---|
 | `7.0.0-56-generic` | builds and loads | yes | all the others of this repository | yes |
 | `7.0.0-44-generic` | builds and loads | yes, all 266 places and numbers | 3 of 3 with everything installed, and 10 of 10 with a second program: the machine went on <!-- fact: kernels-went-on-qemu-6db2bdf1-3ab04ec2, counted-kernel-44 --> | yes, since this page |
-| `6.17.0-42-generic` | builds and loads | yes, all 266 places and numbers | 10 of 10 with a second program that has our repaired reader: the machine went on. 3 of 3 with everything installed, but there **the old reader** brought it back, [see below](#with-everything-installed-the-old-reader-brought-the-machine-back) <!-- fact: kernels-went-on-qemu-6db2bdf1-e3ee651f, counted-kernel-617 --> | yes, with three repairs, but for one that uses the last branches |
+| `6.17.0-42-generic` | builds and loads | yes, all 266 places and numbers | 10 of 10 with a second program that has our repaired reader: the machine went on. 3 of 3 with everything installed and the same reader. Another 3 of 3 before that had [the old reader](#with-everything-installed-the-old-reader-brought-the-machine-back) in the program that brings the machine back <!-- fact: kernels-went-on-qemu-6db2bdf1-ba6bb051, kernels-went-on-qemu-6db2bdf1-e3ee651f, counted-kernel-617 --> | yes, with three repairs, but for one that uses the last branches |
 | 6.8 | not tried: virtax's own module asks for 6.17 or a later one (`dkms/dkms.conf`), and its installer refuses an older one | | none | no |
 
 `7.0.0-44` and `6.17.0-42` are the two builds on which virtax tests its own module (`virtax/worker/kernel/try/in-stock-vm`).
@@ -76,7 +76,7 @@ What was installed is the finished build `6db2bdf1b09a`, by its own installer, w
 
 **The reader has changed since, for 6.17.0-42.** So the one of this tree is not the very one that was crashed on this build. On both builds of 7.0 it says the same as before, byte for byte, in all that we compared ([what our reader had to learn](#what-our-reader-had-to-learn)). It was not in a crash on this build yet.
 
-**What it does not speak for.** The other programs have changed since that build: the one that brings the machines back, the one that keeps the network, the first program of the second Linux, and virtax's worker and monitor. So has `preflight.sh`. They were not crashed on `7.0.0-44-generic`. That takes one more round, with the release that is made of this tree. [Its plan](PLAN-JOINED.md) was written before that release was built, and its SHA-256 is `a77755b2d373fa97b785b9687ea3892e1351bff22e83970b96f2d4620788940c`. Until it was played we do not say that the release protects machines on two builds of the kernel.
+**What it does not speak for.** The other programs have changed since that build: the one that brings the machines back, the one that keeps the network, the first program of the second Linux, and virtax's worker and monitor. So has `preflight.sh`. They were not crashed on `7.0.0-44-generic`. That takes a crash with a usual Linux and one with the machine that holds odd registers, with the release that is made of this tree. [Their plan](PLAN-JOINED.md) was written before that release was built, and its SHA-256 is `bdab64aeb66171cccc9f37f2eab1bfee2dd6588fe9a64285b0320a69908ffe63`. Until they were played we do not say that the release protects machines on two builds of the kernel.
 
 The tests were those of `3ab04ec26798`, a commit that is kept in our private repository and is not in this one. `meta.json` has the sum of each script that they used. `run.py` made the machine with `vx`, talked to it, and crashed the server's Linux. In each of the three runs it also played a round without a crash, and one in which the machine is started again. The judges have to say PASS to the first and FAIL to the second, and they did. [`again.txt`](again.txt) is what both judges say of these crashes from the raw files: `python3 tests/rounds/again.py results/kernels`.
 
@@ -143,7 +143,7 @@ Our reader is a library. It is compiled into `raise-state`, into `raise`, and in
 | `raise-next`, **without the repairs** | the build `6db2bdf1b09a` | `2effa47e10679eea5b606e9a298578329343c2e435dbd8c2436b5e66928e7969` |
 | all other programs, `raise` and virtax's too | the build `6db2bdf1b09a` | in each round's `meta.json` |
 
-So each machine got its PKRU from the wrong place there, and no judge could see it. The machine is a usual Linux, and it most likely had the same value as the server's programs. We saw this only after the crashes. What they show is that virtax's module, the image, the start of the second Linux and the way back work on this kernel. **They do not show the repaired reader.** The rounds with the second program do, see below: the program that brings the machine back there was built from `5bbd5e8cdafc`.
+So each machine got its PKRU from the wrong place there, and no judge could see it. The machine is a usual Linux, and it most likely had the same value as the server's programs. We saw this only after the crashes. A machine with an odd value in PKRU loses it under this very release: `installed-odd-617-control` in the next part shows that. What these crashes do show is that virtax's module, the image, the start of the second Linux and the way back work on this kernel. **They do not show the repaired reader.** The rounds with the second program do, see below: the program that brings the machine back there was built from `5bbd5e8cdafc`.
 
 | Crash | Seed | Both judges | Went on | Silent for |
 |---|---:|---|---|---:|
@@ -153,9 +153,38 @@ So each machine got its PKRU from the wrong place there, and no judge could see 
 
 A trial came before them, as the plan says: also PASS, silent for 1,718 ms, and in no number. <!-- not a result: the trial, its files are in trial-installed-617.tar.xz -->
 
-**What is played next.** The same with the repaired reader in every program that has one, and before it a machine that holds an odd value in 75 registers, once under each of the two releases. [Its plan](PLAN-6.17-INSTALLED.md) was written before any of these rounds, and its SHA-256 is `ed4cf6873a7d6cd3cc3a91519415a261975120ccf6c982094633e293c127b917`. None of them has been played yet.
-
 `raise-state`, built again from the tree of this page, has the SHA-256 of the one above, `fe435d66bcdd...`. <!-- not a result: a checksum --> In a release that is made of this tree every program has the repaired reader.
+
+### With everything installed, the repaired reader brought the machine back
+
+[The plan of these](PLAN-6.17-INSTALLED.md) was written after the crashes above and before any of these, and its SHA-256 is `ed4cf6873a7d6cd3cc3a91519415a261975120ccf6c982094633e293c127b917`. The build is `6db2bdf1b09a` again, and now every program that has our reader inside is from the commit with the repairs:
+
+| File | From | SHA-256 |
+|---|---|---|
+| `raise-state` | `5bbd5e8cdafc` | `fe435d66bcddd34858f2acd7825d29c486dad0577eddf8feab8b2b33ae48f850` |
+| `raise-next`, which brings the machines back | `5bbd5e8cdafc` | `19e0db937433960df7a2ee396e1da7cc8016b9b9b9d4ba5d01d7ff43687ea95b` |
+| `raise` | `5bbd5e8cdafc` | `616d56bb7cf6635b2b08e60615a6f27ad22e7827136f4f5b1438da18112b0453` |
+| `raise/install/preflight.sh` | `5bbd5e8cdafc` | `740a1d17502e63eca9c24ab8f22ff444dccf3a442743cacaa8e5236e11f2e7b0` |
+| all other programs, virtax's too | the build `6db2bdf1b09a` | in each round's `meta.json` |
+
+First a machine was put on such a server that holds an odd value in 75 registers and names each one that comes back changed. It was made with `vx` and run by virtax's worker. Once the release was the one of the crashes above, and once this one:
+
+| Series | Which reader brought it back | How it ended |
+|---|---|---|
+| [`installed-odd-617-control`](installed-odd-617-control.tar.xz) | the old one | 1 WRONG, and it had to be: PKRU came back changed and no other register |
+| [`installed-odd-617`](installed-odd-617.tar.xz) | the repaired one | 1 RIGHT |
+
+So the crashes above did have the fault, and this release does not. Two starts before these said nothing, and nothing was crashed in them: virtax made no machine. We had given those servers a kept region of 1 GiB, and the worker of `6db2bdf1b09a` counts what the server's own Linux uses as used in it. With 2 GiB, as in all crashes with everything installed, there was room.
+
+Then three crashes as before:
+
+| Crash | Seed | Both judges | Went on | Silent for |
+|---|---:|---|---|---:|
+| [`repaired-617-1`](repaired-617-1/judged/) | 1273718996 | PASS | yes | 1,612 ms <!-- fact: kernels-silence-repaired-617-1 --> |
+| [`repaired-617-2`](repaired-617-2/judged/) | 1758240315 | PASS | yes | 1,009 ms <!-- fact: kernels-silence-repaired-617-2 --> |
+| [`repaired-617-3`](repaired-617-3/judged/) | 51172292 | PASS | yes | 1,154 ms <!-- fact: kernels-silence-repaired-617-3 --> |
+
+**The release that is made of this tree was not crashed on this kernel yet.** [What it has to show](PLAN-JOINED-6.17.md) was written before it was built, and the SHA-256 of that plan is `dac3e70120abf865c72563c304d654da721b2fc3d73f7a69a9bf5e14a17bfb03`. It is a crash with a usual Linux, by the first five points of the plan for `7.0.0-44`, and one with the machine that holds an odd value in 75 registers.
 
 ### With the second program
 
@@ -191,7 +220,7 @@ The series was interrupted twice, and not by a wrong round. After `control-617` 
 | Held, and named in no control | none |
 | RIGHT, but never with the last branches compared | none |
 
-The tests were those of `5bbd5e8cdafc`, for `control-617` those of `408a4359f532`, and for all that came after the second interruption those of `e3ee651fca6a`. These commits are kept in our private repository. In these rounds `raise`, `raise-first`, `raise-state` and the test's own program that brings the machine back were built from the commit that is named, so with the repaired reader, and for the control without the repair for PKRU. virtax's module, its monitor and its storage server were those of `6db2bdf1b09a`. `where.txt` of each series has the SHA-256 of each. Their files are packed [here](tests.tar.xz), with [the SHA-256 of each](tests.sha256).
+The tests were those of `5bbd5e8cdafc`, for `control-617` those of `408a4359f532`, for all that came after the second interruption those of `e3ee651fca6a`, and for the rounds with the repaired reader in every program and their control those of `ba6bb05131a7`. These commits are kept in our private repository. In these rounds `raise`, `raise-first`, `raise-state` and the test's own program that brings the machine back were built from the commit that is named, so with the repaired reader, and for the control without the repair for PKRU. virtax's module, its monitor and its storage server were those of `6db2bdf1b09a`. `where.txt` of each series has the SHA-256 of each. Their files are packed [here](tests.tar.xz), with [the SHA-256 of each](tests.sha256).
 
 ## What these rounds cannot show
 
@@ -202,6 +231,6 @@ The tests were those of `5bbd5e8cdafc`, for `control-617` those of `408a4359f532
 
 ## Ask the judges again
 
-`python3 tests/rounds/again.py results/kernels --check` asks both judges about the six crashes with everything installed and compares what they say with [`again.txt`](again.txt).
+`python3 tests/rounds/again.py results/kernels --check` asks both judges about the nine crashes with everything installed and compares what they say with [`again.txt`](again.txt).
 
 `python3 -I tests/rounds/cpu/count.py <folder of a round>` judges a round of the second program from its raw files. `tests/rounds/test_registers.py` unpacks all of them, does that, and holds this page and the plans against what comes out. `tests/rounds/test_kernels.py` asks both judges about the two trials again.

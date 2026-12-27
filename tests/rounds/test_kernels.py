@@ -76,7 +76,8 @@ def section(kernel):
     return text[text.index(f"\n## {kernel}\n"):].partition("\n## ")[2].partition("\n## ")[0]
 
 
-@pytest.mark.parametrize("runs,kernel", [("installed-44", "7.0.0-44-generic"), ("installed-617", "6.17.0-42-generic")])
+@pytest.mark.parametrize("runs,kernel", [("installed-44", "7.0.0-44-generic"), ("installed-617", "6.17.0-42-generic"),
+                                         ("repaired-617", "6.17.0-42-generic")])
 def test_the_page_names_the_programs_that_ran(runs, kernel):
     """Our reader is compiled into the program that brings the machines back too. So the page has the sum of that one as well."""
     for path in RECORDED.glob(f"{runs}-*/judged/*/meta.json"):
@@ -88,11 +89,15 @@ def test_the_page_names_the_programs_that_ran(runs, kernel):
 
 def test_no_crash_with_the_old_reader_is_said_to_show_the_repaired_one():
     """On 6.17 the reader of 6db2bdf1b takes one register from the wrong place, and a usual Linux does not show it."""
-    old = {path.parents[2].name for path in RECORDED.glob("*/judged/*-panic/meta.json")
-           if (said := record.rows(path)[0]["provenance"])["kernel"].startswith("6.17.")
-           and said["programs"]["/usr/lib/raise/raise-next"] == OLD_NEXT}
+    ran = {path.parents[2].name: record.rows(path)[0]["provenance"] for path in RECORDED.glob("*/judged/*-panic/meta.json")}
+    ran = {name: said["programs"]["/usr/lib/raise/raise-next"] for name, said in ran.items() if said["kernel"].startswith("6.17.")}
+    old, new = ({name for name, one in ran.items() if (one == OLD_NEXT) is so} for so in (True, False))
     assert old == {"installed-617-1", "installed-617-2", "installed-617-3"}
+    assert new == {"repaired-617-1", "repaired-617-2", "repaired-617-3"}
     of = section("6.17.0-42-generic")
+    began = of.index("### With everything installed, the repaired reader brought the machine back")
+    part = of[began:of.index("\n### ", began + 4)]
+    assert all(f"[`{name}`]" in part and f"[`{name}`]" not in of.replace(part, "") for name in new)
     began = of.index("### With everything installed, the old reader brought the machine back")
     part = of[began:of.index("\n### ", began + 4)]
     assert "**They do not show the repaired reader.**" in part
