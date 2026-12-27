@@ -784,6 +784,7 @@ def test_no_line_comes_into_a_round_after_its_sums(monkeypatch, tmp_path, record
             self.old.start()
             machine.append(socket.create_connection(("127.0.0.1", self.far.door.getsockname()[1]), 5))
             machine.append(asked.accept()[0])
+            assert machine[1].recv(100)  # From its first question on our thread waits for an answer, and not before.
             machine.append(self.old)
             assert says("1") == "1\n"
             raise elsewhere.Incomplete("the machine does not move")
