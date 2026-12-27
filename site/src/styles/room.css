@@ -590,7 +590,8 @@
   padding-inline: max(8px, var(--u));
   display: grid;
   align-content: center;
-  transform: translateZ(calc(var(--beam-d) / 2 + 0.5px));
+  /* Two pixels before the beam. With half a pixel Firefox paints the beam over the words on a phone. */
+  transform: translateZ(calc(var(--beam-d) / 2 + 2px));
   color: var(--frost);
   font: var(--type-label) var(--type-text);
   font-size: min(15px, var(--pitch) * 0.07);

@@ -207,6 +207,26 @@ for (const path of ['/', '/?run=real', '/?run=one'])
     }
   })
 
+// Looked at as pixels: a word can be in the page, in its place and visible, and still lie behind the beam that carries it.
+test('what each server says is painted before the beam', async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [390, 844], [360, 740], [320, 568]] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
+    const words = page.locator('.does')
+    await expect(words).toHaveCount(3)
+    for (const word of await words.all()) {
+      const box = (await word.boundingBox())!
+      const look = (): Promise<Buffer> => page.screenshot({ clip: box })
+      const seen = await look()
+      await word.evaluate((node) => (node.style.visibility = 'hidden'))
+      const bare = await look()
+      expect(bare.equals(await look()), `${width}x${height}: the beam alone looks the same twice`).toBe(true)
+      expect(seen.equals(bare), `${width}x${height}: the word is painted`).toBe(false)
+    }
+  }
+})
+
 test('the words of the panic stay on their server on the lowest screens too', async ({ page }) => {
   test.slow()
   await panicStays(page, ['/', '/?run=one', '/?run=real'], [[1440, 900], [844, 390], [667, 375], [390, 844], [375, 667], [360, 740], [320, 568]])
