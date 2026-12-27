@@ -71,5 +71,5 @@ test('the run that the second button opens is the first one of its series, and i
   const data = run('real')
   await expect(page.locator('.label')).toContainText('1 real server on AMD')
   await page.locator('.stage[data-run="real"] .crash').click({ timeout: 10_000 })
-  await expect(page.locator('.after')).toContainText(`It went on ${shown(data.went_on.value)} of ${shown(data.of.value)} times.`, { timeout: 20_000 })
+  await expect(page.locator('.after')).toContainText(`This machine went on ${shown(data.went_on.value)} of ${shown(data.of.value)} times.`, { timeout: 20_000 })
 })

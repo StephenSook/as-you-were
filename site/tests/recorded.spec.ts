@@ -496,7 +496,8 @@ test('every link to a file leads to lines that git holds, and they hold what the
   const talk = run('session') as unknown as Session
   // The files that the page of limits leads to, in its order.
   const limits = [...readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8').matchAll(/\]\((?!https:)([^\s)#]+)(?:#[^\s)]*)?\)/g)].map(([, to]) => posix.join('docs', to!))
-  expect(whole).toEqual([...[talk, talk.plain].map(({ folder, file }) => `${folder}/${file}`), ...limits])
+  // Between them the one on the writes that virtax alone kept.
+  expect(whole).toEqual([...[talk, talk.plain].map(({ folder, file }) => `${folder}/${file}`), 'results/rented-controls-2/README.md', ...limits])
   const rounds = JSON.parse(readFileSync(join(site, 'rounds.json'), 'utf8')) as object
   expect(fresh).toBe(2)
   // Each series whose wait was measured has the longest one in the table.
