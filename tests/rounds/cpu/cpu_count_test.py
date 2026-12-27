@@ -96,8 +96,10 @@ class Case:
         console += "\n".join(after) + "\n" + runs + "\n".join(self.second) + "\n" + self.after
         if self.odd:
             self.files["start.txt"] = "\n".join(self.odd[0]) + "\n"
+            second = self.second if self.about and self.about["kind"].endswith("-unlisted") else [
+                "round: exits [[96, false, true]]", "round:   677 ms went on"]
             console = (f"{self.panic}raise-first: all 4 processors of the dead Linux stopped, {self.stopped} ms ago\n"
-                       "round: exits [[96, false, true]]\nround:   677 ms went on\n" + "\n".join(self.odd[1]) + f"\n{runs}")
+                       + "\n".join([*second, *self.odd[1]]) + f"\n{runs}")
         if self.about and self.about["kind"].endswith("-installed"):
             console = f"{self.panic}raise-first: all 4 processors of the dead Linux stopped, {self.stopped} ms ago\n"
             for name, turns, said in zip(("before.txt", "after.txt"), (range(64, 257, 64), range(640, 1089, 64)), self.odd):
@@ -779,6 +781,51 @@ def _(this, before, after):
 @odd("the same when it calls its monitor", 0, "all of it went on", kind="1-odd-calls-nmi")
 def _(this, before, after):
     this.panic = INTERRUPTED
+
+
+LOST = ("round: FAILED refused: processor 0: it has a value in the register 0x1db, and this kernel's KVM does not take it back")
+
+
+def unlisted(name, code, words, said=LOST):
+    """The same machine on a server whose KVM does not list its last branches: it has to stay away."""
+    def add(change):
+        @odd(name, code, words, kind="1-odd-unlisted")
+        def whole(this, before, after):
+            before[1:1] = ["odd: holds DEBUGCTL bits=1"]
+            after.clear()
+            this.second, this.stop, this.runs = [said], None, None
+            change(this, before, after)
+    return add
+
+
+@unlisted("a machine whose last branches this KVM does not take back", 0, ": refused, as it has to be")
+def _(this, before, after):
+    pass
+
+
+@unlisted("the same, and nothing says why it stays away", 1, "nothing says so", said="round: FAILED refused: its state is encrypted")
+def _(this, before, after):
+    pass
+
+
+@unlisted("the same, and the reason names a register that is no part of it", 1, "nothing says so", said=LOST.replace("0x1db", "0x1da"))
+def _(this, before, after):
+    pass
+
+
+@unlisted("one that goes on all the same", 1, "it has to be refused, and goes on: the monitor says so")
+def _(this, before, after):
+    this.runs = 12684
+
+
+@unlisted("one that writes on its console afterwards", 1, "it has to be refused, and goes on: its console says so")
+def _(this, before, after):
+    after.append("odd: turn=128 right=128 wrong=0")
+
+
+@unlisted("one that held none of them", 2, "the machine did not hold the last branches before the crash")
+def _(this, before, after):
+    before.remove("odd: holds BRANCH_FROM")
 
 
 def installed(name, code, words, never=None):

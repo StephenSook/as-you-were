@@ -5,6 +5,8 @@
 //
 //   odd=<seed>   on the kernel line: where the values of each turn come from
 //   odd-calls    while it holds them it calls the monitor again and again, and otherwise it never leaves by itself
+//   odd-listed   it leaves the last branches alone and never asks for them, as if this processor did not have them: for a KVM
+//                that does not list them as part of a machine, which Linux 6.17 is, and from which nothing gives them back
 //
 // On its console, besides the names of what it holds and of what this processor does not have:
 //   odd: turn=<n> right=<turns> wrong=<registers>       now and then, and after each turn with something to say
@@ -276,9 +278,12 @@ static u64 choose(const struct model *model) {
   }
 }
 
+static int listed;
+
 static void look_for_models(void) {
   for (struct model *model = models; model < models + MODELS; model++) {
     u64 was, back;
+    if (listed && (model->index == DEBUGCTL || model->how == FILLED)) continue;
     if (model->how == FILLED) {
       model->there = reads(DEBUGCTL, &was) && writes(DEBUGCTL, 1) && reads(DEBUGCTL, &back) && back == 1 && reads(model->index, &back);
       writes(DEBUGCTL, 0);
@@ -514,6 +519,7 @@ static void read_line(void) {
   const char *line = (const char *)(u64) * (volatile u32 *)(ZERO_PAGE + 0x228);
   for (; line && *line; line++) {
     if (starts(line, "odd-calls")) calls = 1;
+    if (starts(line, "odd-listed")) listed = 1;
     if (starts(line, "odd="))
       for (const char *digit = line + 4; *digit >= '0' && *digit <= '9'; digit++) seed = seed * 10 + *digit - '0';
   }

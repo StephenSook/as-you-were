@@ -17,6 +17,24 @@ pub fn all(processor: &Processor<'_>, supervisor: &Supervisor, deadline: u64) ->
         .collect()
 }
 
+/// What the processor notes of its last branches, and the switch that asks for it. KVM lists them as part of a machine since
+/// Linux 7.0, and takes them back since then. In 6.17 it has them too, but the last four can only be read there.
+const BRANCHES: [(u32, Name); 5] = [
+    (0x1d9, VMCB_DEBUGCTL),
+    (0x1db, VMCB_BRANCH_FROM),
+    (0x1dc, VMCB_BRANCH_TO),
+    (0x1dd, VMCB_EXCEPTION_FROM),
+    (0x1de, VMCB_EXCEPTION_TO),
+];
+
+/// The first of those that has a value while this kernel's KVM does not list it: the machine would go on with 0 there, and
+/// nothing would say so.
+pub fn lost(processor: &Processor<'_>) -> Option<u32> {
+    let listed = &processor.record.names.msrs;
+    let of = |name| processor.vmcb.get(name);
+    BRANCHES.iter().find(|(index, name)| !listed.contains(index) && of(*name) != 0).map(|(index, _)| *index)
+}
+
 fn unknown(index: u32) -> String {
     format!("KVM lists the register {index:#x} as part of a machine, and it is not known here where it keeps it")
 }

@@ -387,7 +387,12 @@ impl<'a> Processor<'a> {
                 return Err(why.into());
             }
         }
-        Ok(())
+        match msrs::lost(self) {
+            Some(index) => {
+                Err(format!("it has a value in the register {index:#x}, and this kernel's KVM does not take it back"))
+            }
+            None => Ok(()),
+        }
     }
 
     fn state(&mut self) -> Result<saved::Processor, String> {
@@ -1480,6 +1485,35 @@ mod tests {
                 Some(why) => assert!(said.as_ref().is_some_and(|said| said.contains(why)), "case {at}: {said:?}"),
                 None => assert_eq!(said, None, "case {at}"),
             }
+        }
+    }
+
+    #[test]
+    fn a_value_that_this_kvm_does_not_take_back_is_refused_by_name() {
+        const LAST: [(u32, Name); 5] = [
+            (0x1d9, VMCB_DEBUGCTL),
+            (0x1db, VMCB_BRANCH_FROM),
+            (0x1dc, VMCB_BRANCH_TO),
+            (0x1dd, VMCB_EXCEPTION_FROM),
+            (0x1de, VMCB_EXCEPTION_TO),
+        ];
+        let listed = |places: &mut Places| places.msrs.extend(LAST.map(|(index, _)| index));
+        // As in Linux 6.17, which lists none of them. A machine that never used them goes on.
+        assert_eq!(Made::new().whole().map(drop), Ok(()));
+        for (index, name) in LAST {
+            let mut made = Made::new();
+            made.set(record::VMCB, name, 1);
+            let said = made.whole().map(drop).expect_err("it would be lost");
+            assert!(
+                said.contains(&format!("it has a value in the register {index:#x}, and this kernel's KVM")),
+                "{said}"
+            );
+            // As in Linux 7.0, which lists all five: it goes on with the value.
+            let mut made = Made::with(listed);
+            made.set(record::VMCB, name, 1);
+            let whole = made.whole().expect("nothing is lost");
+            let msrs = &whole.state.processors[0].msrs;
+            assert_eq!(msrs.iter().find(|msr| msr.index == index).map(|msr| msr.data), Some(1), "{index:#x}");
         }
     }
 

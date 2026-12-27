@@ -8,4 +8,4 @@ to=${1:?a folder} seed=${2:-1}
 mkdir -p "$to"
 bash "$here/build.sh" "$to/odd"
 "${CC:-cc}" -std=gnu11 -O2 -Wall -Wextra -Wno-missing-field-initializers -Werror -o "$to/try" "$here/try.c"
-for how in "" odd-calls; do timeout 300 "$to/try" "$to/odd" "$seed" $how; done
+for how in "" odd-calls odd-listed; do timeout 300 "$to/try" "$to/odd" "$seed" $how; done

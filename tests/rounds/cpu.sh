@@ -18,7 +18,8 @@
 # the server that runs one of the machine's gets no time until the machine is being written down, and the machine must not go
 # on. With -odd the machine has no Linux: it holds a value that no system uses in every register that it may write, and names
 # those that come back changed (cpu/odd/odd.c); with -odd-calls it calls its monitor all the while. These two go before the
-# endings -nmi and -at-<name>. cpu/count.py says what has to go on, and measures each processor by itself. Six controls have to go wrong, each for its
+# endings -nmi and -at-<name>. The KVM of 6.17 gives nothing back of the last branches of a processor. The machine of -odd
+# leaves them alone there, and with -odd-unlisted it does not: then it must not go on. cpu/count.py says what has to go on, and measures each processor by itself. Six controls have to go wrong, each for its
 # own reason: CONTROL-timer, CONTROL-registers, CONTROL-clock, CONTROL-notes-at-gone-timer, CONTROL-panicked-at-interrupt and CONTROL-odd.
 # In them the second Linux changes one thing of what it has read (Plant in cpu/src/main.rs). cpu/cpu_count_test.py tests the
 # judge alone. cpu/installed.sh plays the machine of odd/ on a server on which a release is installed.
@@ -232,6 +233,13 @@ late() { # late <file>: processor 0 of the server panics while its processor 3 g
     true # ignored: the caller looks whether another Linux came, and count.py whether that processor was late
 }
 
+listed() { # does the KVM of this server list the last branches as part of a machine (raise/state/src/msrs.rs, BRANCHES)?
+  local said
+  said=$(on '/root/cpu/raise-state places' | sed -n 's/^msrs \(.*\)/ \1 /p')
+  [ -n "$said" ] || { echo 'the reader does not say what KVM lists' >&2; exit 2; }
+  [[ $said == *' 1d9 '* ]]
+}
+
 put_on() { # put_on <processor>: what the server's shell has to do to keep the machine's processor 0 there
   # shellcheck disable=SC2016 # the server's shell reads this
   echo 'for task in /proc/[0-9]*/task/*; do
@@ -277,6 +285,10 @@ round() { # round <kind> <number>
   on "rm -rf /keep/machines /keep/disks /keep/cpu.json /root/cpu/start.txt && blkdiscard -f -z /dev/nvme0n1 2> /dev/null && mkfs.ext4 -q /dev/nvme0n1"
   on 'bash /root/cpu/server.sh module && /root/cpu/raise-state arm' > "$to/arm.txt"
   on '/root/cpu/raise arm --image /root/cpu/second.img' >> "$to/arm.txt"
+  case $kind in
+    *-odd-unlisted) ! listed || { echo "$kind: the KVM of this server lists everything that the machine holds" >&2; exit 2; } ;;
+    *-odd | *-odd-*) listed || clock+=' odd-listed' ;;
+  esac
   on "systemd-run --quiet --unit cpu-round --property StandardOutput=append:/root/cpu/start.txt \
     --property StandardError=append:/root/cpu/start.txt --setenv VIRTAX_LOG=warn \
     /root/cpu/cpu-round start $address $port /dev/nvme0n1 $processors 256 $busy ${AFTER:-12} $plant $clock"
