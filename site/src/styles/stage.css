@@ -563,7 +563,7 @@ html:not(.js) .act .kernel,
   text-decoration: underline;
 }
 
-.stage:not([data-real]) .to-first,
+.stage:not([data-real]) .to-virtual,
 .stage[data-real] .to-real {
   display: none;
 }
@@ -824,6 +824,11 @@ html:not(.js) .act .kernel,
     font-stretch: 58%;
     font-size: min(30px, 6.7vw);
     word-spacing: 0.06em;
+  }
+
+  /* "The work went on in 100 of 100 crashes." */
+  .after.long {
+    font-size: min(30px, 5.8vw);
   }
 
   /* Low, for the line under it has one row more than before the press. The link has its own room below. */

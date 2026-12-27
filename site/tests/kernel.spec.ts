@@ -22,7 +22,7 @@ const boxes = (page: Page, names: string[]) => page.evaluate((all) => all.map((n
   return { name, left, right, top, bottom }
 }), names)
 
-for (const path of ['/', '/?run=real'])
+for (const path of ['/', '/?run=three'])
   test(`${path}: a wide screen says it beside the button, clear of all else, until the button is pressed`, async ({ page }) => {
     await page.goto(path)
     await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
@@ -54,7 +54,7 @@ for (const path of ['/', '/?run=real'])
     await expect(said).toBeHidden()
   })
 
-test('the others have one line of it under the stage, over the one on Kubernetes, and it leads to the limits', async ({ page }) => {
+test('the others have one line of it under the stage, over the one on the hundred crashes, and it leads to the limits', async ({ page }) => {
   test.slow()
   for (const [width, height] of [[1024, 768], [768, 1024], [414, 896], [390, 844], [390, 664], [360, 740], [320, 568]] as const) {
     await page.setViewportSize({ width, height })

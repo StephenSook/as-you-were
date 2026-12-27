@@ -70,9 +70,8 @@ async function open(): Promise<void> {
     if (road) road.outerHTML = roadHtml(run, repo, { proof, notes: road.querySelector('.notes')?.outerHTML ?? '' })
     document.documentElement.toggleAttribute('data-sample', run.sample)
   }
-  // With scripts the real server falls here too. The link has the name of its run.
-  const real = stage.querySelector<HTMLAnchorElement>('.other .to-real')
-  if (real) real.href = `./?run=${real.dataset.film!}`
+  // With scripts the other servers fall here too. The link has the name of their run.
+  for (const way of stage.querySelectorAll<HTMLAnchorElement>('.other a')) if (way.dataset.film !== built) way.href = `./?run=${way.dataset.film!}`
   const scene = mount(stage, run, repo)
   space(run, scene)
   await enter(stage, scene)

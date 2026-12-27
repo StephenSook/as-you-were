@@ -24,11 +24,11 @@ const around = (page: Page, first: string): Promise<{ way: Box; words: Box; othe
   return { way: box('the second button', way), words: words('its words', way), others: [box(first, document.querySelector(first)!), words('.label'), box('.down', document.querySelector('.down')!)] }
 }, first)
 
-for (const path of ['/', '/?run=real'])
+for (const path of ['/', '/?run=three'])
   test(`${path}: the second button stands beside the first one or in one line under it, clear of all else, before and after the crash`, async ({ page }) => {
     await page.goto(path)
     await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
-    await expect(page.locator('.other a:visible')).toHaveText(path === '/' ? 'A crash of the real server, recorded' : 'A crash of three virtual servers, recorded')
+    await expect(page.locator('.other a:visible')).toHaveText(path === '/' ? 'A crash of three virtual servers, recorded' : 'A crash of the real server, recorded')
     for (const first of ['.crash', '.after']) {
       if (first === '.after') {
         await page.locator('.crash').click()
@@ -62,14 +62,35 @@ for (const path of ['/', '/?run=real'])
     }
   })
 
-test('the run that the second button opens is the first one of its series, and its end has the count of that series', async ({ page, run }) => {
+test('the page opens with a round of the hundred, the second button leads to three virtual servers and back, and the end of each has the count of its series', async ({ page, run }) => {
   await page.goto('/')
   await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
   // No count stands on the button. The one that belongs to the run comes at its end.
   await expect(page.locator('.other')).not.toContainText(/\d/)
-  await page.locator('.other .to-real').click()
-  const data = run('real')
+  const [first, three] = [run('real-hundred'), run('three')]
   await expect(page.locator('.label')).toContainText('1 real server on AMD')
-  await page.locator('.stage[data-run="real"] .crash').click({ timeout: 10_000 })
-  await expect(page.locator('.after')).toContainText(`The work went on in ${shown(data.went_on.value)} of ${shown(data.of.value)} crashes.`, { timeout: 20_000 })
+  await page.locator('.stage[data-run="real-hundred"] .crash').click()
+  // The corner has the same count, and none of an earlier series stands beside it.
+  const count = `${shown(first.went_on.value)} of ${shown(first.of.value)} crashes`
+  await expect(page.locator('.after')).toContainText(`The work went on in ${count}. virtax v0.1.19 alone: 0 of ${first.plain.of.value}.`, { timeout: 20_000 })
+  await expect(page.locator('.also')).toContainText(count)
+  await page.locator('.other a:visible').click()
+  await expect(page).toHaveURL(/\/\?run=three$/)
+  await expect(page.locator('.label')).toContainText('3 virtual servers on AMD')
+  await page.locator('.stage[data-run="three"] .crash').click({ timeout: 10_000 })
+  await expect(page.locator('.after')).toContainText(`${shown(three.went_on.value)} of ${shown(three.of.value)} machines went on, in ${shown(three.rounds.value)} runs.`, { timeout: 20_000 })
+  await page.locator('.other a:visible').click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.locator('.stage[data-run="real-hundred"] .crash')).toBeEnabled({ timeout: 10_000 })
+})
+
+test('without scripts the second button leads to where the three virtual servers are shown without them', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false })
+  const page = await context.newPage()
+  await page.goto('/')
+  await expect(page.locator('h1')).toHaveText('A real server crashes, and its machines go on.')
+  await page.locator('.other a:visible').click()
+  await expect(page).toHaveURL(/\/evidence\/#three$/)
+  await expect(page.locator('#three h2')).toBeInViewport()
+  await context.close()
 })

@@ -43,29 +43,35 @@ test('every number on every page comes from a run file, with and without scripts
   expect(checked).toBeGreaterThan(0)
 })
 
-test('one changed digit in the built page is found', async ({ browser, baseURL }) => {
+test('one changed digit in the built page is found', async ({ browser, baseURL, run }) => {
   const plain = await browser.newContext({ javaScriptEnabled: false, baseURL })
   const page = await plain.newPage()
   let to = 0
   let was = ''
+  let planted = ''
+  // The page names a second series beside its run. A number that this one really has is none that nobody counted.
+  const beside = new Set(JSON.stringify(run('real-hundred')).match(/\d+/g))
   await page.route('**/*', async (route) => {
     const answer = await route.fetch()
     if (!answer.headers()['content-type']?.includes('text/html')) return route.fulfill({ response: answer })
     // The first digit of the count becomes another digit.
-    const planted = (await answer.text()).replace(/(<p class="count"[^>]*>)(\d)/, (_, tag: string, digit: string) => {
+    const body = (await answer.text()).replace(/(<p class="count"[^>]*>)(\d)([\d,]*)/, (_, tag: string, digit: string, rest: string) => {
       was = digit
-      return `${tag}${to}`
+      planted = `${to}${rest}`
+      return `${tag}${planted}`
     })
-    await route.fulfill({ response: answer, body: planted })
+    await route.fulfill({ response: answer, body })
   })
-  const found: number[] = []
+  const [found, others]: [number[], string[]] = [[], []]
   for (to = 0; to <= 9; to++) {
     await page.goto('/')
     const strange = unknown(await said(page), sources(dist, await named(page)))
     if (String(to) === was) expect(strange).toEqual([])
+    else if (beside.has(planted.replace(',', ''))) others.push(planted)
     else if (strange.length === 1) found.push(to)
   }
   expect(was).not.toBe('')
-  expect(found.length).toBe(9)
+  expect(others.length, others.join()).toBeLessThan(3)
+  expect(found.length + others.length).toBe(9)
   await plain.close()
 })

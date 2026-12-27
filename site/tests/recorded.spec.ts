@@ -14,14 +14,14 @@ test.use({ built: recorded })
 test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other one')
 
 const site = join(import.meta.dirname, '..')
-const ids = ['three', 'real', 'one'] as const
+const ids = ['real-hundred', 'three', 'real', 'one'] as const
 const screens = [[1440, 900], [1366, 768], [1280, 720], [1152, 720], [1024, 768], [900, 700], [768, 1024], [700, 500], [640, 900], [414, 896], [390, 844], [375, 667], [360, 740], [320, 568]] as const
 const sizes = [{ width: 1440, height: 900 }, { width: 390, height: 844 }]
 
 test('nothing in it is a sample, so it may go out', async ({ page }) => {
   const check = spawnSync(process.execPath, [join(site, 'scripts', 'publish-check.ts'), recorded], { encoding: 'utf8' })
-  expect(check).toMatchObject({ status: 0, stderr: '', stdout: expect.stringContaining('3 run file(s)') })
-  for (const path of ['/', '/?run=real', '/?run=one', '/evidence/', '/count/']) {
+  expect(check).toMatchObject({ status: 0, stderr: '', stdout: expect.stringContaining('4 run file(s)') })
+  for (const path of ['/', '/?run=three', '/?run=real', '/?run=one', '/evidence/', '/count/']) {
     await page.goto(path)
     await expect(page.locator('h1')).toBeVisible()
     await expect(page.locator('.sample-flag')).toHaveCount(0)
@@ -37,15 +37,17 @@ for (const id of ids)
       await page.goto(`/?run=${id}`)
       await expect(page.locator(`.stage[data-run="${id}"] .crash`)).toBeEnabled()
       const label = page.locator('.label')
-      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD\\. I crashed (it|them) on purpose\\. ${id === 'three' ? `A fourth, with the shared storage, stays up\\. virtax alone ran on ${dayOf(data.plain)}, on another computer\\. ` : id === 'real' ? 'The caller, another server in the same data centre, measured both: my change and virtax alone\\. ' : ''}Shown: ${id === 'three' ? '' : 'the '}first counted run of an earlier build, ${buildIn(data)}${id === 'three' ? ', machine 1, on Server 2' : ''}\\.$`))
+      // The first page plays the release. The others are of a build from before it, and say so.
+      const own = `${id === 'real-hundred' ? 'build ' : 'an earlier build, '}${buildIn(data)}`
+      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD\\. I crashed (it|them) on purpose\\. ${id === 'three' ? `A fourth, with the shared storage, stays up\\. virtax alone ran on ${dayOf(data.plain)}, on another computer\\. ` : data.real ? `${dayOf(data.plain) === dayOf(data) ? '' : `virtax alone ran on ${dayOf(data.plain)}\\. `}The caller, another server in the same data centre, measured both: my change and virtax alone\\. ` : ''}Shown: ${id === 'three' ? '' : 'the '}first counted run of ${own}${id === 'three' ? ', machine 1, on Server 2' : ''}\\.$`))
       // On a phone the line has less room. What stays up is never left out, and nothing is for one server.
       const seen = await label.innerText()
       expect(/ A fourth,? .*stays up\./.test(seen)).toBe(id === 'three')
-      expect(seen.includes('1 real server')).toBe(id === 'real')
+      expect(seen.includes('1 real server')).toBe(data.real)
       expect(seen).toMatch(/^Recorded( run,)? 2\d December( 2026)?, \d (real|virtual) servers?/)
-      expect(seen).toContain(`irst counted run of an earlier build, ${buildIn(data)}`)
-      expect(seen.includes('The caller, another server')).toBe(id === 'real')
-      expect(seen.includes(' measured both')).toBe(id === 'real')
+      expect(seen).toContain(`irst counted run of ${own}`)
+      expect(seen.includes('The caller, another server')).toBe(data.real)
+      expect(seen.includes(' measured both')).toBe(data.real)
       expect(seen.includes(' on purpose')).toBe(id === 'one' || size.width > 640)
       // A phone has no room for where virtax alone ran. The page of proof says it.
       expect(seen.includes(' another computer')).toBe(id === 'three' && size.width > 640)
@@ -59,7 +61,7 @@ for (const id of ids)
       })
       // What the number is stands above the button until the servers fall there. Then the button says what the caller waits for.
       const intro = page.locator('.intro')
-      await expect(intro).toHaveText(`The number: answers of ${id === 'three' ? 'one virtual machine' : `one of its ${id === 'real' ? 'three' : data.on_server!.value} machines`}, counted by a caller. If ${id === 'three' ? "a server's" : 'its'} Linux panics, a second Linux in ${id === 'three' ? 'that' : 'the'} server takes over. ${id === 'three' ? 'Its' : 'The'} machines keep their memory.`)
+      await expect(intro).toHaveText(`The number: answers of ${id === 'three' ? 'one virtual machine' : `one of its ${data.real ? 'three' : data.on_server!.value} machines`}, counted by a caller. If ${id === 'three' ? "a server's" : 'its'} Linux panics, a second Linux in ${id === 'three' ? 'that' : 'the'} server takes over. ${id === 'three' ? 'Its' : 'The'} machines keep their memory.`)
       const button = page.locator('.crash')
       // What it plays stands on the button, before the press and until the end.
       const small = 'Recorded, at real speed'
@@ -80,7 +82,7 @@ for (const id of ids)
       await expect(button).toHaveText(new RegExp(`^${came} ${small}$`, 'i'), { timeout: 10_000 })
       const result = page.locator('.after')
       await expect(result).toBeVisible({ timeout: 15_000 })
-      expect(await label.innerText()).toMatch(new RegExp(`First counted run of an earlier build, ${buildIn(data)}${id === 'three' ? ', machine 1, on Server 2' : ''}: ${came}\\.$`))
+      expect(await label.innerText()).toMatch(new RegExp(`First counted run of ${own}${id === 'three' ? ', machine 1, on Server 2' : ''}: ${came}\\.$`))
       // The answers come every few ms after the crash, so not each of them has a frame of its own.
       const counts = (await page.evaluate(() => (window as unknown as { counts: [number, string][] }).counts)).map(([t, n]) => ({ t, n: Number(n.replaceAll(',', '')) }))
       const next = counts.findIndex(({ n }) => n > before)
@@ -157,8 +159,8 @@ for (const [id, width, height] of [['three', 1440, 900], ['three', 1280, 720], [
     }
   })
 
-test('the line at the foot keeps clear of the button, of the result, of the way down and of the edge on every screen', async ({ page }) => {
-  await page.goto('/')
+for (const path of ['/', '/?run=three']) test(`${path}: the line at the foot keeps clear of the button, of the result, of the way down and of the edge on every screen`, async ({ page }) => {
+  await page.goto(path)
   await expect(page.locator('.crash')).toBeEnabled()
   for (const over of ['.crash', '.after']) {
     if (over === '.after') {
@@ -174,6 +176,7 @@ test('the line at the foot keeps clear of the button, of the result, of the way 
         return { line: line!, above: above!, down: down!, end: stage!.bottom }
       }, over)
       expect.soft(line.top, `${over} at ${width}`).toBeGreaterThanOrEqual(above.bottom)
+      expect.soft(Math.min(above.left, width - above.right), `${over}, the edges at ${width}`).toBeGreaterThanOrEqual(8)
       expect.soft(line.right, `the way down at ${width}`).toBeLessThanOrEqual(down.left)
       expect.soft(above.right <= down.left || above.bottom <= down.top, `the way down beside ${over} at ${width}`).toBe(true)
       expect.soft(line.left, `the edge at ${width}`).toBeGreaterThanOrEqual(8)
@@ -184,7 +187,7 @@ test('the line at the foot keeps clear of the button, of the result, of the way 
 })
 
 // The band of the sample takes height from the servers, so the lowest screens are looked at here, on the page that people see.
-for (const path of ['/', '/?run=real', '/?run=one'])
+for (const path of ['/', '/?run=three', '/?run=real', '/?run=one'])
   test(`${path}: a phone on its side has the button on its first screen, clear of the servers and of the words under it`, async ({ page }) => {
     for (const [width, height] of [[932, 430], [844, 390], [740, 412], [667, 375]] as const) {
       await page.setViewportSize({ width, height })
@@ -209,12 +212,12 @@ for (const path of ['/', '/?run=real', '/?run=one'])
 
 // Looked at as pixels: a word can be in the page, in its place and visible, and still lie behind the beam that carries it.
 test('what each server says is painted before the beam', async ({ page }) => {
-  for (const [width, height] of [[1440, 900], [390, 844], [360, 740], [320, 568]] as const) {
+  for (const [path, servers, width, height] of ([['/', 1], ['/?run=three', 3]] as const).flatMap((one) => ([[1440, 900], [390, 844], [360, 740], [320, 568]] as const).map((size) => [...one, ...size] as const))) {
     await page.setViewportSize({ width, height })
-    await page.goto('/')
+    await page.goto(path)
     await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
     const words = page.locator('.does')
-    await expect(words).toHaveCount(3)
+    await expect(words).toHaveCount(servers)
     for (const word of await words.all()) {
       const box = (await word.boundingBox())!
       const look = (): Promise<Buffer> => page.screenshot({ clip: box })
@@ -229,11 +232,11 @@ test('what each server says is painted before the beam', async ({ page }) => {
 
 test('the words of the panic stay on their server on the lowest screens too', async ({ page }) => {
   test.slow()
-  await panicStays(page, ['/', '/?run=one', '/?run=real'], [[1440, 900], [844, 390], [667, 375], [390, 844], [375, 667], [360, 740], [320, 568]])
+  await panicStays(page, ['/', '/?run=one', '/?run=three'], [[1440, 900], [844, 390], [667, 375], [390, 844], [375, 667], [360, 740], [320, 568]])
 })
 
 test('what the number is can be read between the servers and the button on every screen', async ({ page }) => {
-  for (const path of ['/', '/?run=real']) {
+  for (const path of ['/', '/?run=three']) {
     await page.goto(path)
     await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
     // The last ones are phones on their side, where the servers stand low.
@@ -288,7 +291,7 @@ test('the table has a pair of rows for each series, and the one of three has no 
     'Three virtual servers crash together, with my change',
     'One virtual server crashes on a public computer of GitHub, with my change', 'The same on virtax v0.1.21 alone',
   ])
-  await expect(page.locator('main section[id] h2')).toHaveText(['100 crashes of one real server', 'A transaction, open while the server panics', 'A small Kubernetes in the machines', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
+  await expect(page.locator('main section[id] h2')).toHaveText(['100 crashes of one real server', 'A transaction, open while the server panics', 'A small Kubernetes in the machines', 'The first of the 100 crashes', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
 })
 
 test('the proof says whose the longest wait on the real server was, and what the caller of virtax alone met there', async ({ page, run }) => {
@@ -315,6 +318,12 @@ test('the hundred crashes of the real server open the proof, and can be read on 
   await page.goto('/evidence/')
   await expect(page.locator('h1')).toHaveText('100 of 100 crashes of a real server: the machine went on.')
   await expect(page.locator('main > section').first()).toHaveAttribute('id', 'real-hundred')
+  // Its first round is the one that the first page plays. The moving picture is of an earlier round, and stands at that one alone.
+  await expect(page.locator('#real-hundred-round h2')).toHaveText('The first of the 100 crashes')
+  await expect(page.locator('#real-hundred-round .moving')).toHaveCount(0)
+  await expect(page.locator('#real .moving')).toHaveCount(1)
+  // Its answers are packed. The links to them lead to the one file of them that lies open.
+  await expect(page.locator('#real-hundred-round a[href*="/results/rented-4/open/h-001/guest.jsonl#L"]')).not.toHaveCount(0)
   const part = page.locator('#real-hundred')
   await expect(part.locator('p').first()).toHaveText(`I crashed its Linux under four loads. The machine went on after 100 of 100 crashes. This was the release, build ${buildIn({ version })}.`)
   await expect(part.locator('td')).toHaveText(['25 of 25', '25 of 25', '25 of 25', '25 of 25'])
@@ -351,7 +360,10 @@ test('the hundred crashes of the real server open the proof, and can be read on 
 test('a run of a build from before the release says so, and the proof says whether the release was in the same crash', async ({ page, run }) => {
   const release = releaseIn(readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8'))!
   await page.goto('/evidence/')
-  for (const id of ids) {
+  expect(run('real-hundred').earlier).toBe(false)
+  expect(buildIn(run('real-hundred'))).toMatch(new RegExp(`^${release}`))
+  await expect(page.locator('#real-hundred-round > p', { hasText: 'This was my build' })).toHaveCount(0)
+  for (const id of ids.filter((one) => one !== 'real-hundred')) {
     const data = run(id)
     expect(data.earlier, id).toBe(true)
     // git knows which one came first. It ends with an error when that is not so.
@@ -367,7 +379,7 @@ test('the caller waited twice, and the road and the chart say how long each time
   const { pause_ms, then_ms, silences } = run('three')
   expect(silences[1]![0]).toBe(silences[0]![1])
   expect(silences[1]![1] - silences[1]![0]).toBe(then_ms)
-  await page.goto('/')
+  await page.goto('/?run=three')
   await expect(page.locator('.road .silence p')).toHaveText([`No answer for ${shown(pause_ms)} ms.`, `The next one took ${shown(then_ms!)} ms more.`])
   await page.goto('/evidence/')
   const chart = page.locator('svg[data-run="three"]')
@@ -401,7 +413,7 @@ test('where virtax alone ran on another computer, the proof names both processor
 
 test('every number on it comes from a file of a round', async ({ page }) => {
   let checked = 0
-  for (const path of ['/', '/?run=real', '/?run=one', '/evidence/']) {
+  for (const path of ['/', '/?run=three', '/?run=real', '/?run=one', '/evidence/']) {
     await page.goto(path)
     await expect(page.locator('h1')).toBeVisible()
     if (path !== '/evidence/') await expect(page.locator('.crash')).toBeEnabled()
@@ -460,7 +472,7 @@ const differs = (page: Page, one: Buffer, other: Buffer) =>
 test('no crack runs through the words of the label or of the second button, or through the arrow, on every screen', { tag: '@picture' }, async ({ page }) => {
   test.slow()
   await page.clock.install({ time: 0 })
-  for (const path of ['/', '/?run=real'])
+  for (const path of ['/', '/?run=three'])
     for (const [width, height] of [[1920, 1080], [1440, 900], [1024, 768], [834, 1194], [820, 1180], [768, 1024], [430, 932], [390, 844], [360, 740]] as const) {
       await page.setViewportSize({ width, height })
       await page.clock.resume()
@@ -501,7 +513,7 @@ test('every link to a file leads to lines that git holds, and they hold what the
   }
   let [checked, derived, waits, fresh] = [0, 0, 0, 0]
   const whole: string[] = []
-  for (const path of ['/', '/?run=real', '/?run=one', '/evidence/']) {
+  for (const path of ['/', '/?run=three', '/?run=real', '/?run=one', '/evidence/']) {
     await page.goto(path)
     if (path !== '/evidence/') await expect(page.locator('.crash')).toBeEnabled()
     const links = await page.locator('a[href*="/blob/"]').evaluateAll((all) => all.map((a) => ({
