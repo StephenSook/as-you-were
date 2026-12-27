@@ -6,7 +6,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | --- | ---: |
 | [A real server](#a-real-server) | 10 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 17 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 109 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 110 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -116,6 +116,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`move-crash`](move-crash/) | One computer hosted four virtual servers during the moves. | [README.md](move-crash/README.md) | `four virtual servers` |
 | [`net`](net/) | The rounds on the network used virtual servers in QEMU. | [README.md](net/README.md) | `on virtual servers with Ubuntu 24.04` |
 | [`new-worker`](new-worker/) | QEMU hosted the restarted worker on an EPYC 4345P. | [meta.json](new-worker/w7-worker-2/judged/1-live/meta.json) | `"rig":"qemu"` |
+| [`node-line`](node-line/) | Three virtual servers ran on one computer. | [README.md](node-line/README.md) | `Three virtual servers` |
 | [`one-of-three`](one-of-three/) | The cluster used QEMU on an EPYC 4245P. | [meta.json](one-of-three/ours/1/1-live/meta.json) | `"rig":"qemu"` |
 | [`outbound-reset`](outbound-reset/) | Each cluster used virtual servers on one computer. | [README.md](outbound-reset/README.md) | `virtual servers on one computer` |
 | [`place`](place/) | QEMU tried two board types on an EPYC 4345P. | [README.md](place/README.md) | `QEMU 8.2.2` |

@@ -88,6 +88,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`cluster-plain-old`](cluster-plain-old/) | All three crash with virtax v0.1.19 alone, three runs: 0 of 24. The control on the front page | virtax v0.1.19 alone | control |
 | [`cluster-plain-young`](cluster-plain-young/) | The same with machines that are only seconds old: 0 of 24 | virtax v0.1.19 alone | control |
 | [`cluster-plain-young-written`](cluster-plain-young-written/) | The same, and Linux writes changed files out early: 0 of 24, but what they wrote at their start is there | virtax v0.1.19 alone | control |
+| [`node-line`](node-line/) | What `vx node get` says of a server that may crash: ten cases, and one round with a crash and a restart. No answer was a yes that was wrong. The two rounds before them came to no result, by faults of our scripts | d24c16b48 | not counted |
 
 ## The real server, with earlier builds
 
