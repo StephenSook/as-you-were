@@ -43,9 +43,9 @@ If a server check fails or none of its machines can resume, the server restarts.
 4. **Check the server.** The second Linux was running its startup program **785 to 813 ms after the stop order**. It checks PCI cards before reading the stop replies. Then it takes over the watchdogs, checks `/keep`, looks whether an error of the hardware ended Linux (`raise/first/src/hardware.rs::judge`) and compares processor features and KVM settings. <!-- fact: rented-2-within-linux -->
    - [`raise/first/src/main.rs::begin`](../raise/first/src/main.rs#L199) and [`raise/first/src/main.rs::main`](../raise/first/src/main.rs#L104)
 5. **Recover the pages.** The second Linux loads the drivers of the devices that machines open, with virtax's module last. Those of the drives and the network follow in step 6. Just before the module, [`raise/first/src/main.rs::same_module`](../raise/first/src/main.rs#L362) saves and checks a copy of the crash record. `virtax/worker/kernel/c/keep.c::virtax_keep_after_crash` finds the kept region again.
-6. **Bring back the machines.** [`raise/next/src/main.rs::next`](../raise/next/src/main.rs#L221) writes a file per machine to prevent a start from disk.
-   - **Network and drives.** [`raise/net/src/taps.rs::put`](../raise/net/src/taps.rs#L99) restores the network. Meanwhile [`raise/next/src/main.rs::go_over`](../raise/next/src/main.rs#L323) mounts the drives and [`raise/next/src/processors.rs::wake`](../raise/next/src/processors.rs#L11) wakes other processors.
-   - **Storage.** [`raise/next/src/main.rs::before_machines`](../raise/next/src/main.rs#L363) lets local storage start before the network is ready. For a remote pool, it waits for the network attempt to finish.
+6. **Bring back the machines.** [`raise/next/src/main.rs::next`](../raise/next/src/main.rs#L226) writes a file per machine to prevent a start from disk.
+   - **Network and drives.** [`raise/net/src/taps.rs::put`](../raise/net/src/taps.rs#L99) restores the network. Meanwhile [`raise/next/src/main.rs::go_over`](../raise/next/src/main.rs#L328) mounts the drives and [`raise/next/src/processors.rs::wake`](../raise/next/src/processors.rs#L11) wakes other processors.
+   - **Storage.** [`raise/next/src/main.rs::before_machines`](../raise/next/src/main.rs#L368) lets local storage start before the network is ready. For a remote pool, it waits for the network attempt to finish.
    - **Monitors.** In parallel, [`raise/next/src/machines.rs::go_on`](../raise/next/src/machines.rs#L207) combines saved device state with KVM's processor and interrupt controller state. It sends `Keep` with the exits to a new monitor, then `Prepare` once the taps are up.
    - **Resume.** [`raise/next/src/machines.rs::bring`](../raise/next/src/machines.rs#L286) waits for the network and storage startup attempts to finish or the wait to expire. It then sends `Restore`. The machine can run while its disk reconnects. The drives, network and machine came back in **another 1,037 to 1,062 ms**. <!-- fact: rented-2-within-back -->
    - **For the next crash.** `raise/next/src/ready.rs::again` tells the module anew where KVM keeps the processors.
@@ -105,7 +105,7 @@ A page's note names its layer and position in that layer. The module writes all 
 
 Each machine has its own task. A failed task reports its reason while other machines can resume. If any resume, the worker leaves a refused machine alone until someone stops it. If the second Linux confirms that all failed, the server restarts.
 
-- **Code** [`raise/next/src/machines.rs::each`](../raise/next/src/machines.rs#L77) and [`raise/next/src/main.rs::go_on`](../raise/next/src/main.rs#L381)
+- **Code** [`raise/next/src/machines.rs::each`](../raise/next/src/machines.rs#L77) and [`raise/next/src/main.rs::go_on`](../raise/next/src/main.rs#L386)
 - **Test** [`raise/next/src/machines.rs::one_machine_that_cannot_go_on_holds_up_no_other`](../raise/next/src/machines.rs#L917)
 
 ### Can a processor reply too late?
@@ -209,11 +209,11 @@ A **pause** ends with a reply on the same connection. **End** means the caller l
 | Kernel or module build differs | `raise arm` checks the kernel version and the module build in the image. | No change now, risk of loss at panic | [`raise/arm/src/load.rs::the_module_in_the_image_is_the_one_that_runs`](../raise/arm/src/load.rs#L746) |
 | Our programs differ | With a release list, `raise arm` checks running programs, files on disk and the image. | No change now, pause or end at panic | [`raise/arm/src/release.rs::another_build_is_named`](../raise/arm/src/release.rs#L252) and [`raise/arm/src/release.rs::the_image_is_looked_into`](../raise/arm/src/release.rs#L292) |
 | Boot with newly reserved memory fails | GRUB falls back to the last working settings (`raise/install/menu.sh`). | End | `tests/qemu/install.sh` |
-| Network recovery fails | [`raise/next/src/bare.rs::taps`](../raise/next/src/bare.rs#L82) tries to create disconnected taps. A machine still needs its taps up. | Silence, then a late reply or loss | [`raise/next/src/main.rs::a_network_that_never_comes_back_holds_up_no_machine`](../raise/next/src/main.rs#L759) |
+| Network recovery fails | [`raise/next/src/bare.rs::taps`](../raise/next/src/bare.rs#L82) tries to create disconnected taps. A machine still needs its taps up. | Silence, then a late reply or loss | [`raise/next/src/main.rs::a_network_that_never_comes_back_holds_up_no_machine`](../raise/next/src/main.rs#L827) |
 
 Before restarting, the server reports the reason on the console. After the processor and card checks pass, [`raise/first/src/last.rs::leave`](../raise/first/src/last.rs#L22) also tries to save it in `/var/lib/virtax/raised/last.json`. If the recovery program fails but machines may still be running, the second Linux can continue with the server's own system mounted.
 
-A server with no kept machines takes a different path. [`raise/next/src/main.rs::without_machines`](../raise/next/src/main.rs#L271) tries to restore the network if it has a list. On an ingress node without the module, [`raise/first/src/counted.rs::judge`](../raise/first/src/counted.rs#L39) checks the old kernel's count of outstanding stop replies.
+A server with no kept machines takes a different path. [`raise/next/src/main.rs::without_machines`](../raise/next/src/main.rs#L276) tries to restore the network if it has a list. On an ingress node without the module, [`raise/first/src/counted.rs::judge`](../raise/first/src/counted.rs#L39) checks the old kernel's count of outstanding stop replies.
 
 ## What it rests on
 
