@@ -1,0 +1,72 @@
+ayw177-1 login: [    7.744707] virtax_host: machines' pages come from the kept region, 1024 MiB at 0x100000000, 976 MiB of them for pages
+[    7.746161] virtax_host: a crash switches 6 of 6 registers for performance counters off
+[   10.098636] EXT4-fs (nvme0n1): mounted filesystem c61c6e50-d5ec-45f0-beb4-575275c0c1c8 r/w with ordered data mode. Quota mode: none.
+[    0.000000] Linux version 6.17.0-42-generic (buildd@lcy02-amd64-022) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #42-Ubuntu SMP PREEMPT_DYNAMIC Thu Jul 23 19:56:28 UTC 2026 (Ubuntu 6.17.0-42.42-generic 6.17.13)
+[    0.005182] Kernel command line: elfcorehdr=0x1b4000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=0ceb32481c7fbeec@0x101000000 raise.boot=6aa3fb16-2ec0-48bf-87cc-0eb77bb40b1e
+raise-first: all 4 processors of the dead Linux stopped, 558 ms ago; processor 0 had crashed
+raise-first: 32 MiB of the kept disk are free for what is written now
+raise-first: what ended the dead Linux is not known: it ended for an NMI, which can be a person's order or an error of the hardware
+raise-first: virtax's module found 0 regions and 0 layers of the dead Linux again, with 0 bytes
+round:    11 ms network
+round: panicked {"on":0,"processor":0,"registers":"saved as it panicked"}
+round: stopped [[1,null,1030918],[2,null,1030968],[3,null,1028854]]
+round: note processor 0: its vector registers were in the processor
+round:    49 ms record
+round: exits [[0, 0, 1]]
+[2m2026-12-27T07:01:41.674307Z[0m [33m WARN[0m [2mvirtax_storage::keep[0m[2m:[0m this Linux was started by a crash: disks are served from what was kept, until a worker opens the link [3mcrashed[0m[2m=[0m6aa3fb16-2ec0-48bf-87cc-0eb77bb40b1e [3mnow[0m[2m=[0m"c027616a-c827-419d-a7b3-534ec8bfe8ba" [3mours[0m[2m=[0mtrue
+[2m2026-12-27T07:01:41.677989Z[0m [32m INFO[0m [2mvirtax_storage[0m[2m:[0m the local store is the one this server had [3mstore[0m[2m=[0m"known" [3mfresh[0m[2m=[0mfalse
+[2m2026-12-27T07:01:41.680199Z[0m [32m INFO[0m [2mvirtax_storage::pools[0m[2m:[0m pool volume [3mpool[0m[2m=[0mpool [3msize[0m[2m=[0m1073741824 [3mtook_ms[0m[2m=[0m0
+[2m2026-12-27T07:01:41.682466Z[0m [32m INFO[0m [2mvirtax_guest_program[0m[2m:[0m listening [3mat[0m[2m=[0m/run/cpu/blocks.sock
+[2m2026-12-27T07:01:41.684230Z[0m [32m INFO[0m [2mvirtax_storage::engine::engine[0m[2m:[0m a layer's log was read back from this worker's disk [3mlayer[0m[2m=[0mdata-live [3mend[0m[2m=[0m4096 [3mbatches[0m[2m=[0m0 [3mfrom[0m[2m=[0m4096 [3mpushed[0m[2m=[0m4096
+[2m2026-12-27T07:01:41.687244Z[0m [32m INFO[0m [2mvirtax_guest_program[0m[2m:[0m listening [3mat[0m[2m=[0m/run/cpu/link.sock
+[2m2026-12-27T07:01:41.689004Z[0m [32m INFO[0m [2mvirtax_storage::engine::engine[0m[2m:[0m a volume is warm [3mvolume[0m[2m=[0mdata [3mlayers[0m[2m=[0m1 [3mextents[0m[2m=[0m0 [3mtook[0m[2m=[0m5.025371ms
+[2m2026-12-27T07:01:41.691649Z[0m [32m INFO[0m [2mvirtax_storage::link[0m[2m:[0m the worker opened the link
+[2m2026-12-27T07:01:41.693193Z[0m [32m INFO[0m [2mvirtax_storage::orders[0m[2m:[0m ordered [3morder[0m[2m=[0mLocal
+round:    78 ms storage
+[2m2026-12-27T07:01:41.695849Z[0m [32m INFO[0m [2mvirtax_guest_program[0m[2m:[0m listening [3mat[0m[2m=[0m/run/cpu/vmm.sock
+[2m2026-12-27T07:01:41.697443Z[0m [32m INFO[0m [2mvirtax_storage::orders[0m[2m:[0m the worker gave its word on a disk kept through a crash [3mvolume[0m[2m=[0mdata
+[2m2026-12-27T07:01:41.746700Z[0m [32m INFO[0m [2mvirtax_vmm::orders[0m[2m:[0m the next machine is kept [3mdirectory[0m[2m=[0m"/keep/machines/one" [3mback[0m[2m=[0mtrue
+[2m2026-12-27T07:01:41.749100Z[0m [32m INFO[0m [2mvirtax_vmm::orders[0m[2m:[0m the machine is taken [3mtook_us[0m[2m=[0m32
+[2m2026-12-27T07:01:41.751736Z[0m [32m INFO[0m [2mvirtax_vmm::vm[0m[2m:[0m the machine is made [3mhow[0m[2m=[0m"prepared" [3mtotal_us[0m[2m=[0m496 [3msteps_us[0m[2m=[0m"vm=321 memory=8 disks=23 nets=76 devices=10 processors=51"
+[2m2026-12-27T07:01:41.754380Z[0m [32m INFO[0m [2mvirtax_vmm::orders[0m[2m:[0m the machine is prepared [3mtook_us[0m[2m=[0m5535
+round:   139 ms prepared
+[2m2026-12-27T07:01:41.756500Z[0m [32m INFO[0m [2mvirtax_vmm::orders[0m[2m:[0m the machine's state is read [3mdecoded_us[0m[2m=[0m19 [3mbytes[0m[2m=[0m32609
+[2m2026-12-27T07:01:41.759142Z[0m [33m WARN[0m [2mvirtax_vmm::keep[0m[2m:[0m the machine is not protected [3mwhy[0m[2m=[0m"nothing writes its processors down as the host's kernel ends: it takes 0 of 1 processors, and not processor 0: the host module is not ready for it"
+[2m2026-12-27T07:01:41.762192Z[0m [32m INFO[0m [2mvirtax_vmm::vm[0m[2m:[0m the machine is made [3mhow[0m[2m=[0m"come back" [3mtotal_us[0m[2m=[0m7816 [3msteps_us[0m[2m=[0m"joined=4212 set=70 answered=459 started=3063 told=8"
+[2m2026-12-27T07:01:41.766445Z[0m [32m INFO[0m [1mgrpc.server[0m[1m{[0m[3motel.name[0m[2m=[0mvirtax.storage.Storage/Attach [3motel.kind[0m[2m=[0m"server" [3mrpc.system[0m[2m=[0m"grpc" [3mrpc.service[0m[2m=[0m"virtax.storage.Storage" [3mrpc.method[0m[2m=[0m"Attach"[1m}[0m[2m:[0m [2mvirtax_storage::blocks[0m[2m:[0m attached [3mvolume[0m[2m=[0mdata [3mpid[0m[2m=[0m116 [3mattachment[0m[2m=[0m1798354901682407038
+[2m2026-12-27T07:01:41.772876Z[0m [32m INFO[0m [2mvirtax_vmm::orders[0m[2m:[0m the machine is restored [3mtook_us[0m[2m=[0m16400 [3mpaused[0m[2m=[0mfalse
+round:   162 ms went on
+[2m2026-12-27T07:01:41.781103Z[0m [32m INFO[0m [1mgrpc.server[0m[1m{[0m[3motel.name[0m[2m=[0mvirtax.storage.Storage/Attach [3motel.kind[0m[2m=[0m"server" [3mrpc.system[0m[2m=[0m"grpc" [3mrpc.service[0m[2m=[0m"virtax.storage.Storage" [3mrpc.method[0m[2m=[0m"Attach"[1m}[0m[2m:[0m [2mvirtax_storage::link[0m[2m:[0m a vmm attached a volume nothing was told of since this storage server started: it is told warm [3mvolume[0m[2m=[0mdata [3mlive[0m[2m=[0mSome(LayerName("data-live"))
+[2m2026-12-27T07:01:41.790664Z[0m [32m INFO[0m [2mvirtax_storage::blocks[0m[2m:[0m the vmm connected [3mvolume[0m[2m=[0mdata [3mpid[0m[2m=[0m116
+odd: STOOD turn=331 cycles=3131394218 held=75
+[2m2026-12-27T07:01:41.796524Z[0m [32m INFO[0m [2mvirtax_vmm::vm::virtio::vhost_user[0m[2m:[0m a block is joined to the storage server [3mvolume[0m[2m=[0mdata [3mtook_us[0m[2m=[0m43
+odd: turn=384 right=384 wrong=0
+odd: turn=448 right=448 wrong=0
+odd: turn=512 right=512 wrong=0
+odd: turn=576 right=576 wrong=0
+odd: turn=640 right=640 wrong=0
+odd: turn=704 right=704 wrong=0
+round: 12178 ms still runs
+round: kernel <4> setcpuid: force-enabling CPU feature flag: tsc_known_freq
+round: kernel <4> !!! setcpuid=/clearcpuid= in use, this is for TESTING ONLY, may break things horribly. Tainting kernel.
+round: kernel <4> [Firmware Bug]: TSC doesn't count with P0 frequency!
+round: kernel <4> Spurious LAPIC timer interrupt on cpu 0
+round: kernel <4> device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
+round: kernel <4> amd_pstate: The CPPC feature is supported but currently disabled by the BIOS.\x0aPlease enable it if your BIOS has the CPPC option.
+round: kernel <4> amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
+round: kernel <4> nd_pmem namespace0.0: unable to guarantee persistence of writes
+round: kernel <4> virtax_host: loading out-of-tree module taints kernel.
+[2m2026-12-27T07:01:53.815884Z[0m [32m INFO[0m [2mvirtax_storage::blocks[0m[2m:[0m the vmm disconnected [3mvolume[0m[2m=[0mdata
+round: the machine's console ended
+raise-first: the monitors could not be asked which machines run
+raise-first: /next did not mount the server's own system on /real; the server starts again
+raise-first: nothing went on: /next did not mount the server's own system on /real
+raise-first: the copy of the crash path's room is taken away
+raise-first: the reason is not on the server's own drive: /mount: No such file or directory (os error 2)
+raise-first: iTCO_wdt ends this restart if it hangs
+[   12.571257] reboot: Restarting system
+[    0.000000] Linux version 6.17.0-42-generic (buildd@lcy02-amd64-022) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #42-Ubuntu SMP PREEMPT_DYNAMIC Thu Jul 23 19:56:28 UTC 2026 (Ubuntu 6.17.0-42.42-generic 6.17.13)
+[    0.000000] Command line: BOOT_IMAGE=/vmlinuz-6.17.0-42-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro memmap=1024M$0x100000000 memmap=1024M!0x140000000 crashkernel=1824M panic=10 kho=off console=tty1 console=ttyS0 nousershstk
+[    0.000000] KERNEL supported cpus:
+[    0.000000]   Intel GenuineIntel
+[    0.000000]   AMD AuthenticAMD

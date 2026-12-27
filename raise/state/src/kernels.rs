@@ -19,6 +19,13 @@ const TRIED: &[[&str; 4]] = &[
         "4ee072af9fbebf3f59c8928d24ef69a9b48281ae",
         "0c089c347a14476003987f3599034744ef965286",
     ],
+    // Ubuntu 24.04, linux-image-6.17.0-42-generic.
+    [
+        "6.17.0-42-generic",
+        "5429edbdd271a76964b996a2496fa2cc765938ec",
+        "fb09d163750a43bf025cf4f1ca67938baacb7b27",
+        "839c11c90a7792006322c22339d0d7407632272e",
+    ],
 ];
 
 /// What of a server's Linux is told from another build, in the order of the table.

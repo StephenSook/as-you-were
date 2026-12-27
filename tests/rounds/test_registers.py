@@ -47,6 +47,13 @@ PLANNED = {
     ("registers", "shadow-nmi"): (551, 2, ["1-odd-nmi"]),
     ("kernels", "trial-44"): (400, 1, ["1-odd"]),
     ("kernels", "places-44"): (401, 1, [*PLACES, "1-odd-calls", "1-busy-nmi", "2-busy"]),
+    # PLAN-6.17.md. In the control our reader looks for one register where 7.0 has it, and in the next one the machine must not go on.
+    ("kernels", "trial-617"): (600, 1, ["1-odd"]),
+    ("kernels", "control-617"): (640, 1, ["1-odd-at-entry"]),
+    ("kernels", "refused-617"): (641, 1, ["1-odd-unlisted"]),
+    # PLAN-6.17-REST.md. The test broke off the third round, 1-odd-nmi, and the rest was played later with the seeds that it had.
+    ("kernels", "places-617"): (601, 1, PLACES[:2]),
+    ("kernels", "places-617-rest"): (604, 1, [*PLACES[3:], "1-odd-calls", "1-busy-nmi", "2-busy"]),
 }
 # Each round of a series that said nothing is played once more, in the same order: in which series, and from which seed on.
 PLAYED_AGAIN = {
@@ -56,7 +63,12 @@ PLAYED_AGAIN = {
     ("registers", "shadow-stacks-2"): (["shadow-replays-2"], 539),
     ("registers", "shadow-nmi"): ([], None),
     ("kernels", "places-44"): (["replays-44"], 412),
+    ("kernels", "places-617-rest"): (["replays-617"], 612),
+    ("kernels", "control-617"): (["control-617-again"], 642),
+    ("kernels", "refused-617"): (["refused-617-again"], 643),
 }
+# What was broken off before in a series that went on under another name: it comes first among those that are played once more.
+BROKEN_OFF = {("kernels", "places-617-rest"): "places-617"}
 # In which kind of server each series was played. What a control says is true for its own kind alone.
 SERVERS = {
     "QEMU 8.2.2, 7.0.0-56-generic": ("registers", ["trial", "places-stopped", "trial-2", "places", "chance", "trial-3",
@@ -65,6 +77,7 @@ SERVERS = {
     "QEMU 11.0.3, 7.0.0-56-generic": ("registers", ["shadow-trial", "shadow-stacks"]),
     "QEMU 11.1.4, 7.0.0-56-generic": ("registers", ["shadow-trial-2", "shadow-stacks-2", "shadow-replays-2", "shadow-nmi"]),
     "QEMU 8.2.2, 7.0.0-44-generic": ("kernels", ["trial-44", "places-44", "replays-44"]),
+    "QEMU 8.2.2, 6.17.0-42-generic": ("kernels", ["trial-617", "places-617", "places-617-rest", "replays-617"]),
 }
 
 
@@ -122,8 +135,9 @@ def test_the_packed_rounds_are_counted_again(page, series, unpacked):
 
 
 def played(folder):
-    """What the rounds of a series say of themselves, in the order in which they were played."""
-    return sorted((json.loads((one / "round.json").read_text()) | {"folder": one} for one in rounds(folder)),
+    """What the rounds of a series say of themselves, in the order in which they were played. One that was broken off says nothing."""
+    return sorted((json.loads((one / "round.json").read_text()) | {"folder": one} for one in rounds(folder)
+                   if (one / "round.json").exists()),
                   key=lambda one: one["seed"])
 
 
@@ -147,7 +161,10 @@ def test_what_was_played_is_what_the_plan_says(page, series, unpacked):
 def test_each_round_that_said_nothing_was_played_once_more(page, series, unpacked):
     names, seed = PLAYED_AGAIN[page, series]
     silent = set(re.findall(r"^(?:INCOMPLETE|INVALID) +(\S+):", recorded(page)[series], re.M))
-    want = [one["kind"] for one in played(unpacked / page / series) if one["folder"].name in silent]
+    before = BROKEN_OFF.get((page, series))
+    want = [one.name.rpartition("-")[0] for one in (rounds(unpacked / page / before) if before else [])
+            if not (one / "round.json").exists()]
+    want += [one["kind"] for one in played(unpacked / page / series) if one["folder"].name in silent]
     again = [one for name in names if (page, name) in PACKS for one in played(unpacked / page / name)]
     assert [(one["seed"], one["kind"]) for one in again] == [(seed + at, kind) for at, kind in enumerate(want)]
 
@@ -217,14 +234,43 @@ def test_the_page_says_what_was_not_tried(server, unpacked):
                 all_of[kind] += 1
                 right[kind] += verdict == "RIGHT"
                 wrong[kind] += verdict == "WRONG"
-                console = (unpacked / page / name / folder / "console.txt").read_text(errors="replace")
-                whole[kind] += verdict == "RIGHT" and re.search(rf"^odd: STOOD .* held={len(holds)}$", console, re.M) is not None
+                if verdict == "RIGHT":
+                    console = (unpacked / page / name / folder / "console.txt").read_text(errors="replace")
+                    whole[kind] += re.search(rf"^odd: STOOD .* held={len(holds)}$", console, re.M) is not None
     for kind, count in all_of.items():
         assert says[kind] == f"{right[kind]} of {count}" + (
             f", {wrong[kind]} WRONG" if wrong[kind] else "" if right[kind] else ", so not tried"), kind
     assert {said for kind, said in says.items() if re.match(r"\d-", kind) and kind not in all_of} <= {"not played"}
     partly = [kind for kind in all_of if "odd" in kind.split("-") and right[kind] and not whole[kind]]
     assert says["RIGHT, but never with the last branches compared"] == (", ".join(f"`{kind}`" for kind in partly) or "none")
+
+
+def last_of(series):
+    """The round of this kind that said something: the first, or the one that was played once more."""
+    names = [name for name in (series, f"{series}-again") if ("kernels", name) in PACKS]
+    lines = [line for line in recorded("kernels")[names[-1]].splitlines() if line.startswith(VERDICTS)]
+    assert len(lines) == 1
+    return names[-1], lines[0]
+
+
+def test_on_6_17_a_reader_without_the_repair_loses_one_register_and_the_round_names_it(unpacked):
+    name, said = last_of("control-617")
+    assert re.fullmatch(r"WRONG +1-odd-at-entry-1: registers: 1 changed in turn \d+: PKRU", said)
+    # Our reader was another one there, which is in three programs of ours, and everything else was the same.
+    sums = [dict(line.split("  ")[::-1] for line in (unpacked / "kernels" / one / "where.txt").read_text().splitlines()
+                 if re.match(r"[0-9a-f]{64}  ", line)) for one in (name, "places-617-rest")]
+    assert sums[0].keys() == sums[1].keys() and {of for of in sums[0] if sums[0][of] != sums[1][of]} == {"raise-state", "raise", "cpu-round"}
+
+
+def test_on_6_17_a_machine_with_a_value_that_would_be_lost_stays_away(unpacked):
+    name, said = last_of("refused-617")
+    assert re.fullmatch(r"RIGHT +1-odd-unlisted-1: refused, as it has to be", said)
+    folder, = rounds(unpacked / "kernels" / name)
+    five = {"DEBUGCTL", "BRANCH_FROM", "BRANCH_TO", "EXCEPTION_FROM", "EXCEPTION_TO"}
+    others = {one for of in rounds(unpacked / "kernels/places-617-rest") if "odd" in of.name.split("-") for one in held(of)}
+    assert set(held(folder)) - others == five and not others & five
+    why = re.search(r"^round: FAILED refused: (.*)$", (folder / "console.txt").read_text(errors="replace"), re.M)
+    assert re.fullmatch(r"processor 0: it has a value in the register 0x1d[9b-e], and this kernel's KVM does not take it back", why[1])
 
 
 @pytest.mark.parametrize("name", LOOKS)
@@ -243,9 +289,9 @@ def test_what_qemu_did_without_a_crash_is_what_the_page_says(name, tmp_path):
         assert re.search(rf"^\| [^\n]*`{name}`[^\n]*\| {re.escape(kind)} \| {re.escape(said)} \|", text, re.M), line
 
 
-def test_the_tests_are_there_as_they_were_played():
+def played_with(page):
     """The commits that played the rounds are not in this repository. So their files are, and each series says which it had."""
-    folder = PAGES["registers"]
+    folder = PAGES[page]
     lines = (folder / "tests.sha256").read_text().splitlines()
     of = {line.split()[1].rstrip(":"): line.split()[2:] for line in lines if line.startswith("# ")}
     want = {name: digest for digest, name in (line.split("  ") for line in lines if not line.startswith("# "))}
@@ -255,7 +301,12 @@ def test_the_tests_are_there_as_they_were_played():
     for commit in of:
         assert {f"{commit}/tests/rounds/{name}" for name in ("cpu.sh", "cpu/count.py", "cpu/odd/odd.c")} <= set(those)
     assert {name.partition("/")[0] for name in those} == set(of)
-    assert sorted(sum(of.values(), [])) == sorted([series for _, series in PACKS] + list(LOOKS))
+    return sum(of.values(), [])
+
+
+def test_the_tests_are_there_as_they_were_played():
+    said = [series for page in PAGES for series in played_with(page)]
+    assert sorted(said) == sorted([series for _, series in PACKS] + list(LOOKS))
 
 
 # The plans that are kept in a pack, with the sums that they had before the first crash of each.
