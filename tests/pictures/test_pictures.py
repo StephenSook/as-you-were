@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from test_hundred_picture import measure
+
 HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
 PICTURES = ROOT / "docs/pictures"
@@ -126,7 +128,7 @@ def test_what_the_picture_of_all_silences_leaves_out_is_told(tmp_path):
     carried, lost = (facts[name] for name in draw.ELSEWHERE[:2])
     for name in ("silences", "silences-narrow"):
         said = " ".join(re.findall(r">([^<>]+)</text>", (PICTURES / f"{name}.svg").read_text(encoding="utf-8")))
-        assert f"Not drawn: {lost['n']} judged crashes of our build {lost['commit'][:12]} " in said and f"{carried['value']} carried on, {lost['value']} was lost." in said, name
+        assert f"Not drawn: {lost['n']} judged crashes of my build {lost['commit'][:12]} " in said and f"{carried['value']} carried on, {lost['value']} was lost." in said, name
     (tmp_path / "results").mkdir()
     for spoiled in ({name: said for name, said in facts.items() if name != "ours-public-lost"}, dict(facts, **{"ours-public-lost": dict(lost, value=0)})):
         (tmp_path / "results/facts.json").write_text(json.dumps(spoiled), encoding="utf-8")
@@ -403,6 +405,16 @@ def test_the_drawing_of_a_comeback_ends_with_its_code(tmp_path):
     change(tmp_path / file, name, "pub fn loud(")
     with pytest.raises(draw.Refused):
         draw.how_picture(tmp_path)
+
+
+def test_the_letters_stay_in_the_picture(tmp_path):
+    """Measured by a browser with the letters of the picture: a longer headline once ran over the right edge, and no other test saw it."""
+    files = [PICTURES / f"{name}{end}.svg" for name in NAMES for end in ("", "-narrow") if not end or name in TWICE]
+    reports = measure([path.read_bytes() for path in files], tmp_path)
+    assert len(reports) == 2 * len(files)
+    for path, (_, _, boxes) in zip(files, reports):
+        size = re.search(r'viewBox="0 0 (\d+) (\d+)"', path.read_text(encoding="utf-8"))
+        assert boxes and [box for box in boxes if not (0 <= box[1] <= box[3] <= int(size[1]) and 0 <= box[2] <= box[4] <= int(size[2]))] == [], path.name
 
 
 @pytest.mark.parametrize("name", NAMES)

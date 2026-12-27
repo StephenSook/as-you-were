@@ -409,7 +409,7 @@ def contrast_picture(r, p):
     last, before, after = r.answers[-1], r.answers[r.at], r.answers[r.at + 1]
     high = upto(MOST_ANSWERS, STEP_ANSWERS, max(last["count"], len(p.answers)))
     long = upto(MOST_S, 2 * STEP_S, last["t_ms"] / 1000)
-    title = "Same panic. With us, the machine goes on."
+    title = "Same panic. With my build, the machine goes on."
     alt = ("The answers of one machine to a caller on another server. With virtax alone they stop "
            f"at {n(len(p.answers))} when the server's Linux panics, and the connection is reset. With As You Were "
            f"they stop at {n(before['count'])} for {n(r.gap)} ms, go on with {n(after['count'])} and rise to {n(last['count'])}.")
@@ -443,7 +443,7 @@ def contrast_picture(r, p):
 
     names, wide = (f"virtax v{p.virtax} alone", "with As You Were"), 590
     left, right = (Chart(x, x + wide, 388, 782, high, long) for x in (182, W - EDGE - wide))
-    parts = [text(EDGE, 126, title, "head"),
+    parts = [text(EDGE, 126, title, "head", style="font-size:75px"),
              text(EDGE, 178, "Answers that one machine gave to a caller on another server, over one open connection", "lead"),
              *half(left, p, names[0]), *half(right, r, names[1])]
     server = f"a real server with an {r.cpu}, {'with the same seed and ' if r.seed == p.seed else ''}on the same axes"
@@ -455,13 +455,13 @@ def contrast_picture(r, p):
     parts += [text(EDGE, 872 + i * 32, line, "small") for i, line in enumerate(foot)]
 
     upper, under = (Chart(156, NARROW - SIDE, top, top + 330, high, long) for top in (466, 1064))
-    small = [text(SIDE, 92, "Same panic. With us,", "head less"), text(SIDE, 172, "the machine goes on.", "head less"),
+    small = [*(text(SIDE, y, line, "head", style="font-size:62px") for y, line in ((92, "Same panic. With my build,"), (166, "the machine goes on."))),
              text(SIDE, 226, "Answers of one machine to a caller on", "lead"), text(SIDE, 262, "another server, over one open connection", "lead"),
              *half(upper, p, names[0]), *half(under, r, names[1])]
     foot = [f"Two crashes of {server}. The upper silence goes on past them."]
     if p.waits != r.waits:
         foot.append(f"The {'upper' if p.waits else 'lower'} {lower}")
-    foot += [f"{p.where()}, and {r.where()} with our build {r.build}. {brief(r)}"]
+    foot += [f"{p.where()}, and {r.where()} with my build {r.build}. {brief(r)}"]
     y = under.bottom + 96
     for sentence in foot:
         more, y = lines(SIDE, y, 32, sentence, "small", 54)
@@ -575,8 +575,8 @@ def silences_picture(r, p, root):
         return parts
 
     ends = "With virtax alone a line ends when the caller's connection broke, or when a new one met a machine that had started again."
-    builds = f"Ordered panics, AMD processors. Our builds: {real} (real server), {virtual} (virtual)."
-    more = (f"Not drawn: {n(carried['n'])} judged crashes of our build {carried['commit'][:12]} on public computers. {n(carried['value'])} carried on, "
+    builds = f"Ordered panics, AMD processors. My builds: {real} (real server), {virtual} (virtual)."
+    more = (f"Not drawn: {n(carried['n'])} judged crashes of my build {carried['commit'][:12]} on public computers. {n(carried['value'])} carried on, "
             f"{n(lost['value'])} {'was' if lost['value'] == 1 else 'were'} lost.")
     top, bottom, wide = 322, 840, 700
     rooms = [max(len(one), len(other)) for _, one, other in groups]
