@@ -646,6 +646,9 @@ fn a_disk_writes_no_place_that_the_cluster_does_not_have_as_its_own() {
         // This server froze it, and the cluster has not heard of it.
         (true, &[], "l1", vec![held(1, "l1"), held(2, "l1")], true),
         (true, &[], "l1", vec![held(1, "l1")], false),
+        // It knows none of the layers that were kept here.
+        (true, &[], "l9", vec![], false),
+        (true, &["l9"], "l10", vec![held(5, "l10")], false),
     ] {
         let server = Server::new();
         let first = server.boots("a", None);
