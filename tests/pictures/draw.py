@@ -515,18 +515,16 @@ def silence_groups(r, p, root):
     return groups
 
 
-def film(r, p, root):
+def film(r, groups):
     """Which of these lines the film shows: those with the build of the series, and beside them virtax alone in the kinds of crash that this build was put to."""
-    groups = silence_groups(r, p, root)
     mine = [sum(one.build == r.build for one in ours) for _, _, ours in groups]
     beside = sum(len(alone) for (_, alone, _), some in zip(groups, mine) if some)
     every = [sum(len(group[side]) for group in groups) for side in (2, 1)]
     return (f"The film shows those of one build, {r.build}: {n(sum(mine))} of these {n(every[0])}, and {n(beside)} of the {n(every[1])} with virtax alone. {SUMMED}")
 
 
-def silences_picture(r, p, root):
+def silences_picture(r, groups, root):
     """Each connection of the counted crashes as one line, as long as its silence, with its ending."""
-    groups = silence_groups(r, p, root)
     alone, ours = ([one for group in groups for one in group[side]] for side in (1, 2))
     need({one.virtax for one in alone + ours} == {r.virtax} and all(one.cpu.startswith("AMD ") for one in alone + ours),
          "the crashes are not all with one release of virtax and on processors by AMD")
@@ -1112,7 +1110,8 @@ def make(series, name=None, plain=None, pngs=True, root=ROOT):
     """Everything that is to be written, by its name. Nothing is written yet."""
     r = Round(series, name)
     p = Plain(plain or series)
-    drawn = {"contrast": contrast_picture(r, p), "commit": commit_picture(root / PAIR), "silences": silences_picture(r, p, root), "answers": answers_picture(r), "console": console_picture(r), "how": how_picture(root)}
+    groups = silence_groups(r, p, root)
+    drawn = {"contrast": contrast_picture(r, p), "commit": commit_picture(root / PAIR), "silences": silences_picture(r, groups, root), "answers": answers_picture(r), "console": console_picture(r), "how": how_picture(root)}
     alts = {name: alt for name, (_, alt, *_) in drawn.items()}
     out = {f"{name}{end}.svg": picture.encode() for name, (wide, _, *narrow) in drawn.items() for end, picture in zip(("", "-narrow"), (wide, *narrow))}
     if pngs:
@@ -1120,7 +1119,7 @@ def make(series, name=None, plain=None, pngs=True, root=ROOT):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as room:
             out |= {f"{name}.png": png(picture, program, Path(room)) for name, (picture, *_) in drawn.items()}
     out["README.md"] = page(r, p, alts, crashes_elsewhere(root)).encode()
-    return out, readme_parts(r, alts, film(r, p, root))
+    return out, readme_parts(r, alts, film(r, groups))
 
 
 def main(args=None):

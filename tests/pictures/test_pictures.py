@@ -239,10 +239,10 @@ def test_the_crashes_of_the_real_server_are_all_there_and_once():
     assert f"went on: {ours + said[0]} of the {ours + said[0]} drawn here" in picture and f"lost: {alone + said[1]} of the {alone + said[1]} drawn here" in picture
     for place in draw.EARLIER:
         with pytest.raises(draw.Refused, match="twice"):
-            draw.silences_picture(*(kind(ROOT / "results" / name) for kind, name in zip((draw.Round, draw.Plain), place)), ROOT)
+            draw.silence_groups(*(kind(ROOT / "results" / name) for kind, name in zip((draw.Round, draw.Plain), place)), ROOT)
 
 
-def test_the_front_page_says_which_lines_the_film_has(monkeypatch):
+def test_the_front_page_says_which_lines_the_film_has():
     """39 and 32 again, from the counts of each series and not by draw.py: its own count comes from the raw files."""
     build = RAW.build
     listed = lambda name, kind: sum(line.split()[2] == kind for line in (ROOT / "results" / name / "order.txt").read_text(encoding="utf-8").splitlines())
@@ -253,12 +253,11 @@ def test_the_front_page_says_which_lines_the_film_has(monkeypatch):
     drawn = re.search(r"With virtax alone (\d+) lines, .* With As You Were (\d+) lines of ", readme)
     said = f"The film shows those of one build, {build}: {mine} of these {drawn[2]}, and {beside} of the {drawn[1]} with virtax alone."
     assert readme.count(said) == 1 and readme.index('src="docs/pictures/silences.svg"') < readme.index(said) < readme.index("[Which rounds the picture includes]")
-    assert draw.film(RAW, ALONE, ROOT).startswith(said)
-    # A round of another build is no line of the film.
     groups = draw.silence_groups(RAW, ALONE, ROOT)
+    assert draw.film(RAW, groups).startswith(said)
+    # A round of another build is no line of the film.
     groups[0][2][0].build = "0" * 12
-    monkeypatch.setattr(draw, "silence_groups", lambda *_: groups)
-    assert f": {mine - 1} of these " in draw.film(RAW, ALONE, ROOT)
+    assert f": {mine - 1} of these " in draw.film(RAW, groups)
 
 
 @pytest.mark.parametrize("file, old, new", [
@@ -361,6 +360,7 @@ def test_a_missing_file_gives_no_picture(series, path):
 def test_one_longer_series_of_both_kinds(series, monkeypatch):
     # The rounds that are made up here have no raw files, so there is no silence of theirs to draw.
     monkeypatch.setattr(draw, "silences_picture", lambda *_: ("", "", ""))
+    monkeypatch.setattr(draw, "silence_groups", lambda *_: [])
     monkeypatch.setattr(draw, "film", lambda *_: "")
     # Both kinds in one series, in one order.txt: the topmost of each kind is drawn, the others are named below.
     for path in (series.parent / CONTROLS.name / ALONE.name).rglob("*.*"):
