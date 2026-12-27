@@ -135,9 +135,13 @@ def test_the_two_servers_of_7680_mib_began_with_another_place(name, high):
     assert f"0x{high.split('-')[0]} on the {'first' if name == '7680-mib' else 'second'} one" in " ".join(PAGE.split())
 
 
-def test_raise_status_names_a_little_less_than_stays_away():
-    said = (SIZE / "7680-mib-low-part/server-status-after.txt").read_text()
-    assert "222 MiB of its memory stay away" in said and "`raise status` names 222 MiB in its note" in PAGE
+def test_raise_status_names_what_raise_grow_named_rounded_down():
+    folder = SIZE / "7680-mib-low-part"
+    last = json.loads((folder / "rounds.jsonl").read_text().splitlines()[-1])
+    named = sum(left["bytes"] for left in last["left"]) // MIB
+    said = (folder / "server-status-after.txt").read_text()
+    assert named == 222 and f"{named} MiB of its memory stay away" in said
+    assert f"`raise status` names {named} MiB in its note" in PAGE and '"named", rounded down' in PAGE
 
 
 def test_what_raise_grow_did_is_on_the_page():
