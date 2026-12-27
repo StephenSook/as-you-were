@@ -71,6 +71,7 @@
 .evidence h1 {
   margin-block: var(--s-48) var(--s-16);
   font-size: clamp(44px, 7vw, 96px);
+  font-kerning: none; /* The font has a colon so near to an r that the two become one sign. */
   font-weight: 900;
   font-stretch: 62%;
   line-height: 0.95;

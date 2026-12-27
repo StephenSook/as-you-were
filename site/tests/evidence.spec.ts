@@ -161,6 +161,18 @@ test('the page begins with what is proved, and leads to the counts, the limits a
   await page.goto('/evidence/')
   const { went_on, of } = run('real-hundred')
   await expect(page.locator('h1')).toHaveText(`${shown(went_on.value)} of ${shown(of.value)} crashes of a real server: the machine went on.`)
+  // The font would push the colon into the r before it. Each r has the same room, whatever comes after it.
+  const room = await page.locator('h1').evaluate((h1) => {
+    const text = h1.firstChild as Text
+    return [...text.data.matchAll(/r/g)].map(({ index }) => {
+      const letter = document.createRange()
+      letter.setStart(text, index)
+      letter.setEnd(text, index + 1)
+      return Math.round(letter.getBoundingClientRect().width)
+    })
+  })
+  expect(room.length).toBeGreaterThan(2)
+  expect(new Set(room).size).toBe(1)
   await expect(page.locator('main section').first()).toHaveAttribute('id', 'real-hundred')
   const ways = page.locator('header nav a')
   await expect(ways).toHaveText(['Counts', 'Limits', 'Changes', 'Count it yourself'])
