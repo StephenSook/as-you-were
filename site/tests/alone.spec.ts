@@ -37,7 +37,11 @@ test('no page asks another address, sets a cookie, keeps anything in the browser
       await page.locator('#run').click()
       await expect(page.locator('#result')).toHaveText(/^No\. /, { timeout: 20_000 })
       await expect(page.locator('input:not(#probe, #line)')).toHaveCount(0)
-    } else await expect(page.locator('input')).toHaveCount(0)
+    } else {
+      // The one field of a run is its slider: nothing can be typed there, and it is in no form.
+      await expect(page.locator('input[type="range"]')).toHaveCount(path.startsWith('/?') || path === '/' ? 1 : 0)
+      await expect(page.locator('input:not([type="range"])')).toHaveCount(0)
+    }
     await expect(page.locator('form, textarea, iframe, object, embed')).toHaveCount(0)
     const kept = await page.evaluate(() => ({ cookie: document.cookie, local: Object.keys(localStorage), session: Object.keys(sessionStorage) }))
     expect(kept.cookie, path).toBe('')

@@ -68,7 +68,7 @@ test('the table of all rounds has one row for my change and one for virtax alone
   await expect(page.locator('main section[id]:not(#session, #kubernetes)')).toHaveCount(ids.length)
   // Virtax is built so that such a write can be lost, and its makers say it. The page lets them.
   const said = page.locator('p', { hasText: 'no fault of virtax' })
-  const [theirs, where] = [said.locator('a'), 'https://docs.virtax.dev/concepts/disks']
+  const [theirs, where] = [said.locator('a').first(), 'https://docs.virtax.dev/concepts/disks']
   await expect(theirs).toHaveText("A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk.")
   await expect(theirs).toHaveAttribute('href', where)
   // The report on the cluster says the same with the same sentence.
