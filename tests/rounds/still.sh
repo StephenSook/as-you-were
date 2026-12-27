@@ -499,6 +499,8 @@ finish() { # what ran, and the hashes of everything that is kept
   [ -z "$(git -C "$repo" status --porcelain)" ] || tree="$tree with changes"
   { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1; [ -d /sys/firmware/efi ] && echo "firmware: UEFI" || echo "firmware: BIOS"'
     echo "tree $tree, for $keeps, $cpus processors, a kept region of $region GiB, IOMMU: ${IOMMU:-none}"; } > "$out/where.txt"
+  # Two trees that were compiled into one folder gave a mix of both once, and no file said so.
+  (cd "$work" && sha256sum first-* raise*) > "$out/programs.txt"
   server down "$n"
   [ "$keeps" = machines ] || server down "${CONTROL:-$((n + 1))}"
   (cd "$out" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$work/sums"
