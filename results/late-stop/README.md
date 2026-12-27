@@ -2,7 +2,7 @@
 
 **In the build before the release, commit 59704e324, a machine can go on after a crash with a state that is made of two moments, and nothing
 says so.** It takes a processor of the server that runs one of the machine's, does not hear the order to stop for a second, and
-stops just while its machine is being written down. We found this on 25 December 2026 by reading our own code. Then we made it
+stops just while its machine is being written down. I found this on 25 December 2026 by reading my own code. Then I made it
 happen on purpose, before the repair and after it, on the same day.
 
 | Folder | What reads the state | Crashes | The machine |
@@ -19,7 +19,7 @@ The release, de53afe1b, has the check, and 59704e324 has not. The two builds wit
 
 1. When Linux crashes it orders all other processors to stop, and waits one second for them. After that it goes on without
    those that gave no answer.
-2. Then virtax's module, with our changes, copies the state of each machine into kept memory. The general registers it takes
+2. Then virtax's module, with my changes, copies the state of each machine into kept memory. The general registers it takes
    from KVM, as they were when the machine last left its processor.
 3. A late processor stops now. Until this moment its machine may have run on, and may have written into its own memory. It
    writes the vector registers down as they are now.
@@ -40,10 +40,10 @@ the first of the machine's general registers. Only Linux's own saving of the vec
 the general registers back into memory before that. So a machine without the mark has its newest registers in memory, but for one
 rare case that has nothing to do with a late stop ([limits](../../docs/LIMITS.md), "One thing that a machine's vector registers can
 lose"). And such a late processor runs nothing more of the machine: the order to stop has waited for a second and comes before
-anything else. We read this in our module and in KVM's source, upstream v7.0, and not in Ubuntu's changes to it. The second row was also
+anything else. I read this in my module and in KVM's source, upstream v7.0, and not in Ubuntu's changes to it. The second row was also
 played, [once](#a-processor-that-stops-later-still).
 
-## What we did
+## What I did
 
 `bash tests/rounds/cpu.sh run <n> <folder> 3 2-busy-late` plays such a series on a virtual test server with four processors.
 Its machine has two, both busy, each on a processor of the server of its own.
@@ -53,7 +53,7 @@ Its machine has two, both busy, each on a processor of the server of its own.
 - **The crash.** A module of the test, `tests/rounds/cpu/late`, sees that processor 3 gives no answer for 0.2 s, and lets
   processor 0 panic.
 - **The moment is planted too.** The same module holds the crashing processor between step 2 and step 4 until the late one has
-  stopped, for 5 s at the most. Without that the late one would have to come within the time that the writing-down takes. We
+  stopped, for 5 s at the most. Without that the late one would have to come within the time that the writing-down takes. I
   have not measured how long that is.
 
 The module of the kernel, the monitor and the worker are byte for byte the same in both folders, those of the release.
@@ -80,7 +80,7 @@ the server had been late:
 The program on that processor did nothing more until the end of the round. The one on the other processor went on.
 
 The judge of these rounds complains about more in all three: too much time charged to the machine's programs, and four traps of a
-breakpoint missed in `2-busy-late-1`. We do not count that here. The machine's processor had also stood still before the crash,
+breakpoint missed in `2-busy-late-1`. I do not count that here. The machine's processor had also stood still before the crash,
 which the test does itself, and [such traps are lost on this test server without any crash](../traps-below/README.md).
 
 ## After the repair
@@ -97,8 +97,8 @@ No such machine went on. Here it was the only one of its server, so the server t
 
 ## With an installed build
 
-The rounds above ask our module, the monitor and the reader of the record, with a program of the test in place of the rest. So
-they do not show what the owner of a server gets to see. For that we put three builds onto virtual test servers as
+The rounds above ask my module, the monitor and the reader of the record, with a program of the test in place of the rest. So
+they do not show what the owner of a server gets to see. For that I put three builds onto virtual test servers as
 [INSTALL.md](../../docs/INSTALL.md) says, let virtax make the machine, and planted the same late stop.
 `bash tests/rounds/late-release.sh <n> <folder>` plays such a round. What had to come out was
 [written down before](installed/expected.txt), at 22:10:14 UTC. The first four rounds are from 22:14 to 22:33 UTC, one after
@@ -109,7 +109,7 @@ was [written down before](installed/expected-again.txt) too. `u-1` is a round of
 
 | Round | Commit | Machines of the server | What came | |
 |---|---|---|---|---|
-| `l-0` | 59704e324 | one, busy | INVALID | our test module did not notice the held processor, and crashed the server without a late stop |
+| `l-0` | 59704e324 | one, busy | INVALID | my test module did not notice the held processor, and crashed the server without a late stop |
 | `l-0b` | 59704e324 | one, busy | WENT ON | taken for whole, although one processor's state was copied while that processor had not stopped |
 | `l-1` | 1ffdd662f | one, busy | REFUSED | the server started in the usual way, and virtax started the machine again from its disk |
 | `l-2` | 1ffdd662f | two | REFUSED | the one with the late processor alone. The other one went on |
@@ -117,7 +117,7 @@ was [written down before](installed/expected-again.txt) too. `u-1` is a round of
 | `l-2b` | 56b716047 | two | REFUSED | as in `l-2` |
 | `u-1` | 56b716047 | two | REFUSED | the processor stopped after the look. Refused for its missing registers. The other one went on |
 
-The raw files in [`installed`](installed) name the commits of our tests by the ids that they had before they were published. In this repository `32a59765facd` is `b54f11b1a225`, `f3307a060957` is `c3ed4926f5f1`, `55d735a523ea` is `c9b1081b491d` and `6aaf9f04fadd` is `12526360b6c2`. The two of each pair differ only in the text of some pages.
+The raw files in [`installed`](installed) name the commits of my tests by the ids that they had before they were published. In this repository `32a59765facd` is `b54f11b1a225`, `f3307a060957` is `c3ed4926f5f1`, `55d735a523ea` is `c9b1081b491d` and `6aaf9f04fadd` is `12526360b6c2`. The two of each pair differ only in the text of some pages.
 
 **Without the check** (`l-0b`) processor 3 of the server stopped 1.789106 s after the copying had begun. The console of the second
 Linux says:
@@ -128,7 +128,7 @@ machine mch_58cbfba8efbcfe7bc722 goes on
 ```
 
 Neither the console nor `vx machine get` says that a processor stopped too late. The machine answered as the same start as before.
-We did not look for damage inside it.
+I did not look for damage inside it.
 
 **With the check** (`l-1`) the machine was the only one of its server:
 
@@ -152,7 +152,7 @@ machine mch_e1b9fb424275a4b95793 goes on
 
 A caller had one open connection to the second machine, and asked it for a value that is only in its memory. It got 172 answers before
 the panic and 493 later than 4 s after it, all of them right, all from one start, and the connection stayed open. The longest time
-without an answer was 6.6 s. Part of that is planted: Linux waits a second for the late processor, and our test holds the
+without an answer was 6.6 s. Part of that is planted: Linux waits a second for the late processor, and my test holds the
 crashing one until the late one has stopped. The refused machine is not started from its disk by itself then. `vx machine get`
 says why, and that a person has to stop it first.
 
@@ -163,7 +163,7 @@ connection. The longest time without an answer was again 6.6 s.
 
 ### A processor that stops later still
 
-In the rounds above our test holds the crashing processor until the late one has stopped. In `u-1` it does not, and processor 3 gets its
+In the rounds above my test holds the crashing processor until the late one has stopped. In `u-1` it does not, and processor 3 gets its
 time back after 1450 ms and not after 3000. So it stopped 0.238442 s after the copying had begun. The look was over by then, and the
 second Linux had not read the answers yet. It read them, found that all 4 processors had stopped, and refused the machine all the same:
 
@@ -182,7 +182,7 @@ Three things to know when you read the files:
 - **Why `l-0` missed the held processor is not known.** Afterwards the same module, without its panic, saw it in 26 of 26 tries. The
   round now holds the processor again until there is a crash.
 - `tests/rounds/stops.py` reads in the second Linux when each processor had stopped. In `l-0b` it gave the late one a number below 0, but
-  ended with 0, and [we had expected 1](installed/expected.txt). In `l-2` it ended with 3. Since `l-2b` it ends with 1.
+  ended with 0, and [I had expected 1](installed/expected.txt). In `l-2` it ended with 3. Since `l-2b` it ends with 1.
 - The times that the machine wrote onto its own disk are those of its own clock. In `l-1` that was about 0.7 s behind the
   caller's before the crash.
 
@@ -200,12 +200,12 @@ the one that crashed reads its own after it has heard that from all of them.
 **No tolerance is built in.** It would let a processor through that stopped just after the copying began, and here a thousand
 microseconds lie between the two numbers.
 
-**Five of the twenty are WRONG in our own count,** and for one reason alone: the machine's program missed traps of its
+**Five of the twenty are WRONG in my own count,** and for one reason alone: the machine's program missed traps of its
 breakpoint, ten times in all. Each of the ten lies before the crash, and none after it. They stay WRONG: `2-busy-2`,
 `2-quiet-3`, `2-quiet-7`, `2-quiet-8` and `2-quiet-10`. [Such traps are lost below this test server](../traps-below/README.md)
 without a crash too, but five of twenty is more than before: of the 87 older rounds that page counts, 9 missed some before
 their crash. Only 5 of the 87 had a quiet machine, and 1 of these did, so there is little to compare the quiet ones with. What
-ran beside the 87 was not written down. Beside these twenty another build ran on the other half of the computer. **We do not
+ran beside the 87 was not written down. Beside these twenty another build ran on the other half of the computer. **I do not
 explain it.** The module, the monitor and the worker, which hold a machine before a crash, are those of the release byte for
 byte.
 
@@ -213,9 +213,9 @@ byte.
 
 - **How often it happens.** Every late stop here is planted, and three crashes, one of them with an Oops, are no rate. With an
   installed build that has the check each of the two rounds was played twice, once with each build. Without it one round counts.
-- **That it never happened to us before.** We know of no other round that has it, and for part of them we can say why. The
+- **That it never happened to me before.** I know of no other round that has it, and for part of them I can say why. The
   second Linux writes down how long ago the stop was ordered. When one processor does not answer, Linux alone waits
-  1000 ms. In the 22 kept crashes of our rented real servers it is 785 to 959 ms, so no processor was late there. For our
+  1000 ms. In the 22 kept crashes of the rented real servers it is 785 to 959 ms, so no processor was late there. For my
   virtual test servers this number decides nothing. An [older test](../stop-check/README.md) had a late stop on purpose, but no
   machine of virtax ran in it.
 - **A real server with a late stop.** There a processor would have to hang for a second, in its firmware for example.
@@ -223,8 +223,8 @@ byte.
   `raise status` does not say so ([limits](../../docs/LIMITS.md)).
 - **A processor that stands still in the middle of saving the vector registers.** One instruction does that, and nothing in Linux
   interrupts it. But a virtual server whose computer has swapped a part of the server's memory out can stop there until that part is
-  back. If that took a second, just in a crash, the mark could be gone although not all is in memory. We have not seen it, did not try it,
+  back. If that took a second, just in a crash, the mark could be gone although not all is in memory. I have not seen it, did not try it,
   and cannot exclude it.
-- **Why exactly that Linux broke.** Its processor 1 jumped to address 0. That fits a stack that is newer than the registers. We did
+- **Why exactly that Linux broke.** Its processor 1 jumped to address 0. That fits a stack that is newer than the registers. I did
   not follow it step by step.
 - A server with an Intel processor.

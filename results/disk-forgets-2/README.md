@@ -8,15 +8,15 @@ The orders and the rule are in `orders.txt`. They were committed before the firs
 
 | Rows | What runs in the virtual server | Cuts | Outcome |
 |---|---|---|---|
-| `row-1`, `row-2` | our build | 60 ordered, 60 cut and read | 0 of 328,119 confirmed blocks lost, 0 disks refused |
-| `no-flush` | control: our build, its flush left out (`tests/rounds/disk-broken/unflushed.patch`) | 10 ordered, 10 cut | 10 disks refused: the pool had 414 to 3513 batches of the log that the server's drive had not |
+| `row-1`, `row-2` | my build | 60 ordered, 60 cut and read | 0 of 328,119 confirmed blocks lost, 0 disks refused |
+| `no-flush` | control: my build, its flush left out (`tests/rounds/disk-broken/unflushed.patch`) | 10 ordered, 10 cut | 10 disks refused: the pool had 414 to 3513 batches of the log that the server's drive had not |
 | `no-flush-old-drive` | the same control, on drives that lose nothing | 3 ordered, 3 cut and read | 0 of 16,443 confirmed blocks lost |
 
-In 59 of the 60 cuts of our build a drive had writes that were not flushed: the server's own drive in 23, the pool's drive in 58.
+In 59 of the 60 cuts of my build a drive had writes that were not flushed: the server's own drive in 23, the pool's drive in 58.
 
 ## What the control shows
 
-It shows that these rounds see a missing flush. It does not show how much a machine would lose by one. Our storage server refuses a disk when the pool has more of its log than the drive. In the first series the control was told to open such a disk all the same, and it lost confirmed blocks in each of 10 cuts. This build cannot be told so. A batch goes to the pool only after it was written on the drive, so a batch that only the pool has was lost by the drive.
+It shows that these rounds see a missing flush. It does not show how much a machine would lose by one. My storage server refuses a disk when the pool has more of its log than the drive. In the first series the control was told to open such a disk all the same, and it lost confirmed blocks in each of 10 cuts. This build cannot be told so. A batch goes to the pool only after it was written on the drive, so a batch that only the pool has was lost by the drive.
 
 ## The drives do what is said of them
 
@@ -37,4 +37,4 @@ The virtual server wrote 2048 sectors with a flush. Elsewhere it wrote 2048 sect
 
 ## What else ran on the computer
 
-Nothing else was meant to run there, though the rule in `orders.txt` does not ask for that. From about 14:20 to 14:28 UTC other tests of ours ran too, by mistake, beside rounds 17 to 28 of `row-1` and `row-2`. One of them started virtual servers of its own and crashed one. At 14:21 a program wrote 60 MB in small files, and a watcher of the drive's free room was exchanged. By what those who ran them say, none of it touched the files, the virtual servers or the drives of these rounds. No round was played again for it.
+Nothing else was meant to run there, though the rule in `orders.txt` does not ask for that. From about 14:20 to 14:28 UTC other tests of mine ran too, by mistake, beside rounds 17 to 28 of `row-1` and `row-2`. One of them started virtual servers of its own and crashed one. At 14:21 a program wrote 60 MB in small files, and a watcher of the drive's free room was exchanged. By what those who ran them say, none of it touched the files, the virtual servers or the drives of these rounds. No round was played again for it.

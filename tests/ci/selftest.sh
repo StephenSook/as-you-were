@@ -623,6 +623,23 @@ claims_group() {
   printf 'The pause is 1.5 s. <!-- fact: pause -->\nIt waits 9 s. <!-- not a result: a chosen limit -->\n' >> "$repo/README.md"
   want 0 '1 lines with a number name a fact, 1 are marked not a result' 'claims: the report counts both marks' "${claims[@]}" "$repo" "$python"
 
+  # A mark covers the text before it, back to the mark before: beside one a number is still held against its fact.
+  both_base() { # both_base <name> <line for the README>: with a fact of 320 MiB
+    claims_base "$1"
+    printf 'FACT {"id": "room", "value": 320, "unit": "MiB of new places", "n": 32, "worst": null, "commit": "c", "run": "r"}\n' \
+      > "$repo/results/room.txt"
+    (cd "$repo" && "$python" tests/facts.py)
+    printf '%s\n' "$2" >> "$repo/README.md"
+  }
+  both_base both-right 'It waits 9 s. <!-- not a result: a chosen limit --> Each took 320 MiB. <!-- fact: room -->'
+  want 0 '1 lines with a number name a fact, 1 are marked not a result' 'claims: a line with both marks' "${claims[@]}" "$repo" "$python"
+  both_base both-before 'It waits 9 s. <!-- not a result: a chosen limit --> Each took 256 MiB. <!-- fact: room -->'
+  want 1 'the number 256 MiB is not in the fact room' 'claims: a wrong number behind "not a result"' "${claims[@]}" "$repo" "$python"
+  both_base both-after 'Each took 256 MiB. <!-- fact: room --> It waits 9 s. <!-- not a result: a chosen limit -->'
+  want 1 'the number 256 MiB is not in the fact room' 'claims: a wrong number in front of "not a result"' "${claims[@]}" "$repo" "$python"
+  both_base both-bare 'It waits 9 s. <!-- not a result: a chosen limit --> Each took 320 MiB.'
+  want 1 'the number 320 MiB names no fact' 'claims: a number behind "not a result" without a mark' "${claims[@]}" "$repo" "$python"
+
   claims_base listed
   printf 'The pause is 1.5 s, at worst 3 s.\n' >> "$repo/README.md"
   cp "$repo/README.md" "$work/before.md"
@@ -1936,7 +1953,7 @@ case $group in
     merge_group
     ;;
   claims)
-    planned=63
+    planned=67
     claims_group
     ;;
   suite)

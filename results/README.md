@@ -1,6 +1,6 @@
 # What is in each folder
 
-Every folder here is one series of rounds with its raw files, and each stands once in the tables below. The release comes first, then the build before it, then the others by what they show. A build of ours is named by its commit, and "virtax alone" is virtax as its makers publish it, with nothing of ours.
+Every folder here is one series of rounds with its raw files, and each stands once in the tables below. The release comes first, then the build before it, then the others by what they show. A build of mine is named by its commit, and "virtax alone" is virtax as its makers publish it, with nothing of mine.
 
 | Word | What it says |
 | --- | --- |
@@ -35,7 +35,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | Folder | What it shows | Counts |
 | --- | --- | --- |
 | [`rented-2`](rented-2/) | The Linux of a rented real server panics: the machine went on in 3 of 3 crashes. The picture at the top of the front page is made from this folder and the next, and in this one `two-seconds.txt` says where the time of the silence went and `longest-wait.txt` how long two callers waited | counted |
-| [`rented-controls-2`](rented-controls-2/) | The same server with virtax v0.1.19 alone (went on in 0 of 3) and with a part of ours left out (0 of 2) | control |
+| [`rented-controls-2`](rented-controls-2/) | The same server with virtax v0.1.19 alone (went on in 0 of 3) and with a part of mine left out (0 of 2) | control |
 | [`rented-traps-1`](rented-traps-1/) | The same server with eight machines, four crashes: 32 of 32 went on. The fourth is the control: four writes were left out on purpose, and the answer named them | counted |
 | [`rented-commit-1`](rented-commit-1/) | One COMMIT of Postgres on that server, one crash, recorded | not counted |
 | [`rented-cost-1`](rented-cost-1/) | What it costs on that server on a day without a crash, beside virtax v0.1.19 alone | measured |
@@ -56,7 +56,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 
 ## One virtual server crashes
 
-| Folder | What it shows | Our build | Counts |
+| Folder | What it shows | My build | Counts |
 | --- | --- | --- | --- |
 | [`hundred`](hundred/) | One machine on two virtual servers through 100 crashes in a row, moved to the other server after each: 100 of 100 held, with one start and two open connections | 56b716047 | counted |
 | [`vx`](vx/) | The five crashes in the table on the front page: 5 of 5 went on. `orders.txt` lists the trials before them | 00354d0e3820 | counted |
@@ -78,34 +78,34 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 
 ## Three virtual servers
 
-| Folder | What it shows | Our build | Counts |
+| Folder | What it shows | My build | Counts |
 | --- | --- | --- | --- |
 | [`cluster-ours`](cluster-ours/) | All three crash, three runs: 24 of 24 machines went on | 00354d0e3820 | counted |
 | [`one-of-three`](one-of-three/) | One of three crashes, three runs: 12 of 12 went on. One run with virtax v0.1.19 alone beside it: 0 of 4 | 00354d0e3820 | counted |
-| [`points`](points/) | One of three crashes, and with virtax v0.1.21 alone its machine starts again from its last saved point. In the second series 6 of 6 came back from it, without what they had done after it. In the first 2 of 6 did, and its page says why. In the 3 rounds with our build nothing was gone | de53afe1b208 | counted |
-| [`ways-to-die`](ways-to-die/) | One server is reset, switched off or hangs, with our build and with virtax v0.1.19 alone. After a hang its machines went on with ours. After a reset or without power none did, on both sides | 35828c8be2ca and older | counted |
-| [`elsewhere`](elsewhere/) | A machine is given to another server right after its own crashed: a fault of ours, and its repair | 00354d0e3820, 35828c8be2ca | not counted |
+| [`points`](points/) | One of three crashes, and with virtax v0.1.21 alone its machine starts again from its last saved point. In the second series 6 of 6 came back from it, without what they had done after it. In the first 2 of 6 did, and its page says why. In the 3 rounds with my build nothing was gone | de53afe1b208 | counted |
+| [`ways-to-die`](ways-to-die/) | One server is reset, switched off or hangs, with my build and with virtax v0.1.19 alone. After a hang its machines went on with mine. After a reset or without power none did, on both sides | 35828c8be2ca and older | counted |
+| [`elsewhere`](elsewhere/) | A machine is given to another server right after its own crashed: a fault of mine, and its repair | 00354d0e3820, 35828c8be2ca | not counted |
 | [`cluster-ours-22907e04d`](cluster-ours-22907e04d/) | All three crash, one run with a build from before. It is never added to the others | 22907e04d | not counted |
-| [`cluster-ours-one-normal`](cluster-ours-one-normal/) | All three crash, and one of them has nothing of ours that waits | 00354d0e3820 | control |
+| [`cluster-ours-one-normal`](cluster-ours-one-normal/) | All three crash, and one of them has nothing of mine that waits | 00354d0e3820 | control |
 | [`cluster-plain-old`](cluster-plain-old/) | All three crash with virtax v0.1.19 alone, three runs: 0 of 24. The control on the front page | virtax v0.1.19 alone | control |
 | [`cluster-plain-young`](cluster-plain-young/) | The same with machines that are only seconds old: 0 of 24 | virtax v0.1.19 alone | control |
 | [`cluster-plain-young-written`](cluster-plain-young-written/) | The same, and Linux writes changed files out early: 0 of 24, but what they wrote at their start is there | virtax v0.1.19 alone | control |
 
 ## The real server, with earlier builds
 
-| Folder | What it shows | Our build | Counts |
+| Folder | What it shows | My build | Counts |
 | --- | --- | --- | --- |
 | [`rented-1`](rented-1/) | Three crashes: 3 of 3 went on | 35828c8be2ca | counted |
-| [`rented-controls-1`](rented-controls-1/) | The same server with virtax v0.1.19 alone, and with a part of ours left out: 0 of 3 | 35828c8be2ca | control |
+| [`rented-controls-1`](rented-controls-1/) | The same server with virtax v0.1.19 alone, and with a part of mine left out: 0 of 3 | 35828c8be2ca | control |
 | [`metal`](metal/) | What cards, drives and memory of two rented servers do around a crash, most of it with throwaway programs from before there was a product | several | counted |
 
 ## Storage
 
-| Folder | What it shows | Our build | Counts |
+| Folder | What it shows | My build | Counts |
 | --- | --- | --- | --- |
 | [`disk-forgets-2`](disk-forgets-2/) | The power is cut 60 times, on drives that forget all or part of what was not flushed: 0 of 328,119 confirmed blocks lost. Built from 3862bc7ddb6c, and its folder `virtax/` is that of 59704e324c85 | 231908b2ee70 | counted |
 | [`disk-forgets`](disk-forgets/) | The same with an older build: 0 of 308,190 | e7b5a6224 | counted |
-| [`disk-power`](disk-power/) | The same on drives that forget nothing: 0 of 58,182. Without our part, or with virtax v0.1.19 alone, blocks are lost | 9527884d4 | counted |
+| [`disk-power`](disk-power/) | The same on drives that forget nothing: 0 of 58,182. Without my part, or with virtax v0.1.19 alone, blocks are lost | 9527884d4 | counted |
 | [`disk-kept`](disk-kept/) | Seven kinds of rounds in which the server of a disk crashes, 28 in all: nothing went wrong | tree 39995fde18ce | counted |
 | [`disk-refused`](disk-refused/) | A disk whose log or pool is damaged or gone has to be refused: 5 of 5 | tree 39995fde18ce | counted |
 | [`disk-refused-kept`](disk-refused-kept/) | One start in between has ordinary memory in place of the kept disk: 5 of 5, nothing lost | tree 01635c219ddf | counted |
@@ -113,13 +113,13 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`disk-server-killed`](disk-server-killed/) | The process of the disk server is killed or loses its link at any moment, 20,500 runs: in none did a machine read a byte that it may not see. A test plays the machine and the monitor | tests on de53afe1b | counted |
 | [`disk-takeover`](disk-takeover/) | How long a disk is away when virtax's own storage server takes it over again, 20 times | fbfccbe62 | measured |
 | [`disk-takeover-waits-for-word`](disk-takeover-waits-for-word/) | The same with one repair taken out | fbfccbe62, one repair less | control |
-| [`disk-write-time`](disk-write-time/) | How long one write takes, with and without what we keep | fbfccbe62 | measured |
+| [`disk-write-time`](disk-write-time/) | How long one write takes, with and without what As You Were keeps | fbfccbe62 | measured |
 | [`disk-short-count`](disk-short-count/) | A disk whose log is shorter than what was answered, planted: it stays refused | 3862bc7dd | not counted |
-| [`disk-replugged`](disk-replugged/) | A disk is plugged in again while virtax is still letting it go ([issue 2062](https://github.com/boxd-sh/virtax/issues/2062)), with virtax v0.1.20 and v0.1.21 alone and with a build of ours | f8ffffaf5 | not counted |
+| [`disk-replugged`](disk-replugged/) | A disk is plugged in again while virtax is still letting it go ([issue 2062](https://github.com/boxd-sh/virtax/issues/2062)), with virtax v0.1.20 and v0.1.21 alone and with a build of mine | f8ffffaf5 | not counted |
 | [`silent-monitor-1`](silent-monitor-1/) | virtax's worker is started again while the monitor of a running machine is slow to answer, and lets the machine's disk go ([issue 2164](https://github.com/boxd-sh/virtax/issues/2164)) | virtax v0.1.19 alone | not counted |
 | [`silent-monitor-2`](silent-monitor-2/) | The same test before and after virtax's own repair of it: the disk was let go in 5 of 5 turns before, and in none of 5 after | virtax's main branch alone | counted |
 
-In the next folders one thing of ours is broken on purpose, and the test has to see it. The names of the patches are in [`tests/rounds/disk-broken`](../tests/rounds/disk-broken/).
+In the next folders one thing of mine is broken on purpose, and the test has to see it. The names of the patches are in [`tests/rounds/disk-broken`](../tests/rounds/disk-broken/).
 
 | Folder | What is broken | Seen in | Counts |
 | --- | --- | --- | --- |
@@ -137,8 +137,8 @@ In the next folders one thing of ours is broken on purpose, and the test has to 
 
 | Folder | What it shows | Build | Counts |
 | --- | --- | --- | --- |
-| [`net`](net/) | The network of a crashed server: callers' connections, the objects that make it up, and what is said when a part is missing. Its page names the counted rounds and the controls | several of ours | counted |
-| [`nested-answers`](nested-answers/) | Answers that take more than a second on public computers, with our build and with virtax v0.1.19 alone | f8ffffaf5 | not counted |
+| [`net`](net/) | The network of a crashed server: callers' connections, the objects that make it up, and what is said when a part is missing. Its page names the counted rounds and the controls | several of mine | counted |
+| [`nested-answers`](nested-answers/) | Answers that take more than a second on public computers, with my build and with virtax v0.1.19 alone | f8ffffaf5 | not counted |
 | [`silence-1`](silence-1/) | Does a caller hear of it when nothing answers for a machine any more? On one server: no | virtax v0.1.18 alone | not counted |
 | [`silence-cluster-1`](silence-cluster-1/) | The same in a cluster: no | virtax v0.1.18 alone | not counted |
 | [`silence-cluster-removed-1`](silence-cluster-removed-1/) | The same once the machine is removed: yes, a reset | virtax v0.1.19 alone | not counted |
@@ -151,7 +151,7 @@ In the next folders one thing of ours is broken on purpose, and the test has to 
 
 This part is in work: the tests close the gate, and no worker does yet. [`docs/HOLD.md`](../docs/HOLD.md) says how far it is.
 
-| Folder | What it shows | Our build | Counts |
+| Folder | What it shows | My build | Counts |
 | --- | --- | --- | --- |
 | [`hold-1`](hold-1/) | Answers wait while the gate is closed, and leave in their order when it opens | on virtax v0.1.18 | not counted |
 | [`hold-control-1`](hold-control-1/) | The same round with a machine that has no gate | on virtax v0.1.18 | control |
@@ -167,24 +167,24 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 
 ## Parts of the way back, each by itself
 
-| Folder | What it shows | Our build | Counts |
+| Folder | What it shows | My build | Counts |
 | --- | --- | --- | --- |
-| [`module`](module/) | The tests of our kernel module: a crash at each of its steps, and what it costs. With the release: `crash-steps-de53afe1b.txt` has a crash at each step, and `crashes-de53afe1b.txt` 56 cases, and the five that failed first because the test was older than the module | several, and de53afe1b208 | counted |
-| [`state-4`](state-4/) | Is what we read of a machine what virtax itself saves of it? Compared byte by byte, with a control | tree f7d24abf13b8 | counted |
+| [`module`](module/) | The tests of my kernel module: a crash at each of its steps, and what it costs. With the release: `crash-steps-de53afe1b.txt` has a crash at each step, and `crashes-de53afe1b.txt` 56 cases, and the five that failed first because the test was older than the module | several, and de53afe1b208 | counted |
+| [`state-4`](state-4/) | Is what I read of a machine what virtax itself saves of it? Compared byte by byte, with a control | tree f7d24abf13b8 | counted |
 | [`state-1`](state-1/) | The same, played before it | tree 3a6c821898a0 | counted |
 | [`state-2`](state-2/) | The same, played before it | tree 2cc31b57274d | counted |
 | [`stops`](stops/) | An access to a device is made once, although its monitor was stopped in the middle: 200 of 200 | tree a64ffef5e2b3 | counted |
 | [`stop-check`](stop-check/) | Does a machine ever go on beside a processor that did not stop? The faults are planted | 35828c8be2ca, deb27b29e, ac8be1ee6 | not counted |
-| [`traps`](traps/) | Traps that a machine misses without a crash, with our build and with virtax v0.1.19 alone | 35828c8be2ca | not counted |
-| [`traps-below`](traps-below/) | Where those traps are lost: below the server. In `after-a-crash` are ten crashes with a build of ours | virtax v0.1.19 alone, and ours | counted |
-| [`hooks`](hooks/) | Which functions of the kernel our module follows, and how long it takes to begin | 35828c8be2ca, cac01f198 | measured |
-| [`two-hooks`](two-hooks/) | Two of the hooks that virtax could offer us, each built as a patch and tried once on a virtual server | virtax v0.1.19 with the two patches | not counted |
+| [`traps`](traps/) | Traps that a machine misses without a crash, with my build and with virtax v0.1.19 alone | 35828c8be2ca | not counted |
+| [`traps-below`](traps-below/) | Where those traps are lost: below the server. In `after-a-crash` are ten crashes with a build of mine | virtax v0.1.19 alone, and mine | counted |
+| [`hooks`](hooks/) | Which functions of the kernel my module follows, and how long it takes to begin | 35828c8be2ca, cac01f198 | measured |
+| [`two-hooks`](two-hooks/) | Two of the hooks that virtax could offer, each built as a patch and tried once on a virtual server | virtax v0.1.19 with the two patches | not counted |
 | [`exchange-gap`](exchange-gap/) | How long a server has no second Linux while another one is loaded | dffc49451 | measured |
-| [`watching-cost`](watching-cost/) | What our own look at the server costs, before and after a repair | 9f075e0ac, ee9d613b0, f8ffffaf5 | measured |
+| [`watching-cost`](watching-cost/) | What my own look at the server costs, before and after a repair | 9f075e0ac, ee9d613b0, f8ffffaf5 | measured |
 | [`place`](place/) | Does the second Linux find a place in memory at each start? | 75e1748a9 | measured |
 | [`cold-starts`](cold-starts/) | Has a server its kept disk after the power was off? 50 of 50 starts | dffc49451 | counted |
 | [`zeros-at-the-start`](zeros-at-the-start/) | With UEFI the second Linux writes 16 zeros at its start into memory that can be a machine's. Made to happen twice, and with a repair no byte changed in the same two rounds | tree 652f43f19da6 | not counted |
-| [`boot`](boot/) | Ubuntu loses `/boot` at some starts after a crash, also without anything of ours, and what helps | our rule for udev alone | measured |
+| [`boot`](boot/) | Ubuntu loses `/boot` at some starts after a crash, also without anything of mine, and what helps | my rule for udev alone | measured |
 | [`idle`](idle/) | Six virtual servers with nothing to do: a fault of QEMU, and how it is kept out | none | not counted |
 | [`stopped-try`](stopped-try/) | `./try` is stopped with Ctrl+C in each of its steps | 00354d0e3820 | not counted |
 
@@ -196,7 +196,7 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 | [`github-plain-0.1.21`](github-plain-0.1.21/) | The same crash with the virtax that came out that day: the machine was lost in 4 of 4 judged ones | virtax v0.1.21 alone | control |
 | [`github-long`](github-long/) | The plan of a longer look. No round of it is here | 59704e324c85 | not counted |
 | [`first-answer`](first-answer/) | How long a new machine takes to its first answer there, and whether its program starts twice | 9201a574d, f8ffffaf5, and virtax v0.1.19 alone | not counted |
-| [`started-twice`](started-twice/) | The same on our test server with a slow drive | 9201a574d, and virtax v0.1.19 alone | not counted |
+| [`started-twice`](started-twice/) | The same on my test server with a slow drive | 9201a574d, and virtax v0.1.19 alone | not counted |
 | [`silent`](silent/) | Why a caller heard nothing more after a crash: each packet of one job | virtax v0.1.18 alone | not counted |
 | [`silent-before`](silent-before/) | A test server that stopped answering before any crash was asked for | virtax v0.1.18 alone | not counted |
 | [`try-boxd`](try-boxd/) | `./try` from nothing on a boxd machine | virtax v0.1.18 alone | control |
@@ -226,19 +226,19 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 | [`plain-2`](plain-2/) | The same, played again | v0.1.18 | control |
 | [`plain-3`](plain-3/) | The same, played again | v0.1.18 | control |
 | [`plain-calm`](plain-calm/) | The same round without a crash | v0.1.18 | control |
-| [`witness-checks`](witness-checks/) | The programs that judge our build, on virtax alone: three crashes, three restarts and three rounds without either. 0 of 117 writes confirmed before a crash were on the disk | v0.1.19 | control |
+| [`witness-checks`](witness-checks/) | The programs that judge my build, on virtax alone: three crashes, three restarts and three rounds without either. 0 of 117 writes confirmed before a crash were on the disk | v0.1.19 | control |
 | [`witness-packets`](witness-packets/) | The same with the head of each packet recorded | v0.1.19 | control |
 | [`witness-packets-no-right`](witness-packets-no-right/) | The same by a caller who may not record packets | v0.1.19 | control |
 | [`witness-silent`](witness-silent/) | A connection is cut, and a machine is stopped: the judges have to say FAIL | v0.1.19 | control |
 | [`run-plain`](run-plain/) | One such round, packed | v0.1.19 | control |
-| [`bench-plain`](bench-plain/) | How far two equal sides of our speed test differ, one after the other | v0.1.18 | measured |
+| [`bench-plain`](bench-plain/) | How far two equal sides of my speed test differ, one after the other | v0.1.18 | measured |
 | [`bench-paired`](bench-paired/) | The same with both sides by turns | v0.1.18 | measured |
 
 ## Set aside
 
 | Folder | What it is | Counts |
 | --- | --- | --- |
-| [`superseded`](superseded/) | Rounds with earlier versions of our witness. No number is taken from them. They stay because they happened | not counted |
+| [`superseded`](superseded/) | Rounds with earlier versions of my witness. No number is taken from them. They stay because they happened | not counted |
 
 ## Files beside the folders
 

@@ -312,8 +312,7 @@ class Loop(elsewhere.Round):
         self.machine = self.vx("machine", "create", disk, "--name", name, "--cpus", "2", "--memory", "512M", "--net", f"eth0={net}",
                                "--on", worker, "--", "python", "-I", "-c", (HERE / "machine.py").read_text(), "/numbers", "8080")["id"]
         self.made.append(("machine", "remove", self.machine))
-        port = self.vx("port", "allocate", "ports", "tcp", "--to", f"{self.machine}:eth0:8080")
-        self.made.append(("port", "release", port["id"]))
+        port = self.port_to(self.machine)
         at = (port["address"], int(port["port"]))
         self.until("the machine runs", lambda: self.on_worker(worker), 120)
         # This one says nothing, so the machine does not count it.
@@ -641,7 +640,7 @@ def main():
         return 0 if all(good for _, good in found) else 1
     if args.what != "run":
         args.seed, args.rounds, args.last = 1, 2 if args.what == "try" else 1, None
-    if not (all(n.isdigit() for n in args.servers) and elsewhere.virtual()):
+    if not (elsewhere.virtual() and all(s.isdigit() for s in (*args.servers, args.desk))):
         p.error("only virtual servers of tests/qemu/server.sh: the machine's port is open to everybody who can reach them")
     os.umask(0o077)
     return run(args.folder, args)
