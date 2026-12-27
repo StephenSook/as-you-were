@@ -11,6 +11,7 @@ import secrets
 import shutil
 import socket
 import subprocess
+import sys
 import tarfile
 import threading
 import time
@@ -581,6 +582,17 @@ def test_a_round_is_packed_only_as_it_was_searched(tmp_path, change, words):
     with pytest.raises(ValueError, match=words):
         elsewhere_sum.pack(run.parent, tmp_path / "again")
     assert not (tmp_path / "again").exists()
+
+
+@pytest.mark.parametrize("test, two", [("test_searched_runs.py::test_a_run_without_a_key_ends_as_it_did", ("cluster", "died")),
+                                       ("test_move_crash.py::test_no_line_comes_into_a_round_after_its_sums", ("elsewhere", "away"))],
+                         ids=["key_search.py", "elsewhere.py"])
+def test_the_next_test_can_write_into_a_folder_with_the_same_name(test, two):
+    """tests/ci/witness.sh has pytest take the folder of each test that passed away at once. Then the next one gets a folder of that name,
+    and these two programs had shut it."""
+    words = [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "tmp_path_retention_policy=failed"]
+    said = subprocess.run([*words, *(f"{Path(__file__).parent / test}[{name}]" for name in two)], capture_output=True, text=True, timeout=120).stdout
+    assert "\n2 passed in " in said, said
 
 
 def recorded():
