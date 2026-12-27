@@ -1,0 +1,40 @@
+THE THIRD TEXT: THE CONTROL AND THE TEN IN A ROW ON THE JOINED RELEASE, ALTHOUGH ONE LIMIT BEFORE THEM WAS CROSSED.
+Written 2026-12-27T18:48:09Z, after the three of the second plan and before any crash of the control or the ten. Not changed afterwards.
+The second plan is ten-plan-2.txt, SHA-256 b44242d4ff01f9d12e9c98e2b4b9b23b84a4143c2c04570b378504a7649b63fb.
+
+WHAT CAME OF THE SECOND PLAN
+  The three were played on 27 December 2026, 18:40 to 18:45 UTC, on a virtual server of 10240 MiB with 3 GiB kept, seed 33:
+
+    crash  panic, UTC  silent, ms (asks, listens)  protected again after  processors  stays away
+      1    18:42:37    3657 and 3606               10.2 s                 3 of 4      352 MiB
+      2    18:43:42    1744 and 1785                6.3 s                 3 of 3      256 MiB
+      3    18:44:54    1288 and 1355                5.5 s                 3 of 3      256 MiB
+
+  The machine and both connections went on after 3 of 3, by both counts. The server was whole and protected again after 3 of 3. The installer gave no note on the next crash.
+  ONE LIMIT WAS CROSSED. The plan had said "silent at most 3500 ms" for crash 1, and it was 3657: 157 ms more. The other 18 points of the check came as
+  written. So the check said NOT AS EXPECTED, and the control and the ten were not begun, as that plan says. The limit stays crossed. It is not changed
+  here, and it stands beside these three wherever they are shown.
+  What we know of it: it was our forecast for the first crash of a new virtual server. 1856 ms of it went by from the storage server to the network. In earlier rows on
+  servers of this kind, 8 to 10 GiB with 4 processors, the first silence was between 1.3 and 3.3 s, the release de53afe1b had 3.4 s in its one. Whether this
+  release is slower in that step is not known. A control of its own asks that.
+
+WHY THE TEN ARE PLAYED ALL THE SAME
+  We decided it after we had seen the three. Without this text they would not have been played. A silence has never been a reason to stop a row, and it is
+  none in the rules for "held" and "whole": there it is only told. The order of things can be looked up: this text is public before the control
+  and the ten begin.
+
+THE BUILD  0c6fcfa0f832384c4eae844b706a80969fa05be1, unpacked from its release files; SHA-256 of release.txt
+  51b690172b039c68a2e70d94c053f49c5ae3d11e620b2f5af283a8d9bda14ebf. The programs that play and judge are of the same commit. No program was changed since the first plan.
+
+1. THE CONTROL: exactly as in the first and the second plan. Two crashes, before the second one the next second Linux is taken out. It has to lose the machine and both
+   connections at the second crash. If it does not come like that, the ten do not begin.
+2. THE TEN: exactly as in the first and the second plan, seed 32, not played before. One row, no restart in between, on a virtual server of 8448 MiB with 1 GiB
+   kept, 4 processors, BIOS. One machine with 512 MiB, two connections.
+     crash, pause, number of four:
+     1 47 s 1   2 49 s 2   3 67 s 1   4 60 s 0   5 68 s 0   6 48 s 2   7 61 s 2   8 71 s 0   9 61 s 3   10 56 s 0
+   EXPECTED, and no number of it is changed:  held 10 of 10 and whole 10 of 10; 352 or 480 MiB away after the first crash, 256 after each later one, each piece
+   named; 3 of 4 processors from crash 1 on. Crash 1: silent at most 3.5 s, protected again within 11 s. All others: silent at most 2.3 s, protected again
+   within 8 s. A time above these limits is no fault by the rule, and is told as crossed.
+WHEN  In one turn on 27 December 2026 that is over by 22:30 UTC. If the ten cannot be over by then, they do not begin on that day.
+WHAT COUNTS as held and as whole, and what stops a row: word for word as in results/again/orders.txt. The first fault ends it. A row that ends early is told as
+  that, with the crash at which it ended. Nothing is begun again by itself.
