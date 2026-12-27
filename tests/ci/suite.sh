@@ -15,7 +15,11 @@
 #                       they make network devices, rules and BPF programs)
 set -euo pipefail
 lib=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=/dev/null
+. "$lib/fetch.sh"
 stop() { echo "$1"; exit 1; }
+# Before all that can take long, so that the log of a job that stood still ends with the name of what it stood in.
+now() { echo "suite $part: after $SECONDS s: $1"; }
 parts=(cluster-lib-1 cluster-lib-2 cluster-rest-1 cluster-rest-2 cluster-rest-3 cluster-rest-4 cluster-order
   storage-1 storage-2 storage-engine-1 storage-engine-2 storage-rest vm net node
   worker-1 worker-2 worker-3 worker-4 worker-alone-1 worker-alone-2 worker-root rest-1 rest-2 rest-3)
@@ -216,12 +220,16 @@ fi
 unset GH_TOKEN
 
 if [ "${AYW_PREPARE:-}" = 1 ]; then
+  now 'loads zig, bpf-linker and pebble'
   bash "$lib/tools.sh" zig bpf-linker pebble
-  sudo apt-get update -qq
+  now "installs Ubuntu's packages"
   # The monitor's tests of an end at any moment read with bpftrace what KVM holds of a processor.
   # flushed.sh reads with strace how a test writes.
-  sudo apt-get install -y -qq --no-install-recommends erofs-utils bpftrace strace > /dev/null
-  if [[ " ${selected[*]} " == *" virtax-guest-module "* ]]; then bash "$lib/tools.sh" llvm; fi
+  packages erofs-utils bpftrace strace
+  if [[ " ${selected[*]} " == *" virtax-guest-module "* ]]; then
+    now 'installs LLVM'
+    bash "$lib/tools.sh" llvm
+  fi
   # virtax's own check needs this for its DNS test, and /dev/kvm for the tests that boot a machine.
   sudo sysctl -qw net.ipv4.ip_unprivileged_port_start=0
   # The installer's tests compare a network before and after. A new address is "tentative" for a second,
@@ -232,9 +240,12 @@ if [ "${AYW_PREPARE:-}" = 1 ]; then
     sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0
   fi
   if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
+  now 'loads the crates that virtax needs'
   (cd virtax && rustup toolchain install && cargo fetch --locked)
   (cd virtax/worker/ebpf && rustup toolchain install)
+  now 'loads the Go modules that virtax needs'
   (cd virtax/worker/images && GOTOOLCHAIN=local go mod download)
+  now 'loads the headers of the kernel'
   VIRTAX_KERNEL_HEADERS=$(bash "$lib/headers.sh")
   export VIRTAX_KERNEL_HEADERS
 fi
@@ -376,6 +387,7 @@ run_alone() { # run_alone <package> [1|2]: its tests of alone.txt, one at a time
   if [ -n "$built" ] && [ -n "$rows" ]; then made "$1"; fi
   while IFS=$'\t' read -r package words test; do
     [ -n "$package" ] || continue
+    now "runs alone: $package $test"
     if tests_of "$package" "$words" --exact "$test" > "$out" 2>&1 &&
       grep -q '^test result: ok\. 1 passed' "$out"; then
       echo "suite $part: run alone: $package $test: ok"
@@ -392,6 +404,7 @@ run_flushed() { # run_flushed <package>: its tests of flushed.txt once more, thr
   out=$(mktemp)
   while IFS=$'\t' read -r package words test; do
     [ "$package" = "$1" ] || continue
+    now "watches the writes of: $package $test"
     # shellcheck disable=SC2086 # two words name a program
     if env "CARGO_TARGET_${host}_RUNNER=bash $lib/flushed.sh" cargo test --locked --package "$package" $words -- --exact "$test" \
       > "$out" 2>&1 && grep -q '^test result: ok\. 1 passed' "$out" && grep -q '^flushed: [1-9]' "$out"; then
@@ -413,6 +426,7 @@ run_rooted() { # run_rooted <package>: its tests of as-root.txt, each as root by
     # shellcheck disable=SC2086 # two words name a program
     program=$(programs --package "$package" $words)
     [ "$(grep -c . <<< "$program")" = 1 ] || stop "suite $part: not one test program for $package $words"
+    now "runs as root: $package $test"
     if "${sudo[@]}" "$program" --exact "$test" > "$out" 2>&1 && grep -q '^test result: ok\. 1 passed' "$out"; then
       echo "suite $part: run as root: $package $test: ok"
     else
@@ -468,6 +482,7 @@ as_root() { # as_root <programs, one a line> [filter] [NAME=value...]
   out=$(mktemp)
   for test in $alone; do
     local passed=0
+    now "runs alone as root: $rooted_package $test"
     for program in "${programs[@]}"; do
       # A program without this test runs none and says so: the test has to pass in one of them.
       ran "${sudo[@]}" env "VIRTAX_CHECK_SKIPPED=$skipped" "AYW_TALLY=$AYW_TALLY" "$@" bash "$lib/run-one.sh" "$program" --ignored --exact "$test" > "$out"
