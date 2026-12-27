@@ -51,7 +51,8 @@ We changed the test (commit f788ff1ba): in this test the program leaves the page
 ## What this does not show
 
 - What a machine or a connection would have noticed. None was there. [`guilty`](../guilty) and [`ten`](../ten) have machines, but no crash before `raise grow` was done.
-- Each place was played once with the result in the table.
+- Each place was played once with the result in the table. Two rounds were begun before, at 00:31 and 00:51 UTC, and ended before any crash: a package was missing on
+  the server, and our programs did not compile in a folder that had parts of two versions. Their files are not here.
 - In the six that came back, 1,000 of 1,000 marked pages in the kept memory were whole. The same program also prints
   `look: FAILED 0 of the 1 regions of kept memory are of this crash`. The region is the one that the server made at its usual start, and the program expects one of the
   Linux that had just died. It does not count the pages of an older one there. So for the pages of that region these rounds say nothing.
