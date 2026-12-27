@@ -3,19 +3,20 @@
 # A second panic while `raise grow` is at work after the first one, with a machine on the server that goes on, and with two
 # connections to it. Server <n> is one of tests/rounds/next.sh, ready, and was started since its last crash.
 #
-#   second-panic.sh <n> <new folder> <program> enough|checked
+#   second-panic.sh <n> <new folder> <program> enough|loaded
 #
 # <program> is raise/arm, built with the feature control-crash-at: it crashes the server after the step of `raise grow` that it
 # is told. It takes the place of `raise grow` once, for the first crash, and all else stays the installed program.
 #   enough   the machine runs already, and the next second Linux is not loaded yet. So the server has to restart as any
 #            computer does: the start of the machine and both connections are lost, and each line that came to a caller has to
 #            be in the machine's file.
-#   checked  the control: the next second Linux is loaded. So it has to wake, and all has to be held through both panics.
+#   loaded   the control: the installed `raise grow` has done all of its work, and the next second Linux is loaded. So that one
+#            has to wake, and all has to be held through both panics. <program> is not used.
 # second_panic.py says whether it came so. It ends with 0 then.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 usage() { sed -n '6,/^set -/s/^# \{0,1\}//p' "$here/second-panic.sh" >&2; exit 2; }
-[[ $# = 4 && $1 =~ ^[0-9]+$ && ! -e $2 && -f $3 && $4 =~ ^(enough|checked)$ ]] || usage
+[[ $# = 4 && $1 =~ ^[0-9]+$ && ! -e $2 && -f $3 && $4 =~ ^(enough|loaded)$ ]] || usage
 n=$1 out=$2 program=$3 step=$4 rc=0
 on() { bash "$here/../qemu/server.sh" ssh "$n" "$@"; }
 
