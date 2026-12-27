@@ -150,9 +150,9 @@ test('the result is a count over all rounds, says how many rounds that were, and
   expect(outcome({ machine: { n: 1, of: 8 }, ...good })).toBe('24 of 24 machines went on, in 3 runs.')
   expect(outcome({ machine: { n: 1, of: 8 }, ...good, went_on: counted(8), of: counted(8), rounds: counted(1) })).toBe('8 of 8 machines went on, in 1 run.')
   const single = { servers: 1, machine: one, went_on: counted(5), of: counted(5), rounds: counted(5) }
-  expect(outcome({ ...single, on_server: null })).toBe('It went on 5 of 5 times.')
-  // Where several machines were on the server, one was judged. Each crash had its own.
-  expect(outcome({ ...single, on_server: { value: 3, text: '', file: '', line: 1 } })).toBe('5 of 5 watched machines went on.')
+  // One machine of each crash was judged there, so the crashes are counted.
+  expect(outcome(single)).toBe('The work went on in 5 of 5 crashes.')
+  expect(outcome({ ...single, ...{ went_on: counted(0), of: counted(1) } })).toBe('The work went on in 0 of 1 crash.')
   // One that was lost is not hidden by the words.
   expect(outcome({ machine: { n: 1, of: 8 }, ...good, went_on: counted(23) })).toBe('23 of 24 machines went on, in 3 runs.')
   expect(alone({ version: 'vx 0.1.19', ...lost })).toBe('virtax v0.1.19 alone: 0 of 24.')

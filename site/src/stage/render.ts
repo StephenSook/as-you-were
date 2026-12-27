@@ -81,11 +81,10 @@ export const came = (run: Run): string => `Answer ${shown(span(run).after)} afte
 export const whose = (run: Run): string => `${which(run).replace('f', 'F')}: ${came(run).replace('A', 'a')}.`
 
 // How it ended, over all the machines of this series, and how the same crash ended on virtax alone.
-export function outcome(run: Pick<Run, 'servers' | 'machine' | 'on_server' | 'went_on' | 'of' | 'rounds'>): string {
-  const { machine, went_on, of, rounds } = run
+export function outcome({ machine, went_on, of, rounds }: Pick<Run, 'machine' | 'went_on' | 'of' | 'rounds'>): string {
   const all = `${shown(went_on.value)} of ${shown(of.value)}`
-  // Each crash had machines of its own, and one of them was watched.
-  if (machine.of === 1) return onServer(run) > 1 ? `${all} watched machines went on.` : `It went on ${all} times.`
+  // Here one machine of each crash was judged, also where more of them were on the server and went on. So the crashes are counted.
+  if (machine.of === 1) return `The work went on in ${all} crash${of.value === 1 ? '' : 'es'}.`
   return `${all} machines went on, in ${shown(rounds.value)} run${rounds.value === 1 ? '' : 's'}.`
 }
 export const alone = ({ version, went_on, of }: Pick<Control, 'version' | 'went_on' | 'of'>): string =>

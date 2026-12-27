@@ -90,7 +90,7 @@ for (const id of ids)
       expect(counts[next]!.t - counts[next - 1]!.t).toBeGreaterThanOrEqual(data.pause_ms - 300)
       expect(counts.map(({ n }) => n)).toEqual(counts.map(({ n }) => n).sort((a, b) => a - b))
       for (const words of [page.locator('h1'), result]) await expect(words).not.toContainText(/\d\s*(ms|s|seconds?|minutes?)\b/)
-      await expect(result).toContainText(`${data.went_on.value} of ${data.of.value} ${id === 'three' ? `machines went on, in ${data.rounds.value} runs.` : 'watched machines went on.'}`)
+      await expect(result).toContainText(`${data.went_on.value} of ${data.of.value} ${id === 'three' ? `machines went on, in ${data.rounds.value} runs.` : 'crashes.'}`)
       await expect(result).toContainText(`virtax v0.1.19 alone: ${data.plain.went_on.value} of ${data.plain.of.value}.`)
 
       // The result, the servers over it, the line under it and the way down keep clear of one another. All in one frame: the screen shakes when a server falls.
