@@ -11,7 +11,9 @@ and the server's Linux panics. A second psql has a transaction open all the time
 Then two things are asked, and each has an answer of its own:
 
   the same connection   With our build the second Linux goes on with the machine. The psql that got the answer asks for its row,
-                        from the same process of Postgres. The second one commits what it had begun.
+                        from the same process of Postgres. The second one commits what it had begun. They ask when the next
+                        Linux has begun, and not before: after the order to crash the first one still answers for some ms.
+                        In our trial with virtax alone it did so for 23 ms, and the round looked as if all had gone on.
   the drive alone       Right after the panic, before the next Linux begins, QEMU puts a new file over the server's drive.
                         All that is written from then on goes there. So the old file is the drive as it was at the crash. When the
                         first answer is written down, QEMU is ended, with all the memory of the server, and the server starts from
@@ -139,7 +141,7 @@ class Console(threading.Thread):
 
     def __init__(self, path):
         super().__init__(daemon=True)
-        self.path, self.begun, self.over = path, path.stat().st_size, threading.Event()
+        self.path, self.begun, self.over, self.next = path, path.stat().st_size, threading.Event(), threading.Event()
         self.found, self.text = {}, b""
 
     def look(self):
@@ -153,6 +155,8 @@ class Console(threading.Thread):
             after = seen.end() if seen else None
             if name + "_ns" not in self.found:
                 self.found[name + ("_ns" if seen else "_not_yet_ns")] = clock() if seen else at
+        if after is not None:
+            self.next.set()
 
     def run(self):
         while not self.over.wait(0.01):
@@ -285,6 +289,7 @@ class Loop:
             trigger.join(20)
             if trigger.failed or "kept_ns" not in trigger.found:
                 raise RuntimeError(f"the crash did not go as it should: {trigger.failed or sorted(trigger.found)}")
+            console.next.wait(COMEBACK)  # ignored: when none has begun by then, the judge sees that in the times
             with suppress(*LOST):
                 one.ask("row after", f"SELECT n || ' ' || word FROM confirmed WHERE n = {n};", COMEBACK)
                 one.ask("who after", WHO)

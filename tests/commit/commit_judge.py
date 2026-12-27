@@ -7,8 +7,10 @@ Each round has four answers, and each is yes or no:
   crash        The one sync of the series was over before the row was written. The answer to COMMIT was on the wire, then came the
                order to crash, then the drive was kept as it was, and only later did the next Linux begin. The server's first
                panic is the one that was ordered.
-  connection   The psql that got the answer has its row, from the same process of Postgres over the same connection.
+  connection   The psql that got the answer has its row, from the same process of Postgres over the same connection. It asked
+               after the next Linux had begun: the first one still answers for some ms after the order to crash.
   open one     The transaction that was open during the crash is the same one after it, could be committed, and its row is there.
+               These questions too came after the next Linux had begun.
   drive        A Postgres that started from the kept drive alone has every row that was confirmed and no other, and not the row of
                the open transaction. It says itself that it was not shut down but had to recover.
 
@@ -53,6 +55,11 @@ class Round:
     def said(self, client, what):
         return self.line(client, what).get("said")
 
+    def after(self, client, what):
+        """What was said to a question that was sent after the next Linux had begun, so that no other one can have answered it."""
+        line, begun = self.line(client, what), self.times.get("next_ns")
+        return line.get("said") if begun is not None and line.get("sent_ns", 0) > begun else None
+
     def row(self, client):
         """What this one wrote, by its own question: "<number> <word>"."""
         asked = self.line(client, "row")["asked"]
@@ -60,7 +67,7 @@ class Round:
 
     def same(self, client, *places):
         """Is it the same process of Postgres after the crash, by what this connection was told before it and after it?"""
-        one, two = (self.said(client, "who " + when) for when in ("before", "after"))
+        one, two = self.said(client, "who before"), self.after(client, "who after")
         return bool(one and two) and all(one[0].split("|")[at] == two[0].split("|")[at] for at in places)
 
     def crash(self):
@@ -74,11 +81,11 @@ class Round:
                 and "said" in second and bool(second["said"]) == (self.kind != "plain"))
 
     def connection(self):
-        return self.same("one", 0, 2) and self.said("one", "row after") == [self.row("one")]
+        return self.same("one", 0, 2) and self.after("one", "row after") == [self.row("one")]
 
     def open_one(self):
-        return (self.same("two", 0, 1, 2) and self.said("two", "commit") == ["COMMIT"]
-                and self.said("a new one", "opened") == [self.row("two")])
+        return (self.same("two", 0, 1, 2) and self.after("two", "commit") == ["COMMIT"]
+                and self.after("a new one", "opened") == [self.row("two")])
 
     def wanted(self):
         return [*self.before, self.row("one")]

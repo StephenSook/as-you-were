@@ -6,6 +6,11 @@ server's Linux panics right after the answer has passed the caller's network car
 **Does the caller see anything?** The same psql asks for its row over the same connection, and a second psql commits the
 transaction that it had open during the crash.
 
+Both ask only when the next Linux has begun. After the order to crash the first one still answers for some milliseconds, and such an
+answer says nothing about a crash. In our trial with virtax alone it gave the row and committed the open transaction that way, 4 and
+6 ms after the answer to COMMIT, and the round looked as if all had gone on. The judge takes no answer to an earlier question.
+<!-- not a result: what a trial showed that is not counted -->
+
 **Is the row on the drive?** Our second Linux has the memory of the machine, so the first question alone would also be answered well
 by a row that was never written. Therefore the server's drive is put aside at the crash, before the next Linux begins. When the
 first question is answered, QEMU is ended, and the server starts from that drive alone. Postgres starts anew there, finds that it

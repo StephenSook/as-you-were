@@ -184,9 +184,7 @@ class Session:
         if found := re.fullmatch(r"INSERT INTO (\w+) VALUES \((\d+), '(\w+)'\);", asked):
             self.mine = found[1], f"{found[2]} {found[3]}"
         if asked.startswith("SELECT"):
-            time.sleep(0.2)  # The loop is not told that the server is gone. It asks, and gets its answer later.
-            if self not in world.sessions:
-                raise ConnectionError("reset")
+            # A Linux that was told to crash answers on until it has stopped. In the trial that was 23 ms.
             return [] if "row gone" in world.faults else world.memory["confirmed"][-1:]
         if asked == "COMMIT;":
             table, row = self.mine
@@ -298,6 +296,22 @@ def test_a_time_that_is_missing_or_out_of_order_is_no_crash_that_counts(play, tm
     for other in ({k: v for k, v in times.items() if k != name}, {**times, name: 1 << 62 if name in ("synced_ns", "answer_ns") else 1}):
         path.write_text(json.dumps(other))
         assert judge.series(tmp_path / "out")[1] == [{**ALL, "crash": False}]
+
+
+@pytest.mark.parametrize("client, what, wrong", [
+    ("one", "row after", "connection"), ("one", "who after", "connection"),
+    ("two", "who after", "open one"), ("two", "commit", "open one"), ("a new one", "opened", "open one")])
+def test_an_answer_from_before_the_next_linux_says_nothing(play, tmp_path, client, what, wrong):
+    """In the trial with virtax alone the same connection had its row 4 ms after the order, from the Linux that was about to end."""
+    play("ours", rounds=1)
+    path, begun = tmp_path / "out/1/clients.jsonl", json.loads((tmp_path / "out/1/times.json").read_text())["next_ns"]
+    lines = [json.loads(line) for line in path.read_text().splitlines()]
+    (line,) = [line for line in lines if (line["client"], line["what"]) == (client, what)]
+    assert line["sent_ns"] > begun
+    for sent, answer in ((begun + 1, True), (begun, False)):
+        line["sent_ns"] = sent
+        path.write_text("".join(json.dumps(line) + "\n" for line in lines))
+        assert judge.series(tmp_path / "out")[1] == [{**ALL, wrong: answer}]
 
 
 def test_a_drive_that_was_kept_too_late_for_virtax_alone_does_not_count(play, tmp_path):
