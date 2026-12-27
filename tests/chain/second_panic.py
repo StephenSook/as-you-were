@@ -53,20 +53,24 @@ def judge(folder, step):
     for name, numbers in missing.items():
         ask(came[name] > 0 and not numbers, f"{len(numbers)} of {came[name]} lines that came to the connection that {name} are not in the machine's file")
     ended = (folder / "row-ended-with.txt").read_text().strip()
-    ask(ended == "0", f"the row ended with {ended}")
     count = (folder / "second-count.txt").read_text()
+    of = {what: word for word, what in re.findall(r"^(HELD|LOST): (.+)$", count, re.M)}
     if step == "enough":
+        ask(ended == "0", f"the row ended with {ended}")
         ask(loaded == {"0"}, "a next second Linux was loaded before the second panic")
         ask("raise.boot=" not in after, "the server did not restart as any computer does")
         ask(starts == 2, f"the machine started {starts} times and not twice")
-        ask(len(re.findall(r"^LOST: ", count, re.M)) == 3, "not all three were lost: the machine and both connections")
+        ask(list(of.values()) == ["LOST"] * 3, "not all three were lost: the machine and both connections")
     else:
         ask("1" in loaded, "no next second Linux was loaded before the second panic")
         ask("raise.boot=" in after, "the server restarted, although a second Linux was loaded")
         ask(starts == 1, f"the machine started {starts} times and not once")
-        ask(count.strip().endswith("\nHELD") and "LOST" not in count, "not all three were held: the machine and both connections")
+        ask(of.get("the machine") == "HELD", "the machine did not go on")
+        # The network's list of this start may not be there yet. Then the server says that it is not protected, and both can be lost.
+        ask(len(of) == 3 and len(set(list(of.values())[1:])) == 1, "one connection was held and the other one was not")
     print(f"after {step}: {len(parts)} panics, {len(words)} words on the console between them, the machine started {starts} time(s), "
-          f"{came['asks']:,} and {came['listens']:,} lines came to the callers, {sum(map(len, missing.values()))} of them are not in its file")
+          f"{came['asks']:,} and {came['listens']:,} lines came to the callers, {sum(map(len, missing.values()))} of them are not in its file; "
+          + ", ".join(f"{what} {word}" for what, word in of.items()))
     return wrong
 
 

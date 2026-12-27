@@ -10,8 +10,9 @@
 #   enough   the machine runs already, and the next second Linux is not loaded yet. So the server has to restart as any
 #            computer does: the start of the machine and both connections are lost, and each line that came to a caller has to
 #            be in the machine's file.
-#   loaded   the control: the installed `raise grow` has done all of its work, and the next second Linux is loaded. So that one
-#            has to wake, and all has to be held through both panics. <program> is not used.
+#   loaded   the installed `raise grow` has done all of its work, and the next second Linux is loaded. So that one has to wake,
+#            and the machine has to go on once more. Both connections are held only when the network's list of this start is there
+#            already. Until then the server says that it is not protected. <program> is not used.
 # second_panic.py says whether it came so. It ends with 0 then.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

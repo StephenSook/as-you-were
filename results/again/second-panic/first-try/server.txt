@@ -1,0 +1,15 @@
+The computer outside, when the play began:
+ 21:16:48 up 4 days, 18:55, 33 users,  load average: 7.93, 8.62, 9.43
+21:16:48 a new server of 8448 MiB
+What our installer said of the memory, before any crash:
+ok    memory        wants 2 GiB for the kept areas, 1824 MiB for the second Linux and 2 GiB for this one; has 7 GiB
+ok    kernel line   areas of others on it: none
+ok    second Linux  1824 MiB (at least 1824 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 4 for a region of 1 GiB + 128 for 4 machines + 256 to spare)
+At the next start 1 GiB at 0x100000000 and 1 GiB at 0x140000000 are kept, and 1824 MiB are set aside for the second Linux.
+The programs of raise on that server, before the play:
+3e92a7f070fcec6ea48d1f0d20e892059ddb5233297dc461205538010886bcbb  /usr/lib/raise/raise
+fdb3ab8e8cc2fd187edc6a5e1c4fadbb7bb13bedae9e84da3263d538356a27ad  /usr/lib/raise/raise-first
+bf40dd09c719bf4864b3ad8b7219d6d02b2d0a739156fee50ec62c4d86775b94  /usr/lib/raise/raise-net
+b8a2ba85755ed49b04043fb763acf7109db75460145f0f74b8e5c93ef142fa14  /usr/lib/raise/raise-next
+fe435d66bcddd34858f2acd7825d29c486dad0577eddf8feab8b2b33ae48f850  /usr/lib/raise/raise-state
+21:19:55 ended with 1, faults 0

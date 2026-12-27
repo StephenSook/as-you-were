@@ -1,0 +1,2 @@
+grow is asked for, and after "enough" this Linux panics
+loaded then: 0

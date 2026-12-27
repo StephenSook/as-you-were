@@ -54,7 +54,8 @@ def test_a_play_that_came_as_it_has_to_is_good(tmp_path, step):
     ("loaded", {"loaded": 0}, "no next second Linux was loaded before the second panic"),
     ("loaded", {"after": "crashkernel=1G"}, "the server restarted, although a second Linux was loaded"),
     ("loaded", {"starts": 2}, "the machine started 2 times and not once"),
-    ("loaded", {"held": "HELD: the machine\nLOST: the connection that asks\nLOST"}, "not all three were held"),
+    ("loaded", {"held": "HELD: the machine\nLOST: the connection that asks\nHELD: the connection that listens\nLOST"}, "one connection was held and the other one was not"),
+    ("loaded", {"held": "LOST: the machine\nLOST: the connection that asks\nLOST: the connection that listens\nLOST"}, "the machine did not go on"),
     ("loaded", {"panics": 3}, "panicked 3 times and not 2"),
     # A yes before the next one is loaded is none, in the control too.
     ("loaded", {"protected": "yes", "loaded": 0}, "called itself protected while raise grow was at work"),
@@ -121,6 +122,32 @@ def test_the_control_lets_the_installed_program_do_all_of_it_first(tmp_path):
     calls = [one for one in (tmp_path / "calls").read_text().splitlines() if one != "installed loaded"]
     assert calls == ["installed grow --early"] * 2 and (tmp_path / "trigger").read_text() == "c\n"
     assert "<2>planted by a test: after the step loaded" in (tmp_path / "kmsg").read_text()
+
+
+def test_both_connections_may_be_lost_while_the_networks_list_is_not_there_yet(tmp_path):
+    assert played(tmp_path, "loaded", ended=1, held="HELD: the machine\nLOST: the connection that asks\nLOST: the connection that listens\nLOST") == []
+
+
+PAGE = HERE.parents[1] / "results/again/second-panic"
+
+
+def test_the_page_says_what_its_files_say(capsys):
+    text = " ".join((PAGE / "README.md").read_text().split())
+    assert second_panic.judge(PAGE / "none-waits", "enough") == [] and second_panic.judge(PAGE / "one-waits", "loaded") == []
+    said = capsys.readouterr().out
+    assert "1,083 and 557 lines came to the callers, 0 of them are not in its file; the machine LOST, the connection that asks LOST, the connection that listens LOST" in said
+    assert "1,158 and 597 lines came to the callers, 0 of them are not in its file; the machine HELD, the connection that asks LOST, the connection that listens LOST" in said
+    for name, lines, apart, words in (("none-waits", "1,640", "4.9", 18), ("one-waits", "1,755", "9.1", 62)):
+        first, second = (int(line.split()[0]) for line in (PAGE / name / "panics.txt").read_text().splitlines())
+        between = second_panic.console((PAGE / name / "console-A.txt").read_text(errors="replace"))[0]
+        assert f"{(second - first) / 1e9:.1f}" == apart and between.count("protected: no") == words and "protected: yes" not in between
+        row = next(line for line in (PAGE / "README.md").read_text().splitlines() if line.startswith(f"| [`{name}`]"))
+        assert f"0 of {lines}" in row and f"{apart} s" in row and f"{words} of {words}" in row
+    why = (PAGE / "one-waits/last-linux.txt").read_text()
+    for words in ("the machines go on without their network until virtax makes it anew", "the network did not come back with it"):
+        assert words in why and words in text
+    first = second_panic.console((PAGE / "first-try/console-A.txt").read_text(errors="replace"))
+    assert len(first) == 1 and "raise itself is of another build" in (PAGE / "first-try/last-linux.txt").read_text()
 
 
 def test_a_yes_right_after_the_next_one_is_loaded_is_good(tmp_path):

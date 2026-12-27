@@ -1,0 +1,30 @@
+961 ms the worker is told of 1 machines
+962 ms this program's place among those that are ended when memory runs out: -999
+1006 ms the server's own drives are there
+1018 ms the storage server is started
+1024 ms /bin/raise-net failed, exit status: 1: raise-net: the right list: the list is of start eeabf7e3-79be-45c3-80eb-d2a0284d43cd of this server, and start 9da5a8f7-3f8d-4f0f-89ae-6cdf2fae732e crashed
+1027 ms the machines go on without their network until virtax makes it anew
+1104 ms machine mch_0fe3141b732b7b10aa09 runs, and waits for its disks: boot
+1130 ms machine mch_0fe3141b732b7b10aa09 goes on
+1131 ms of this crash no machine is known to be the cause
+1131 ms 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+1133 ms what the dead Linux died of is kept
+3176 ms card 0000:00:1f.2 (8086:2922) offers no reset: it has its driver now, ahci
+3176 ms card 0000:00:1f.3 (8086:2930) has no driver here and never had the bus in the dead Linux: nothing to forget
+3177 ms loaded: Linux 7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, 5 cards that can write
+3178 ms line: memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=19926f8b12a6b8ed@0x101000000 raise.boot=123dadda-8dd8-4357-89e5-ff0cd36a4b0b
+3178 ms note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+3179 ms note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+3179 ms this Linux has 3814 MiB and 3 processors, before it had 2022 MiB; the dead one had 3929 more
+3180 ms 0 pieces with 0 bytes stay away because they are in use
+3181 ms 127 MiB at 0x0 stay away since an earlier crash: this Linux woke in a part of it
+3181 ms 15 MiB at 0x78000000 stay away since an earlier crash: this Linux woke in a part of it
+3182 ms 112 MiB at 0x78000000 stay away: Reserved is in it
+3182 ms 775 ms: looked
+3183 ms 775 ms: marked
+3183 ms 889 ms: place
+3184 ms 889 ms: enough
+3185 ms 1737 ms: loaded
+3185 ms 1788 ms: memory
+3186 ms 2037 ms: checked
+it went on in a second Linux with 1 of 1 machines; the network did not come back with it
