@@ -1,0 +1,4 @@
+Written at 2026-12-26 22:09:05 UTC, before the turn.
+What repair-install-1 has to show, written before it (install.sh, the release of the joined tree with f70d20c4f).
+
+Every check is ok and none is FAIL. It took 28 minutes on 24 December, so it has 40.
