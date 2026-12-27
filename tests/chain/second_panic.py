@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """What became of a server whose second Linux panicked too, while `raise grow` was at work (second-panic.sh).
 
-  second_panic.py <folder> enough|checked"""
+  second_panic.py <folder> enough|loaded"""
 import gzip
 from pathlib import Path
 import re
@@ -46,7 +46,7 @@ def judge(folder, step):
     ask(f"{PLANTED}{step}" in between, f"no word of a panic planted after the step {step}")
     words = re.findall(r"planted: protected: (yes|no), loaded: (\d)", between)
     ask(words, "the second Linux did not say whether it is protected")
-    ask(all(yes == "no" for yes, _ in words), "it called itself protected while raise grow was at work")
+    ask(all(yes == "no" or (step == "loaded" and there == "1") for yes, there in words), "it called itself protected while raise grow was at work")
     loaded = {word for _, word in words}
     after = (folder / "linux-after.txt").read_text()
     starts, came, missing = confirmed(folder)
@@ -71,7 +71,7 @@ def judge(folder, step):
 
 
 def main():
-    if len(sys.argv) != 3 or sys.argv[2] not in ("enough", "checked"):
+    if len(sys.argv) != 3 or sys.argv[2] not in ("enough", "loaded"):
         sys.exit(__doc__)
     wrong = judge(Path(sys.argv[1]), sys.argv[2])
     print("\n".join(f"WRONG: {one}" for one in wrong) or "It came as it has to.")

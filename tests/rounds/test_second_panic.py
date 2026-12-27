@@ -34,7 +34,7 @@ def played(folder, step, **change):
     return second_panic.judge(folder, step)
 
 
-@pytest.mark.parametrize("step", ["enough", "checked"])
+@pytest.mark.parametrize("step", ["enough", "loaded"])
 def test_a_play_that_came_as_it_has_to_is_good(tmp_path, step):
     assert played(tmp_path, step) == []
 
@@ -51,11 +51,13 @@ def test_a_play_that_came_as_it_has_to_is_good(tmp_path, step):
     ("enough", {"came": 8}, "1 of 8 lines that came to the connection that asks are not in the machine's file"),
     ("enough", {"came": 0}, "0 of 0 lines"),
     ("enough", {"ended": 1}, "the row ended with 1"),
-    ("checked", {"loaded": 0}, "no next second Linux was loaded before the second panic"),
-    ("checked", {"after": "crashkernel=1G"}, "the server restarted, although a second Linux was loaded"),
-    ("checked", {"starts": 2}, "the machine started 2 times and not once"),
-    ("checked", {"held": "HELD: the machine\nLOST: the connection that asks\nLOST"}, "not all three were held"),
-    ("checked", {"panics": 3}, "panicked 3 times and not 2"),
+    ("loaded", {"loaded": 0}, "no next second Linux was loaded before the second panic"),
+    ("loaded", {"after": "crashkernel=1G"}, "the server restarted, although a second Linux was loaded"),
+    ("loaded", {"starts": 2}, "the machine started 2 times and not once"),
+    ("loaded", {"held": "HELD: the machine\nLOST: the connection that asks\nLOST"}, "not all three were held"),
+    ("loaded", {"panics": 3}, "panicked 3 times and not 2"),
+    # A yes before the next one is loaded is none, in the control too.
+    ("loaded", {"protected": "yes", "loaded": 0}, "called itself protected while raise grow was at work"),
 ])
 def test_each_thing_that_came_otherwise_is_named(tmp_path, step, change, why):
     wrong = played(tmp_path, step, **change)
@@ -83,12 +85,12 @@ def test_nothing_is_taken_away_before_a_planted_crash(monkeypatch):
 def wrapped(tmp_path, step):
     """The program that plant.sh puts in the place of `raise`, with stand-ins for the two that it calls."""
     text = (HERE.parent / "chain/plant.sh").read_text().split("<<'WRAP'\n")[1].split("\nWRAP\n")[0] + "\n"
-    for old, new in (("/usr/lib/raise/", f"{tmp_path}/"), ("/keep/raise/", f"{tmp_path}/"), ("sync -f /keep", "true"), ("/dev/kmsg", f"{tmp_path}/kmsg"), ("/sys/kernel/kexec_crash_loaded", f"{tmp_path}/loaded")):
+    for old, new in (("/usr/lib/raise/", f"{tmp_path}/"), ("/keep/raise/", f"{tmp_path}/"), ("sync -f /keep", "true"), ("/dev/kmsg", f"{tmp_path}/kmsg"), ("/sys/kernel/kexec_crash_loaded", f"{tmp_path}/loaded"), ("/proc/sysrq-trigger", f"{tmp_path}/trigger")):
         assert old in text
         text = text.replace(old, new)
     for name, body in (("raise", text), ("raise.installed", f'#!/bin/sh\necho "installed $*" >> {tmp_path}/calls\n[ "$1" != loaded ]\n'),
                        ("raise.crash-at", f'#!/bin/sh\nsleep 0.3\necho "crash at $RAISE_CRASH_AT: $*" >> {tmp_path}/calls\nkill $(cat {tmp_path}/says) 2> /dev/null\n')):
-        (tmp_path / name).write_text(body.replace("done &", f"done &\n    echo $! > {tmp_path}/says"), newline="\n")
+        (tmp_path / name).write_text(body.replace("says=$!", f"says=$!\n    echo $says > {tmp_path}/says"), newline="\n")
         (tmp_path / name).chmod(0o755)
     (tmp_path / "loaded").write_text("0\n")
     if step:
@@ -107,6 +109,22 @@ def test_only_the_first_raise_grow_is_the_one_that_crashes(tmp_path):
     said = (tmp_path / "kmsg").read_text()
     assert "<2>planted: protected: no, loaded: 0" in said
     assert "after \"enough\" this Linux panics\nloaded then: 0" in (tmp_path / "planted.txt").read_text()
+
+
+def test_the_control_lets_the_installed_program_do_all_of_it_first(tmp_path):
+    call = wrapped(tmp_path, "loaded")
+    # Nothing is loaded afterwards: then there is no panic, and the play says that it has seen one only.
+    assert call("grow", "--early") == 0 and not (tmp_path / "trigger").exists()
+    (tmp_path / "plant").write_text("loaded\n")
+    (tmp_path / "loaded").write_text("1\n")
+    call("grow", "--early")
+    calls = [one for one in (tmp_path / "calls").read_text().splitlines() if one != "installed loaded"]
+    assert calls == ["installed grow --early"] * 2 and (tmp_path / "trigger").read_text() == "c\n"
+    assert "<2>planted by a test: after the step loaded" in (tmp_path / "kmsg").read_text()
+
+
+def test_a_yes_right_after_the_next_one_is_loaded_is_good(tmp_path):
+    assert played(tmp_path, "loaded", protected="yes") == []
 
 
 def test_without_a_plant_every_call_goes_to_the_installed_program(tmp_path):
