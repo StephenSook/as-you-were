@@ -23,6 +23,7 @@ Which of these ran on a real server and which on virtual ones stands in [`WHERE.
 | [`first-crash`](first-crash/) | Whether the first crash of a virtual server takes longer: it did in 3 of 3 series, two of them counted ones of other folders. Why is not known. The four crashes in this folder are | not counted |
 | [`unlike-halves`](unlike-halves/) | Four crashes of a virtual server whose processor has two halves with unlike caches. After a crash on the other half than the one where the second Linux was loaded no machine went on, with the build 59704e324 and with 56b716047 (one crash each); with the repair the machine went on (one crash). After one on the same half both machines went on | not counted |
 | [`machine-check`](machine-check/) | The processor of a virtual server reports an error that ends Linux, two rounds: the machines went on both times, and they should not, because their state can be damaged then | not counted |
+| [`monitor-killed`](monitor-killed/) | Only the monitor of a running machine is killed while the server's Linux runs: the machine ended and stayed stopped, as with virtax alone, and `vx machine start` started it from its disk | not counted |
 | [`release-gates`](release-gates/) | What was played on the release before it was used | not counted |
 
 Its `virtax/` is that of the build in the next table byte for byte, and its `raise/` has further checks.

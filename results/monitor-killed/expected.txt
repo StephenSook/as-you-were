@@ -1,0 +1,23 @@
+written 2026-12-27 02:30:32 UTC, before the play
+What a machine does when only its monitor is killed while the server's Linux runs: what I expect, before the play.
+Build: the release of de53afe1b (archive as-you-were-de53afe1b208-x86_64.tar.xz, SHA-256 f1dc561f2458f20e2c8d360658f55022b8c23e2cf29eb7823fe22c04c988716a).
+Server: one virtual server of 6144 MiB, kept region 1 GiB, made ready by tests/rounds/next.sh of the clone join-play (d1fda1e7d;
+the next.sh of de53afe1b knows no MEM). The programs on the server are those of the release alone.
+
+The steps:
+1. A machine of 512 MiB from the guest's disk, named dead. raise status has to say yes and name 1 machine.
+2. In the machine: its boot id and uptime, and a word written to /root/dead-word with fsync.
+3. Which virtax-vmm has the machine: the one that holds /keep/machines/<id> open. kill -9 of that process alone.
+4. For 60 s, every 2 s: vx machine get <id> --json (phase, worker, waiting), and whether a virtax-vmm holds /keep/machines/<id>.
+5. After the 60 s: the worker's journal lines of the machine, ls /keep/machines, raise status.
+6. vx machine start <id> --wait. Then in the machine: boot id, uptime, the word. raise status.
+
+What I expect (by reading: work.rs:7877-7878 and 8434-8439, cluster/src/apply.rs:5215-5216, vmm/src/keep.rs:711-750):
+a. Within 10 s of the kill vx machine get says stopped, and the worker's log says "the machine's vmm is gone".
+b. It stays stopped for the whole 60 s. No virtax-vmm takes the machine up, and nothing starts it from its disk by itself.
+c. /keep/machines/<id> is there right after the kill. Whether the worker has taken it away within the 60 s is written down, not
+   expected either way.
+d. After vx machine start it runs: another boot id than before, an uptime below 60 s, and the word on its disk is still there.
+e. raise status says yes before the kill and after the start, with 1 machine.
+It is wrong when: the machine runs on in its old start (same boot id), when it is started again without vx machine start, or when
+the word is gone after the start.

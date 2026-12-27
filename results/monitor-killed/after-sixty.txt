@@ -1,0 +1,22 @@
+Dec 27 03:28:31.170963 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:31.170940Z  INFO virtax.machine{otel.name="virtax.machine.start" virtax.machine.id=mch_a0db162ea1db6917bda1 virtax.raft.position=36}: virtax_worker::link: ordering the storage server order=Warm(VolumeName("dsk_ef0a2128b0d992e0b08c"))
+Dec 27 03:28:31.813682 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:31.813640Z  INFO virtax.machine{otel.name="virtax.machine.start" virtax.machine.id=mch_a0db162ea1db6917bda1 virtax.raft.position=36}: virtax_worker::work: the machine runs id=mch_a0db162ea1db6917bda1
+Dec 27 03:28:31.818439 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:31.817657Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=mch_a0db162ea1db6917bda1 virtax.raft.position=36}: virtax_worker::work::alter: the volume is served at its size id=mch_a0db162ea1db6917bda1 volume=dsk_ef0a2128b0d992e0b08c size=10737418240
+Dec 27 03:28:31.818439 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:31.817683Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=mch_a0db162ea1db6917bda1 virtax.raft.position=36}: virtax_worker::link: ordering the storage server order=Grow { volume: VolumeName("dsk_ef0a2128b0d992e0b08c"), size: 10737418240 }
+Dec 27 03:28:33.627292 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:33.627234Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_a0db162ea1db6917bda1 began="mch_a0db162ea1db6917bda1" tries=1 took_ms=1813
+Dec 27 03:28:38.681869 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.681833Z  WARN virtax_worker::work::protection: not protected as far as is known: its vmm does not say: Connection refused (os error 111) id=mch_a0db162ea1db6917bda1
+Dec 27 03:28:38.682229 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.682010Z  WARN virtax_worker::work: the machine's vmm is gone: nothing listens on its socket (the vmm refused to say what it holds: Connection refused (os error 111)) id=mch_a0db162ea1db6917bda1
+Dec 27 03:28:38.684346 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.684315Z  INFO virtax_worker::work: a region is given up id=mch_a0db162ea1db6917bda1 region=region-1 outcome=Done
+Dec 27 03:28:38.788805 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.788760Z  INFO virtax_worker::work: the machine is no longer on this worker id=mch_a0db162ea1db6917bda1
+Dec 27 03:28:38.800949 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.800910Z  INFO virtax_worker::work::clearing: what was kept of the machine, which is over, was taken away id=mch_a0db162ea1db6917bda1
+total 12
+drwx------ 3 root root 4096 Dec 27 03:28 .
+drwx------ 7 root root 4096 Dec 27 03:28 ..
+drwxr-xr-x 2 root root 4096 Dec 27 03:28 .assets
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-27T03:28:12Z, in the usual way
+since then it was 15.1 s without a second Linux
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
