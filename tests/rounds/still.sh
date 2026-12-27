@@ -532,6 +532,8 @@ second() { # second: the server crashes once and is then in a second Linux, with
 steps() {
   local step how where ends boot from line after planted code=0
   [ $# -ge 2 ] || usage
+  # None of the kinds is played, so the server gets nothing that only one of them needs, such as a dump tool from the internet.
+  kinds=()
   fresh "$1" "$2"
   # The list is not on standard input: a login would read it away.
   while read -r step how where ends <&3; do
