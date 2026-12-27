@@ -32,6 +32,7 @@ Which of these ran on a real server and which on virtual ones stands in [`WHERE.
 | [`installer-halves`](installer-halves/) | What a crash leaves between the two halves of two steps of the installer, written by the test: before the two repairs the installer took it for done, and after its removal the dump tool stayed off. With the repairs every check passed | not counted |
 | [`release-gates`](release-gates/) | What was played on the release before it was used | not counted |
 | [`release-gates-0c6fcfa0f8`](release-gates-0c6fcfa0f8/) | The same for the release of 0c6fcfa0f832, made after this one: all seven passed | not counted |
+| [`release-gates-daaf1fff1e`](release-gates-daaf1fff1e/) | The same for the release of daaf1fff1e64, made later: all seven passed, the two builds at the second try | not counted |
 
 Its `virtax/` is that of the build in the next table byte for byte, and its `raise/` has further checks.
 

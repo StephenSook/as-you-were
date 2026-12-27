@@ -1,0 +1,36 @@
+#### release 21:31:33
+daaf1fff1 Say what the byte check of the next release did not compute, in words the text check takes
+shellcheck ok
+........................................................................ [ 64%]
+.......................................                                  [100%]
+111 passed in 6.82s
+raise clippy: 0
+raise/net clippy: 0
+raise/next clippy: 0
+test result: ok. 103 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.03s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.44s
+raise tests: 0
+test result: ok. 111 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.76s
+raise-net tests: 0
+raise-first: 2 test programs, 117 passed, 0 failed, 0 ignored, 117 tests in the source: green
+raise-next: 1 test programs, 71 passed, 0 failed, 0 ignored, 71 tests in the source: green
+raise-first and raise-next tests: 0
+daaf1fff1 Say what the byte check of the next release did not compute, in words the text check takes
+release: 0, 21:53:26
+# Made by tests/qemu/release.sh. <SHA-256> <length> <file>
+commit daaf1fff1e644e2eff229c471a316bc268c02798
+virtax de90dd701891ac41cfb1fd255b9afea95cfa77c6
+glibc 2.39-0ubuntu8.14
+from https://github.com/StephenSook/as-you-were/releases/download/build-daaf1fff1e64
+file 6da9076d557c58d843e30c38bfbbe0fcb841e880b83eeff1e719ef4d6e69bd76 46587984 as-you-were-daaf1fff1e64-x86_64.tar.xz
+file 74acdbcdd7a5079e1cff39b7d6840d5bc18cdce60ef7bca1db8f90ee05dfa45a 114666819 as-you-were-daaf1fff1e64-source.tar.gz
+file 278390fa557eca32a931dadf6aa7831444d96d36829c1c38989d6e768b2213c7 19066880 as-you-were-daaf1fff1e64-glibc-2.39-0ubuntu8.14-source.tar
+RELEASED builds/build-daaf1fff1e of daaf1fff1e644e2eff229c471a316bc268c02798
+server 8: starting
+server 8: it is up, virtax: virtax-ours-dcf5ed2e2f31
+server 8 is installed
+END: all green
+#### release: 0 21:54:36

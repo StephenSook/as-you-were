@@ -1,0 +1,16 @@
+# What the journal of the computer under the test servers says in the window of each gate. Read with journalctl, nothing changed.
+# Lines that are counted: 'Out of memory: Killed process' or 'oom-kill:' of the kernel, 'No space left on device',
+# a stop of ssh.service or of systemd-journald, and unattended-upgrade or apt-daily-upgrade. Other work of ours ran on that computer beside them.
+release (joinbuild.sh)                       21:31:33 to 21:54:36 UTC:   2207 lines; killed for want of memory 0; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+two builds, the first try (gate-two.sh)      21:54:36 to 22:05:57 UTC:   1107 lines; killed for want of memory 2; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+two builds, the second try (gate-two.sh)     22:12:03 to 22:24:57 UTC:    762 lines; killed for want of memory 0; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+quiet.sh (gate-quiet.sh)                     22:05:57 to 22:24:06 UTC:   1199 lines; killed for want of memory 0; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+raid (gate-raid.sh)                          22:24:06 to 22:31:42 UTC:    423 lines; killed for want of memory 0; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+install.sh (half, installtest.sh)            21:55:16 to 22:18:48 UTC:   1929 lines; killed for want of memory 2; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+refused.sh (half, hB.sh)                     22:18:48 to 22:22:09 UTC:    201 lines; killed for want of memory 0; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+still.sh loads (half, hB.sh)                 22:22:09 to 22:25:08 UTC:    151 lines; killed for want of memory 0; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+still.sh rounds (half, hB.sh)                22:25:08 to 22:29:35 UTC:    235 lines; killed for want of memory 0; a full drive 0; ssh or the journal stopped 0; upgrades of Ubuntu 0
+each process that the kernel killed for want of memory from 21:31:33 to 22:31:42 UTC:
+  Out of memory: Killed process 3818013 (rustc) total-vm:5715872kB, anon-rss:3591844kB, file-rss:59316kB, shmem-rss:0kB, UID:0 pgtables:9224kB oom_score_adj:800
+/proc is mounted so many times on that computer now: 1
+the same patterns since that computer started: killed for want of memory 66; a full drive 71313; ssh or the journal stopped 4; upgrades of Ubuntu 12

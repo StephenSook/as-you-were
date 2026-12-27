@@ -1,0 +1,7 @@
+daaf1fff1 Say what the byte check of the next release did not compute, in words the text check takes
+22:12:03 the second release begins
+22:24:53 the second release: 0
+6da9076d557c58d843e30c38bfbbe0fcb841e880b83eeff1e719ef4d6e69bd76  first/as-you-were-daaf1fff1e64-x86_64.tar.xz
+6da9076d557c58d843e30c38bfbbe0fcb841e880b83eeff1e719ef4d6e69bd76  second/as-you-were-daaf1fff1e64-x86_64.tar.xz
+83 files are in both, 83 of them the same, of 83 in the first
+GREEN: 83 of 83 files and the archives are the same
