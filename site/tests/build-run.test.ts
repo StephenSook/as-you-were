@@ -581,6 +581,7 @@ const elsewhere: Record<string, string> = {
   'rented-commit-1-went-on': 'one crash for one COMMIT, and no series',
   'three-disks-went-on': 'a machine with three disks, and no round of it is on the page',
   'away-ours-59704e324-went-on': 'the machine was moved after the crash',
+  'rented-4-went-on-after-100': 'a hundred crashes under four loads, counted by their own count.py, and the page has no series of them yet',
 }
 type Facts = Record<string, { value: number; n: number; unit: string; source_line: string }>
 // A sentence can say it in words when all of them went on: "after our three crashes", "after each of the 3 crashes", "in one Postgres test",
