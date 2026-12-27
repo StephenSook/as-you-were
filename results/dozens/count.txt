@@ -38,6 +38,8 @@ memory, empty: 2,016 of 3,186 MiB available, 0 of 8,018 MiB of the kept region i
 memory, before: 1,387 of 3,186 MiB available, 3,735 of 8,018 MiB of the kept region in use, QEMU has 8,131 MiB
 memory, after: 1,055 of 2,948 MiB available, 3,783 of 8,018 MiB of the kept region in use, QEMU has 10,848 MiB
 memory, later: 1,063 of 2,948 MiB available, 3,783 of 8,018 MiB of the kept region in use, QEMU has 10,848 MiB
+new places in the pool after the crash: 30 of 64 MiB each, for 19 of 32 disks with 1 to 3 for each, within 1.4 s, and 30 of them within 10 s
+  13 disks were given none, and they are those of the 13 machines that stopped later
 FACT {"id": "dozens-1-went-on", "value": 19, "unit": "machines", "n": 32, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-1"}
 FACT {"worst": 9429, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-1", "id": "dozens-1-pause-ms", "value": 7905, "unit": "ms", "n": 32}
 FACT {"worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-1", "id": "dozens-1-stopped-later", "value": 13, "unit": "machines", "n": 32}
@@ -81,9 +83,11 @@ memory, empty: 2,004 of 3,186 MiB available, 0 of 8,018 MiB of the kept region i
 memory, before: 1,360 of 3,186 MiB available, 3,722 of 8,018 MiB of the kept region in use, QEMU has 8,401 MiB
 memory, after: 991 of 2,949 MiB available, 3,761 of 8,018 MiB of the kept region in use, QEMU has 11,040 MiB
 memory, later: 1,008 of 2,949 MiB available, 3,761 of 8,018 MiB of the kept region in use, QEMU has 11,040 MiB
+new places in the pool after the crash: 160 of 64 MiB each, for 32 of 32 disks with 5 to 5 for each, within 192.2 s, and 128 of them within 10 s
 FACT {"id": "dozens-2-went-on", "value": 32, "unit": "machines", "n": 32, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-2"}
 FACT {"worst": 7412, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-2", "id": "dozens-2-pause-ms", "value": 6899, "unit": "ms", "n": 32}
 FACT {"worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-2", "id": "dozens-2-stopped-later", "value": 0, "unit": "machines", "n": 32}
+FACT {"worst": 320, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-2", "id": "dozens-2-room-mib", "value": 320, "unit": "MiB", "n": 32}
 FACT {"worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-2", "id": "dozens-2-shortest-pause-ms", "value": 5648, "unit": "ms", "n": 32}
 == dozens-plain-2: virtax alone, vx 0.1.19
 FAIL not_every_machine_went_on: 0 of 32 machines went on

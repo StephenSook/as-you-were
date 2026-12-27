@@ -12,8 +12,11 @@ files do not say it, and `unclear` names those. Whoever counts has to count them
 
 A machine that came back can stop later. So a run that has plan.json asks each one again, a minute after the last round, and one that
 is not there then as the same machine is in `not_on` and in `stopped_later`. The first run, dozens-1, did not ask that."""
+from collections import Counter
 import json
+import math
 from pathlib import Path
+import re
 import sys
 import tarfile
 import tempfile
@@ -144,6 +147,27 @@ def each(root, said):
         yield trial["round"], max((then - before for before, then in zip(times, times[1:]) if then > asked), default=0), times[-1] - asked
 
 
+def places(path, machines, stood_still):
+    """What virtax's worker said of new places in the storage pool in the second Linux, and a fact about it. The file has those lines of the
+    server's journal, and of the refusals the first for each disk. `stood_still` are the machines that stopped, by their names."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    granted = [(float(line[1:line.index("]")]), re.search(r"layer=disk layer (\w+)", line)[1], int(re.search(r" at=(\d+)", line)[1]))
+               for line in lines if "granted a segment" in line]
+    refused = [line for line in lines if "no segment granted" in line]
+    size = math.gcd(*(at for _, _, at in granted)) >> 20
+    first, each = granted[0][0], Counter(layer for _, layer, _ in granted)
+    yield (f"new places in the pool after the crash: {len(granted)} of {size} MiB each, for {len(each)} of {machines} disks with "
+           f"{min(each.values())} to {max(each.values())} for each, within {granted[-1][0] - first:.1f} s, and {sum(at < first + 10 for at, _, _ in granted)} of them within 10 s")
+    if refused:
+        live = dict(re.search(r'told warm volume="(\w+)" live="(\w+)"', line).groups() for line in lines if "told warm" in line)
+        disk = dict(re.search(r"virtax\.machine\.id=(\w+) .* volume=(\w+)", line).groups() for line in lines if "served at its size" in line)
+        without = {machine for machine, volume in disk.items() if not each[live[volume]]}
+        yield (f"  {len(without)} disks were given none, and they are {'' if without == stood_still else 'NOT '}those of the {len(stood_still)} machines "
+               "that stopped later")
+    elif len(each) == machines:
+        yield dict(value=middle(each.values()) * size, unit="MiB", n=machines, worst=max(each.values()) * size)
+
+
 def count(folder):
     """The lines of count.txt."""
     for packed in sorted(Path(folder).glob("*.tar.xz")):
@@ -156,12 +180,13 @@ def count(folder):
             yield f"== {name}: {'our build ' + ran['build'] if takeover else 'virtax alone, ' + judge.Round(path(root, rounds(root)[1][0])).meta['virtax'].split(',')[0]}"
             yield f"{said['verdict']} {' '.join(said['reasons'])}: {said['went_on']} of {said['machines']} machines went on"
             yield from lines(said)
-            pauses, stopped = {}, 0
+            pauses, stopped = {}, set()
             for number, pause, last in each(root, said):
                 back = last > 1000  # An answer that late comes from no Linux that was told to crash.
                 how = "went on" if str(number) in said["silent_ms"] else "came back and stopped later" if back else "did not come back"
                 pauses[number] = pause
-                stopped += how == "came back and stopped later"
+                if how == "came back and stopped later":
+                    stopped.add(judge.Round(root / f"{number}-panic").meta["before"]["id"])
                 yield f"machine {number:2}: {how}" + (f", longest pause {pause:,} ms, last answer on the old connections {last:,} ms after the order"
                                                      if back else "")
             for row in map(json.loads, (root / "memory.jsonl").read_text().splitlines()):
@@ -169,12 +194,15 @@ def count(folder):
                 yield (f"memory, {row['when']}: {row['server']['MemAvailable'] >> 10:,} of {row['server']['MemTotal'] >> 10:,} MiB available, "
                        + (f"{kept['pages'] - kept['free'] >> 20:,} of {kept['pages'] >> 20:,} MiB of the kept region in use, " if kept.get("keeps")
                           else "") + f"QEMU has {row['qemu_kib'] >> 10:,} MiB")
+            said_of_pool = list(places(pool, said["machines"], stopped)) if (pool := Path(folder) / f"pool-{name}.txt").exists() else []
+            yield from (line for line in said_of_pool if isinstance(line, str))
             fact = dict(worst=None, commit=ran["build"] or ran["commit"], run=name)
             yield "FACT " + json.dumps(dict(id=f"{name}-went-on", value=said["went_on"], unit="machines", n=said["machines"], **fact))
             if takeover:
                 yield "FACT " + json.dumps(dict(fact, id=f"{name}-pause-ms", value=middle(pauses.values()), unit="ms", n=len(pauses),
                                                 worst=max(pauses.values())))
-                yield "FACT " + json.dumps(dict(fact, id=f"{name}-stopped-later", value=stopped, unit="machines", n=len(pauses)))
+                yield "FACT " + json.dumps(dict(fact, id=f"{name}-stopped-later", value=len(stopped), unit="machines", n=len(pauses)))
+                yield from ("FACT " + json.dumps(dict(fact, id=f"{name}-room-mib", **row)) for row in said_of_pool if isinstance(row, dict))
                 yield "FACT " + json.dumps(dict(fact, id=f"{name}-shortest-pause-ms", value=min(pauses.values()), unit="ms", n=len(pauses)))
 
 

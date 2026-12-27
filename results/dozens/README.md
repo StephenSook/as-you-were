@@ -20,7 +20,9 @@ This is the release `0c6fcfa0f832`, as it is handed out. The server is a virtual
 
 All 32 machines answered their callers again on the old connections. 27 to 29 s after the order to crash, 13 of them gave their last answer. <!-- not a result: read out of count.txt --> virtax said of them that they ran and that their disks waited for room.
 
-A machine writes to a place in the storage pool. After the crash the disks asked for new places, 64 MiB each, and within 1.4 s the worker gave out 30. <!-- not a result: read in the server's journal, which is not in this repository --> Then only those 64 places were left that it keeps for new disks, and it gave out no more. The 13 machines that stopped are exactly the 13 whose disk got no new place. Each of the other 19 had got one to three. <!-- not a result: read in the server's journal, which is not in this repository -->
+A machine writes to a place in the storage pool. After the crash the disks asked for new places, 64 MiB each, and within 1.4 s the worker gave out 30. <!-- not a result: counted in count.txt out of pool-dozens-1.txt --> Then only those 64 places were left that it keeps for new disks, and it gave out no more. The 13 machines that stopped are exactly the 13 whose disk got no new place. Each of the other 19 had got one to three. <!-- not a result: counted in count.txt out of pool-dozens-1.txt --> [`pool-dozens-1.txt`](pool-dozens-1.txt) has what the worker wrote about it into the server's journal.
+
+In `dozens-2` the pool had room. There each disk took 320 MiB of new places after the crash, five places of 64 MiB, and none was refused. <!-- fact: dozens-2-room-mib --> [`pool-dozens-2.txt`](pool-dozens-2.txt) has these lines.
 
 The pool had 8 GiB, which is the size of our test servers, and half of it was kept back for new disks. That is too small for 32 machines. [Our limits](../../docs/LIMITS.md) name this: a pool needs more room than its disks have taken. `raise status` does not look at it. It said "protected" before this crash, and a minute after it that the server keeps 32 machines.
 
@@ -49,7 +51,7 @@ Before these crashes the program was tried without one: with 3 and with 16 machi
 
 - One virtual server, and one crash in each round. No real server is in this result.
 - The machines are small, and each does one thing at a time. Nothing is said about 32 that are large or busy.
-- How much room a pool needs for how many machines was not measured.
+- How much room a pool needs was seen in one round alone, with machines that write little. Whether busier ones need more was not measured.
 
 ## How the runs ended
 

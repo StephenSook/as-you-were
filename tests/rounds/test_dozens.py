@@ -280,3 +280,9 @@ def test_the_page_says_what_was_counted():
     assert f"In the first round {stopped['value']} of {stopped['n']} stopped again" in page
     memory = re.findall(r"^memory, \w+: (.*) available, (.*) of the kept region in use, QEMU has (.*)$", text.split("== dozens-2:")[1].split("== ")[0], re.M)
     assert len(memory) == 4 and re.findall(r"^\| [^|]+ \| ([\d,]+ of [\d,]+ MiB) \| ([\d,]+ of [\d,]+ MiB) \| ([\d,]+ MiB) \|$", page, re.M) == memory
+    pool = re.findall(r"^new places in the pool after the crash: (\d+) of (\d+) MiB each, for (\d+) of (\d+) disks with (\d+) to (\d+) for each, within ([\d.]+) s", text, re.M)
+    short, room = pool
+    assert short[:6] == ("30", "64", "19", "32", "1", "3") and f"64 MiB each, and within {short[6]} s the worker gave out {short[0]}." in page
+    assert f"  {stopped['value']} disks were given none, and they are those of the {stopped['value']} machines that stopped later\n" in text
+    assert room[1:6] == ("64", "32", "32", "5", "5") and facts["dozens-2-room-mib"] == dict(facts["dozens-2-room-mib"], value=5 * 64, worst=5 * 64, n=32)
+    assert f"each disk took {facts['dozens-2-room-mib']['value']} MiB of new places after the crash, five places of 64 MiB" in page
