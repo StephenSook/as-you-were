@@ -10,7 +10,7 @@ does the server still work at a useful speed?
 
 ## The memory
 
-In all 9 rounds no byte came back wrong, no page that is kept was written over or given away, and the kernel had no line about a
+In all 10 rounds no byte came back wrong, no page that is kept was written over or given away, and the kernel had no line about a
 refused access.
 
 In two of them, the second round of 24 December 09:24 and the second one of 26 December 11:20, pages of the kept region had changed
@@ -21,7 +21,7 @@ its own and names it. The raw files of these two rounds do not show who it was.
 ## The speed
 
 The rule since 26 December, written before the rounds of that day: after the crash at least half of the speed before it, and never under
-1 MiB/s. **Eight of the 9 rounds are WRONG, and they stay WRONG.**
+1 MiB/s. **Nine of the 10 rounds are WRONG, and they stay WRONG.**
 
 | Round, UTC | Drive before, MiB/s | Drive after, MiB/s | Card before, MiB/s | Card after, MiB/s | Judged |
 |---|---|---|---|---|---|
@@ -34,6 +34,7 @@ The rule since 26 December, written before the rounds of that day: after the cra
 | [`26-1310`](26-1310), again-1 | 208.2 | 99.9 | 7.0 | 6.3 | WRONG: the drive below half, 48 % |
 | [`26-1647`](26-1647), again-1 | 197.6 | 81.6 | 6.8 | 5.5 | WRONG: the drive below half, 41 % |
 | [`26-2110`](26-2110), again-1 | 184.4 | 114.5 | 6.3 | 5.6 | as it has to be, 62 % |
+| [`27-0453`](27-0453), again-1 | 182.4 | 89.5 | 6.3 | 5.2 | WRONG: the drive below half, 49 % |
 
 The rule of 24 December asked for 5 MiB/s on the card, a number that was never measured on it. Before the first crash the load ran for
 15 s in `26-1120` and for 60 s since then. Today's judge calls the rounds of 24 December not complete, because the speed before the
@@ -66,14 +67,33 @@ After the crash 64 % of what three processors got before it. So the missing proc
 | before, alone | 405.8 | 411.7 | 408.7 |
 | after, alone | 442.4 | 413.9 | 428.2 |
 
-- **Alone, the drive lost nothing:** 409 MiB/s before the crash and 428 after it, with three processors on both sides.
-- Beside the other loads the two numbers after the crash are too far apart. They are played once more, and these stay here.
-- Why the load gets less beside the others after a crash is not shown.
+Alone, the drive lost nothing. Beside the other loads the two numbers after the crash are too far apart, so the rule wants it played once more, with both kept.
+
+**The second comparison once more, `27-0453`,** on 27 December, with the same rule and the same source.
+It had been played once before, at 00:34 UTC. That play does not count, because its programs were a mix of two source trees ([below](#which-programs-were-played)), and it is not here. Beside the other loads its two numbers
+after the crash, 121.0 and 79.6 MiB/s, were too far apart as well.
+
+| Drive, MiB/s, 3 processors, played once more | One | Two | Middle |
+|---|---|---|---|
+| before, beside the other loads, once more | 130.3 | 127.3 | 128.8 |
+| after, beside the other loads, once more | 92.1 | 88.4 | 90.3 |
+| before, alone, once more | 396.4 | 404.9 | 400.6 |
+| after, alone, once more | 439.7 | 439.0 | 439.3 |
+
+**With three processors on both sides our load alone is not slower after the crash.** The rule had asked for 85 % of the speed before, and it got 110 %, and 105 % the first time. With all four processors it had
+got 482 MiB/s before the crash, and 525 the first time. A server that is without one afterwards gets 91 and 82 % of that. And beside the other loads of the
+test it gets less after the crash: 90 MiB/s and not 129, which is 70 %, with three processors on both sides. All loads together moved 1,018 and 945 MiB/s on
+that drive before the crash, and 761 and 737 after it.
+
+- Why it gets less beside the others is not shown. The rule wants the settings of both Linuxes held against each other: after the crash the drive takes 64 requests at a time in each queue
+  and not 1,023, and it has 4 ways to the processors and not 5. Linux does that in each second Linux after a crash ([limits](../../../docs/LIMITS.md)). We did not test whether that is the reason. One more thing we saw in both plays and had not expected: the login that takes in zeros moved
+  11,711 to 18,024 MiB a minute in the turns after the crash, and 1,666 to 2,467 in the turns before it. We did not test whether the one is the reason for the other.
+- Beside other loads it can still fall under half of what it had with all four processors. The table of the rounds shows that, `27-0453` too.
 
 ## Which programs were played
 
 The hashes of the three programs `raise`, `raise-first` and `raise-state` were not kept by these rounds, and that is a gap. On 27 December a
-round of the same test, which is not here, turned out to have played a mix of two of our source trees, because both had been compiled into
+round of the same test, the one of 00:34 UTC, turned out to have played a mix of two of our source trees, because both had been compiled into
 one folder. So we looked again at the four rounds of 26 December here and at [the one with UEFI](../uefi), which the same test played.
 
 - What the files show: `build.txt` has the hash of the image of the second Linux, and `raise-first` is in that image. It is the same image
@@ -86,6 +106,8 @@ one folder. So we looked again at the four rounds of 26 December here and at [th
   of the files and builds on the computer that compiled them, and these times are not here.
 - `26-2110` says "with changes" behind its tree. The change was in `tests/rounds/still.sh` alone, for the two restart rounds that were
   played with it just before, and not in a program. That too is our word.
+- `27-0453` was played from the same tree with the same change, compiled into a folder of its own, and that is our word as well. It has the same image, and it is the first
+  round here whose hashes were written down when it ended ([`programs.txt`](27-0453/programs.txt), by our own script and so not in `SHA256SUMS`).
 - The two of 24 December were not looked at again.
 
 | Rounds | Tree in `where.txt` | A public commit with the same folder `raise/` |
@@ -93,7 +115,7 @@ one folder. So we looked again at the four rounds of 26 December here and at [th
 | `26-1120` | ac45901c5 | 24c403a05 |
 | `26-1310`, with UEFI | 1c9904d56 | 7a78a00db |
 | `26-1647` | ea34179ce | 7a78a00db |
-| `26-2110` | 0cfe5f605 | c59509e1b |
+| `26-2110`, `27-0453` | 0cfe5f605 | c59509e1b |
 
 Since 27 December the test writes the hashes of its programs down (`programs.txt`), and we compile each source tree into a folder of its own.
 
@@ -104,7 +126,7 @@ Since 27 December the test writes the hashes of its programs down (`programs.txt
 
 ## Count it again
 
-    python3 tests/rounds/still/count.py results/again/iommu/26-2110/*-1
+    python3 tests/rounds/still/count.py results/again/iommu/27-0453/*-1
 
 `busy.txt` of `twice-1` is the load before the first crash, and that of `again-1` the one after it. The comparisons are in `fewer.txt`,
 which also has the settings of both Linuxes. `tests/rounds/test_iommu_speed.py` holds the tables against these files.
