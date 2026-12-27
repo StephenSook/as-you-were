@@ -3,12 +3,14 @@
 After a crash the server runs on in its second Linux, and [`raise grow`](../../../docs/DESIGN.md) makes it safe against the next one. That takes some
 seconds and has several steps. What if the server crashes again in between? This test crashes it once at each of 15 places.
 
-Played on 27 December 2026 on a virtual server, with the joined build 376e6b61b. That commit is not public yet. **No machine ran on the server.** The rounds are a test
+Played on 27 December 2026 in three rounds, each on a virtual server that was made anew, with the joined build 376e6b61b. That commit is not public yet. **No machine ran on the server.** The rounds are a test
 of the steps, and no counted series. No real server is among them.
 
 **How each one goes.** The server starts as usual and crashes. Its second Linux comes up, and there the test runs `raise grow`. At the named place the
-server crashes again. At seven places a control build of `raise` does that after its own step, and at six a test module in the kernel. About twenty times a
-second the server writes on its console whether it calls itself protected. Its last word before the second crash counts.
+server crashes again. At seven places a control build of `raise` does that after its own step, and at six a test module in the kernel. In `unlisted` and `end` the test
+crashes the server about 3 s after `raise grow` has ended. In `unlisted` that module had also kept one function of the kernel from doing its work.
+Several times a second the server writes on its console whether it calls itself protected. The longest gap was 0.9 s, and the last word came 2 to 209 ms before the second
+crash. That last word is the one in the table.
 
 **What has to come** stands for each place in [`steps.txt`](../../../tests/rounds/still/steps.txt), and was there before the rounds:
 
@@ -32,10 +34,10 @@ second the server writes on its console whether it calls itself protected. Its l
 | `memory-half` | in our module, at the twelfth block of memory that it handed over | no | back | 27-0159 |
 | `memory` | when all memory was there | no | back | 27-0159 |
 | `checked` | after the last check | no | back | 27-0159 |
-| `unlisted` | after all of it, but from the fifth time on the kernel had not written that list anew | no | back | 27-0159 |
+| `unlisted` | after all of it, but from the fifth time on the kernel had not written that list anew. `raise grow` noticed: "NOT PROTECTED: 10 blocks of memory are not in the list for the second Linux" | no | back | 27-0159 |
 | `end` | after all of it | yes | back | 27-0159 |
 
-All 15 ended as they have to.
+All 15 ended as they have to. Six of them did so only at the second try.
 
 ## Six of them were wrong at first
 
@@ -43,17 +45,23 @@ In the rounds 27-0103 and 27-0108 all six places that have to end with `back` en
 the server had called itself protected and was not. The raw files of these six are here too.
 
 The next Linux had come up each time, and had found the kept memory. What ended it was our test. The program that stands there for the machines
-looks at pages that the test had marked. A part of its list was of an older start of the server. Where the new Linux itself lay at such an address, the kernel
-refused the look (`look: FAILED memory at ...: Operation not permitted`), the program gave up, and the server restarted as it has to when nothing goes on.
+looks at pages that the test had marked. A part of its list was of an older start of the server. At one of these addresses the kernel
+refused the look (`look: FAILED memory at ...: Operation not permitted`), the program gave up, and the server restarted as it has to when nothing goes on. In all six
+the address was 39 to 272 MiB above the start of the new Linux. We take it for that Linux's own memory. The consoles say where it begins, and not where it ends.
 
 We changed the test (commit f788ff1ba): in this test the program leaves the pages of the older start out. Then we played these six again, and only these. That is 27-0159.
+
+**The repeat had another layout, so it shows less than we wanted.** In the six wrong ones 2 GiB were kept, and the next Linux lay directly behind the kept memory
+(`elfcorehdr=0x1c0000000`). In 27-0159 1 GiB was kept, and it never lay directly behind. In the six wrong ones the program also ended before it had said how many of the kept
+pages were whole. This test has not been played again in the old layout yet. That is planned. In the round [`guilty/machine`](../guilty) the second Linux after the second crash did lie
+there, with 2 GiB kept, and three of three machines went on. But that crash came after a finished `raise grow`.
 
 ## What this does not show
 
 - What a machine or a connection would have noticed. None was there. [`guilty`](../guilty) and [`ten`](../ten) have machines, but no crash before `raise grow` was done.
 - Each place was played once with the result in the table. Two rounds were begun before, at 00:31 and 00:51 UTC, and ended before any crash: a package was missing on
   the server, and our programs did not compile in a folder that had parts of two versions. Their files are not here.
-- In the six that came back, 1,000 of 1,000 marked pages in the kept memory were whole. The same program also prints
+- In the six of 27-0159, 1,000 of 1,000 marked pages in the kept memory were whole. The same program also prints
   `look: FAILED 0 of the 1 regions of kept memory are of this crash`. The region is the one that the server made at its usual start, and the program expects one of the
   Linux that had just died. It does not count the pages of an older one there. So for the pages of that region these rounds say nothing.
 - The kept region had 2 GiB in 27-0103 and 27-0108, and 1 GiB in 27-0159. The firmware was a BIOS, and there was no IOMMU.
@@ -74,6 +82,9 @@ We changed the test (commit f788ff1ba): in this test the program leaves the page
 | `steps.txt` | what came at each place, as the loop wrote it down |
 | `<place>.console.txt.xz` | the server's console from before the second crash until it was back |
 | `<place>.wake.jsonl` | what the Linux that woke wrote down of itself. Empty where none woke |
+| `where.txt` | the kernel, the processor, the firmware, the size of the kept region, and the source by its tree |
+| `programs.txt` | the hashes of the programs, in 27-0159 |
+| `unlisted.said.txt`, `end.said.txt` | what `raise grow` said there, in 27-0159 |
 | `image.txt` | the hash of the image of the second Linux. It has the test's program in it, so it changed with the test |
 
 Taken out of the consoles: the hash of a key that Ubuntu's kernel makes for itself, `(hash)`, and one word, the name of an

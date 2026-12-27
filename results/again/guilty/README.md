@@ -1,8 +1,9 @@
 # A server that crashes three times because of one machine
 
-A server that goes on after each crash could also go on crashing, again and again, for the same reason. So the second Linux writes down for which machine
-the crashed processor was at work. The third such crash within ten minutes keeps that one machine down, and the others go on.
-[How it works](../../../docs/DESIGN.md) stands in the design.
+A server that goes on after each crash could also go on crashing, again and again, for the same reason. So the crash itself leaves a note for which machine the
+crashed processor was at work, and the second Linux keeps a list of them. The third such crash within ten minutes keeps that one machine down, and the others go on.
+[How it works](../../../docs/DESIGN.md) stands in the design. **It helps only where a machine is known to be the cause.** If a machine makes the server crash from an interrupt, no cause is
+known, and nothing stops it from doing that again and again. That stands in [LIMITS](../../../docs/LIMITS.md).
 
 Three rounds on 27 December 2026, each on a virtual server that was made anew, with the joined build 376e6b61b. That commit is not public yet. They are trials and no counted series. No real server
 is among them.
@@ -14,12 +15,15 @@ machine: on one it sends numbers and gets answers (`ask`), on the other it only 
 | Round | What the server died of | Who is to blame | What had to come |
 |---|---|---|---|
 | [`machine`](machine), 02:08 UTC | in a call of the machine `asks` | `asks` | after the third crash `asks` stays down, and the other two go on |
-| [`interrupt`](interrupt), 02:02 UTC | in an interrupt that only came while that machine was at work | no machine | all three go on each time |
+| [`interrupt`](interrupt), 02:03 UTC | in an interrupt that only came while that machine was at work | no machine | all three go on each time. After the third crash the test takes its module away, or the server would go on crashing |
 | [`machine-one-unheard`](machine-one-unheard), 00:58 UTC | as in `machine` | `asks` | as in `machine` |
 
 **What came.** `machine` and `interrupt` ended as they had to. **`machine-one-unheard` came before them, and its judge says WRONG:** nothing was heard of `other-2`.
-The program that listens to that machine began before the machine's own program did. It was refused, and ended. So nothing outside saw how that machine went through the crashes. We
+The program that listens to that machine began before the machine's own program did. It was refused, and ended. That it was refused is our word: the public file is empty. So nothing outside saw how that machine went through the crashes. We
 repaired the listener (commit 1df93a78e) and played the round again. That is `machine`. Of the other two machines the judge had nothing to say against.
+
+Each server had 4 processors, a BIOS and no IOMMU, and 2 GiB were kept for its machines, which had 2 processors and 512 MiB each. After the third crash we listened
+for 105 to 106 s more.
 
 How long each connection was silent at each of the three crashes, in s:
 
@@ -42,6 +46,8 @@ What `vx machine get` says of the machine that stays down:
 > it ran when this server's Linux ended and did not come back: this server crashed 3 times in 10 minutes while it was at work for this machine. It stays down until
 > somebody stops it and starts it again. It is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started
 > from its disks
+
+Its `phase` in `asks.json` is still `running`. That is what virtax heard last, and [LIMITS](../../../docs/LIMITS.md) says so. The text above stands in `waiting`.
 
 At the end of each round `raise status` said "protected against a crash of this server's Linux: yes". 3 of 4 processors ran, and 254 MiB of the server's memory stayed away.
 

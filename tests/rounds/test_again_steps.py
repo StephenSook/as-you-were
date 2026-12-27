@@ -72,6 +72,33 @@ def test_the_loop_wrote_down_what_the_console_says(name):
         assert len(wakes) == (steps.ENDS[step] == "back"), step
 
 
+def test_how_often_the_server_said_it():
+    gaps, last = [], []
+    for path in PAGE.glob("*/*.console.txt.xz"):
+        text = lzma.open(path, "rt", errors="replace").read()
+        panic = float(re.search(r"\[ *([\d.]+)\] Kernel panic", text)[1])
+        times = [float(at) for at in re.findall(r"\[ *([\d.]+)\] still: protected", text) if float(at) < panic]
+        gaps += [after - before for before, after in zip(times, times[1:])]
+        last.append(round((panic - times[-1]) * 1000))
+    assert len(last) == 21 and f"The longest gap was {max(gaps):.1f} s, and the last word came {min(last)} to {max(last)} ms before" in TEXT
+
+
+def test_the_repeat_had_another_layout():
+    for name, step in [(name, step) for name in ("27-0103", "27-0108", "27-0159") for step, ends in steps.ENDS.items() if ends == "back" and step in said(PAGE / name)]:
+        text = console(PAGE / name, step)
+        start = int(re.search(r"elfcorehdr=(0x[0-9a-f]+)", text)[1], 16)
+        assert (start == 0x1C0000000) == (name != "27-0159")
+        if name != "27-0159":
+            refused = int(re.search(r"look: FAILED memory at (0x[0-9a-f]+)", text)[1], 16)
+            assert 39 <= (refused - start) >> 20 <= 272 and "marked pages whole" not in text
+
+
+def test_raise_grow_noticed_what_the_kernel_had_missed():
+    assert "NOT PROTECTED: 10 blocks of memory are not in the list for the second Linux" in (PAGE / "27-0159/unlisted.said.txt").read_text()
+    assert "NOT PROTECTED" not in (PAGE / "27-0159/end.said.txt").read_text()
+    assert ["still: raise grow ended with 1" in console(PAGE / "27-0159", step) for step in ("unlisted", "end")] == [True, False]
+
+
 def test_the_marked_pages_were_whole_where_it_came_back():
     for step in said(PAGE / "27-0159"):
         text = console(PAGE / "27-0159", step)

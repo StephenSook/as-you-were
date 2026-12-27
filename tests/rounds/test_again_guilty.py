@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -69,6 +70,25 @@ def test_what_the_server_said():
         status = (PAGE / kind / "status.txt").read_text()
         assert "protected against a crash of this server's Linux: yes" in status
         assert "3 of 4 processors run" in status and "254 MiB of its memory stay away" in status
+
+
+def test_when_each_round_began_and_how_long_it_was_heard_afterwards():
+    after = []
+    for kind in (*KINDS, UNHEARD):
+        begun, ended = (int((PAGE / kind / name).read_text()) for name in ("begun", "ended"))
+        assert f"[`{kind}`]({kind}), {time.strftime('%H:%M', time.gmtime(begun))} UTC" in TEXT
+        after.append(ended - max(json.loads(line)["utc"] for line in (PAGE / kind / "crashes.jsonl").read_text().splitlines()))
+    assert f"{min(after)} to {max(after)} s more" in TEXT.replace("\n", " ")
+
+
+def test_the_machine_that_is_down_is_still_called_running():
+    assert json.loads((PAGE / "machine/asks.json").read_text())["phase"] == "running"
+
+
+def test_the_second_linux_that_lay_directly_behind_the_kept_memory_went_on():
+    text = lzma.open(PAGE / "machine/console.txt.xz", "rt", errors="replace").read()
+    assert re.findall(r"Kernel command line: elfcorehdr=(0x[0-9a-f]+)", text)[1] == "0x1c0000000"
+    assert re.findall(r"raise-first: it went on in a second Linux with (\d) of 3 machines", text) == ["3", "3", "2"]
 
 
 def test_the_programs_are_those_of_the_joined_build():
