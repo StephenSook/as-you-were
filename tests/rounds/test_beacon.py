@@ -143,3 +143,31 @@ def test_without_a_beacon_the_seed_says_it_as_before(tmp_path):
     its = row(tmp_path, seed=32)
     pause, processor = chain.plan(32, 10)[3]
     assert its.moment(4, 1000) == (1000 + pause * 10**9, processor) and its.saved == []
+
+
+def hours(tmp_path, monkeypatch, takes, **args):
+    """The numbers of the crashes that a row plays when each takes so many seconds."""
+    clock, played = [0], []
+    monkeypatch.setattr(chain, "now", lambda: clock[0])
+    monkeypatch.setattr(chain, "part", lambda *_: {"second": "1", "keeps": ["x"], "worker": "w"})
+    monkeypatch.setattr(chain, "tree", lambda: "t")
+    its = row(tmp_path, **{"seed": 1, "what": "run", "hours": None} | args)
+    its.n, its.meta, its.facts, its.consoles, its.watched, its.machine = "3", {}, {}, {}, [], "m"
+    its.caller = chain.argparse.Namespace(own=chain.argparse.Namespace(who=()))
+    its.ends, its.status, its.make = lambda n: 0, lambda n: {"lines": [chain.NONE]}, lambda worker: None
+    its.look = lambda number: ({"line": "", "boot": "b", "total_kb": 1, "processors": 4}, [], 0)
+
+    def plays(number, due, processor):
+        clock[0] += takes * 10**9
+        played.append(number)
+        return clock[0]
+    its.round = plays
+    its.run()
+    return played
+
+
+def test_a_row_with_an_end_in_hours_begins_no_crash_after_it(tmp_path, monkeypatch):
+    # 0, 40 and 80 minutes after the start of the row, and none at 120.
+    assert hours(tmp_path, monkeypatch, 2400, hours=2, rounds=100) == [1, 2, 3]
+    assert hours(tmp_path, monkeypatch, 2400, hours=None, rounds=5) == [1, 2, 3, 4, 5]
+    assert hours(tmp_path, monkeypatch, 60, hours=2, rounds=4) == [1, 2, 3, 4]
