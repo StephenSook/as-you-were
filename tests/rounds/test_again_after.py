@@ -52,7 +52,7 @@ def test_the_servers_had_one_build_that_differs_in_one_program_from_the_joined_o
         assert "a new server of 8448 MiB" in read(name, "server.txt") and "140000000-17fffffff : Persistent Memory" in read(name, "server.txt")
 
 
-def test_when_virtax_said_not_protected_and_when_the_first_look_came():
+def test_when_our_worker_said_not_protected_and_when_the_first_look_came():
     said, ready = {}, {}
     for name in ROWS:
         lines = read(name, "journal-lines.txt").splitlines()
@@ -66,4 +66,4 @@ def test_when_virtax_said_not_protected_and_when_the_first_look_came():
         ready[name] = ROWS[name][4]
     text = " ".join(TEXT.split())
     assert f"about the machine {said['processor-1']:.1f} s after the start of the second Linux, and {said['processor-0']:.1f} s in the other round" in text
-    assert f"later than the {ready['processor-1']} and {ready['processor-0']} s in the table" in text
+    assert f"after the {ready['processor-1']} and {ready['processor-0']} s in the table" in text
