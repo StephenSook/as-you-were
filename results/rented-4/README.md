@@ -27,7 +27,7 @@ The build is de53afe1b, the release. In each round a machine made with `vx` coun
 
 **Practice.** One round with each load came before the 100. All four are whole. They are in `practice/` and do not count. <!-- not a result: uncounted practice, trials.txt -->
 
-**Ordered after `raise status` had said yes.** The script asked it right before each order, and it said yes in 100 of 100 rounds. <!-- fact: rented-4-raise-said-yes --> The panic came 14.8 to 45.5 s after the question, because the judges play their three cases in a drawn order and the crash is held for a drawn time. <!-- fact: rented-4-raise-to-panic --> One start was not begun, because `raise status` said no. That was a false alarm of ours. Nothing was crashed by it, and [`trials.txt`](trials.txt) has its time and its reason.
+**Ordered after `raise status` had said yes.** The script asked it right before each order, and it said yes in 100 of 100 rounds. <!-- fact: rented-4-raise-said-yes --> The panic came 14.8 to 45.5 s after the question, because the judges play their three cases in a drawn order and the crash is held for a drawn time. <!-- fact: rented-4-raise-to-panic --> One start was not begun, because `raise status` said no. That was a false alarm of mine. Nothing was crashed by it, and [`trials.txt`](trials.txt) has its time and its reason.
 
 ## Why ten rounds were silent for longer
 
@@ -45,7 +45,7 @@ In ten rounds, one of each ten, one more machine was asked over a connection tha
 
 `tests/second-count`, which is published with the release, was written apart from both judges and before these rounds. From the raw files alone it says `WENT ON` for 93 of the 100 and `NOT KNOWN` for 7. For none does it say that the machine began anew. <!-- not a result: second-count.txt, a count beside the judges -->
 
-In these seven all its checks but one are right. That one compares the clocks of the machine and the caller around the crash. In five rounds an answer that the machine had written before the crash reached the caller only after it. In the other two the last answer before the silence came about 0.2 s late. So the two readings that it takes do not belong together there. Over the whole of each of the 100 rounds the two clocks went apart by 4 ms or less, and our own comparison (`clocks.txt`) says of all 100 that they fit. <!-- not a result: read out of second-count.txt and the program's long form -->
+In these seven all its checks but one are right. That one compares the clocks of the machine and the caller around the crash. In five rounds an answer that the machine had written before the crash reached the caller only after it. In the other two the last answer before the silence came about 0.2 s late. So the two readings that it takes do not belong together there. Over the whole of each of the 100 rounds the two clocks went apart by 4 ms or less, and my own comparison (`clocks.txt`) says of all 100 that they fit. <!-- not a result: read out of second-count.txt and the program's long form -->
 
 ## What each round shows beside the crash
 
