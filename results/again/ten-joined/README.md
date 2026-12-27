@@ -3,7 +3,7 @@
 Four rows on 27 December 2026, between 18:27 and 19:07 UTC, each on a virtual server that was made anew for it. **No real server is among them, and nothing here says that a real one is protected again after a crash.**
 
 **The same release was tried on a real server on the same day. The machines went on after each of three crashes, but the server was not protected again after any of them.** It named two devices of its
-processor, and it needs its restart there until that is repaired.
+processor, and it needs its restart there until that is repaired. Until then its own Linux had 2,958 MiB of memory and ran on 11 of its 12 processors, and that restart stops the machines on it, unless they are moved first.
 
 All rows here were played with one build. By our own notes it is the release whose `release.txt` has the SHA-256
 51b690172b039c68a2e70d94c053f49c5ae3d11e620b2f5af283a8d9bda14ebf, made from the commit 0c6fcfa0f832. That release is not public yet.
@@ -15,9 +15,10 @@ All rows here were played with one build. By our own notes it is the release who
 | [`control`](control) | 8,448 MiB, 1 GiB kept | 2, before the second one the Linux that waits for the next crash was taken out | held after the first, LOST at the second, as it has to be | after the first | none was set |
 | [`ten`](ten) | 8,448 MiB, 1 GiB kept | 10 | held after 10 of 10 | after 10 of 10 | **yes, one:** after crash 1 this virtual server was protected again in 11.004 s, and the plan had said within 11 |
 
-- **Held:** the machine's Linux and its program ran on from the same start, and no line of the two connections is missing. A silence is no fault as long as it is shorter than 180 s.
+- **Held:** the machine's Linux and its program ran on from the same start, both connections stayed open, no line is missing or came twice, no page of the machine's memory was wrong, and the virtual server was protected
+  again within 240 s. A silence is no fault as long as the connection that asks has its next line within 180 s, and the one that listens within 240 s.
 - **Whole:** at most 768 MiB of the server's memory stay away, each piece with a name, and at most one processor is missing.
-- **Kept:** set aside for machines and for the Linux that takes over.
+- **Kept:** set aside for the memory of machines. Beside it 1 GiB is kept for a small disk, and the Linux that takes over has a place of its own.
 
 The rules are those of [the first ten](../README.md) ([`orders.txt`](../orders.txt)). The limits were our own forecast, written before each row.
 
@@ -25,9 +26,9 @@ The rules are those of [the first ten](../README.md) ([`orders.txt`](../orders.t
 with an earlier build, it was 1,719 ms. We do not know yet why.
 
 A control of its own asked whether this build is slower than the earlier build 6db2bdf1b in one step: from the start of the storage server until the network is there. Three virtual servers with each
-build crashed three times, and the first crash of each was left out by a rule written before. The middle of six was 754.5 ms here and 717.0 ms there. By that rule it is **undecided**: not shown to be
-slower, and not shown to be faster. The files of that control are not here. Both builds load the network's parts in the order that [another control](../first-crash/README.md#the-control-is-the-newer-build-slower) had found
-138 ms slower than the release de53afe1b, and this control does not look at that part.
+build crashed three times, and the first crash of each was left out by a rule written before. The middle of six was 754.5 ms here and 717.0 ms there. This build was slower by
+37.5 ms, and the rule calls it slower only when the middles are 50 ms or more apart and each crash here took longer than each one there. So it is **undecided**: not shown to be slower, and not shown to be faster. The files of that control are not here. Both builds load the network's parts in the order that [another control](../first-crash/README.md#the-control-is-the-newer-build-slower) had found
+138 ms slower than the release de53afe1b, so this control cannot show that loss. Against that release we expect this build to be slower in this step on virtual servers.
 
 ## The plans, and what came of them
 
