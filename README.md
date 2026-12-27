@@ -27,7 +27,7 @@ On virtual servers a small [Kubernetes](results/k3s/README.md) saw no change of 
 | a minute | The lines at the top, and [the crashes of the rented server under load](results/rented-4/README.md) <!-- not a result: a reading time and a link --> |
 | five minutes | [How it works](#how-it-works), with [its diagram](docs/pictures/how.svg) <!-- not a result: a reading time and links --> |
 | a quarter of an hour | [How we tested](#how-it-was-tested) and [what it cannot do](docs/LIMITS.md) <!-- not a result: a reading time and links --> |
-| no server | `python3 tests/second-count/count.py --table` counts crashes of the rented server again from their packets, with Python 3.12 <!-- not a result: a command --> |
+| no server | [Count crashes of the rented server again from their packets](#try-it), on any computer with Python <!-- not a result: a link --> |
 
 ## On a real server
 
