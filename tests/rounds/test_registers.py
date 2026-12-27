@@ -72,6 +72,21 @@ SERVERS = {
 LOOKS = {"looks-11.0.3": (520, "11.0.3"), "looks-11.1.4": (521, "11.1.4")}
 
 
+def test_each_file_of_places_has_the_same_steps_of_another_kvm():
+    """cpu.sh takes the file that fits the server, so a step has to be the same one in each."""
+    steps, builds = {}, {}
+    for file in sorted((ROOT / "tests/rounds/cpu").glob("places*")):
+        lines = [line.split() for line in file.read_text().splitlines() if line and line[0] != "#"]
+        builds[file.name] = {words[1]: words[2:] for words in lines if words[0] == "module"}
+        steps[file.name] = [(name, function, offset.partition("/")[2], " ".join(said))
+                            for name, function, offset, *said in lines if name != "module"]
+    assert sorted(steps) == ["places", "places-6.17"]
+    assert steps["places"] == steps["places-6.17"] and len(steps["places"]) == 18
+    assert all(sorted(of) == ["kvm", "kvm_amd"] for of in builds.values())
+    ids = [build for of in builds.values() for all_ids in of.values() for build in all_ids]
+    assert len(ids) == len(set(ids)) == 6 and all(re.fullmatch("[0-9a-f]{40}", build) for build in ids)
+
+
 def rounds(folder):
     """The folders of the rounds of a series, or the one round that was played with the installed release."""
     return [folder] if (folder / "round.json").exists() else sorted(path for path in folder.iterdir() if path.is_dir())

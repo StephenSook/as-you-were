@@ -12,8 +12,9 @@
 # With -moved, the interrupts of the server's own network cards are moved away from the processor that crashes.
 # With -nmi, an interrupt from outside makes processor 0 panic wherever it is, and the machine's processor 0 is put there:
 # so a busy machine is most often hit while its own code runs. With -at-<name>, a processor of the machine is at one
-# instruction of KVM when the server crashes: cpu/places has them all. With -at-interrupt the processor of the server that
-# panics is itself at work on the machine's, and the panic comes out of its own timer's interrupt. With -late, a processor of
+# instruction of KVM when the server crashes: cpu/places has them all, and cpu/places-6.17 for that kernel. With
+# -at-interrupt the processor of the server that panics is itself at work on the machine's, and the panic comes out of its
+# own timer's interrupt. With -late, a processor of
 # the server that runs one of the machine's gets no time until the machine is being written down, and the machine must not go
 # on. With -odd the machine has no Linux: it holds a value that no system uses in every register that it may write, and names
 # those that come back changed (cpu/odd/odd.c); with -odd-calls it calls its monitor all the while. These two go before the
@@ -159,13 +160,30 @@ stands() { # is there a kind in which a processor stands at one instruction?
   case " ${kinds[*]}" in *-at-*) ;; *) return 1 ;; esac
 }
 
+places_of() { # sets steps to the file whose places are those of the KVM of this server, told by what the linker called it
+  local file module ids id same
+  for file in "$here"/cpu/places*; do
+    same=0
+    while read -r _ module ids; do
+      id=$(on "tail -c 20 /sys/module/$module/notes/.note.gnu.build-id | od -An -tx1 | tr -d ' \n'" < /dev/null)
+      [ "${#id}" = 40 ] && [[ " $ids " == *" $id "* ]] || continue 2
+      same=$((same + 1))
+    done < <(grep '^module ' "$file")
+    [ "$same" = 2 ] || continue
+    steps=$file
+    return
+  done
+  echo "none of $(cd "$here" && echo cpu/places*) has the places of this server's KVM" >&2
+  exit 2
+}
+
 planted() { # the modules of this test that its kinds need
   ! stands || echo stand
   case "${kinds[*]} " in *'-late '*) echo late ;; esac
 }
 
 setup() { # a new server with our areas in force and virtax's own services switched off
-  local boot module ids id
+  local boot
   # virtax writes nothing more to a disk with less than 20 GiB free. The file has holes and stays small.
   truncate -s 40G "$work/pool.img"
   server down "$n"
@@ -192,18 +210,14 @@ setup() { # a new server with our areas in force and virtax's own services switc
   on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
   back "$boot"
   on 'findmnt -n /keep' > /dev/null || { echo '/keep is not mounted after the installation' >&2; exit 2; }
-  ! stands || while read -r _ module ids; do
-    id=$(on "tail -c 20 /sys/module/$module/notes/.note.gnu.build-id | od -An -tx1 | tr -d ' \n'" < /dev/null)
-    [ "${#id}" = 40 ] && [[ " $ids " == *" $id "* ]] ||
-      { echo "the places of cpu/places are not those of this server's $module" >&2; exit 2; }
-  done < <(grep '^module ' "$here/cpu/places")
+  ! stands || places_of
   address=$(server show "$n" | sed -n 's/^address=\(.*\)\.[0-9]*$/\1.200/p')
 }
 
 stand() { # stand <name> <processor> <file> <time> <ms>: this processor of the server panics when one of the machine's comes to the place
   # for this time, counted when so many ms have gone by
   local function offset vector=0
-  read -r _ function offset _ < <(grep "^$1 " "$here/cpu/places")
+  read -r _ function offset _ < <(grep "^$1 " "$steps")
   [ "$function" != - ] || function=
   [[ $offset != */* ]] || { vector=${offset#*/}; offset=${offset%/*}; }
   # The login may end in order or with the server.

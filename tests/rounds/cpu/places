@@ -2,6 +2,7 @@
 # what it knows of a processor all instructions find the same, so there is one place behind each write that counts.
 # The offsets belong to these builds of KVM, which cpu.sh compares before the first round: those of Ubuntu's 7.0.0-56-generic
 # and 7.0.0-44-generic. In both the same instructions stand there, seen in what the compiler made of the six functions.
+# places-6.17 has the same places in the KVM of Ubuntu's 6.17.0-42-generic, and cpu.sh takes the file that fits the server.
 #
 # Where a number stands behind the offset, KVM is at work with that interrupt of the machine: 236 is its own timer's. One of
 # a disk or a network card that is lost can be made good by the next, a timer's only when it is set already to ring again.
