@@ -67,4 +67,5 @@ After the 100 the same server was crashed four more times while a screen was rec
 - `counted.txt` is what `count.py` and `counted.py` print, `longer.txt` what `longer.py` prints. `longer.py` needs the unpacked folder: `python3 results/rented-4/raw.py unpack results/rented-4 <new folder>`.
 - `second-count.txt` is what the third count prints.
 - `again.txt` is what both judges say today, from the files alone. To ask them yourself, with Linux and Go: `python3 results/rented-4/raw.py again`.
+- `open/h-001/guest.jsonl` has the answers of the first round as they are in its archive. The website plays this round, and its links lead to the lines of that file. It was not chosen for what it shows: it is the one with the lowest number.
 - In each round `raw.tar.xz` holds the large files, and `raw.txt` lists all of them with length and SHA-256. Beside it lie the word of the round, what the load and the second machine said, the console, and the server before and after.
