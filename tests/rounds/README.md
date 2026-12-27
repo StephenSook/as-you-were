@@ -770,6 +770,11 @@ files of `stock.py`, and these in its folder of the clients:
 `k3s.json` says what has to be shown. `k3s_judge.py` reads it from these files and asks `stock_judge.py` about the open
 sessions, so a round has two answers: did the sessions go on, and did Kubernetes see anything.
 
+Two of its rules came on 27 December 2026, after the six rounds that count: the first look after the crash begins when the clients
+had answers again, and both watches are open at the last look. We had put answers of the dying Linux into copies of the counted
+rounds, and the judge took some of them ([`docs/PLANTED.md`](../../docs/PLANTED.md)). The six rounds say the same with and without
+these rules. <!-- not a result: tests/rounds/test_k3s.py asks the six again -->
+
     python3 tests/rounds/k3s_judge.py results/k3s
 
 It needs `kubectl` and the clients of `stock.py` on the computer that watches, and a server made with `REGION=6`.
@@ -787,11 +792,14 @@ After the round the machine is stopped and removed, so its memory is gone and it
 as blocks, mounts none of them, and all that is in them goes to the server, where `disks_look.py` puts them together and asks
 e2fsprogs.
 
-PASS needs, beside a PASS of `judge.py` for both machines: every connection has each number once and in order and brought at
-least 20 new ones after the crash; on each disk a line was begun before the server died and confirmed after it; each disk has exactly the lines
-that were confirmed, compared by their hash; no line of another disk is anywhere on it, also outside of every file; `e2fsck`
+PASS needs, beside a PASS of `judge.py` for both machines: every connection has each number once and in order, at times that never
+go back, and brought at least 20 new ones after the crash; on each disk a line was begun before the server died and confirmed after
+it; each disk has exactly the lines that were confirmed, compared by their hash; no line of another disk is anywhere on it, also outside of every file; `e2fsck`
 finds nothing to repair; and the machine's own Linux names no error of a disk. With virtax alone both machines are gone, and
 what is on their disks then is not asked.
+
+That the times never go back is asked since 27 December 2026, after the three rounds that count. In copies of them the judge took a
+line that was put 20 ms after the order to crash. The three rounds say the same with and without this rule. <!-- not a result: tests/rounds/test_disks.py asks the three again -->
 
 - `heard-<disk>-<writer>.txt`: first who answered, then each number with the time at which it came, in ms by the clock of the
   witness, and how many microseconds its line took in the machine.

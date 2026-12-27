@@ -13,6 +13,8 @@ import k3s_judge as judge
 
 AT, LATER = "2026-12-25T20:00:00Z", "2026-12-25T20:02:00Z"
 ORDER = 5_000_000_000
+BACK = ORDER + 2_000_000_000  # When the clients had answers again.
+MS = 1_000_000
 LAST = 85_000_000_008
 
 
@@ -68,7 +70,9 @@ def played():
         watches[what] = [watch(100 + i, obj, "ADDED") for i, obj in enumerate(before[what])]
         watches[what] += [watch(ORDER, before[what][0]), dict(t_ns=LAST + 2, ended=-15, why="")]
     nodes, pods, events, leases = [row["items"] for row in lines[-4:]]
-    return SimpleNamespace(lines=lines, watches=watches, nodes=nodes, pods=pods, events=events, leases=leases, at=ORDER,
+    clients = [dict(client=client, what=what, asked="?", said=["!"], sent_ns=ORDER - MS, t_ns=BACK)
+               for client, what in (("psql", "who"), ("redis-cli", "count"), ("curl", "ping"))]
+    return SimpleNamespace(lines=lines, watches=watches, clients=clients, nodes=nodes, pods=pods, events=events, leases=leases, at=ORDER,
                            node=nodes[1], pod=pods[0], container=pods[0]["status"]["containerStatuses"][1],
                            seen=watches["nodes"][-2], seen_pod=watches["pods"][-2], cut=None)
 
@@ -80,6 +84,7 @@ def same(n):
 def save(folder, r):
     folder.mkdir(parents=True, exist_ok=True)
     write(folder / "kube.jsonl", r.lines)
+    write(folder / "clients.jsonl", r.clients)
     for what in ("nodes", "pods"):
         write(folder / f"watch-{what}.jsonl", r.watches[what])
     still = {what: bool(lines) and lines[-1]["t_ns"] > LAST for what, lines in r.watches.items()}
@@ -156,6 +161,14 @@ def no_answer(line):
     line.update(ended="RuntimeError")
 
 
+def early(*rows):
+    """These were asked and answered within 20 ms after the order to crash, by the Linux that was about to end."""
+    def change(r):
+        for i, n in enumerate(rows):
+            r.lines[n].update(sent_ns=ORDER + (2 * i + 1) * MS, t_ns=ORDER + (2 * i + 2) * MS)
+    return change
+
+
 INCOMPLETE = {
     "missing_nodes": {
         "bad-boot": lambda r: r.node["status"]["nodeInfo"].update(bootID=[]),
@@ -194,6 +207,21 @@ INCOMPLETE = {
         "bad-why": lambda r: r.watches["nodes"][-1].update(why=None),
         "end-and-said": lambda r: r.watches["nodes"][-1].update(said={}),
         "bad-watch": lambda r: r.seen.update(said=None),
+    },
+    "watch_ended": {
+        "ended-in-the-crash": lambda r: r.watches["pods"][-1].update(t_ns=ORDER + 20 * MS, ended=1),
+        "ended-one-ns-too-soon": lambda r: r.watches["nodes"][-1].update(t_ns=LAST),
+    },
+    "missing_comeback": {
+        "no-clients": lambda r: r.clients.clear(),
+        "one-had-no-answer": lambda r: r.clients[1].update(said=None) or r.clients[1].pop("said"),
+        "one-never-waited": lambda r: r.clients[2].update(sent_ns=BACK - MS),
+        "cut-clients": lambda r: setattr(r, "cut", "clients.jsonl"),
+    },
+    "asked_before_the_comeback": {
+        "first-answer": early(4),
+        "whole-look": early(4, 5, 6, 7),
+        "in-the-same-moment": lambda r: r.clients[0].update(t_ns=r.lines[4]["sent_ns"]),
     },
     "too_soon": {"one-ns-short": lambda r: r.lines[8].update(sent_ns=84_999_999_999)},
     "missing_answers": {
@@ -274,12 +302,12 @@ def test_early_end_and_warnings_are_told(tmp_path):
     r.watches["pods"][-1].update(t_ns=ORDER + 1, ended=1, why="unexpected EOF\n")
     r.events[0]["count"] += 1
     out = save(tmp_path, r)
-    assert out["verdict"] == "PASS" and out["warnings"] == 0
+    assert (out["verdict"], out["reasons"], out["warnings"]) == ("INCOMPLETE", ["watch_ended"], 0)
     r.lines[6]["items"].extend([warning("once"), warning("twice")])
     r.events.extend([warning("twice", 2), warning("later"), dict(warning("normal"), type="Normal")])
     out = save(tmp_path, r)
     assert judge.line("1-ours", "panic", out).split() == [
-        "1-ours", "panic", "PASS", "2/2", "3/3", "yes/no", "3", "yes", "kubernetes_saw_nothing"]
+        "1-ours", "panic", "INCOMPLETE", "2/2", "3/3", "yes/no", "3", "yes", "watch_ended"]
 
 
 @pytest.mark.parametrize("answer,told", [

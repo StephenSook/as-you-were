@@ -215,6 +215,46 @@ def test_a_number_that_is_missing_on_one_connection_is_found(copy, disk):
     assert verdict == "FAIL" and f"numbers_of_{disk}" in reasons and f"lines_wrong_on_{disk}" in reasons
 
 
+def moved(text, n, at):
+    """Line n of this connection came at this time."""
+    lines = text.splitlines(keepends=True)
+    lines[n] = f"{at} {lines[n].split(' ', 1)[1]}"
+    return "".join(lines)
+
+
+@pytest.mark.parametrize("disk", DISKS)
+@pytest.mark.parametrize("n", [2, -3, -1])
+def test_a_time_that_goes_back_on_one_connection_is_found(copy, disk, n):
+    """A line of after the crash that is put where the dying Linux still answers. The last one is how the connection ended."""
+    crash = disks_judge.Run(copy)
+    disks_judge.one_crash(crash)
+    edit(copy / f"heard-{disk}-1.txt", lambda text: moved(text, n, 1 if n == 2 else crash.asked + 20))
+    assert said(copy) == ("FAIL", [f"times_of_{disk}_go_back"])
+
+
+@pytest.mark.parametrize("name", ["three-disks-1", "three-disks-2", "three-disks-3"])
+def test_a_line_of_the_dying_linux_in_a_counted_round_is_refused(tmp_path, name):
+    """In copies of the counted rounds, for a writer of each disk: one line of after the crash, then all of them. The round itself passes."""
+    counted = HERE.parents[1] / "results/three-disks" / name
+    assert said(counted) == ("PASS", ["three_disks_went_on"])
+    crash, root = disks_judge.Run(counted), Path(shutil.copytree(counted, tmp_path / name))
+    disks_judge.one_crash(crash)
+    for disk in DISKS:
+        path = root / f"heard-{disk}-0.txt"
+        whole = path.read_text()
+        lines = whole.splitlines(keepends=True)
+        late = [n for n, line in enumerate(lines) if n and int(line.split()[0]) > crash.back and line.split()[1].isdecimal()]
+        assert len(late) > 90
+        for n in late[0], late[len(late) // 2], late[-1]:
+            path.write_text(moved(whole, n, crash.asked + 20))
+            verdict, reasons = said(root)
+            assert verdict == "FAIL" and f"times_of_{disk}_go_back" in reasons
+        path.write_text("".join(f"{crash.asked + 20} {line.split(' ', 1)[1]}" if n and int(line.split()[0]) > crash.asked + 20 else line
+                                for n, line in enumerate(lines)))
+        assert f"writer_of_{disk}_did_not_go_on" in said(root)[1]
+        path.write_text(whole)
+
+
 @pytest.mark.parametrize("disk", DISKS)
 def test_a_disk_that_stands_still_is_found(copy, disk):
     edit(copy / f"heard-{disk}-0.txt", lambda text: ended_early(copy, text))
