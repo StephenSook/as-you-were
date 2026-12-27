@@ -24,7 +24,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
-from cluster_judge import Run, expected, judge, trials, whole, words
+from cluster_judge import MARK, Run, expected, judge, no_key, trials, whole, words
 from judge import read
 import ordered
 import record
@@ -34,7 +34,7 @@ def contents(root):
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
 
 
-def unpack(packed, place, mark="cases.json"):
+def unpack(packed, place, mark=MARK):
     """The run of one archive, in a new folder of its own. An archive holds the files of the run that it is named after and
     nothing else, and each of them once: so none can write over what another one held."""
     name = packed.name.removesuffix(".tar.xz")
@@ -52,7 +52,7 @@ def unpack(packed, place, mark="cases.json"):
 
 
 @contextmanager
-def runs(folder, mark="cases.json"):
+def runs(folder, mark=MARK):
     """Every run in there, by its name. A packed one is unpacked for this time."""
     with tempfile.TemporaryDirectory() as d:
         found = {p.parent.name: p.parent for p in folder.glob(f"*/{mark}")}
@@ -67,8 +67,10 @@ def runs(folder, mark="cases.json"):
 
 
 def pack(source, target):
-    target.mkdir(parents=True)
     with runs(source) as found, tempfile.TemporaryDirectory() as d:
+        for run in found:
+            no_key(run)
+        target.mkdir(parents=True)
         checker = record.build(Path(d) / "recheck")
         for run in found:
             whole = not broke_off(judge(run))
@@ -222,6 +224,8 @@ def with_numbers(lines, facts):
 def summary(folder):
     order = ordered.match(folder)
     with runs(folder) as roots:
+        for root in roots:
+            no_key(root)
         once(roots)
         found = {root: judge(root) for root in roots}
         makers = set().union(*map(made_by, found))

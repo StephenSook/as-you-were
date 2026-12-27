@@ -2,15 +2,17 @@
 """Is a key of its servers in the files of a run? For the programs that play on servers of tests/qemu/server.sh or tests/metal/server.sh
 and keep what they saw in a folder.
 
-searched_after() goes around the run: when all is over, all files are searched, and key-scan.json in the folder has what came out. Only
-"checked" lets anybody else see the folder. why_not() is for whoever judges, counts or packs such a folder.
+searched_after() goes around the run: when all is over, the folder is shut, all files are searched, and key-scan.json in the folder has
+what came out. Only "checked" lets anybody else see the folder. why_not() is for whoever judges, counts or packs such a folder.
 
 The runs of searched-before.txt were played before their program did this. Each is known by the SHA-256 of the one file that nobody can
 have twice, so no other run passes for one of them."""
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from hashlib import sha256
+import os
 from pathlib import Path
 import sys
+import time
 import traceback
 
 HERE = Path(__file__).resolve().parent
@@ -20,6 +22,9 @@ from disks_judge import SCAN, searched  # noqa: E402
 BEFORE = HERE / "searched-before.txt"
 KEY = 3  # How a program ends whose files may hold a key, however the run itself ended. As in stock.py
 MOVED = 4  # The same for elsewhere.py and those after it. There 3 says that a server died of the computer under it.
+SHUT = set()  # The folders into which this program writes no more, but for these two files:
+LAST = (SCAN, "SHA256SUMS")
+PATIENCE = 10  # s for whoever still writes into a folder that is shut.
 
 
 def known_as(path):
@@ -34,6 +39,46 @@ def why_not(root, mark):
         if known_as(root / mark) in {line.split()[0] for line in BEFORE.read_text().splitlines() if line[:1] != "#"}:
             return None
     return f"the search for keys of its servers says {said}. Keep this folder private"
+
+
+def refuse(event, args):
+    """Python calls this before it opens any file, for whichever thread and by whatever function (sys.addaudithook)."""
+    if event != "open" or isinstance(args[0], int) or not args[2] & os.O_ACCMODE:
+        return
+    path = Path(os.path.realpath(os.fsdecode(args[0])))
+    if path.name not in LAST and not SHUT.isdisjoint(path.parents):
+        raise PermissionError(f"{path} is written too late: the run is over")
+
+
+def writers(root):
+    """The programs that have a file in there open to write, this one or another."""
+    found = set()
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        with suppress(OSError):  # It ended meanwhile, or it is not ours to look at.
+            for fd in os.listdir(f"/proc/{pid}/fd"):
+                with suppress(OSError):  # It was closed meanwhile.
+                    if root in Path(os.readlink(f"/proc/{pid}/fd/{fd}")).parents:
+                        flags = next(line for line in Path(f"/proc/{pid}/fdinfo/{fd}").read_text().splitlines() if line.startswith("flags:"))
+                        if int(flags.split()[1], 8) & os.O_ACCMODE:
+                            found.add(int(pid))
+    return sorted(found)
+
+
+def shut(root):
+    """From now on this program opens no file in there to write. Whoever still has one open gets a moment to come to its end. True
+    when none of them is left."""
+    root = Path(root).resolve()
+    if not SHUT:
+        sys.addaudithook(refuse)  # It cannot be taken away again, so it comes only once, and not before a run is over.
+    SHUT.add(root)
+    end = time.monotonic() + PATIENCE
+    while True:
+        time.sleep(.1)  # Before the first look, too: a file can be on its way of being opened.
+        if not (left := writers(root)):
+            return True
+        if time.monotonic() > end:
+            print(f"{root}: process {', '.join(map(str, left))} still has a file open there to write", flush=True)
+            return False
 
 
 @contextmanager
@@ -72,7 +117,7 @@ def searched_after(root, desk=None, others=None, script=None, code=KEY):
             broke = error
             raise
         finally:
-            search(keys, root)
+            search(keys if shut(root) else (), root)  # Without a key the search says "unchecked".
             if (said := searched(root)) != "checked":
                 if broke:
                     traceback.print_exception(broke)

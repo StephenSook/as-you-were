@@ -13,6 +13,7 @@ import socket
 import subprocess
 import tarfile
 import threading
+import time
 
 import pytest
 
@@ -21,6 +22,8 @@ import away_crash
 import away_crash_sum
 import away_sum
 import behind
+import cluster
+import cluster_judge
 import cluster_sum
 import died
 import died_alone
@@ -36,13 +39,14 @@ import protected
 import protected_cases
 import resize
 import stock
+from witness import save
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
 SERVERS = (60, 61, 62, 63)
 API = "/root/cluster/.virtax-state/api-key"
 ONLY_THERE = (API, *(f"/root/cluster/.virtax-state/{name}" for name in ("kek", "node-key", "ca-key.pem")), "/root/.ssh/id_ed25519")
 MOVES = {"elsewhere": elsewhere, "away": away, "away_crash": away_crash, "move_crash": move_crash}
-NAMES = pytest.mark.parametrize("name", ["died", "page", "died_alone", *MOVES, "protected", "behind", "mixed", "resize"])
+NAMES = pytest.mark.parametrize("name", ["cluster", "died", "page", "died_alone", *MOVES, "protected", "behind", "mixed", "resize"])
 
 
 @pytest.fixture
@@ -101,6 +105,11 @@ def ends(tmp_path, monkeypatch):
             return MOVES[name].run(folder, args), folder
         if name == "protected":  # And protected_cases.py, which plays by it.
             return protected.play(Round(folder, args), lambda folder: 0), folder
+        if name == "cluster":
+            monkeypatch.setattr("sys.argv", ["cluster.py", "run", str(folder)])
+            patch(cluster, crash_all=lambda root, args, stack: stack.callback(left))
+            patch(cluster_judge, judge=lambda folder: {}, words=lambda found: "", expected=lambda found: True)
+            return cluster.main(), folder
         if name in ("died", "page"):
             program, way = (died, "reset") if name == "died" else (page, "read")
             monkeypatch.setattr("sys.argv", [f"{name}.py", way, str(folder)])
@@ -295,6 +304,142 @@ def test_no_caller_of_resize_writes_behind_the_search(keys, searched, tmp_path, 
         pass
 
 
+@pytest.mark.parametrize("by", ["save", "write_text", "a relative path", "a file of its own", "a program of its own"])
+@pytest.mark.parametrize("error", [None, KeyboardInterrupt()], ids=["it ended", "Ctrl+C"])
+def test_whoever_was_not_waited_for_writes_nothing_behind_the_search(keys, searched, tmp_path, monkeypatch, capsys, by, error):
+    """A thread that nobody joined, and a program that still has a file open. A second Ctrl+C can leave both of them."""
+    over, late = searched
+    folder, refused, writer = tmp_path / "run", [], None
+    folder.mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(key_search, "PATIENCE", .5)
+
+    def goes_on():
+        with (folder / "open.txt").open("w") if by == "a file of its own" else nullcontext() as file:
+            begun.set()
+            over.wait(10)
+            try:
+                if file:
+                    file.write(keys[API])
+                elif by == "save":
+                    save(folder / "late.jsonl", dict(said=keys[API]))
+                elif by == "write_text":
+                    (folder / "late.txt").write_text(keys[API])
+                else:
+                    with open("run/first.txt", "a") as again:
+                        again.write(keys[API])
+            except PermissionError as why:
+                refused.append(str(why))
+    begun = threading.Event()
+    with pytest.raises((KeyboardInterrupt, SystemExit)) if error or "of its own" in by else nullcontext() as end:
+        with key_search.searched_after(folder):
+            (folder / "first.txt").write_text("a line\n")
+            if by == "a program of its own":
+                writer = subprocess.Popen(["bash", "-c", 'exec >> "$1"; echo begun >&2; read -r word; echo "$word"', "-", folder / "open.txt"],
+                                          stdin=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                writer.stderr.readline()
+            else:
+                late.append(threading.Thread(target=goes_on))
+                late[0].start()
+                begun.wait(5)
+            if error:
+                raise error
+    if writer:
+        writer.communicate(keys[API] + "\n", timeout=5)
+    else:
+        late[0].join(5)
+    if "of its own" in by:  # What it writes there nobody has seen. So nobody else may see the folder.
+        assert (end.value.code, said(folder)) == (key_search.KEY, "unchecked")
+        assert "has a file open" in capsys.readouterr().out
+    else:
+        assert said(folder) == "checked" and holds(folder, keys[API]) == [] and "is over" in refused[0]
+
+
+def test_a_file_that_is_still_being_written_is_waited_for(keys, tmp_path):
+    folder, begun = tmp_path / "run", threading.Event()
+    folder.mkdir()
+
+    def writes():
+        with (folder / "slow.txt").open("w") as file:
+            begun.set()
+            threading.Event().wait(.6)
+            file.write(keys[API])
+    with pytest.raises(SystemExit), key_search.searched_after(folder):
+        one = threading.Thread(target=writes)
+        one.start()
+        begun.wait(5)
+    one.join(5)
+    assert (said(folder), holds(folder, keys[API])) == ("FOUND", ["slow.txt"])
+
+
+def test_whoever_only_reads_there_is_not_waited_for(keys, tmp_path):
+    folder = tmp_path / "run"
+    folder.mkdir()
+    with key_search.searched_after(folder):
+        (folder / "a.txt").write_text("a line\n")
+        reader = (folder / "a.txt").open()
+    with reader:
+        assert said(folder) == "checked" and reader.read() == (folder / "a.txt").read_text() == "a line\n"
+
+
+@pytest.fixture
+def cluster_run(keys, tmp_path, monkeypatch):
+    """crash_all() itself, with servers and machines that are not there. `then` is what the second round of each machine does."""
+    def played(then):
+        for name in ("up_for", "gateways", "ready", "control_plane"):
+            monkeypatch.setattr(cluster, name, lambda *_: None)
+        monkeypatch.setattr(cluster, "locked_server", lambda rig: nullcontext([tmp_path / "state/ayw160-63"]))
+        monkeypatch.setattr(cluster, "session", nullcontext)
+        monkeypatch.setattr(cluster, "startup", nullcontext)
+        monkeypatch.setattr(cluster.Machine, "create", lambda self, owner: setattr(self, "machine", "m"))
+        for name in ("arrive", "stop"):
+            monkeypatch.setattr(cluster.Machine, name, lambda self: None)
+        monkeypatch.setattr(cluster, "counted", lambda rig, bound, trial, *_: then(rig) if rig.crash else (dict(verdict="PASS"), None))
+        monkeypatch.setattr("sys.argv", ["cluster.py", "run", str(tmp_path / "run"), "--wait", "0"])
+        return cluster.main()
+    return played
+
+
+def test_the_threads_of_cluster_have_ended_before_the_search(keys, cluster_run, tmp_path, monkeypatch):
+    """Ctrl+C in the middle of the crash. One thread notes when the servers came back, and one what a user sees meanwhile."""
+    there, real = [], disks.key_scan
+
+    def times(root, crash):
+        there.append(threading.current_thread())
+        crash.over.wait(10)
+        (root / "times.json").write_text(keys[API])
+
+    def scan(keys, root):
+        there.append([one for one in there if one.is_alive()])
+        return real(keys, root)
+
+    def stopped(rig):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(cluster, "times", times)
+    monkeypatch.setattr(disks, "key_scan", scan)
+    try:
+        with pytest.raises((SystemExit, KeyboardInterrupt)) as end:
+            cluster_run(stopped)
+    finally:
+        there[0].join(15)
+    assert there[1:] == [[]] and (end.value.code, said(tmp_path / "run")) == (key_search.KEY, "FOUND")
+
+
+def test_after_the_end_of_cluster_no_server_is_crashed(cluster_run, tmp_path, monkeypatch):
+    """Seven callers wait for the crash that all of them see, and the eighth one does not come. Nobody waits on for it."""
+    ordered, one = [], threading.Lock()
+    monkeypatch.setattr(cluster.Crash, "strike", lambda self: ordered.append(self))
+
+    def waits(rig):
+        if one.acquire(blocking=False):
+            raise KeyboardInterrupt
+        rig.call("crash")
+    began = time.monotonic()
+    with pytest.raises(KeyboardInterrupt):
+        cluster_run(waits)
+    assert not ordered and time.monotonic() - began < 60 and said(tmp_path / "run") == "checked"
+
+
 @pytest.mark.parametrize("source, to, desk, others", [
     ("61", "62", "63", ["60", "61", "62"]), ("7", "8", "63", ["60", "61", "62", "7", "8"]), ("7", "8", "9", ["7", "8"]),
     ("lab-a", "62", "63", ["60", "61", "62", "lab-a"])])
@@ -397,6 +542,29 @@ def test_none_is_counted_or_packed(tmp_path, name, word):
         elsewhere_sum.pack(series, tmp_path / "to")
 
 
+@pytest.mark.parametrize("word", UNSEARCHED)
+def test_neither_is_a_crash_of_three_servers(tmp_path, capsys, word):
+    series = tmp_path / "series"
+    run = cluster_sum.unpack(RESULTS / "cluster-ours/1.tar.xz", series)
+    assert cluster_judge.main([run]) == 0  # A recorded one.
+    capsys.readouterr()
+    with (run / "cases.json").open("a") as f:
+        f.write("\n")
+    if word is not None:
+        (run / "key-scan.json").write_text(word)
+    why = f"{run}: the search for keys of its servers says {UNSEARCHED[word]}. Keep this folder private"
+    assert cluster_judge.main([run]) == 1 and capsys.readouterr().out == why + "\n"
+    for refused in cluster_sum.summary, lambda folder: cluster_sum.pack(folder, tmp_path / "to"):
+        with pytest.raises(ValueError) as refusal:
+            refused(series)
+        assert str(refusal.value) == why
+    assert not list(tmp_path.glob("to/*"))
+    (run / "key-scan.json").write_text('{"key_scan": "checked"}')
+    assert cluster_judge.main([run]) == 0
+    cluster_sum.pack(series, tmp_path / "good")
+    assert (tmp_path / "good/1.tar.xz").is_file()
+
+
 @pytest.mark.parametrize("change, words", [
     (lambda run: (run / "caller.jsonl").open("a").write("one line more\n"), "searched for keys: caller.jsonl"),
     (lambda run: (run / "late.txt").write_text("somebody was late\n"), "searched for keys: late.txt"),
@@ -417,16 +585,20 @@ def test_a_round_is_packed_only_as_it_was_searched(tmp_path, change, words):
 
 def recorded():
     """Every run of results/ from before the search, by the hash of the file that is its own."""
-    for mark, folders in ((died_sum.MARK, ("ways-to-die/*", "planted-faults/*")), ("SHA256SUMS", ("elsewhere/*", "away/*", "away-crash/*", "node-line"))):
+    crashes = "cluster-*", "one-of-three/*", "three-59704e324/*", "two-builds", "superseded/cluster-files-full/*", "superseded/cluster-plain-0.1.18/*"
+    deaths, moves = ("ways-to-die/*", "planted-faults/*"), ("elsewhere/*", "away/*", "away-crash/*", "node-line")
+    for mark, folders in (cluster_judge.MARK, crashes), (died_sum.MARK, deaths), ("SHA256SUMS", moves):
         for folder in (path for some in folders for path in sorted(RESULTS.glob(some)) if path.is_dir()):
             with cluster_sum.runs(folder, mark) as found:
                 for run in found:
                     yield f"{folder.relative_to(RESULTS).as_posix()}/{run.name}", hashlib.sha256((run / mark).read_bytes()).hexdigest()
-    for name in "move-crash", "move-held":
-        with tarfile.open(RESULTS / name / "rounds.tar.xz") as packed:
-            for member in packed:
-                if member.name.endswith("/SHA256SUMS"):
-                    yield f"{name}/{member.name.rpartition('/')[0]}", hashlib.sha256(packed.extractfile(member).read()).hexdigest()
+    # In hardware-refusal there are runs of died_alone.py too.
+    for name, mark in ("move-crash/rounds", "SHA256SUMS"), ("move-held/rounds", "SHA256SUMS"), ("hardware-refusal/*", died_sum.MARK):
+        for path in sorted(RESULTS.glob(f"{name}.tar.xz")):
+            with tarfile.open(path) as packed:
+                for member in packed:
+                    if member.name.endswith(f"/{mark}"):
+                        yield (f"{path.parent.name}/{member.name.rpartition('/')[0]}", hashlib.sha256(packed.extractfile(member).read()).hexdigest())
     for place, mark in (*((place, "console.txt") for place in ("resized", "resized/after", "resized/during")),
                         *((f"behind-0.1.{name}", "behind.jsonl") for name in ("18", "19-crash", "19-held"))):
         yield place, hashlib.sha256((RESULTS / place / mark).read_bytes()).hexdigest()

@@ -26,8 +26,9 @@ from cluster_crash import planned
 import cluster_judge
 from faults import boot, catalog, new_seeds, schedule
 from judge import totals
+from key_search import searched_after
 from owned import Refused
-from run import counted, key_scan, locked_server
+from run import counted, locked_server
 from virtax import DRIVERS, Rig, session, startup
 from witness import Missing, clock, inspect, save
 
@@ -58,6 +59,12 @@ class Crash:
         self.spread, self.begun = spread, threading.Event()  # When each server crashes, if not all at once.
         self.beside = threading.Barrier(beside + 1)
         self.all = threading.Barrier(max(machines, 1), self.strike)
+
+    def give_up(self):
+        """The run is over. Nobody waits any more for a crash that does not come, and none comes later."""
+        self.all.abort()
+        self.beside.abort()
+        self.over.set()
 
     def past(self):
         """Is it so long ago that virtax would have given up a server by now?"""
@@ -528,6 +535,14 @@ def crash_all(root, args, stack):
                   threading.Thread(target=look_up, args=(root, crash, rigs, all_went_on))]
         if beside == MACHINES:  # No machine dies with this server, so none of them gives the order.
             others.append(threading.Thread(target=crash.all.wait))
+
+        def end():  # They write files, too. When the run breaks off, nobody else waits for them.
+            crash.give_up()
+            all_went_on.set()
+            for thread in others:
+                if thread.ident:  # It was started.
+                    thread.join()
+        stack.callback(end)
         for thread in others:
             thread.start()
         rows += pool.map(one, rigs, then)
@@ -547,8 +562,6 @@ def crash_all(root, args, stack):
     save(root / "faults.json", {n - 59: subprocess.run(
         [DRIVERS[RIG], "faults", str(n)], stdout=subprocess.DEVNULL).returncode
         for n in (*SERVERS, DESK)}, "x")  # Nobody hears a rented desk: see server.sh there.
-    if (secret := key_scan(keys, root)) != "checked":
-        raise ValueError(f"the search for keys of these servers in the files of this run: {secret}. Keep them private.")
 
 
 def main():
@@ -582,10 +595,11 @@ def main():
         prepare()
         return 0
     args.folder.mkdir(parents=True)
-    with ExitStack() as stack:
-        crash_all(args.folder, args, stack)
-    found = cluster_judge.judge(args.folder)
-    save(args.folder / "verdict.json", found, "x")
+    with searched_after(args.folder):
+        with ExitStack() as stack:
+            crash_all(args.folder, args, stack)
+        found = cluster_judge.judge(args.folder)
+        save(args.folder / "verdict.json", found, "x")
     print(cluster_judge.words(found))
     return 0 if cluster_judge.expected(found) else 1
 

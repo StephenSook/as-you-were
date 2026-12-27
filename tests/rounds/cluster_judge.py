@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
 from cluster_crash import SECOND, apart, bound
 from judge import Round, read, report
+from key_search import why_not
 import record
 from run import observed
 from witness import Missing, Violation
@@ -28,6 +29,13 @@ NODES = {"ingress-1", *WORKERS}
 CONTROLS = {"ctl-1", "ctl-2", "ctl-3"}
 QUIET = 30 * 10**9  # virtax gives up a silent server after this time.
 PANIC = "Kernel panic - not syncing: sysrq"  # The end that cluster_crash.py plants.
+MARK = "cases.json"  # Every run has it from its first moment on, with seeds that no other one has.
+
+
+def no_key(root):
+    """Refuses a run that was not searched for the keys of its servers, or holds one, however it ended."""
+    if why := why_not(root, MARK):
+        raise ValueError(f"{root}: {why}")
 
 
 def together(said):
@@ -490,6 +498,12 @@ def main(folders):
     with tempfile.TemporaryDirectory() as d:
         checker = record.build(Path(d) / "recheck")
         for n, root in enumerate(map(Path, folders)):
+            try:
+                no_key(root)
+            except ValueError as exc:
+                good = False
+                print(exc, flush=True)
+                continue
             found = judge(root)
             print(f"{root}\n{words(found)}")
             for trial in trials(root):
