@@ -7,6 +7,8 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 **100 of 100.** With the release, that server's Linux then panicked [100 more times](results/rented-4/README.md), under four loads: idle, network traffic, disk writes, and six more machines. Before each panic I restarted the server and made new machines. The judged machine went on every time, and all 75,860 writes that it had confirmed were still on its disk. <!-- fact: rented-4-went-on-after-100, rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1 -->
 For crashes like these on this server, the lower bound of the true share is 96.3% ([how it is reckoned](results/rented-4/README.md)). The caller heard nothing for 1,842 to 3,535 ms. [The plan](results/rented-4/before.md) was public before the first of them. <!-- fact: rented-4-least-after-100, rented-4-silent-after-100 -->
 
+A caller who only listens goes on too. In [100 crashes](results/hundred/README.md) of virtual servers, with an earlier build, `56b716047fa7`, one machine kept one start and the same two connections. On one of them the caller only listened. <!-- fact: hundred-held -->
+
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/moving-narrow.svg">
 <img alt="Two panics of a real server's Linux, seen by a caller on another server. With virtax v0.1.19 alone the connection is lost: answer 672 is the last, the caller waits 68,465 ms, and a TCP reset comes later. With As You Were, build 59704e324c85, answer 637 comes 1,931 ms after answer 636, on the same TCP connection. The VM keeps running." src="docs/pictures/moving.svg"> <!-- not a result: read from the raw files of the two rounds by tests/pictures/moving.py -->
