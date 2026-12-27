@@ -25,6 +25,7 @@ import test_late_stop
 import test_machine_check
 import test_move_crash
 import test_outbound_reset
+import test_points_sum
 import test_processors
 import test_started_sum
 import test_two_builds
@@ -298,7 +299,7 @@ def test_every_archive_is_of_a_series_that_is_judged_again():
              *(test_died_sum.RECORDED / name for name in test_died_sum.SERIES),
              *(test_elsewhere_sum.RECORDED / name for name in test_elsewhere_sum.SERIES),
              test_below.RECORDED / "after-a-crash", test_below.RECORDED / "at-once", test_processors.RECORDED,
-             test_started_sum.RECORDED, test_late_stop.KEPT, test_machine_check.RECORDED, test_move_crash.RECORDED,
+             *test_points_sum.RECORDED, test_started_sum.RECORDED, test_late_stop.KEPT, test_machine_check.RECORDED, test_move_crash.RECORDED,
              results / "stock", results / "k3s"}
     # The rounds of a folder with its own raw.py: tests/facts.py check asks their judges again.
     known |= {folder for folder in packed if judged_by_its_raw(results, folder)}

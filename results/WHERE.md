@@ -6,7 +6,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | --- | ---: |
 | [A real server](#a-real-server) | 11 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 17 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 109 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 110 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -128,6 +128,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`plain-2`](plain-2/) | The console identifies a QEMU PC on an EPYC 4345P. | [console-1.txt](plain-2/console-1.txt) | `Hardware name: QEMU` |
 | [`plain-3`](plain-3/) | The console identifies a QEMU PC on an EPYC 4345P. | [console-1.txt](plain-3/console-1.txt) | `Hardware name: QEMU` |
 | [`plain-calm`](plain-calm/) | The index places this EPYC control on one virtual server. | [meta.json](plain-calm/meta.json)<br>[results/README.md](README.md) | `EPYC 4345P`<br>`on one virtual server` |
+| [`points`](points/) | One computer hosted the three servers of every round. | [README.md](points/README.md) | `virtual servers on one computer` |
 | [`processors`](processors/) | The processor tests used virtual servers on an EPYC 4345P. | [README.md](processors/README.md) | `virtual test servers` |
 | [`psql-pair`](psql-pair/) | Postgres ran on a virtual server and its client ran outside. | [README.md](psql-pair/README.md) | `Each server was a virtual one` |
 | [`release-gates`](release-gates/) | QEMU ran the release checks on an EPYC 4345P. | [README.md](release-gates/README.md) | `QEMU 8.2.2` |
