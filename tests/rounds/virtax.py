@@ -318,7 +318,8 @@ class Rig:
             (HERE / "work.py").read_text(), "8080", (HERE / "guest.sh").read_text(), "/dev/console"))["id"]
         port = make("port", "allocate", "ports", "tcp", "--to", machine + ":eth0:8080",
                     *(word for block in callers for word in ("--from", block)))
-        if callers and port.get("from") != callers:
+        # virtax says itself who is let in. Without callers it is everybody, and then the address has to be a private one.
+        if (port.get("from") or []) != callers or not callers and ipaddress.ip_address(port["address"]).is_global:
             raise ValueError("the port is open to others")
         self.machine = machine
         self.version = self.desk("if test -r ./env; then . ./env; fi; vx version").strip()

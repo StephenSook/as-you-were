@@ -849,10 +849,11 @@ own machine anew soon after the crash, as its last case, and there that would be
 that second machine, and not of the one that the judges of the round look at:
 
     vx machine exec <machine> --no-terminal -- python3 -I -c "$(python3 -I tests/rounds/deaf.py program)"
-    vx port allocate ports tcp --to <machine>:eth0:8081
+    vx port allocate ports tcp --to <machine>:eth0:8081 --from <your address>
     python3 -I tests/rounds/deaf.py ask <address> <port> deaf.jsonl each 10
     python3 -I tests/rounds/deaf.py check deaf.jsonl <when the server crashed, in ns of CLOCK_MONOTONIC_RAW>
 
+Without `--from` virtax lets every address reach the port, whatever the server's own firewall says.
 The program goes on by itself in the machine. The third command runs from before the crash until some looks after it, and
 SIGTERM ends it. When the order to crash was given is `asked_ns` in the `events.jsonl` of the crash round, on the clock of
 the computer that ran `run.py`, so `deaf.py` has to ask from that one. Each line of `deaf.jsonl` is one look: `said` is the
