@@ -54,6 +54,9 @@ PLANNED = {
     # PLAN-6.17-REST.md. The test broke off the third round, 1-odd-nmi, and the rest was played later with the seeds that it had.
     ("kernels", "places-617"): (601, 1, PLACES[:2]),
     ("kernels", "places-617-rest"): (604, 1, [*PLACES[3:], "1-odd-calls", "1-busy-nmi", "2-busy"]),
+    # PLAN-6.17-INSTALLED.md: under a release whose program that brings the machine back has the old reader, and the repaired one.
+    ("kernels", "installed-odd-617-control"): (0, 1, ["1-odd-installed"]),
+    ("kernels", "installed-odd-617"): (0, 1, ["1-odd-installed"]),
 }
 # Each round of a series that said nothing is played once more, in the same order: in which series, and from which seed on.
 PLAYED_AGAIN = {
@@ -77,7 +80,8 @@ SERVERS = {
     "QEMU 11.0.3, 7.0.0-56-generic": ("registers", ["shadow-trial", "shadow-stacks"]),
     "QEMU 11.1.4, 7.0.0-56-generic": ("registers", ["shadow-trial-2", "shadow-stacks-2", "shadow-replays-2", "shadow-nmi"]),
     "QEMU 8.2.2, 7.0.0-44-generic": ("kernels", ["trial-44", "places-44", "replays-44"]),
-    "QEMU 8.2.2, 6.17.0-42-generic": ("kernels", ["trial-617", "places-617", "places-617-rest", "replays-617"]),
+    "QEMU 8.2.2, 6.17.0-42-generic": ("kernels", ["trial-617", "places-617", "places-617-rest", "replays-617",
+                                                   "installed-odd-617-control", "installed-odd-617"]),
 }
 
 
@@ -260,6 +264,19 @@ def test_on_6_17_a_reader_without_the_repair_loses_one_register_and_the_round_na
     sums = [dict(line.split("  ")[::-1] for line in (unpacked / "kernels" / one / "where.txt").read_text().splitlines()
                  if re.match(r"[0-9a-f]{64}  ", line)) for one in (name, "places-617-rest")]
     assert sums[0].keys() == sums[1].keys() and {of for of in sums[0] if sums[0][of] != sums[1][of]} == {"raise-state", "raise", "cpu-round"}
+
+
+def test_on_6_17_an_installed_release_with_the_old_reader_loses_that_register_too(unpacked):
+    of = {}
+    for name in ("installed-odd-617-control", "installed-odd-617"):
+        where = (unpacked / "kernels" / name / "where.txt").read_text()
+        assert where.startswith("6.17.0-42-generic\n")
+        of[name] = {program: digest for digest, program in re.findall(r"^([0-9a-f]{64})  (\S+)$", where, re.M)}
+    old, new = of.values()
+    assert old.keys() == new.keys() and {one for one in old if old[one] != new[one]} == {"raise-next", "raise"}
+    said = recorded("kernels")
+    assert re.match(r"WRONG +installed-odd-617-control: registers: 1 changed in turn \d+: PKRU\n", said["installed-odd-617-control"])
+    assert re.match(r"RIGHT +installed-odd-617: all of it went on\n", said["installed-odd-617"])
 
 
 def test_on_6_17_a_machine_with_a_value_that_would_be_lost_stays_away(unpacked):
