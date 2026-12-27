@@ -11,6 +11,8 @@
   traps.py across <file> <utc>         whether a machine whose server crashed at this time (`utc` in what the second Linux
                                        writes of it) missed any from then on. Each processor names its longest standstill,
                                        which has to be the crash. Ends with 1 if it did, and with 2 when that does not fit.
+                                       One of less than a second is no crash. That was added on 27 December 2026, after
+                                       the counted crashes: in copies of them a standstill of 0.03 s was taken for one.
   traps.py paused <file> <ran>         whether a machine that was only stopped 120 times, for a second or more each, misses
                                        some soon after that. The answer is YES, NO or OPEN. Ends with 2 without an answer,
                                        also when its processors did not share one of the server, which <ran> says. When
@@ -159,6 +161,8 @@ def across(file, crashed):
         # The second Linux writes whole seconds.
         if not own["from"] - 1 <= crashed <= own["to"]:
             raise ValueError(f"processor {at} stood still from {own['from']} to {own['to']} at the longest, not at {crashed}")
+        if own["to"] - own["from"] < PAUSE:
+            raise ValueError(f"no crash seen at the crash: processor {at} stood still for only {own['to'] - own['from']:.3f} s")
         if turns - own["turn"] < AFTER:
             raise ValueError(f"processor {at} made {turns - own['turn']} turns after the crash, and {AFTER} are the least")
         print(f"processor {at} stood still for {own['to'] - own['from']:.3f} s in turn {own['turn']} of {turns}")
