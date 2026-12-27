@@ -39,6 +39,9 @@ not yet put away for good. commit_judge.py says what came out, from the files. A
 not end as expected. The two others go on. The seed gives how long the transaction is open before each COMMIT. --skip leaves out
 the first so many of these times: a planned series can be played in two parts that way. It has to be root, because it reads
 packets, and the server has to be its own.
+
+After each round, also one that breaks off, its files are searched for the keys of the server, by key_scan of tests/rounds/run.py.
+key-scan.json in the round has what came out. The series ends there if a key was found or the search was not done.
 Exit code: 0 all rounds ended as expected, 1 one did not, 2 it was broken off."""
 import argparse
 from contextlib import ExitStack, suppress
@@ -57,8 +60,10 @@ import time
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "rounds"), str(HERE.parent / "qemu"), str(HERE)]
+from commit_keys import SCAN  # noqa: E402
 from commit_judge import ASKED, EXPECTED, NEXT, PANIC, RESTART, Round  # noqa: E402
 from packets import card, way  # noqa: E402
+from run import key_scan  # noqa: E402
 import stock  # noqa: E402
 from stock import LOST, WHO, Book, Psql  # noqa: E402
 from virtax import Rig, session, startup  # noqa: E402
@@ -190,9 +195,8 @@ def options(text):
 
 
 class Loop:
-    def __init__(self, args, rig, owner):
-        self.args, self.rig = args, rig
-        self.place = Path(dict(line.split("=", 1) for line in rig.call("show", timeout=30).splitlines())["folder"])
+    def __init__(self, args, rig, owner, place, keys):
+        self.args, self.rig, self.place, self.keys = args, rig, place, keys
         self.options, self.rows = options((self.place / "options").read_text()), []
         self.machine, self.at = stock.service(rig, owner, "postgres", 5432, "--env", "POSTGRES_HOST_AUTH_METHOD=trust")
         self.psql = ["psql", "-h", self.at[0], "-p", self.at[1], "-U", "postgres", "-d", "postgres", "-XwAt",
@@ -255,9 +259,37 @@ class Loop:
         said = self.rig.again(self.rig.desk, f"exec timeout 60 vx machine logs {shlex.quote(self.machine)} 2>&1")
         (folder / "postgres.txt.gz").write_bytes(gzip.compress(said.encode()))
 
+    def search(self, folder):
+        """Is a key of the server in a file of this round? What the search says is written down, and no answer is one too."""
+        said = "no answer"
+        try:
+            said = key_scan(self.keys, folder)
+        except (OSError, subprocess.SubprocessError) as error:
+            said = type(error).__name__  # Its text can name the file of a key.
+        finally:
+            save(folder / SCAN, dict(key_scan=said), "x")
+        if said == "FOUND":
+            print(f"round {folder.name} holds a key of its server. Keep this folder private.", flush=True)
+        return said
+
     def round(self, n, pause):
         folder = self.args.folder / str(n)
         folder.mkdir()
+        try:
+            self.play(n, pause, folder)
+        finally:  # Whatever went wrong before: what is there now is searched.
+            said = self.search(folder)
+        if said != "checked":
+            raise ValueError(f"the search for keys of this server in the files of round {n}: {said}. Keep them private")
+        judged = Round(folder, self.args.kind, self.rows)
+        answers, at, self.rows = judged.answers(), judged.times, judged.left()
+        print(f"round {n}: " + ", ".join(f"{name}: {'yes' if so else 'NO'}" for name, so in answers.items())
+              + f". Ordered {(at['ordered_ns'] - at['answer_ns']) / 1e6:.1f} ms after the answer, the drive kept "
+              + f"{(at['kept_ns'] - at['answer_ns']) / 1e6:.0f} ms after it. {len(self.rows)} rows, load {at['load']:.0f}", flush=True)
+        return tuple(answers[name] for name in ASKED) == EXPECTED[self.args.kind]
+
+    def play(self, n, pause, folder):
+        """One crash and one start from the drive. All files of the round are written when it ends."""
         book, word, held = Book(folder / "clients.jsonl"), secrets.token_hex(8), secrets.token_hex(8)
         book.ask("the server", "protected", "does a second Linux wait?", self.protected)
         self.there()
@@ -307,12 +339,6 @@ class Loop:
         self.from_the_drive(book, folder)
         save(folder / "times.json", dict(trigger.found, **console.found, synced_ns=self.synced, pause_s=round(pause, 3),
                                          load=load), "x")
-        judged = Round(folder, self.args.kind, self.rows)
-        answers, at, self.rows = judged.answers(), judged.times, judged.left()
-        print(f"round {n}: " + ", ".join(f"{name}: {'yes' if so else 'NO'}" for name, so in answers.items())
-              + f". Ordered {(at['ordered_ns'] - at['answer_ns']) / 1e6:.1f} ms after the answer, the drive kept "
-              + f"{(at['kept_ns'] - at['answer_ns']) / 1e6:.0f} ms after it. {len(self.rows)} rows, load {load:.0f}", flush=True)
-        return tuple(answers[name] for name in ASKED) == EXPECTED[self.args.kind]
 
 
 def main():
@@ -331,9 +357,10 @@ def main():
     save(args.folder / "series.json", dict(kind=args.kind, rounds=args.rounds, seed=args.seed, skip=args.skip,
                                            image=stock.IMAGES["postgres"], build=rig.build if rig.takeover else None), "x")
     good, pauses = 0, [draw.uniform(*PAUSE) for _ in range(args.skip + args.rounds)][args.skip:]
-    with session("commit-" + secrets.token_hex(3)) as owner:
+    place = Path(dict(line.split("=", 1) for line in rig.call("show", timeout=30).splitlines())["folder"])
+    with session("commit-" + secrets.token_hex(3)) as owner, rig.keys(place) as keys:
         with startup():
-            loop = Loop(args, rig, owner)
+            loop = Loop(args, rig, owner, place, keys)
         for n, pause in enumerate(pauses, 1):
             good += (so := loop.round(n, pause))
             if not so and args.kind == "ours":

@@ -20,6 +20,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import commit_keys
 
 ASKED = ("crash", "connection", "open one", "drive")
 EXPECTED = {
@@ -114,6 +115,7 @@ def series(folder):
     told = json.loads((folder / "series.json").read_text())
     if told["rounds"] < 1:
         raise ValueError("a series of no rounds says nothing")
+    commit_keys.searched(folder)
     rows, found = [], []
     for n in range(1, told["rounds"] + 1):
         if not (folder / str(n) / "times.json").exists():
