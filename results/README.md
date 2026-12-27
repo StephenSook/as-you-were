@@ -68,7 +68,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`signal`](signal/) | A crash between two steps of handing a packet to a machine, at five places | ee9d613b0 | not counted |
 | [`full-kept-disk`](full-kept-disk/) | A crash while the kept disk is full | dffc49451 | not counted |
 | [`full-region`](full-region/) | Two machines on kept memory that is too small for both | ae4422a79 | not counted |
-| [`region-in-use`](region-in-use/) | What a protected worker tells virtax of its region: a machine of 512 MiB in a region of 1 GiB where virtax ran before, 15 machines of 512 MiB in one of 8 GiB, two on a full region with a crash, a cluster with a plain server beside ours, and the installer with 2 of its 355 checks wrong | cacfb9306 | not counted |
+| [`region-in-use`](region-in-use/) | What a protected worker tells virtax of its region: a machine of 512 MiB in a region of 1 GiB where virtax ran before, 15 machines of 512 MiB in one of 8 GiB, two on a full region with a crash, a cluster with a plain server beside ours, the installer with 2 of its 355 checks wrong, and the crash with two machines once more | cacfb9306 | not counted |
 | [`kept-disk-refused`](kept-disk-refused/) | A server whose kept disk is damaged when it starts | 35828c8be2ca | not counted |
 | [`card-taken-away`](card-taken-away/) | A card is taken away from the running Linux, and then it crashes: before and after a repair | e38305cdf and a later one | not counted |
 | [`processors`](processors/) | A crash while a processor of the machine is at one of 17 chosen places in KVM | ac8be1ee6 and older | counted |
