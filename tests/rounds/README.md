@@ -621,7 +621,7 @@ the same judges as any other round. What the rounds have in common lies beside t
 | `programs.txt` | Only with our release: the SHA-256 of virtax's programs on each server, compared with the release's manifest.json. |
 | `way.json` | Only of `three.sh ways`: how the one server died, and what became of its machines. |
 | `alone.json` | Only of `died_alone.py`: how server 1 died, which keeps connections and no machine, whether our second Linux went on there, and what it said. `loader.txt` beside it is what the loader said when it did not find Linux's count of machine checks. |
-| `key-scan.json` | Of `died.py`, `died_alone.py` and `page.py` since 27 December 2026: whether a key of the servers is in any file of the run. With another word than `checked` the program ends with 3 however the run ended, and the folder stays private. |
+| `key-scan.json` | Of `died.py`, `died_alone.py` and `page.py` since 27 December 2026: whether a key of the servers is in any file of the run. With another word than `checked` the program ends with 3 however the run ended, and the folder stays private. `died_sum.py` neither counts nor packs a run without `checked`, but for the ones of `searched-before.txt`, which were played before. |
 | `raise-status.txt` | Only with `--looks` (died.py), and of page.py with our build: what `raise status` said after all was over. |
 | `wakes.jsonl` | Beside it: the server's own `/keep/raise/wakes.jsonl` (docs/RAISED.md), empty when that file is gone. |
 | `last-words.txt` | Only of `three.sh ways` with a planted fault: what the server's console showed from the order on, up to the next Linux. |

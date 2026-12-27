@@ -140,11 +140,14 @@ class Machine(Rig):
         self.helper.deadline = self.deadline
         return self.helper.call("ssh", command, timeout=timeout)
 
+    def servers(self):
+        return [Rig(n) for n in (*SERVERS, DESK)]
+
     def key_files(self, folder):
         """All servers of the cluster have one key for the login, and each has one of its own. Of a rented server only the
         key for the login is here."""
         if self.kind == "metal":
-            return sorted({key for n in (*SERVERS, DESK) for key in Rig(n).key_files(folder)})
+            return sorted({key for rig in self.servers() for key in rig.key_files(folder)})
         return [folder.parent / "key", *sorted(folder.parent.glob("ayw*/ssh_host_ed25519_key"))]
 
     def ear(self):

@@ -44,6 +44,55 @@ def test_the_recorded_runs_say_what_their_summary_says(series):
     assert died_sum.summary(RECORDED / series) == (RECORDED / series / "summary.txt").read_text()
 
 
+PLAYED_BEFORE = [folder for name in ("ways-to-die", "planted-faults") for folder in sorted((RECORDED.parent / name).iterdir()) if folder.is_dir()]
+
+
+def test_only_the_recorded_runs_are_taken_without_a_search_for_keys():
+    """They were played before died.py searched its runs. Each is known by what the control nodes said in it, and no other run is."""
+    known = {}
+    for folder in PLAYED_BEFORE:
+        with cluster_sum.runs(folder, died_sum.MARK) as found:
+            for run in found:
+                assert not (run / died_sum.SCAN).exists()
+                known[died_sum.known_as(run)] = f"{folder.parent.name}/{folder.name}/{run.name}"
+    listed = dict(line.split("  ") for line in died_sum.BEFORE.read_text().splitlines() if not line.startswith("#"))
+    assert listed == known and len(known) > 30
+
+
+@pytest.fixture
+def played_now(place):
+    """A run as it is played today: its control nodes said something else than those of any recorded one."""
+    def searched(word):
+        run = place / "ours/reset-1"
+        said = run / died_sum.MARK
+        said.write_text(said.read_text().rstrip("\n") + " \n")
+        if word:
+            (run / died_sum.SCAN).write_text(word)
+        return place / "ours"
+    return searched
+
+
+def test_a_run_that_was_searched_counts(played_now):
+    assert "run reset-1, ordered as" in died_sum.summary(played_now('{"key_scan": "checked"}'))
+
+
+@pytest.mark.parametrize("word", [None, "", "[]", '{"key_scan": "unchecked"}', '{"key_scan": "FOUND"}'])
+def test_a_run_that_was_not_searched_or_holds_a_key_is_refused(played_now, tmp_path, word):
+    """Also before it is packed: a packed run is what others get."""
+    folder = played_now(word)
+    with pytest.raises(ValueError, match="reset-1: the search for keys of its servers says "):
+        died_sum.summary(folder)
+    with pytest.raises(ValueError, match="reset-1: the search for keys of its servers says "):
+        died_sum.pack(folder, tmp_path / "packed")
+    assert not (tmp_path / "packed").exists()
+
+
+def test_a_key_in_a_recorded_run_is_not_let_through(place):
+    (place / "ours/reset-1" / died_sum.SCAN).write_text('{"key_scan": "FOUND"}')
+    with pytest.raises(ValueError, match="says FOUND"):
+        died_sum.summary(place / "ours")
+
+
 def test_what_goes_on_and_what_does_not(place):
     ours, plain = (facts(died_sum.summary(place / series)) for series in ("ours", "plain"))
     for way in ("reset", "off"):
