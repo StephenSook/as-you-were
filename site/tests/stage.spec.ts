@@ -89,8 +89,9 @@ test('while a server is down its memory bar stays lit and still', async ({ page 
   })
   await page.clock.runFor(3100)
   const looks = await watched
+  // Server 1 has no machine and so no bar. The floor was 80 looks at three bars, and it is the same for each of the two.
   expect([...new Set(looks.map((look) => look.down))].sort()).toEqual(['2', '3'])
-  expect(looks.length).toBeGreaterThan(80)
+  for (const n of ['2', '3']) expect(looks.filter((look) => look.down === n).length, `looks at the bar of server ${n}`).toBeGreaterThan(80 / 3)
   expect(looks.filter((look) => look.opacity !== '1' || look.moving !== 0 || !look.same)).toEqual([])
 })
 
