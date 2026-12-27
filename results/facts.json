@@ -2010,6 +2010,26 @@
     "value": 26,
     "worst": 26
   },
+  "counted-kernel-44": {
+    "commit": "the trees that results/kernels names",
+    "n": 10,
+    "run": "the commands in results/kernels/README.md",
+    "source_line": "results/kernels/PLAN-JOINED.md:1",
+    "source_sha256": "334a16abf353b37de4e169512a3f13422185c42d34f90af94558fcadb9c4d3a1",
+    "unit": "of the rounds: a machine went on whole on Linux 7.0.0-44-generic",
+    "value": 10,
+    "worst": 10
+  },
+  "counted-kernel-44-bound": {
+    "commit": "the trees that results/kernels names",
+    "n": 10,
+    "run": "the commands in results/kernels/README.md",
+    "source_line": "results/kernels/PLAN-JOINED.md:1",
+    "source_sha256": "334a16abf353b37de4e169512a3f13422185c42d34f90af94558fcadb9c4d3a1",
+    "unit": "%",
+    "value": 26,
+    "worst": 26
+  },
   "counted-late-wait-boot": {
     "commit": "not recorded",
     "n": 3,
@@ -2119,6 +2139,36 @@
     "unit": "%",
     "value": 45,
     "worst": 45
+  },
+  "counted-registers": {
+    "commit": "the trees that results/registers names",
+    "n": 30,
+    "run": "the commands in results/registers/README.md",
+    "source_line": "results/registers/PLAN-AGAIN.md:1",
+    "source_sha256": "d0d59965d4b2cdd7014fce1e85172cddf19e4308868e85f058747bd9f1d891b0",
+    "unit": "of the rounds: each register of the machine held an odd value, and came back with it",
+    "value": 22,
+    "worst": 22
+  },
+  "counted-registers-qemu-11.0.3": {
+    "commit": "the trees that results/registers names",
+    "n": 2,
+    "run": "the commands in results/registers/README.md",
+    "source_line": "results/registers/PLAN-AGAIN.md:1",
+    "source_sha256": "d0d59965d4b2cdd7014fce1e85172cddf19e4308868e85f058747bd9f1d891b0",
+    "unit": "of the rounds: each register of the machine held an odd value, and came back with it, those of shadow stacks among them, under QEMU 11.0.3",
+    "value": 1,
+    "worst": 1
+  },
+  "counted-registers-qemu-11.1.4": {
+    "commit": "the trees that results/registers names",
+    "n": 11,
+    "run": "the commands in results/registers/README.md",
+    "source_line": "results/registers/PLAN-AGAIN.md:1",
+    "source_sha256": "d0d59965d4b2cdd7014fce1e85172cddf19e4308868e85f058747bd9f1d891b0",
+    "unit": "of the rounds: each register of the machine held an odd value, and came back with it, those of shadow stacks among them, under QEMU 11.1.4",
+    "value": 9,
+    "worst": 9
   },
   "counted-state": {
     "commit": "tree f7d24abf13b81c0e193e82a10be5a1d33726f8c0",

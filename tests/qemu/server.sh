@@ -287,7 +287,8 @@ YAML
     tar -C "$folder" --owner=0 --group=0 --numeric-owner --sort=name -rf "$tree/disk/files.tar" .
   done
   sha256sum < "$tree/disk/files.tar" > "$tree/disk/files.sha256"
-  printf "set ayw_args='%s'\n" "$args" > "$tree/disk/args.cfg"
+  # GRUB shows a menu inside of its menu only what is exported, and an older kernel that was chosen is started from there.
+  printf "set ayw_args='%s'\nexport ayw_args\n" "$args" > "$tree/disk/args.cfg"
   size=$(($(du -sk "$tree/disk" | cut -f1) * 11 / 10 + 1024))
   [ ! -f "$dir/settings.img" ] || rm -- "$dir/settings.img"
   truncate -s "${size}K" "$dir/settings.img"

@@ -24,7 +24,8 @@
 # what is set aside for the second Linux in MiB: without it as much as raise/install/install.sh asks for by itself. MEM is
 # all memory of the server in MiB, for one that is to be larger than these need. A computer on which several tests run can
 # say in /etc/ayw-largest how large one may be: the MiB, and the slice of systemd for which that does not count, because
-# one test alone has it. A larger one is not started.
+# one test alone has it. A larger one is not started. LINUX is a folder with the packages of another kernel of Ubuntu 24.04
+# (image, modules and headers), which the server gets before our part is installed on it.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -192,7 +193,25 @@ ready() {
   # Linux puts itself somewhere else at each start. The second one needs a place in one piece, so there is room for it
   # on either side of the first, above the 2 GiB below 4 GiB and beside both kept areas.
   server up "$n" --fresh --virtax "$2" --mem "$size" --cpus 4
+  [ -z "${LINUX:-}" ] || another
   prepare "$2"
+}
+
+another() { # virtax makes its module for each kernel that a server gets, by DKMS
+  local boot release words
+  # The words of a test server on its kernel line. A lost one is seen only when a round is refused for it.
+  # ignored: without the word grep finds nothing, and then there is none after the new kernel either
+  words=$(on "grep -ow nousershstk /proc/cmdline || true")
+  tar -C "$LINUX" -c . -C "$here" another.sh | on 'mkdir /root/linux && tar -x --no-same-owner -C /root/linux'
+  release=$(on 'bash /root/linux/another.sh /root/linux')
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
+  restarted "$boot"
+  server wait "$n"
+  [ "$(on uname -r)" = "$release" ] || { echo "the server runs $(on uname -r), and not $release" >&2; exit 2; }
+  # ignored: an empty answer is compared like any other
+  [ "$(on "grep -ow nousershstk /proc/cmdline || true")" = "$words" ] || { echo "with $release the server has lost the word $words on its kernel line" >&2; exit 2; }
+  say "the server runs $release, with virtax's module: $(on "dkms status | grep -F '$release'")"
 }
 
 # A machine that does not come back leaves connections behind. Whoever has one waits for ever when nothing answers for it.
