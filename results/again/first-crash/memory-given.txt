@@ -1,0 +1,6 @@
+QEMU 8.2.2, paused at its start (-S), 2048 MiB, no drive and no network, read off after 4 s on 27 December 2026, 01:17 UTC.
+
+qemu-system-x86_64 -machine q35,accel=kvm -m 2048 -nodefaults -display none -S
+VmRSS:	   37576 kB
+qemu-system-x86_64 -machine q35,accel=kvm -m 2048 -nodefaults -display none -S -mem-prealloc
+VmRSS:	 2134672 kB
