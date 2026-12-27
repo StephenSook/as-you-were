@@ -204,6 +204,8 @@ def files(*new, second="does NOT go on: the machine's state was handed out"):
                 stages=[dict(stage="before", ns=90 * s, look=look),
                         dict(stage="after", ns=200 * s, look=dict(look, **one(*new[-1][1:])) | dict(count=99), get=dict(on="worker-1", phase="running"), a={}, b={})],
                 crash=dict(panic_seen_ns=dict(a=100 * s)), record=[dict(asked=101 * s, said=dict(on="worker-1"))], moves=[],
+                # As in the first rounds, whose looks had no counts.
+                **{"watch-a": watched("one", 97, WORK)},
                 **{"console-a": f"raise-next: machine mch_1 {second}\n"})
 
 
@@ -618,6 +620,19 @@ def test_where_the_counts_are_missing_or_stand_still_before_the_crash_the_round_
         move_crash.judge(has)
 
 
+@pytest.mark.parametrize("which", [["a"], ["a", "b"]])
+def test_looks_that_never_have_the_machine_are_no_recording_from_before_the_counts(which):
+    has = counted(*AGREED, b=9)
+    assert move_crash.judge(has)[0] == []
+    for server in which:
+        has[f"watch-{server}"] = without(has[f"watch-{server}"], 0, 300)
+    with pytest.raises(move_crash.Incomplete, match="no look at the first server shows a monitor"):
+        move_crash.judge(has)
+    # What is wrong for another reason stays wrong.
+    has["new"].append(dict(has["new"][0], ns=has["new"][0]["ns"] + 1))
+    assert "two_copies" in [name for name, _ in move_crash.judge(has)[0]]
+
+
 def test_a_fault_is_said_also_where_the_counts_are_missing():
     has = counted(*CALLED_OFF, came=103)
     has["watch-a"][8]["monitors"][0].update(exits=None)
@@ -871,6 +886,12 @@ def test_the_page_on_a_state_that_was_given_out_says_what_its_files_show(tmp_pat
         what, first, last = re.fullmatch(r"(called the move off|agreed to the move), (-?[\d.]+) to (-?[\d.]+)", decided).groups()
         assert (what, [float(first), float(last)]) == (numbers["decided"], numbers["decided_s"]), (name, numbers)
         assert numbers["history"] == what, name
+    text = (HELD / "README.md").read_text()
+    [said] = re.findall(r"In (\w+) rounds of the table that went well KVM's count was not read: ([^.]+)\.", " ".join(text.split()))
+    counts = {name: any("exits" in one for row in map(json.loads, (tmp_path / "rounds" / name / "watch-a.jsonl").read_text().splitlines())
+                        for one in row["monitors"]) for name in rounds}
+    without_counts = [row[0].strip("`") for row in page if row[1] == "PASS" and not counts[row[0].strip("`")]]
+    assert (said[0], sorted(re.findall(r"`([\w-]+)`", said[1]))) == ("five", sorted(without_counts))
     more = [row for row in page if "-way" in row[0]]
     assert len(more) == 6 and all(row[5] == "went on there, the same connection" for row in more)
     assert sum(row[3] == "both" for row in more) == 3

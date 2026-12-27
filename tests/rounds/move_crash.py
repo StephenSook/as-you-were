@@ -915,9 +915,12 @@ def judge(files):
             if max(then) - used > max(rate, 0.1) and not has_counts:
                 fault("old_copy_ran", "the monitor of the old copy was at work after its server had its network again")
 
-    # How many of it there were, and where.
+    # How many of it there were, and where. The machine ran on the first server up to the crash, so its monitor has to be there in the looks
+    # at that one. Looks that never have it saw nothing, and are no recording from before the counts were read.
     unknown = []
-    if has_counts:
+    if crash and not any(row["monitors"] for row in files.get("watch-a", [])):
+        unknown.append("no look at the first server shows a monitor of the machine that ran there, so how many of it there were is not known")
+    elif has_counts:
         wrong, more, unknown = counted(files, begun, given_away, stopped)
         faults += wrong
         notes += more

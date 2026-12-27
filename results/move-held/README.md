@@ -81,6 +81,10 @@ Of the rounds of the table:
   use. The old copy's monitor used 0.05 s in that time and 0.08 s in all, for its worker's orders and for its end. By its log it had no
   order to let the machine run. The rule could not tell that from a machine at work. Now KVM's own count is read: how often it let a
   processor of the machine in. A copy that the cluster did not choose must have none. The round was played again as `2-agreed-alone-2`.
+- **In five rounds of the table that went well KVM's count was not read: `1-corner-2`, `2-taken-alone-2`, `3-taken`, `4-taken-cut` and
+  `5-let-go`.** They are those of the afternoon, and our program reads that count only since the evening. That no second copy ran there
+  shows by less: by the answers, by the lines on the disk, by the words of the second Linux, and because no two monitors were at work at
+  once for 1.5 s. A second copy that ran for a shorter time and gave no answer would not show in these five.
 - **`2-taken-held`: FAIL, it ran while it was paused.** It did not. One answer of the machine was asked for 1 ms after virtax had answered
   the order to pause, 3.8 s before the crash, and the monitor held the machine 4 ms later. The judge had counted from virtax's answer.
   Now it counts from the monitor's word. An answer that comes more than 0.1 s after it counts in any case, and KVM's count may not grow
