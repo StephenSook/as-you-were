@@ -177,7 +177,7 @@ def test_the_table_is_of_the_build_that_crashed_last_and_no_crash_before_is_left
     assert run.returncode == 0, run.stderr
     said = made(root / "README.md")
     assert cells(said.splitlines(), 3) == ["with As You Were, build aaaaaaaaaaaa", "kept", "goes on", "kept", "1,040 of 1,040 <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-aaaaaaaa-aaaaaaaa -->", "2.2 to 2.5", "2.1 to 2.2", "2"]
-    assert ("With our build 00354d0e3820, which came before and is not counted above: the machine went on after 3 of 3 crashes of a virtual "
+    assert ("With my build 00354d0e3820, which came before and is not counted above: the machine went on after 3 of 3 crashes of a virtual "
             "server; longest silence on the open connection, in seconds: 1.9 to 2.6.\n") in said
 
 
@@ -185,7 +185,7 @@ def test_what_is_said_about_the_right_column_is_so_in_its_rounds():
     """The list of what the table leaves out is written by hand. These are its sentences that another series of rounds makes untrue."""
     said = (ROOT / "docs/NUMBERS.md").read_text(encoding="utf-8")
     newest = program.judged(ROOT / "results/vx", "0.1.19")["qemu"][0]
-    assert ("Our test loaded the second Linux" in said) != newest["installed"]
+    assert ("My test loaded the second Linux" in said) != newest["installed"]
     assert ("- The dash means" in said) != bool(newest["new"])
 
 
@@ -237,7 +237,7 @@ def test_the_sessions_with_another_build_are_a_line_below(tmp_path):
     assert arms(root, "readme").returncode == 0
     text = made(root / "README.md")
     line, = [line for line in text.splitlines() if "psql" in line]
-    assert line.startswith("With our build aaaaaaaaaaaa the open sessions of psql, redis-cli and curl went on after 3 of 3 crashes")
+    assert line.startswith("With my build aaaaaaaaaaaa the open sessions of psql, redis-cli and curl went on after 3 of 3 crashes")
     assert "after 0 of 3. <!-- fact: stock-went-on-plain, stock-went-on-ours -->" in line
 
 

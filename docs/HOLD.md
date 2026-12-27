@@ -22,7 +22,7 @@ The network card of a virtax machine is the kernel's vhost-net on a tap. For a s
 
 A frame that waits is not copied anywhere. It stays what the machine made it: a waiting entry of its own transmit ring, in its own memory. From this follows:
 
-- Every save of the machine carries the frames that have not left, without any part of ours.
+- Every save of the machine carries the frames that have not left, without any part of mine.
 - A ring that is full stops the machine's driver, and its programs wait. No frame is dropped because the gate is closed.
 - When a frame may leave, the monitor reads it once into its own memory, checks it there, writes it to the tap as vhost would, header first, marks it used and tells the machine.
 - When the kernel has no room or no memory for a frame at that moment, the frame is lost and counted (`lost`), and the queue goes on with the next one. The kernel's vhost-net would give such a frame again. A tap's send buffer has no limit unless somebody sets one, and nothing here does, so "no room" should not come; "no memory" can. <!-- not a result: read in the kernel's source, not played -->
@@ -164,7 +164,7 @@ A machine that comes back in its own server's memory after a crash of Linux goes
 
 Every frame leaves through one call, `Way::send(owner, queue, place, frame)`. Today there is one form of it: it writes the frame to the machine's tap. There the owner number and the place end, and virtax's own programs at the tap see the frame as they always did.
 
-**Not built:** a receiver outside the server that compares the owner number with the lowest one it still lets through and passes each place on once. For it the second form of `Way` will put a wrapper of our own around the frame:
+**Not built:** a receiver outside the server that compares the owner number with the lowest one it still lets through and passes each place on once. For it the second form of `Way` will put a wrapper of my own around the frame:
 
 | bytes | what |
 |---|---|
