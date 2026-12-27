@@ -81,7 +81,7 @@ After a recovery the server is not protected again until it restarts. To keep th
 
 ## How it works
 
-**No spare server, no copy.** The machine's memory stays where it is, in a part of the server's memory that the server's own Linux leaves alone. There is no second copy of it, and no other server has to stand by to run the machine. A live move needs the Linux under the machine to work still, and here it has crashed. A copy kept up to date on a second server would survive that, but it needs that server. Here the same machine goes on from the memory it had.
+**No spare server, no copy.** The machine's memory stays where it is, in a part of the server's memory that the server's own Linux leaves alone. There is no second copy of it, and no other server has to stand by to run the machine. A live move needs the Linux under the machine to work still, and here it has crashed. [Remus](https://www.usenix.org/conference/nsdi-08/remus-high-availability-asynchronous-virtual-machine-replication) (2008) keeps a copy up to date on a second server, and that survives even the loss of the first one. But it holds back what a machine sends until the copy has caught up, so every answer waits, also on a day without a crash. Here the same machine goes on from the memory it had. So it needs the same server, with its power on.
 
 **Processors.** KVM's copy of a register can be stale. So each processor saves its live registers while the kernel is failing, and one of them jumps into the second Linux with `kexec`. If any processor does not report that it stopped, no machine is brought back. Every panic in my tests was ordered on purpose, so I cannot say how often a real one leaves such a processor.
 
