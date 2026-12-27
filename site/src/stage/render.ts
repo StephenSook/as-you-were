@@ -110,7 +110,7 @@ export function label(run: Run, shows = rule(run)): string {
     `Recorded run, ${dayOf(run, 'numeric')}, ${run.servers} ${kind} server${run.servers === 1 ? '' : 's'}${maker ? ` on ${maker}` : ''}.`,
     planted ? `I crashed ${run.servers === 1 ? 'it' : 'them'} on purpose.` : '',
     run.storage ? fourth : '',
-    run.plain && apart(run) ? `virtax alone ran on ${dayOf(run.plain)}, on another computer.` : '',
+    run.plain && (apart(run) || dayOf(run.plain) !== dayOf(run)) ? `virtax alone ran on ${dayOf(run.plain)}${apart(run) ? ', on another computer' : ''}.` : '',
     run.caller ? near(run.caller, !!run.plain?.same) : '',
     shows,
   ].filter(Boolean).join(' ')
