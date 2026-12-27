@@ -1125,9 +1125,14 @@ echo '== a crash in the second after a step'
 # A crash takes what is not on the drive yet. Planted as one would have left it after the step of an earlier installer that
 # wrote the kernel's own answers to its errors beside our file: the copy for the way back is empty, our file is whole.
 on 'sudo sh -c ": > /var/lib/raise/panics"'
+# And the dump tool switched off and not named, as an earlier installer that masked it before it noted that left it.
+on 'sudo sed -i "\#/kdump-tools.service\$#d" /var/lib/raise/links'
+check 'planted: the dump tool is off, and nothing of ours names it' 'masked 0' \
+  "$(on 'systemctl is-enabled kdump-tools.service; grep -c kdump-tools.service /var/lib/raise/links' | xargs)"
 out=$(install "$sizes"); rc=$?
 check 'a further installation writes the copy again, from what it noted before it changed anything' "0 $owned" \
   "$rc $(on 'sed "s/ = /:/; s/^kernel\.//" /var/lib/raise/panics | sort' | xargs)"
+check '  and names the dump tool again, which was on before us' 1 "$(on 'grep -cx /etc/systemd/system/kdump-tools.service /var/lib/raise/links')"
 
 echo '== the way back'
 on 'mkdir /var/lib/raise/theirs; mount -t tmpfs none /var/lib/raise/theirs; echo theirs > /var/lib/raise/theirs/file; raise status | head -n 1 > was'
