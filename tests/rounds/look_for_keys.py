@@ -6,10 +6,16 @@
 
 It only reads. It writes no file, starts no program, and says numbers alone: never a key, and never the name of a file with one.
 
-What is packed (gzip, xz, bzip2, zip, tar, also one in the other or behind it) is opened in memory. What is in an archive and could not
-be read, or lies behind its end, is told. An archive in the middle of a file of another kind is not looked for. A key is searched for by each of its lines that
-belong to it alone, as tests/ci/keys.sh does. A line of hex digits is also searched for in capitals, as the bytes that it means, and as
-base64 of them. Before it looks, it plants each of these in a text of its own, as it is and packed in four ways, and has to find them all.
+It is there for a key that came into the files by accident: our own programs wrote them, and a log or a dump can hold more than it
+should. It is not made for an archive that somebody built to hide something from it.
+
+What is packed with gzip, xz, bzip2 or tar, also one in the other, is opened in memory. The whole of each unpacked stream is searched as
+it is, so a line in a tar is found whatever the heads of the tar say, and then each of its files is opened. What could not be opened is
+counted and told. So is every zip: no folder of our results has one.
+
+A key is searched for by each of its lines that belong to it alone, as tests/ci/keys.sh does. A line of hex digits is also searched for
+in capitals, as the bytes that it means, and as base64 of them. Before it looks, it plants each of these in a text of its own, as it is
+and packed in four ways, and has to find them all.
 
 Exit code: 0 nothing found, 1 a key is in there, 2 the search could not be done, or something could not be opened."""
 import base64
@@ -21,16 +27,14 @@ import lzma
 import os
 from pathlib import Path
 import re
-import struct
 import sys
 import tarfile
-import zipfile
 import zlib
 
 LEAST = 20  # signs. A shorter line could be in any file.
 OPENSSH = b"b3BlbnNzaC1rZXktdjEA"  # Every key of OpenSSH begins with this line.
 XZ, DEEP = b"\xfd7zXZ\0", 8
-CLOSED = {b"\x28\xb5\x2f\xfd": "zstd", b"7z\xbc\xaf": "7z", b"\x04\x22\x4d\x18": "lz4", b"hsqs": "squashfs", b"QFI\xfb": "qcow2"}
+CLOSED = {b"PK\3\4": "zip", b"\x28\xb5\x2f\xfd": "zstd", b"7z\xbc\xaf": "7z", b"\x04\x22\x4d\x18": "lz4", b"hsqs": "squashfs", b"QFI\xfb": "qcow2"}
 
 
 def wanted(path):
@@ -74,39 +78,13 @@ def stream(new):
 
 
 def untar(data):
-    end = 0
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as packed:
         for one in packed:
-            yield one.name.encode(errors="surrogateescape")
             if one.isfile():
                 yield packed.extractfile(one).read()
             elif one.type not in tarfile.SUPPORTED_TYPES:
                 raise ValueError("a kind of file that nobody knows")
-            end = one.offset_data + (0 if one.issym() or one.islnk() or one.isdir() or one.isdev() else -(-stored(one) // 512) * 512)
-    yield from more(data[end:])  # tarfile ends at the first head that it cannot read, and does not say so.
-
-
-def stored(one):
-    """How many bytes a file has in the tar. One with holes has less there than it is long."""
-    return sum(size for _, size in one.sparse) if one.sparse is not None else one.size
-
-
-def unzip(data):
-    with zipfile.ZipFile(io.BytesIO(data)) as packed:
-        at = 0
-        for one in sorted(packed.infolist(), key=lambda one: one.header_offset):  # Two of them can have one name.
-            yield one.filename.encode()
-            yield packed.read(one)
-            if one.header_offset != at:
-                raise ValueError("something lies between the files")
-            name, extra = struct.unpack_from("<HH", data, at + 26)
-            at += 30 + name + extra + one.compress_size
-            if one.flag_bits & 8:  # Its sum and its sizes come behind it, in one of four forms.
-                at = next((at + size for size in (12, 16, 20, 24) if data[at + size:at + size + 4] in (b"PK\3\4", b"PK\1\2")), -1)
-        if packed.start_dir != at:
-            raise ValueError("something lies between the files")
-        end = data.rindex(b"PK\5\6") + 22 + len(packed.comment)
-    yield from more(data[end:])
+        yield from more(data[packed.offset:])  # It ends at the first head that it cannot read, and does not say so.
 
 
 def is_tar(data):
@@ -123,8 +101,6 @@ def inside(data):
                               (b"BZh", "bzip2", bz2.BZ2Decompressor)):
         if data.startswith(begins):
             return kind, stream(new)
-    if data.startswith(b"PK\3\4"):
-        return "zip", unzip
     return ("tar", untar) if is_tar(data) else None
 
 
@@ -140,8 +116,7 @@ def hits(data, lines, seen, deep=0):
                 raise ValueError("too deep")
             for part in opens(data):
                 found |= hits(part, lines, seen, deep + 1)
-        except (OSError, ValueError, EOFError, RuntimeError, NotImplementedError, struct.error, lzma.LZMAError, zlib.error, tarfile.TarError,
-                zipfile.BadZipFile):
+        except (OSError, ValueError, EOFError, lzma.LZMAError, zlib.error, tarfile.TarError):
             seen["not opened"] += 1
     seen["not opened"] += any(data.startswith(begins) for begins in CLOSED)
     return found
@@ -192,7 +167,7 @@ def main(folder, *keys):
                 strange.append(name)
             found |= its
             holding += bool(its)
-    archives = ", ".join(f"{kind} {seen[kind]}" for kind in ("tar", "xz", "gzip", "bzip2", "zip") if seen[kind]) or "none"
+    archives = ", ".join(f"{kind} {seen[kind]}" for kind in ("tar", "xz", "gzip", "bzip2") if seen[kind]) or "none"
     print(f"files: {files:,}, links: {seen['links']}, archives opened: {archives}. Searched: {seen['bytes']:,} bytes, with what was packed")
     print(f"not opened or not read to the end: {seen['not opened'] + len(strange)}")
     print(f"HITS: {len(found)} lines, in {holding} files")

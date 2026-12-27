@@ -51,14 +51,7 @@ def tar(data, mode="w"):
     return file.getvalue()
 
 
-def zipped(data):
-    file = io.BytesIO()
-    with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as packed:
-        packed.writestr("log.txt", data)
-    return file.getvalue()
-
-
-WAYS = {"as it is": lambda data: data, "gzip": gzip.compress, "xz": lzma.compress, "bzip2": bz2.compress, "tar": tar, "zip": zipped,
+WAYS = {"as it is": lambda data: data, "gzip": gzip.compress, "xz": lzma.compress, "bzip2": bz2.compress, "tar": tar,
         "tar.xz": lambda data: tar(data, "w:xz"), "a tar.xz in a tar": lambda data: tar(tar(data, "w:xz"))}
 
 
@@ -103,15 +96,6 @@ def leak(folder, made, line):
     (folder / "deep/one.bin").write_bytes(data)
 
 
-def two_of_one_name(data):
-    """A reader that asks by name gets the last one twice."""
-    file = io.BytesIO()
-    with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as packed, pytest.warns(UserWarning, match="Duplicate name"):
-        packed.writestr("log.txt", data)
-        packed.writestr("log.txt", "nothing\n")
-    return file.getvalue()
-
-
 def old_tar(data):
     """As before 1988, without the word ustar."""
     head = bytearray(tar(gzip.compress(data)))
@@ -127,16 +111,15 @@ def in_two_parts(data):
 
 
 @pytest.mark.parametrize("made", [
-    two_of_one_name, old_tar, in_two_parts,
+    old_tar, in_two_parts,
     lambda data: tar(b"nothing\n") + tar(gzip.compress(data)),
     lambda data: tar(b"nothing\n") + tar(b"nothing\n") + tar(gzip.compress(data)),
     lambda data: tar(b"nothing\n") + gzip.compress(data),
     lambda data: lzma.compress(b"nothing\n") + gzip.compress(data),
     lambda data: bz2.compress(b"nothing\n") + lzma.compress(data),
-    lambda data: gzip.compress(b"nothing\n") + bytes(512) + bz2.compress(data),
-    lambda data: zipped(b"nothing\n") + gzip.compress(data)],
-    ids=["two files of one name in a zip", "a tar without ustar", "a line in two parts of a gzip", "a second tar after the first", "a third tar",
-         "a gzip after a tar", "a gzip after an xz", "an xz after a bzip2", "a bzip2 after a gzip", "a gzip after a zip"])
+    lambda data: gzip.compress(b"nothing\n") + bytes(512) + bz2.compress(data)],
+    ids=["a tar without ustar", "a line in two parts of a gzip", "a second tar after the first", "a third tar",
+         "a gzip after a tar", "a gzip after an xz", "an xz after a bzip2", "a bzip2 after a gzip"])
 def test_what_comes_later_in_an_archive_is_searched_too(keys, folder, capsys, made):
     leak(folder, made, one_line(keys[0]))
     assert look.main(folder, *keys) == 1, capsys.readouterr().out
@@ -159,26 +142,15 @@ def strange_kind(data):
     return file.getvalue()
 
 
-def not_in_the_list(data):
-    """A zip whose list at the end does not name its first file."""
-    file = io.BytesIO()
-    with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as packed:
-        packed.writestr("log.txt", data)
-        packed.writestr("other.txt", "nothing\n")
-        del packed.filelist[0]
-    return file.getvalue()
-
-
 @pytest.mark.parametrize("made", [
-    broken_header, strange_kind, not_in_the_list,
+    broken_header, strange_kind,
     lambda data: tar(b"nothing\n") + b"\1" + tar(gzip.compress(data)),
     lambda data: tar(gzip.compress(data))[:560],
     lambda data: lzma.compress(b"nothing\n") + b"\1" + gzip.compress(data),
     lambda data: bz2.compress(b"nothing\n") + b"\1" + gzip.compress(data),
-    lambda data: gzip.compress(b"nothing\n") + b"\1" + gzip.compress(data),
-    lambda data: zipped(b"nothing\n") + b"\1" + gzip.compress(data)],
-    ids=["a broken second head in a tar", "a kind of file in a tar that nobody knows", "a file that the list of a zip leaves out", "a tar at an odd place",
-         "a tar that ends early", "something after an xz", "something after a bzip2", "something after a gzip", "something after a zip"])
+    lambda data: gzip.compress(b"nothing\n") + b"\1" + gzip.compress(data)],
+    ids=["a broken second head in a tar", "a kind of file in a tar that nobody knows", "a tar at an odd place",
+         "a tar that ends early", "something after an xz", "something after a bzip2", "something after a gzip"])
 def test_what_cannot_be_read_to_its_end_is_told(keys, folder, capsys, made):
     """The key is packed in the part that is not read, so nobody could say that it is not there."""
     leak(folder, made, one_line(keys[0]))
@@ -187,7 +159,7 @@ def test_what_cannot_be_read_to_its_end_is_told(keys, folder, capsys, made):
     assert "not opened or not read to the end: 1\n" in said and "NOT SEARCHED IN FULL" in said
 
 
-@pytest.mark.parametrize("form", ["gnu", "pax", "ustar", "v7", "a zip that was written into a pipe", "a zip of the program zip"])
+@pytest.mark.parametrize("form", ["gnu", "pax", "ustar", "v7"])
 def test_an_ordinary_archive_is_read_to_its_end(keys, folder, tmp_path, capsys, form):
     """With folders, links, a file with holes, an empty one and a long name in it. The key lies in the last file."""
     place = tmp_path / "place"
@@ -205,21 +177,40 @@ def test_an_ordinary_archive_is_read_to_its_end(keys, folder, tmp_path, capsys, 
         (place / "z.gz").write_bytes(gzip.compress(text.encode() + b"\nand much more\n" * 99))
         path = folder / "one.bin"
         path.unlink(missing_ok=True)
-        if "pipe" in form:
-            class Pipe(io.RawIOBase):
-                """Nobody can go back in it, so the sums and the sizes come behind each file."""
-                writable, seekable = lambda self: True, lambda self: False
-                write = lambda self, data: out.write(data)
-            with path.open("wb") as out, zipfile.ZipFile(Pipe(), "w", zipfile.ZIP_DEFLATED) as packed:
-                for one in sorted(place.rglob("*")):
-                    packed.write(one, one.relative_to(place))
-        elif "zip" in form:
-            subprocess.run(["zip", "-qry", path.with_suffix(".zip"), "in", "z.gz"], cwd=place, check=True)
-            path.with_suffix(".zip").rename(path)
-        else:
-            subprocess.run(["tar", f"--format={form}", *(["-S"] if form in ("gnu", "pax") else []), "-cf", path, "in", "z.gz"], cwd=place, check=True)
+        subprocess.run(["tar", f"--format={form}", *(["-S"] if form in ("gnu", "pax") else []), "-cf", path, "in", "z.gz"], cwd=place, check=True)
         assert look.main(folder, *keys) == code
         assert "not opened or not read to the end: 0\n" in capsys.readouterr().out
+
+
+def behind_the_end(data):
+    return tar(b"nothing\n") + data
+
+
+def behind_a_broken_head(data):
+    whole = bytearray(tar(b"nothing\n")[:1024] + tar(data))
+    whole[1024] ^= 1
+    return bytes(whole)
+
+
+@pytest.mark.parametrize("packs", [bytes, gzip.compress, lzma.compress], ids=["tar", "tar.gz", "tar.xz"])
+@pytest.mark.parametrize("made", [behind_the_end, behind_a_broken_head])
+def test_the_whole_stream_of_a_tar_is_searched_whatever_its_heads_say(keys, folder, made, packs):
+    data = made(b"sshd: " + one_line(keys[0]) + b" end\n" + b"and much more\n" * 99)
+    with tarfile.open(fileobj=io.BytesIO(data)) as packed:
+        assert [packed.extractfile(one).read() for one in packed] == [b"nothing\n"]  # Its files alone do not show it.
+    (folder / "deep/one.bin").write_bytes(packs(data))
+    assert look.main(folder, *keys) == 1
+
+
+def test_a_zip_is_not_opened_and_that_is_told(keys, folder, capsys):
+    """No program of ours leaves one in a folder of results."""
+    file = io.BytesIO()
+    with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as packed:
+        packed.writestr("log.txt", "nothing\n")
+    (folder / "deep/one.bin").write_bytes(file.getvalue())
+    assert look.main(folder, *keys) == 2
+    said = capsys.readouterr().out
+    assert "not opened or not read to the end: 1\n" in said and "NOT SEARCHED IN FULL" in said
 
 
 def test_it_never_says_a_key_or_writes_a_file(keys, folder):
