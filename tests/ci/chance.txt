@@ -11,3 +11,7 @@ virtax-install	-	endpoint_host_tests::as_root_a_link_whose_card_is_missing_holds
 # node is up again, and ends as soon as the leader says that it does not follow. When the leader said so before, it has counted
 # nothing. With 8 s of wait at that place 5 of 5 were red, with 4 s none of 5, without any 1 of 25.
 virtax-cluster	--test answering	a_follower_that_stops_answering_while_the_leader_waits_is_brought_up_to_date_once_back	user
+# On 27 December 2026 the first of these failed once in run 52061710147 and the second once in run 52062984593. Each was green
+# when run again, and the folder virtax/ was byte for byte the one that had been green in three pushes before.
+virtax-control	--test api_listen	the_api_answers_at_api_listen_as_at_listen_and_stops_with_the_node	user
+virtax-bucket	--lib	zonal::tests::a_call_with_a_sent_try_cut_never_ends_throttled	user
