@@ -5,6 +5,8 @@ machine did not go on by itself: a person has to stop it and start it again from
 It depends on how far the move was. Seven rounds of 26 December 2026 with our build, commit de53afe1b, on virtual servers. No real
 server is in it, and one round has no result.
 
+In a later build such a machine goes on in more of these steps: [`../move-held`](../move-held).
+
 This is a rare case: a live move takes some seconds, and the crash has to fall into them. The page gives no rate for it. Each round is
 one crash in one step, so it says what can happen in that step, not how often.
 

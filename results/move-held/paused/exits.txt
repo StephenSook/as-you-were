@@ -1,0 +1,7 @@
+7.0.0-56-generic
+    0 exits, the processor is made
+    0 exits, its registers were set 1000 times
+    0 exits, it was told to run and to break off at once 1000 times, and 1000 times it did
+    2 exits, it ran, and left for reason 5 (5 is HLT)
+    3 exits, it ran, and left for reason 5 (5 is HLT)
+    4 exits, it ran, and left for reason 5 (5 is HLT)

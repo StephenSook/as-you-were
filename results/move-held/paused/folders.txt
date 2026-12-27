@@ -1,0 +1,10 @@
+runs 1260-13 exits 54655 threads 1281 1282 
+runs 1314-13 exits 67159 threads 1337 
+paused 1260-13 exits 54664 threads 1281 1282 
+paused 1314-13 exits 67166 threads 1337 
+paused 1260-13 exits 54664 threads 1281 1282 
+paused 1314-13 exits 92812 threads 1337 
+runs 1260-13 exits 56763 threads 1281 1282 
+runs 1314-13 exits 94767 threads 1337 
+runs 1314-13 exits 98943 threads 1337 
+runs 1586-13 exits 72448 threads 1608 1609 

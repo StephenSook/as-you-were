@@ -22,6 +22,7 @@ import move_crash_aim as aim  # noqa: E402
 
 SLOT = 8192
 RECORDED = Path(__file__).resolve().parents[2] / "results/move-crash"
+HELD = Path(__file__).resolve().parents[2] / "results/move-held"
 
 
 def order(phase, prepared=b"\x08\x01" * 700):
@@ -836,3 +837,59 @@ def test_the_page_says_of_each_recorded_round_what_its_files_show(tmp_path):
         assert silent == (f"{numbers['silent_s']} s" if code == 0 else "")
         assert "after a start from the disk alone: " in words and f"{lines} that were confirmed outside" in words
         assert 4.6 <= numbers["new_machine_s"] <= 5.2
+
+
+def test_the_page_on_a_state_that_was_given_out_says_what_its_files_show(tmp_path):
+    with tarfile.open(HELD / "rounds.tar.xz") as packed:
+        packed.extractall(tmp_path, filter="data")
+    page = [[cell.strip() for cell in line.strip("|\n").split("|")] for line in (HELD / "README.md").read_text().splitlines()
+            if re.match(r"\| `\d+-", line)]
+    rounds = {path.name for path in (tmp_path / "rounds").iterdir() if path.is_dir()}
+    assert rounds and sorted(row[0].strip("`") for row in page) == sorted(rounds)
+    # The machine of this round went on calling after the round broke off. The line that this left is no part of what the sum is of.
+    late = tmp_path / "rounds/9-way/far.jsonl"
+    assert move_crash.look(late.parent)[2] == "INCOMPLETE 9-way: far.jsonl was changed"
+    late.write_bytes(b"".join(late.read_bytes().splitlines(keepends=True)[:-1]))
+    for name, verdict, crash, which, _, did, silent, lines, decided in page:
+        code, faults, words, numbers = move_crash.look(tmp_path / "rounds" / name.strip("`"))
+        if name == "`2-taken-held`":  # The page tells the verdict of that evening. What was wrong in the judge is mended since.
+            assert verdict.startswith("FAIL ran_while_paused") and (code, faults) == (0, []), (name, words)
+        else:
+            assert ["PASS", "FAIL", "INCOMPLETE"][code] == verdict.split()[0] and all(fault in verdict for fault in faults), (name, words)
+        assert crash.startswith(f"{numbers['after_ms']:g} ms"), (name, numbers)
+        assert ("started again from its disk" in words) == did.startswith("started from its disk"), (name, words)
+        assert did.startswith("went on nowhere") == (faults == ["goes_on_nowhere"]), (name, words)
+        assert ("both servers" in words) == (which == "both"), name
+        assert silent == (f"{numbers['silent_s']} s" if numbers.get("silent_s") is not None else ""), (name, numbers)
+        if name == "`9-way`":
+            assert lines.startswith("not read") and "after a start from the disk alone: " not in words
+        else:
+            assert "after a start from the disk alone: " in words and f"{lines} that were confirmed outside" in words, (name, words)
+        what, first, last = re.fullmatch(r"(called the move off|agreed to the move), (-?[\d.]+) to (-?[\d.]+)", decided).groups()
+        assert (what, [float(first), float(last)]) == (numbers["decided"], numbers["decided_s"]), (name, numbers)
+        assert numbers["history"] == what, name
+    more = [row for row in page if "-way" in row[0]]
+    assert len(more) == 6 and all(row[5] == "went on there, the same connection" for row in more)
+    assert sum(row[3] == "both" for row in more) == 3
+    ends = [row[5] for row in page if row[0] != "`1-control-2`" and row not in more]
+    assert len(ends) == 16 and sum("the same connection" in one for one in ends) == 12
+    assert sum(one.startswith("started from its disk") for one in ends) == 1 and sum(one.startswith("went on nowhere") for one in ends) == 3
+    assert not any(row[1].startswith("FAIL two_copies") for row in page if row[0] not in ("`1-control-2`", "`6-agreed-alone`"))
+    code, faults, words, _ = move_crash.look(tmp_path / "no-crash/3-rounds-2")
+    assert (code, faults) == (2, []) and "a server panics: not within 120 s" in words
+    # The four rounds before those of the table, as the judge reads them today
+    before = {"1-control": (0, []), "2-control-corner": (1, ["old_copy_ran", "stopped", "two_copies"]), "3-corner": (0, []), "4-taken-alone": (0, [])}
+    assert {path.name for path in (tmp_path / "earlier").iterdir() if path.is_dir()} == set(before)
+    for name, seen in before.items():
+        code, faults, _, _ = move_crash.look(tmp_path / "earlier" / name)
+        assert (code, sorted(faults)) == seen, name
+
+
+def test_a_machine_that_its_owner_paused_is_not_let_in_once():
+    """From this the rule has its 0: KVM's count of the exits of a paused machine, looked at for 65 s."""
+    marks = {word: float(at) for at, word in (line.split() for line in (HELD / "paused/marks.txt").read_text().splitlines())}
+    looks = [json.loads(line) for line in (HELD / "paused/watch.jsonl").read_text().splitlines()]
+    paused = [one["exits"] for look in looks if marks["paused"] < look["up"] < marks["resume"] for one in look["monitors"]]
+    assert len(paused) > 100 and set(paused) == {54664} and round(marks["resume"] - marks["paused"]) == 65
+    beside = [int(line.split()[3]) for line in (HELD / "paused/folders.txt").read_text().splitlines() if line.startswith("paused 1314-13")]
+    assert beside == [67166, 92812]

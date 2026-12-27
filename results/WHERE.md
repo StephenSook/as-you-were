@@ -6,7 +6,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | --- | ---: |
 | [A real server](#a-real-server) | 10 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 17 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 120 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 121 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -120,6 +120,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`monitor-killed`](monitor-killed/) | QEMU ran one virtual server on an EPYC 4345P. | [README.md](monitor-killed/README.md) | `one virtual server` |
 | [`installer-halves`](installer-halves/) | QEMU ran a new virtual server of 8192 MiB for each run, on an EPYC 4345P. | [README.md](installer-halves/README.md) | `new virtual server of 8192 MiB` |
 | [`move-crash`](move-crash/) | One computer hosted four virtual servers during the moves. | [README.md](move-crash/README.md) | `four virtual servers` |
+| [`move-held`](move-held/) | One computer hosted the four virtual servers of each round. | [README.md](move-held/README.md) | `on virtual servers` |
 | [`net`](net/) | The rounds on the network used virtual servers in QEMU. | [README.md](net/README.md) | `on virtual servers with Ubuntu 24.04` |
 | [`new-worker`](new-worker/) | QEMU hosted the restarted worker on an EPYC 4345P. | [meta.json](new-worker/w7-worker-2/judged/1-live/meta.json) | `"rig":"qemu"` |
 | [`node-line`](node-line/) | Three virtual servers ran on one computer. | [README.md](node-line/README.md) | `Three virtual servers` |
