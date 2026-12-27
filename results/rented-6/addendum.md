@@ -15,3 +15,7 @@
 - **Then we stopped, because a fault in our code was found in what the second crash left.** When a second Linux makes ready for the next crash, it leaves a card that it had kept off the bus itself out of the list for the next one. So the Linux after the second crash took the graphics unit for a card that had never been active, and its driver was let onto it. That start of the driver failed. The yes of `raise status` after the second crash rests on this fault.
 - **Not played:** the control and the row. No crash of either was ordered. Two of the ten crashes are used.
 - **What comes next.** The row is played later with a repaired build, under a new public text that is written before it. This plan is not used again.
+
+## The source for one sentence of the plan
+
+27 December 2026, 22:22 UTC. The plan says that the security processor reaches its ring "past the bus and past the IOMMU". That is an inference and not a measurement. It comes from this comment in the kernel's source: "We need actual physical address instead of DMA address, since Trusted OS running on AMD Secure Processor will map this region" (`drivers/crypto/ccp/tee-dev.c` of Linux 7.0, lines 33 and 34).
