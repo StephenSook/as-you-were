@@ -76,7 +76,7 @@ need keeps "$keeps" true
 release=$(uname -r)
 # KVM has the state of a machine at other places in each build of the kernel. The program that reads it knows the builds
 # with which that was tried, and tells them by more than their names.
-tried=7.0.0-56-generic # as in raise/state/src/kernels.rs: tests/qemu/test_preflight.py compares them
+tried='7.0.0-56-generic 7.0.0-44-generic' # as in raise/state/src/kernels.rs: tests/qemu/test_preflight.py compares them
 kernel_fits() { # says what it has found
   local said rc=2
   if [ "$keeps" != machines ]; then

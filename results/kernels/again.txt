@@ -1,0 +1,17 @@
+What both judges say of these crashes today: python3 tests/rounds/again.py results/kernels
+
+round  judge.py    recheck.go  went on  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons
+installed-44-1 PASS        PASS        yes      469        469          1666        179                       crash_survived
+installed-44-2 PASS        PASS        yes      181        181          1656        -                         crash_survived
+installed-44-3 PASS        PASS        yes      189        189          1769        -                         crash_survived
+A run of before form 6 whose files were not put here is not seen by this.
+
+FACT {"id": "kernels-silence-installed-44-1", "value": 1666, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef", "run": "python3 tests/rounds/again.py results/kernels"}
+FACT {"id": "kernels-later-installed-44-1", "value": 179, "unit": "ms, the longest wait for work after the comeback", "n": 1, "worst": null, "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef", "run": "python3 tests/rounds/again.py results/kernels"}
+FACT {"id": "kernels-new-installed-44-1", "value": 1906, "unit": "ms from the order to crash to an answer on a new connection", "n": 1, "worst": null, "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef", "run": "python3 tests/rounds/again.py results/kernels"}
+FACT {"id": "kernels-silence-installed-44-2", "value": 1656, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef", "run": "python3 tests/rounds/again.py results/kernels"}
+FACT {"id": "kernels-new-installed-44-2", "value": 1945, "unit": "ms from the order to crash to an answer on a new connection", "n": 1, "worst": null, "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef", "run": "python3 tests/rounds/again.py results/kernels"}
+FACT {"id": "kernels-silence-installed-44-3", "value": 1769, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef", "run": "python3 tests/rounds/again.py results/kernels"}
+FACT {"id": "kernels-new-installed-44-3", "value": 1981, "unit": "ms from the order to crash to an answer on a new connection", "n": 1, "worst": null, "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef", "run": "python3 tests/rounds/again.py results/kernels"}
+FACT {"id": "kernels-went-on-qemu-6db2bdf1-3ab04ec2", "value": 3, "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.6db2bdf1b09a)", "n": 3, "worst": null, "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef", "run": "python3 tests/rounds/again.py results/kernels"}
+FACT {"id": "kernels-confirmed-before-on-disk-qemu-6db2bdf1-3ab04ec2", "value": 89, "unit": "writes", "n": 89, "worst": null, "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef", "run": "python3 tests/rounds/again.py results/kernels"}

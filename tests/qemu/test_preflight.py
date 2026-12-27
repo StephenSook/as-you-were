@@ -147,7 +147,7 @@ def test_with_the_programs_the_program_that_reads_the_machines_decides(tmp_path)
 @pytest.mark.parametrize("program", [None, "echo 'raise-state arm' >&2; exit 2"])
 def test_without_a_program_that_can_tell_the_name_decides_and_that_is_said(tmp_path, program):
     ours = tried()[0]
-    for release, right in ((ours, True), ("7.0.0-43-generic", False), ("6.17.0-41-generic", False), (f"{ours}-other", False),
+    for release, right in (*((one, True) for one in tried()), ("7.0.0-43-generic", False), ("6.17.0-41-generic", False), (f"{ours}-other", False),
                            (ours[1:], False), ("", False)):
         fits, said = kernel(tmp_path, release, program=program)
         assert (fits, said.startswith(f"{release} (machines are kept on: {', '.join(tried())})")) == (right, True), release

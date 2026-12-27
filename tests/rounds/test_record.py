@@ -22,6 +22,7 @@ import test_cluster_sum
 import test_died_sum
 import test_elsewhere_sum
 import test_hardware_refusal
+import test_kernels
 import test_late_stop
 import test_machine_check
 import test_move_crash
@@ -295,7 +296,7 @@ def test_every_archive_is_of_a_series_that_is_judged_again():
              *(test_elsewhere_sum.RECORDED / name for name in test_elsewhere_sum.SERIES),
              test_below.RECORDED / "after-a-crash", test_below.RECORDED / "at-once", test_processors.RECORDED,
              test_started_sum.RECORDED, test_late_stop.KEPT, test_machine_check.RECORDED, test_hardware_refusal.RECORDED,
-             test_move_crash.RECORDED, test_node_line.RECORDED, results / "stock", results / "k3s"}
+             test_move_crash.RECORDED, test_node_line.RECORDED, test_kernels.RECORDED, results / "stock", results / "k3s"}
     assert packed and not packed - known
 
 
