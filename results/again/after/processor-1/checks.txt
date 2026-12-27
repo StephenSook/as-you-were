@@ -1,0 +1,15 @@
+PLANTED: a panic on processor 1 of 4
+ok    the second Linux of the one that died answers
+ok    the machine is the same start
+and now 3 minutes
+ok    the machine still is
+ok    a SATA card looks at all its ports at once
+ok    no service failed
+ok    and systemd has ended the start
+ok    raise status says that the next second Linux waits
+ok    the minute timer found nothing wrong
+ok    raise-watch has looked at everything three times at most
+ok    it says what stays away until the next start
+ok    the processor that stays out is named
+ok    two more calls of raise grow at once, beside a look, change nothing
+0 failed

@@ -1,0 +1,4 @@
+virtax is asked where this KVM keeps a machine
+virtax has not made all of its network yet
+its image is made
+the second Linux that is loaded is as it would be made now

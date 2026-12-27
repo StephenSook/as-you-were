@@ -104,9 +104,9 @@ in a row, and one without a machine. <!-- not a result: that page says what they
 In that one round the server hung when it was restarted afterwards. That hang was not traced. The rounds that we played because of it,
 and the word that ended such failures on virtual servers, stand in [`restart`](restart). <!-- not a result: that page counts them -->
 
-Three more pages have rounds that are no part of the series: why the second Linux takes longer after some crashes
-([`first-crash`](first-crash)), a second crash in the middle of `raise grow` ([`steps`](steps)), and one machine that crashes its server
-again and again ([`guilty`](guilty)).
+More pages have rounds that are no part of the series: why the second Linux takes longer after some crashes
+([`first-crash`](first-crash)), a second crash in the middle of `raise grow` ([`steps`](steps)), one machine that crashes its server
+again and again ([`guilty`](guilty)), and a server three minutes after a crash ([`after`](after)).
 Four small servers with two crashes in a row are in [`size`](size): those with 8,960 and 8,448 MiB were protected again after
 each, one with 7,680 MiB was not until its restart, and another one with 7,680 MiB and a newer build was protected again after
 each. <!-- not a result: that page says what they are -->
