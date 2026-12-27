@@ -161,7 +161,9 @@ def lines(said):
 
 def count(folder):
     """The lines of count.txt."""
-    for packed in sorted(Path(folder).glob("*.tar.xz")):
+    if not (runs := sorted(Path(folder).glob("*.tar.xz"))):
+        raise Missing(f"no packed run in {folder}: NOT SHOWN")
+    for packed in runs:
         name = packed.name.removesuffix(".tar.xz")
         with tempfile.TemporaryDirectory() as there, tarfile.open(packed) as files:
             files.extractall(there, filter="data")
@@ -179,7 +181,11 @@ def count(folder):
 
 def main():
     if sys.argv[1:2] == ["--count"] and len(sys.argv) == 3:
-        print(*count(sys.argv[2]), sep="\n")
+        try:
+            print(*count(sys.argv[2]), sep="\n")
+        except Missing as e:
+            print(*e.args)
+            return 2
         return 0
     good = True
     for root in sys.argv[1:]:

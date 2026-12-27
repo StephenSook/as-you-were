@@ -22,6 +22,8 @@ STILL = "rounds/still/count.py"
 SECOND = "second-count/count.py"
 GUILTY = "rounds/next/guilty/judge.py"
 COMMIT = "commit/commit_judge.py"
+DOZENS = "rounds/dozens_judge.py"
+IMAGES = "rounds/images_judge.py"
 
 # The packed replay renames three witness files and checks a manifest.
 COMMON = "caller.jsonl guest.jsonl tcp.jsonl packets.pcap console-1.log console-scan.log guest-console.log"
@@ -54,6 +56,8 @@ FILES = {
         "heard-asks.jsonl heard-other-1.jsonl heard-other-2.jsonl"
     ),
     COMMIT: "series.json",
+    DOZENS: "cases.json plan.json key-scan.json later.jsonl memory.jsonl machines.json rounds.jsonl",
+    IMAGES: "cases.json images.json key-scan.json clients.jsonl processes.jsonl rounds.jsonl region.json",
 }
 
 
@@ -117,6 +121,30 @@ def disks_inputs(root, case):
             write_rows(folder / "events.jsonl", dict(step="open", data=trial))
 
 
+def many_inputs(root, case, program):
+    """Two machines on one server, or two images beside the witness. Of the crash one round is not there."""
+    if case == "empty-files":
+        empty_files(root, FILES[program])
+        return
+    numbers = (1, 2) if program == DOZENS else (1,)
+    trials = [dict(round=n, case=kind, takeover=True, seed=7) for kind in ("live", "panic") for n in numbers]
+    write_rows(root / "cases.json", trials)
+    if program == IMAGES:
+        write_rows(root / "images.json", dict(node="node@played", java="java@played"))
+    if case == "plan-only":
+        return
+    write_rows(root / "key-scan.json", dict(key_scan="checked"))
+    write_rows(root / "plan.json", dict(later_s=60))
+    write_rows(root / "later.jsonl", *(dict(round=n, boot="a", word_ok=True) for n in numbers))
+    write_rows(root / "clients.jsonl", dict(client="node", what="begin", said=dict(n=0, value="a")))
+    write_rows(root / "processes.jsonl", dict(client="node", when="before", boot="a", programs=[[1, 1]]))
+    for trial in trials[:-1]:
+        folder = root / f"{trial['round']}-{trial['case']}"
+        empty_files(folder, WITNESS)
+        write_rows(folder / "meta.json", trial)
+        write_rows(folder / "events.jsonl", dict(step="open", data=trial))
+
+
 def session_inputs(root, case, program):
     # Same order format as test_k3s_judge.test_series_and_check.
     plan = [dict(case=kind, round=1, seed=7, takeover=False) for kind in ("live", "panic")]
@@ -176,7 +204,7 @@ def commit_inputs(root, case):
 
 def cases(program):
     yield from ("no-arg", "missing", "empty", "empty-files")
-    if program in (DISK, DISKS, STOCK, K3S):
+    if program in (DISK, DISKS, STOCK, K3S, DOZENS, IMAGES):
         yield from ("plan-only", "one-missing")
     if program == DISK:
         yield from ("empty-run", "no-rounds", "empty-probe")
@@ -184,6 +212,8 @@ def cases(program):
         yield "empty-orders"
     if program == COMMIT:
         yield from ("no-rounds", "plan-only")
+    if program in (DOZENS, IMAGES):
+        yield "no-archive"  # --count of a folder without one
     if program == SECOND:
         yield "one-missing"  # no-arg already exercises the plan with zero rounds
 
@@ -214,6 +244,8 @@ def command(program, case, work, replay):
                 disks_inputs(root, case)
             elif program in (STOCK, K3S):
                 session_inputs(root, case, program)
+            elif program in (DOZENS, IMAGES):
+                many_inputs(root, "plan-only" if case == "no-archive" else case, program)
             elif program == COMMIT:
                 commit_inputs(root, case)
             else:
@@ -221,6 +253,8 @@ def command(program, case, work, replay):
     args = [] if case == "no-arg" else [root.name]
     if program == GO:
         return [replay, *args]
+    if case == "no-archive":
+        args = ["--count", *args]
     if program == GUILTY and args:
         args = ["machine", *args]
     if program == JUDGE:
@@ -278,7 +312,7 @@ def test_nothing(tmp_path):
             played.add((program, case))
             if problem:
                 failures.append(f"{program} [{case}] {problem}")
-    # 15 x 4 basic cases, 5 pairs of plans, 3 disk runs, 2 empty order lists, 1 default series.
-    if len(played) < 76:
-        failures.append(f"only {len(played)} of at least 76 distinct cases reached a reader")
+    # 17 x 4 basic cases, 7 pairs of plans, 3 disk runs, 2 empty order lists, 1 default series, 2 folders without an archive.
+    if len(played) < 90:
+        failures.append(f"only {len(played)} of at least 90 distinct cases reached a reader")
     assert not (failures or blocked), "\n" + "\n".join(failures + blocked)
