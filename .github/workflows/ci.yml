@@ -26,18 +26,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [crash, plain, rest, root]
+        part: [crash, plain, a-to-d, rest, root]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
       - run: python3 -m pip install --require-hashes -r requirements.txt
       - run: bash tests/ci/witness.sh part "$PART"
         env:
           PART: ${{ matrix.part }}
-      - run: python3 tests/facts.py check
-      - run: git cat-file -e "$(python3 -c 'import json; print(json.load(open("results/facts.json"))["control-plain"]["commit"])')^{commit}"
 
   text:
     runs-on: ubuntu-24.04
@@ -81,6 +78,7 @@ jobs:
           fetch-depth: 0
           ref: ${{ env.COMMIT }}
       - run: bash tests/ci/history.sh
+      - run: git cat-file -e "$(python3 -c 'import json; print(json.load(open("results/facts.json"))["control-plain"]["commit"])')^{commit}"
       - run: env -u COMMIT bash tests/ci/selftest.sh history
       - run: bash tests/ci/selftest.sh merge
 
@@ -173,6 +171,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          # Seven of eight bytes of a commit are results of rounds. No test of a crate reads one.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
       - run: bash tests/ci/suite.sh part ${{ matrix.part }}
 
   virtax-suite:
@@ -190,6 +193,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Here alone: it takes two to three minutes, and it needs nothing of the other jobs.
       - run: python3 tests/facts.py check
       - run: python3 tests/claims.py
       - run: bash tests/ci/selftest.sh claims
@@ -252,6 +256,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
       - run: bash tests/ci/tools.sh zig
       - run: bash tests/ci/zig.sh
       - run: bash tests/ci/selftest.sh zig
@@ -263,7 +271,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
       - run: bash tests/ci/tools.sh zig
       - run: cd virtax && rustup toolchain install && rustup show active-toolchain
       - run: echo "AYW_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"
