@@ -232,11 +232,8 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
         line = line.replace(line::NOWHERE, "");
     }
 
-    let mut list = devices::list(&cards);
-    if system == System::Comes {
-        let told = read(devices::CARDS).map_err(one)?;
-        list += &devices::told_before(Path::new(devices::PCI), &told, &cards).map_err(one)?;
-    }
+    let before = if system == System::Comes { Some(read(devices::CARDS).map_err(one)?) } else { None };
+    let list = devices::next_list(Path::new(devices::PCI), before.as_deref(), &cards).map_err(one)?;
     let keep = format!("{:#x} {} {}\n", areas.keep.0, areas.keep.1, areas.keep_id);
     let dogs = dogs.join("\n");
     let mut files =
