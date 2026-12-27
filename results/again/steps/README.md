@@ -1,0 +1,79 @@
+# A second crash in the middle of `raise grow`
+
+After a crash the server runs on in its second Linux, and [`raise grow`](../../../docs/DESIGN.md) makes it safe against the next one. That takes some
+seconds and has several steps. What if the server crashes again in between? This test crashes it once at each of 15 places.
+
+Played on 27 December 2026 on a virtual server, with the joined build 376e6b61b. That commit is not public yet. **No machine ran on the server.** The rounds are a test
+of the steps, and no counted series. No real server is among them.
+
+**How each one goes.** The server starts as usual and crashes. Its second Linux comes up, and there the test runs `raise grow`. At the named place the
+server crashes again. At seven places a control build of `raise` does that after its own step, and at six a test module in the kernel. About twenty times a
+second the server writes on its console whether it calls itself protected. Its last word before the second crash counts.
+
+**What has to come** stands for each place in [`steps.txt`](../../../tests/rounds/still/steps.txt), and was there before the rounds:
+
+- `restarted`: no next second Linux was ready, or nothing could start it in that moment. The server restarts as after any crash. Then it must not have
+  called itself protected.
+- `back`: the next second Linux goes on.
+- It may call itself protected only at the end, when all was done and nothing went wrong.
+
+| Place | Where it crashed | Said "protected" before | What came | Round |
+|---|---|---|---|---|
+| `looked` | when it was known which memory may be taken | no | restarted | 27-0103 |
+| `marked` | when the dead Linux was not read any more | no | restarted | 27-0103 |
+| `place-half` | in the kernel, while the place for the next Linux was taken | no | restarted | 27-0103 |
+| `place-named` | in the kernel, while that place got its name | no | restarted | 27-0103 |
+| `place` | when that place was there | no | restarted | 27-0103 |
+| `enough` | when there was the memory that loading needs | no | restarted | 27-0103 |
+| `loading` | in the kernel, while the next Linux was loaded | no | restarted | 27-0103 |
+| `loaded` | when it was loaded | no | back | 27-0159 |
+| `list` | in the kernel, when it writes its list for the next Linux anew, at the first time | no | restarted | 27-0108 |
+| `list-later` | the same, at the fifth time | no | restarted | 27-0108 |
+| `memory-half` | in our module, at the twelfth block of memory that it handed over | no | back | 27-0159 |
+| `memory` | when all memory was there | no | back | 27-0159 |
+| `checked` | after the last check | no | back | 27-0159 |
+| `unlisted` | after all of it, but from the fifth time on the kernel had not written that list anew | no | back | 27-0159 |
+| `end` | after all of it | yes | back | 27-0159 |
+
+All 15 ended as they have to.
+
+## Six of them were wrong at first
+
+In the rounds 27-0103 and 27-0108 all six places that have to end with `back` ended with `restarted`. `steps.py` said WRONG six times, and in `end` even that
+the server had called itself protected and was not. The raw files of these six are here too.
+
+The next Linux had come up each time, and had found the kept memory. What ended it was our test. The program that stands there for the machines
+looks at pages that the test had marked. A part of its list was of an older start of the server. Where the new Linux itself lay at such an address, the kernel
+refused the look (`look: FAILED memory at ...: Operation not permitted`), the program gave up, and the server restarted as it has to when nothing goes on.
+
+We changed the test (commit f788ff1ba): in this test the program leaves the pages of the older start out. Then we played these six again, and only these. That is 27-0159.
+
+## What this does not show
+
+- What a machine or a connection would have noticed. None was there. [`guilty`](../guilty) and [`ten`](../ten) have machines, but no crash before `raise grow` was done.
+- Each place was played once with the result in the table.
+- In the six that came back, 1,000 of 1,000 marked pages in the kept memory were whole. The same program also prints
+  `look: FAILED 0 of the 1 regions of kept memory are of this crash`. The region is the one that the server made at its usual start, and the program expects one of the
+  Linux that had just died. It does not count the pages of an older one there. So for the pages of that region these rounds say nothing.
+- The kept region had 2 GiB in 27-0103 and 27-0108, and 1 GiB in 27-0159. The firmware was a BIOS, and there was no IOMMU.
+- Which build it was is our word. `programs.txt` in 27-0159 has the hashes of the programs. `raise-first` and `raise-state` are byte for byte those of the
+  joined build on the page [`first-crash`](../first-crash). `raise` has another hash: this test compiles without the flags of a release. In the two rounds before, the test did not write the hashes down. They
+  were played from the same folder of compiled programs, and `raise`, `raise-first` and `raise-state` in it are older than all three rounds. That is our word too.
+- `where.txt` names the source by its tree. The two trees differ only in the test. They are not public by these numbers either.
+
+## Count it again
+
+    python3 tests/rounds/still/steps.py results/again/steps/27-0159 loaded memory-half memory checked unlisted end
+
+`tests/rounds/test_again_steps.py` holds this table against `steps.txt` in each folder, and `steps.txt` against the consoles.
+`tests/rounds/still.sh steps` plays it.
+
+| File | What it is |
+|---|---|
+| `steps.txt` | what came at each place, as the loop wrote it down |
+| `<place>.console.txt.xz` | the server's console from before the second crash until it was back |
+| `<place>.wake.jsonl` | what the Linux that woke wrote down of itself. Empty where none woke |
+| `image.txt` | the hash of the image of the second Linux. It has the test's program in it, so it changed with the test |
+
+Taken out of the consoles: the hash of a key that Ubuntu's kernel makes for itself, `(hash)`, and one word, the name of an
+application in Ubuntu's own list of AppArmor profiles, `(name)`, because our checks of what goes into this repository refuse both.
