@@ -165,8 +165,13 @@ older
 check 'an older worker that runs is named' 1 "$(grep -c '^NOT PROTECTED: the worker, process [0-9]*, is of another build' <<< "$out")"
 check 'and so is an older monitor' 1 "$(grep -c '^NOT PROTECTED: the monitor, process [0-9]*, is of another build' <<< "$out")"
 younger
-sed -i "s/^.*  raise-first$/$(printf '%064d' 0)  raise-first/" /usr/lib/raise/release
+# An archive behind the image brings another first program. Linux unpacks it over the first one, so that one would run.
+# The one on the drive stays the right one, so only the image can be the reason.
+mkdir -p planted && printf '#!/bin/sh\n' > planted/init && chmod 755 planted/init
+{ cat second.img; (cd planted && echo init | cpio -o -H newc --quiet); } > planted.img
+arm=(./raise arm --image planted.img)
 refuses 'another first program in the image' 'raise-first in the image is of another build'
+arm=(./raise arm --image second.img)
 cp made/release /usr/lib/raise/release
 sed -i "s/^.*  virtax_host$/$(printf '%064d' 0)  virtax_host/" /usr/lib/raise/release
 refuses 'another kernel module' 'the kernel module is of another build'
