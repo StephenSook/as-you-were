@@ -123,6 +123,61 @@ fn outside(at: u64, count: usize) -> Result<Vec<u64>, String> {
     Ok(words)
 }
 
+/// A table behind a device's entry, by how its own entries are read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Table {
+    /// The older kind, with its level. Each entry says itself of which level the table is that it names.
+    Own(u64),
+    /// By the number of a process (PASID): so many more tables of numbers below this one, and then page tables with so
+    /// many levels.
+    Numbers(u64, u64),
+    /// The second kind, with its level: page tables as a processor reads them.
+    Processor(u64),
+}
+
+impl Table {
+    /// The table that this entry names, or none when it names memory or nothing. An error is an entry that no table has.
+    fn below(self, entry: u64) -> Result<Option<Table>, ()> {
+        /// In a table of a processor: this is a page of 2 MiB or 1 GiB.
+        const LARGE: u64 = 1 << 7;
+        if entry & 1 == 0 {
+            return Ok(None);
+        }
+        match (self, entry >> 9 & 7) {
+            // 0 and 7 are memory, of one size or of another.
+            (Table::Own(_), 0 | 7) => Ok(None),
+            (Table::Own(level), next) if next < level => Ok(Some(Table::Own(next))),
+            (Table::Own(_), _) => Err(()),
+            (Table::Numbers(0, levels), _) => Ok(Some(Table::Processor(levels))),
+            (Table::Numbers(more, levels), _) => Ok(Some(Table::Numbers(more - 1, levels))),
+            (Table::Processor(1), _) => Ok(None),
+            (Table::Processor(level), _) if entry & LARGE == 0 => Ok(Some(Table::Processor(level - 1))),
+            (Table::Processor(2 | 3), _) => Ok(None),
+            (Table::Processor(_), _) => Err(()),
+        }
+    }
+}
+
+/// The first table of numbers of a device that has the second kind of page tables. Its address lies in three pieces in
+/// the entry (`set_dte_gcr3_table` in drivers/iommu/amd/iommu.c of Linux 7.0). The error says what the device has.
+fn by_number(entry: &[u64; 4]) -> Result<(u64, Table), &'static str> {
+    if entry[0] >> 9 & 7 != 0 {
+        // Then each address in the second kind goes through the first kind. Linux has that only for a device of a machine.
+        return Err("page tables of both kinds at once, which are not read yet");
+    }
+    let more = entry[0] >> 56 & 3;
+    if more == 3 {
+        return Err("a table of numbers with four levels, which there are not");
+    }
+    let levels = match entry[2] >> 54 & 3 {
+        0 => 4,
+        1 => 5,
+        _ => return Err("page tables of a kind that is not read yet"),
+    };
+    let place = (entry[0] >> 58 & 7) << 12 | (entry[1] >> 16 & 0xffff) << 15 | (entry[1] >> 43) << 31;
+    Ok((place, Table::Numbers(more, levels)))
+}
+
 /// What one IOMMU uses. What does not lie in the dead Linux' memory is this Linux' own, or it is from a Linux before the
 /// dead one, which never got it: left out both.
 fn of_one(
@@ -179,15 +234,14 @@ fn of_one(
     for (number, entry) in entries.as_chunks::<4>().0.iter().enumerate() {
         let name = || format!("{segment:04x}:{:02x}:{:02x}.{}", number >> 8, number >> 3 & 31, number & 7);
         if entry[0] & 3 == 3 {
-            if entry[0] >> 55 & 1 != 0 {
-                return Err(format!("{} has page tables of a kind that is not read yet", name()));
-            }
-            let levels = entry[0] >> 9 & 7;
-            if levels == 7 {
-                return Err(format!("{} has page tables with seven levels, which there are not", name()));
-            }
-            if levels != 0 {
-                pages.entry((entry[0] & PLACE, levels)).or_insert_with(Vec::new).push(name());
+            let first = match (entry[0] >> 55 & 1, entry[0] >> 9 & 7) {
+                (1, _) => Some(by_number(entry).map_err(|why| format!("{} has {why}", name()))?),
+                (_, 0) => None,
+                (_, 7) => return Err(format!("{} has page tables with seven levels, which there are not", name())),
+                (_, levels) => Some((entry[0] & PLACE, Table::Own(levels))),
+            };
+            if let Some(first) = first {
+                pages.entry(first).or_insert_with(Vec::new).push(name());
             }
         }
         if entry[2] & 1 != 0 {
@@ -202,11 +256,11 @@ fn of_one(
         add(from, (place + bytes).next_multiple_of(PAGE) - from, format!("interrupts of {}", some(&names)));
     }
     let mut seen = BTreeSet::new();
-    for ((place, levels), names) in pages {
+    for (first, names) in pages {
         let names = some(&names);
-        let mut open = vec![(place, levels)];
-        while let Some((place, level)) = open.pop() {
-            if !dead.has(place, PAGE) || !seen.insert(place) {
+        let mut open = vec![first];
+        while let Some((place, table)) = open.pop() {
+            if !dead.has(place, PAGE) || !seen.insert((place, table)) {
                 continue;
             }
             if seen.len() > MOST {
@@ -214,15 +268,9 @@ fn of_one(
             }
             add(place, PAGE, format!("page tables of {names}"));
             for entry in dead.words(place, 512)? {
-                let next = entry >> 9 & 7;
-                // 0 and 7 are memory, of one size or of another.
-                if entry & 1 == 0 || matches!(next, 0 | 7) {
-                    continue;
-                }
-                if next >= level {
-                    return Err(format!("the page tables of {names} are damaged at {place:#x}"));
-                }
-                open.push((entry & PLACE, next));
+                let below =
+                    table.below(entry).map_err(|()| format!("the page tables of {names} are damaged at {place:#x}"))?;
+                open.extend(below.map(|table| (entry & PLACE, table)));
             }
         }
     }
@@ -397,6 +445,76 @@ mod tests {
         assert_eq!(tables.areas().expect("areas"), want);
     }
 
+    /// The three words of a device whose page tables are found by the number of a process, as Linux 7.0 writes them
+    /// (set_dte_gcr3_table in drivers/iommu/amd/iommu.c): so many tables of numbers above the last one, and page tables
+    /// with four levels, or with five.
+    fn numbered(place: u64, above: u64, five: bool) -> [u64; 3] {
+        let bits = |from: u32, to: u32| (place >> from) & ((1 << (to - from + 1)) - 1);
+        let first = 3 | (1 << 55) | (above << 56) | (bits(12, 14) << 58) | (3 << 61);
+        [first, 0x17 | (bits(15, 30) << 16) | (bits(31, 51) << 43), u64::from(five) << 54]
+    }
+
+    #[test]
+    fn page_tables_by_the_number_of_a_process_are_followed_to_their_end() {
+        let mut tables = Tables::new();
+        // The graphics of a processor: two tables of numbers, and page tables with four levels behind two of the numbers.
+        for (word, value) in numbered(FROM + 0x2b000, 1, false).into_iter().enumerate() {
+            tables.device(0x100, word as u64, value);
+        }
+        tables.word(FROM + 0x2b000, FROM + 0x2d001);
+        tables.word(FROM + 0x2d000, FROM + 0x30001);
+        tables.word(FROM + 0x2dff8, FROM + 0x38001);
+        // A number that is not in use any more.
+        tables.word(FROM + 0x2d010, FROM + 0x50000);
+        // As a processor reads them: what is there, writable, for programs, and used.
+        let named = |place: u64| (FROM + place) | 0x27;
+        tables.word(FROM + 0x30000, named(0x31000));
+        tables.word(FROM + 0x31008, named(0x32000));
+        tables.word(FROM + 0x32010, named(0x33000) | 1 << 63);
+        // Pages of 4 KiB, 2 MiB and 1 GiB are memory and no tables.
+        tables.word(FROM + 0x33000, named(0x60000));
+        tables.word(FROM + 0x32018, named(0x62000) | 0x80);
+        tables.word(FROM + 0x31010, named(0x64000) | 0x80);
+        // The other number shares a part of them.
+        tables.word(FROM + 0x38ff8, named(0x31000));
+        // The last word has the tables for interrupts too.
+        tables.device(0x100, 2, (FROM + 0x40000) | (1 << 1) | 1);
+        let mut want: Vec<String> = ALWAYS.map(str::to_owned).to_vec();
+        want.extend(
+            [(0x2b000, 0x1000), (0x2d000, 0x1000), (0x30000, 0x4000), (0x38000, 0x1000)]
+                .map(|(place, bytes)| format!("{:#x} {bytes:#x} page tables of 0000:01:00.0", FROM + place)),
+        );
+        want.push("0x140000 0x1000 interrupts of 0000:01:00.0".into());
+        assert_eq!(tables.areas().expect("areas"), want);
+    }
+
+    #[test]
+    fn a_fifth_level_is_followed_too() {
+        let mut tables = Tables::new();
+        for (word, value) in numbered(FROM + 0x20000, 0, true).into_iter().enumerate() {
+            tables.device(0x100, word as u64, value);
+        }
+        tables.word(FROM + 0x20000, FROM + 0x21001);
+        for step in 1..6 {
+            tables.word(FROM + 0x20000 + step * 0x1000, (FROM + 0x21000 + step * 0x1000) | 0x27);
+        }
+        // The page after the fifth table is memory.
+        let areas = tables.areas().expect("areas");
+        assert_eq!(areas[3..], ["0x120000 0x6000 page tables of 0000:01:00.0"]);
+        // The same words with four levels end one table earlier.
+        tables.device(0x100, 2, 0);
+        assert_eq!(tables.areas().expect("areas")[3..], ["0x120000 0x5000 page tables of 0000:01:00.0"]);
+    }
+
+    #[test]
+    fn the_place_of_the_numbers_is_put_together_from_its_three_pieces() {
+        // Counted by hand from the kernel's own words for the bits: DTE_GCR3_14_12, DTE_GCR3_30_15, DTE_GCR3_51_31.
+        let entry = [0x1d80_0000_0000_0003 | 3 << 61, 0x0091_a000_acf0_0017, 1 << 54, 0];
+        assert_eq!(by_number(&entry), Ok((0x0000_091a_5678_7000, Table::Numbers(1, 5))));
+        let highest = [0x1c80_0000_0000_0003, 0xffff_f800_ffff_0000, 0, 0];
+        assert_eq!(by_number(&highest), Ok((PLACE, Table::Numbers(0, 4))));
+    }
+
     #[test]
     fn a_table_from_before_the_dead_linux_is_read_where_it_is() {
         let mut tables = Tables::new();
@@ -426,9 +544,36 @@ mod tests {
         // A table that names itself would never end.
         let why = broken(&|tables| tables.word(FROM + 0x20000, entry(0x20000, 3)));
         assert_eq!(why, "the page tables of 0000:00:04.0 are damaged at 0x120000");
-        assert!(
-            broken(&|tables| tables.device(0x21, 0, (1 << 55) | 3)).contains("0000:00:04.1 has page tables of a kind")
+        let numbers = |change: &dyn Fn(&mut [u64; 3])| {
+            broken(&|tables| {
+                let mut words = numbered(FROM + 0x2b000, 0, false);
+                change(&mut words);
+                tables.word(FROM + 0x2b000, FROM + 0x2c001);
+                (0..).zip(words).for_each(|(word, value)| tables.device(0x21, word, value));
+            })
+        };
+        // The addresses in one kind then go through the other kind first.
+        assert_eq!(
+            numbers(&|words| words[0] |= 3 << 9),
+            "0000:00:04.1 has page tables of both kinds at once, which are not read yet"
         );
+        assert_eq!(
+            numbers(&|words| words[0] |= 3 << 56),
+            "0000:00:04.1 has a table of numbers with four levels, which there are not"
+        );
+        for levels in [2, 3] {
+            assert_eq!(
+                numbers(&|words| words[2] = levels << 54),
+                "0000:00:04.1 has page tables of a kind that is not read yet"
+            );
+        }
+        // No page has 512 GiB.
+        let why = broken(&|tables| {
+            (0..).zip(numbered(FROM + 0x2b000, 0, false)).for_each(|(word, value)| tables.device(0x21, word, value));
+            tables.word(FROM + 0x2b000, FROM + 0x2c001);
+            tables.word(FROM + 0x2c000, (FROM + 0x2d000) | 0xa7);
+        });
+        assert_eq!(why, "the page tables of 0000:00:04.1 are damaged at 0x12c000");
         assert!(broken(&|tables| tables.device(0x21, 0, 0xe03)).contains("seven levels"));
         assert!(broken(&|tables| tables.register(CONTROL, (1 << 34) | 1)).contains("several pieces"));
         let why = broken(&|tables| tables.register(DEVICES, 0x7000_0003));
