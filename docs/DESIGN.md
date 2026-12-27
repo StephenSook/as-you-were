@@ -46,8 +46,8 @@ If a server check fails or none of its machines can resume, the server restarts.
 6. **Bring back the machines.** [`raise/next/src/main.rs::next`](../raise/next/src/main.rs#L221) writes a file per machine to prevent a start from disk.
    - **Network and drives.** [`raise/net/src/taps.rs::put`](../raise/net/src/taps.rs#L99) restores the network. Meanwhile [`raise/next/src/main.rs::go_over`](../raise/next/src/main.rs#L323) mounts the drives and [`raise/next/src/processors.rs::wake`](../raise/next/src/processors.rs#L11) wakes other processors.
    - **Storage.** [`raise/next/src/main.rs::before_machines`](../raise/next/src/main.rs#L363) lets local storage start before the network is ready. For a remote pool, it waits for the network attempt to finish.
-   - **Monitors.** In parallel, [`raise/next/src/machines.rs::go_on`](../raise/next/src/machines.rs#L205) combines saved device state with KVM's processor and interrupt controller state. It sends `Keep` with the exits to a new monitor, then `Prepare` once the taps are up.
-   - **Resume.** [`raise/next/src/machines.rs::bring`](../raise/next/src/machines.rs#L284) waits for the network and storage startup attempts to finish or the wait to expire. It then sends `Restore`. The machine can run while its disk reconnects. The drives, network and machine came back in **another 1,037 to 1,062 ms**. <!-- fact: rented-2-within-back -->
+   - **Monitors.** In parallel, [`raise/next/src/machines.rs::go_on`](../raise/next/src/machines.rs#L207) combines saved device state with KVM's processor and interrupt controller state. It sends `Keep` with the exits to a new monitor, then `Prepare` once the taps are up.
+   - **Resume.** [`raise/next/src/machines.rs::bring`](../raise/next/src/machines.rs#L286) waits for the network and storage startup attempts to finish or the wait to expire. It then sends `Restore`. The machine can run while its disk reconnects. The drives, network and machine came back in **another 1,037 to 1,062 ms**. <!-- fact: rented-2-within-back -->
    - **For the next crash.** `raise/next/src/ready.rs::again` tells the module anew where KVM keeps the processors.
 7. **Make the server whole again.** The second Linux woke in the small piece that was set aside for it, and that piece is used up. `raise/arm/src/grow.rs::grow` takes the dead Linux' memory and loads the next second Linux. See [Whole again](#whole-again).
 8. **Start the server's own system.** [`raise/first/src/main.rs::go_on`](../raise/first/src/main.rs#L415) switches to `/sbin/init` beside the running machines. The worker takes them back through `virtax/worker/bin/src/work/raised.rs::take_back`.
@@ -105,8 +105,8 @@ A page's note names its layer and position in that layer. The module writes all 
 
 Each machine has its own task. A failed task reports its reason while other machines can resume. If any resume, the worker leaves a refused machine alone until someone stops it. If the second Linux confirms that all failed, the server restarts.
 
-- **Code** [`raise/next/src/machines.rs::each`](../raise/next/src/machines.rs#L75) and [`raise/next/src/main.rs::go_on`](../raise/next/src/main.rs#L381)
-- **Test** [`raise/next/src/machines.rs::one_machine_that_cannot_go_on_holds_up_no_other`](../raise/next/src/machines.rs#L891)
+- **Code** [`raise/next/src/machines.rs::each`](../raise/next/src/machines.rs#L77) and [`raise/next/src/main.rs::go_on`](../raise/next/src/main.rs#L381)
+- **Test** [`raise/next/src/machines.rs::one_machine_that_cannot_go_on_holds_up_no_other`](../raise/next/src/machines.rs#L917)
 
 ### Can a processor reply too late?
 
