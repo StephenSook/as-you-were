@@ -523,7 +523,7 @@ fields `reasons`, `confirmed`, `on_disk`, `waited_ms`, `silence_ms`, `met_by`, `
 | `resent` | How many segments the caller's Linux sent again on the two connections. Only measured. |
 | `stage` `by_hand` | As in meta.json. |
 | `console_scan` | `checked`, or what the search for a server that died by itself said. |
-| `key_scan` | `checked`: no file of the round holds a key of the server, not of its login, not its own and not the one of virtax. The search (tests/ci/keys.sh) found first what it had planted. `FOUND` or `unchecked`: the round does not count, and nothing follows it. |
+| `key_scan` | `checked`: no file of the round holds a key of the server, not of its login, not its own and not the one of virtax. The search (tests/ci/keys.sh) found first what it had planted. `FOUND` or `unchecked`: the round does not count, and nothing follows it. To search a folder where the keys are, so that none has to be copied: `python3 -I tests/rounds/look_for_keys.py <folder> <key file>...`, which only reads, opens what is packed, and says numbers alone. |
 
 ## files
 
