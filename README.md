@@ -14,6 +14,11 @@ For crashes like these on this server, the lower bound of the true share is 96.3
 
 The caller's clock, on the other server, measured both silences. The picture shows build `59704e324c85` of As You Were, the one before the release. Raw files: [virtax alone](results/rented-controls-2/README.md) | [As You Were](results/rented-2/README.md)
 
+<picture>
+<source media="(max-width: 640px)" srcset="docs/pictures/hundred-real-narrow.svg">
+<img alt="One bar for each of the 100 crashes of the rented server, in four groups of 25 by load: idle, network traffic, disk writes, six more machines. A bar shows how long the caller heard nothing: 1,842 to 3,535 ms, half of them 2,121.5 ms or less. The machine went on after each crash." src="docs/pictures/hundred-real.svg"> <!-- fact: rented-4-went-on-after-100, rented-4-silent-after-100, rented-4-silent-half-after-100, rented-4-idle-after-100, rented-4-net-after-100, rented-4-disk-after-100, rented-4-eight-after-100 -->
+</picture>
+
 **What a panic costs today.** It ends all machines on that server. virtax starts them again from their disks, so what was only in memory is gone, such as an open transaction or a half-finished job, and their callers' connections break. With my changes, in one Postgres test, an open [transaction](results/rented-commit-1/README.md) committed after such a panic. <!-- fact: rented-commit-1-went-on -->
 
 virtax's page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." With my changes a second Linux waits in memory of its own on that server and takes over, and the machine is not started again. A live move can't help here: the Linux that would send the machine has crashed.
@@ -169,6 +174,8 @@ In the lost round the machine went on, but [the connection stopped answering](do
 <source media="(max-width: 640px)" srcset="docs/pictures/silences-narrow.svg">
 <img alt="How long nothing came over each open connection when its server's Linux panicked. With virtax alone 35 lines, 31 of 6,667 to 14,816 ms and 4 of 65,461 to 68,867 ms, each lost. With As You Were 83 lines of 1,253 to 5,554 ms, and each went on." src="docs/pictures/silences.svg"> <!-- not a result: counted from the raw files -->
 </picture>
+
+The film shows those of one build, 59704e324c85: 39 of these 83, and 32 of the 35 with virtax alone. <!-- not a result: counted from the raw files -->
 
 <!-- end of what draw.py made -->
 

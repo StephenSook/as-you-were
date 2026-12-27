@@ -288,6 +288,6 @@ text{fill:#06212B;font-family:"Instrument Sans",system-ui,sans-serif;font-varian
 <text x="1536" y="598" class="tick halo" text-anchor="end">and then the next answer</text>
 <text x="1536" y="632" class="tick halo" text-anchor="end">on the same connection</text>
 <text x="64" y="912" class="small">With virtax alone a line ends when the caller's connection broke, or when a new one met a machine that had started again.</text>
-<text x="64" y="944" class="small">Ordered panics, AMD processors. Our builds: 35828c8be2ca, 59704e324c85 (real server), 00354d0e3820, 59704e324c85 (virtual).</text>
-<text x="64" y="976" class="small">Not drawn: 22 judged crashes of our build 9f075e0ac7ff on public computers. 21 carried on, 1 was lost.</text>
+<text x="64" y="944" class="small">Ordered panics, AMD processors. My builds: 35828c8be2ca, 59704e324c85 (real server), 00354d0e3820, 59704e324c85 (virtual).</text>
+<text x="64" y="976" class="small">Not drawn: 22 judged crashes of my build 9f075e0ac7ff on public computers. 21 carried on, 1 was lost.</text>
 </svg>

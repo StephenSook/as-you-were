@@ -292,9 +292,9 @@ text{fill:#06212B;font-family:"Instrument Sans",system-ui,sans-serif;font-varian
 <text x="36" y="1878" class="small">With virtax alone a line ends when the caller's</text>
 <text x="36" y="1910" class="small">connection broke, or when a new one met a machine that</text>
 <text x="36" y="1942" class="small">had started again.</text>
-<text x="36" y="1974" class="small">Ordered panics, AMD processors. Our builds:</text>
+<text x="36" y="1974" class="small">Ordered panics, AMD processors. My builds:</text>
 <text x="36" y="2006" class="small">35828c8be2ca, 59704e324c85 (real server),</text>
 <text x="36" y="2038" class="small">00354d0e3820, 59704e324c85 (virtual).</text>
-<text x="36" y="2070" class="small">Not drawn: 22 judged crashes of our build 9f075e0ac7ff</text>
+<text x="36" y="2070" class="small">Not drawn: 22 judged crashes of my build 9f075e0ac7ff</text>
 <text x="36" y="2102" class="small">on public computers. 21 carried on, 1 was lost.</text>
 </svg>

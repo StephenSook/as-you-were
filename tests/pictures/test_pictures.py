@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from test_hundred_picture import measure
+
 HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
 PICTURES = ROOT / "docs/pictures"
@@ -17,7 +19,7 @@ NAMES = ("contrast", "commit", "silences", "answers", "console", "how")
 # Those that are drawn once more for a narrow screen.
 TWICE = ("contrast", "commit", "silences")
 # Made by a program of its own beside draw.py, wide and narrow. Only kubernetes has a PNG, and its own test looks at that.
-ELSEWHERE = ("moving", "two-seconds", "hundred", "hundred-strip", "kubernetes")
+ELSEWHERE = ("moving", "two-seconds", "hundred", "hundred-strip", "hundred-real", "kubernetes")
 
 
 def load(path):
@@ -126,7 +128,7 @@ def test_what_the_picture_of_all_silences_leaves_out_is_told(tmp_path):
     carried, lost = (facts[name] for name in draw.ELSEWHERE[:2])
     for name in ("silences", "silences-narrow"):
         said = " ".join(re.findall(r">([^<>]+)</text>", (PICTURES / f"{name}.svg").read_text(encoding="utf-8")))
-        assert f"Not drawn: {lost['n']} judged crashes of our build {lost['commit'][:12]} " in said and f"{carried['value']} carried on, {lost['value']} was lost." in said, name
+        assert f"Not drawn: {lost['n']} judged crashes of my build {lost['commit'][:12]} " in said and f"{carried['value']} carried on, {lost['value']} was lost." in said, name
     (tmp_path / "results").mkdir()
     for spoiled in ({name: said for name, said in facts.items() if name != "ours-public-lost"}, dict(facts, **{"ours-public-lost": dict(lost, value=0)})):
         (tmp_path / "results/facts.json").write_text(json.dumps(spoiled), encoding="utf-8")
@@ -237,7 +239,25 @@ def test_the_crashes_of_the_real_server_are_all_there_and_once():
     assert f"went on: {ours + said[0]} of the {ours + said[0]} drawn here" in picture and f"lost: {alone + said[1]} of the {alone + said[1]} drawn here" in picture
     for place in draw.EARLIER:
         with pytest.raises(draw.Refused, match="twice"):
-            draw.silences_picture(*(kind(ROOT / "results" / name) for kind, name in zip((draw.Round, draw.Plain), place)), ROOT)
+            draw.silence_groups(*(kind(ROOT / "results" / name) for kind, name in zip((draw.Round, draw.Plain), place)), ROOT)
+
+
+def test_the_front_page_says_which_lines_the_film_has():
+    """39 and 32 again, from the counts of each series and not by draw.py: its own count comes from the raw files."""
+    build = RAW.build
+    listed = lambda name, kind: sum(line.split()[2] == kind for line in (ROOT / "results" / name / "order.txt").read_text(encoding="utf-8").splitlines())
+    facts = json.loads((ROOT / "results/facts.json").read_text(encoding="utf-8"))
+    mine = listed("rented-2", "ours") + sum(facts[f"three-{build[:9]}-{kind}-went-on"]["value"] for kind in ("all", "one"))
+    beside = listed("rented-controls-2", "plain") + listed("rented-controls-1", "plain") + facts["cluster-plain-old-went-on"]["n"] + facts["one-of-three-plain-went-on"]["n"]
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    drawn = re.search(r"With virtax alone (\d+) lines, .* With As You Were (\d+) lines of ", readme)
+    said = f"The film shows those of one build, {build}: {mine} of these {drawn[2]}, and {beside} of the {drawn[1]} with virtax alone."
+    assert readme.count(said) == 1 and readme.index('src="docs/pictures/silences.svg"') < readme.index(said) < readme.index("[Which rounds the picture includes]")
+    groups = draw.silence_groups(RAW, ALONE, ROOT)
+    assert draw.film(RAW, groups).startswith(said)
+    # A round of another build is no line of the film.
+    groups[0][2][0].build = "0" * 12
+    assert f": {mine - 1} of these " in draw.film(RAW, groups)
 
 
 @pytest.mark.parametrize("file, old, new", [
@@ -340,6 +360,8 @@ def test_a_missing_file_gives_no_picture(series, path):
 def test_one_longer_series_of_both_kinds(series, monkeypatch):
     # The rounds that are made up here have no raw files, so there is no silence of theirs to draw.
     monkeypatch.setattr(draw, "silences_picture", lambda *_: ("", "", ""))
+    monkeypatch.setattr(draw, "silence_groups", lambda *_: [])
+    monkeypatch.setattr(draw, "film", lambda *_: "")
     # Both kinds in one series, in one order.txt: the topmost of each kind is drawn, the others are named below.
     for path in (series.parent / CONTROLS.name / ALONE.name).rglob("*.*"):
         if path.is_file():
@@ -403,6 +425,16 @@ def test_the_drawing_of_a_comeback_ends_with_its_code(tmp_path):
     change(tmp_path / file, name, "pub fn loud(")
     with pytest.raises(draw.Refused):
         draw.how_picture(tmp_path)
+
+
+def test_the_letters_stay_in_the_picture(tmp_path):
+    """Measured by a browser with the letters of the picture: a longer headline once ran over the right edge, and no other test saw it."""
+    files = [PICTURES / f"{name}{end}.svg" for name in NAMES for end in ("", "-narrow") if not end or name in TWICE]
+    reports = measure([path.read_bytes() for path in files], tmp_path)
+    assert len(reports) == 2 * len(files)
+    for path, (_, _, boxes) in zip(files, reports):
+        size = re.search(r'viewBox="0 0 (\d+) (\d+)"', path.read_text(encoding="utf-8"))
+        assert boxes and [box for box in boxes if not (0 <= box[1] <= box[3] <= int(size[1]) and 0 <= box[2] <= box[4] <= int(size[2]))] == [], path.name
 
 
 @pytest.mark.parametrize("name", NAMES)

@@ -409,7 +409,7 @@ def contrast_picture(r, p):
     last, before, after = r.answers[-1], r.answers[r.at], r.answers[r.at + 1]
     high = upto(MOST_ANSWERS, STEP_ANSWERS, max(last["count"], len(p.answers)))
     long = upto(MOST_S, 2 * STEP_S, last["t_ms"] / 1000)
-    title = "Same panic. With us, the machine goes on."
+    title = "Same panic. With my build, the machine goes on."
     alt = ("The answers of one machine to a caller on another server. With virtax alone they stop "
            f"at {n(len(p.answers))} when the server's Linux panics, and the connection is reset. With As You Were "
            f"they stop at {n(before['count'])} for {n(r.gap)} ms, go on with {n(after['count'])} and rise to {n(last['count'])}.")
@@ -443,7 +443,7 @@ def contrast_picture(r, p):
 
     names, wide = (f"virtax v{p.virtax} alone", "with As You Were"), 590
     left, right = (Chart(x, x + wide, 388, 782, high, long) for x in (182, W - EDGE - wide))
-    parts = [text(EDGE, 126, title, "head"),
+    parts = [text(EDGE, 126, title, "head", style="font-size:75px"),
              text(EDGE, 178, "Answers that one machine gave to a caller on another server, over one open connection", "lead"),
              *half(left, p, names[0]), *half(right, r, names[1])]
     server = f"a real server with an {r.cpu}, {'with the same seed and ' if r.seed == p.seed else ''}on the same axes"
@@ -455,13 +455,13 @@ def contrast_picture(r, p):
     parts += [text(EDGE, 872 + i * 32, line, "small") for i, line in enumerate(foot)]
 
     upper, under = (Chart(156, NARROW - SIDE, top, top + 330, high, long) for top in (466, 1064))
-    small = [text(SIDE, 92, "Same panic. With us,", "head less"), text(SIDE, 172, "the machine goes on.", "head less"),
+    small = [*(text(SIDE, y, line, "head", style="font-size:62px") for y, line in ((92, "Same panic. With my build,"), (166, "the machine goes on."))),
              text(SIDE, 226, "Answers of one machine to a caller on", "lead"), text(SIDE, 262, "another server, over one open connection", "lead"),
              *half(upper, p, names[0]), *half(under, r, names[1])]
     foot = [f"Two crashes of {server}. The upper silence goes on past them."]
     if p.waits != r.waits:
         foot.append(f"The {'upper' if p.waits else 'lower'} {lower}")
-    foot += [f"{p.where()}, and {r.where()} with our build {r.build}. {brief(r)}"]
+    foot += [f"{p.where()}, and {r.where()} with my build {r.build}. {brief(r)}"]
     y = under.bottom + 96
     for sentence in foot:
         more, y = lines(SIDE, y, 32, sentence, "small", 54)
@@ -492,8 +492,8 @@ def crashes_elsewhere(root):
     return carried, lost, *asked
 
 
-def silences_picture(r, p, root):
-    """Each connection of the counted crashes as one line, as long as its silence, with its ending."""
+def silence_groups(r, p, root):
+    """The connections of the counted crashes, by the kind of crash: its words, those with virtax alone, and ours."""
     real = [[r.series / name for name in r.crashes], [p.series / name for name in p.crashes]]
     for places in EARLIER:
         need(not {r.series.name, p.series.name} & set(places), f"the crashes of {' and '.join(places)} would be drawn twice")
@@ -512,6 +512,20 @@ def silences_picture(r, p, root):
     alone, ours = ([one for group in groups for one in group[side]] for side in (1, 2))
     need(all(one.lived and one.build for one in ours) and not any(one.lived or one.build for one in alone),
          "a machine of ours did not go on, or one of virtax alone did: the picture has to be told anew")
+    return groups
+
+
+def film(r, groups):
+    """Which of these lines the film shows: those with the build of the series, and beside them virtax alone in the kinds of crash that this build was put to."""
+    mine = [sum(one.build == r.build for one in ours) for _, _, ours in groups]
+    beside = sum(len(alone) for (_, alone, _), some in zip(groups, mine) if some)
+    every = [sum(len(group[side]) for group in groups) for side in (2, 1)]
+    return (f"The film shows those of one build, {r.build}: {n(sum(mine))} of these {n(every[0])}, and {n(beside)} of the {n(every[1])} with virtax alone. {SUMMED}")
+
+
+def silences_picture(r, groups, root):
+    """Each connection of the counted crashes as one line, as long as its silence, with its ending."""
+    alone, ours = ([one for group in groups for one in group[side]] for side in (1, 2))
     need({one.virtax for one in alone + ours} == {r.virtax} and all(one.cpu.startswith("AMD ") for one in alone + ours),
          "the crashes are not all with one release of virtax and on processors by AMD")
     builds = [sorted({one.build for one in side}) for side in (groups[0][2], [one for group in groups[1:] for one in group[2]])]
@@ -575,8 +589,8 @@ def silences_picture(r, p, root):
         return parts
 
     ends = "With virtax alone a line ends when the caller's connection broke, or when a new one met a machine that had started again."
-    builds = f"Ordered panics, AMD processors. Our builds: {real} (real server), {virtual} (virtual)."
-    more = (f"Not drawn: {n(carried['n'])} judged crashes of our build {carried['commit'][:12]} on public computers. {n(carried['value'])} carried on, "
+    builds = f"Ordered panics, AMD processors. My builds: {real} (real server), {virtual} (virtual)."
+    more = (f"Not drawn: {n(carried['n'])} judged crashes of my build {carried['commit'][:12]} on public computers. {n(carried['value'])} carried on, "
             f"{n(lost['value'])} {'was' if lost['value'] == 1 else 'were'} lost.")
     top, bottom, wide = 322, 840, 700
     rooms = [max(len(one), len(other)) for _, one, other in groups]
@@ -909,13 +923,13 @@ SUMMED = "<!-- not a result: counted from the raw files -->"
 READ = "<!-- not a result: two sessions, read from their recordings -->"
 
 
-def readme_parts(r, alts):
+def readme_parts(r, alts, shown):
     """What stands in the three places of the front page, from top to bottom. A narrow screen gets the narrow drawing."""
-    def place(name, mark):
+    def place(name, mark, *below):
         image = f'<img alt="{escape(alts[name], {QUOTE: "&quot;"})}" src="docs/pictures/{name}.svg"> {mark}'
         source = f'<source media="(max-width: 640px)" srcset="docs/pictures/{name}-narrow.svg">'
-        return "\n".join([MARKS[0], "", "<picture>", source, image, "</picture>", "", MARKS[1]])
-    return [place("contrast", f"<!-- fact: {r.fact} -->"), place("commit", READ), place("silences", SUMMED)]
+        return "\n".join([MARKS[0], "", "<picture>", source, image, "</picture>", "", *(line for words in below for line in (words, "")), MARKS[1]])
+    return [place("contrast", f"<!-- fact: {r.fact} -->"), place("commit", READ), place("silences", SUMMED, shown)]
 
 
 def put(readme, parts):
@@ -1060,6 +1074,20 @@ These are the topmost round of each kind in the list of orders. How often it wen
 
 From `results/k3s/1-plain` and `results/k3s/1-ours` (`events.jsonl`, `kube.jsonl`, `clients.jsonl`, `old.json`), with `orders.jsonl`. A program of its own makes it, wide, [narrow](kubernetes-narrow.svg) and as PNG: `python3 tests/pictures/kubernetes.py results/k3s`.
 
+## hundred-real
+
+![hundred-real, told in words below](hundred-real.svg)
+
+One bar for each of the 100 crashes of the rented server, in four groups by load, and in each group in the order played. A bar is the time in which the caller heard nothing. The machine went on after each crash, in 25 of 25 with each load. The silences are 1,842 to 3,535 ms long, half of them 2,121.5 ms or less. <!-- fact: rented-4-went-on-after-100, rented-4-idle-after-100, rented-4-net-after-100, rented-4-disk-after-100, rented-4-eight-after-100, rented-4-silent-after-100, rented-4-silent-half-after-100 -->
+
+In 10 of 100 rounds the caller heard nothing for more than three seconds. <!-- fact: rented-4-over-three -->
+The machine was not away for longer in them: it was sending again after 2.43 s at the latest. <!-- fact: rented-4-again -->
+[The report](../../results/rented-4/README.md#why-ten-rounds-were-silent-for-longer) says how the caller's TCP makes the rest of the wait.
+
+The scale is fixed, from 0 to 4,000 ms. The bars say nothing about other servers, and give no limit for the next crash. <!-- not a result: the height of the charts -->
+
+From `results/rented-4` (`order.txt`, and the files that [`count.py`](../../results/rented-4/count.py) reads), held against `results/facts.json`. A program of its own makes it, wide and [narrow](hundred-real-narrow.svg): `python3 tests/pictures/hundred_real.py`, and `--check` compares both byte for byte.
+
 ## hundred
 
 ![hundred, told in words below](hundred.svg)
@@ -1068,7 +1096,7 @@ The virtual machine started once. Both TCP connections stayed open through 100 c
 
 A pair of bars shows the time between two lines at one crash, in milliseconds. On the left the caller asks for each line. On the right it only listens. Both waits were longest at crash 2. The caller waited 2.937 s on the left and 3.057 s on the right. <!-- fact: hundred-asks-silent-s, hundred-listens-silent-s -->
 
-The [strip](hundred-strip.svg) shows the same pairs without the table of times. On a narrow screen see the [full picture](hundred-narrow.svg) or the [strip](hundred-strip-narrow.svg).
+The [strip](hundred-strip.svg) shows the same pairs without the table of times, on the fixed scale of [hundred-real](#hundred-real), so that the two hundreds can be compared by eye. On a narrow screen see the [full picture](hundred-narrow.svg) or the [strip](hundred-strip-narrow.svg).
 
 The bars leave out the controls, the trial and the waits during moves and restarts. The times say how long the caller went without a line. They give no limit for the next crash.
 
@@ -1082,7 +1110,8 @@ def make(series, name=None, plain=None, pngs=True, root=ROOT):
     """Everything that is to be written, by its name. Nothing is written yet."""
     r = Round(series, name)
     p = Plain(plain or series)
-    drawn = {"contrast": contrast_picture(r, p), "commit": commit_picture(root / PAIR), "silences": silences_picture(r, p, root), "answers": answers_picture(r), "console": console_picture(r), "how": how_picture(root)}
+    groups = silence_groups(r, p, root)
+    drawn = {"contrast": contrast_picture(r, p), "commit": commit_picture(root / PAIR), "silences": silences_picture(r, groups, root), "answers": answers_picture(r), "console": console_picture(r), "how": how_picture(root)}
     alts = {name: alt for name, (_, alt, *_) in drawn.items()}
     out = {f"{name}{end}.svg": picture.encode() for name, (wide, _, *narrow) in drawn.items() for end, picture in zip(("", "-narrow"), (wide, *narrow))}
     if pngs:
@@ -1090,7 +1119,7 @@ def make(series, name=None, plain=None, pngs=True, root=ROOT):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as room:
             out |= {f"{name}.png": png(picture, program, Path(room)) for name, (picture, *_) in drawn.items()}
     out["README.md"] = page(r, p, alts, crashes_elsewhere(root)).encode()
-    return out, readme_parts(r, alts)
+    return out, readme_parts(r, alts, film(r, groups))
 
 
 def main(args=None):
