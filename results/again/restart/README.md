@@ -5,8 +5,8 @@ server with UEFI it did not come back as usual in any of three tries. Once it hu
 QEMU stopped it. We looked for the cause and put one word on the line of our second Linux. With that word a virtual server with UEFI
 came back as usual in 6 of 6.
 
-All of this was played on 26 December 2026 between 20:27 and 21:10 UTC, on one computer, on virtual servers with 4 processors. **On a
-real server none of it is measured.** These are trials and no counted series.
+All of this was played on one computer, on virtual servers with 4 processors: on 26 December 2026 between 20:27 and 21:10 UTC, and the
+round m on 27 December at 00:27. **On a real server none of it is measured.** These are trials and no counted series.
 
 ## What we saw
 
@@ -17,7 +17,7 @@ not say what the processor did with it. Each restart that was traced, with UEFI:
 
 | NMIs sent to processor 0 since the restart before | Restarts | As usual |
 |---|---|---|
-| 0 or 1 | 16 | 16 |
+| 0 or 1 | 18 | 18 |
 | 2, both by a crash | 3 | 0 |
 | 2, the second one sent by hand | 2 | 0 |
 | 2, the second one sent by the emergency restart itself, 1 ms before its reset | 2 | 0 |
@@ -72,14 +72,25 @@ the server did not come back.
 | k | [`processor-down`](processor-down) | the joined build, with the word | one crash, one processor taken down by hand, then the second crash | 1 of 1 |  | 1 |
 | l | [`bios`](bios) | the joined build, with the word, and SeaBIOS | two crashes | 2 of 2 |  | 1 |
 
+**With the word, one crash and then the restart of an emergency.** On a virtual server with UEFI. It is played like j, with
+the word, but more than the word is different: it is the joined build and not the release, with 9472 MiB and not 8448, 2 GiB kept and not
+1, and `raise grow` had run. The joined build without the word was not restarted in this way.
+
+| Letter | Folder | Build | Before the restart | As usual | What else came | NMIs sent to processor 0 before a restart |
+|---|---|---|---|---|---|---|
+| m | [`emergency-with-word`](emergency-with-word) | the joined build, with the word | one crash, then `echo b > /proc/sysrq-trigger` | 2 of 2 |  | 1 |
+
+- What the word does is in the traces of j and m. In j the restart sent its interrupt to three processors, and one of
+  them was processor 0. In m it sent it to two others and not to processor 0, and the reset was asked for 1 ms later.
 - The word matters only where processor 0 sleeps, so where the first crash was on another one. In round 4 of h it was on processor 0. So
-  h has 5 rounds that try the word, and k one more. In the same way round 4 of f and round 4 of e crashed on processor 0 at once.
+  h has 5 rounds that try the word, and k one more. In the same way round 4 of f and round 4 of e crashed on processor 0 at once. In m
+  neither crash was on processor 0, so both restarts try the word.
 - l shows only that the word does no harm with SeaBIOS. Two crashes without it were not played there.
 - The release is de53afe1b208c09a2c00ff13f55d13dd59431939. It has no `raise grow`.
 - The joined build is 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91, and is no release. "With the word" is the same build with only the
   program `raise` exchanged. Made once more without the word, that program was byte for byte the one of the joined build ([`made.txt`](one-by-one/made.txt)).
 - We looked for the machine once in each round, after its last crash, and it was the same start as before. c and e have no machine. In b, h, k
-  and l the server called itself protected again after both crashes. In d, f, g, i and j that was not asked.
+  and l the server called itself protected again after both crashes, and in m after its one. In d, f, g, i and j that was not asked.
 - The servers of the joined build had a kept region of 2 GiB. With 1 GiB that build took no machine of 512 MiB on a new server: a
   fault of ours in it, found on the same day, which has nothing to do with the restart.
 - In k no interrupt was sent to the processor that was taken down at the second crash. It did not run from the moment when it was taken down
@@ -102,6 +113,7 @@ The times are from our own notes, which are not public. So they are our word and
 | 20:56:21, in the first round of h, before a restart after a crash | h | one interrupt to processor 0 in each round, and none at the second crash | wrong in round 4: there the first crash was on processor 0, and the one interrupt came at the second crash |
 | 20:56:21, before k | k | same machine, protected, no interrupt to the processor that is down, usual restart | yes |
 | 20:56:21, before l | l | usual, one reset each | usual, but two resets each: we did not know that of SeaBIOS |
+| 21:14:22, before m | m | usual, one reset each, and one interrupt to processor 0 before each restart | yes |
 
 At 20:36:16, before g, we added to its line that the guess could also be not whole. The hang that made us look, at 13:03 on the same
 day, is on [another page](../uefi). It was not traced.
@@ -122,8 +134,10 @@ day, is on [another page](../uefi). It was not traced.
 
 - What a real server does. There each processor and each card is reset by the board, and we did not try it.
 - Where the second interrupt waits, or whether KVM or QEMU should take it away at a reset. We count what was sent and what came.
-- That a virtual server never fails with the word: 6 rounds that all hold leave room for up to 40 failures in 100 (at 95 %).
-- What the word does after one crash alone. Without it, one crash and a usual restart were no problem here.
+- That a virtual server never fails with the word after two crashes: 6 rounds that all hold leave room for up to 40 failures in 100 (at 95 %).
+- What the word does after one crash and the usual restart. Without it that was no problem here.
+- That the restart of an emergency never fails with the word: 2 of 2 leave room for up to 78 failures in 100. And that it was the word alone
+  that helped in m, because the same build was not played without it.
 
 ## Count it again
 
@@ -131,12 +145,12 @@ day, is on [another page](../uefi). It was not traced.
 
 It reads `look.txt`, which `look.py` wrote through QEMU's monitor, and `trace.txt`, which KVM told, and gives the last columns of the
 tables. `tests/rounds/test_uefi_restarts.py` holds the tables against it. `tests/rounds/uefi/rounds.sh` plays such a round. It was made
-out of the scripts of that evening, which were not in this repository yet. So far it has played two rounds without a crash. After both it
-did not end by itself, because it waited for its own log. That is repaired, and a test holds it.
+out of the scripts of that evening, which were not in this repository yet, and it has played m. Before that it played rounds without a
+crash. After the first two of them it did not end by itself, because it waited for its own log. That is repaired, and a test holds it.
 
 | File | What is in it |
 |---|---|
-| `log.txt` | what the round said, with the installation |
+| `log.txt` | what the round said, with the installation. In m the last line named two folders of our computer, and we took them out |
 | `look.txt` | each reset, and at a hang what each processor did |
 | `trace.txt` | each NMI that KVM accepted for a processor, and what was written to the ports that reset the server or switch it off. In some folders also the calls that start a processor (INIT, SIPI). perf says that it lost none. In `processor-down` also when the processor that was taken down ran: of that only the last time before each pause of more than 0.3 s, and the first one after it |
 | `console.txt.xz` | what the server wrote on its console in these rounds. Taken out: one word, the name of an application in Ubuntu's own list of AppArmor profiles, because our check of what goes into this repository refuses it. `(name)` stands there now |
