@@ -1055,7 +1055,7 @@ def main():
     args = p.parse_args()
     if args.what == "check":
         return max(check(folder) for folder in args.folders)
-    if not (args.source.isdigit() and args.to.isdigit() and elsewhere.virtual()):
+    if not (elsewhere.virtual() and all(s.isdigit() for s in (args.source, args.to, args.desk))):
         p.error("only virtual servers of tests/qemu/server.sh: the machine's port is open to everybody who can reach them")
     if args.alone and STEPS[args.step][0] != "a":
         p.error("--alone crashes the server that the machine leaves, so the step has to be seen there")

@@ -618,7 +618,7 @@ def main():
     args = p.parse_args()
     if args.what == "check":
         return max(check(folder) for folder in args.folders)
-    if not (args.source.isdigit() and args.to.isdigit() and elsewhere.virtual()):
+    if not (elsewhere.virtual() and all(s.isdigit() for s in (args.source, args.to, args.desk))):
         p.error("only virtual servers of tests/qemu/server.sh: the machine's port is open to everybody who can reach them")
     os.umask(0o077)
     return run(args.folder, args)
