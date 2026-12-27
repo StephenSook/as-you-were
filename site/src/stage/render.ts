@@ -4,6 +4,7 @@ import { escape } from '../data/link.ts'
 import { type Kernel, kernelLimit } from '../data/kernels.ts'
 import { buildIn } from '../data/release.ts'
 import type { Control, Run, RunEvent, Step, Watched } from '../data/run.ts'
+import { panicOf } from '../data/window.ts'
 
 const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
@@ -55,10 +56,11 @@ export const bare = ({ events }: Pick<Run, 'events'>, server: number): boolean =
 // Which one of the recorded runs and machines is shown, and of which build of mine. It is a rule from before the runs, not a choice.
 // Trials came before the counted ones, and a build from before the release is not the one that a visitor would install.
 type Shown = Pick<Run, 'machine' | 'version' | 'events' | 'earlier'>
+export const mine = (run: Pick<Run, 'version' | 'earlier'>): string => (run.earlier ? `an earlier build, ${buildIn(run)}` : buildOf(run))
 const which = (run: Shown): string => {
   const { of, n } = run.machine
   const home = homeOf(run, n)
-  return `first counted run of ${run.earlier ? `an earlier build, ${buildIn(run)}` : buildOf(run)}${of === 1 ? '' : `, machine ${n}${home ? `, on Server ${home}` : ''}`}`
+  return `first counted run of ${mine(run)}${of === 1 ? '' : `, machine ${n}${home ? `, on Server ${home}` : ''}`}`
 }
 export const rule = (run: Shown): string => `Shown: ${run.machine.of === 1 ? 'the ' : ''}${which(run)}.`
 
@@ -110,14 +112,14 @@ export function label(run: Run, shows = rule(run)): string {
 
 // With one more sentence the line is too long for a phone. The style sheet leaves these words out there: "Recorded 25 December,
 // 3 virtual servers. A fourth stays up." The headline and the button say that the crash was ordered.
-export const labelHtml = (run: Run, shows?: string): string => {
-  const text = escape(label(run, shows))
+export const labelHtml = (run: Run, repo: string, shows?: string): string => {
+  const text = escape(label(run, shows)).replace(/first counted run/i, `<a href="${escape(`${repo}/tree/${run.kept}/${run.folder}`)}">$&</a>`)
   if (!run.storage && !run.caller) return text
   return [/ run,/, / \d{4}(?=,)/, /(?: on \w+)?\. I crashed \w+ on purpose/, /, with the shared storage,/].reduce((all, words) => all.replace(words, '<span class="spare">$&</span>'), text)
     .replace(/machine \d+,/, '<span class="whole">$&</span>')
+    .replace(/(?<=another server)( in [^,.]+)(, measured both)(: [^.]+)/, '<span class="far">$1</span>$2<span class="far">$3</span>')
 }
 
-    .replace(/(?<=another server)( in [^,.]+)(, measured both)(: [^.]+)/, '<span class="far">$1</span>$2<span class="far">$3</span>')
 // What a server's line says after each step of the run.
 export const word: Record<Step | 'start', string> = {
   start: 'Running',
@@ -239,6 +241,35 @@ export const alsoHtml = (watched: Watched): string =>
 export const watchedHtml = (watched: Watched): string =>
   `<p class="watched"><a href="evidence/#${watched.id}" data-tally="${watched.id}"><span>Kubernetes on virtual servers: no change of a node or a pod</span> <span>in ${often(watched)}. virtax alone: ${often(watched.plain)}</span></a></p>`
 
+// It is said beside the bars at every moment, and on the road at the steps.
+export const replay = ({ sample }: Pick<Run, 'sample'>): string => (sample ? 'A replay of a made-up sample, not a run.' : 'A replay of a recorded run, not a live machine.')
+
+// The answers of both rounds as bars, one under the other, with the crashes at one place. Where a bar is empty no answer came.
+// Without scripts they are a picture. With them a slider lies over them, and moves the run.
+function tapeHtml(run: Run): string {
+  const { lead, to } = span(run)
+  // The bar ends where the caller waited for an answer. Where it only took its time before it asked again, no answer was missing.
+  const bar = (of: Run | Control, silences: Run['silences']): string => {
+    const late = panicOf(of) - panicOf(run)
+    const times = of.samples.map(([t]) => t - late).filter((t) => t >= lead && t <= to)
+    const parts: [number, number][] = []
+    for (const t of times) {
+      const last = parts.at(-1)
+      if (last && !silences.some(([, until]) => until === t)) last[1] = t
+      else parts.push([t, t])
+    }
+    // One answer alone still is a mark that can be seen.
+    const least = (to - lead) / 200
+    return `<div class="lane"><svg viewBox="0 0 ${to - lead} 1" preserveAspectRatio="none"><path d="${parts.map(([a, b]) => `M${a - lead} 0h${Math.max(least, b - a)}v1H${a - lead}z`).join('')}"/></svg></div>`
+  }
+  const said = `Answers around the crash. With my change they come again after ${shown(run.pause_ms)} ms. With virtax alone no other one comes in this time.`
+  return `<div class="tape">
+<p class="replay">${replay(run)}</p>
+<div class="sides" role="img" aria-label="${said}" style="--at:${((panicOf(run) - lead) / (to - lead)).toFixed(5)}"><span>My change</span>${bar(run, run.silences)}<span>virtax alone</span>${bar(run.plain, [])}<i></i></div>
+<input type="range" min="${lead}" max="${to}" step="1" value="${to}" aria-label="Moment of the run" disabled>
+</div>`
+}
+
 // A single button lets even the shortest part of the strip be read at leisure after the answer.
 function recoveryHtml({ recovery }: Run): string {
   if (!recovery) return ''
@@ -256,7 +287,7 @@ export const kernelHtml = (kernels: Kernel[]): string =>
 // Under the stage of the others there is room for one line. The limit is behind it.
 export const kernelNote = '<p class="kernel"><a href="evidence/#limits">No custom kernel: the server keeps its Ubuntu kernel.</a></p>'
 
-export function stageHtml(run: Run, has: { proof: boolean; kernel: string; other: string; also: string }): string {
+export function stageHtml(run: Run, repo: string, has: { proof: boolean; kernel: string; other: string; also: string }): string {
   // A phone has no room for the second way here. The end of the road has it too.
   const proof = has.proof ? ' <a href="evidence/">See the proof</a><span class="spare">, or <a href="count/">count a hundred crashes</a></span>' : ''
   const { first, last, before, after } = span(run)
@@ -283,11 +314,13 @@ ${Array.from({ length: run.servers }, (_, i) => server(run, i + 1, digits)).join
 <p class="intro">${intro(run)}</p>
 <div class="act">
 ${pressHtml(run)}
+<div class="moment"><p><span class="here"></span> <span class="there"></span></p> <button type="button"><span>Play on</span></button></div>
 <p class="after">${outcome(run)} <span class="alone">${alone(run.plain)}${proof}</span></p>
 ${has.kernel}
 ${has.other}
 </div>
-<p class="label">${labelHtml(run)}</p>
+${tapeHtml(run)}
+<p class="label">${labelHtml(run, repo)}</p>
 ${has.also}
 <a class="down" href="#run" aria-label="Same run, event by event">${arrow}</a>
 <p class="said" role="status" aria-live="polite"></p>

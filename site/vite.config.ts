@@ -82,7 +82,7 @@ function runPages(): Plugin {
       const watched = proof ? series.find(isWatched) : undefined
       const kernel = proof ? kernelHtml(kernels()) : ''
       return page
-        .replace('<!--stage-->', () => stageHtml(first, { proof, kernel, other: proof ? otherHtml(series.filter(isRun)) : '', also: watched ? alsoHtml(watched) : '' }))
+        .replace('<!--stage-->', () => stageHtml(first, repository, { proof, kernel, other: proof ? otherHtml(series.filter(isRun)) : '', also: watched ? alsoHtml(watched) : '' }))
         .replace('<!--road-->', () => roadHtml(first, repository, { proof, notes: proof ? notesHtml(kernelNote, watched ? watchedHtml(watched) : '') : '' }))
     },
   }

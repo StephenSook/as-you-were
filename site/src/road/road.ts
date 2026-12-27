@@ -4,7 +4,7 @@
 import { escape, lineOf } from '../data/link.ts'
 import type { Control, Run, RunEvent, Step } from '../data/run.ts'
 import { windowOf } from '../data/window.ts'
-import { alone, outcome, says, seenLate, shown } from '../stage/render.ts'
+import { alone, outcome, replay, says, seenLate, shown } from '../stage/render.ts'
 
 // The short name of a step, for the rail.
 const name: Record<Step, string> = {
@@ -45,11 +45,11 @@ function item(run: Run, repo: string, e: RunEvent, alike: boolean): string {
 </li>`
 }
 
-function step(run: Run, repo: string, events: RunEvent[]): string {
+function step(run: Run, repo: string, events: RunEvent[], named = ''): string {
   const first = events[0]!
   // What is the same for all of them is said once.
   const alike = events.every((e) => e.kind === first.kind)
-  return `<li class="step" data-step="${first.step}">
+  return `<li class="step"${named} data-step="${first.step}">
 <h3>${says(run, first)}${alike ? kind(first) : ''}</h3>
 <ol class="events" style="--lanes:${run.servers}">
 ${events.map((e) => item(run, repo, e, alike)).join('\n')}
@@ -70,10 +70,11 @@ function answers(run: Run, of: Run | Control): string {
 }
 
 // The steps with the pause between them, where nothing happens but that no answer comes. The caller can have to wait once more after it.
+// #silence and #answer open the replay there (tape.ts), and lead to these two parts when there are no scripts.
 function stepsHtml(run: Run, repo: string, all: RunEvent[][]): string {
   const [, end] = run.silences.find(([a, b]) => b - a === run.pause_ms)!
   const after = all.findIndex(([e]) => e!.t_ms >= end)
-  return all.map((events, i) => (i === after ? `<li class="silence"><p>No answer for ${shown(run.pause_ms)} ms.</p>${run.then_ms ? `<p class="then">The next one took ${shown(run.then_ms)} ms more.</p>` : ''}</li>\n` : '') + step(run, repo, events)).join('\n')
+  return all.map((events, i) => (i === after ? `<li class="silence" id="silence"><p>No answer for ${shown(run.pause_ms)} ms.</p>${run.then_ms ? `<p class="then">The next one took ${shown(run.then_ms)} ms more.</p>` : ''}</li>\n` : '') + step(run, repo, events, i === after ? ' id="answer"' : '')).join('\n')
 }
 
 // What a small screen has no room for on the stage. It is not about this run.
@@ -84,7 +85,7 @@ export function roadHtml(run: Run, repo: string, has: { proof: boolean; notes: s
   return `<section class="road" id="run" data-repo="${escape(repo)}">
 ${has.notes}
 <h2>Same run, event by event</h2>
-<nav class="rail" aria-label="Steps of the run"><ol>
+<nav class="rail" aria-label="Steps of the run"><p class="replay">${replay(run)}</p><ol>
 ${all.map(([e]) => `<li><a href="#${id(e!)}"><span class="step-name">${nameOf(run, e!)}</span> <span class="t" data-t="${e!.t_ms}">${shown(e!.t_ms)} ms</span></a></li>`).join('\n')}
 </ol></nav>
 <ol class="steps">

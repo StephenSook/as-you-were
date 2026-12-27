@@ -102,7 +102,8 @@ export async function rest(page: Page): Promise<void> {
 }
 
 // Opens a page on a clock that only the test turns, with the entrance behind it.
-export async function openAt(page: Page, path: string): Promise<void> {
+// A link to a moment has pressed the button already, and there the slider says that the page is ready.
+export async function openAt(page: Page, path: string, ready = '.crash'): Promise<void> {
   await page.addInitScript(() => {
     Object.assign(window, { heard: 0 })
     addEventListener('scroll', () => Object.assign(window, { heard: scrollY }))
@@ -111,7 +112,7 @@ export async function openAt(page: Page, path: string): Promise<void> {
   await page.goto(path)
   await expect(async () => {
     await page.clock.runFor(500)
-    await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 100 })
+    await expect(page.locator(`html[data-loader="done"] ${ready}`)).toBeEnabled({ timeout: 100 })
   }).toPass({ timeout: 15_000 })
   // Until now it also went on with the real time.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 2000)

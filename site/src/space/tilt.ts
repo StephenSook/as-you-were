@@ -158,7 +158,7 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
     const away = Math.max(lens / 0.86, (tall * cos * lens) / (foot - top) + tall * sin)
     back = away - lens
     lift = foot - line
-    const below = screen - (phone ? 66 : 40) - foot
+    const below = screen - (phone ? 86 : 40) - foot
     // How large a thing on the ground is on the screen, how far below the feet of the servers it is there, and the way back.
     const near = (y: number): number => lens / (away - y * cos)
     const seen = (y: number): number => y * sin * near(y)
@@ -365,6 +365,8 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
     }, { signal })
   }
 
+  // Not under the hand that holds the slider.
+  stage.addEventListener('input', () => (hint = 0), { signal })
   stage.addEventListener('played', () => {
     hint = performance.now() + HINT_AFTER_MS
     wake()

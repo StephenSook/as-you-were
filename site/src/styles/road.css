@@ -20,10 +20,29 @@
   line-height: 1.1;
 }
 
+/* That this is a recording stays in sight as long as the steps go by. */
+.rail {
+  display: contents;
+}
+
+.road .replay {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  width: 100%;
+  max-width: 1040px;
+  margin-inline: auto;
+  padding-block: var(--s-8);
+  background: var(--deep);
+  font: 600 13px / 17px var(--type-text);
+}
+
 .rail ol {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-8) var(--s-24);
+  max-width: 1040px;
+  margin-inline: auto;
   margin-bottom: var(--s-32);
 }
 
@@ -57,6 +76,11 @@
 }
 
 /* What the pause was: no event, so it has no rule and no link. */
+/* A link to one of the two comes to rest under the line that stays in sight. */
+:is(.silence, .step) {
+  scroll-margin-top: var(--s-48);
+}
+
 .silence p {
   padding-block: var(--s-24) var(--s-48);
   font-family: var(--type-display);

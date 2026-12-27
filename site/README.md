@@ -157,8 +157,10 @@ Boxes in space, folded from flat HTML elements by the style sheets. No pictures.
 | `src/stage/state.ts` | what the scene shows at one moment of the run: `stateAt(run, t)`. The same time always gives the same picture |
 | `src/stage/stage.ts` | shows a state, and plays the run by itself when the button is pressed |
 | `src/stage/recovery.ts` | names each step of the silence on the beam and lets the reader go back through the steps |
+| `src/stage/tape.ts` | the slider that moves the run, the links to a moment, and the line of the raw file for each moment |
 | `src/stage/light.ts` | the light on the floor: one circle around the foot of each memory, painted on one flat sheet as the camera sees it |
 | `src/styles/stage.css` | the sizes, the camera, and all that is flat |
+| `src/styles/tape.css` | the bars with their slider, and the box that says what holds at a moment |
 | `src/styles/room.css` | the beam with the count, the memory, and the two systems of a server |
 | `src/entrance.ts` | the entrance, for someone who comes to the site. Any key, press or wheel ends it at once |
 | `src/space/tilt.ts` | tips the page back with the scroll until it is the ground of the servers, then drives along it. The scene stays in the upper part of the screen |
@@ -169,6 +171,17 @@ back up the road it goes backwards, but never to before the number at which the 
 never made up between two lines. When the scroll rests, a move that has begun goes on to its end, but no event starts and the count stands.
 
 The road is to the scale of the time, but no stretch of it is without a word for more than a third of a screen. A longer one is made shorter. In the pause, between the crash and the first answer after it, lies the length of the pause.
+
+Two bars stand over the button: the answers of the run with my change, and under them those of virtax alone, with both crashes at one place. A bar ends where the caller waited for an answer. The slider over them stops the run at any moment. Then the page says what holds there on both sides, and links to the line of each raw file.
+A link can open the replay at such a moment, with or without `?run=<id>` before it:
+
+| Link | Opens the replay |
+|---|---|
+| `#silence` | in the middle of the longest silence |
+| `#answer` | at the first answer after it |
+| `#at=4500` | at that time of the recording, in ms, as the road shows it |
+
+Without scripts the bars are a picture, and `#silence` and `#answer` lead to the same two places of the list under the first screen. Only the first run is there then, because `?run=<id>` needs scripts.
 
 Without scripts, with reduced motion, or on a screen lower than 560 px nothing tips. The run is then a plain list under the first screen.
 

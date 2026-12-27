@@ -5,6 +5,7 @@ import { type Camera, sheet } from './light.ts'
 import { onBeam } from './recovery.ts'
 import { came, labelHtml, says, shown, span, waits, whose, wordAt } from './render.ts'
 import { type ServerNow, type State, stateAt } from './state.ts'
+import { onTape } from './tape.ts'
 
 export type Scene = {
   // The time that the stage has come to by itself.
@@ -15,6 +16,8 @@ export type Scene = {
   scrub(t: number | null, ahead?: number): void
   // Ends the run that plays, as if it had been watched to its end.
   finish(): void
+  // Stops the run at a moment.
+  seek(t: number): void
   aim(camera: Partial<Camera>): void
   // The light alone, for the entrance.
   light(amount: number): void
@@ -23,8 +26,10 @@ export type Scene = {
 
 // The moves of the last event may end after the last answer of the run.
 const TAIL_MS = 600
+// When the hand stops the run, the moves that have begun go on to their end. None takes longer than this.
+const MOVES_MS = 1500
 
-export function mount(stage: HTMLElement, run: Run): Scene {
+export function mount(stage: HTMLElement, run: Run, repo: string): Scene {
   const world = stage.closest<HTMLElement>('.world')!
   const room = stage.querySelector<HTMLElement>('.room')!
   const count = stage.querySelector<HTMLElement>('.count')!
@@ -34,6 +39,7 @@ export function mount(stage: HTMLElement, run: Run): Scene {
   const press = button.querySelector<HTMLElement>('.press')!
   const said = stage.querySelector<HTMLElement>('.said')!
   const recovery = run.recovery && onBeam(stage, run.recovery, run.pause_ms)
+  const label = stage.querySelector<HTMLElement>('.label')!
   const { lead, from, to, after: next } = span(run)
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -80,6 +86,7 @@ export function mount(stage: HTMLElement, run: Run): Scene {
     if (now.light !== last?.light) light(now.light)
     if (now.recovery !== last?.recovery || now.silent !== last?.silent) recovery?.(now.recovery, now.silent)
     servers.forEach((el, i) => dress(el, i + 1, now.servers[i]!, last?.servers[i]))
+    tape.show(t)
     last = now
   }
 
@@ -109,23 +116,63 @@ export function mount(stage: HTMLElement, run: Run): Scene {
     frame = requestAnimationFrame(tick)
   }
 
-  const played = (): void => {
+  const ended = (): void => {
     cancelAnimationFrame(frame)
     time = to
     after = Infinity
     show()
     stage.dataset.played = ''
-    stage.querySelector('.label')!.innerHTML = labelHtml(run, whose(run))
+    delete stage.dataset.moved
+    label.innerHTML = labelHtml(run, repo, whose(run))
+  }
+  const played = (): void => {
+    ended()
     stage.dispatchEvent(new Event('played'))
   }
 
-  button.addEventListener('click', () => {
-    if ('pressed' in stage.dataset) return
+  // From the crash, or from the moment at which the hand has stopped it.
+  function playOn(start: number): void {
     stage.dataset.pressed = ''
     button.setAttribute('aria-disabled', 'true')
-    time = from
+    answered = undefined
+    time = start
+    after = 0
     show()
-    play(from, to, Math.max(0, run.events.at(-1)!.t_ms + TAIL_MS - to), played)
+    play(start, to, Math.max(0, run.events.at(-1)!.t_ms + TAIL_MS - to), played)
+  }
+
+  function seek(t: number): void {
+    cancelAnimationFrame(frame)
+    stage.dataset.pressed = stage.dataset.played = ''
+    if (t >= to) return ended()
+    stage.dataset.moved = ''
+    // The hand takes the moves along, forwards and backwards.
+    const begun = Math.max(0, Math.min(MOVES_MS, after) - Math.abs(t - time))
+    time = Math.max(lead, t)
+    after = begun
+    show()
+    tape.tell(time)
+    const zero = performance.now()
+    const settle = (): void => {
+      after = Math.min(MOVES_MS, begun + Math.max(0, performance.now() - zero))
+      show()
+      if (after < MOVES_MS) frame = requestAnimationFrame(settle)
+    }
+    frame = requestAnimationFrame(settle)
+  }
+
+  const tape = onTape(stage, run, repo, {
+    to: seek,
+    on() {
+      delete stage.dataset.moved
+      delete stage.dataset.played
+      label.innerHTML = labelHtml(run, repo)
+      playOn(time)
+    },
+  })
+
+  button.addEventListener('click', () => {
+    if (!('pressed' in stage.dataset)) playOn(from)
   })
 
   paint(time, 0)
@@ -138,12 +185,14 @@ export function mount(stage: HTMLElement, run: Run): Scene {
         show()
       } else play(lead, from, 0)
       button.disabled = false
+      tape.ready()
     },
     scrub(t, ahead = 0) {
       held = t !== null
       if (t === null) show()
       else paint(t, ahead)
     },
+    seek,
     finish() {
       if ('pressed' in stage.dataset && !('played' in stage.dataset)) played()
     },

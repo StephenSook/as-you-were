@@ -42,7 +42,7 @@
 }
 
 /* What the servers say stands beside the road now, large enough to be read. */
-.tipped :is(.stage > :is(.name, .about, .also, h1, .intro, .act, .label, .down), .word) {
+.tipped :is(.stage > :is(.name, .about, .also, h1, .intro, .tape, .act, .label, .down), .word) {
   opacity: var(--flat);
 }
 
@@ -267,6 +267,7 @@
 
 /* The steps of the run, in front of everything: where the reader is, and how to get to another step. */
 .space .rail {
+  display: block;
   position: absolute;
   z-index: 3;
   right: var(--s-24);
@@ -285,6 +286,15 @@
   flex-direction: column;
   gap: 0;
   margin: 0;
+}
+
+/* Under the steps, in as many rows as they are wide. */
+.space .rail .replay {
+  position: absolute;
+  top: calc(100% + var(--s-12));
+  left: 24px;
+  right: 0;
+  text-wrap: balance;
 }
 
 .space .rail a {
@@ -388,6 +398,14 @@
     padding: 0 var(--s-4) env(safe-area-inset-bottom);
     transform: none;
     background: var(--teal);
+  }
+
+  .space .rail .replay {
+    position: static;
+    padding-top: 6px;
+    font-size: 12px;
+    line-height: 14px;
+    text-align: center;
   }
 
   .space [data-ground='silent'] .rail {

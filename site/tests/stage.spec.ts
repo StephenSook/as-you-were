@@ -319,7 +319,7 @@ test('the words of the panic stay on their server and clear of the glow, on ever
 
 // One server has the whole picture for itself, so the camera stands near it. Standing or fallen it touches no words.
 for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 1024], [390, 844], [360, 740]] as const)
-  test(`one server fills the height between headline and button at ${width} x ${height}`, async ({ page }) => {
+  test(`one server fills the height between headline and bars at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.goto('/?run=one')
     await expect(page.locator('html[data-loader="done"]')).toBeAttached({ timeout: 10_000 })
@@ -328,7 +328,7 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 102
       return { top, bottom, width }
     })
     const line = await box('h1')
-    const button = await box('.crash')
+    const tape = await box('.tape')
     const number = await box('.number')
     const stands = await box('.first .front')
     await page.locator('.crash').click()
@@ -336,10 +336,10 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 102
     // Its two small bounces.
     await page.waitForTimeout(500)
     const fallen = await box('.first .top')
-    const space = button.top - line.bottom
-    const told = JSON.stringify({ line, number, stands, fallen, button })
+    const space = tape.top - line.bottom
+    const told = JSON.stringify({ line, number, stands, fallen, tape })
     expect(number.top - line.bottom, told).toBeGreaterThanOrEqual(6)
-    expect(button.top - fallen.bottom, told).toBeGreaterThanOrEqual(-6)
+    expect(tape.top - fallen.bottom, told).toBeGreaterThanOrEqual(-6)
     expect((fallen.bottom - number.top) / space, told).toBeGreaterThan(0.85)
     expect(stands.width / space, told).toBeGreaterThan(0.33)
   })

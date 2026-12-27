@@ -8,7 +8,7 @@ const BACK_MS = 1000
 
 export type Window = { from: number; to: number; rows: { t: number; count: number; line: number }[]; low: number; high: number }
 
-const panicOf = (run: Run | Control): number => run.events.find((e) => e.step === 'panic')!.t_ms
+export const panicOf = (run: Run | Control): number => run.events.find((e) => e.step === 'panic')!.t_ms
 
 // What stands beside a run has the window of that run, laid around its own panic.
 export function windowOf(run: Run | Control, beside: Run | Control = run): Window {
