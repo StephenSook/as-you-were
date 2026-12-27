@@ -3700,6 +3700,96 @@
     "value": 0,
     "worst": null
   },
+  "kernels-confirmed-before-on-disk-qemu-6db2bdf1-3ab04ec2": {
+    "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
+    "n": 89,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:17",
+    "source_sha256": "f66c4e6e18f90415f2006293ae89dc7fcbc0d5004f62547d63a9b4fa2ccdc306",
+    "unit": "writes",
+    "value": 89,
+    "worst": null
+  },
+  "kernels-later-installed-44-1": {
+    "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:10",
+    "source_sha256": "f66c4e6e18f90415f2006293ae89dc7fcbc0d5004f62547d63a9b4fa2ccdc306",
+    "unit": "ms, the longest wait for work after the comeback",
+    "value": 179,
+    "worst": null
+  },
+  "kernels-new-installed-44-1": {
+    "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:11",
+    "source_sha256": "f66c4e6e18f90415f2006293ae89dc7fcbc0d5004f62547d63a9b4fa2ccdc306",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 1906,
+    "worst": null
+  },
+  "kernels-new-installed-44-2": {
+    "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:13",
+    "source_sha256": "f66c4e6e18f90415f2006293ae89dc7fcbc0d5004f62547d63a9b4fa2ccdc306",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 1945,
+    "worst": null
+  },
+  "kernels-new-installed-44-3": {
+    "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:15",
+    "source_sha256": "f66c4e6e18f90415f2006293ae89dc7fcbc0d5004f62547d63a9b4fa2ccdc306",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 1981,
+    "worst": null
+  },
+  "kernels-silence-installed-44-1": {
+    "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:9",
+    "source_sha256": "f66c4e6e18f90415f2006293ae89dc7fcbc0d5004f62547d63a9b4fa2ccdc306",
+    "unit": "ms without an answer",
+    "value": 1666,
+    "worst": null
+  },
+  "kernels-silence-installed-44-2": {
+    "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:12",
+    "source_sha256": "f66c4e6e18f90415f2006293ae89dc7fcbc0d5004f62547d63a9b4fa2ccdc306",
+    "unit": "ms without an answer",
+    "value": 1656,
+    "worst": null
+  },
+  "kernels-silence-installed-44-3": {
+    "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:14",
+    "source_sha256": "f66c4e6e18f90415f2006293ae89dc7fcbc0d5004f62547d63a9b4fa2ccdc306",
+    "unit": "ms without an answer",
+    "value": 1769,
+    "worst": null
+  },
+  "kernels-went-on-qemu-6db2bdf1-3ab04ec2": {
+    "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
+    "n": 3,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:16",
+    "source_sha256": "f66c4e6e18f90415f2006293ae89dc7fcbc0d5004f62547d63a9b4fa2ccdc306",
+    "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.6db2bdf1b09a)",
+    "value": 3,
+    "worst": null
+  },
   "killed-server-faults-found": {
     "commit": "ef8252f34a1b5dcc46b2d7b29193851b5ac828d7",
     "n": 9,

@@ -72,6 +72,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`kept-disk-refused`](kept-disk-refused/) | A server whose kept disk is damaged when it starts | 35828c8be2ca | not counted |
 | [`card-taken-away`](card-taken-away/) | A card is taken away from the running Linux, and then it crashes: before and after a repair | e38305cdf and a later one | not counted |
 | [`processors`](processors/) | A crash while a processor of the machine is at one of 17 chosen places in KVM | ac8be1ee6 and older | counted |
+| [`kernels`](kernels/) | Which kernels of Ubuntu a server may have, and why another one is refused. On `7.0.0-44-generic`, an older build of the same line, the machine went on in 3 of 3 crashes. `6.17.0-42-generic` was read and is refused <!-- fact: kernels-went-on-qemu-6db2bdf1-3ab04ec2 --> | 6db2bdf1b with two later files | counted |
 | [`crash-1`](crash-1/) | A quiet machine with one processor, on virtax's monitor and storage server without its worker: 5 of 5 | tree d07d88864c83 | counted |
 | [`crash-busy-1`](crash-busy-1/) | The same with two busy processors | tree 6a68cc43e206 | counted |
 | [`crash-card-1`](crash-card-1/) | The same with another clock, and with the card's interrupts on another processor | tree 6a68cc43e206 | not counted |

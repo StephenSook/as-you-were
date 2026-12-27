@@ -4,13 +4,22 @@
 use crate::names::Build;
 
 /// Release, then what the linker called the kernel, kvm and kvm_amd.
-const TRIED: &[[&str; 4]] = &[[
+const TRIED: &[[&str; 4]] = &[
     // Ubuntu 24.04, linux-image-7.0.0-56-generic.
-    "7.0.0-56-generic",
-    "b52107d44f2b94bf14679e3d25276c83a2597fe5",
-    "178853d4bfdd7bd20119da7ecdfc31fc6afa3806",
-    "5e839a7fe57fcb948ef3f509bfccdd712d526ecd",
-]];
+    [
+        "7.0.0-56-generic",
+        "b52107d44f2b94bf14679e3d25276c83a2597fe5",
+        "178853d4bfdd7bd20119da7ecdfc31fc6afa3806",
+        "5e839a7fe57fcb948ef3f509bfccdd712d526ecd",
+    ],
+    // Ubuntu 24.04, linux-image-7.0.0-44-generic.
+    [
+        "7.0.0-44-generic",
+        "648896d33fd5f483940e127f812657f61bf372bd",
+        "4ee072af9fbebf3f59c8928d24ef69a9b48281ae",
+        "0c089c347a14476003987f3599034744ef965286",
+    ],
+];
 
 /// What of a server's Linux is told from another build, in the order of the table.
 pub const PARTS: [&str; 3] = ["kernel", "kvm", "kvm_amd"];
