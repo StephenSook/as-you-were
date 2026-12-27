@@ -91,7 +91,8 @@ the word, but more than the word is different: it is the joined build and not th
   program `raise` exchanged. Made once more without the word, that program was byte for byte the one of the joined build ([`made.txt`](one-by-one/made.txt)).
 - Which programs of `raise` a server had was read off it before its first crash, in all rounds but c, e and m. The hashes are in `programs.txt` of
   each folder, and rounds of the same build have the same ones. m was given the program with the word, but its server was not asked: only
-  its console shows that it had the word. c and e were played by another test, which kept no hashes. Their programs had been compiled
+  its console shows that it had the word. c and e were played by another test, which kept only the hash of the second Linux' image (`image.txt`), and
+  not the ones of its programs. These had been compiled
   about an hour before, from the tree 0cfe5f60545be9838227b515645befe64ef7b708 with a change in that test alone. That is our word, and
   [no hash shows it](../iommu/README.md#which-programs-were-played).
 - We looked for the machine once in each round, after its last crash, and it was the same start as before. c and e have no machine. In b, h, k
@@ -156,6 +157,8 @@ crash. After the first two of them it did not end by itself, because it waited f
 | File | What is in it |
 |---|---|
 | `log.txt` | what the round said, with the installation. In m the last line named two folders of our computer, and we took them out |
+| `programs.txt` | the hashes of our five programs, read off the server before its first crash. Not there in c, e and m |
+| `image.txt` | in c and e: the hash of the image of the second Linux |
 | `look.txt` | each reset, and at a hang what each processor did |
 | `trace.txt` | each NMI that KVM accepted for a processor, and what was written to the ports that reset the server or switch it off. In some folders also the calls that start a processor (INIT, SIPI). perf says that it lost none. In `processor-down` also when the processor that was taken down ran: of that only the last time before each pause of more than 0.3 s, and the first one after it |
 | `console.txt.xz` | what the server wrote on its console in these rounds. Taken out: one word, the name of an application in Ubuntu's own list of AppArmor profiles, because our check of what goes into this repository refuses it. `(name)` stands there now |

@@ -1,7 +1,9 @@
 # Why is the second Linux slow after some crashes?
 
 Three rounds on 27 December 2026, each with one crash of a virtual server that was made anew for it. They were played one after the other
-on the same computer. They are controls and no counted series, and no real server is among them.
+on the same computer. They are controls and no counted series, and no real server is among them. An
+[older page](https://github.com/StephenSook/as-you-were/blob/suite/front/results/first-crash/README.md) asks about first crashes too, with
+four crashes of the release a day before. What it says for and against this one stands below.
 
 **What was asked.** In a round of that night, which is not here, a new build took 1.4 s after the first crash from the start of its storage
 server until its network was there, and 0.3 s after the second. In the ten crashes of [the series before](../ten) that had taken 0.3 to
@@ -19,8 +21,10 @@ page of it while the second Linux starts. If QEMU takes all of the server's memo
 | [`joined-memory-given`](joined-memory-given) | 00:55 | 376e6b61b | taken by QEMU before the start (`-mem-prealloc`) | 414 | 1,625 | 1,649 | 6.3 |
 
 In all three the machine ran on, and both connections stayed open. All three servers had 8,448 MiB and 4 processors, the kept region had
-2 GiB, and the crash came on processor 3. `server.txt` in each folder has that, and the hashes of the programs that the server had. The
-switch of QEMU is in none of the files of its round: that it was set is our word.
+2 GiB, and the crash came on processor 3. `server.txt` in each folder has that, and the hashes of the programs that the server had;
+`steps.txt` has the number of processors. Two things are our word, because no file here shows them: that the switch of QEMU was set, and that
+the programs of the two later rounds were made from the commit 376e6b61b, which is not public yet. `release` has no `rounds.txt`: the test
+waits until a server calls itself protected again, and the release never does that.
 
 **What came.** The three numbers are on the sides of 0.5 and 0.45 s where we had expected them. The release was slow too, so what we joined
 is not needed for that. Whether it adds something is open, see below. With the memory taken before, the step took a quarter of the time of
@@ -30,9 +34,18 @@ the round `joined`, and the machine was silent for half as long.
 
 - It points to memory that is touched for the first time as a part of the silence. It does not prove it. It is one round of each kind, the
   round with the memory given was played last, and the computer had other work, which was not the same in the three.
-- **The newer build may still be a little slower in this step.** In the [rounds of the restart](../restart), after a usual start, it took the
-  release 549 to 645 ms in 5 crashes, and another joined build 675 to 761 ms in 13 crashes and 456 ms in one. Those servers differed
-  in more than the build: 8,448 MiB with 1 GiB kept, and 9,472 MiB with 2 GiB kept. Which of them it is was not tried.
+- **The newer build may still be slower in this step.** The [rounds of the restart](../restart) had the release, and another joined build:
+
+  | The same step, in ms | the release | a joined build, 6db2bdf1b |
+  |---|---|---|
+  | first crash of a new server | 1,241, 1,308, 1,387, 1,770 | 1,622, 1,789, 2,190, 2,383, 2,487, and later in the night 973 |
+  | first crash after a later usual start | 549 to 645 in 5 crashes, the middle one 614 | 675 to 761 in 13 crashes, the middle one 732, and later in the night 456 |
+
+  Those servers differed in more than the build: 8,448 MiB with 1 GiB kept, and 9,472 MiB with 2 GiB kept. A control with both builds on
+  servers of one size is planned, and its rule is written down.
+- The older page had the release too: 1,320 ms at the first crash of one server, 824 and 565 ms at the two after it, and 656 ms at
+  the first crash of another. It also shows how much memory QEMU took from the computer in each round: 2.1 and 2.4 GiB more at the first
+  crashes, and 0.5 and 0.2 GiB at the later ones. That fits memory that is touched for the first time.
 - It is not true of each first crash. In the ten the step took 373 ms at the first crash and 276 to 373 ms at the later ones, and in the
   [control](../control) and the [trial](../trial) before them 399 and 337 ms at the first. The load of the computer was 0.4 to 1.6 in
   the ten, and 4.6 to 7.1 when these three began.
@@ -40,13 +53,14 @@ the round `joined`, and the machine was silent for half as long.
   on one server the third. The load alone does not tell the slow ones from the fast ones there.
 - We read off that this switch makes QEMU take all of a server's memory at its start ([`memory-given.txt`](memory-given.txt)). We did
   not read it off for the server of the round itself.
-- On a real server Linux has the memory itself, and nothing outside hands it out. None was in these rounds. In the published crashes
-  of real servers the step took 565 to 594 ms, in 9 crashes ([one](../../rented-1), [two](../../rented-controls-1), [three](../../metal)).
+- On a real server Linux has the memory itself, and nothing outside hands it out. None was in these rounds. In the crashes
+  of real servers whose files are on this branch the step took 565 to 594 ms, in 9 crashes ([one](../../rented-1), [two](../../rented-controls-1), [three](../../metal)).
 - `joined-memory-given` has 320 MiB that stay away, and `joined` has 352. We had not expected a difference. The usual start puts the second
-  Linux at another address each time, and memory stays away in whole blocks of 128 MiB.
+  Linux at another address each time. Linux takes memory in whole blocks of 128 MiB, and of a block in which the second Linux woke the rest
+  stays away. `steps.txt` names each of these pieces.
 
 ## Count it again
 
-`tests/rounds/test_first_crash.py` holds the table against the files. `steps.txt` is what our program in the second Linux wrote down, in ms
+`tests/rounds/test_again_first_crash.py` holds the table against the files. `steps.txt` is what our program in the second Linux wrote down, in ms
 since it began. `asks.txt.xz` and `listens.txt.xz` have one line for each answer; the second number is when it came, in ns. The
 silence is the longest time between two of them.

@@ -83,6 +83,8 @@ def test_the_comparisons_say_what_their_files_say():
 def test_the_images_of_the_second_linux_are_the_same_where_the_page_says_so():
     files = {name: PAGE / name / "build.txt" for name in ("26-1120", "26-1310", "26-1647", "26-2110")} | {"UEFI": PAGE.parent / "uefi/row/build.txt"}
     images = {name: re.search(r"^raise-first\.img: .* sha256 ([0-9a-f]{64})$", file.read_text(), re.M)[1] for name, file in files.items()}
+    for name in ("still-twice", "still-once"):
+        assert images["26-2110"] in (PAGE.parent / "restart" / name / "image.txt").read_text()
     assert images["26-1310"] == images["26-1647"] == images["26-2110"] == images["UEFI"] != images["26-1120"]
 
 

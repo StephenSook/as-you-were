@@ -101,10 +101,10 @@ The folder [`uefi`](uefi) is no part of the series. It is one round of another t
 with UEFI, and has its own page. So have the trials on servers of another size in [`shapes`](shapes): 32 GiB, 66 GiB with eight crashes
 in a row, and one without a machine. <!-- not a result: that page says what they are -->
 
-Why the second Linux takes longer after some crashes was asked with three controls, in [`first-crash`](first-crash).
-
 In that one round the server hung when it was restarted afterwards. That hang was not traced. The rounds that we played because of it,
 and the word that ended such failures on virtual servers, stand in [`restart`](restart). <!-- not a result: that page counts them -->
+
+Why the second Linux takes longer after some crashes was asked with three controls, in [`first-crash`](first-crash).
 
 ## What this does not show
 

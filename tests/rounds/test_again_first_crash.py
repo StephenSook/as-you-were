@@ -72,11 +72,15 @@ def test_the_server_of_each_round_is_the_one_on_the_page():
 def test_the_restart_rounds_that_may_speak_for_a_slower_build_are_named():
     """After a usual start, so without the first crash of a new server and without the crashes of a second Linux."""
     took = {one.name: network(lzma.open(one / "console.txt.xz", "rt", errors="replace").read()) for one in (PAGE.parent / "restart").iterdir() if one.is_dir()}
+    new = {"release": sorted(steps[0] for name, steps in took.items() if name.startswith("release")),
+           "joined": sorted(took[name][0] for name in ("two-crashes", "grow-off", "one-by-one", "processor-down", "bios"))}
+    late = took["emergency-with-word"]
+    assert "| " + " | ".join([", ".join(f"{ms:,}" for ms in new["release"]), ", ".join(f"{ms:,}" for ms in new["joined"]) + f", and later in the night {late[0]}"]) + " |" in TEXT
     release = [ms for name, all_of_it in took.items() if name.startswith("release") for ms in all_of_it[1:]]
     joined = took["grow-off"][1:] + [ms for name in ("two-crashes", "one-by-one", "bios") for ms in took[name][2::2]]
-    assert (len(release), min(release), max(release)) == (5, 549, 645) and "549 to 645 ms in 5 crashes" in TEXT
-    assert (len(joined), min(joined), max(joined)) == (13, 675, 761) and "675 to 761 ms in 13 crashes and 456 ms in one" in TEXT
-    assert took["emergency-with-word"][1:] == [456]
+    assert (len(release), min(release), max(release)) == (5, 549, 645) and f"549 to 645 in 5 crashes, the middle one {sorted(release)[2]} |" in TEXT
+    assert (len(joined), min(joined), max(joined)) == (13, 675, 761) and f"675 to 761 in 13 crashes, the middle one {sorted(joined)[6]}, and later in the night 456 |" in TEXT
+    assert late[1:] == [456]
 
 
 def test_the_real_servers_took_what_the_page_says():

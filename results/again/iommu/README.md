@@ -79,8 +79,8 @@ one folder. So we looked again at the four rounds of 26 December here and at [th
 - What the files show: `build.txt` has the hash of the image of the second Linux, and `raise-first` is in that image. It is the same image
   in `26-1310`, `26-1647`, `26-2110` and the round with UEFI, and another one in `26-1120`. No file of a round shows which `raise` it had, and
   `raise` is the program that does `raise grow`.
-- `26-1647`: its three programs still lay in the folder in which they had been compiled for it. Made anew in a folder of its own from the
-  tree in its `where.txt`, they are the same byte for byte ([`programs.txt`](26-1647/programs.txt), written on 27
+- `26-1647`: three programs still lay in the folder in which they had been compiled for it. That they are the ones it played is our word. Made
+  anew in a folder of its own from the tree in its `where.txt`, they are the same byte for byte ([`programs.txt`](26-1647/programs.txt), written on 27
   December and so not in `SHA256SUMS`).
 - `26-1120`, `26-1310`, `26-2110` and the round with UEFI: that all their programs were made from one tree is our word. We looked at the times
   of the files and builds on the computer that compiled them, and these times are not here.
