@@ -1,0 +1,19 @@
+Connection to 192.168.170.72 closed by remote host.
+BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro nokaslr setcpuid=succor,overflow_recov memmap=3072M$0x100000000 memmap=1024M!0x1c0000000 crashkernel=1344M,high crashkernel=704M,low panic=10 kho=off console=tty1 console=ttyS0 nousershstk
+nine machines run
+now server 3: page 0x115946 of one machine is broken (read-panic)
+Traceback (most recent call last):
+  File "/pool/ayw/robust/clone-pages/tests/rounds/page.py", line 606, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/pool/ayw/robust/clone-pages/tests/rounds/page.py", line 600, in main
+    found = run(args, stack)
+            ^^^^^^^^^^^^^^^^
+  File "/pool/ayw/robust/clone-pages/tests/rounds/page.py", line 395, in run
+    times = read_again(page, its)
+            ^^^^^^^^^^^^^^^^^^^^^
+  File "/pool/ayw/robust/clone-pages/tests/rounds/page.py", line 179, in read_again
+    report(READ, page)
+  File "/pool/ayw/robust/clone-pages/tests/rounds/page.py", line 142, in report
+    raise RuntimeError(f"QEMU does not make such an error: {said}")
+RuntimeError: QEMU does not make such an error: CPU 1: Previous MCE still in progress, raising triple fault

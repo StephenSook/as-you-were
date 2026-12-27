@@ -180,7 +180,36 @@ def test_the_read_is_reported_again_until_the_machine_has_ended(monkeypatch, end
     monkeypatch.setattr(page, "report", lambda what, at: said.append(what))
     monkeypatch.setattr(page, "monitors", lambda: {5, 77} if len(said) < ends_at else {5})
     monkeypatch.setattr(page.time, "sleep", lambda _: None)
+    monkeypatch.setattr(page, "at_work", lambda: False)
     assert page.read_again(7, 77) == times and said == [page.READ] * times
+
+
+class Registers:
+    """A server whose processor 1 says one after the other of these in IA32_MCG_STATUS."""
+
+    def __init__(self, *said):
+        self.said, self.asked = [*said], []
+
+    def call(self, action, command, timeout):
+        self.asked.append(command)
+        assert action == "ssh" and "/dev/cpu/1/msr" in command and "0x17a" in command
+        return f"{self.said.pop(0) if len(self.said) > 1 else self.said[0]}\n"
+
+
+def test_nothing_is_reported_while_the_processor_is_at_work_on_the_error_before(monkeypatch):
+    """QEMU resets the server then, and that ended the round read-panic-2."""
+    server, ended, busy = Registers(5, 7, 0), [], []
+    monkeypatch.setattr(page, "HIT", server)
+    monkeypatch.setattr(cluster.time, "sleep", lambda _: None)
+    monkeypatch.setattr(page, "monitors", lambda: {5} if ended else {5, 77})
+    monkeypatch.setattr(page, "report", lambda what, at: (ended.append(what), busy.append(len(server.asked))))
+    assert page.read_again(7, 77) == 2 and ended == [page.READ] and busy == [3]
+    monkeypatch.setattr(page, "HIT", Registers(4))
+    monkeypatch.setattr(page, "WAITS", .01)
+    ended.clear()
+    with pytest.raises(RuntimeError, match="still at work on the error before"):
+        page.read_again(7, 77)
+    assert ended == []
 
 
 def test_a_region_that_does_not_answer_is_no_empty_one(monkeypatch):
@@ -517,6 +546,7 @@ def test_the_read_is_reported_until_the_server_says_that_it_dies(monkeypatch, tm
 
     monkeypatch.setattr(page.died, "folder_of_the_server", lambda: tmp_path)
     monkeypatch.setattr(page, "report", report)
+    monkeypatch.setattr(page, "at_work", lambda: False)
     monkeypatch.setattr(page, "clock", lambda: 7)
     monkeypatch.setattr(page, "wait_for", lambda ask, end: (7, True) if ask() else (None, None))
     begun = console.stat().st_size

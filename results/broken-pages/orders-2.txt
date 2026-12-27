@@ -1,0 +1,19 @@
+How the runs of these folders were ordered, in which the hardware of server 3 calls a page of a machine broken. 27 December 2026, times in UTC,
+by the clock of the computer that ran them. Uncounted: a run whose end is not the expected one stays here as it came out.
+One run of the list before, read-panic-2 of pages-305660564, broke off: the test reported the error again while the processor was still at work on the one before, and QEMU reset the server.
+Since then the test waits until the processor says that it is done. The run is played once more here, under a new name.
+In read and read-panic the error is reported again, once a second, until the machine with the page has ended, at most 5 times. A broken place does that by itself.
+On a server of ours virtax is told before the first three of each round to promise the memory that is kept for machines 4 times (overcommit = 4.0 in
+server 3's /etc/virtax/worker.toml), and at the end that is taken back. Promised once, a third of it would stay with no machine, and the page may lie there.
+QEMU reports the error, and the memory below is good. So the runs show what is written down of a broken page, and no read of a broken place.
+
+The list, written at 06:54:38.891 with the tests of commit fb30537022a8562fde05caaec9a7dc53b46279f1, before its first run began.
+ours is the release of commit 305660564f171b7e54ece55b94c999b2de14f8e0, whose release.txt has the SHA-256 ecf4fca9630140d5170019d527d13d1bd5e04776b4c1dfd50b4bde6bbafc992d.
+All servers have their disks on the second drive of this computer, of the same kind as the first (KIOXIA KCD8XPUG1T92, xfs), from the first run to the last.
+plain is virtax v0.1.19 alone. With -words, server 3's Linux has setcpuid=succor,overflow_recov on its command line. The other four machines, on server 2, are expected to go on in every run.
+
+  ours-words/read-panic-3      page NEW read-panic   release expected: the same, and after the panic our second Linux goes on, has the page on its list too, and no new machine gets it
+
+  06:54:38 ours-words/read-panic-3 begins, load 5.79 7.83 6.12, 40 GB of memory free, builds beside it: 2
+  06:58:04 ours-words/read-panic-3 ended with 1
+the list is over at 06:58:04

@@ -141,6 +141,20 @@ def report(what, page):
         raise RuntimeError(f"QEMU does not make such an error: {said}")
 
 
+def at_work():
+    """Is the processor that reports still at work on the error before? It says so itself (MCIP in IA32_MCG_STATUS)."""
+    said = HIT.call("ssh", "modprobe msr && " + shlex.join(["python3", "-I", "-c", f"""
+import os
+print(int.from_bytes(os.pread(os.open("/dev/cpu/{PROCESSOR}/msr", os.O_RDONLY), 8, 0x17a), "little"))"""]), timeout=20)
+    return bool(int(said) & 4)
+
+
+def is_free():
+    """A second error while it is at work on the first resets a processor, and the server with it. QEMU does the same, and that ended
+    read-panic-2 of 27 December, one second after the report before: "Previous MCE still in progress, raising triple fault"."""
+    return bool(wait_for(lambda: not at_work(), time.monotonic() + WAITS)[1])
+
+
 def dealt_with(page):
     """When Linux said what it did about this very page, or that it dies."""
     return re.compile(rb"Memory failure: %#x: recovery action|Kernel panic - not syncing" % page)
@@ -175,6 +189,8 @@ def read_again(page, its):
     """How often the machine has read its broken page when it has ended, or when that was enough."""
     times = 1
     while its in monitors() and times < MOST:
+        if not is_free():
+            raise RuntimeError("the processor is still at work on the error before")
         report(READ, page)
         times += 1
         time.sleep(1)
@@ -207,6 +223,10 @@ def read_to_the_end(page, begun):
         if times == MOST:
             dead(WAITS)  # By then nothing waits there any more, and the machine can be stopped.
             raise RuntimeError("the machine with the page does not end")
+        if not is_free():
+            if (when := dead(2)) is None:
+                raise RuntimeError("the processor is still at work on the error before")
+            break
         report(READ, page)
         times += 1
     return times, when
