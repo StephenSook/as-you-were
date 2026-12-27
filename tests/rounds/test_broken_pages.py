@@ -107,6 +107,49 @@ def test_the_page_has_a_line_for_each_run_and_no_other(page):
     assert rows == [*FIRST, TRY, AGAIN]
 
 
+def told_by(runs):
+    return {name: json.loads((runs[name] / "page.json").read_text()) for name in JUDGED}
+
+
+def between(numbers, form="{:g}"):
+    return " to ".join(form.format(number) for number in (min(numbers), max(numbers)))
+
+
+def test_what_the_page_says_of_several_runs_at_once(runs, page):
+    told, second = told_by(runs), {name for name in JUDGED if "panic" in name and name != AGAIN}
+    last = {name: found["fill"][-1] for name, found in told.items() if found["fill"]}
+    ours = [look for name, look in last.items() if name.startswith("ours")]
+    assert {look["machines"] for look in ours} == {4} and {sum(look["beside"]) for look in ours} == {16}
+    assert f"After them {between([look['free_mib'] for look in ours])} MiB of the kept memory were left, all 16 pages" in page
+    beside = [sum(last[f"plain-words-read-{n}"]["beside"]) for n in (1, 2)]
+    assert all(last[f"plain-words-read-{n}"]["free_mib"] is None for n in (1, 2))
+    assert "of the 16 pages beside the broken one {} had an owner in one run and {} in the other".format(*beside) in page
+    # The machines on the other server, where nothing happened.
+    others = [m["silent_s"] for found in told.values() for m in found["machines"] if m["on"] != died_sum.HIT]
+    assert len(others) == 4 * len(JUDGED) and f"The four machines on the other server had no answer for {between(others)} s too" in page
+    # The one that was ended, and its owner's order.
+    starts = [(found["its_new_start"], found["asked_ns"]) for found in told.values() if found["ended"]]
+    assert len(starts) == 6 and all([step["order"] for step in steps] == ["start"] for steps, _ in starts)
+    asked = [(steps[0]["asked_ns"] - at) / died.SEC for steps, at in starts]
+    ran = [(steps[0]["ran_ns"] - steps[0]["asked_ns"]) / died.SEC for steps, _ in starts]
+    assert f"its start {between(asked, '{:.0f}')} s after the first report, and its program ran {between(ran, '{:.0f}')} s later" in page
+    # After the crash of a Linux that had known a broken page nothing is ready for the next one.
+    for name in JUDGED:
+        if name.startswith("ours"):
+            status = (runs[name] / "raise-status.txt").read_text()
+            pages = 2 if "read-panic" in name else 1
+            assert (f"NOT PROTECTED: {pages} pages of the dead Linux' memory were broken, and which memory is broken is not known here"
+                    in status) == (name in second), name
+    assert len(second) == 4 and all(told[name]["times"] == (2 if "read-panic" in name else 1) for name in second)
+    assert not any(told[name]["its_page"] for name in second)
+
+
+def test_the_try_has_its_own_times_and_tests():
+    began, ended = (RECORDED / "order-try.txt").read_text().splitlines()
+    tests, = set(re.findall(r"with the tests of commit (\w{40})", (RECORDED / "orders-2.txt").read_text()))
+    assert f"ours-words/read-panic begins, uncounted, tests of {tests}," in began and ended.endswith("ours-words/read-panic ended with 0")
+
+
 def test_the_run_that_broke_off_says_nothing(runs):
     run = runs[BROKE_OFF]
     assert not (run / "page.json").exists()
