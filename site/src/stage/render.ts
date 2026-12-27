@@ -87,9 +87,10 @@ export function outcome(run: Pick<Run, 'servers' | 'machine' | 'on_server' | 'we
 export const alone = ({ version, went_on, of }: Pick<Control, 'version' | 'went_on' | 'of'>): string =>
   `virtax ${version.replace('vx ', 'v')} alone: ${shown(went_on.value)} of ${shown(of.value)}.`
 
-// What did not crash with the three, and where the caller of the real one was.
+// What did not crash with the three, and where the caller of the real one was. The same one asked the machine on virtax alone.
 export const fourth = 'A fourth, with the shared storage, stays up.'
-export const near = ({ text }: NonNullable<Run['caller']>): string => `The caller was another server ${text}.`
+export const near = ({ text }: NonNullable<Run['caller']>, both: boolean): string =>
+  both ? `The caller, another server ${text}, measured both: my change and virtax alone.` : `The caller was another server ${text}.`
 
 export function label(run: Run, shows = rule(run)): string {
   // The band above can be cut off a picture. This line then still says what the numbers are.
@@ -102,7 +103,7 @@ export function label(run: Run, shows = rule(run)): string {
     `Recorded run, ${date}, ${run.servers} ${kind} server${run.servers === 1 ? '' : 's'}${maker ? ` on ${maker}` : ''}.`,
     planted ? `I crashed ${run.servers === 1 ? 'it' : 'them'} on purpose.` : '',
     run.storage ? fourth : '',
-    run.caller ? near(run.caller) : '',
+    run.caller ? near(run.caller, !!run.plain?.same) : '',
     shows,
   ].filter(Boolean).join(' ')
 }
@@ -116,6 +117,7 @@ export const labelHtml = (run: Run, shows?: string): string => {
     .replace(/machine \d+,/, '<span class="whole">$&</span>')
 }
 
+    .replace(/(?<=another server)( in [^,.]+)(, measured both)(: [^.]+)/, '<span class="far">$1</span>$2<span class="far">$3</span>')
 // What a server's line says after each step of the run.
 export const word: Record<Step | 'start', string> = {
   start: 'Running',

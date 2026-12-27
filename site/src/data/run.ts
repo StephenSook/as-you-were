@@ -65,6 +65,8 @@ export type Control = Round & {
   // How long it took from the crash until a new connection had an answer, in the round that was the quickest and in the one that
   // was the slowest. Only where every round says that the old connection was lost, and how long that took.
   anew: { least: Run['longest']; most: Run['longest'] } | null
+  // Where the plan of the series says that this is the crash beside it, on the same server and with the same caller. Null: it does not.
+  same: Said | null
 }
 
 // Durations on the server's clock, with the end of each interval placed on the caller's clock.

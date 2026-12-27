@@ -98,6 +98,12 @@ class Results {
     return said
   }
 
+  // The plan of the controls says when nothing but the build is another one. The caller is on the other server, with the same judges.
+  same(name: string): Said | null {
+    const file = `${name.split('/')[0]!}/before.md`
+    return this.saidIn(join(this.root, file), `${this.path}/${file}`, /on the server only the build is another one/)
+  }
+
   // Why a round was lost, when the description of the series says that this is not known.
   unknown(name: string): Said | null {
     const file = `${name}/README.md`
@@ -338,7 +344,7 @@ function toControl(name: string, results: Results, sample: boolean): Control {
   const { silences: _, ...counts } = overall(results, name, raw)
   refuseKept(counts)
   const anew = raw.machine.of === 1 && raw.commit !== null ? anewOver(results, name) : null
-  return { role: 'control', ...results.at(name), ...control, ...counts, lost: raw.lost, again: raw.again, anew }
+  return { role: 'control', ...results.at(name), ...control, ...counts, lost: raw.lost, again: raw.again, anew, same: raw.real ? results.same(name) : null }
 }
 
 // One side of a series that only the table shows.

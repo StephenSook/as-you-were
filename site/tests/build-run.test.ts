@@ -151,6 +151,8 @@ test('one real server becomes a run of its own, beside virtax alone on the same 
   expect(run.on_server).toMatchObject({ value: 1, text: 'the worker is told of 1 machines', file: 'kept.txt', line: 2 })
   // Where the caller was is in the description of the series, and nowhere in the files of a round.
   expect(run.caller).toMatchObject({ text: 'in the same data centre', path: 'site/tests/rounds/sample/rented/README.md', line: 7 })
+  // No plan says of the sample that the same caller measured virtax alone, so the page does not say it.
+  expect(run.plain.same).toBe(null)
   expect(run.events.map((e) => [e.step, e.t_ms, e.server])).toEqual([['panic', 3004, 1], ['machine_runs', 5100, 1], ['second_linux', 12_600, 1]])
   expect([run.rounds.value, run.went_on.value, run.of.value, run.writes?.kept.value, run.writes?.of.value]).toEqual([2, 2, 2, 2180, 2180])
   expect(run.longest).toMatchObject({ text: '2,300 ms', path: 'site/tests/rounds/sample/rented/r-2/judged/rounds.jsonl' })

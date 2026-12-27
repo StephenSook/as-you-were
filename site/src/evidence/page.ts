@@ -108,7 +108,7 @@ function beside(run: Run, repo: string): string {
 function labelled(run: Run, repo: string): string {
   const said = escape(label(run))
   if (run.storage) return said.replace(fourth, `<a href="${linesOf(repo, run.storage)}">${fourth}</a>`)
-  if (run.caller) return said.replace(near(run.caller), near({ ...run.caller, text: `<a href="${linesOf(repo, run.caller)}">${run.caller.text}</a>` }))
+  if (run.caller) return said.replace(near(run.caller, run.plain.same !== null), near({ ...run.caller, text: `<a href="${linesOf(repo, run.caller)}">${run.caller.text}</a>` }, run.plain.same !== null))
   return said
 }
 
