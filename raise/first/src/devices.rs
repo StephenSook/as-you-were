@@ -140,6 +140,11 @@ impl Card {
         Ok(self.command()? & MAY_WRITE == 0)
     }
 
+    /// Whether `leave_off` was the last word on it. The kernel has that word for as long as it runs.
+    fn kept_off(&self) -> bool {
+        fs::read_to_string(self.folder.join("driver_override")).is_ok_and(|name| name.trim_end() == NOBODY)
+    }
+
     /// No driver of this Linux gets it, so nobody gives it the bus back.
     fn leave_off(&self) -> io::Result<bool> {
         fs::write(self.folder.join("driver_override"), NOBODY)?;
@@ -261,6 +266,22 @@ pub fn told_before(pci: &Path, list: &str, now: &[Card]) -> Result<String, Strin
     let same =
         |cards: &[Card], line: &str| cards.iter().any(|card| line.starts_with(&format!("{} {} ", card.at, card.id)));
     Ok(list.lines().filter(|line| same(&there, line) && !same(now, line)).map(|line| format!("{line}\n")).collect())
+}
+
+/// The list for the next second Linux: every card that can write now, and every one that this Linux keeps off the bus. That one
+/// may still have what an earlier Linux had asked of it, so the next one has to keep it off as well, whatever is loaded in
+/// between. `before` is the list that this Linux itself was started with, as long as the server's own system is still to start.
+pub fn next_list(pci: &Path, before: Option<&str>, now: &[Card]) -> Result<String, String> {
+    let mut lines = list(now);
+    if let Some(before) = before {
+        lines += &told_before(pci, before, now)?;
+    }
+    for card in all(pci)?.iter().filter(|card| card.kept_off()) {
+        if !lines.lines().any(|line| line.starts_with(&format!("{} {} ", card.at, card.id))) {
+            lines += &card.line();
+        }
+    }
+    Ok(lines)
 }
 
 /// What was done about the cards, and every reason not to go on.
@@ -469,18 +490,15 @@ pub fn forget(pci: &Path, list: &str, kernel: Kernel) -> Quiet {
     done
 }
 
-/// Which cards `forget` left without a driver, in words for a person. The kernel has them by this word for as long as it runs.
+/// Which cards `forget` left without a driver, in words for a person.
 pub fn left_off(pci: &Path) -> Vec<String> {
-    let off = |card: &Card| {
-        fs::read_to_string(card.folder.join("driver_override")).is_ok_and(|name| name.trim_end() == NOBODY)
-    };
     let line = |Card { at, id, .. }: &Card| {
         format!(
             "this server has no picture of its own until it is restarted: card {at} ({id}) could not be reset after the \
              crash, so it is kept off the bus and gets no driver"
         )
     };
-    all(pci).unwrap_or_default().iter().filter(|card| off(card)).map(line).collect()
+    all(pci).unwrap_or_default().iter().filter(|card| card.kept_off()).map(line).collect()
 }
 
 /// Before a Linux gets memory up to `end`: each card whose driver can name no memory there, in words for a person. What
@@ -787,6 +805,50 @@ mod tests {
         fs::write(drive.join("device"), "0x2222\n").expect("another card");
         assert_eq!(told_before(&bus.0, list, &[]).as_deref(), Ok("0000:00:1f.2 8086:159b ahci free\n"));
         assert!(told_before(&bus.0.join("none"), list, &now).is_err());
+    }
+
+    /// A real server had it so on 27 December 2026: its network's list was new some seconds after the comeback, so the second
+    /// Linux loaded the next one a second time, and that one gave the driver a card that nobody had reset.
+    #[test]
+    fn a_card_that_is_kept_off_is_on_the_list_of_every_load() {
+        let bus = Bus::new();
+        let picture = bus.card("0000:07:00.0", "0x030000", None, 3);
+        bus.card("0000:03:00.0", "0x010802", Some("nvme"), 7);
+        // It never had the bus, and one that was reset. Neither has anything to forget in the next Linux.
+        bus.card("0000:00:14.0", "0x0c0500", None, 3);
+        fs::write(bus.card("0000:06:00.0", "0x010601", None, 3).join("reset"), "").expect("reset");
+        let mut told =
+            "0000:03:00.0 8086:159b nvme held\n0000:06:00.0 8086:159b ahci held\n0000:07:00.0 8086:159b amdgpu free\n"
+                .to_owned();
+        // Each second Linux begins without the word that keeps a card from its driver.
+        for number in 1..4 {
+            fs::write(picture.join("driver_override"), "(null)\n").expect("the kernel's file for it");
+            let done = forget(&bus.0, &told, NONE);
+            assert_eq!(done.reasons, [""; 0]);
+            assert_eq!(left_off(&bus.0).len(), 1, "second Linux {number}: {:?}", done.said);
+            let now = writers(&bus.0).expect("cards");
+            let early = next_list(&bus.0, Some(&told), &now).expect("a list");
+            let names = |list: &str| {
+                let mut names: Vec<_> =
+                    list.lines().filter_map(|line| line.split(' ').next().map(str::to_owned)).collect();
+                names.sort_unstable();
+                names
+            };
+            assert_eq!(names(&early), names(&told), "each card of the list before, once");
+            // The server's own system has started, and something has changed.
+            let later = next_list(&bus.0, None, &now).expect("a list");
+            assert_eq!(
+                later, "0000:03:00.0 8086:159b nvme free\n0000:07:00.0 8086:159b - free\n",
+                "second Linux {number}"
+            );
+            told = later;
+        }
+    }
+
+    #[test]
+    fn a_card_that_is_kept_off_and_cannot_be_asked_is_an_error() {
+        let bus = Bus::new();
+        assert!(next_list(&bus.0.join("none"), None, &[]).is_err());
     }
 
     #[test]
