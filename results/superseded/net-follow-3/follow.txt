@@ -1,0 +1,20 @@
+ok    no list, no program: 'NOT PROTECTED: no program follows the changes of the network: start raise-net.service\nNOT PROTECTED: there is no list of the network: /keep/raise/net.json: No such file or directory (os error 2)'
+ok    the first list: (0, '')
+ok    only root can read it and what stands beside it: {'/keep/raise/net.json': '0o600', '/keep/raise/net.lock': '0o600'}
+ok    who may not read it is not told that all is well: 'NOT PROTECTED: /keep/raise/net.lock: Permission denied (os error 13)\nNOT PROTECTED: there is no list of the network: /keep/raise/net.json: Permission denied (os error 13)'
+ok    new public ports in the list: 20 of 20, 205 ms after vx was done (median), 220 ms at most
+ok    public ports given back: 20 of 20, 203 ms after vx was done (median), 217 ms at most
+ok    new nets of a machine in the list: 5 of 5, 142 ms after vx was done (median), 151 ms at most
+FACT {"id": "network-list-new", "value": 203, "unit": "ms until a new port or net is in the list", "n": 25, "worst": 220, "commit": "2765772e23a978eb2c702f59e0459a4295e9ca15", "run": "tests/rounds/follow.sh 1 20"}
+ok    nets taken away: 5 of 5, 17 ms after their tap was gone (median), 39 ms at most
+ok    30 s without a change: 0 lists, 0.94 % of a processor
+FACT {"id": "network-list-idle", "value": 0.94, "unit": "% of one processor while nothing changes", "n": 1, "worst": 0.94, "commit": "2765772e23a978eb2c702f59e0459a4295e9ca15", "run": "tests/rounds/follow.sh 1 20"}
+ok    a port while the program is away: 'NOT PROTECTED: no program follows the changes of the network: start raise-net.service\nNOT PROTECTED: the public port 192.168.93.11:30488/tcp came after the last list'
+ok    another one holds the file for reading: 'NOT PROTECTED: no program follows the changes of the network: start raise-net.service\nNOT PROTECTED: the public port 192.168.93.11:30488/tcp came after the last list'
+ok    and when it is back: (0, '')
+ok    killed while it writes: 6 times, {'whole': 49267, 'broken': 0}
+ok    it comes back by itself: (0, '')
+ok    CONTROL, a list written in place: {'whole': 717, 'broken': 34899}
+ok    a list without a machine, and then with it: (0, '')
+reasons in the journal: ['NOT PROTECTED: /sys/fs/bpf/virtax-net/VIRTAX_OPENED is not the map that packets go through']
+PASS 16 of 16 checks, 20 ports

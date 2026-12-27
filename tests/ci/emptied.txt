@@ -1,0 +1,5 @@
+# Commits that lost their change when the history was made anew before it was published. tests/ci/history.sh lets
+# these, and no others, be empty. One id per line, then its subject.
+66bc72165167435d520d7399011f6c11aa466b00 Shorten the words of four pages and the comments of two tests
+e08bd3bcbd6149b50faf0bb3c794443e2ca11772 Limits: a damaged record beside a disk's log costs what only the drive had
+c4720b1a10e108a0a88b7a5e6ed5b9accdcfff62 Say of two rounds only what their pages need

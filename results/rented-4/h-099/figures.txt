@@ -1,0 +1,29 @@
+h-099 panic PASS crash_survived silence_ms 2024 resent 0 confirmed 811
+h-099 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 3
+h-099 live PASS no_crash_continuous silence_ms None resent 0 confirmed 7
+   raise-first: all 12 processors of the dead Linux stopped, 820 ms ago; processor 4 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 8 regions and 8 layers of the dead Linux again, with 992428032 bytes
+   raise-next:    917 ms the worker is told of 8 machines
+   raise-next:    918 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1246 ms the server's own drives are there
+   raise-next:   1254 ms the storage server is started
+   raise-next:   1870 ms the network is there
+   raise-next:   1879 ms machine mch_666fc8f10fb22a4b89c6 goes on
+   raise-next:   1879 ms machine mch_fd32284ac08ec7b25e4d goes on
+   raise-next:   1879 ms machine mch_35091966ab59775f7649 goes on
+   raise-next:   1879 ms machine mch_f57100765165be64c14d goes on
+   raise-next:   1879 ms machine mch_4c25c5c3986793e12e65 goes on
+   raise-next:   1880 ms machine mch_1267d7461304607d7201 goes on
+   raise-next:   1880 ms machine mch_fb8f65e780e09b0fd327 goes on
+   raise-next:   1885 ms machine mch_f83ce9a6a81e6b2b0679 goes on
+   raise-next:   1885 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-first: it went on in a second Linux with 8 of 8 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1978.5 ms, after answer 650 of 811
+   second ruler, uncounted: 12007 pings answered, the longest silence 2025 ms, after number 995 at 1798369310.317
+test: 5 right
+h-099 99-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-099 99-panic {"clocks": "fit", "exchanges": 811, "room_ms": 4.4, "before_hole": [2732.7, 2736.9], "after_hole": [2731.4, 2738.8], "hole_ms": 1978.5}
+h-099 99-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

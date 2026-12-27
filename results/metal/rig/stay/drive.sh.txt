@@ -1,0 +1,10 @@
+# on the server: the drives and the card as Linux has them now, and three short measurements on a file of our own
+f=/root/ayw/stay.bin; [ -f $f ] || { dd if=/dev/urandom of=$f bs=1M count=4096 status=none; sync; }
+cat /proc/uptime; nproc; free -m | sed -n 2p
+for d in nvme0n1 nvme1n1; do echo "$d queues $(ls /sys/block/$d/mq | wc -l) requests $(cat /sys/block/$d/queue/nr_requests) $(cat /sys/block/$d/queue/scheduler)"; done
+ethtool -l enp1s0f0np0 | tail -5 | tr '\n' ' '; echo; grep -E "^md0" -A 2 /proc/mdstat
+one() { fio --name=$1 --filename=$f --direct=1 --ioengine=libaio --time_based --runtime=8 --group_reporting --output-format=json "${@:2}" | python3 -I -c 'import json,sys; t=sys.stdin.read(); j=json.loads(t[t.index("{"):])["jobs"][0]; r=max((j["read"],j["write"]),key=lambda x:x["iops"]); print(j["jobname"], round(r["iops"]), "a second", round(r["bw_bytes"]/1e6), "MB/s", "99 of 100 under", round(r["clat_ns"]["percentile"]["99.000000"]/1e3), "us")'; }
+one small-reads --rw=randread --bs=4k --iodepth=32 --numjobs=4
+one one-at-a-time --rw=randread --bs=4k --iodepth=1
+one large-reads --rw=read --bs=1M --iodepth=8
+one small-writes --rw=randwrite --bs=4k --iodepth=32 --numjobs=4

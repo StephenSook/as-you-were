@@ -1,0 +1,11 @@
+protected against a crash of this server's Linux: no
+protected against the loss of the whole server: no
+NOT PROTECTED: after a crash no machine could go on: /usr/lib/raise/arm.sh: line 44: /usr/lib/raise/raise-state: Permission denied
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-25T18:41:32Z, in the usual way
+since then it was 19.2 s without a second Linux
+comebacks written down: 0; the last crash 2026-12-25T18:37:52Z: nothing went on: no machine goes on: mch_2fc3433fe7baa8a870b8: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine; mch_79a4db35821a90a52131: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine; mch_bf8bcf63d3eb3e6b8a18: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine (/next ended: exit status: 1)
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+status 1
+NOT PROTECTED: after a crash no machine could go on: /usr/lib/raise/arm.sh: line 44: /usr/lib/raise/raise-state: Permission denied
+loaded 1

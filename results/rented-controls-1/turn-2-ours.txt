@@ -1,0 +1,81 @@
+2026-12-24T14:25:09Z turn to ours, release 35828c8be
+2026-12-24T14:25:11Z $ bash /root/ayw/install-package.sh 35828c8be && cd /root/ayw/rig && bash tests/metal/raise.sh install /root/ayw/package-35828c8be 8 2
+as-you-were-35828c8be2ca-x86_64.tar.xz: OK
+as-you-were-35828c8be2ca-source.tar.gz: OK
+as-you-were-35828c8be2ca-glibc-2.39-0ubuntu8.13-source.tar: OK
+runs, 897 s left
+curl: (7) Failed to connect to 127.0.0.1 port 41073 after 0 ms: Couldn't connect to server
+off
+vx 0.1.19+ayw.35828c8be2ca, built from 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec.
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress  x86-64        10.255.255.250  serving                alive   f4b34be023851dd2  5-9
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+same: virtax-control
+
+real	0m22.938s
+user	0m0.603s
+sys	0m0.104s
+same: virtax-worker
+same: virtax-vmm
+same: virtax-ingress
+0.1.19+ayw.2d9b8f4e83e4
+/var/lib/dkms/virtax-host/0.1.19+ayw.230e85bc3240/7.0.0-56-generic
+/var/lib/dkms/virtax-host/0.1.19+ayw.230e85bc3240/source
+/var/lib/dkms/virtax-host/kernel-7.0.0-56-generic-x86_64/log
+/var/lib/dkms/virtax-host/kernel-7.0.0-56-generic-x86_64/module
+filename:       /lib/modules/7.0.0-56-generic/updates/dkms/virtax_host.ko.zst
+srcversion:     F9133B62E23CB7D41798D72
+F9133B62E23CB7D41798D72
+ok    keeps         machines
+ok    kernel        7.0.0-56-generic (wanted: 7.0.0-*-generic of Ubuntu)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   0 (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 4245P 6-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.2d9b8f4e83e4 (wanted: 0.1.19, or our build of it)
+ok    crash dumps   as it has to be
+note  interrupts    the processors of this server run the interrupt controllers of the machines themselves (kvm_amd avic=Y) (the installer switches it off)
+ok    own system    its drive can be brought back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB cannot write to diskfilter mdraid1x ext2, so the first start is made from this Linux and GRUB gets the new line after it (wanted: kexec, python3, the kernel in /boot; without them --console, with somebody there)
+ok    memory        wants 10 GiB for the kept areas, 2880 MiB for the second Linux and 2 GiB for this one; has 30 GiB
+ok    kernel line   areas of others on it: none
+ok    second Linux  2880 MiB (at least 2880 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 192 for 12 processors + 32 for a kept disk of 2 GiB + 32 for a region of 8 GiB + 1024 for 32 machines + 256 to spare)
+failures: 0
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+At the next start 8 GiB at 0x100000000 and 2 GiB at 0x300000000 are kept, and 2880 MiB are set aside for the second Linux.
+Restart this server now with /usr/lib/raise/start.sh, because GRUB cannot note here that a start failed: it gets the new line after a good one. The kept disk is made then.
+If that start does not come up, press reset once: the start after it is as before the installation.
+2026-12-24T14:25:36Z exit 0
+2026-12-24T14:25:37Z the first start with kept memory
+2026-12-24T14:26:09Z back after 28 s
+2026-12-24T14:26:34Z $ cat /root/ayw/first-start.txt; cd /root/ayw/rig && bash tests/metal/raise.sh ready
+runs, 898 s left
+This Linux ends now, and the next one starts with kept memory. If it does not come up, press reset once: the start after it is as before the installation.
+off
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-24T14:25:51Z, in the usual way
+since then it was 21.5 s without a second Linux
+no crash is written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+2026-12-24T14:26:35Z exit 0
+2026-12-24T14:26:37Z $ raise loaded; raise status
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-24T14:25:50Z, in the usual way
+since then it was 21.5 s without a second Linux
+no crash is written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+2026-12-24T14:26:38Z exit 0
+2026-12-24T14:26:38Z turned

@@ -1,0 +1,1 @@
+/run/virtax/vmm/vmm.18f3fe13987dad38.sock mch_fbd74cc6c4644ec36efe

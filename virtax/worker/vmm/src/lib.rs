@@ -6,11 +6,21 @@ pub mod proto {
     pub mod saved {
         tonic::include_proto!("virtax.vmm.saved");
     }
+
+    pub mod gate {
+        tonic::include_proto!("virtax.vmm.gate");
+    }
+
+    pub mod kept {
+        tonic::include_proto!("virtax.vmm.kept");
+    }
 }
 
 pub mod assets;
 pub mod call;
 pub mod fitting;
+pub mod hold;
+pub mod keep;
 pub mod orders;
 pub mod saved;
 pub mod storage;

@@ -1,0 +1,46 @@
+IOMMU unit at 0xf7300000, translation ON, control 0x22003203f48d
+IOMMU device table at 0x4c00000, 2097152 bytes, for this kernel in no line of /proc/iomem
+IOMMU command buffer at 0x100858000, 8192 bytes, for this kernel in no line of /proc/iomem
+IOMMU event buffer at 0x10315a000, 8192 bytes, for this kernel in no line of /proc/iomem
+IOMMU guest interrupt log at 0x7fff02000, 4096 bytes, for this kernel in "7fd0e00b0-83cffffff : System RAM"
+IOMMU page request log at 0x7ff32e000, 8192 bytes, for this kernel in "7fd0e00b0-83cffffff : System RAM"
+IOMMU device 00:00.1 interrupt table at 0x7ff32c000 for this kernel in "7fd0e00b0-83cffffff : System RAM"
+IOMMU device 00:01.0 translates by a table at 0x1032f7000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 00:01.1 interrupt table at 0x7ffff4000 for this kernel in "7fd0e00b0-83cffffff : System RAM"
+IOMMU device 00:01.1 translates by a table at 0x1032fc000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 00:02.0 translates by a table at 0x1032ff000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 00:02.1 interrupt table at 0x7ffff6000 for this kernel in "7fd0e00b0-83cffffff : System RAM"
+IOMMU device 00:02.1 translates by a table at 0x103302000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 00:02.2 interrupt table at 0x7ffff8000 for this kernel in "7fd0e00b0-83cffffff : System RAM"
+IOMMU device 00:02.2 translates by a table at 0x103305000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 00:03.0 translates by a table at 0x103308000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 00:03.1 interrupt table at 0x7ffffa000 for this kernel in "7fd0e00b0-83cffffff : System RAM"
+IOMMU device 00:03.1 translates by a table at 0x10330b000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 00:03.3 interrupt table at 0x7ffffc000 for this kernel in "7fd0e00b0-83cffffff : System RAM"
+IOMMU device 00:03.3 translates by a table at 0x10330e000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 00:04.0 translates by a table at 0x103311000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 00:08.0 translates by a table at 0x10333f000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 00:08.1 translates by a table at 0x103366000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 00:08.3 translates by a table at 0x103381000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 00:14.0 translates by a table at 0x1033a8000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 00:14.3 translates by a table at 0x1033a8000 (3 levels, 0 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them, shared or not readable), for this kernel in no line of /proc/iomem
+IOMMU device 00:18.0 translates by a table at 0x1033c4000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 00:18.1 translates by a table at 0x1033c4000 (3 levels, 0 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them, shared or not readable), for this kernel in no line of /proc/iomem
+IOMMU device 00:18.2 translates by a table at 0x1033c4000 (3 levels, 0 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them, shared or not readable), for this kernel in no line of /proc/iomem
+IOMMU device 00:18.3 translates by a table at 0x1033c4000 (3 levels, 0 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them, shared or not readable), for this kernel in no line of /proc/iomem
+IOMMU device 00:18.4 translates by a table at 0x1033c4000 (3 levels, 0 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them, shared or not readable), for this kernel in no line of /proc/iomem
+IOMMU device 00:18.5 translates by a table at 0x1033c4000 (3 levels, 0 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them, shared or not readable), for this kernel in no line of /proc/iomem
+IOMMU device 00:18.6 translates by a table at 0x1033c4000 (3 levels, 0 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them, shared or not readable), for this kernel in no line of /proc/iomem
+IOMMU device 00:18.7 translates by a table at 0x1033c4000 (3 levels, 0 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them, shared or not readable), for this kernel in no line of /proc/iomem
+IOMMU device 01:00.0 translates by a table at 0x1094e3000 (6 levels, 31 pages of table, 8999 mapped pieces, it may write 2917662720 bytes in 8999 of them), for this kernel in no line of /proc/iomem
+IOMMU device 01:00.1 translates by a table at 0x118321000 (6 levels, 19 pages of table, 3518 mapped pieces, it may write 2887086080 bytes in 3518 of them), for this kernel in no line of /proc/iomem
+IOMMU device 02:00.0 translates by a table at 0x10526f000 (3 levels, 899 pages of table, 384994 mapped pieces, it may write 8405061632 bytes in 64993 of them), for this kernel in no line of /proc/iomem
+IOMMU device 03:00.0 translates by a table at 0x10528a000 (3 levels, 300 pages of table, 64113 mapped pieces, it may write 8368951296 bytes in 64113 of them), for this kernel in no line of /proc/iomem
+IOMMU device 04:00.0 translates by a table at 0x1052b1000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 05:00.0 translates by a table at 0x1052b1000 (3 levels, 0 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them, shared or not readable), for this kernel in no line of /proc/iomem
+IOMMU device 06:00.0 translates by a table at 0x1052cc000 (3 levels, 3 pages of table, 230 mapped pieces, it may write 11345920 bytes in 230 of them), for this kernel in no line of /proc/iomem
+IOMMU device 07:00.2 translates by a table at 0x105364000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device 07:00.3 translates by a table at 0x7ffeac000 (3 levels, 0 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them, shared or not readable), for this kernel in "7fd0e00b0-83cffffff : System RAM"
+IOMMU device 07:00.4 translates by a table at 0x7ffec1000 (3 levels, 0 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them, shared or not readable), for this kernel in "7fd0e00b0-83cffffff : System RAM"
+IOMMU device 08:00.0 translates by a table at 0x1053cd000 (3 levels, 1 pages of table, 0 mapped pieces, it may write 0 bytes in 0 of them), for this kernel in no line of /proc/iomem
+IOMMU device table: 65536 entries valid, 33 translate, 65536 with an interrupt table, 24 different tables, 1269 pages of table in all

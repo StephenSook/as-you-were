@@ -1,5 +1,6 @@
 use std::fs::{File, OpenOptions};
-use std::os::unix::fs::FileExt;
+use std::os::fd::AsRawFd as _;
+use std::os::unix::fs::{FileExt, MetadataExt as _};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -271,6 +272,46 @@ impl Drop for FilePool {
     }
 }
 
+/// Which file one is, through any start of the server. The number of its
+/// drive is another at each start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Which {
+    pub inode: u64,
+    /// When the inode was made, in nanoseconds since 1970.
+    pub made: u128,
+    /// The UUID of its file system. This and `made` are 0 where the file
+    /// system does not say.
+    pub system: u128,
+}
+
+impl Which {
+    /// Whether `other` is this file, and more than an inode's number says so:
+    /// each file system numbers its own.
+    pub fn is(&self, other: &Self) -> bool {
+        self == other && (self.made, self.system) != (0, 0)
+    }
+}
+
+fn system_of(file: &File) -> u128 {
+    /// `struct fsuuid2` of Linux 6.9, and FS_IOC_GETFSUUID.
+    #[repr(C)]
+    struct Uuid {
+        bytes: u8,
+        uuid: [u8; 16],
+    }
+    const ASK: libc::c_ulong = 0x8011_1500;
+    let mut of = Uuid {
+        bytes: 0,
+        uuid: [0; 16],
+    };
+    // SAFETY: an open file, and room for what this call answers with.
+    let done = unsafe { libc::ioctl(file.as_raw_fd(), ASK as _, &mut of) };
+    match done == 0 && of.bytes == 16 {
+        true => u128::from_be_bytes(of.uuid),
+        false => 0,
+    }
+}
+
 impl FilePool {
     pub fn create(path: &Path, size: u64, block: u32) -> std::io::Result<Self> {
         let file = OpenOptions::new()
@@ -283,6 +324,26 @@ impl FilePool {
             file.set_len(size)?;
         }
         Ok(Self::with(file, size, block, 8))
+    }
+
+    /// The file at `path` with the size it has: nothing is made or sized.
+    pub fn open_as_it_is(path: &Path, block: u32) -> std::io::Result<Self> {
+        let file = OpenOptions::new().read(true).write(true).open(path)?;
+        let size = file.metadata()?.len();
+        Ok(Self::with(file, size, block, 8))
+    }
+
+    pub fn which(&self) -> std::io::Result<Which> {
+        let is = self.shared.file.metadata()?;
+        let made = is
+            .created()
+            .ok()
+            .and_then(|made| made.duration_since(std::time::UNIX_EPOCH).ok());
+        Ok(Which {
+            inode: is.ino(),
+            made: made.map_or(0, |made| made.as_nanos()),
+            system: system_of(&self.shared.file),
+        })
     }
 
     /// The file at `path` as it is, opened for reading only: nothing is

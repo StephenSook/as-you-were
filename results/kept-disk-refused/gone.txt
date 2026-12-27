@@ -1,0 +1,10 @@
+protected against a crash of this server's Linux: yes, except 1 machine
+protected against the loss of the whole server: no
+NOT PROTECTED: the machine mch_1a5c56a4dfa47f711f57: order is gone: no machine is kept in /keep/machines/mch_1a5c56a4dfa47f711f57
+this server keeps machines: 1 now
+Linux 7.0.0-56-generic started 2026-12-24T16:28:33Z, in the usual way
+since then it was 9.7 s without a second Linux
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+0

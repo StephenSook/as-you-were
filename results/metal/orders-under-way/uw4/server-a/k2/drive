@@ -1,0 +1,14 @@
+61.4123 begin
+61.4124 driver loaded
+61.4124 device visible: /dev/nvme0n1p2
+61.4124 device visible: /dev/nvme1n1p2
+61.4128 first raw read of 4 KiB from /dev/nvme0n1p2: right length, 0.079 ms, RAID mark found
+61.4128 first raw read of 4 KiB from /dev/nvme1n1p2: right length, 0.070 ms, RAID mark found
+61.4310 RAID1 runs, read-only until the first write, 2 of 2 drives good
+61.4342 mounted read-only without the journal, took 3.205 ms
+61.4351 first 4 KiB read from a file: ok, took 0.972 ms, words that differ from before the crash: 0
+61.4446 mounted for writing, journal replayed, took 8.774 ms
+61.4475 first 4 KiB write with fsync: ok, took 1.620 ms
+61.6006 1000 more writes of 4 KiB with fsync: middle 0.024 ms, 99 of 100 under 2.918 ms, worst 3.087 ms
+61.6012 unmounted clean
+61.6012 end

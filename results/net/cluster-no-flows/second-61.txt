@@ -1,0 +1,6 @@
+after crash 1, start 45490b7b-3867-4d30-a653-1ff82b8affb1
+{"led":[],"number":1,"opened":{"away":0,"broken":0,"not_a_machines":1499,"other_kinds":0,"over":0,"put":1,"refused":0,"why":null},"put":"/root/known.json","settings_refused":[],"steps_us":[["the right list",40],["modules",16],["silence",89108],["cards named",49076],["settings",672],["host and namespace",62],["connections of machines to the outside",54847],["connections of callers read",60],["taps, programs and tables",4931675],["cards up",11828],["silence ended",1983],["worker: opened",3321907],["worker: taps",1603456],["worker: connections",4],["worker: routes, and closed",4151],["worker: tables",2144]],"taps":1,"us":5140113}
+index of virtax-xf156116 now: 9
+entries virtax-net VIRTAX_FLOWS 1
+entries virtax-ingress VIRTAX_ENTERED 0
+exit 0

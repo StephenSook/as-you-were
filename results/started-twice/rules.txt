@@ -1,0 +1,21 @@
+# What was fixed before the first start of each series, copied from the head of its script. s1 and d1 are virtax v0.1.19 alone, o2 is our build.
+
+== s1
+# slowseries.sh <limit>: ten plays, slow and fast by turns, each on a new server. Rule written before the first one:
+# a play is RESULT or NO RESULT as slowplay.sh says; NO RESULT is written down and not counted, and nothing is added after the tenth.
+# Slow: 5 with this limit. Fast: 5 without. "Twice" is: init's own log says more than one start for one machine, or /started has more than one line.
+
+== d1
+# slowdoorseries.sh <limit>: ten plays, slow and fast by turns, each on a new server. Rule written before the first one:
+# a play is RESULT or NO RESULT as slowdoor.sh says; NO RESULT is written down and not counted, and nothing is added after the tenth.
+# Slow: 5 with this limit. Fast: 5 without. "Ended by the port" is: the machine is stopped and its log says that the address is in use. Two starts in init's log of a running machine count apart.
+
+== o2
+# oursseries.sh <unpacked release> <limit>: twenty plays with OUR build, each on a new server: five slow and five fast with the
+# quiet program (slowplay), and five and five with the one that holds a port (slowdoor), by turns. Rule written before the first one:
+# - A play is RESULT or NO RESULT as the two scripts say. NO RESULT is written down and not counted. Nothing is added after the twentieth.
+# - Slow: with this limit. A slow play in which the worker gave up no try was not slow enough and stands apart: it asks nothing.
+# - "Once" is one start in init's own log (and one line in /started). Twice in any play: the repair does not hold, and I say so at once.
+# - Foretold: in every slow play the worker gives up 1 or more tries, and the program starts once; with the port each machine still
+#   runs 60 s after init's answer and no log says that the address is in use. Fast: no try is given up, one start, all run.
+# - Beside it stand the ten and the ten of virtax v0.1.19 alone (s1, d1), played before, on a server with less memory.

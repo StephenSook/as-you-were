@@ -1,0 +1,31 @@
+server 2: starting
+server 2: it is up at 192.168.91.12, virtax: virtax-0.1.19
+ayw91-2
+error: unexpected argument '--version' found
+dsk_10ee802f0aea386798ef
+│ Waiting for the disk dsk_b0fc108d39971e125ab3…
+07:00:49.487998754 order
+07:00:49.686710350 made mch_092475e1935a57d4b089
+07:02:23.556706345 over: [   99.188792] ayw91-2 virtax-worker[932]: 2026-12-25T07:02:22.204017Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_092475e1935a57d4b089 began="mch_092475e1935a57d4b089" t
+read since the order: [173, 84201472, 1509, 90993152] (reads, bytes, writes, bytes)
+RESULT d1-5-slow|limit 800000|the machine is stopped|the port was in use: 1 lines in its log|starts by init's log: unknown, its log went with the machine|the worker gave up 2 tries
+[   41.054726] ayw91-2 virtax-worker[932]: 2026-12-25T07:01:24.069956Z  INFO virtax_worker::inside: init did not answer the first begin; trying again: code: 'The service is currently unavailable', message: "the machine's vsock driver is not running" machine=mc
+[   61.107373] ayw91-2 virtax-worker[932]: 2026-12-25T07:01:44.122591Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_092475e1935a57d4b089 tries=2
+[   81.212520] ayw91-2 virtax-worker[932]: 2026-12-25T07:02:04.227647Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_092475e1935a57d4b089 tries=3
+[   99.188792] ayw91-2 virtax-worker[932]: 2026-12-25T07:02:22.204017Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_092475e1935a57d4b089 began="mch_092475e1935a57d4b089" tries=4 took_ms=68175
+07:02:23 running
+07:02:25 running
+07:02:27 running
+07:02:29 running
+07:02:31 running
+07:02:33 running
+07:02:36 running
+07:02:38 stopped
+=== followed
+Traceback (most recent call last):
+  File "<string>", line 25, in <module>
+  File "/usr/local/lib/python3.12/socket.py", line 950, in create_server
+    raise error(err.errno, msg) from None
+OSError: [Errno 98] Address in use (while attempting to bind on address ('0.0.0.0', 8080))
+error: the machine cannot do this in the phase it is in
+  phase: stopped

@@ -1,0 +1,23 @@
+How the three runs of this folder were ordered. 24 December 2026, times in UTC, by the clock of the computer that ran them.
+The folder of the runs and the folder of the release are written without the path before them.
+
+The list of the runs. The program that works through it wrote it at 04:58:36.518, before it started the first one:
+
+  all-1 ours NEW release --moved --point
+  all-2 ours NEW release --moved --point
+  all-3 ours NEW release --moved --point
+
+NEW is the new folder of the run, the other words are those of tests/rounds/three.sh. It would have stopped at a run that
+is not as planned. all-1 is 1.tar.xz here, all-2 is 2.tar.xz, all-3 is 3.tar.xz.
+
+What that program wrote down:
+
+  228f0ab6d6952b1c4dce643c0fff25ece2258028ad66f92d59d98148aacd0a80  release.txt
+  04:58:36 all-1 begins, load 0.08 0.15 0.43, 24 GiB available
+  05:03:20 all-1 ended with 0
+  05:03:31 all-2 begins, load 0.94 0.76 0.62, 24 GiB available
+  05:06:22 all-2 ended with 0
+  05:06:33 all-3 begins, load 1.69 1.31 0.87, 24 GiB available
+  05:09:24 all-3 ended with 0
+
+release.txt is the list of the build: commit 00354d0e382012ab06546da6e6a9bf002b944e12.

@@ -1,0 +1,1 @@
+One line of each console.txt is not here: that Ubuntu loaded one of its own AppArmor profiles, seconds after the start. Nothing else was taken out of the raw files.

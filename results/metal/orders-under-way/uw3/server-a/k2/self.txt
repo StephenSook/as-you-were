@@ -1,0 +1,2 @@
+SELF READY 256 MiB of this kernel's own memory, from 0x8389f0000 on
+SELF-END 0 words of 256 MiB of this kernel's own memory changed, planted change found: yes

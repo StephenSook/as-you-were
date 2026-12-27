@@ -1,0 +1,39 @@
+Read with the raw lines of this folder. 25 December 2026, a virtual test server of a shared lab, builds beside it.
+A try to find what it costs a machine that the monitor of the commit 11ed0a59c hears of each frame that comes to wait
+behind a closed gate, where the monitor of ee9d613b0 hears of none. It found nothing, and no page takes a number
+from here.
+
+kicks.jsonl      30 lines. The monitor of ee9d613b0 ("old", bafeb401e8ca) and of 11ed0a59c ("new", e86a99de2cde) in
+                 turns, five turns each on a server set up anew, three tries a turn. A strict machine echoes UDP; the
+                 gate is closed. Counted are the exits of the machine from KVM's own count: in 2 s in which nothing is
+                 sent, and then in 2 s in which 100 echoes arrive. frames_waiting_before and _after is what the gate
+                 said waits, at the begin and at the end of the 100 echoes.
+kicks.sh         the script as it ran, with the two folders of the lab replaced by variables, and one line
+                 for the checker of scripts, which it was not written for.
+still-rounds.txt the same question asked with tests/strict/still.sh, how long 5,000 echoes take: one round a side, and
+                 one that was not played. Closed by hand after that.
+
+What the lines say, least to most of the five turns:
+                                                      ee9d613b0        11ed0a59c
+  try 1, 2 s of nothing, no frame comes to wait       80 to 96         81 to 88
+  try 1, 100 echoes, 6 or 7 answers come to wait      738 to 827       723 to 758
+  try 2, 2 s of nothing, 12 or 13 come to wait        77 to 133        80 to 92
+  try 2, 100 echoes, none comes to wait               1004 to 1066     1003 to 1098
+  try 3, 2 s of nothing, 24 to 26 come to wait        90 to 113        90 to 92
+  try 3, 100 echoes, none comes to wait               956 to 1034      976 to 1031
+The machine puts only a few answers into the ring and keeps the rest (its byte limit, see
+results/strict-minute-waits-1): 6 or 7 of the first hundred, then 12 or 13 and 24 to 26 of those it had kept, each
+time after the gate was opened once between the tries. So at most 26 frames came to wait in one count. Where 24
+to 26 came to wait, the monitor of 11ed0a59c had 90 to 92 exits against 81 to 88 where none came, and the monitor
+of ee9d613b0 90 to 113 against 80 to 96: the two monitors do not differ by more than one of them differs from
+itself. The frames of the second and third try came out of the machine's own queue together, so they say nothing
+of frames that come one by one; and receiving 100 echoes makes 700 to 1,100 exits by itself. Nothing is said of
+the price of a notice from this, in either direction.
+
+Three rounds of that night got no first answer and stood until they were ended by hand: tests/strict/hold.sh with a
+monitor that is in no build, hold.sh with the monitor of 11ed0a59c, still.sh with the monitor of ee9d613b0 (the
+last line of still-rounds.txt). On the servers of the last two no stand-in for a saver ran at all: they had been
+started before the worker made the monitor that got the machine. Those two began within 32 seconds after the lab
+had run out of memory, under a load of 55, when the worker was slow. The third was not looked at. No rate comes
+from three rounds of such a night. Since then the stand-ins start when the machine is there, and a round without a
+first answer ends by itself as not played.

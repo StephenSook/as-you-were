@@ -70,7 +70,7 @@ class Loading(unittest.TestCase):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
         self.addCleanup(self.server.over.set)
-        for name in ("image.sh", "common.sh"):
+        for name in ("image.sh", "common.sh", "virtax.txt"):
             shutil.copy(HERE / name, self.folder)
         self.list = self.folder / "packages.txt"
         self.list.write_text("# three\n" + "".join(f"{hashlib.sha256(x).hexdigest()} {len(x)} {name}\n" for name, x in FILES.items()))

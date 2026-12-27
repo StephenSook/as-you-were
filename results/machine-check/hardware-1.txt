@@ -1,0 +1,9 @@
+[   99.051021] mce: [Hardware Error]: CPU 1: Machine Check Exception: 7 Bank 1: b200000000000000
+[   99.051026] mce: [Hardware Error]: RIP 10:<ffffffff826a4b5b> {pv_native_safe_halt+0xb/0x10}
+[   99.051036] mce: [Hardware Error]: TSC 586b978268
+[   99.051037] mce: [Hardware Error]: PROCESSOR 2:b40f40 TIME 1798287807 SOCKET 0 APIC 1 microcode b404035
+[   99.051039] mce: [Hardware Error]: Machine check: Processor Context Corrupt
+[   99.051041] Kernel panic - not syncing: Fatal local machine check
+[    0.974444] mce: [Hardware Error]: CPU 0: Machine Check Exception: 7 Bank 1: b200000000000000
+[    0.974564] mce: [Hardware Error]: TSC 0
+[    0.974658] mce: [Hardware Error]: PROCESSOR 2:b40f40 TIME 1798287809 SOCKET 0 APIC 0 microcode 0

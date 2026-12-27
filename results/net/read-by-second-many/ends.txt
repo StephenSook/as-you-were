@@ -1,0 +1,73 @@
+ready
+done
+{
+ "translated": {
+  "far-first": [
+   33995,
+   33995
+  ],
+  "inside-first": [
+   60595,
+   60595
+  ],
+  "far-first-other-port": [
+   2000,
+   44706
+  ],
+  "inside-first-other-port": [
+   2001,
+   52514
+  ]
+ },
+ "held": {
+  "far-first": true,
+  "far-first-other-port": true,
+  "inside-first-other-port": true,
+  "inside-first": true
+ },
+ "opened_last": {
+  "asked": 400,
+  "went_on": 400,
+  "in_the_last_5_ms": [
+   [
+    0.0,
+    true
+   ]
+  ],
+  "not_known_to_the_far_end": 0,
+  "wrong": []
+ },
+ "opened_while_it_died": [
+  true
+ ],
+ "udp": {
+  "asked": 143,
+  "answered": 143,
+  "in_the_last_5_ms": [
+   [
+    0.0,
+    true
+   ]
+  ],
+  "wrong": []
+ },
+ "stream": {
+  "numbers": [
+   9586,
+   10129
+  ],
+  "longest_silence_s": [
+   13.383,
+   13.382
+  ],
+  "wrong": []
+ }
+}
+caller of the public port:
+calling
+{"held": null, "new_connected": 269, "new_refused": 0, "sent": 10607, "new_other": {}}
+
+resets and ICMP errors from the server: 0
+  port 30888 and tcp: 0
+  icmp: 0
+  port 9401: 0

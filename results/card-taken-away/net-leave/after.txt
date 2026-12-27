@@ -1,0 +1,13 @@
+{"boot":"dbe28e6b-0fe3-4e2e-9f5b-5d9dadb80bc1","utc":1798147573,"keeps":"machines","after_ms":715,"processors":4,"asleep":0,"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:03.0 reset by xhci_hcd, a part of this kernel, until then it could write anywhere","0000:00:04.0 off the bus, until then it could write anywhere","0000:00:05.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:06.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:1f.2 off the bus, until then it could write anywhere"],"differences":[],"counter_khz":3792854,"found":{"regions":1,"layers":1,"bytes":95723520},"went_on":true,"reasons":[]}
+protected against a crash of this server's Linux: no
+protected against the loss of the whole server: no
+NOT PROTECTED: this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits
+NOT PROTECTED: the machine mch_080412cff056692777f7: nothing writes its processors down as the host's kernel ends: it takes 0 of 1 processors, and not processor 0: the host module is not ready for it
+this server keeps machines: 1 now
+Linux 7.0.0-56-generic started 2026-12-24T21:26:13Z, as a second Linux after a crash
+since then it was 24.4 s without a second Linux
+comebacks written down: 4; the last crash 2026-12-24T21:26:13Z: it went on in a second Linux with 1 of 1 machines
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+note: 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+note: until the next start this server's own Linux has 1924 MiB of memory, and its drives and cards take fewer requests at a time. The machines keep their own memory
+machine mch_080412cff056692777f7: 66b24f2c-4e3c-40af-b388-66c32a2d7881 before the crash, 66b24f2c-4e3c-40af-b388-66c32a2d7881 after it

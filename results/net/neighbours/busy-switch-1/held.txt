@@ -1,0 +1,22 @@
+# The connection out-held-caller of this round, on the way between the caller and the server. Seconds since the record began; numbers of bytes from the first one.
+# The caller's Linux said these pieces again (seq, +length):
+80.1224 c seq 30371 +5 AGAIN
+104.3375 c seq 30341 +15 AGAIN
+104.5129 c seq 30586 +85 AGAIN
+104.5129 c seq 30671 +85 AGAIN
+104.5129 c seq 30756 +85 AGAIN
+104.5129 c seq 30841 +75 AGAIN
+171.6304 c seq 30256 +85 AGAIN
+# What the machine had said by then, and what it said to the last of them (sack: what it has behind the piece that is missing):
+163.3287 c seq 57997 +6
+163.3388 c seq 58003 +6
+163.3490 c seq 58009 +6
+163.3574   s ack 30256 win 507 sack [(30341, 58015)]
+163.3592 c seq 58015 +6
+163.3717 c seq 58021 +6
+163.3864 c seq 58027 +6
+163.4085   s ack 30256 win 507 sack [(30341, 58033)]
+167.7581 c seq 58033 +0
+167.7622   s ack 30256 win 507 sack [(30341, 58034)]
+171.6304 c seq 30256 +85 AGAIN
+171.6401   s ack 58034 win 290 sack []

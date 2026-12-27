@@ -1,0 +1,31 @@
+SEAL from the crash path: "closed in the crash path, no panic notifier has run" | cpu 5 nmi=0 | saved 2 of 2 vCPUs, missing mask 0
+SEAL time of the panic by this server's clock 1798054436.463024
+SAVE of guest processor 0: 1.006 ms before the seal was closed
+SAVE of guest processor 1: 1.006 ms before the seal was closed
+SAVE panic path entered 0.008 ms before the seal was closed, this program runs 773.815 ms after it
+CHECK number of this run right, seal checksum right, state checksum right, vCPU tables right, all vCPUs yes
+OWN guest of 256 MiB, 2 vCPUs, memory disk 16 MiB, still at its old place, nothing is copied
+announce: Input/output error
+SETTLE tsc: there 3892689 kHz, here 3892431 kHz
+SETTLE clock: from the guest's kvmclock page: 28.761330 s (version 20, flags 0x1, page is 3.779 s old)
+AVIC cpu0: active=0 | last exit 0x64 info1=0 info2=0, handler not of AVIC | nothing to do | timer mode=2 count=0 of 0 period=0 ns pending=0 | exits handled so far 0, entries 486317
+AVIC cpu1: active=0 | last exit 0x61 info1=0 info2=0, handler not of AVIC | nothing to do | timer mode=2 count=0 of 0 period=0 ns pending=0 | exits handled so far 0, entries 331158
+SETTLE cpu0: AVIC off | last exit 0x64 info1=0 info2=0 | host was at its own panic, or not known
+SETTLE cpu0: src=2 outside mp=0 rip=0xffffffffba399e29 flags=0x246 dirty(rip=0 rsp=0) nmi=1 cur=1 fpu(in_use=1 live=1) kgs_live=0 | event src=0 none | arch=0x2000 entry=0 idt=0 exit=0x64 | shadow=0 IRR=1(top 236) ISR=0(top -1) pv_eoi=not pending | deadline none 0.000 ms pending=0 unhalted=0 req=0
+SETTLE cpu0: NMI in the register window: no (vmx_vmexit+0, 0 registers were old in memory), cr2 old: 0
+SETTLE cpu0: eoi: guest bit -1, KVM flag 0, top vector in service at the stop -1, host was at apic_sync_pv_eoi_from_guest+0 (return address 0), val 0
+SETTLE cpu1: AVIC off | last exit 0x61 info1=0 info2=0 | host was at its own panic, or not known
+SETTLE cpu1: src=2 IN_GUEST mp=0 rip=0x4049dc flags=0x206 dirty(rip=0 rsp=0) nmi=1 cur=1 fpu(in_use=1 live=1) kgs_live=0 | event src=0 none | arch=0xec00 entry=0 idt=0 exit=0x61 | shadow=0 IRR=0(top -1) ISR=0(top -1) pv_eoi=not pending | deadline in 0.013 ms pending=0 unhalted=0 req=0
+SETTLE cpu1: NMI in the register window: no (vmx_vmexit+0, 0 registers were old in memory), cr2 old: 0
+SETTLE cpu1: eoi: guest bit -1, KVM flag 0, top vector in service at the stop -1, host was at apic_sync_pv_eoi_from_guest+0 (return address 0), val 0
+SETTLE clock: flags 0xe, guest clock moved forward 0.785 s for the time that was lost
+SETTLE blk queue 0: avail 30732, taken by the device 30732, told to the guest 30732: in flight 0, of them half done 0; isr=0
+SETTLE net queue 0: avail 322, taken by the device 67, told to the guest 67: free buffers 255, of them half done 0; isr=0
+SETTLE net queue 1: avail 8, taken by the device 8, told to the guest 8: in flight 0, of them half done 0; isr=0
+OWN number of the next run 0x800c7645856c1bd9
+STOLEN cpu1: 785.359 ms told to the guest, before 3267.099 ms
+STOLEN cpu0: 786.008 ms told to the guest, before 3255.104 ms
+RESULT last count before the crash 341648, first count after it 341649, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 786.012 ms, to the first count 788.201 ms
+RVMM running, tsc 3892689 kHz, a reader may connect
+SOFAR last 343718, values 343718, again 0, wrong 0
+SOFAR last 393492, values 393492, again 0, wrong 0

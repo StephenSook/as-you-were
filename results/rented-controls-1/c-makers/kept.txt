@@ -1,0 +1,34 @@
+cat: /run/raise/steps.txt: No such file or directory
+cat: /var/lib/virtax/raised/last.json: No such file or directory
+6.549s cloud-init-local.service
+1.645s systemd-networkd-wait-online.service
+1.019s systemd-modules-load.service
+ 519ms ufw.service
+ 494ms multipathd.service
+ 265ms dev-md0.device
+ 211ms cloud-init.service
+ 191ms qemu-kvm.service
+ 169ms cloud-config.service
+ 168ms cloud-final.service
+ 147ms snapd.seeded.service
+ 131ms systemd-resolved.service
+ 127ms snapd.service
+ 118ms boot-efi.mount
+ 103ms lvm2-monitor.service
+ 103ms virtax-storage.service
+  95ms dev-hugepages.mount
+  95ms dev-mqueue.mount
+  95ms sys-kernel-debug.mount
+  95ms sys-kernel-tracing.mount
+  94ms virtax-single-node.service
+  92ms apport.service
+  63ms rsyslog.service
+  60ms user@0.service
+  56ms udisks2.service
+  51ms systemd-timesyncd.service
+  49ms systemd-udev-trigger.service
+  49ms polkit.service
+  41ms systemd-tmpfiles-setup-dev-early.service
+  41ms systemd-sysctl.service
+find: '/keep/raise': No such file or directory
+find: '/run/raise': No such file or directory

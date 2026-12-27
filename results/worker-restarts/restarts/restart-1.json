@@ -1,0 +1,17 @@
+{
+ "restarted": {
+  "virtax-worker": 0
+ },
+ "services": {
+  "virtax-worker": [
+   {
+    "ActiveState": "active",
+    "InvocationID": "b28da2e8598241dc9f9bef4ea0feb876"
+   },
+   {
+    "ActiveState": "active",
+    "InvocationID": "70729fb8fdd64fe3af21fb89edbca5a5"
+   }
+  ]
+ }
+}

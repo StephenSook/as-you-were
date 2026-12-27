@@ -1,0 +1,4 @@
+in the image: MemAvailable:     761652 kB
+raise-net: cards named: no card has the hardware address of enp0s1
+exit 1
+the round left the card down; it is brought up only to fetch the results

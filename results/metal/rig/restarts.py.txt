@@ -1,0 +1,10 @@
+# Three ordinary restarts of a server: how each ended. usage: python restarts.py <folder>
+import re, sys
+from pathlib import Path
+
+for name in ("none", "repaired", "old"):
+    d = Path(sys.argv[1]) / name
+    text = lambda f: (d / f).read_text(encoding="utf-8")
+    waited = re.findall(r"^\[ *([\d.]+)\] unregister_netdevice: waiting for \S+ to become free", text("console.txt"), re.M)
+    print(f"{name}: module {re.search(r'^[0-9A-F]{23}$', text('before.txt'), re.M)[0] if 'no console module' not in text('before.txt') else 'none'}; {re.search(r'back after .*', text('log.txt'))[0]}; "
+          f"{re.search(r'Previous system reset reason .*', text('after.txt'))[0]}; lines that wait for the card: {len(waited)}" + (f", from {float(waited[0]):.0f} to {float(waited[-1]):.0f} s" if waited else ""))

@@ -1,0 +1,230 @@
+03:41:07
+since then it was 20.0 s without a second Linux
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+03:42:08 server 1 is ready and keeps machines
+03:42:08
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    on a server where all is right and nothing has changed a look is a quiet one
+== what a look costs
+      each minute this server calls: /usr/lib/raise/arm.sh watch
+FAIL  programs that a quiet look starts: 74, and at most 3 are right
+FAIL  KiB that it reads: 498590, and at most 1024 are right
+FACT {"id": "quiet-look-programs-before", "value": 74, "unit": "programs that a look of raise-watch starts when nothing has changed, middle", "n": 5, "worst": 82, "commit": "ee9d613b0", "run": "bash tests/qemu/quiet.sh <server>"}
+FACT {"id": "quiet-look-kib-before", "value": 498590, "unit": "KiB that a look of raise-watch reads when nothing has changed, middle", "n": 5, "worst": 498590, "commit": "ee9d613b0", "run": "bash tests/qemu/quiet.sh <server>"}
+FACT {"id": "quiet-look-ms-before", "value": 630, "unit": "ms that a look of raise-watch takes when nothing has changed, middle", "n": 5, "worst": 773, "commit": "ee9d613b0", "run": "bash tests/qemu/quiet.sh <server>"}
+FACT {"id": "whole-look-programs-before", "value": 74, "unit": "programs that a look at everything starts, middle", "n": 5, "worst": 82, "commit": "ee9d613b0", "run": "bash tests/qemu/quiet.sh <server>"}
+FACT {"id": "whole-look-kib-before", "value": 498583, "unit": "KiB that a look at everything reads, middle", "n": 5, "worst": 498583, "commit": "ee9d613b0", "run": "bash tests/qemu/quiet.sh <server>"}
+FACT {"id": "whole-look-ms-before", "value": 704, "unit": "ms that a look at everything takes, middle", "n": 5, "worst": 755, "commit": "ee9d613b0", "run": "bash tests/qemu/quiet.sh <server>"}
+== what goes wrong is named by the next look
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: after an error in the kernel this Linux would run on
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      the looks after it are quiet ones and fail too
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      and the next one after it was taken back is right again
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: other parts of the kernel run first
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      the looks after it are quiet ones and fail too
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      and the next one after it was taken back is right again
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: others get into /keep
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      the looks after it are quiet ones and fail too
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      and the next one after it was taken back is right again
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: a file of ours is gone
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      the looks after it are quiet ones and fail too
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      and the next one after it was taken back is right again
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: nobody looks after the list of the network
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      the looks after it are quiet ones and fail too
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      and the next one after it was taken back is right again
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: a program of virtax with one other byte
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      the looks after it are quiet ones and fail too
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      and the next one after it was taken back is right again
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    no worker and no monitor runs
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: another virtax-vmm under its name, and none runs
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      the looks after it are quiet ones and fail too
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      and the next one after it was taken back is right again
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: another virtax-worker under its name, and none runs
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      the looks after it are quiet ones and fail too
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      and the next one after it was taken back is right again
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: another virtax-worker under its name, and the worker runs
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      the looks after it are quiet ones and fail too
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      and the next one after it was taken back is right again
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: the record of the installed worker is empty
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      the looks after it are quiet ones and fail too
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      and the next one after it was taken back is right again
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: something without a drive lies over a folder that the own system needs
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      the looks after it are quiet ones and fail too
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      and the next one after it was taken back is right again
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: more machines than the second Linux has memory for
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      the looks after it are quiet ones and fail too
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      and the next one after it was taken back is right again
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+== what changes while a look is made
+ok    planted: a switch was off right before the look, and on when it was asked
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      and when it is off again the next look names it
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+== what the next look puts right by itself
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: the second Linux was taken out
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: KVM was loaded anew
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: KVM has another setting
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL  that look says why it was made: wanted yes, got  (the last look at everything was because ?)
+FAIL  raise status says it of the last one: wanted 1, got 0 (the last look at everything was because ?)
+== what comes and goes with each machine
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    one more machine is no reason to look at everything
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    and one less neither
+== what changes by itself
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    raise status says nothing of it as long as nothing does
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL  planted: a file of ours is another one at each look, and each is a whole one: wanted 0 1, got 0 0 (the last look at everything was because ?)
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL  planted: a file of ours is another one at each look, and each is a whole one: wanted 0 1, got 0 0 (the last look at everything was because ?)
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL  planted: a file of ours is another one at each look, and each is a whole one: wanted 0 1, got 0 0 (the last look at everything was because ?)
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL  planted: a file of ours is another one at each look, and each is a whole one: wanted 0 1, got 0 0 (the last look at everything was because ?)
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL  planted: a file of ours is another one at each look, and each is a whole one: wanted 0 1, got 0 0 (the last look at everything was because ?)
+FAIL  raise status says it then, and what it is: wanted 1, got 0 (the last look at everything was because ?)
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+== what is known of crashes is on the drive too
+ok    no crash is known here yet
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: a copy of that with the right mode, and six looks are quiet ones
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+== answers that are too old, and what an image was made from
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL  planted: nobody has looked for longer than the worker waits, and then everything is looked at: wanted 0 1, got 0 0 (the last look at everything was because ?)
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+mv: cannot stat '/run/raise/looked.json': No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL  the first look does not say from what the image was made: wanted "", got  (the last look at everything was because ?)
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL    and an hour after it was made it is made anew and compared: wanted 0 1 anew, got 0 0 anew (the last look at everything was because ?)
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL  planted: a file of ours was written to, and that look is a whole one: wanted 0 1, got 0 0 (the last look at everything was because ?)
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      and the look of each day comes no later because of it
+== what no mark shows
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+      part 1: 1179 ms, ended 0 0
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    the look of each day comes to its end in quiet looks
+ok    looks that it is spread over: 1, and at most 15 are right
+FACT {"id": "daily-look-part-ms-before", "value": 1179, "unit": "ms that the longest part of the look of each day takes", "n": 1, "worst": 1179, "commit": "ee9d613b0", "run": "bash tests/qemu/quiet.sh <server>"}
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL  while somebody else makes an image the new one is not compared, and that part is asked again: wanted 0 0 -1, got 0 0  (the last look at everything was because ?)
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL    and it is when he is done: wanted 0 0 0, got 0 0  (the last look at everything was because ?)
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: the image on the drive is another one, and its size, times and number are the same
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL  when the look of each day finds it, and is ended before it has looked at everything, the worker is told all the same: wanted yes, got [] (the last look at everything was because ?)
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL    and the next look is a whole one and makes a new image: wanted 0 1, got 0 0 (the last look at everything was because ?)
+ok      which is the right one again
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: the image on the drive is another one, and its size, times and number are the same
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok      this look and raise loaded say the same
+ok    a quiet look does not see that
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+      part 1: 699 ms, ended 0 0
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL  the look of each day does, and a new one is made and loaded: wanted 0 1 1 0, got 0 0 1 0 (the last look at everything was because ?)
+FAIL  raise status says how that was found: wanted 1, got 0 (the last look at everything was because ?)
+ok    and the image is the right one again
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+ok    planted: another program of the server that the image has too, and a quiet look does not see that
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+      part 1: 1357 ms, ended 0 0
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL  the look of each day does, and a new image is made and loaded, though the last one is not an hour old: wanted 0 1 1 0 other, got 0 0 1 0  (the last look at everything was because ?)
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+      part 1: 1330 ms, ended 0 0
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+FAIL    and so it is when the old one is back: wanted 0 1 ca810fc16aa8ae5e30021a4de8679649eeb90027b35edbaf4a29366cec974a53  -, got 0 0 ca810fc16aa8ae5e30021a4de8679649eeb90027b35edbaf4a29366cec974a53  - (the last look at everything was because ?)
+jq: error: Could not open file /run/raise/looked.json: No such file or directory
+== the timer alone for 1 minutes
+ok    no look was a whole one
+ok    and there was one in each minute or so
+ok    this server is protected
+96 looks were held against raise loaded
+22 failed
+rc 1
+03:48:59

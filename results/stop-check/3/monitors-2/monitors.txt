@@ -1,0 +1,15 @@
+running
+start placed beats 904 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group /system.slice/still-monitors.service
+start loose beats 900 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group /init.scope
+later placed beats 1100 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group /system.slice/still-monitors.service
+later loose beats 1096 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group /init.scope
+reload placed beats 1323 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group /system.slice/still-monitors.service
+reload loose beats 1319 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group /init.scope
+reexec placed beats 1545 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group /system.slice/still-monitors.service
+reexec loose beats 1539 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group /init.scope
+service-start placed beats 1769 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group /system.slice/still-monitors.service
+service-start loose beats 1763 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group /init.scope
+service-restart placed beats 1967 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group /system.slice/still-monitors.service
+service-restart loose beats 1960 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group /init.scope
+service-stop placed beats 2164 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group /system.slice/still-monitors.service
+service-stop loose beats 2157 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group /init.scope

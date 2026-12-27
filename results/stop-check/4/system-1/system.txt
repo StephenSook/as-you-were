@@ -1,0 +1,6 @@
+elfcorehdr=0x1f1000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=3b71a498b659d96d@0x101000000 raise.boot=e0d0ac1e-30a5-4e78-ae5c-c14f193460ea
+-r-------- 1 root root 4321234944 Dec 24 11:47 /proc/vmcore
+running
+masked
+/keep  /dev/pmem0 ext4   rw,relatime,sync,dax=always
+up for 609 s, the same Linux

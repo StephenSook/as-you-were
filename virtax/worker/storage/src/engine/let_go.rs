@@ -81,6 +81,7 @@ impl Engine {
         self.kept_handed_back(volume, &theirs, until)?;
         let opening = self.forgetting.read().map_err(|_| EngineError::Stopped)?;
         self.forget_held_strays_of(volume);
+        self.closing(volume);
         let slot = self
             .volumes
             .lock()

@@ -147,7 +147,7 @@ class Owned:
         return path
 
     def _match(self, entry):
-        if not self.provider or entry["name"] not in {"network", "disk", "machine", "port"}:
+        if not self.provider or entry["name"] not in {"network", "disk", "machine", "port", "point"}:
             raise ValueError("no provider")
         label = entry["label"]
         rows = self.provider.labeled(entry["name"], label)
@@ -256,6 +256,10 @@ class Owned:
                 raise ValueError("provider unavailable")
             self.provider.deadline = end
             try:
+                # It had been made and is gone: an earlier cleanup came as far as this and no further. Where the answer
+                # to the making never came, "not there" may only be "not there yet".
+                if "resource" in e and self.provider.labeled(e["name"], e["label"]) == []:
+                    return
                 row = self._match(e)
                 self.provider.remove(e["name"], row, end)
                 if self.provider.labeled(e["name"], e["label"]):

@@ -1,0 +1,56 @@
+OLD memory 0x1000000 to 0x4a30000
+OLD memory 0x100000 to 0x7a00000
+OLD memory 0x8a00000 to 0x9aff000
+OLD memory 0xa000000 to 0xa200000
+OLD memory 0xa220000 to 0x4c000000
+OLD memory 0x6c000000 to 0x6d96b000
+OLD memory 0x6dbac000 to 0x80300000
+OLD memory 0x80301000 to 0x8837f000
+OLD memory 0x985ff000 to 0x99ff9000
+OLD memory 0x99ffe000 to 0x9a000000
+OLD memory 0x100000000 to 0x400000000
+OLD memory 0x500000000 to 0x7fd000000
+OLD memory 0x83d000000 to 0x83de80000
+ENTRY 0000:00:00.0 0000000000000003 0000000000000000: blocked, no reading and no writing, no driver here
+ENTRY 0000:00:00.2 0000000000000003 0000000000000000: blocked, no reading and no writing, no driver here
+ENTRY 0000:00:01.0 6000000102639603 0000000000000002: translated by a table, no driver here
+ENTRY 0000:00:01.1 600000010263d603 0000000000000003: translated by a table, a driver here
+ENTRY 0000:00:02.0 6000000102640603 0000000000000004: translated by a table, no driver here
+ENTRY 0000:00:02.1 6000000102642603 0000000000000005: translated by a table, a driver here
+ENTRY 0000:00:02.2 6000000102645603 0000000000000006: translated by a table, a driver here
+ENTRY 0000:00:03.0 6000000102649603 0000000000000007: translated by a table, no driver here
+ENTRY 0000:00:03.1 600000010264c603 0000000000000008: translated by a table, a driver here
+ENTRY 0000:00:03.3 600000010264e603 0000000000000009: translated by a table, a driver here
+ENTRY 0000:00:04.0 6000000102651603 000000000000000a: translated by a table, no driver here
+ENTRY 0000:00:08.0 6000000102680603 000000000000000b: translated by a table, no driver here
+ENTRY 0000:00:08.1 60000001026a7603 000000000000000c: translated by a table, a driver here
+ENTRY 0000:00:08.3 60000001026c1603 000000000000000d: translated by a table, a driver here
+ENTRY 0000:00:14.0 60000001026ea603 000001000000000e: translated by a table, no driver here
+ENTRY 0000:00:14.3 60000001026ea603 000000000000000e: translated by a table, no driver here
+ENTRY 0000:00:18.0 6000000102705603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:00:18.1 6000000102705603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:00:18.2 6000000102705603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:00:18.3 6000000102705603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:00:18.4 6000000102705603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:00:18.5 6000000102705603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:00:18.6 6000000102705603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:00:18.7 6000000102705603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:01:00.0 6000000112b6fc03 0000000000000010: translated by a table, no driver here
+ENTRY 0000:01:00.1 600000024cf91c03 0000000000000011: translated by a table, no driver here
+ENTRY 0000:02:00.0 600000080030c603 000000000000002b: translated by a table, a driver here
+WATCH a page of the tables is not readable: 0x80030c000
+ENTRY 0000:03:00.0 600000080031b603 000000000000002c: translated by a table, a driver here
+WATCH a page of the tables is not readable: 0x80031b000
+ENTRY 0000:04:00.0 6000000104ff1603 0000000000000014: translated by a table, no driver here
+ENTRY 0000:05:00.0 6000000104ff1603 0000000000000014: translated by a table, no driver here
+ENTRY 0000:06:00.0 600000010500c603 0000000000000015: translated by a table, no driver here
+ENTRY 0000:07:00.0 7190000000000003 000010010a140016: PASS THROUGH: it may write ALL memory, no driver here
+ENTRY 0000:07:00.2 60000001050a5603 0000000000000017: translated by a table, a driver here
+ENTRY 0000:07:00.3 60000008003db603 0000000000000030: translated by a table, a driver here
+WATCH a page of the tables is not readable: 0x8003db000
+ENTRY 0000:07:00.4 60000008003ef603 0000000000000031: translated by a table, a driver here
+WATCH a page of the tables is not readable: 0x8003ef000
+ENTRY 0000:08:00.0 600000010510d603 000000000000001a: translated by a table, no driver here
+MAPPED by the old table of 0000:01:00.0: 2870665216 bytes, it may write 2870665216 of them, 2870665216 of those lie in memory that the dead kernel gave to Linux
+WATCH look: 700846 pages of the devices, 0 left out (only readable, or not old memory, or tables of the IOMMU)
+WATCH no room for the copy

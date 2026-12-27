@@ -1,0 +1,101 @@
+# Machines that had worked for hours when their server crashed: what grew before, and what the callers saw. usage: python age.py <folder>
+import json, re, sys
+from datetime import datetime
+from pathlib import Path
+
+D = Path(sys.argv[1])
+NUMBERS = ("beat", "mono", "day", "done", "age")
+
+
+def fact(name, value, unit, n, worst=None):
+    print("FACT " + json.dumps({"id": f"age-{name}", "value": value, "unit": unit, "n": n, "worst": worst,
+                                "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}))
+
+
+def when(word): return datetime.strptime(word, "%Y-%m-%dT%H:%M:%SZ").timestamp()
+
+
+looks = [dict(x.split("=", 1) for x in line.split() if "=" in x) for f in sorted(D.glob("looks-*.txt")) for line in f.read_text(encoding="utf-8").splitlines() if line.startswith("at=")]
+looks = [x for x in looks if x["second"] == "0"]
+start = when(looks[0]["at"])
+hours = (when(looks[-1]["at"]) - start) / 3600
+print(f"{len(looks)} looks before the crash, {looks[0]['at']} to {looks[-1]['at']}; raise status did not say yes in {sum(x['status'] != '0' for x in looks)}")
+fact("looks", len(looks), "looks, one each minute", len(looks))
+fact("hours", round(hours, 1), "hours of work before the crash", 1)
+fact("not-protected", sum(x["status"] != "0" for x in looks), "looks in which raise status did not say yes", len(looks))
+
+
+def series(key): return [(when(x["at"]) - start, int(x[key])) for x in looks if key in x]
+def at(some, minutes): return min(some, key=lambda p: abs(p[0] - 60 * minutes))[1]
+
+
+print(f"{'KiB':34} {'first':>10} {'10 min':>10} {'1 h':>10} {'2 h':>10} {'last':>10} {'highest':>10}")
+for key in ["keep_kb", "virtax_kb", "journal_kb", "unreclaim_kb", "avail_kb"] + sorted(k for k in looks[-1] if k.endswith(".pss_kb")):
+    some = series(key)
+    print(f"{key:34} {some[0][1]:10} " + " ".join(f"{at(some, m):10}" for m in (10, 60, 120)) + f" {some[-1][1]:10} {max(v for _, v in some):10}")
+keep = [v for _, v in series("keep_kb")]
+fact("keep-grew", max(keep) - min(keep), "KiB between the smallest and the largest /keep", len(keep))
+def meter(r, by):
+    """The machine "memory" writes each half of "done" in two steps, a 0 first (half.md)."""
+    a, b = r["before"], r["now"]
+    later = [x["done"] for x in by[(r["name"], r["c"])] if "done" in x and x["n"] > r["n"]]
+    return (r["name"] == "memory" and (b["first"] == 0) != (b["second"] == 0) and all(a[k] <= b[k] for k in ("beat", "mono", "day", "age"))
+            and b["done"] == b["first"] + b["second"] and any(d >= a["done"] for d in later))
+
+
+# When each caller's own clock saw the crash: the two computers' clocks are not the same.
+crashes = {w.split()[0]: float(w.split()[1]) for w in (D / "crash-at.txt").read_text(encoding="utf-8").splitlines() if not w.startswith("#")}
+bad = many = asked = aside = 0
+waits = []
+for f in sorted(D.glob("asked-*.jsonl")):
+    rows = [json.loads(line) for line in f.read_text(encoding="utf-8").splitlines()]
+    crash = next(at for who, at in crashes.items() if f.stem.startswith(who))
+    by = {}
+    for r in rows:
+        if "name" in r:
+            by.setdefault((r["name"], r["c"]), []).append(r)
+    half = [r for r in rows if r["what"] == "WENT BACK" and meter(r, by)]
+    aside += len(half)
+    bad += sum(r["what"] not in ("open", "still", "slow", "end", "of all") and r not in half for r in rows)
+    many += len(by)
+    for name in sorted({k[0] for k in by}):
+        some = [[r for r in v if "beat" in r] for k, v in by.items() if k[0] == name]
+        back = sum(b[k] < a[k] for v in some for a, b in zip(v, v[1:]) for k in NUMBERS)
+        wrong = max(r["wrong"] for v in some for r in v)
+        bad += back + bool(wrong)
+        asked += sum(v[-1]["n"] for v in some)
+        last = max((v[-1] for v in some), key=lambda r: r["at"])
+        line = f"{f.stem} {name}: {len(some)} connections, went back {back}, wrong {wrong}, done {last['done']}, last seen {last['age']} s after its start"
+        over = [max((r["waited"] for r in v if "waited" in r and abs(r["at"] - crash) < 20), default=0) for v in some]
+        waits += [(f.stem, w) for w in over]
+        after = [[r for r in v if r["at"] > crash + 5] for v in some]
+        line += f"; waited {min(over):.2f} to {max(over):.2f} s over the crash; answered after it: {sum(bool(v) for v in after)} of {len(some)}"
+        bad += sum(not v for v in after)
+        print(line)
+print(f"bad: {bad}; set aside, because the program in the machine writes a 0 before each number (half.md): {aside}")
+fact("set-aside", aside, "answers in which one half of a counter was 0 for a moment", aside)
+fact("connections", many, "connections", many)
+fact("bad", bad, "wrong, backward, ended or unanswered", many)
+lab = [w for name, w in waits if name.startswith("asked-server")]
+fact("caller-waited", round(sorted(lab)[len(lab) // 2], 2), "s", len(lab), round(max(lab), 2))
+fact("caller-waited-longest", round(max(lab), 2), "s", len(lab))
+server = [json.loads(line) for f in sorted(D.glob("asked-server-*.jsonl")) for line in f.read_text(encoding="utf-8").splitlines()]
+long = [r for r in server if r["what"] == "slow"]
+fact("long-waits-elsewhere", sum(abs(r["at"] - crashes["asked-server"]) > 20 for r in long) + sum(r.get("slow_left_out", 0) for r in server), "waits above 1 s of the 20 connections from the other server that were not at the crash", len(long))
+steps = [int(ms) for ms, what in re.findall(r"^ *(\d+) ms (.*)$", (D / "steps.txt").read_text(encoding="utf-8"), re.M) if what.endswith(" goes on")]
+fact("goes-on", max(steps), "ms after the processors stopped, the last machine", len(steps), max(steps))
+
+# The machines' clock of the day against the other server's: a straight line through the 200 answers before the crash, and how far those after it lie off.
+rows = [r for r in server if "clock" in r]
+worst = 0
+for name in sorted({r["name"] for r in rows}):
+    points = sorted((r["at"], sum(r["clock"]) / 2, (r["clock"][1] - r["clock"][0]) / 2) for r in rows if r["name"] == name and r["waited"] < 0.005)
+    before = [p for p in points if p[0] < crashes["asked-server"] - 1][-200:]
+    after = [p for p in points if p[0] > crashes["asked-server"] + 4]
+    mt, mv = sum(p[0] for p in before) / len(before), sum(p[1] for p in before) / len(before)
+    rate = sum((p[0] - mt) * (p[1] - mv) for p in before) / sum((p[0] - mt) ** 2 for p in before)
+    off = [1000 * (p[1] - mv - rate * (p[0] - mt)) for p in after]
+    worst = max(worst, max(map(abs, off)))
+    print(f"clock of {name}: runs {-1e6 * rate:.1f} millionths slower than the other server's; after the crash {min(off):.2f} to {max(off):.2f} ms off the line from before it, in {len(off)} answers; "
+          f"half of an exchange is up to {1000 * max(p[2] for p in after):.2f} ms")
+fact("clock-off", round(worst, 2), "ms that a machine's clock is off after the crash, at most", len(rows))

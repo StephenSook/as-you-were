@@ -1,0 +1,10 @@
+What both judges say of these crashes today: python3 tests/rounds/again.py results/new-worker
+
+round  judge.py    recheck.go  went on  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons
+w7-worker-2 PASS        PASS        yes      107        107          1689        -                         crash_survived
+A run of before form 6 whose files were not put here is not seen by this.
+
+FACT {"id": "new-worker-silence-w7-worker-2", "value": 1689, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "406fa80d1b62feb38ef93bacebb43cca5a83ffa7", "run": "python3 tests/rounds/again.py results/new-worker"}
+FACT {"id": "new-worker-new-w7-worker-2", "value": 2352, "unit": "ms from the order to crash to an answer on a new connection", "n": 1, "worst": null, "commit": "406fa80d1b62feb38ef93bacebb43cca5a83ffa7", "run": "python3 tests/rounds/again.py results/new-worker"}
+FACT {"id": "new-worker-went-on-qemu-35828c8b-406fa80d", "value": 1, "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.35828c8be2ca)", "n": 1, "worst": null, "commit": "406fa80d1b62feb38ef93bacebb43cca5a83ffa7", "run": "python3 tests/rounds/again.py results/new-worker"}
+FACT {"id": "new-worker-confirmed-before-on-disk-qemu-35828c8b-406fa80d", "value": 21, "unit": "writes", "n": 21, "worst": null, "commit": "406fa80d1b62feb38ef93bacebb43cca5a83ffa7", "run": "python3 tests/rounds/again.py results/new-worker"}

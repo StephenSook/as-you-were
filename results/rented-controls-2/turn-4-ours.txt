@@ -1,0 +1,23 @@
+2026-12-25T18:40:19Z turn to ours, release 59704e324
+2026-12-25T18:40:20Z $ rm /etc/systemd/system/virtax-storage.service.d/zz-control.conf && systemctl daemon-reload && systemctl restart virtax-storage && sleep 1 && bash /usr/lib/raise/arm.sh now
+virtax is asked where this KVM keeps a machine
+the one of an earlier time is loaded
+loaded: Linux 7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, 9 cards that can write
+line: memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3892719 setcpuid=tsc_known_freq raise.still=18e720f7ddb3e244@0x101e00000 raise.boot=722430d5-fc8b-4fc3-8ca5-cfc15e4d10b0
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+virtax has not made all of its network yet
+its image is made
+the second Linux that is loaded is as it would be made now
+2026-12-25T18:40:26Z exit 0
+2026-12-25T18:40:29Z $ raise loaded; raise status
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-25T18:38:43Z, in the usual way
+since then it was 103.0 s without a second Linux
+comebacks written down: 0; the last crash 2026-12-25T18:37:52Z: nothing went on: no machine goes on: mch_2fc3433fe7baa8a870b8: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine; mch_79a4db35821a90a52131: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine; mch_bf8bcf63d3eb3e6b8a18: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine (/next ended: exit status: 1)
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+2026-12-25T18:40:31Z exit 0
+2026-12-25T18:40:31Z turned

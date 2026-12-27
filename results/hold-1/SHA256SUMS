@@ -1,0 +1,8 @@
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./faults.txt
+634dc6ecad51bf0942d3d08a7e5d3e25692bf8631a782ebd6de9c1633e4cdd2d  ./machine-after.json
+84a9816fa08ca81f5ac05d524e3f809cad76ed67d862d9704a00314feabc4ab1  ./over/etc/systemd/system/virtax-worker.service.d/10-strict.conf
+b9a1a836c1551102989878ca87e26f075f43621ec4c60852e0caa4054a195b76  ./seen.jsonl
+ab6b29e62a4a3df92b143f3c8d94866d79fe6bb3d433eefa09f358762949c513  ./server.txt
+9ec34740509cbeaf5283d962c042e32c762eeedfb10bf0c779c2be3e7d2b9352  ./shown.jsonl
+3d6c2449a4d29b48321ff00431abcf7a7f2f48aea022f8acbac0c465aacead21  ./steps.txt
+78f6d3bbf07246f892002ddd4a1492c91fef22213400614a8bcb8f7846e94688  ./worker-environment.txt

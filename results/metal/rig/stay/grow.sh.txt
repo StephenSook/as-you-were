@@ -1,0 +1,9 @@
+# on the server, once a minute: what could grow with the time. One line of name=value
+v="at=$(date -u +%FT%TZ) up=$(cut -d. -f1 /proc/uptime) second=$(grep -c raise.boot= /proc/cmdline)"
+v="$v avail_kb=$(awk '/MemAvailable/ {print $2}' /proc/meminfo) slab_kb=$(awk '/^Slab/ {print $2}' /proc/meminfo) unreclaim_kb=$(awk '/^SUnreclaim/ {print $2}' /proc/meminfo) dirty_kb=$(awk '/^Dirty/ {print $2}' /proc/meminfo)"
+for p in $(pgrep '^(virtax|raise)' | sort -n); do n=$(basename "$(readlink /proc/$p/exe)" 2>/dev/null); [ -z "$n" ] || v="$v $n.$p.pss_kb=$(awk '/^Pss:/ {print $2}' /proc/$p/smaps_rollup 2>/dev/null) $n.$p.anon_kb=$(awk '/^Pss_Anon:/ {print $2}' /proc/$p/smaps_rollup 2>/dev/null) $n.$p.fds=$(ls /proc/$p/fd 2>/dev/null | wc -l) $n.$p.threads=$(ls /proc/$p/task 2>/dev/null | wc -l)"; done
+v="$v keep_kb=$(df --output=used /keep | tail -n 1 | tr -d ' ') keep_files=$(find /keep -type f | wc -l) keep_machines_kb=$(du -sk /keep/machines | cut -f1) keep_storage_kb=$(du -sk /keep/storage | cut -f1) keep_raise_kb=$(du -sk /keep/raise | cut -f1)"
+v="$v run_kb=$(df --output=used /run | tail -n 1 | tr -d ' ') journal_kb=$(du -sk /var/log/journal | cut -f1) log_kb=$(du -sk /var/log | cut -f1) virtax_kb=$(du -sk /var/lib/virtax | cut -f1) root_kb=$(df --output=used / | tail -n 1 | tr -d ' ')"
+v="$v crash_kept=$(tr '\n' ',' < /sys/module/virtax_host/parameters/crash_kept) conntrack=$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null) neigh=$(ip neigh | wc -l) load=$(cut -d' ' -f1 /proc/loadavg) md=$(cat /sys/block/md0/md/sync_action) failed=$(systemctl --failed --no-legend | wc -l)"
+v="$v status=$(raise status > /run/ayw-status.txt 2>&1; echo $?) keeps=$(sed -n 's/^this server keeps machines: \([0-9]*\).*/\1/p' /run/ayw-status.txt) vms=$(vx machine list | grep -c ' running ')"
+echo "$v"

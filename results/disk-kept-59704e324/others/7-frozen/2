@@ -1,0 +1,63 @@
+
+running 1 test
+WARNED message=this Linux was started by a crash: disks are served from what was kept, until a worker opens the link crashed=2c42414e-4548-4a60-a762-37fcd0980ebc now="21561662-f99c-45f7-a8d4-5e8eed66ee7a" ours=true
+DID server
+WARNED message=a layer whole in the pool still has places held for it: it is told whole again layer=round-live held=[(PoolName("scratch"), 0), (PoolName("scratch"), 67108864)]
+WARNED message=a layer whole in the pool still has places held for it: it is told whole again layer=round-1 held=[(PoolName("scratch"), 134217728), (PoolName("scratch"), 201326592)]
+DID attach
+CHECK blocks=2000 lost=0
+DID check:0:2000:1
+CHECK blocks=1500 lost=0
+DID check:2000:3500:2
+CHECK blocks=1000 lost=0
+DID check:3500:4500:3
+FLUSHED blocks=500
+DID write:0:500:4
+FLUSHED blocks=20000
+DID write:5000:25000:4
+planting a panic of this Linux now
+[    7.707176] sysrq: Trigger a crash
+[    7.707181] Kernel panic - not syncing: sysrq triggered crash
+[    7.708218] CPU: 0 UID: 0 PID: 102 Comm: durability::dis Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[    7.709350] Hardware name: QEMU Ubuntu 24.04 PC v2 (i440FX + PIIX, arch_caps fix, 1996), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[    7.710547] Call Trace:
+[    7.710830]  <TASK>
+[    7.711074]  dump_stack_lvl+0x27/0xa0
+[    7.711481]  dump_stack+0x10/0x20
+[    7.711857]  vpanic+0x38c/0x450
+[    7.712210]  panic+0x5f/0x60
+[    7.712535]  sysrq_handle_crash+0x1a/0x20
+[    7.712979]  __handle_sysrq+0xe5/0x260
+[    7.713388]  write_sysrq_trigger+0x62/0x90
+[    7.713839]  proc_reg_write+0x69/0xa0
+[    7.714242]  vfs_write+0x10d/0x480
+[    7.714620]  ksys_write+0x71/0xf0
+[    7.714998]  __x64_sys_write+0x19/0x30
+[    7.715406]  x64_sys_call+0x259/0x26e0
+[    7.715821]  do_syscall_64+0xd9/0x5a0
+[    7.716222]  ? putname+0x41/0x90
+[    7.716580]  ? do_sys_openat2+0x9c/0xf0
+[    7.717005]  ? __x64_sys_openat+0x54/0xa0
+[    7.717436]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[    7.718051]  ? do_syscall_64+0x116/0x5a0
+[    7.718479]  ? do_read_fault+0x10d/0x220
+[    7.718915]  ? do_fault+0x16e/0x2a0
+[    7.719298]  ? handle_pte_fault+0x15e/0x200
+[    7.719756]  ? __handle_mm_fault+0x56a/0x760
+[    7.720219]  ? count_memcg_events+0x101/0x1d0
+[    7.720694]  ? handle_mm_fault+0x260/0x3a0
+[    7.721131]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0x100
+[    7.721751]  ? irqentry_exit+0x9d/0x640
+[    7.722163]  ? exc_page_fault+0x92/0x1c0
+[    7.722584]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    7.723126] RIP: 0033:0x7abc3fa064bd
+[    7.723513] Code: e5 48 83 ec 20 48 89 55 e8 48 89 75 f0 89 7d f8 e8 a8 be f7 ff 48 8b 55 e8 48 8b 75 f0 41 89 c0 8b 7d f8 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 33 44 89 c7 48 89 45 f8 e8 ff be f7 ff 48 8b
+[    7.725429] RSP: 002b:00007abc3f8dd3a0 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[    7.726225] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 00007abc3fa064bd
+[    7.726981] RDX: 0000000000000001 RSI: 00005b037e8aeb1c RDI: 000000000000002a
+[    7.727740] RBP: 00007abc3f8dd3c0 R08: 0000000000000000 R09: 0101010101010100
+[    7.728492] R10: 00000000000001b6 R11: 0000000000000293 R12: 00007abc3f8dd3d8
+[    7.729253] R13: fffffffffffffd00 R14: 000000000000002a R15: 00005b037e8aeb1c
+[    7.730012]  </TASK>
+[    7.730420] Kernel Offset: 0x30600000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[    7.731541] Rebooting in 1 seconds..

@@ -1,0 +1,12 @@
+7.0.0-56-generic
+BOOT_IMAGE=/boot/vmlinuz-7.0.0-56-generic root=UUID=(id) ro provider consoleblank=0 mpt3sas.max_queue_depth=1000 ds=provider console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0
+lrwxrwxrwx 1 root root 0 Dec 25 18:21 /proc/1450/exe -> /usr/local/bin/virtax-worker
+Y
+Y
+1
+always [madvise] never
+powersave
+bash: line 1: raise: command not found
+ 18:22:21 up 1 min,  1 user,  load average: 0.40, 0.20, 0.08
+
+came whole

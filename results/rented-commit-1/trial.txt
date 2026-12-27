@@ -1,0 +1,13 @@
+A TRIAL WITHOUT A CRASH. Nothing here is a result.
+COMMIT waited         0.001 s
+the answer            COMMIT
+sent after the order  1.00 s
+process               57 before, 57 after: the same
+transaction           732 before, 732 after: the same
+the row               there
+for a new psql        0 rows before, 1 after
+Postgres itself       the same start
+typed by              a program
+asked after that      4 times, 4 answers, the longest wait 0.001 s, until 12 s after the order
+the trial went through
+trial: exit 0, whole

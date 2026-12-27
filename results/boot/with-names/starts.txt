@@ -1,0 +1,1 @@
+of 100 starts after a crash: 100 with /boot, 0 without it, 0 ended in emergency mode; at 12 of them the drive of /boot kept its name because it was read once more

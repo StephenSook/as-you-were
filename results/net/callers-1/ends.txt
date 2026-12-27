@@ -1,0 +1,70 @@
+ready
+done
+{
+ "translated": {
+  "machine-first": [
+   54543,
+   54543
+  ],
+  "caller-first": [
+   50423,
+   50423
+  ],
+  "machine-first-own-port": [
+   2000,
+   2000
+  ],
+  "caller-first-own-port": [
+   2001,
+   2001
+  ]
+ },
+ "held": {
+  "caller-first": true,
+  "machine-first": true,
+  "machine-first-own-port": true,
+  "caller-first-own-port": true
+ },
+ "opened_last": {
+  "asked": 400,
+  "went_on": 400,
+  "in_the_last_5_ms": [
+   [
+    2.93,
+    true
+   ],
+   [
+    0.0,
+    true
+   ]
+  ],
+  "not_known_to_the_far_end": 0,
+  "wrong": []
+ },
+ "opened_while_it_died": [
+  true
+ ],
+ "udp": {
+  "asked": 200,
+  "answered": 200,
+  "in_the_last_5_ms": [
+   [
+    0.0,
+    true
+   ]
+  ],
+  "wrong": []
+ },
+ "stream": {
+  "numbers": [
+   6830,
+   6788
+  ],
+  "longest_silence_s": [
+   13.408,
+   13.411
+  ],
+  "wrong": []
+ }
+}
+resets and ICMP errors from the server: 0

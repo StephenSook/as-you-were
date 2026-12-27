@@ -1,5 +1,6 @@
 pub mod balloon;
 pub mod block;
+mod held;
 #[cfg(test)]
 mod loop_bench;
 pub mod mem;
@@ -25,7 +26,7 @@ use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
 use super::bus::{read_le, write_le};
 use super::interrupts::{Msix, Routes};
 use super::pci::{self, Config, Function, Identity};
-use crate::proto::saved;
+use crate::proto::{kept, saved};
 
 pub const VERSION_1: u64 = 1 << 32;
 pub const RING_EVENT_IDX: u64 = 1 << 29;
@@ -190,9 +191,69 @@ pub trait Backend: Send {
         false
     }
     fn save_more(&self, _device: &mut saved::Device) {}
+    /// The machine is kept, on the file system `beside`: what the backend
+    /// goes on from has to be there too.
+    fn keep(&mut self, _beside: u64) {}
+    /// The machine goes on from a state: what serves the device has to take
+    /// what the device goes on from before a queue of any of them runs.
+    fn hand_over(&mut self) -> anyhow::Result<()> {
+        Ok(())
+    }
+    /// What of the backend is kept beside the device's state.
+    fn disk(&self) -> Option<kept::Disk> {
+        None
+    }
+    /// The device is kept, and its driver has started it: before it is
+    /// activated, on queues of up to `largest` places, [`Backend::disk`] is
+    /// to say what it will go on from.
+    fn before_start(&mut self, _largest: u16) {}
+    /// The same for a device that its driver started while nothing served it,
+    /// before [`Transport::repair`] or a thaw starts it. Whether
+    /// [`Backend::disk`] may say something new.
+    fn before_repair(&mut self) -> bool {
+        false
+    }
+    /// What [`Backend::disk`] says is written down.
+    fn written(&mut self) {}
+    /// Whether the backend was not started because it would go on from
+    /// something that is not written down yet.
+    fn unwritten(&self) -> bool {
+        false
+    }
+    /// The device comes back as `was`, with what was kept beside it. What
+    /// serves it is not asked for yet: until it is there the backend answers
+    /// as it did, and is [`Backend::away`].
+    fn recall(&mut self, _was: &saved::Device, _disk: &kept::Disk) -> anyhow::Result<()> {
+        Ok(())
+    }
+    /// Whether what serves the device was not there yet since it came back.
+    fn away(&self) -> bool {
+        false
+    }
+    /// Why what serves the device says that it must not be used here any
+    /// more, if it does.
+    fn refused(&self) -> Option<String> {
+        None
+    }
     fn restore_more(&mut self, _device: &saved::Device) -> anyhow::Result<()> {
         Ok(())
     }
+}
+
+/// Whether the driver of `device` has started it and not reset it since.
+pub fn started(device: &saved::Device) -> bool {
+    let transport = device.transport.as_ref();
+    transport.is_some_and(|it| it.status & u32::from(DRIVER_OK) != 0)
+}
+
+/// Whether `device` runs as soon as its state is set, as [`Transport::restore`]
+/// has it.
+fn goes_on(device: &saved::Device) -> bool {
+    let reset = u32::from(NEEDS_RESET);
+    started(device)
+        && device.transport.as_ref().is_some_and(|it| {
+            it.status & reset == 0 || device.kind() == saved::Kind::Block && !it.started_again
+        })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -311,6 +372,14 @@ pub struct Transport {
     /// Whether the device needs a reset because its driver set DRIVER_OK
     /// again without one: its status is restored as it is.
     started_again: bool,
+    /// Whether the machine is kept: a start by the driver waits for
+    /// [`Function::start_due`] then, and word of a new configuration for
+    /// [`Function::written`].
+    kept: bool,
+    /// A start that waits.
+    due: bool,
+    /// A new configuration of which the driver has no word yet.
+    untold: bool,
 }
 
 /// Whether a driver's `queue` can be handed to its device: inside the
@@ -448,6 +517,9 @@ impl Transport {
             ending: Ending::default(),
             begun: false,
             started_again: false,
+            kept: false,
+            untold: false,
+            due: false,
         })
     }
 
@@ -615,6 +687,18 @@ impl Transport {
             self.config_changed();
             return;
         }
+        if self.kept {
+            self.due = true;
+            return;
+        }
+        self.start_by_driver();
+    }
+
+    fn start_by_driver(&mut self) {
+        if self.backend.away() {
+            self.lost = true;
+            return;
+        }
         match self.start(Activated::ByDriver, &[]) {
             Ok(()) => {}
             Err(Unstarted::Queues(error)) => {
@@ -622,6 +706,7 @@ impl Transport {
                 self.unusable = true;
                 self.status |= NEEDS_RESET;
             }
+            Err(Unstarted::Backend(_)) if self.backend.unwritten() => self.due = true,
             Err(Unstarted::Backend(error)) => {
                 tracing::error!(error = format!("{error:#}"), device = %self.label.name, "the host cannot start a device");
                 self.status |= NEEDS_RESET;
@@ -636,7 +721,7 @@ impl Transport {
         activated: Activated,
         positions: &[Option<Position>],
     ) -> Result<(), Unstarted> {
-        self.begun = true;
+        (self.begun, self.due) = (true, false);
         let queues = self
             .queues_from(activated, positions)
             .map_err(Unstarted::Queues)?;
@@ -730,6 +815,7 @@ impl Transport {
         self.status = 0;
         self.begun = false;
         self.started_again = false;
+        self.due = false;
         self.driver_features = 0;
         self.device_feature_select = 0;
         self.driver_feature_select = 0;
@@ -801,6 +887,16 @@ impl Transport {
     /// request the machine was answered, so what was asked and not answered
     /// is carried out.
     pub fn repair(&mut self) {
+        if self.backend.away() {
+            if let Err(error) = self.backend.join() {
+                tracing::error!(error = format!("{error:#}"), device = %self.label.name, "what serves a device that came back cannot be had; the device is lost until it can");
+                self.lost = true;
+                return;
+            }
+            if !self.running() {
+                self.lost = false;
+            }
+        }
         if !self.running() {
             return;
         }
@@ -861,7 +957,11 @@ impl Transport {
 
     pub fn save(&mut self) -> anyhow::Result<saved::Device> {
         self.quiesce()?;
-        let held = self.held.as_deref().unwrap_or_default();
+        Ok(self.described(self.held.as_deref().unwrap_or_default()))
+    }
+
+    /// The device as it is, its queues standing at `held`.
+    fn described(&self, held: &[Option<Position>]) -> saved::Device {
         let queues = self
             .settings
             .iter()
@@ -907,14 +1007,23 @@ impl Transport {
             },
             plugged: None,
             next_port: 0,
+            held: None,
         };
         self.backend.save_more(&mut device);
-        Ok(device)
+        device
     }
 
     pub fn config_changed(&mut self) {
         self.generation = self.generation.wrapping_add(1);
-        if self.config_vector != NO_VECTOR {
+        self.untold = true;
+        if !self.kept {
+            self.tell();
+        }
+    }
+
+    /// Tells the driver of a new configuration, once.
+    fn tell(&mut self) {
+        if std::mem::take(&mut self.untold) && self.config_vector != NO_VECTOR {
             self.msix.trigger(self.config_vector);
         }
     }
@@ -996,7 +1105,9 @@ impl Transport {
         }
         self.unusable = self.status & (DRIVER_OK | NEEDS_RESET) == DRIVER_OK | NEEDS_RESET
             && self.queues_from(Activated::FromState, &positions).is_err();
-        if self.running() {
+        if self.backend.away() {
+            self.lost = true;
+        } else if self.running() {
             match self.start(Activated::FromState, &positions) {
                 Ok(()) => {}
                 // Queues the driver set that cannot be taken up (as a driver
@@ -1067,7 +1178,9 @@ impl Function for Transport {
     }
 
     fn lose(&mut self) {
-        if self.running() {
+        // One that is away is asked for until it is there, as its driver may
+        // start it at any time.
+        if self.running() || self.backend.away() {
             self.lost = true;
         }
     }
@@ -1144,6 +1257,83 @@ impl Function for Transport {
 
     fn save(&mut self) -> anyhow::Result<saved::Device> {
         Self::save(self)
+    }
+
+    fn describe(&self) -> Option<saved::Device> {
+        Some(self.described(&[]))
+    }
+
+    fn disk(&self) -> Option<kept::Disk> {
+        self.backend.disk()
+    }
+
+    fn recall(&mut self, was: &saved::Device, disk: &kept::Disk) -> anyhow::Result<()> {
+        self.backend
+            .recall(was, disk)
+            .with_context(|| format!("the {} cannot come back", self.label.shown()))
+    }
+
+    fn away(&self) -> bool {
+        self.backend.away()
+    }
+
+    fn refused(&self) -> Option<String> {
+        self.backend.refused()
+    }
+
+    fn rejoiner(&self) -> Option<Rejoin> {
+        self.backend.rejoiner()
+    }
+
+    fn will_keep(&mut self, beside: u64) {
+        self.backend.keep(beside);
+    }
+
+    fn hand_over(&mut self, was: &saved::Device) -> anyhow::Result<()> {
+        match goes_on(was) {
+            true => self.backend.hand_over(),
+            false => Ok(()),
+        }
+    }
+
+    fn keep(&mut self, beside: u64) {
+        self.backend.keep(beside);
+        self.kept = true;
+    }
+
+    fn before_start(&mut self) -> bool {
+        if self.due {
+            let enabled = self.settings.iter().filter(|setting| setting.enabled);
+            let largest = enabled.map(|setting| setting.size).max().unwrap_or(0);
+            self.backend.before_start(largest);
+        }
+        self.due
+    }
+
+    fn before_repair(&mut self) -> bool {
+        self.running() && self.backend.before_repair()
+    }
+
+    fn written(&mut self) {
+        self.backend.written();
+        self.tell();
+    }
+
+    fn unwritten(&self) -> bool {
+        self.backend.unwritten()
+    }
+
+    fn start_due(&mut self) {
+        if std::mem::take(&mut self.due) {
+            self.start_by_driver();
+        }
+    }
+
+    fn give_up(&mut self) {
+        if std::mem::take(&mut self.due) {
+            tracing::error!(device = %self.label.name, "the host cannot start a device: what it goes on from is new each time it is written down");
+            self.status |= NEEDS_RESET;
+        }
     }
 
     fn restore(&mut self, device: &saved::Device) -> anyhow::Result<()> {

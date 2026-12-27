@@ -1,0 +1,97 @@
+/* Transport between the two monitors: RDMA (RoCE v2), or --pvm = process_vm_readv for a test on one machine without a card. */
+#include <infiniband/verbs.h>
+#include <sys/uio.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <arpa/inet.h>
+#define XPORT_TCP 7471
+struct xhello { u64 magic, memsz, rdisk, save; u32 ncpu, pid; };
+struct xinfo { u32 qpn[2], psn[2], rkey_hdr, rkey_mem, mtu, rd; u64 hdr, mem, size, sv; u32 rkey_sv, pad; u8 gid[16]; };
+static const char *opt_spares, *opt_from; static int opt_nth;	// spare connections: made before the crash, for a program that starts after this server itself was restarted
+#define SPARE 0x5a5a0001u
+struct xspare { struct xhello h; struct xinfo me, o; };
+static int save_ms, opt_silent = 20, opt_noahead; static u8 *sv; static u64 sv_meta, sv_slot;
+static struct {
+    const char *dev; int gidx, pvm; struct ibv_context *ctx; struct ibv_pd *pd; struct ibv_mr *mh, *mm, *ms, *mv, *mc; struct ibv_cq *cq[2]; struct ibv_qp *qp[2];
+    int rd, mtu; u32 rpid; struct xinfo o; struct xhello oh; u64 bytes; } X = { .gidx = -1 };
+static int full_io(int f, void *b, size_t n, int w) { for (size_t k = 0; k < n; ) { ssize_t r = w ? write(f, (char *)b + k, n - k) : read(f, (char *)b + k, n - k); if (r <= 0) return -1; k += r; } return 0; }
+
+static int find_gid(const char *dev) {	// the RoCE v2 entry with an IPv4 address, else the first RoCE v2 entry
+    int first = -1; for (int i = 0; i < 64; i++) { char p[200], t[64] = "", g[64] = ""; snprintf(p, 200, "/sys/class/infiniband/%s/ports/1/gid_attrs/types/%d", dev, i); FILE *f = fopen(p, "r"); if (!f) continue; if (!fgets(t, 64, f)) t[0] = 0; fclose(f);
+        if (!strstr(t, "RoCE v2")) continue; if (first < 0) first = i; snprintf(p, 200, "/sys/class/infiniband/%s/ports/1/gids/%d", dev, i); f = fopen(p, "r"); if (!f) continue; if (!fgets(g, 64, f)) g[0] = 0; fclose(f); if (!strncmp(g, "0000:0000:0000:0000:0000:ffff:", 30)) return i; }
+    return first;
+}
+static void x_open(void) {
+    if (X.pvm || X.ctx) return; int n; struct ibv_device **l = ibv_get_device_list(&n), *d = NULL; for (int i = 0; i < n; i++) if (!X.dev || !strcmp(ibv_get_device_name(l[i]), X.dev)) { d = l[i]; break; } if (!d) die("no RDMA card %s", X.dev ? X.dev : "");
+    X.dev = strdup(ibv_get_device_name(d)); if (!(X.ctx = ibv_open_device(d)) || !(X.pd = ibv_alloc_pd(X.ctx))) die("open card"); if (X.gidx < 0) X.gidx = find_gid(X.dev); if (X.gidx < 0) die("no RoCE v2 address on %s", X.dev);
+    struct ibv_device_attr a; struct ibv_port_attr p; if (ibv_query_device(X.ctx, &a) || ibv_query_port(X.ctx, 1, &p)) die("query card"); X.rd = a.max_qp_rd_atom < a.max_qp_init_rd_atom ? a.max_qp_rd_atom : a.max_qp_init_rd_atom; if (X.rd > 16) X.rd = 16; if (X.rd < 1) X.rd = 1; X.mtu = p.active_mtu;
+    printf("WIRE card %s, address index %d, mtu %d, %d reads at once, port state %d\n", X.dev, X.gidx, 128 << X.mtu, X.rd, p.state);
+}
+static struct ibv_mr *x_reg(void *p, size_t n, int remote) { if (X.pvm) return NULL; struct ibv_mr *m = ibv_reg_mr(X.pd, p, n, IBV_ACCESS_LOCAL_WRITE | (remote ? IBV_ACCESS_REMOTE_READ | IBV_ACCESS_REMOTE_WRITE : 0)); if (!m) die("register %zu bytes with the card", n); return m; }
+static void x_qps(struct xinfo *me) {	// two queue pairs: 0 for control and single pages, 1 for the bulk
+    memset(me, 0, sizeof *me); me->hdr = (u64)R; me->mem = (u64)mem; me->size = memsz + rdisk; me->sv = (u64)sv; if (X.pvm) return;
+    for (int i = 0; i < 2; i++) { if (X.qp[i]) ibv_destroy_qp(X.qp[i]); if (X.cq[i]) ibv_destroy_cq(X.cq[i]); if (!(X.cq[i] = ibv_create_cq(X.ctx, 128, NULL, NULL, 0))) die("create cq");
+        struct ibv_qp_init_attr a = { .send_cq = X.cq[i], .recv_cq = X.cq[i], .qp_type = IBV_QPT_RC, .cap = { .max_send_wr = 64, .max_recv_wr = 1, .max_send_sge = 1, .max_recv_sge = 1 } }; if (!(X.qp[i] = ibv_create_qp(X.pd, &a))) die("create qp");
+        struct ibv_qp_attr s = { .qp_state = IBV_QPS_INIT, .port_num = 1, .qp_access_flags = IBV_ACCESS_REMOTE_READ | IBV_ACCESS_REMOTE_WRITE }; if (ibv_modify_qp(X.qp[i], &s, IBV_QP_STATE | IBV_QP_PKEY_INDEX | IBV_QP_PORT | IBV_QP_ACCESS_FLAGS)) die("qp init"); me->qpn[i] = X.qp[i]->qp_num; me->psn[i] = (now(CLOCK_MONOTONIC) >> 10) & 0xffffff; }
+    union ibv_gid g; if (ibv_query_gid(X.ctx, 1, X.gidx, &g)) die("gid"); memcpy(me->gid, g.raw, 16); me->rkey_hdr = X.mh->rkey; me->rkey_mem = X.mm ? X.mm->rkey : 0; me->rkey_sv = X.mv ? X.mv->rkey : 0; me->mtu = X.mtu; me->rd = X.rd;
+}
+static int x_connect(const struct xinfo *me, const struct xinfo *o) {
+    if (X.pvm) return 0; union ibv_gid g; memcpy(g.raw, o->gid, 16); int mtu = me->mtu < o->mtu ? me->mtu : o->mtu, rd = me->rd < o->rd ? me->rd : o->rd;
+    for (int i = 0; i < 2; i++) {
+        struct ibv_qp_attr r = { .qp_state = IBV_QPS_RTR, .path_mtu = mtu, .dest_qp_num = o->qpn[i], .rq_psn = o->psn[i], .max_dest_rd_atomic = rd, .min_rnr_timer = 12, .ah_attr = { .is_global = 1, .port_num = 1, .grh = { .dgid = g, .sgid_index = X.gidx, .hop_limit = 64 } } };
+        if (ibv_modify_qp(X.qp[i], &r, IBV_QP_STATE | IBV_QP_AV | IBV_QP_PATH_MTU | IBV_QP_DEST_QPN | IBV_QP_RQ_PSN | IBV_QP_MAX_DEST_RD_ATOMIC | IBV_QP_MIN_RNR_TIMER)) { perror("WIRE rtr"); return -1; }
+        struct ibv_qp_attr s = { .qp_state = IBV_QPS_RTS, .timeout = 14, .retry_cnt = 7, .rnr_retry = 7, .sq_psn = me->psn[i], .max_rd_atomic = rd };
+        if (ibv_modify_qp(X.qp[i], &s, IBV_QP_STATE | IBV_QP_TIMEOUT | IBV_QP_RETRY_CNT | IBV_QP_RNR_RETRY | IBV_QP_SQ_PSN | IBV_QP_MAX_QP_RD_ATOMIC)) { perror("WIRE rts"); return -1; } }
+    return 0;
+}
+static u64 ra_(int w) { return w == 2 ? X.o.sv : w ? X.o.mem : X.o.hdr; }
+static u32 rk_(int w) { return w == 2 ? X.o.rkey_sv : w ? X.o.rkey_mem : X.o.rkey_hdr; }
+// one operation, wait for its end. where: 0 = the other side's header, 1 = its guest memory, 2 = its finished saves
+static int x_go(int q, int wr, void *local, struct ibv_mr *lm, int where, u64 off, u32 len) {
+    u64 ra = ra_(where) + off; X.bytes += len;
+    if (X.pvm) { struct iovec l = { local, len }, r = { (void *)ra, len }; ssize_t n = wr ? process_vm_writev(X.rpid, &l, 1, &r, 1, 0) : process_vm_readv(X.rpid, &l, 1, &r, 1, 0); return n == (ssize_t)len ? 0 : -1; }
+    struct ibv_sge g = { (u64)local, len, lm->lkey }; struct ibv_send_wr w = { .sg_list = &g, .num_sge = 1, .opcode = wr ? IBV_WR_RDMA_WRITE : IBV_WR_RDMA_READ, .send_flags = IBV_SEND_SIGNALED, .wr.rdma = { ra, rk_(where) } }, *bad; struct ibv_wc c; int n;
+    if (ibv_post_send(X.qp[q], &w, &bad)) return -1; while (!(n = ibv_poll_cq(X.cq[q], 1, &c))) ; if (n < 0 || c.status) { printf("WIRE no answer: %s\n", n < 0 ? "poll" : ibv_wc_status_str(c.status)); return -1; } return 0;
+}
+// many reads at once, straight into place
+static int x_bulk(int q, u8 *local, struct ibv_mr *lm, int where, u64 off, u64 len, u32 chunk, int depth) {
+    if (X.pvm) { for (u64 o = 0; o < len; o += chunk) if (x_go(q, 0, local + o, lm, where, off + o, len - o < chunk ? len - o : chunk)) return -1; return 0; }
+    u64 posted = 0; int fly = 0; while (posted < len || fly) {
+        while (posted < len && fly < depth) { u32 n = len - posted < chunk ? len - posted : chunk; struct ibv_sge g = { (u64)(local + posted), n, lm->lkey }; struct ibv_send_wr w = { .sg_list = &g, .num_sge = 1, .opcode = IBV_WR_RDMA_READ, .send_flags = IBV_SEND_SIGNALED, .wr.rdma = { ra_(where) + off + posted, rk_(where) } }, *bad; if (ibv_post_send(X.qp[q], &w, &bad)) return -1; posted += n; fly++; }
+        struct ibv_wc c[8]; int n = ibv_poll_cq(X.cq[q], 8, c); if (n < 0) return -1; for (int i = 0; i < n; i++) if (c[i].status) { printf("WIRE no answer in the bulk: %s\n", ibv_wc_status_str(c[i].status)); return -1; } fly -= n; }
+    X.bytes += len; return 0;
+}
+// the pages of a list, straight into place; neighbours in one read
+static s64 x_list(int q, const u64 *bm, u64 pages, int where, u64 off) {
+    u64 i = 0, n = 0; int fly = 0, end = 0; while (!end || fly) {
+        while (!end && fly < 48) { while (i < pages && !(i & 63) && !bm[i >> 6]) i += 64; while (i < pages && !(bm[i >> 6] >> (i & 63) & 1)) { i++; if (!(i & 63)) break; } if (i >= pages) { end = 1; break; } if (!(bm[i >> 6] >> (i & 63) & 1)) continue;
+            u64 a = i; while (i < pages && i - a < 128 && (bm[i >> 6] >> (i & 63) & 1)) i++; u32 len = (i - a) << 12; n += i - a; X.bytes += len; if (X.pvm) { X.bytes -= len; if (x_go(q, 0, mem + (a << 12), NULL, where, off + (a << 12), len)) return -1; continue; }
+            struct ibv_sge g = { (u64)(mem + (a << 12)), len, X.mm->lkey }; struct ibv_send_wr w = { .sg_list = &g, .num_sge = 1, .opcode = IBV_WR_RDMA_READ, .send_flags = IBV_SEND_SIGNALED, .wr.rdma = { ra_(where) + off + (a << 12), rk_(where) } }, *bad; if (ibv_post_send(X.qp[q], &w, &bad)) return -1; fly++; }
+        if (!fly) continue; struct ibv_wc c[8]; int k = ibv_poll_cq(X.cq[q], 8, c); if (k < 0) return -1; for (int j = 0; j < k; j++) if (c[j].status) { printf("WIRE no answer in a list: %s\n", ibv_wc_status_str(c[j].status)); return -1; } fly -= k; }
+    return n;
+}
+// the primary's side: wait for a reader, give it the keys. After this no program here takes part in anything.
+static void *x_listen(void *a) {
+    (void)a; int l = socket(AF_INET, SOCK_STREAM, 0), one = 1; setsockopt(l, SOL_SOCKET, SO_REUSEADDR, &one, 4); struct sockaddr_in s = { .sin_family = AF_INET, .sin_port = htons(XPORT_TCP + port_add) }; for (int k = 0; bind(l, (void *)&s, sizeof s) || listen(l, 4); k++) { if (!k) perror("WIRE listen, I try again"); usleep(500000); }
+    for (;;) { int c = accept(l, NULL, NULL); if (c < 0) continue; setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &one, 4); struct timeval tv = { 20, 0 }; setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+        struct xhello h = { GS_MAGIC, memsz, rdisk, save_ms, ncpu, getpid() }; struct xinfo me, o; if (full_io(c, &h, sizeof h, 1) || full_io(c, &o, sizeof o, 0)) { close(c); continue; }
+        if (o.pad == SPARE) { struct ibv_qp *kq[2] = { X.qp[0], X.qp[1] }; struct ibv_cq *kc[2] = { X.cq[0], X.cq[1] }; X.qp[0] = X.qp[1] = NULL; X.cq[0] = X.cq[1] = NULL; x_qps(&me); int bad = x_connect(&me, &o); X.qp[0] = kq[0]; X.qp[1] = kq[1]; X.cq[0] = kc[0]; X.cq[1] = kc[1]; if (!bad) full_io(c, &me, sizeof me, 1); close(c); printf("WIRE spare connection %s\n", bad ? "NOT made" : "made, never used so far"); fflush(stdout); continue; }
+        *(volatile u64 *)(R + OFF_ACK) = 0; x_qps(&me); int bad = x_connect(&me, &o); if (!bad) full_io(c, &me, sizeof me, 1); close(c); printf("WIRE reader %s\n", bad ? "NOT connected" : "connected"); fflush(stdout); }
+    return NULL;
+}
+static void x_join(const char *ip, struct xhello *h, int *sock) {	// the reader's side, first half: who are you, how big are you
+    int c = -1; for (int i = 0; i < 1200; i++) { c = socket(AF_INET, SOCK_STREAM, 0); struct sockaddr_in s = { .sin_family = AF_INET, .sin_port = htons(XPORT_TCP + port_add) }; inet_aton(ip, &s.sin_addr); if (!connect(c, (void *)&s, sizeof s)) break; close(c); c = -1; usleep(100000); } if (c < 0) die("no primary at %s", ip);
+    int one = 1; setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &one, 4); if (full_io(c, h, sizeof *h, 0) || h->magic != GS_MAGIC) die("hello"); *sock = c;
+}
+static void x_join2(int c) { struct xinfo me; x_qps(&me); if (full_io(c, &me, sizeof me, 1) || full_io(c, &X.o, sizeof X.o, 0)) die("exchange"); if (x_connect(&me, &X.o)) die("connect"); close(c); }
+// before the crash: the other side makes n spare pairs, tied to queue pair numbers and start numbers that I choose. They go to the disk here
+static void x_spares(const char *ip, const char *file, int n) {
+    struct xspare *a = calloc(n, sizeof *a); int f = open("/dev/urandom", O_RDONLY); for (int i = 0; i < n; i++) { int c; x_join(ip, &a[i].h, &c); struct xinfo *m = &a[i].me; if (read(f, m->psn, sizeof m->psn) != sizeof m->psn) die("random"); m->pad = SPARE; m->mtu = X.mtu; m->rd = X.rd;
+        for (int k = 0; k < 2; k++) { m->psn[k] &= 0xffffff; m->qpn[k] = 200 + i * 8 + k; } if (!X.pvm) { union ibv_gid g; if (ibv_query_gid(X.ctx, 1, X.gidx, &g)) die("gid"); memcpy(m->gid, g.raw, 16); } if (full_io(c, m, sizeof *m, 1) || full_io(c, &a[i].o, sizeof a[i].o, 0)) die("spare %d", i); close(c); }
+    close(f); f = open(file, O_WRONLY | O_CREAT | O_TRUNC, 0600); if (f < 0 || full_io(f, a, n * sizeof *a, 1) || fsync(f)) die("%s", file); close(f); sync(); free(a); printf("SPARE %d connections written to the disk\n", n); fflush(stdout); }
+static struct xspare xs; static void x_file(const char *file, int k) { int f = open(file, O_RDONLY); if (f < 0 || pread(f, &xs, sizeof xs, k * sizeof xs) != sizeof xs || xs.h.magic != GS_MAGIC) die("%s, number %d", file, k); close(f); }
+// after the restart: queue pairs until the two numbers come that the other side expects. No word from the other side is needed
+static void x_revive(void) {
+    X.o = xs.o; if (X.pvm) return; u64 t0 = now(CLOCK_MONOTONIC); u32 n = 0, first = 0; for (int i = 0; i < 2; i++) { if (!(X.cq[i] = ibv_create_cq(X.ctx, 128, NULL, NULL, 0))) die("create cq"); for (;;) { struct ibv_qp_init_attr a = { .send_cq = X.cq[i], .recv_cq = X.cq[i], .qp_type = IBV_QPT_RC, .cap = { .max_send_wr = 64, .max_recv_wr = 1, .max_send_sge = 1, .max_recv_sge = 1 } }; if (!(X.qp[i] = ibv_create_qp(X.pd, &a))) die("create qp"); if (!n++) first = X.qp[i]->qp_num; if (X.qp[i]->qp_num == xs.me.qpn[i]) break; ibv_destroy_qp(X.qp[i]); if (n > 300000) die("the number %u does not come", xs.me.qpn[i]); }
+        struct ibv_qp_attr s = { .qp_state = IBV_QPS_INIT, .port_num = 1, .qp_access_flags = 0 }; if (ibv_modify_qp(X.qp[i], &s, IBV_QP_STATE | IBV_QP_PKEY_INDEX | IBV_QP_PORT | IBV_QP_ACCESS_FLAGS)) die("qp init"); }
+    if (x_connect(&xs.me, &X.o)) die("connect"); printf("REVIVE spare connection from the disk: numbers %u and %u after %u queue pairs (first one %u), %.1f ms, no word from the other server\n", xs.me.qpn[0], xs.me.qpn[1], n, first, (now(CLOCK_MONOTONIC) - t0) / 1e6); fflush(stdout); }

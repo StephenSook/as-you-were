@@ -1,0 +1,2 @@
+plain,server,worker,attach,pace:10000
+plain,power,server,worker,attach,check:0:CONFIRMED:1

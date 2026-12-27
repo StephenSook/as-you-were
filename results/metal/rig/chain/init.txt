@@ -1,0 +1,32 @@
+ #!/bin/busybox sh
+# crash after crash on one server without a firmware restart: each small kernel lets the guest go on in place, loads the next small kernel into the other area, and dies too
+/bin/busybox --install -s /bin; export PATH=/bin; mount -t proc p /proc; mount -t sysfs s /sys; mount -t devtmpfs d /dev; mkdir -p /log /run; . /cfg
+nap() { local e=$(($(cut -d. -f1 /proc/uptime) + $1)); while [ $(cut -d. -f1 /proc/uptime) -lt $e ]; do usleep 100000; done; }	# the sleep of this shell returns at once when a child has ended before
+:; GEN=1
+for w in $(cat /proc/cmdline); do case $w in own_gen=*) GEN=${w#*=};; own_num=*) NUM=${w#*=};; own_ta=*) TA=${w#*=};; own_ncpu=*) NCPU=${w#*=};; esac; done
+m() { echo "$(/bin/tick since $TA $KHZ) $(cut -d' ' -f1 /proc/uptime) $*" >> /log/steps; }
+m "small kernel $GEN: its first program runs, memory $(grep MemTotal /proc/meminfo | tr -s ' ' | cut -d' ' -f2) KiB"; (nap 170; echo 1 > /proc/sys/kernel/sysrq; echo b > /proc/sysrq-trigger) &
+(for f in /sys/bus/pci/devices/${PCI%.*}.*; do [ "${f##*/}" = "$PCI" ] || echo none > $f/driver_override; done
+for x in $(cat /m/net); do insmod /m/$x 2>> /log/err; done; for i in $(seq 1 500); do for d in /sys/class/net/*; do [ "$(cat $d/address)" = "$MAC" ] && D=${d##*/}; done; [ -n "$D" ] && break; usleep 5000; done
+ip link set lo up; ip link set $D mtu $MTU; ip addr add $IP/$PX dev $D; ip link set $D up; ip route add default via $GW; arp -i $D -s $GW $GWMAC; m "network device $D is on"; (/bin/ttt pairs 4 20 > /log/pairs.txt 2>&1; /bin/ttt ask $IP $PEER ${TTT:-3} 4 > /log/ttt.txt 2>&1 &)
+/sbin/ip link add br0 address 02:ff:00:00:01:$SIDE type bridge stp_state 0 forward_delay 0 2>> /log/err; /sbin/ip link add vx0 type vxlan id 77 local $IP remote $PEER dstport 4789 dev $D 2>> /log/err; /sbin/ip link set vx0 mtu 1450 master br0 up 2>> /log/err; ip link set br0 up; ip addr add 10.77.0.$((10 + 0x$SIDE))/24 dev br0
+for i in $(seq 1 2000); do [ -e /sys/class/net/gtap ] && break; usleep 2000; done; if [ -e /sys/class/net/gtap ]; then /sbin/ip link set gtap master br0 up 2>> /log/err; m "the guest is on the network again"; else m "no guest, nothing to put on the network"; fi; touch /run/net) &
+/bin/tick run /run/tick.at &
+for x in $(cat /m/kvm); do insmod /m/$x $(eval echo \$P_$(echo ${x%.ko} | tr - _)) 2>> /log/err; done; [ -n "$HP" ] && echo $HP > /sys/module/kvm/parameters/halt_poll_ns; AG=; [ $GEN -lt $CHAIN ] && { insmod /m/khsave.ko 2>> /log/err; AG=--again; }; m "KVM is loaded: $(ls /dev/kvm) avic=$(cat /sys/module/kvm_amd/parameters/avic) $(ls /dev/khsave 2>/dev/null)"
+cd /log; /bin/rvmm own --phys $PHYS --number $NUM $AG --cpu0 2 --beatcpu 1 --con g.log --dump pair.bin $TOPT > v.log 2>&1 < /dev/null & R=$!
+for i in $(seq 1 3000); do grep -qE '^RESULT|REFUSED|FAIL' v.log 2>/dev/null && break; kill -0 $R 2>/dev/null || break; usleep 2000; done; m "$(grep -E '^RESULT|REFUSED|FAIL' v.log | head -1 | cut -c1-120)"
+m "$(/bin/notes $NCPU)"
+if [ $GEN -lt $CHAIN ] && grep -q '^RESULT last' v.log; then
+  echo 1 > /proc/sys/kernel/panic_on_oops; echo ${PN:-0} > /sys/module/kernel/parameters/crash_kexec_post_notifiers; echo "post_notifiers=$(cat /sys/module/kernel/parameters/crash_kexec_post_notifiers)" >> err; /sbin/vmcore-dmesg /proc/vmcore 2>> err | tail -300 > panic.txt
+  if [ $((GEN % 2)) = 1 ]; then NL=$YL; else NL=$XL; fi	# low memory of the area into which the next kernel goes
+  /bin/keep get 30 /vmlinuz && /bin/keep get 31 /all.gz || m "FAIL: the next kernel is not in the kept memory"; for i in $(seq 1 100); do [ -s /run/tick.at ] && break; usleep 20000; done; N2=$(grep -o 'number of the next run 0x[0-9a-f]*' v.log | grep -o '0x.*')
+  SC=; [ $((GEN % 2)) = 1 ] && SC='memmap=14M@0x83d000000 memmap=14M%0x83d000000-2+1'	# early data of a kernel goes to the highest address: a small piece above both areas, else it would lie in the area that must stay free
+  if [ $((GEN % 2)) = 1 ]; then BH=$XH; else BH=$YH; fi	# the next kernel's other area is the one this kernel lives in
+  /sbin/kexec -s -p /vmlinuz --initrd=/all.gz --append="rdinit=/init nr_cpus=6 disable_cpu_apicid=0 reset_devices quiet loglevel=3 panic=15 ip=off $([ "${PN:-0}" = 1 ] && echo crash_kexec_post_notifiers) own_gen=$((GEN + 1)) own_num=$N2 own_ta=$(cut -d' ' -f1 /run/tick.at) nokaslr own_ncpu=$(nproc) $SC memmap=256M@$NL memmap=256M%$NL-2+1 memmap=1G@$BH memmap=1G%$BH-2+1 crashkernel=1G@$BH" >> err 2>&1; m "small kernel $((GEN + 1)) is loaded: $(cat /sys/kernel/kexec_crash_loaded), reserved $(cat /sys/kernel/kexec_crash_size)"
+  for i in $(seq 1 500); do [ -e /run/net ] && break; usleep 10000; done; nap ${DWELL:-3}; KIND=$(echo $KINDS | cut -d, -f$GEN | tr _ ' '); kill -URG $R; usleep 250000; m "small kernel $GEN dies now: $KIND"; dmesg > dmesg.txt; tar c -C /log . > /l.tar; /bin/keep put $GEN /l.tar || m "FAIL log not kept"
+  if [ "$(cat /sys/kernel/kexec_crash_loaded)" = 1 ]; then case "$KIND" in sysrq|'') taskset 20 sh -c 'echo sysrq > /dev/khsave; echo c > /proc/sysrq-trigger';; *) taskset 20 sh -c "echo '$KIND' > /dev/khsave";; esac; nap 20; m "FAIL: still alive after $KIND"; else m "FAIL: no next kernel, the chain ends here"; fi
+fi
+[ "$DRV" = after ] && /bin/drv $TA $KHZ $NUM /m/disk $ROUND 2>> /log/err
+nap 2; /sbin/vmcore-dmesg /proc/vmcore 2>> err | tail -400 > panic.txt; nap ${RUN:-10}; m "end of the round"; kill -TERM $R; nap 1; dmesg > dmesg.txt; for g in $(seq 1 $((GEN - 1))); do mkdir -p /log/gen$g; /bin/keep get $g /l.tar && tar x -C /log/gen$g -f /l.tar || m "log of small kernel $g is lost"; done
+(cat /m/disk | while read x; do insmod /m/$x 2>> err; done); T=; for i in $(seq 1 200); do for q in /dev/nvme*n1p1; do [ -b $q ] && [ "$(dd if=$q bs=18 count=1 2>/dev/null)" = "MINLOG-FREE-SPACE!" ] && T=$q; done; [ -n "$T" ] && break; usleep 20000; done
+[ -n "$T" ] && { tar c -C /log . > /tmp.tar; s=$(wc -c < /tmp.tar); (printf "MINLOG %012d" $s; dd if=/dev/zero bs=1 count=493 2>/dev/null; cat /tmp.tar) | dd of=$T bs=1M conv=fsync 2>/dev/null; sync; nap 1; }; echo 1 > /proc/sys/kernel/sysrq; echo b > /proc/sysrq-trigger; nap 100

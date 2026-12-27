@@ -1,0 +1,1 @@
+IPI=1 KIT=chain CHAIN=10 DWELL=2 KINDS=ackpanic_2,ackpanic_5,ackpanic_1,ackpanic_2,ackpanic_5,ackpanic_1,ackpanic_2,ackpanic_5,ackpanic_1 RUN=12 one fo1 server-b 2 'ackpanic 1'

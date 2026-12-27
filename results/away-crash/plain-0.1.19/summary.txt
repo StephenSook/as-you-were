@@ -1,0 +1,31 @@
+away-crash-plain-0.1.19: 3 rounds in which the server crashed that a machine had opened a connection on and left
+
+plain-1 began at 2026-12-25 22:55:36 UTC, tests of commit 2400979854ec2d3dfe26cb4bf840dd60ab357aa6
+seed 1: the machine was 22.7 s old at the order to move, and then 18.5 s on the other server before the crash
+FAIL plain-1: bytes_missing connection_ended reset
+  connection_ended: for the outside it ended like this: ConnectionResetError: [Errno 104] Connection reset by peer
+  reset: 26.66 s after the panic a reset came from the first server's address, one of that server itself (TTL 64)
+  bytes_missing: the machine has 945152 of the 1095014 bytes that the outside sent, 149862 are missing, and it still waits for more
+  the first server's worker ran again 17.0 s after the panic
+
+plain-2 began at 2026-12-25 23:00:14 UTC, tests of commit 2400979854ec2d3dfe26cb4bf840dd60ab357aa6
+seed 2: the machine was 39.1 s old at the order to move, and then 19.5 s on the other server before the crash
+FAIL plain-2: bytes_missing connection_ended reset
+  connection_ended: for the outside it ended like this: ConnectionResetError: [Errno 104] Connection reset by peer
+  reset: 26.55 s after the panic a reset came from the first server's address, one of that server itself (TTL 64)
+  bytes_missing: the machine has 1296384 of the 1446246 bytes that the outside sent, 149862 are missing, and it still waits for more
+  the first server's worker ran again 16.9 s after the panic
+
+plain-3 began at 2026-12-25 23:04:47 UTC, tests of commit 2400979854ec2d3dfe26cb4bf840dd60ab357aa6
+seed 3: the machine was 24.8 s old at the order to move, and then 15.4 s on the other server before the crash
+FAIL plain-3: bytes_missing connection_ended reset
+  connection_ended: for the outside it ended like this: ConnectionResetError: [Errno 104] Connection reset by peer
+  reset: 26.25 s after the panic a reset came from the first server's address, one of that server itself (TTL 64)
+  bytes_missing: the machine has 924672 of the 1074534 bytes that the outside sent, 149862 are missing, and it still waits for more
+  the first server's worker ran again 17.8 s after the panic
+
+FACT {"id": "away-crash-plain-0.1.19-went-on", "value": 0, "unit": "rounds", "n": 3, "worst": null, "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6", "run": "away-crash-plain-0.1.19"}
+FACT {"id": "away-crash-plain-0.1.19-reset", "value": 3, "unit": "rounds", "n": 3, "worst": null, "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6", "run": "away-crash-plain-0.1.19"}
+FACT {"id": "away-crash-plain-0.1.19-reset-s", "value": 26.55, "unit": "seconds", "n": 3, "worst": 26.66, "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6", "run": "away-crash-plain-0.1.19"}
+FACT {"id": "away-crash-plain-0.1.19-missing", "value": 149862, "unit": "bytes", "n": 3, "worst": 149862, "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6", "run": "away-crash-plain-0.1.19"}
+FACT {"id": "away-crash-plain-0.1.19-back-s", "value": 17.0, "unit": "seconds", "n": 3, "worst": 17.8, "commit": "2400979854ec2d3dfe26cb4bf840dd60ab357aa6", "run": "away-crash-plain-0.1.19"}

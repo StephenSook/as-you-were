@@ -1,0 +1,5 @@
+# The release of virtax that all of this goes by: virtax/ holds its source, ./try runs the makers' own build of it, and ours is
+# made from it. Its number stands nowhere else in tests/qemu. The sum is that of SHA256SUMS, which names all other files.
+version 0.1.19
+megabytes 93
+sums 107a480f20d6419d92b19dff1610f4ad83d62f43308c7b8445af76417337d389

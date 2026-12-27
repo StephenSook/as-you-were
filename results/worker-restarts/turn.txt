@@ -1,0 +1,9 @@
+memory free at the start: 34 GB
+12:21:49 load 20.78: tree 1b0e67cc97644e51d936ed08b09b0217a15b8da9 of b4b3af32e, 0 changes, 182dd2c7d7b2c091
+12:23:10 load 16.15: ready a, try 1: exit 0
+12:24:26 load 16.10: restarts: exit 0
+12:25:10 load 32.52: crash-after: exit 0
+12:25:42 load 37.42: ready b, try 1: exit 0
+12:26:35 load 26.04: crash: exit 0
+12:26:36 load 26.04: the server is down
+ended 0

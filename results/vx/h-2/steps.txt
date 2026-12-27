@@ -1,0 +1,17 @@
+   942 ms the worker is told of 12 machines
+  1093 ms the server's own drives are there
+  1239 ms the storage server is started
+  2015 ms the network is there
+  2023 ms machine mch_1b5e8879cf4e10d5cb6c goes on
+  2037 ms machine mch_a64c7a6497b11a784032 goes on
+  2037 ms machine mch_68c144f529685c2e38bc goes on
+  2038 ms machine mch_80f3a84e03b5fcbcbd72 goes on
+  2049 ms machine mch_399f3305ba33a1f81ac8 goes on
+  2049 ms machine mch_e0f9df23e17c2198ddc7 goes on
+  2053 ms machine mch_39b8b262c18ee189a13d goes on
+  2058 ms machine mch_4bd532c55b404afa8429 goes on
+  2070 ms machine mch_c55830a82ff606899c37 goes on
+  2070 ms machine mch_7b1d86704a0dca0f17d7 goes on
+  2094 ms machine mch_8adfcfdb24461e68c6b8 goes on
+  2104 ms machine mch_c5cbb77cf25f8db55ee6 goes on
+  2134 ms 3 processors run

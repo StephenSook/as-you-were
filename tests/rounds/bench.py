@@ -20,7 +20,7 @@ from faults import boot
 from judge import read, totals
 from run import locked_server, provenance, target
 from stock import Databases, IMAGES, invoke
-from virtax import Rig, SERVER, session, startup
+from virtax import Rig, session, startup
 from witness import clock, save
 
 HERE = Path(__file__).resolve().parent
@@ -228,7 +228,7 @@ def measure(root, rig, bound, db, digest, replica):
     meta = provenance(rig)
     if replica:
         caller = os.sched_getaffinity(0)
-        server = os.sched_getaffinity(bound[1])
+        server = os.sched_getaffinity(bound[1]["qemu_pid"])
         cores = {Path(f"/sys/devices/system/cpu/cpu{i}/topology/thread_siblings_list").read_text()
                  for i in caller | server}
         if len(caller) != 1 or len(server) != 4 or len(cores) != 5:
@@ -238,7 +238,7 @@ def measure(root, rig, bound, db, digest, replica):
         raise ValueError("plain control requires the stock release")
     save(root / "meta.json", dict(**meta, version=rig.version, rig="qemu", images=IMAGES,
          probe_sha256=digest, rules_sha256=sha256(RULE_FILE.read_bytes()).hexdigest(),
-         caller_cpus=sorted(os.sched_getaffinity(0)), server_cpus=sorted(os.sched_getaffinity(bound[1])),
+         caller_cpus=sorted(os.sched_getaffinity(0)), server_cpus=sorted(os.sched_getaffinity(bound[1]["qemu_pid"])),
          pgbench=invoke(["pgbench", "--version"])), "x")
     subprocess.run(["pgbench", *db.command("pgbench")[1:-1], "-i", "-s", "1"],
                    capture_output=True, check=True, timeout=90)
@@ -288,7 +288,7 @@ def main():
     if args.rig != "qemu" or not args.server:
         p.error("the stock control requires an isolated QEMU server")
     root.mkdir(parents=True)
-    rig = Rig(args.server, os.getenv("AYW_SERVER", SERVER))
+    rig = Rig(args.server, os.getenv("AYW_SERVER"))
     with locked_server(rig) as bound, session(args.run) as owner:
         with startup():
             rig.create(owner)

@@ -1,0 +1,74 @@
+[  149.388776] sysrq: Trigger a crash
+[  149.388907] Kernel panic - not syncing: sysrq triggered crash
+[  149.409003] CPU: 3 UID: 0 PID: 2701 Comm: bash Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  149.410658] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  149.411299] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[  149.412362] Call Trace:
+[  149.412664]  <TASK>
+[  149.412941]  dump_stack_lvl+0x27/0xa0
+[  149.413382]  dump_stack+0x10/0x20
+[  149.413780]  vpanic+0x38c/0x450
+[  149.415917]  panic+0x5f/0x60
+[  149.416308]  sysrq_handle_crash+0x1a/0x20
+[  149.416831]  __handle_sysrq+0xe5/0x260
+[  149.417318]  write_sysrq_trigger+0x62/0x90
+[  149.417848]  proc_reg_write+0x69/0xa0
+[  149.418293]  vfs_write+0x10d/0x480
+[  149.418707]  ? from_kgid_munged+0x17/0x30
+[  149.423344]  ? cp_new_stat+0x141/0x180
+[  149.423798]  ksys_write+0x71/0xf0
+[  149.424248]  __x64_sys_write+0x19/0x30
+[  149.424696]  x64_sys_call+0x259/0x26e0
+[  149.425152]  do_syscall_64+0xd9/0x5a0
+[  149.427737]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  149.428493]  ? do_syscall_64+0x116/0x5a0
+[  149.429006]  ? do_syscall_64+0x116/0x5a0
+[  149.429479]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  149.434044]  ? do_syscall_64+0x116/0x5a0
+[  149.434518]  ? exc_page_fault+0x92/0x1c0
+[  149.435339]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  149.435999] RIP: 0033:0x78d14591c484
+[  149.436428] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d c5 eb 0e 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[  149.438536] RSP: 002b:00007fffc17a6958 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[  149.468793] RAX: ffffffffffffffda RBX: 0000000000000002 RCX: 000078d14591c484
+[  149.469632] RDX: 0000000000000002 RSI: 00005e2256f68550 RDI: 0000000000000001
+[  149.470472] RBP: 00007fffc17a6980 R08: 000078d145a03b20 R09: 0000000000000410
+[  149.471317] R10: 0000000000000001 R11: 0000000000000202 R12: 0000000000000002
+[  149.472157] R13: 00005e2256f68550 R14: 000078d145a045c0 R15: 000078d145a01ee0
+[  149.473003]  </TASK>
+layers: the kept region: armed
+[    0.712431] virtax_host: loading out-of-tree module taints kernel.
+[    0.712437] virtax_host: module verification failed: signature and/or required key missing - tainting kernel
+[    0.777032] virtax_host: machines' pages come from the kept region, 8192 MiB at 0x100000000, 8018 MiB of them for pages
+[    0.779182] virtax_host: found 10 regions, 22 layers and 275405 pages of the kernel that crashed again in 60900 us; 0 regions are refused, 0 pages were in no layer any more
+
+running 1 test
+test sums ... 
+virtax-sum: region-1 mch_de0741f1209c3910173a.18f4066c53a96ae6 virtax-mch_de0741f1209c3910173a 268435456 36145 894d0ae4befd6177cb7d0109d007542c948ed4dc8945c0f5be64e75900261c2c
+
+virtax-sum: region-10 mch_c5f241b5f78bc68694d6.18f40669c75cc4be virtax-mch_c5f241b5f78bc68694d6 268435456 36160 1946241481b27c0725dba31c4c9fc0d28fa4fc152314ff6c6c5761d22ec081e9
+
+virtax-sum: region-2 mch_9d013d793e32f83e1adc.18f4066826ddca0a virtax-mch_9d013d793e32f83e1adc 268435456 35720 16c93df217673d97111e1d4111ce5e30479d7f9287cd5eab1ccde4d1e3a33b61
+
+virtax-sum: region-3 mch_df2b4bd4534881d35982.18f40668cdb396a9 virtax-mch_df2b4bd4534881d35982 268435456 36147 cfcab59f3956d1ba3488e745ac654ced35a92d3716369b68ac2a5cea429da417
+
+virtax-sum: region-4 mch_665fb5e7065ce05f2188.18f40664d8b97d0a virtax-mch_665fb5e7065ce05f2188 268435456 36136 ce89a14803d8ad2d653c07b97895182f5084cb59f9bb76d25999284201fd60da
+
+virtax-sum: region-5 mch_f91c4240668bf8b9256d.18f4066cb8f82e07 virtax-mch_f91c4240668bf8b9256d 268435456 36155 22f6a50c66f990f24733c17d5e17c317e1801b79f840c928d13778bae386815a
+
+virtax-sum: region-6 mch_1afa0a38f1f59626532c.18f406680d76fd9e virtax-mch_1afa0a38f1f59626532c 268435456 36155 73ecf2fe019e4e62989fcb14775126b2e439f3754cb506737bd952cbba6d0f9a
+
+virtax-sum: region-7 mch_5ca301d7a2edb417288f.18f40668820b1149 virtax-mch_5ca301d7a2edb417288f 268435456 35732 3638d056c5bdba1c11f6b29d6cfabcc27d4a39be697445085263972c70d72734
+
+virtax-sum: region-8 mch_4d0e19770954c320d710.18f4066d13a74224 virtax-mch_4d0e19770954c320d710 268435456 35733 8ce41e17bffcf22eb133a18142a81ec4a1075c731ba9a72bc2a7bbaff651690e
+
+virtax-sum: region-9 mch_7165c5ada9f6c63a51dc.18f4066989824c85 virtax-mch_7165c5ada9f6c63a51dc 268435456 36161 b5dd8b5748d9476c019c25b5e634e9c1e226a2054ffc9f0705709f2859d18a80
+
+virtax-sums: 10 regions, 22 layers, 275405 pages, armed true, found true
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 4.76s
+
+
+layers: done
+[    5.583104] reboot: Power down

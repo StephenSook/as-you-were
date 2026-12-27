@@ -1,0 +1,22 @@
+2026-12-23T22:46:49.494936Z  INFO virtax_guest_program: listening at=/run/virtax/vmm/raised-mch_25b011aa42ec183663c3.sock
+2026-12-23T22:46:49.496862Z  INFO virtax_vmm::orders: the next machine is kept directory="/keep/machines/mch_25b011aa42ec183663c3" back=true
+2026-12-23T22:46:49.497494Z  INFO virtax_vmm::orders: the machine is taken took_us=92
+2026-12-23T22:46:49.500584Z  INFO virtax_vmm::vm: the machine is made how="prepared" total_us=2316 steps_us="vm=481 memory=1474 disks=89 nets=140 devices=23 processors=102"
+2026-12-23T22:46:49.500620Z  INFO virtax_vmm::orders: the machine is prepared took_us=3492
+2026-12-23T22:46:49.501035Z  INFO virtax_vmm::orders: the machine's state is read decoded_us=50 bytes=42805
+2026-12-23T22:46:49.502887Z  WARN virtax_vmm::keep: the machine is not protected why="nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it"
+2026-12-23T22:46:49.502974Z  INFO virtax_vmm::vm: the machine is made how="come back" total_us=2358 steps_us="joined=832 set=801 answered=609 started=99 told=13"
+2026-12-23T22:46:49.503011Z  INFO virtax_vmm::orders: the machine is restored took_us=2038 paused=false
+2026-12-23T22:46:49.621459Z  INFO virtax_vmm::vm::virtio::vhost_user: a block is joined to the storage server volume=dsk_2f9749441d370be79b8e took_us=41
+2026-12-23T22:46:49.622015Z  INFO virtax_vmm::vm::virtio: a device whose link broke goes on device=boot
+2026-12-23T22:46:54.898855Z  WARN virtax_vmm::vm::virtio::vhost_user: the storage server hung up the block's link volume=dsk_2f9749441d370be79b8e
+2026-12-23T22:46:54.901051Z  WARN virtax_vmm::vm: a device whose link broke cannot be joined again yet: it is lost, and tried again until it can be had, its requests waiting meanwhile device=boot error="the storage server cannot serve the volume dsk_2f9749441d370be79b8e: No such file or directory (os error 2)"
+2026-12-23T22:46:55.861871Z  WARN virtax_vmm::vm::virtio::vhost_user: the block's link is down; the block is joined to the storage server again volume=dsk_2f9749441d370be79b8e error="vhost-user: socket is broken: Broken pipe (os error 32)"
+2026-12-23T22:46:55.862666Z  INFO virtax_vmm::storage: the storage server had given the volume a later attachment: this one let nothing go volume=dsk_2f9749441d370be79b8e attachment=1798066008364818196
+2026-12-23T22:46:55.862930Z  INFO virtax_vmm::vm::virtio::vhost_user: a block is joined to the storage server volume=dsk_2f9749441d370be79b8e took_us=245
+2026-12-23T22:46:55.863440Z  INFO virtax_vmm::vm::virtio: a device whose link broke goes on device=boot
+2026-12-23T22:46:55.863465Z  INFO virtax_vmm::vm: a device whose link broke is joined again device=boot tries=5 took_ms=964
+2026-12-23T22:46:58.782887Z  INFO virtax_vmm::orders: the machine's processors run a share of the time share=1.0
+2026-12-23T22:47:03.275870Z  INFO virtax_vmm::storage: the storage server had given the volume a later attachment: this one let nothing go volume=dsk_2f9749441d370be79b8e attachment=1798066015447900593
+2026-12-23T22:47:03.276545Z  INFO virtax_vmm::vm::virtio::net: the frames left unread on the tap as the vmm lets it go, and those it dropped tap=virtax-x795164f unread=0 dropped=Some(0)
+2026-12-23T22:47:03.294391Z  INFO virtax_guest_program: stopping

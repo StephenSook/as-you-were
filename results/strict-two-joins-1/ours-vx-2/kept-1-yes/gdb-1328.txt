@@ -1,0 +1,147 @@
+[New LWP 1440]
+[New LWP 1439]
+[New LWP 1438]
+[New LWP 1436]
+[New LWP 1434]
+[New LWP 1427]
+[New LWP 1426]
+[New LWP 1424]
+[New LWP 1405]
+[New LWP 1332]
+[New LWP 1331]
+[New LWP 1330]
+[New LWP 1329]
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+0x00007242c912716d in syscall () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 14 (Thread 0x7242c8fff6c0 (LWP 1329) "tokio-rt-worker"):
+#0  0x00007242c9129f12 in epoll_wait () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005d015336e2c9 in <tokio::runtime::io::driver::Driver>::turn ()
+#2  0x00005d015336df13 in <tokio::runtime::time::Driver>::park_internal ()
+#3  0x00005d015336afbb in <tokio::runtime::scheduler::multi_thread::worker::Context>::park_internal ()
+#4  0x00005d015336945e in tokio::runtime::task::raw::poll::<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule> ()
+#5  0x00005d015335435c in std::sys::backtrace::__rust_begin_short_backtrace::<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()> ()
+#6  0x00005d015335d12a in <std::thread::lifecycle::spawn_unchecked<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} ()
+#7  0x00005d0153345db4 in <std::sys::thread::unix::Thread>::new::thread_start ()
+#8  0x00007242c909c874 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#9  0x00007242c9129b0c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 13 (Thread 0x7242c8dfe6c0 (LWP 1330) "tokio-rt-worker"):
+#0  0x00007242c912716d in syscall () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005d015336b0b7 in <tokio::runtime::scheduler::multi_thread::worker::Context>::park_internal ()
+#2  0x00005d015336945e in tokio::runtime::task::raw::poll::<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule> ()
+#3  0x00005d015335435c in std::sys::backtrace::__rust_begin_short_backtrace::<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()> ()
+#4  0x00005d015335d12a in <std::thread::lifecycle::spawn_unchecked<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} ()
+#5  0x00005d0153345db4 in <std::sys::thread::unix::Thread>::new::thread_start ()
+#6  0x00007242c909c874 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#7  0x00007242c9129b0c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 12 (Thread 0x7242c09ff6c0 (LWP 1331) "tokio-rt-worker"):
+#0  0x00007242c912716d in syscall () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005d015336b0b7 in <tokio::runtime::scheduler::multi_thread::worker::Context>::park_internal ()
+#2  0x00005d015336945e in tokio::runtime::task::raw::poll::<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule> ()
+#3  0x00005d015335435c in std::sys::backtrace::__rust_begin_short_backtrace::<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()> ()
+#4  0x00005d015335d12a in <std::thread::lifecycle::spawn_unchecked<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} ()
+#5  0x00005d0153345db4 in <std::sys::thread::unix::Thread>::new::thread_start ()
+#6  0x00007242c909c874 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#7  0x00007242c9129b0c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 11 (Thread 0x7242c8bfd6c0 (LWP 1332) "tokio-rt-worker"):
+#0  0x00007242c912716d in syscall () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005d015336b0b7 in <tokio::runtime::scheduler::multi_thread::worker::Context>::park_internal ()
+#2  0x00005d015336945e in tokio::runtime::task::raw::poll::<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule> ()
+#3  0x00005d015335435c in std::sys::backtrace::__rust_begin_short_backtrace::<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()> ()
+#4  0x00005d015335d12a in <std::thread::lifecycle::spawn_unchecked<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} ()
+#5  0x00005d0153345db4 in <std::sys::thread::unix::Thread>::new::thread_start ()
+#6  0x00007242c909c874 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#7  0x00007242c9129b0c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 10 (Thread 0x7242c89cb6c0 (LWP 1405) "tokio-rt-worker"):
+#0  0x00007242c912bd0b in recvmsg () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005d01536261c9 in vmm_sys_util::unix::sock_ctrl_msg::raw_recvmsg ()
+#2  0x00005d01533b171e in <vhost::vhost_user::connection::Endpoint<vhost::vhost_user::message::VhostUserMsgHeader<vhost::vhost_user::message::FrontendReq>>>::recv_into_iovec_all ()
+#3  0x00005d01533b1f4a in <vhost::vhost_user::connection::Endpoint<vhost::vhost_user::message::VhostUserMsgHeader<vhost::vhost_user::message::FrontendReq>>>::recv_body::<vhost::vhost_user::message::VhostUserU64> ()
+#4  0x00005d01533b2381 in <vhost::vhost_user::frontend::FrontendInternal>::recv_reply::<vhost::vhost_user::message::VhostUserU64> ()
+#5  0x00005d01534fb6a3 in <virtax_vmm::vm::virtio::vhost_user::Link>::reach::{closure#1} ()
+#6  0x00005d01534f99c2 in <virtax_vmm::vm::virtio::vhost_user::Link>::reach ()
+#7  0x00005d01534f60b0 in <virtax_vmm::vm::virtio::vhost_user::Join>::open ()
+#8  0x00005d01534f0254 in <virtax_vmm::vm::virtio::vhost_user::VhostUserBlock>::connect ()
+#9  0x00005d01534ed561 in <virtax_vmm::vm::virtio::vhost_user::VhostUserBlock as virtax_vmm::vm::virtio::Backend>::activate ()
+#10 0x00005d015343e6bf in <virtax_vmm::vm::virtio::Transport>::start ()
+#11 0x00005d015343dc7c in <virtax_vmm::vm::virtio::Transport as virtax_vmm::vm::pci::Function>::repair ()
+#12 0x00005d01534bb6c6 in <virtax_vmm::vm::pci::Root>::repair_lost ()
+#13 0x00005d015352fb56 in <virtax_vmm::vm::Vm>::resume_as ()
+#14 0x00005d01535edce5 in tokio::runtime::task::raw::poll::<tokio::runtime::blocking::task::BlockingTask<<virtax_vmm::orders::Orders>::blocking<tonic::response::Response<virtax_vmm::proto::Busy>, <virtax_vmm::orders::Orders as virtax_vmm::proto::vmm_server::Vmm>::resume::{closure#0}::{closure#0}>::{closure#0}::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule> ()
+#15 0x00005d015335435c in std::sys::backtrace::__rust_begin_short_backtrace::<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()> ()
+#16 0x00005d015335d12a in <std::thread::lifecycle::spawn_unchecked<<tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} ()
+#17 0x00005d0153345db4 in <std::sys::thread::unix::Thread>::new::thread_start ()
+#18 0x00007242c909c874 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#19 0x00007242c9129b0c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 9 (Thread 0x7242c87ca6c0 (LWP 1424) "link-dsk_427f45"):
+#0  0x00007242c912716d in syscall () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005d015331e6f6 in <std::sys::sync::mutex::futex::Mutex>::lock_contended ()
+#2  0x00005d0153448031 in virtax_vmm::vm::mend ()
+#3  0x00005d0153447543 in virtax_vmm::vm::mending::{closure#0} ()
+#4  0x00005d0153428e15 in std::sys::backtrace::__rust_begin_short_backtrace::<<virtax_vmm::vm::virtio::vhost_user::Link>::watch::{closure#0}, ()> ()
+#5  0x00005d01534f800b in <std::thread::lifecycle::spawn_unchecked<<virtax_vmm::vm::virtio::vhost_user::Link>::watch::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} ()
+#6  0x00005d0153345db4 in <std::sys::thread::unix::Thread>::new::thread_start ()
+#7  0x00007242c909c874 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#8  0x00007242c9129b0c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 8 (Thread 0x7242c83c86c0 (LWP 1426) "virtax-cpu-0"):
+#0  0x00007242c912716d in syscall () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005d0153423c57 in std::sys::backtrace::__rust_begin_short_backtrace::<<virtax_vmm::vm::vcpu::Processors>::start::{closure#1}, ()> ()
+#2  0x00005d01534cb02e in <std::thread::lifecycle::spawn_unchecked<<virtax_vmm::vm::vcpu::Processors>::start::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} ()
+#3  0x00005d0153345db4 in <std::sys::thread::unix::Thread>::new::thread_start ()
+#4  0x00007242c909c874 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#5  0x00007242c9129b0c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 7 (Thread 0x7242c83c86c0 (LWP 1427) "kvm-nx-lpage-re"):
+#0  0x0000000000000000 in ?? ()
+Backtrace stopped: Cannot access memory at address 0x0
+
+Thread 6 (Thread 0x7242c3fff6c0 (LWP 1434) "virtax-balloon"):
+#0  0x00007242c911b3dd in poll () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005d0153461816 in std::sys::backtrace::__rust_begin_short_backtrace::<<virtax_vmm::vm::virtio::balloon::Balloon as virtax_vmm::vm::virtio::Backend>::activate::{closure#0}, alloc::vec::Vec<core::option::Option<virtio_queue::queue::Queue>>> ()
+#2  0x00005d015352863d in <std::thread::lifecycle::spawn_unchecked<<virtax_vmm::vm::virtio::balloon::Balloon as virtax_vmm::vm::virtio::Backend>::activate::{closure#0}, alloc::vec::Vec<core::option::Option<virtio_queue::queue::Queue>>>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} ()
+#3  0x00005d0153345db4 in <std::sys::thread::unix::Thread>::new::thread_start ()
+#4  0x00007242c909c874 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#5  0x00007242c9129b0c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 5 (Thread 0x7242c3dfe6c0 (LWP 1436) "virtax-pmem"):
+#0  0x00007242c911b3dd in poll () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005d01534652aa in std::sys::backtrace::__rust_begin_short_backtrace::<<virtax_vmm::vm::virtio::pmem::Pmem as virtax_vmm::vm::virtio::Backend>::activate::{closure#0}, virtio_queue::queue::Queue> ()
+#2  0x00005d015352b60b in <std::thread::lifecycle::spawn_unchecked<<virtax_vmm::vm::virtio::pmem::Pmem as virtax_vmm::vm::virtio::Backend>::activate::{closure#0}, virtio_queue::queue::Queue>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} ()
+#3  0x00005d0153345db4 in <std::sys::thread::unix::Thread>::new::thread_start ()
+#4  0x00007242c909c874 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#5  0x00007242c9129b0c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 4 (Thread 0x7242c83c86c0 (LWP 1438) "vhost-1426"):
+#0  0x0000000000000000 in ?? ()
+Backtrace stopped: Cannot access memory at address 0x0
+
+Thread 3 (Thread 0x7242c3bfd6c0 (LWP 1439) "virtax-net-cont"):
+#0  0x00007242c911b3dd in poll () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005d015345570b in std::sys::backtrace::__rust_begin_short_backtrace::<<virtax_vmm::vm::virtio::net::Net as virtax_vmm::vm::virtio::Backend>::activate::{closure#0}, virtio_queue::queue::Queue> ()
+#2  0x00005d015345546c in <std::thread::lifecycle::spawn_unchecked<<virtax_vmm::vm::virtio::net::Net as virtax_vmm::vm::virtio::Backend>::activate::{closure#0}, virtio_queue::queue::Queue>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} ()
+#3  0x00005d0153345db4 in <std::sys::thread::unix::Thread>::new::thread_start ()
+#4  0x00007242c909c874 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#5  0x00007242c9129b0c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 2 (Thread 0x7242c39fc6c0 (LWP 1440) "virtax-vsock"):
+#0  0x00007242c911b3dd in poll () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005d015345e4d9 in std::sys::backtrace::__rust_begin_short_backtrace::<<virtax_vmm::vm::virtio::vsock::Vsock as virtax_vmm::vm::virtio::Backend>::activate::{closure#1}, alloc::vec::Vec<core::option::Option<virtio_queue::queue::Queue>>> ()
+#2  0x00005d015352d135 in <std::thread::lifecycle::spawn_unchecked<<virtax_vmm::vm::virtio::vsock::Vsock as virtax_vmm::vm::virtio::Backend>::activate::{closure#1}, alloc::vec::Vec<core::option::Option<virtio_queue::queue::Queue>>>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} ()
+#3  0x00005d0153345db4 in <std::sys::thread::unix::Thread>::new::thread_start ()
+#4  0x00007242c909c874 in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+#5  0x00007242c9129b0c in ?? () from /lib/x86_64-linux-gnu/libc.so.6
+
+Thread 1 (Thread 0x7242c9239e80 (LWP 1328) "virtax-vmm"):
+#0  0x00007242c912716d in syscall () from /lib/x86_64-linux-gnu/libc.so.6
+#1  0x00005d015335e7e6 in <tokio::runtime::park::Inner>::park ()
+#2  0x00005d015310b70a in virtax_vmm::main ()
+#3  0x00005d01530b5a33 in std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> std::process::ExitCode, std::process::ExitCode> ()
+#4  0x00005d01531725c1 in main ()
+[Inferior 1 (process 1328) detached]

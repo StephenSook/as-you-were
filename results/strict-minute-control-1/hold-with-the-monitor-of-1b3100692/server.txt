@@ -1,0 +1,6 @@
+7.0.0-56-generic
+vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+0.62 0.18 0.06
+2026-12-25T02:13:31Z
+load of the computer under the server: 4.79 8.61 14.30
+mode: strict

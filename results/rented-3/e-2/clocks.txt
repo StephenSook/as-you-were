@@ -1,0 +1,4 @@
+test: 5 right
+e-2 2-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+e-2 2-panic {"clocks": "fit", "exchanges": 333, "room_ms": 5.2, "before_hole": [6194.3, 6199.0], "after_hole": [6193.8, 6198.6], "hole_ms": 2026.4}
+e-2 2-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

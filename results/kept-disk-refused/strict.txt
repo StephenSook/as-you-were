@@ -1,0 +1,1 @@
+this server's Linux ended and the machine was not brought back. It has the label recovery=strict, so it is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks

@@ -52,8 +52,34 @@ fn work(receive: &Mutex<Receiver<Work>>) {
 impl Drop for Workers {
     fn drop(&mut self) {
         self.send = None;
+        // The last to hold it can be a request that ends after its ring: then
+        // this is one of these threads, and it ends as it returns.
+        let own = std::thread::current().id();
         for thread in self.threads.drain(..) {
-            let _ = thread.join();
+            if thread.thread().id() != own {
+                let _ = thread.join();
+            }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_threads_end_when_one_of_them_is_the_last_to_let_go() {
+        let workers = Arc::new(Workers::new(4).unwrap());
+        let (alone, is_alone) = channel::<()>();
+        let (ended, has_ended) = channel();
+        let last = workers.clone();
+        workers.run(move || {
+            is_alone.recv().unwrap();
+            drop(last);
+            ended.send(()).unwrap();
+        });
+        drop(workers);
+        alone.send(()).unwrap();
+        has_ended.recv().expect("it goes on after that");
     }
 }

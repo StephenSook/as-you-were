@@ -1,0 +1,205 @@
+2026-12-24T14:19:12Z turn to plain, release 35828c8be
+2026-12-24T14:19:13Z $ bash /root/ayw/look.sh > /root/ayw/look-ours.txt 2>&1; date -u +%FT%T.%3NZ; bash /root/ayw/package-35828c8be/raise/install/remove.sh; rc=$?; date -u +%FT%T.%3NZ; cat /sys/kernel/kexec_crash_loaded; exit $rc
+2026-12-24T14:19:39.232Z
+Removed. Restart this server now: until then the memory stays taken, and services that run go on with /keep.
+2026-12-24T14:19:39.941Z
+0
+2026-12-24T14:19:35Z exit 0
+2026-12-24T14:19:36Z $ python3 -I /root/ayw/rig/tests/metal/watchdog.py restart 900
+runs, 898 s left
+2026-12-24T14:19:39Z exit 0
+2026-12-24T14:19:40Z systemctl reboot
+2026-12-24T14:20:50Z back after 70 s
+2026-12-24T14:20:50Z $ python3 -I /root/ayw/rig/tests/metal/watchdog.py off
+off
+2026-12-24T14:20:50Z exit 0
+2026-12-24T14:21:03Z $ cat /proc/cmdline; ls -d /keep /usr/lib/raise /var/lib/raise /run/raise /var/lib/virtax/raised/*; bash /root/ayw/look.sh > /root/ayw/look-removed.txt 2>&1; diff /root/ayw/look-ours.txt /root/ayw/look-removed.txt | grep "^[<>]" | cut -c1-200
+BOOT_IMAGE=/boot/vmlinuz-7.0.0-56-generic root=UUID=(id) ro provider consoleblank=0 mpt3sas.max_queue_depth=1000 ds=provider console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0
+ls: cannot access '/usr/lib/raise'/keep
+: No such file or directory
+ls: cannot access '/var/lib/raise': No such file or directory
+ls: cannot access '/run/raise': No such file or directory
+ls: cannot access '/var/lib/virtax/raised/*': No such file or directory
+< 68b9e4455affd2e2 /boot/grub/grub.cfg
+< ac2d50f2c55df6c3 /boot/grub/grubenv
+> 4ddd73d534b7b455 /boot/grub/grub.cfg
+> f64122858064885e /boot/grub/grubenv
+< 5b2f4f5c0a5796cc /etc/default/grub.d/zz-raise.cfg
+< 14fd63c7758877d1 /etc/grub.d/01_raise
+< f75c1fb9f1a13399 /etc/grub.d/42_raise
+< 4fd375e7181a9311 /etc/modprobe.d/raise.conf
+< f031fb6908bbfe56 /etc/modprobe.d/zz-raise-kvm.conf
+< 58eb186c62df5d8d /etc/sysctl.d/90-raise.conf
+< 8fe036508d947150 /etc/systemd/system.conf.d/90-raise.conf
+< /dev/null /etc/systemd/system/kdump.service
+< /dev/null /etc/systemd/system/kdump-tools-dump.service
+< /dev/null /etc/systemd/system/kdump-tools.service
+< /dev/null /etc/udev/rules.d/50-kdump-tools.rules
+< 42bca33469d02b0c /keep/raise/net.json
+< e3b0c44298fc1c14 /keep/raise/net.lock
+< 83ee47245398adee /keep/raise/spare
+< 0e3785de14e158bd /keep/storage/life
+< 2dd5bb66ebed3fd3 /keep/storage/pools
+< e78786e47214317b /usr/lib/raise/apic.sh
+< beabf4dbf76c6074 /usr/lib/raise/arm.sh
+< 3f0937d2d3112559 /usr/lib/raise/build.sh
+< e10b1b8e7002b56b /usr/lib/raise/came-up
+< c57a3857d95d8969 /usr/lib/raise/came-up.sh
+< 7bd82fba45f9141c /usr/lib/raise/devices
+< 3920067bbf0de53a /usr/lib/raise/dumps.sh
+< fcd49b45df2f71e2 /usr/lib/raise/keep.sh
+< 68befba216928049 /usr/lib/raise/kept.sh
+< e10b1b8e7002b56b /usr/lib/raise/line
+< 40de2f18a1f6de5b /usr/lib/raise/net-image.sh
+< 33af85b14904c30c /usr/lib/raise/processor.sh
+< 16340850fee582a0 /usr/lib/raise/raise
+< a7575e2635f67aba /usr/lib/raise/raise-first
+< f4c938bfc3a68ee2 /usr/lib/raise/raise-net
+< 0a73b00c4829d40f /usr/lib/raise/raise-next
+< c61752e97bfe79a7 /usr/lib/raise/raise-state
+< 8b45b40cdac09101 /usr/lib/raise/release
+< 3c7797c8ce0a8e05 /usr/lib/raise/restart.sh
+< 29a84fccc219dfa7 /usr/lib/raise/role.sh
+< 5a237244ac1ad670 /usr/lib/raise/second-7.0.0-56-generic.img
+< 26edf851fd2eef24 /usr/lib/raise/size.sh
+< 60558221dc8c20c4 /usr/lib/raise/start.sh
+< 7144106195cc84fd /usr/lib/raise/units/any-card.conf
+< d2a3ca18d20b007d /usr/lib/raise/units/keep.mount
+< a184c1b0965ac6de /usr/lib/raise/units/raise-arm.service
+< e3f3e1c55bf032c8 /usr/lib/raise/units/raise-came-up.service
+< 01313acacc5647a4 /usr/lib/raise/units/raise-keep.service
+< e14c2af129a53bd0 /usr/lib/raise/units/raise-net.service
+< e6f3909643b42490 /usr/lib/raise/units/raise-watchdog.service
+< 2db1cc245132bd0e /usr/lib/raise/units/raise-watch.service
+< 47e7dfa33e8ce3c1 /usr/lib/raise/units/raise-watch.timer
+< cd5016b124a0be77 /usr/lib/raise/units/virtax-storage.conf
+< 816789bdf44a1962 /usr/lib/raise/units/virtax-worker.conf
+< 13e1b0f761c3bf76 /usr/lib/raise/watchdog.sh
+< ae9b147d30610c1a /usr/lib/systemd/system-generators/raise
+< /usr/lib/raise/restart.sh /usr/lib/systemd/system-shutdown/raise.shutdown
+< /usr/lib/raise/raise /usr/local/sbin/raise
+< f3962981554b4174 /var/lib/raise/areas
+< afe8ad52988a8f15 /var/lib/raise/before/cmdline
+< 4c37020249114ec2 /var/lib/raise/before/grub
+< 4ddd73d534b7b455 /var/lib/raise/before/grub.cfg
+< 6441bef2677921ab /var/lib/raise/before/modules
+< f72003171e1f1a1c /var/lib/raise/before/mounts
+< 763747980a1c2fba /var/lib/raise/before/units
+< 3248f7e41f1d57ea /var/lib/raise/links
+< 6f97eacf3399213f /var/lib/raise/panics
+< /etc/systemd/system.conf.d
+< /keep/lost+found
+< /keep/machines
+< /keep/raise
+< /keep/storage
+< /keep/worker
+< /run/raise
+< /run/raise/unready
+< /usr/lib/raise
+< /usr/lib/raise/units
+< /var/lib/raise
+< /var/lib/raise/before
+< /var/lib/raise/before/grub.d
+< kdump.service masked
+< kdump-tools-dump.service masked
+< kdump-tools.service masked
+< keep.mount enabled-runtime
+< raise-arm.service enabled-runtime
+< raise-came-up.service enabled-runtime
+< raise-keep.service linked-runtime
+< raise-net.service enabled-runtime
+< raise-watch.service linked-runtime
+< raise-watch.timer enabled-runtime
+< session-13.scope transient
+> session-4.scope transient
+< kernel.hardlockup_panic = 1
+> kernel.hardlockup_panic = 0
+< kernel.panic = 10
+> kernel.panic = 0
+< kernel.panic_on_oops = 1
+> kernel.panic_on_oops = 0
+< net.core.netdev_rss_key = 63:a4:94:18:7f:9a:c3:b1:8b:23:2a:1e:c8:92:79:5a:64:be:38:bf:f6:f4:93:49:50:7a:1b:8c:dd:62:83:ac:75:4a:4a:84:0f:7b:12:18:fb:73:e2:e7:ee:84:88:aa:34:62:ed:37:2f:cd:a1:14:fc:5
+> net.core.netdev_rss_key = 3a:37:cd:57:57:ac:c5:82:eb:e7:1c:2c:9d:8f:26:f7:92:b8:20:39:60:00:b2:02:12:7e:48:90:56:55:ff:4b:4c:3f:61:7c:db:8c:2d:c1:77:90:25:6a:6f:75:58:f5:07:bc:dd:ba:83:7d:9d:98:94:7
+< RAISE_USUAL=$(printf '%s\n' $GRUB_CMDLINE_LINUX $GRUB_CMDLINE_LINUX_DEFAULT | sed -n '/^crashkernel=/p' | xargs)
+< export RAISE_USUAL
+< GRUB_CMDLINE_LINUX_DEFAULT=$(printf '%s' "$GRUB_CMDLINE_LINUX_DEFAULT" | sed 's/crashkernel=[^ ]*//g')
+< GRUB_CMDLINE_LINUX="$(printf '%s' "$GRUB_CMDLINE_LINUX" | sed 's/crashkernel=[^ ]*//g') \${raise}"
+< 68b9e4455affd2e206fceaa19d279b9b5b05137621ec43ef1b45eadf493616cd  /boot/grub/grub.cfg
+< raise_state=ok
+< raise_good=e10b1b8e7002
+> cat: '/etc/default/grub.d/*.cfg': No such file or directory
+> 4ddd73d534b7b45514a7fd5a9354c9ed083c6541ee557505ddd193f483fa34c2  /boot/grub/grub.cfg
+< BOOT_IMAGE=/boot/vmlinuz-7.0.0-56-generic root=UUID=(id) ro memmap=8192M$0x100000000 memmap=2048M!0x300000000 crashkernel=2880M panic=10 kho=off provider consoleblank=0 
+< Mem:           17959        1743       14468           4        2079       16216
+< 16
+< 3288334336
+< 1
+> BOOT_IMAGE=/boot/vmlinuz-7.0.0-56-generic root=UUID=(id) ro provider consoleblank=0 mpt3sas.max_queue_depth=1000 ds=provider console=ttyS1,115200n8 console=ttyS0,115200n8 c
+> Mem:           31175        1710       28196           4        1671       29465
+> 14
+> 0
+> 0
+< dax_pmem
+< nd_btt
+< nd_pmem
+> spd5118
+< /sys/module/kvm_amd/parameters/avic:N
+> /sys/module/kvm_amd/parameters/avic:Y
+< /keep /dev/pmem0 ext4
+< /run/netns/vx-ingress nsfs[net:[4026532658]] nsfs
+< /run/netns/vx-ingress nsfs[net:[4026532658]] nsfs
+> /run/netns/vx-ingress nsfs[net:[4026532649]] nsfs
+> /run/netns/vx-ingress nsfs[net:[4026532649]] nsfs
+< jbd2/pmem0-8
+< raise-net
+2026-12-24T14:21:24Z exit 0
+2026-12-24T14:21:24Z $ cd /root/ayw/rig && git rev-parse HEAD && AYW_CACHE=/root/ayw/cache bash tests/metal/virtax.sh release && bash tests/metal/virtax.sh keep && sync
+35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec
+runs, 897 s left
+curl: (7) Failed to connect to 127.0.0.1 port 54221 after 0 ms: Couldn't connect to server
+off
+vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress  x86-64        10.255.255.250  serving                alive   f4b34be023851dd2  5-9
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+2026-12-24T14:21:47Z exit 0
+2026-12-24T14:21:48Z $ python3 -I /root/ayw/rig/tests/metal/watchdog.py restart 900
+runs, 897 s left
+2026-12-24T14:21:51Z exit 0
+2026-12-24T14:21:51Z systemctl reboot
+2026-12-24T14:23:01Z back after 69 s
+2026-12-24T14:23:01Z $ python3 -I /root/ayw/rig/tests/metal/watchdog.py off
+off
+2026-12-24T14:23:01Z exit 0
+2026-12-24T14:23:13Z $ cd /root/ayw/cache/virtax-0.1.19/releases/0.1.19 && sha256sum SHA256SUMS && sha256sum -c SHA256SUMS --ignore-missing; m=$(mktemp -d); tar -xzf virtax-server-linux-x86_64.tar.gz -C "$m"; (cd "$m" && find . -type f -name "virtax-*" -exec sha256sum {} +); sha256sum /usr/local/bin/virtax-*; rm -r -- "$m"; modinfo -F version virtax_host; vx version; systemctl --failed --no-legend; vx node list
+107a480f20d6419d92b19dff1610f4ad83d62f43308c7b8445af76417337d389  SHA256SUMS
+manifest.json: OK
+virtax-guest-x86_64.tar.gz: OK
+virtax-host-dkms_0.1.19_all.deb: OK
+virtax-install-linux-x86_64: OK
+virtax-server-linux-x86_64.tar.gz: OK
+vx-linux-x86_64.tar.gz: OK
+9c13e66d560c5b950797a644649c1781c21cafa09a3b9e7654b5e919f621a8fa  ./bin/virtax-worker
+c2b3b7d7ca62ceb830d5ee5ccd83f8f0458429ebccbaefa1365d06f3ac0ef5c8  ./bin/virtax-vmm
+836b10f7b2c201f034a55184abcfec02a4871fa3143dd83cc2eba8e0c59c2a59  ./bin/virtax-console
+ef303a8de572f48f606cb6799f49e34fb38714d8754035d3e3219d759ae3a429  ./bin/virtax-ingress
+d9d3c7835867522784970b0b54583886875531da622a845b9f59006c45a95cad  ./bin/virtax-control
+138b7413c772183ee2b81cc06480f02c4513dccbeded1ebfea5d454f969544be  ./systemd/virtax-console.service
+4691254057abfc95978f45840aea0c34b099db7bf3e4cff636613d0976f13ee7  ./systemd/virtax-ingress.service
+4acb2d618e2726a5c54b9613e97831d443c095a46e3a2c4b97b5a2814782d53d  ./systemd/virtax-worker.service
+0a00bea5ae69c1e50141f90c81bd704159c71e342d273d948ed20ba402fc8f0e  ./systemd/virtax-control.service
+67977fbda5bf3ca91dacafdd509bcdaf8af2fff3b4003826dbc440d9e08123d7  ./systemd/virtax-storage.service
+836b10f7b2c201f034a55184abcfec02a4871fa3143dd83cc2eba8e0c59c2a59  /usr/local/bin/virtax-console
+d9d3c7835867522784970b0b54583886875531da622a845b9f59006c45a95cad  /usr/local/bin/virtax-control
+ef303a8de572f48f606cb6799f49e34fb38714d8754035d3e3219d759ae3a429  /usr/local/bin/virtax-ingress
+c2b3b7d7ca62ceb830d5ee5ccd83f8f0458429ebccbaefa1365d06f3ac0ef5c8  /usr/local/bin/virtax-vmm
+9c13e66d560c5b950797a644649c1781c21cafa09a3b9e7654b5e919f621a8fa  /usr/local/bin/virtax-worker
+0.1.19
+vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress  x86-64        10.255.255.250  serving                alive   f4b34be023851dd2  5-9
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+2026-12-24T14:23:15Z exit 0
+2026-12-24T14:23:15Z turned

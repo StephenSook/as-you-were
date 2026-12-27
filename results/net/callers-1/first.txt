@@ -1,0 +1,5 @@
+ended the monitor of virtax-xac7e4fa
+cable virtax-xac7e4fa
+index of virtax-xac7e4fa: 8
+{"taken":"/root/known.json","taps":2,"us":282011}
+[[{"name":"VIRTAX_FLOWS","id":39,"key":16,"value":4,"most":262144},{"name":"VIRTAX_ANSWERS","id":38,"key":16,"value":8,"most":262144},{"name":"VIRTAX_OPENED","id":69,"key":16,"value":8,"most":262144},{"name":"VIRTAX_LEFT","id":51,"key":16,"value":16,"most":65536}],[{"name":"VIRTAX_ENTERED","id":75,"key":16,"value":8,"most":262144},{"name":"VIRTAX_FLOWS","id":11,"key":16,"value":4,"most":262144}]]

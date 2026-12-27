@@ -1,0 +1,89 @@
+ready
+done
+{
+ "translated": {
+  "far-first": [
+   47271,
+   47271
+  ],
+  "inside-first": [
+   46881,
+   46881
+  ],
+  "far-first-other-port": [
+   2000,
+   39360
+  ],
+  "inside-first-other-port": [
+   2001,
+   39993
+  ]
+ },
+ "held": {
+  "inside-first": true,
+  "far-first": "TimeoutError timed out",
+  "far-first-other-port": "TimeoutError timed out",
+  "inside-first-other-port": "TimeoutError timed out"
+ },
+ "opened_last": {
+  "asked": 400,
+  "went_on": 1,
+  "in_the_last_5_ms": [
+   [
+    4.89,
+    "TimeoutError timed out"
+   ],
+   [
+    3.09,
+    "TimeoutError timed out"
+   ],
+   [
+    0.0,
+    true
+   ]
+  ],
+  "not_known_to_the_far_end": 0,
+  "wrong": [
+   "TimeoutError timed out"
+  ]
+ },
+ "opened_while_it_died": [
+  true
+ ],
+ "udp": {
+  "asked": 200,
+  "answered": 0,
+  "in_the_last_5_ms": [
+   [
+    0.0,
+    "TimeoutError timed out"
+   ]
+  ],
+  "wrong": [
+   "TimeoutError timed out"
+  ]
+ },
+ "stream": {
+  "numbers": [
+   21802,
+   21853
+  ],
+  "longest_silence_s": [
+   9.934,
+   9.935
+  ],
+  "wrong": []
+ }
+}
+caller of the public port:
+calling
+{"held": null, "new_connected": 180, "new_refused": 0, "sent": 21423, "new_other": {}}
+
+resets and ICMP errors from the server: 409
+  port 30888 and tcp: 0
+  icmp: 6
+20:07:11.767159 IP 192.168.93.11 > 192.168.93.12: ICMP 192.168.93.11 udp port 39508 unreachable, length 57
+20:07:11.767570 IP 192.168.93.11 > 192.168.93.12: ICMP 192.168.93.11 udp port 55226 unreachable, length 57
+  port 9401: 403
+20:06:46.580953 IP 192.168.93.11.33833 > 192.168.93.12.9401: Flags [R], seq 2544581855, win 0, length 0
+20:06:47.515751 IP 192.168.93.11.47271 > 192.168.93.12.9401: Flags [R], seq 697088281, win 0, length 0

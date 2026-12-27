@@ -1,0 +1,6 @@
+{"asked_s":0.43,"follows_after_leader_s":null,"follows_s":2.57,"kind":"crash","leader":"ctl-2","leader_then":"ctl-2","load":1.08984375,"n":1}
+{"asked_s":0.43,"follows_after_leader_s":1.94,"follows_s":null,"kind":"held","leader":"ctl-2","leader_then":"ctl-2","load":0.4658203125,"n":2}
+{"asked_s":0.43,"follows_after_leader_s":null,"follows_s":2.3,"kind":"crash","leader":"ctl-2","leader_then":"ctl-2","load":0.60009765625,"n":3}
+{"asked_s":0.41,"follows_after_leader_s":1.94,"follows_s":null,"kind":"held","leader":"ctl-2","leader_then":"ctl-2","load":0.53125,"n":4}
+{"asked_s":0.43,"follows_after_leader_s":null,"follows_s":2.19,"kind":"crash","leader":"ctl-2","leader_then":"ctl-2","load":0.521484375,"n":5}
+{"asked_s":0.45,"follows_after_leader_s":1.94,"follows_s":null,"kind":"held","leader":"ctl-2","leader_then":"ctl-2","load":0.33935546875,"n":6}

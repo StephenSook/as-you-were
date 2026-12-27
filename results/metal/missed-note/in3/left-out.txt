@@ -1,0 +1,14 @@
+server-a/k2/gen1/last 16
+server-a/k2/gen1/state.bin 671744
+server-a/k2/gen2/last 16
+server-a/k2/gen2/state.bin 671744
+server-a/k2/gen3/last 16
+server-a/k2/gen3/state.bin 671744
+server-a/k2/gen4/last 16
+server-a/k2/gen4/state.bin 671744
+server-a/k2/gen5/last 16
+server-a/k2/gen5/state.bin 671744
+server-a/k2/last 16
+server-a/k2/pair.bin 4096
+server-a/k2/pair.bin.console 13895
+server-a/k2/state.bin 671744

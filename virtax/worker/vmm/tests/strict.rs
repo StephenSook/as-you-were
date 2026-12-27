@@ -1,0 +1,296 @@
+//! A strict machine has no way out beside its gate: its console, the calls
+//! into it but the two that start and end it, and a file shared with it later
+//! are refused by name. A machine that is not strict is refused none of this.
+
+use tonic::Code;
+use virtax_machine::proto as machine;
+use virtax_program::testing::{Running, unix};
+use virtax_vmm::proto::gate::gate_client::GateClient;
+use virtax_vmm::proto::gate::{CloseRequest, GoOnRequest, LookRequest, StillRequest};
+use virtax_vmm::vmm_client::VmmClient;
+use virtax_vmm::*;
+
+const STRICT: &str = "the machine is strict";
+
+fn a_machine() -> machine::Machine {
+    machine::Machine {
+        id: "one".into(),
+        cpus: 1,
+        memory: 256 << 20,
+        most: Some(machine::Most {
+            cpus: 1,
+            memory: 256 << 20,
+        }),
+        blocks: vec![machine::Block {
+            name: "root".into(),
+            volume: "root".into(),
+        }],
+        boot: Some(machine::Boot {
+            by: machine::boot::By::Kernel.into(),
+            block: "root".into(),
+        }),
+        nets: vec![machine::Net {
+            name: "eth0".into(),
+            address: "10.0.0.2".into(),
+        }],
+    }
+}
+
+fn its_fittings() -> Fittings {
+    Fittings {
+        interrupt_controller: virtax_vmm::proto::saved::InterruptController::GicV3.into(),
+        seen: None,
+        boot: Some(fittings::Boot::Kernel(KernelBoot {
+            kernel: "/nowhere/kernel".into(),
+            command_line: "console=ttyS0".into(),
+            initramfs: None,
+        })),
+        taps: vec![Tap {
+            net: "eth0".into(),
+            tap: "virtax-tap0".into(),
+            largest: None,
+        }],
+        memory: None,
+        assets: None,
+        files: vec![File {
+            block: "root".into(),
+            file: "/nowhere/root".into(),
+        }],
+        state: None,
+    }
+}
+
+type Channel = tonic::transport::Channel;
+
+/// A monitor that has taken a machine, strict when `owner` is given, and the
+/// folder its sockets lie in.
+async fn with_a_machine(
+    owner: Option<&str>,
+) -> (
+    tempfile::TempDir,
+    Running,
+    VmmClient<Channel>,
+    GateClient<Channel>,
+) {
+    let directory = tempfile::tempdir().expect("a folder");
+    let orders = directory.path().join("vmm.sock");
+    let blocks = directory.path().join("blocks.sock");
+    let cache = directory.path().join("cache");
+    let arguments = [
+        "--orders",
+        orders.to_str().expect("a path in words"),
+        "--storage",
+        blocks.to_str().expect("a path in words"),
+        "--assets",
+        cache.to_str().expect("a path in words"),
+    ];
+    let environment: Vec<(&str, &str)> = owner
+        .iter()
+        .map(|owner| (virtax_vmm::hold::STRICT_OWNER, *owner))
+        .collect();
+    let mut running =
+        Running::start_with(env!("CARGO_BIN_EXE_virtax-vmm"), &arguments, &environment);
+    let channel = unix(&mut running, &orders).await;
+    let mut vmm = VmmClient::new(channel.clone());
+    vmm.take(TakeRequest {
+        machine: Some(a_machine()),
+        fittings: Some(its_fittings()),
+    })
+    .await
+    .expect("the machine is taken");
+    (directory, running, vmm, GateClient::new(channel))
+}
+
+fn said(method: &str) -> tokio_stream::Iter<std::vec::IntoIter<CallRequest>> {
+    tokio_stream::iter(vec![CallRequest {
+        method: method.into(),
+        said: None,
+    }])
+}
+
+fn refusal<T>(answer: Result<T, tonic::Status>) -> tonic::Status {
+    match answer {
+        Err(status) => status,
+        Ok(_) => panic!("it was not refused"),
+    }
+}
+
+#[tokio::test]
+async fn a_strict_machine_refuses_its_console_calls_into_it_and_shared_files_by_name() {
+    let (directory, _running, mut vmm, mut gate) = with_a_machine(Some("1")).await;
+
+    let standing = gate.look(LookRequest {}).await.unwrap().into_inner();
+    assert_eq!(
+        standing.owner, 1,
+        "its gate is closed under the owner of the setting"
+    );
+
+    let console = refusal(
+        vmm.console(tokio_stream::iter(vec![ConsoleRequest::default()]))
+            .await,
+    );
+    assert_eq!(console.code(), Code::FailedPrecondition);
+    assert!(
+        console.message().contains(STRICT) && console.message().contains("its console"),
+        "{console:?}"
+    );
+
+    for method in [
+        "/virtax.init.Init/Call",
+        "/virtax.init.Root/Replace",
+        "/anything/Else",
+    ] {
+        let call = refusal(vmm.call(said(method)).await);
+        assert_eq!(call.code(), Code::FailedPrecondition);
+        assert!(
+            call.message().contains(STRICT) && call.message().contains(method),
+            "{method}: {call:?}"
+        );
+    }
+    for method in ["/virtax.init.Init/Begin", "/virtax.init.Init/Stop"] {
+        // These two pass the gate's filter: what refuses them here is only that the machine does not run yet.
+        let call = refusal(vmm.call(said(method)).await);
+        assert!(!call.message().contains(STRICT), "{method}: {call:?}");
+    }
+
+    let library = directory.path().join("library");
+    std::fs::write(&library, b"a library").unwrap();
+    let gain = refusal(
+        vmm.gain(GainRequest {
+            file: library.to_str().unwrap().into(),
+            at: "init/library".into(),
+        })
+        .await,
+    );
+    assert_eq!(gain.code(), Code::FailedPrecondition);
+    assert!(
+        gain.message().contains(STRICT) && gain.message().contains("a file shared with it"),
+        "{gain:?}"
+    );
+
+    let late = refusal(gate.close(CloseRequest { owner: 2 }).await);
+    assert!(
+        late.message().contains("has a machine already"),
+        "a gate is not closed behind a machine that is there: {late:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_machine_that_is_not_strict_is_refused_none_of_this() {
+    let (_directory, _running, mut vmm, mut gate) = with_a_machine(None).await;
+
+    let no_gate = refusal(gate.look(LookRequest {}).await);
+    assert!(no_gate.message().contains("not strict"), "{no_gate:?}");
+
+    match vmm
+        .console(tokio_stream::iter(vec![ConsoleRequest::default()]))
+        .await
+    {
+        Ok(_) => {}
+        Err(status) => assert!(!status.message().contains(STRICT), "{status:?}"),
+    }
+    // Refused, but for the old reason: the machine does not run yet.
+    let call = refusal(vmm.call(said("/virtax.init.Init/Call")).await);
+    assert!(!call.message().contains(STRICT), "{call:?}");
+}
+
+#[tokio::test]
+async fn only_the_owner_makes_a_strict_machine_stand_still_and_a_newer_owners_word_refuses_the_gate()
+ {
+    let (_directory, _running, _vmm, mut gate) = with_a_machine(Some("3")).await;
+
+    // The owner's own word is taken, and then only the machine's phase speaks: it does not run yet.
+    let early = refusal(gate.still(StillRequest { owner: 3 }).await);
+    assert!(early.message().contains("phase"), "{early:?}");
+    let not_still = refusal(gate.go_on(GoOnRequest { owner: 3 }).await);
+    assert!(
+        not_still
+            .message()
+            .contains("does not stand still for a save"),
+        "{not_still:?}"
+    );
+
+    // An old owner's word that arrives late changes nothing.
+    for old in [
+        refusal(gate.still(StillRequest { owner: 2 }).await),
+        refusal(gate.go_on(GoOnRequest { owner: 2 }).await),
+    ] {
+        assert!(old.message().contains("belongs to owner 3"), "{old:?}");
+    }
+    let standing = gate.look(LookRequest {}).await.unwrap().into_inner();
+    assert_eq!(standing.refused, "", "an old word does not refuse the gate");
+
+    // A newer owner's word says that this monitor is not the owner any more: the gate is refused for good.
+    let newer = refusal(gate.still(StillRequest { owner: 4 }).await);
+    assert!(newer.message().contains("owner 4 was seen"), "{newer:?}");
+    let standing = gate.look(LookRequest {}).await.unwrap().into_inner();
+    assert!(standing.refused.contains("owner 4"), "{standing:?}");
+    for after in [
+        refusal(gate.still(StillRequest { owner: 3 }).await),
+        refusal(gate.go_on(GoOnRequest { owner: 3 }).await),
+    ] {
+        assert!(
+            after.message().contains("refused and stays so"),
+            "{after:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_machine_that_is_not_strict_stands_still_for_no_save() {
+    let (_directory, _running, _vmm, mut gate) = with_a_machine(None).await;
+    for answer in [
+        refusal(gate.still(StillRequest { owner: 1 }).await),
+        refusal(gate.go_on(GoOnRequest { owner: 1 }).await),
+    ] {
+        assert!(answer.message().contains("not strict"), "{answer:?}");
+    }
+}
+
+#[test]
+fn a_strict_setting_written_wrong_stops_the_monitor_at_its_start() {
+    for wrong in ["", "0", "one"] {
+        let directory = tempfile::tempdir().unwrap();
+        let orders = directory.path().join("vmm.sock");
+        let blocks = directory.path().join("blocks.sock");
+        let mut monitor = std::process::Command::new(env!("CARGO_BIN_EXE_virtax-vmm"))
+            .args(["--orders", orders.to_str().unwrap()])
+            .args(["--storage", blocks.to_str().unwrap()])
+            .env(virtax_vmm::hold::STRICT_OWNER, wrong)
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let started = std::time::Instant::now();
+        let ended = loop {
+            if let Some(ended) = monitor.try_wait().unwrap() {
+                break Some(ended);
+            }
+            if started.elapsed() > std::time::Duration::from_secs(20) {
+                break None;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        };
+        let Some(ended) = ended else {
+            let _ = monitor.kill();
+            panic!(
+                "with the setting {wrong:?} the monitor runs on, perhaps with machines that are not strict"
+            );
+        };
+        assert!(
+            !ended.success(),
+            "with the setting {wrong:?} the monitor ended as if all were well"
+        );
+        let mut words = String::new();
+        for mut pipe in [
+            Box::new(monitor.stdout.take().unwrap()) as Box<dyn std::io::Read>,
+            Box::new(monitor.stderr.take().unwrap()),
+        ] {
+            pipe.read_to_string(&mut words).unwrap();
+        }
+        assert!(
+            words.contains(virtax_vmm::hold::STRICT_OWNER),
+            "{wrong:?}: {words}"
+        );
+    }
+}

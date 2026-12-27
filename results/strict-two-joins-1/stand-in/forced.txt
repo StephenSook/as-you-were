@@ -1,0 +1,56 @@
+18:36:43 join: test program built: 0
+18:39:28 join-forced (pause and resume: 1): ended 0; compiled 0
+two joins at once (true), play 0: the first resume said Err(Elapsed(())); its disk answers again: true after 19717 ms; the last refusal of a resume: ""; after a new storage server: false
+two joins at once (true), play 1: the first resume said Ok(Ok(())); its disk answers again: true after 26 ms; the last refusal of a resume: "the machine cannot do this in the phase it is in"; after a new storage server: false
+two joins at once (true), play 2: the first resume said Ok(Ok(())); its disk answers again: true after 3 ms; the last refusal of a resume: "the machine cannot do this in the phase it is in"; after a new storage server: false
+two joins at once (true), play 3: the first resume said Err(Elapsed(())); its disk answers again: true after 19729 ms; the last refusal of a resume: ""; after a new storage server: false
+two joins at once (true), play 4: the first resume said Ok(Ok(())); its disk answers again: true after 5 ms; the last refusal of a resume: "the machine cannot do this in the phase it is in"; after a new storage server: false
+   machine 0: disk back true after 19717 ms (after a new storage server: false); lines: attaches again 2, came to be held 0, cannot be had 1, a block is joined 2, did not answer the detach 2
+   machine 1: disk back true after 26 ms (after a new storage server: false); lines: attaches again 1, came to be held 0, cannot be had 1, a block is joined 1, did not answer the detach 0
+   machine 2: disk back true after 3 ms (after a new storage server: false); lines: attaches again 1, came to be held 0, cannot be had 0, a block is joined 1, did not answer the detach 0
+   machine 3: disk back true after 19729 ms (after a new storage server: false); lines: attaches again 2, came to be held 0, cannot be had 1, a block is joined 3, did not answer the detach 2
+   machine 4: disk back true after 5 ms (after a new storage server: false); lines: attaches again 1, came to be held 0, cannot be had 0, a block is joined 1, did not answer the detach 0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 14 filtered out; finished in 165.48s
+18:39:29 join-control (pause and resume: 0): ended 1; compiled 0
+monitor.sh: no test ran to its end that has a_machine_resumed_while_the_join in its name
+18:41:45 join-forced-b (pause and resume: 1): ended 0; compiled 0
+two joins at once (true), play 0: the first resume said Err(Elapsed(())); its disk answers again: true after 19715 ms; the last refusal of a resume: ""; after a new storage server: false
+two joins at once (true), play 1: the first resume said Ok(Ok(())); its disk answers again: true after 3 ms; the last refusal of a resume: "the machine cannot do this in the phase it is in"; after a new storage server: false
+two joins at once (true), play 2: the first resume said Err(Elapsed(())); its disk answers again: true after 19736 ms; the last refusal of a resume: ""; after a new storage server: false
+two joins at once (true), play 3: the first resume said Ok(Ok(())); its disk answers again: true after 21 ms; the last refusal of a resume: "the machine cannot do this in the phase it is in"; after a new storage server: false
+two joins at once (true), play 4: the first resume said Ok(Ok(())); its disk answers again: true after 27 ms; the last refusal of a resume: "the machine cannot do this in the phase it is in"; after a new storage server: false
+   machine 0: disk back true after 19715 ms (after a new storage server: false); lines: attaches again 2, came to be held 0, cannot be had 1, a block is joined 3, did not answer the detach 2
+   machine 1: disk back true after 3 ms (after a new storage server: false); lines: attaches again 1, came to be held 0, cannot be had 0, a block is joined 1, did not answer the detach 0
+   machine 2: disk back true after 19736 ms (after a new storage server: false); lines: attaches again 2, came to be held 0, cannot be had 1, a block is joined 3, did not answer the detach 2
+   machine 3: disk back true after 21 ms (after a new storage server: false); lines: attaches again 1, came to be held 0, cannot be had 0, a block is joined 1, did not answer the detach 0
+   machine 4: disk back true after 27 ms (after a new storage server: false); lines: attaches again 1, came to be held 0, cannot be had 0, a block is joined 1, did not answer the detach 0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 14 filtered out; finished in 135.58s
+JOIN-DONE
+18:41:45 next: test program built: 0
+18:44:12 next-forced (pause and resume: 1): ended 0; compiled 0
+two joins at once (true), play 0: the first resume said Ok(Ok(())); its disk answers again: true after 21 ms; the last refusal of a resume: "the machine cannot do this in the phase it is in"; after a new storage server: false
+two joins at once (true), play 1: the first resume said Ok(Ok(())); its disk answers again: true after 3 ms; the last refusal of a resume: "the machine cannot do this in the phase it is in"; after a new storage server: false
+two joins at once (true), play 2: the first resume said Ok(Ok(())); its disk answers again: true after 24 ms; the last refusal of a resume: "the machine cannot do this in the phase it is in"; after a new storage server: false
+two joins at once (true), play 3: the first resume said Ok(Err("the machine cannot be built on this worker: the block data cannot be had back from the storage server")); its disk answers again: true after 37 ms; the last refusal of a resume: ""; after a new storage server: false
+two joins at once (true), play 4: the first resume said Err(Elapsed(())); its disk answers again: true after 19716 ms; the last refusal of a resume: ""; after a new storage server: false
+   machine 0: disk back true after 21 ms (after a new storage server: false); lines: attaches again 1, came to be held 0, cannot be had 0, a block is joined 1, did not answer the detach 0
+   machine 1: disk back true after 3 ms (after a new storage server: false); lines: attaches again 1, came to be held 0, cannot be had 0, a block is joined 1, did not answer the detach 0
+   machine 2: disk back true after 24 ms (after a new storage server: false); lines: attaches again 1, came to be held 0, cannot be had 1, a block is joined 1, did not answer the detach 0
+   machine 3: disk back true after 37 ms (after a new storage server: false); lines: attaches again 3, came to be held 0, cannot be had 2, a block is joined 2, did not answer the detach 1
+   machine 4: disk back true after 19716 ms (after a new storage server: false); lines: attaches again 2, came to be held 0, cannot be had 1, a block is joined 3, did not answer the detach 2
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 146.50s
+18:44:13 next-control (pause and resume: 0): ended 1; compiled 0
+monitor.sh: no test ran to its end that has a_machine_resumed_while_the_join in its name
+18:45:29 next-forced-b (pause and resume: 1): ended 0; compiled 0
+two joins at once (true), play 0: the first resume said Ok(Ok(())); its disk answers again: true after 3 ms; the last refusal of a resume: "the machine cannot do this in the phase it is in"; after a new storage server: false
+two joins at once (true), play 1: the first resume said Err(Elapsed(())); its disk answers again: true after 19716 ms; the last refusal of a resume: ""; after a new storage server: false
+two joins at once (true), play 2: the first resume said Ok(Ok(())); its disk answers again: true after 37 ms; the last refusal of a resume: "the machine cannot do this in the phase it is in"; after a new storage server: false
+two joins at once (true), play 3: the first resume said Ok(Ok(())); its disk answers again: true after 21 ms; the last refusal of a resume: "the machine cannot do this in the phase it is in"; after a new storage server: false
+two joins at once (true), play 4: the first resume said Ok(Ok(())); its disk answers again: true after 29 ms; the last refusal of a resume: "the machine cannot do this in the phase it is in"; after a new storage server: false
+   machine 0: disk back true after 3 ms (after a new storage server: false); lines: attaches again 1, came to be held 0, cannot be had 0, a block is joined 1, did not answer the detach 0
+   machine 1: disk back true after 19716 ms (after a new storage server: false); lines: attaches again 2, came to be held 0, cannot be had 1, a block is joined 3, did not answer the detach 2
+   machine 2: disk back true after 37 ms (after a new storage server: false); lines: attaches again 1, came to be held 0, cannot be had 0, a block is joined 1, did not answer the detach 0
+   machine 3: disk back true after 21 ms (after a new storage server: false); lines: attaches again 1, came to be held 0, cannot be had 0, a block is joined 1, did not answer the detach 0
+   machine 4: disk back true after 29 ms (after a new storage server: false); lines: attaches again 1, came to be held 0, cannot be had 0, a block is joined 1, did not answer the detach 0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 76.40s
+FORCED2-ENDED

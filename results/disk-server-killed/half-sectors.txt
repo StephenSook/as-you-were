@@ -1,0 +1,329 @@
+The first try of the second test, when it still had both kinds of disk: seeds 5000 to 7499, five programs side by side.
+By their seeds 1670 of the 2500 runs have a disk that a kill can leave with a part of a sector ("cut within sectors") and
+830 one with whole sectors ("cut between sectors"). 59 runs failed, all of them with the first kind.
+
+
+running 1 test
+test vhost::tests::killed::nor_that_one_ring_is_stopped_before_the_others_are_back ... seed 5032: 3 rings, a disk that is cut within sectors: sector 6 is not of one change:
+  1..17: read 1 of sectors 2..9, ring 2, head 21
+  4..27: write 4 of sectors 5..7, ring 1, head 48
+  10..13: write 10 of sectors 3..9, ring 0, head 15
+seed 5034: 3 rings, a disk that is cut within sectors: sector 18 is not of one change:
+  8..40: write 8 of sectors 17..20, ring 1, head 51
+  9..50: write 9 of sectors 16..20, ring 1, head 12
+  31..44: read 25 of sectors 15..21, ring 2, head 33
+seed 5047: 4 rings, a disk that is cut within sectors: sector 7 is not of one change:
+  22..45: write 18 of sectors 5..9, ring 0, head 9
+  28..59: write 21 of sectors 5..10, ring 3, head 39
+  32..57: read 23 of sectors 5..9, ring 1, head 54
+seed 5068: 3 rings, a disk that is cut within sectors: sector 12 is not of one change:
+  2..29: read 2 of sectors 9..19, ring 1, head 12
+  12..27: write 12 of sectors 7..18, ring 2, head 21
+  15..33: write 15 of sectors 9..16, ring 2, head 51
+seed 5118: 4 rings, a disk that is cut within sectors: sector 11 is not of one change:
+  3..41: read 3 of sectors 10..15, ring 3, head 57
+  20..39: write 20 of sectors 9..15, ring 0, head 30
+  25..53: write 25 of sectors 9..13, ring 0, head 12
+seed 5126: 4 rings, a disk that is cut within sectors: sector 11 is not of one change:
+  1..17: write 1 of sectors 1..12, ring 0, head 30
+  10..31: read 10 of sectors 5..17, ring 1, head 15
+  20..39: write 18 of sectors 8..14, ring 0, head 42
+seed 5178: 3 rings, a disk that is cut within sectors: sector 13 is not of one change:
+  14..45: write 12 of sectors 11..15, ring 1, head 54
+  32..65: write 20 of sectors 10..16, ring 0, head 45
+  36..51: read 23 of sectors 10..16, ring 1, head 42
+seed 5218: 3 rings, a disk that is cut within sectors: sector 12 is not of one change:
+  6..52: write 6 of sectors 8..16, ring 2, head 45
+  10..34: write 10 of sectors 8..20, ring 1, head 21
+  17..38: read 16 of sectors 10..18, ring 1, head 60
+seed 5278: 2 rings, a disk that is cut within sectors: sector 13 is not of one change:
+  7..56: write 7 of sectors 7..17, ring 1, head 27
+  9..60: write 9 of sectors 10..17, ring 1, head 36
+  23..58: read 23 of sectors 4..17, ring 0, head 6
+seed 5298: 4 rings, a disk that is cut within sectors: sector 8 is not of one change:
+  3..42: read 3 of sectors 8..13, ring 3, head 39
+  14..32: write 14 of sectors 8..14, ring 0, head 60
+  20..66: write 20 of sectors 4..12, ring 0, head 33
+seed 5398: 3 rings, a disk that is cut within sectors: sector 8 is not of one change:
+  2..64: read 2 of sectors 6..14, ring 2, head 42
+  23..62: write 23 of sectors 6..10, ring 0, head 9
+  29..100: write 29 of sectors 3..13, ring 0, head 57
+seed 5472: 3 rings, a disk that is cut within sectors: sector 14 is not of one change:
+  9..56: write 9 of sectors 7..23, ring 1, head 9
+  16..66: read 16 of sectors 7..18, ring 1, head 39
+  27..84: write 27 of sectors 7..22, ring 0, head 36
+seed 5487: 3 rings, a disk that is cut within sectors: sector 16 is not of one change:
+  0..0: what was there before 0 of sectors 0..24, ring 0, head 0
+  3..31: read 3 of sectors 14..18, ring 0, head 60
+  5..54: write 5 of sectors 16..17, ring 2, head 60
+500 runs of 120 requests, 13 failed: Counted { kills: 1533, soon: 655, open: 13009, uncleared: 363, links: 0, early: 0, dropped: 0, stops: 1782, forced: 267 }
+
+thread 'vhost::tests::killed::nor_that_one_ring_is_stopped_before_the_others_are_back' (4124578) panicked at worker/storage/src/vhost/killed.rs:1137:5:
+assertion `left == right` failed
+  left: 13
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    vhost::tests::killed::nor_that_one_ring_is_stopped_before_the_others_are_back
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 197 filtered out; finished in 120.47s
+
+
+running 1 test
+test vhost::tests::killed::nor_that_one_ring_is_stopped_before_the_others_are_back ... seed 5623: 2 rings, a disk that is cut within sectors: sector 9 is not of one change:
+  2..52: write 2 of sectors 6..12, ring 0, head 39
+  5..64: write 5 of sectors 8..11, ring 0, head 30
+  35..54: read 30 of sectors 6..11, ring 1, head 21
+seed 5631: 2 rings, a disk that is cut within sectors: sector 11 is not of one change:
+  3..61: read 3 of sectors 7..18, ring 1, head 33
+  43..59: write 31 of sectors 5..16, ring 0, head 27
+  46..93: write 33 of sectors 8..14, ring 0, head 60
+seed 5652: 4 rings, a disk that is cut within sectors: sector 14 is not of one change:
+  5..53: read 5 of sectors 10..18, ring 1, head 12
+  22..49: discard 22 of sectors 8..16, ring 0, head 15
+  23..75: write 23 of sectors 10..19, ring 0, head 48
+seed 5676: 4 rings, a disk that is cut within sectors: sector 14 is not of one change:
+  8..64: write 8 of sectors 14..15, ring 2, head 57
+  18..48: write 18 of sectors 6..17, ring 0, head 33
+  61..62: read 43 of sectors 9..18, ring 0, head 48
+seed 5990: 4 rings, a disk that is cut within sectors: sector 17 is not of one change:
+  2..59: write 2 of sectors 15..19, ring 2, head 24
+  34..53: write 33 of sectors 14..19, ring 1, head 27
+  38..55: read 35 of sectors 14..19, ring 1, head 18
+seed 5995: 4 rings, a disk that is cut within sectors: sector 16 is not of one change:
+  3..38: write 3 of sectors 13..21, ring 1, head 12
+  5..52: write 5 of sectors 13..19, ring 1, head 60
+  10..46: read 10 of sectors 7..23, ring 2, head 60
+500 runs of 120 requests, 6 failed: Counted { kills: 1460, soon: 637, open: 12848, uncleared: 361, links: 0, early: 0, dropped: 0, stops: 1783, forced: 292 }
+
+thread 'vhost::tests::killed::nor_that_one_ring_is_stopped_before_the_others_are_back' (4124575) panicked at worker/storage/src/vhost/killed.rs:1137:5:
+assertion `left == right` failed
+  left: 6
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    vhost::tests::killed::nor_that_one_ring_is_stopped_before_the_others_are_back
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 197 filtered out; finished in 119.71s
+
+
+running 1 test
+test vhost::tests::killed::nor_that_one_ring_is_stopped_before_the_others_are_back ... seed 6013: 2 rings, a disk that is cut within sectors: sector 13 is not of one change:
+  4..31: read 4 of sectors 3..17, ring 0, head 18
+  16..20: write 12 of sectors 11..14, ring 1, head 12
+  18..39: write 14 of sectors 7..19, ring 1, head 57
+seed 6014: 2 rings, a disk that is cut within sectors: sector 8 is not of one change:
+  29..80: write 28 of sectors 7..10, ring 0, head 6
+  42..106: write 34 of sectors 4..13, ring 1, head 0
+  45..85: read 36 of sectors 0..12, ring 0, head 36
+seed 6104: 4 rings, a disk that is cut within sectors: sector 15 is not of one change:
+  0..0: what was there before 0 of sectors 0..24, ring 0, head 0
+  2..32: write 2 of sectors 9..22, ring 0, head 30
+  4..16: read 4 of sectors 10..24, ring 3, head 18
+seed 6107: 4 rings, a disk that is cut within sectors: sector 17 is not of one change:
+  14..27: write 13 of sectors 4..19, ring 3, head 6
+  20..35: write 16 of sectors 17..18, ring 3, head 57
+  26..31: read 19 of sectors 9..19, ring 2, head 54
+seed 6120: 4 rings, a disk that is cut within sectors: sector 13 is not of one change:
+  9..37: write 9 of sectors 11..15, ring 3, head 27
+  13..17: write 13 of sectors 12..21, ring 2, head 12
+  20..31: read 18 of sectors 11..21, ring 2, head 9
+seed 6147: 4 rings, a disk that is cut within sectors: sector 3 is not of one change:
+  1..42: read 1 of sectors 2..6, ring 1, head 33
+  10..64: write 10 of sectors 2..5, ring 3, head 45
+  17..34: write 17 of sectors 0..7, ring 0, head 0
+seed 6162: 4 rings, a disk that is cut within sectors: sector 8 is not of one change:
+  1..64: write 1 of sectors 8..9, ring 3, head 39
+  3..38: read 3 of sectors 1..16, ring 2, head 12
+  25..28: write 24 of sectors 1..14, ring 1, head 33
+seed 6207: 3 rings, a disk that is cut within sectors: sector 8 is not of one change:
+  31..36: write 18 of sectors 6..16, ring 1, head 36
+  39..48: write 22 of sectors 3..14, ring 1, head 12
+  42..44: read 23 of sectors 4..15, ring 2, head 3
+seed 6232: 3 rings, a disk that is cut within sectors: sector 10 is not of one change:
+  2..51: read 2 of sectors 2..14, ring 2, head 42
+  10..48: write 10 of sectors 3..17, ring 0, head 12
+  12..78: write 12 of sectors 3..17, ring 0, head 39
+seed 6239: 2 rings, a disk that is cut within sectors: sector 16 is not of one change:
+  1..52: read 1 of sectors 14..19, ring 0, head 39
+  24..48: write 24 of sectors 12..23, ring 1, head 15
+  25..58: write 25 of sectors 9..24, ring 1, head 54
+seed 6338: 3 rings, a disk that is cut within sectors: sector 14 is not of one change:
+  7..57: read 7 of sectors 7..19, ring 2, head 60
+  22..85: write 22 of sectors 11..17, ring 1, head 0
+  28..45: write 26 of sectors 11..23, ring 0, head 15
+seed 6355: 4 rings, a disk that is cut within sectors: sector 13 is not of one change:
+  39..66: read 28 of sectors 10..18, ring 2, head 60
+  54..61: write 35 of sectors 10..14, ring 3, head 21
+  55..72: write 36 of sectors 11..16, ring 0, head 54
+seed 6392: 3 rings, a disk that is cut within sectors: sector 11 is not of one change:
+  7..47: read 7 of sectors 7..16, ring 0, head 42
+  19..43: write 19 of sectors 10..16, ring 2, head 15
+  20..75: write 20 of sectors 7..16, ring 2, head 57
+500 runs of 120 requests, 13 failed: Counted { kills: 1521, soon: 660, open: 12940, uncleared: 327, links: 0, early: 0, dropped: 0, stops: 1737, forced: 238 }
+
+thread 'vhost::tests::killed::nor_that_one_ring_is_stopped_before_the_others_are_back' (4124576) panicked at worker/storage/src/vhost/killed.rs:1137:5:
+assertion `left == right` failed
+  left: 13
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    vhost::tests::killed::nor_that_one_ring_is_stopped_before_the_others_are_back
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 197 filtered out; finished in 119.54s
+
+
+running 1 test
+test vhost::tests::killed::nor_that_one_ring_is_stopped_before_the_others_are_back ... seed 6500: 4 rings, a disk that is cut within sectors: sector 20 is not of one change:
+  7..55: read 7 of sectors 20..21, ring 0, head 54
+  15..88: write 15 of sectors 16..24, ring 1, head 27
+  29..48: write 29 of sectors 19..22, ring 2, head 39
+seed 6640: 3 rings, a disk that is cut within sectors: sector 19 is not of one change:
+  6..49: read 6 of sectors 16..22, ring 2, head 39
+  14..41: write 14 of sectors 18..21, ring 0, head 57
+  19..79: write 19 of sectors 17..22, ring 0, head 9
+seed 6733: 3 rings, a disk that is cut within sectors: sector 6 is not of one change:
+  10..27: write 9 of sectors 5..7, ring 1, head 27
+  19..39: write 13 of sectors 4..8, ring 1, head 6
+  20..33: read 14 of sectors 4..7, ring 2, head 33
+seed 6757: 4 rings, a disk that is cut within sectors: sector 10 is not of one change:
+  18..33: write 13 of sectors 7..18, ring 3, head 27
+  24..41: write 16 of sectors 9..11, ring 2, head 60
+  32..37: read 20 of sectors 7..12, ring 0, head 36
+seed 6762: 3 rings, a disk that is cut within sectors: sector 16 is not of one change:
+  2..51: write 2 of sectors 14..21, ring 2, head 57
+  9..63: write 9 of sectors 14..18, ring 2, head 27
+  36..57: read 33 of sectors 8..22, ring 0, head 48
+seed 6783: 4 rings, a disk that is cut within sectors: sector 18 is not of one change:
+  27..43: write 17 of sectors 13..19, ring 0, head 36
+  36..57: write 22 of sectors 18..19, ring 0, head 15
+  44..52: read 26 of sectors 14..19, ring 3, head 39
+seed 6786: 2 rings, a disk that is cut within sectors: sector 8 is not of one change:
+  6..45: write 6 of sectors 5..14, ring 1, head 18
+  26..73: write 23 of sectors 6..11, ring 1, head 0
+  42..67: read 31 of sectors 5..14, ring 0, head 3
+seed 6889: 3 rings, a disk that is cut within sectors: sector 12 is not of one change:
+  2..84: read 2 of sectors 11..13, ring 0, head 6
+  58..78: discard 39 of sectors 8..16, ring 2, head 3
+  65..110: write 43 of sectors 11..13, ring 2, head 12
+seed 6921: 3 rings, a disk that is cut within sectors: sector 7 is not of one change:
+  2..29: read 2 of sectors 7..10, ring 2, head 33
+  11..23: write 11 of sectors 3..12, ring 0, head 6
+  12..47: write 12 of sectors 4..11, ring 0, head 51
+seed 6975: 3 rings, a disk that is cut within sectors: sector 9 is not of one change:
+  1..57: read 1 of sectors 7..14, ring 1, head 9
+  23..55: write 23 of sectors 1..14, ring 0, head 30
+  29..71: write 26 of sectors 3..15, ring 2, head 42
+seed 6983: 2 rings, a disk that is cut within sectors: sector 10 is not of one change:
+  5..36: write 5 of sectors 7..13, ring 1, head 33
+  9..23: write 9 of sectors 9..13, ring 0, head 3
+  22..33: read 19 of sectors 7..16, ring 0, head 9
+500 runs of 120 requests, 11 failed: Counted { kills: 1541, soon: 697, open: 13725, uncleared: 360, links: 0, early: 0, dropped: 0, stops: 1725, forced: 286 }
+
+thread 'vhost::tests::killed::nor_that_one_ring_is_stopped_before_the_others_are_back' (4124574) panicked at worker/storage/src/vhost/killed.rs:1137:5:
+assertion `left == right` failed
+  left: 11
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    vhost::tests::killed::nor_that_one_ring_is_stopped_before_the_others_are_back
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 197 filtered out; finished in 119.61s
+
+
+running 1 test
+test vhost::tests::killed::nor_that_one_ring_is_stopped_before_the_others_are_back ... seed 7049: 3 rings, a disk that is cut within sectors: sector 18 is not of one change:
+  4..30: write 4 of sectors 10..20, ring 2, head 21
+  8..50: write 8 of sectors 13..24, ring 0, head 0
+  23..44: read 19 of sectors 15..21, ring 1, head 42
+seed 7128: 3 rings, a disk that is cut within sectors: sector 10 is not of one change:
+  19..58: write 19 of sectors 6..13, ring 1, head 45
+  21..70: write 21 of sectors 9..11, ring 1, head 27
+  57..63: read 42 of sectors 9..14, ring 2, head 45
+seed 7148: 4 rings, a disk that is cut within sectors: sector 4 is not of one change:
+  12..63: read 12 of sectors 3..5, ring 3, head 60
+  24..57: write 24 of sectors 1..5, ring 1, head 27
+  32..71: write 30 of sectors 4..5, ring 0, head 27
+seed 7161: 4 rings, a disk that is cut within sectors: sector 9 is not of one change:
+  6..73: write 6 of sectors 5..13, ring 3, head 18
+  11..93: read 11 of sectors 3..15, ring 0, head 54
+  46..124: write 39 of sectors 5..13, ring 1, head 9
+seed 7202: 2 rings, a disk that is cut within sectors: sector 1 is not of one change:
+  3..41: write 3 of sectors 1..5, ring 0, head 12
+  12..51: read 12 of sectors 1..9, ring 1, head 42
+  13..80: write 13 of sectors 1..2, ring 0, head 15
+seed 7233: 4 rings, a disk that is cut within sectors: sector 11 is not of one change:
+  1..30: read 1 of sectors 10..14, ring 0, head 42
+  5..20: write 5 of sectors 7..22, ring 3, head 6
+  27..35: write 21 of sectors 7..15, ring 3, head 15
+seed 7234: 3 rings, a disk that is cut within sectors: sector 8 is not of one change:
+  3..12: write 3 of sectors 8..10, ring 1, head 51
+  6..22: read 6 of sectors 6..11, ring 0, head 42
+  15..28: write 12 of sectors 6..11, ring 2, head 6
+seed 7248: 3 rings, a disk that is cut within sectors: sector 10 is not of one change:
+  22..42: write 17 of sectors 8..20, ring 2, head 6
+  24..54: write 18 of sectors 6..15, ring 1, head 48
+  30..47: read 21 of sectors 5..13, ring 0, head 9
+seed 7278: 4 rings, a disk that is cut within sectors: sector 8 is not of one change:
+  0..0: what was there before 0 of sectors 0..24, ring 0, head 0
+  13..39: write 13 of sectors 8..9, ring 0, head 54
+  23..30: read 19 of sectors 7..12, ring 2, head 24
+seed 7291: 4 rings, a disk that is cut within sectors: sector 8 is not of one change:
+  3..43: read 3 of sectors 2..11, ring 3, head 30
+  8..23: write 8 of sectors 2..10, ring 1, head 24
+  29..55: write 23 of sectors 3..13, ring 1, head 18
+seed 7308: 3 rings, a disk that is cut within sectors: sector 2 is not of one change:
+  1..18: write 1 of sectors 2..5, ring 0, head 21
+  9..24: write 9 of sectors 1..4, ring 0, head 24
+  17..22: read 15 of sectors 1..7, ring 1, head 24
+seed 7333: 2 rings, a disk that is cut within sectors: sector 19 is not of one change:
+  15..36: write 12 of sectors 19..23, ring 0, head 6
+  24..44: write 16 of sectors 17..22, ring 1, head 12
+  28..42: read 18 of sectors 19..23, ring 0, head 48
+seed 7345: 2 rings, a disk that is cut within sectors: sector 11 is not of one change:
+  17..68: read 17 of sectors 4..19, ring 1, head 51
+  42..66: write 30 of sectors 3..18, ring 0, head 45
+  43..82: write 31 of sectors 3..19, ring 0, head 42
+seed 7404: 4 rings, a disk that is cut within sectors: sector 16 is not of one change:
+  25..63: write 25 of sectors 15..18, ring 2, head 42
+  35..78: write 32 of sectors 16..17, ring 2, head 3
+  37..70: read 33 of sectors 16..17, ring 3, head 9
+seed 7450: 3 rings, a disk that is cut within sectors: sector 16 is not of one change:
+  8..38: write 8 of sectors 11..21, ring 1, head 36
+  10..54: write 10 of sectors 11..21, ring 1, head 27
+  16..44: read 16 of sectors 13..20, ring 0, head 60
+seed 7465: 4 rings, a disk that is cut within sectors: sector 17 is not of one change:
+  21..53: write 21 of sectors 7..18, ring 3, head 45
+  22..62: write 22 of sectors 16..18, ring 3, head 60
+  38..55: read 31 of sectors 8..18, ring 2, head 48
+500 runs of 120 requests, 16 failed: Counted { kills: 1442, soon: 624, open: 11804, uncleared: 314, links: 0, early: 0, dropped: 0, stops: 1860, forced: 284 }
+
+thread 'vhost::tests::killed::nor_that_one_ring_is_stopped_before_the_others_are_back' (4124577) panicked at worker/storage/src/vhost/killed.rs:1137:5:
+assertion `left == right` failed
+  left: 16
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    vhost::tests::killed::nor_that_one_ring_is_stopped_before_the_others_are_back
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 197 filtered out; finished in 119.66s

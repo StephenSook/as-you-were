@@ -1,0 +1,22 @@
+# is the slow start tied to the processor that panicked? delay = first program (time since the last tick of the old kernel) minus the second kernel's own uptime then
+import os, re, sys
+D = sys.argv[1]; rd = lambda p: open(p, errors='replace').read().replace('\r', '') if os.path.exists(p) else ''; A = []; B = []
+for n in sorted(os.listdir(D)):
+    for s in ('server-a', 'server-b'):
+        K = os.path.join(D, n, s, 'k2')
+        if not os.path.isdir(K): continue
+        for g in sorted((os.path.join(K, x) for x in os.listdir(K) if re.match(r'gen\d+$', x)), key=lambda p: int(p.split('gen')[-1])) + [K]:
+            k = rd(os.path.join(g, 'dmesg.txt')); m = re.search(r'Boot CPU APIC ID not the first enumerated APIC ID: (\w+) != 0', k)
+            st = re.search(r"^([\d.]+) ([\d.]+) .*first program runs", rd(os.path.join(g, 'steps')), re.M)
+            if not st: continue
+            v = rd(os.path.join(g, 'v.log')); w = re.search(r'SEAL from ([^:]+):', v); first = g.endswith('gen1') or not re.search(r'gen\d+$', g) and not os.path.isdir(os.path.join(K, 'gen1')); pt = rd(os.path.join(g, 'panic.txt')); kind = 'lockup' if 'Hard LOCKUP' in pt else 'deaf' if 'does not hear' in pt else 'other'
+            B.append((w[1] if w else 'no seal', 'ordinary kernel died' if first else 'small kernel died', kind, float(st[1]) - float(st[2]), n, len(pt)))
+            A.append((int(m[1], 16) if m else (0 if k else -1), float(st[1]) - float(st[2]), n, s, os.path.basename(g)))
+T = {}
+for a in A: T.setdefault(a[0], []).append(a)
+for k in sorted(T): q = sorted(x[1] for x in T[k]); print('boot processor APIC id %3s: %3d comebacks, delay before the second kernel starts its clock: smallest %.3f, middle %.3f, largest %.3f s, over 1 s: %s' % ('%x' % k if k >= 0 else '?', len(q), q[0], q[len(q) // 2], q[-1], [(x[2], x[3], x[4], round(x[1], 2)) for x in T[k] if x[1] > 1]))
+
+T = {}
+for b in B: T.setdefault(b[:3], []).append(b)
+print()
+for k in sorted(T): q = sorted(x[3] for x in T[k]); print('%-18s | %-20s | %-6s: %3d comebacks, delay smallest %.3f, middle %.3f, largest %.3f s, over 1 s: %d %s' % (*k, len(q), q[0], q[len(q) // 2], q[-1], sum(x > 1 for x in q), [x[4] for x in T[k] if x[3] > 1][:8]))

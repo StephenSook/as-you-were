@@ -1,0 +1,35 @@
+73e10f82602bb426956e37f2e7cf6c76e5e0e664850edb5204c8612f13686c38  raise
+940fb2c653402260cb87d38948afd93db262953cd6cffabb2af21dfd91cd517d  raise-first
+4de8437867015e66391c9062670f57ddc547fe7b5f5d1656baa81283bb2992f3  raise-net
+31370626a047eeddaaf7d0cabece1862bc229fca92f002e2a92eedc67001d9e8  raise-next
+3bf70a0df10ca6e4d3bf1a82517513defef43e69abe71841321d525c6e700873  raise-state
+elfcorehdr=0x21d000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=4bf263b3e79e8893@0x101000000 raise.boot=cc8fec69-3d99-4e94-b26d-2df256d07048
+/proc/sys/net/ipv4/neigh/default/retrans_time_ms:1000
+/proc/sys/net/ipv4/neigh/enp0s1/retrans_time_ms:1000
+/proc/sys/net/ipv4/neigh/enp0s2/retrans_time_ms:1000
+/proc/sys/net/ipv4/neigh/lo/retrans_time_ms:1000
+/proc/sys/net/ipv4/neigh/virtax-net-tun/retrans_time_ms:1000
+/proc/sys/net/ipv4/neigh/virtax-net0/retrans_time_ms:1000
+/proc/sys/net/ipv4/neigh/vx-ing/retrans_time_ms:1000
+/proc/sys/net/ipv4/neigh/default/mcast_solicit:3
+/proc/sys/net/ipv4/neigh/enp0s1/mcast_solicit:3
+/proc/sys/net/ipv4/neigh/enp0s2/mcast_solicit:3
+/proc/sys/net/ipv4/neigh/lo/mcast_solicit:3
+/proc/sys/net/ipv4/neigh/virtax-net-tun/mcast_solicit:3
+/proc/sys/net/ipv4/neigh/virtax-net0/mcast_solicit:3
+/proc/sys/net/ipv4/neigh/vx-ing/mcast_solicit:3
+/proc/sys/net/ipv4/neigh/default/unres_qlen_bytes:212992
+/proc/sys/net/ipv4/neigh/enp0s1/unres_qlen_bytes:212992
+/proc/sys/net/ipv4/neigh/enp0s2/unres_qlen_bytes:212992
+/proc/sys/net/ipv4/neigh/lo/unres_qlen_bytes:212992
+/proc/sys/net/ipv4/neigh/virtax-net-tun/unres_qlen_bytes:212992
+/proc/sys/net/ipv4/neigh/virtax-net0/unres_qlen_bytes:212992
+/proc/sys/net/ipv4/neigh/vx-ing/unres_qlen_bytes:212992
+total 16400
+drwx------  3 root root      140 Dec 24 06:16 .
+drwxr-xr-x 29 root root      820 Dec 24 06:17 ..
+-rw-r--r--  1 root root     1849 Dec 24 06:16 net.txt
+-rw-------  1 root root 16777216 Dec 24 06:16 room
+-rw-r--r--  1 root root      287 Dec 24 06:16 steps.txt
+-rw-r--r--  1 root root     6503 Dec 24 06:16 storage.txt
+drwx------  2 root root       40 Dec 24 06:16 unready

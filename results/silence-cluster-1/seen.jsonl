@@ -1,0 +1,25 @@
+{"case": "stopped", "what": "a line on the connection while all is well", "saw": "an answer", "after_ms": 1, "s_since_start": 0.2, "virtax_says_then": "running"}
+{"case": "stopped", "what": "a line on the old connection, 0.5 s after", "pid_found": true, "saw": "silence", "after_ms": 8008, "s_since_start": 9.3, "virtax_says_then": "running"}
+{"case": "stopped", "what": "a new connection", "saw": "silence", "after_ms": 8002, "s_since_start": 17.5, "virtax_says_then": "running"}
+{"case": "stopped", "what": "a second line on the old connection", "saw": "silence", "after_ms": 8001, "s_since_start": 25.9, "virtax_says_then": "running"}
+{"case": "stopped", "what": "a line on the old connection after the monitor goes on", "saw": "an answer", "after_ms": 86, "s_since_start": 26.4, "virtax_says_then": "running"}
+{"case": "killed", "what": "a line on the connection while all is well", "saw": "an answer", "after_ms": 1, "s_since_start": 0.2, "virtax_says_then": "running"}
+{"case": "killed", "what": "a line on the old connection, 0.5 s after", "pid_found": true, "saw": "silence", "after_ms": 8003, "s_since_start": 9.3, "virtax_says_then": "stopped"}
+{"case": "killed", "what": "a new connection", "saw": "silence", "after_ms": 8008, "s_since_start": 17.5, "virtax_says_then": "stopped"}
+{"case": "killed", "what": "a second line on the old connection", "saw": "silence", "after_ms": 8003, "s_since_start": 25.7, "virtax_says_then": "stopped"}
+{"case": "killed", "what": "a new connection, 20 s later", "saw": "silence", "after_ms": 8007, "s_since_start": 54.2, "virtax_says_then": "stopped"}
+{"case": "killed", "what": "and a line on the old connection", "saw": "silence", "after_ms": 8006, "s_since_start": 62.4, "virtax_says_then": "stopped"}
+{"case": "ended", "what": "a line on the connection while all is well", "saw": "an answer", "after_ms": 1, "s_since_start": 0.2, "virtax_says_then": "running"}
+{"case": "ended", "what": "a line on the old connection, 0.5 s after", "pid_found": true, "saw": "silence", "after_ms": 8001, "s_since_start": 9.3, "virtax_says_then": "stopped"}
+{"case": "ended", "what": "a new connection", "saw": "silence", "after_ms": 8008, "s_since_start": 17.5, "virtax_says_then": "stopped"}
+{"case": "ended", "what": "a second line on the old connection", "saw": "silence", "after_ms": 8004, "s_since_start": 25.7, "virtax_says_then": "stopped"}
+{"case": "ended", "what": "a new connection, 20 s later", "saw": "silence", "after_ms": 8008, "s_since_start": 54.2, "virtax_says_then": "stopped"}
+{"case": "ended", "what": "and a line on the old connection", "saw": "silence", "after_ms": 8007, "s_since_start": 62.4, "virtax_says_then": "stopped"}
+{"case": "off", "what": "a line on the connection while all is well", "saw": "an answer", "after_ms": 1, "s_since_start": 0.2, "virtax_says_then": "running"}
+{"case": "off", "what": "a line on the old connection, 0.5 s after", "pid_found": true, "saw": "silence", "after_ms": 8008, "s_since_start": 9.2, "virtax_says_then": "running"}
+{"case": "off", "what": "a new connection", "saw": "silence", "after_ms": 8008, "s_since_start": 17.4, "virtax_says_then": "running"}
+{"case": "off", "what": "a second line on the old connection", "saw": "silence", "after_ms": 8007, "s_since_start": 25.6, "virtax_says_then": "running"}
+{"case": "off", "what": "a new connection, 20 s later", "saw": "silence", "after_ms": 8008, "s_since_start": 54.0, "virtax_says_then": "running"}
+{"case": "off", "what": "and a line on the old connection", "saw": "silence", "after_ms": 8008, "s_since_start": 62.2, "virtax_says_then": "running"}
+{"case": "off", "what": "a new connection, 40 s later", "saw": "silence", "after_ms": 8007, "s_since_start": 110.5, "virtax_says_then": "running"}
+{"case": "off", "what": "and a line on the old connection", "saw": "silence", "after_ms": 8001, "s_since_start": 118.9, "virtax_says_then": "running"}

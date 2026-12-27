@@ -1,0 +1,21 @@
+BM 0000:03:00.0 class 010802 vendor 144d device a80a: command register 0x0406, it can NOT write memory
+BM 0000:03:00.0 read back 0x0402
+BM 0000:02:00.0 class 010802 vendor 144d device a80a: command register 0x0406, it can NOT write memory
+BM 0000:02:00.0 read back 0x0402
+BM 0000:08:00.0 class 130000 vendor 1022 device 14de: command register 000000, it can NOT write memory
+BM 0000:08:00.0 read back 000000
+BM 0000:07:00.2 class 108000 vendor 1022 device 1649: command register 0x0406, it can NOT write memory
+BM 0000:07:00.2 read back 0x0402
+BM 0000:01:00.0 class 020000 vendor 8086 device 159b: command register 0x0406, it can NOT write memory
+BM 0000:01:00.0 read back 0x0402
+BM 0000:07:00.0 class 030000 vendor 1002 device 13c0: command register 0x0407, it can NOT write memory
+BM 0000:07:00.0 read back 0x0403
+BM 0000:06:00.0 class 010601 vendor 1b21 device 0622: command register 0x0406, it can NOT write memory
+BM 0000:06:00.0 read back 0x0402
+BM 0000:05:00.0 class 030000 vendor 1a03 device 2000: command register 0x0003, it can NOT write memory
+BM 0000:05:00.0 read back 0x0003
+BM 0000:01:00.1 class 020000 vendor 8086 device 159b: command register 0x0406, it can NOT write memory
+BM 0000:01:00.1 read back 0x0402
+BM 0000:00:14.0 class 0c0500 vendor 1022 device 790b: command register 0x0403, it can NOT write memory
+BM 0000:00:14.0 read back 0x0403
+BM-END 10 devices without a driver, bus master was on in 7, is on in 0

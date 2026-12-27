@@ -1,0 +1,13 @@
+Three more orders to cut the power, written and committed before the first of them, on 24 December 2026, after the 72 rounds of orders.txt.
+
+They ask whether it is the kept folder that saves the blocks, or something else that we changed. So the storage server is virtax v0.1.19
+as it was imported (commit 34a012b4f189629e1b08e8d0f232e2cc74b2e916), with no change in its source. Beside it lies only the test program
+of these rounds, tests/server/durability.rs. The script and how each cut is made are those of orders.txt: a power cut of a virtual server
+by its hypervisor.
+
+No round is played again: what comes out of these orders is what is counted.
+
+row        round  order
+unchanged      1  cut-20-10000-plain
+unchanged      2  cut-60-500-plain
+unchanged      3  cut-70-10000-plain

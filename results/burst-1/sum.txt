@@ -1,0 +1,31 @@
+label | how | answers | got (least) | ms middle / worst | openings middle | answers per opening
+strict, opening 2000 us later | udp | 1 | 1 | 4.7 / 5.1 | 1 | 1.0
+strict, opening 2000 us later | udp | 5 | 5 | 5.1 / 8.0 | 1 | 5.0
+strict, opening 2000 us later | udp | 20 | 20 | 5.8 / 8.4 | 1 | 20.0
+strict, opening 2000 us later | udp | 100 | 100 | 16.8 / 20.3 | 4 | 25.0
+strict, opening 2000 us later | udp | 1000 | 1000 | 109.1 / 114.1 | 27 | 37.0
+strict, opening 2000 us later | tcp | 1 | 1 | 5.1 / 5.3 | 1 | 1.0
+strict, opening 2000 us later | tcp | 5 | 5 | 8.3 / 9.9 | 2 | 2.5
+strict, opening 2000 us later | tcp | 20 | 20 | 8.2 / 9.1 | 2 | 10.0
+strict, opening 2000 us later | tcp | 100 | 100 | 8.6 / 10.2 | 2 | 50.0
+strict, opening 2000 us later | tcp | 1000 | 1000 | 9.2 / 12.7 | 2 | 500.0
+strict, opening 330 us later | udp | 1 | 1 | 2.5 / 3.0 | 1 | 1.0
+strict, opening 330 us later | udp | 5 | 5 | 3.5 / 4.3 | 1 | 5.0
+strict, opening 330 us later | udp | 20 | 20 | 2.8 / 4.6 | 1 | 20.0
+strict, opening 330 us later | udp | 100 | 100 | 12.2 / 13.8 | 5 | 20.0
+strict, opening 330 us later | udp | 1000 | 1000 | 108.1 / 109.1 | 44 | 22.7
+strict, opening 330 us later | tcp | 1 | 1 | 2.7 / 3.4 | 1 | 1.0
+strict, opening 330 us later | tcp | 5 | 5 | 4.3 / 5.7 | 2 | 2.5
+strict, opening 330 us later | tcp | 20 | 20 | 5.0 / 7.0 | 2 | 10.0
+strict, opening 330 us later | tcp | 100 | 100 | 5.9 / 7.4 | 2 | 50.0
+strict, opening 330 us later | tcp | 1000 | 1000 | 6.0 / 7.7 | 2 | 500.0
+not strict | udp | 1 | 1 | 0.5 / 0.8 | 0 | -
+not strict | udp | 5 | 5 | 0.9 / 1.1 | 0 | -
+not strict | udp | 20 | 20 | 2.2 / 2.2 | 0 | -
+not strict | udp | 100 | 100 | 10.8 / 11.0 | 0 | -
+not strict | udp | 1000 | 1000 | 105.7 / 106.6 | 0 | -
+not strict | tcp | 1 | 1 | 0.5 / 0.7 | 0 | -
+not strict | tcp | 5 | 5 | 0.7 / 0.8 | 0 | -
+not strict | tcp | 20 | 20 | 0.9 / 3.2 | 0 | -
+not strict | tcp | 100 | 100 | 1.4 / 2.6 | 0 | -
+not strict | tcp | 1000 | 1000 | 39.3 / 85.6 | 0 | -

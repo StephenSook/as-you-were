@@ -1,0 +1,30 @@
+Two runs of replug.sh on virtax v0.1.20, 25 December 2026. sha256 of the script that ran:
+99348fde078239563e2ac35af03e3e8e81473b412b0dafd60344b04b0b2e9552
+
+07:07:38 load 9.69: replug.sh with 0.2
+vx 0.1.20, built from 29f53836edd998a25ee6ca6dd8ad66c9b3f6311c.
+worker worker-2, other worker worker-3, 0.2 s
+the disk is dsk_0d19ae67ef1a42daf491
+round 1 written and flushed: 256000 blocks
+round 2 written and flushed: 256000 blocks
+worker-3 has the disk at try 1
+read: 177449 blocks of round 2 (flushed last), 78551 of round 1 (before it), 0 of neither
+20 s later: read: 177449 blocks of round 2 (flushed last), 78551 of round 1 (before it), 0 of neither
+LOST: blocks that were flushed as round 2 are not there
+taking away what this script made
+73 s in all
+it ended with 1
+07:08:50 load 26.07: replug.sh with 8
+vx 0.1.20, built from 29f53836edd998a25ee6ca6dd8ad66c9b3f6311c.
+worker worker-2, other worker worker-3, 8 s
+the disk is dsk_2cf823f8e60ba0e24685
+round 1 written and flushed: 256000 blocks
+round 2 written and flushed: 256000 blocks
+worker-3 does not get it yet: error: another worker has not let the disk go yet
+worker-3 has the disk at try 4
+read: 256000 blocks of round 2 (flushed last), 0 of round 1 (before it), 0 of neither
+20 s later: read: 256000 blocks of round 2 (flushed last), 0 of round 1 (before it), 0 of neither
+ALL THERE
+taking away what this script made
+63 s in all
+it ended with 0

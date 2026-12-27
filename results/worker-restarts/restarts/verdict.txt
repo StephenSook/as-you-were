@@ -1,0 +1,94 @@
+turn-4-restarts: tree 1b0e67cc97644e51d936ed08b09b0217a15b8da9. Not a crash: the worker was started again 3 times.
+  yes that is at least three times: 3
+  yes before: all four machines answer
+  yes before: each was started once
+  yes before: each said whether it is protected
+  yes restart 1: the worker is another run of the service, and the same one is there at the look after it
+  yes restart 2: the worker is another run of the service, and the same one is there at the look after it
+  yes restart 3: the worker is another run of the service, and the same one is there at the look after it
+  yes the server's Linux is the same all the time
+  yes after-1: each is on the worker that it was on: ['worker-0']
+  yes after-2: each is on the worker that it was on: ['worker-0']
+  yes after-3: each is on the worker that it was on: ['worker-0']
+  yes no file says of a machine that it did not come back
+  stays, which is kept
+  yes before: it runs, in the same monitor [(1576, 871)]
+  yes before: it says of itself: ''
+  yes before: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes after-1: it runs, in the same monitor [(1576, 871)]
+  yes after-1: it says of itself: ''
+  yes after-1: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes after-2: it runs, in the same monitor [(1576, 871)]
+  yes after-2: it says of itself: ''
+  yes after-2: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes after-3: it runs, in the same monitor [(1576, 871)]
+  yes after-3: it says of itself: ''
+  yes after-3: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes one TCP connection was open all the time: 1256 answers, none missing
+  yes every answer came from the Linux that ran in it before: 0 others
+  yes 403 of the answers came during the step 'restart-1'
+  yes 401 of the answers came during the step 'restart-2'
+  yes 402 of the answers came during the step 'restart-3'
+      (the longest time between two answers was 59 ms)
+  yes the value that is only in its memory was right in 1256 of 1256 answers
+  lost, which is kept
+  yes before: it runs, in the same monitor [(2732, 1554)]
+  yes before: it says of itself: ''
+  yes before: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes after-1: it runs, in the same monitor [(2732, 1554)]
+  yes after-1: it says of itself: ''
+  yes after-1: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes after-2: it runs, in the same monitor [(2732, 1554)]
+  yes after-2: it says of itself: ''
+  yes after-2: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes after-3: it runs, in the same monitor [(2732, 1554)]
+  yes after-3: it says of itself: ''
+  yes after-3: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes one TCP connection was open all the time: 1251 answers, none missing
+  yes every answer came from the Linux that ran in it before: 0 others
+  yes 403 of the answers came during the step 'restart-1'
+  yes 400 of the answers came during the step 'restart-2'
+  yes 401 of the answers came during the step 'restart-3'
+      (the longest time between two answers was 61 ms)
+  yes the value that is only in its memory was right in 1251 of 1251 answers
+  strict, which is kept
+  yes before: it runs, in the same monitor [(2821, 1784)]
+  yes before: it says of itself: ''
+  yes before: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes after-1: it runs, in the same monitor [(2821, 1784)]
+  yes after-1: it says of itself: ''
+  yes after-1: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes after-2: it runs, in the same monitor [(2821, 1784)]
+  yes after-2: it says of itself: ''
+  yes after-2: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes after-3: it runs, in the same monitor [(2821, 1784)]
+  yes after-3: it says of itself: ''
+  yes after-3: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes one TCP connection was open all the time: 1248 answers, none missing
+  yes every answer came from the Linux that ran in it before: 0 others
+  yes 403 of the answers came during the step 'restart-1'
+  yes 400 of the answers came during the step 'restart-2'
+  yes 401 of the answers came during the step 'restart-3'
+      (the longest time between two answers was 67 ms)
+  yes the value that is only in its memory was right in 1248 of 1248 answers
+  plain, which is not kept, for want of room
+  yes before: it runs, in the same monitor [(2924, 2233)]
+  yes before: it says of itself: 'not protected: cannot keep the machine in /keep/machines/mch_ebd2442107f4b6fc8349: no room in what is kept for its records: 62889984 bytes are left, it takes 0, and 67108864 have to stay free'
+  yes before: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes after-1: it runs, in the same monitor [(2924, 2233)]
+  yes after-1: it says of itself: 'not protected: cannot keep the machine in /keep/machines/mch_ebd2442107f4b6fc8349: no room in what is kept for its records: 62889984 bytes are left, it takes 0, and 67108864 have to stay free'
+  yes after-1: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes after-2: it runs, in the same monitor [(2924, 2233)]
+  yes after-2: it says of itself: 'not protected: cannot keep the machine in /keep/machines/mch_ebd2442107f4b6fc8349: no room in what is kept for its records: 62889984 bytes are left, it takes 0, and 67108864 have to stay free'
+  yes after-2: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes after-3: it runs, in the same monitor [(2924, 2233)]
+  yes after-3: it says of itself: 'not protected: cannot keep the machine in /keep/machines/mch_ebd2442107f4b6fc8349: no room in what is kept for its records: 62889984 bytes are left, it takes 0, and 67108864 have to stay free'
+  yes after-3: exec works, the machine's own Linux is the same, its disk takes a write and was started from once
+  yes one TCP connection was open all the time: 1243 answers, none missing
+  yes every answer came from the Linux that ran in it before: 0 others
+  yes 403 of the answers came during the step 'restart-1'
+  yes 400 of the answers came during the step 'restart-2'
+  yes 401 of the answers came during the step 'restart-3'
+      (the longest time between two answers was 64 ms)
+  yes the value that is only in its memory was right in 1243 of 1243 answers
+turn-4-restarts: 0 of the points above are not as they have to be. Load of the computer at the end: 16.10 31.24 37.08

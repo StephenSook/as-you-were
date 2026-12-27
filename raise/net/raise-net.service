@@ -1,0 +1,17 @@
+[Unit]
+Description=The list of this server's network for the second Linux
+# Not bound to virtax: while that is away the last list stays good.
+After=virtax-worker.service virtax-ingress.service
+RequiresMountsFor=/keep
+# It tries for ever. While it is not there, raise-net status says NOT PROTECTED.
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/lib/raise/raise-net follow /keep/raise/net.json
+Restart=always
+RestartSec=200ms
+# The list says where things lie in the kernel's memory.
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

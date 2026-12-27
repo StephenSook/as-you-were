@@ -1,0 +1,43 @@
+ROUND hl5 in place, mode=one server=server-b cpus=2 kind=hang control=none watchdog=1 drive=none load=none quiet=0 mark=1 dummy=0 gov=asis omit=none avic=0 avic_small_kernel=0 ipi=1 gx2= rx= post_notifiers=0 stock_switches=0 board_watchdog=300 fed_in_small_kernel=0 old_hook=0 halt_poll=200000 load_after=0 chain=1 kinds=none utc=2026-12-23T19:42:54Z
+server-b: AVIC wanted=0, parameter now N, kernel lines since the last load: kvm_amd: Virtual VMLOAD VMSAVE supported;kvm_amd: Virtual GIF supported;kvm_amd: Virtual NMI enabled;kvm_amd: PMU virtualization is disabled;
+server-b: MODULES of mine loaded: khsave=1 kdie=0, kprobes in the kernel: 7
+server-b: PREP kernel=7.0.0-56-generic boot=9e53d323 up=24.01 crash_kernel_loaded=0 post_notifiers=N panic=25 huge=HugePages_Free: 300 fence_ms=0 watchdog=1s hardlockup_panic=1 printk=4 no_auto_verbose=N avic=N card=rocep1s0f0 dev=enp1s0f0np0 synced=yes
+server-b: OWN memory at physical address 0x400000000, 274 MiB, number of this run 0xd36e09d859a73db3
+server-b: GT line=3 fires=3 late=0.0ms up=3.145 date=1798054983.739 boot=0e4a1c11 ctr=8199446236 fp=0 ram=51/0 disk=33395/0 tcp=0/0/0 conn=0 sleeps=2839 gaps=0 cpu=2804,2845 ping=44477,44476 ask=16454
+server-b: log partition nvme0n1p1 marked: MINLOG-FREE-SPACE!
+server-b: sizes: kernel 17095048 bytes, file system 11066701 bytes | speed control amd-pstate-epp  12 powersave, now MHz: 5402 5400 5397 5403 5403 5403 5398 5402 5402 5395 5384 5399 
+server-b: second kernel loaded: 1, reserved 1342177280 bytes, number of this run known: yes, post_notifiers N, saving module 1
+server-b: board watchdog 300 s
+server-b: 9e53d323
+server-b: GT line=7 fires=7 late=0.0ms up=7.145 date=1798054987.739 boot=0e4a1c11 ctr=19048102737 fp=0 ram=140/0 disk=80735/0 tcp=0/0/0 conn=0 sleeps=6613 gaps=0 cpu=6501,6619 ping=102321,102320 ask=38526
+server-b: dying: hang at 19:43:09
+server-b: waits 1165 ms
+[19:43:07] death at 19:43:11 by each server's own clock
+[19:43:19] server-b: its ordinary system does not answer
+[19:44:38] server-b is back in its ordinary system to give the log: boot 9e53d323 -> 1c76f4b5
+--- server-b
+STEPS seconds after the last tick of the dying kernel | clock of the second kernel | what
+3.006 0.36 the second kernel's first program runs
+3.042 0.40 KVM is loaded: /dev/kvm avic=N
+3.054 0.41 RESULT last count before the crash 149597, first count after it 149598, the next one | OWN pause by the processor's coun
+3.055 0.41 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+3.283 0.64 network device eth0 is on
+3.285 0.64 the guest is on the network again
+16.683 14.04 end of the round
+      1 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+SEAL from the crash path: "closed in the crash path, no panic notifier has run" | cpu 1 nmi=1 | saved 1 of 2 vCPUs, missing mask 0
+SEAL time of the panic by this server's clock 1798054993.328960
+SAVE of guest processor 0: 1.006 ms before the seal was closed
+SAVE of guest processor 1: 1.006 ms before the seal was closed
+SAVE panic path entered 0.009 ms before the seal was closed, this program runs 721.065 ms after it
+SPEED of the panicking processor 1 at the seal: 5416 MHz (APERF 542067, MPERF 389337 in 100.1 us), speed request 0x800014a6 | old kernel left for good 0.414 ms after the seal
+CHECK number of this run right, seal checksum right, state checksum right, vCPU tables right, all vCPUs yes
+OWN guest of 256 MiB, 2 vCPUs, memory disk 16 MiB, still at its old place, nothing is copied
+SETTLE clock: from the guest's kvmclock page: 12.972853 s (version 8, flags 0x1, page is 12.671 s old)
+SETTLE clock: flags 0xe, guest clock moved forward 0.730 s for the time that was lost
+OWN number of the next run 0xb76032355b65f085
+RESULT last count before the crash 149597, first count after it 149598, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 730.432 ms, to the first count 731.903 ms
+DUMP 4096 bytes of the guest's own disk
+COUNT last 353163, values 353163, again 0, wrong 0 (first wrong: got 0, want 0)
+[   40.440350] Kernel panic - not syncing: Hard LOCKUP
+GT line=24 fires=26 late=0.0ms up=26.145 date=1798055006.739 boot=0e4a1c11 ctr=63748632373 fp=0 ram=432/0 disk=268612/0 tcp=0/0/0 conn=0 sleeps=21613 gaps=1 cpu=21200,21690 ping=342515,342514 ask=127638

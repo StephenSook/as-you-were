@@ -1,0 +1,4 @@
+1 keep-cut-5-10000: blocks=461 lost=0 unanswered=0 twice=0: nothing lost
+2 keep-cut-20-10000: blocks=1846 lost=0 unanswered=0 twice=0: nothing lost
+3 keep-cut-20-500: blocks=14136 lost=0 unanswered=0 twice=0: nothing lost
+a control, broken by unflushed: something went wrong in 0 of 3 rounds

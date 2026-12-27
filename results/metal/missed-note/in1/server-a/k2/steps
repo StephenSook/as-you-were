@@ -1,0 +1,7 @@
+0.670 0.36 the second kernel's first program runs
+0.707 0.40 KVM is loaded: /dev/kvm avic=N
+0.710 0.40 REFUSED: the guest is not started
+0.710 0.40 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+0.944 0.63 network device eth0 is on
+5.154 4.84 no guest, nothing to put on the network
+14.336 14.03 end of the round

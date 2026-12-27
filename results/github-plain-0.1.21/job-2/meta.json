@@ -1,0 +1,16 @@
+{
+  "kernel": "7.0.0-56-generic",
+  "virtax": "vx 0.1.21, built from defc4b89c7bf02fb8206424f1e828d8444fabe9f.",
+  "processor": "AMD EPYC 7763 64-Core Processor",
+  "phase_after": "running",
+  "utc": "2026-12-25T15:01:17Z",
+  "tree": "5a90bd6fde7da0c4a7c7fe99242db93376b68f17",
+  "planted": 1,
+  "crash_ns": 1257389821161,
+  "value": "93f372fc4316941de1560154aa969725",
+  "server_boot_before": "0411118f-117a-4359-ab87-9572ea25df32",
+  "server_boot_after": "96761cf7-830f-43ca-8b38-78b23a047615",
+  "looks": "deaf.jsonl",
+  "up_seconds": 57.97,
+  "panic_after_ns": 1259310738430
+}

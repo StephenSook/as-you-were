@@ -1,0 +1,6 @@
+the answer that was asked for when the server died came after 1.598 s
+the next one, asked for 5 s later, came after 6.971 s
+the one after udev had looked at the devices anew came after 0.001 s
+udev looked at vx-ing -18 ms after the machine went on
+  the way was closed after the first answer
+FAIL (1 wrong, 0 not measured)

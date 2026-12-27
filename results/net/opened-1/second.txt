@@ -1,0 +1,5 @@
+{"entries": 1940, "rows": 262144, "longest": 2, "bad": 0, "other": 0, "crashed": 1, "us": 3909, "online": 4}
+{"counted":{"not_a_machines":31,"over":0,"put":1909,"refused":0},"nat":"/root/ct.bin","us":56589}
+1909
+{"put":"/root/known.json","steps_us":[["silent",17171],["cards named",29114],["host and namespace",222514],["taps, programs and tables",2870230],["cards up",7411],["heard again",3575],["worker: opened",2690382],["worker: taps",43092],["worker: routes, and closed",15162],["worker: tables",14865],["ingress: opened",2866591],["ingress: taps",1],["ingress: routes, and closed",2645],["ingress: tables",106]],"taps":2,"us":3154175}
+exit 0

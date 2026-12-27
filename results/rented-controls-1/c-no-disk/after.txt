@@ -1,0 +1,90 @@
+2026-12-24T14:29:35Z
+Linux server-a 7.0.0-56-generic #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 x86_64 x86_64 x86_64 GNU/Linux
+BOOT_IMAGE=/boot/vmlinuz-7.0.0-56-generic root=UUID=(id) ro memmap=8192M$0x100000000 memmap=2048M!0x300000000 crashkernel=2880M panic=10 kho=off provider consoleblank=0 mpt3sas.max_queue_depth=1000 ds=provider console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0
+boot 912ce2af-2f44-42d1-8f96-fc62131f61f3
+ 14:29:35 up 1 min,  1 user,  load average: 0.81, 0.39, 0.14
+console ttyS1 tty0
+vx 0.1.19+ayw.35828c8be2ca, built from 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec.
+NAME       KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.255.255.251                                 f4b34be023851dd2  5-9
+ingress-0  ingress  x86-64        10.255.255.250  serving                alive   f4b34be023851dd2  5-9
+worker-0   worker   x86-64        10.255.255.249  serving     included   alive   f4b34be023851dd2  5-9
+No machines.
+Personalities : [raid0] [raid1] [raid4] [raid5] [raid6] [raid10] [linear] 
+md0 : active raid1 nvme0n1p2[0] nvme1n1p2[2]
+      937162055 blocks super 1.2 [2/2] [UU]
+      bitmap: 2/7 pages [8KB], 65536KB chunk
+
+unused devices: <none>
+limit 200000 (system) action idle state active mismatches 0
+same virtax-control
+same virtax-worker
+same virtax-vmm
+same virtax-ingress
+same raise
+same raise-first
+same raise-net
+same raise-next
+same raise-state
+same release
+the makers own virtax-console
+16340850fee582a0e8cbe72a71ad2dc79e1b918d5f2f6ea87d6a0ceb2b6752c0  /usr/lib/raise/raise
+a7575e2635f67aba197cb46016d434cf81800dbd90f08018229dce8c977229c7  /usr/lib/raise/raise-first
+f4c938bfc3a68ee2042192712acf1968e8d48ad210d5a1eb92a9429f54d034cc  /usr/lib/raise/raise-net
+0a73b00c4829d40faccd4fa250fbf2f2e8c2c77b69d822c5129f3b187b75d4f8  /usr/lib/raise/raise-next
+c61752e97bfe79a7e2c5800955246ca5018d0574c6335e2f2ff212a23932c46a  /usr/lib/raise/raise-state
+6714d16b549bae5b60c4646378eb459b3f023a890d9f9ba27c748f1923aa21af  /usr/lib/raise/second-7.0.0-56-generic.img
+836b10f7b2c201f034a55184abcfec02a4871fa3143dd83cc2eba8e0c59c2a59  /usr/local/bin/virtax-console
+0e001406d1ff8774a04ce841e45506f20eeb8bd9fb4803298faa33feed02b0c9  /usr/local/bin/virtax-control
+f3e233f15914aae2a43fa4ddade256f3d3d29533162a1172e92aca24b4d6feba  /usr/local/bin/virtax-ingress
+2884fcf6856043e3f606868767f51a608d64ad0e737c2ea0ccd3aa2897eb6b74  /usr/local/bin/virtax-vmm
+7d3b92882231261730cff37e96af700e3be7fab6483a6e970ed51b455cbbda2f  /usr/local/bin/virtax-worker
+98e05d7d1d2c786d184b43d385f17c7cb29d2d94e3c6d4bca6d9caf092d7f4d4  /root/ayw/release-35828c8be/release.txt
+running control 0e001406d1ff8774a04ce841e45506f20eeb8bd9fb4803298faa33feed02b0c9  -
+running worker 7d3b92882231261730cff37e96af700e3be7fab6483a6e970ed51b455cbbda2f  -
+running ingress f3e233f15914aae2a43fa4ddade256f3d3d29533162a1172e92aca24b4d6feba  -
+running storage 7d3b92882231261730cff37e96af700e3be7fab6483a6e970ed51b455cbbda2f  -
+module F9133B62E23CB7D41798D72 F9133B62E23CB7D41798D72 0.1.19+ayw.230e85bc3240
+second Linux loaded 0
+16340850fee582a0e8cbe72a71ad2dc79e1b918d5f2f6ea87d6a0ceb2b6752c0  raise
+a7575e2635f67aba197cb46016d434cf81800dbd90f08018229dce8c977229c7  raise-first
+f4c938bfc3a68ee2042192712acf1968e8d48ad210d5a1eb92a9429f54d034cc  raise-net
+0a73b00c4829d40faccd4fa250fbf2f2e8c2c77b69d822c5129f3b187b75d4f8  raise-next
+c61752e97bfe79a7e2c5800955246ca5018d0574c6335e2f2ff212a23932c46a  raise-state
+0e001406d1ff8774a04ce841e45506f20eeb8bd9fb4803298faa33feed02b0c9  virtax-control
+f3e233f15914aae2a43fa4ddade256f3d3d29533162a1172e92aca24b4d6feba  virtax-ingress
+0d252d2a831c2c1dc41081aa89e982d4e607dece9a9482d7d93892440c44399e  virtax-install
+2884fcf6856043e3f606868767f51a608d64ad0e737c2ea0ccd3aa2897eb6b74  virtax-vmm
+7d3b92882231261730cff37e96af700e3be7fab6483a6e970ed51b455cbbda2f  virtax-worker
+230e85bc3240898c1e9a0e3182f7687257ac280dfee00047ed5a074795a2a2c4  virtax_host
+cat: /run/raise/load.json: No such file or directory
+
+/usr/lib/raise/raise-state
+
+/etc/systemd/system/virtax-storage.service.d/:
+50-virtax-single-node.conf
+zz-control.conf
+● raise-arm.service loaded failed failed A second Linux waits for a crash of this one
+of the rig here: 1 files, on: ; gateway given: no; trial link: 0
+2026-12-24T14:28:28+00:00 server-a systemd[1]: Starting raise-came-up.service - The start with kept memory came up...
+2026-12-24T14:28:28+00:00 server-a systemd[1]: raise-came-up.service: Deactivated successfully.
+2026-12-24T14:28:28+00:00 server-a systemd[1]: Finished raise-came-up.service - The start with kept memory came up.
+2026-12-24T14:28:28+00:00 server-a systemd[1]: Starting raise-arm.service - A second Linux waits for a crash of this one...
+2026-12-24T14:28:28+00:00 server-a arm.sh[1776]: virtax is asked where this KVM keeps a machine
+2026-12-24T14:28:28+00:00 server-a arm.sh[1776]: the one of an earlier time is loaded
+2026-12-24T14:28:28+00:00 server-a arm.sh[1776]: virtax has not made all of its network yet
+2026-12-24T14:28:29+00:00 server-a arm.sh[1776]: its image is made
+2026-12-24T14:28:38+00:00 server-a arm.sh[1776]: it is loaded
+2026-12-24T14:28:39+00:00 server-a arm.sh[1776]: NOT PROTECTED: no second Linux is loaded yet. One is being made ready for 11 s now: it is loaded
+2026-12-24T14:28:39+00:00 server-a arm.sh[1776]: NOT PROTECTED: virtax-storage.service was started without /keep: systemctl restart virtax-storage.service
+2026-12-24T14:28:39+00:00 server-a arm.sh[1776]: NOT PROTECTED: /keep/raise/spare, which makes room for what is written after a crash, is not there: systemctl restart raise-arm
+2026-12-24T14:28:39+00:00 server-a systemd[1]: raise-arm.service: Main process exited, code=exited, status=1/FAILURE
+2026-12-24T14:28:39+00:00 server-a systemd[1]: raise-arm.service: Failed with result 'exit-code'.
+2026-12-24T14:28:39+00:00 server-a systemd[1]: Failed to start raise-arm.service - A second Linux waits for a crash of this one.
+2026-12-24T14:28:39+00:00 server-a systemd[1]: raise-arm.service: Consumed 1.519s CPU time.
+[    2.846336] x86/amd: Previous system reset reason [0x00080800]: software wrote 0x6 to reset control register 0xCF9
+card in 619686 out 826677
+cat: /sys/class/watchdog/watchdog0/state: No such file or directory
+cat: /sys/class/watchdog/watchdog0/identity: No such file or directory
+firewall: Status: active, 10 lines, 7 of run A; watchdog  
+kept region: size 8192 MiB, free 8018 MiB, layers 0, regions 0, for pages of machines 8018 MiB, armed 1, found 0

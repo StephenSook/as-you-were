@@ -1,0 +1,4 @@
+OMIT=openio KIT=chain IPI=1 CHAIN=10 DWELL=4 KINDS=outpanic_2000,outpanic_1,outpanic_5555,outpanic_40,outpanic_999,outpanic_3,outpanic_1500,outpanic_250,outpanic_4000 RUN=12 one op4 server-a 2 'outpanic 3000'
+KIT=chain IPI=1 CHAIN=10 DWELL=4 KINDS=outpanic_2000,outpanic_1,outpanic_5555,outpanic_40,outpanic_999,outpanic_3,outpanic_1500,outpanic_250,outpanic_4000 RUN=12 one op5 server-a 2 'outpanic 3000'
+AVIC=1 IPI=2 KIT=chain CHAIN=10 DWELL=4 KINDS=oops,irqpanic_2,sysrq,irqpanic_3,oops,irqpanic_2,sysrq,irqpanic_3,oops RUN=12 RX=--nopvipi one av18 server-a 2 'irqpanic 3'
+AVIC=1 IPI=1 KIT=chain CHAIN=10 DWELL=4 KINDS=irqpanic_2,oops,irqpanic_3,sysrq,irqpanic_2,oops,irqpanic_3,sysrq,irqpanic_2 RUN=12 one av19 server-a 2 sysrq

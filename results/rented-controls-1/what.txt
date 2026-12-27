@@ -1,0 +1,9 @@
+release 35828c8be
+judge 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec
+plan results/rented-controls-1
+
+# The release as tests/qemu/release.sh made it from that commit on 24 December 2026, before any round. SHA-256 of release.txt and the files it lists:
+sha256 98e05d7d1d2c786d184b43d385f17c7cb29d2d94e3c6d4bca6d9caf092d7f4d4 release.txt
+sha256 a34a7f1114a235659d289d2c90554d7d55efe8c82b50b5e3222982adbcbfc1c5 as-you-were-35828c8be2ca-x86_64.tar.xz
+sha256 2f5a1e405d93e6c598132953d9160a1f8c09236ec1f05361da361ed2d6221ecc as-you-were-35828c8be2ca-source.tar.gz
+sha256 cb0d46c10f1a87e9a39d265f77557eea4d68bd888e7893705617d5f4dc7deb83 as-you-were-35828c8be2ca-glibc-2.39-0ubuntu8.13-source.tar

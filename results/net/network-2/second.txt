@@ -1,0 +1,2 @@
+{"put":"/root/known.json","steps_us":[["silent",12905],["cards named",32393],["host and namespace",288745],["taps, programs and tables",2478985],["cards up",3952],["heard again",2119],["worker: opened",2403280],["worker: taps",28035],["worker: routes, and closed",10419],["worker: tables",4789],["ingress: opened",2473987],["ingress: taps",0],["ingress: routes, and closed",1807],["ingress: tables",72]],"taps":2,"us":2820140}
+exit 0

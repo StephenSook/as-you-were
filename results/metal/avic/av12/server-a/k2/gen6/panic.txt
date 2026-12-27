@@ -1,0 +1,300 @@
+[    0.224288] pci 0000:00:14.0: Adding to iommu group 12
+[    0.224293] pci 0000:00:14.3: Adding to iommu group 12
+[    0.224316] pci 0000:00:18.0: Adding to iommu group 13
+[    0.224321] pci 0000:00:18.1: Adding to iommu group 13
+[    0.224326] pci 0000:00:18.2: Adding to iommu group 13
+[    0.224332] pci 0000:00:18.3: Adding to iommu group 13
+[    0.224337] pci 0000:00:18.4: Adding to iommu group 13
+[    0.224342] pci 0000:00:18.5: Adding to iommu group 13
+[    0.224346] pci 0000:00:18.6: Adding to iommu group 13
+[    0.224351] pci 0000:00:18.7: Adding to iommu group 13
+[    0.224361] pci 0000:01:00.0: Adding to iommu group 14
+[    0.224371] pci 0000:01:00.1: Adding to iommu group 15
+[    0.224376] pci 0000:02:00.0: Adding to iommu group 16
+[    0.224381] pci 0000:03:00.0: Adding to iommu group 17
+[    0.224386] pci 0000:04:00.0: Adding to iommu group 18
+[    0.224388] pci 0000:05:00.0: Adding to iommu group 18
+[    0.224393] pci 0000:06:00.0: Adding to iommu group 19
+[    0.224414] pci 0000:07:00.0: Adding to iommu group 20
+[    0.224419] pci 0000:07:00.2: Adding to iommu group 21
+[    0.224425] pci 0000:07:00.3: Adding to iommu group 22
+[    0.224431] pci 0000:07:00.4: Adding to iommu group 23
+[    0.224436] pci 0000:08:00.0: Adding to iommu group 24
+[    0.224862] AMD-Vi: Extended features (0x246577efa2254afa, 0x0): PPR NX GT [5] IA GA PC GA_vAPIC
+[    0.224865] AMD-Vi: Interrupt remapping enabled
+[    0.245944] AMD-Vi: Virtual APIC enabled
+[    0.245953] PCI-DMA: Using software bounce buffering for IO (SWIOTLB)
+[    0.245954] software IO TLB: mapped [mem 0x0000000068000000-0x000000006c000000] (64MB)
+[    0.245985] LVT offset 0 assigned for vector 0x400
+[    0.246385] perf: AMD IBS detected (0x00081bff)
+[    0.246389] perf/amd_iommu: Detected AMD IOMMU #0 (2 banks, 4 counters/bank).
+[    0.246620] Initialise system trusted keyrings
+[    0.246628] Key type blacklist registered
+[    0.246644] workingset: timestamp_bits=36 max_order=19 bucket_order=0
+[    0.246754] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[    0.246788] fuse: init (API version 7.45)
+[    0.246855] integrity: Platform Keyring initialized
+[    0.246857] integrity: Machine keyring initialized
+[    0.251227] Key type asymmetric registered
+[    0.251227] Asymmetric key parser 'x509' registered
+[    0.251234] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 242)
+[    0.251247] io scheduler mq-deadline registered
+[    0.252377] ledtrig-cpu: registered to indicate activity on CPUs
+[    0.252451] pcieport 0000:00:01.1: PME: Signaling with IRQ 28
+[    0.252561] pcieport 0000:00:02.1: PME: Signaling with IRQ 29
+[    0.252661] pcieport 0000:00:02.2: PME: Signaling with IRQ 30
+[    0.252762] pcieport 0000:00:03.1: PME: Signaling with IRQ 31
+[    0.252857] pcieport 0000:00:03.3: PME: Signaling with IRQ 32
+[    0.252954] pcieport 0000:00:08.1: PME: Signaling with IRQ 33
+[    0.253053] pcieport 0000:00:08.3: PME: Signaling with IRQ 34
+[    0.253178] input: Power Button as /devices/platform/PNP0C0C:00/input/input0
+[    0.253187] ACPI: button: Power Button [PWRB]
+[    0.253196] input: Power Button as /devices/platform/LNXPWRBN:00/input/input1
+[    0.253212] ACPI: button: Power Button [PWRF]
+[    0.253509] Estimated ratio of average max frequency by base frequency (times 1024): 1232
+[    0.253584] Serial: 8250/16550 driver, 32 ports, IRQ sharing enabled
+[    0.276336] 00:00: ttyS0 at I/O 0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+[    0.299283] 00:01: ttyS1 at I/O 0x2f8 (irq = 3, base_baud = 115200) is a 16550A
+[    0.299353] Freeing initrd memory: 8380K
+[    0.300044] Linux agpgart interface v0.103
+[    0.306527] tpm_tis MSFT0101:00: 2.0 TPM (device-id 0x1D, rev-id 54)
+[    0.322913] loop: module loaded
+[    0.322997] ACPI: bus type drm_connector registered
+[    0.323140] tun: Universal TUN/TAP device driver, 1.6
+[    0.323157] PPP generic driver version 2.4.2
+[    0.323238] xhci_hcd 0000:07:00.3: xHCI Host Controller
+[    0.323242] xhci_hcd 0000:07:00.3: new USB bus registered, assigned bus number 1
+[    0.323609] xhci_hcd 0000:07:00.3: hcc params 0x0120ffc5 hci version 0x120 quirks 0x0000000200000010
+[    0.323884] xhci_hcd 0000:07:00.3: xHCI Host Controller
+[    0.323886] xhci_hcd 0000:07:00.3: new USB bus registered, assigned bus number 2
+[    0.323887] xhci_hcd 0000:07:00.3: Host supports USB 3.1 Enhanced SuperSpeed
+[    0.323909] usb usb1: New USB device found, idVendor=1d6b, idProduct=0002, bcdDevice= 7.00
+[    0.323910] usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[    0.323911] usb usb1: Product: xHCI Host Controller
+[    0.323912] usb usb1: Manufacturer: Linux 7.0.0-56-generic xhci-hcd
+[    0.323912] usb usb1: SerialNumber: 0000:07:00.3
+[    0.323956] hub 1-0:1.0: USB hub found
+[    0.323963] hub 1-0:1.0: 2 ports detected
+[    0.324387] usb usb2: We don't know the algorithms for LPM for this host, disabling LPM.
+[    0.324395] usb usb2: New USB device found, idVendor=1d6b, idProduct=0003, bcdDevice= 7.00
+[    0.324396] usb usb2: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[    0.324397] usb usb2: Product: xHCI Host Controller
+[    0.324397] usb usb2: Manufacturer: Linux 7.0.0-56-generic xhci-hcd
+[    0.324397] usb usb2: SerialNumber: 0000:07:00.3
+[    0.324421] hub 2-0:1.0: USB hub found
+[    0.324427] hub 2-0:1.0: 2 ports detected
+[    0.324935] xhci_hcd 0000:07:00.4: xHCI Host Controller
+[    0.324937] xhci_hcd 0000:07:00.4: new USB bus registered, assigned bus number 3
+[    0.325301] xhci_hcd 0000:07:00.4: hcc params 0x0120ffc5 hci version 0x120 quirks 0x0000000200000010
+[    0.325699] xhci_hcd 0000:07:00.4: xHCI Host Controller
+[    0.325701] xhci_hcd 0000:07:00.4: new USB bus registered, assigned bus number 4
+[    0.325702] xhci_hcd 0000:07:00.4: Host supports USB 3.1 Enhanced SuperSpeed
+[    0.325715] usb usb3: New USB device found, idVendor=1d6b, idProduct=0002, bcdDevice= 7.00
+[    0.325716] usb usb3: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[    0.325720] usb usb3: Product: xHCI Host Controller
+[    0.325721] usb usb3: Manufacturer: Linux 7.0.0-56-generic xhci-hcd
+[    0.325721] usb usb3: SerialNumber: 0000:07:00.4
+[    0.325749] hub 3-0:1.0: USB hub found
+[    0.325756] hub 3-0:1.0: 2 ports detected
+[    0.326009] usb usb4: We don't know the algorithms for LPM for this host, disabling LPM.
+[    0.326016] usb usb4: New USB device found, idVendor=1d6b, idProduct=0003, bcdDevice= 7.00
+[    0.326017] usb usb4: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[    0.326017] usb usb4: Product: xHCI Host Controller
+[    0.326018] usb usb4: Manufacturer: Linux 7.0.0-56-generic xhci-hcd
+[    0.326018] usb usb4: SerialNumber: 0000:07:00.4
+[    0.326040] hub 4-0:1.0: USB hub found
+[    0.326047] hub 4-0:1.0: 2 ports detected
+[    0.326539] i8042: PNP: No PS/2 controller found.
+[    0.326555] mousedev: PS/2 mouse device common for all mice
+[    0.326626] rtc_cmos PNP0B00:00: RTC can wake from S4
+[    0.326777] rtc_cmos PNP0B00:00: registered as rtc0
+[    0.326805] rtc_cmos PNP0B00:00: setting system clock to 2026-12-23T19:22:53 UTC (1798053773)
+[    0.326822] rtc_cmos PNP0B00:00: alarms up to one month, y3k, 114 bytes nvram
+[    0.326827] i2c_dev: i2c /dev entries driver
+[    0.326839] device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
+[    0.326845] device-mapper: uevent: version 1.0.3
+[    0.326863] device-mapper: ioctl: 4.50.0-ioctl (2025-04-28) initialised: dm-devel@lists.linux.dev
+[    0.327104] simple-framebuffer simple-framebuffer.0: [drm] Registered 1 planes with drm panic
+[    0.327108] [drm] Initialized simpledrm 1.0.0 for simple-framebuffer.0 on minor 0
+[    0.327411] fbcon: Deferring console take-over
+[    0.327412] simple-framebuffer simple-framebuffer.0: [drm] fb0: simpledrmdrmfb frame buffer device
+[    0.327448] drop_monitor: Initializing network drop monitor service
+[    0.327509] NET: Registered PF_INET6 protocol family
+[    0.327624] Segment Routing with IPv6
+[    0.327627] In-situ OAM (IOAM) with IPv6
+[    0.327638] NET: Registered PF_PACKET protocol family
+[    0.327653] Key type dns_resolver registered
+[    0.327861] microcode: Current revision: 0x0b404035
+[    0.327929] resctrl: L3 allocation detected
+[    0.327930] resctrl: MB allocation detected
+[    0.327930] resctrl: SMBA allocation detected
+[    0.327930] resctrl: L3 monitoring detected
+[    0.327936] IPI shorthand broadcast: enabled
+[    0.328553] sched_clock: Marking stable (327010679, 1360802)->(438900965, -110529484)
+[    0.328624] registered taskstats version 1
+[    0.328759] Loading compiled-in X.509 certificates
+[    0.328971] Loaded X.509 cert 'Build time autogenerated kernel key: (id)'
+[    0.329139] Loaded X.509 cert 'Canonical Ltd. Live Patch Signing 2025 Kmod: d541cef61dc7e793b7eb7e899970a2eef0b5dc8c'
+[    0.329310] Loaded X.509 cert 'Canonical Ltd. Live Patch Signing: 14df34d1a87cf37625abec039ef2bf521249b969'
+[    0.329482] Loaded X.509 cert 'Canonical Ltd. Kernel Module Signing 2025 Kmod: 4627603d2357a2a3f81006370894c221175893e9'
+[    0.329650] Loaded X.509 cert 'Canonical Ltd. Kernel Module Signing: 88f752e560a1e0737e31163a466ad7b70a850c19'
+[    0.329651] blacklist: Loading compiled-in revocation X.509 certificates
+[    0.329657] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing: 61482aa2830d0ab2ad5af10b7250da9033ddcef0'
+[    0.329662] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2017): 242ade75ac4a15e50d50c84b0d45ff3eae707a03'
+[    0.329667] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (ESM 2018): 365188c1d374d6b07c3c8f240f8ef722433d6a8b'
+[    0.329671] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2019): c0746fd6c5da3ae827864651ad66ae47fe24b3e8'
+[    0.329675] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v1): a8d54bbb3825cfb94fa13c9f8a594a195c107b8d'
+[    0.329678] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v2): 4cf046892d6fd3c9a5b03f98d845f90851dc6a8c'
+[    0.329682] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v3): 100437bb6de6e469b581e61cd66bce3ef4ed53af'
+[    0.329686] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (Ubuntu Core 2019): c1d57b8f6b743f23ee41f4f7ee292f06eecadfb9'
+[    0.331187] Demotion targets for Node 0: null
+[    0.331207] Key type .fscrypt registered
+[    0.331208] Key type fscrypt-provisioning registered
+[    0.331236] Key type big_key registered
+[    0.331237] Key type trusted registered
+[    0.331398] Key type encrypted registered
+[    0.331399] AppArmor: AppArmor sha256 policy hashing enabled
+[    0.331402] Loading compiled-in module X.509 certificates
+[    0.331584] Loaded X.509 cert 'Build time autogenerated kernel key: (id)'
+[    0.331584] ima: Allocated hash algorithm: sha256
+[    0.358125] ima: No architecture policies found
+[    0.358139] evm: Initialising EVM extended attributes:
+[    0.358139] evm: security.selinux
+[    0.358140] evm: security.SMACK64
+[    0.358140] evm: security.SMACK64EXEC
+[    0.358141] evm: security.SMACK64TRANSMUTE
+[    0.358141] evm: security.SMACK64MMAP
+[    0.358141] evm: security.apparmor
+[    0.358142] evm: security.ima
+[    0.358142] evm: security.capability
+[    0.358142] evm: HMAC attrs: 0x1
+[    0.358353] PM:   Magic number: 6:605:395
+[    0.358458] RAS: Correctable Errors collector initialized.
+[    0.358603] clk: Disabling unused clocks
+[    0.358604] PM: genpd: Disabling unused power domains
+[    0.358962] Freeing unused decrypted memory: 2028K
+[    0.359227] Freeing unused kernel image (initmem) memory: 5448K
+[    0.359236] Write protecting the kernel read-only data: 43008k
+[    0.359401] Freeing unused kernel image (text/rodata gap) memory: 1272K
+[    0.359540] Freeing unused kernel image (rodata/data gap) memory: 1768K
+[    0.376929] x86/mm: Checked W+X mappings: passed, no W+X pages found.
+[    0.376935] Run /init as init process
+[    0.376935]   with arguments:
+[    0.376936]     /init
+[    0.376936]     nokaslr
+[    0.376936]   with environment:
+[    0.376937]     HOME=/
+[    0.376937]     TERM=linux
+[    0.376937]     disable_cpu_apicid=0
+[    0.376938]     ip=off
+[    0.376938]     own_gen=5
+[    0.376938]     own_num=0x7438b1e351cdf603
+[    0.376938]     own_ta=0x48395f000
+[    0.376939]     own_ncpu=6
+[    0.379571] libie_fwlog: module verification failed: signature and/or required key missing - tainting kernel
+[    0.380340] gnss: GNSS driver registered with major 240
+[    0.406674] ice: Intel(R) Ethernet Connection E800 Series Linux Driver
+[    0.406676] ice: Copyright (c) 2018, Intel Corporation.
+[    0.408331] ccp 0000:07:00.2: tee: ring init command failed with busy status, retrying
+[    0.410484] ccp 0000:07:00.2: tee enabled
+[    0.410767] ccp 0000:07:00.2: psp enabled
+[    0.413171] kvm_amd: TSC scaling supported
+[    0.413173] kvm_amd: Nested Paging enabled
+[    0.413173] kvm_amd: LBR virtualization supported
+[    0.413175] kvm_amd: AVIC enabled
+[    0.413175] kvm_amd: x2AVIC enabled (max 512 vCPUs)
+[    0.413176] kvm_amd: Virtual VMLOAD VMSAVE supported
+[    0.413176] kvm_amd: Virtual GIF supported
+[    0.413176] kvm_amd: Virtual NMI enabled
+[    0.413176] kvm_amd: PMU virtualization is disabled
+[    0.415553] khsave: loading out-of-tree module taints kernel.
+[    0.417305] khsave: loaded, probe=0 xcr0=0x2e7
+[    0.423387] khsave: avic marks 0
+[    0.432704] khsave: attached, header at physical address 0x400000000, outside of this kernel's memory
+[    0.565375] usb 1-1: new high-speed USB device number 2 using xhci_hcd
+[    0.565390] usb 3-1: new high-speed USB device number 2 using xhci_hcd
+[    0.589854] ice 0000:01:00.0: DDP package already present on device: ICE OS Default Package version (address)
+[    0.609912] ice 0000:01:00.0: 63.012 Gb/s available PCIe bandwidth, limited by 16.0 GT/s PCIe x4 link at 0000:00:01.1 (capable of 126.024 Gb/s with 16.0 GT/s PCIe x8 link)
+[    0.610799] ice 0000:01:00.0: PTP init successful
+[    0.626179] ice 0000:01:00.0: DCB is enabled in the hardware, max number of TCs supported on this port are 8
+[    0.626180] ice 0000:01:00.0: FW LLDP is disabled, DCBx/LLDP in SW mode.
+[    0.626215] ice 0000:01:00.0: Commit DCB Configuration to the hardware
+[    0.628256] ice 0000:01:00.0: Failed to add generic LLDP Rx filter on VSI 6 error: -5, falling back to specialized AQ control
+[    0.632222] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[    0.636960] ice 0000:01:00.0 eth0: NIC Link is up 25 Gbps Full Duplex, Requested FEC: RS-FEC, Negotiated FEC: RS-FEC, Autoneg Advertised: On, Autoneg Negotiated: True, Flow Control: None
+[    0.638876] br0: port 1(vx0) entered blocking state
+[    0.638878] br0: port 1(vx0) entered disabled state
+[    0.638881] vx0: entered allmulticast mode
+[    0.638904] vx0: entered promiscuous mode
+[    0.639006] br0: port 1(vx0) entered blocking state
+[    0.639007] br0: port 1(vx0) entered forwarding state
+[    0.639714] br0: port 2(gtap) entered blocking state
+[    0.639716] br0: port 2(gtap) entered disabled state
+[    0.639719] gtap: entered allmulticast mode
+[    0.639736] gtap: entered promiscuous mode
+[    0.639743] br0: port 2(gtap) entered blocking state
+[    0.639743] br0: port 2(gtap) entered forwarding state
+[    0.693830] usb 1-1: New USB device found, idVendor=1d6b, idProduct=0107, bcdDevice= 1.00
+[    0.693833] usb 1-1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[    0.693834] usb 1-1: Product: USB Virtual Hub
+[    0.693835] usb 1-1: Manufacturer: Aspeed
+[    0.693835] usb 1-1: SerialNumber: 00000000
+[    0.694651] usb 3-1: New USB device found, idVendor=05e3, idProduct=0610, bcdDevice=60.60
+[    0.694652] usb 3-1: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+[    0.694653] usb 3-1: Product: USB2.0 Hub
+[    0.740110] hub 1-1:1.0: USB hub found
+[    0.740332] hub 1-1:1.0: 7 ports detected
+[    0.742039] hub 3-1:1.0: USB hub found
+[    0.742654] hub 3-1:1.0: 4 ports detected
+[    1.012374] usb 1-1.1: new high-speed USB device number 3 using xhci_hcd
+[    1.087479] usb 1-1.1: New USB device found, idVendor=0557, idProduct=9241, bcdDevice= 5.04
+[    1.087483] usb 1-1.1: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+[    1.087484] usb 1-1.1: Product: SMCI HID KM
+[    1.087485] usb 1-1.1: Manufacturer: Linux 5.4.62 with aspeed_vhub
+[    1.277382] tsc: Refined TSC clocksource calibration: 3892.703 MHz
+[    1.277394] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x7038daadb99, max_idle_ns: 881590627871 ns
+[    1.277407] clocksource: Switched to clocksource tsc
+[    2.287776] BUG: kernel NULL pointer dereference, address: 0000000000000000
+[    2.287782] fbcon: Taking over console
+[    2.287786] #PF: supervisor write access in kernel mode
+[    2.287788] #PF: error_code(0x0002) - not-present page
+[    2.287789] PGD 80610c067 P4D 80610c067 PUD 802a06067 PMD 0 
+[    2.287792] Oops: Oops: 0002 [#1] SMP NOPTI
+[    2.287795] CPU: 5 UID: 0 PID: 341 Comm: sh Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[    2.287798] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[    2.287799] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[    2.287800] RIP: 0010:null_write+0xd/0x20 [khsave]
+[    2.287804] Code: cc cc f3 90 eb fc 0f 1f 80 00 00 00 00 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 0f 1f 44 00 00 55 48 63 05 8b 88 c9 ff <c7> 00 01 00 00 00 48 89 e5 5d 31 c0 c3 cc cc cc cc 66 90 90 90 90
+[    2.287806] RSP: 0018:ffffc90004807d28 EFLAGS: 00010246
+[    2.287807] RAX: 0000000000000000 RBX: 0000000000000005 RCX: 0000000000000000
+[    2.287809] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000000
+[    2.287809] RBP: ffffc90004807da8 R08: 0000000000000000 R09: 0000000000000000
+[    2.287810] R10: 0000000000000000 R11: 0000000000000000 R12: ffffc90001a00000
+[    2.287811] R13: ffffc90004807d60 R14: ffffc90004807e58 R15: 000000003ec07c70
+[    2.287812] FS:  000000003ec053c0(0000) GS:ffff8888b885a000(0000) knlGS:0000000000000000
+[    2.287813] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[    2.287814] CR2: 0000000000000000 CR3: 0000000805efd000 CR4: 0000000000f50ef0
+[    2.287816] PKRU: 55555554
+[    2.287817] Call Trace:
+[    2.287818]  <TASK>
+[    2.287820]  ? gs_write+0x3d6/0x5d0 [khsave]
+[    2.287822]  vfs_write+0x10d/0x480
+[    2.287826]  ? count_memcg_events+0x101/0x1d0
+[    2.287829]  ksys_write+0x71/0xf0
+[    2.287830]  __x64_sys_write+0x19/0x30
+[    2.287831]  x64_sys_call+0x259/0x26e0
+[    2.287833]  do_syscall_64+0xd9/0x5a0
+[    2.287836]  ? irqentry_exit+0x9d/0x640
+[    2.287838]  ? exc_page_fault+0x92/0x1c0
+[    2.287840]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    2.287841] RIP: 0033:0x464314
+[    2.287844] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[    2.287846] RSP: 002b:00007fffe35a5398 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[    2.287848] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[    2.287849] RDX: 0000000000000005 RSI: 000000003ec07c70 RDI: 0000000000000001
+[    2.287849] RBP: 00007fffe35a53c0 R08: 00000000006047a0 R09: 0000000000000020
+[    2.287850] R10: 0000000000000001 R11: 0000000000000202 R12: 000000003ec07c70
+[    2.287851] R13: 0000000000000005 R14: 0000000000000000 R15: 000000003ec06db8
+[    2.287853]  </TASK>
+[    2.287853] Modules linked in: vxlan(E) ip6_udp_tunnel(E) udp_tunnel(E) bridge(E) stp(E) llc(E) khsave(OE) kvm_amd(E) ccp(E) ice(E) kvm(E) libeth_xdp(E) gnss(E) libie(E) libie_adminq(E) libeth(E) irqbypass(E) libie_fwlog(E)
+[    2.287862] CR2: 0000000000000000

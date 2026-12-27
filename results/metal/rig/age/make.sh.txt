@@ -1,0 +1,16 @@
+# on the server: age-make.sh <caller> <caller>   four machines that work, each with one port for each of these callers alone. /root/ayw/age/ids has them, ports.txt what the callers need
+set -eu
+[ ! -r /root/cluster/env ] || . /root/cluster/env
+a=/root/ayw/age; mkdir -p $a; [ ! -s $a/ids ] || { echo 'there are some already'; exit 1; }; : > $a/ports.txt
+id() { python3 -I -c 'import json, sys; d=json.load(sys.stdin); print(d.get("id") or d["machine"]["id"])'; }
+one() { # one <name> <kind> <cpus> <memory>
+  local disk net m c p
+  disk=$(vx disk copy "$(cat /root/python.disk)" --json | id); vx disk wait "$disk" > /dev/null; net=$(vx network create --json | id)
+  m=$(vx machine create "$disk" --name "$1" --cpus "$3" --memory "$4" --net "eth0=$net" --wait --json -- python -u -I -c "$(cat /root/ayw/age-guest.py)" "$2" | id)
+  echo "$1 $m $disk $net" >> $a/ids
+  n=0; for c in "$who1" "$who2"; do n=$((n + 1)); vx port allocate ports tcp --to "$m:eth0:8080" --from "$c/32" --json > $a/port-$1-$n.json
+    python3 -I -c 'import json, sys; p=json.load(open(sys.argv[1])); print(sys.argv[2], sys.argv[3], p["id"], str(p["address"])+":"+str(p["port"]))' $a/port-$1-$n.json "$1" $n >> $a/ports.txt; done
+}
+who1=$1 who2=$2
+one store-1 store 1 512M; one store-2 store 2 512M; one memory memory 2 1536M; one talk talk 1 512M
+vx machine list; echo made

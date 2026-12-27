@@ -1,0 +1,87 @@
+Every order to cut the power in the rounds of this folder, written and committed before the first cut, on 24 December 2026, 07:01 UTC.
+
+How each cut is made: a power cut of a virtual server by its hypervisor. tests/rounds/disk.sh ends the QEMU of the server with
+SIGKILL, so many seconds after the server's first numbered write. No real server and no real drive loses its power here. What the
+server's Linux had given to its drive by then stays, also what was not flushed.
+
+The build and the script are those of commit 9527884d4. The three rows run side by side, each in its order from the top. A row
+does not stop at a round that fails, and no round is played again: what comes out of these orders is what is counted.
+Cuts that were played while the script was being written are not in the list and are not counted.
+
+cut-SECONDS-MICROSECONDS: the seconds from the first write to the cut, and the pause between two writes. Each write is flushed
+and counts as confirmed when the storage server has answered it. Then the server starts again, and every confirmed block is read.
+With -plain, the control: the storage server has no kept folder, as virtax runs it.
+
+row       round  order
+row-1         1  cut-5-10000
+row-1         2  cut-20-10000
+row-1         3  cut-45-10000
+row-1         4  cut-90-10000
+row-1         5  cut-20-500
+row-1         6  cut-60-500
+row-1         7  cut-5-10000
+row-1         8  cut-20-10000
+row-1         9  cut-45-10000
+row-1        10  cut-90-10000
+row-1        11  cut-20-500
+row-1        12  cut-60-500
+row-1        13  cut-5-10000
+row-1        14  cut-20-10000
+row-1        15  cut-45-10000
+row-1        16  cut-90-10000
+row-1        17  cut-20-500
+row-1        18  cut-60-500
+row-1        19  cut-5-10000
+row-1        20  cut-20-10000
+row-1        21  cut-45-10000
+row-1        22  cut-90-10000
+row-1        23  cut-20-500
+row-1        24  cut-60-500
+row-1        25  cut-5-10000
+row-1        26  cut-20-10000
+row-1        27  cut-45-10000
+row-1        28  cut-90-10000
+row-1        29  cut-20-500
+row-1        30  cut-60-500
+row-2         1  cut-2-10000
+row-2         2  cut-10-10000
+row-2         3  cut-30-10000
+row-2         4  cut-70-10000
+row-2         5  cut-10-500
+row-2         6  cut-40-500
+row-2         7  cut-2-10000
+row-2         8  cut-10-10000
+row-2         9  cut-30-10000
+row-2        10  cut-70-10000
+row-2        11  cut-10-500
+row-2        12  cut-40-500
+row-2        13  cut-2-10000
+row-2        14  cut-10-10000
+row-2        15  cut-30-10000
+row-2        16  cut-70-10000
+row-2        17  cut-10-500
+row-2        18  cut-40-500
+row-2        19  cut-2-10000
+row-2        20  cut-10-10000
+row-2        21  cut-30-10000
+row-2        22  cut-70-10000
+row-2        23  cut-10-500
+row-2        24  cut-40-500
+row-2        25  cut-2-10000
+row-2        26  cut-10-10000
+row-2        27  cut-30-10000
+row-2        28  cut-70-10000
+row-2        29  cut-10-500
+row-2        30  cut-40-500
+not-kept      1  cut-5-10000-plain
+not-kept      2  cut-20-10000-plain
+not-kept      3  cut-45-10000-plain
+not-kept      4  cut-90-10000-plain
+not-kept      5  cut-20-500-plain
+not-kept      6  cut-60-500-plain
+not-kept      7  cut-2-10000-plain
+not-kept      8  cut-10-10000-plain
+not-kept      9  cut-30-10000-plain
+not-kept     10  cut-70-10000-plain
+not-kept     11  cut-10-500-plain
+not-kept     12  cut-40-500-plain

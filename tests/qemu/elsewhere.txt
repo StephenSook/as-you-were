@@ -9,4 +9,5 @@ and there:
 
   git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
 
+On boxd machines only the half with virtax alone was tried so far: ./try plain runs it by itself.
 The machine deletes itself after five hours. What it costs: boxd machine usage as-you-were

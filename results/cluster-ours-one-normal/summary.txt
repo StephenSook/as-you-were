@@ -1,0 +1,42 @@
+cluster-ours-one-normal: 1 run, vx 0.1.19+ayw.00354d0e3820, built from 00354d0e382012ab06546da6e6a9bf002b944e12. Tests at 50bfad96c47d4b7b59a6df0bc751111cad011ccb: 1 FAIL
+Which runs there would be was written down before the first one began, and each of them is accounted for
+
+run 1, ordered as ours-00354/normal-1, as planned
+machine 1 on worker-2, 60.7 s old: PASS crash_survived; confirmed 114 (62 before the order to crash, 67 until the panic was seen), on its disk 114; marker True; silent for 1.6 s
+machine 2 on worker-2, 59.9 s old: PASS crash_survived; confirmed 107 (50 before the order to crash, 55 until the panic was seen), on its disk 107; marker True; silent for 1.6 s
+machine 3 on worker-3, 60.4 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again; confirmed 63 (57 before the order to crash, 63 until the panic was seen), on its disk 64; marker True; started again after 18.6 s
+  after 60 s `vx machine get` says: running, waiting for: started again from its disks: this server's Linux ended and the machine was not brought back, 2026-12-24T06:29:38Z
+machine 4 on worker-3, 59.9 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again; confirmed 53 (48 before the order to crash, 53 until the panic was seen), on its disk 55; marker True; started again after 29.3 s
+  after 60 s `vx machine get` says: running, waiting for: started again from its disks: this server's Linux ended and the machine was not brought back, 2026-12-24T06:29:38Z
+machine 5 on worker-2, 55.2 s old: PASS crash_survived; confirmed 112 (59 before the order to crash, 66 until the panic was seen), on its disk 112; marker True; silent for 1.6 s
+machine 6 on worker-2, 55.2 s old: PASS crash_survived; confirmed 103 (48 before the order to crash, 53 until the panic was seen), on its disk 103; marker True; silent for 1.6 s
+machine 7 on worker-3, 55.2 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again; confirmed 64 (59 before the order to crash, 64 until the panic was seen), on its disk 65; marker True; started again after 29.8 s
+  after 60 s `vx machine get` says: running, waiting for: started again from its disks: this server's Linux ended and the machine was not brought back, 2026-12-24T06:29:38Z
+machine 8 on worker-3, 54.7 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again; confirmed 48 (44 before the order to crash, 48 until the panic was seen), on its disk 49; marker True; started again after 18.9 s
+  after 60 s `vx machine get` says: running, waiting for: started again from its disks: this server's Linux ended and the machine was not brought back, 2026-12-24T06:29:38Z
+server 1: crashed after 79.7 s, came back by second_linux
+server 2: crashed after 80.7 s, came back by second_linux
+server 3: crashed after 81.8 s, came back by reset
+last panic 0.31 s, leader 6.65 s, server 1 login 3.73 s, server 1 virtax 3.94 s, server 2 login 6.63 s, server 2 virtax 7.12 s, server 3 login 9.55 s, server 3 virtax 9.87 s
+the crash met 7 requests and 1 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+FAIL: 4 of 8 machines went on; server_started_again; guest_restarted; wrong_word; connection_reset; machine_started_again; original_connection_lost
+
+FACT {"id": "cluster-ours-one-normal-runs", "value": 1, "unit": "runs", "n": 1, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-went-on", "value": 4, "unit": "machines", "n": 8, "worst": 4, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-marker-kept", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-disks-read", "value": 8, "unit": "machines", "n": 8, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-confirmed-on-disk", "value": 664, "unit": "writes", "n": 664, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-confirmed-before-on-disk", "value": 469, "unit": "writes", "n": 469, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-confirmed-before-order-on-disk", "value": 427, "unit": "writes", "n": 427, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-met-request", "value": 7, "unit": "machines", "n": 8, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-met-guest-line", "value": 1, "unit": "machines", "n": 8, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-silent-s", "value": 1.6, "unit": "seconds", "n": 4, "worst": 1.6, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-started-again-s", "value": 24.1, "unit": "seconds", "n": 4, "worst": 29.8, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-wrote-s", "value": 2.6, "unit": "seconds", "n": 8, "worst": 2.6, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-last-panic-s", "value": 0.3, "unit": "seconds", "n": 1, "worst": 0.3, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-leader-s", "value": 6.7, "unit": "seconds", "n": 1, "worst": 6.7, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-machine-age-s", "value": 57.5, "unit": "seconds", "n": 8, "worst": 60.7, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-server-up-s", "value": 80.7, "unit": "seconds", "n": 3, "worst": 81.8, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}
+FACT {"id": "cluster-ours-one-normal-load-before", "value": 1.06, "unit": "load", "n": 1, "worst": 1.06, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "cluster-ours-one-normal"}

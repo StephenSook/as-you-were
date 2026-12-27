@@ -1,0 +1,14 @@
+
+running 1 test
+WARNED message=this Linux was started by a crash: disks are served from what was kept, until a worker opens the link crashed=95e8a2f1-1c54-4e15-8db6-6bde772c5143 now="f2b7b487-7b2a-46f8-87d9-ec610b4373cc" ours=true
+DID server
+DID worker
+WARNED message=a disk kept through a crash is not opened ahead of its machine volume=round error=layer round-live is not as a machine was told: its log ends after 21633 batches, and 22010 were answered
+WARNED message=a volume is refused why=layer round-live is not as a machine was told: its log ends after 21633 batches, and 22010 were answered
+REFUSED FailedPrecondition: layer round-live is not as a machine was told: its log ends after 21633 batches, and 22010 were answered
+LIFE ended
+test durability::disk_round ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 60 filtered out; finished in 0.07s
+
+[    0.712720] reboot: Power down

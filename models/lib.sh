@@ -39,8 +39,13 @@ start() {
 }
 say() { [ -n "${LIST:-}" ] || echo "$*" | tee -a "$out"; }
 # wanted <name>: is this search asked for? In a listing it is only named.
+# The word given may be several words with commas between them: any of them.
 wanted() {
-  [[ $1 == *"$only"* ]] || return 1
+  local word hit=
+  while IFS= read -r -d , word; do
+    [[ $1 != *"$word"* ]] || hit=1
+  done <<< "${only:-},"
+  [ -n "$hit" ] || return 1
   ran=$((ran + 1))
   [ -z "${LIST:-}" ] || { echo "$1"; return 1; }
 }

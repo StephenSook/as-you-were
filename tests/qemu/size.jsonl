@@ -1,0 +1,3 @@
+{"round": "again9/1", "asked": 2048, "low": 256, "region": 1, "keep": 1, "machines": 2, "processors": 3, "measured": 34, "least_available_kib": 941188, "used": 1385, "sha256": "c18a939c8c0e07fde6f4a7570084ae9289e2bc08eaac6ecb54fa35e637866ea4"}
+{"round": "trial4-b/1", "asked": 2048, "low": 256, "region": 4, "keep": 1, "machines": 11, "processors": 3, "measured": 501, "least_available_kib": 875968, "used": 1449, "sha256": "a60db566b1b25b6c422e2e819cfd9f70b20bf25b7b70bd7d8924c6c143d2d654"}
+{"round": "t10-ten/1", "asked": 2048, "low": 256, "region": 4, "keep": 1, "machines": 11, "processors": 3, "measured": 144, "least_available_kib": 818128, "used": 1506, "sha256": "87912f382180042eb66c049efe6dd1c4ead38f2ada359098bc4db6464f65d9c7"}

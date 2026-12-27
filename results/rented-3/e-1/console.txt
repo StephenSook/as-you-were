@@ -1,0 +1,76 @@
+[  317.714897] as-you-were round 6ead9d822312ac11d1114af592d51609
+[  318.020940] as-you-were heard f0863d886e6e10bdfa0a11e8702300fd
+[  321.204153] sysrq: Trigger a crash
+[  321.204169] Kernel panic - not syncing: sysrq triggered crash
+[  321.214501] CPU: 1 UID: 0 PID: 7939 Comm: bash Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  321.228774] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  321.234764] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  321.243874] Call Trace:
+[  321.246649]  <TASK>
+[  321.249031]  dump_stack_lvl+0x27/0xa0
+[  321.253172]  dump_stack+0x10/0x20
+[  321.256916]  vpanic+0x38c/0x450
+[  321.260471]  panic+0x5f/0x60
+[  321.263731]  sysrq_handle_crash+0x1a/0x20
+[  321.268255]  __handle_sysrq+0xe5/0x260
+[  321.272490]  write_sysrq_trigger+0x62/0x90
+[  321.277116]  proc_reg_write+0x69/0xa0
+[  321.281256]  vfs_write+0x10d/0x480
+[  321.285098]  ksys_write+0x71/0xf0
+[  321.288839]  __x64_sys_write+0x19/0x30
+[  321.293068]  x64_sys_call+0x259/0x26e0
+[  321.297301]  do_syscall_64+0xd9/0x5a0
+[  321.301437]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  321.307910]  ? do_syscall_64+0x116/0x5a0
+[  321.312339]  ? filp_flush+0x8f/0xb0
+[  321.316280]  ? __x64_sys_close+0x3e/0x90
+[  321.320704]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  321.327182]  ? do_syscall_64+0x116/0x5a0
+[  321.331606]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  321.338084]  ? do_syscall_64+0x116/0x5a0
+[  321.342510]  ? handle_mm_fault+0x260/0x3a0
+[  321.347132]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0x100
+[  321.353708]  ? irqentry_exit+0x9d/0x640
+[  321.358040]  ? exc_page_fault+0x92/0x1c0
+[  321.362471]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  321.368170] RIP: 0033:0x72229751c484
+[  321.372213] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d c5 eb 0e 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[  321.393316] RSP: 002b:00007ffe006b2b68 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[  321.401841] RAX: ffffffffffffffda RBX: 0000000000000002 RCX: 000072229751c484
+[  321.409877] RDX: 0000000000000002 RSI: 000058e443c3da90 RDI: 0000000000000001
+[  321.417911] RBP: 00007ffe006b2b90 R08: 0000722297603b20 R09: 0000000000000410
+[  321.425947] R10: 0000000000000001 R11: 0000000000000202 R12: 0000000000000002
+[  321.433983] R13: 000058e443c3da90 R14: 00007222976045c0 R15: 0000722297601ee0
+[  321.442022]  </TASK>
+[    0.029643] No irq handler for 0.37
+�[    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+[    0.007462] Kernel command line: elfcorehdr=0x789000000 memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3892695 setcpuid=tsc_known_freq raise.still=3d9ce8b7526c3ebe@0x101e00000 raise.boot=56f0d166-f566-472f-984d-58de500d6c3a
+raise-first: all 12 processors of the dead Linux stopped, 838 ms ago; processor 1 had crashed
+raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+raise-first: 32 MiB of the kept disk are free for what is written now
+raise-first: virtax's module found 3 regions and 3 layers of the dead Linux again, with 411131904 bytes
+raise-next:    923 ms the worker is told of 3 machines
+raise-next:    923 ms this program's place among those that are ended when memory runs out: -999
+raise-next:   1242 ms the server's own drives are there
+raise-next:   1250 ms the storage server is started
+raise-next:   1852 ms the network is there
+raise-next:   1860 ms machine mch_f8dbecbaa0eeed808297 goes on
+raise-next:   1860 ms machine mch_63f772762174c33cfa26 goes on
+raise-next:   1861 ms machine mch_9fc6ff6785f717176b26 goes on
+raise-next:   1861 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+raise-first: it went on in a second Linux with 3 of 3 machines
+raise-first: the server's own system starts beside the machines
+[    3.335552] [drm:amdgpu_bo_init [amdgpu]] *ERROR* Unable to set WC memtype for the aperture base
+[    3.335688] amdgpu 0000:07:00.0: sw_init of IP block <gmc_v10_0> failed -22
+[    3.335695] amdgpu 0000:07:00.0: amdgpu_device_ip_init failed
+[    3.335703] amdgpu 0000:07:00.0: Fatal error during GPU init
+
+Ubuntu 24.04.5 LTS server-a ttyS1
+
+server-a login: [    8.040773] amdgpu 0000:07:00.0: SMU: No response msg_reg: a resp_reg: 0
+[    8.041054] in params:00000002
+[    8.041057] amdgpu 0000:07:00.0: Failed to mode reset!
+[    8.041063] amdgpu 0000:07:00.0: Mode2 reset failed!
+[    8.041068] amdgpu 0000:07:00.0: GPU mode2 reset failed
+[    8.041187] amdgpu 0000:07:00.0: asic reset on amdgpu_device_ip_fini_early failed
+[    8.041271] amdgpu 0000:07:00.0: probe with driver amdgpu failed with error -22

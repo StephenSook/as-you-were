@@ -1,0 +1,2 @@
+ASK on processor 4, pinned 1
+END answers 0 lost 475

@@ -1,0 +1,18 @@
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+07:47:27 server 2 is ready and keeps machines
+ayw91-2
+error: unexpected argument '--version' found
+dsk_150e483e636fbf74616e
+│ Waiting for the disk dsk_517cfd4383983a0bbbf9…
+07:47:27.765521984 order
+07:47:27.970507935 made mch_ba2f11367166d668fe78
+07:49:08.050979808 over: [  117.088743] ayw91-2 virtax-worker[1233]: 2026-12-25T07:49:06.764850Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_ba2f11367166d668fe78 began="mch_ba2f11367166d668fe78" 
+read since the order: [510, 89938432, 1239, 194695168] (reads, bytes, writes, bytes)
+RESULT o2-play-3-slow|limit 800000|/started has 1 lines|init says it started the program 1 times|the worker gave up 3 tries|the machine is running
+[   66.161667] virtax-init: INFO the command runs pid=62 command=["sh", "-c", "cat /proc/sys/kernel/random/uuid >> /started; exec sleep 3000"]
+[   70.063924] ayw91-2 virtax-worker[1233]: 2026-12-25T07:48:19.740014Z  INFO virtax_worker::inside: init did not answer the first begin; trying again: init did not answer within 20s machine=mch_ba2f11367166d668fe78
+[   90.116110] ayw91-2 virtax-worker[1233]: 2026-12-25T07:48:39.792190Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_ba2f11367166d668fe78 tries=2
+[  110.218729] ayw91-2 virtax-worker[1233]: 2026-12-25T07:48:59.894829Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_ba2f11367166d668fe78 tries=3
+[  117.088743] ayw91-2 virtax-worker[1233]: 2026-12-25T07:49:06.764850Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_ba2f11367166d668fe78 began="mch_ba2f11367166d668fe78" tries=4 took_ms=67025

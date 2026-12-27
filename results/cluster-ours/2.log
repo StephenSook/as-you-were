@@ -1,0 +1,126 @@
+server 63: starting
+server 63: it is up at 192.168.160.73, virtax: none
+LISTEN 0      128    192.168.160.73:4420 0.0.0.0:*
+image: somebody else is making or checking something in there, waiting for that
+image: somebody else is making or checking something in there, waiting for that
+server 61: starting
+server 62: starting
+server 60: starting
+server 61: it is up at 192.168.160.71, virtax: none
+server 62: it is up at 192.168.160.72, virtax: none
+server 60: it is up at 192.168.160.70, virtax: none
+active
+active
+vx 0.1.19+ayw.00354d0e3820, built from 00354d0e382012ab06546da6e6a9bf002b944e12.
+control 1 applied net_d104cf24683277d4d43b
+control 2 applied net_d104cf24683277d4d43b
+control 3 applied net_d104cf24683277d4d43b
+NAME       KIND     ARCHITECTURE  ADDRESS          MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-1      control  x86-64        192.168.160.120                                 f4b34be023851dd2  5-9
+ctl-2      control  x86-64        192.168.160.121                                 f4b34be023851dd2  5-9
+ctl-3      control  x86-64        192.168.160.122                                 f4b34be023851dd2  5-9
+ingress-1  ingress  x86-64        192.168.160.70   serving                alive   f4b34be023851dd2  5-9
+worker-2   worker   x86-64        192.168.160.71   serving     included   alive   f4b34be023851dd2  5-9
+worker-3   worker   x86-64        192.168.160.72   serving     included   alive   f4b34be023851dd2  5-9
+eight machines run
+all of them answer, and now the three servers crash
+planted crash on server 62, qemu
+planted crash on server 61, qemu
+planted crash on server 61, qemu
+planted crash on server 62, qemu
+planted crash on server 62, qemu
+planted crash on server 61, qemu
+planted crash on server 61, qemu
+planted crash on server 62, qemu
+OK   helper ssh
+OK   helper NVMe/TCP pool
+OK   leader ctl-1
+OK   server 1 ssh
+OK   server 1 virtax-control.service ctl-1
+OK   server 1 ctl-1 applied proof and sees the leader
+OK   server 1 virtax-ingress.service
+OK   server 1 virtax-console.service
+OK   server 1 ingress-1 alive
+OK   server 2 ssh
+OK   server 2 virtax-control.service ctl-2
+OK   server 2 ctl-2 applied proof and sees the leader
+OK   server 2 virtax-worker.service
+OK   server 2 virtax-console.service
+OK   server 2 virtax-storage.service
+OK   server 2 worker-2 alive
+OK   server 3 ssh
+OK   server 3 virtax-control.service ctl-3
+OK   server 3 ctl-3 applied proof and sees the leader
+OK   server 3 virtax-worker.service
+OK   server 3 virtax-console.service
+OK   server 3 virtax-storage.service
+OK   server 3 worker-3 alive
+machine 1 on worker-2, moved there from worker-3, 65.5 s old: PASS crash_survived; confirmed 116, on its disk 116; marker True; silent for 1.4 s
+machine 2 on worker-2, 68.2 s old: PASS crash_survived; confirmed 117, on its disk 117; marker True; silent for 1.4 s
+machine 3 on worker-3, 66.7 s old: PASS crash_survived; confirmed 136, on its disk 136; marker True; silent for 1.4 s
+machine 4 on worker-3, 66.8 s old: PASS crash_survived; confirmed 109, on its disk 109; marker True; silent for 1.4 s
+machine 5 on worker-2, 63.1 s old: PASS crash_survived; confirmed 128, on its disk 128; marker True; silent for 2.3 s
+machine 6 on worker-2, made from a point, 54.7 s old: PASS crash_survived; confirmed 109, on its disk 109; marker True; silent for 1.4 s
+machine 7 on worker-3, 62.1 s old: PASS crash_survived; confirmed 131, on its disk 131; marker True; silent for 1.4 s
+machine 8 on worker-3, 61.0 s old: PASS crash_survived; confirmed 105, on its disk 105; marker True; silent for 2.3 s
+server 1: crashed after 86.6 s, came back by second_linux
+server 2: crashed after 88.8 s, came back by second_linux
+server 3: crashed after 87.8 s, came back by second_linux
+last panic 0.29 s, leader 4.99 s, server 1 login 4.01 s, server 1 virtax 4.24 s, server 2 login 5.28 s, server 2 virtax 5.65 s, server 3 login 5.52 s, server 3 virtax 5.79 s
+the crash met 7 requests and 1 lines of a guest
+virtax called no server dead
+leader: ctl-1 before, ctl-1 after
+PASS: 8 of 8 machines went on
+== 60 pid 580030
+greeting 139 0.0
+      1 kvm-nx-lpage-re S vhost_task_fn
+     14 qemu-system-x86 S futex_do_wait
+      2 qemu-system-x86 S kvm_vcpu_block
+      2 qemu-system-x86 S poll_schedule_timeout.constprop.0
+== 61 pid 579849
+greeting 139 0.0
+      1 kvm-nx-lpage-re S vhost_task_fn
+     17 qemu-system-x86 S futex_do_wait
+      2 qemu-system-x86 S kvm_vcpu_block
+      2 qemu-system-x86 S poll_schedule_timeout.constprop.0
+== 62 pid 579946
+greeting 139 0.0
+      1 kvm-nx-lpage-re S vhost_task_fn
+     17 qemu-system-x86 S futex_do_wait
+      2 qemu-system-x86 S kvm_vcpu_block
+      2 qemu-system-x86 S poll_schedule_timeout.constprop.0
+== 63 pid 579388
+greeting 139 0.0
+      1 kvm-nx-lpage-re S vhost_task_fn
+     15 qemu-system-x86 S futex_do_wait
+      2 qemu-system-x86 S kvm_vcpu_block
+      2 qemu-system-x86 S poll_schedule_timeout.constprop.0
+== steps of server 1
+STEP    396 ms this is the time since the second Linux began, which is later than the crash
+STEP    398 ms no machine was kept: the network comes back, then the server's own system starts
+STEP    547 ms the server's own drives are there
+STEP    611 ms the network is there
+STEP    611 ms 1 processors run
+STEP 0
+== steps of server 2
+STEP    772 ms the worker is told of 4 machines
+STEP    848 ms the server's own drives are there
+STEP   1205 ms the network is there
+STEP   1219 ms the storage server is started
+STEP   1233 ms machine mch_db124496b2298c232462 goes on
+STEP   1238 ms machine mch_85999195f30f2636c9a7 goes on
+STEP   1242 ms machine mch_405c35fc4896f53b634b goes on
+STEP   1242 ms machine mch_a03e78ff914b84c8d6b5 goes on
+STEP   1246 ms 2 processors run
+STEP 4
+== steps of server 3
+STEP    770 ms the worker is told of 4 machines
+STEP    862 ms the server's own drives are there
+STEP   1191 ms the network is there
+STEP   1199 ms the storage server is started
+STEP   1215 ms machine mch_a05d42e74515949a7711 goes on
+STEP   1218 ms machine mch_ca49895e89e8bc26acb8 goes on
+STEP   1223 ms machine mch_ea9c271c7635810fb3cc goes on
+STEP   1224 ms machine mch_abdc3299616a3415660a goes on
+STEP   1229 ms 2 processors run
+STEP 4

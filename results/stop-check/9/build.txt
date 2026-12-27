@@ -1,0 +1,91 @@
+make: Entering directory '/root/still/plant'
+make -C /lib/modules/7.0.0-56-generic/build M=/root/still/plant modules
+make[1]: Entering directory '/usr/src/linux-headers-7.0.0-56-generic'
+make[2]: Entering directory '/root/still/plant'
+warning: the compiler differs from the one used to build the kernel
+  The kernel was built by: x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+  You are using:           gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+warning: pahole version differs from the one used to build the kernel
+  The kernel was built with: 125
+  You are using:             0
+  CC [M]  plant.o
+  CC [M]  give.o
+  CC [M]  next.o
+  CC [M]  stuck.o
+  CC [M]  channel.o
+  CC [M]  hang.o
+  MODPOST Module.symvers
+  CC [M]  plant.mod.o
+  CC [M]  .module-common.o
+  LD [M]  plant.ko
+  BTF [M] plant.ko
+Skipping BTF generation for plant.ko due to unavailability of vmlinux
+  CC [M]  give.mod.o
+  LD [M]  give.ko
+  BTF [M] give.ko
+Skipping BTF generation for give.ko due to unavailability of vmlinux
+  CC [M]  next.mod.o
+  LD [M]  next.ko
+  BTF [M] next.ko
+Skipping BTF generation for next.ko due to unavailability of vmlinux
+  CC [M]  stuck.mod.o
+  LD [M]  stuck.ko
+  BTF [M] stuck.ko
+Skipping BTF generation for stuck.ko due to unavailability of vmlinux
+  CC [M]  channel.mod.o
+  LD [M]  channel.ko
+  BTF [M] channel.ko
+Skipping BTF generation for channel.ko due to unavailability of vmlinux
+  CC [M]  hang.mod.o
+  LD [M]  hang.ko
+  BTF [M] hang.ko
+Skipping BTF generation for hang.ko due to unavailability of vmlinux
+make[2]: Leaving directory '/root/still/plant'
+make[1]: Leaving directory '/usr/src/linux-headers-7.0.0-56-generic'
+make: Leaving directory '/root/still/plant'
+make: Entering directory '/root/still/kernel'
+words=$(sh ./compiler '/lib/modules/7.0.0-56-generic/build') && \
+make -C '/lib/modules/7.0.0-56-generic/build' M='/root/still/kernel' $words VIRTAX_TEST_HOOKS='' \
+	KCFLAGS='-ffile-prefix-map=/root/still/kernel=.' "CFLAGS_c/main.o=-include /root/still/kernel/version.h" modules
+make[1]: Entering directory '/usr/src/linux-headers-7.0.0-56-generic'
+make[2]: Entering directory '/root/still/kernel'
+warning: the compiler differs from the one used to build the kernel
+  The kernel was built by: x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+  You are using:           x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+warning: pahole version differs from the one used to build the kernel
+  The kernel was built with: 125
+  You are using:             0
+  CC [M]  c/main.o
+  CC [M]  c/parallel.o
+  CC [M]  c/heap.o
+  CC [M]  c/lock.o
+  CC [M]  c/store.o
+  CC [M]  c/page.o
+  CC [M]  c/file.o
+  CC [M]  c/inode.o
+  CC [M]  c/fault.o
+  CC [M]  c/control.o
+  CC [M]  c/memory.o
+  CC [M]  c/storage.o
+  CC [M]  c/away.o
+  CC [M]  c/keep.o
+  CC [M]  c/tables.o
+  CC [M]  c/step.o
+  CC [M]  zig.o
+  CC [M]  c/still.o
+  CC [M]  c/crash.o
+  LD [M]  virtax_host.o
+  MODPOST Module.symvers
+  CC [M]  virtax_host.mod.o
+  CC [M]  .module-common.o
+  LD [M]  virtax_host.ko
+  BTF [M] virtax_host.ko
+Skipping BTF generation for virtax_host.ko due to unavailability of vmlinux
+make[2]: Leaving directory '/root/still/kernel'
+make[1]: Leaving directory '/usr/src/linux-headers-7.0.0-56-generic'
+make: Leaving directory '/root/still/kernel'
+raise-first.img: 13559296 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 d01d7ed7f8b0b2b55a2d355a9fb185e30610ad7d3dbad7585a2cd42ff5cee2bf
+first-go-on-anyway.img: 13559296 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 1b19e4b7713055ea7c61c01cf0d6d621ca931257d3e6fafcb06c7c024b11153d
+first-leave-cards.img: 13523456 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 a02d767fa7ec2df14242f614b5ee24943818cf07b801a08337d4972171d092f3
+first-move-root.img: 13559296 bytes for Linux 7.0.0-56-generic and a server that keeps machines, sha256 16fcf2d2e63d1075dabb38fe887a52d38d1319834aaece32a5d42bafc09d5437
+7.0.0-56-generic SMP preempt mod_unload modversions 

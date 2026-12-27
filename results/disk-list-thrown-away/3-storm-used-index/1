@@ -1,0 +1,41 @@
+
+running 1 test
+DID server
+DID worker
+WARNED message=a live layer the volume's record has open on this worker is opened with nothing in it: this worker holds no record of it and the cluster names no place of it; if it held anything, that is lost volume=round layer=round-live
+DID attach
+planting a panic of this Linux after 3924 confirmed writes
+[    1.982245] sysrq: Trigger a crash
+[    1.982434] Kernel panic - not syncing: sysrq triggered crash
+[    1.983642] CPU: 0 UID: 0 PID: 146 Comm: durability::dis Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[    1.984936] Hardware name: QEMU Ubuntu 24.04 PC v2 (i440FX + PIIX, arch_caps fix, 1996), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[    1.986318] Call Trace:
+[    1.986642]  <TASK>
+[    1.986958]  dump_stack_lvl+0x27/0xa0
+[    1.987427]  dump_stack+0x10/0x20
+[    1.987850]  vpanic+0x38c/0x450
+[    1.988251]  panic+0x5f/0x60
+[    1.988626]  sysrq_handle_crash+0x1a/0x20
+[    1.989128]  __handle_sysrq+0xe5/0x260
+[    1.989603]  write_sysrq_trigger+0x62/0x90
+[    1.990112]  proc_reg_write+0x69/0xa0
+[    1.990579]  vfs_write+0x10d/0x480
+[    1.991011]  ? __x64_sys_openat+0x54/0xa0
+[    1.991510]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[    1.992226]  ? do_syscall_64+0x116/0x5a0
+[    1.992724]  ksys_write+0x71/0xf0
+[    1.993146]  __x64_sys_write+0x19/0x30
+[    1.993623]  x64_sys_call+0x259/0x26e0
+[    1.994095]  do_syscall_64+0xd9/0x5a0
+[    1.994557]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    1.995186] RIP: 0033:0x7b8e9ba014bd
+[    1.995645] Code: e5 48 83 ec 20 48 89 55 e8 48 89 75 f0 89 7d f8 e8 78 be f7 ff 48 8b 55 e8 48 8b 75 f0 41 89 c0 8b 7d f8 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 33 44 89 c7 48 89 45 f8 e8 cf be f7 ff 48 8b
+[    1.997869] RSP: 002b:00007b8e5dfeb5c0 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[    1.998788] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 00007b8e9ba014bd
+[    1.999659] RDX: 0000000000000001 RSI: 000059db415e1afb RDI: 0000000000000027
+[    2.000528] RBP: 00007b8e5dfeb5e0 R08: 0000000000000000 R09: 0101010101010100
+[    2.001398] R10: 00000000000001b6 R11: 0000000000000293 R12: 00007b8e5dfeb5f8
+[    2.002265] R13: fffffffffffffd00 R14: 0000000000000027 R15: 000059db415e1afb
+[    2.003133]  </TASK>
+[    2.003727] Kernel Offset: 0x4e00000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[    2.005056] Rebooting in 1 seconds..

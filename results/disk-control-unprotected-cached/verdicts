@@ -1,0 +1,4 @@
+1 refused-kept: blocks=2000 lost=0 unanswered=0 twice=0: NOT SHOWN: life 2, write:1000:21000:2: LIFE failed
+2 refused-kept: blocks=2000 lost=0 unanswered=0 twice=0: REFUSED, and must not be: volume round is not served: the log of its layer round-live ends after 23153 batches on this server's drive and after 24646 in the pool, and nothing tells which end is the true one. To open it with what the drive has, as plain virtax does: touch '/data/local/layers/round-live/own-end'
+3 refused-kept: blocks=2000 lost=0 unanswered=0 twice=0: REFUSED, and must not be: volume round is not served: the log of its layer round-live ends after 23301 batches on this server's drive and after 24805 in the pool, and nothing tells which end is the true one. To open it with what the drive has, as plain virtax does: touch '/data/local/layers/round-live/own-end'
+a control, broken by unprotected-cached: something went wrong in 2 of 3 rounds

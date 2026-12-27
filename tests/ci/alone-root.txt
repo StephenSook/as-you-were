@@ -1,0 +1,3 @@
+# virtax's tests for root that run alone, after the others of their program. Tab separated:
+# package, cargo's words for the test program, full test name
+virtax-install	--bin virtax-install	endpoint_host_tests::as_root_a_link_whose_card_is_missing_holds_nothing_up_and_comes_up_when_it_appears

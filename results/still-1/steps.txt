@@ -1,0 +1,21 @@
+ok   200 instants of a machine that does nothing, each taken and let go on: 200 of 200
+     middle, in microseconds: stood still 1653, of it the processors' pause 46 and the state 426; list of written pages 131; go on 701; state 32977 bytes
+ok   each state holds the net's gate, and says of its queue what the gate said at that instant
+NOT  instants under load: 15003 whole of 15007 begun
+ok   the echoes that came back came in the order they were sent (5000 of 5000)
+ok   each of 5,000 echoes came back, at 500 a second: 5000
+ok   200 lines on one connection were answered in order
+ok   each state says of the queue what the gate said at that instant
+ok   the frames left with the instants that hold them: 5264 let go by 15003 instants in 76.1 s
+ok   no frame was lost at the tap
+     middle, in microseconds: stood still 1549, pause 44, state 403, list 207, go on 641; pages written between two instants 95
+NOT  the machine's clocks were read before and after
+ok   while it stands still for a save and frames come in, no page of it changes: 0 changed
+     the control, processors paused only, frames come in: 96 pages changed, 0 of them not in the list of written pages
+ok   the control sees pages change (frames come in), so the look above can see a change
+ok   while it stands still for a save and its program writes to its output, no page of it changes: 0 changed
+     the control, processors paused only, its program writes to its output: 0 pages changed, 0 of them not in the list of written pages
+     so for the output alone the look above proves nothing: that vsock writes nothing while the machine stands still rests on the code (its thread is ended when the device is made quiet)
+ok   while it stands still for a save and both, no page of it changes: 0 changed
+     the control, processors paused only, both: 80 pages changed, 0 of them not in the list of written pages
+ok   the control sees pages change (both), so the look above can see a change

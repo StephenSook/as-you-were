@@ -1,0 +1,5 @@
+OWN memory at physical address 0x400000000, 274 MiB, number of this run 0xb5228cfb18fa8c73
+RVMM running, tsc 3892700 kHz, a reader may connect
+SOFAR last 0, values 0, again 0, wrong 0
+SOFAR last 61274, values 61274, again 0, wrong 0
+SOFAR last 135675, values 135675, again 0, wrong 0

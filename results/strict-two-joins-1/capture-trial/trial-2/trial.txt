@@ -1,0 +1,10 @@
+19:58:35 captured machine mch_f62ffcec8817ba14241e and control mch_cc7ffb958303c393d271 on worker-2 confirm writes; they say (count, longest ms, ago ms, slow): 1990 0.0 3.6 - | 2042 0.0 3.8 -
+19:58:42 seen away 3374 ms after the order to crash; the capture was ordered 1 ms after that, and 3340 ms before worker-2 answered a ping again; the command had ended by then: yes
+19:58:42 the crash command ended 0: {"server":2,"back":"second_linux"} 
+19:58:59 captured machine went on: yes, 15626 ms after worker-2 answered a ping again; it says (count, longest ms, ago ms, slow count:ms): 2809 6053.5 6.5 2441:168,2444:120,2467:314,2676:1387,2679:144,2680:123; phase running
+19:59:00 control machine went on: yes, 13820 ms after worker-2 answered a ping again; it says: 2939 6140.0 8.9 2416:323,2441:270,2464:315,2677:122,2679:128,2681:179; phase running; way: by-itself
+19:59:01 lines on worker-2 since its comeback: "attaches again": 0 in the journal, 0 in the monitors files;"came to be held": 0 in the journal, 0 in the monitors files;"cannot be had": 0 in the journal, 0 in the monitors files;"did not answer the detach": 0 in the journal, 0 in the monitors files;"is joined again at its resume": 0 in the journal, 0 in the monitors files;"a block is joined to the storage server": 0 in the journal, 4 in the monitors files;monitor files: 4;since: 2026-12-24 19:58:38;
+19:59:02 the capture command ended 0 (); point pnt_bc41acacd37b94518d2d; became ready: yes (The point pnt_bc41acacd37b94518d2d is ready.)
+19:59:41 captured machine: count told before the crash 1990, last count told before the stop 3151; on its disk after stop and start: lines 6214 not-a-number 0 runs 1-4788 1-1426
+19:59:51 control machine: count told before the crash 2042, last count told before the stop 3197; on its disk after stop and start: lines 7953 not-a-number 0 runs 1-6756 1-1197
+19:59:51 in the capture (counted apart): lines 3781 not-a-number 0 runs 1-3781; the machine from the point says: 3863 6053.5 1.0 2381:963,2418:225,2441:168,2444:120,2467:314,2676:341

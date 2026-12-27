@@ -202,10 +202,12 @@ pub enum Told {
     /// with it is on its way to the pool.
     LetGo(VolumeName),
     /// The volume is not served here: its live layer, open on this worker,
-    /// is not in the local store, which is new to the server.
+    /// is not in the local store, which is new to the server; or, when `why`
+    /// says so, the log of the layer lacks what a machine was told is written.
     Behind {
         volume: VolumeName,
         live: LayerName,
+        why: String,
     },
     /// Every layer this worker keeps or is putting into the pool: the
     /// cluster frees the places of a memory or state layer it holds that is

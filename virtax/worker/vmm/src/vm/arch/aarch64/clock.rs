@@ -30,6 +30,8 @@ impl Clock {
 
     pub fn set_index(&mut self, _index: u8) {}
 
+    pub fn keep(&mut self, _word: crate::keep::KeptWord) {}
+
     fn register(&self, offset: u64) -> u32 {
         match offset {
             DATA | LOAD => (now() + self.offset) as u32,

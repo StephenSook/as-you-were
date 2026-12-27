@@ -7,6 +7,15 @@ use crate::names::MachineId;
 /// the reasons of all of them together, in this order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Source {
+    /// The machine ran when this host's Linux ended, and it did not come back
+    /// or is not taken back: this worker does nothing for it but a stop.
+    Raised,
+    /// Nothing: the machine runs, and was started again from its disks after
+    /// this host's Linux ended.
+    Again,
+    /// Nothing: the machine runs, and could not go on should this host's Linux
+    /// end now.
+    Unprotected,
     /// The worker cannot make the machine as the state wants it.
     Worker,
     /// A capture of the machine asked for has not gone through on this
@@ -51,6 +60,9 @@ pub enum Source {
     /// cluster has caught up, as it does right after the worker started, or
     /// until the worker can follow the cluster again.
     View,
+    /// What the worker would do for the machine cannot be undone, and it does
+    /// not know enough of the machine yet: it runs on, or stays as it is.
+    Unknown,
 }
 
 const BETWEEN: &str = "; ";

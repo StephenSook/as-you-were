@@ -1,0 +1,22 @@
+# orders under way at the crash: what was open, what landed after the first look, what the card did. usage: python undersum.py <folder with the rounds>
+import os, re, sys
+D = sys.argv[1]; rd = lambda p: open(p, errors='replace').read().replace('\r', '') if os.path.exists(p) else ''
+for n in sorted(os.listdir(D), key=lambda x: (re.sub(r'\d+', '', x), int(re.sub(r'\D', '', x) or 0))):
+    r = rd(os.path.join(D, n, 'round.txt')); u = re.search(r'orders_under_way=(\S+)', r)
+    if not u or u[1] == 'none': continue
+    s = re.search(r'server=(server-[ab])', r)[1]; o = 'server-b' if s == 'server-a' else 'server-a'; k = os.path.join(D, n, s, 'k2'); w = rd(k + '/uway.txt'); st = rd(k + '/steps'); L = rd(os.path.join(D, n, o, 'load-out.txt')); v = rd(k + '/v.log')
+    first = 'bus_master_off_first=1' in r; pt = 'Passthrough' in rd(os.path.join(D, n, s, 'facts.txt')); print(f"=== {n}, {s}: {'all end devices cleared as the first act' if first else 'CONTROL, bus master bits left on'} | IOMMU {'iommu=pt' if pt else 'normal'} | depth, processors for reads, for writes: {u[1].replace('_', ' ')}")
+    op = re.search(r'OPEN when the kernel died: (\d+) reads of drive 0, (\d+) reads of drive 1, (\d+) writes', w)
+    if not op: print('  NO LIST: ' + (w.strip() or 'uway.txt is missing')); continue
+    if not sum(map(int, op.groups())): print('  SHOWS NOTHING about open orders: 0 were open, the load had ended ' + re.search(r'given (-?[\d.]+) ms', w)[1] + ' ms from the last tick')
+    else:
+        f = re.search(r'first look ([\d.]+) to ([\d.]+) ms: (\d+) of (\d+) pages have not landed yet; orders landed whole (\d+), in part (\d+), not at all (\d+)', w); e = re.search(r'landed AFTER it(?:, the last one seen at ([\d.]+) ms)?; never landed: (\d+) pages of (\d+) orders \| (\d+) looks in ([\d.]+) s', w); a = re.search(r'first look at [\d.]+ ms: (\d+) pages', w); d = re.search(r'not landed yet by drive: (.*)', w)
+        print(f"  open at the death: {op[1]} reads of drive 0, {op[2]} of drive 1, {op[3]} writes | first look at {f[1]} ms: {int(f[6]) + int(f[7])} reads not landed{' (' + d[1] + ')' if d else ''}"); print(f"  landed after the first look: {a[1]} pages{', the last one at ' + e[1] + ' ms' if e[1] else ''} | never landed: {e[3]} reads | {e[4]} looks in {e[5]} s")
+    p = re.findall(r'time of the panic by this server.s clock ([\d.]+)', v); x = re.search(r'([\d.]+)\s+Failed status', L)
+    if p and x: b = [float(m[2]) for m in re.finditer(r'(?m)^([\d.]+)\s+1048576\s+\d+\s+[\d.]+\s+([\d.]+)', L) if float(m[1]) > float(p[-1])]; print(f"  card: the sender of the RDMA writes got its error {float(x[1]) - float(p[-1]):.2f} s after the panic; speed after the panic {min(b):.0f} to {max(b):.0f} MB/s" if b else f"  card: error {float(x[1]) - float(p[-1]):.2f} s after the panic")
+    for q in ('on', 'off'):
+        m = re.search(r'WATCH-END look after ([\d.]+) s: (\d+) of (\d+) pages of the devices changed, (\d+) pages of the other (\d+) MiB changed', rd(f'{k}/pre-{q}.txt'))
+        if m: print(f"  card without its driver, {'before' if q == 'on' else 'after'} the clearing at 12 s: {m[2]} of {m[3]} pages of its old tables changed, {m[4]} pages of {m[5]} MiB more, in {m[1]} s")
+    for f_ in ('marks.txt', 'self.txt'):
+        t = rd(f'{k}/{f_}').strip().split('\n')[-1]; print('  ' + (t or f_ + ' MISSING'))
+    print('  load after it: ' + (rd(k + '/ioload.txt').strip() or 'none') + ' | card ' + (re.sub(r'\s+', ' ', ' '.join(re.findall(r'SUM.*?(?:sender|receiver)', rd(k + '/iperf.txt')))) or 'NOT TESTED'))

@@ -1,0 +1,31 @@
+{
+  "boot": "42cf6922-3f3e-4b4f-bd45-e55f6b264d17",
+  "died": "1771eda5-a5b4-454e-ad9a-338224f247ab",
+  "starts": {
+    "mch_e6ca7a11c20fc014811d": "",
+    "mch_a79c17d8e950bc7293a1": "",
+    "mch_c18f975cc574798ed3c5": ""
+  },
+  "held": {
+    "mch_a79c17d8e950bc7293a1": [
+      "region-1",
+      "region-2"
+    ],
+    "mch_c18f975cc574798ed3c5": [
+      "region-2",
+      "region-3"
+    ],
+    "mch_e6ca7a11c20fc014811d": [
+      "region-1"
+    ]
+  },
+  "waits": [
+    "mch_a79c17d8e950bc7293a1.came",
+    "mch_a79c17d8e950bc7293a1.json",
+    "mch_c18f975cc574798ed3c5.came",
+    "mch_c18f975cc574798ed3c5.json",
+    "mch_e6ca7a11c20fc014811d.came",
+    "mch_e6ca7a11c20fc014811d.json"
+  ],
+  "loaded": "1"
+}

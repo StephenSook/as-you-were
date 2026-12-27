@@ -185,6 +185,13 @@ pub trait Cluster: Send + Sync + 'static {
         false
     }
 
+    /// Whether the machine's owner asked for it to stand still rather than
+    /// start again without what it had in its memory: it has the label
+    /// `recovery=strict`.
+    fn kept_strictly(&self, _machine: &MachineId) -> bool {
+        false
+    }
+
     /// Whether this worker follows the cluster now, as [`Cluster::follows`]
     /// waits for: its view has applied a report of this program, so every
     /// report of an earlier run of it that the cluster agreed is in the view,
@@ -447,6 +454,9 @@ pub trait Cluster: Send + Sync + 'static {
     }
 }
 
+#[cfg(test)]
+type AsAsked = Box<dyn FnOnce(&Local) + Send>;
+
 pub struct Local {
     node: NodeName,
     path: PathBuf,
@@ -469,7 +479,26 @@ pub struct Local {
     /// again only once its holder gives it back.
     #[cfg(test)]
     ninth: std::sync::atomic::AtomicBool,
+    /// Whether this worker's view is behind what the cluster agreed.
+    #[cfg(test)]
+    behind: std::sync::atomic::AtomicBool,
+    /// What happens as the view is next asked whether it follows.
+    #[cfg(test)]
+    as_asked: Mutex<Option<AsAsked>>,
+    /// The machines with the label `recovery=strict`.
+    #[cfg(test)]
+    strict: Arc<Mutex<std::collections::BTreeSet<MachineId>>>,
+    /// What this worker said and the cluster has not taken yet, as its view
+    /// shows it.
+    #[cfg(test)]
+    own_word: Mutex<Option<OwnWord>>,
+    /// Whether a test's cluster has routes for its worker's network.
+    #[cfg(test)]
+    routing: std::sync::atomic::AtomicBool,
 }
+
+#[cfg(test)]
+type OwnWord = Box<dyn Fn(&mut State) + Send>;
 
 impl Local {
     pub fn open(
@@ -499,6 +528,16 @@ impl Local {
             dropping_transitions: std::sync::atomic::AtomicBool::new(false),
             #[cfg(test)]
             ninth: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            behind: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            as_asked: Mutex::default(),
+            #[cfg(test)]
+            strict: Arc::default(),
+            #[cfg(test)]
+            own_word: Mutex::default(),
+            #[cfg(test)]
+            routing: std::sync::atomic::AtomicBool::new(false),
         })
     }
 
@@ -506,6 +545,63 @@ impl Local {
     #[cfg(test)]
     pub fn at_the_ninth_rules(&self) {
         self.ninth.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Has routes from now on, as the state has the nets of the machines.
+    #[cfg(test)]
+    pub fn routed(&self) {
+        self.routing
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Labels `machine` with `recovery=strict`, or takes the label away.
+    #[cfg(test)]
+    pub fn label_strict(&self, machine: &MachineId, strict: bool) {
+        let mut labelled = self.strict.lock().expect("the labels are not poisoned");
+        match strict {
+            true => labelled.insert(machine.clone()),
+            false => labelled.remove(machine),
+        };
+    }
+
+    /// Has this worker's view not follow the cluster from now on, or follow
+    /// it again.
+    #[cfg(test)]
+    pub fn behind(&self, behind: bool) {
+        self.behind
+            .store(behind, std::sync::atomic::Ordering::SeqCst);
+        self.changed.send_modify(|generation| *generation += 1);
+    }
+
+    /// Does `change` at the moment the view is next asked whether it follows
+    /// the cluster.
+    #[cfg(test)]
+    pub fn when_asked(&self, change: impl FnOnce(&Self) + Send + 'static) {
+        *self.as_asked.lock().expect("the view is not poisoned") = Some(Box::new(change));
+    }
+
+    /// Has the view, which is behind, be `agreed` and follow the cluster at
+    /// the moment it is next asked whether it does.
+    #[cfg(test)]
+    pub fn catches_up_when_asked(&self, agreed: State) {
+        self.when_asked(|local| {
+            *local.state.lock().expect("the state is not poisoned") = agreed;
+            local.behind(false);
+        });
+    }
+
+    /// Has this worker's view show what it `said` over what is agreed, until
+    /// the cluster has refused it.
+    #[cfg(test)]
+    pub fn says_itself(&self, said: impl Fn(&mut State) + Send + 'static) {
+        *self.own_word.lock().expect("the view is not poisoned") = Some(Box::new(said));
+        self.changed.send_modify(|generation| *generation += 1);
+    }
+
+    #[cfg(test)]
+    pub fn refuses_what_it_said(&self) {
+        *self.own_word.lock().expect("the view is not poisoned") = None;
+        self.changed.send_modify(|generation| *generation += 1);
     }
 
     /// Has the cluster drop every machine's transition registered from now
@@ -569,6 +665,13 @@ impl Local {
             dropping_transitions: std::sync::atomic::AtomicBool::new(false),
             #[cfg(test)]
             ninth: std::sync::atomic::AtomicBool::new(false),
+            behind: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            as_asked: Mutex::default(),
+            strict: self.strict.clone(),
+            own_word: Mutex::default(),
+            #[cfg(test)]
+            routing: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
@@ -658,6 +761,72 @@ impl Cluster for Local {
     }
 
     #[cfg(test)]
+    async fn follows(&self) {
+        let mut changes = self.changed.subscribe();
+        while !self.follows_now() {
+            let _ = tokio::time::timeout(std::time::Duration::from_millis(100), changes.changed())
+                .await;
+        }
+    }
+
+    #[cfg(test)]
+    fn follows_now(&self) -> bool {
+        let change = self
+            .as_asked
+            .lock()
+            .expect("the view is not poisoned")
+            .take();
+        if let Some(change) = change {
+            change(self);
+        }
+        !self.behind.load(std::sync::atomic::Ordering::SeqCst) && self.held().is_none()
+    }
+
+    #[cfg(test)]
+    fn routes(&self, tap: &dyn Fn(&str, &str) -> String) -> Option<virtax_network::Routes> {
+        use virtax_network::{Egress, NetRoute, NetworkId, Place, Position, Routes};
+        if !self.routing.load(std::sync::atomic::Ordering::SeqCst) {
+            return None;
+        }
+        let state = self.state();
+        let nets = state.machines.iter().flat_map(|(id, machine)| {
+            let on = machine.on.as_ref();
+            machine.shape.nets.iter().filter_map(move |net| {
+                let place = match on? == &self.node {
+                    true => Place::Here {
+                        tap: tap(&id.0, &net.name.0).parse().ok()?,
+                    },
+                    false => Place::On {
+                        worker: std::net::Ipv4Addr::new(10, 50, 0, 2),
+                    },
+                };
+                Some(NetRoute {
+                    scope: crate::net::scope_of_net(net)?,
+                    address: net.address.parse().ok()?,
+                    network: NetworkId::new("net_a"),
+                    place,
+                    egress: Egress::Everything,
+                    at: Position(1),
+                    owner: id.0.clone(),
+                    name: net.name.0.clone(),
+                })
+            })
+        });
+        Some(Routes {
+            nets: nets.collect(),
+            ..Routes::default()
+        })
+    }
+
+    #[cfg(test)]
+    fn kept_strictly(&self, machine: &MachineId) -> bool {
+        self.strict
+            .lock()
+            .expect("the labels are not poisoned")
+            .contains(machine)
+    }
+
+    #[cfg(test)]
     fn rules(&self) -> u32 {
         if self.ninth.load(std::sync::atomic::Ordering::SeqCst) {
             9
@@ -710,6 +879,16 @@ impl Cluster for Local {
     }
 
     fn state(&self) -> Arc<State> {
+        #[cfg(test)]
+        if let Some(own) = &*self.own_word.lock().expect("the view is not poisoned") {
+            let mut state = (*self.agreed()).clone();
+            own(&mut state);
+            return Arc::new(state);
+        }
+        self.agreed()
+    }
+
+    fn agreed(&self) -> Arc<State> {
         Arc::new(
             self.state
                 .lock()

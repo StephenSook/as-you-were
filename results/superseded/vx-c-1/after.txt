@@ -1,0 +1,24 @@
+/keep/machines:
+total 8
+drwxr-xr-x 2 root root 4096 Dec 23 23:07 mch_10f912cea159979fb26c
+drwxr-xr-x 2 root root 4096 Dec 23 23:07 mch_d3c08ee522b0b5670965
+
+/keep/machines/mch_10f912cea159979fb26c:
+total 0
+
+/keep/machines/mch_d3c08ee522b0b5670965:
+total 32320
+-rw-r--r-- 1 root root    20416 Dec 23 23:07 access
+-rw-r--r-- 2 root root 79695872 Dec 23 23:07 asset-2339e4269e65b5e938b345ca4e69216cf240e03061484094fa62f32f3b4b223f
+-rw-r--r-- 2 root root 16745472 Dec 23 23:07 asset-272533abfd9e03c438644331abd9390ddfda771116cf53d9ecd40c7c2d48ce50
+-rw-r--r-- 1 root root  1052672 Dec 23 23:07 devices
+-rw-r--r-- 1 root root  1052672 Dec 23 23:07 hotplug
+-rw-r--r-- 1 root root  1052672 Dec 23 23:07 order
+-rw-r--r-- 1 root root  1052672 Dec 23 23:07 processors
+-rw-r--r-- 1 root root  1052672 Dec 23 23:07 serial
+
+/keep/worker:
+total 0
+  UNIT LOAD ACTIVE SUB DESCRIPTION
+
+0 loaded units listed.

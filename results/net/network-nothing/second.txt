@@ -1,0 +1,3 @@
+PLANTED: nothing is put back
+exit 0
+the round left the card down; it is brought up only to fetch the results

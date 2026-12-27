@@ -1,0 +1,344 @@
+{
+ "at": 1798068804.5164375,
+ "boot": "8be0a4d5-7517-4232-95cf-eff9124c2d49",
+ "machines": {
+  "stays": {
+   "get": {
+    "id": "mch_c92b3613577fb28b5493",
+    "inside": {
+     "args": [
+      "python",
+      "-I",
+      "-c",
+      "# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\nboot = open(\"/proc/sys/kernel/random/boot_id\").read().strip()\nvalue = None\ncount = 0\n\n\ndef talk(connection):\n    global value, count\n    with connection, connection.makefile(\"rw\") as f:\n        for line in f:\n            asked = json.loads(line)\n            count += 1\n            if \"keep\" in asked:\n                value = asked[\"keep\"]\n            proof = hashlib.sha256(f\"{value} {asked['q']}\".encode()).hexdigest() if value else None\n            f.write(json.dumps({\"q\": asked[\"q\"], \"count\": count, \"boot\": boot, \"proof\": proof}) + \"\\n\")\n            f.flush()\n\n\ndoor = socket.create_server((\"0.0.0.0\", 8080))\nwhile True:\n    threading.Thread(target=talk, args=(door.accept()[0],), daemon=True).start()\n"
+     ],
+     "command": [],
+     "envFrom": [],
+     "files": [],
+     "services": [],
+     "workdir": "/"
+    },
+    "labels": {},
+    "made": "2026-12-23T23:26:20.768852317Z",
+    "name": "stays",
+    "needs": {
+     "architecture": "x86-64"
+    },
+    "on": "worker-0",
+    "phase": "running",
+    "shape": {
+     "cpus": 2,
+     "devices": [
+      {
+       "disk": "dsk_6974ac95c8327974cb89",
+       "kind": "block",
+       "name": "boot"
+      },
+      {
+       "address": "10.64.0.2",
+       "egress": true,
+       "kind": "net",
+       "name": "eth0",
+       "names": [],
+       "network": "net_0149b9fa7a0e7b9311e3"
+      }
+     ],
+     "kind": "oci",
+     "memory": 536870912,
+     "most": {
+      "cpus": 2,
+      "memory": 536870912
+     }
+    },
+    "tags": [],
+    "wanted": "running"
+   },
+   "monitors": [
+    {
+     "pid": 1141,
+     "cards": [
+      "virtax-xb09e020",
+      "virtax-xb09e020"
+     ],
+     "began": 545,
+     "orders": "/run/virtax/vmm/vmm.18f405aa5ad5dbbd.sock"
+    }
+   ],
+   "inside": {
+    "code": 0,
+    "out": [
+     "842d6270-9f0f-430d-8eb8-8ef80e5c34b2",
+     "1798068804",
+     "2"
+    ],
+    "err": ""
+   }
+  },
+  "lost": {
+   "get": {
+    "id": "mch_d65bd7d4ca11cdc59497",
+    "inside": {
+     "args": [
+      "python",
+      "-I",
+      "-c",
+      "# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\nboot = open(\"/proc/sys/kernel/random/boot_id\").read().strip()\nvalue = None\ncount = 0\n\n\ndef talk(connection):\n    global value, count\n    with connection, connection.makefile(\"rw\") as f:\n        for line in f:\n            asked = json.loads(line)\n            count += 1\n            if \"keep\" in asked:\n                value = asked[\"keep\"]\n            proof = hashlib.sha256(f\"{value} {asked['q']}\".encode()).hexdigest() if value else None\n            f.write(json.dumps({\"q\": asked[\"q\"], \"count\": count, \"boot\": boot, \"proof\": proof}) + \"\\n\")\n            f.flush()\n\n\ndoor = socket.create_server((\"0.0.0.0\", 8080))\nwhile True:\n    threading.Thread(target=talk, args=(door.accept()[0],), daemon=True).start()\n"
+     ],
+     "command": [],
+     "envFrom": [],
+     "files": [],
+     "services": [],
+     "workdir": "/"
+    },
+    "labels": {},
+    "made": "2026-12-23T23:26:22.756260587Z",
+    "name": "lost",
+    "needs": {
+     "architecture": "x86-64"
+    },
+    "on": "worker-0",
+    "phase": "running",
+    "shape": {
+     "cpus": 2,
+     "devices": [
+      {
+       "disk": "dsk_547f8d538f07e6adf385",
+       "kind": "block",
+       "name": "boot"
+      },
+      {
+       "address": "10.64.0.3",
+       "egress": true,
+       "kind": "net",
+       "name": "eth0",
+       "names": [],
+       "network": "net_0149b9fa7a0e7b9311e3"
+      }
+     ],
+     "kind": "oci",
+     "memory": 536870912,
+     "most": {
+      "cpus": 2,
+      "memory": 536870912
+     }
+    },
+    "tags": [],
+    "wanted": "running"
+   },
+   "monitors": [
+    {
+     "pid": 1937,
+     "cards": [
+      "virtax-x2bb5f76",
+      "virtax-x2bb5f76"
+     ],
+     "began": 1969,
+     "orders": "/run/virtax/vmm/vmm.18f405addb84b390.sock"
+    }
+   ],
+   "inside": {
+    "code": 0,
+    "out": [
+     "d828e0c8-a786-445b-93ad-b7d54777d787",
+     "1798068804",
+     "2"
+    ],
+    "err": ""
+   }
+  },
+  "strict": {
+   "get": {
+    "id": "mch_ddf7cb70678b28f6d219",
+    "inside": {
+     "args": [
+      "python",
+      "-I",
+      "-c",
+      "# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\nboot = open(\"/proc/sys/kernel/random/boot_id\").read().strip()\nvalue = None\ncount = 0\n\n\ndef talk(connection):\n    global value, count\n    with connection, connection.makefile(\"rw\") as f:\n        for line in f:\n            asked = json.loads(line)\n            count += 1\n            if \"keep\" in asked:\n                value = asked[\"keep\"]\n            proof = hashlib.sha256(f\"{value} {asked['q']}\".encode()).hexdigest() if value else None\n            f.write(json.dumps({\"q\": asked[\"q\"], \"count\": count, \"boot\": boot, \"proof\": proof}) + \"\\n\")\n            f.flush()\n\n\ndoor = socket.create_server((\"0.0.0.0\", 8080))\nwhile True:\n    threading.Thread(target=talk, args=(door.accept()[0],), daemon=True).start()\n"
+     ],
+     "command": [],
+     "envFrom": [],
+     "files": [],
+     "services": [],
+     "workdir": "/"
+    },
+    "labels": {
+     "recovery": "strict"
+    },
+    "made": "2026-12-23T23:26:24.548099785Z",
+    "name": "strict",
+    "needs": {
+     "architecture": "x86-64"
+    },
+    "on": "worker-0",
+    "phase": "running",
+    "shape": {
+     "cpus": 2,
+     "devices": [
+      {
+       "disk": "dsk_0a690821eeba74ee9ee6",
+       "kind": "block",
+       "name": "boot"
+      },
+      {
+       "address": "10.64.0.4",
+       "egress": true,
+       "kind": "net",
+       "name": "eth0",
+       "names": [],
+       "network": "net_0149b9fa7a0e7b9311e3"
+      }
+     ],
+     "kind": "oci",
+     "memory": 536870912,
+     "most": {
+      "cpus": 2,
+      "memory": 536870912
+     }
+    },
+    "tags": [],
+    "wanted": "running"
+   },
+   "monitors": [
+    {
+     "pid": 4341,
+     "cards": [
+      "virtax-x04663a5",
+      "virtax-x04663a5"
+     ],
+     "began": 36621,
+     "orders": "/run/virtax/vmm/vmm.18f405fe89529610.sock"
+    }
+   ],
+   "inside": {
+    "code": 0,
+    "out": [
+     "ea9f0d75-c10c-485e-8f3c-7757a13ade87",
+     "1798068804",
+     "2"
+    ],
+    "err": ""
+   }
+  },
+  "plain": {
+   "get": {
+    "id": "mch_9c1f55590923b078b14b",
+    "inside": {
+     "args": [
+      "python",
+      "-I",
+      "-c",
+      "# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\nboot = open(\"/proc/sys/kernel/random/boot_id\").read().strip()\nvalue = None\ncount = 0\n\n\ndef talk(connection):\n    global value, count\n    with connection, connection.makefile(\"rw\") as f:\n        for line in f:\n            asked = json.loads(line)\n            count += 1\n            if \"keep\" in asked:\n                value = asked[\"keep\"]\n            proof = hashlib.sha256(f\"{value} {asked['q']}\".encode()).hexdigest() if value else None\n            f.write(json.dumps({\"q\": asked[\"q\"], \"count\": count, \"boot\": boot, \"proof\": proof}) + \"\\n\")\n            f.flush()\n\n\ndoor = socket.create_server((\"0.0.0.0\", 8080))\nwhile True:\n    threading.Thread(target=talk, args=(door.accept()[0],), daemon=True).start()\n"
+     ],
+     "command": [],
+     "envFrom": [],
+     "files": [],
+     "services": [],
+     "workdir": "/"
+    },
+    "labels": {},
+    "made": "2026-12-23T23:26:26.352611918Z",
+    "name": "plain",
+    "needs": {
+     "architecture": "x86-64"
+    },
+    "on": "worker-0",
+    "phase": "running",
+    "shape": {
+     "cpus": 2,
+     "devices": [
+      {
+       "disk": "dsk_7ed0b8c53ef24b17bec1",
+       "kind": "block",
+       "name": "boot"
+      },
+      {
+       "address": "10.64.0.5",
+       "egress": true,
+       "kind": "net",
+       "name": "eth0",
+       "names": [],
+       "network": "net_0149b9fa7a0e7b9311e3"
+      }
+     ],
+     "kind": "oci",
+     "memory": 536870912,
+     "most": {
+      "cpus": 2,
+      "memory": 536870912
+     }
+    },
+    "tags": [],
+    "wanted": "running"
+   },
+   "monitors": [
+    {
+     "pid": 1453,
+     "cards": [
+      "virtax-x7491379",
+      "virtax-x7491379"
+     ],
+     "began": 1141,
+     "orders": "/run/virtax/vmm/vmm.18f405abbdd596da.sock"
+    }
+   ],
+   "inside": {
+    "code": 0,
+    "out": [
+     "b212f030-550a-499f-8107-c5b1fd3e1fef",
+     "1798068804",
+     "2"
+    ],
+    "err": ""
+   }
+  }
+ },
+ "monitors": {
+  "1141": {
+   "cards": [
+    "virtax-xb09e020",
+    "virtax-xb09e020"
+   ],
+   "began": 545,
+   "orders": "/run/virtax/vmm/vmm.18f405aa5ad5dbbd.sock"
+  },
+  "1453": {
+   "cards": [
+    "virtax-x7491379",
+    "virtax-x7491379"
+   ],
+   "began": 1141,
+   "orders": "/run/virtax/vmm/vmm.18f405abbdd596da.sock"
+  },
+  "1880": {
+   "cards": [],
+   "began": 1967,
+   "orders": "/run/virtax/vmm/vmm.18f405adda30435f.sock"
+  },
+  "1937": {
+   "cards": [
+    "virtax-x2bb5f76",
+    "virtax-x2bb5f76"
+   ],
+   "began": 1969,
+   "orders": "/run/virtax/vmm/vmm.18f405addb84b390.sock"
+  },
+  "4341": {
+   "cards": [
+    "virtax-x04663a5",
+    "virtax-x04663a5"
+   ],
+   "began": 36621,
+   "orders": "/run/virtax/vmm/vmm.18f405fe89529610.sock"
+  },
+  "4396": {
+   "cards": [],
+   "began": 36799,
+   "orders": "/run/virtax/vmm/vmm.18f405fef3b22202.sock"
+  }
+ },
+ "files": [
+  "mch_c92b3613577fb28b5493.json",
+  "mch_d65bd7d4ca11cdc59497.json"
+ ]
+}

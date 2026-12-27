@@ -1,0 +1,4 @@
+# Tests of virtax's storage that write to a disk that is kept through a crash. suite.sh runs each once more through
+# flushed.sh, which reads from the kernel that every write into the log is on the drive before its answer. Tab separated:
+#   package, cargo's words for the test program, full test name
+virtax-storage	--test engine	kept::a_machine_writes_on_while_the_worker_has_not_said_whose_its_disk_is

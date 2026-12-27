@@ -1,0 +1,15 @@
+
+running 1 test
+DID power
+DID server
+DID worker
+DID attach
+CHECK blocks=249 lost=0
+DID check:0:249:1
+LIFE ended
+WARNED message=cannot remove a volume's socket path=/tmp/.tmp1p75g7/vhost/a97b0931730e83fbf9284ff00a4c5f7a.sock error=No such file or directory (os error 2)
+test durability::disk_round ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 60 filtered out; finished in 2.83s
+
+[    8.217950] reboot: Power down

@@ -1,0 +1,20 @@
+0988e52d480596b2c61be809fbd2180dead2a7e94af5f083372753fc59df209a  /root/raise/raise-net
+0988e52d480596b2c61be809fbd2180dead2a7e94af5f083372753fc59df209a  /usr/lib/raise/raise-net
+13ae0a29bd19b629145442602861ddd85ce6c992acd3716f0bab038537e36dd8  /root/raise/raise
+1e3a0b958bdd04a4b47140313fc09e7dde4eff01ba5e8132a59eb83420783e24  /usr/local/bin/virtax-vmm
+3b12db05a0f4658ad3bca0e03dd92f135a8e69c286be89e89b0156ced29c0a24  /root/raise/server.sh
+689E9065E4C578333B9FD6C
+7.0.0-56-generic
+81f76e0fc9c49c9e63b93bf87881ce7fdded9ef4325cefa9563da320a2d2f81d  /usr/local/bin/virtax-ingress
+88cc799f866a31ccd21edaac322276e9d6aa9a2c6db2134c272c1167401d3f26  /root/raise/second.img
+8fd0d058cce116ca87c1a19bd24bfecabe7fadd2612cb98f9801417459f54f8c  /usr/local/bin/vx
+9ca3524472f98701731cb1036792dbd09749941c47b99c40f21014296fc1dc1c  /root/raise/raise-first
+9dc25311b2f52ce3eb89fa2d2fda58d0861d9a398dbb0a2dc524606e83b20a9a  /usr/local/bin/virtax-control
+a5ec723950ee9c587c91e61aa8e395b8f4e927a33035c52f0f3ab7b36a507111  /root/raise/raise-next
+a7b3d6155c9e9c69df28604faafb9a2aebc14309859e86204e9a7b6881caeffd  /usr/lib/raise/dumps.sh
+ac8b6390df8320aea38f18d5f4abb8f6960226825929ef22c0e3a04e6f07befe  /usr/local/bin/virtax-console
+bde2048d59f198397d750c105c0c21a556364eb85cc6f3105b14b6dd0a4639cc  /usr/local/bin/virtax-worker
+c1399dfc6c26df56052f7b8785266c15781c3550613b93ea71d0a32fc5591c09  /usr/lib/raise/kept.sh
+e78786e47214317b80400b1da73edaf5fd85efe111513526806ce23928209cf8  /usr/lib/raise/apic.sh
+fba6634050e08d356aabb60cefb25b3e169d1f902bfc45dd94dbfaaf8b19661a  /usr/lib/raise/keep.sh
+fd018658188d61db0a00cad31edb74f3af7aad63bea2ceac7761c2160312e607  /root/raise/raise-state

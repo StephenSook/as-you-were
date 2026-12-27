@@ -1,0 +1,59 @@
+{
+  "id": "mch_49346cb3b1926a5327b6",
+  "inside": {
+    "args": [
+      "python",
+      "-I",
+      "-W",
+      "ignore",
+      "-c",
+      "\"\"\"grow.py: runs as the command of a virtual machine that is made larger while it runs. It answers on port 8082, one JSON line\nfor one JSON line. It fills memory with a pattern that names each page, and keeps a process counting on each processor.\"\"\"\nimport ctypes, json, mmap, os, socket, struct, threading, time\nSTART, BOOT = os.urandom(8).hex(), open('/proc/sys/kernel/random/boot_id').read().strip()\nPAGE, MOST, ODD, SEED = 4096, (1 << 64) - 1, 0x9E3779B97F4A7C15, int(START, 16)\nBACK = pow(ODD, -1, 1 << 64)\nlibc = ctypes.CDLL(None, use_errno=True)\n\ndef text(path):\n    with open(path) as f: return f.read().strip()\ndef processors(): # those that are switched on\n    out = []\n    for part in text('/sys/devices/system/cpu/online').split(','):\n        low, _, high = part.partition('-'); out += range(int(low), int(high or low) + 1)\n    return out\ndef blocks(): # {number: state} of each block of memory that this Linux has\n    root = '/sys/devices/system/memory'\n    try: return {int(name[6:]): text(f'{root}/{name}/state') for name in os.listdir(root) if name[6:].isdigit()}\n    except OSError as error: return {-1: str(error)}\nBLOCK = int(text('/sys/devices/system/memory/block_size_bytes'), 16) if os.path.exists('/sys/devices/system/memory/block_size_bytes') else 128 << 20\nFIRST_BLOCKS, FIRST_PROCESSORS = set(blocks()), processors()\n\ndef word(page): return ((page + 1) * ODD ^ SEED) & MOST\nclass Area:\n    \"\"\"Memory whose every word names the page it is in.\"\"\"\n    def __init__(self, mib):\n        self.pages, self.memory = mib << 8, mmap.mmap(-1, mib << 20, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS)\n        libc.madvise(ctypes.c_void_p(self.at()), ctypes.c_size_t(mib << 20), 15) # no huge pages: each page is a page of its own\n        for page in range(self.pages): self.memory[page * PAGE:(page + 1) * PAGE] = struct.pack('<Q', word(page)) * 512\n    def at(self): return ctypes.addressof(ctypes.c_char.from_buffer(self.memory))\n    def check(self):\n        wrong = []\n        for page in range(self.pages):\n            has = self.memory[page * PAGE:(page + 1) * PAGE]\n            if has != struct.pack('<Q', word(page)) * 512:\n                first = struct.unpack_from('<Q', has)[0]\n                names = ((first ^ SEED) * BACK & MOST) - 1\n                wrong.append([page, 'zeros' if not any(has) else f'names page {names}' if 0 <= names < self.pages else 'something else'])\n        return wrong\n    def where(self): # how many of its pages lie in which block of this Linux' memory\n        found = {}\n        with open('/proc/self/pagemap', 'rb') as f:\n            f.seek((self.at() >> 12) * 8)\n            for (entry,) in struct.iter_unpack('<Q', f.read(self.pages * 8)):\n                frame = entry & ((1 << 55) - 1) if entry >> 63 else 0\n                block = (frame << 12) // BLOCK if frame else -1\n                found[block] = found.get(block, 0) + 1\n        return found\n\nSLOT, SLOTS, RING = 64, 64, 4096\nshared = mmap.mmap(-1, SLOT * SLOTS) # a slot for each processor: count, now, longest gap, processor, ask, answer, wrong\nchildren = {}\ndef counting(processor):\n    \"\"\"Counts for ever on one processor, and writes each number to the next page of a ring. When asked it says whether each page\n    of the ring has the last number that went there.\"\"\"\n    at = processor * SLOT\n    os.sched_setaffinity(0, {processor})\n    ring = mmap.mmap(-1, RING * PAGE, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS)\n    n, last, longest, answered = 0, time.monotonic_ns(), 0, 0\n    while True:\n        for n in range(n + 1, n + 1001): struct.pack_into('<Q', ring, n % RING * PAGE, n)\n        now = time.monotonic_ns(); longest = max(longest, now - last); last = now\n        struct.pack_into('<QQQQ', shared, at, n, now, longest, libc.sched_getcpu())\n        asked = struct.unpack_from('<Q', shared, at + 32)[0]\n        if asked != answered:\n            wrong = 0\n            for page in range(RING):\n                want = n - (n - page) % RING\n                wrong += struct.unpack_from('<Q', ring, page * PAGE)[0] != max(want, 0)\n            answered = asked; struct.pack_into('<QQ', shared, at + 40, answered, wrong)\ndef count_everywhere():\n    for processor in processors():\n        if processor not in children:\n            child = os.fork()\n            if child == 0:\n                try: counting(processor)\n                finally: os._exit(1)\n            children[processor] = child\ndef slots():\n    out = {}\n    for processor, child in children.items():\n        n, now, longest, on, asked, answered, wrong = struct.unpack_from('<7Q', shared, processor * SLOT)\n        out[processor] = dict(count=n, ago_ms=(time.monotonic_ns() - now) // 1000000, longest_gap_ms=longest // 1000000, on=on, ring=['asked', 'answered'][asked == answered], ring_wrong=wrong, lives=os.waitpid(child, os.WNOHANG)[0] == 0)\n    return out\n\nareas, said = [], {}\ndef fill(mib):\n    began = time.monotonic(); area = Area(mib); areas.append(area)\n    said[f'filled {len(areas) - 1}'] = dict(mib=mib, pages=area.pages, seconds=round(time.monotonic() - began, 2), blocks=area.where(), wrong=area.check()[:9])\ndef check(number):\n    for processor in children:\n        struct.pack_into('<Q', shared, processor * SLOT + 32, number)\n    out = {}\n    for i, area in enumerate(areas):\n        wrong = area.check(); out[i] = dict(pages=area.pages, wrong=len(wrong), first=wrong[:9], blocks=area.where())\n    said[f'checked {number}'] = out\ndef let_go(_):\n    while areas: areas.pop().memory.close()\n    said['let go'] = True\ndef in_the_back(what, word):\n    def run():\n        try: what(word)\n        except Exception as error: said[f'{what.__name__} failed'] = repr(error)\n    threading.Thread(target=run, daemon=True).start()\n\ndef serve(connection, number):\n    asked = 0\n    with connection, connection.makefile('rwb', buffering=0) as lines:\n        for line in lines:\n            asked += 1; order = json.loads(line); do = order['do']\n            answer = dict(n=order['n'], connection=number, asked=asked, start=START, counts={p: struct.unpack_from('<Q', shared, p * SLOT)[0] for p in list(children)})\n            try:\n                if do == 'fill': in_the_back(fill, order['mib'])\n                elif do == 'check': in_the_back(check, order['number'])\n                elif do == 'let go': in_the_back(let_go, None)\n                elif do == 'count': count_everywhere()\n                elif do == 'spoil': areas[0].memory[7 * PAGE + 100] ^= 1 # the control: the next check has to name page 7\n                elif do == 'look':\n                    now = blocks(); added = {b: s for b, s in now.items() if b not in FIRST_BLOCKS}\n                    answer.update(boot=BOOT, up=float(text('/proc/uptime').split()[0]), processors=processors(), first_processors=FIRST_PROCESSORS, memory_kib=int(text('/proc/meminfo').split()[1]),\n                                  free_kib=int(text('/proc/meminfo').split()[4]), blocks=len(now), block_mib=BLOCK >> 20, added=added, slots=slots(), said=dict(said))\n            except Exception as error: answer['error'] = repr(error)\n            connection.sendall(json.dumps(answer).encode() + b'\\n')\ndoor = socket.create_server(('0.0.0.0', 8082))\nfor number in range(1, 1 << 30):\n    connection, _ = door.accept(); connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)\n    threading.Thread(target=serve, args=(connection, number), daemon=True).start()"
+    ],
+    "command": [],
+    "env": {
+      "GPG_KEY": "7169605F62C751356D054A26A821E680E5FA6305",
+      "LANG": "C.UTF-8",
+      "PATH": "/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "PYTHON_SHA256": "b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c",
+      "PYTHON_VERSION": "3.12.16"
+    },
+    "envFrom": [],
+    "files": [],
+    "services": [],
+    "workdir": "/"
+  },
+  "labels": {},
+  "made": "2026-12-26T07:15:23.833026792Z",
+  "name": "",
+  "needs": {
+    "architecture": "x86-64"
+  },
+  "on": "worker-0",
+  "phase": "running",
+  "shape": {
+    "cpus": 3,
+    "devices": [
+      {
+        "disk": "dsk_8a9935e24f58d541d32e",
+        "kind": "block",
+        "name": "boot"
+      },
+      {
+        "address": "10.64.0.2",
+        "egress": true,
+        "kind": "net",
+        "name": "eth0",
+        "names": [],
+        "network": "net_fb3d05050e95e6835647"
+      }
+    ],
+    "kind": "oci",
+    "memory": 671088640,
+    "most": {
+      "cpus": 4,
+      "memory": 805306368
+    }
+  },
+  "tags": [],
+  "wanted": "running"
+}

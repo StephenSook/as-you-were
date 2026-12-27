@@ -1,0 +1,91 @@
+Read with the raw lines of this folder. All of it ran on 24 December 2026 on virtual test servers of one shared lab.
+
+What was asked: a machine is paused and resumed while its monitor joins a disk again after the storage server was
+away. Does it write on? docs/LIMITS.md says what came out, and why.
+
+The folders
+- ours-joins-1, ours-joins-2, ours-joins-3: tests/strict/joins.sh as it stands in this commit, on our build of
+  9f17fa828 (version.txt), one new server and one machine each, five turns with the pause and the resume and five
+  controls. The server had gdb (ADD=gdb): kept-<turn>/gdb-<pid>.txt is the stack of every thread of each monitor 120 s
+  into a hang, before anything was started again. The monitor with the machine is the one with the most threads.
+- ours-vx-1, ours-vx-2: the same play on the same build with an earlier form of that script, which was not committed.
+  It asked the machine over its net first and inside it only when the net said nothing, and its lines read "writes
+  confirmed again". ours-vx-2 has four turns and four controls, and gdb.
+- ours-own-asker, virtax-alone-own-asker-1, virtax-alone-own-asker-2: the earlier form with a helper of ours that
+  says Vmm.Pause and Vmm.Resume at the monitor's own socket, in the place of `vx machine pause` and `vx machine resume`.
+  That helper's two orders are not in tests/strict/save-cost of this tree. virtax-alone-own-asker-1 has a still older
+  wording and its fifth turn only in by-hand.txt, which was typed.
+- virtax-alone-vx: the earlier form with the vx commands, on virtax v0.1.19 as its makers publish it (version.txt),
+  with nothing of ours on the server.
+- stand-in: a round of the monitor's own tests that forces the same order with a stand-in for the machine, which is
+  kept. forced_test.rs.txt is the test; it went at the end of virtax/worker/vmm/tests/kept_rounds.rs and is in no commit.
+  forced.txt and control.txt are what the runs said. The plays named "next" ran on 2c98ba544 with that test added,
+  and only they are in the facts. The plays named "join" ran on a join of two lanes that is in no branch: there the
+  disk was away for about a minute in 4 of 10 and back by itself in 10 of 10. "About a minute" is 40 s that the test
+  waits for its first resume, and then 19.7 s until the disk answered.
+- capture-trial: a TRIAL and no round that counts. program/ is what ran, as the program of tests/rounds/three.sh in
+  the place of the round's own, started by a copy of three.sh with that one word changed; two paths of the lab in it
+  were replaced after the runs. Our build of 9f17fa828, three servers and the desk, one crash of worker-2 in each
+  start. trial-<n>/trial.txt is the trial's own account, lines.txt what worker-2 said since its comeback,
+  programs.txt the programs on each server.
+
+What a line of plays.txt means
+- "lines confirmed again: yes (by-itself) after N ms": the machine said that its last line was confirmed less than
+  half a second ago, N ms after the storage server went on.
+- "yes (after-a-new-storage-server) after N ms, and M ms after the new storage server": nothing for 120 s; then
+  `systemctl restart virtax-storage`; lines again M ms after that. Not one hang ended by itself in those 120 s. The
+  first one of all (virtax-alone-own-asker-1) was left for 9 minutes and did not end either.
+- "before" and "now" are what the machine's program says: how many lines were confirmed, the longest wait of one line
+  since the question before, and how long ago the last one was. In a control the longest wait is the 2.5 s that the
+  storage server stood stopped, and what a restart of it takes.
+- In ours-vx-*, virtax-alone-vx and ours-own-asker a control's line repeats "pause said" of the turn before: the
+  earlier form did not empty that file. No control paused anything.
+- "cannot be had N" in the earlier forms counts every line of the journal with these words, the worker's too. It was
+  not used for anything.
+
+Two runs are not here and are in no number: in one the pause was ordered without --wait, so the resume was refused
+and the machine stayed paused; in one the machine did not answer on its net from the start, before any turn, so the
+question whether it writes had no answer. That is why the script asks inside the machine now.
+
+What the stop of the storage server is for: it only makes the time long in which the monitor's question for the disk
+is out. With a storage server that answers at once that time was about a millisecond (1.29 ms in the middle of 45
+comebacks of a test round, 36.6 ms at most; those rounds are not in this folder).
+
+The numbers
+facts.txt holds them; make-facts.py made it from the lines here (python3 make-facts.py <this folder> <the commit of the
+stand-in's plays>).
+- our build, a machine that is not kept, the script of this commit: 6 of 15 turns hung (0 of 5, 5 of 5, 1 of 5 in
+  the three runs), 15 of 15 controls went on. Why one run has none and one has all five was not looked for.
+- our build, the earlier form: 4 of 9 turns hung (3 of 5, 1 of 4), 9 of 9 controls went on.
+- our build, the helper at the monitor's socket: 2 of 5 turns hung, 5 of 5 controls went on.
+- virtax v0.1.19 alone, the vx commands: 2 of 5 turns hung, 5 of 5 controls went on.
+- virtax v0.1.19 alone, the helper: 3 of 8 turns hung, 7 of 7 controls went on.
+- every hang, 12 on our build and 5 on virtax alone, ended after `systemctl restart virtax-storage`: lines again 5.1 to
+  5.2 s after it with the vx commands, 32 to 101 s after it with the helper. Why the helper's took longer was not
+  looked for.
+- every confirmed line was there after a stop and a start, on the 6 machines of our build and the 3 of virtax alone:
+  the file had every number from 1 to past the last count that the machine had told before the stop.
+- in all 7 hangs on our build where gdb was there (ours-vx-2 turn 1, ours-joins-2 turns 1 to 5, ours-joins-3
+  turn 1) the monitor shows the same two threads: one in recvmsg under vhost's recv_reply, Link::reach, Join::open,
+  VhostUserBlock::connect, VhostUserBlock::activate, Transport::repair, pci::Root::repair_lost, Vm::resume_as; and
+  the thread "link-<disk>" in Mutex::lock_contended under virtax_vmm::vm::mend. That the mutex is the PCI root's is
+  read in the code and not seen: the stack names mend and no deeper frame.
+- the stand-in, a kept machine, on 2c98ba544: the disk away for about a minute in 2 of 10 plays, back by itself in
+  10 of 10; the control without the pause and the resume 5 of 5 at once.
+- the capture trial: the capture was ordered 0 to 1 ms after worker-2 answered two pings no more, and 819 to 5,524 ms
+  before it answered one again; the command had ended before that in each start. Both machines went on by themselves
+  in each start (10 of 10), 5.8 to 16.4 s after that ping, asked in turns and inside the machine, so coarse by about
+  a second. "attaches again" 0 times in each start: the two joins did not meet, so the trial says nothing about
+  them. The point became ready in 5 of 5. Every confirmed line was on the disk of the 10 machines after a stop and a
+  start, and a machine made from each of the 5 points had every line from 1 to past the count told before the crash.
+  The longest wait of one line, as the machine measured it: 0.5, 6.1, 4.3 and 2.0 s in the captured machines (in
+  start 3 the question came while the capture had the machine paused, and was refused) and 0.4, 6.1, 0.2, 4.1 and
+  7.2 s in those without a capture. So these seconds are not the capture's.
+
+What was not shown
+- that it comes about without a stopped storage server;
+- any of it on a real server;
+- a kept real machine in which the two joins meet: the capture trial did not reach that case;
+- a file system or a database: one file of numbered lines was read.
+
+The server was a virtual computer on a shared lab under load: the times are for comparing turns of one run.

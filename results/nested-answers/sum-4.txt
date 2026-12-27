@@ -1,0 +1,25 @@
+alone: state   s  answers  middle ms  9 of 10  99 of 100  longest s  over 1 s  | over 1 s and no look of raise-watch at that time
+  alone         240    1901      49.92    176.8    397.5       0.50         0  | 0: []
+  processor=0 of the server moved 2101 times to another real processor in 240 s
+  processor=1 of the server moved 2793 times to another real processor in 240 s
+  processor=2 of the server moved 2901 times to another real processor in 240 s
+  processor=3 of the server moved 1947 times to another real processor in 240 s
+  memory that programs could still have, MiB: 0 to 0
+ours: state   s  answers  middle ms  9 of 10  99 of 100  longest s  over 1 s  | over 1 s and no look of raise-watch at that time
+  no-watch      380    1000     247.28    664.5   1346.2       3.35        26  | 26: [(26.0, 1.35), (30.3, 2.14), (33.8, 1.1), (38.0, 1.1), (40.8, 1.33), (43.7, 1.0), (44.7, 1.2), (46.0, 1.38), (49.6, 1.02), (156.3, 1.43), (158.0, 1.19), (160.7, 1.09)]
+  day           185     465     234.71    628.7   1930.6      11.50        16  | 3: [(9.7, 1.02), (145.4, 1.2), (146.6, 1.95)], 12 looks: day
+  whole         275     573     194.27    599.8   6961.3      10.75        26  | 2: [(268.1, 1.03), (269.2, 1.05)], 10 looks: whole
+  hand          107     246     276.92    777.8   1743.0       2.55        14  | 9: [(0.4, 1.65), (2.1, 1.01), (3.2, 1.23), (4.5, 2.55), (7.1, 1.55), (9.5, 1.57), (20.7, 1.44), (29.9, 1.17), (50.0, 1.13)], 10 looks: hand
+  all           600    1513     246.48    669.3   1893.1       5.24        61  | 56: [(39.0, 1.0), (45.8, 1.92), (47.8, 1.65), (49.5, 1.24), (50.8, 1.16), (52.0, 2.34), (55.4, 1.4), (56.9, 1.18), (58.1, 2.57), (60.7, 2.12), (66.4, 1.88), (68.4, 1.45)], 9 looks: timer
+  beside asking-systemd   80 times, it took   0.09 s in the middle, 0.21 s at most, 0 MiB read from the drive at most; longest answer meanwhile: 10.75 10.03 9.27 7.70 5.50 4.03 3.93 3.91 3.09 2.71 2.05 1.91 s
+  beside day              12 times, it took   4.58 s in the middle, 11.11 s at most, 1.10 s of a processor, 0 MiB read from the drive at most; longest answer meanwhile: 11.50 2.42 2.36 1.93 1.73 1.70 1.61 1.49 0.98 0.96 0.89 0.45 s
+  beside hand             10 times, it took   0.70 s in the middle, 0.81 s at most, 0.60 s of a processor, 0 MiB read from the drive at most; longest answer meanwhile: 1.76 1.74 1.52 1.46 1.23 0.87 0.79 0.75 0.73 0.44 s
+  beside settle            6 times, it took   0.48 s in the middle, 4.59 s at most, 0.45 s of a processor, 0 MiB read from the drive at most; longest answer meanwhile: 5.68 3.03 2.01 0.98 0.70 0.36 s
+  beside timer            10 times, it took   0.51 s in the middle, 0.84 s at most, 0.45 s of a processor, 0 MiB read from the drive at most; longest answer meanwhile: 3.93 2.71 2.05 1.47 1.25 0.85 0.65 0.60 0.56 0.36 s
+  beside whole            10 times, it took   6.85 s in the middle, 102.47 s at most, 6.50 s of a processor, 0 MiB read from the drive at most; longest answer meanwhile: 10.75 10.03 7.70 6.96 5.56 5.50 4.03 3.95 3.91 3.51 s
+  from one look of the timer to the next, s: 64.6 60.9 60.7 61.1 61.1 61.0 61.2 60.8 61.1
+  processor=0 of the server moved 5102 times to another real processor in 1622 s
+  processor=1 of the server moved 5144 times to another real processor in 1622 s
+  processor=2 of the server moved 5235 times to another real processor in 1622 s
+  processor=3 of the server moved 4414 times to another real processor in 1622 s
+  memory that programs could still have, MiB: 2702 to 2978

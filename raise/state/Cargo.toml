@@ -1,0 +1,29 @@
+[package]
+name = "raise-state"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kvm-bindings = { version = "0.14", features = ["serde"] }
+libc.workspace = true
+prost = "0.14"
+zerocopy = { version = "0.8", features = ["derive"] }
+
+# What virtax's own code needs that the example compares with (examples/against_virtax), as virtax has them.
+[dev-dependencies]
+anyhow = "1"
+kvm-bindings = { version = "0.14", features = ["fam-wrappers", "serde"] }
+kvm-ioctls = "0.25"
+thiserror = "2"
+tracing = "0.1"
+vm-memory = { version = "0.18", features = ["backend-mmap"] }
+
+[build-dependencies]
+prost-build = "0.14"
+protox = "0.10"
+
+[lints]
+workspace = true

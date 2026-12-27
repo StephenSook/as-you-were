@@ -1,0 +1,9 @@
+enp0s1 52:54:00:5d:00:02 type=0 index=2 USEC_INITIALIZED=2738751
+enp0s2 52:54:01:5d:00:02 type=0 index=3 USEC_INITIALIZED=2738820
+lo 00:00:00:00:00:00 type=0 index=1 USEC_INITIALIZED=2738842
+virtax-net-tun d2:7a:2d:5a:67:4b type=3 index=5 USEC_INITIALIZED=2738866
+virtax-net0 02:00:0a:40:00:01 type=3 index=6 USEC_INITIALIZED=2738895
+virtax-x3c3190f 02:00:0a:40:00:01 type=3 index=7 USEC_INITIALIZED=2738905
+vx-ing 3a:ea:9c:de:0c:dd type=3 index=4 USEC_INITIALIZED=2738926
+042f5d41-e067-4101-a90a-7438ab69d90b
+a second Linux

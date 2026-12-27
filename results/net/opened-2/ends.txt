@@ -1,0 +1,83 @@
+ready
+done
+{
+ "translated": {
+  "far-first": [
+   59789,
+   59789
+  ],
+  "inside-first": [
+   55965,
+   55965
+  ],
+  "far-first-other-port": [
+   2000,
+   60133
+  ],
+  "inside-first-other-port": [
+   2001,
+   40075
+  ]
+ },
+ "held": {
+  "inside-first": true,
+  "inside-first-other-port": true,
+  "far-first-other-port": true,
+  "far-first": true
+ },
+ "opened_last": {
+  "asked": 400,
+  "went_on": 400,
+  "in_the_last_5_ms": [
+   [
+    4.04,
+    true
+   ],
+   [
+    1.47,
+    true
+   ],
+   [
+    0.0,
+    true
+   ]
+  ],
+  "not_known_to_the_far_end": 0,
+  "wrong": []
+ },
+ "opened_while_it_died": [
+  true
+ ],
+ "udp": {
+  "asked": 200,
+  "answered": 200,
+  "in_the_last_5_ms": [
+   [
+    0.0,
+    true
+   ]
+  ],
+  "wrong": []
+ },
+ "stream": {
+  "numbers": [
+   9097,
+   9082
+  ],
+  "longest_silence_s": [
+   10.726,
+   10.721
+  ],
+  "wrong": []
+ }
+}
+caller of the public port:
+calling
+{"held": null, "new_connected": 144, "new_refused": 0, "sent": 9425, "new_other": {}}
+
+resets and ICMP errors from the server: 45
+  port 31021 and tcp: 0
+  icmp: 0
+  port 9401: 45
+19:33:45.741080 IP 192.168.93.11.39905 > 192.168.93.12.9401: Flags [R], seq 1486626257, win 0, length 0
+19:33:46.044727 IP 192.168.93.11.47271 > 192.168.93.12.9401: Flags [R], seq 4275777512, win 0, length 0

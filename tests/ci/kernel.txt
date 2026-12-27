@@ -1,10 +1,12 @@
 # The kernel the host module is built against: Ubuntu 24.04's hardware-enablement kernel at one
-# version, its headers fetched from Ubuntu's snapshot service and checked by these sums (the ones Ubuntu's signed
+# version, its headers fetched from Ubuntu and checked by these sums (the ones Ubuntu's signed
 # package index gives). release, gcc and config are what the headers must then say of themselves.
 release 7.0.0-56-generic
 gcc 13.3.0
 config 06a447fd5e59f4cd25d807fbee5d547bb81f1148d9d96e1f8b4a9a74384b83bd
-# Ubuntu's snapshot service keeps the archive as it was at that moment, so the files stay there.
+# The places are asked in turn. The archive is the usual one and drops a version in time; the snapshot
+# service keeps the archive as it was at that moment, so the files stay there, and is at times very slow.
+from https://archive.ubuntu.com/ubuntu/pool/main/l/linux-hwe-7.0
 from https://snapshot.ubuntu.com/ubuntu/20261223T000000Z/pool/main/l/linux-hwe-7.0
 package linux-headers-7.0.0-56-generic_7.0.0-56.56~24.04.1_amd64.deb bee0e758aa6ecc13e0e7624b39ddce8549aee9e2f3263d4616a92717f1dcd430
 package linux-hwe-7.0-headers-7.0.0-56_7.0.0-56.56~24.04.1_all.deb 16c2073372a8161fb62e0ae829b7113f0e504e1e08a060dfd81a9603804944a4

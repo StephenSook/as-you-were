@@ -1,0 +1,112 @@
+== 1192 virtax-vmm state S waits in futex_do_wait
+[<0>] futex_do_wait+0x3a/0x80
+[<0>] __futex_wait+0x99/0x110
+[<0>] futex_wait+0x72/0x120
+[<0>] do_futex+0x105/0x260
+[<0>] __x64_sys_futex+0x129/0x200
+[<0>] x64_sys_call+0x2158/0x26e0
+[<0>] do_syscall_64+0xd9/0x5a0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== 1193 tokio-rt-worker state S waits in futex_do_wait
+[<0>] futex_do_wait+0x3a/0x80
+[<0>] __futex_wait+0x99/0x110
+[<0>] futex_wait+0x72/0x120
+[<0>] do_futex+0x105/0x260
+[<0>] __x64_sys_futex+0x129/0x200
+[<0>] x64_sys_call+0x2158/0x26e0
+[<0>] do_syscall_64+0xd9/0x5a0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== 1194 tokio-rt-worker state S waits in ep_poll
+[<0>] ep_poll+0x54c/0x590
+[<0>] do_epoll_wait+0x57/0xd0
+[<0>] __x64_sys_epoll_wait+0x6e/0x110
+[<0>] x64_sys_call+0x1c7b/0x26e0
+[<0>] do_syscall_64+0xd9/0x5a0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== 1195 tokio-rt-worker state S waits in futex_do_wait
+[<0>] futex_do_wait+0x3a/0x80
+[<0>] __futex_wait+0x99/0x110
+[<0>] futex_wait+0x72/0x120
+[<0>] do_futex+0x105/0x260
+[<0>] __x64_sys_futex+0x129/0x200
+[<0>] x64_sys_call+0x2158/0x26e0
+[<0>] do_syscall_64+0xd9/0x5a0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== 1196 tokio-rt-worker state S waits in futex_do_wait
+[<0>] futex_do_wait+0x3a/0x80
+[<0>] __futex_wait+0x99/0x110
+[<0>] futex_wait+0x72/0x120
+[<0>] do_futex+0x105/0x260
+[<0>] __x64_sys_futex+0x129/0x200
+[<0>] x64_sys_call+0x2158/0x26e0
+[<0>] do_syscall_64+0xd9/0x5a0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== 1328 tokio-rt-worker state S waits in unix_stream_read_generic
+[<0>] unix_stream_read_generic+0x3b3/0xa00
+[<0>] unix_stream_recvmsg+0x85/0x90
+[<0>] sock_recvmsg+0xbd/0xc0
+[<0>] ____sys_recvmsg+0xa2/0x200
+[<0>] ___sys_recvmsg+0x90/0xf0
+[<0>] __sys_recvmsg+0x89/0x100
+[<0>] __x64_sys_recvmsg+0x1d/0x30
+[<0>] x64_sys_call+0x83/0x26e0
+[<0>] do_syscall_64+0xd9/0x5a0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== 1347 link-dsk_1af7f4 state S waits in futex_do_wait
+[<0>] futex_do_wait+0x3a/0x80
+[<0>] __futex_wait+0x99/0x110
+[<0>] futex_wait+0x72/0x120
+[<0>] do_futex+0x105/0x260
+[<0>] __x64_sys_futex+0x129/0x200
+[<0>] x64_sys_call+0x2158/0x26e0
+[<0>] do_syscall_64+0xd9/0x5a0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== 1349 virtax-cpu-0 state S waits in futex_do_wait
+[<0>] futex_do_wait+0x3a/0x80
+[<0>] __futex_wait+0x99/0x110
+[<0>] futex_wait+0x72/0x120
+[<0>] do_futex+0x105/0x260
+[<0>] __x64_sys_futex+0x129/0x200
+[<0>] x64_sys_call+0x2158/0x26e0
+[<0>] do_syscall_64+0xd9/0x5a0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== 1350 kvm-nx-lpage-re state S waits in vhost_task_fn
+[<0>] vhost_task_fn+0xf8/0x110
+[<0>] ret_from_fork+0x1f8/0x2b0
+[<0>] ret_from_fork_asm+0x1a/0x30
+== 1357 virtax-balloon state S waits in poll_schedule_timeout.constprop.0
+[<0>] poll_schedule_timeout.constprop.0+0x41/0x90
+[<0>] do_poll.constprop.0+0x2f1/0x370
+[<0>] do_sys_poll+0x19f/0x280
+[<0>] __x64_sys_poll+0x4f/0x150
+[<0>] x64_sys_call+0x16a9/0x26e0
+[<0>] do_syscall_64+0xd9/0x5a0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== 1359 virtax-pmem state S waits in poll_schedule_timeout.constprop.0
+[<0>] poll_schedule_timeout.constprop.0+0x41/0x90
+[<0>] do_poll.constprop.0+0x2f1/0x370
+[<0>] do_sys_poll+0x19f/0x280
+[<0>] __x64_sys_poll+0x4f/0x150
+[<0>] x64_sys_call+0x16a9/0x26e0
+[<0>] do_syscall_64+0xd9/0x5a0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== 1361 vhost-1349 state S waits in vhost_task_fn
+[<0>] vhost_task_fn+0xf8/0x110
+[<0>] ret_from_fork+0x1f8/0x2b0
+[<0>] ret_from_fork_asm+0x1a/0x30
+== 1362 virtax-net-cont state S waits in poll_schedule_timeout.constprop.0
+[<0>] poll_schedule_timeout.constprop.0+0x41/0x90
+[<0>] do_poll.constprop.0+0x2f1/0x370
+[<0>] do_sys_poll+0x19f/0x280
+[<0>] __x64_sys_poll+0x4f/0x150
+[<0>] x64_sys_call+0x16a9/0x26e0
+[<0>] do_syscall_64+0xd9/0x5a0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+== 1363 virtax-vsock state S waits in poll_schedule_timeout.constprop.0
+[<0>] poll_schedule_timeout.constprop.0+0x41/0x90
+[<0>] do_poll.constprop.0+0x2f1/0x370
+[<0>] do_sys_poll+0x19f/0x280
+[<0>] __x64_sys_poll+0x4f/0x150
+[<0>] x64_sys_call+0x16a9/0x26e0
+[<0>] do_syscall_64+0xd9/0x5a0
+[<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e

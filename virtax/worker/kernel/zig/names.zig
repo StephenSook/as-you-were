@@ -14,7 +14,8 @@ pub fn same(a: *const abi.Name, b: *const abi.Name) bool {
     return std.mem.eql(u8, a, b);
 }
 
-var made: u64 = 0;
+/// The highest number a region was named with.
+pub var made: u64 = 0;
 
 pub fn freshRegion() abi.Name {
     const prefix = "region-";

@@ -1,0 +1,693 @@
+Connecting to host <server-b>, port 5201
+[  5] local <server-a> port 41336 connected to <server-b> port 5201
+[  7] local <server-a> port 41348 connected to <server-b> port 5201
+[  9] local <server-a> port 41364 connected to <server-b> port 5201
+[ 11] local <server-a> port 41380 connected to <server-b> port 5201
+[ 13] local <server-a> port 41390 connected to <server-b> port 5201
+[ 15] local <server-a> port 41394 connected to <server-b> port 5201
+[ 17] local <server-a> port 41408 connected to <server-b> port 5201
+[ 19] local <server-a> port 41420 connected to <server-b> port 5201
+[ ID][Role] Interval           Transfer     Bitrate         Retr  Cwnd
+[  5][TX-C]   0.00-1.00   sec   754 MBytes  6.32 Gbits/sec    0   2.20 MBytes       
+[  7][TX-C]   0.00-1.00   sec   718 MBytes  6.02 Gbits/sec    0   2.19 MBytes       
+[  9][TX-C]   0.00-1.00   sec   714 MBytes  5.99 Gbits/sec    0   2.17 MBytes       
+[ 11][TX-C]   0.00-1.00   sec   630 MBytes  5.28 Gbits/sec    0   2.03 MBytes       
+[SUM][TX-C]   0.00-1.00   sec  2.75 GBytes  23.6 Gbits/sec    0             
+[ 13][RX-C]   0.00-1.00   sec   160 MBytes  1.34 Gbits/sec                  
+[ 15][RX-C]   0.00-1.00   sec   164 MBytes  1.38 Gbits/sec                  
+[ 17][RX-C]   0.00-1.00   sec   148 MBytes  1.24 Gbits/sec                  
+[ 19][RX-C]   0.00-1.00   sec   146 MBytes  1.22 Gbits/sec                  
+[SUM][RX-C]   0.00-1.00   sec   618 MBytes  5.18 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]   1.00-2.00   sec   710 MBytes  5.96 Gbits/sec    0   2.20 MBytes       
+[  7][TX-C]   1.00-2.00   sec   705 MBytes  5.92 Gbits/sec    0   2.19 MBytes       
+[  9][TX-C]   1.00-2.00   sec   702 MBytes  5.89 Gbits/sec    0   2.17 MBytes       
+[ 11][TX-C]   1.00-2.00   sec   687 MBytes  5.77 Gbits/sec    0   2.16 MBytes       
+[SUM][TX-C]   1.00-2.00   sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]   1.00-2.00   sec   146 MBytes  1.22 Gbits/sec                  
+[ 15][RX-C]   1.00-2.00   sec   142 MBytes  1.19 Gbits/sec                  
+[ 17][RX-C]   1.00-2.00   sec   132 MBytes  1.11 Gbits/sec                  
+[ 19][RX-C]   1.00-2.00   sec   130 MBytes  1.09 Gbits/sec                  
+[SUM][RX-C]   1.00-2.00   sec   549 MBytes  4.61 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]   2.00-3.00   sec   722 MBytes  6.05 Gbits/sec    0   2.32 MBytes       
+[  7][TX-C]   2.00-3.00   sec   694 MBytes  5.82 Gbits/sec    0   2.19 MBytes       
+[  9][TX-C]   2.00-3.00   sec   688 MBytes  5.77 Gbits/sec    0   2.17 MBytes       
+[ 11][TX-C]   2.00-3.00   sec   702 MBytes  5.89 Gbits/sec    0   2.27 MBytes       
+[SUM][TX-C]   2.00-3.00   sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]   2.00-3.00   sec   147 MBytes  1.23 Gbits/sec                  
+[ 15][RX-C]   2.00-3.00   sec   141 MBytes  1.18 Gbits/sec                  
+[ 17][RX-C]   2.00-3.00   sec   134 MBytes  1.12 Gbits/sec                  
+[ 19][RX-C]   2.00-3.00   sec   129 MBytes  1.08 Gbits/sec                  
+[SUM][RX-C]   2.00-3.00   sec   551 MBytes  4.62 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]   3.00-4.00   sec   752 MBytes  6.31 Gbits/sec    0   2.45 MBytes       
+[  7][TX-C]   3.00-4.00   sec   675 MBytes  5.66 Gbits/sec    0   2.31 MBytes       
+[  9][TX-C]   3.00-4.00   sec   673 MBytes  5.65 Gbits/sec    0   2.17 MBytes       
+[ 11][TX-C]   3.00-4.00   sec   705 MBytes  5.92 Gbits/sec    0   2.27 MBytes       
+[SUM][TX-C]   3.00-4.00   sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]   3.00-4.00   sec   141 MBytes  1.18 Gbits/sec                  
+[ 15][RX-C]   3.00-4.00   sec   140 MBytes  1.17 Gbits/sec                  
+[ 17][RX-C]   3.00-4.00   sec   128 MBytes  1.08 Gbits/sec                  
+[ 19][RX-C]   3.00-4.00   sec   131 MBytes  1.10 Gbits/sec                  
+[SUM][RX-C]   3.00-4.00   sec   539 MBytes  4.52 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]   4.00-5.00   sec   739 MBytes  6.20 Gbits/sec    0   2.45 MBytes       
+[  7][TX-C]   4.00-5.00   sec   703 MBytes  5.90 Gbits/sec    0   2.31 MBytes       
+[  9][TX-C]   4.00-5.00   sec   668 MBytes  5.60 Gbits/sec    0   2.17 MBytes       
+[ 11][TX-C]   4.00-5.00   sec   695 MBytes  5.83 Gbits/sec    0   2.27 MBytes       
+[SUM][TX-C]   4.00-5.00   sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]   4.00-5.00   sec   144 MBytes  1.20 Gbits/sec                  
+[ 15][RX-C]   4.00-5.00   sec   138 MBytes  1.16 Gbits/sec                  
+[ 17][RX-C]   4.00-5.00   sec   130 MBytes  1.09 Gbits/sec                  
+[ 19][RX-C]   4.00-5.00   sec   130 MBytes  1.09 Gbits/sec                  
+[SUM][RX-C]   4.00-5.00   sec   542 MBytes  4.54 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]   5.00-6.00   sec   742 MBytes  6.22 Gbits/sec    0   2.45 MBytes       
+[  7][TX-C]   5.00-6.00   sec   701 MBytes  5.88 Gbits/sec    0   2.31 MBytes       
+[  9][TX-C]   5.00-6.00   sec   664 MBytes  5.57 Gbits/sec    0   2.17 MBytes       
+[ 11][TX-C]   5.00-6.00   sec   697 MBytes  5.85 Gbits/sec    0   2.38 MBytes       
+[SUM][TX-C]   5.00-6.00   sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]   5.00-6.00   sec   143 MBytes  1.20 Gbits/sec                  
+[ 15][RX-C]   5.00-6.00   sec   141 MBytes  1.19 Gbits/sec                  
+[ 17][RX-C]   5.00-6.00   sec   130 MBytes  1.09 Gbits/sec                  
+[ 19][RX-C]   5.00-6.00   sec   128 MBytes  1.07 Gbits/sec                  
+[SUM][RX-C]   5.00-6.00   sec   542 MBytes  4.55 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]   6.00-7.00   sec   733 MBytes  6.15 Gbits/sec    0   2.45 MBytes       
+[  7][TX-C]   6.00-7.00   sec   695 MBytes  5.83 Gbits/sec    0   2.31 MBytes       
+[  9][TX-C]   6.00-7.00   sec   659 MBytes  5.53 Gbits/sec    0   2.17 MBytes       
+[ 11][TX-C]   6.00-7.00   sec   718 MBytes  6.02 Gbits/sec    0   2.38 MBytes       
+[SUM][TX-C]   6.00-7.00   sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]   6.00-7.00   sec   138 MBytes  1.16 Gbits/sec                  
+[ 15][RX-C]   6.00-7.00   sec   136 MBytes  1.14 Gbits/sec                  
+[ 17][RX-C]   6.00-7.00   sec   128 MBytes  1.07 Gbits/sec                  
+[ 19][RX-C]   6.00-7.00   sec   126 MBytes  1.06 Gbits/sec                  
+[SUM][RX-C]   6.00-7.00   sec   528 MBytes  4.43 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]   7.00-8.00   sec   733 MBytes  6.15 Gbits/sec    0   2.45 MBytes       
+[  7][TX-C]   7.00-8.00   sec   697 MBytes  5.85 Gbits/sec    0   2.31 MBytes       
+[  9][TX-C]   7.00-8.00   sec   658 MBytes  5.52 Gbits/sec    0   2.17 MBytes       
+[ 11][TX-C]   7.00-8.00   sec   715 MBytes  6.00 Gbits/sec    0   2.38 MBytes       
+[SUM][TX-C]   7.00-8.00   sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]   7.00-8.00   sec   145 MBytes  1.22 Gbits/sec                  
+[ 15][RX-C]   7.00-8.00   sec   138 MBytes  1.16 Gbits/sec                  
+[ 17][RX-C]   7.00-8.00   sec   126 MBytes  1.06 Gbits/sec                  
+[ 19][RX-C]   7.00-8.00   sec   128 MBytes  1.07 Gbits/sec                  
+[SUM][RX-C]   7.00-8.00   sec   538 MBytes  4.51 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]   8.00-9.00   sec   730 MBytes  6.13 Gbits/sec    0   2.45 MBytes       
+[  7][TX-C]   8.00-9.00   sec   688 MBytes  5.77 Gbits/sec    0   2.31 MBytes       
+[  9][TX-C]   8.00-9.00   sec   652 MBytes  5.47 Gbits/sec    0   2.17 MBytes       
+[ 11][TX-C]   8.00-9.00   sec   733 MBytes  6.15 Gbits/sec    0   2.52 MBytes       
+[SUM][TX-C]   8.00-9.00   sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]   8.00-9.00   sec   143 MBytes  1.20 Gbits/sec                  
+[ 15][RX-C]   8.00-9.00   sec   138 MBytes  1.16 Gbits/sec                  
+[ 17][RX-C]   8.00-9.00   sec   128 MBytes  1.07 Gbits/sec                  
+[ 19][RX-C]   8.00-9.00   sec   128 MBytes  1.08 Gbits/sec                  
+[SUM][RX-C]   8.00-9.00   sec   537 MBytes  4.50 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]   9.00-10.00  sec   725 MBytes  6.08 Gbits/sec    0   2.45 MBytes       
+[  7][TX-C]   9.00-10.00  sec   689 MBytes  5.78 Gbits/sec    0   2.31 MBytes       
+[  9][TX-C]   9.00-10.00  sec   646 MBytes  5.41 Gbits/sec    0   2.17 MBytes       
+[ 11][TX-C]   9.00-10.00  sec   746 MBytes  6.26 Gbits/sec    0   2.52 MBytes       
+[SUM][TX-C]   9.00-10.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]   9.00-10.00  sec   141 MBytes  1.18 Gbits/sec                  
+[ 15][RX-C]   9.00-10.00  sec   138 MBytes  1.15 Gbits/sec                  
+[ 17][RX-C]   9.00-10.00  sec   128 MBytes  1.08 Gbits/sec                  
+[ 19][RX-C]   9.00-10.00  sec   130 MBytes  1.09 Gbits/sec                  
+[SUM][RX-C]   9.00-10.00  sec   537 MBytes  4.51 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  10.00-11.00  sec   672 MBytes  5.64 Gbits/sec    0   2.84 MBytes       
+[  7][TX-C]  10.00-11.00  sec   679 MBytes  5.70 Gbits/sec    0   2.31 MBytes       
+[  9][TX-C]  10.00-11.00  sec   683 MBytes  5.73 Gbits/sec    0   2.88 MBytes       
+[ 11][TX-C]  10.00-11.00  sec   766 MBytes  6.43 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  10.00-11.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  10.00-11.00  sec   533 MBytes  4.47 Gbits/sec                  
+[ 15][RX-C]  10.00-11.00  sec   535 MBytes  4.49 Gbits/sec                  
+[ 17][RX-C]  10.00-11.00  sec   538 MBytes  4.52 Gbits/sec                  
+[ 19][RX-C]  10.00-11.00  sec   541 MBytes  4.54 Gbits/sec                  
+[SUM][RX-C]  10.00-11.00  sec  2.10 GBytes  18.0 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  11.00-12.00  sec   669 MBytes  5.61 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  11.00-12.00  sec   659 MBytes  5.53 Gbits/sec    0   2.31 MBytes       
+[  9][TX-C]  11.00-12.00  sec   719 MBytes  6.03 Gbits/sec    0   3.03 MBytes       
+[ 11][TX-C]  11.00-12.00  sec   755 MBytes  6.34 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  11.00-12.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  11.00-12.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 15][RX-C]  11.00-12.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  11.00-12.00  sec   700 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  11.00-12.00  sec   702 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  11.00-12.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  12.00-13.00  sec   680 MBytes  5.70 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  12.00-13.00  sec   644 MBytes  5.40 Gbits/sec    0   2.31 MBytes       
+[  9][TX-C]  12.00-13.00  sec   741 MBytes  6.21 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  12.00-13.00  sec   736 MBytes  6.17 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  12.00-13.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  12.00-13.00  sec   697 MBytes  5.85 Gbits/sec                  
+[ 15][RX-C]  12.00-13.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  12.00-13.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 19][RX-C]  12.00-13.00  sec   703 MBytes  5.90 Gbits/sec                  
+[SUM][RX-C]  12.00-13.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  13.00-14.00  sec   670 MBytes  5.62 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  13.00-14.00  sec   644 MBytes  5.40 Gbits/sec    0   2.31 MBytes       
+[  9][TX-C]  13.00-14.00  sec   753 MBytes  6.32 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  13.00-14.00  sec   735 MBytes  6.17 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  13.00-14.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  13.00-14.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 15][RX-C]  13.00-14.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  13.00-14.00  sec   700 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  13.00-14.00  sec   700 MBytes  5.87 Gbits/sec                  
+[SUM][RX-C]  13.00-14.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  14.00-15.00  sec   666 MBytes  5.59 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  14.00-15.00  sec   660 MBytes  5.54 Gbits/sec    0   2.43 MBytes       
+[  9][TX-C]  14.00-15.00  sec   743 MBytes  6.23 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  14.00-15.00  sec   731 MBytes  6.13 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  14.00-15.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  14.00-15.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 15][RX-C]  14.00-15.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  14.00-15.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  14.00-15.00  sec   700 MBytes  5.87 Gbits/sec                  
+[SUM][RX-C]  14.00-15.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  15.00-16.00  sec   671 MBytes  5.63 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  15.00-16.00  sec   666 MBytes  5.58 Gbits/sec    0   2.43 MBytes       
+[  9][TX-C]  15.00-16.00  sec   740 MBytes  6.21 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  15.00-16.00  sec   726 MBytes  6.09 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  15.00-16.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  15.00-16.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  15.00-16.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  15.00-16.00  sec   700 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  15.00-16.00  sec   701 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  15.00-16.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  16.00-17.00  sec   663 MBytes  5.56 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  16.00-17.00  sec   672 MBytes  5.64 Gbits/sec    0   2.43 MBytes       
+[  9][TX-C]  16.00-17.00  sec   736 MBytes  6.17 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  16.00-17.00  sec   728 MBytes  6.11 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  16.00-17.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  16.00-17.00  sec   697 MBytes  5.85 Gbits/sec                  
+[ 15][RX-C]  16.00-17.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  16.00-17.00  sec   700 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  16.00-17.00  sec   703 MBytes  5.90 Gbits/sec                  
+[SUM][RX-C]  16.00-17.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  17.00-18.00  sec   648 MBytes  5.43 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  17.00-18.00  sec   721 MBytes  6.05 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  17.00-18.00  sec   720 MBytes  6.04 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  17.00-18.00  sec   716 MBytes  6.00 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  17.00-18.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  17.00-18.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  17.00-18.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  17.00-18.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 19][RX-C]  17.00-18.00  sec   700 MBytes  5.87 Gbits/sec                  
+[SUM][RX-C]  17.00-18.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  18.00-19.00  sec   637 MBytes  5.35 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  18.00-19.00  sec   778 MBytes  6.53 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  18.00-19.00  sec   695 MBytes  5.83 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  18.00-19.00  sec   690 MBytes  5.79 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  18.00-19.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  18.00-19.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  18.00-19.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  18.00-19.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 19][RX-C]  18.00-19.00  sec   700 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  18.00-19.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  19.00-20.00  sec   631 MBytes  5.29 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  19.00-20.00  sec   782 MBytes  6.56 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  19.00-20.00  sec   698 MBytes  5.85 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  19.00-20.00  sec   690 MBytes  5.79 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  19.00-20.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  19.00-20.00  sec   697 MBytes  5.84 Gbits/sec                  
+[ 15][RX-C]  19.00-20.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  19.00-20.00  sec   700 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  19.00-20.00  sec   704 MBytes  5.91 Gbits/sec                  
+[SUM][RX-C]  19.00-20.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  20.00-21.00  sec   644 MBytes  5.40 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  20.00-21.00  sec   768 MBytes  6.44 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  20.00-21.00  sec   712 MBytes  5.97 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  20.00-21.00  sec   677 MBytes  5.68 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  20.00-21.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  20.00-21.00  sec   564 MBytes  4.73 Gbits/sec                  
+[ 15][RX-C]  20.00-21.00  sec   561 MBytes  4.70 Gbits/sec                  
+[ 17][RX-C]  20.00-21.00  sec   562 MBytes  4.71 Gbits/sec                  
+[ 19][RX-C]  20.00-21.00  sec   560 MBytes  4.70 Gbits/sec                  
+[SUM][RX-C]  20.00-21.00  sec  2.19 GBytes  18.9 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  21.00-22.00  sec   633 MBytes  5.31 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  21.00-22.00  sec   783 MBytes  6.57 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  21.00-22.00  sec   695 MBytes  5.83 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  21.00-22.00  sec   691 MBytes  5.80 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  21.00-22.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  21.00-22.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 15][RX-C]  21.00-22.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  21.00-22.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 19][RX-C]  21.00-22.00  sec   699 MBytes  5.86 Gbits/sec                  
+[SUM][RX-C]  21.00-22.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  22.00-23.00  sec   627 MBytes  5.26 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  22.00-23.00  sec   781 MBytes  6.55 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  22.00-23.00  sec   699 MBytes  5.86 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  22.00-23.00  sec   692 MBytes  5.81 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  22.00-23.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  22.00-23.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  22.00-23.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 17][RX-C]  22.00-23.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 19][RX-C]  22.00-23.00  sec   701 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  22.00-23.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  23.00-24.00  sec   631 MBytes  5.30 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  23.00-24.00  sec   781 MBytes  6.55 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  23.00-24.00  sec   697 MBytes  5.85 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  23.00-24.00  sec   692 MBytes  5.81 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  23.00-24.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  23.00-24.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 15][RX-C]  23.00-24.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  23.00-24.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  23.00-24.00  sec   700 MBytes  5.87 Gbits/sec                  
+[SUM][RX-C]  23.00-24.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  24.00-25.00  sec   641 MBytes  5.38 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  24.00-25.00  sec   779 MBytes  6.53 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  24.00-25.00  sec   694 MBytes  5.82 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  24.00-25.00  sec   689 MBytes  5.78 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  24.00-25.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  24.00-25.00  sec   700 MBytes  5.88 Gbits/sec                  
+[ 15][RX-C]  24.00-25.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 17][RX-C]  24.00-25.00  sec   699 MBytes  5.87 Gbits/sec                  
+[ 19][RX-C]  24.00-25.00  sec   700 MBytes  5.87 Gbits/sec                  
+[SUM][RX-C]  24.00-25.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  25.00-26.00  sec   636 MBytes  5.34 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  25.00-26.00  sec   780 MBytes  6.54 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  25.00-26.00  sec   695 MBytes  5.83 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  25.00-26.00  sec   689 MBytes  5.78 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  25.00-26.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  25.00-26.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  25.00-26.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  25.00-26.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 19][RX-C]  25.00-26.00  sec   700 MBytes  5.87 Gbits/sec                  
+[SUM][RX-C]  25.00-26.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  26.00-27.00  sec   638 MBytes  5.36 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  26.00-27.00  sec   778 MBytes  6.52 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  26.00-27.00  sec   694 MBytes  5.82 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  26.00-27.00  sec   688 MBytes  5.77 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  26.00-27.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  26.00-27.00  sec   700 MBytes  5.88 Gbits/sec                  
+[ 15][RX-C]  26.00-27.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 17][RX-C]  26.00-27.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 19][RX-C]  26.00-27.00  sec   700 MBytes  5.87 Gbits/sec                  
+[SUM][RX-C]  26.00-27.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  27.00-28.00  sec   630 MBytes  5.29 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  27.00-28.00  sec   782 MBytes  6.56 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  27.00-28.00  sec   699 MBytes  5.86 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  27.00-28.00  sec   692 MBytes  5.81 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  27.00-28.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  27.00-28.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 15][RX-C]  27.00-28.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  27.00-28.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 19][RX-C]  27.00-28.00  sec   700 MBytes  5.87 Gbits/sec                  
+[SUM][RX-C]  27.00-28.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  28.00-29.00  sec   632 MBytes  5.30 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  28.00-29.00  sec   780 MBytes  6.54 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  28.00-29.00  sec   697 MBytes  5.84 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  28.00-29.00  sec   692 MBytes  5.80 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  28.00-29.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  28.00-29.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 15][RX-C]  28.00-29.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  28.00-29.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  28.00-29.00  sec   700 MBytes  5.87 Gbits/sec                  
+[SUM][RX-C]  28.00-29.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  29.00-30.00  sec   634 MBytes  5.32 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  29.00-30.00  sec   780 MBytes  6.55 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  29.00-30.00  sec   697 MBytes  5.85 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  29.00-30.00  sec   691 MBytes  5.80 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  29.00-30.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  29.00-30.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  29.00-30.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  29.00-30.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  29.00-30.00  sec   700 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  29.00-30.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  30.00-31.00  sec   649 MBytes  5.45 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  30.00-31.00  sec   765 MBytes  6.42 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  30.00-31.00  sec   711 MBytes  5.97 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  30.00-31.00  sec   676 MBytes  5.67 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  30.00-31.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  30.00-31.00  sec   560 MBytes  4.69 Gbits/sec                  
+[ 15][RX-C]  30.00-31.00  sec   561 MBytes  4.71 Gbits/sec                  
+[ 17][RX-C]  30.00-31.00  sec   564 MBytes  4.73 Gbits/sec                  
+[ 19][RX-C]  30.00-31.00  sec   564 MBytes  4.73 Gbits/sec                  
+[SUM][RX-C]  30.00-31.00  sec  2.20 GBytes  18.9 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  31.00-32.00  sec   631 MBytes  5.29 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  31.00-32.00  sec   779 MBytes  6.54 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  31.00-32.00  sec   698 MBytes  5.85 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  31.00-32.00  sec   691 MBytes  5.80 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  31.00-32.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  31.00-32.00  sec   699 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  31.00-32.00  sec   699 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  31.00-32.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  31.00-32.00  sec   701 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  31.00-32.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  32.00-33.00  sec   632 MBytes  5.30 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  32.00-33.00  sec   784 MBytes  6.58 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  32.00-33.00  sec   696 MBytes  5.84 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  32.00-33.00  sec   692 MBytes  5.81 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  32.00-33.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  32.00-33.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 15][RX-C]  32.00-33.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 17][RX-C]  32.00-33.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  32.00-33.00  sec   702 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  32.00-33.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  33.00-34.00  sec   630 MBytes  5.28 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  33.00-34.00  sec   784 MBytes  6.57 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  33.00-34.00  sec   696 MBytes  5.84 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  33.00-34.00  sec   692 MBytes  5.80 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  33.00-34.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  33.00-34.00  sec   698 MBytes  5.86 Gbits/sec                  
+[ 15][RX-C]  33.00-34.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 17][RX-C]  33.00-34.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  33.00-34.00  sec   702 MBytes  5.89 Gbits/sec                  
+[SUM][RX-C]  33.00-34.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  34.00-35.00  sec   632 MBytes  5.31 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  34.00-35.00  sec   781 MBytes  6.55 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  34.00-35.00  sec   696 MBytes  5.84 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  34.00-35.00  sec   691 MBytes  5.79 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  34.00-35.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  34.00-35.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  34.00-35.00  sec   699 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  34.00-35.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  34.00-35.00  sec   700 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  34.00-35.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  35.00-36.00  sec   633 MBytes  5.31 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  35.00-36.00  sec   780 MBytes  6.55 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  35.00-36.00  sec   698 MBytes  5.85 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  35.00-36.00  sec   690 MBytes  5.79 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  35.00-36.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  35.00-36.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  35.00-36.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  35.00-36.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  35.00-36.00  sec   700 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  35.00-36.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  36.00-37.00  sec   638 MBytes  5.36 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  36.00-37.00  sec   779 MBytes  6.54 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  36.00-37.00  sec   694 MBytes  5.82 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  36.00-37.00  sec   690 MBytes  5.78 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  36.00-37.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  36.00-37.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  36.00-37.00  sec   699 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  36.00-37.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  36.00-37.00  sec   701 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  36.00-37.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  37.00-38.00  sec   635 MBytes  5.32 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  37.00-38.00  sec   782 MBytes  6.56 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  37.00-38.00  sec   697 MBytes  5.84 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  37.00-38.00  sec   688 MBytes  5.77 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  37.00-38.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  37.00-38.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  37.00-38.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 17][RX-C]  37.00-38.00  sec   702 MBytes  5.89 Gbits/sec                  
+[ 19][RX-C]  37.00-38.00  sec   702 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  37.00-38.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  38.00-39.00  sec   630 MBytes  5.28 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  38.00-39.00  sec   781 MBytes  6.55 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  38.00-39.00  sec   700 MBytes  5.87 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  38.00-39.00  sec   692 MBytes  5.81 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  38.00-39.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  38.00-39.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 15][RX-C]  38.00-39.00  sec   699 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  38.00-39.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  38.00-39.00  sec   702 MBytes  5.89 Gbits/sec                  
+[SUM][RX-C]  38.00-39.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  39.00-40.00  sec   627 MBytes  5.26 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  39.00-40.00  sec   784 MBytes  6.58 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  39.00-40.00  sec   697 MBytes  5.85 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  39.00-40.00  sec   691 MBytes  5.79 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  39.00-40.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  39.00-40.00  sec   698 MBytes  5.86 Gbits/sec                  
+[ 15][RX-C]  39.00-40.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 17][RX-C]  39.00-40.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  39.00-40.00  sec   702 MBytes  5.89 Gbits/sec                  
+[SUM][RX-C]  39.00-40.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  40.00-41.00  sec   649 MBytes  5.44 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  40.00-41.00  sec   768 MBytes  6.44 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  40.00-41.00  sec   707 MBytes  5.93 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  40.00-41.00  sec   678 MBytes  5.69 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  40.00-41.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  40.00-41.00  sec   558 MBytes  4.69 Gbits/sec                  
+[ 15][RX-C]  40.00-41.00  sec   557 MBytes  4.67 Gbits/sec                  
+[ 17][RX-C]  40.00-41.00  sec   558 MBytes  4.68 Gbits/sec                  
+[ 19][RX-C]  40.00-41.00  sec   559 MBytes  4.69 Gbits/sec                  
+[SUM][RX-C]  40.00-41.00  sec  2.18 GBytes  18.7 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  41.00-42.00  sec   633 MBytes  5.31 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  41.00-42.00  sec   782 MBytes  6.56 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  41.00-42.00  sec   695 MBytes  5.83 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  41.00-42.00  sec   690 MBytes  5.79 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  41.00-42.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  41.00-42.00  sec   698 MBytes  5.86 Gbits/sec                  
+[ 15][RX-C]  41.00-42.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 17][RX-C]  41.00-42.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 19][RX-C]  41.00-42.00  sec   702 MBytes  5.89 Gbits/sec                  
+[SUM][RX-C]  41.00-42.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  42.00-43.00  sec   632 MBytes  5.30 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  42.00-43.00  sec   780 MBytes  6.54 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  42.00-43.00  sec   698 MBytes  5.85 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  42.00-43.00  sec   692 MBytes  5.80 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  42.00-43.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  42.00-43.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  42.00-43.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 17][RX-C]  42.00-43.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 19][RX-C]  42.00-43.00  sec   701 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  42.00-43.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  43.00-44.00  sec   633 MBytes  5.31 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  43.00-44.00  sec   780 MBytes  6.55 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  43.00-44.00  sec   696 MBytes  5.84 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  43.00-44.00  sec   689 MBytes  5.78 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  43.00-44.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  43.00-44.00  sec   698 MBytes  5.85 Gbits/sec                  
+[ 15][RX-C]  43.00-44.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  43.00-44.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  43.00-44.00  sec   703 MBytes  5.90 Gbits/sec                  
+[SUM][RX-C]  43.00-44.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  44.00-45.00  sec   632 MBytes  5.31 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  44.00-45.00  sec   781 MBytes  6.55 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  44.00-45.00  sec   693 MBytes  5.82 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  44.00-45.00  sec   690 MBytes  5.79 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  44.00-45.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  44.00-45.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 15][RX-C]  44.00-45.00  sec   702 MBytes  5.89 Gbits/sec                  
+[ 17][RX-C]  44.00-45.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 19][RX-C]  44.00-45.00  sec   701 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  44.00-45.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  45.00-46.00  sec   640 MBytes  5.37 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  45.00-46.00  sec   778 MBytes  6.52 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  45.00-46.00  sec   694 MBytes  5.82 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  45.00-46.00  sec   689 MBytes  5.78 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  45.00-46.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  45.00-46.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  45.00-46.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 17][RX-C]  45.00-46.00  sec   702 MBytes  5.89 Gbits/sec                  
+[ 19][RX-C]  45.00-46.00  sec   701 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  45.00-46.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  46.00-47.00  sec   638 MBytes  5.35 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  46.00-47.00  sec   780 MBytes  6.54 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  46.00-47.00  sec   694 MBytes  5.82 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  46.00-47.00  sec   689 MBytes  5.78 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  46.00-47.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  46.00-47.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 15][RX-C]  46.00-47.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  46.00-47.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  46.00-47.00  sec   702 MBytes  5.89 Gbits/sec                  
+[SUM][RX-C]  46.00-47.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  47.00-48.00  sec   629 MBytes  5.28 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  47.00-48.00  sec   781 MBytes  6.55 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  47.00-48.00  sec   696 MBytes  5.84 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  47.00-48.00  sec   693 MBytes  5.82 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  47.00-48.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  47.00-48.00  sec   696 MBytes  5.84 Gbits/sec                  
+[ 15][RX-C]  47.00-48.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 17][RX-C]  47.00-48.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 19][RX-C]  47.00-48.00  sec   704 MBytes  5.91 Gbits/sec                  
+[SUM][RX-C]  47.00-48.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  48.00-49.00  sec   632 MBytes  5.30 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  48.00-49.00  sec   784 MBytes  6.57 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  48.00-49.00  sec   694 MBytes  5.82 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  48.00-49.00  sec   690 MBytes  5.79 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  48.00-49.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  48.00-49.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 15][RX-C]  48.00-49.00  sec   702 MBytes  5.89 Gbits/sec                  
+[ 17][RX-C]  48.00-49.00  sec   697 MBytes  5.85 Gbits/sec                  
+[ 19][RX-C]  48.00-49.00  sec   701 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  48.00-49.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  49.00-50.00  sec   634 MBytes  5.32 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  49.00-50.00  sec   781 MBytes  6.55 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  49.00-50.00  sec   696 MBytes  5.83 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  49.00-50.00  sec   690 MBytes  5.79 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  49.00-50.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  49.00-50.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  49.00-50.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  49.00-50.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 19][RX-C]  49.00-50.00  sec   700 MBytes  5.87 Gbits/sec                  
+[SUM][RX-C]  49.00-50.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  50.00-51.00  sec   633 MBytes  5.31 Gbits/sec    0   2.98 MBytes       
+[  7][TX-C]  50.00-51.00  sec   779 MBytes  6.54 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  50.00-51.00  sec   697 MBytes  5.84 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  50.00-51.00  sec   691 MBytes  5.79 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  50.00-51.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  50.00-51.00  sec   699 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  50.00-51.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 17][RX-C]  50.00-51.00  sec   698 MBytes  5.86 Gbits/sec                  
+[ 19][RX-C]  50.00-51.00  sec   701 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  50.00-51.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  51.00-52.00  sec   701 MBytes  5.88 Gbits/sec    0   4.47 MBytes       
+[  7][TX-C]  51.00-52.00  sec   748 MBytes  6.28 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  51.00-52.00  sec   692 MBytes  5.80 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  51.00-52.00  sec   658 MBytes  5.52 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  51.00-52.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  51.00-52.00  sec   556 MBytes  4.67 Gbits/sec                  
+[ 15][RX-C]  51.00-52.00  sec   559 MBytes  4.69 Gbits/sec                  
+[ 17][RX-C]  51.00-52.00  sec   558 MBytes  4.68 Gbits/sec                  
+[ 19][RX-C]  51.00-52.00  sec   912 MBytes  7.65 Gbits/sec                  
+[SUM][RX-C]  51.00-52.00  sec  2.52 GBytes  21.7 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  52.00-53.00  sec   845 MBytes  7.09 Gbits/sec    0   4.47 MBytes       
+[  7][TX-C]  52.00-53.00  sec   699 MBytes  5.86 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  52.00-53.00  sec   632 MBytes  5.30 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  52.00-53.00  sec   621 MBytes  5.21 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  52.00-53.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  52.00-53.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 15][RX-C]  52.00-53.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  52.00-53.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 19][RX-C]  52.00-53.00  sec   701 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  52.00-53.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  53.00-54.00  sec   847 MBytes  7.10 Gbits/sec    0   4.47 MBytes       
+[  7][TX-C]  53.00-54.00  sec   704 MBytes  5.90 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  53.00-54.00  sec   632 MBytes  5.30 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  53.00-54.00  sec   619 MBytes  5.19 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  53.00-54.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  53.00-54.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 15][RX-C]  53.00-54.00  sec   699 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  53.00-54.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  53.00-54.00  sec   701 MBytes  5.88 Gbits/sec                  
+[SUM][RX-C]  53.00-54.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  54.00-55.00  sec   859 MBytes  7.20 Gbits/sec    0   4.47 MBytes       
+[  7][TX-C]  54.00-55.00  sec   694 MBytes  5.82 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  54.00-55.00  sec   631 MBytes  5.29 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  54.00-55.00  sec   615 MBytes  5.16 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  54.00-55.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  54.00-55.00  sec   821 MBytes  6.89 Gbits/sec                  
+[ 15][RX-C]  54.00-55.00  sec   706 MBytes  5.92 Gbits/sec                  
+[ 17][RX-C]  54.00-55.00  sec   710 MBytes  5.95 Gbits/sec                  
+[ 19][RX-C]  54.00-55.00  sec   557 MBytes  4.67 Gbits/sec                  
+[SUM][RX-C]  54.00-55.00  sec  2.73 GBytes  23.4 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  55.00-56.00  sec   849 MBytes  7.12 Gbits/sec    0   4.47 MBytes       
+[  7][TX-C]  55.00-56.00  sec   700 MBytes  5.87 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  55.00-56.00  sec   632 MBytes  5.30 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  55.00-56.00  sec   620 MBytes  5.20 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  55.00-56.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  55.00-56.00  sec   694 MBytes  5.83 Gbits/sec                  
+[ 15][RX-C]  55.00-56.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  55.00-56.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  55.00-56.00  sec   706 MBytes  5.92 Gbits/sec                  
+[SUM][RX-C]  55.00-56.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  56.00-57.00  sec   847 MBytes  7.11 Gbits/sec    0   4.47 MBytes       
+[  7][TX-C]  56.00-57.00  sec   701 MBytes  5.88 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  56.00-57.00  sec   632 MBytes  5.30 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  56.00-57.00  sec   618 MBytes  5.18 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  56.00-57.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  56.00-57.00  sec   692 MBytes  5.81 Gbits/sec                  
+[ 15][RX-C]  56.00-57.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 17][RX-C]  56.00-57.00  sec   702 MBytes  5.89 Gbits/sec                  
+[ 19][RX-C]  56.00-57.00  sec   708 MBytes  5.94 Gbits/sec                  
+[SUM][RX-C]  56.00-57.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  57.00-58.00  sec   858 MBytes  7.19 Gbits/sec    0   4.47 MBytes       
+[  7][TX-C]  57.00-58.00  sec   698 MBytes  5.86 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  57.00-58.00  sec   627 MBytes  5.26 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  57.00-58.00  sec   615 MBytes  5.16 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  57.00-58.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  57.00-58.00  sec   695 MBytes  5.83 Gbits/sec                  
+[ 15][RX-C]  57.00-58.00  sec   699 MBytes  5.86 Gbits/sec                  
+[ 17][RX-C]  57.00-58.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  57.00-58.00  sec   705 MBytes  5.92 Gbits/sec                  
+[SUM][RX-C]  57.00-58.00  sec  2.73 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  58.00-59.00  sec   859 MBytes  7.20 Gbits/sec    0   4.47 MBytes       
+[  7][TX-C]  58.00-59.00  sec   697 MBytes  5.85 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  58.00-59.00  sec   628 MBytes  5.27 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  58.00-59.00  sec   618 MBytes  5.18 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  58.00-59.00  sec  2.74 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  58.00-59.00  sec   696 MBytes  5.84 Gbits/sec                  
+[ 15][RX-C]  58.00-59.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 17][RX-C]  58.00-59.00  sec   700 MBytes  5.87 Gbits/sec                  
+[ 19][RX-C]  58.00-59.00  sec   704 MBytes  5.91 Gbits/sec                  
+[SUM][RX-C]  58.00-59.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5][TX-C]  59.00-60.00  sec   852 MBytes  7.15 Gbits/sec    0   4.47 MBytes       
+[  7][TX-C]  59.00-60.00  sec   697 MBytes  5.85 Gbits/sec    0   3.00 MBytes       
+[  9][TX-C]  59.00-60.00  sec   630 MBytes  5.29 Gbits/sec    0   3.18 MBytes       
+[ 11][TX-C]  59.00-60.00  sec   620 MBytes  5.20 Gbits/sec    0   2.65 MBytes       
+[SUM][TX-C]  59.00-60.00  sec  2.73 GBytes  23.5 Gbits/sec    0             
+[ 13][RX-C]  59.00-60.00  sec   694 MBytes  5.82 Gbits/sec                  
+[ 15][RX-C]  59.00-60.00  sec   700 MBytes  5.88 Gbits/sec                  
+[ 17][RX-C]  59.00-60.00  sec   701 MBytes  5.88 Gbits/sec                  
+[ 19][RX-C]  59.00-60.00  sec   707 MBytes  5.93 Gbits/sec                  
+[SUM][RX-C]  59.00-60.00  sec  2.74 GBytes  23.5 Gbits/sec                  
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID][Role] Interval           Transfer     Bitrate         Retr
+[  5][TX-C]   0.00-60.00  sec  40.2 GBytes  5.75 Gbits/sec    0             sender
+[  5][TX-C]   0.00-60.00  sec  40.2 GBytes  5.75 Gbits/sec                  receiver
+[  7][TX-C]   0.00-60.00  sec  43.3 GBytes  6.20 Gbits/sec    0             sender
+[  7][TX-C]   0.00-60.00  sec  43.3 GBytes  6.20 Gbits/sec                  receiver
+[  9][TX-C]   0.00-60.00  sec  40.3 GBytes  5.78 Gbits/sec    0             sender
+[  9][TX-C]   0.00-60.00  sec  40.3 GBytes  5.77 Gbits/sec                  receiver
+[ 11][TX-C]   0.00-60.00  sec  40.3 GBytes  5.77 Gbits/sec    0             sender
+[ 11][TX-C]   0.00-60.00  sec  40.3 GBytes  5.77 Gbits/sec                  receiver
+[SUM][TX-C]   0.00-60.00  sec   164 GBytes  23.5 Gbits/sec    0             sender
+[SUM][TX-C]   0.00-60.00  sec   164 GBytes  23.5 Gbits/sec                  receiver
+[ 13][RX-C]   0.00-60.00  sec  35.0 GBytes  5.01 Gbits/sec  362             sender
+[ 13][RX-C]   0.00-60.00  sec  34.9 GBytes  5.00 Gbits/sec                  receiver
+[ 15][RX-C]   0.00-60.00  sec  34.9 GBytes  4.99 Gbits/sec  413             sender
+[ 15][RX-C]   0.00-60.00  sec  34.9 GBytes  4.99 Gbits/sec                  receiver
+[ 17][RX-C]   0.00-60.00  sec  34.8 GBytes  4.98 Gbits/sec  363             sender
+[ 17][RX-C]   0.00-60.00  sec  34.8 GBytes  4.98 Gbits/sec                  receiver
+[ 19][RX-C]   0.00-60.00  sec  35.1 GBytes  5.02 Gbits/sec  415             sender
+[ 19][RX-C]   0.00-60.00  sec  35.0 GBytes  5.01 Gbits/sec                  receiver
+[SUM][RX-C]   0.00-60.00  sec   140 GBytes  20.0 Gbits/sec  1553             sender
+[SUM][RX-C]   0.00-60.00  sec   140 GBytes  20.0 Gbits/sec                  receiver
+
+iperf Done.

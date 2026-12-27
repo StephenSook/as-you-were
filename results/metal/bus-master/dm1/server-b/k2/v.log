@@ -1,0 +1,52 @@
+SEAL from the crash path: "closed in the crash path, no panic notifier has run" | cpu 5 nmi=0 | saved 2 of 2 vCPUs, missing mask 0
+SEAL time of the panic by this server's clock 1798060813.276374
+SAVE of guest processor 0: 1.005 ms before the seal was closed
+SAVE of guest processor 1: 1.005 ms before the seal was closed
+SAVE panic path entered 0.009 ms before the seal was closed, this program runs 709.283 ms after it
+SPEED of the panicking processor 5 at the seal: 5417 MHz (APERF 542143, MPERF 389298 in 100.1 us), speed request 0x800014a6 | old kernel left for good 0.419 ms after the seal
+CHECK number of this run right, seal checksum right, state checksum right, vCPU tables right, all vCPUs yes
+OWN guest of 256 MiB, 2 vCPUs, memory disk 16 MiB, still at its old place, nothing is copied
+announce: Input/output error
+SETTLE tsc: there 3892690 kHz, here 3892596 kHz
+KVMCLOCK as the dead kernel left it, 0.000 s: the guest is told 3892690.000 kHz (multiplier 2206683448, shift -1, flags 0x1)
+SETTLE clock: from the guest's kvmclock page: 11.637119 s (version 8, flags 0x1, page is 11.360 s old)
+AVIC cpu0: active=0 | last exit 0x61 info1=0 info2=0, handler not of AVIC | nothing to do | timer mode=2 count=0 of 0 period=0 ns pending=0 | exits handled so far 0, entries 1499416
+AVIC cpu1: active=0 | last exit 0x61 info1=0 info2=0, handler not of AVIC | nothing to do | timer mode=2 count=0 of 0 period=0 ns pending=0 | exits handled so far 0, entries 932738
+SETTLE cpu0: AVIC off | last exit 0x61 info1=0 info2=0 | host was at its own panic, or not known
+SETTLE cpu0: src=2 IN_GUEST mp=0 rip=0x4025a6 flags=0xa87 dirty(rip=0 rsp=0) nmi=1 cur=1 fpu(in_use=1 live=1) kgs_live=0 | event src=0 none | arch=0x2000 entry=0 idt=0 exit=0x61 | shadow=0 IRR=0(top -1) ISR=0(top -1) pv_eoi=not pending | deadline in 0.083 ms pending=0 unhalted=0 req=0
+SETTLE cpu0: NMI in the register window: no (vmx_vmexit+0, 0 registers were old in memory), cr2 old: 0
+SETTLE cpu0: eoi: guest bit -1, KVM flag 0, top vector in service at the stop -1, host was at apic_sync_pv_eoi_from_guest+0 (return address 0), val 0
+SETTLE cpu1: AVIC off | last exit 0x61 info1=0 info2=0 | host was at its own panic, or not known
+SETTLE cpu1: src=2 IN_GUEST mp=0 rip=0x404a1c flags=0x202 dirty(rip=0 rsp=0) nmi=1 cur=1 fpu(in_use=1 live=1) kgs_live=0 | event src=0 none | arch=0xec00 entry=0 idt=0 exit=0x61 | shadow=0 IRR=0(top -1) ISR=0(top -1) pv_eoi=not pending | deadline in 0.004 ms pending=0 unhalted=0 req=0
+SETTLE cpu1: NMI in the register window: no (vmx_vmexit+0, 0 registers were old in memory), cr2 old: 0
+SETTLE cpu1: eoi: guest bit -1, KVM flag 0, top vector in service at the stop -1, host was at apic_sync_pv_eoi_from_guest+0 (return address 0), val 0
+SETTLE clock: flags 0xe, guest clock moved forward 0.719 s for the time that was lost
+SETTLE blk queue 0: avail 63689, taken by the device 63689, told to the guest 63689: in flight 0, of them half done 0; isr=0
+SETTLE net queue 0: avail 256, taken by the device 9, told to the guest 9: free buffers 247, of them half done 0; isr=0
+SETTLE net queue 1: avail 7, taken by the device 7, told to the guest 7: in flight 0, of them half done 0; isr=0
+OWN number of the next run 0x154eb8ed5f127dd5
+STOLEN cpu0: 718.729 ms told to the guest, before 1.432 ms
+STOLEN cpu1: 718.732 ms told to the guest, before 0.187 ms
+RESULT last count before the crash 161832, first count after it 161833, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 718.734 ms, to the first count 721.277 ms
+EVENTS of the devices after the comeback, us after the start (i = interrupt line raised, n = the guest rings for device): i5@32 i6@40 n0@1536 i5@1539 n0@1687 i5@1689 n0@1717 i5@1719 n0@1743 i5@1745 n0@1769 i5@1771 n0@1799 i5@1801 n0@1825 i5@1827 n0@1853 i5@1855 n0@1878 i5@1880 n0@1905 i5@1906 n0@1930 i5@1932 n0@1956 i5@1958 n0@1982 i5@1984 n0@2058 i5@2060 n0@2096 i5@2098 n0@2126 i5@2127 n0@2152 i5@2154 n0@2182 i5@2184 n0@2210 i5@2212 n0@2235 i5@2237 n0@2262 i5@2263 n0@2287 i5@2289 n0@2313 i5@2315 n0@2343 i5@2345 n0@2370 i5@2371 n0@2395 i5@2397 n0@2421 i5@2423 n0@2447 i5@2448 n0@2473 i5@2475 n0@2499 i5@2500 i4@2521 n0@2525
+RVMM running, tsc 3892690 kHz, a reader may connect
+KVMCLOCK here, 0.000 s: the guest is told 3892596.000 kHz (multiplier 2206736736, shift -1, flags 0x3)
+SOFAR last 164246, values 164246, again 0, wrong 0
+SOFAR last 239566, values 239566, again 0, wrong 0
+SOFAR last 315066, values 315066, again 0, wrong 0
+SOFAR last 390522, values 390522, again 0, wrong 0
+SOFAR last 466028, values 466028, again 0, wrong 0
+SOFAR last 541509, values 541509, again 0, wrong 0
+SOFAR last 617050, values 617050, again 0, wrong 0
+SOFAR last 692513, values 692513, again 0, wrong 0
+SOFAR last 768073, values 768073, again 0, wrong 0
+SOFAR last 843647, values 843647, again 0, wrong 0
+SOFAR last 919152, values 919152, again 0, wrong 0
+SOFAR last 994691, values 994691, again 0, wrong 0
+SOFAR last 1070185, values 1070185, again 0, wrong 0
+SOFAR last 1145799, values 1145799, again 0, wrong 0
+SOFAR last 1221439, values 1221439, again 0, wrong 0
+SOFAR last 1297159, values 1297159, again 0, wrong 0
+DUMP 4096 bytes of the guest's own disk
+COUNT last 1318742, values 1318742, again 0, wrong 0 (first wrong: got 0, want 0)
+RVMM told to stop

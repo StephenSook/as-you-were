@@ -1,0 +1,11 @@
+556 ms the worker is told of 2 machines
+   557 ms this program's place among those that are ended when memory runs out: -999
+   654 ms the server's own drives are there
+   663 ms the storage server is started
+   978 ms the network is there
+   981 ms machine mch_dee4689a604cf0e08673 goes on
+   985 ms machine mch_ef27af9d831cf23ae2d9 goes on
+   986 ms 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+
+raise-net: 44 keys of virtax' tables are as they were, 0 of the list were gone, and 0 wait for virtax (0 because the list and the crashed Linux do not say the same, 0 because what the crashed Linux had cannot be read)
+{"keys":{"different":0,"gone":0,"same":44,"unread":0,"why":null},"led":[{"away":0,"broken":0,"kept":2,"lost":null,"map":"worker: VIRTAX_FLOWS","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_ANSWERS","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_OPENED","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"worker: VIRTAX_LEFT","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":2,"lost":null,"map":"ingress: VIRTAX_ENTERED","no_room":0,"over":0,"unfit":0,"why":null},{"away":0,"broken":0,"kept":0,"lost":null,"map":"ingress: VIRTAX_FLOWS","no_room":0,"over":0,"unfit":0,"why":null}],"number":20,"opened":{"away":0,"broken":0,"not_a_machines":61,"other_kinds":0,"over":0,"put":0,"refused":0,"unfit":0,"why":null},"put":"/keep/raise/net.json","settings_refused":[],"steps_us":[["a Linux without a network of virtax",9],["the right list",32],["tables of the end",12249],["modules",13629],["silence, and cards named",3741],["settings",539],["host and namespace",26900],["connections of machines to the outside",331],["connections of callers read",4346],["taps, programs and tables",347542],["cards up",1482],["silence ended",3023],["worker: opened",131650],["worker: taps",213684],["worker: connections",27],["worker: routes, and closed",890],["worker: tables",1253],["ingress: opened",179825],["ingress: taps",0],["ingress: connections",17],["ingress: routes, and closed",872],["ingress: tables",71]],"taps":2,"us":414034}

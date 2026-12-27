@@ -1,0 +1,2 @@
+3 questions were lost in the first 331 ms after the card came up, and the first packet came 0 ms after that
+PASS

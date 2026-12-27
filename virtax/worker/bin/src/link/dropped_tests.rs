@@ -130,7 +130,10 @@ async fn a_volume_is_given_up_only_once_the_storage_server_says_so() {
             )
         })
     };
-    link.order(Order::GiveUp(volume.clone()));
+    link.order(Order::GiveUp {
+        volume: volume.clone(),
+        elsewhere: false,
+    });
     assert_eq!(state(&link), (true, false), "ordered, not answered");
     hear(
         cluster.as_ref(),
@@ -139,6 +142,7 @@ async fn a_volume_is_given_up_only_once_the_storage_server_says_so() {
             order: Some(wire::Ordered {
                 order: Some(wire::ordered::Order::GiveUp(wire::OrderGiveUp {
                     volume: "dsk_a".into(),
+                    elsewhere: false,
                 })),
                 trace: None,
             }),
@@ -154,7 +158,10 @@ async fn a_volume_is_given_up_only_once_the_storage_server_says_so() {
             .read(|heard| heard.give_up_refused.contains(&volume)),
         "a failure that does not say the layer takes writes is retried as a GiveUp"
     );
-    link.order(Order::GiveUp(volume.clone()));
+    link.order(Order::GiveUp {
+        volume: volume.clone(),
+        elsewhere: false,
+    });
     hear(
         cluster.as_ref(),
         &link.heard,
@@ -162,6 +169,7 @@ async fn a_volume_is_given_up_only_once_the_storage_server_says_so() {
             order: Some(wire::Ordered {
                 order: Some(wire::ordered::Order::GiveUp(wire::OrderGiveUp {
                     volume: "dsk_a".into(),
+                    elsewhere: false,
                 })),
                 trace: None,
             }),
@@ -175,7 +183,10 @@ async fn a_volume_is_given_up_only_once_the_storage_server_says_so() {
             .read(|heard| heard.give_up_refused.contains(&volume)),
         "refused because the layer takes writes: let go by a Drop from then on"
     );
-    link.order(Order::GiveUp(volume.clone()));
+    link.order(Order::GiveUp {
+        volume: volume.clone(),
+        elsewhere: false,
+    });
     hear(
         cluster.as_ref(),
         &link.heard,
@@ -288,6 +299,7 @@ async fn told_dropped_after(ordered: Order) -> (bool, bool, Vec<(Order, String)>
         told(wire::told::Told::Behind(wire::TellBehind {
             volume: "dsk_behind".into(),
             live: "dsk_behind.1".into(),
+            ..Default::default()
         })),
     )
     .await;

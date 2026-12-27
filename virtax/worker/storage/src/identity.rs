@@ -1,7 +1,7 @@
 //! The identity of a storage server's local store: kept in the store, so
 //! that a server knows the store it starts with from one it never had.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -23,6 +23,17 @@ struct Kept {
     /// The live layers refused for being not in this store,
     /// by layer, each with its volume: refused until the volume is dropped.
     behind: BTreeMap<String, String>,
+    /// The layers whose log was found here to lack what a machine had been
+    /// told is written, each with the volumes that were asked for with it and
+    /// are not dropped: refused until the cluster has forgotten the layer.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    lacking: BTreeMap<String, Lacking>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Lacking {
+    volumes: BTreeSet<String>,
+    why: String,
 }
 
 /// How the store came to this server as it started.
@@ -85,6 +96,7 @@ impl Identity {
                         id: fresh_id()?,
                         fresh: came == Came::New,
                         behind: BTreeMap::new(),
+                        lacking: BTreeMap::new(),
                     },
                 );
                 identity.write(&identity.kept_now())?;
@@ -146,13 +158,73 @@ impl Identity {
         })
     }
 
-    /// `volume` is dropped here: what of it was refused no longer is.
+    /// `volume` is dropped here: what of it was refused no longer is. A layer
+    /// whose log lacks something stays refused: another volume can have it.
     pub fn dropped(&self, volume: &VolumeName) -> io::Result<()> {
         self.change(|kept| {
             let before = kept.behind.len();
             kept.behind.retain(|_, of| of != volume.as_str());
-            kept.behind.len() != before
+            let mut lacked = false;
+            for lacking in kept.lacking.values_mut() {
+                lacked |= lacking.volumes.remove(volume.as_str());
+            }
+            kept.behind.len() != before || lacked
         })
+    }
+
+    /// Keeps `volume` refused, through any restart, as the log of its `layer`
+    /// lacks what `why` says. Answers why it is refused, as it was said first,
+    /// and whether the volume was not refused for it yet.
+    pub fn refuse_lacking(
+        &self,
+        volume: &VolumeName,
+        layer: &LayerName,
+        why: &str,
+    ) -> io::Result<(String, bool)> {
+        let mut refused = (String::new(), false);
+        self.change(|kept| {
+            let lacking = kept
+                .lacking
+                .entry(layer.as_str().to_owned())
+                .or_insert_with(|| Lacking {
+                    volumes: BTreeSet::new(),
+                    why: why.to_owned(),
+                });
+            let new = lacking.volumes.insert(volume.as_str().to_owned());
+            refused = (lacking.why.clone(), new);
+            new
+        })?;
+        Ok(refused)
+    }
+
+    /// Why `layer` is refused as its log lacks something, while it is.
+    pub fn lacks(&self, layer: &LayerName) -> Option<String> {
+        let kept = self.kept_mut();
+        let lacking = kept.lacking.get(layer.as_str());
+        lacking.map(|lacking| lacking.why.clone())
+    }
+
+    /// Each volume refused as the log of a layer of it lacks something, with
+    /// that layer and why.
+    pub fn lacking(&self) -> Vec<(VolumeName, LayerName, String)> {
+        let kept = self.kept_mut();
+        kept.lacking
+            .iter()
+            .flat_map(|(layer, lacking)| {
+                lacking.volumes.iter().map(|volume| {
+                    (
+                        VolumeName::from(volume.as_str()),
+                        LayerName::from(layer.as_str()),
+                        lacking.why.clone(),
+                    )
+                })
+            })
+            .collect()
+    }
+
+    /// The cluster has forgotten `layer`: no volume has it any more.
+    pub fn forgotten(&self, layer: &LayerName) -> io::Result<()> {
+        self.change(|kept| kept.lacking.remove(layer.as_str()).is_some())
     }
 
     /// A worker ordered the store named `id` known: it is no longer new.

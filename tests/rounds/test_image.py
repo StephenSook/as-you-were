@@ -40,6 +40,14 @@ def test_a_prepared_disk_needs_no_network():
     assert not [a for a, _ in rig.asked if a == ("disk", "from-image")]
 
 
+@pytest.mark.parametrize("place", ["public.ecr.aws/docker/library", "mirror.gcr.io/library"])
+def test_a_prepared_disk_from_another_place(place):
+    """The hash names the bytes, the place only where they were fetched."""
+    rig = Server(held=Rig.image.replace("docker.io/library", place))
+    assert rig.held != Rig.image and rig.disk(None) == "dsk_new"
+    assert (("disk", "copy"), "dsk_prepared") in rig.asked
+
+
 @pytest.mark.parametrize("held,ready", [
     (Rig.image[:-1] + "0", True), (Rig.image.split("@")[0], True), (Rig.image, False)])
 def test_a_prepared_disk_of_something_else(held, ready):

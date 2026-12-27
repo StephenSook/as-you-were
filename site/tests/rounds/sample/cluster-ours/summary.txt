@@ -1,0 +1,14 @@
+cluster-ours/summary.txt
+sample, not a run: made by make-sample.ts
+
+machine 1 on worker-2, 60.1 s old: PASS crash_survived; confirmed 1340, on its disk 1340; marker True; silent for 1.2 s
+machine 2 on worker-3, 60.2 s old: PASS crash_survived; confirmed 1340, on its disk 1340; marker True; silent for 1.2 s
+PASS: 2 of 2 machines went on
+machine 1 on worker-2, 60.1 s old: PASS crash_survived; confirmed 1340, on its disk 1340; marker True; silent for 1.3 s
+machine 2 on worker-3, 60.2 s old: PASS crash_survived; confirmed 1340, on its disk 1340; marker True; silent for 1.4 s
+PASS: 2 of 2 machines went on
+
+FACT {"id":"cluster-ours-runs","value":1,"n":1,"unit":"runs","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"cluster-ours-went-on","value":4,"n":4,"unit":"machines","worst":2,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"cluster-ours-silent-s","value":1.2,"n":4,"unit":"seconds","worst":1.4,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"cluster-ours-confirmed-before-on-disk","value":5358,"n":5358,"unit":"writes","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}

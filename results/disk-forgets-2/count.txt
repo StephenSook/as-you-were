@@ -1,0 +1,13 @@
+forget-probe: after the cut 2048 of 2048 flushed sectors were there, and of 2048 that were written twice and not flushed 0 had the newer content, 0 the older
+keep-probe: after the cut 2048 of 2048 flushed sectors were there, and of 2048 that were written twice and not flushed 2048 had the newer content, 0 the older
+some-7-probe: after the cut 2048 of 2048 flushed sectors were there, and of 2048 that were written twice and not flushed 708 had the newer content, 775 the older
+some-8-probe: after the cut 2048 of 2048 flushed sectors were there, and of 2048 that were written twice and not flushed 231 had the newer content, 241 the older
+our build: 60 cuts ordered, 60 cut and read, 0 refused, 0 of 328119 confirmed blocks lost
+  in 59 of them a drive had writes that were not flushed: the server's own drive in 23, the pool's in 58
+without the flush, opened as usual: 10 cuts ordered, 10 refused, 0 lost confirmed blocks
+  in 10 the refusal says that the pool has two batches or more that the drive has not: 414 to 3513 batches
+without the flush, on drives that lose nothing: 3 cuts ordered, 3 cut and read, 0 of 16443 confirmed blocks lost
+FACT {"id": "forgets-2-blocks-lost", "value": 0, "unit": "confirmed blocks lost", "n": 60, "worst": 0, "commit": "231908b2ee70c8ae711351cb582e567531925345", "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets-2/orders.txt"}
+FACT {"id": "forgets-2-blocks-confirmed", "value": 328119, "unit": "confirmed blocks", "n": 60, "worst": null, "commit": "231908b2ee70c8ae711351cb582e567531925345", "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets-2/orders.txt"}
+FACT {"id": "forgets-2-cuts-with-unflushed", "value": 59, "unit": "cuts that found writes not flushed", "n": 60, "worst": null, "commit": "231908b2ee70c8ae711351cb582e567531925345", "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets-2/orders.txt"}
+FACT {"id": "forgets-2-no-flush-that-lack", "value": 10, "unit": "cuts after which the drive lacked confirmed writes", "n": 10, "worst": null, "commit": "231908b2ee70c8ae711351cb582e567531925345", "run": "bash tests/rounds/disk.sh with the orders of results/disk-forgets-2/orders.txt"}

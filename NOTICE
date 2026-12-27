@@ -2,8 +2,20 @@ As You Were
 Copyright 2026 Stephen Sookra
 
 This repository holds the source of virtax (https://github.com/boxd-sh/virtax),
-version v0.1.18, in virtax/, with the changes made to it here. virtax's own
+version v0.1.19, in virtax/, with the changes made to it here. virtax's own
 NOTICE is in virtax/NOTICE, and docs/VIRTAX-IMPORT.md says which commit brought
 it in unchanged.
+
+The programs of a release of ours have software of others linked in. The file
+THIRD-PARTY.txt in the package names each part, with its licence and its texts.
+
+GNU C library: the programs of the second Linux (raise/bin in the package) have
+it linked in statically, as Ubuntu builds it.
+  Copyright (C) Free Software Foundation, Inc. and the library's contributors.
+  License: LGPL-2.1-or-later (virtax-licences/LICENSES/LGPL-2.1-or-later.txt).
+  Its source, the unchanged source package of that very version, is beside each
+  release: as-you-were-<commit>-glibc-source.tar. Whoever wants to link the
+  programs with another version of it has all that is needed in our own source
+  and its lock files: tests/qemu/release.sh is how we do it.
 
 Required Notice: Copyright (c) 2026 Azin Tech Operating Company B.V.

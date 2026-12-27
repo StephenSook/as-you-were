@@ -1,0 +1,86 @@
+ready
+done
+{
+ "translated": {
+  "far-first": [
+   58267,
+   58267
+  ],
+  "inside-first": [
+   55855,
+   55855
+  ],
+  "far-first-other-port": [
+   2000,
+   59680
+  ],
+  "inside-first-other-port": [
+   2001,
+   53559
+  ]
+ },
+ "held": {
+  "inside-first": true,
+  "far-first": "TimeoutError timed out",
+  "far-first-other-port": "TimeoutError timed out",
+  "inside-first-other-port": "TimeoutError timed out"
+ },
+ "opened_last": {
+  "asked": 400,
+  "went_on": 1,
+  "in_the_last_5_ms": [
+   [
+    0.0,
+    true
+   ]
+  ],
+  "not_known_to_the_far_end": 0,
+  "wrong": [
+   "TimeoutError timed out"
+  ]
+ },
+ "opened_while_it_died": [
+  true
+ ],
+ "udp": {
+  "asked": 184,
+  "answered": 0,
+  "in_the_last_5_ms": [
+   [
+    0.0,
+    "TimeoutError timed out"
+   ]
+  ],
+  "wrong": [
+   "TimeoutError timed out"
+  ]
+ },
+ "stream": {
+  "numbers": [
+   1377,
+   1420
+  ],
+  "longest_silence_s": [
+   0.041,
+   0.025
+  ],
+  "wrong": [
+   "send 1: [Errno 104] Connection reset by peer",
+   "end 0",
+   "receive 1: [Errno 104] Connection reset by peer",
+   "send 0: [Errno 32] Broken pipe"
+  ]
+ }
+}
+caller of the public port:
+calling
+{"held": null, "new_connected": 143, "new_refused": 0, "sent": 21046, "new_other": {}}
+
+resets and ICMP errors from the server: 410
+  port 31021 and tcp: 0
+  icmp: 6
+19:29:35.410179 IP 192.168.93.11 > 192.168.93.12: ICMP 192.168.93.11 udp port 55216 unreachable, length 56
+19:29:35.411894 IP 192.168.93.11 > 192.168.93.12: ICMP 192.168.93.11 udp port 45301 unreachable, length 56
+  port 9401: 404
+19:29:09.053339 IP 192.168.93.11.47467 > 192.168.93.12.9401: Flags [R], seq 193662896, win 0, length 0
+19:29:09.565860 IP 192.168.93.11.40155 > 192.168.93.12.9401: Flags [R], seq 3929365611, win 0, length 0

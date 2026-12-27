@@ -1,0 +1,15 @@
+
+running 1 test
+CUT /data/local/layers/round-live/0 at 16322560
+DID short-log
+WARNED message=this Linux was started by a crash: disks are served from what was kept, until a worker opens the link crashed=04bfd861-11f8-40fc-93e7-fe13459970ff now="f7439f27-dd76-4d65-a928-ae4717a676bb" ours=true
+DID server
+DID attach
+CHECK blocks=2000 lost=8
+DID check:0:2000:1
+LIFE ended
+test durability::disk_round ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 60 filtered out; finished in 0.87s
+
+[    1.687403] reboot: Power down

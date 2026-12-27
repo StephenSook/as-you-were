@@ -1,0 +1,19 @@
+GT GAP 2774.9 ms at up=9.403
+GT line=10 fires=12 late=45.0ms up=12.179 date=1798053007.834 boot=ccc03e61 ctr=27191833592 fp=0 ram=157/0 disk=105040/0 tcp=0/0/0 conn=0 sleeps=8593 gaps=1 cpu=8643,8788 ping=137046,137044 ask=50936
+GT line=11 fires=13 late=0.0ms up=13.134 date=1798053008.789 boot=ccc03e61 ctr=29252844189 fp=0 ram=189/0 disk=118007/0 tcp=0/0/0 conn=0 sleeps=9445 gaps=1 cpu=9528,9638 ping=150069,150068 ask=56316
+GT line=12 fires=14 late=0.0ms up=14.134 date=1798053009.789 boot=ccc03e61 ctr=31692359667 fp=0 ram=217/0 disk=130728/0 tcp=0/0/0 conn=0 sleeps=10373 gaps=1 cpu=10466,10566 ping=165057,165057 ask=62064
+GT line=13 fires=15 late=0.0ms up=15.134 date=1798053010.789 boot=ccc03e61 ctr=34595245164 fp=0 ram=233/0 disk=142216/0 tcp=0/0/0 conn=0 sleeps=11322 gaps=1 cpu=11406,11516 ping=180640,180640 ask=67814
+GT line=14 fires=16 late=0.0ms up=16.134 date=1798053011.789 boot=ccc03e61 ctr=37500903145 fp=0 ram=250/0 disk=153782/0 tcp=0/0/0 conn=0 sleeps=12272 gaps=1 cpu=12345,12466 ping=196061,196060 ask=73544
+GT line=15 fires=17 late=0.0ms up=17.134 date=1798053012.789 boot=ccc03e61 ctr=40401029333 fp=0 ram=267/0 disk=165345/0 tcp=0/0/0 conn=0 sleeps=13221 gaps=1 cpu=13287,13415 ping=211539,211539 ask=79316
+GT line=16 fires=18 late=0.0ms up=18.134 date=1798053013.789 boot=ccc03e61 ctr=43313031532 fp=0 ram=284/0 disk=176890/0 tcp=0/0/0 conn=0 sleeps=14171 gaps=1 cpu=14227,14365 ping=226826,226825 ask=85054
+GT line=17 fires=19 late=0.0ms up=19.134 date=1798053014.789 boot=ccc03e61 ctr=46224912612 fp=0 ram=300/0 disk=188446/0 tcp=0/0/0 conn=0 sleeps=15121 gaps=1 cpu=15168,15315 ping=242289,242288 ask=90775
+GT line=18 fires=20 late=0.0ms up=20.134 date=1798053015.789 boot=ccc03e61 ctr=49133842875 fp=0 ram=317/0 disk=200054/0 tcp=0/0/0 conn=0 sleeps=16071 gaps=1 cpu=16111,16265 ping=257914,257913 ask=96487
+GT line=19 fires=21 late=0.0ms up=21.134 date=1798053016.789 boot=ccc03e61 ctr=52038239013 fp=0 ram=334/0 disk=211620/0 tcp=0/0/0 conn=0 sleeps=17021 gaps=1 cpu=17047,17215 ping=273384,273383 ask=102196
+GT line=20 fires=22 late=0.0ms up=22.134 date=1798053017.789 boot=ccc03e61 ctr=54952895111 fp=0 ram=351/0 disk=223095/0 tcp=0/0/0 conn=0 sleeps=17966 gaps=1 cpu=17984,18165 ping=289075,289074 ask=107887
+GT line=21 fires=23 late=0.0ms up=23.134 date=1798053018.789 boot=ccc03e61 ctr=57867165138 fp=0 ram=367/0 disk=234534/0 tcp=0/0/0 conn=0 sleeps=18905 gaps=1 cpu=18923,19116 ping=304725,304725 ask=113603
+GT line=22 fires=24 late=0.0ms up=24.134 date=1798053019.789 boot=ccc03e61 ctr=60783814686 fp=0 ram=383/0 disk=246058/0 tcp=0/0/0 conn=0 sleeps=19844 gaps=1 cpu=19861,20066 ping=320113,320113 ask=119324
+GT line=23 fires=25 late=0.0ms up=25.134 date=1798053020.789 boot=ccc03e61 ctr=63698110028 fp=0 ram=400/0 disk=257591/0 tcp=0/0/0 conn=0 sleeps=20784 gaps=1 cpu=20802,21016 ping=335480,335479 ask=125032
+GT line=24 fires=26 late=0.0ms up=26.134 date=1798053021.789 boot=ccc03e61 ctr=66615802308 fp=0 ram=417/0 disk=269022/0 tcp=0/0/0 conn=0 sleeps=21725 gaps=1 cpu=21743,21967 ping=350988,350988 ask=130803
+GT line=25 fires=27 late=0.0ms up=27.134 date=1798053022.789 boot=ccc03e61 ctr=69536140714 fp=0 ram=433/0 disk=280491/0 tcp=0/0/0 conn=0 sleeps=22667 gaps=1 cpu=22685,22918 ping=366746,366746 ask=136554
+GT line=26 fires=28 late=0.0ms up=28.134 date=1798053023.789 boot=ccc03e61 ctr=72455162780 fp=0 ram=450/0 disk=292005/0 tcp=0/0/0 conn=0 sleeps=23606 gaps=1 cpu=23624,23868 ping=382050,382050 ask=142278
+GT line=27 fires=29 late=0.0ms up=29.134 date=1798053024.789 boot=ccc03e61 ctr=75372960427 fp=0 ram=466/0 disk=303454/0 tcp=0/0/0 conn=0 sleeps=24544 gaps=1 cpu=24563,24819 ping=397505,397505 ask=148011

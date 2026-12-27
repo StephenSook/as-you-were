@@ -23,9 +23,15 @@ while read -r length id; do
   [ "$length" -le 100 ] || fault "$id has a subject of $length characters"
 done < <(git log --no-merges --format='%h %s' "$tip" | awk '{ id = $1; sub(/^[^ ]+ /, ""); print length($0), id }')
 
+# tests/ci/emptied.txt names the commits that lost their change when the history was made anew before it was published:
+# each had changed only a wording that the published history has in its later form already. Their subjects stay, so
+# that the history keeps its order. No other commit may be empty, and a listed one must still be empty.
+mapfile -t emptied < <(grep -oE '^[0-9a-f]{40}' tests/ci/emptied.txt 2> /dev/null || true)
 for id in "${commits[@]}"; do
   if git rev-parse -q --verify "$id^" > /dev/null && git diff --quiet "$id^" "$id"; then
-    fault "empty commit $id"
+    [[ " ${emptied[*]} " == *" $id "* ]] || fault "empty commit $id"
+  elif [[ " ${emptied[*]} " == *" $id "* ]]; then
+    fault "$id is in tests/ci/emptied.txt and has a change"
   fi
 done
 

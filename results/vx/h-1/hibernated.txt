@@ -1,0 +1,8 @@
+│ Hibernating machine mch_78f79317699d3d018171
+│ Waiting for: not protected: the machine's state was handed out: it may run somewhere else
+The machine mch_78f79317699d3d018171 is hibernated.
+       Phase: hibernated
+│ Waking machine mch_78f79317699d3d018171
+The machine mch_78f79317699d3d018171 is running.
+       Phase: running
+hibernated=mch_78f79317699d3d018171

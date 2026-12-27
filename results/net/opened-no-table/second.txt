@@ -1,0 +1,5 @@
+{"entries": 1625, "rows": 262144, "longest": 2, "bad": 0, "other": 0, "crashed": 1, "us": 1636, "online": 4}
+cards eth0 eth1
+PLANTED: the connection table is not put back
+{"put":"/root/known.json","steps_us":[["silent",15274],["cards named",25281],["host and namespace",344714],["taps, programs and tables",2806568],["cards up",10459],["heard again",2656],["worker: opened",2682405],["worker: taps",30321],["worker: routes, and closed",14350],["worker: tables",6259],["ingress: opened",2797989],["ingress: taps",0],["ingress: routes, and closed",1988],["ingress: tables",78]],"taps":2,"us":3205144}
+exit 0

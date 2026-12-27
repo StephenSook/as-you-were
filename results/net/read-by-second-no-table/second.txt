@@ -1,0 +1,4 @@
+cards eth0 eth1
+PLANTED: the connection table is not put back
+{"opened":{"broken":0,"not_a_machines":2951,"other_kinds":0,"over":0,"put":4,"refused":0,"why":null},"put":"/root/known.json","steps_us":[["silent",11469],["cards named",15431],["host and namespace",139115],["connections of machines to the outside",62477],["taps, programs and tables",2451988],["cards up",14356],["heard again",4435],["worker: opened",2362029],["worker: taps",18463],["worker: routes, and closed",9369],["worker: tables",7433],["ingress: opened",2445861],["ingress: taps",0],["ingress: routes, and closed",1845],["ingress: tables",74]],"taps":2,"us":2699766}
+exit 0

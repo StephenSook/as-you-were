@@ -1,0 +1,9 @@
+protected against a crash of this server's Linux: no
+protected against the loss of the whole server: no
+NOT PROTECTED: this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-24T14:16:04Z, as a second Linux after a crash
+since then it was 20.8 s without a second Linux
+comebacks written down in /keep: 1; the last crash 2026-12-24T14:16:03Z: it went on in a second Linux with 1 of 1 machines
+note: until the next start this server's own Linux has 2958 MiB of memory, and its drives and cards take fewer requests at a time. The machines keep their own memory
+status 1

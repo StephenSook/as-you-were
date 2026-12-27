@@ -1,0 +1,1 @@
+server 192.168.93.12, machines mch_1ae73af25e2e1af8bacb mch_93af8f0045fe734cd8f5, port 32326 is in the list, and PLANTED: port 30364 is too, but where the tables of virtax' programs lie is wrong in it

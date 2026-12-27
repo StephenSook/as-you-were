@@ -1,0 +1,25 @@
+in, the machine speaks first: 0 of 33 went on, of these held from the start 0 of 1, opened in the last 5 ms 0 of 4; opened after it 0 of 0
+in, the caller speaks first: 33 of 33 went on, of these held from the start 1 of 1, opened in the last 5 ms 2 of 2; opened after it 0 of 0
+in, UDP: 0 of 36 questions of before were answered after the crash, 12 of them had their first answer under way when the server died, 0 more never arrived
+the caller heard nothing for 8.722 s
+  in-held-machine: while it spoke: [Errno 104] Connection reset by peer
+  in-3787-machine: [Errno 104] Connection reset by peer
+  in-3788-machine: [Errno 104] Connection reset by peer
+  in-3789-machine: [Errno 104] Connection reset by peer
+  in-3790-machine: [Errno 104] Connection reset by peer
+  in-3791-machine: [Errno 104] Connection reset by peer
+  in-3792-machine: [Errno 104] Connection reset by peer
+  in-3793-machine: [Errno 104] Connection reset by peer
+  in-3794-machine: [Errno 104] Connection reset by peer
+  in-3795-machine: [Errno 104] Connection reset by peer
+  in-3796-machine: [Errno 104] Connection reset by peer
+  in-3797-machine: [Errno 104] Connection reset by peer
+  in-3798-machine: [Errno 104] Connection reset by peer
+  in-3799-machine: [Errno 104] Connection reset by peer
+  in-3800-machine: [Errno 104] Connection reset by peer
+  in-3801-machine: [Errno 104] Connection reset by peer
+  in-3802-machine: [Errno 104] Connection reset by peer
+  in-3803-machine: [Errno 104] Connection reset by peer
+  in-3804-machine: [Errno 104] Connection reset by peer
+  in-3805-machine: [Errno 104] Connection reset by peer
+FAIL (69 wrong, 0 not measured)

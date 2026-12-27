@@ -1,0 +1,1075 @@
+time="2026-12-26T07:23:14Z" level=info msg="Found ip 10.64.0.3 from iface eth0"
+time="2026-12-26T07:23:14Z" level=info msg="Starting k3s v1.37.4+k3s1 (75430119)"
+time="2026-12-26T07:23:14Z" level=info msg="Configuring sqlite3 database connection pooling: maxIdle=20, maxOpen=0, maxLifetime=0s, maxIdleTime=2m0s"
+time="2026-12-26T07:23:14Z" level=info msg="Kine built with sqlite from github.com/mattn/go-sqlite3 version 3.54.1"
+time="2026-12-26T07:23:14Z" level=info msg="Configuring database table schema and indexes, this may take a moment..."
+time="2026-12-26T07:23:14Z" level=info msg="Database tables and indexes are up to date"
+time="2026-12-26T07:23:14Z" level=info msg="Running startup VACUUM to reclaim disk space, this may take a moment..."
+time="2026-12-26T07:23:14Z" level=info msg="Startup VACUUM completed successfully"
+time="2026-12-26T07:23:14Z" level=info msg="Kine available at unix://kine.sock"
+time="2026-12-26T07:23:14Z" level=info msg="Opening etcd client connection with endpoints [unix://kine.sock]"
+time="2026-12-26T07:23:15Z" level=info msg="Bootstrap key locked for initial create"
+time="2026-12-26T07:23:15Z" level=info msg="generated self-signed CA certificate CN=k3s-client-ca@1798269795: notBefore=2026-12-26 06:23:15.004139915 +0000 UTC notAfter=2036-12-23 06:23:15.004139915 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="certificate CN=system:admin,O=system:masters signed by CN=k3s-client-ca@1798269795: notBefore=2026-12-26 06:23:15 +0000 UTC notAfter=2027-12-26 06:23:15 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="certificate CN=system:k3s-supervisor,O=system:masters signed by CN=k3s-client-ca@1798269795: notBefore=2026-12-26 06:23:15 +0000 UTC notAfter=2027-12-26 06:23:15 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="certificate CN=system:kube-controller-manager signed by CN=k3s-client-ca@1798269795: notBefore=2026-12-26 06:23:15 +0000 UTC notAfter=2027-12-26 06:23:15 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="certificate CN=system:kube-scheduler signed by CN=k3s-client-ca@1798269795: notBefore=2026-12-26 06:23:15 +0000 UTC notAfter=2027-12-26 06:23:15 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="certificate CN=system:apiserver,O=system:masters signed by CN=k3s-client-ca@1798269795: notBefore=2026-12-26 06:23:15 +0000 UTC notAfter=2027-12-26 06:23:15 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="certificate CN=k3s-cloud-controller-manager signed by CN=k3s-client-ca@1798269795: notBefore=2026-12-26 06:23:15 +0000 UTC notAfter=2027-12-26 06:23:15 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="generated self-signed CA certificate CN=k3s-server-ca@1798269795: notBefore=2026-12-26 06:23:15.010222926 +0000 UTC notAfter=2036-12-23 06:23:15.010222926 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="certificate CN=kube-apiserver signed by CN=k3s-server-ca@1798269795: notBefore=2026-12-26 06:23:15 +0000 UTC notAfter=2027-12-26 06:23:15 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="certificate CN=kube-scheduler signed by CN=k3s-server-ca@1798269795: notBefore=2026-12-26 06:23:15 +0000 UTC notAfter=2027-12-26 06:23:15 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="certificate CN=kube-controller-manager signed by CN=k3s-server-ca@1798269795: notBefore=2026-12-26 06:23:15 +0000 UTC notAfter=2027-12-26 06:23:15 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="generated self-signed CA certificate CN=k3s-request-header-ca@1798269795: notBefore=2026-12-26 06:23:15.012975703 +0000 UTC notAfter=2036-12-23 06:23:15.012975703 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="certificate CN=system:auth-proxy signed by CN=k3s-request-header-ca@1798269795: notBefore=2026-12-26 06:23:15 +0000 UTC notAfter=2027-12-26 06:23:15 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="generated self-signed CA certificate CN=etcd-server-ca@1798269795: notBefore=2026-12-26 06:23:15.014195547 +0000 UTC notAfter=2036-12-23 06:23:15.014195547 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="certificate CN=etcd-client signed by CN=etcd-server-ca@1798269795: notBefore=2026-12-26 06:23:15 +0000 UTC notAfter=2027-12-26 06:23:15 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="generated self-signed CA certificate CN=etcd-peer-ca@1798269795: notBefore=2026-12-26 06:23:15.015687744 +0000 UTC notAfter=2036-12-23 06:23:15.015687744 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="certificate CN=etcd-peer signed by CN=etcd-peer-ca@1798269795: notBefore=2026-12-26 06:23:15 +0000 UTC notAfter=2027-12-26 06:23:15 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="certificate CN=etcd-server signed by CN=etcd-server-ca@1798269795: notBefore=2026-12-26 06:23:15 +0000 UTC notAfter=2027-12-26 06:23:15 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=info msg="certificate CN=k3s,O=k3s signed by CN=k3s-server-ca@1798269795: notBefore=2026-12-26 06:23:15 +0000 UTC notAfter=2027-12-26 06:23:15 +0000 UTC"
+time="2026-12-26T07:23:15Z" level=warning msg="dynamiclistener [::]:6443: no cached certificate available for preload - deferring certificate load until storage initialization or first client request"
+time="2026-12-26T07:23:15Z" level=info msg="Active TLS secret / (ver=) (count 10): map[listener.cattle.io/cn-10.43.0.1:10.43.0.1 listener.cattle.io/cn-10.64.0.3:10.64.0.3 listener.cattle.io/cn-127.0.0.1:127.0.0.1 listener.cattle.io/cn-__1-f16284:::1 listener.cattle.io/cn-kubernetes:kubernetes listener.cattle.io/cn-kubernetes.default:kubernetes.default listener.cattle.io/cn-kubernetes.default.svc:kubernetes.default.svc listener.cattle.io/cn-kubernetes.default.svc.cluster.local:kubernetes.default.svc.cluster.local listener.cattle.io/cn-localhost:localhost listener.cattle.io/cn-one:one listener.cattle.io/fingerprint:SHA1=171EFF7086F7EB38FE38F5386B322D7C97AF428D]"
+time="2026-12-26T07:23:16Z" level=info msg="Password verified locally for node one"
+time="2026-12-26T07:23:16Z" level=info msg="certificate CN=one signed by CN=k3s-server-ca@1798269795: notBefore=2026-12-26 06:23:16 +0000 UTC notAfter=2027-12-26 06:23:16 +0000 UTC"
+time="2026-12-26T07:23:17Z" level=info msg="certificate CN=system:node:one,O=system:nodes signed by CN=k3s-client-ca@1798269795: notBefore=2026-12-26 06:23:17 +0000 UTC notAfter=2027-12-26 06:23:17 +0000 UTC"
+time="2026-12-26T07:23:17Z" level=info msg="certificate CN=system:kube-proxy signed by CN=k3s-client-ca@1798269795: notBefore=2026-12-26 06:23:17 +0000 UTC notAfter=2027-12-26 06:23:17 +0000 UTC"
+time="2026-12-26T07:23:17Z" level=info msg="certificate CN=system:k3s-controller signed by CN=k3s-client-ca@1798269795: notBefore=2026-12-26 06:23:17 +0000 UTC notAfter=2027-12-26 06:23:17 +0000 UTC"
+time="2026-12-26T07:23:17Z" level=error msg="Sending HTTP/1.1 503 response to 127.0.0.1:43862: runtime core not ready"
+time="2026-12-26T07:23:17Z" level=info msg="Module overlay was already loaded"
+time="2026-12-26T07:23:17Z" level=info msg="Module nf_conntrack was already loaded"
+time="2026-12-26T07:23:17Z" level=warning msg="Failed to load kernel module br_netfilter with modprobe"
+time="2026-12-26T07:23:17Z" level=warning msg="Failed to load kernel module iptable_nat with modprobe"
+time="2026-12-26T07:23:17Z" level=warning msg="Failed to load kernel module iptable_filter with modprobe"
+time="2026-12-26T07:23:17Z" level=warning msg="Failed to load kernel module nft-expr-counter with modprobe"
+time="2026-12-26T07:23:17Z" level=warning msg="Failed to load kernel module nfnetlink-subsys-11 with modprobe"
+time="2026-12-26T07:23:17Z" level=warning msg="Failed to load kernel module nft-chain-2-nat with modprobe"
+time="2026-12-26T07:23:17Z" level=info msg="Set sysctl 'net/netfilter/nf_conntrack_max' to 131072"
+time="2026-12-26T07:23:17Z" level=info msg="Set sysctl 'net/netfilter/nf_conntrack_tcp_timeout_established' to 86400"
+time="2026-12-26T07:23:17Z" level=info msg="Set sysctl 'net/netfilter/nf_conntrack_tcp_timeout_close_wait' to 3600"
+time="2026-12-26T07:23:17Z" level=info msg="Set sysctl 'net/ipv4/conf/all/forwarding' to 1"
+time="2026-12-26T07:23:17Z" level=info msg="Logging containerd to /var/lib/rancher/k3s/agent/containerd/containerd.log"
+time="2026-12-26T07:23:17Z" level=info msg="Running containerd -c /var/lib/rancher/k3s/agent/etc/containerd/config.toml"
+time="2026-12-26T07:23:17Z" level=info msg="Creating k3s-cert-monitor event broadcaster"
+time="2026-12-26T07:23:17Z" level=info msg="Connecting to proxy" url="wss://127.0.0.1:6443/v1-k3s/connect"
+time="2026-12-26T07:23:17Z" level=info msg="Saving cluster bootstrap data to datastore"
+time="2026-12-26T07:23:17Z" level=info msg="Opening etcd client connection with endpoints [unix://kine.sock]"
+time="2026-12-26T07:23:17Z" level=info msg="Connection to etcd is ready"
+time="2026-12-26T07:23:17Z" level=info msg="ETCD server is now running"
+time="2026-12-26T07:23:17Z" level=info msg="Handling backend connection request [one]"
+time="2026-12-26T07:23:17Z" level=info msg="Connected to proxy" url="wss://127.0.0.1:6443/v1-k3s/connect"
+time="2026-12-26T07:23:17Z" level=info msg="Remotedialer connected to proxy" url="wss://127.0.0.1:6443/v1-k3s/connect"
+time="2026-12-26T07:23:17Z" level=info msg="Polling for API server readiness: GET /readyz failed: the server is currently unable to handle the request"
+time="2026-12-26T07:23:17Z" level=info msg="Bootstrap key lock is held"
+time="2026-12-26T07:23:17Z" level=info msg="Running kube-apiserver --advertise-address=10.64.0.3 --advertise-port=6443 --allow-privileged=true --anonymous-auth=false --api-audiences=https://kubernetes.default.svc.cluster.local,k3s --authorization-mode=Node,RBAC --bind-address=127.0.0.1 --cert-dir=/var/lib/rancher/k3s/server/tls/temporary-certs --client-ca-file=/var/lib/rancher/k3s/server/tls/client-ca.crt --egress-selector-config-file=/var/lib/rancher/k3s/server/etc/egress-selector-config.yaml --enable-admission-plugins=NodeRestriction --enable-aggregator-routing=true --enable-bootstrap-token-auth=true --etcd-servers=unix://kine.sock --kubelet-certificate-authority=/var/lib/rancher/k3s/server/tls/server-ca.crt --kubelet-client-certificate=/var/lib/rancher/k3s/server/tls/client-kube-apiserver.crt --kubelet-client-key=/var/lib/rancher/k3s/server/tls/client-kube-apiserver.key --kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname --profiling=false --proxy-client-cert-file=/var/lib/rancher/k3s/server/tls/client-auth-proxy.crt --proxy-client-key-file=/var/lib/rancher/k3s/server/tls/client-auth-proxy.key --requestheader-allowed-names=system:auth-proxy --requestheader-client-ca-file=/var/lib/rancher/k3s/server/tls/request-header-ca.crt --requestheader-extra-headers-prefix=X-Remote-Extra- --requestheader-group-headers=X-Remote-Group --requestheader-username-headers=X-Remote-User --secure-port=6444 --service-account-issuer=https://kubernetes.default.svc.cluster.local --service-account-key-file=/var/lib/rancher/k3s/server/tls/service.key --service-account-signing-key-file=/var/lib/rancher/k3s/server/tls/service.current.key --service-cluster-ip-range=10.43.0.0/16 --service-node-port-range=30000-32767 --storage-backend=etcd3 --tls-cert-file=/var/lib/rancher/k3s/server/tls/serving-kube-apiserver.crt --tls-cipher-suites=TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305,TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305 --tls-private-key-file=/var/lib/rancher/k3s/server/tls/serving-kube-apiserver.key"
+time="2026-12-26T07:23:17Z" level=info msg="Running kube-scheduler --authentication-kubeconfig=/var/lib/rancher/k3s/server/cred/scheduler.kubeconfig --authorization-kubeconfig=/var/lib/rancher/k3s/server/cred/scheduler.kubeconfig --bind-address=127.0.0.1 --kubeconfig=/var/lib/rancher/k3s/server/cred/scheduler.kubeconfig --leader-elect=false --profiling=false --secure-port=10259 --tls-cert-file=/var/lib/rancher/k3s/server/tls/kube-scheduler/kube-scheduler.crt --tls-private-key-file=/var/lib/rancher/k3s/server/tls/kube-scheduler/kube-scheduler.key"
+time="2026-12-26T07:23:17Z" level=info msg="Running kube-controller-manager --allocate-node-cidrs=true --authentication-kubeconfig=/var/lib/rancher/k3s/server/cred/controller.kubeconfig --authorization-kubeconfig=/var/lib/rancher/k3s/server/cred/controller.kubeconfig --bind-address=127.0.0.1 --cluster-cidr=10.42.0.0/16 --cluster-signing-kube-apiserver-client-cert-file=/var/lib/rancher/k3s/server/tls/client-ca.nochain.crt --cluster-signing-kube-apiserver-client-key-file=/var/lib/rancher/k3s/server/tls/client-ca.key --cluster-signing-kubelet-client-cert-file=/var/lib/rancher/k3s/server/tls/client-ca.nochain.crt --cluster-signing-kubelet-client-key-file=/var/lib/rancher/k3s/server/tls/client-ca.key --cluster-signing-kubelet-serving-cert-file=/var/lib/rancher/k3s/server/tls/server-ca.nochain.crt --cluster-signing-kubelet-serving-key-file=/var/lib/rancher/k3s/server/tls/server-ca.key --cluster-signing-legacy-unknown-cert-file=/var/lib/rancher/k3s/server/tls/server-ca.nochain.crt --cluster-signing-legacy-unknown-key-file=/var/lib/rancher/k3s/server/tls/server-ca.key --configure-cloud-routes=false --controllers=*,tokencleaner --kubeconfig=/var/lib/rancher/k3s/server/cred/controller.kubeconfig --leader-elect=false --profiling=false --root-ca-file=/var/lib/rancher/k3s/server/tls/server-ca.crt --secure-port=10257 --service-account-private-key-file=/var/lib/rancher/k3s/server/tls/service.current.key --service-cluster-ip-range=10.43.0.0/16 --tls-cert-file=/var/lib/rancher/k3s/server/tls/kube-controller-manager/kube-controller-manager.crt --tls-private-key-file=/var/lib/rancher/k3s/server/tls/kube-controller-manager/kube-controller-manager.key --use-service-account-credentials=true"
+time="2026-12-26T07:23:17Z" level=info msg="Running cloud-controller-manager --allocate-node-cidrs=true --authentication-kubeconfig=/var/lib/rancher/k3s/server/cred/cloud-controller.kubeconfig --authorization-kubeconfig=/var/lib/rancher/k3s/server/cred/cloud-controller.kubeconfig --bind-address=127.0.0.1 --cloud-config=/var/lib/rancher/k3s/server/etc/cloud-config.yaml --cloud-provider=k3s --cluster-cidr=10.42.0.0/16 --configure-cloud-routes=false --controllers=*,-route,-service --kubeconfig=/var/lib/rancher/k3s/server/cred/cloud-controller.kubeconfig --leader-elect=false --leader-elect-resource-name=k3s-cloud-controller-manager --node-status-update-frequency=1m0s --profiling=false"
+time="2026-12-26T07:23:17Z" level=info msg="Server node token is available at /var/lib/rancher/k3s/server/token"
+time="2026-12-26T07:23:17Z" level=info msg="To join server node to cluster: k3s server -s https://10.64.0.3:6443 -t ${SERVER_NODE_TOKEN}"
+time="2026-12-26T07:23:17Z" level=info msg="Agent node token is available at /var/lib/rancher/k3s/server/agent-token"
+time="2026-12-26T07:23:17Z" level=info msg="To join agent node to cluster: k3s agent -s https://10.64.0.3:6443 -t ${AGENT_NODE_TOKEN}"
+time="2026-12-26T07:23:17Z" level=info msg="Wrote kubeconfig /etc/rancher/k3s/k3s.yaml"
+time="2026-12-26T07:23:17Z" level=info msg="Run: k3s kubectl"
+I1226 07:23:17.446429      46 options.go:261] external host was not specified, using 10.64.0.3
+I1226 07:23:17.453584      46 server.go:159] Version: v1.37.4+k3s1
+I1226 07:23:17.453732      46 server.go:161] "Golang settings" GOGC="" GOMAXPROCS="" GOTRACEBACK=""
+time="2026-12-26T07:23:17Z" level=error msg="Sending HTTP/1.1 503 response to 127.0.0.1:43928: runtime core not ready"
+time="2026-12-26T07:23:17Z" level=info msg="Running kube-proxy --cluster-cidr=10.42.0.0/16 --conntrack-max-per-core=0 --conntrack-tcp-timeout-close-wait=0s --conntrack-tcp-timeout-established=0s --healthz-bind-address=127.0.0.1 --hostname-override=one --kubeconfig=/var/lib/rancher/k3s/agent/kubeproxy.kubeconfig --proxy-mode=iptables"
+I1226 07:23:17.676281      46 shared_informer.go:503] "Waiting for caches to sync" controller="node_authorizer"
+E1226 07:23:17.678572      46 options.go:205] The manifest file is empty, ignoring.
+I1226 07:23:17.705339      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:17.711179      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:17.713239      46 plugins.go:157] Loaded 15 mutating admission controller(s) successfully in the following order: NamespaceLifecycle,LimitRanger,ServiceAccount,NodeRestriction,TaintNodesByCondition,Priority,DefaultTolerationSeconds,DefaultStorageClass,StorageObjectInUseProtection,PodGroupProtection,RuntimeClass,DefaultIngressClass,PodTopologyLabels,MutatingAdmissionPolicy,MutatingAdmissionWebhook.
+I1226 07:23:17.713262      46 plugins.go:160] Loaded 15 validating admission controller(s) successfully in the following order: LimitRanger,ServiceAccount,PodSecurity,Priority,PersistentVolumeClaimResize,RuntimeClass,CertificateApproval,CertificateSigning,ClusterTrustBundleAttest,CertificateSubjectRestriction,NodeDeclaredFeatureValidator,PodResizeValidator,ValidatingAdmissionPolicy,ValidatingAdmissionWebhook,ResourceQuota.
+I1226 07:23:17.716122      46 instance.go:244] Using reconciler: lease
+I1226 07:23:17.753859      46 handler.go:309] Adding GroupVersion apiextensions.k8s.io v1 to ResourceManager
+W1226 07:23:17.753981      46 genericapiserver.go:798] Skipping API apiextensions.k8s.io/v1beta1 because it has no resources.
+I1226 07:23:17.768029      46 cidrallocator.go:198] starting ServiceCIDR Allocator Controller
+{"level":"warn","ts":"2026-12-26T07:23:17.900776Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":0,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:17.930115Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":1,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+I1226 07:23:17.942457      46 handler.go:309] Adding GroupVersion  v1 to ResourceManager
+I1226 07:23:17.942587      46 apis.go:112] API group "internal.apiserver.k8s.io" is not enabled, skipping.
+{"level":"warn","ts":"2026-12-26T07:23:17.953754Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":2,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+I1226 07:23:17.973585      46 apis.go:112] API group "lifecycle.k8s.io" is not enabled, skipping.
+{"level":"warn","ts":"2026-12-26T07:23:17.979496Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":3,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.101928Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":4,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.135862Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":5,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.161125Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":6,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.188174Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":7,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.224395Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":8,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.253232Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":9,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.280197Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":10,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.306231Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":11,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.336117Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":12,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+time="2026-12-26T07:23:18Z" level=info msg="Waiting for containerd startup: rpc error: code = Unavailable desc = connection error: desc = \"transport: Error while dialing: dial unix /run/k3s/containerd/containerd.sock: connect: no such file or directory\""
+{"level":"warn","ts":"2026-12-26T07:23:18.363188Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":13,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.391206Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":14,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.418193Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":15,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.441290Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":16,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+I1226 07:23:18.444716      46 handler.go:309] Adding GroupVersion authentication.k8s.io v1 to ResourceManager
+W1226 07:23:18.444743      46 genericapiserver.go:798] Skipping API authentication.k8s.io/v1beta1 because it has no resources.
+W1226 07:23:18.444748      46 genericapiserver.go:798] Skipping API authentication.k8s.io/v1alpha1 because it has no resources.
+I1226 07:23:18.445384      46 handler.go:309] Adding GroupVersion authorization.k8s.io v1 to ResourceManager
+W1226 07:23:18.445408      46 genericapiserver.go:798] Skipping API authorization.k8s.io/v1beta1 because it has no resources.
+I1226 07:23:18.446774      46 handler.go:309] Adding GroupVersion autoscaling v2 to ResourceManager
+I1226 07:23:18.448602      46 handler.go:309] Adding GroupVersion autoscaling v1 to ResourceManager
+I1226 07:23:18.450385      46 handler.go:309] Adding GroupVersion batch v1 to ResourceManager
+W1226 07:23:18.450409      46 genericapiserver.go:798] Skipping API batch/v1beta1 because it has no resources.
+I1226 07:23:18.453302      46 handler.go:309] Adding GroupVersion certificates.k8s.io v1 to ResourceManager
+W1226 07:23:18.453326      46 genericapiserver.go:798] Skipping API certificates.k8s.io/v1beta1 because it has no resources.
+W1226 07:23:18.453330      46 genericapiserver.go:798] Skipping API certificates.k8s.io/v1alpha1 because it has no resources.
+I1226 07:23:18.454353      46 handler.go:309] Adding GroupVersion coordination.k8s.io v1 to ResourceManager
+W1226 07:23:18.454376      46 genericapiserver.go:798] Skipping API coordination.k8s.io/v1beta1 because it has no resources.
+W1226 07:23:18.454380      46 genericapiserver.go:798] Skipping API coordination.k8s.io/v1alpha2 because it has no resources.
+I1226 07:23:18.455959      46 handler.go:309] Adding GroupVersion discovery.k8s.io v1 to ResourceManager
+W1226 07:23:18.455983      46 genericapiserver.go:798] Skipping API discovery.k8s.io/v1beta1 because it has no resources.
+I1226 07:23:18.461696      46 handler.go:309] Adding GroupVersion networking.k8s.io v1 to ResourceManager
+W1226 07:23:18.461719      46 genericapiserver.go:798] Skipping API networking.k8s.io/v1beta1 because it has no resources.
+I1226 07:23:18.462122      46 handler.go:309] Adding GroupVersion node.k8s.io v1 to ResourceManager
+W1226 07:23:18.462145      46 genericapiserver.go:798] Skipping API node.k8s.io/v1beta1 because it has no resources.
+W1226 07:23:18.462150      46 genericapiserver.go:798] Skipping API node.k8s.io/v1alpha1 because it has no resources.
+I1226 07:23:18.463466      46 handler.go:309] Adding GroupVersion policy v1 to ResourceManager
+W1226 07:23:18.463489      46 genericapiserver.go:798] Skipping API policy/v1beta1 because it has no resources.
+I1226 07:23:18.464259      46 handler.go:309] Adding GroupVersion rbac.authorization.k8s.io v1 to ResourceManager
+W1226 07:23:18.464290      46 genericapiserver.go:798] Skipping API rbac.authorization.k8s.io/v1beta1 because it has no resources.
+W1226 07:23:18.464295      46 genericapiserver.go:798] Skipping API rbac.authorization.k8s.io/v1alpha1 because it has no resources.
+I1226 07:23:18.464544      46 handler.go:309] Adding GroupVersion scheduling.k8s.io v1 to ResourceManager
+W1226 07:23:18.464569      46 genericapiserver.go:798] Skipping API scheduling.k8s.io/v1beta1 because it has no resources.
+W1226 07:23:18.464573      46 genericapiserver.go:798] Skipping API scheduling.k8s.io/v1alpha3 because it has no resources.
+I1226 07:23:18.466359      46 handler.go:309] Adding GroupVersion storage.k8s.io v1 to ResourceManager
+W1226 07:23:18.466385      46 genericapiserver.go:798] Skipping API storage.k8s.io/v1beta1 because it has no resources.
+W1226 07:23:18.466389      46 genericapiserver.go:798] Skipping API storage.k8s.io/v1alpha1 because it has no resources.
+I1226 07:23:18.466775      46 handler.go:309] Adding GroupVersion storagemigration.k8s.io v1 to ResourceManager
+W1226 07:23:18.466799      46 genericapiserver.go:798] Skipping API storagemigration.k8s.io/v1beta1 because it has no resources.
+I1226 07:23:18.467849      46 handler.go:309] Adding GroupVersion flowcontrol.apiserver.k8s.io v1 to ResourceManager
+W1226 07:23:18.467873      46 genericapiserver.go:798] Skipping API flowcontrol.apiserver.k8s.io/v1beta3 because it has no resources.
+W1226 07:23:18.467877      46 genericapiserver.go:798] Skipping API flowcontrol.apiserver.k8s.io/v1beta2 because it has no resources.
+W1226 07:23:18.467878      46 genericapiserver.go:798] Skipping API flowcontrol.apiserver.k8s.io/v1beta1 because it has no resources.
+{"level":"warn","ts":"2026-12-26T07:23:18.468771Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":17,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+I1226 07:23:18.470418      46 handler.go:309] Adding GroupVersion apps v1 to ResourceManager
+W1226 07:23:18.470441      46 genericapiserver.go:798] Skipping API apps/v1beta2 because it has no resources.
+W1226 07:23:18.470445      46 genericapiserver.go:798] Skipping API apps/v1beta1 because it has no resources.
+I1226 07:23:18.471912      46 handler.go:309] Adding GroupVersion admissionregistration.k8s.io v1 to ResourceManager
+W1226 07:23:18.471964      46 genericapiserver.go:798] Skipping API admissionregistration.k8s.io/v1beta1 because it has no resources.
+W1226 07:23:18.471983      46 genericapiserver.go:798] Skipping API admissionregistration.k8s.io/v1alpha1 because it has no resources.
+I1226 07:23:18.472353      46 handler.go:309] Adding GroupVersion events.k8s.io v1 to ResourceManager
+W1226 07:23:18.472378      46 genericapiserver.go:798] Skipping API events.k8s.io/v1beta1 because it has no resources.
+I1226 07:23:18.475124      46 handler.go:309] Adding GroupVersion resource.k8s.io v1 to ResourceManager
+W1226 07:23:18.475146      46 genericapiserver.go:798] Skipping API resource.k8s.io/v1beta2 because it has no resources.
+W1226 07:23:18.475222      46 genericapiserver.go:798] Skipping API resource.k8s.io/v1beta1 because it has no resources.
+W1226 07:23:18.475244      46 genericapiserver.go:798] Skipping API resource.k8s.io/v1alpha3 because it has no resources.
+I1226 07:23:18.478578      46 handler.go:309] Adding GroupVersion apiregistration.k8s.io v1 to ResourceManager
+W1226 07:23:18.478585      46 genericapiserver.go:798] Skipping API apiregistration.k8s.io/v1beta1 because it has no resources.
+{"level":"warn","ts":"2026-12-26T07:23:18.493586Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":18,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.536145Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":19,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.564353Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":20,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+time="2026-12-26T07:23:18Z" level=info msg="certificate CN=k3s,O=k3s signed by CN=k3s-server-ca@1798269795: notBefore=2026-12-26 06:23:18 +0000 UTC notAfter=2027-12-26 06:23:18 +0000 UTC"
+time="2026-12-26T07:23:18Z" level=info msg="Active TLS secret / (ver=) (count 11): map[listener.cattle.io/cn-10.43.0.1:10.43.0.1 listener.cattle.io/cn-10.64.0.3:10.64.0.3 listener.cattle.io/cn-127.0.0.1:127.0.0.1 listener.cattle.io/cn-192.168.184.11:192.168.184.11 listener.cattle.io/cn-__1-f16284:::1 listener.cattle.io/cn-kubernetes:kubernetes listener.cattle.io/cn-kubernetes.default:kubernetes.default listener.cattle.io/cn-kubernetes.default.svc:kubernetes.default.svc listener.cattle.io/cn-kubernetes.default.svc.cluster.local:kubernetes.default.svc.cluster.local listener.cattle.io/cn-localhost:localhost listener.cattle.io/cn-one:one listener.cattle.io/fingerprint:SHA1=6834995B8C900D358F6F2E8390924E6406FE4A9A]"
+{"level":"warn","ts":"2026-12-26T07:23:18.594693Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":21,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.622249Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":22,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.647431Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":23,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.671237Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":24,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.694503Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":25,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.718439Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":26,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.741703Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":27,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.775168Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":28,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.798809Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":29,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.822561Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":30,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.847176Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":31,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.919573Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":32,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:18.958537Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":33,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.063479Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":34,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.134815Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":35,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.179031Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":36,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.208826Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":37,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.245026Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":38,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+I1226 07:23:19.255224      46 dynamic_cafile_content.go:161] "Starting controller" name="request-header::/var/lib/rancher/k3s/server/tls/request-header-ca.crt"
+I1226 07:23:19.255993      46 dynamic_cafile_content.go:161] "Starting controller" name="client-ca-bundle::/var/lib/rancher/k3s/server/tls/client-ca.crt"
+I1226 07:23:19.256164      46 secure_serving.go:216] Serving securely on 127.0.0.1:6444
+I1226 07:23:19.256197      46 dynamic_serving_content.go:135] "Starting controller" name="serving-cert::/var/lib/rancher/k3s/server/tls/serving-kube-apiserver.crt::/var/lib/rancher/k3s/server/tls/serving-kube-apiserver.key"
+I1226 07:23:19.256305      46 tlsconfig.go:243] "Starting DynamicServingCertificateController"
+I1226 07:23:19.256362      46 aggregator.go:185] waiting for initial CRD sync...
+time="2026-12-26T07:23:19Z" level=info msg="Starting legacy_token_tracking_controller" logger=k3s
+time="2026-12-26T07:23:19Z" level=info msg="Waiting for caches to sync" logger=k3s
+I1226 07:23:19.257540      46 storage_readiness_hook.go:70] Storage is ready for all registered resources
+I1226 07:23:19.258196      46 dynamic_serving_content.go:135] "Starting controller" name="aggregator-proxy-cert::/var/lib/rancher/k3s/server/tls/client-auth-proxy.crt::/var/lib/rancher/k3s/server/tls/client-auth-proxy.key"
+I1226 07:23:19.259121      46 remote_available_controller.go:434] Starting RemoteAvailability controller
+I1226 07:23:19.259173      46 cache.go:32] Waiting for caches to sync for RemoteAvailability controller
+I1226 07:23:19.261330      46 customresource_discovery_controller.go:294] Starting DiscoveryController
+I1226 07:23:19.261672      46 cluster_authentication_trust_controller.go:459] Starting cluster_authentication_trust_controller controller
+time="2026-12-26T07:23:19Z" level=info msg="Waiting for caches to sync" logger=k3s
+I1226 07:23:19.261773      46 apiservice_controller.go:100] Starting APIServiceRegistrationController
+I1226 07:23:19.261790      46 cache.go:32] Waiting for caches to sync for APIServiceRegistrationController controller
+I1226 07:23:19.261773      46 controller.go:116] "Deleting old lease on startup" lease="kube-system/apiserver-ynrkzzn5kdjndh7zlndtyfkgze"
+I1226 07:23:19.261959      46 apf_controller.go:377] Starting API Priority and Fairness config controller
+I1226 07:23:19.262137      46 local_available_controller.go:156] Starting LocalAvailability controller
+I1226 07:23:19.262153      46 cache.go:32] Waiting for caches to sync for LocalAvailability controller
+I1226 07:23:19.262256      46 controller.go:87] "Starting OpenAPI AggregationController"
+I1226 07:23:19.262327      46 controller.go:89] "Starting OpenAPI V3 AggregationController"
+time="2026-12-26T07:23:19Z" level=info msg=Starting controller=kubernetes-service-cidr-controller logger=k3s
+time="2026-12-26T07:23:19Z" level=info msg="Waiting for caches to sync" logger=k3s
+I1226 07:23:19.262806      46 system_namespaces_controller.go:66] Starting system namespaces controller
+I1226 07:23:19.262891      46 controller.go:142] Starting OpenAPI controller
+I1226 07:23:19.262979      46 controller.go:90] Starting OpenAPI V3 controller
+I1226 07:23:19.263133      46 naming_controller.go:305] Starting NamingConditionController
+I1226 07:23:19.263482      46 nonstructuralschema_controller.go:202] Starting NonStructuralSchemaConditionController
+I1226 07:23:19.263586      46 apiapproval_controller.go:196] Starting KubernetesAPIApprovalPolicyConformantConditionController
+time="2026-12-26T07:23:19Z" level=info msg="Starting CRDFinalizer" logger=k3s
+I1226 07:23:19.263810      46 crdregistration_controller.go:114] Starting crd-autoregister controller
+I1226 07:23:19.263831      46 shared_informer.go:503] "Waiting for caches to sync" controller="crd-autoregister"
+{"level":"warn","ts":"2026-12-26T07:23:19.271898Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":39,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+time="2026-12-26T07:23:19Z" level=info msg="Starting apiserver lease garbage collector" logger=k3s
+time="2026-12-26T07:23:19Z" level=info msg="Waiting for caches to sync" logger=k3s
+I1226 07:23:19.272704      46 dynamic_cafile_content.go:161] "Starting controller" name="client-ca-bundle::/var/lib/rancher/k3s/server/tls/client-ca.crt"
+I1226 07:23:19.272754      46 dynamic_cafile_content.go:161] "Starting controller" name="request-header::/var/lib/rancher/k3s/server/tls/request-header-ca.crt"
+I1226 07:23:19.273409      46 repairip.go:210] Starting ipallocator-repair-controller
+I1226 07:23:19.273430      46 shared_informer.go:503] "Waiting for caches to sync" controller="ipallocator-repair-controller"
+{"level":"warn","ts":"2026-12-26T07:23:19.297965Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":40,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.323536Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":41,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+time="2026-12-26T07:23:19Z" level=info msg="Polling for API server readiness: GET /readyz failed: unknown"
+time="2026-12-26T07:23:19Z" level=info msg="containerd is now running"
+{"level":"warn","ts":"2026-12-26T07:23:19.351173Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":42,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+time="2026-12-26T07:23:19Z" level=info msg="Caches are synced" logger=k3s
+I1226 07:23:19.359963      46 cache.go:39] Caches are synced for RemoteAvailability controller
+time="2026-12-26T07:23:19Z" level=info msg="Caches are synced" logger=k3s
+I1226 07:23:19.363857      46 shared_informer.go:510] "Caches are synced" controller="crd-autoregister"
+I1226 07:23:19.363879      46 aggregator.go:187] initial CRD sync complete...
+I1226 07:23:19.363882      46 autoregister_controller.go:144] Starting autoregister controller
+I1226 07:23:19.363884      46 cache.go:32] Waiting for caches to sync for autoregister controller
+I1226 07:23:19.363886      46 cache.go:39] Caches are synced for autoregister controller
+I1226 07:23:19.364131      46 cache.go:39] Caches are synced for APIServiceRegistrationController controller
+I1226 07:23:19.364149      46 apf_controller.go:382] Running API Priority and Fairness config worker
+I1226 07:23:19.364155      46 apf_controller.go:385] Running API Priority and Fairness periodic rebalancing process
+I1226 07:23:19.364322      46 cache.go:39] Caches are synced for LocalAvailability controller
+time="2026-12-26T07:23:19Z" level=info msg="Caches are synced" logger=k3s
+time="2026-12-26T07:23:19Z" level=info msg="Creating default ServiceCIDR" CIDRs="[10.43.0.0/16]" logger=k3s
+I1226 07:23:19.364790      46 handler_discovery.go:450] Starting ResourceDiscoveryManager
+I1226 07:23:19.373740      46 shared_informer.go:510] "Caches are synced" controller="ipallocator-repair-controller"
+time="2026-12-26T07:23:19Z" level=info msg="Caches are synced" logger=k3s
+I1226 07:23:19.377122      46 shared_informer.go:510] "Caches are synced" controller="node_authorizer"
+{"level":"warn","ts":"2026-12-26T07:23:19.378232Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":43,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+E1226 07:23:19.388679      46 controller.go:208] "Failed to ensure lease exists, will retry" err="namespaces \"kube-system\" not found" interval="200ms"
+{"level":"warn","ts":"2026-12-26T07:23:19.403139Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":44,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+I1226 07:23:19.406494      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:19.406663      46 policy_source.go:253] refreshing policies
+time="2026-12-26T07:23:19Z" level=error msg="Error while syncing ConfigMap" configmap=kube-system/kube-apiserver-legacy-service-account-token-tracking error="namespaces \"kube-system\" not found" logger=k3s/UnhandledError
+I1226 07:23:19.412159      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:19.412222      46 policy_source.go:253] refreshing policies
+E1226 07:23:19.412991      46 controller.go:95] Unable to perform initial Kubernetes service initialization: namespaces "default" not found
+{"level":"warn","ts":"2026-12-26T07:23:19.430971Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":45,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.458668Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":46,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.488215Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":47,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+time="2026-12-26T07:23:19Z" level=info msg="Setting default ServiceCIDR condition Ready to True" logger=k3s
+I1226 07:23:19.491688      46 cidrallocator.go:302] created ClusterIP allocator for Service CIDR 10.43.0.0/16
+{"level":"warn","ts":"2026-12-26T07:23:19.514120Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":48,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.540478Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":49,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.564805Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":50,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+I1226 07:23:19.581263      46 cidrallocator.go:278] updated ClusterIP allocator for Service CIDR 10.43.0.0/16
+{"level":"warn","ts":"2026-12-26T07:23:19.590044Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":51,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+I1226 07:23:19.592233      46 controller.go:667] quota admission added evaluator for: leases.coordination.k8s.io
+{"level":"warn","ts":"2026-12-26T07:23:19.615028Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":52,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.640691Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":53,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.667205Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":54,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.692611Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":55,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.719755Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":56,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.745386Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":57,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.768701Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":58,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.794373Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":59,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.819723Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":60,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.844326Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":61,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+time="2026-12-26T07:23:19Z" level=info msg="Running kubelet --cloud-provider=external --config-dir=/var/lib/rancher/k3s/agent/etc/kubelet.conf.d --hostname-override=one --kubeconfig=/var/lib/rancher/k3s/agent/kubelet.kubeconfig --node-ip=10.64.0.3 --node-labels= --read-only-port=0 --runtime-cgroups=/k3s"
+{"level":"warn","ts":"2026-12-26T07:23:19.869347Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":62,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.892590Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":63,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.919139Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":64,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.946782Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":65,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:19.973518Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":66,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.001398Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":67,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.025390Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":68,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.050294Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":69,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.073566Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":70,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.100036Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":71,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.124323Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":72,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.150756Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":73,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.176863Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":74,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.201343Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":75,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.227022Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":76,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.250218Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":77,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+I1226 07:23:20.268340      46 storage_scheduling.go:189] created PriorityClass system-node-critical with value 2000001000
+I1226 07:23:20.272296      46 storage_scheduling.go:189] created PriorityClass system-cluster-critical with value 2000000000
+I1226 07:23:20.272319      46 storage_scheduling.go:205] all system priority classes are created successfully or already exist.
+{"level":"warn","ts":"2026-12-26T07:23:20.277373Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":78,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.304780Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":79,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.331403Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":80,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.358159Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":81,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.382800Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":82,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.409846Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":83,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.436126Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":84,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.462134Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":85,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.486975Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":86,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.513128Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":87,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.539740Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":88,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.564770Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":89,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.590956Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":90,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.614535Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":91,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.638111Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":92,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.661219Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":93,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.688792Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":94,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.720206Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":95,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.747182Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":96,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+{"level":"warn","ts":"2026-12-26T07:23:20.771866Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":97,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+I1226 07:23:20.774544      46 controller.go:667] quota admission added evaluator for: roles.rbac.authorization.k8s.io
+I1226 07:23:20.792638      46 controller.go:667] quota admission added evaluator for: rolebindings.rbac.authorization.k8s.io
+{"level":"warn","ts":"2026-12-26T07:23:20.799107Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":98,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+I1226 07:23:20.819036      46 alloc.go:329] "allocated clusterIPs" service="default/kubernetes" clusterIPs={"IPv4":"10.43.0.1"}
+{"level":"warn","ts":"2026-12-26T07:23:20.821886Z","logger":"etcd-client","caller":"v3@v3.7.4-k3s1/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x3a0bd2cd2200/kine.sock","peer":"Peer{Addr: 'kine.sock', LocalAddr: '@', AuthInfo: 'insecure'}","method":"/etcdserverpb.KV/Range","attempt":99,"error":"rpc error: code = Canceled desc = grpc: the client connection is closing"}
+W1226 07:23:20.823173      46 lease.go:270] Resetting endpoints for master service "kubernetes" to [10.64.0.3]
+I1226 07:23:20.823968      46 controller.go:667] quota admission added evaluator for: endpoints
+I1226 07:23:20.826859      46 controller.go:667] quota admission added evaluator for: endpointslices.discovery.k8s.io
+time="2026-12-26T07:23:21Z" level=info msg="Waiting for untainted node"
+time="2026-12-26T07:23:21Z" level=info msg="Kube API server is now running"
+time="2026-12-26T07:23:21Z" level=info msg="k3s is up and running"
+time="2026-12-26T07:23:21Z" level=info msg="Event occurred" apiVersion= fieldPath= kind=Node logger=k3s message="Node and Certificate Authority certificates managed by k3s are OK" object=one reason=CertificateExpirationOK type=Normal
+time="2026-12-26T07:23:21Z" level=info msg="Creating k3s-supervisor event broadcaster"
+I1226 07:23:21.335858      46 server.go:256] "Effective KubeletConfiguration" config=<
+	address: 0.0.0.0
+	apiVersion: kubelet.config.k8s.io/v1beta1
+	authentication:
+	  anonymous:
+	    enabled: false
+	  webhook:
+	    cacheTTL: 2m0s
+	    enabled: true
+	  x509:
+	    clientCAFile: /var/lib/rancher/k3s/agent/client-ca.crt
+	authorization:
+	  mode: Webhook
+	  webhook:
+	    cacheAuthorizedTTL: 5m0s
+	    cacheUnauthorizedTTL: 30s
+	cgroupDriver: cgroupfs
+	cgroupsPerQOS: true
+	clusterDNS:
+	- 10.43.0.10
+	clusterDomain: cluster.local
+	configMapAndSecretChangeDetectionStrategy: Watch
+	containerLogMaxFiles: 5
+	containerLogMaxSize: 10Mi
+	containerLogMaxWorkers: 1
+	containerLogMonitorInterval: 10s
+	containerRuntimeEndpoint: unix:///run/k3s/containerd/containerd.sock
+	contentType: application/vnd.kubernetes.protobuf
+	cpuCFSQuota: true
+	cpuCFSQuotaPeriod: 100ms
+	cpuManagerPolicy: none
+	cpuManagerReconcilePeriod: 10s
+	crashLoopBackOff:
+	  maxContainerRestartPeriod: 5m0s
+	enableControllerAttachDetach: true
+	enableDebugFlagsHandler: true
+	enableDebuggingHandlers: true
+	enableProfilingHandler: true
+	enableServer: true
+	enableSystemLogHandler: true
+	enableSystemLogQuery: false
+	enforceNodeAllocatable:
+	- pods
+	eventBurst: 100
+	eventRecordQPS: 50
+	evictionHard:
+	  imagefs.available: 5%
+	  nodefs.available: 5%
+	evictionMinimumReclaim:
+	  imagefs.available: 10%
+	  nodefs.available: 10%
+	evictionPressureTransitionPeriod: 5m0s
+	failCgroupV1: true
+	failSwapOn: false
+	fileCheckFrequency: 20s
+	hairpinMode: promiscuous-bridge
+	healthzBindAddress: 127.0.0.1
+	healthzPort: 10248
+	httpCheckFrequency: 20s
+	imageGCHighThresholdPercent: 85
+	imageGCLowThresholdPercent: 80
+	imageMaximumGCAge: 0s
+	imageMinimumGCAge: 2m0s
+	imagePullCredentialsVerificationPolicy: NeverVerifyPreloadedImages
+	iptablesDropBit: 15
+	iptablesMasqueradeBit: 14
+	kind: KubeletConfiguration
+	kubeAPIBurst: 100
+	kubeAPIQPS: 50
+	kubeletCgroups: /k3s
+	localStorageCapacityIsolation: true
+	logging:
+	  flushFrequency: 5s
+	  format: text
+	  options:
+	    json:
+	      infoBufferSize: "0"
+	    text:
+	      infoBufferSize: "0"
+	  verbosity: 0
+	makeIPTablesUtilChains: true
+	maxOpenFiles: 1000000
+	maxPods: 110
+	memoryManagerPolicy: None
+	memoryReservationPolicy: None
+	memorySwap: {}
+	mergeDefaultEvictionSettings: false
+	nodeLeaseDurationSeconds: 40
+	nodeStatusMaxImages: 50
+	nodeStatusReportFrequency: 5m0s
+	nodeStatusUpdateFrequency: 10s
+	oomScoreAdj: -999
+	podLogsDir: /var/log/pods
+	podPidsLimit: -1
+	port: 10250
+	registerNode: true
+	registryBurst: 10
+	registryPullQPS: 5
+	resolvConf: /etc/resolv.conf
+	runtimeRequestTimeout: 2m0s
+	seccompDefault: false
+	serializeImagePulls: false
+	shutdownGracePeriod: 0s
+	shutdownGracePeriodCriticalPods: 0s
+	staticPodPath: /var/lib/rancher/k3s/agent/pod-manifests
+	streamingConnectionIdleTimeout: 4h0m0s
+	syncFrequency: 1m0s
+	tlsCertFile: /var/lib/rancher/k3s/agent/serving-kubelet.crt
+	tlsPrivateKeyFile: /var/lib/rancher/k3s/agent/serving-kubelet.key
+	topologyManagerPolicy: none
+	topologyManagerScope: container
+	volumePluginDir: /usr/libexec/kubernetes/kubelet-plugins/volume/exec/
+	volumeStatsAggPeriod: 1m0s
+ >
+I1226 07:23:21.338394      46 server.go:550] "Kubelet version" kubeletVersion="v1.37.4+k3s1"
+I1226 07:23:21.338426      46 server.go:552] "Golang settings" GOGC="" GOMAXPROCS="" GOTRACEBACK=""
+I1226 07:23:21.338677      46 watchdog_linux.go:94] "Systemd watchdog is not enabled"
+I1226 07:23:21.338775      46 watchdog_linux.go:137] "Systemd watchdog is not enabled or the interval is invalid, so health checking will not be started."
+I1226 07:23:21.352233      46 dynamic_cafile_content.go:161] "Starting controller" name="client-ca-bundle::/var/lib/rancher/k3s/agent/client-ca.crt"
+E1226 07:23:21.355889      46 options.go:205] The manifest file is empty, ignoring.
+I1226 07:23:21.356254      46 controllermanager.go:204] "Starting" version="v1.37.4+k3s1"
+I1226 07:23:21.356289      46 controllermanager.go:206] "Golang settings" GOGC="" GOMAXPROCS="" GOTRACEBACK=""
+I1226 07:23:21.362346      46 secure_serving.go:216] Serving securely on 127.0.0.1:10257
+I1226 07:23:21.363112      46 requestheader_controller.go:180] Starting RequestHeaderAuthRequestController
+I1226 07:23:21.363146      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:21.363162      46 dynamic_serving_content.go:135] "Starting controller" name="serving-cert::/var/lib/rancher/k3s/server/tls/kube-controller-manager/kube-controller-manager.crt::/var/lib/rancher/k3s/server/tls/kube-controller-manager/kube-controller-manager.key"
+I1226 07:23:21.363224      46 tlsconfig.go:243] "Starting DynamicServingCertificateController"
+I1226 07:23:21.363503      46 configmap_cafile_content.go:205] "Starting controller" name="client-ca::kube-system::extension-apiserver-authentication::client-ca-file"
+I1226 07:23:21.363538      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:21.363549      46 configmap_cafile_content.go:205] "Starting controller" name="client-ca::kube-system::extension-apiserver-authentication::requestheader-client-ca-file"
+I1226 07:23:21.363555      46 shared_informer.go:524] "Waiting for caches to sync"
+time="2026-12-26T07:23:21Z" level=info msg="Creating embedded CRD etcdsnapshotfiles.k3s.cattle.io"
+time="2026-12-26T07:23:21Z" level=info msg="Creating embedded CRD addons.k3s.cattle.io"
+I1226 07:23:21.395829      46 server.go:1507] "Using cgroup driver setting received from the CRI runtime" cgroupDriver="cgroupfs"
+I1226 07:23:21.396969      46 cadvisor_linux.go:107] "PSI support not available"
+E1226 07:23:21.409043      46 info.go:113] Failed to get system UUID: open /etc/machine-id: no such file or directory
+W1226 07:23:21.409373      46 info.go:52] Couldn't collect info from any of the files in "/etc/machine-id,/var/lib/dbus/machine-id"
+I1226 07:23:21.409458      46 controller.go:667] quota admission added evaluator for: serviceaccounts
+I1226 07:23:21.410548      46 server.go:863] "--cgroups-per-qos enabled, but --cgroup-root was not specified.  Defaulting to /"
+I1226 07:23:21.410773      46 server.go:924] "NoSwap is set due to memorySwapBehavior not specified" memorySwapBehavior="" FailSwapOn=false
+I1226 07:23:21.411549      46 container_manager_linux.go:273] "Container manager verified user specified cgroup-root exists" cgroupRoot=[]
+I1226 07:23:21.411587      46 container_manager_linux.go:278] "Creating Container Manager object based on Node Config" nodeConfig={"NodeName":"one","RuntimeCgroupsName":"/k3s","SystemCgroupsName":"","KubeletCgroupsName":"/k3s","KubeletOOMScoreAdj":-999,"ContainerRuntime":"","CgroupsPerQOS":true,"CgroupRoot":"/","CgroupDriver":"cgroupfs","KubeletRootDir":"/var/lib/kubelet","ProtectKernelDefaults":false,"KubeReservedCgroupName":"","SystemReservedCgroupName":"","ReservedSystemCPUs":{},"EnforceNodeAllocatable":{"pods":{}},"KubeReserved":null,"SystemReserved":null,"HardEvictionThresholds":[{"Signal":"imagefs.available","Operator":"LessThan","Value":{"Quantity":null,"Percentage":0.05},"GracePeriod":0,"MinReclaim":null},{"Signal":"nodefs.available","Operator":"LessThan","Value":{"Quantity":null,"Percentage":0.05},"GracePeriod":0,"MinReclaim":null}],"QOSReserved":{},"CPUManagerPolicy":"none","CPUManagerPolicyOptions":null,"TopologyManagerScope":"container","CPUManagerReconcilePeriod":10000000000,"MemoryManagerPolicy":"None","MemoryManagerReservedMemory":null,"MemoryReservationPolicy":"None","MemoryThrottlingFactor":null,"PodPidsLimit":-1,"EnforceCPULimits":true,"CPUCFSQuotaPeriod":100000000,"TopologyManagerPolicy":"none","TopologyManagerPolicyOptions":null,"CgroupVersion":2}
+I1226 07:23:21.413466      46 topology_manager.go:183] "Creating topology manager with none policy"
+I1226 07:23:21.413558      46 container_manager_linux.go:310] "Creating device plugin manager"
+time="2026-12-26T07:23:21Z" level=info msg="Waiting for CRD etcdsnapshotfiles.k3s.cattle.io to become available"
+I1226 07:23:21.416264      46 container_manager_linux.go:319] "Creating Dynamic Resource Allocation (DRA) manager"
+I1226 07:23:21.434301      46 state_mem.go:45] "Initialized" logger="CPUManager state memory"
+I1226 07:23:21.440605      46 kubelet.go:512] "Attempting to sync node with API server"
+I1226 07:23:21.442110      46 kubelet.go:389] "Adding static pod path" path="/var/lib/rancher/k3s/agent/pod-manifests"
+I1226 07:23:21.444239      46 kubelet.go:400] "Adding apiserver pod source"
+I1226 07:23:21.444518      46 apiserver.go:41] "Waiting for node sync before watching apiserver pods"
+I1226 07:23:21.451903      46 kuberuntime_manager.go:315] "Container runtime initialized" containerRuntime="containerd" version="v2.3.8-k3s1" apiVersion="v1"
+I1226 07:23:21.455643      46 kubelet.go:1011] "ClusterTrustBundle informer will be started eventually once a trust bundle is requested"
+I1226 07:23:21.457320      46 podcertificatemanager.go:340] "podcertificate.IssuingManager starting up"
+W1226 07:23:21.457887      46 probe.go:275] Flexvolume plugin directory at /usr/libexec/kubernetes/kubelet-plugins/volume/exec/ does not exist. Recreating.
+I1226 07:23:21.464396      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:21.464734      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:21.464832      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:21.468229      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:21.469005      46 server.go:1340] "Started kubelet"
+I1226 07:23:21.473787      46 server.go:196] "Starting to listen" address="0.0.0.0" port=10250
+I1226 07:23:21.476626      46 server.go:365] "Adding debug handlers to kubelet server"
+I1226 07:23:21.478743      46 fs_resource_analyzer.go:69] "Starting FS ResourceAnalyzer"
+I1226 07:23:21.480853      46 dynamic_serving_content.go:135] "Starting controller" name="kubelet-server-cert-files::/var/lib/rancher/k3s/agent/serving-kubelet.crt::/var/lib/rancher/k3s/agent/serving-kubelet.key"
+I1226 07:23:21.480967      46 tlsconfig.go:243] "Starting DynamicServingCertificateController"
+I1226 07:23:21.478265      46 server.go:293] "Starting to serve the pods API" endpoint="unix:/var/lib/kubelet/pods-api/pods-api.sock"
+I1226 07:23:21.482371      46 volume_manager.go:331] "Starting Kubelet Volume Manager"
+I1226 07:23:21.477452      46 ratelimit.go:56] "Setting rate limiting for endpoint" service="podresources" qps=100 burstTokens=10
+E1226 07:23:21.482914      46 kubelet_node_status.go:403] "Error getting the current node from lister" err="node \"one\" not found"
+I1226 07:23:21.483160      46 server_v1.go:49] "podresources" method="list" useActivePods=true
+E1226 07:23:21.483297      46 kubelet.go:3596] "Unable to register mirror pod because node is not registered yet" err="node \"one\" not found" node="one"
+I1226 07:23:21.483487      46 server.go:267] "Starting to serve the podresources API" endpoint="unix:/var/lib/kubelet/pod-resources/kubelet.sock"
+I1226 07:23:21.486539      46 desired_state_of_world_populator.go:146] "Desired state populator starts to run"
+I1226 07:23:21.487156      46 reconciler.go:29] "Reconciler: start to sync state"
+I1226 07:23:21.491567      46 handler.go:309] Adding GroupVersion k3s.cattle.io v1 to ResourceManager
+I1226 07:23:21.504192      46 factory.go:222] Registration of the systemd container factory successfully
+I1226 07:23:21.504326      46 factory.go:220] Registration of the crio container factory failed: Get "http://%2Fvar%2Frun%2Fcrio%2Fcrio.sock/info": dial unix /var/run/crio/crio.sock: connect: no such file or directory
+I1226 07:23:21.508159      46 kubelet_network_linux.go:53] "Initialized iptables rules." protocol="IPv4"
+E1226 07:23:21.509153      46 kubelet.go:1754] "Image garbage collection failed once. Stats initialization may not have completed yet" err="invalid capacity 0 on image filesystem"
+I1226 07:23:21.510688      46 factory.go:222] Registration of the containerd container factory successfully
+I1226 07:23:21.512755      46 kubelet_network_linux.go:53] "Initialized iptables rules." protocol="IPv6"
+I1226 07:23:21.513845      46 status_manager.go:283] "Starting to sync pod status with apiserver"
+I1226 07:23:21.516107      46 kubelet.go:2673] "Starting kubelet main sync loop"
+E1226 07:23:21.516309      46 kubelet.go:2697] "Skipping pod synchronization" err="[container runtime status check may not have completed yet, PLEG is not healthy: pleg has yet to be successful]"
+I1226 07:23:21.525835      46 handler.go:309] Adding GroupVersion k3s.cattle.io v1 to ResourceManager
+I1226 07:23:21.529289      46 cpu_manager.go:239] "Starting" policy="none"
+I1226 07:23:21.529315      46 cpu_manager.go:240] "Reconciling" reconcilePeriod="10s"
+I1226 07:23:21.529430      46 state_mem.go:45] "Initialized" logger="CPUManager state checkpoint.CPUManager state memory"
+I1226 07:23:21.529523      46 state_checkpoint.go:191] "trying to load v4 CPU manager checkpoint" logger="CPUManager state checkpoint"
+E1226 07:23:21.532192      46 nodelease.go:50] "Failed to get node when trying to set owner ref to the node lease" err="nodes \"one\" not found" node="one"
+I1226 07:23:21.534001      46 policy_none.go:51] "Start"
+I1226 07:23:21.534287      46 memory_manager.go:209] "Starting memorymanager" policy="None"
+I1226 07:23:21.534606      46 state_mem.go:39] "Initializing new in-memory state store" logger="Memory Manager state checkpoint"
+I1226 07:23:21.538036      46 policy_none.go:47] "Start"
+E1226 07:23:21.545910      46 manager.go:550] "Failed to read data from checkpoint" err="checkpoint is not found" checkpoint="kubelet_internal_checkpoint"
+I1226 07:23:21.547641      46 eviction_manager.go:193] "Eviction manager: starting control loop"
+I1226 07:23:21.548003      46 container_log_manager.go:146] "Initializing container log rotate workers" workers=1 monitorPeriod="10s"
+I1226 07:23:21.554254      46 plugin_manager.go:121] "Starting Kubelet Plugin Manager"
+E1226 07:23:21.556318      46 eviction_manager.go:280] "eviction manager: failed to check if we have separate container filesystem. Ignoring." err="no imagefs label for configured runtime"
+E1226 07:23:21.556650      46 eviction_manager.go:305] "Eviction manager: failed to get summary stats" err="failed to get node info: node \"one\" not found"
+I1226 07:23:21.568538      46 shared_informer.go:531] "Caches are synced"
+E1226 07:23:21.583645      46 kubelet.go:3596] "Unable to register mirror pod because node is not registered yet" err="node \"one\" not found" node="one"
+I1226 07:23:21.586576      46 controller_descriptor.go:94] "Controller is disabled by a feature gate" controller="storageversion-garbage-collector-controller" requiredFeatureGates=["APIServerIdentity","StorageVersionAPI"]
+I1226 07:23:21.586657      46 controllermanager.go:641] "Warning: skipping controller" controller="storageversion-garbage-collector-controller"
+I1226 07:23:21.623596      46 controllermanager.go:689] "Warning: controller is disabled" controller="selinux-warning-controller"
+I1226 07:23:21.623654      46 controllermanager.go:689] "Warning: controller is disabled" controller="bootstrap-signer-controller"
+I1226 07:23:21.649842      46 kubelet_node_status.go:75] "Attempting to register node" node="one"
+I1226 07:23:21.655408      46 kubelet_node_status.go:78] "Successfully registered node" node="one"
+E1226 07:23:21.655439      46 kubelet_node_status.go:486] "Error updating node status, will retry" err="error getting node \"one\": node \"one\" not found"
+time="2026-12-26T07:23:21Z" level=info msg="Annotations and labels have been set successfully on node: one"
+time="2026-12-26T07:23:21Z" level=info msg="Starting flannel with backend vxlan"
+time="2026-12-26T07:23:21Z" level=info msg="Done waiting for CRD etcdsnapshotfiles.k3s.cattle.io to become available"
+time="2026-12-26T07:23:21Z" level=info msg="Waiting for CRD addons.k3s.cattle.io to become available"
+time="2026-12-26T07:23:21Z" level=info msg="Done waiting for CRD addons.k3s.cattle.io to become available"
+time="2026-12-26T07:23:21Z" level=info msg="Writing static file: /var/lib/rancher/k3s/server/static/charts/gateway-api-crd-1.7.1.tgz"
+time="2026-12-26T07:23:21Z" level=info msg="Writing static file: /var/lib/rancher/k3s/server/static/charts/traefik-42.4.101+up42.4.1.tgz"
+time="2026-12-26T07:23:21Z" level=info msg="Writing static file: /var/lib/rancher/k3s/server/static/charts/traefik-crd-41.6.101+up42.4.1.tgz"
+time="2026-12-26T07:23:21Z" level=info msg="Writing manifest: /var/lib/rancher/k3s/server/manifests/ccm.yaml"
+time="2026-12-26T07:23:21Z" level=info msg="Writing manifest: /var/lib/rancher/k3s/server/manifests/coredns.yaml"
+time="2026-12-26T07:23:21Z" level=info msg="Writing manifest: /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml"
+time="2026-12-26T07:23:21Z" level=info msg="Writing manifest: /var/lib/rancher/k3s/server/manifests/local-storage.yaml"
+time="2026-12-26T07:23:21Z" level=info msg="Writing manifest: /var/lib/rancher/k3s/server/manifests/rolebindings.yaml"
+time="2026-12-26T07:23:21Z" level=info msg="Writing manifest: /var/lib/rancher/k3s/server/manifests/runtimes.yaml"
+time="2026-12-26T07:23:21Z" level=info msg="Writing manifest: /var/lib/rancher/k3s/server/manifests/traefik.yaml"
+I1226 07:23:21.973002      46 kubelet_node_status.go:438] "Fast updating node status as it just became ready"
+time="2026-12-26T07:23:21Z" level=info msg="Tunnel server egress proxy mode: agent"
+time="2026-12-26T07:23:21Z" level=info msg="Starting dynamiclistener CN filter node controller with SANs: [127.0.0.1 ::1 localhost one 10.64.0.3 10.43.0.1 10.64.0.3 kubernetes kubernetes.default kubernetes.default.svc kubernetes.default.svc.cluster.local]"
+time="2026-12-26T07:23:22Z" level=info msg="Creating new TLS secret for kube-system/k3s-serving (count: 11): map[listener.cattle.io/cn-10.43.0.1:10.43.0.1 listener.cattle.io/cn-10.64.0.3:10.64.0.3 listener.cattle.io/cn-127.0.0.1:127.0.0.1 listener.cattle.io/cn-192.168.184.11:192.168.184.11 listener.cattle.io/cn-__1-f16284:::1 listener.cattle.io/cn-kubernetes:kubernetes listener.cattle.io/cn-kubernetes.default:kubernetes.default listener.cattle.io/cn-kubernetes.default.svc:kubernetes.default.svc listener.cattle.io/cn-kubernetes.default.svc.cluster.local:kubernetes.default.svc.cluster.local listener.cattle.io/cn-localhost:localhost listener.cattle.io/cn-one:one listener.cattle.io/fingerprint:SHA1=6834995B8C900D358F6F2E8390924E6406FE4A9A]"
+time="2026-12-26T07:23:22Z" level=info msg="Active TLS secret kube-system/k3s-serving (ver=254) (count 11): map[listener.cattle.io/cn-10.43.0.1:10.43.0.1 listener.cattle.io/cn-10.64.0.3:10.64.0.3 listener.cattle.io/cn-127.0.0.1:127.0.0.1 listener.cattle.io/cn-192.168.184.11:192.168.184.11 listener.cattle.io/cn-__1-f16284:::1 listener.cattle.io/cn-kubernetes:kubernetes listener.cattle.io/cn-kubernetes.default:kubernetes.default listener.cattle.io/cn-kubernetes.default.svc:kubernetes.default.svc listener.cattle.io/cn-kubernetes.default.svc.cluster.local:kubernetes.default.svc.cluster.local listener.cattle.io/cn-localhost:localhost listener.cattle.io/cn-one:one listener.cattle.io/fingerprint:SHA1=6834995B8C900D358F6F2E8390924E6406FE4A9A]"
+I1226 07:23:22.294795      46 range_allocator.go:113] "No Secondary Service CIDR provided. Skipping filtering out secondary service addresses" logger="node-ipam-controller"
+I1226 07:23:22.450679      46 apiserver.go:51] "Watching apiserver"
+I1226 07:23:22.487468      46 desired_state_of_world_populator.go:154] "Finished populating initial desired state of world"
+I1226 07:23:22.569354      46 server.go:228] "Successfully retrieved NodeIPs" NodeIPs=["10.64.0.3"]
+E1226 07:23:22.569617      46 server.go:256] "Kube-proxy configuration may be incomplete or incorrect" err="nodePortAddresses is unset; NodePort connections will be accepted on all local IPs. Consider using `--nodeport-addresses primary`"
+I1226 07:23:22.571602      46 server.go:265] "kube-proxy running in dual-stack mode" primary ipFamily="IPv4"
+I1226 07:23:22.571668      46 server_linux.go:144] "Using iptables Proxier"
+I1226 07:23:22.574223      46 proxier.go:231] "Setting route_localnet=1 to allow node-ports on localhost; to change this either disable iptables.localhostNodePorts (--iptables-localhost-nodeports) or set nodePortAddresses (--nodeport-addresses) to filter loopback addresses" ipFamily="IPv4"
+E1226 07:23:22.575185      46 proxier.go:259] "Failed to create nfacct runner, nfacct based metrics won't be available" err="nfacct sub-system not available" ipFamily="IPv4"
+E1226 07:23:22.575498      46 proxier.go:259] "Failed to create nfacct runner, nfacct based metrics won't be available" err="nfacct sub-system not available" ipFamily="IPv6"
+I1226 07:23:22.575610      46 server.go:530] "Version info" version="v1.37.4+k3s1"
+I1226 07:23:22.575638      46 server.go:532] "Golang settings" GOGC="" GOMAXPROCS="" GOTRACEBACK=""
+I1226 07:23:22.587244      46 config.go:200] "Starting service config controller"
+I1226 07:23:22.587274      46 shared_informer.go:503] "Waiting for caches to sync" controller="service config"
+I1226 07:23:22.587296      46 config.go:106] "Starting endpoint slice config controller"
+I1226 07:23:22.587303      46 shared_informer.go:503] "Waiting for caches to sync" controller="endpoint slice config"
+I1226 07:23:22.587345      46 config.go:403] "Starting serviceCIDR config controller"
+I1226 07:23:22.587355      46 shared_informer.go:503] "Waiting for caches to sync" controller="serviceCIDR config"
+I1226 07:23:22.587374      46 config.go:309] "Starting node config controller"
+I1226 07:23:22.587390      46 shared_informer.go:503] "Waiting for caches to sync" controller="node config"
+I1226 07:23:22.689168      46 shared_informer.go:510] "Caches are synced" controller="service config"
+I1226 07:23:22.689295      46 shared_informer.go:510] "Caches are synced" controller="endpoint slice config"
+I1226 07:23:22.689781      46 shared_informer.go:510] "Caches are synced" controller="node config"
+I1226 07:23:22.790158      46 shared_informer.go:510] "Caches are synced" controller="serviceCIDR config"
+time="2026-12-26T07:23:23Z" level=info msg="Starting k3s.cattle.io/v1, Kind=Addon controller"
+time="2026-12-26T07:23:23Z" level=info msg="Creating deploy event broadcaster"
+time="2026-12-26T07:23:23Z" level=info msg="Starting /v1, Kind=Node controller"
+I1226 07:23:23.091894      46 controller.go:667] quota admission added evaluator for: addons.k3s.cattle.io
+time="2026-12-26T07:23:23Z" level=info msg="Labels and annotations have been set successfully on node: one"
+time="2026-12-26T07:23:23Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:23:23Z" level=info msg="Cluster dns configmap has been set successfully"
+time="2026-12-26T07:23:23Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:23:23Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+I1226 07:23:23.228229      46 controller.go:667] quota admission added evaluator for: deployments.apps
+I1226 07:23:23.240318      46 alloc.go:329] "allocated clusterIPs" service="kube-system/kube-dns" clusterIPs={"IPv4":"10.43.0.10"}
+time="2026-12-26T07:23:23Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:23:23Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:23:23Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:23:23Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Deleting manifest at \"/var/lib/rancher/k3s/server/manifests/local-storage.yaml\"" object=kube-system/local-storage reason=DeletingManifest type=Normal
+time="2026-12-26T07:23:23Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:23:23Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+I1226 07:23:23.442244      46 serving.go:417] Generated self-signed cert in-memory
+time="2026-12-26T07:23:23Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:23:23Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:23:23Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Deleting manifest at \"/var/lib/rancher/k3s/server/manifests/traefik.yaml\"" object=kube-system/traefik reason=DeletingManifest type=Normal
+time="2026-12-26T07:23:23Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+I1226 07:23:23.506851      46 serving.go:417] Generated self-signed cert in-memory
+I1226 07:23:23.591269      46 controller_descriptor.go:94] "Controller is disabled by a feature gate" controller="podgroup-protection-controller" requiredFeatureGates=["GenericWorkload"]
+I1226 07:23:23.591313      46 controllermanager.go:641] "Warning: skipping controller" controller="podgroup-protection-controller"
+I1226 07:23:23.592471      46 controllermanager.go:163] Version: v1.37.4+k3s1
+I1226 07:23:23.594958      46 secure_serving.go:216] Serving securely on 127.0.0.1:10258
+I1226 07:23:23.594997      46 requestheader_controller.go:180] Starting RequestHeaderAuthRequestController
+I1226 07:23:23.595161      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:23.595004      46 configmap_cafile_content.go:205] "Starting controller" name="client-ca::kube-system::extension-apiserver-authentication::client-ca-file"
+I1226 07:23:23.595206      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:23.595013      46 configmap_cafile_content.go:205] "Starting controller" name="client-ca::kube-system::extension-apiserver-authentication::requestheader-client-ca-file"
+I1226 07:23:23.595230      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:23.595029      46 tlsconfig.go:243] "Starting DynamicServingCertificateController"
+I1226 07:23:23.602922      46 controllermanager.go:338] Started "cloud-node-controller"
+I1226 07:23:23.603102      46 node_controller.go:179] Sending events to api server.
+I1226 07:23:23.603252      46 node_controller.go:188] Waiting for informer caches to sync
+I1226 07:23:23.603493      46 controllermanager.go:338] Started "cloud-node-lifecycle-controller"
+W1226 07:23:23.603510      46 controllermanager.go:315] "service-lb-controller" is disabled
+W1226 07:23:23.603659      46 controllermanager.go:315] "node-route-controller" is disabled
+I1226 07:23:23.603646      46 node_lifecycle_controller.go:129] Sending events to api server
+I1226 07:23:23.695894      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:23.695960      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:23.695979      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:23.704177      46 node_controller.go:432] Initializing node one with cloud provider
+I1226 07:23:23.719771      46 node_controller.go:477] Successfully initialized node one with cloud provider
+I1226 07:23:23.720271      46 event.go:395] "Event occurred" object="one" fieldPath="" kind="Node" apiVersion="v1" type="Normal" reason="Synced" message="Node synced successfully"
+time="2026-12-26T07:23:23Z" level=info msg="Synced coredns NodeHosts entries for one"
+E1226 07:23:23.724466      46 options.go:205] The manifest file is empty, ignoring.
+time="2026-12-26T07:23:23Z" level=info msg="Synced coredns NodeHosts entries for one"
+I1226 07:23:23.737256      46 server.go:185] "Starting Kubernetes Scheduler" version="v1.37.4+k3s1"
+I1226 07:23:23.737383      46 server.go:187] "Golang settings" GOGC="" GOMAXPROCS="" GOTRACEBACK=""
+I1226 07:23:23.744916      46 secure_serving.go:216] Serving securely on 127.0.0.1:10259
+I1226 07:23:23.745148      46 requestheader_controller.go:180] Starting RequestHeaderAuthRequestController
+I1226 07:23:23.745173      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:23.745550      46 configmap_cafile_content.go:205] "Starting controller" name="client-ca::kube-system::extension-apiserver-authentication::client-ca-file"
+I1226 07:23:23.745569      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:23.745578      46 configmap_cafile_content.go:205] "Starting controller" name="client-ca::kube-system::extension-apiserver-authentication::requestheader-client-ca-file"
+I1226 07:23:23.745583      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:23.745585      46 dynamic_serving_content.go:135] "Starting controller" name="serving-cert::/var/lib/rancher/k3s/server/tls/kube-scheduler/kube-scheduler.crt::/var/lib/rancher/k3s/server/tls/kube-scheduler/kube-scheduler.key"
+I1226 07:23:23.745895      46 tlsconfig.go:243] "Starting DynamicServingCertificateController"
+I1226 07:23:23.845231      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:23.846385      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:23.846407      46 shared_informer.go:531] "Caches are synced"
+time="2026-12-26T07:23:24Z" level=info msg="Tunnel authorizer set Kubelet Port 0.0.0.0:10250"
+I1226 07:23:24.740450      46 controller_descriptor.go:94] "Controller is disabled by a feature gate" controller="resourcepoolstatusrequest-controller" requiredFeatureGates=["DRAResourcePoolStatus"]
+I1226 07:23:24.740541      46 controllermanager.go:641] "Warning: skipping controller" controller="resourcepoolstatusrequest-controller"
+I1226 07:23:25.239199      46 node_lifecycle_controller.go:410] "Controller will reconcile labels" logger="node-lifecycle-controller"
+I1226 07:23:26.143991      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="horizontalpodautoscalers.autoscaling"
+I1226 07:23:26.144027      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="jobs.batch"
+I1226 07:23:26.144048      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="podcertificaterequests.certificates.k8s.io"
+I1226 07:23:26.144359      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="ingresses.networking.k8s.io"
+I1226 07:23:26.144481      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="roles.rbac.authorization.k8s.io"
+I1226 07:23:26.144747      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="addons.k3s.cattle.io"
+I1226 07:23:26.144773      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="statefulsets.apps"
+I1226 07:23:26.144808      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="limitranges"
+I1226 07:23:26.144866      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="leases.coordination.k8s.io"
+I1226 07:23:26.144980      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="podtemplates"
+I1226 07:23:26.144994      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="deployments.apps"
+I1226 07:23:26.145010      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="csistoragecapacities.storage.k8s.io"
+I1226 07:23:26.145017      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="serviceaccounts"
+I1226 07:23:26.145023      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="controllerrevisions.apps"
+I1226 07:23:26.145029      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="endpointslices.discovery.k8s.io"
+I1226 07:23:26.145035      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="daemonsets.apps"
+I1226 07:23:26.145215      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="networkpolicies.networking.k8s.io"
+I1226 07:23:26.145244      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="poddisruptionbudgets.policy"
+I1226 07:23:26.145515      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="cronjobs.batch"
+I1226 07:23:26.145607      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="rolebindings.rbac.authorization.k8s.io"
+I1226 07:23:26.145813      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="resourceclaimtemplates.resource.k8s.io"
+I1226 07:23:26.145898      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="endpoints"
+I1226 07:23:26.146169      46 resource_quota_monitor.go:229] "QuotaMonitor created object count evaluator" logger="resourcequota-controller" resource="replicasets.apps"
+I1226 07:23:26.765294      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.765541      46 vac_protection_controller.go:215] "Starting VAC protection controller"
+I1226 07:23:26.765607      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.766032      46 horizontal.go:228] "Starting HPA controller"
+I1226 07:23:26.766100      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.766319      46 publisher.go:337] "Starting ClusterTrustBundle CA cert publisher controller"
+I1226 07:23:26.766347      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.766755      46 controller.go:181] "Starting ephemeral volume controller"
+I1226 07:23:26.766786      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.767113      46 serviceaccounts_controller.go:117] "Starting service account controller"
+I1226 07:23:26.767142      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.767360      46 pv_protection_controller.go:84] "Starting PV protection controller"
+I1226 07:23:26.767391      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.768269      46 device_taint_eviction.go:785] "Starting" controller="device-taint-eviction-controller" numWorkers=8
+I1226 07:23:26.768695      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.768916      46 gc_controller.go:98] "Starting GC controller"
+I1226 07:23:26.768969      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.769404      46 replica_set.go:285] "Starting controller" name="replicaset"
+I1226 07:23:26.769495      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.770269      46 cronjob_controllerv2.go:166] "Starting cronjob controller v2"
+I1226 07:23:26.771232      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.771607      46 endpointslicemirroring_controller.go:226] "Starting EndpointSliceMirroring controller"
+I1226 07:23:26.771680      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.771831      46 disruption.go:453] "Sending events to api server."
+I1226 07:23:26.771994      46 disruption.go:460] "Starting disruption controller"
+I1226 07:23:26.772011      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.772090      46 tokencleaner.go:117] "Starting token cleaner controller"
+I1226 07:23:26.772192      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.775352      46 attach_detach_controller.go:343] "Starting attach detach controller"
+I1226 07:23:26.775382      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.775991      46 expand_controller.go:332] "Starting expand controller"
+I1226 07:23:26.776020      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.776158      46 legacy_serviceaccount_token_cleaner.go:103] "Starting legacy service account token cleaner controller"
+I1226 07:23:26.776182      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.776958      46 job_controller.go:334] "Starting job controller"
+I1226 07:23:26.776983      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.777189      46 endpoints_controller.go:193] "Starting endpoint controller"
+I1226 07:23:26.777216      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.777962      46 ttl_controller.go:129] "Starting TTL controller"
+I1226 07:23:26.777987      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.778202      46 controller.go:795] "Starting resource claim controller"
+I1226 07:23:26.778226      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.778359      46 taint_eviction.go:283] "Starting" controller="taint-eviction-controller"
+I1226 07:23:26.778500      46 taint_eviction.go:288] "Sending events to API server"
+I1226 07:23:26.778515      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.781119      46 migrationrunner.go:140] "Starting" controller="migration-runner-controller"
+I1226 07:23:26.781739      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.781798      46 certificate_controller.go:120] "Starting certificate controller" name="csrapproving"
+I1226 07:23:26.781872      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.782046      46 cleaner.go:83] "Starting CSR cleaner controller"
+I1226 07:23:26.782298      46 ttlafterfinished_controller.go:112] "Starting TTL after finished controller"
+I1226 07:23:26.782370      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.782417      46 pcrcleaner.go:69] "Starting PodCertificateRequest cleaner controller"
+I1226 07:23:26.783162      46 replica_set.go:285] "Starting controller" name="replicationcontroller"
+I1226 07:23:26.783238      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.784030      46 certificate_controller.go:120] "Starting certificate controller" name="csrsigning-legacy-unknown"
+I1226 07:23:26.784143      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.787884      46 device_taint_eviction.go:825] "Sending events to api server"
+I1226 07:23:26.789523      46 daemon_controller.go:364] "Starting daemon sets controller"
+I1226 07:23:26.789547      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.789864      46 deployment_controller.go:180] "Starting controller" controller="deployment"
+I1226 07:23:26.789976      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.791125      46 stateful_set.go:234] "Starting stateful set controller"
+I1226 07:23:26.791207      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.791125      46 node_ipam_controller.go:142] "Starting ipam controller"
+I1226 07:23:26.791976      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.792039      46 clusterroleaggregation_controller.go:176] "Starting ClusterRoleAggregator controller"
+I1226 07:23:26.792148      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.794096      46 storageversionmigrator.go:142] "Starting" controller="storage-version-migrator-controller"
+I1226 07:23:26.794175      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.794043      46 publisher.go:107] "Starting root CA cert publisher controller"
+I1226 07:23:26.795124      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.796033      46 garbagecollector.go:141] "Starting controller" controller="garbagecollector"
+I1226 07:23:26.796146      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.797952      46 certificate_controller.go:120] "Starting certificate controller" name="csrsigning-kubelet-serving"
+I1226 07:23:26.798294      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.798024      46 endpointslice_controller.go:280] "Starting endpoint slice controller"
+I1226 07:23:26.798331      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.798319      46 certificate_controller.go:120] "Starting certificate controller" name="csrsigning-kubelet-client"
+I1226 07:23:26.798430      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.798454      46 certificate_controller.go:120] "Starting certificate controller" name="csrsigning-kube-apiserver-client"
+I1226 07:23:26.800179      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.800229      46 dynamic_serving_content.go:135] "Starting controller" name="csr-controller::/var/lib/rancher/k3s/server/tls/server-ca.nochain.crt::/var/lib/rancher/k3s/server/tls/server-ca.key"
+I1226 07:23:26.800253      46 namespace_controller.go:202] "Starting namespace controller"
+I1226 07:23:26.800486      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.800794      46 pv_controller_base.go:328] "Starting persistent volume controller"
+I1226 07:23:26.800887      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.800999      46 pvc_protection_controller.go:178] "Starting PVC protection controller"
+I1226 07:23:26.801976      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.789532      46 device_taint_eviction.go:1025] "Waiting" for="cache and event handler sync"
+I1226 07:23:26.791358      46 node_lifecycle_controller.go:452] "Sending events to api server"
+I1226 07:23:26.802510      46 node_lifecycle_controller.go:459] "Starting node controller"
+I1226 07:23:26.802644      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.796033      46 servicecidrs_controller.go:137] "Starting" controller="service-cidr-controller"
+I1226 07:23:26.802672      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.802852      46 graph_builder.go:387] "Running" component="GraphBuilder"
+I1226 07:23:26.803104      46 resource_quota_controller.go:297] "Starting resource quota controller"
+I1226 07:23:26.803182      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.794963      46 resourceversion.go:133] "Starting" controller="resource-version-controller"
+I1226 07:23:26.803318      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.803340      46 dynamic_serving_content.go:135] "Starting controller" name="csr-controller::/var/lib/rancher/k3s/server/tls/server-ca.nochain.crt::/var/lib/rancher/k3s/server/tls/server-ca.key"
+I1226 07:23:26.803401      46 resource_quota_monitor.go:309] "QuotaMonitor running"
+I1226 07:23:26.804957      46 dynamic_serving_content.go:135] "Starting controller" name="csr-controller::/var/lib/rancher/k3s/server/tls/client-ca.nochain.crt::/var/lib/rancher/k3s/server/tls/client-ca.key"
+I1226 07:23:26.806995      46 dynamic_serving_content.go:135] "Starting controller" name="csr-controller::/var/lib/rancher/k3s/server/tls/client-ca.nochain.crt::/var/lib/rancher/k3s/server/tls/client-ca.key"
+I1226 07:23:26.847278      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.851319      46 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.ResourceSlice + event handler k8s.io/kubernetes/pkg/controller/devicetainteviction.(*Controller).Run"
+I1226 07:23:26.853358      46 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.ResourceSlice"
+I1226 07:23:26.887383      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.887415      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.892212      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.892296      46 range_allocator.go:177] "Sending events to api server"
+I1226 07:23:26.892462      46 range_allocator.go:181] "Starting range CIDR allocator"
+I1226 07:23:26.892515      46 shared_informer.go:524] "Waiting for caches to sync"
+I1226 07:23:26.892531      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.895994      46 actual_state_of_world.go:541] "Failed to update statusUpdateNeeded field in actual state of world" logger="persistentvolume-attach-detach-controller" err="Failed to set statusUpdateNeeded to needed true, because nodeName=\"one\" does not exist"
+I1226 07:23:26.896718      46 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.DeviceClass"
+I1226 07:23:26.899478      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.902004      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.902039      46 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.ResourceClaim"
+I1226 07:23:26.902113      46 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.ResourceClaim + event handler k8s.io/kubernetes/pkg/controller/devicetainteviction.(*Controller).Run"
+I1226 07:23:26.902554      46 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.DeviceTaintRule + event handler k8s.io/kubernetes/pkg/controller/devicetainteviction.(*Controller).Run"
+I1226 07:23:26.905640      46 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.Pod"
+I1226 07:23:26.905666      46 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.Pod + event handler k8s.io/kubernetes/pkg/controller/devicetainteviction.(*Controller).Run"
+I1226 07:23:26.905855      46 device_taint_eviction.go:1025] "Done waiting" for="cache and event handler sync" instance="SharedIndexInformer *v1.DeviceTaintRule"
+I1226 07:23:26.907553      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.907616      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.907829      46 node_lifecycle_controller.go:1287] "Initializing eviction metric for zone" zone=""
+I1226 07:23:26.909195      46 node_lifecycle_controller.go:910] "Missing timestamp for Node. Assuming now as a timestamp" node="one"
+I1226 07:23:26.909298      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.910155      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.912143      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.912238      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.915007      46 node_lifecycle_controller.go:1133] "Controller detected that zone is now in new state" zone="" newState="Normal"
+I1226 07:23:26.945387      46 range_allocator.go:433] "Set node PodCIDR" node="one" podCIDRs=["10.42.0.0/24"]
+I1226 07:23:26.947420      46 shared_informer.go:531] "Caches are synced"
+time="2026-12-26T07:23:26Z" level=info msg="Flannel found PodCIDR assigned for node one"
+I1226 07:23:26.970137      46 shared_informer.go:531] "Caches are synced"
+time="2026-12-26T07:23:26Z" level=info msg="The interface eth0 with ipv4 address 10.64.0.3 will be used by flannel"
+I1226 07:23:26.974807      46 kube.go:139] Waiting 10m0s for node controller to sync
+I1226 07:23:26.988889      46 kube.go:537] Starting kube subnet manager
+I1226 07:23:26.989038      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.989164      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.989774      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.990000      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.990643      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.991285      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.991311      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.992039      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.992548      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.992979      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.993569      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.993603      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.993757      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.993785      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.994196      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.996024      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.996095      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.996236      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.996462      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.998521      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:26.999165      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:27.000181      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:27.000326      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:27.000461      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:27.010139      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:27.013611      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:27.016526      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:27.016566      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:27.018591      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:27.018692      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:27.020501      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:27.021117      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:27.021152      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:27.150474      46 shared_informer.go:524] "Waiting for caches to sync"
+time="2026-12-26T07:23:27Z" level=info msg="Started tunnel to 10.64.0.3:6443"
+time="2026-12-26T07:23:27Z" level=info msg="Stopped tunnel to 127.0.0.1:6443"
+time="2026-12-26T07:23:27Z" level=info msg="Connecting to proxy" url="wss://10.64.0.3:6443/v1-k3s/connect"
+time="2026-12-26T07:23:27Z" level=info msg="Proxy done" err="context canceled" url="wss://127.0.0.1:6443/v1-k3s/connect"
+time="2026-12-26T07:23:27Z" level=info msg="error in remotedialer server [400]: websocket: close 1006 (abnormal closure): unexpected EOF"
+time="2026-12-26T07:23:27Z" level=info msg="Handling backend connection request [one]"
+time="2026-12-26T07:23:27Z" level=info msg="Connected to proxy" url="wss://10.64.0.3:6443/v1-k3s/connect"
+time="2026-12-26T07:23:27Z" level=info msg="Remotedialer connected to proxy" url="wss://10.64.0.3:6443/v1-k3s/connect"
+I1226 07:23:27.468193      46 cidrallocator.go:278] updated ClusterIP allocator for Service CIDR 10.43.0.0/16
+I1226 07:23:27.480597      46 cidrallocator.go:278] updated ClusterIP allocator for Service CIDR 10.43.0.0/16
+I1226 07:23:27.720889      46 controller.go:667] quota admission added evaluator for: replicasets.apps
+time="2026-12-26T07:23:27Z" level=info msg="Event occurred" apiVersion= fieldPath= kind=Node logger=k3s message="Deferred node password secret validation complete" object=one reason=NodePasswordValidationComplete type=Normal
+I1226 07:23:27.975092      46 kube.go:163] Node controller sync successful
+I1226 07:23:27.975349      46 vxlan.go:128] VXLAN config: VNI=1 Port=8472 GBP=false Learning=false DirectRouting=false
+I1226 07:23:28.005211      46 kube.go:710] List of node(one) annotations: map[string]string{"alpha.kubernetes.io/provided-node-ip":"10.64.0.3", "k3s.io/hostname":"k3s-1-ours-one", "k3s.io/internal-ip":"10.64.0.3", "k3s.io/node-args":"[\"server\",\"--node-name\",\"one\",\"--flannel-iface\",\"eth0\",\"--disable-helm-controller\",\"--disable\",\"traefik,servicelb,metrics-server,local-storage\",\"--disable-network-policy\"]", "k3s.io/node-config-hash":"GBDXLHZMITJQROO7XBS3CIF44UHXEGCVLZO7TBPF7S6A7FE4WRAQ====", "k3s.io/node-env":"{\"K3S_FLANNEL_VXLAN_DIRECT_ROUTING\":\"false\",\"K3S_FLANNEL_VXLAN_PORT\":\"8472\",\"K3S_FLANNEL_VXLAN_VNI\":\"1\",\"K3S_TOKEN\":\"********\"}", "node.alpha.kubernetes.io/ttl":"0", "volumes.kubernetes.io/controller-managed-attach-detach":"true"}
+I1226 07:23:28.018599      46 iptables.go:50] Starting flannel in iptables mode...
+time="2026-12-26T07:23:28Z" level=warning msg="no subnet found for key: FLANNEL_NETWORK in file: /run/flannel/subnet.env"
+time="2026-12-26T07:23:28Z" level=warning msg="no subnet found for key: FLANNEL_SUBNET in file: /run/flannel/subnet.env"
+time="2026-12-26T07:23:28Z" level=warning msg="no subnet found for key: FLANNEL_IPV6_NETWORK in file: /run/flannel/subnet.env"
+time="2026-12-26T07:23:28Z" level=warning msg="no subnet found for key: FLANNEL_IPV6_SUBNET in file: /run/flannel/subnet.env"
+I1226 07:23:28.018733      46 iptables.go:101] Current network or subnet (10.42.0.0/16, 10.42.0.0/24) is not equal to previous one (0.0.0.0/0, 0.0.0.0/0), trying to recycle old iptables rules
+I1226 07:23:28.026237      46 kube.go:561] Creating the node lease for IPv4. This is the n.Spec.PodCIDRs: [10.42.0.0/24]
+time="2026-12-26T07:23:28Z" level=info msg="Adding node OwnerReference to node-password secret one.node-password.k3s"
+I1226 07:23:28.035680      46 iptables.go:111] Setting up masking rules
+I1226 07:23:28.042922      46 server.go:177] "Pod update broadcasted" podUID="4b8bd865-f543-4a58-830d-9189fda6446e" type="ADDED"
+I1226 07:23:28.132566      46 iptables.go:358] bootstrap done
+I1226 07:23:28.132675      46 iptables.go:212] Changing default FORWARD chain policy to ACCEPT
+I1226 07:23:28.152100      46 reconciler_common.go:251] "operationExecutor.VerifyControllerAttachedVolume started for volume \"config-volume\" (UniqueName: \"kubernetes.io/configmap/4b8bd865-f543-4a58-830d-9189fda6446e-config-volume\") pod \"coredns-b665f9f77-96bms\" (UID: \"4b8bd865-f543-4a58-830d-9189fda6446e\") " pod="kube-system/coredns-b665f9f77-96bms"
+I1226 07:23:28.152154      46 reconciler_common.go:251] "operationExecutor.VerifyControllerAttachedVolume started for volume \"custom-config-volume\" (UniqueName: \"kubernetes.io/configmap/4b8bd865-f543-4a58-830d-9189fda6446e-custom-config-volume\") pod \"coredns-b665f9f77-96bms\" (UID: \"4b8bd865-f543-4a58-830d-9189fda6446e\") " pod="kube-system/coredns-b665f9f77-96bms"
+I1226 07:23:28.152164      46 reconciler_common.go:251] "operationExecutor.VerifyControllerAttachedVolume started for volume \"kube-api-access-58hsv\" (UniqueName: \"kubernetes.io/projected/4b8bd865-f543-4a58-830d-9189fda6446e-kube-api-access-58hsv\") pod \"coredns-b665f9f77-96bms\" (UID: \"4b8bd865-f543-4a58-830d-9189fda6446e\") " pod="kube-system/coredns-b665f9f77-96bms"
+I1226 07:23:28.179043      46 iptables.go:358] bootstrap done
+time="2026-12-26T07:23:28Z" level=info msg="Wrote flannel subnet file to /run/flannel/subnet.env"
+time="2026-12-26T07:23:28Z" level=info msg="Running flannel backend"
+I1226 07:23:28.179466      46 vxlan_network.go:81] watching for new subnet leases
+I1226 07:23:28.179634      46 vxlan_network.go:184] starting vxlan device watcher
+I1226 07:23:28.271039      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:28.307493      46 shared_informer.go:531] "Caches are synced"
+I1226 07:23:28.307519      46 garbagecollector.go:166] "Garbage collector: all resource monitors have synced"
+I1226 07:23:28.307522      46 garbagecollector.go:169] "Proceeding to collect garbage"
+I1226 07:23:29.947417      46 server.go:177] "Pod update broadcasted" podUID="4b8bd865-f543-4a58-830d-9189fda6446e" type="MODIFIED"
+time="2026-12-26T07:23:30Z" level=info msg="certificate CN=two signed by CN=k3s-server-ca@1798269795: notBefore=2026-12-26 06:23:30 +0000 UTC notAfter=2027-12-26 06:23:30 +0000 UTC"
+time="2026-12-26T07:23:30Z" level=info msg="certificate CN=system:node:two,O=system:nodes signed by CN=k3s-client-ca@1798269795: notBefore=2026-12-26 06:23:30 +0000 UTC notAfter=2027-12-26 06:23:30 +0000 UTC"
+time="2026-12-26T07:23:30Z" level=info msg="certificate CN=system:kube-proxy signed by CN=k3s-client-ca@1798269795: notBefore=2026-12-26 06:23:30 +0000 UTC notAfter=2027-12-26 06:23:30 +0000 UTC"
+time="2026-12-26T07:23:30Z" level=info msg="certificate CN=system:k3s-controller signed by CN=k3s-client-ca@1798269795: notBefore=2026-12-26 06:23:30 +0000 UTC notAfter=2027-12-26 06:23:30 +0000 UTC"
+time="2026-12-26T07:23:31Z" level=info msg="Handling backend connection request [two]"
+I1226 07:23:31.841666      46 kuberuntime_manager.go:2315] "Updating runtime config through cri with podcidr" CIDR="10.42.0.0/24"
+I1226 07:23:31.844398      46 kubelet_network.go:48] "Updating Pod CIDR" originalPodCIDR="" newPodCIDR="10.42.0.0/24"
+I1226 07:23:32.792981      46 node_controller.go:432] Initializing node two with cloud provider
+I1226 07:23:32.793114      46 node_controller.go:236] error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing
+E1226 07:23:32.793154      46 node_controller.go:247] "Unhandled Error" err="error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing" logger="UnhandledError"
+time="2026-12-26T07:23:32Z" level=info msg="Adding node OwnerReference to node-password secret two.node-password.k3s"
+I1226 07:23:32.794509      46 actual_state_of_world.go:541] "Failed to update statusUpdateNeeded field in actual state of world" logger="persistentvolume-attach-detach-controller" err="Failed to set statusUpdateNeeded to needed true, because nodeName=\"two\" does not exist"
+I1226 07:23:32.799963      46 node_controller.go:432] Initializing node two with cloud provider
+I1226 07:23:32.799992      46 node_controller.go:236] error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing
+E1226 07:23:32.800002      46 node_controller.go:247] "Unhandled Error" err="error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing" logger="UnhandledError"
+I1226 07:23:32.810303      46 node_controller.go:432] Initializing node two with cloud provider
+I1226 07:23:32.810349      46 node_controller.go:236] error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing
+E1226 07:23:32.810373      46 node_controller.go:247] "Unhandled Error" err="error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing" logger="UnhandledError"
+I1226 07:23:32.831035      46 node_controller.go:432] Initializing node two with cloud provider
+I1226 07:23:32.831293      46 node_controller.go:236] error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing
+E1226 07:23:32.831439      46 node_controller.go:247] "Unhandled Error" err="error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing" logger="UnhandledError"
+time="2026-12-26T07:23:32Z" level=info msg="Synced coredns NodeHosts entries for two"
+I1226 07:23:32.871272      46 node_controller.go:432] Initializing node two with cloud provider
+I1226 07:23:32.871324      46 node_controller.go:236] error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing
+E1226 07:23:32.871338      46 node_controller.go:247] "Unhandled Error" err="error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing" logger="UnhandledError"
+I1226 07:23:32.891656      46 node_controller.go:432] Initializing node two with cloud provider
+I1226 07:23:32.893208      46 node_controller.go:236] error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing
+E1226 07:23:32.893246      46 node_controller.go:247] "Unhandled Error" err="error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing" logger="UnhandledError"
+I1226 07:23:32.918158      46 range_allocator.go:433] "Set node PodCIDR" node="two" podCIDRs=["10.42.1.0/24"]
+I1226 07:23:32.936989      46 node_controller.go:432] Initializing node two with cloud provider
+I1226 07:23:32.937030      46 node_controller.go:236] error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing
+E1226 07:23:32.937043      46 node_controller.go:247] "Unhandled Error" err="error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing" logger="UnhandledError"
+I1226 07:23:32.939537      46 node_controller.go:432] Initializing node two with cloud provider
+I1226 07:23:32.939660      46 node_controller.go:236] error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing
+E1226 07:23:32.939678      46 node_controller.go:247] "Unhandled Error" err="error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing" logger="UnhandledError"
+I1226 07:23:32.951414      46 node_controller.go:432] Initializing node two with cloud provider
+I1226 07:23:32.951509      46 node_controller.go:236] error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing
+E1226 07:23:32.951518      46 node_controller.go:247] "Unhandled Error" err="error syncing 'two': failed to get instance metadata for node two: address annotations not yet set, requeuing" logger="UnhandledError"
+E1226 07:23:32.971643      46 range_allocator.go:438] "Failed to update node PodCIDR after multiple attempts" err="failed to patch node CIDR: Node \"two\" is invalid: [spec.podCIDRs: Invalid value: [\"10.42.2.0/24\",\"10.42.1.0/24\"]: may specify no more than one CIDR for each IP family, spec.podCIDRs: Forbidden: node updates may not change podCIDR except from \"\" to valid]" node="two" podCIDRs=["10.42.2.0/24"]
+E1226 07:23:32.972148      46 range_allocator.go:444] "CIDR assignment for node failed. Releasing allocated CIDR" err="failed to patch node CIDR: Node \"two\" is invalid: [spec.podCIDRs: Invalid value: [\"10.42.2.0/24\",\"10.42.1.0/24\"]: may specify no more than one CIDR for each IP family, spec.podCIDRs: Forbidden: node updates may not change podCIDR except from \"\" to valid]" node="two"
+E1226 07:23:32.972307      46 range_allocator.go:257] "Error processing node work item" err="error syncing 'two': failed to patch node CIDR: Node \"two\" is invalid: [spec.podCIDRs: Invalid value: [\"10.42.2.0/24\",\"10.42.1.0/24\"]: may specify no more than one CIDR for each IP family, spec.podCIDRs: Forbidden: node updates may not change podCIDR except from \"\" to valid], requeuing" logger="UnhandledError"
+I1226 07:23:33.038896      46 node_controller.go:432] Initializing node two with cloud provider
+I1226 07:23:33.073720      46 node_controller.go:477] Successfully initialized node two with cloud provider
+I1226 07:23:33.073913      46 event.go:395] "Event occurred" object="two" fieldPath="" kind="Node" apiVersion="v1" type="Normal" reason="Synced" message="Node synced successfully"
+time="2026-12-26T07:23:33Z" level=info msg="Synced coredns NodeHosts entries for two"
+I1226 07:23:33.168757      46 topologycache.go:237] "Can't get CPU or zone information for node" node="two"
+I1226 07:23:34.147220      46 kube.go:561] Creating the node lease for IPv4. This is the n.Spec.PodCIDRs: [10.42.1.0/24]
+I1226 07:23:34.147241      46 subnet.go:138] Batch elem [0] is { lease.Event{Type:0, Lease:lease.Lease{EnableIPv4:true, EnableIPv6:false, Subnet:ip.IP4Net{IP:0xa2a0100, PrefixLen:0x18}, IPv6Subnet:ip.IP6Net{IP:(*ip.IP6)(nil), PrefixLen:0x0}, Attrs:lease.LeaseAttrs{PublicIP:0xa400004, PublicIPv6:(*ip.IP6)(nil), BackendType:"vxlan", BackendData:json.RawMessage{0x7b, 0x22, 0x56, 0x4e, 0x49, 0x22, 0x3a, 0x31, 0x2c, 0x22, 0x56, 0x74, 0x65, 0x70, 0x4d, 0x41, 0x43, 0x22, 0x3a, 0x22, 0x38, 0x61, 0x3a, 0x63, 0x35, 0x3a, 0x30, 0x36, 0x3a, 0x38, 0x33, 0x3a, 0x62, 0x64, 0x3a, 0x61, 0x61, 0x22, 0x7d}, BackendV6Data:json.RawMessage(nil)}, Expiration:time.Date(1, time.January, 1, 0, 0, 0, 0, time.UTC), Asof:0}} }
+I1226 07:23:34.147374      46 vxlan_network.go:403] Received Subnet Event with VxLan: BackendType: vxlan, PublicIP: 10.64.0.4, PublicIPv6: (nil), BackendData: {"VNI":1,"VtepMAC":"8a:c5:06:83:bd:aa"}, BackendV6Data: (nil)
+I1226 07:23:34.223996      46 alloc.go:329] "allocated clusterIPs" service="default/postgres" clusterIPs={"IPv4":"10.43.127.224"}
+I1226 07:23:34.233252      46 server.go:177] "Pod update broadcasted" podUID="4b8bd865-f543-4a58-830d-9189fda6446e" type="MODIFIED"
+I1226 07:23:34.279522      46 server.go:177] "Pod update broadcasted" podUID="d04fe5a9-6330-4826-ae16-6c765459f72a" type="ADDED"
+I1226 07:23:34.280403      46 pod_startup_latency_tracker.go:144] "Observed pod startup duration" pod="kube-system/coredns-b665f9f77-96bms" podStartSLOduration=3.167757535 podStartE2EDuration="7.280293808s" totalImagesPullingTime="4.112536273s" totalInitContainerRuntime="0s" isStatefulPod=false podCreationTimestamp="2026-12-26 07:23:27 +0000 UTC" imagePullSessionsCount=1 imagePullSessionsStartsCount=0 observedRunningTime="2026-12-26 07:23:34.280169915 +0000 UTC m=+19.751455486" watchObservedRunningTime="2026-12-26 07:23:34.280293808 +0000 UTC m=+19.751579359"
+I1226 07:23:34.351480      46 reconciler_common.go:251] "operationExecutor.VerifyControllerAttachedVolume started for volume \"data\" (UniqueName: \"kubernetes.io/host-path/d04fe5a9-6330-4826-ae16-6c765459f72a-data\") pod \"postgres-57f65ccb78-4c9lw\" (UID: \"d04fe5a9-6330-4826-ae16-6c765459f72a\") " pod="default/postgres-57f65ccb78-4c9lw"
+I1226 07:23:34.351551      46 reconciler_common.go:251] "operationExecutor.VerifyControllerAttachedVolume started for volume \"kube-api-access-br4wn\" (UniqueName: \"kubernetes.io/projected/d04fe5a9-6330-4826-ae16-6c765459f72a-kube-api-access-br4wn\") pod \"postgres-57f65ccb78-4c9lw\" (UID: \"d04fe5a9-6330-4826-ae16-6c765459f72a\") " pod="default/postgres-57f65ccb78-4c9lw"
+I1226 07:23:34.362992      46 alloc.go:329] "allocated clusterIPs" service="default/redis" clusterIPs={"IPv4":"10.43.62.246"}
+I1226 07:23:34.641257      46 server.go:177] "Pod update broadcasted" podUID="4b8bd865-f543-4a58-830d-9189fda6446e" type="MODIFIED"
+I1226 07:23:34.840507      46 server.go:177] "Pod update broadcasted" podUID="d04fe5a9-6330-4826-ae16-6c765459f72a" type="MODIFIED"
+I1226 07:23:36.651988      46 server.go:177] "Pod update broadcasted" podUID="4b8bd865-f543-4a58-830d-9189fda6446e" type="MODIFIED"
+I1226 07:23:36.917306      46 node_lifecycle_controller.go:910] "Missing timestamp for Node. Assuming now as a timestamp" node="two"
+time="2026-12-26T07:23:38Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:23:38Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:23:38Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:23:38Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:23:38Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:23:38Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:23:38Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:23:38Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:23:38Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:23:38Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:23:38Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+I1226 07:23:46.323459      46 server.go:177] "Pod update broadcasted" podUID="d04fe5a9-6330-4826-ae16-6c765459f72a" type="MODIFIED"
+I1226 07:23:46.334960      46 pod_startup_latency_tracker.go:144] "Observed pod startup duration" pod="default/postgres-57f65ccb78-4c9lw" podStartSLOduration=1.118733823 podStartE2EDuration="12.334949701s" totalImagesPullingTime="11.216215878s" totalInitContainerRuntime="0s" isStatefulPod=true podCreationTimestamp="2026-12-26 07:23:34 +0000 UTC" imagePullSessionsCount=1 imagePullSessionsStartsCount=0 observedRunningTime="2026-12-26 07:23:46.334656099 +0000 UTC m=+31.805941670" watchObservedRunningTime="2026-12-26 07:23:46.334949701 +0000 UTC m=+31.806235272"
+I1226 07:23:47.706095      46 server.go:177] "Pod update broadcasted" podUID="d04fe5a9-6330-4826-ae16-6c765459f72a" type="MODIFIED"
+time="2026-12-26T07:23:53Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:23:53Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:23:53Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:23:53Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:23:53Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:23:53Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:23:53Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:23:53Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:23:53Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:23:53Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:23:53Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:24:08Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:09Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:09Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:09Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:09Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:09Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:24:09Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:09Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:09Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:09Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:09Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:24:24Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:24Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:24Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:24Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:24Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:24Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:24:24Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:24Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:24Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:24Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:24Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:24:39Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:39Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:39Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:39Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:39Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:39Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:24:39Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:39Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:39Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:39Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:39Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:24:57Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:57Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:57Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:58Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:58Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:58Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:24:58Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:58Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:58Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:24:58Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:24:58Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:25:13Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:13Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:13Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:13Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:13Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:13Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:25:13Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:13Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:13Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:13Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:13Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:25:28Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:28Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:28Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:29Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:29Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:29Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:25:29Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:29Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:29Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:29Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:29Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:25:44Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:44Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:44Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:44Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:44Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:44Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:25:44Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:44Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:44Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:44Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:44Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:25:59Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:59Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:59Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:59Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:59Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:59Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:25:59Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:59Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:59Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:25:59Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:25:59Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"
+time="2026-12-26T07:26:14Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=ApplyingManifest type=Normal
+time="2026-12-26T07:26:14Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/ccm.yaml\"" object=kube-system/ccm reason=AppliedManifest type=Normal
+time="2026-12-26T07:26:14Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=ApplyingManifest type=Normal
+time="2026-12-26T07:26:14Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/coredns.yaml\"" object=kube-system/coredns reason=AppliedManifest type=Normal
+time="2026-12-26T07:26:14Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\"" object=kube-system/gateway-api-crd reason=ApplyingManifest type=Normal
+time="2026-12-26T07:26:14Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml\" failed: the server could not find the requested resource" object=kube-system/gateway-api-crd reason=ApplyManifestFailed type=Warning
+time="2026-12-26T07:26:14Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=ApplyingManifest type=Normal
+time="2026-12-26T07:26:15Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/rolebindings.yaml\"" object=kube-system/rolebindings reason=AppliedManifest type=Normal
+time="2026-12-26T07:26:15Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applying manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=ApplyingManifest type=Normal
+time="2026-12-26T07:26:15Z" level=info msg="Event occurred" apiVersion=k3s.cattle.io/v1 fieldPath= kind=Addon logger=k3s/deploy message="Applied manifest at \"/var/lib/rancher/k3s/server/manifests/runtimes.yaml\"" object=kube-system/runtimes reason=AppliedManifest type=Normal
+time="2026-12-26T07:26:15Z" level=error msg="Failed to process config: failed to process /var/lib/rancher/k3s/server/manifests/gateway-api-crd.yaml: the server could not find the requested resource"

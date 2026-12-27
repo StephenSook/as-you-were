@@ -1,0 +1,32 @@
+{
+ "name": "five-2-1",
+ "round": 2002,
+ "seed": 1402661682,
+ "first": "guest",
+ "verdict": "PASS",
+ "reasons": [
+  "crash_survived"
+ ],
+ "waited_ms": 2190,
+ "next_wait_ms": 705,
+ "next_wait_at_ms": 2372,
+ "confirmed": 109,
+ "on_disk": 109,
+ "beside_went_on": "11 of 11",
+ "machines_at_ms": [
+  2023,
+  2104
+ ],
+ "starts_without_room": 0,
+ "wrong": [],
+ "host": {
+  "begun_utc": "05:08:39",
+  "ended_utc": "05:12:09",
+  "available_mib_before": null,
+  "given_back_mib_before": null,
+  "measured_during_from_utc": "05:09:56",
+  "least_available_mib_during": 16177,
+  "kills_for_want_of_memory_during": 0,
+  "note": "nobody looked before it began; at 05:09:30 UTC, in the middle of it, 20740 MiB were available"
+ }
+}

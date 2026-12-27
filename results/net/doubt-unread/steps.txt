@@ -1,0 +1,9 @@
+  2904 ms the worker is told of 2 machines
+  3081 ms the server's own drives are there
+  3144 ms the storage server is started
+  4760 ms the network is there
+  4760 ms tap virtax-x2cd7e62 leads nowhere yet: machine 10.64.0.2 (virtax-x2cd7e62) has no network until virtax gives it one: what the crashed Linux had cannot be read
+  4760 ms tap virtax-x983146b leads nowhere yet: machine 10.64.0.3 (virtax-x983146b) has no network until virtax gives it one: what the crashed Linux had cannot be read
+  4824 ms machine mch_1ae73af25e2e1af8bacb goes on
+  4831 ms machine mch_93af8f0045fe734cd8f5 goes on
+  4850 ms 3 processors run

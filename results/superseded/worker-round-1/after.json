@@ -1,0 +1,293 @@
+{
+ "at": 1798069508.227139,
+ "boot": "eceeeda9-e1aa-4e64-ba79-b6db92007be8",
+ "machines": {
+  "stays": {
+   "get": {
+    "id": "mch_d50baf32f91de9aa311e",
+    "inside": {
+     "args": [
+      "python",
+      "-I",
+      "-c",
+      "# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\nboot = open(\"/proc/sys/kernel/random/boot_id\").read().strip()\nvalue = None\ncount = 0\n\n\ndef talk(connection):\n    global value, count\n    with connection, connection.makefile(\"rw\") as f:\n        for line in f:\n            asked = json.loads(line)\n            count += 1\n            if \"keep\" in asked:\n                value = asked[\"keep\"]\n            proof = hashlib.sha256(f\"{value} {asked['q']}\".encode()).hexdigest() if value else None\n            f.write(json.dumps({\"q\": asked[\"q\"], \"count\": count, \"boot\": boot, \"proof\": proof}) + \"\\n\")\n            f.flush()\n\n\ndoor = socket.create_server((\"0.0.0.0\", 8080))\nwhile True:\n    threading.Thread(target=talk, args=(door.accept()[0],), daemon=True).start()\n"
+     ],
+     "command": [],
+     "envFrom": [],
+     "files": [],
+     "services": [],
+     "workdir": "/"
+    },
+    "labels": {},
+    "made": "2026-12-23T23:44:50.274087746Z",
+    "name": "stays",
+    "needs": {
+     "architecture": "x86-64"
+    },
+    "on": "worker-0",
+    "phase": "running",
+    "shape": {
+     "cpus": 2,
+     "devices": [
+      {
+       "disk": "dsk_ea6feb9a09bc679d2c0e",
+       "kind": "block",
+       "name": "boot"
+      },
+      {
+       "address": "10.64.0.2",
+       "egress": true,
+       "kind": "net",
+       "name": "eth0",
+       "names": [],
+       "network": "net_4c488c00324ef1ed9cb0"
+      }
+     ],
+     "kind": "oci",
+     "memory": 536870912,
+     "most": {
+      "cpus": 2,
+      "memory": 536870912
+     }
+    },
+    "tags": [],
+    "waiting": "not protected: what is kept of it is not mapped straight from memory that outlives the host's kernel (a DAX file system); its memory ends with the host's kernel: the host module has no kept region; nothing writes its processors down as the host's kernel ends: the host module has no device for it; block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine",
+    "wanted": "running"
+   },
+   "monitors": [
+    {
+     "pid": 1141,
+     "cards": [
+      "virtax-x4956b02",
+      "virtax-x4956b02"
+     ],
+     "began": 593,
+     "orders": "/run/virtax/vmm/vmm.18f406acacf3bdc0.sock"
+    }
+   ],
+   "inside": {
+    "code": 0,
+    "out": [
+     "13ff02af-2725-4c3c-9f8a-a8f8712a47e3",
+     "1798069507",
+     "2"
+    ],
+    "err": ""
+   }
+  },
+  "lost": {
+   "get": {
+    "id": "mch_1c0998380ce77acce67e",
+    "inside": {
+     "args": [
+      "python",
+      "-I",
+      "-c",
+      "# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\nboot = open(\"/proc/sys/kernel/random/boot_id\").read().strip()\nvalue = None\ncount = 0\n\n\ndef talk(connection):\n    global value, count\n    with connection, connection.makefile(\"rw\") as f:\n        for line in f:\n            asked = json.loads(line)\n            count += 1\n            if \"keep\" in asked:\n                value = asked[\"keep\"]\n            proof = hashlib.sha256(f\"{value} {asked['q']}\".encode()).hexdigest() if value else None\n            f.write(json.dumps({\"q\": asked[\"q\"], \"count\": count, \"boot\": boot, \"proof\": proof}) + \"\\n\")\n            f.flush()\n\n\ndoor = socket.create_server((\"0.0.0.0\", 8080))\nwhile True:\n    threading.Thread(target=talk, args=(door.accept()[0],), daemon=True).start()\n"
+     ],
+     "command": [],
+     "envFrom": [],
+     "files": [],
+     "services": [],
+     "workdir": "/"
+    },
+    "labels": {},
+    "made": "2026-12-23T23:44:52.403202988Z",
+    "name": "lost",
+    "needs": {
+     "architecture": "x86-64"
+    },
+    "on": "worker-0",
+    "phase": "running",
+    "shape": {
+     "cpus": 2,
+     "devices": [
+      {
+       "disk": "dsk_30d30ad0373e9b1898e2",
+       "kind": "block",
+       "name": "boot"
+      },
+      {
+       "address": "10.64.0.3",
+       "egress": true,
+       "kind": "net",
+       "name": "eth0",
+       "names": [],
+       "network": "net_4c488c00324ef1ed9cb0"
+      }
+     ],
+     "kind": "oci",
+     "memory": 536870912,
+     "most": {
+      "cpus": 2,
+      "memory": 536870912
+     }
+    },
+    "tags": [],
+    "waiting": "it ran when this server's Linux ended and did not come back: a test killed its monitor. It is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks",
+    "wanted": "running"
+   },
+   "monitors": []
+  },
+  "strict": {
+   "get": {
+    "id": "mch_6b3f059a469385bd076d",
+    "inside": {
+     "args": [
+      "python",
+      "-I",
+      "-c",
+      "# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\nboot = open(\"/proc/sys/kernel/random/boot_id\").read().strip()\nvalue = None\ncount = 0\n\n\ndef talk(connection):\n    global value, count\n    with connection, connection.makefile(\"rw\") as f:\n        for line in f:\n            asked = json.loads(line)\n            count += 1\n            if \"keep\" in asked:\n                value = asked[\"keep\"]\n            proof = hashlib.sha256(f\"{value} {asked['q']}\".encode()).hexdigest() if value else None\n            f.write(json.dumps({\"q\": asked[\"q\"], \"count\": count, \"boot\": boot, \"proof\": proof}) + \"\\n\")\n            f.flush()\n\n\ndoor = socket.create_server((\"0.0.0.0\", 8080))\nwhile True:\n    threading.Thread(target=talk, args=(door.accept()[0],), daemon=True).start()\n"
+     ],
+     "command": [],
+     "envFrom": [],
+     "files": [],
+     "services": [],
+     "workdir": "/"
+    },
+    "labels": {
+     "recovery": "strict"
+    },
+    "made": "2026-12-23T23:44:54.348385964Z",
+    "name": "strict",
+    "needs": {
+     "architecture": "x86-64"
+    },
+    "on": "worker-0",
+    "phase": "running",
+    "shape": {
+     "cpus": 2,
+     "devices": [
+      {
+       "disk": "dsk_9ac2c938f9a29c3e19ca",
+       "kind": "block",
+       "name": "boot"
+      },
+      {
+       "address": "10.64.0.4",
+       "egress": true,
+       "kind": "net",
+       "name": "eth0",
+       "names": [],
+       "network": "net_4c488c00324ef1ed9cb0"
+      }
+     ],
+     "kind": "oci",
+     "memory": 536870912,
+     "most": {
+      "cpus": 2,
+      "memory": 536870912
+     }
+    },
+    "tags": [],
+    "waiting": "this server's Linux ended and the machine was not brought back: a test ended this Linux in name only; it was not protected: what is kept of it is not mapped straight from memory that outlives the host's kernel (a DAX file system); its memory ends with the host's kernel: the host module has no kept region; nothing writes its processors down as the host's kernel ends: the host module has no device for it; block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine. It has the label recovery=strict, so it is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks",
+    "wanted": "running"
+   },
+   "monitors": []
+  },
+  "plain": {
+   "get": {
+    "id": "mch_3061b437d06fb53f5d99",
+    "inside": {
+     "args": [
+      "python",
+      "-I",
+      "-c",
+      "# Runs in the machine. Keeps one value in its memory only and answers over TCP, one JSON object per line.\nimport hashlib\nimport json\nimport socket\nimport threading\n\nboot = open(\"/proc/sys/kernel/random/boot_id\").read().strip()\nvalue = None\ncount = 0\n\n\ndef talk(connection):\n    global value, count\n    with connection, connection.makefile(\"rw\") as f:\n        for line in f:\n            asked = json.loads(line)\n            count += 1\n            if \"keep\" in asked:\n                value = asked[\"keep\"]\n            proof = hashlib.sha256(f\"{value} {asked['q']}\".encode()).hexdigest() if value else None\n            f.write(json.dumps({\"q\": asked[\"q\"], \"count\": count, \"boot\": boot, \"proof\": proof}) + \"\\n\")\n            f.flush()\n\n\ndoor = socket.create_server((\"0.0.0.0\", 8080))\nwhile True:\n    threading.Thread(target=talk, args=(door.accept()[0],), daemon=True).start()\n"
+     ],
+     "command": [],
+     "envFrom": [],
+     "files": [],
+     "services": [],
+     "workdir": "/"
+    },
+    "labels": {},
+    "made": "2026-12-23T23:44:56.365152399Z",
+    "name": "plain",
+    "needs": {
+     "architecture": "x86-64"
+    },
+    "on": "worker-0",
+    "phase": "running",
+    "shape": {
+     "cpus": 2,
+     "devices": [
+      {
+       "disk": "dsk_595e4cc4600e19a3ad01",
+       "kind": "block",
+       "name": "boot"
+      },
+      {
+       "address": "10.64.0.5",
+       "egress": true,
+       "kind": "net",
+       "name": "eth0",
+       "names": [],
+       "network": "net_4c488c00324ef1ed9cb0"
+      }
+     ],
+     "kind": "oci",
+     "memory": 536870912,
+     "most": {
+      "cpus": 2,
+      "memory": 536870912
+     }
+    },
+    "tags": [],
+    "waiting": "started again from its disks: this server's Linux ended and the machine was not brought back: a test ended this Linux in name only; it was not protected: what is kept of it is not mapped straight from memory that outlives the host's kernel (a DAX file system); its memory ends with the host's kernel: the host module has no kept region; nothing writes its processors down as the host's kernel ends: the host module has no device for it; block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine, 2026-12-23T23:45:06Z; not protected: what is kept of it is not mapped straight from memory that outlives the host's kernel (a DAX file system); its memory ends with the host's kernel: the host module has no kept region; nothing writes its processors down as the host's kernel ends: the host module has no device for it; block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine",
+    "wanted": "running"
+   },
+   "monitors": [
+    {
+     "pid": 1463,
+     "cards": [
+      "virtax-xadc81f5",
+      "virtax-xadc81f5"
+     ],
+     "began": 1242,
+     "orders": "/run/virtax/vmm/vmm.18f406ae2fb6ccdb.sock"
+    }
+   ],
+   "inside": {
+    "code": 0,
+    "out": [
+     "bdb68a0a-f17a-4e26-9a64-b97305387c0e",
+     "1798069508",
+     "2"
+    ],
+    "err": ""
+   }
+  }
+ },
+ "monitors": {
+  "1135": {
+   "cards": [],
+   "began": 591,
+   "orders": "/run/virtax/vmm/vmm.18f406acab8a3625.sock"
+  },
+  "1141": {
+   "cards": [
+    "virtax-x4956b02",
+    "virtax-x4956b02"
+   ],
+   "began": 593,
+   "orders": "/run/virtax/vmm/vmm.18f406acacf3bdc0.sock"
+  },
+  "1463": {
+   "cards": [
+    "virtax-xadc81f5",
+    "virtax-xadc81f5"
+   ],
+   "began": 1242,
+   "orders": "/run/virtax/vmm/vmm.18f406ae2fb6ccdb.sock"
+  },
+  "1858": {
+   "cards": [],
+   "began": 2097,
+   "orders": "/run/virtax/vmm/vmm.18f406b06dd7eb22.sock"
+  }
+ },
+ "files": [
+  "mch_1c0998380ce77acce67e.json"
+ ]
+}

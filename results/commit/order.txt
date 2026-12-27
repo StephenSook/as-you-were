@@ -1,0 +1,25 @@
+19:45:33 try-ours: 1 rounds of ours with seed 1 after 0 begin, tests of 4670671c924a05c3088e09526a3bc57dddff8633, load 7.50 7.62 7.48, 39 GB of memory free, builds beside it: 2
+19:54:03 try-ours ended with 1
+  From here on it is 27 December 2026.
+03:39:25 try-ours-2: 1 rounds of ours with seed 1 after 0 begin, tests of fdbff6b6cbe11548c6e9b3ebefb6c2f711d6f60e, load 4.68 6.83 7.64, 36 GB of memory free, builds beside it: 2
+03:40:24 try-ours-2 ended with 0
+03:40:24 early: 5 rounds of early with seed 101 after 0 begin, tests of fdbff6b6cbe11548c6e9b3ebefb6c2f711d6f60e, load 5.14 6.59 7.51, 36 GB of memory free, builds beside it: 2
+03:43:03 early ended with 0
+03:43:03 try-plain: 1 rounds of plain with seed 1 after 0 begin, tests of fdbff6b6cbe11548c6e9b3ebefb6c2f711d6f60e, load 3.06 5.38 6.92, 37 GB of memory free, builds beside it: 2
+03:44:39 try-plain ended with 1
+05:25:44 try-ours-3: 1 rounds of ours with seed 1 after 0 begin, tests of a3ba553ce7055999cfabd65d203727321a5f828c, load 10.28 9.91 9.72, 37 GB of memory free, builds beside it: 1
+05:26:38 try-ours-3 ended with 0
+05:26:38 early-2: 5 rounds of early with seed 101 after 0 begin, tests of a3ba553ce7055999cfabd65d203727321a5f828c, load 9.89 9.87 9.72, 38 GB of memory free, builds beside it: 1
+05:29:01 early-2 ended with 0
+05:29:01 try-plain-2: 1 rounds of plain with seed 1 after 0 begin, tests of a3ba553ce7055999cfabd65d203727321a5f828c, load 9.03 9.31 9.52, 41 GB of memory free, builds beside it: 1
+05:30:01 try-plain-2 ended with 0
+06:12:42 uncounted-ours: 1 rounds of ours with seed 2 after 0 begin, tests of c4c0724cf3c884e9cd46feb1394dc81cc8a1625c, load 1.41 2.38 4.32, 43 GB of memory free, builds beside it: 1
+06:13:30 uncounted-ours ended with 0
+06:13:30 uncounted-plain: 1 rounds of plain with seed 2 after 0 begin, tests of c4c0724cf3c884e9cd46feb1394dc81cc8a1625c, load 1.21 2.18 4.14, 43 GB of memory free, builds beside it: 1
+06:14:30 uncounted-plain ended with 0
+06:17:00 the counted rounds begin, nothing is built
+06:17:00 ours: 20 rounds of ours with seed 26 after 0 begin, tests of c4c0724cf3c884e9cd46feb1394dc81cc8a1625c, load 3.45 2.36 3.78, 43 GB of memory free, builds beside it: 0
+06:25:00 ours ended with 0
+06:25:00 plain: 5 rounds of plain with seed 26 after 0 begin, tests of c4c0724cf3c884e9cd46feb1394dc81cc8a1625c, load 1.51 1.47 2.75, 47 GB of memory free, builds beside it: 0
+06:28:43 plain ended with 0
+06:28:43 over: ours ended with 0, plain with 0

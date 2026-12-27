@@ -1,0 +1,2 @@
+NO RESULT: the program that held psql wrote none
+trial: exit 1, missing

@@ -1,0 +1,4 @@
+raise-next:   2723 ms machine mch_e64d9d6a2a05d74f927c does NOT go on: its monitor does not take it back: Connection refused (os error 111)
+raise-next:   2724 ms machine mch_89de618b58cd3f2d4fec does NOT go on: its monitor does not take it back: Connection refused (os error 111)
+raise-next:   5317 ms no machine goes on: mch_89de618b58cd3f2d4fec: its monitor does not take it back: Connection refused (os error 111); mch_e64d9d6a2a05d74f927c: its monitor does not take it back: Connection refused (os error 111)
+raise-next: no machine goes on: mch_89de618b58cd3f2d4fec: its monitor does not take it back: Connection refused (os error 111); mch_e64d9d6a2a05d74f927c: its monitor does not take it back: Connection refused (os error 111)

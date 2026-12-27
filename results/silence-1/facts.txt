@@ -1,0 +1,2 @@
+FACT {"id": "silence-1-silence", "value": 8, "unit": "s of silence each time before the caller gave up", "n": 9, "worst": 8, "commit": "867e7b2e2006d673c055b358be13839fec52d261", "run": "bash tests/strict/silence.sh run 1 <out>"}
+FACT {"id": "silence-1-resets", "value": 0, "unit": "resets that a caller saw", "n": 13, "worst": 0, "commit": "867e7b2e2006d673c055b358be13839fec52d261", "run": "bash tests/strict/silence.sh run 1 <out>"}

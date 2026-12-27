@@ -1,0 +1,50 @@
+How the runs of this folder were ordered, in which a machine is given to another server while its own one crashes or has no
+network. 24 December 2026, times in UTC, by the clock of the computer that ran them. The folder of the release is written without the path
+before it. The names are those of the lists in the folder above. There the build 00354d0e3 failed cut-1 and cut-2: the second
+machine stayed or was ended late, and the disk did not start again. This is the build after the repair, 0.1.19+ayw.35828c8be2ca.
+
+The servers were made for this list, and nothing was played on them. Each run has its own copy of them.
+
+The list was written at 14:53:08.008878802. Tests of commit 35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec.
+  cut-1 elsewhere NEW release --cut
+  cut-2 elsewhere NEW release --cut
+  cut-3 elsewhere NEW release --cut
+  straight-1 elsewhere NEW release
+  alive-1 elsewhere NEW release --alive
+
+What of this page is older than the rounds: the list above with its time and its commit was written by the computer that ran
+them, before it began, and so were the lines with begins and ended, each in its turn. All other sentences were put into this file
+after the last round. They come from a draft of the same morning, which was in no commit, so its age cannot be shown here. One
+half sentence of the draft was put into other words afterwards: that no caller can reach B while it has no network.
+
+Three times cut, because with 00354d0e3 chance decided whether the second machine was ended or stayed.
+
+New since then: vx refuses `--silent` while the cluster still calls the other server alive. So each run asks without `--now`,
+which has to be refused, and then with it, because it is about what follows when an operator does that.
+
+Expected of cut-1, cut-2 and cut-3: A starts the machine from its disk. B brings its one back as well, and no caller can reach B while
+it has no network, so there are two for that time. Then B hears that the machine is A's, ends its one within 30 seconds, writes
+why, and pushes nothing of it into the pool. After a stop on A the disk starts again, with each line that the machine confirmed
+there. The word for that is PASS.
+
+Expected of straight-1: B is back within the 5 seconds in which virtax asks it, says that it runs the machine, and virtax refuses.
+There is one machine, on B, with its memory. The test calls that INCOMPLETE, exit code 2, because there never were two.
+When B is not back in time, the run is judged like cut.
+
+Expected of alive-1, from reading the code of worker and storage server: what virtax alone does. B did not crash, so nothing there
+doubts whose the machine is, and B leaves it running ("it is kept running here"). B's storage server goes on bringing what is
+written into the pool. So there are two until the test stops it, and the disk does not start again. The test says FAIL, with
+`two_run` and `not_from_its_disk`. The repair is for a server that crashed, and does not change this.
+
+None is played again for a nicer end. A run that breaks off by a fault of the test is ordered anew under a new name.
+
+  14:53:08 cut-1 begins
+  14:55:48 cut-1 ended with 0
+  14:55:59 cut-2 begins
+  14:58:39 cut-2 ended with 0
+  14:58:51 cut-3 begins
+  15:01:36 cut-3 ended with 0
+  15:01:47 straight-1 begins
+  15:03:13 straight-1 ended with 2
+  15:03:24 alive-1 begins
+  15:07:41 alive-1 ended with 1

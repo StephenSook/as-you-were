@@ -1,0 +1,4 @@
+processor 0 stood still for 1.896 s in turn 5966 of 18000
+processor 1 stood still for 1.907 s in turn 5970 of 18000
+missed before the crash: 0 turns
+RIGHT no trap was missed from the crash on

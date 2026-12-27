@@ -1,0 +1,4 @@
+[   21.038528] PLANTED: row 0 of the connections is damaged, kind 1
+[   21.039289] PLANTED: row 115 of the connections is damaged, kind 2
+[   21.040066] PLANTED: row 178 of the connections is damaged, kind 3
+[   21.040844] PLANTED: row 183 of the connections is damaged, kind 4

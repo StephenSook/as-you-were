@@ -1,0 +1,9 @@
+{
+  "sample": true,
+  "note": "sample, not a run: made by make-sample.ts",
+  "virtax": "vx 0.1.19, built from nothing.",
+  "processor": "AMD EPYC, a sample",
+  "utc": "2026-12-23T00:00:00Z",
+  "crash_ns": 7002900000000,
+  "planted": 1
+}

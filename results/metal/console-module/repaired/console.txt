@@ -1,0 +1,2 @@
+[  108.432686] reboot: Restarting system
+[    0.000000] Command line: BOOT_IMAGE=/boot/vmlinuz-7.0.0-56-generic root=UUID=(id) ro provider consoleblank=0 mpt3sas.max_queue_depth=1000 ds=provider console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0

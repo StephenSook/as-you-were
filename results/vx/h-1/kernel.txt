@@ -1,0 +1,623 @@
+[    0.000000] ayw91-1 kernel: Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+[    0.000000] ayw91-1 kernel: Command line: elfcorehdr=0x30a000000 memmap=5120M$0x100000000 memmap=1024M!0x240000000 console=tty1 console=ttyS0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=105d5d28cd0115de@0x101800000 raise.boot=3f4e927c-8ced-41aa-9b83-a9c10353f258
+[    0.000000] ayw91-1 kernel: KERNEL supported cpus:
+[    0.000000] ayw91-1 kernel:   Intel GenuineIntel
+[    0.000000] ayw91-1 kernel:   AMD AuthenticAMD
+[    0.000000] ayw91-1 kernel:   Hygon HygonGenuine
+[    0.000000] ayw91-1 kernel:   Centaur CentaurHauls
+[    0.000000] ayw91-1 kernel:   zhaoxin   Shanghai  
+[    0.000000] ayw91-1 kernel: setcpuid: force-enabling CPU feature flag: tsc_known_freq
+[    0.000000] ayw91-1 kernel: !!! setcpuid=/clearcpuid= in use, this is for TESTING ONLY, may break things horribly. Tainting kernel.
+[    0.000000] ayw91-1 kernel: [Firmware Bug]: TSC doesn't count with P0 frequency!
+[    0.000000] ayw91-1 kernel: BIOS-provided physical RAM map:
+[    0.000000] ayw91-1 kernel: BIOS-e820: [mem 0x0000000000000000-0x0000000000000fff]  device reserved
+[    0.000000] ayw91-1 kernel: BIOS-e820: [mem 0x0000000000001000-0x000000000009fbff]  System RAM
+[    0.000000] ayw91-1 kernel: BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff]  device reserved
+[    0.000000] ayw91-1 kernel: BIOS-e820: [gap 0x00000000000a0000-0x00000000000effff]
+[    0.000000] ayw91-1 kernel: BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff]  device reserved
+[    0.000000] ayw91-1 kernel: BIOS-e820: [gap 0x0000000000100000-0x000000006effffff]
+[    0.000000] ayw91-1 kernel: BIOS-e820: [mem 0x000000006f000000-0x000000007effffff]  System RAM
+[    0.000000] ayw91-1 kernel: BIOS-e820: [gap 0x000000007f000000-0x000000007ffd9fff]
+[    0.000000] ayw91-1 kernel: BIOS-e820: [mem 0x000000007ffda000-0x000000007fffffff]  device reserved
+[    0.000000] ayw91-1 kernel: BIOS-e820: [gap 0x0000000080000000-0x00000000afffffff]
+[    0.000000] ayw91-1 kernel: BIOS-e820: [mem 0x00000000b0000000-0x00000000bfffffff]  device reserved
+[    0.000000] ayw91-1 kernel: BIOS-e820: [gap 0x00000000c0000000-0x00000000fed1bfff]
+[    0.000000] ayw91-1 kernel: BIOS-e820: [mem 0x00000000fed1c000-0x00000000fed1ffff]  device reserved
+[    0.000000] ayw91-1 kernel: BIOS-e820: [gap 0x00000000fed20000-0x00000000feffbfff]
+[    0.000000] ayw91-1 kernel: BIOS-e820: [mem 0x00000000feffc000-0x00000000feffffff]  device reserved
+[    0.000000] ayw91-1 kernel: BIOS-e820: [gap 0x00000000ff000000-0x00000000fffbffff]
+[    0.000000] ayw91-1 kernel: BIOS-e820: [mem 0x00000000fffc0000-0x000000023fffffff]  device reserved
+[    0.000000] ayw91-1 kernel: BIOS-e820: [gap 0x0000000240000000-0x000000030a0e00af]
+[    0.000000] ayw91-1 kernel: BIOS-e820: [mem 0x000000030a0e00b0-0x000000038effffff]  System RAM
+[    0.000000] ayw91-1 kernel: BIOS-e820: [gap 0x000000038f000000-0x000000fcffffffff]
+[    0.000000] ayw91-1 kernel: BIOS-e820: [mem 0x000000fd00000000-0x000000ffffffffff]  device reserved
+[    0.000000] ayw91-1 kernel: random: crng init done
+[    0.000000] ayw91-1 kernel: NX (Execute Disable) protection: active
+[    0.000000] ayw91-1 kernel: APIC: Static calls initialized
+[    0.000000] ayw91-1 kernel: user-defined physical RAM map:
+[    0.000000] ayw91-1 kernel: user: [mem 0x0000000000000000-0x0000000000000fff]  device reserved
+[    0.000000] ayw91-1 kernel: user: [mem 0x0000000000001000-0x000000000009fbff]  System RAM
+[    0.000000] ayw91-1 kernel: user: [mem 0x000000000009fc00-0x000000000009ffff]  device reserved
+[    0.000000] ayw91-1 kernel: user: [gap 0x00000000000a0000-0x00000000000effff]
+[    0.000000] ayw91-1 kernel: user: [mem 0x00000000000f0000-0x00000000000fffff]  device reserved
+[    0.000000] ayw91-1 kernel: user: [gap 0x0000000000100000-0x000000006effffff]
+[    0.000000] ayw91-1 kernel: user: [mem 0x000000006f000000-0x000000007effffff]  System RAM
+[    0.000000] ayw91-1 kernel: user: [gap 0x000000007f000000-0x000000007ffd9fff]
+[    0.000000] ayw91-1 kernel: user: [mem 0x000000007ffda000-0x000000007fffffff]  device reserved
+[    0.000000] ayw91-1 kernel: user: [gap 0x0000000080000000-0x00000000afffffff]
+[    0.000000] ayw91-1 kernel: user: [mem 0x00000000b0000000-0x00000000bfffffff]  device reserved
+[    0.000000] ayw91-1 kernel: user: [gap 0x00000000c0000000-0x00000000fed1bfff]
+[    0.000000] ayw91-1 kernel: user: [mem 0x00000000fed1c000-0x00000000fed1ffff]  device reserved
+[    0.000000] ayw91-1 kernel: user: [gap 0x00000000fed20000-0x00000000feffbfff]
+[    0.000000] ayw91-1 kernel: user: [mem 0x00000000feffc000-0x00000000feffffff]  device reserved
+[    0.000000] ayw91-1 kernel: user: [gap 0x00000000ff000000-0x00000000fffbffff]
+[    0.000000] ayw91-1 kernel: user: [mem 0x00000000fffc0000-0x000000023fffffff]  device reserved
+[    0.000000] ayw91-1 kernel: user: [mem 0x0000000240000000-0x000000027fffffff]  persistent RAM (type 12)
+[    0.000000] ayw91-1 kernel: user: [gap 0x0000000280000000-0x000000030a0e00af]
+[    0.000000] ayw91-1 kernel: user: [mem 0x000000030a0e00b0-0x000000038effffff]  System RAM
+[    0.000000] ayw91-1 kernel: user: [gap 0x000000038f000000-0x000000fcffffffff]
+[    0.000000] ayw91-1 kernel: user: [mem 0x000000fd00000000-0x000000ffffffffff]  device reserved
+[    0.000000] ayw91-1 kernel: SMBIOS 3.0.0 present.
+[    0.000000] ayw91-1 kernel: DMI: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[    0.000000] ayw91-1 kernel: DMI: Memory slots populated: 1/1
+[    0.000000] ayw91-1 kernel: Hypervisor detected: KVM
+[    0.000000] ayw91-1 kernel: last_pfn = 0x7f000 max_arch_pfn = 0x400000000
+[    0.000000] ayw91-1 kernel: kvm-clock: Using msrs 4b564d01 and 4b564d00
+[    0.000001] ayw91-1 kernel: kvm-clock: using sched offset of 61659464771 cycles
+[    0.000003] ayw91-1 kernel: clocksource: kvm-clock: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns
+[    0.000007] ayw91-1 kernel: tsc: Detected 3792.854 MHz processor
+[    0.000208] ayw91-1 kernel: e820: update [mem 0x00000000-0x00000fff] System RAM ==> device reserved
+[    0.000211] ayw91-1 kernel: e820: remove [mem 0x000a0000-0x000fffff] System RAM
+[    0.000215] ayw91-1 kernel: last_pfn = 0x38f000 max_arch_pfn = 0x400000000
+[    0.000285] ayw91-1 kernel: MTRR map: 4 entries (3 fixed + 1 variable; max 19), built from 8 variable MTRRs
+[    0.000290] ayw91-1 kernel: x86/PAT: Configuration [0-7]: WB  WC  UC- UC  WB  WP  UC- WT  
+[    0.000381] ayw91-1 kernel: x2apic: enabled by BIOS, switching to x2apic ops
+[    0.000390] ayw91-1 kernel: last_pfn = 0x7f000 max_arch_pfn = 0x400000000
+[    0.002468] ayw91-1 kernel: found SMP MP-table at [mem 0x000f5460-0x000f546f]
+[    0.002487] ayw91-1 kernel: Using GB pages for direct mapping
+[    0.002670] ayw91-1 kernel: RAMDISK: [mem 0x386d73000-0x38a9fffff]
+[    0.002691] ayw91-1 kernel: ACPI: Early table checksum verification disabled
+[    0.002694] ayw91-1 kernel: ACPI: RSDP 0x00000000000F5280 000014 (v00 BOCHS )
+[    0.002698] ayw91-1 kernel: ACPI: RSDT 0x000000007FFE23F8 000038 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002702] ayw91-1 kernel: ACPI: FACP 0x000000007FFE21D8 0000F4 (v03 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002706] ayw91-1 kernel: ACPI: DSDT 0x000000007FFE0040 002198 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002708] ayw91-1 kernel: ACPI: FACS 0x000000007FFE0000 000040
+[    0.002709] ayw91-1 kernel: ACPI: APIC 0x000000007FFE22CC 000090 (v03 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002711] ayw91-1 kernel: ACPI: HPET 0x000000007FFE235C 000038 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002712] ayw91-1 kernel: ACPI: MCFG 0x000000007FFE2394 00003C (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002713] ayw91-1 kernel: ACPI: WAET 0x000000007FFE23D0 000028 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.002714] ayw91-1 kernel: ACPI: Reserving FACP table memory at [mem 0x7ffe21d8-0x7ffe22cb]
+[    0.002715] ayw91-1 kernel: ACPI: Reserving DSDT table memory at [mem 0x7ffe0040-0x7ffe21d7]
+[    0.002716] ayw91-1 kernel: ACPI: Reserving FACS table memory at [mem 0x7ffe0000-0x7ffe003f]
+[    0.002716] ayw91-1 kernel: ACPI: Reserving APIC table memory at [mem 0x7ffe22cc-0x7ffe235b]
+[    0.002717] ayw91-1 kernel: ACPI: Reserving HPET table memory at [mem 0x7ffe235c-0x7ffe2393]
+[    0.002717] ayw91-1 kernel: ACPI: Reserving MCFG table memory at [mem 0x7ffe2394-0x7ffe23cf]
+[    0.002717] ayw91-1 kernel: ACPI: Reserving WAET table memory at [mem 0x7ffe23d0-0x7ffe23f7]
+[    0.002787] ayw91-1 kernel: APIC: Switched APIC routing to: cluster x2apic
+[    0.003139] ayw91-1 kernel: No NUMA configuration found
+[    0.003140] ayw91-1 kernel: Faking a node at [mem 0x0000000000000000-0x000000038effffff]
+[    0.003145] ayw91-1 kernel: NODE_DATA(0) allocated [mem 0x38efcf4c0-0x38effa23f]
+[    0.003696] ayw91-1 kernel: ACPI: PM-Timer IO Port: 0x608
+[    0.003710] ayw91-1 kernel: CPU topo: Boot CPU APIC ID not the first enumerated APIC ID: 2 != 0
+[    0.003712] ayw91-1 kernel: CPU topo: Crash kernel detected. Disabling real BSP to prevent machine INIT
+[    0.003715] ayw91-1 kernel: ACPI: LAPIC_NMI (acpi_id[0xff] dfl dfl lint[0x1])
+[    0.003755] ayw91-1 kernel: IOAPIC[0]: apic_id 0, version 17, address 0xfec00000, GSI 0-23
+[    0.003759] ayw91-1 kernel: ACPI: INT_SRC_OVR (bus 0 bus_irq 0 global_irq 2 dfl dfl)
+[    0.003761] ayw91-1 kernel: ACPI: INT_SRC_OVR (bus 0 bus_irq 5 global_irq 5 high level)
+[    0.003762] ayw91-1 kernel: ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)
+[    0.003763] ayw91-1 kernel: ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)
+[    0.003763] ayw91-1 kernel: ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)
+[    0.003765] ayw91-1 kernel: ACPI: Using ACPI (MADT) for SMP configuration information
+[    0.003766] ayw91-1 kernel: ACPI: HPET id: 0x8086a201 base: 0xfed00000
+[    0.003768] ayw91-1 kernel: TSC deadline timer available
+[    0.003770] ayw91-1 kernel: CPU topo: Max. logical packages:   1
+[    0.003770] ayw91-1 kernel: CPU topo: Max. logical nodes:      1
+[    0.003771] ayw91-1 kernel: CPU topo: Num. nodes per package:  1
+[    0.003772] ayw91-1 kernel: CPU topo: Max. logical dies:       1
+[    0.003772] ayw91-1 kernel: CPU topo: Max. dies per package:   1
+[    0.003774] ayw91-1 kernel: CPU topo: Max. threads per core:   1
+[    0.003775] ayw91-1 kernel: CPU topo: Num. cores per package:     3
+[    0.003775] ayw91-1 kernel: CPU topo: Num. threads per package:   3
+[    0.003775] ayw91-1 kernel: CPU topo: Allowing 3 present CPUs plus 0 hotplug CPUs
+[    0.003776] ayw91-1 kernel: CPU topo: Rejected CPUs 1
+[    0.003791] ayw91-1 kernel: kvm-guest: APIC: eoi() replaced with kvm_guest_apic_eoi_write()
+[    0.003809] ayw91-1 kernel: kvm-guest: KVM setup pv remote TLB flush
+[    0.003816] ayw91-1 kernel: kvm-guest: setup PV sched yield
+[    0.003823] ayw91-1 kernel: PM: hibernation: Registered nosave memory: [mem 0x00000000-0x00000fff]
+[    0.003825] ayw91-1 kernel: PM: hibernation: Registered nosave memory: [mem 0x0009f000-0x6effffff]
+[    0.003825] ayw91-1 kernel: PM: hibernation: Registered nosave memory: [mem 0x7f000000-0x30a0e0fff]
+[    0.003827] ayw91-1 kernel: [gap 0x00100000-0x6effffff] available for PCI devices
+[    0.003828] ayw91-1 kernel: Booting paravirtualized kernel on KVM
+[    0.003829] ayw91-1 kernel: clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns
+[    0.003843] ayw91-1 kernel: Zone ranges:
+[    0.003843] ayw91-1 kernel:   DMA      [mem 0x0000000000001000-0x0000000000ffffff]
+[    0.003844] ayw91-1 kernel:   DMA32    [mem 0x0000000001000000-0x00000000ffffffff]
+[    0.003845] ayw91-1 kernel:   Normal   [mem 0x0000000100000000-0x000000038effffff]
+[    0.003846] ayw91-1 kernel:   Device   empty
+[    0.003846] ayw91-1 kernel: Movable zone start for each node
+[    0.003847] ayw91-1 kernel: Early memory node ranges
+[    0.003847] ayw91-1 kernel:   node   0: [mem 0x0000000000001000-0x000000000009efff]
+[    0.003848] ayw91-1 kernel:   node   0: [mem 0x000000006f000000-0x000000007effffff]
+[    0.003848] ayw91-1 kernel:   node   0: [mem 0x000000030a0e1000-0x000000038effffff]
+[    0.003850] ayw91-1 kernel: Initmem setup node 0 [mem 0x0000000000001000-0x000000038effffff]
+[    0.003854] ayw91-1 kernel: On node 0, zone DMA: 1 pages in unavailable ranges
+[    0.004085] ayw91-1 kernel: On node 0, zone DMA32: 61281 pages in unavailable ranges
+[    0.005360] ayw91-1 kernel: On node 0, zone Normal: 12513 pages in unavailable ranges
+[    0.005374] ayw91-1 kernel: On node 0, zone Normal: 4096 pages in unavailable ranges
+[    0.005393] ayw91-1 kernel: setup_percpu: NR_CPUS:8192 nr_cpumask_bits:3 nr_cpu_ids:3 nr_node_ids:1
+[    0.005504] ayw91-1 kernel: percpu: Embedded 85 pages/cpu s225280 r8192 d114688 u524288
+[    0.005507] ayw91-1 kernel: pcpu-alloc: s225280 r8192 d114688 u524288 alloc=1*2097152
+[    0.005509] ayw91-1 kernel: pcpu-alloc: [0] 0 1 2 - 
+[    0.005548] ayw91-1 kernel: kvm-guest: PV spinlocks enabled
+[    0.005550] ayw91-1 kernel: PV qspinlock hash table entries: 256 (order: 0, 4096 bytes, linear)
+[    0.005554] ayw91-1 kernel: Kernel command line: elfcorehdr=0x30a000000 memmap=5120M$0x100000000 memmap=1024M!0x240000000 console=tty1 console=ttyS0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=105d5d28cd0115de@0x101800000 raise.boot=3f4e927c-8ced-41aa-9b83-a9c10353f258
+[    0.005661] ayw91-1 kernel: Unknown kernel command line parameters "nousershstk cloud-init=disabled", will be passed to user space.
+[    0.005867] ayw91-1 kernel: printk: log buffer data + meta data: 262144 + 1114112 = 1376256 bytes
+[    0.006030] ayw91-1 kernel: Dentry cache hash table entries: 524288 (order: 10, 4194304 bytes, linear)
+[    0.006118] ayw91-1 kernel: Inode-cache hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+[    0.006168] ayw91-1 kernel: software IO TLB: area num 4.
+[    0.011847] ayw91-1 kernel: Fallback order for Node 0: 0 
+[    0.011855] ayw91-1 kernel: Built 1 zonelists, mobility grouping on.  Total pages: 610237
+[    0.011856] ayw91-1 kernel: Policy zone: Normal
+[    0.011868] ayw91-1 kernel: mem auto-init: stack:all(zero), heap alloc:on, heap free:off
+[    0.011869] ayw91-1 kernel: KHO: disabled in the kdump kernel
+[    0.016353] ayw91-1 kernel: SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=3, Nodes=1
+[    0.028154] ayw91-1 kernel: ftrace: allocating 64096 entries in 252 pages
+[    0.028159] ayw91-1 kernel: ftrace: allocated 252 pages with 6 groups
+[    0.028743] ayw91-1 kernel: Dynamic Preempt: lazy
+[    0.028882] ayw91-1 kernel: rcu: Preemptible hierarchical RCU implementation.
+[    0.028884] ayw91-1 kernel: rcu:         RCU restricting CPUs from NR_CPUS=8192 to nr_cpu_ids=3.
+[    0.028886] ayw91-1 kernel:         Trampoline variant of Tasks RCU enabled.
+[    0.028887] ayw91-1 kernel:         Rude variant of Tasks RCU enabled.
+[    0.028887] ayw91-1 kernel:         Tracing variant of Tasks RCU enabled.
+[    0.028887] ayw91-1 kernel: rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.028888] ayw91-1 kernel: rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=3
+[    0.028894] ayw91-1 kernel: RCU Tasks: Setting shift to 2 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=3.
+[    0.028895] ayw91-1 kernel: RCU Tasks Rude: Setting shift to 2 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=3.
+[    0.030700] ayw91-1 kernel: NR_IRQS: 524544, nr_irqs: 448, preallocated irqs: 16
+[    0.030935] ayw91-1 kernel: rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.030943] ayw91-1 kernel: clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns
+[    0.031187] ayw91-1 kernel: Spurious LAPIC timer interrupt on cpu 0
+[    0.031202] ayw91-1 kernel: No irq handler for 0.35
+[    0.032225] ayw91-1 kernel: Console: colour VGA+ 80x25
+[    0.032229] ayw91-1 kernel: printk: legacy console [tty1] enabled
+[    0.032399] ayw91-1 kernel: printk: console [ttyS0] enabled
+[    0.033011] ayw91-1 kernel: ACPI: Core revision 20251212
+[    0.033235] ayw91-1 kernel: clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604467 ns
+[    0.033368] ayw91-1 kernel: APIC: Switch to symmetric I/O mode setup
+[    0.034074] ayw91-1 kernel: APIC: Switched APIC routing to: physical x2apic
+[    0.034081] ayw91-1 kernel: kvm-guest: APIC: send_IPI_mask() replaced with kvm_send_ipi_mask()
+[    0.034089] ayw91-1 kernel: kvm-guest: APIC: send_IPI_mask_allbutself() replaced with kvm_send_ipi_mask_allbutself()
+[    0.034091] ayw91-1 kernel: kvm-guest: setup PV IPIs
+[    0.035741] ayw91-1 kernel: ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[    0.035778] ayw91-1 kernel: clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x6d57f2b4e54, max_idle_ns: 881590952995 ns
+[    0.035787] ayw91-1 kernel: Calibrating delay loop (skipped) preset value.. 7585.70 BogoMIPS (lpj=3792854)
+[    0.036009] ayw91-1 kernel: x86/cpu: User Mode Instruction Prevention (UMIP) activated
+[    0.036159] ayw91-1 kernel: Last level iTLB entries: 4KB 512, 2MB 255, 4MB 127
+[    0.036162] ayw91-1 kernel: Last level dTLB entries: 4KB 512, 2MB 255, 4MB 127, 1GB 0
+[    0.036177] ayw91-1 kernel: mitigations: Enabled attack vectors: user_kernel, user_user, guest_host, guest_guest, SMT mitigations: auto
+[    0.036184] ayw91-1 kernel: Speculative Store Bypass: Mitigation: Speculative Store Bypass disabled via prctl
+[    0.036186] ayw91-1 kernel: Transient Scheduler Attacks: Vulnerable: No microcode
+[    0.036187] ayw91-1 kernel: Spectre V2 : Mitigation: Enhanced / Automatic IBRS
+[    0.036188] ayw91-1 kernel: Speculative Return Stack Overflow: Mitigation: IBPB on VMEXIT only
+[    0.036189] ayw91-1 kernel: Spectre V1 : Mitigation: usercopy/swapgs barriers and __user pointer sanitization
+[    0.036196] ayw91-1 kernel: Spectre V2 : Enabling IBPB for BPF
+[    0.036200] ayw91-1 kernel: Spectre V2 : mitigation: Enabling conditional Indirect Branch Prediction Barrier
+[    0.036240] ayw91-1 kernel: x86/fpu: Supporting XSAVE feature 0x001: 'x87 floating point registers'
+[    0.036243] ayw91-1 kernel: x86/fpu: Supporting XSAVE feature 0x002: 'SSE registers'
+[    0.036244] ayw91-1 kernel: x86/fpu: Supporting XSAVE feature 0x004: 'AVX registers'
+[    0.036245] ayw91-1 kernel: x86/fpu: Supporting XSAVE feature 0x020: 'AVX-512 opmask'
+[    0.036246] ayw91-1 kernel: x86/fpu: Supporting XSAVE feature 0x040: 'AVX-512 Hi256'
+[    0.036246] ayw91-1 kernel: x86/fpu: Supporting XSAVE feature 0x080: 'AVX-512 ZMM_Hi256'
+[    0.036247] ayw91-1 kernel: x86/fpu: Supporting XSAVE feature 0x200: 'Protection Keys User registers'
+[    0.036248] ayw91-1 kernel: x86/fpu: xstate_offset[2]:  576, xstate_sizes[2]:  256
+[    0.036250] ayw91-1 kernel: x86/fpu: xstate_offset[5]:  832, xstate_sizes[5]:   64
+[    0.036251] ayw91-1 kernel: x86/fpu: xstate_offset[6]:  896, xstate_sizes[6]:  512
+[    0.036251] ayw91-1 kernel: x86/fpu: xstate_offset[7]: 1408, xstate_sizes[7]: 1024
+[    0.036252] ayw91-1 kernel: x86/fpu: xstate_offset[9]: 2432, xstate_sizes[9]:    8
+[    0.036253] ayw91-1 kernel: x86/fpu: Enabled xstate features 0x2e7, context size is 2440 bytes, using 'compacted' format.
+[    0.063862] ayw91-1 kernel: pid_max: default: 32768 minimum: 301
+[    0.063980] ayw91-1 kernel: landlock: Up and running.
+[    0.063981] ayw91-1 kernel: Yama: becoming mindful.
+[    0.064071] ayw91-1 kernel: AppArmor: AppArmor initialized
+[    0.064072] ayw91-1 kernel: AppArmor: AppArmor secmark mediation reserved: ready to be enabled
+[    0.064213] ayw91-1 kernel: LSM support for eBPF active
+[    0.064266] ayw91-1 kernel: Mount-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.064270] ayw91-1 kernel: Mountpoint-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.064326] ayw91-1 kernel: VFS: Finished mounting rootfs on nullfs
+[    0.064568] ayw91-1 kernel: smpboot: CPU0: AMD EPYC 4345P 8-Core Processor (family: 0x1a, model: 0x44, stepping: 0x0)
+[    0.064783] ayw91-1 kernel: Performance Events: Fam17h+ core perfctr, AMD PMU driver.
+[    0.064783] ayw91-1 kernel: ... version:                   0
+[    0.064783] ayw91-1 kernel: ... bit width:                 48
+[    0.064783] ayw91-1 kernel: ... generic counters:          6
+[    0.064783] ayw91-1 kernel: ... generic bitmap:            000000000000003f
+[    0.064783] ayw91-1 kernel: ... fixed-purpose counters:    0
+[    0.064783] ayw91-1 kernel: ... fixed-purpose bitmap:      0000000000000000
+[    0.064783] ayw91-1 kernel: ... value mask:                0000ffffffffffff
+[    0.064783] ayw91-1 kernel: ... max period:                00007fffffffffff
+[    0.064783] ayw91-1 kernel: ... global_ctrl mask:          000000000000003f
+[    0.064783] ayw91-1 kernel: signal: max sigframe size: 3376
+[    0.064783] ayw91-1 kernel: rcu: Hierarchical SRCU implementation.
+[    0.064783] ayw91-1 kernel: rcu:         Max phase no-delay instances is 400.
+[    0.064783] ayw91-1 kernel: Timer migration: 1 hierarchy levels; 8 children per group; 1 crossnode level
+[    0.064783] ayw91-1 kernel: smp: Bringing up secondary CPUs ...
+[    0.064783] ayw91-1 kernel: smp: Brought up 1 node, 1 CPU
+[    0.064783] ayw91-1 kernel: smpboot: Total of 1 processors activated (7585.70 BogoMIPS)
+[    0.064783] ayw91-1 kernel: Memory: 2194568K/2440948K available (23301K kernel code, 4946K rwdata, 16664K rodata, 5448K init, 5708K bss, 238820K reserved, 0K cma-reserved)
+[    0.064783] ayw91-1 kernel: devtmpfs: initialized
+[    0.064783] ayw91-1 kernel: x86/mm: Memory block size: 128MB
+[    0.065062] ayw91-1 kernel: posixtimers hash table entries: 2048 (order: 3, 32768 bytes, linear)
+[    0.065069] ayw91-1 kernel: futex hash table entries: 1024 (65536 bytes on 1 NUMA nodes, total 64 KiB, linear).
+[    0.065272] ayw91-1 kernel: PM: RTC time: 05:06:20, date: 2026-12-24
+[    0.065523] ayw91-1 kernel: NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.065701] ayw91-1 kernel: DMA: preallocated 512 KiB GFP_KERNEL pool for atomic allocations
+[    0.065813] ayw91-1 kernel: DMA: preallocated 512 KiB GFP_KERNEL|GFP_DMA32 pool for atomic allocations
+[    0.065826] ayw91-1 kernel: audit: initializing netlink subsys (disabled)
+[    0.065940] ayw91-1 kernel: thermal_sys: Registered thermal governor 'fair_share'
+[    0.065941] ayw91-1 kernel: thermal_sys: Registered thermal governor 'bang_bang'
+[    0.065941] ayw91-1 kernel: thermal_sys: Registered thermal governor 'step_wise'
+[    0.065942] ayw91-1 kernel: thermal_sys: Registered thermal governor 'user_space'
+[    0.065943] ayw91-1 kernel: thermal_sys: Registered thermal governor 'power_allocator'
+[    0.065948] ayw91-1 kernel: audit: type=2000 audit(1798088781.418:1): state=initialized audit_enabled=0 res=1
+[    0.065953] ayw91-1 kernel: cpuidle: using governor ladder
+[    0.065955] ayw91-1 kernel: cpuidle: using governor menu
+[    0.066801] ayw91-1 kernel: acpiphp: ACPI Hot Plug PCI Controller Driver version: 0.5
+[    0.066940] ayw91-1 kernel: PCI: ECAM [mem 0xb0000000-0xbfffffff] (base 0xb0000000) for domain 0000 [bus 00-ff]
+[    0.066946] ayw91-1 kernel: PCI: ECAM [mem 0xb0000000-0xbfffffff] reserved as E820 entry
+[    0.066955] ayw91-1 kernel: PCI: Using configuration type 1 for base access
+[    0.067068] ayw91-1 kernel: kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
+[    0.071802] ayw91-1 kernel: HugeTLB: registered 1.00 GiB page size, pre-allocated 0 pages
+[    0.071806] ayw91-1 kernel: HugeTLB: 16380 KiB vmemmap can be freed for a 1.00 GiB page
+[    0.071807] ayw91-1 kernel: HugeTLB: registered 2.00 MiB page size, pre-allocated 0 pages
+[    0.071807] ayw91-1 kernel: HugeTLB: 28 KiB vmemmap can be freed for a 2.00 MiB page
+[    0.072947] ayw91-1 kernel: ACPI: Added _OSI(Module Device)
+[    0.072949] ayw91-1 kernel: ACPI: Added _OSI(Processor Device)
+[    0.072950] ayw91-1 kernel: ACPI: Added _OSI(Processor Aggregator Device)
+[    0.073489] ayw91-1 kernel: ACPI: 1 ACPI AML tables successfully acquired and loaded
+[    0.077979] ayw91-1 kernel: ACPI: \_SB_: platform _OSC: OS support mask [006e7eff]
+[    0.078060] ayw91-1 kernel: ACPI: Interpreter enabled
+[    0.078071] ayw91-1 kernel: ACPI: PM: (supports S0 S3 S4 S5)
+[    0.078072] ayw91-1 kernel: ACPI: Using IOAPIC for interrupt routing
+[    0.078122] ayw91-1 kernel: PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    0.078123] ayw91-1 kernel: PCI: Using E820 reservations for host bridge windows
+[    0.078180] ayw91-1 kernel: ACPI: Enabled 2 GPEs in block 00 to 3F
+[    0.079909] ayw91-1 kernel: ACPI: PCI Root Bridge [PCI0] (domain 0000 [bus 00-ff])
+[    0.079916] ayw91-1 kernel: acpi PNP0A08:00: _OSC: OS supports [ExtendedConfig ASPM ClockPM Segments MSI EDR HPX-Type3]
+[    0.079946] ayw91-1 kernel: acpi PNP0A08:00: _OSC: platform does not support [PCIeHotplug LTR DPC]
+[    0.079974] ayw91-1 kernel: acpi PNP0A08:00: _OSC: OS now controls [SHPCHotplug PME AER PCIeCapability]
+[    0.080140] ayw91-1 kernel: PCI host bridge to bus 0000:00
+[    0.080143] ayw91-1 kernel: pci_bus 0000:00: root bus resource [io  0x0000-0x0cf7 window]
+[    0.080145] ayw91-1 kernel: pci_bus 0000:00: root bus resource [io  0x0d00-0xffff window]
+[    0.080146] ayw91-1 kernel: pci_bus 0000:00: root bus resource [mem 0x000a0000-0x000bffff window]
+[    0.080147] ayw91-1 kernel: pci_bus 0000:00: root bus resource [mem 0x80000000-0xafffffff window]
+[    0.080148] ayw91-1 kernel: pci_bus 0000:00: root bus resource [mem 0xc0000000-0xfebfffff window]
+[    0.080148] ayw91-1 kernel: pci_bus 0000:00: root bus resource [mem 0x380000000000-0x3807ffffffff window]
+[    0.080149] ayw91-1 kernel: pci_bus 0000:00: root bus resource [bus 00-ff]
+[    0.080209] ayw91-1 kernel: pci 0000:00:00.0: [8086:29c0] type 00 class 0x060000 conventional PCI endpoint
+[    0.085020] ayw91-1 kernel: pci 0000:00:01.0: [1af4:1000] type 00 class 0x020000 conventional PCI endpoint
+[    0.085809] ayw91-1 kernel: pci 0000:00:01.0: BAR 0 [io  0xc140-0xc15f]
+[    0.085824] ayw91-1 kernel: pci 0000:00:01.0: BAR 1 [mem 0xfeb80000-0xfeb80fff]
+[    0.085868] ayw91-1 kernel: pci 0000:00:01.0: BAR 4 [mem 0x380000000000-0x380000003fff 64bit pref]
+[    0.085882] ayw91-1 kernel: pci 0000:00:01.0: ROM [mem 0xfea80000-0xfeafffff pref]
+[    0.088811] ayw91-1 kernel: pci 0000:00:02.0: [1af4:1000] type 00 class 0x020000 conventional PCI endpoint
+[    0.089805] ayw91-1 kernel: pci 0000:00:02.0: BAR 0 [io  0xc160-0xc17f]
+[    0.089819] ayw91-1 kernel: pci 0000:00:02.0: BAR 1 [mem 0xfeb81000-0xfeb81fff]
+[    0.089863] ayw91-1 kernel: pci 0000:00:02.0: BAR 4 [mem 0x380000004000-0x380000007fff 64bit pref]
+[    0.089876] ayw91-1 kernel: pci 0000:00:02.0: ROM [mem 0xfeb00000-0xfeb7ffff pref]
+[    0.092802] ayw91-1 kernel: pci 0000:00:03.0: [1af4:1001] type 00 class 0x010000 conventional PCI endpoint
+[    0.093804] ayw91-1 kernel: pci 0000:00:03.0: BAR 0 [io  0xc000-0xc07f]
+[    0.093818] ayw91-1 kernel: pci 0000:00:03.0: BAR 1 [mem 0xfeb82000-0xfeb82fff]
+[    0.093861] ayw91-1 kernel: pci 0000:00:03.0: BAR 4 [mem 0x380000008000-0x38000000bfff 64bit pref]
+[    0.096790] ayw91-1 kernel: pci 0000:00:04.0: [1af4:1001] type 00 class 0x010000 conventional PCI endpoint
+[    0.097580] ayw91-1 kernel: pci 0000:00:04.0: BAR 0 [io  0xc080-0xc0ff]
+[    0.097594] ayw91-1 kernel: pci 0000:00:04.0: BAR 1 [mem 0xfeb83000-0xfeb83fff]
+[    0.097638] ayw91-1 kernel: pci 0000:00:04.0: BAR 4 [mem 0x38000000c000-0x38000000ffff 64bit pref]
+[    0.116840] ayw91-1 kernel: pci 0000:00:1f.0: [8086:2918] type 00 class 0x060100 conventional PCI endpoint
+[    0.117352] ayw91-1 kernel: pci 0000:00:1f.0: quirk: [io  0x0600-0x067f] claimed by ICH6 ACPI/GPIO/TCO
+[    0.117710] ayw91-1 kernel: pci 0000:00:1f.2: [8086:2922] type 00 class 0x010601 conventional PCI endpoint
+[    0.118396] ayw91-1 kernel: pci 0000:00:1f.2: BAR 4 [io  0xc180-0xc19f]
+[    0.118412] ayw91-1 kernel: pci 0000:00:1f.2: BAR 5 [mem 0xfeb84000-0xfeb84fff]
+[    0.118913] ayw91-1 kernel: pci 0000:00:1f.3: [8086:2930] type 00 class 0x0c0500 conventional PCI endpoint
+[    0.119518] ayw91-1 kernel: pci 0000:00:1f.3: BAR 4 [io  0x0700-0x073f]
+[    0.121690] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKA configured for IRQ 10
+[    0.121694] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKA disabled
+[    0.121809] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKB configured for IRQ 10
+[    0.121811] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKB disabled
+[    0.121912] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKC configured for IRQ 11
+[    0.121914] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKC disabled
+[    0.122013] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKD configured for IRQ 11
+[    0.122015] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKD disabled
+[    0.122124] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKE configured for IRQ 10
+[    0.122126] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKE disabled
+[    0.122225] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKF configured for IRQ 10
+[    0.122227] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKF disabled
+[    0.122326] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKG configured for IRQ 11
+[    0.122328] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKG disabled
+[    0.122427] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKH configured for IRQ 11
+[    0.122429] ayw91-1 kernel: ACPI: PCI: Interrupt link LNKH disabled
+[    0.122468] ayw91-1 kernel: ACPI: PCI: Interrupt link GSIA configured for IRQ 16
+[    0.122475] ayw91-1 kernel: ACPI: PCI: Interrupt link GSIB configured for IRQ 17
+[    0.122480] ayw91-1 kernel: ACPI: PCI: Interrupt link GSIC configured for IRQ 18
+[    0.122483] ayw91-1 kernel: ACPI: PCI: Interrupt link GSID configured for IRQ 19
+[    0.122487] ayw91-1 kernel: ACPI: PCI: Interrupt link GSIE configured for IRQ 20
+[    0.122491] ayw91-1 kernel: ACPI: PCI: Interrupt link GSIF configured for IRQ 21
+[    0.122494] ayw91-1 kernel: ACPI: PCI: Interrupt link GSIG configured for IRQ 22
+[    0.122498] ayw91-1 kernel: ACPI: PCI: Interrupt link GSIH configured for IRQ 23
+[    0.122635] ayw91-1 kernel: ACPI: Unable to map lapic to logical cpu number
+[    0.122949] ayw91-1 kernel: iommu: Default domain type: Translated
+[    0.122951] ayw91-1 kernel: iommu: DMA domain TLB invalidation policy: lazy mode
+[    0.123056] ayw91-1 kernel: SCSI subsystem initialized
+[    0.123077] ayw91-1 kernel: libata version 3.00 loaded.
+[    0.123095] ayw91-1 kernel: ACPI: bus type USB registered
+[    0.123105] ayw91-1 kernel: usbcore: registered new interface driver usbfs
+[    0.123111] ayw91-1 kernel: usbcore: registered new interface driver hub
+[    0.123114] ayw91-1 kernel: usbcore: registered new device driver usb
+[    0.123127] ayw91-1 kernel: pps_core: LinuxPPS API ver. 1 registered
+[    0.123128] ayw91-1 kernel: pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    0.123129] ayw91-1 kernel: PTP clock support registered
+[    0.123186] ayw91-1 kernel: EDAC MC: Ver: 3.0.0
+[    0.123685] ayw91-1 kernel: NetLabel: Initializing
+[    0.123687] ayw91-1 kernel: NetLabel:  domain hash size = 128
+[    0.123687] ayw91-1 kernel: NetLabel:  protocols = UNLABELED CIPSOv4 CALIPSO
+[    0.123696] ayw91-1 kernel: NetLabel:  unlabeled traffic allowed by default
+[    0.123730] ayw91-1 kernel: mctp: management component transport protocol core
+[    0.123732] ayw91-1 kernel: NET: Registered PF_MCTP protocol family
+[    0.123738] ayw91-1 kernel: PCI: Using ACPI for IRQ routing
+[    0.314953] ayw91-1 kernel: PCI: pci_cache_line_size set to 64 bytes
+[    0.315133] ayw91-1 kernel: e820: register RAM buffer resource [mem 0x0009fc00-0x0009ffff]
+[    0.315137] ayw91-1 kernel: e820: register RAM buffer resource [mem 0x7f000000-0x7fffffff]
+[    0.315137] ayw91-1 kernel: e820: register RAM buffer resource [mem 0x38f000000-0x38fffffff]
+[    0.315218] ayw91-1 kernel: vgaarb: loaded
+[    0.315335] ayw91-1 kernel: hpet0: at MMIO 0xfed00000, IRQs 2, 8, 0
+[    0.315339] ayw91-1 kernel: hpet0: 3 comparators, 64-bit 100.000000 MHz counter
+[    0.317825] ayw91-1 kernel: clocksource: Switched to clocksource kvm-clock
+[    0.317938] ayw91-1 kernel: VFS: Disk quotas dquot_6.6.0
+[    0.317943] ayw91-1 kernel: VFS: Dquot-cache hash table entries: 512 (order 0, 4096 bytes)
+[    0.318528] ayw91-1 kernel: AppArmor: AppArmor Filesystem Enabled
+[    0.318553] ayw91-1 kernel: acpi PNP0C01:00: Reserved [mem 0xb0000000-0xbfffffff]
+[    0.318569] ayw91-1 kernel: pnp: PnP ACPI init
+[    0.318952] ayw91-1 kernel: pnp: PnP ACPI: found 3 devices
+[    0.324061] ayw91-1 kernel: clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns
+[    0.324124] ayw91-1 kernel: NET: Registered PF_INET protocol family
+[    0.324232] ayw91-1 kernel: IP idents hash table entries: 65536 (order: 7, 524288 bytes, linear)
+[    0.332630] ayw91-1 kernel: tcp_listen_portaddr_hash hash table entries: 2048 (order: 3, 32768 bytes, linear)
+[    0.332645] ayw91-1 kernel: Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.332659] ayw91-1 kernel: TCP established hash table entries: 32768 (order: 6, 262144 bytes, linear)
+[    0.332765] ayw91-1 kernel: TCP bind hash table entries: 32768 (order: 8, 1048576 bytes, linear)
+[    0.332787] ayw91-1 kernel: TCP: Hash tables configured (established 32768 bind 32768)
+[    0.332867] ayw91-1 kernel: MPTCP token hash table entries: 4096 (order: 5, 98304 bytes, linear)
+[    0.332884] ayw91-1 kernel: UDP hash table entries: 2048 (order: 5, 131072 bytes, linear)
+[    0.332892] ayw91-1 kernel: UDP-Lite hash table entries: 2048 (order: 5, 131072 bytes, linear)
+[    0.332934] ayw91-1 kernel: NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.332940] ayw91-1 kernel: NET: Registered PF_XDP protocol family
+[    0.332950] ayw91-1 kernel: pci_bus 0000:00: resource 4 [io  0x0000-0x0cf7 window]
+[    0.332953] ayw91-1 kernel: pci_bus 0000:00: resource 5 [io  0x0d00-0xffff window]
+[    0.332954] ayw91-1 kernel: pci_bus 0000:00: resource 6 [mem 0x000a0000-0x000bffff window]
+[    0.332954] ayw91-1 kernel: pci_bus 0000:00: resource 7 [mem 0x80000000-0xafffffff window]
+[    0.332955] ayw91-1 kernel: pci_bus 0000:00: resource 8 [mem 0xc0000000-0xfebfffff window]
+[    0.332956] ayw91-1 kernel: pci_bus 0000:00: resource 9 [mem 0x380000000000-0x3807ffffffff window]
+[    0.333078] ayw91-1 kernel: PCI: CLS 0 bytes, default 64
+[    0.333142] ayw91-1 kernel: PCI-DMA: Using software bounce buffering for IO (SWIOTLB)
+[    0.333144] ayw91-1 kernel: software IO TLB: mapped [mem 0x000000007b000000-0x000000007f000000] (64MB)
+[    0.333192] ayw91-1 kernel: clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x6d57f2b4e54, max_idle_ns: 881590952995 ns
+[    0.333245] ayw91-1 kernel: Trying to unpack rootfs image as initramfs...
+[    0.335882] ayw91-1 kernel: clocksource: Switched to clocksource tsc
+[    0.336250] ayw91-1 kernel: Initialise system trusted keyrings
+[    0.336263] ayw91-1 kernel: Key type blacklist registered
+[    0.336327] ayw91-1 kernel: workingset: timestamp_bits=36 max_order=20 bucket_order=0
+[    0.336474] ayw91-1 kernel: squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[    0.336513] ayw91-1 kernel: fuse: init (API version 7.45)
+[    0.336578] ayw91-1 kernel: integrity: Platform Keyring initialized
+[    0.336580] ayw91-1 kernel: integrity: Machine keyring initialized
+[    0.347387] ayw91-1 kernel: Key type asymmetric registered
+[    0.347393] ayw91-1 kernel: Asymmetric key parser 'x509' registered
+[    0.347426] ayw91-1 kernel: Block layer SCSI generic (bsg) driver version 0.4 loaded (major 242)
+[    0.347486] ayw91-1 kernel: io scheduler mq-deadline registered
+[    0.347572] ayw91-1 kernel: ledtrig-cpu: registered to indicate activity on CPUs
+[    0.347669] ayw91-1 kernel: input: Power Button as /devices/platform/LNXPWRBN:00/input/input0
+[    0.347718] ayw91-1 kernel: ACPI: button: Power Button [PWRF]
+[    0.348055] ayw91-1 kernel: ACPI: \_SB_.GSIF: Enabled at IRQ 21
+[    0.351388] ayw91-1 kernel: ACPI: \_SB_.GSIG: Enabled at IRQ 22
+[    0.352588] ayw91-1 kernel: ACPI: \_SB_.GSIH: Enabled at IRQ 23
+[    0.353224] ayw91-1 kernel: Freeing initrd memory: 62004K
+[    0.354229] ayw91-1 kernel: ACPI: \_SB_.GSIE: Enabled at IRQ 20
+[    0.355382] ayw91-1 kernel: Serial: 8250/16550 driver, 32 ports, IRQ sharing enabled
+[    0.378288] ayw91-1 kernel: 00:02: ttyS0 at I/O 0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+[    0.379344] ayw91-1 kernel: Linux agpgart interface v0.103
+[    0.379949] ayw91-1 kernel: loop: module loaded
+[    0.380152] ayw91-1 kernel: virtio_blk virtio2: 3/0/0 default/read/poll queues
+[    0.381392] ayw91-1 kernel: virtio_blk virtio2: [vda] 83886080 512-byte logical blocks (42.9 GB/40.0 GiB)
+[    0.382170] ayw91-1 kernel:  vda: vda1 vda14 vda15 vda16
+[    0.382415] ayw91-1 kernel: virtio_blk virtio3: 3/0/0 default/read/poll queues
+[    0.383550] ayw91-1 kernel: virtio_blk virtio3: [vdb] 2118 512-byte logical blocks (1.08 MB/1.03 MiB)
+[    0.384155] ayw91-1 kernel: ACPI: bus type drm_connector registered
+[    0.384258] ayw91-1 kernel: tun: Universal TUN/TAP device driver, 1.6
+[    0.386974] ayw91-1 kernel: PPP generic driver version 2.4.2
+[    0.387085] ayw91-1 kernel: i8042: PNP: PS/2 Controller [PNP0303:KBD,PNP0f13:MOU] at 0x60,0x64 irq 1,12
+[    0.387880] ayw91-1 kernel: serio: i8042 KBD port at 0x60,0x64 irq 1
+[    0.387886] ayw91-1 kernel: serio: i8042 AUX port at 0x60,0x64 irq 12
+[    0.387951] ayw91-1 kernel: mousedev: PS/2 mouse device common for all mice
+[    0.388246] ayw91-1 kernel: input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input1
+[    0.388462] ayw91-1 kernel: rtc_cmos PNP0B00:00: RTC can wake from S4
+[    0.389041] ayw91-1 kernel: rtc_cmos PNP0B00:00: registered as rtc0
+[    0.389139] ayw91-1 kernel: rtc_cmos PNP0B00:00: setting system clock to 2026-12-24T05:06:21 UTC (1798088781)
+[    0.389205] ayw91-1 kernel: rtc_cmos PNP0B00:00: alarms up to one day, y3k, 242 bytes nvram, hpet irqs
+[    0.389217] ayw91-1 kernel: i2c_dev: i2c /dev entries driver
+[    0.389228] ayw91-1 kernel: device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
+[    0.389246] ayw91-1 kernel: device-mapper: uevent: version 1.0.3
+[    0.389282] ayw91-1 kernel: device-mapper: ioctl: 4.50.0-ioctl (2025-04-28) initialised: dm-devel@lists.linux.dev
+[    0.389284] ayw91-1 kernel: amd_pstate: The CPPC feature is supported but currently disabled by the BIOS.
+                               Please enable it if your BIOS has the CPPC option.
+[    0.389285] ayw91-1 kernel: amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
+[    0.389329] ayw91-1 kernel: drop_monitor: Initializing network drop monitor service
+[    0.389387] ayw91-1 kernel: NET: Registered PF_INET6 protocol family
+[    0.389544] ayw91-1 kernel: Segment Routing with IPv6
+[    0.389548] ayw91-1 kernel: In-situ OAM (IOAM) with IPv6
+[    0.389558] ayw91-1 kernel: NET: Registered PF_PACKET protocol family
+[    0.389576] ayw91-1 kernel: Key type dns_resolver registered
+[    0.389734] ayw91-1 kernel: IPI shorthand broadcast: enabled
+[    0.390407] ayw91-1 kernel: sched_clock: Marking stable (386004523, 3840653)->(392923724, -3078548)
+[    0.390513] ayw91-1 kernel: registered taskstats version 1
+[    0.393467] ayw91-1 kernel: Demotion targets for Node 0: null
+[    0.393526] ayw91-1 kernel: Key type .fscrypt registered
+[    0.393527] ayw91-1 kernel: Key type fscrypt-provisioning registered
+[    0.393563] ayw91-1 kernel: Key type big_key registered
+[    0.393685] ayw91-1 kernel: Key type encrypted registered
+[    0.393687] ayw91-1 kernel: AppArmor: AppArmor sha256 policy hashing enabled
+[    0.393689] ayw91-1 kernel: ima: No TPM chip found, activating TPM-bypass!
+[    0.393912] ayw91-1 kernel: ima: Allocated hash algorithm: sha256
+[    0.393919] ayw91-1 kernel: ima: No architecture policies found
+[    0.393936] ayw91-1 kernel: evm: Initialising EVM extended attributes:
+[    0.393937] ayw91-1 kernel: evm: security.selinux
+[    0.393937] ayw91-1 kernel: evm: security.SMACK64
+[    0.393937] ayw91-1 kernel: evm: security.SMACK64EXEC
+[    0.393938] ayw91-1 kernel: evm: security.SMACK64TRANSMUTE
+[    0.393938] ayw91-1 kernel: evm: security.SMACK64MMAP
+[    0.393938] ayw91-1 kernel: evm: security.apparmor
+[    0.393939] ayw91-1 kernel: evm: security.ima
+[    0.393939] ayw91-1 kernel: evm: security.capability
+[    0.393940] ayw91-1 kernel: evm: HMAC attrs: 0x1
+[    0.394136] ayw91-1 kernel: PM:   Magic number: 6:434:113
+[    0.394270] ayw91-1 kernel: RAS: Correctable Errors collector initialized.
+[    0.394392] ayw91-1 kernel: clk: Disabling unused clocks
+[    0.394393] ayw91-1 kernel: PM: genpd: Disabling unused power domains
+[    0.395121] ayw91-1 kernel: Freeing unused decrypted memory: 2028K
+[    0.395331] ayw91-1 kernel: Freeing unused kernel image (initmem) memory: 5448K
+[    0.395339] ayw91-1 kernel: Write protecting the kernel read-only data: 43008k
+[    0.395495] ayw91-1 kernel: Freeing unused kernel image (text/rodata gap) memory: 1272K
+[    0.395637] ayw91-1 kernel: Freeing unused kernel image (rodata/data gap) memory: 1768K
+[    0.414119] ayw91-1 kernel: x86/mm: Checked W+X mappings: passed, no W+X pages found.
+[    0.414130] ayw91-1 kernel: Run /init as init process
+[    0.414132] ayw91-1 kernel:   with arguments:
+[    0.414133] ayw91-1 kernel:     /init
+[    0.414133] ayw91-1 kernel:     nousershstk
+[    0.414134] ayw91-1 kernel:   with environment:
+[    0.414134] ayw91-1 kernel:     HOME=/
+[    0.414134] ayw91-1 kernel:     TERM=linux
+[    0.414135] ayw91-1 kernel:     cloud-init=disabled
+[    0.427793] ayw91-1 kernel: nd_pmem namespace0.0: unable to guarantee persistence of writes
+[    0.430734] ayw91-1 kernel: EXT4-fs (pmem0): 9 orphan inodes deleted
+[    0.430740] ayw91-1 kernel: EXT4-fs (pmem0): recovery complete
+[    0.430759] ayw91-1 kernel: EXT4-fs (pmem0): mounted filesystem ca172845-000e-4735-8756-b6cd524721cd r/w with ordered data mode. Quota mode: none.
+[    0.456259] ayw91-1 kernel: Setting dangerous option force_avic - tainting kernel
+[    0.456370] ayw91-1 kernel: kvm_amd: TSC scaling supported
+[    0.456376] ayw91-1 kernel: kvm_amd: Nested Virtualization enabled
+[    0.456379] ayw91-1 kernel: kvm_amd: Nested Paging enabled
+[    0.456384] ayw91-1 kernel: kvm_amd: LBR virtualization supported
+[    0.456387] ayw91-1 kernel: kvm_amd: Virtual VMLOAD VMSAVE supported
+[    0.456387] ayw91-1 kernel: kvm_amd: Virtual GIF supported
+[    0.456387] ayw91-1 kernel: kvm_amd: Virtual NMI enabled
+[    0.486111] ayw91-1 kernel: virtax_host: loading out-of-tree module taints kernel.
+[    0.486119] ayw91-1 kernel: virtax_host: module verification failed: signature and/or required key missing - tainting kernel
+[    0.507282] ayw91-1 kernel: virtax_host: machines' pages come from the kept region, 5120 MiB at 0x100000000, 5000 MiB of them for pages
+[    0.507454] ayw91-1 kernel: virtax_host: found 12 regions, 25 layers and 176243 pages of the kernel that crashed again in 20384 us; 0 regions are refused, 0 pages were in no layer any more
+[    0.577064] ayw91-1 kernel: SMP alternatives: switching to SMP code
+[    0.588932] ayw91-1 kernel: smpboot: Booting Node 0 Processor 1 APIC 0x1
+[    0.598734] ayw91-1 kernel: smpboot: Booting Node 0 Processor 2 APIC 0x3
+[    0.603159] ayw91-1 kernel: pci 0000:00:03.0: [1af4:1001] type 00 class 0x010000 conventional PCI endpoint
+[    0.604156] ayw91-1 kernel: pci 0000:00:03.0: BAR 0 [io  0xc000-0xc07f]
+[    0.604179] ayw91-1 kernel: pci 0000:00:03.0: BAR 1 [mem 0xfeb82000-0xfeb82fff]
+[    0.604221] ayw91-1 kernel: pci 0000:00:03.0: BAR 4 [mem 0x380000008000-0x38000000bfff 64bit pref]
+[    0.608688] ayw91-1 kernel: virtio_net virtio0 raise0: renamed from eth0
+[    0.608861] ayw91-1 kernel: virtio_net virtio1 raise1: renamed from eth1
+[    0.609138] ayw91-1 kernel: virtio_net virtio0 enp0s1: renamed from raise0
+[    0.609275] ayw91-1 kernel: virtio_net virtio1 enp0s2: renamed from raise1
+[    0.616932] ayw91-1 kernel: pci 0000:00:03.0: BAR 4 [mem 0x380000008000-0x38000000bfff 64bit pref]: assigned
+[    0.617270] ayw91-1 kernel: pci 0000:00:03.0: BAR 1 [mem 0x80000000-0x80000fff]: assigned
+[    0.617589] ayw91-1 kernel: pci 0000:00:03.0: BAR 0 [io  0x1000-0x107f]: assigned
+[    0.619347] ayw91-1 kernel: virtio_blk virtio2: 3/0/0 default/read/poll queues
+[    0.620513] ayw91-1 kernel: virtio_blk virtio2: [vda] 83886080 512-byte logical blocks (42.9 GB/40.0 GiB)
+[    0.621366] ayw91-1 kernel:  vda: vda1 vda14 vda15 vda16
+[    0.672531] ayw91-1 kernel: EXT4-fs (vda1): recovery complete
+[    0.672708] ayw91-1 kernel: EXT4-fs (vda1): mounted filesystem 49f4dbbd-3903-43fd-a853-f3182dc12f52 r/w with ordered data mode. Quota mode: none.
+[    1.390956] ayw91-1 systemd[1]: Inserted module 'autofs4'
+[    1.412020] ayw91-1 systemd[1]: systemd 255.4-1ubuntu8.19 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +SMACK +SECCOMP +GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +IPTC +KMOD +LIBCRYPTSETUP +LIBFDISK +PCRE2 -PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD -BPF_FRAMEWORK -XKBCOMMON +UTMP +SYSVINIT default-hierarchy=unified)
+[    1.412025] ayw91-1 systemd[1]: Detected virtualization kvm.
+[    1.412041] ayw91-1 systemd[1]: Detected architecture x86-64.
+[    1.412555] ayw91-1 systemd[1]: Hostname set to <ayw91-1>.
+[    1.899351] ayw91-1 systemd[1]: Queued start job for default target graphical.target.
+[    1.912508] ayw91-1 systemd[1]: Unnecessary job was removed for dev-pmem0.device - /dev/pmem0.
+[    1.913552] ayw91-1 systemd[1]: Created slice system-modprobe.slice - Slice /system/modprobe.
+[    1.914340] ayw91-1 systemd[1]: Created slice system-serial\x2dgetty.slice - Slice /system/serial-getty.
+[    1.914618] ayw91-1 systemd[1]: Created slice system-systemd\x2dfsck.slice - Slice /system/systemd-fsck.
+[    1.914782] ayw91-1 systemd[1]: Created slice user.slice - User and Session Slice.
+[    1.914886] ayw91-1 systemd[1]: Started systemd-ask-password-wall.path - Forward Password Requests to Wall Directory Watch.
+[    1.915154] ayw91-1 systemd[1]: Set up automount proc-sys-fs-binfmt_misc.automount - Arbitrary Executable File Formats File System Automount Point.
+[    1.915184] ayw91-1 systemd[1]: Expecting device dev-disk-by\x2dlabel-BOOT.device - /dev/disk/by-label/BOOT...
+[    1.915188] ayw91-1 systemd[1]: Expecting device dev-disk-by\x2dlabel-UEFI.device - /dev/disk/by-label/UEFI...
+[    1.915192] ayw91-1 systemd[1]: Expecting device dev-ttyS0.device - /dev/ttyS0...
+[    1.915217] ayw91-1 systemd[1]: Reached target integritysetup.target - Local Integrity Protected Volumes.
+[    1.915243] ayw91-1 systemd[1]: Reached target slices.target - Slice Units.
+[    1.915253] ayw91-1 systemd[1]: Reached target swap.target - Swaps.
+[    1.915263] ayw91-1 systemd[1]: Reached target veritysetup.target - Local Verity Protected Volumes.
+[    1.915325] ayw91-1 systemd[1]: Listening on dm-event.socket - Device-mapper event daemon FIFOs.
+[    1.915425] ayw91-1 systemd[1]: Listening on lvm2-lvmpolld.socket - LVM2 poll daemon socket.
+[    1.915523] ayw91-1 systemd[1]: Listening on multipathd.socket - multipathd control socket.
+[    1.915596] ayw91-1 systemd[1]: Listening on syslog.socket - Syslog Socket.
+[    1.915665] ayw91-1 systemd[1]: Listening on systemd-fsckd.socket - fsck to fsckd communication Socket.
+[    1.915711] ayw91-1 systemd[1]: Listening on systemd-initctl.socket - initctl Compatibility Named Pipe.
+[    1.915792] ayw91-1 systemd[1]: Listening on systemd-journald-dev-log.socket - Journal Socket (/dev/log).
+[    1.917029] ayw91-1 systemd[1]: Listening on systemd-journald.socket - Journal Socket.
+[    1.917154] ayw91-1 systemd[1]: Listening on systemd-networkd.socket - Network Service Netlink Socket.
+[    1.917169] ayw91-1 systemd[1]: systemd-pcrextend.socket - TPM2 PCR Extension (Varlink) was skipped because of an unmet condition check (ConditionSecurity=measured-uki).
+[    1.917240] ayw91-1 systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
+[    1.917269] ayw91-1 systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
+[    1.918357] ayw91-1 systemd[1]: Mounting dev-hugepages.mount - Huge Pages File System...
+[    1.921982] ayw91-1 systemd[1]: Mounting dev-mqueue.mount - POSIX Message Queue File System...
+[    1.923944] ayw91-1 systemd[1]: Mounting sys-kernel-debug.mount - Kernel Debug File System...
+[    1.924502] ayw91-1 systemd[1]: Mounting sys-kernel-tracing.mount - Kernel Trace File System...
+[    1.933768] ayw91-1 systemd[1]: Starting systemd-journald.service - Journal Service...
+[    1.936223] ayw91-1 systemd[1]: Starting keyboard-setup.service - Set the console keyboard layout...
+[    1.939980] ayw91-1 systemd[1]: Starting kmod-static-nodes.service - Create List of Static Device Nodes...
+[    1.948253] ayw91-1 systemd[1]: Starting lvm2-monitor.service - Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling...
+[    1.955328] ayw91-1 systemd-journald[738]: Collecting audit messages is disabled.
+[    1.969705] ayw91-1 systemd[1]: Started memory.service.
+[    1.975512] ayw91-1 systemd[1]: Starting modprobe@configfs.service - Load Kernel Module configfs...
+[    1.977214] ayw91-1 systemd[1]: Starting modprobe@dm_mod.service - Load Kernel Module dm_mod...
+[    1.981420] ayw91-1 systemd[1]: Starting modprobe@drm.service - Load Kernel Module drm...
+[    1.984450] ayw91-1 systemd[1]: Starting modprobe@efi_pstore.service - Load Kernel Module efi_pstore...
+[    1.988262] ayw91-1 systemd[1]: Starting modprobe@fuse.service - Load Kernel Module fuse...
+[    1.989105] ayw91-1 systemd[1]: Starting modprobe@loop.service - Load Kernel Module loop...
+[    1.989136] ayw91-1 systemd[1]: netplan-ovs-cleanup.service - OpenVSwitch configuration for cleanup was skipped because of an unmet condition check (ConditionFileIsExecutable=/usr/bin/ovs-vsctl).
+[    1.989201] ayw91-1 systemd[1]: systemd-fsck-root.service - File System Check on Root Device was skipped because of an unmet condition check (ConditionPathIsReadWrite=!/).
+[    2.009017] ayw91-1 systemd[1]: Starting systemd-modules-load.service - Load Kernel Modules...
+[    2.009061] ayw91-1 systemd[1]: systemd-pcrmachine.service - TPM2 PCR Machine ID Measurement was skipped because of an unmet condition check (ConditionSecurity=measured-uki).
+[    2.009958] ayw91-1 systemd[1]: Starting systemd-remount-fs.service - Remount Root and Kernel File Systems...
+[    2.009998] ayw91-1 systemd[1]: systemd-tpm2-setup-early.service - TPM2 SRK Setup (Early) was skipped because of an unmet condition check (ConditionSecurity=measured-uki).
+[    2.010636] ayw91-1 systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
+[    2.012423] ayw91-1 systemd[1]: Started systemd-journald.service - Journal Service.
+[    2.035755] ayw91-1 kernel: EXT4-fs (vda1): re-mounted 49f4dbbd-3903-43fd-a853-f3182dc12f52.
+[    2.069384] ayw91-1 systemd-journald[738]: Received client request to flush runtime journal.
+[    2.075749] ayw91-1 systemd-journald[738]: File /var/log/journal/9eef93fb46214fa5a72ec30043c92c8c/system.journal corrupted or uncleanly shut down, renaming and replacing.
+[    2.349822] ayw91-1 kernel: lpc_ich 0000:00:1f.0: I/O space for GPIO uninitialized
+[    2.357819] ayw91-1 kernel: input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input4
+[    2.367620] ayw91-1 kernel: ACPI: \_SB_.GSIA: Enabled at IRQ 16
+[    2.369086] ayw91-1 kernel: i801_smbus 0000:00:1f.3: SMBus using PCI interrupt
+[    2.369929] ayw91-1 kernel: ahci 0000:00:1f.2: AHCI vers 0001.0000, 32 command slots, 1.5 Gbps, SATA mode
+[    2.370162] ayw91-1 kernel: ahci 0000:00:1f.2: 6/6 ports implemented (port mask 0x3f)
+[    2.370362] ayw91-1 kernel: ahci 0000:00:1f.2: flags: 64bit ncq only 
+[    2.371008] ayw91-1 kernel: i2c i2c-0: Memory type 0x07 not supported yet, not instantiating SPD
+[    2.372917] ayw91-1 kernel: scsi host0: ahci
+[    2.375480] ayw91-1 kernel: scsi host1: ahci
+[    2.377409] ayw91-1 kernel: scsi host2: ahci
+[    2.386888] ayw91-1 kernel: scsi host3: ahci
+[    2.387788] ayw91-1 kernel: scsi host4: ahci
+[    2.390647] ayw91-1 kernel: input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input3
+[    2.391249] ayw91-1 kernel: scsi host5: ahci
+[    2.391524] ayw91-1 kernel: ata1: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84100 irq 38 lpm-pol 1
+[    2.391767] ayw91-1 kernel: ata2: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84180 irq 38 lpm-pol 1
+[    2.394546] ayw91-1 kernel: ata3: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84200 irq 38 lpm-pol 1
+[    2.394736] ayw91-1 kernel: ata4: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84280 irq 38 lpm-pol 1
+[    2.394952] ayw91-1 kernel: ata5: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84300 irq 38 lpm-pol 1
+[    2.395097] ayw91-1 kernel: ata6: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84380 irq 38 lpm-pol 1
+[    2.418183] ayw91-1 kernel: EXT4-fs (vda16): mounted filesystem 57ca1e72-7b1f-4185-ac6f-14411cb96695 r/w with ordered data mode. Quota mode: none.
+[    2.712804] ayw91-1 kernel: ata1: SATA link down (SStatus 0 SControl 300)
+[    2.714627] ayw91-1 kernel: ata4: SATA link down (SStatus 0 SControl 300)
+[    2.715139] ayw91-1 kernel: ata2: SATA link down (SStatus 0 SControl 300)
+[    2.715625] ayw91-1 kernel: ata6: SATA link down (SStatus 0 SControl 300)
+[    2.717036] ayw91-1 kernel: ata3: SATA link down (SStatus 0 SControl 300)
+[    2.717456] ayw91-1 kernel: ata5: SATA link down (SStatus 0 SControl 300)
+[    3.097459] ayw91-1 kernel: iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    3.100929] ayw91-1 kernel: iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    3.171829] ayw91-1 kernel: audit: type=1400 audit(1798088784.280:118): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=1301 comm="apparmor_parser"
+[    3.421860] ayw91-1 kernel: NET: Registered PF_QIPCRTR protocol family

@@ -1,0 +1,26 @@
+ok    without a machine there is room
+│ Waiting for the disk dsk_a82a494f1616f787c640…
+│ Creating machine mch_f02f8c20d7dabc666d6e
+ok    one machine fits
+│ Waiting for the disk dsk_1d41a369973387fc1f3c…
+│ Creating machine mch_0a795984afbbb27105f4
+ok    two are more than there is, and the first line says so
+      TOO SMALL: the machines here may still take 1319 MiB of the kept region, and 758 MiB are left. When it is full, a machine that needs one more page stands still until there is room again, with a crash or without one. Stop a machine, or give the region more: install.sh --region
+ok    the second line has both numbers
+ok    and they are those that the module gives
+ok    the second Linux waits all the same
+ok    and no strict machine is kept from starting by it
+      both write 640 MiB now and keep them
+ok    the region is full
+ok    a machine stands still, and both are shown as running
+      2 of 2 did not answer
+ok    the second Linux still waits
+PLANTED: a panic
+ok    it went on in a second Linux with both machines
+│ Stopping machine mch_0a795984afbbb27105f4
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 1 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)
+ok    when the other is stopped it goes on, in the same start
+│ Stopping machine mch_f02f8c20d7dabc666d6e
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 1 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)
+ok    and without them there is room again
+short: all as it has to be

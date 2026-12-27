@@ -1,0 +1,5 @@
+# memory for the guest that Linux leaves alone (2 GiB at 16 GiB) and for the small second kernel (1 GiB). undo: reserve.sh undo
+F=/etc/default/grub.d/99-zcrash.cfg; if [ "$1" = undo ]; then mv $F /root/late-own.cfg; else cat > $F <<'EOS'
+GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX crashkernel=1G,high crashkernel=256M,low memmap=2G\\\$0x400000000"
+EOS
+fi; update-grub 2>&1 | tail -1; grep -m1 -oE 'crashkernel=.*' /boot/grub/grub.cfg

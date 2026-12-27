@@ -1,0 +1,8 @@
+  1421 ms the worker is told of 2 machines
+  1568 ms the server's own drives are there
+  1626 ms the storage server is started
+  2704 ms the network is there
+  2707 ms tap virtax-xbac6a0c leads nowhere yet: raise-net did not say why
+  2727 ms machine mch_c9ed38920ff9a1ca6107 goes on
+  2762 ms machine mch_3a540b478a32e2cb1046 goes on
+  2769 ms 3 processors run

@@ -1,0 +1,10 @@
+# on the server: large reads of a file that was just written in one go, then small writes all over it, then large reads again
+f=/root/ayw/fresh.bin
+one() { fio --name=$1 --filename=$f --direct=1 --ioengine=libaio --time_based --runtime=8 --group_reporting --output-format=json "${@:2}" | python3 -I -c 'import json,sys; t=sys.stdin.read(); j=json.loads(t[t.index("{"):])["jobs"][0]; r=max((j["read"],j["write"]),key=lambda x:x["iops"]); print(j["jobname"], round(r["iops"]), "a second", round(r["bw_bytes"]/1e6), "MB/s", "99 of 100 under", round(r["clat_ns"]["percentile"]["99.000000"]/1e3), "us")'; }
+echo "second Linux: $(grep -c raise.boot= /proc/cmdline), requests $(cat /sys/block/nvme0n1/queue/nr_requests)"
+dd if=/dev/urandom of=$f bs=1M count=4096 conv=fsync status=none
+one large-reads-of-the-new-file --rw=read --bs=1M --iodepth=8
+one large-reads-again --rw=read --bs=1M --iodepth=8
+one small-writes --rw=randwrite --bs=4k --iodepth=32 --numjobs=4 | cut -c1-40
+one large-reads-after-the-writes --rw=read --bs=1M --iodepth=8
+rm $f

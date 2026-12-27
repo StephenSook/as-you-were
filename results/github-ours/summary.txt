@@ -1,0 +1,14 @@
+# Six jobs of GitHub Actions at once, each on a new public computer, all with ./try ours --yes and our build of commit
+# 9f075e0ac, which the job before them made: https://github.com/StephenSook/as-you-were/actions/runs/51659962909
+# Each line was made from the files of its job. The computers are virtual ones, so the server is a virtual computer in one, and its
+# machine one more inside that. No time here is a measurement of our build.
+# "try" is ./try from its first step to its verdict, "job" the whole job with loading this repository and the build. "silence" is
+# the longest wait of the caller, "new connection" the time from the crash to the first answer to a new one.
+# job | processor | what came out | try, s | job, s | silence, s | new connection, s
+1 | AMD EPYC 9V45 96-Core Processor | CARRIED ON: connection kept, boot id same, value kept | 337 | 352 | 3.2 | 3.9
+2 | AMD EPYC 9V45 96-Core Processor | CARRIED ON: connection kept, boot id same, value kept | 289 | 304 | 2.9 | 3.2
+3 | AMD EPYC 9V74 80-Core Processor | CARRIED ON: connection kept, boot id same, value kept | 426 | 438 | 3.4 | 4.0
+4 | AMD EPYC 9V74 80-Core Processor | CARRIED ON: connection kept, boot id same, value kept | 507 | 525 | 2.6 | 5.1
+5 | AMD EPYC 7763 64-Core Processor | not played | - | 3 | - | -
+6 | AMD EPYC 9V74 80-Core Processor | CARRIED ON: connection kept, boot id same, value kept | 356 | 371 | 2.9 | 4.3
+# What came out of all rounds with this build on such computers, later ones too, is counted in all-rounds.txt.

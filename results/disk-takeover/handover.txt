@@ -1,0 +1,32 @@
+A storage server that was started after a crash serves a disk whose machine writes all the time.
+The one of the unit takes over. AWAY_NS: from the moment the machine loses its disk to the moment
+it has it again, in nanoseconds; it tries every 5 ms. OPEN: its requests that wait then. Each is
+answered once, and what was confirmed is read back. Both servers are processes here: there is no
+systemd and no crash, and the machine is a program of the test.
+broken by nothing
+kernel 7.0.0-56-generic
+processor AMD EPYC 4345P 8-Core Processor
+file system ext4
+drive KIOXIA KCD8XPUG1T92
+load before and after 56.69, 60.17, 59.51 | 54.39, 58.73, 59.04
+AWAY_NS 142546010 OPEN 32
+AWAY_NS 138207169 OPEN 32
+AWAY_NS 144806895 OPEN 32
+AWAY_NS 138422024 OPEN 32
+AWAY_NS 143381914 OPEN 32
+AWAY_NS 139010892 OPEN 32
+AWAY_NS 136787089 OPEN 32
+AWAY_NS 141078261 OPEN 32
+AWAY_NS 136930860 OPEN 32
+AWAY_NS 144439684 OPEN 32
+AWAY_NS 133646642 OPEN 32
+AWAY_NS 143104323 OPEN 32
+AWAY_NS 142191306 OPEN 32
+AWAY_NS 140249473 OPEN 32
+AWAY_NS 138827458 OPEN 32
+AWAY_NS 139160475 OPEN 32
+AWAY_NS 143928665 OPEN 32
+AWAY_NS 146665563 OPEN 32
+AWAY_NS 143825942 OPEN 32
+AWAY_NS 141668734 OPEN 32
+FACT {"id": "disk-away-at-takeover", "value": 141.1, "unit": "milliseconds", "n": 20, "worst": 146.7, "commit": "fbfccbe62b3e127547223045406fc6248fcbade2", "run": "bash tests/rounds/disk.sh handover"}

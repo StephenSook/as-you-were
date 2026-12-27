@@ -1,0 +1,34 @@
+# usage: ask.py <seconds> <out> <pause, s> <name=address:port=connections>...   keeps the connections open and asks on each, once in <pause>. What an answer says may never go back.
+import json, socket, struct, sys, threading, time
+long, out, pause, which = float(sys.argv[1]), sys.argv[2], float(sys.argv[3]), sys.argv[4:]
+end = time.time() + long; lock = threading.Lock(); f = open(out, "a", buffering=1); asked = {}
+def put(**k):
+    with lock: f.write(json.dumps(k) + "\n")
+def one(name, at, i, of):
+    host, port = at.split(":"); c = socket.create_connection((host, int(port)), timeout=20); c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1); mine = c.getsockname()[1]
+    c.settimeout(180); time.sleep(i / of * pause); n = 0; last = None; told = 0; worst = 0; put(at=time.time(), name=name, c=i, port=mine, what="open")
+    while time.time() < end:
+        n += 1; t = time.time(); b = b""
+        try:
+            c.sendall(n.to_bytes(8, "little"))
+            while len(b) < 80:
+                p = c.recv(80 - len(b))
+                if not p: raise OSError("closed by the other end")
+                b += p
+        except OSError as e:
+            put(at=t, name=name, c=i, port=mine, n=n, what="ENDED", why=repr(e), waited=round(time.time() - t, 3), last=last); return
+        now = time.time(); wait = now - t; worst = max(worst, wait); q, beat, mono, day, done, wrong, first, second, age, _ = struct.unpack("<10Q", b)
+        row = dict(beat=beat, mono=mono, day=day, done=done, wrong=wrong, first=first, second=second, age=age)
+        if q != n: put(at=t, name=name, c=i, n=n, what="WRONG ANSWER", got=q)
+        if wrong: put(at=t, name=name, c=i, n=n, what="WRONG INSIDE", **row)
+        if last and any(row[k] < last[k] for k in ("beat", "mono", "day", "done", "age")): put(at=t, name=name, c=i, n=n, what="WENT BACK", before=last, now=row)
+        # The machine's clock of the day against ours: the answer was made between t and now.
+        off = [round(day / 1e9 - now, 6), round(day / 1e9 - t, 6)]
+        if wait > 1 or t - told > 60: put(at=t, name=name, c=i, n=n, what="slow" if wait > 1 else "still", waited=round(wait, 4), worst=round(worst, 4), clock=off, **row); told = t; worst = 0
+        last = row; asked[(name, i)] = n; time.sleep(max(0, pause - (time.time() - t)))
+    put(at=time.time(), name=name, c=i, port=mine, n=n, what="end", last=last); c.close()
+def safe(*a):
+    try: one(*a)
+    except Exception as e: put(at=time.time(), name=a[0], c=a[2], what="NOT OPEN OR LOST", why=repr(e))
+t = [threading.Thread(target=safe, args=(name, at, i, int(of))) for name, at, of in (w.split("=") for w in which) for i in range(int(of))]
+[x.start() for x in t]; print("asking", len(t), flush=True); [x.join() for x in t]; print("done", sum(asked.values()), flush=True)

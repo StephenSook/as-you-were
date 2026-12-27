@@ -1,0 +1,622 @@
+# seconds of the second Linux; device; direction (OTHER: meant for another hardware address, Linux drops it); packet. 621 seen, those until 18.331 are here
+   2.1419  card                         passes     TCP caller:59864 > server:31699 [P.] seq 0 ack 0 length 8
+   2.1419  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [P.] seq 0 ack 0 length 8
+   2.1419  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [P.] seq 0 ack 0 length 8
+   2.1419  ingress eth1                 out        TCP caller:59864 > machine:8080 [P.] seq 0 ack 0 length 8
+   2.1419  ingress enp1s0f0np0          out        ARP who has 10.255.255.249, says 10.255.255.250 at 02:76:78:69:6e:67
+   2.1419  server vx-ing                in, to all ARP who has 10.255.255.249, says 10.255.255.250 at 02:76:78:69:6e:67
+   2.1419  ingress enp1s0f0np0          in         ARP 10.255.255.249 is at 5a:ff:8d:16:f3:c3
+   2.1419  server vx-ing                out        ARP 10.255.255.249 is at 5a:ff:8d:16:f3:c3
+   2.1419  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [P.] seq 0 ack 0 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   2.1419  server vx-ing                in         TCP caller:59864 > machine:8080 [P.] seq 0 ack 0 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   2.1419  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [P.] seq 0 ack 0 length 8
+   2.1419  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [P.] seq 0 ack 0 length 8
+   2.1440  server virtax-x9583ef6       in         TCP machine:8080 > caller:59864 [P.] seq 0 ack 8 length 16
+   2.1440  server virtax-net-tun        out        TCP machine:8080 > caller:59864 [P.] seq 0 ack 8 length 16
+   2.1440  server vx-ing                out        TCP machine:8080 > caller:59864 [P.] seq 0 ack 8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   2.1440  ingress enp1s0f0np0          in         TCP machine:8080 > caller:59864 [P.] seq 0 ack 8 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   2.1440  ingress eth1                 in, OTHER  TCP machine:8080 > caller:59864 [P.] seq 0 ack 8 length 16
+   2.1440  ingress enp1s0f0np0          out        TCP server:31699 > caller:59864 [P.] seq 0 ack 8 length 16
+   2.1440  server vx-ing                in         TCP server:31699 > caller:59864 [P.] seq 0 ack 8 length 16
+   2.1440  card                         passes     TCP server:31699 > caller:59864 [P.] seq 0 ack 8 length 16
+   2.1440  server enp1s0f0np0           out        TCP server:31699 > caller:59864 [P.] seq 0 ack 8 length 16
+   2.1825  card                         passes     TCP caller:59864 > server:31699 [.] seq 8 ack 16 length 0
+   2.1825  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [.] seq 8 ack 16 length 0
+   2.1826  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [.] seq 8 ack 16 length 0
+   2.1826  ingress eth1                 out        TCP caller:59864 > machine:8080 [.] seq 8 ack 16 length 0
+   2.1826  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [.] seq 8 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   2.1826  server vx-ing                in         TCP caller:59864 > machine:8080 [.] seq 8 ack 16 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   2.1826  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [.] seq 8 ack 16 length 0
+   2.1826  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [.] seq 8 ack 16 length 0
+   3.2117  card                         passes     TCP caller:59864 > server:31699 [P.] seq 8 ack 16 length 8
+   3.2117  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [P.] seq 8 ack 16 length 8
+   3.2117  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [P.] seq 8 ack 16 length 8
+   3.2117  ingress eth1                 out        TCP caller:59864 > machine:8080 [P.] seq 8 ack 16 length 8
+   3.2117  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [P.] seq 8 ack 16 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   3.2117  server vx-ing                in         TCP caller:59864 > machine:8080 [P.] seq 8 ack 16 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   3.2117  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [P.] seq 8 ack 16 length 8
+   3.2117  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [P.] seq 8 ack 16 length 8
+   3.2119  server virtax-x9583ef6       in         TCP machine:8080 > caller:59864 [P.] seq 16 ack 16 length 16
+   3.2119  server virtax-net-tun        out        TCP machine:8080 > caller:59864 [P.] seq 16 ack 16 length 16
+   3.2119  server vx-ing                out        TCP machine:8080 > caller:59864 [P.] seq 16 ack 16 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   3.2119  ingress enp1s0f0np0          in         TCP machine:8080 > caller:59864 [P.] seq 16 ack 16 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   3.2119  ingress eth1                 in, OTHER  TCP machine:8080 > caller:59864 [P.] seq 16 ack 16 length 16
+   3.2119  ingress enp1s0f0np0          out        TCP server:31699 > caller:59864 [P.] seq 16 ack 16 length 16
+   3.2119  server vx-ing                in         TCP server:31699 > caller:59864 [P.] seq 16 ack 16 length 16
+   3.2119  card                         passes     TCP server:31699 > caller:59864 [P.] seq 16 ack 16 length 16
+   3.2119  server enp1s0f0np0           out        TCP server:31699 > caller:59864 [P.] seq 16 ack 16 length 16
+   3.2484  card                         passes     TCP caller:59864 > server:31699 [.] seq 16 ack 32 length 0
+   3.2484  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [.] seq 16 ack 32 length 0
+   3.2484  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [.] seq 16 ack 32 length 0
+   3.2484  ingress eth1                 out        TCP caller:59864 > machine:8080 [.] seq 16 ack 32 length 0
+   3.2484  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [.] seq 16 ack 32 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   3.2484  server vx-ing                in         TCP caller:59864 > machine:8080 [.] seq 16 ack 32 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   3.2484  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [.] seq 16 ack 32 length 0
+   3.2484  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [.] seq 16 ack 32 length 0
+   4.2791  card                         passes     TCP caller:59864 > server:31699 [P.] seq 16 ack 32 length 8
+   4.2791  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [P.] seq 16 ack 32 length 8
+   4.2791  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [P.] seq 16 ack 32 length 8
+   4.2791  ingress eth1                 out        TCP caller:59864 > machine:8080 [P.] seq 16 ack 32 length 8
+   4.2791  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [P.] seq 16 ack 32 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   4.2791  server vx-ing                in         TCP caller:59864 > machine:8080 [P.] seq 16 ack 32 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   4.2791  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [P.] seq 16 ack 32 length 8
+   4.2791  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [P.] seq 16 ack 32 length 8
+   4.2793  server virtax-x9583ef6       in         TCP machine:8080 > caller:59864 [P.] seq 32 ack 24 length 16
+   4.2793  server virtax-net-tun        out        TCP machine:8080 > caller:59864 [P.] seq 32 ack 24 length 16
+   4.2793  server vx-ing                out        TCP machine:8080 > caller:59864 [P.] seq 32 ack 24 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   4.2793  ingress enp1s0f0np0          in         TCP machine:8080 > caller:59864 [P.] seq 32 ack 24 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   4.2793  ingress eth1                 in, OTHER  TCP machine:8080 > caller:59864 [P.] seq 32 ack 24 length 16
+   4.2793  ingress enp1s0f0np0          out        TCP server:31699 > caller:59864 [P.] seq 32 ack 24 length 16
+   4.2793  server vx-ing                in         TCP server:31699 > caller:59864 [P.] seq 32 ack 24 length 16
+   4.2793  card                         passes     TCP server:31699 > caller:59864 [P.] seq 32 ack 24 length 16
+   4.2793  server enp1s0f0np0           out        TCP server:31699 > caller:59864 [P.] seq 32 ack 24 length 16
+   4.3106  card                         passes     TCP caller:59864 > server:31699 [.] seq 24 ack 48 length 0
+   4.3106  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [.] seq 24 ack 48 length 0
+   4.3106  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [.] seq 24 ack 48 length 0
+   4.3106  ingress eth1                 out        TCP caller:59864 > machine:8080 [.] seq 24 ack 48 length 0
+   4.3106  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [.] seq 24 ack 48 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   4.3106  server vx-ing                in         TCP caller:59864 > machine:8080 [.] seq 24 ack 48 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   4.3106  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [.] seq 24 ack 48 length 0
+   4.3106  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [.] seq 24 ack 48 length 0
+   5.3482  card                         passes     TCP caller:59864 > server:31699 [P.] seq 24 ack 48 length 8
+   5.3482  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [P.] seq 24 ack 48 length 8
+   5.3482  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [P.] seq 24 ack 48 length 8
+   5.3482  ingress eth1                 out        TCP caller:59864 > machine:8080 [P.] seq 24 ack 48 length 8
+   5.3482  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [P.] seq 24 ack 48 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   5.3482  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [P.] seq 24 ack 48 length 8
+   5.3482  server vx-ing                in         TCP caller:59864 > machine:8080 [P.] seq 24 ack 48 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   5.3482  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [P.] seq 24 ack 48 length 8
+   5.3484  server virtax-x9583ef6       in         TCP machine:8080 > caller:59864 [P.] seq 48 ack 32 length 16
+   5.3484  server virtax-net-tun        out        TCP machine:8080 > caller:59864 [P.] seq 48 ack 32 length 16
+   5.3484  server vx-ing                out        TCP machine:8080 > caller:59864 [P.] seq 48 ack 32 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   5.3484  ingress enp1s0f0np0          in         TCP machine:8080 > caller:59864 [P.] seq 48 ack 32 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   5.3484  ingress eth1                 in, OTHER  TCP machine:8080 > caller:59864 [P.] seq 48 ack 32 length 16
+   5.3484  ingress enp1s0f0np0          out        TCP server:31699 > caller:59864 [P.] seq 48 ack 32 length 16
+   5.3484  server vx-ing                in         TCP server:31699 > caller:59864 [P.] seq 48 ack 32 length 16
+   5.3484  card                         passes     TCP server:31699 > caller:59864 [P.] seq 48 ack 32 length 16
+   5.3484  server enp1s0f0np0           out        TCP server:31699 > caller:59864 [P.] seq 48 ack 32 length 16
+   5.3850  card                         passes     TCP caller:59864 > server:31699 [.] seq 32 ack 64 length 0
+   5.3850  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [.] seq 32 ack 64 length 0
+   5.3850  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [.] seq 32 ack 64 length 0
+   5.3850  ingress eth1                 out        TCP caller:59864 > machine:8080 [.] seq 32 ack 64 length 0
+   5.3850  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [.] seq 32 ack 64 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   5.3850  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [.] seq 32 ack 64 length 0
+   5.3850  server vx-ing                in         TCP caller:59864 > machine:8080 [.] seq 32 ack 64 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   5.3850  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [.] seq 32 ack 64 length 0
+   6.4241  card                         passes     TCP caller:59864 > server:31699 [P.] seq 32 ack 64 length 8
+   6.4241  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [P.] seq 32 ack 64 length 8
+   6.4241  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [P.] seq 32 ack 64 length 8
+   6.4241  ingress eth1                 out        TCP caller:59864 > machine:8080 [P.] seq 32 ack 64 length 8
+   6.4241  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [P.] seq 32 ack 64 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   6.4241  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [P.] seq 32 ack 64 length 8
+   6.4241  server vx-ing                in         TCP caller:59864 > machine:8080 [P.] seq 32 ack 64 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   6.4241  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [P.] seq 32 ack 64 length 8
+   6.4243  server virtax-x9583ef6       in         TCP machine:8080 > caller:59864 [P.] seq 64 ack 40 length 16
+   6.4243  server virtax-net-tun        out        TCP machine:8080 > caller:59864 [P.] seq 64 ack 40 length 16
+   6.4243  server vx-ing                out        TCP machine:8080 > caller:59864 [P.] seq 64 ack 40 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   6.4243  ingress enp1s0f0np0          in         TCP machine:8080 > caller:59864 [P.] seq 64 ack 40 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   6.4243  ingress eth1                 in, OTHER  TCP machine:8080 > caller:59864 [P.] seq 64 ack 40 length 16
+   6.4243  ingress enp1s0f0np0          out        TCP server:31699 > caller:59864 [P.] seq 64 ack 40 length 16
+   6.4243  server vx-ing                in         TCP server:31699 > caller:59864 [P.] seq 64 ack 40 length 16
+   6.4243  card                         passes     TCP server:31699 > caller:59864 [P.] seq 64 ack 40 length 16
+   6.4243  server enp1s0f0np0           out        TCP server:31699 > caller:59864 [P.] seq 64 ack 40 length 16
+   6.4555  card                         passes     TCP caller:59864 > server:31699 [.] seq 40 ack 80 length 0
+   6.4555  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [.] seq 40 ack 80 length 0
+   6.4555  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [.] seq 40 ack 80 length 0
+   6.4555  ingress eth1                 out        TCP caller:59864 > machine:8080 [.] seq 40 ack 80 length 0
+   6.4555  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [.] seq 40 ack 80 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   6.4555  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [.] seq 40 ack 80 length 0
+   6.4555  server vx-ing                in         TCP caller:59864 > machine:8080 [.] seq 40 ack 80 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   6.4555  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [.] seq 40 ack 80 length 0
+   7.1636  server vx-ing                out        ARP who has 10.255.255.250, says 10.255.255.249 at 5a:ff:8d:16:f3:c3
+   7.1636  ingress enp1s0f0np0          in         ARP who has 10.255.255.250, says 10.255.255.249 at 5a:ff:8d:16:f3:c3
+   7.1636  ingress enp1s0f0np0          out        ARP 10.255.255.250 is at 02:76:78:69:6e:67
+   7.1636  server vx-ing                in         ARP 10.255.255.250 is at 02:76:78:69:6e:67
+   7.4917  card                         passes     TCP caller:59864 > server:31699 [P.] seq 40 ack 80 length 8
+   7.4917  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [P.] seq 40 ack 80 length 8
+   7.4917  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [P.] seq 40 ack 80 length 8
+   7.4917  ingress eth1                 out        TCP caller:59864 > machine:8080 [P.] seq 40 ack 80 length 8
+   7.4917  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [P.] seq 40 ack 80 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   7.4917  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [P.] seq 40 ack 80 length 8
+   7.4917  server vx-ing                in         TCP caller:59864 > machine:8080 [P.] seq 40 ack 80 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   7.4917  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [P.] seq 40 ack 80 length 8
+   7.4918  server virtax-x9583ef6       in         TCP machine:8080 > caller:59864 [P.] seq 80 ack 48 length 16
+   7.4918  server virtax-net-tun        out        TCP machine:8080 > caller:59864 [P.] seq 80 ack 48 length 16
+   7.4919  server vx-ing                out        TCP machine:8080 > caller:59864 [P.] seq 80 ack 48 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   7.4919  ingress enp1s0f0np0          in         TCP machine:8080 > caller:59864 [P.] seq 80 ack 48 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   7.4919  ingress eth1                 in, OTHER  TCP machine:8080 > caller:59864 [P.] seq 80 ack 48 length 16
+   7.4919  ingress enp1s0f0np0          out        TCP server:31699 > caller:59864 [P.] seq 80 ack 48 length 16
+   7.4919  server vx-ing                in         TCP server:31699 > caller:59864 [P.] seq 80 ack 48 length 16
+   7.4919  card                         passes     TCP server:31699 > caller:59864 [P.] seq 80 ack 48 length 16
+   7.4919  server enp1s0f0np0           out        TCP server:31699 > caller:59864 [P.] seq 80 ack 48 length 16
+   7.5251  card                         passes     TCP caller:59864 > server:31699 [.] seq 48 ack 96 length 0
+   7.5251  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [.] seq 48 ack 96 length 0
+   7.5251  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [.] seq 48 ack 96 length 0
+   7.5251  ingress eth1                 out        TCP caller:59864 > machine:8080 [.] seq 48 ack 96 length 0
+   7.5251  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [.] seq 48 ack 96 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   7.5251  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [.] seq 48 ack 96 length 0
+   7.5251  server vx-ing                in         TCP caller:59864 > machine:8080 [.] seq 48 ack 96 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   7.5251  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [.] seq 48 ack 96 length 0
+   8.5569  card                         passes     TCP caller:59864 > server:31699 [P.] seq 48 ack 96 length 8
+   8.5569  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [P.] seq 48 ack 96 length 8
+   8.5569  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [P.] seq 48 ack 96 length 8
+   8.5569  ingress eth1                 out        TCP caller:59864 > machine:8080 [P.] seq 48 ack 96 length 8
+   8.5569  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [P.] seq 48 ack 96 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   8.5569  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [P.] seq 48 ack 96 length 8
+   8.5569  server vx-ing                in         TCP caller:59864 > machine:8080 [P.] seq 48 ack 96 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   8.5569  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [P.] seq 48 ack 96 length 8
+   8.5570  server virtax-x9583ef6       in         TCP machine:8080 > caller:59864 [P.] seq 96 ack 56 length 16
+   8.5570  server virtax-net-tun        out        TCP machine:8080 > caller:59864 [P.] seq 96 ack 56 length 16
+   8.5570  ingress enp1s0f0np0          in         TCP machine:8080 > caller:59864 [P.] seq 96 ack 56 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   8.5570  ingress eth1                 in, OTHER  TCP machine:8080 > caller:59864 [P.] seq 96 ack 56 length 16
+   8.5570  server vx-ing                out        TCP machine:8080 > caller:59864 [P.] seq 96 ack 56 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   8.5570  ingress enp1s0f0np0          out        TCP server:31699 > caller:59864 [P.] seq 96 ack 56 length 16
+   8.5570  server vx-ing                in         TCP server:31699 > caller:59864 [P.] seq 96 ack 56 length 16
+   8.5570  card                         passes     TCP server:31699 > caller:59864 [P.] seq 96 ack 56 length 16
+   8.5570  server enp1s0f0np0           out        TCP server:31699 > caller:59864 [P.] seq 96 ack 56 length 16
+   8.5839  card                         passes     TCP caller:59864 > server:31699 [.] seq 56 ack 112 length 0
+   8.5839  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [.] seq 56 ack 112 length 0
+   8.5839  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [.] seq 56 ack 112 length 0
+   8.5839  ingress eth1                 out        TCP caller:59864 > machine:8080 [.] seq 56 ack 112 length 0
+   8.5839  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [.] seq 56 ack 112 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   8.5839  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [.] seq 56 ack 112 length 0
+   8.5839  server vx-ing                in         TCP caller:59864 > machine:8080 [.] seq 56 ack 112 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   8.5839  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [.] seq 56 ack 112 length 0
+   9.6207  card                         passes     TCP caller:59864 > server:31699 [P.] seq 56 ack 112 length 8
+   9.6207  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [P.] seq 56 ack 112 length 8
+   9.6207  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [P.] seq 56 ack 112 length 8
+   9.6208  ingress eth1                 out        TCP caller:59864 > machine:8080 [P.] seq 56 ack 112 length 8
+   9.6208  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [P.] seq 56 ack 112 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   9.6208  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [P.] seq 56 ack 112 length 8
+   9.6208  server vx-ing                in         TCP caller:59864 > machine:8080 [P.] seq 56 ack 112 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+   9.6208  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [P.] seq 56 ack 112 length 8
+   9.6209  server virtax-x9583ef6       in         TCP machine:8080 > caller:59864 [P.] seq 112 ack 64 length 16
+   9.6209  server virtax-net-tun        out        TCP machine:8080 > caller:59864 [P.] seq 112 ack 64 length 16
+   9.6209  server vx-ing                out        TCP machine:8080 > caller:59864 [P.] seq 112 ack 64 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   9.6209  ingress enp1s0f0np0          in         TCP machine:8080 > caller:59864 [P.] seq 112 ack 64 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+   9.6209  ingress eth1                 in, OTHER  TCP machine:8080 > caller:59864 [P.] seq 112 ack 64 length 16
+   9.6209  ingress enp1s0f0np0          out        TCP server:31699 > caller:59864 [P.] seq 112 ack 64 length 16
+   9.6209  server vx-ing                in         TCP server:31699 > caller:59864 [P.] seq 112 ack 64 length 16
+   9.6209  card                         passes     TCP server:31699 > caller:59864 [P.] seq 112 ack 64 length 16
+   9.6209  server enp1s0f0np0           out        TCP server:31699 > caller:59864 [P.] seq 112 ack 64 length 16
+   9.6477  card                         passes     TCP caller:59864 > server:31699 [.] seq 64 ack 128 length 0
+   9.6477  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [.] seq 64 ack 128 length 0
+   9.6477  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [.] seq 64 ack 128 length 0
+   9.6477  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [.] seq 64 ack 128 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   9.6477  ingress eth1                 out        TCP caller:59864 > machine:8080 [.] seq 64 ack 128 length 0
+   9.6477  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [.] seq 64 ack 128 length 0
+   9.6477  server vx-ing                in         TCP caller:59864 > machine:8080 [.] seq 64 ack 128 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+   9.6477  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [.] seq 64 ack 128 length 0
+  10.6809  card                         passes     TCP caller:59864 > server:31699 [P.] seq 64 ack 128 length 8
+  10.6809  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [P.] seq 64 ack 128 length 8
+  10.6809  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [P.] seq 64 ack 128 length 8
+  10.6809  ingress eth1                 out        TCP caller:59864 > machine:8080 [P.] seq 64 ack 128 length 8
+  10.6809  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [P.] seq 64 ack 128 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+  10.6809  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [P.] seq 64 ack 128 length 8
+  10.6809  server vx-ing                in         TCP caller:59864 > machine:8080 [P.] seq 64 ack 128 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+  10.6809  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [P.] seq 64 ack 128 length 8
+  10.6810  server virtax-x9583ef6       in         TCP machine:8080 > caller:59864 [P.] seq 128 ack 72 length 16
+  10.6811  server virtax-net-tun        out        TCP machine:8080 > caller:59864 [P.] seq 128 ack 72 length 16
+  10.6811  ingress enp1s0f0np0          in         TCP machine:8080 > caller:59864 [P.] seq 128 ack 72 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+  10.6811  ingress eth1                 in, OTHER  TCP machine:8080 > caller:59864 [P.] seq 128 ack 72 length 16
+  10.6811  server vx-ing                out        TCP machine:8080 > caller:59864 [P.] seq 128 ack 72 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+  10.6811  ingress enp1s0f0np0          out        TCP server:31699 > caller:59864 [P.] seq 128 ack 72 length 16
+  10.6811  server vx-ing                in         TCP server:31699 > caller:59864 [P.] seq 128 ack 72 length 16
+  10.6811  card                         passes     TCP server:31699 > caller:59864 [P.] seq 128 ack 72 length 16
+  10.6811  server enp1s0f0np0           out        TCP server:31699 > caller:59864 [P.] seq 128 ack 72 length 16
+  10.7167  card                         passes     TCP caller:59864 > server:31699 [.] seq 72 ack 144 length 0
+  10.7167  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [.] seq 72 ack 144 length 0
+  10.7167  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [.] seq 72 ack 144 length 0
+  10.7167  ingress eth1                 out        TCP caller:59864 > machine:8080 [.] seq 72 ack 144 length 0
+  10.7167  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [.] seq 72 ack 144 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+  10.7167  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [.] seq 72 ack 144 length 0
+  10.7167  server vx-ing                in         TCP caller:59864 > machine:8080 [.] seq 72 ack 144 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+  10.7167  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [.] seq 72 ack 144 length 0
+  10.9494  ingress enp1s0f0np0          out        ARP who has 10.255.255.249, says 10.255.255.250 at 02:76:78:69:6e:67
+  10.9494  server vx-ing                in, to all ARP who has 10.255.255.249, says 10.255.255.250 at 02:76:78:69:6e:67
+  10.9494  ingress enp1s0f0np0          in         ARP 10.255.255.249 is at 5a:ff:8d:16:f3:c3
+  10.9494  server vx-ing                out        ARP 10.255.255.249 is at 5a:ff:8d:16:f3:c3
+  11.4105  ingress enp1s0f0np0          out        ARP who has 10.255.255.251, says 10.255.255.250 at 02:76:78:69:6e:67
+  11.4105  server vx-ing                in, to all ARP who has 10.255.255.251, says 10.255.255.250 at 02:76:78:69:6e:67
+  11.4105  server vx-ing                out        ARP 10.255.255.251 is at 5a:ff:8d:16:f3:c3
+  11.4105  ingress enp1s0f0np0          in         ARP 10.255.255.251 is at 5a:ff:8d:16:f3:c3
+  11.6169  card                         passes     TCP caller:51437 > server:22 [S] seq 0 ack 0 length 0
+  11.6170  card                         passes     TCP server:22 > caller:51437 [S.] seq 0 ack 1 length 0
+  11.6528  card                         passes     TCP caller:51437 > server:22 [.] seq 1 ack 1 length 0
+  11.6529  card                         passes     TCP caller:51437 > server:22 [P.] seq 1 ack 1 length 22
+  11.6529  card                         passes     TCP server:22 > caller:51437 [.] seq 1 ack 23 length 0
+  11.6562  card                         passes     TCP server:22 > caller:51437 [P.] seq 1 ack 23 length 43
+  11.6978  card                         passes     TCP caller:51437 > server:22 [.] seq 23 ack 44 length 1460
+  11.6978  card                         passes     TCP server:22 > caller:51437 [P.] seq 44 ack 1483 length 1120
+  11.7067  card                         passes     TCP caller:51437 > server:22 [P.] seq 1483 ack 44 length 252
+  11.7476  card                         passes     TCP server:22 > caller:51437 [.] seq 1164 ack 1735 length 0
+  11.7512  card                         passes     TCP caller:59864 > server:31699 [P.] seq 72 ack 144 length 8
+  11.7512  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [P.] seq 72 ack 144 length 8
+  11.7512  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [P.] seq 72 ack 144 length 8
+  11.7512  ingress eth1                 out        TCP caller:59864 > machine:8080 [P.] seq 72 ack 144 length 8
+  11.7512  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [P.] seq 72 ack 144 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+  11.7512  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [P.] seq 72 ack 144 length 8
+  11.7512  server vx-ing                in         TCP caller:59864 > machine:8080 [P.] seq 72 ack 144 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+  11.7512  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [P.] seq 72 ack 144 length 8
+  11.7514  server virtax-x9583ef6       in         TCP machine:8080 > caller:59864 [P.] seq 144 ack 80 length 16
+  11.7514  server virtax-net-tun        out        TCP machine:8080 > caller:59864 [P.] seq 144 ack 80 length 16
+  11.7514  ingress enp1s0f0np0          in         TCP machine:8080 > caller:59864 [P.] seq 144 ack 80 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+  11.7514  ingress eth1                 in, OTHER  TCP machine:8080 > caller:59864 [P.] seq 144 ack 80 length 16
+  11.7514  server vx-ing                out        TCP machine:8080 > caller:59864 [P.] seq 144 ack 80 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+  11.7514  ingress enp1s0f0np0          out        TCP server:31699 > caller:59864 [P.] seq 144 ack 80 length 16
+  11.7514  server vx-ing                in         TCP server:31699 > caller:59864 [P.] seq 144 ack 80 length 16
+  11.7514  card                         passes     TCP server:31699 > caller:59864 [P.] seq 144 ack 80 length 16
+  11.7514  server enp1s0f0np0           out        TCP server:31699 > caller:59864 [P.] seq 144 ack 80 length 16
+  11.7964  card                         passes     TCP caller:59864 > server:31699 [.] seq 80 ack 160 length 0
+  11.7964  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [.] seq 80 ack 160 length 0
+  11.7964  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [.] seq 80 ack 160 length 0
+  11.7964  ingress eth1                 out        TCP caller:59864 > machine:8080 [.] seq 80 ack 160 length 0
+  11.7964  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [.] seq 80 ack 160 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+  11.7964  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [.] seq 80 ack 160 length 0
+  11.7964  server vx-ing                in         TCP caller:59864 > machine:8080 [.] seq 80 ack 160 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+  11.7964  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [.] seq 80 ack 160 length 0
+  11.7966  card                         passes     TCP caller:51437 > server:22 [.] seq 1735 ack 1164 length 0
+  11.7966  card                         passes     TCP caller:51437 > server:22 [P.] seq 1735 ack 1164 length 1208
+  11.7967  card                         passes     TCP server:22 > caller:51437 [.] seq 1164 ack 2943 length 0
+  11.7967  card                         passes     TCP server:22 > caller:51437 [.] seq 1164 ack 2943 length 0
+  11.8027  card                         passes     TCP server:22 > caller:51437 [P.] seq 1164 ack 2943 length 1532
+  11.8592  card                         passes     TCP caller:51437 > server:22 [.] seq 2943 ack 2696 length 0
+  11.8592  card                         passes     TCP caller:51437 > server:22 [P.] seq 2943 ack 2696 length 84
+  11.8996  card                         passes     TCP server:22 > caller:51437 [.] seq 2696 ack 3027 length 0
+  11.9431  card                         passes     TCP caller:51437 > server:22 [P.] seq 3027 ack 2696 length 44
+  11.9431  card                         passes     TCP server:22 > caller:51437 [.] seq 2696 ack 3071 length 0
+  11.9432  card                         passes     TCP server:22 > caller:51437 [P.] seq 2696 ack 3071 length 44
+  11.9843  card                         passes     TCP caller:51437 > server:22 [P.] seq 3071 ack 2740 length 60
+  11.9847  card                         passes     TCP server:22 > caller:51437 [P.] seq 2740 ack 3131 length 256
+  12.0201  card                         passes     TCP caller:51437 > server:22 [P.] seq 3131 ack 2996 length 140
+  12.0206  card                         passes     TCP server:22 > caller:51437 [P.] seq 2996 ack 3271 length 100
+  12.0652  card                         passes     TCP caller:51437 > server:22 [P.] seq 3271 ack 3096 length 308
+  12.0725  card                         passes     TCP server:22 > caller:51437 [P.] seq 3096 ack 3579 length 28
+  12.1153  card                         passes     TCP caller:51437 > server:22 [P.] seq 3579 ack 3124 length 112
+  12.1606  card                         passes     TCP server:22 > caller:51437 [.] seq 3124 ack 3691 length 0
+  12.1800  card                         passes     TCP server:22 > caller:51437 [P.] seq 3124 ack 3691 length 768
+  12.2641  card                         passes     TCP caller:51437 > server:22 [.] seq 3691 ack 3892 length 0
+  12.2641  card                         passes     TCP server:22 > caller:51437 [P.] seq 3892 ack 3691 length 184
+  12.2911  card                         passes     TCP caller:51437 > server:22 [P.] seq 3691 ack 4076 length 188
+  12.2911  card                         passes     TCP server:22 > caller:51437 [.] seq 4076 ack 3879 length 0
+  12.2913  card                         passes     TCP server:22 > caller:51437 [P.] seq 4076 ack 3879 length 72
+  12.2925  card                         passes     TCP server:22 > caller:51437 [P.] seq 4148 ack 3879 length 52
+  12.2927  card                         passes     TCP server:22 > caller:51437 [P.] seq 4200 ack 3879 length 36
+  12.3030  card                         passes     TCP server:22 > caller:51437 [P.] seq 4236 ack 3879 length 180
+  12.3067  card                         passes     TCP server:22 > caller:51437 [P.] seq 4416 ack 3879 length 2920
+  12.3079  card                         passes     TCP server:22 > caller:51437 [P.] seq 7336 ack 3879 length 1212
+  12.3090  card                         passes     TCP server:22 > caller:51437 [P.] seq 8548 ack 3879 length 2920
+  12.3115  card                         passes     TCP server:22 > caller:51437 [P.] seq 11468 ack 3879 length 2920
+  12.3140  card                         passes     TCP server:22 > caller:51437 [P.] seq 14388 ack 3879 length 2920
+  12.3165  card                         passes     TCP server:22 > caller:51437 [P.] seq 17308 ack 3879 length 2920
+  12.3190  card                         passes     TCP server:22 > caller:51437 [P.] seq 20228 ack 3879 length 2920
+  12.3215  card                         passes     TCP server:22 > caller:51437 [.] seq 23148 ack 3879 length 1460
+  12.3262  card                         passes     TCP caller:51437 > server:22 [.] seq 3879 ack 4236 length 0
+  12.3262  card                         passes     TCP caller:51437 > server:22 [P.] seq 3879 ack 4236 length 36
+  12.3262  card                         passes     TCP server:22 > caller:51437 [P.] seq 24608 ack 3879 length 2920
+  12.3274  card                         passes     TCP server:22 > caller:51437 [.] seq 27528 ack 3879 length 1460
+  12.3399  card                         passes     TCP caller:51437 > server:22 [.] seq 3915 ack 8548 length 0
+  12.3399  card                         passes     TCP server:22 > caller:51437 [P.] seq 28988 ack 3915 length 2920
+  12.3412  card                         passes     TCP server:22 > caller:51437 [P.] seq 31908 ack 3915 length 2920
+  12.3621  card                         passes     TCP caller:51437 > server:22 [.] seq 3915 ack 23148 length 0
+  12.3621  card                         passes     TCP caller:51437 > server:22 [.] seq 3915 ack 24608 length 0
+  12.3621  card                         passes     TCP server:22 > caller:51437 [P.] seq 34828 ack 3915 length 2920
+  12.3633  card                         passes     TCP server:22 > caller:51437 [P.] seq 37748 ack 3915 length 2920
+  12.3659  card                         passes     TCP server:22 > caller:51437 [P.] seq 40668 ack 3915 length 2920
+  12.3684  card                         passes     TCP server:22 > caller:51437 [P.] seq 43588 ack 3915 length 2920
+  12.3709  card                         passes     TCP server:22 > caller:51437 [P.] seq 46508 ack 3915 length 2920
+  12.3711  card                         passes     TCP caller:51437 > server:22 [.] seq 3915 ack 31908 length 0
+  12.3734  card                         passes     TCP server:22 > caller:51437 [P.] seq 49428 ack 3915 length 2920
+  12.3759  card                         passes     TCP server:22 > caller:51437 [P.] seq 52348 ack 3915 length 2920
+  12.3784  card                         passes     TCP server:22 > caller:51437 [P.] seq 55268 ack 3915 length 2920
+  12.3798  card                         passes     TCP server:22 > caller:51437 [P.] seq 58188 ack 3915 length 2920
+  12.3802  card                         passes     TCP caller:51437 > server:22 [.] seq 3915 ack 34828 length 0
+  12.3812  card                         passes     TCP server:22 > caller:51437 [P.] seq 61108 ack 3915 length 2920
+  12.3826  card                         passes     TCP server:22 > caller:51437 [P.] seq 64028 ack 3915 length 2920
+  12.3840  card                         passes     TCP server:22 > caller:51437 [P.] seq 66948 ack 3915 length 2920
+  12.3854  card                         passes     TCP server:22 > caller:51437 [P.] seq 69868 ack 3915 length 2920
+  12.3868  card                         passes     TCP server:22 > caller:51437 [P.] seq 72788 ack 3915 length 2920
+  12.3882  card                         passes     TCP server:22 > caller:51437 [P.] seq 75708 ack 3915 length 2920
+  12.3896  card                         passes     TCP server:22 > caller:51437 [P.] seq 78628 ack 3915 length 2920
+  12.3910  card                         passes     TCP server:22 > caller:51437 [P.] seq 81548 ack 3915 length 2920
+  12.3924  card                         passes     TCP server:22 > caller:51437 [.] seq 84468 ack 3915 length 1460
+  12.4025  card                         passes     TCP caller:51437 > server:22 [.] seq 3915 ack 49428 length 0
+  12.4025  card                         passes     TCP server:22 > caller:51437 [P.] seq 85928 ack 3915 length 2920
+  12.4032  card                         passes     TCP server:22 > caller:51437 [P.] seq 88848 ack 3915 length 2920
+  12.4046  card                         passes     TCP server:22 > caller:51437 [P.] seq 91768 ack 3915 length 2920
+  12.4060  card                         passes     TCP server:22 > caller:51437 [P.] seq 94688 ack 3915 length 2920
+  12.4074  card                         passes     TCP server:22 > caller:51437 [P.] seq 97608 ack 3915 length 2920
+  12.4088  card                         passes     TCP server:22 > caller:51437 [P.] seq 100528 ack 3915 length 2920
+  12.4102  card                         passes     TCP server:22 > caller:51437 [P.] seq 103448 ack 3915 length 2920
+  12.4116  card                         passes     TCP server:22 > caller:51437 [P.] seq 106368 ack 3915 length 2920
+  12.4130  card                         passes     TCP server:22 > caller:51437 [P.] seq 109288 ack 3915 length 2920
+  12.4144  card                         passes     TCP server:22 > caller:51437 [P.] seq 112208 ack 3915 length 2500
+  12.4160  card                         passes     TCP caller:51437 > server:22 [.] seq 3915 ack 58188 length 0
+  12.4160  card                         passes     TCP caller:51437 > server:22 [.] seq 3915 ack 66948 length 0
+  12.4160  card                         passes     TCP server:22 > caller:51437 [P.] seq 114708 ack 3915 length 2920
+  12.4170  card                         passes     TCP server:22 > caller:51437 [P.] seq 117628 ack 3915 length 2920
+  12.4184  card                         passes     TCP server:22 > caller:51437 [P.] seq 120548 ack 3915 length 2920
+  12.4197  card                         passes     TCP server:22 > caller:51437 [P.] seq 123468 ack 3915 length 2920
+  12.4210  card                         passes     TCP server:22 > caller:51437 [P.] seq 126388 ack 3915 length 2920
+  12.4223  card                         passes     TCP server:22 > caller:51437 [P.] seq 129308 ack 3915 length 2920
+  12.4250  card                         passes     TCP caller:51437 > server:22 [.] seq 3915 ack 69868 length 0
+  12.4250  card                         passes     TCP server:22 > caller:51437 [P.] seq 132228 ack 3915 length 2920
+  12.4257  card                         passes     TCP server:22 > caller:51437 [P.] seq 135148 ack 3915 length 2920
+  12.4270  card                         passes     TCP server:22 > caller:51437 [P.] seq 138068 ack 3915 length 2920
+  12.4283  card                         passes     TCP server:22 > caller:51437 [P.] seq 140988 ack 3915 length 2920
+  12.4382  card                         passes     TCP caller:51437 > server:22 [.] seq 3915 ack 85928 length 0
+  12.4382  card                         passes     TCP caller:51437 > server:22 [.] seq 3915 ack 87388 length 0
+  12.4382  card                         passes     TCP server:22 > caller:51437 [P.] seq 143908 ack 3915 length 2920
+  12.4388  card                         passes     TCP server:22 > caller:51437 [P.] seq 146828 ack 3915 length 2920
+  12.4400  card                         passes     TCP server:22 > caller:51437 [P.] seq 149748 ack 3915 length 2920
+  12.4409  card                         passes     TCP server:22 > caller:51437 [P.] seq 152668 ack 3915 length 2920
+  12.4419  card                         passes     TCP server:22 > caller:51437 [P.] seq 155588 ack 3915 length 2920
+  12.4429  card                         passes     TCP server:22 > caller:51437 [P.] seq 158508 ack 3915 length 2920
+  12.4438  card                         passes     TCP server:22 > caller:51437 [P.] seq 161428 ack 3915 length 2920
+  12.4448  card                         passes     TCP server:22 > caller:51437 [P.] seq 164348 ack 3915 length 2920
+  12.4457  card                         passes     TCP server:22 > caller:51437 [P.] seq 167268 ack 3915 length 2920
+  12.4467  card                         passes     TCP server:22 > caller:51437 [P.] seq 170188 ack 3915 length 2920
+  12.4477  card                         passes     TCP server:22 > caller:51437 [P.] seq 173108 ack 3915 length 2920
+  12.4486  card                         passes     TCP server:22 > caller:51437 [P.] seq 176028 ack 3915 length 2920
+  12.4518  card                         passes     TCP caller:51437 > server:22 [P.] seq 3915 ack 117628 length 36
+  12.4518  card                         passes     TCP server:22 > caller:51437 [P.] seq 178948 ack 3951 length 4380
+  12.4519  card                         passes     TCP caller:51437 > server:22 [.] seq 3951 ack 120548 length 0
+  12.4519  card                         passes     TCP caller:51437 > server:22 [.] seq 3951 ack 132228 length 0
+  12.4523  card                         passes     TCP server:22 > caller:51437 [P.] seq 183328 ack 3951 length 4380
+  12.4533  card                         passes     TCP server:22 > caller:51437 [P.] seq 187708 ack 3951 length 4380
+  12.4542  card                         passes     TCP server:22 > caller:51437 [P.] seq 192088 ack 3951 length 4380
+  12.4552  card                         passes     TCP server:22 > caller:51437 [P.] seq 196468 ack 3951 length 4380
+  12.4561  card                         passes     TCP server:22 > caller:51437 [P.] seq 200848 ack 3951 length 4380
+  12.4570  card                         passes     TCP server:22 > caller:51437 [P.] seq 205228 ack 3951 length 4380
+  12.4579  card                         passes     TCP server:22 > caller:51437 [P.] seq 209608 ack 3951 length 4380
+  12.4589  card                         passes     TCP server:22 > caller:51437 [P.] seq 213988 ack 3951 length 4380
+  12.4598  card                         passes     TCP server:22 > caller:51437 [P.] seq 218368 ack 3951 length 4380
+  12.4607  card                         passes     TCP server:22 > caller:51437 [P.] seq 222748 ack 3951 length 4380
+  12.4616  card                         passes     TCP server:22 > caller:51437 [P.] seq 227128 ack 3951 length 4380
+  12.4626  card                         passes     TCP server:22 > caller:51437 [P.] seq 231508 ack 3951 length 4380
+  12.4635  card                         passes     TCP server:22 > caller:51437 [P.] seq 235888 ack 3951 length 4380
+  12.4644  card                         passes     TCP server:22 > caller:51437 [P.] seq 240268 ack 3951 length 4380
+  12.4654  card                         passes     TCP server:22 > caller:51437 [P.] seq 244648 ack 3951 length 4380
+  12.4655  card                         passes     TCP caller:51437 > server:22 [.] seq 3951 ack 143908 length 0
+  12.4663  card                         passes     TCP server:22 > caller:51437 [P.] seq 249028 ack 3951 length 4380
+  12.4672  card                         passes     TCP server:22 > caller:51437 [P.] seq 253408 ack 3951 length 4380
+  12.4681  card                         passes     TCP server:22 > caller:51437 [P.] seq 257788 ack 3951 length 4380
+  12.4690  card                         passes     TCP server:22 > caller:51437 [P.] seq 262168 ack 3951 length 4380
+  12.4700  card                         passes     TCP server:22 > caller:51437 [P.] seq 266548 ack 3951 length 4380
+  12.4709  card                         passes     TCP server:22 > caller:51437 [P.] seq 270928 ack 3951 length 4380
+  12.4718  card                         passes     TCP server:22 > caller:51437 [P.] seq 275308 ack 3951 length 4380
+  12.4727  card                         passes     TCP server:22 > caller:51437 [P.] seq 279688 ack 3951 length 4380
+  12.4736  card                         passes     TCP server:22 > caller:51437 [P.] seq 284068 ack 3951 length 4380
+  12.4745  card                         passes     TCP server:22 > caller:51437 [P.] seq 288448 ack 3951 length 4380
+  12.4790  card                         passes     TCP caller:51437 > server:22 [.] seq 3951 ack 149748 length 0
+  12.4790  card                         passes     TCP server:22 > caller:51437 [P.] seq 292828 ack 3951 length 4380
+  12.4795  card                         passes     TCP server:22 > caller:51437 [.] seq 297208 ack 3951 length 1460
+  12.4878  card                         passes     TCP caller:51437 > server:22 [.] seq 3951 ack 161428 length 0
+  12.4878  card                         passes     TCP server:22 > caller:51437 [P.] seq 298668 ack 3951 length 4380
+  12.4882  card                         passes     TCP server:22 > caller:51437 [P.] seq 303048 ack 3951 length 4380
+  12.5013  card                         passes     TCP caller:51437 > server:22 [.] seq 3951 ack 195008 length 0
+  12.5013  card                         passes     TCP server:22 > caller:51437 [P.] seq 307428 ack 3951 length 4380
+  12.5018  card                         passes     TCP server:22 > caller:51437 [P.] seq 311808 ack 3951 length 4380
+  12.5027  card                         passes     TCP server:22 > caller:51437 [P.] seq 316188 ack 3951 length 4380
+  12.5036  card                         passes     TCP server:22 > caller:51437 [P.] seq 320568 ack 3951 length 3524
+  12.5110  card                         passes     TCP caller:51437 > server:22 [.] seq 3951 ack 215448 length 0
+  12.5110  card                         passes     TCP caller:51437 > server:22 [.] seq 3951 ack 243188 length 0
+  12.5110  card                         passes     TCP caller:51437 > server:22 [P.] seq 3951 ack 243188 length 36
+  12.5200  card                         passes     TCP caller:51437 > server:22 [.] seq 3987 ack 270928 length 0
+  12.5289  card                         passes     TCP caller:51437 > server:22 [.] seq 3987 ack 279688 length 0
+  12.5289  card                         passes     TCP caller:51437 > server:22 [.] seq 3987 ack 294288 length 0
+  12.5289  card                         passes     TCP caller:51437 > server:22 [.] seq 3987 ack 298668 length 0
+  12.5424  card                         passes     TCP caller:51437 > server:22 [.] seq 3987 ack 324092 length 0
+  12.5424  card                         passes     TCP caller:51437 > server:22 [F.] seq 4083 ack 324092 length 0
+  12.5424  card                         passes     TCP caller:51437 > server:22 [P.] seq 3987 ack 324092 length 36
+  12.5424  card                         passes     TCP caller:51437 > server:22 [P.] seq 4023 ack 324092 length 60
+  12.5424  card                         passes     TCP server:22 > caller:51437 [.] seq 324092 ack 3987 length 0
+  12.5424  card                         passes     TCP server:22 > caller:51437 [.] seq 324092 ack 4023 length 0
+  12.5424  card                         passes     TCP server:22 > caller:51437 [.] seq 324092 ack 4084 length 0
+  12.5434  card                         passes     TCP server:22 > caller:51437 [F.] seq 324092 ack 4084 length 0
+  12.5874  card                         passes     TCP caller:51437 > server:22 [.] seq 4084 ack 324093 length 0
+  12.8869  card                         passes     TCP caller:59864 > server:31699 [P.] seq 80 ack 160 length 8
+  12.8869  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [P.] seq 80 ack 160 length 8
+  12.8869  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [P.] seq 80 ack 160 length 8
+  12.8869  ingress eth1                 out        TCP caller:59864 > machine:8080 [P.] seq 80 ack 160 length 8
+  12.8869  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [P.] seq 80 ack 160 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+  12.8869  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [P.] seq 80 ack 160 length 8
+  12.8869  server vx-ing                in         TCP caller:59864 > machine:8080 [P.] seq 80 ack 160 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+  12.8869  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [P.] seq 80 ack 160 length 8
+  12.8871  server virtax-x9583ef6       in         TCP machine:8080 > caller:59864 [P.] seq 160 ack 88 length 16
+  12.8871  server virtax-net-tun        out        TCP machine:8080 > caller:59864 [P.] seq 160 ack 88 length 16
+  12.8871  server vx-ing                out        TCP machine:8080 > caller:59864 [P.] seq 160 ack 88 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+  12.8871  ingress enp1s0f0np0          in         TCP machine:8080 > caller:59864 [P.] seq 160 ack 88 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+  12.8871  ingress eth1                 in, OTHER  TCP machine:8080 > caller:59864 [P.] seq 160 ack 88 length 16
+  12.8871  ingress enp1s0f0np0          out        TCP server:31699 > caller:59864 [P.] seq 160 ack 88 length 16
+  12.8871  server vx-ing                in         TCP server:31699 > caller:59864 [P.] seq 160 ack 88 length 16
+  12.8871  card                         passes     TCP server:31699 > caller:59864 [P.] seq 160 ack 88 length 16
+  12.8871  server enp1s0f0np0           out        TCP server:31699 > caller:59864 [P.] seq 160 ack 88 length 16
+  12.9198  card                         passes     TCP caller:59864 > server:31699 [.] seq 88 ack 176 length 0
+  12.9198  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [.] seq 88 ack 176 length 0
+  12.9198  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [.] seq 88 ack 176 length 0
+  12.9198  ingress eth1                 out        TCP caller:59864 > machine:8080 [.] seq 88 ack 176 length 0
+  12.9198  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [.] seq 88 ack 176 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+  12.9198  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [.] seq 88 ack 176 length 0
+  12.9198  server vx-ing                in         TCP caller:59864 > machine:8080 [.] seq 88 ack 176 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+  12.9198  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [.] seq 88 ack 176 length 0
+  12.9334  card                         passes     TCP caller:51442 > server:22 [S] seq 0 ack 0 length 0
+  12.9334  card                         passes     TCP server:22 > caller:51442 [S.] seq 0 ack 1 length 0
+  12.9694  card                         passes     TCP caller:51442 > server:22 [.] seq 1 ack 1 length 0
+  12.9694  card                         passes     TCP caller:51442 > server:22 [P.] seq 1 ack 1 length 22
+  12.9694  card                         passes     TCP server:22 > caller:51442 [.] seq 1 ack 23 length 0
+  12.9724  card                         passes     TCP server:22 > caller:51442 [P.] seq 1 ack 23 length 43
+  13.0103  card                         passes     TCP caller:51442 > server:22 [.] seq 23 ack 44 length 1460
+  13.0103  card                         passes     TCP server:22 > caller:51442 [P.] seq 44 ack 1483 length 1120
+  13.0186  card                         passes     TCP caller:51442 > server:22 [P.] seq 1483 ack 44 length 252
+  13.0586  card                         passes     TCP server:22 > caller:51442 [.] seq 1164 ack 1735 length 0
+  13.0951  card                         passes     TCP caller:51442 > server:22 [.] seq 1735 ack 1164 length 0
+  13.1031  card                         passes     TCP caller:51442 > server:22 [P.] seq 1735 ack 1164 length 1208
+  13.1031  card                         passes     TCP server:22 > caller:51442 [.] seq 1164 ack 2943 length 0
+  13.1091  card                         passes     TCP server:22 > caller:51442 [P.] seq 1164 ack 2943 length 1532
+  13.1415  card                         passes     TCP caller:51442 > server:22 [.] seq 2943 ack 2696 length 0
+  13.1706  card                         passes     TCP caller:51442 > server:22 [P.] seq 2943 ack 2696 length 84
+  13.2106  card                         passes     TCP server:22 > caller:51442 [.] seq 2696 ack 3027 length 0
+  13.2543  card                         passes     TCP caller:51442 > server:22 [P.] seq 3027 ack 2696 length 44
+  13.2543  card                         passes     TCP server:22 > caller:51442 [.] seq 2696 ack 3071 length 0
+  13.2543  card                         passes     TCP server:22 > caller:51442 [P.] seq 2696 ack 3071 length 44
+  13.2946  card                         passes     TCP caller:51442 > server:22 [P.] seq 3071 ack 2740 length 60
+  13.2949  card                         passes     TCP server:22 > caller:51442 [P.] seq 2740 ack 3131 length 256
+  13.3209  card                         passes     TCP caller:51442 > server:22 [P.] seq 3131 ack 2996 length 140
+  13.3211  card                         passes     TCP server:22 > caller:51442 [P.] seq 2996 ack 3271 length 100
+  13.3612  card                         passes     TCP caller:51442 > server:22 [P.] seq 3271 ack 3096 length 308
+  13.3683  card                         passes     TCP server:22 > caller:51442 [P.] seq 3096 ack 3579 length 28
+  13.4016  card                         passes     TCP caller:51442 > server:22 [P.] seq 3579 ack 3124 length 112
+  13.4017  card                         passes     TCP server:22 > caller:51442 [P.] seq 3124 ack 3691 length 908
+  13.4869  card                         passes     TCP caller:51442 > server:22 [.] seq 3691 ack 4032 length 0
+  13.4869  card                         passes     TCP server:22 > caller:51442 [P.] seq 4032 ack 3691 length 44
+  13.5199  card                         passes     TCP caller:51442 > server:22 [P.] seq 3691 ack 4076 length 204
+  13.5201  card                         passes     TCP server:22 > caller:51442 [P.] seq 4076 ack 3895 length 72
+  13.5210  card                         passes     TCP server:22 > caller:51442 [P.] seq 4148 ack 3895 length 276
+  13.5215  card                         passes     TCP server:22 > caller:51442 [P.] seq 4424 ack 3895 length 60
+  13.5217  card                         passes     TCP server:22 > caller:51442 [P.] seq 4484 ack 3895 length 2920
+  13.5240  card                         passes     TCP server:22 > caller:51442 [P.] seq 7404 ack 3895 length 1212
+  13.5251  card                         passes     TCP server:22 > caller:51442 [P.] seq 8616 ack 3895 length 1940
+  13.5267  card                         passes     TCP server:22 > caller:51442 [P.] seq 10556 ack 3895 length 2920
+  13.5293  card                         passes     TCP server:22 > caller:51442 [P.] seq 13476 ack 3895 length 2920
+  13.5318  card                         passes     TCP server:22 > caller:51442 [P.] seq 16396 ack 3895 length 1972
+  13.5506  card                         passes     TCP caller:51442 > server:22 [.] seq 3895 ack 4484 length 0
+  13.5506  card                         passes     TCP caller:51442 > server:22 [P.] seq 3895 ack 4484 length 36
+  13.5641  card                         passes     TCP caller:51442 > server:22 [.] seq 3931 ack 10556 length 0
+  13.5775  card                         passes     TCP caller:51442 > server:22 [.] seq 3931 ack 18368 length 0
+  13.5775  card                         passes     TCP caller:51442 > server:22 [F.] seq 4027 ack 18368 length 0
+  13.5775  card                         passes     TCP caller:51442 > server:22 [P.] seq 3931 ack 18368 length 36
+  13.5775  card                         passes     TCP server:22 > caller:51442 [.] seq 18368 ack 3931 length 0
+  13.5775  card                         passes     TCP server:22 > caller:51442 [.] seq 18368 ack 3967 length 0
+  13.5775  card                         passes     TCP caller:51442 > server:22 [P.] seq 3967 ack 18368 length 60
+  13.5775  card                         passes     TCP server:22 > caller:51442 [.] seq 18368 ack 4028 length 0
+  13.5783  card                         passes     TCP server:22 > caller:51442 [F.] seq 18368 ack 4028 length 0
+  13.6178  card                         passes     TCP caller:51442 > server:22 [.] seq 4028 ack 18369 length 0
+  14.0332  card                         passes     TCP caller:59864 > server:31699 [P.] seq 88 ack 176 length 8
+  14.0332  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [P.] seq 88 ack 176 length 8
+  14.0332  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [P.] seq 88 ack 176 length 8
+  14.0332  ingress eth1                 out        TCP caller:59864 > machine:8080 [P.] seq 88 ack 176 length 8
+  14.0332  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [P.] seq 88 ack 176 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+  14.0332  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [P.] seq 88 ack 176 length 8
+  14.0332  server vx-ing                in         TCP caller:59864 > machine:8080 [P.] seq 88 ack 176 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+  14.0332  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [P.] seq 88 ack 176 length 8
+  14.0333  server virtax-x9583ef6       in         TCP machine:8080 > caller:59864 [P.] seq 176 ack 96 length 16
+  14.0333  server virtax-net-tun        out        TCP machine:8080 > caller:59864 [P.] seq 176 ack 96 length 16
+  14.0334  ingress enp1s0f0np0          in         TCP machine:8080 > caller:59864 [P.] seq 176 ack 96 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+  14.0334  ingress eth1                 in, OTHER  TCP machine:8080 > caller:59864 [P.] seq 176 ack 96 length 16
+  14.0334  server vx-ing                out        TCP machine:8080 > caller:59864 [P.] seq 176 ack 96 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+  14.0334  ingress enp1s0f0np0          out        TCP server:31699 > caller:59864 [P.] seq 176 ack 96 length 16
+  14.0334  server vx-ing                in         TCP server:31699 > caller:59864 [P.] seq 176 ack 96 length 16
+  14.0334  card                         passes     TCP server:31699 > caller:59864 [P.] seq 176 ack 96 length 16
+  14.0334  server enp1s0f0np0           out        TCP server:31699 > caller:59864 [P.] seq 176 ack 96 length 16
+  14.0646  card                         passes     TCP caller:59864 > server:31699 [.] seq 96 ack 192 length 0
+  14.0646  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [.] seq 96 ack 192 length 0
+  14.0646  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [.] seq 96 ack 192 length 0
+  14.0646  ingress eth1                 out        TCP caller:59864 > machine:8080 [.] seq 96 ack 192 length 0
+  14.0646  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [.] seq 96 ack 192 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+  14.0646  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [.] seq 96 ack 192 length 0
+  14.0646  server vx-ing                in         TCP caller:59864 > machine:8080 [.] seq 96 ack 192 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+  14.0646  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [.] seq 96 ack 192 length 0
+  15.1783  card                         passes     TCP caller:59864 > server:31699 [P.] seq 96 ack 192 length 8
+  15.1783  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [P.] seq 96 ack 192 length 8
+  15.1783  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [P.] seq 96 ack 192 length 8
+  15.1783  ingress eth1                 out        TCP caller:59864 > machine:8080 [P.] seq 96 ack 192 length 8
+  15.1783  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [P.] seq 96 ack 192 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+  15.1783  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [P.] seq 96 ack 192 length 8
+  15.1783  server vx-ing                in         TCP caller:59864 > machine:8080 [P.] seq 96 ack 192 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+  15.1783  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [P.] seq 96 ack 192 length 8
+  15.1785  server virtax-x9583ef6       in         TCP machine:8080 > caller:59864 [P.] seq 192 ack 104 length 16
+  15.1785  server virtax-net-tun        out        TCP machine:8080 > caller:59864 [P.] seq 192 ack 104 length 16
+  15.1785  ingress enp1s0f0np0          in         TCP machine:8080 > caller:59864 [P.] seq 192 ack 104 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+  15.1785  ingress eth1                 in, OTHER  TCP machine:8080 > caller:59864 [P.] seq 192 ack 104 length 16
+  15.1785  server vx-ing                out        TCP machine:8080 > caller:59864 [P.] seq 192 ack 104 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+  15.1785  ingress enp1s0f0np0          out        TCP server:31699 > caller:59864 [P.] seq 192 ack 104 length 16
+  15.1785  server vx-ing                in         TCP server:31699 > caller:59864 [P.] seq 192 ack 104 length 16
+  15.1785  card                         passes     TCP server:31699 > caller:59864 [P.] seq 192 ack 104 length 16
+  15.1785  server enp1s0f0np0           out        TCP server:31699 > caller:59864 [P.] seq 192 ack 104 length 16
+  15.2054  card                         passes     TCP caller:59864 > server:31699 [.] seq 104 ack 208 length 0
+  15.2054  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [.] seq 104 ack 208 length 0
+  15.2054  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [.] seq 104 ack 208 length 0
+  15.2054  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [.] seq 104 ack 208 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+  15.2054  ingress eth1                 out        TCP caller:59864 > machine:8080 [.] seq 104 ack 208 length 0
+  15.2054  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [.] seq 104 ack 208 length 0
+  15.2054  server vx-ing                in         TCP caller:59864 > machine:8080 [.] seq 104 ack 208 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+  15.2054  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [.] seq 104 ack 208 length 0
+  16.9920  card                         passes     TCP caller:59864 > server:31699 [P.] seq 104 ack 208 length 8
+  16.9920  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [P.] seq 104 ack 208 length 8
+  16.9920  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [P.] seq 104 ack 208 length 8
+  16.9920  ingress eth1                 out        TCP caller:59864 > machine:8080 [P.] seq 104 ack 208 length 8
+  16.9920  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [P.] seq 104 ack 208 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+  16.9920  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [P.] seq 104 ack 208 length 8
+  16.9920  server vx-ing                in         TCP caller:59864 > machine:8080 [P.] seq 104 ack 208 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+  16.9921  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [P.] seq 104 ack 208 length 8
+  16.9922  server virtax-x9583ef6       in         TCP machine:8080 > caller:59864 [P.] seq 208 ack 112 length 16
+  16.9922  server virtax-net-tun        out        TCP machine:8080 > caller:59864 [P.] seq 208 ack 112 length 16
+  16.9922  server vx-ing                out        TCP machine:8080 > caller:59864 [P.] seq 208 ack 112 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+  16.9922  ingress enp1s0f0np0          in         TCP machine:8080 > caller:59864 [P.] seq 208 ack 112 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+  16.9922  ingress eth1                 in, OTHER  TCP machine:8080 > caller:59864 [P.] seq 208 ack 112 length 16
+  16.9922  ingress enp1s0f0np0          out        TCP server:31699 > caller:59864 [P.] seq 208 ack 112 length 16
+  16.9922  server vx-ing                in         TCP server:31699 > caller:59864 [P.] seq 208 ack 112 length 16
+  16.9922  card                         passes     TCP server:31699 > caller:59864 [P.] seq 208 ack 112 length 16
+  16.9922  server enp1s0f0np0           out        TCP server:31699 > caller:59864 [P.] seq 208 ack 112 length 16
+  17.0280  card                         passes     TCP caller:59864 > server:31699 [.] seq 112 ack 224 length 0
+  17.0280  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [.] seq 112 ack 224 length 0
+  17.0280  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [.] seq 112 ack 224 length 0
+  17.0280  ingress eth1                 out        TCP caller:59864 > machine:8080 [.] seq 112 ack 224 length 0
+  17.0280  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [.] seq 112 ack 224 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+  17.0280  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [.] seq 112 ack 224 length 0
+  17.0280  server vx-ing                in         TCP caller:59864 > machine:8080 [.] seq 112 ack 224 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+  17.0280  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [.] seq 112 ack 224 length 0
+  18.1419  card                         passes     TCP caller:59864 > server:31699 [P.] seq 112 ack 224 length 8
+  18.1419  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [P.] seq 112 ack 224 length 8
+  18.1419  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [P.] seq 112 ack 224 length 8
+  18.1419  ingress eth1                 out        TCP caller:59864 > machine:8080 [P.] seq 112 ack 224 length 8
+  18.1419  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [P.] seq 112 ack 224 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+  18.1419  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [P.] seq 112 ack 224 length 8
+  18.1419  server vx-ing                in         TCP caller:59864 > machine:8080 [P.] seq 112 ack 224 length 8 (wrapped, 10.255.255.250 to 10.255.255.249)
+  18.1419  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [P.] seq 112 ack 224 length 8
+  18.1420  server virtax-x9583ef6       in         TCP machine:8080 > caller:59864 [P.] seq 224 ack 120 length 16
+  18.1420  server virtax-net-tun        out        TCP machine:8080 > caller:59864 [P.] seq 224 ack 120 length 16
+  18.1420  server vx-ing                out        TCP machine:8080 > caller:59864 [P.] seq 224 ack 120 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+  18.1420  ingress enp1s0f0np0          in         TCP machine:8080 > caller:59864 [P.] seq 224 ack 120 length 16 (wrapped, 10.255.255.249 to 10.255.255.250)
+  18.1420  ingress eth1                 in, OTHER  TCP machine:8080 > caller:59864 [P.] seq 224 ack 120 length 16
+  18.1420  ingress enp1s0f0np0          out        TCP server:31699 > caller:59864 [P.] seq 224 ack 120 length 16
+  18.1420  server vx-ing                in         TCP server:31699 > caller:59864 [P.] seq 224 ack 120 length 16
+  18.1420  card                         passes     TCP server:31699 > caller:59864 [P.] seq 224 ack 120 length 16
+  18.1420  server enp1s0f0np0           out        TCP server:31699 > caller:59864 [P.] seq 224 ack 120 length 16
+  18.1735  card                         passes     TCP caller:59864 > server:31699 [.] seq 120 ack 240 length 0
+  18.1735  ingress enp1s0f0np0          in         TCP caller:59864 > server:31699 [.] seq 120 ack 240 length 0
+  18.1735  server enp1s0f0np0           in         TCP caller:59864 > server:31699 [.] seq 120 ack 240 length 0
+  18.1735  ingress eth1                 out        TCP caller:59864 > machine:8080 [.] seq 120 ack 240 length 0
+  18.1735  ingress enp1s0f0np0          out        TCP caller:59864 > machine:8080 [.] seq 120 ack 240 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+  18.1735  server virtax-net-tun        in, OTHER  TCP caller:59864 > machine:8080 [.] seq 120 ack 240 length 0
+  18.1735  server vx-ing                in         TCP caller:59864 > machine:8080 [.] seq 120 ack 240 length 0 (wrapped, 10.255.255.250 to 10.255.255.249)
+  18.1735  server virtax-x9583ef6       out        TCP caller:59864 > machine:8080 [.] seq 120 ack 240 length 0
+  18.2342  card                         passes     TCP caller:51449 > server:22 [S] seq 0 ack 0 length 0
+  18.2342  card                         passes     TCP server:22 > caller:51449 [S.] seq 0 ack 1 length 0
+  18.2784  card                         passes     TCP caller:51449 > server:22 [.] seq 1 ack 1 length 0
+  18.2784  card                         passes     TCP caller:51449 > server:22 [P.] seq 1 ack 1 length 22
+  18.2784  card                         passes     TCP server:22 > caller:51449 [.] seq 1 ack 23 length 0
+  18.2814  card                         passes     TCP server:22 > caller:51449 [P.] seq 1 ack 23 length 43
+  18.3196  card                         passes     TCP caller:51449 > server:22 [P.] seq 23 ack 44 length 1712
+  18.3196  card                         passes     TCP server:22 > caller:51449 [P.] seq 44 ack 1735 length 1120

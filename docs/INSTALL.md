@@ -1,0 +1,148 @@
+# Installing it on a server
+
+The installer sets memory aside that a crash of this server's Linux leaves alone, and loads a second Linux that waits in it. After a crash that one starts, finds the machines in the kept memory and lets them go on. virtax has to run on the server before.
+
+What it does was tried on virtual servers (`tests/qemu/install.sh`), and it put the build before the release on our one real server (`results/rented-2/trials.txt`). `docs/LIMITS.md` says what was not.
+
+## How to install
+
+To make a release yourself, call `bash tests/qemu/release.sh <commit> <folder>`. What it needs stands at the top of that file.
+
+Take a release apart and call these in its folder, as root. The sizes are in GiB and fit a server with 64 GiB. What fits yours: "The two sizes" below. <!-- not a result: an example of sizes -->
+
+1. `bash raise/install/preflight.sh --region 32 --keep 8 --programs raise/bin` says for each need whether this server has it. It changes nothing.
+2. `bash raise/install/install.sh --region 32 --keep 8 --programs raise/bin` installs it. When a need is not met it says which one and writes nothing.
+3. Restart the server when the installer says so.
+4. `raise status` says whether this server is protected, and against what. Each reason against it has its own line.
+
+`--region` is the memory for the machines: a machine that does not fit in the free part of it is not made. `--keep` is the memory for what else has to survive, as the open writes of disks. A server that only has an ingress node keeps connections and no machines, and gets no `--region`.
+
+The second Linux gets as much memory as it needs for the machines that the region can hold. `--machines` says how many there will be at most, and then it is less. `raise/install/size.sh 32 8` shows the sum.
+
+## The two sizes
+
+virtax gives a machine a place by the memory that the server's own Linux has. On a plain server that is all of it. Our region is not in that number. So leave that Linux enough, and tell virtax how much larger the region is.
+
+The rule: `overcommit` of this worker is the region divided by what is left for the server's own Linux. Never write more, and never `"disabled"`.
+
+The region has to hold all machines of this server at once. Count each with the most memory that it may ever have (`--most-memory`), not with what it gets now.
+
+| The server has | `--region` | `--keep` | The second Linux takes | Left for its own Linux, about | `overcommit` | virtax gives machines, about |
+|---|---|---|---|---|---|---|
+| 16 GiB, 8 processors | 6 | 2 | 2,560 MiB | 4.6 GiB | 1.3 | 5 of 6 GiB <!-- not a result: worked out from the sizes --> |
+| 32 GiB, 16 processors | 12 | 4 | 3,504 MiB | 10.8 GiB | 1.1 | 11 of 12 GiB <!-- not a result: worked out from the sizes --> |
+| 48 GiB, 16 processors | 20 | 8 | 4,624 MiB | 12.8 GiB | 1.5 | 19 of 20 GiB <!-- not a result: worked out from the sizes --> |
+| 64 GiB, 16 processors | 32 | 8 | 6,208 MiB | 14.4 GiB | 2.2 | 31 of 32 GiB <!-- not a result: worked out from the sizes --> |
+| 128 GiB, 32 processors | 72 | 8 | 11,744 MiB | 29.4 GiB | 2.4 | 70 of 72 GiB <!-- not a result: worked out from the sizes --> |
+
+Firmware and the kernel take a part of each server. Here it is as much as on the computer that holds our virtual servers, which has 64 GiB and shows 60.4. <!-- not a result: what /proc/meminfo says there -->
+
+A server with less than 16 GiB is good for a trial and does not pay otherwise. The second Linux needs about 2 GiB however small the region is, and so does the server's own. Of 8 GiB about 2 are left for machines. <!-- not a result: worked out from the sizes -->
+
+1. Install with the sizes of your server, and restart it.
+2. `grep MemTotal /proc/meminfo` now says what is left for its own Linux. Divide the region by it, and cut the result after one digit. virtax takes no number under 1.0, so the region has to be at least as large as what is left.
+3. Write it into `cluster.toml`, into the part of this worker, and call `./virtax-install up cluster.toml`:
+
+```toml
+[[worker]]
+name = "worker-0"
+overcommit = 2.2
+```
+
+On a single server do this before you make machines. `virtax-install` changes nothing there while machines run, because they have nowhere to move, and asks you to stop them.
+
+Without that line virtax takes 2.0. Then it leaves a part of a larger region empty, and of a smaller one it promises more than there is. With too large a number it promises too much as well. A machine that runs then stands still as soon as it needs one more page of a full region, and it goes on when another one gives memory back (`docs/LIMITS.md`).
+
+A new machine also needs as much free memory in the server's own Linux as it is to get, although it gets its memory from the region. So your largest machine says how much has to be left at least. Each machine that runs takes a little of it: 18 to 56 MiB for one of 512 MiB on the servers that we looked at. <!-- not a result: read from /proc/meminfo on four servers -->
+
+What we read on two servers with this release, so that you can compare yours. The left one was a play of `tests/qemu/room.sh`: <!-- not a result: says where the numbers are from -->
+
+| | A virtual server of 14 GiB | Our real server of 32 GiB <!-- not a result: the sizes of the servers --> |
+|---|---|---|
+| `--region` and `--keep` | 8 and 1 | 8 and 2 <!-- not a result: the sizes that we chose --> |
+| The second Linux takes | 2,736 MiB | 2,880 MiB <!-- not a result: what the installer worked out --> |
+| Left for its own Linux | 2,182 MiB | 17,959 MiB <!-- not a result: read from /proc/meminfo --> |
+| Used of that with no machine | 1,107 MiB | 1,889 MiB <!-- not a result: read from /proc/meminfo --> |
+| Used of that with machines of 512 MiB | 1,494 MiB with 15 | 2,035 MiB with 8 <!-- not a result: read from /proc/meminfo --> |
+
+The region of the left one is almost four times what is left. Without the line virtax gave 8 machines a place on it, and with `overcommit = 3.7` it gave 15. <!-- not a result: one play, counts for no number --> A machine of 1,258 MiB got no place although the region was empty, because that Linux had less free. <!-- not a result: one play, counts for no number --> Then all 15 wrote nearly all of their memory, the server crashed, and all 15 went on. <!-- not a result: one play, counts for no number --> Other programs were compiled on the same computer meanwhile, from 11:51 to 11:58 UTC on 26 December. The numbers were read inside the virtual server.
+
+## A newer release over this one
+
+virtax and our programs of a release belong together. While only one of the two is the new one, `raise status` says no and names what `is of another build`. This way was tried once, on a virtual server with one machine, and is not counted. A cluster was not tried.
+
+1. Stop the machines of this server: `vx machine stop <machine> --wait`. In a cluster with several control nodes let `VIRTAX_API` point at the one that leads, or this command [can wait for ever](LIMITS.md#the-whole-list). As long as one runs, step 2 changes nothing and says `stop or hibernate its machines`.
+2. Set `url` and `version` in `cluster.toml` to the new release, and call `./virtax-install up cluster.toml` with the `virtax-install` from there.
+3. Take the new release apart and call the installer in its folder, as above and with the same sizes. It loads the new second Linux. Restart the server only if the installer says so.
+4. When `raise status` says yes, start the machines: `vx machine start <machine>`. They start from their disks.
+
+## What stops the installer
+
+It writes nothing and names the reason when:
+
+- **A unit that it does not know reads `/proc/vmcore`.** That can be a tool that saves a crash dump and then restarts the server, over the machines that went on. It can as well be something that this server needs. So a person has to look, and switch it off or change it. The tools that it knows (`kdump-tools`, `kdump`) it switches off itself, and `remove.sh` switches them on again.
+- **The memory is not enough** for the kept areas, the second Linux and the usual one. This is asked again at every change of a size.
+- **Secure Boot or lockdown is on, memory is encrypted, or the processor is of a kind that was not tried.**
+- **The kernel is not a `7.0.0-*-generic` of Ubuntu.** Look yourself too, with `uname -r`: machines are protected on `7.0.0-56-generic` alone. The installer of this release lets the other builds of 7.0.0 through, and only `raise status` says no there, after the restart: on a test server with `7.0.0-44-generic` it named that build as the reason. <!-- not a result: one installation of the release on another build, without a crash -->
+- **Another program changes packages** and does not end in two minutes. A new kernel can take an old one away, and the boot menu must not name one that is gone. <!-- not a result: a setting of packages.sh -->
+- **This Linux is the second one,** awake since a crash. Restart the server before.
+
+## The start after it is a try
+
+A start with new words for the kernel is tried once. When it does not come up, the start after it is as before the installation. When it hangs, press reset once.
+
+The same holds for every later change of the size of the second Linux: that start is a try too, and the one behind it has the last words that came up. In between the server runs, and `raise status` says what is wrong.
+
+A start counts as one that came up when the network is there and ssh runs. Where only the socket of ssh waits, ssh is started to see that it can. If you are logged in and want to keep a start that does not count: `/usr/lib/raise/came-up.sh done`.
+
+Where GRUB cannot write, as with `/boot` on RAID or LVM, it cannot note that a start failed. There the installer names another command for the restart, `/usr/lib/raise/start.sh`.
+
+## The kept disk
+
+`/keep` is a file system in the kept memory. It is made at the start after the installation, and made anew after a loss of power, because then that memory is empty. 32 MiB of it are set aside for what is written after a crash, in the file `/keep/raise/spare`. <!-- not a result: the size that raise gives the file -->
+
+- **What is somebody else's there is never made anew.** When the server finds a file system or a partition table in this memory that is not ours, it says what it is and how to give it up. It is never made anew by itself, also when it lies over an old one of ours.
+- **One of ours that is damaged beyond a simple repair** stays too, because it says which machines are not to be started again without a person. All of it is checked at every start. To throw it away: `/usr/lib/raise/keep.sh new`, then restart the server.
+- **An empty one is made anew only where the memory is this server's own.** The line of the running Linux has to have our word for that place, and the firmware has to call it usual memory.
+- **In the second Linux nothing is ever made anew,** whoever asks.
+
+When the kept disk is refused, virtax starts all the same. `/keep` is ordinary memory then, as large as the kept disk at most. Machines run, each of them says that it is not protected, and one with the label `recovery=strict` is not started. No second Linux is loaded, so a crash is what it was before the installation. `raise status` says why the disk was refused and what to type. After that the next start has it again. It is the same when the disk cannot be mounted, when its memory does not appear, or when all that has not come to an end after 30 seconds. <!-- not a result: the limit in raise-keep.service -->
+
+## Is there always a place for the second Linux?
+
+At each start Linux puts itself at another place in memory. On a small server that can be the only free piece that is large enough, and then that start is not protected until the next one. The installer works out how often that would be. Where it can happen it asks for two smaller pieces instead of one.
+
+This was measured with starts of Linux 7.0.0-56-generic in virtual servers of QEMU, no real one. They had 6, 7 or 8 GiB, on two kinds of board, 20 starts of each. 2 GiB were kept and 2 GiB asked for the second Linux: <!-- not a result: what was started -->
+
+- With one piece, 34 of 120 starts had no place. <!-- fact: place-one-none -->
+- With the words of the installer, 0 of 120. <!-- fact: place-placed-none -->
+
+With UEFI it is not chance: once Linux is given `memmap=`, it lay at the same address at every start of a virtual server (`results/place/uefi.txt`). A place that is missing there is missing at every start, and `raise status` says so.
+
+An installed virtual server was restarted too. After 0 of 20 starts it was without a second Linux. <!-- fact: restarts-unprotected --> `results/place` has all starts by size and board, and what they do not show.
+
+After each start it takes some seconds until the second Linux waits. On that server it was 5544 ms in the middle and 8118 ms at most, from the start of virtax's worker. <!-- fact: restarts-alone --> A crash in that time ends every machine.
+
+## After a crash
+
+The machines went on, and the server runs on its second Linux. None waits behind that one. So a second crash ends the machines, and so does the restart that makes the server ready again. Where another server of the cluster has room, move them away before the restart. `raise status` runs on the server itself, `vx` where you always call it.
+
+1. **Move each machine away:** `vx machine move <machine> --to <the other server>`. It answers that the machine is moving. The machine has arrived when `vx machine get <machine>` names the other server at "Worker" and has no line "Moving to". When all are gone, `raise status` on the server that crashed says `this server keeps machines: 0 now`. On the other one it says `protected against a crash of this server's Linux: yes`, unless that one crashed too.
+2. **Restart the server that crashed:** `systemctl reboot`. No emergency restart: it can hang ([limits](LIMITS.md#the-whole-list)). It is right when `raise status` there says `protected against a crash of this server's Linux: yes` and ends with code 0. Before, it said `no` and ended with code 1. <!-- not a result: the codes that raise status ends with -->
+3. **Move each machine home:** `vx machine move <machine> --to <this server>`. It is right when `vx machine get <machine>` names this server at "Worker" and `raise status` here counts the machine again.
+
+- A caller's open connection goes along at both moves. A connection that the machine itself opened still leaves by the server that crashed. At step 2 it is silent for some seconds, and it can end there. It went on in 3 of 3 counted rounds with our build and in 3 of 3 with virtax alone, and was reset in two of the seven practice rounds before them (`results/away/README.md`). <!-- fact: away-ours-59704e324-own-went-on, away-plain-0.1.19-own-went-on --> When the outside is the one that sends, count on a reset: virtax v0.1.21 alone had one in 3 of 3 restarts ([our report](https://github.com/boxd-sh/virtax/issues/2172)). <!-- not a result: trials for a report, results/outbound-reset -->
+- A server that a machine has left still matters to it: when that server crashes, the connections go on that the machine had opened there. For that, `raise status` on the server that the machine has left has to say `protected against a crash of this server's Linux: yes`, also when it keeps no machine any more. After a start of the server that takes [some seconds](#is-there-always-a-place-for-the-second-linux). We know of no longer time that it has to be up. After a crash it says `no` until its restart, and a second crash ends these connections.
+- That was played on virtual servers, with only the outside sending, as in a download: each byte came in 3 of 3 crashes of the server that the machine had left, and in 0 of 3 with virtax v0.1.19 alone (`results/away-crash/README.md`). <!-- fact: away-crash-ours-59704e324-went-on, away-crash-plain-0.1.19-went-on --> The machine had been gone for 15 to 20 s then. <!-- not a result: the times that the seeds gave, results/away-crash --> A crash sooner after the move was not tried.
+- When the other server crashed too, nothing waits behind it either, and step 1 cannot end with that `yes`. The same steps then go in turns: move all machines to one of the two, restart the empty one, and only when it says `yes`, move them there and restart the other. Restart one server at a time, because the control nodes need most of them to agree. Until a machine is on a restarted server, another crash of the server under it ends it. It was tried once on virtual servers, and not counted: two machines went through it on the same start ([what was played](CLUSTER-TEST.md#what-this-does-not-show)).
+- A server that is the only ingress node has no such way out. Its restart ends the open connections of the callers, and the machines run on.
+- Our words at "Waiting for" in `vx machine get` may go on saying that the machine waits for a planned restart, also after the move. `vx machine pause` and then `vx machine resume` take them away. `raise status` is right.
+- When virtax calls a move off, the machine runs on where it is, and `vx machine get` says why at "Called off".
+
+## How to take it back
+
+`bash raise/install/remove.sh` puts the boot menu, the settings and the services back as they were. The memory comes back with the next restart. A second Linux that something else has loaded stays loaded. When that was done over ours, the removal changes nothing and says so: `kexec -p -u` takes the other one out when it is not needed. It changes nothing either while `/boot` has no drive, because the boot menu lies there.
+
+And it changes nothing while a machine that did not come back after a crash waits for a person, because without this build virtax would start it from its disks. Who waits is written on the kept disk. So the removal also refuses when that disk was not mounted at this start, or cannot be read, and says why. When what is on it is not needed, `grub-reboot raise-without && systemctl reboot` starts the server once without it, and then the removal goes on.
+
+virtax's own programs stay those of our build, and they run on without protection. To have those of its makers again, restart the server first. Then set `url` and `version` in `cluster.toml` back to their release, take `virtax-install` and `vx` from there, and call `./virtax-install up cluster.toml`. That was done on one rented server without machines running, and the disks of its machines stayed. With machines running it was not tried.

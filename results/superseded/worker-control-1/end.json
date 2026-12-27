@@ -1,0 +1,12 @@
+{
+ "from": "b055d102-f9ca-4584-aef3-1a4fe006fc25",
+ "boot": "8be0a4d5-7517-4232-95cf-eff9124c2d49",
+ "ended": 0.0,
+ "worker": 0,
+ "err": "",
+ "taken_back": null,
+ "lost_says_so": null,
+ "strict_says_so": null,
+ "plain_says_so": null,
+ "plain_answers": 0.0
+}

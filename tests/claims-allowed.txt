@@ -1,2 +1,3 @@
 # path	part of the line	why it is right
 site/src/data/run.ts	the made-up fixture	the page built from the sample says that it is one, and site/scripts/publish-check.ts refuses to publish it
+raise/net/image.sh	modprobe --quiet --dry-run	it asks whether this kernel has the module, and loads nothing

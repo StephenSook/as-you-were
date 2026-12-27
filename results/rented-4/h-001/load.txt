@@ -1,0 +1,1 @@
+RIGHT 33501 confirmed lines, all on the disk and none wrong, 22336 before the crash and 11165 after it, longest silence 1.96 s, beside 24680 MiB written

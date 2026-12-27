@@ -1,0 +1,7 @@
+SEAL from the crash path: "closed in the crash path, no panic notifier has run" | cpu 5 nmi=0 | saved 0 of 1 vCPUs, missing mask 0x1
+SEAL time of the panic by this server's clock 0.000000
+SAVE of guest processor 0: 93306.296 ms before the seal was closed
+SAVE panic path entered 0.004 ms before the seal was closed, this program runs 725.774 ms after it
+SPEED of the panicking processor 5 at the seal: 5413 MHz (APERF 541853, MPERF 389337 in 100.1 us), speed request 0x800014a6 | old kernel left for good 0.420 ms after the seal
+CHECK number of this run right, seal checksum right, state checksum right, vCPU tables WRONG, all vCPUs NO
+REFUSED: the guest is not started

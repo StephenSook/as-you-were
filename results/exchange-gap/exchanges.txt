@@ -1,0 +1,23 @@
+exchange 1: 248 ms without a second Linux
+exchange 2: 206 ms without a second Linux
+exchange 3: 213 ms without a second Linux
+exchange 4: 223 ms without a second Linux
+exchange 5: 224 ms without a second Linux
+exchange 6: 213 ms without a second Linux
+exchange 7: 389 ms without a second Linux
+exchange 8: 212 ms without a second Linux
+exchange 9: 208 ms without a second Linux
+exchange 10: 207 ms without a second Linux
+exchange 11: 233 ms without a second Linux
+exchange 12: 201 ms without a second Linux
+exchange 13: 213 ms without a second Linux
+exchange 14: 318 ms without a second Linux
+exchange 15: 236 ms without a second Linux
+exchange 16: 218 ms without a second Linux
+exchange 17: 213 ms without a second Linux
+exchange 18: 206 ms without a second Linux
+exchange 19: 210 ms without a second Linux
+exchange 20: 216 ms without a second Linux
+middle 213 ms, most 389 ms
+FACT {"id": "exchange-gap", "value": 213, "unit": "ms without a second Linux while raise arm loads another one, middle", "n": 20, "worst": 389, "commit": "dffc494511ea62de98d5019c3e9bf6eebc720723", "run": "bash tests/qemu/exchange.sh <server> 20"}
+raise said that none is loaded: 20 times in 20 exchanges

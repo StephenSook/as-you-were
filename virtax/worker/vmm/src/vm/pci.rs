@@ -1,8 +1,10 @@
 use std::sync::{Arc, Mutex};
 
 use super::bus::{Device, Shared, lock, read_le, write_le};
-use super::virtio::{Ending, Label};
-use crate::proto::saved;
+use super::virtio::{Ending, Label, Rejoin};
+use crate::keep::KeptWord;
+use crate::keep::access::Answers;
+use crate::proto::{kept, saved};
 
 pub const CONFIG_SIZE: usize = 4096;
 pub const SLOTS: usize = 32;
@@ -34,6 +36,68 @@ pub trait Function: Send {
     fn quiesce(&mut self) -> anyhow::Result<()>;
     fn thaw(&mut self);
     fn save(&mut self) -> anyhow::Result<saved::Device>;
+    /// What [`Function::save`] gives, of a function that goes on: with no
+    /// queue's position. `None` when it cannot be told so.
+    fn describe(&self) -> Option<saved::Device> {
+        None
+    }
+    /// The function is kept, on the file system `beside`. What its driver
+    /// starts from now on waits for [`Function::start_due`], so that it is
+    /// written down before anything serves it.
+    fn keep(&mut self, _beside: u64) {}
+    /// The function will be kept, on the file system `beside`, from before the
+    /// machine runs on; until then nothing of it is written down. What it goes
+    /// on from is chosen for that already now, as a state starts its queues.
+    fn will_keep(&mut self, _beside: u64) {}
+    /// Has what serves the function take what it goes on from, if it runs as
+    /// soon as it is set as `was`. This is before any function goes on from a
+    /// state.
+    fn hand_over(&mut self, _was: &saved::Device) -> anyhow::Result<()> {
+        Ok(())
+    }
+    /// What is kept of a disk beside [`Function::describe`].
+    fn disk(&self) -> Option<kept::Disk> {
+        None
+    }
+    /// The function comes back as `was`: what serves it may come later.
+    fn recall(&mut self, _was: &saved::Device, _disk: &kept::Disk) -> anyhow::Result<()> {
+        Ok(())
+    }
+    /// Whether what serves the function was not there yet since it came back.
+    fn away(&self) -> bool {
+        false
+    }
+    /// Why what serves the function says that it must not be used here any
+    /// more, if it does.
+    fn refused(&self) -> Option<String> {
+        None
+    }
+    fn rejoiner(&self) -> Option<Rejoin> {
+        None
+    }
+    /// Learns what is to be written down before what the driver started is
+    /// started: where a disk's requests in flight will stand. Whether there
+    /// is something to start.
+    fn before_start(&mut self) -> bool {
+        false
+    }
+    /// The same for what the driver started while nothing served it, before
+    /// it is repaired or thawed.
+    fn before_repair(&mut self) -> bool {
+        false
+    }
+    /// What the function says of itself is written down.
+    fn written(&mut self) {}
+    /// Whether the function did not start because it would go on from
+    /// something that is not written down yet.
+    fn unwritten(&self) -> bool {
+        false
+    }
+    /// Starts what the driver started since.
+    fn start_due(&mut self) {}
+    /// What the driver started was put off too often: it is not started, and
+    /// the driver is told so.
+    fn give_up(&mut self) {}
     fn restore(&mut self, device: &saved::Device) -> anyhow::Result<()>;
     /// The function is put in `slot`, which may not be the one it was made
     /// in: what it is known by there (its messages' device) follows it.
@@ -187,6 +251,22 @@ pub struct Root {
     /// its eject comes late. No device goes there until it does, and that
     /// eject takes nothing away.
     owed: u32,
+    kept: Option<Mirror>,
+}
+
+/// What is written of the functions, and the record it is written to.
+struct Mirror {
+    answers: Answers,
+    address: KeptWord,
+    /// The file system it is written to.
+    beside: u64,
+    state: kept::Devices,
+}
+
+impl Mirror {
+    fn write(&mut self) {
+        self.answers.changed(&self.state, None);
+    }
 }
 
 impl Default for Root {
@@ -202,6 +282,221 @@ impl Root {
             host: None,
             address: 0,
             owed: 0,
+            kept: None,
+        }
+    }
+
+    /// Before a state is set in a machine that is to be kept `beside`.
+    pub fn will_keep(&mut self, beside: u64) {
+        self.functions()
+            .for_each(|function| function.will_keep(beside));
+    }
+
+    /// Writes what the functions are to `answers`, and each change of them
+    /// from now on before the machine sees it; the names of the functions
+    /// that cannot be told so.
+    pub fn keep(&mut self, answers: Answers, address: KeptWord, beside: u64) -> Vec<String> {
+        address.set(self.address);
+        let mut untold = Vec::new();
+        for function in self.functions() {
+            function.keep(beside);
+            if function.describe().is_none() {
+                untold.push(function.label().shown());
+            }
+        }
+        self.kept = Some(Mirror {
+            answers,
+            address,
+            beside,
+            state: kept::Devices {
+                owed: self.owed(),
+                ..Default::default()
+            },
+        });
+        for slot in 1..SLOTS {
+            self.describe(slot);
+        }
+        if let Some(kept) = &mut self.kept {
+            kept.write();
+        }
+        for function in self.functions() {
+            function.written();
+        }
+        untold
+    }
+
+    pub fn is_kept(&self) -> bool {
+        self.kept.is_some()
+    }
+
+    /// The slots whose function no driver has taken yet.
+    pub fn unseen(&self) -> Vec<usize> {
+        (1..SLOTS)
+            .filter(|slot| {
+                self.functions[*slot]
+                    .as_ref()
+                    .and_then(|function| function.describe())
+                    .is_some_and(|device| {
+                        device
+                            .transport
+                            .is_none_or(|transport| transport.status == 0)
+                    })
+            })
+            .collect()
+    }
+
+    /// Takes the function in `slot` as it is now into what is written;
+    /// whether that changed.
+    fn describe(&mut self, slot: usize) -> bool {
+        let Some(kept) = &mut self.kept else {
+            return false;
+        };
+        let function = self.functions[slot].as_ref();
+        let disk = function
+            .and_then(|function| function.disk())
+            .map(|disk| kept::Disk {
+                slot: slot as u32,
+                ..disk
+            });
+        let disks = &mut kept.state.disks;
+        let at = disks.iter().position(|disk| disk.slot as usize == slot);
+        let disk_changed = at.map(|at| &disks[at]) != disk.as_ref();
+        if disk_changed {
+            at.map(|at| disks.remove(at));
+            disks.extend(disk);
+            let whole = disks.iter().all(|disk| disk.lack.is_empty());
+            crate::keep::since(whole, &mut kept.state.since);
+        }
+        let now = function
+            .and_then(|function| function.describe())
+            .map(|device| saved::Device {
+                slot: slot as u32,
+                ..device
+            });
+        let devices = &mut kept.state.devices;
+        let at = devices.partition_point(|device| (device.slot as usize) < slot);
+        let known = devices
+            .get(at)
+            .is_some_and(|device| device.slot as usize == slot);
+        match (known, now) {
+            (true, Some(now)) if devices[at] == now => return disk_changed,
+            (true, Some(now)) => devices[at] = now,
+            (true, None) => drop(devices.remove(at)),
+            (false, Some(now)) => devices.insert(at, now),
+            (false, None) => return disk_changed,
+        }
+        true
+    }
+
+    /// The functions come back as `kept` says: what serves a disk may come
+    /// later.
+    pub fn recall(&mut self, kept: &kept::Devices) -> anyhow::Result<()> {
+        for was in &kept.devices {
+            let disk = kept.disks.iter().find(|disk| disk.slot == was.slot);
+            if let Some(disk) = disk
+                && let Some(slot) = self.slot_of(was.kind(), &was.name)
+                && let Some(Some(function)) = self.functions.get_mut(slot)
+            {
+                function.recall(was, disk)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Why one of the functions must not be used here any more, if one is
+    /// so.
+    pub fn refused(&self) -> Option<String> {
+        self.functions
+            .iter()
+            .flatten()
+            .find_map(|function| function.refused())
+    }
+
+    /// Lets nothing more of the machine out: its nets and its vsock stop,
+    /// for good.
+    pub fn cut_off(&mut self) {
+        let outside = [saved::Kind::Net, saved::Kind::Vsock];
+        for function in self.functions() {
+            if outside.contains(&function.label().kind)
+                && let Err(error) = function.quiesce()
+            {
+                tracing::error!(error = format!("{error:#}"), device = %function.label().name, "a device cannot be stopped before its machine ends");
+            }
+        }
+    }
+
+    /// The functions that came back and whose server is not there yet, each
+    /// with what joins it.
+    pub fn away(&mut self) -> Vec<(Label, Option<Rejoin>)> {
+        self.functions()
+            .filter(|function| function.away())
+            .map(|function| (function.label().clone(), function.rejoiner()))
+            .collect()
+    }
+
+    pub fn away_at(&self, slot: usize) -> bool {
+        matches!(self.functions.get(slot), Some(Some(function)) if function.away())
+    }
+
+    /// Writes the function in `slot` down, if it changed.
+    fn mirror(&mut self, slot: usize) {
+        let changed = self.describe(slot);
+        let Some(kept) = &mut self.kept else {
+            return;
+        };
+        if changed {
+            kept.write();
+        }
+        if let Some(Some(function)) = self.functions.get_mut(slot) {
+            function.written();
+        }
+    }
+
+    /// Has the function in `slot` start what stands still. When it is not
+    /// started because what it would go on from is new, it is tried again
+    /// with that written down. It can be new twice: that a disk has no table
+    /// of its requests, as its storage server gave none, and then the next
+    /// one's.
+    fn start_again(&mut self, slot: usize, start: fn(&mut dyn Function)) {
+        for _ in 0..3 {
+            let Some(Some(function)) = self.functions.get_mut(slot) else {
+                return;
+            };
+            start(&mut **function);
+            let unwritten = function.unwritten();
+            self.mirror(slot);
+            if !unwritten {
+                return;
+            }
+        }
+        if let Some(Some(function)) = self.functions.get_mut(slot) {
+            function.give_up();
+        }
+        self.mirror(slot);
+    }
+
+    /// Writes the function in `slot` down after the machine wrote to it, and
+    /// starts it then, if the machine started it.
+    fn written(&mut self, slot: usize) {
+        if self.kept.is_none() {
+            return;
+        }
+        self.mirror(slot);
+        let due = |function: &mut Box<dyn Function>| function.before_start();
+        if self.functions[slot].as_mut().is_some_and(due) {
+            self.mirror(slot);
+            self.start_again(slot, |function| function.start_due());
+        }
+    }
+
+    /// Writes down which slots the machine owes an eject, with what else
+    /// changed.
+    fn mirror_owed(&mut self, slot: usize) {
+        self.describe(slot);
+        let owed = self.owed();
+        if let Some(kept) = &mut self.kept {
+            kept.state.owed = owed;
+            kept.write();
         }
     }
 
@@ -235,7 +530,9 @@ impl Root {
             owed = self.owed.count_ones(),
             "a device is taken away before the machine let go of it: its slot takes no device until the machine ejects it"
         );
-        self.remove(slot)
+        let taken = self.functions.get_mut(slot).and_then(Option::take);
+        self.mirror_owed(slot);
+        taken
     }
 
     /// The slots whose eject the machine owes, for its saved state.
@@ -267,6 +564,7 @@ impl Root {
             0 => self.remove(slot),
             _ => {
                 self.owed &= !slot_bit(slot);
+                self.mirror_owed(slot);
                 tracing::info!(
                     slot,
                     "the machine let go late of a device taken away: its slot is free again"
@@ -279,7 +577,11 @@ impl Root {
     pub fn place(&mut self, slot: usize, function: Box<dyn Function>) -> bool {
         match self.functions.get_mut(slot) {
             Some(place @ None) if slot > 0 => {
-                *place = Some(function);
+                let function = place.insert(function);
+                if let Some(kept) = &self.kept {
+                    function.keep(kept.beside);
+                    self.mirror(slot);
+                }
                 true
             }
             _ => false,
@@ -287,7 +589,11 @@ impl Root {
     }
 
     pub fn remove(&mut self, slot: usize) -> Option<Box<dyn Function>> {
-        self.functions.get_mut(slot).and_then(Option::take)
+        let removed = self.functions.get_mut(slot).and_then(Option::take);
+        if removed.is_some() {
+            self.mirror(slot);
+        }
+        removed
     }
 
     pub fn slot_of(&self, kind: saved::Kind, name: &str) -> Option<usize> {
@@ -312,6 +618,7 @@ impl Root {
     pub fn config_changed(&mut self, slot: usize) {
         if let Some(Some(function)) = self.functions.get_mut(slot) {
             function.config_changed();
+            self.mirror(slot);
         }
     }
 
@@ -374,6 +681,14 @@ impl Root {
             .collect()
     }
 
+    /// Has every driver read its function's configuration again: the vmm
+    /// before may have changed one, and ended before it said so.
+    pub fn configured_again(&mut self) {
+        for function in self.functions() {
+            function.config_changed();
+        }
+    }
+
     /// Tells every function's driver once of what its queues hold.
     pub fn announce(&self) {
         for function in self.functions.iter().flatten() {
@@ -383,8 +698,33 @@ impl Root {
 
     /// Tries again each function whose backend was lost.
     pub fn repair_lost(&mut self) {
-        for function in self.functions().filter(|function| function.lost()) {
-            function.repair();
+        self.before_repairs();
+        for slot in 1..SLOTS {
+            if self.lost_at(slot) {
+                self.start_again(slot, |function| function.repair());
+            }
+        }
+        self.mirror_all();
+    }
+
+    fn before_repairs(&mut self) {
+        for slot in 1..SLOTS {
+            self.before_repair(slot);
+        }
+    }
+
+    fn before_repair(&mut self, slot: usize) {
+        if let Some(Some(function)) = self.functions.get_mut(slot)
+            && function.before_repair()
+        {
+            self.mirror(slot);
+        }
+    }
+
+    /// Writes every function down that changed.
+    fn mirror_all(&mut self) {
+        for slot in 1..SLOTS {
+            self.mirror(slot);
         }
     }
 
@@ -404,13 +744,9 @@ impl Root {
     /// Sets the function in `slot` going again after its link broke, and
     /// answers whether it is lost still.
     pub fn repair(&mut self, slot: usize) -> bool {
-        match self.functions.get_mut(slot) {
-            Some(Some(function)) => {
-                function.repair();
-                function.lost()
-            }
-            _ => false,
-        }
+        self.before_repair(slot);
+        self.start_again(slot, |function| function.repair());
+        self.lost_at(slot)
     }
 
     /// The name and queue count of each function of `kind`.
@@ -431,7 +767,10 @@ impl Root {
     }
 
     pub fn thaw(&mut self) {
-        self.functions().for_each(|function| function.thaw());
+        self.before_repairs();
+        for slot in 1..SLOTS {
+            self.start_again(slot, |function| function.thaw());
+        }
     }
 
     pub fn save(&mut self) -> anyhow::Result<Vec<saved::Device>> {
@@ -528,6 +867,16 @@ impl Root {
             "the state has {} devices where the machine has {count}",
             devices.len()
         );
+        // A queue that runs carries out what the machine left in it, and that
+        // is not taken back when the next device cannot go on.
+        for function in self.functions() {
+            let label = function.label();
+            let is =
+                |device: &&saved::Device| device.kind() == label.kind && device.name == label.name;
+            if let Some(device) = devices.iter().find(is) {
+                function.hand_over(device)?;
+            }
+        }
         if devices.iter().all(|device| device.slot == 0) {
             return self
                 .functions()
@@ -583,15 +932,20 @@ impl Root {
         }
         if let Some(function) = self.function(bus, slot, number) {
             function.config_write(offset, data);
+            self.written(slot as usize);
         }
     }
 
-    fn at(&mut self, address: u64) -> Option<(&mut Box<dyn Function>, u64)> {
-        self.functions.iter_mut().flatten().find_map(|function| {
-            let (base, size) = function.bar()?;
-            let offset = address.checked_sub(base)?;
-            (offset < size).then_some((function, offset))
-        })
+    fn at(&mut self, address: u64) -> Option<(usize, &mut Box<dyn Function>, u64)> {
+        self.functions
+            .iter_mut()
+            .enumerate()
+            .find_map(|(slot, function)| {
+                let function = function.as_mut()?;
+                let (base, size) = function.bar()?;
+                let offset = address.checked_sub(base)?;
+                (offset < size).then_some((slot, function, offset))
+            })
     }
 }
 
@@ -664,6 +1018,9 @@ impl Device for Ports {
             if offset < 4 {
                 if offset == 0 && data.len() == 4 {
                     root.address = read_le(data) as u32;
+                    if let Some(kept) = &root.kept {
+                        kept.address.set(root.address);
+                    }
                 }
                 return;
             }
@@ -685,7 +1042,7 @@ impl Device for Window {
     fn read(&mut self, offset: u64, data: &mut [u8]) {
         let mut root = lock(&self.root);
         match root.at(self.base + offset) {
-            Some((function, offset)) => function.bar_read(offset, data),
+            Some((_, function, offset)) => function.bar_read(offset, data),
             None => write_le(data, u64::MAX),
         }
     }
@@ -694,9 +1051,11 @@ impl Device for Window {
         let ending = {
             let mut root = lock(&self.root);
             match root.at(self.base + offset) {
-                Some((function, offset)) => {
+                Some((slot, function, offset)) => {
                     function.bar_write(offset, data);
-                    function.ending()
+                    let ending = function.ending();
+                    root.written(slot);
+                    ending
                 }
                 None => Ending::default(),
             }

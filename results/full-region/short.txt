@@ -1,0 +1,23 @@
+ok    without a machine there is room
+│ Waiting for the disk dsk_7ee4c83d667a8efb88b2…
+│ Creating machine mch_41277c24269598474fdd
+ok    one machine fits
+│ Waiting for the disk dsk_1ed5dbb7200cee9d7d0b…
+│ Creating machine mch_bb9741ecfd8c7615a89a
+ok    two are more than there is, and the first line says so
+      TOO SMALL: the machines here may still take 1319 MiB of the kept region, and 758 MiB are left. When it is full, a machine that needs one more page stands still until there is room again, with a crash or without one. Stop a machine, or give the region more: install.sh --region
+ok    the second line has both numbers
+ok    and they are those that the module gives
+ok    the second Linux waits all the same
+ok    and no strict machine is kept from starting by it
+      both write 640 MiB now and keep them
+ok    the region is full
+ok    a machine stands still, and both are shown as running
+      2 of 2 did not answer
+ok    the second Linux still waits
+│ Stopping machine mch_bb9741ecfd8c7615a89a
+│ Waiting for: not protected: nothing is written of it while it runs
+ok    when the other is stopped it goes on, in the same start
+│ Stopping machine mch_41277c24269598474fdd
+ok    and without them there is room again
+short: all as it has to be

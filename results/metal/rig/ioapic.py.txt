@@ -1,0 +1,8 @@
+# the pending bits of the guest's IO interrupt controller at the stop. usage: python ioapic.py <folder k2> ...
+import struct, sys, os
+for p in sys.argv[1:]:
+    f = os.path.join(p, 'state.bin')
+    if not os.path.exists(f): print(p, 'no state.bin'); continue
+    b = open(f, 'rb').read()[0x80000:0x84000]; i = b.find(struct.pack('<Q', 0xfec00000))
+    if i < 0: print(p, 'no IO interrupt controller found'); continue
+    irr = struct.unpack_from('<I', b, i + 16)[0]; print(p, 'pending in the IO interrupt controller: %#x = lines %s' % (irr, [n for n in range(24) if irr >> n & 1]), 'vectors', {n: struct.unpack_from('<Q', b, i + 24 + 8 * n)[0] & 0xff for n in range(24) if not struct.unpack_from('<Q', b, i + 24 + 8 * n)[0] >> 16 & 1})

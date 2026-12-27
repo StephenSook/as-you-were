@@ -1,0 +1,120 @@
+What a crash leaves of machines in the kept region with the module of the release, de53afe1b208, on Ubuntu's kernel 7.0.0-56-generic:
+cases of virtax/worker/kernel/tests/crash, on 26 December 2026. crashes.txt says how to read a line; its rounds are of older modules.
+Every round here was played with one module, and the rig prints its sha256. It has the test hooks in it, which the one that is installed has not.
+Lines of the build are left out, and the folders of the logs.
+
+1. The first time on this build, with the test as it was: five cases FAILED, as on a later build of ours some minutes before.
+All five load the module after the crash and then ask whether every word of the crash path's room is as it was. Each said the same:
+12289 words of the room changed, and the test wanted 0. In "unharmed" the machines had been found whole before that.
+The module takes two places in that room for the next crash as it starts, since 23 December: 96 KiB where the processors answer the
+stop, which are 12288 words, and the one word that says that a record is there. What goes on with the machines has copied the room
+before the module is loaded (raise/first/src/main.rs, same_module). The test still asked for the room as it was before that change.
+The last case of this list was a wrong one of ours: a load comes to that step once, so no kernel crashed at the second time.
+
+commit de53afe1b208c09a2c00ff13f55d13dd59431939, region 1024 MiB, 2 at once
+command: worker/kernel/try/crash 7.0.0-56-generic unharmed load@before-use:1 load@in-use:1 unload@before-no-use:1 unload@not-in-use:1 note-gone load@before-use:2
+begun 14:24:08, 2 at once, load average: 9.92, 8.52, 8.08
+virtax-try: the module, built with its test hooks, is sha256 aec2881374fa69a51760991e27ef65687b652a57929c8cd6e02eefc19815a3e2; the region has 1024 MiB
+virtax-try: unharmed: FAILED, see unharmed.log
+virtax-try: load@before-use:1: FAILED, see load-before-use-1.log
+virtax-try: load@in-use:1: FAILED, see load-in-use-1.log
+virtax-try: unload@before-no-use:1: FAILED, see unload-before-no-use-1.log
+virtax-try: unload@not-in-use:1: FAILED, see unload-not-in-use-1.log
+virtax-try: note-gone: found 2 machines whole, 1 refused, the layer they shared whole, in 30712 us
+virtax-try: load@before-use:2: FAILED, a kernel did not crash where it was to, see load-before-use-2.log
+virtax-try: 1 of 7 crashes came back as they must
+ended with 1, 14:24:50
+exit 1
+
+2. The test as it is now names those two places word by word. Any other word that changed is an error, and so is one of theirs that did not.
+That can fail: two faults, each planted in the module for one round, so these two modules are others.
+
+One more word of the record is lost. The test names it: byte 135168 of the room.
+-		WRITE_ONCE(((struct virtax_crash_head *)(start + VIRTAX_STILL_ROOM))->magic, 0);
++	{ WRITE_ONCE(((struct virtax_crash_head *)(start + VIRTAX_STILL_ROOM))->magic, 0); WRITE_ONCE(*(u64 *)(start + VIRTAX_STILL_ROOM + 4096), 0); }
+begun 14:27:29, 2 at once, load average: 9.06, 8.84, 8.32
+virtax-try: the module, built with its test hooks, is sha256 047cf7095cfce1b3f5c4375ceaa0f12f847ca04c305aa8b0f5b436e7e14b9171; the region has 1024 MiB
+virtax-try: unharmed: FAILED, see unharmed.log
+virtax-try: unload@not-in-use:1: FAILED, see unload-not-in-use-1.log
+virtax-try: 0 of 2 crashes came back as they must
+ended with 1, 14:27:44
+what both cases said, (words that changed and may not, words that should have and did not), the first of them and how many follow:
+left: ((Some(135168), 0), (None, 0))
+
+One word of the answers stays. The test names it: byte 98296 of the room.
+-	memset(room, 0, VIRTAX_STILL_STAND);
++	memset(room, 0, VIRTAX_STILL_STAND - 8);
+begun 14:27:44, 2 at once, load average: 8.39, 8.70, 8.28
+virtax-try: the module, built with its test hooks, is sha256 beac6f6dfaf7604187e5d89f547f982d11b8b9bcc72652a6264b79be617653be; the region has 1024 MiB
+virtax-try: unharmed: FAILED, see unharmed.log
+virtax-try: 0 of 1 crashes came back as they must
+ended with 1, 14:28:00
+left: ((None, 0), (Some(98296), 0))
+
+3. All 56 cases with the test as it is now. The commit is the release with one file changed, and this repository has it so: virtax/worker/kernel/tests/crash/harm.rs.
+
+commit 461efc13a3d06540153478fbb5c4f77a06a3427e, region 1024 MiB, 2 at once
+command: worker/kernel/try/crash 7.0.0-56-generic unharmed note-gone note-moved note-of-another note-of-a-shared-page-gone struct-page-gone note-and-struct-page-gone notes-alone note-gone-once-settled note-moved-once-settled map-fails-once start-fails memory-fails layer-of-a-file layer-damaged region-damaged batch batch-with-a-twin batch-with-a-loss full-scattered one-machine names held-past-the-module ten full steps-laid-twice@0 steps-laid-twice@99 steps-laid-twice@250 steps-without-memory@150 steps-without-memory@250 steps-without-start@150 steps-without-start@250 load@before-use:1 load@in-use:1 unload@before-no-use:1 unload@not-in-use:1 busy+1-20
+begun: 2026-12-26 14:29:36 UTC
+load at the start: 13.23 10.51 8.99
+virtax-try: the module, built with its test hooks, is sha256 aec2881374fa69a51760991e27ef65687b652a57929c8cd6e02eefc19815a3e2; the region has 1024 MiB
+virtax-try: unharmed: found 3 machines whole, 0 refused, the layer they shared whole, in 32214 us
+virtax-try: note-gone: found 2 machines whole, 1 refused, the layer they shared whole, in 34482 us
+virtax-try: note-moved: found 2 machines whole, 1 refused, the layer they shared whole, in 27333 us
+virtax-try: note-of-another: found 1 machines whole, 2 refused, the layer they shared whole, in 22803 us
+virtax-try: note-of-a-shared-page-gone: found 1 machines whole, 2 refused, the layer they shared gone, in 45356 us
+virtax-try: struct-page-gone: found 2 machines whole, 1 refused, the layer they shared whole, in 8392 us
+virtax-try: note-and-struct-page-gone: found none of the machines, since any could have had the page
+virtax-try: notes-alone: found 3 machines whole, 0 refused, the layer they shared whole, in 13013 us
+virtax-try: note-gone-once-settled: found none of the machines, since any could have had the page
+virtax-try: note-moved-once-settled: found none of the machines, since any could have had the page
+virtax-try: map-fails-once: found 3 machines whole, 0 refused, the layer they shared whole, in 14388 us
+virtax-try: start-fails: found 3 machines whole, 0 refused, the layer they shared whole, in 3778 us
+virtax-try: layer-of-a-file: found the machine over a file's layer refused, and the other one whole, in 6800 us
+virtax-try: memory-fails: found 2 machines whole, 1 refused, the layer they shared whole, in 4931 us
+virtax-try: layer-damaged: found 2 machines whole, 1 refused, the layer they shared whole, in 18019 us
+virtax-try: region-damaged: found 2 machines whole, 1 refused, the layer they shared whole, in 28781 us
+virtax-try: batch: found 3 machines and the layer below whole, in 14983 us
+virtax-try: batch-with-a-twin: found 3 machines and the layer below whole, in 8177 us
+virtax-try: full-scattered: found a machine of 248832 pages with every page in its place, in 48144 us
+virtax-try: batch-with-a-loss: found 2 machines whole, 1 refused again, in 8003 us
+virtax-try: names: found the 4 regions by their names, sizes, own layers and memories, and gave a new one the name region-7, in 3525 us
+virtax-try: one-machine: found 16387 pages as they were, 10925 of them written, in 4554 us
+virtax-try: held-past-the-module: found the region still in use after its module went with 64 of its pages in a pipe, in 20393 us
+virtax-try: ten: found 10 machines and 27 layers with the names and the bytes that they had, 26 lines alike, in 44415 us
+virtax-try: full: found a machine of 248832 pages with every page in its place, in 24946 us
+virtax-try: steps-laid-twice@0: found all as it was before "all acts", in 36102 us
+virtax-try: steps-laid-twice@99: found all as it was before "a writes page 2 over its point", in 55409 us
+virtax-try: steps-laid-twice@250: found all as it was before "b-own is forgotten", in 31097 us
+virtax-try: steps-without-memory@150: found all as it was after "a-own is forgotten", in 2347 us
+virtax-try: steps-without-start@150: found all as it was after "a-own is forgotten", in 4780 us
+virtax-try: steps-without-memory@250: found all as it was before "c is laid zeros over its own page", in 4043 us
+virtax-try: load@before-use:1: found the region not in use
+virtax-try: steps-without-start@250: found all as it was before "c is laid zeros over its own page", in 3341 us
+virtax-try: load@in-use:1: found the region in use, with nothing in it, in 31129 us
+virtax-try: unload@before-no-use:1: found the region in use, with nothing in it, in 4386 us
+virtax-try: unload@not-in-use:1: found the region not in use
+virtax-try: busy+1: found 1188685 writes that were noted, 5 machines and 18 layers, in 14700 us
+virtax-try: busy+2: found 15785386 writes that were noted, 5 machines and 296 layers, in 68064 us
+virtax-try: busy+3: found 1138189 writes that were noted, 4 machines and 22 layers, in 20192 us
+virtax-try: busy+4: found 8106920 writes that were noted, 5 machines and 89 layers, in 33849 us
+virtax-try: busy+5: found 9659446 writes that were noted, 5 machines and 167 layers, in 36169 us
+virtax-try: busy+6: found 5976547 writes that were noted, 5 machines and 93 layers, in 54958 us
+virtax-try: busy+7: found 3345688 writes that were noted, 5 machines and 45 layers, in 17188 us
+virtax-try: busy+8: found 7913580 writes that were noted, 5 machines and 121 layers, in 22321 us
+virtax-try: busy+9: found 8350579 writes that were noted, 5 machines and 73 layers, in 12692 us
+virtax-try: busy+10: found 3005182 writes that were noted, 5 machines and 71 layers, in 20584 us
+virtax-try: busy+11: found 1287928 writes that were noted, 5 machines and 19 layers, in 19332 us
+virtax-try: busy+12: found 13147187 writes that were noted, 5 machines and 35 layers, in 6927 us
+virtax-try: busy+13: found 401085 writes that were noted, 5 machines and 17 layers, in 13366 us
+virtax-try: busy+14: found 5669729 writes that were noted, 5 machines and 127 layers, in 15447 us
+virtax-try: busy+15: found 12326015 writes that were noted, 5 machines and 182 layers, in 34412 us
+virtax-try: busy+16: found 10342009 writes that were noted, 5 machines and 52 layers, in 7734 us
+virtax-try: busy+17: found 412097 writes that were noted, 5 machines and 123 layers, in 16013 us
+virtax-try: busy+18: found 14462011 writes that were noted, 5 machines and 163 layers, in 31869 us
+virtax-try: busy+20: found 972614 writes that were noted, 3 machines and 12 layers, in 5190 us
+virtax-try: busy+19: found 8145175 writes that were noted, 5 machines and 118 layers, in 17066 us
+virtax-try: 56 of 56 crashes came back as they must
+ended with 0: 2026-12-26 14:32:20 UTC
+
+FACT {"id": "module-crash-cases-release", "value": 56, "unit": "of 56 crash cases came back as they must with the module of the release, kept region of 1 GiB", "n": 56, "worst": 56, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic CASE..."}

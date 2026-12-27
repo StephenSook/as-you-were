@@ -1,0 +1,14 @@
+server 192.168.93.12, machine mch_74842850fa74468951f7, public ports 32341/tcp and 31761/udp
+planted crash on server 2, qemu
+1-panic PASS crash_survived silent for 19524 ms, met a request hits 1
+1-live PASS no_crash_continuous  hits 1
+1-restart FAIL guest_restarted  hits 1
+raise-net: lost 0, broken 0, unfit 0, no_room 0, refused 0
+in, the machine speaks first: 31 of 31 went on, of these held from the start 1 of 1, opened in the last 5 ms 2 of 2; opened after it 2 of 2
+in, the caller speaks first: 33 of 33 went on, of these held from the start 1 of 1, opened in the last 5 ms 2 of 2; opened after it 0 of 0
+in, UDP: 36 of 36 questions of before were answered after the crash, 12 of them had their first answer under way when the server died, 0 more never arrived
+the caller heard nothing for 17.587 s
+PASS (0 wrong, 0 not measured)
+the connections of the other way: INCOMPLETE (0 wrong, 1 not measured)
+6 questions were lost in the first 330 ms after the card came up, and the first packet came 59 ms after that
+PASS

@@ -1,0 +1,2 @@
+3778de1e
+GT line=6 fires=6 late=0.0ms up=6.143 date=1798053353.842 boot=e79f58ed ctr=15411814981 fp=0 ram=114/0 disk=90317/0 tcp=0/0/0 conn=0 sleeps=5678 gaps=0 cpu=5336,5698 ping=71875,71874 ask=28277

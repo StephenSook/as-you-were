@@ -1,0 +1,99 @@
+ROUND ba3 in place, mode=one server=server-a cpus=2 kind=oops control=none watchdog=10 drive=after load=none quiet=0 mark=1 dummy=0 gov=asis omit=none avic=0 avic_small_kernel=0 ipi=1 gx2= rx= post_notifiers=0 stock_switches=0 board_watchdog=900 fed_in_small_kernel=0 old_hook=0 halt_poll=200000 load_after=60 bus_master_off=0 bus_master_off_first=1 watch=none watch_before_driver=0 clock_rate_given=0 chain=1 kinds=none utc=2026-12-23T22:46:09Z
+server-a: efi_pstore: module loaded: 0 | backend: (null)
+server-a: efi_pstore: START firmware part in us: 40922263 | Startup finished in 40.922s (firmware) + 7.564s (loader) + 7.267s (kernel) + 10.708s (userspace) = 1min 6.462s 
+server-a: AVIC wanted=0, parameter now N, kernel lines since the last load: kvm_amd: Virtual VMLOAD VMSAVE supported;kvm_amd: Virtual GIF supported;kvm_amd: Virtual NMI enabled;kvm_amd: PMU virtualization is disabled;
+server-a: MODULES of mine loaded: khsave=1 kdie=0, kprobes in the kernel: 5
+server-a: PREP kernel=7.0.0-56-generic boot=2cfe72f8 up=28.79 crash_kernel_loaded=0 post_notifiers=N panic=25 huge=HugePages_Free: 300 fence_ms=0 watchdog=10s hardlockup_panic=1 printk=4 no_auto_verbose=N avic=N card=rocep1s0f0 dev=enp1s0f0np0 synced=yes
+server-a: OWN memory at physical address 0x400000000, 274 MiB, number of this run 0xa8b14db443b029dd
+server-a: GT line=3 fires=3 late=0.0ms up=3.134 date=1798065980.034 boot=32e0fa1b ctr=7027232011 fp=0 ram=96/0 disk=39321/0 tcp=0/0/0 conn=0 sleeps=2779 gaps=0 cpu=2670,2782 ping=32141,32141 ask=14701
+server-a: log partition nvme1n1p1 marked: MINLOG-FREE-SPACE!
+server-a: sizes: kernel 17095048 bytes, file system 12043398 bytes | speed control amd-pstate-epp  12 powersave, now MHz: 5407 5405 5402 5406 5406 5406 5404 5402 5404 5389 5389 5399 
+server-a: start line of the second kernel: no clock rate given
+server-a: second kernel loaded: 1, reserved 1342177280 bytes, number of this run known: yes, post_notifiers N, saving module 1
+server-a: board watchdog 900 s
+server-a: 2cfe72f8
+server-a: GT line=6 fires=6 late=0.0ms up=6.134 date=1798065983.034 boot=32e0fa1b ctr=14626590683 fp=0 ram=171/0 disk=75000/0 tcp=0/0/0 conn=0 sleeps=5590 gaps=0 cpu=5473,5593 ping=75421,75420 ask=31278
+server-b serves the load: 1
+server-b answers for the time counter: 1
+server-a: END answers 14989 lost 0
+server-a: dying: oops at 22:46:42
+server-a: waits 2328 ms
+[22:46:40] death at 22:46:45 by each server's own clock
+[22:46:52] server-a: its ordinary system does not answer
+[22:49:29] server-a is back in its ordinary system to give the log: boot 2cfe72f8 -> ad5ca195
+--- server-a
+STEPS seconds after the last tick of the dying kernel | clock of the second kernel | what
+0.670 0.37 the second kernel's first program runs
+0.671 0.37 before anything else: BM-END 10 devices without a driver, bus master was on in 7, is on in 0
+0.708 0.41 KVM is loaded: /dev/kvm avic=N
+0.722 0.42 RESULT last count before the crash 408331, first count after it 408332, the next one | OWN pause by the processor's coun
+0.723 0.42 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+0.941 0.64 network device eth0 is on
+1.047 0.74 the guest is on the network again
+1.361 1.06 the lists of this kernel are written: 418 lines
+1.362 1.06 load on card and drives begins
+61.373 61.07 load ends: DRIVES under load for 60.0 s: read 3958 MB/s from both, errors 0 | written and read back 733 MB/s, errors 0, WRONG DATA 0
+61.374 61.07 card: [SUM][TX-C] 0.00-60.00 sec 164 GBytes 23.5 Gbits/sec 0 sender;[SUM][TX-C] 0.00-60.00 sec 164 GBytes 23.5 Gbits/sec receiver;[SUM][RX-C] 0.00-60.00 sec 139 GBytes 19.9 Gbits/sec 0 sender;[SUM][RX-C] 0.00-60.00 sec 139 GBytes 19.9 Gbits/sec receiver;
+61.375 61.07 lines of the IOMMU about faults: 0
+78.391 78.09 end of the round
+DRIVE seconds after the last tick of the dying kernel | what
+61.3749 begin
+61.3750 driver loaded
+61.3750 device visible: /dev/nvme0n1p2
+61.3750 device visible: /dev/nvme1n1p2
+61.3754 first raw read of 4 KiB from /dev/nvme0n1p2: right length, 0.091 ms, RAID mark found
+61.3755 first raw read of 4 KiB from /dev/nvme1n1p2: right length, 0.069 ms, RAID mark found
+61.3946 RAID1 runs, read-only until the first write, 2 of 2 drives good
+61.3981 mounted read-only without the journal, took 3.494 ms
+61.3989 first 4 KiB read from a file: ok, took 0.737 ms, words that differ from before the crash: 0
+61.4056 mounted for writing, journal replayed, took 6.063 ms
+61.4067 first 4 KiB write with fsync: ok, took 0.540 ms
+61.4324 1000 more writes of 4 KiB with fsync: middle 0.024 ms, 99 of 100 under 0.075 ms, worst 0.099 ms
+61.4329 unmounted clean
+61.4329 end
+[    0.408709] kvm_amd: TSC scaling supported
+[    0.408711] kvm_amd: Nested Paging enabled
+[    0.408712] kvm_amd: LBR virtualization supported
+[    0.408713] kvm_amd: Virtual VMLOAD VMSAVE supported
+[    0.408714] kvm_amd: Virtual GIF supported
+[    0.408714] kvm_amd: Virtual NMI enabled
+[    0.408714] kvm_amd: PMU virtualization is disabled
+[    0.428956] nvme nvme0: pci function 0000:02:00.0
+[    0.428958] nvme nvme1: pci function 0000:03:00.0
+[    0.507696] nvme nvme0: D3 entry latency set to 8 seconds
+[    0.508928] nvme nvme1: D3 entry latency set to 8 seconds
+[    0.529126] nvme nvme0: 6/0/0 default/read/poll queues
+[    0.530474] nvme nvme1: 6/0/0 default/read/poll queues
+[   61.078474] md: async del_gendisk mode will be removed in future, please upgrade to mdadm-4.5+
+[   61.097519] md/raid1:md0: active with 2 out of 2 mirrors
+[   61.099676] EXT4-fs (md0): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
+[   61.101030] EXT4-fs (md0): mounted filesystem (left out) ro without journal. Quota mode: none.
+[   61.101811] EXT4-fs (md0): unmounting filesystem (left out).
+[   61.103119] EXT4-fs (md0): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
+[   61.108443] EXT4-fs (md0): recovery complete
+[   61.108485] EXT4-fs (md0): mounted filesystem (left out) r/w with ordered data mode. Quota mode: none.
+[   61.135358] EXT4-fs (md0): unmounting filesystem (left out).
+AFTER THE FIRMWARE RESTART the 4 KiB written by the second kernel: all right
+      1 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+SEAL from the crash path: "closed in the crash path, no panic notifier has run" | cpu 5 nmi=0 | saved 2 of 2 vCPUs, missing mask 0
+SEAL time of the panic by this server's clock 1798066005.469527
+SAVE of guest processor 0: 1.005 ms before the seal was closed
+SAVE of guest processor 1: 1.005 ms before the seal was closed
+SAVE panic path entered 0.009 ms before the seal was closed, this program runs 707.477 ms after it
+SPEED of the panicking processor 5 at the seal: 5412 MHz (APERF 541638, MPERF 389298 in 100.1 us), speed request 0x800014a6 | old kernel left for good 0.420 ms after the seal
+CHECK number of this run right, seal checksum right, state checksum right, vCPU tables right, all vCPUs yes
+OWN guest of 256 MiB, 2 vCPUs, memory disk 16 MiB, still at its old place, nothing is copied
+SETTLE clock: from the guest's kvmclock page: 28.852653 s (version 8, flags 0x1, page is 28.567 s old)
+SETTLE clock: flags 0xe, guest clock moved forward 0.717 s for the time that was lost
+OWN number of the next run 0x3d2918196cf05af
+RESULT last count before the crash 408331, first count after it 408332, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 717.145 ms, to the first count 720.015 ms
+DUMP 4096 bytes of the guest's own disk
+COUNT last 1557793, values 1557793, again 0, wrong 0 (first wrong: got 0, want 0)
+[   60.598289] BUG: kernel NULL pointer dereference, address: 0000000000000000
+GT line=106 fires=106 late=0.0ms up=106.134 date=1798066083.034 boot=32e0fa1b ctr=305185132161 fp=0 ram=1930/0 disk=1295062/0 tcp=0/0/0 conn=0 sleeps=98684 gaps=1 cpu=96309,99490 ping=1276424,1276424 ask=529055
+errors:
+insmod: can't insert '/m/hkdf.ko': File exists
+insmod: can't insert '/m/nvme-auth.ko': File exists
+insmod: can't insert '/m/nvme-keyring.ko': File exists
+insmod: can't insert '/m/nvme-core.ko': File exists
+insmod: can't insert '/m/nvme.ko': File exists

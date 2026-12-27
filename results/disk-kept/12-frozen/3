@@ -1,0 +1,23 @@
+
+running 1 test
+WARNED message=this Linux was started by a crash: disks are served from what was kept, until a worker opens the link crashed=1958dd19-36e0-4782-b946-4109b56e5630 now="23658ad6-c568-4530-9b5c-121aaa657712" ours=true
+DID server
+WARNED message=a layer whole in the pool still has places held for it: it is told whole again layer=round-live held=[(PoolName("scratch"), 0), (PoolName("scratch"), 67108864)]
+WARNED message=a layer whole in the pool still has places held for it: it is told whole again layer=round-1 held=[(PoolName("scratch"), 134217728), (PoolName("scratch"), 201326592)]
+DID attach
+CHECK blocks=500 lost=0
+DID check:0:500:4
+CHECK blocks=1500 lost=0
+DID check:500:2000:1
+CHECK blocks=1500 lost=0
+DID check:2000:3500:2
+CHECK blocks=1000 lost=0
+DID check:3500:4500:3
+CHECK blocks=20000 lost=0
+DID check:5000:25000:4
+LIFE ended
+test durability::disk_round ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 60 filtered out; finished in 2.35s
+
+[    2.914138] reboot: Power down

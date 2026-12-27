@@ -1,0 +1,57 @@
+
+running 1 test
+DID server
+DID worker
+WARNED message=a live layer the volume's record has open on this worker is opened with nothing in it: this worker holds no record of it and the cluster names no place of it; if it held anything, that is lost volume=round layer=round-live
+DID attach
+planting a panic of this Linux after 2266 confirmed writes
+[    1.229458] sysrq: Trigger a crash
+[    1.229511] Kernel panic - not syncing: sysrq triggered crash
+[    1.230548] CPU: 1 UID: 0 PID: 147 Comm: durability::dis Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[    1.231685] Hardware name: QEMU Ubuntu 24.04 PC v2 (i440FX + PIIX, arch_caps fix, 1996), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[    1.232885] Call Trace:
+[    1.233170]  <TASK>
+[    1.233414]  dump_stack_lvl+0x27/0xa0
+[    1.233817]  dump_stack+0x10/0x20
+[    1.234191]  vpanic+0x38c/0x450
+[    1.234543]  panic+0x5f/0x60
+[    1.234866]  sysrq_handle_crash+0x1a/0x20
+[    1.235310]  __handle_sysrq+0xe5/0x260
+[    1.235720]  write_sysrq_trigger+0x62/0x90
+[    1.236169]  proc_reg_write+0x69/0xa0
+[    1.236573]  vfs_write+0x10d/0x480
+[    1.236950]  ? do_truncate+0xda/0xf0
+[    1.237347]  ksys_write+0x71/0xf0
+[    1.237712]  __x64_sys_write+0x19/0x30
+[    1.238128]  x64_sys_call+0x259/0x26e0
+[    1.238537]  do_syscall_64+0xd9/0x5a0
+[    1.238938]  ? update_load_avg+0x7b/0x320
+[    1.239381]  ? pick_next_task_fair+0x165/0x280
+[    1.239864]  ? kvm_sched_clock_read+0x11/0x20
+[    1.240342]  ? os_xsave+0x2e/0x70
+[    1.240709]  ? _raw_spin_unlock+0xe/0x40
+[    1.241140]  ? raw_spin_rq_unlock+0x14/0x50
+[    1.241591]  ? finish_task_switch.isra.0+0x95/0x2f0
+[    1.242121]  ? __schedule+0x2bd/0x640
+[    1.242521]  ? restore_fpregs_from_fpstate+0x3d/0xc0
+[    1.243059]  ? switch_fpu_return+0x62/0x110
+[    1.243510]  ? arch_exit_to_user_mode_prepare.isra.0+0xc3/0xe0
+[    1.244136]  ? do_syscall_64+0x116/0x5a0
+[    1.244561]  ? ksys_read+0xdb/0xf0
+[    1.244936]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[    1.245551]  ? do_syscall_64+0x116/0x5a0
+[    1.245975]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[    1.246589]  ? do_syscall_64+0x116/0x5a0
+[    1.247012]  ? exc_page_fault+0x92/0x1c0
+[    1.247445]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    1.247985] RIP: 0033:0x71cf922234bd
+[    1.248385] Code: e5 48 83 ec 20 48 89 55 e8 48 89 75 f0 89 7d f8 e8 78 be f7 ff 48 8b 55 e8 48 8b 75 f0 41 89 c0 8b 7d f8 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 33 44 89 c7 48 89 45 f8 e8 cf be f7 ff 48 8b
+[    1.250308] RSP: 002b:000071cf707df5c0 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[    1.251111] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 000071cf922234bd
+[    1.251870] RDX: 0000000000000001 RSI: 00005a56e208aafb RDI: 0000000000000027
+[    1.252630] RBP: 000071cf707df5e0 R08: 0000000000000000 R09: 0101010101010100
+[    1.253390] R10: 00000000000001b6 R11: 0000000000000293 R12: 000071cf707df5f8
+[    1.254152] R13: fffffffffffffd00 R14: 0000000000000027 R15: 00005a56e208aafb
+[    1.254912]  </TASK>
+[    1.255281] Kernel Offset: 0x27e00000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[    1.256422] Rebooting in 1 seconds..

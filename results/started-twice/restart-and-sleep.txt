@@ -1,0 +1,102 @@
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+08:11:20 server 2 is ready and keeps machines
+ayw91-2
+error: unexpected argument '--version' found
+dsk_150e483e636fbf74616e
+│ Waiting for the disk dsk_f14a8441ed54710c5c55…
+08:11:21.351645297 order
+08:11:21.583775836 made mch_181ae545e308c02a794c
+08:12:41.923727202 the worker was started again
+08:13:02.662971145 over: [  115.974955] ayw91-2 virtax-worker[5129]: 2026-12-25T08:13:00.753699Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_181ae545e308c02a794c began="mch_181ae545e308c02a794c" 
+read since the order: [517, 91052544, 1332, 197193728] (reads, bytes, writes, bytes)
+RESULT o2-again|limit 800000|/started has 1 lines|init says it started the program 1 times|the worker gave up 2 tries|the machine is running
+[   66.410955] virtax-init: INFO the command runs pid=62 command=["sh", "-c", "cat /proc/sys/kernel/random/uuid >> /started; exec sleep 3000"]
+[   68.641054] ayw91-2 virtax-worker[1230]: 2026-12-25T08:12:13.419799Z  INFO virtax_worker::inside: init did not answer the first begin; trying again: init did not answer within 20s machine=mch_181ae545e308c02a794c
+[   88.693390] ayw91-2 virtax-worker[1230]: 2026-12-25T08:12:33.472126Z  INFO virtax_worker::inside: init does not answer yet: init did not answer within 20s machine=mch_181ae545e308c02a794c tries=2
+[  115.974955] ayw91-2 virtax-worker[5129]: 2026-12-25T08:13:00.753699Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_181ae545e308c02a794c began="mch_181ae545e308c02a794c" tries=1 took_ms=19027
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+08:13:44 server 2 is ready and keeps machines
+ayw91-2
+error: unexpected argument '--version' found
+dsk_150e483e636fbf74616e
+│ Waiting for the disk dsk_50d8e18f34e9c5b24e17…
+│ Creating machine mch_1c661b7c18b73a4dd2f3
+=== 08:13:46.105095092 vx machine exec mch_1c661b7c18b73a4dd2f3 --no-terminal -- sh -c cat /started
+for p in /proc/[0-9]*; do c=$(tr '\0' ' ' < $p/cmdline); case $c in "sleep 3000 ") echo "${p#/proc/} $c" ;; esac; done
+echo "starts in init's log: $(dmesg | grep -c 'INFO the command runs')"
+69d65d09-3673-43b3-864e-aaeb7db91294
+1 sleep 3000 
+starts in init's log: 1
+--- rc 0
+=== 08:13:46.151795433 vx machine hibernate mch_1c661b7c18b73a4dd2f3
+Hibernating machine mch_1c661b7c18b73a4dd2f3
+--- rc 0
+=== 08:13:49.158289043 vx machine list
+ID                        NAME  KIND  PHASE       CPUS  MEMORY   WORKER
+mch_1c661b7c18b73a4dd2f3  slow  oci   hibernated  1     512 MiB
+--- rc 0
+=== 08:13:54.163973925 vx machine wake mch_1c661b7c18b73a4dd2f3
+Waking machine mch_1c661b7c18b73a4dd2f3
+--- rc 0
+=== 08:13:55.170171827 vx machine list
+ID                        NAME  KIND  PHASE    CPUS  MEMORY   WORKER
+mch_1c661b7c18b73a4dd2f3  slow  oci   running  1     512 MiB  worker-0
+--- rc 0
+=== 08:13:55.175236612 vx machine exec mch_1c661b7c18b73a4dd2f3 --no-terminal -- sh -c cat /started
+for p in /proc/[0-9]*; do c=$(tr '\0' ' ' < $p/cmdline); case $c in "sleep 3000 ") echo "${p#/proc/} $c" ;; esac; done
+echo "starts in init's log: $(dmesg | grep -c 'INFO the command runs')"
+69d65d09-3673-43b3-864e-aaeb7db91294
+1 sleep 3000 
+starts in init's log: 1
+--- rc 0
+=== 08:14:15.220421812 vx machine exec mch_1c661b7c18b73a4dd2f3 --no-terminal -- sh -c cat /started
+for p in /proc/[0-9]*; do c=$(tr '\0' ' ' < $p/cmdline); case $c in "sleep 3000 ") echo "${p#/proc/} $c" ;; esac; done
+echo "starts in init's log: $(dmesg | grep -c 'INFO the command runs')"
+69d65d09-3673-43b3-864e-aaeb7db91294
+1 sleep 3000 
+starts in init's log: 1
+--- rc 0
+[   17.652211] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:46.223636Z  WARN virtax_worker::work::protection: not protected: the machine's state was handed out: it may run somewhere else id=mch_1c661b7c18b73a4dd2f3
+[   17.655022] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:46.226432Z  INFO virtax.machine{otel.name="virtax.machine.hibernate" virtax.machine.id=mch_1c661b7c18b73a4dd2f3 virtax.raft.position=43}: virtax_worker::link: ordering the storage server order=Save(M
+[   17.655170] ayw91-2 virtax-worker[956]: 2026-12-25T08:13:46.226550Z  INFO virtax_storage::orders: ordered order=Save(MemoryLayerName("mch_1c661b7c18b73a4dd2f3.18f471069027143d"))
+[   17.655664] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:46.227095Z  INFO virtax_worker::link: answered a layer of memory question=37 layer=mch_1c661b7c18b73a4dd2f3.18f471069027143d segments=0
+[   17.659693] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:46.231067Z  INFO virtax_worker::link: granted a segment question=38 layer=memory layer mch_1c661b7c18b73a4dd2f3.18f471069027143d on=local at=268435456
+[   17.661754] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:46.233032Z  INFO virtax.machine{otel.name="virtax.machine.hibernate" virtax.machine.id=mch_1c661b7c18b73a4dd2f3 virtax.raft.position=43}: virtax_worker::link: ordering the storage server to keep a po
+[   17.662199] ayw91-2 virtax-worker[956]: 2026-12-25T08:13:46.233272Z  INFO virtax_storage::orders: ordered order=Keep { point: PointId("mch_1c661b7c18b73a4dd2f3.18f4710703145bb1"), state: [118, 105, 114, 116, 97, 120, 45, 115, 1, 0, 0, 0, 16, 1, 24, 128, 128
+[   17.662932] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:46.234139Z  INFO virtax_worker::link: answered a point's state question=40 point=mch_1c661b7c18b73a4dd2f3.18f4710703145bb1 segments=0
+[   17.664325] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:46.235707Z  INFO virtax_worker::link: granted a segment question=39 layer=memory layer mch_1c661b7c18b73a4dd2f3.18f471069027143d on=local at=335544320
+[   17.676842] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:46.248268Z  INFO virtax_worker::link: granted a segment question=41 layer=the state of point mch_1c661b7c18b73a4dd2f3.18f4710703145bb1 on=local at=402653184
+[   17.768320] ayw91-2 virtax-worker[956]: 2026-12-25T08:13:46.339702Z  INFO virtax.storage.order{otel.name="virtax.storage.order" virtax.storage.order="keep"}: virtax_storage::engine::state: a point's state is in the pool point=mch_1c661b7c18b73a4dd2f3.18f471
+[   17.768511] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:46.339881Z  INFO virtax_worker::link: answered a point's state question=44 point=mch_1c661b7c18b73a4dd2f3.18f4710703145bb1 segments=1
+[   17.769053] ayw91-2 virtax-worker[956]: 2026-12-25T08:13:46.340442Z  INFO virtax.storage.order{otel.name="virtax.storage.order" virtax.storage.order="save"}: virtax_storage::engine::memory: a layer of memory is whole in the pool layer=mch_1c661b7c18b73a4dd2
+[   17.769136] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:46.340523Z  INFO virtax_worker::link: answered a layer of memory question=45 layer=mch_1c661b7c18b73a4dd2f3.18f471069027143d segments=2
+[   17.769868] ayw91-2 virtax-worker[956]: 2026-12-25T08:13:46.340626Z  INFO virtax.storage.order{otel.name="virtax.storage.order" virtax.storage.order="save"}: virtax_storage::orders: saved layer=mch_1c661b7c18b73a4dd2f3.18f471069027143d
+[   17.769868] ayw91-2 virtax-worker[956]: 2026-12-25T08:13:46.340797Z  INFO virtax_storage::orders: ordered order=Fetch { point: PointId("mch_1c661b7c18b73a4dd2f3.18f4710703145bb1"), seen: false }
+[   17.769928] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:46.340740Z  INFO virtax.machine{otel.name="virtax.machine.hibernate" virtax.machine.id=mch_1c661b7c18b73a4dd2f3 virtax.raft.position=43}: virtax_worker::link: ordering the storage server order=Fetch 
+[   17.769928] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:46.341211Z  INFO virtax_worker::link: answered a point's state question=46 point=mch_1c661b7c18b73a4dd2f3.18f4710703145bb1 segments=1
+[   17.770360] ayw91-2 virtax-worker[956]: 2026-12-25T08:13:46.341779Z  INFO virtax.storage.order{otel.name="virtax.storage.order" virtax.storage.order="fetch"}: virtax_storage::engine::state: a point's state was brought from the pool point=mch_1c661b7c18b73a4
+[   17.770526] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:46.341953Z  INFO virtax_worker::link: told fetched point="mch_1c661b7c18b73a4dd2f3.18f4710703145bb1" bytes=32963
+[   18.782536] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:47.353928Z  INFO virtax.machine{otel.name="virtax.machine.hibernate" virtax.machine.id=mch_1c661b7c18b73a4dd2f3 virtax.raft.position=43}: virtax_worker::vmm: a vmm is ended pid=1594 socket=/run/virta
+[   18.783112] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:47.354536Z  INFO virtax.machine{otel.name="virtax.machine.hibernate" virtax.machine.id=mch_1c661b7c18b73a4dd2f3 virtax.raft.position=43}: virtax_worker::work: a region is given up id=mch_1c661b7c18b7
+[   18.783825] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:47.355251Z  INFO virtax_worker::work: a layer of memory only a region given up here had is given up with it layer=mch_1c661b7c18b73a4dd2f3.18f471069027143d
+[   18.783867] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:47.355296Z  INFO virtax_worker::link: ordering the storage server order=Forget([Memory(MemoryLayerName("mch_1c661b7c18b73a4dd2f3.18f471069027143d"))])
+[   18.784055] ayw91-2 virtax-worker[956]: 2026-12-25T08:13:47.355433Z  INFO virtax_storage::orders: ordered order=Forget([Memory(MemoryLayerName("mch_1c661b7c18b73a4dd2f3.18f471069027143d"))])
+[   18.784241] ayw91-2 virtax-worker[956]: 2026-12-25T08:13:47.355547Z  INFO virtax.storage.order{otel.name="virtax.storage.order" virtax.storage.order="forget"}: virtax_storage::engine::engine: a layer the cluster has forgotten is forgotten here layer=memory 
+[   18.801114] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:47.372532Z  INFO virtax.machine{otel.name="virtax.machine.hibernate" virtax.machine.id=mch_1c661b7c18b73a4dd2f3 virtax.raft.position=43}: virtax_network::network: the tap is gone tap=virtax-x4a20247
+[   18.801212] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:47.372571Z  INFO virtax.machine{otel.name="virtax.machine.hibernate" virtax.machine.id=mch_1c661b7c18b73a4dd2f3 virtax.raft.position=43}: virtax_worker::link: ordering the storage server order=Drop {
+[   25.598226] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:54.169653Z  INFO virtax.machine{otel.name="virtax.machine.carry_on" virtax.machine.id=mch_1c661b7c18b73a4dd2f3 virtax.point.id=mch_1c661b7c18b73a4dd2f3.18f4710703145bb1 virtax.raft.position=57}: virt
+[   25.652116] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:54.223548Z  INFO virtax.machine{otel.name="virtax.machine.carry_on" virtax.machine.id=mch_1c661b7c18b73a4dd2f3 virtax.point.id=mch_1c661b7c18b73a4dd2f3.18f4710703145bb1 virtax.raft.position=57}: virt
+[   25.652186] ayw91-2 virtax-worker[956]: 2026-12-25T08:13:54.223621Z  INFO virtax_storage::orders: ordered order=Bring([MemoryLayerName("mch_1c661b7c18b73a4dd2f3.18f471069027143d")])
+[   25.652314] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:54.223746Z  INFO virtax_worker::link: answered a layer of memory question=70 layer=mch_1c661b7c18b73a4dd2f3.18f471069027143d segments=2
+[   25.668020] ayw91-2 virtax-worker[956]: 2026-12-25T08:13:54.239388Z  INFO virtax.storage.order{otel.name="virtax.storage.order" virtax.storage.order="bring"}: virtax_storage::engine::memory: a layer of memory was brought layer=mch_1c661b7c18b73a4dd2f3.18f47
+[   25.668020] ayw91-2 virtax-worker[956]: 2026-12-25T08:13:54.239466Z  INFO virtax.storage.order{otel.name="virtax.storage.order" virtax.storage.order="bring"}: virtax_storage::orders: brought layer=mch_1c661b7c18b73a4dd2f3.18f471069027143d
+[   25.681178] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:54.252470Z  INFO virtax.machine{otel.name="virtax.machine.carry_on" virtax.machine.id=mch_1c661b7c18b73a4dd2f3 virtax.point.id=mch_1c661b7c18b73a4dd2f3.18f4710703145bb1 virtax.raft.position=57}: virt
+[   25.989060] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:54.560441Z  INFO virtax.machine{otel.name="virtax.machine.carry_on" virtax.machine.id=mch_1c661b7c18b73a4dd2f3 virtax.point.id=mch_1c661b7c18b73a4dd2f3.18f4710703145bb1 virtax.raft.position=57}: virt
+[   25.993916] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:54.565222Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=mch_1c661b7c18b73a4dd2f3 virtax.raft.position=58}: virtax_worker::work::alter: the volume is served at its siz
+[   25.993916] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:54.565235Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=mch_1c661b7c18b73a4dd2f3 virtax.raft.position=58}: virtax_worker::link: ordering the storage server order=Grow
+[   26.086182] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:54.657572Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_1c661b7c18b73a4dd2f3 began="mch_1c661b7c18b73a4dd2f3" tries=1 took_ms=97
+[   26.088338] ayw91-2 virtax-worker[1234]: 2026-12-25T08:13:54.659761Z  INFO virtax_worker::services::hooks: the guest services were told machine=mch_1c661b7c18b73a4dd2f3 moment="HOOK_AFTER_WAKE" answered=[]

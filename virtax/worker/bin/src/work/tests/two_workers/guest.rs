@@ -8,7 +8,7 @@ use std::fs::File;
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::net::UnixStream;
 
-use vhost::vhost_user::message::VhostUserProtocolFeatures;
+use vhost::vhost_user::message::{VhostUserInflight, VhostUserProtocolFeatures};
 use vhost::vhost_user::{Frontend, VhostUserFrontend};
 use vhost::{VhostBackend, VhostUserMemoryRegionInfo, VringConfigData};
 use vm_memory::mmap::MmapRegion;
@@ -56,7 +56,7 @@ fn block_of(write: u64) -> [u8; 4096] {
 
 /// The guest: its memory, which every session maps, its ring as a driver
 /// keeps it, and what it wrote.
-pub(super) struct Guest {
+pub(in crate::work::tests) struct Guest {
     file: File,
     memory: GuestMemoryMmap,
     user: u64,
@@ -65,26 +65,36 @@ pub(super) struct Guest {
     /// The requests in flight, by their chain's head: the write, or none for
     /// a read.
     in_flight: BTreeMap<u16, Option<u64>>,
+    /// Where the storage server marks what is in flight, kept as a vmm keeps
+    /// it: the next session goes on from it.
+    region: Option<(VhostUserInflight, File)>,
     free: Vec<u16>,
     /// How many writes it handed over, and the last of each slot.
     next_write: u64,
     last: BTreeMap<u64, u64>,
     /// How many writes are answered.
-    pub(super) answered: u64,
+    pub(in crate::work::tests) answered: u64,
     /// The requests answered as failed: the write (none for a read) and the
     /// status.
-    pub(super) failed: Vec<(Option<u64>, u8)>,
+    pub(in crate::work::tests) failed: Vec<(Option<u64>, u8)>,
 }
 
 /// A session of the guest's disk with one storage server.
-pub(super) struct Session {
+pub(in crate::work::tests) struct Session {
     frontend: Frontend,
     kick: EventFd,
     _call: EventFd,
 }
 
+impl Session {
+    /// Whether the storage server ended the link.
+    pub(super) fn is_down(&self) -> bool {
+        self.frontend.get_features().is_err()
+    }
+}
+
 impl Guest {
-    pub(super) fn new() -> Self {
+    pub(in crate::work::tests) fn new() -> Self {
         let file = memfd();
         let region = MmapRegion::from_file(
             FileOffset::new(file.try_clone().expect("a copy"), 0),
@@ -103,6 +113,7 @@ impl Guest {
             available: 0,
             used: 0,
             in_flight: BTreeMap::new(),
+            region: None,
             free: (0..DEPTH).map(|slot| slot * 3).collect(),
             next_write: 0,
             last: BTreeMap::new(),
@@ -114,11 +125,23 @@ impl Guest {
     /// Opens a session with the storage server whose vhost-user socket is
     /// `socket`, nothing in flight: its ring goes on from where the last
     /// session left it.
-    pub(super) fn connect(&mut self, socket: &Path) -> Session {
+    pub(in crate::work::tests) fn connect(&mut self, socket: &Path) -> Session {
         assert!(
             self.in_flight.is_empty(),
             "nothing in flight across sessions"
         );
+        self.region = None;
+        self.join(socket, self.available)
+    }
+
+    /// Opens a session after one whose link went down: what was in flight is
+    /// done by this one.
+    pub(super) fn connect_again(&mut self, socket: &Path) -> Session {
+        self.reap();
+        self.join(socket, self.used)
+    }
+
+    fn join(&mut self, socket: &Path, base: u16) -> Session {
         let mut frontend =
             Frontend::from_stream(UnixStream::connect(socket).expect("connected"), 1);
         frontend.set_owner().expect("owned");
@@ -135,16 +158,18 @@ impl Guest {
                     | VhostUserProtocolFeatures::INFLIGHT_SHMFD,
             )
             .expect("protocol features set");
-        let (given, inflight) = frontend
-            .get_inflight_fd(&vhost::vhost_user::message::VhostUserInflight {
+        let (given, inflight) = self.region.get_or_insert_with(|| {
+            let wanted = VhostUserInflight {
                 mmap_size: 0,
                 mmap_offset: 0,
                 num_queues: 1,
                 queue_size: SIZE,
-            })
-            .expect("a region of what is in flight");
+            };
+            let region = frontend.get_inflight_fd(&wanted);
+            region.expect("a region of what is in flight")
+        });
         frontend
-            .set_inflight_fd(&given, inflight.as_raw_fd())
+            .set_inflight_fd(given, inflight.as_raw_fd())
             .expect("the region is taken");
         frontend
             .set_mem_table(&[VhostUserMemoryRegionInfo {
@@ -170,9 +195,7 @@ impl Guest {
                 },
             )
             .expect("the ring");
-        frontend
-            .set_vring_base(0, self.available)
-            .expect("the base");
+        frontend.set_vring_base(0, base).expect("the base");
         let call = EventFd::new(libc::EFD_NONBLOCK).expect("an eventfd");
         let kick = EventFd::new(0).expect("an eventfd");
         frontend.set_vring_call(0, &call).expect("call");
@@ -187,7 +210,7 @@ impl Guest {
 
     /// Ends `session` as a vmm stops its device for a save: every request in
     /// flight answered first.
-    pub(super) fn disconnect(&mut self, session: Session) {
+    pub(in crate::work::tests) fn disconnect(&mut self, session: Session) {
         self.drain(&session);
         session.frontend.get_vring_base(0).expect("the base");
     }
@@ -223,7 +246,7 @@ impl Guest {
 
     /// Hands writes over until `DEPTH` are in flight or `until` writes in
     /// all are handed over, and kicks.
-    pub(super) fn write_on(&mut self, session: &Session, until: u64) {
+    pub(in crate::work::tests) fn write_on(&mut self, session: &Session, until: u64) {
         self.reap();
         let mut any = false;
         while self.next_write < until
@@ -262,7 +285,7 @@ impl Guest {
     }
 
     /// Waits until every request in flight is answered.
-    pub(super) fn drain(&mut self, session: &Session) {
+    pub(in crate::work::tests) fn drain(&mut self, session: &Session) {
         let asked = std::time::Instant::now();
         session.kick.write(1).expect("kicked");
         while !self.in_flight.is_empty() {
@@ -304,7 +327,7 @@ impl Guest {
 
     /// Reads back every slot written, nothing else in flight: the slots
     /// that do not hold their last write, each with the write it holds.
-    pub(super) fn read_back(&mut self, session: &Session) -> Vec<(u64, u64, u64)> {
+    pub(in crate::work::tests) fn read_back(&mut self, session: &Session) -> Vec<(u64, u64, u64)> {
         self.drain(session);
         let mut wrong = Vec::new();
         let last: Vec<(u64, u64)> = self

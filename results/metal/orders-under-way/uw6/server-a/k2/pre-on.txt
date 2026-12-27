@@ -1,0 +1,65 @@
+OLD memory 0x1000000 to 0x4a30000
+OLD memory 0x100000 to 0x7a00000
+OLD memory 0x8a00000 to 0x9aff000
+OLD memory 0xa000000 to 0xa200000
+OLD memory 0xa220000 to 0x4c000000
+OLD memory 0x6c000000 to 0x6d188000
+OLD memory 0x6d189000 to 0x6d96b000
+OLD memory 0x6dbac000 to 0x8837f000
+OLD memory 0x985ff000 to 0x99ff9000
+OLD memory 0x99ffe000 to 0x9a000000
+OLD memory 0x100000000 to 0x400000000
+OLD memory 0x500000000 to 0x7fd000000
+OLD memory 0x83d000000 to 0x83de80000
+ENTRY 0000:00:00.0 0000000000000003 0000000000000000: blocked, no reading and no writing, no driver here
+ENTRY 0000:00:00.2 0000000000000003 0000000000000000: blocked, no reading and no writing, no driver here
+ENTRY 0000:00:01.0 60000001033ce603 0000000000000002: translated by a table, no driver here
+ENTRY 0000:00:01.1 60000001033d3603 0000000000000003: translated by a table, a driver here
+ENTRY 0000:00:02.0 60000001033d7603 0000000000000004: translated by a table, no driver here
+ENTRY 0000:00:02.1 60000001033da603 0000000000000005: translated by a table, a driver here
+ENTRY 0000:00:02.2 60000001033dc603 0000000000000006: translated by a table, a driver here
+ENTRY 0000:00:03.0 60000001033e0603 0000000000000007: translated by a table, no driver here
+ENTRY 0000:00:03.1 60000001033e3603 0000000000000008: translated by a table, a driver here
+ENTRY 0000:00:03.3 60000001033e5603 0000000000000009: translated by a table, a driver here
+ENTRY 0000:00:04.0 60000001033e8603 000000000000000a: translated by a table, no driver here
+ENTRY 0000:00:08.0 6000000103817603 000000000000000b: translated by a table, no driver here
+ENTRY 0000:00:08.1 600000010383e603 000000000000000c: translated by a table, a driver here
+ENTRY 0000:00:08.3 6000000103858603 000000000000000d: translated by a table, a driver here
+ENTRY 0000:00:14.0 600000010387f603 000001000000000e: translated by a table, no driver here
+ENTRY 0000:00:14.3 600000010387f603 000000000000000e: translated by a table, no driver here
+ENTRY 0000:00:18.0 600000010389c603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:00:18.1 600000010389c603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:00:18.2 600000010389c603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:00:18.3 600000010389c603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:00:18.4 600000010389c603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:00:18.5 600000010389c603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:00:18.6 600000010389c603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:00:18.7 600000010389c603 000000000000000f: translated by a table, no driver here
+ENTRY 0000:01:00.0 6000000114caac03 0000000000000010: translated by a table, no driver here
+ENTRY 0000:01:00.1 600000026fe75c03 0000000000000011: translated by a table, no driver here
+ENTRY 0000:02:00.0 6000000105290603 0000000000000012: translated by a table, no driver here
+ENTRY 0000:03:00.0 60000001052ac603 0000000000000013: translated by a table, no driver here
+ENTRY 0000:04:00.0 60000001052d3603 0000000000000014: translated by a table, no driver here
+ENTRY 0000:05:00.0 60000001052d3603 0000000000000014: translated by a table, no driver here
+ENTRY 0000:06:00.0 60000001052ed603 0000000000000015: translated by a table, no driver here
+ENTRY 0000:07:00.0 7590000000000003 000010010a770016: PASS THROUGH: it may write ALL memory, no driver here
+ENTRY 0000:07:00.2 60000001053be603 0000000000000017: translated by a table, no driver here
+ENTRY 0000:07:00.3 60000007ffc67603 0000000000000030: translated by a table, a driver here
+WATCH a page of the tables is not readable: 0x7ffc67000
+ENTRY 0000:07:00.4 60000007ffc7c603 0000000000000031: translated by a table, a driver here
+WATCH a page of the tables is not readable: 0x7ffc7c000
+ENTRY 0000:08:00.0 6000000105426603 000000000000001a: translated by a table, no driver here
+MAPPED by the old table of 0000:01:00.0: 2879377408 bytes, it may write 2879377408 of them, 2879377408 of those lie in memory that the dead kernel gave to Linux
+WATCH look: 702973 pages of the devices, 0 left out (only readable, or not old memory, or tables of the IOMMU)
+WATCH not readable 0x83d58f000
+WATCH not readable 0x83d6a4000
+WATCH not readable 0x83dae9000
+WATCH not readable 0x83dd64000
+WATCH not readable 0x83de01000
+WATCH not readable 0x83de0d000
+WATCH not readable 0x83de24000
+WATCH sums of 702973 pages (2745 MiB) in 1.14 s
+WATCH 0 MiB from 0: 0 pages summed up, nothing written in 0.00 s, 0 left out
+READY 1.616
+CHANGED-BY 0000:01:00.0: 0 pages, 0 of them it may write
+WATCH-END look after 8.5 s: 0 of 702973 pages of the devices changed, 0 pages of the other 0 MiB changed, planted change found: not planted

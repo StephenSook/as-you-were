@@ -13,9 +13,11 @@ fn served(region: *Region, index: u64, fault: *kernel.VmFault, write: bool, curr
         const page = (try chain.below(index, chain.depth)) orelse kernel.page.zero();
         return kernel.page.insert(fault, page, false);
     }
-    const own = try chain.owned(index);
+    const own = try chain.owned(region, index);
     region.markWritten(index);
-    const stale = if (current) |mapped|
+    const stale = if (own.unmapped)
+        false
+    else if (current) |mapped|
         mapped != own.page
     else if (own.displaced) |displaced|
         kernel.page.isMapped(displaced)

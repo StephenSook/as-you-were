@@ -1,0 +1,4 @@
+# The kernels that the rigs were run on, as stock-kernel hashes them once unpacked:
+# the hash, the release, and the Ubuntu whose packages they are. A release has
+# one line for each Ubuntu that carries it.
+5529972cb227990ac0f0023670120fa4745ce2c0a8d28083a871cac7c6ef3ae3  7.0.0-56-generic Ubuntu 24.04, amd64, 7.0.0-56.56~24.04.1

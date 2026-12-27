@@ -1,0 +1,6 @@
+a server without virtax and without us, 12 processors, but with names.rules and names.sh
+Ubuntu 24.04.5 LTS, Linux 7.0.0-56-generic, systemd 255.4-1ubuntu8.19, util-linux 2.39.3-9ubuntu6.7
+LABEL=cloudimg-rootfs	/	 ext4	discard,commit=30,errors=remount-ro	0 1
+LABEL=BOOT	/boot	ext4	defaults	0 2
+LABEL=UEFI	/boot/efi	vfat	umask=0077	0 1
+files of virtax or of ours: 4

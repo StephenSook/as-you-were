@@ -1,0 +1,7 @@
+ready
+done
+{"translated": {"machine-first": [36225, 36225], "caller-first": [50861, 50861], "machine-first-own-port": [3270, 3270], "caller-first-own-port": [3271, 3271]}, "held": {"caller-first": true, "caller-first-own-port": true, "machine-first-own-port": true, "machine-first": true}, "opened_last": [{"asked": 400, "went_on": 400, "in_the_last_5_ms": [[0.0, true]], "wrong": [], "not_known_to_the_machine": 0}, {"asked": 0, "went_on": 0, "in_the_last_5_ms": [], "wrong": [], "not_known_to_the_machine": 0}], "opened_while_it_died": [true], "udp": [{"asked": 59, "went_on": 59, "in_the_last_5_ms": [[0.0, true], [3.11, true]], "wrong": []}, {"asked": 0, "went_on": 0, "in_the_last_5_ms": [], "wrong": []}], "stream": {"numbers": [7204, 7123], "longest_silence_s": [13.454, 13.456], "wrong": []}}
+resets and ICMP errors from the server: 3
+21:50:48.393371 IP 192.168.93.11 > 192.168.93.12: ICMP 192.168.93.11 udp port 7777 unreachable, length 160
+21:50:48.518271 IP 192.168.93.11 > 192.168.93.12: ICMP 192.168.93.11 udp port 7777 unreachable, length 116
+21:50:48.839797 IP 192.168.93.11 > 192.168.93.12: ICMP 192.168.93.11 udp port 7777 unreachable, length 120

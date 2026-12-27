@@ -1,0 +1,22 @@
+What the rounds of stock.py say today: python3 tests/rounds/stock_judge.py results/stock
+
+round           verdict     went on  psql_ms  redis-cli_ms  curl_ms  reasons
+1-ours panic    PASS        yes      2941     2966          2981     sessions_went_on
+1-ours live     PASS        -        -        -             -        no_crash
+1-plain panic   FAIL        no       -        -             -        witness_did_not_go_on psql_ended curl_ended redis_cli_got_no_answer psql_connection_lost redis_cli_connection_lost curl_connection_lost postgres_writes_lost redis_writes_lost redis_started_again
+1-plain live    PASS        -        -        -             -        no_crash
+2-ours panic    PASS        yes      2134     3341          3411     sessions_went_on
+2-ours live     PASS        -        -        -             -        no_crash
+2-plain panic   FAIL        no       -        -             -        witness_did_not_go_on curl_ended psql_ended redis_cli_got_no_answer psql_connection_lost redis_cli_connection_lost curl_connection_lost postgres_writes_lost redis_writes_lost redis_started_again
+2-plain live    PASS        -        -        -             -        no_crash
+3-ours panic    PASS        yes      2043     2061          2174     sessions_went_on
+3-ours live     PASS        -        -        -             -        no_crash
+3-plain panic   FAIL        no       -        -             -        witness_did_not_go_on psql_ended curl_ended redis_cli_got_no_answer psql_connection_lost redis_cli_connection_lost curl_connection_lost postgres_writes_lost redis_writes_lost redis_started_again
+3-plain live    PASS        -        -        -             -        no_crash
+
+The orders to crash were given in this order: 1-ours, 1-plain, 2-plain, 2-ours, 3-ours, 3-plain
+FACT {"id": "stock-went-on-ours", "value": 3, "n": 3, "worst": null, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "python3 tests/rounds/stock_judge.py results/stock", "unit": "crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19+ayw.35828c8be2ca)"}
+FACT {"id": "stock-went-on-plain", "value": 0, "n": 3, "worst": null, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "python3 tests/rounds/stock_judge.py results/stock", "unit": "crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19)"}
+FACT {"id": "stock-wait-psql", "value": 2941, "n": 3, "worst": null, "run": "python3 tests/rounds/stock_judge.py results/stock", "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "unit": "ms that psql waited at most for an answer in these crashes"}
+FACT {"id": "stock-wait-redis_cli", "value": 3341, "n": 3, "worst": null, "run": "python3 tests/rounds/stock_judge.py results/stock", "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "unit": "ms that redis-cli waited at most for an answer in these crashes"}
+FACT {"id": "stock-wait-curl", "value": 3411, "n": 3, "worst": null, "run": "python3 tests/rounds/stock_judge.py results/stock", "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "unit": "ms that curl waited at most for an answer in these crashes"}

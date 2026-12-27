@@ -243,7 +243,7 @@ static ssize_t virtax_storage_write(struct file *file, const char __user *from, 
 					    run->pages, run->fresh, offset, bytes, &laid);
 		for (page = 0; page < ready; page++) {
 			if (run->fresh[page])
-				put_page(run->pages[page]);
+				virtax_page_put(run->pages[page]);
 		}
 		if (answer) {
 			failed = answer;

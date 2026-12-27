@@ -1,0 +1,7 @@
+[  157.707031] as-you-were round 607fae82d6916099b8e487c3e515be09
+[  157.745335] as-you-were round 5427483d614b77bc76cc685ce5ebcff1
+[  157.782824] as-you-were round 9d665f716f8cbc6febca1dc41c0d0ba4
+[  157.803969] as-you-were round 766acd0bd91cac6aed9ffd57adacbe46
+[  159.664108] Kernel panic - not syncing: sysrq triggered crash
+[    0.000000] Linux version 7.0.0-56-generic
+[    0.007709] Kernel command line: 

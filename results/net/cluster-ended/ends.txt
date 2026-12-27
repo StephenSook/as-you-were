@@ -1,0 +1,4 @@
+ready
+done
+{"translated": {"machine-first": [48119, 48119], "caller-first": [59409, 59409], "machine-first-own-port": [17028, 17028], "caller-first-own-port": [17029, 17029]}, "held": {"caller-first": true, "caller-first-own-port": true, "machine-first": "TimeoutError timed out", "machine-first-own-port": "TimeoutError timed out"}, "opened_last": [{"asked": 400, "went_on": 1, "in_the_last_5_ms": [[0.0, true]], "wrong": ["TimeoutError timed out"], "not_known_to_the_machine": 0}, {"asked": 360, "went_on": 360, "in_the_last_5_ms": [[0.0, true]], "wrong": [], "not_known_to_the_machine": 0}], "opened_while_it_died": [true], "udp": [{"asked": 90, "went_on": 0, "in_the_last_5_ms": [[0.0, "TimeoutError timed out"]], "wrong": ["TimeoutError timed out"]}, {"asked": 107, "went_on": 107, "in_the_last_5_ms": [[0.0, true]], "wrong": []}], "stream": {"numbers": [19055, 19362], "longest_silence_s": [13.589, 13.559], "wrong": []}}
+resets and ICMP errors from the servers: 0

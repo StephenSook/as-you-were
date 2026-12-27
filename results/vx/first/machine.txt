@@ -1,0 +1,4 @@
+mch_9e2235e6c451c2ed9a6b
+{"id":"mch_9e2235e6c451c2ed9a6b","phase":"running","on":"worker-0","made":"2026-12-23T22:21:19.168316897Z"}
+error: the machine's worker, or init in the machine, does not answer
+  machine: mch_9e2235e6c451c2ed9a6b

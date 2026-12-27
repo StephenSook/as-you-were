@@ -1,0 +1,10 @@
+ended the monitor of virtax-xf156116
+cable virtax-xf156116
+index of virtax-xf156116: 6
+{"boot":"6c4a5f8d-f9df-47d1-80be-17a4642202f5","number":1,"server":"ingress node of a cluster","taken":"/root/known.json","taps":0,"us":752775}
+entries virtax-net VIRTAX_FLOWS 0
+entries virtax-ingress VIRTAX_ENTERED 0
+{"boot":"04213be9-3a7b-4f46-b1e4-7358948d70e8","number":1,"server":"worker of a cluster","taken":"/root/known.json","taps":1,"us":1951606}
+entries virtax-net VIRTAX_FLOWS 573
+entries virtax-ingress VIRTAX_ENTERED 0
+PLANTED: only another machine is said to go on

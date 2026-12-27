@@ -1,0 +1,8 @@
+0.673 0.38 small kernel 6: its first program runs, memory 1160592 KiB
+0.801 0.50 KVM is loaded: /dev/kvm avic=Y /dev/khsave
+0.813 0.52 RESULT last count before the crash 418142, first count after it 418143, the next one | OWN pause by the processor's coun
+0.813 0.52 PROCESSORS of the dead kernel that stopped and left their registers: 6 of 6, all
+0.932 0.63 network device eth0 is on
+0.934 0.64 the guest is on the network again
+1.225 0.93 small kernel 7 is loaded: 1, reserved 1073741824
+4.582 4.28 small kernel 6 dies now: irqpanic 2

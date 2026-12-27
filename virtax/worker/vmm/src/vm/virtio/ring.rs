@@ -15,17 +15,26 @@ use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
 /// until the driver sets the device up again, so that a guest cannot have the
 /// vmm spin on it.
 pub fn reachable<M: GuestMemory + ?Sized>(queue: &mut Queue, memory: &M) -> bool {
+    available(queue, memory).is_some()
+}
+
+/// The ring's available index, read once and checked as [`reachable`] says:
+/// none for a queue that takes nothing. Whoever counts with the index counts
+/// with the one that is answered here: the machine can have written another
+/// one by a second reading, and that one would be unchecked. A ring whose
+/// index cannot be read holds nothing new.
+pub fn available<M: GuestMemory + ?Sized>(queue: &mut Queue, memory: &M) -> Option<u16> {
     if !queue.ready() {
-        return false;
+        return None;
     }
-    let Ok(Wrapping(available)) = queue.avail_idx(memory, Ordering::Acquire) else {
-        return true;
-    };
     let next = queue.next_avail();
+    let Ok(Wrapping(available)) = queue.avail_idx(memory, Ordering::Acquire) else {
+        return Some(next);
+    };
     let waiting = available.wrapping_sub(next);
     let size = queue.size();
     if waiting <= size {
-        return true;
+        return Some(available);
     }
     tracing::error!(
         available,
@@ -35,7 +44,7 @@ pub fn reachable<M: GuestMemory + ?Sized>(queue: &mut Queue, memory: &M) -> bool
         "a queue's ring says more requests wait than it holds; the queue takes nothing more until the device is set up again"
     );
     queue.set_ready(false);
-    false
+    None
 }
 
 /// Stops `queue` as a ring written wrong does: said once, the queue made not

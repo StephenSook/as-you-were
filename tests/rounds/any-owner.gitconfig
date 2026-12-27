@@ -1,5 +1,0 @@
-# Takes the place of the computer's own settings while which-tree.sh reads which state lies here, and brings them along.
-[include]
-	path = /etc/gitconfig
-[safe]
-	directory = *

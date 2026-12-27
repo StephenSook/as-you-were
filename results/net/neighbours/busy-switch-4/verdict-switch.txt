@@ -1,0 +1,3 @@
+0 questions were lost in the first 323 ms after the card came up, and the first packet came 73 ms after that
+no question was lost, so nothing had to be asked again
+INCOMPLETE

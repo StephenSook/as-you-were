@@ -1,0 +1,61 @@
+
+running 1 test
+DID plain-start
+WARNED message=a crash of this server's Linux ends its machines this time: what is kept for them is in ordinary memory, as that file says root=/keep/storage word=/tmp/.tmphlZGJI/unprotected
+DID server
+DID worker
+DID attach
+CHECK blocks=2000 lost=0
+DID check:0:2000:1
+test durability::disk_round has been running for over 60 seconds
+FLUSHED blocks=20000
+DID write:1000:21000:2
+planting a panic of this Linux now
+[  143.010386] sysrq: Trigger a crash
+[  143.010643] Kernel panic - not syncing: sysrq triggered crash
+[  143.012094] CPU: 0 UID: 0 PID: 99 Comm: durability::dis Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  143.013549] Hardware name: QEMU Ubuntu 24.04 PC v2 (i440FX + PIIX, arch_caps fix, 1996), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[  143.015121] Call Trace:
+[  143.015492]  <TASK>
+[  143.015841]  dump_stack_lvl+0x27/0xa0
+[  143.016502]  dump_stack+0x10/0x20
+[  143.016986]  vpanic+0x38c/0x450
+[  143.017483]  panic+0x5f/0x60
+[  143.017908]  sysrq_handle_crash+0x1a/0x20
+[  143.018582]  __handle_sysrq+0xe5/0x260
+[  143.019166]  write_sysrq_trigger+0x62/0x90
+[  143.019750]  proc_reg_write+0x69/0xa0
+[  143.020291]  vfs_write+0x10d/0x480
+[  143.020797]  ? do_syscall_64+0x116/0x5a0
+[  143.021445]  ? __x64_sys_openat+0x54/0xa0
+[  143.022018]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  143.022870]  ksys_write+0x71/0xf0
+[  143.023345]  __x64_sys_write+0x19/0x30
+[  143.023883]  x64_sys_call+0x259/0x26e0
+[  143.024410]  do_syscall_64+0xd9/0x5a0
+[  143.024936]  ? select_idle_sibling+0x1f9/0xd70
+[  143.025575]  ? x2apic_send_IPI+0x57/0x90
+[  143.026153]  ? native_send_call_func_single_ipi+0x13/0x20
+[  143.026919]  ? __smp_call_single_queue+0x10f/0x190
+[  143.027609]  ? sched_clock_cpu+0x10/0x1e0
+[  143.028200]  ? ttwu_queue_wakelist+0x13b/0x1d0
+[  143.028837]  ? _raw_spin_unlock_irqrestore+0x11/0x60
+[  143.029545]  ? try_to_wake_up+0x2db/0x760
+[  143.030108]  ? __fput+0x1a2/0x2e0
+[  143.030579]  ? fput_close_sync+0x3d/0xa0
+[  143.034155]  ? __x64_sys_close+0x3e/0x90
+[  143.034721]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  143.035526]  ? do_syscall_64+0x116/0x5a0
+[  143.036090]  ? irqentry_exit+0x9d/0x640
+[  143.036647]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  143.037569] RIP: 0033:0x7f9e385374bd
+[  143.038214] Code: e5 48 83 ec 20 48 89 55 e8 48 89 75 f0 89 7d f8 e8 78 be f7 ff 48 8b 55 e8 48 8b 75 f0 41 89 c0 8b 7d f8 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 33 44 89 c7 48 89 45 f8 e8 cf be f7 ff 48 8b
+[  143.040815] RSP: 002b:00007f9e3840dfa0 EFLAGS: 00000293 ORIG_RAX: 0000000000000001
+[  143.041943] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 00007f9e385374bd
+[  143.042924] RDX: 0000000000000001 RSI: 0000652c2d4a064b RDI: 0000000000000027
+[  143.043894] RBP: 00007f9e3840dfc0 R08: 0000000000000000 R09: 0101010101010100
+[  143.044857] R10: 00000000000001b6 R11: 0000000000000293 R12: 00007f9e3840dfd8
+[  143.045911] R13: fffffffffffffd00 R14: 0000000000000027 R15: 0000652c2d4a064b
+[  143.046908]  </TASK>
+[  143.047708] Kernel Offset: 0x16000000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[  143.049213] Rebooting in 1 seconds..

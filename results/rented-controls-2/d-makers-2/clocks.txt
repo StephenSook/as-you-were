@@ -1,0 +1,4 @@
+test: 5 right
+d-makers-2 2-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+d-makers-2 2-panic {"clocks": "fit", "exchanges": 235, "room_ms": 5.1, "before_hole": [6168.6, 6174.6], "after_hole": [6169.0, 6173.5], "hole_ms": 1946.9}
+d-makers-2 2-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

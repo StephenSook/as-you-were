@@ -1,0 +1,3 @@
+# When the crash came, by the clock of each caller, seconds since 1970: the beginning of the longest waits
+asked-server 1798117755.6
+asked-home 1798117753.4

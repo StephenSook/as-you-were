@@ -1,0 +1,1 @@
+server 192.168.93.12, machines mch_e34d0701f0803b29ec16 mch_c448df40f96d25f38726, port 31390 is in the list, and PLANTED: port 31077 is too, but the network is ended when /sys/class/net/vx-ing is there, and asked for once more

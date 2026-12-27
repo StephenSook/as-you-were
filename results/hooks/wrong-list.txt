@@ -1,0 +1,32 @@
+Linux 7.0.0-56-generic, our kernel module EB0526870AE2BFCDC00DB4D
+of amdgpu 17691 functions can be followed
+ok    without a machine only the stop of the processors is followed
+FAIL  with one all are
+  wanted: cpu_emergency_disable_virtualization - virtax_crash_all; kdump_nmi_callback - virtax_still_stop; kdump_nmi_shootdown_cpus - virtax_still_ask; kvm_apic_ack_interrupt [kvm] virtax_crash_takes; kvm_arch_vcpu_ioctl_run [kvm] virtax_crash_runs; kvm_check_and_inject_events [kvm] virtax_crash_hands; kvm_lapic_sync_from_vapic [kvm] virtax_crash_ends; kvm_pic_read_irq [kvm] virtax_crash_takes; kvm_vcpu_reset [kvm] virtax_crash_resets; svm_cancel_injection [kvm_amd] virtax_crash_takes_back
+  got:    cpu_emergency_disable_virtualization - virtax_crash_all; kdump_nmi_callback - virtax_still_stop; kdump_nmi_shootdown_cpus - virtax_still_ask; kvm_apic_ack_interrupt [kvm] virtax_crash_takes; kvm_arch_vcpu_ioctl_run [kvm] virtax_crash_runs; kvm_check_and_inject_events [kvm] virtax_crash_hands; kvm_lapic_sync_from_vapic [kvm] virtax_crash_ends; kvm_pic_read_irq [kvm] virtax_crash_takes_old; kvm_vcpu_reset [kvm] virtax_crash_resets; svm_cancel_injection [kvm_amd] virtax_crash_takes_back
+ffffffffa55318a0 cpu_emergency_disable_virtualization - virtax_crash_all places=1 symbols=1
+ffffffffa5548760 kdump_nmi_callback - virtax_still_stop places=1 symbols=1
+ffffffffa5548ab0 kdump_nmi_shootdown_cpus - virtax_still_ask places=1 symbols=1
+ffffffffc0a76d80 kvm_apic_ack_interrupt [kvm] virtax_crash_takes places=1 symbols=1
+ffffffffc0a5dc80 kvm_arch_vcpu_ioctl_run [kvm] virtax_crash_runs places=1 symbols=1
+ffffffffc0a5ad20 kvm_check_and_inject_events [kvm] virtax_crash_hands places=1 symbols=1
+ffffffffc0a793e0 kvm_lapic_sync_from_vapic [kvm] virtax_crash_ends places=1 symbols=1
+ffffffffc0aa4a00 kvm_pic_read_irq [kvm] virtax_crash_takes_old places=1 symbols=1
+ffffffffc0a52540 kvm_vcpu_reset [kvm] virtax_crash_resets places=1 symbols=1
+ffffffffc0ada850 svm_cancel_injection [kvm_amd] virtax_crash_takes_back places=1 symbols=1
+FAIL  each name is there once in its module, as a place to follow and as a symbol
+  wanted: 10
+  got:    0
+1: after its end: kdump_nmi_callback - virtax_still_stop; kdump_nmi_shootdown_cpus - virtax_still_ask
+1: kept again: cpu_emergency_disable_virtualization - virtax_crash_all; kdump_nmi_callback - virtax_still_stop; kdump_nmi_shootdown_cpus - virtax_still_ask; kvm_apic_ack_interrupt [kvm] virtax_crash_takes; kvm_arch_vcpu_ioctl_run [kvm] virtax_crash_runs; kvm_check_and_inject_events [kvm] virtax_crash_hands; kvm_lapic_sync_from_vapic [kvm] virtax_crash_ends; kvm_pic_read_irq [kvm] virtax_crash_takes_old; kvm_vcpu_reset [kvm] virtax_crash_resets; svm_cancel_injection [kvm_amd] virtax_crash_takes_back
+1: the start took 20343 us
+2: after its end: kdump_nmi_callback - virtax_still_stop; kdump_nmi_shootdown_cpus - virtax_still_ask
+2: kept again: cpu_emergency_disable_virtualization - virtax_crash_all; kdump_nmi_callback - virtax_still_stop; kdump_nmi_shootdown_cpus - virtax_still_ask; kvm_apic_ack_interrupt [kvm] virtax_crash_takes; kvm_arch_vcpu_ioctl_run [kvm] virtax_crash_runs; kvm_check_and_inject_events [kvm] virtax_crash_hands; kvm_lapic_sync_from_vapic [kvm] virtax_crash_ends; kvm_pic_read_irq [kvm] virtax_crash_takes_old; kvm_vcpu_reset [kvm] virtax_crash_resets; svm_cancel_injection [kvm_amd] virtax_crash_takes_back
+2: the start took 22704 us
+FAIL  and so each time that the last one goes and comes again
+  wanted: 2
+  got:    0
+ok    none of the probes that say where they begin is left
+the start of a first machine that is kept: middle 22704 us, most 34807 us, of 3 starts
+ok    that is under a tenth of a second
+hooks: 3 wrong

@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-from witness import Missing, Witness, replay
+from witness import Missing, Witness, guest_spoke, replay
 
 
 @pytest.mark.parametrize("first", ["guest", "caller"])
@@ -136,7 +136,15 @@ def test_buffered_pulse(service, tmp_path):
         ready.register(w.sock, selectors.EVENT_READ)
         assert ready.select(2)  # The whole pulse can already be waiting.
     w.mark("boundary", {"case": "live"})
-    assert w.check()["verdict"] == "INCOMPLETE"
+    assert w.check()["verdict"] == "PASS"
+    proves_nothing(w.records)
+
+
+def proves_nothing(records):
+    """The word that was already waiting. Only the one that was ordered after the event counts."""
+    old = records[:3]
+    assert old[2][1]["op"] == "pulse"
+    assert not guest_spoke(old, old[2][0]["t_ms"]) and guest_spoke(records, old[2][0]["t_ms"])
 
 
 def test_event_after_the_mark(service, tmp_path):
@@ -146,7 +154,8 @@ def test_event_after_the_mark(service, tmp_path):
     with selectors.DefaultSelector() as ready:
         ready.register(w.sock, selectors.EVENT_READ)
         assert ready.select(2)  # The guest spoke. What the caller does now comes after it.
-    assert w.check() == {"verdict": "INCOMPLETE", "reason": "unproven_pulse"}
+    assert w.check()["verdict"] == "PASS"
+    proves_nothing(w.records)
 
 
 def test_dead_timer_of_one_processor(stand, tmp_path):

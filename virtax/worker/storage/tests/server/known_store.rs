@@ -680,3 +680,38 @@ async fn a_drop_before_known_store_is_refused_unless_for_a_removal() {
     drop(worker);
     server.stop().await;
 }
+
+/// The store has it written down that the log of a disk's layer lacks writes a
+/// machine was told of. Each start tells a worker so, with why, and no vmm gets
+/// the disk.
+#[tokio::test]
+async fn a_volume_whose_log_lacks_answered_writes_is_told_and_refused_at_every_start() {
+    let directory = tempfile::tempdir().unwrap();
+    let local = directory.path().join("local");
+    start(&local).await.stop().await;
+    let (identity, _) = virtax_storage::identity::Identity::open(&local).unwrap();
+    identity.known(&identity.id()).unwrap();
+    let (volume, live) = ("disk-short", "disk-short-live");
+    let (why, _) = identity
+        .refuse_lacking(&volume.into(), &live.into(), "2 are missing")
+        .unwrap();
+    drop(identity);
+    for _ in 0..2 {
+        let server = start(&local).await;
+        let mut worker = server.talk().await;
+        let behind = told_behind(&mut worker, volume).await;
+        assert_eq!((behind.live.as_str(), &behind.why), (live, &why));
+        let refused = attach(&server, &mut worker, volume, |to| to).await;
+        let refused = refused.expect_err("it is not served");
+        let refused = [refused.message().as_bytes(), refused.details()].concat();
+        let refused = String::from_utf8_lossy(&refused);
+        assert!(refused.contains("virtax.storage.NotServed"), "{refused}");
+        assert!(refused.contains("2 are missing"), "{refused}");
+        // A link opened later is told it as well.
+        drop(worker);
+        let mut worker = server.talk().await;
+        assert_eq!(told_behind(&mut worker, volume).await.why, why);
+        drop(worker);
+        server.stop().await;
+    }
+}

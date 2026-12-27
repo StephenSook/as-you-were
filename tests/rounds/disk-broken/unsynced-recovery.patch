@@ -1,0 +1,13 @@
+A log read back after a start is taken as on the drive.
+--- a/virtax/worker/storage/src/engine/engine.rs
++++ b/virtax/worker/storage/src/engine/engine.rs
+@@ -2295,9 +2295,6 @@
+         }
+         // What the log goes on behind must be on the drive before it: a server
+         // that did not write through can have left it in the page cache alone.
+-        if self.kept().is_some() {
+-            store.sync_log(replayed.from, replayed.end)?;
+-        }
+         let pooled = match store.local_from() {
+             0 => BLOCK_U64,
+             from => from + BLOCK_U64,

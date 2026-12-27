@@ -1,0 +1,80 @@
+/* The reader's side: wait for the seal of the dead server, check it, fetch the guest, start it. */
+#include <linux/userfaultfd.h>
+#include <sys/syscall.h>
+static struct { u64 t_alive, t_seal, t_hdr, t_mem, t_vm, t_run, t_cnt, first; u64 polls; s64 off_min; } T;	// all times on this machine's own monotonic clock
+static int opt_fence; static u64 t_asked; static int opt_flip, opt_force, opt_lazy, opt_dead = 0; static volatile int lazy_done;
+static u8 *stage; static int uffd = -1; static u64 nfault, tfault; static u8 *have;
+
+static u64 rnd64(void) { u64 x; if (getentropy(&x, 8)) die("random"); return x | 1; }
+static u64 gmix(u64 x) { x ^= x >> 33; x *= 0xff51afd7ed558ccdull; x ^= x >> 33; x *= 0xc4ceb9fe1a85ec53ull; return x ^ x >> 33; }	// the pattern of the checksum file in the guest (gt.c)
+static u64 pk[65536]; static int cmp64(const void *a, const void *b) { u64 x = *(u64 *)a, y = *(u64 *)b; return x < y ? -1 : x > y; }
+static u64 find_pattern_page(void) {	// guest address of one page of the guest's checksum file
+    int n = 32 * 256; for (int k = 0; k < n; k++) pk[k] = gmix(k * 512ull + 1); qsort(pk, n, 8, cmp64); int skip = 3000;
+    for (u64 a = 0; a < memsz; a += 4096) { u64 *p = (u64 *)(mem + a); if (!bsearch(p, pk, n, 8, cmp64)) continue; if (skip-- > 0) continue; return a; } return 0;
+}
+static void uffd_open(void) {
+    uffd = syscall(SYS_userfaultfd, O_CLOEXEC); if (uffd < 0) die("userfaultfd"); struct uffdio_api a = { .api = UFFD_API }; if (ioctl(uffd, UFFDIO_API, &a)) die("uffd api");
+    struct uffdio_register r = { .range = { (u64)mem, memsz + rdisk }, .mode = UFFDIO_REGISTER_MODE_MISSING }; if (ioctl(uffd, UFFDIO_REGISTER, &r)) die("uffd register"); have = calloc(1, (memsz + rdisk) >> 12);
+}
+static void place(u64 off, void *src, u64 len) { while (len) { struct uffdio_copy c = { .dst = (u64)mem + off, .src = (u64)src, .len = len }; if (!ioctl(uffd, UFFDIO_COPY, &c)) return; if (c.copy > 0) { off += c.copy; src = (u8 *)src + c.copy; len -= c.copy; continue; } if (errno == EAGAIN) continue; if (errno != EEXIST) die("uffd copy"); struct uffdio_range w = { (u64)mem + off, 4096 }; ioctl(uffd, UFFDIO_WAKE, &w); off += 4096; src = (u8 *)src + 4096; len -= 4096; } }
+static void *fault_main(void *a) { (void)a; pin(cpu0 + ncpu + 1); u8 *b = stage + (8 << 20);
+    for (;;) { struct uffd_msg m; ssize_t n = read(uffd, &m, sizeof m); if (n != sizeof m) { if (lazy_done) return NULL; if (n < 0 && errno == EAGAIN) continue; die("uffd read"); } if (m.event != UFFD_EVENT_PAGEFAULT) continue; u64 t = now(CLOCK_MONOTONIC), off = (m.arg.pagefault.address & ~0xfffull) - (u64)mem; if (x_go(0, 0, b, X.ms, 1, off, 4096)) die("page %llx", LL(off)); place(off, b, 4096); nfault++; tfault += now(CLOCK_MONOTONIC) - t; } }
+static void *stream_main(void *a) { (void)a; pin(cpu0 + ncpu + 2); u64 size = memsz + rdisk, t0 = now(CLOCK_MONOTONIC);
+    for (u64 o = 0; o < size; o += 4 << 20) { if (x_bulk(1, stage, X.ms, 1, o, 4 << 20, 1 << 18, 8)) die("stream"); for (int k = 0; k < 16; k++) place(o + ((u64)k << 18), stage + (k << 18), 1 << 18); }
+    u64 t = now(CLOCK_MONOTONIC); printf("LAZY all pages are here %.1f ms after the seal (stream took %.1f ms), %llu pages fetched on touch, mean %.1f us\n", (t - T.t_seal) / 1e6, (t - t0) / 1e6, LL(nfault), nfault ? tfault / 1e3 / nfault : 0.0); struct uffdio_range r = { (u64)mem, size }; ioctl(uffd, UFFDIO_UNREGISTER, &r); lazy_done = 1; fflush(stdout); return NULL; }
+
+// ---- copy ahead: this side keeps a copy of the guest's memory while the other server is healthy, and after the death takes only what changed since
+static u64 *phash_, *bmu, blen; static volatile int sync_stop, sync_ready; static u64 sync_rounds, sync_pages, sync_epoch; static pthread_t sync_th;
+static u64 phash(const void *p) { const u64 *a = p; u64 h[4] = { 1, 2, 3, 4 }; for (int i = 0; i < 512; i += 4) for (int k = 0; k < 4; k++) { h[k] = (h[k] ^ a[i + k]) * 0x9E3779B97F4A7C15ull; h[k] ^= h[k] >> 29; } return (h[0] ^ h[1] * 3 ^ h[2] * 5 ^ h[3] * 7) | 1; }
+static void *sync_take(void *x) { (void)x; pin(cpu0 + ncpu + 1); u64 pages = (memsz + rdisk) >> 12; struct gsync *y = (void *)(stage + (9 << 20)); u64 *ack = (u64 *)(stage + (9 << 20) + 4096), *bm = (u64 *)(stage + (9 << 20) + 8192), e;
+    if (x_go(1, 0, y, X.ms, 0, OFF_SYNC, sizeof *y)) return NULL; e = y->epoch; if (x_bulk(1, mem, X.mm, 1, 0, memsz + rdisk, 1 << 20, 16)) return NULL; for (u64 i = 0; i < pages; i++) phash_[i] = phash(mem + (i << 12));
+    *ack = e + 1; if (x_go(1, 1, ack, X.ms, 0, OFF_ACK, 8)) return NULL; sync_epoch = e; sync_ready = 1; printf("AHEAD first copy of %llu pages is here\n", LL(pages)); fflush(stdout);
+    while (!sync_stop) { if (x_go(1, 0, y, X.ms, 0, OFF_SYNC, sizeof *y)) return NULL; if (y->epoch == e) { usleep(100); continue; } if (y->epoch != e + 1) { printf("AHEAD lost a list\n"); sync_ready = 0; return NULL; }
+        if (x_bulk(1, (u8 *)bm, X.ms, 0, OFF_BM((e + 1) % 4), blen, 1 << 17, 4)) return NULL; s64 n = x_list(1, bm, pages, 1, 0); if (n < 0) return NULL; for (u64 w = 0; w < pages / 64; w++) for (u64 v = bm[w]; v; v &= v - 1) { u64 i = w * 64 + __builtin_ctzll(v); phash_[i] = phash(mem + (i << 12)); }
+        e++; sync_epoch = e; sync_rounds++; sync_pages += n; *ack = e + 1; if (x_go(1, 1, ack, X.ms, 0, OFF_ACK, 8)) return NULL; }
+    return NULL; }
+static s64 take_changed(const struct gseal *s) {	// after the death: the union of all lists that this side may not have worked off
+    pthread_join(sync_th, NULL); if (!sync_ready || !s->bm_len || s->bm_len != blen) return -1; if (x_bulk(1, R + OFF_BM(0), X.mh, 0, OFF_BM(0), BM_N * BM_MAX, 1 << 17, 4)) return -1; if (gs_bm_sum(R, blen) != s->bm_csum) { printf("CHECK lists of changed pages WRONG\n"); return -1; }
+    struct gsync *y = (void *)(R + OFF_SYNC); if (y->epoch - sync_epoch > 3) return -1; for (u64 i = 0; i < blen / 8; i++) { bmu[i] = 0; for (int k = 0; k < BM_N; k++) bmu[i] |= ((u64 *)(R + OFF_BM(k)))[i]; } return x_list(1, bmu, (memsz + rdisk) >> 12, 1, 0);
+}
+static void verify_dead(void) {	// the guest already runs here. Read the dead memory once more: a page that the guest did not write must still be what it was when the server was healthy
+    u64 pages = (memsz + rdisk) >> 12, same = 0, diff = 0, skip = 0, first = 0, t0 = now(CLOCK_MONOTONIC); for (u64 o = 0; o < pages; o += 1024) { u64 n = pages - o < 1024 ? pages - o : 1024; if (x_bulk(1, stage, X.ms, 1, o << 12, n << 12, 1 << 18, 8)) { printf("VERIFY the card does not answer\n"); return; }
+        for (u64 i = o; i < o + n; i++) { if (bmu[i >> 6] >> (i & 63) & 1) { skip++; continue; } if (phash(stage + ((i - o) << 12)) == phash_[i]) same++; else if (!diff++) first = i; } }
+    printf("VERIFY %llu pages the guest had not written since the last copy: %llu the same in the dead server, %llu DIFFERENT%s", LL(same + diff), LL(same), LL(diff), diff ? "" : "\n"); if (diff) printf(" (first at %#llx: something else wrote there; this guest runs on the good copy)\n", LL(first << 12)); printf("VERIFY %llu pages came from the dead server after the death and have only the guest's own word (%.2f percent), took %.0f ms\n", LL(skip), 100.0 * skip / pages, (now(CLOCK_MONOTONIC) - t0) / 1e6); fflush(stdout);
+}
+static void *dead_watch(void *a) {	// after the rescue: is the other server still dead, does its card still answer?
+    (void)a; struct gbeat *b = (void *)(stage + (9 << 20)); u64 first = 0, n = 0, t0 = now(CLOCK_MONOTONIC); if (opt_lazy) while (!lazy_done) usleep(1000);
+    for (;; n++) { if (x_go(0, 0, b, X.ms, 0, OFF_BEAT, sizeof *b)) { printf("DEAD the card of the other server stopped answering %.1f s after the seal, %llu looks, beat stood still the whole time\n", (now(CLOCK_MONOTONIC) - T.t_seal) / 1e9, LL(n)); fflush(stdout); return NULL; }
+        if (!n) first = b->n; else if (b->n != first) { printf("DEAD WRONG: the beat of the other server moves again\n"); return NULL; } if (n % 20 == 0) { printf("DEAD %.1f s: card answers, beat stands at %llu\n", (now(CLOCK_MONOTONIC) - t0) / 1e9, LL(b->n)); fflush(stdout); } usleep(500000); }
+}
+static int wait_and_take(void) {
+    u8 *pg = stage; struct gseal *se = (void *)pg; struct gbeat *be = (void *)(pg + OFF_BEAT - OFF_SEAL); struct gcnt *cn = (void *)(pg + OFF_CNT - OFF_SEAL); u64 *nw = (u64 *)(stage + 0x4000), nonce[2] = {0}, tn = 0, last = 0, lastn = 0, beat = 0, tb = 0, tq = 0, tprint = 0; T.off_min = INT64_MAX; int quiet = 0;
+    pin(cpu0 + ncpu);
+    for (;; T.polls++) {
+        u64 t = now(CLOCK_MONOTONIC);
+        if (t - tn > 50000000) { nonce[1] = nonce[0]; nonce[0] = *nw = rnd64(); if (x_go(0, 1, nw, X.ms, 0, OFF_NONCE, 8)) die("write the fresh number"); tn = t; }
+        if (x_go(0, 0, pg, X.ms, 0, OFF_SEAL, OFF_POLL_END - OFF_SEAL)) { printf("TAKE the card does not answer (%.3f s after the last sign of life)\n", (t - T.t_alive) / 1e9); return 3; }
+        u64 t2 = now(CLOCK_MONOTONIC); if (cn->n != lastn || cn->last != last) { last = cn->last; lastn = cn->n; T.t_alive = t2; }
+        if (be->n != beat) { beat = be->n; tb = t2; s64 off = (s64)(now(CLOCK_REALTIME) - be->real); if (off < T.off_min) T.off_min = off; quiet = 0; }
+        else if (tb && t2 - tb > 300000000 && !quiet) { quiet = 1; tq = t2; printf("TAKE the other server is silent for 0.3 s and has not sealed\n"); fflush(stdout); }
+        if (opt_fence && tb && !t_asked && t2 - tb > opt_fence * 1000000ull) {	// silent for too long: ask it to stop. Only its seal says that it has; without a seal the guest is never started here
+            u64 *w = (u64 *)(stage + 0x4100); if (x_go(0, 0, w, X.ms, 0, OFF_INST, 8) || !*w || x_go(0, 1, w, X.ms, 0, OFF_STOP, 8)) printf("FENCE could not ask\n"); t_asked = now(CLOCK_MONOTONIC); }
+        if (se->magic == GS_MAGIC && se->done) { T.t_seal = t2; sync_stop = 1; break; }
+        if (t2 - tprint > 5000000000ull) { tprint = t2; printf("TAKE watching: count %llu, beat %llu, polls %llu\n", LL(last), LL(beat), LL(T.polls)); fflush(stdout); }
+    }
+    struct gseal s = *se; s.why[sizeof s.why - 1] = 0; (void)tq;
+    if (t_asked) printf("FENCE silent since %.1f ms when I asked it to stop, sealed %.1f ms after that\n", (t_asked - tb) / 1e6, (T.t_seal - t_asked) / 1e6);
+    printf("SEAL from %s: \"%s\" | cpu %llu nmi=%llu | saved %llu of %llu vCPUs, missing mask %#llx | clock of A minus clock of B %.3f ms or a little less\n", s.from == 1 ? "a panic notifier" : s.from == 3 ? "the crash path" : "a planned stop", s.why, LL(s.cpu), LL(s.in_nmi), LL(s.saves), LL(s.ncpu), LL(s.missing), -T.off_min / 1e6);
+    printf("SEAL on A's clock: panic asked %.3f ms before the last vCPU was saved; notifier began %.1f us after that, seal done %.1f us after that\n", s.t_boom ? (s64)(s.t_stop - s.t_boom) / 1e6 : -1.0, (s64)(s.tsc_enter - s.tsc_stop) * 1e3 / tsc_khz, (s64)(s.tsc_seal - s.tsc_enter) * 1e3 / tsc_khz);
+    int fresh = s.nonce == nonce[0] || (nonce[1] && s.nonce == nonce[1]), sum = s.done == (GS_DONE ^ s.csum) && gs_seal_sum(&s) == s.csum;
+    if (x_bulk(1, R, X.mh, 0, 0, GS_FHDR, 1 << 17, 8)) { printf("TAKE the card does not answer (header)\n"); return 3; }
+    int state = sum && s.ncpu >= 1 && s.ncpu <= GS_MAXCPU && gs_state_sum(R, s.ncpu) == s.state_csum, hook = 1; for (int i = 0; i < ncpu; i++) { struct gvcpu *c = (void *)(R + OFF_CPU(i)); hook &= c->magic == GS_MAGIC && c->hook_ok; }
+    T.t_hdr = now(CLOCK_MONOTONIC); printf("CHECK fresh number %s, seal checksum %s, state checksum %s, vCPU tables %s, all vCPUs %s\n", fresh ? "right" : "OLD", sum ? "right" : "WRONG", state ? "right" : "WRONG", hook ? "right" : "WRONG", s.missing ? "NO" : "yes");
+    if (!fresh || !sum || !state || !hook || s.missing || (int)s.ncpu != ncpu) { printf("REFUSED: the guest is not started\n"); fflush(stdout); if (!opt_force) return 4; printf("CONTROL: started all the same (--force)\n"); }
+    s64 ch = -1; if (blen) { u64 t0 = now(CLOCK_MONOTONIC); ch = take_changed(&s); if (ch >= 0) printf("AHEAD %llu lists and %llu pages worked off before the death; taken after it: %lld pages of %llu, %.3f ms\n", LL(sync_rounds), LL(sync_pages), (long long)ch, LL((memsz + rdisk) >> 12), (now(CLOCK_MONOTONIC) - t0) / 1e6); else { printf("AHEAD the copy is not usable, I take everything\n"); blen = 0; } }
+    if (!opt_lazy && ch < 0) { if (x_bulk(1, mem, X.mm, 1, 0, memsz + rdisk, 1 << 20, 16)) { printf("TAKE the card does not answer (memory)\n"); return 3; } }
+    T.t_mem = now(CLOCK_MONOTONIC);
+    if (opt_flip) { u64 a = find_pattern_page(); if (!a) die("no page of the checksum file found"); u8 *b = stage + 0x8000; memcpy(b, mem + a, 4096); u64 old = *(u64 *)(b + 1000); b[1003] ^= 0x10; if (x_go(0, 1, b, X.ms, 1, a, 4096)) die("write into the dead memory"); memset(b, 0, 4096); if (x_go(0, 0, b, X.ms, 1, a, 4096)) die("read again"); memcpy(mem + a, b, 4096); printf("CONTROL: one bit changed in the dead server's memory, guest address %#llx: word %016llx is now %016llx\n", LL(a + 1000), LL(old), LL(*(u64 *)(mem + a + 1000))); }
+    if (opt_lazy) { pthread_t t; pthread_create(&t, NULL, fault_main, NULL); }
+    fflush(stdout); return 0;
+}

@@ -1,0 +1,24 @@
+{
+  "boot": "1771eda5-a5b4-454e-ad9a-338224f247ab",
+  "died": "",
+  "starts": {
+    "mch_e6ca7a11c20fc014811d": "6c660aea-e138-49db-b62b-bbadca245863",
+    "mch_a79c17d8e950bc7293a1": "7fb1ff05-1569-487b-b5a7-98ff9fe74551",
+    "mch_c18f975cc574798ed3c5": "a75f4b06-e666-4a1d-bb61-91533c5fbf63"
+  },
+  "held": {
+    "mch_a79c17d8e950bc7293a1": [
+      "region-1",
+      "region-2"
+    ],
+    "mch_c18f975cc574798ed3c5": [
+      "region-2",
+      "region-3"
+    ],
+    "mch_e6ca7a11c20fc014811d": [
+      "region-1"
+    ]
+  },
+  "waits": [],
+  "loaded": "0"
+}

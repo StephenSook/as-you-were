@@ -1,0 +1,16 @@
+GT GAP 3436.9 ms at up=14.408
+GT line=15 fires=17 late=685.5ms up=17.850 date=1798054887.207 boot=a2a9989f ctr=3352973255 fp=0 ram=205/0 disk=146078/0 tcp=0/0/0 conn=0 sleeps=13353 gaps=1 cpu=13357
+GT line=16 fires=18 late=0.0ms up=18.165 date=1798054887.522 boot=a2a9989f ctr=3437403938 fp=0 ram=207/0 disk=149440/0 tcp=0/0/0 conn=0 sleeps=13595 gaps=1 cpu=13597
+GT line=17 fires=19 late=0.1ms up=19.165 date=1798054888.522 boot=a2a9989f ctr=3663628458 fp=0 ram=222/0 disk=159814/0 tcp=0/0/0 conn=0 sleeps=14547 gaps=1 cpu=14549
+GT line=18 fires=20 late=0.0ms up=20.165 date=1798054889.522 boot=a2a9989f ctr=3890039835 fp=0 ram=237/0 disk=170221/0 tcp=0/0/0 conn=0 sleeps=15497 gaps=1 cpu=15499
+GT line=19 fires=21 late=0.0ms up=21.165 date=1798054890.522 boot=a2a9989f ctr=4116074527 fp=0 ram=252/0 disk=180644/0 tcp=0/0/0 conn=0 sleeps=16451 gaps=1 cpu=16453
+GT line=20 fires=22 late=0.7ms up=22.165 date=1798054891.522 boot=a2a9989f ctr=4346818328 fp=0 ram=267/0 disk=191169/0 tcp=0/0/0 conn=0 sleeps=17401 gaps=1 cpu=17403
+GT line=21 fires=23 late=0.0ms up=23.165 date=1798054892.522 boot=a2a9989f ctr=4573044607 fp=0 ram=282/0 disk=201573/0 tcp=0/0/0 conn=0 sleeps=18353 gaps=1 cpu=18353
+GT line=22 fires=24 late=0.0ms up=24.165 date=1798054893.522 boot=a2a9989f ctr=4799569052 fp=0 ram=297/0 disk=211998/0 tcp=0/0/0 conn=0 sleeps=19307 gaps=1 cpu=19307
+GT line=23 fires=25 late=0.0ms up=25.165 date=1798054894.522 boot=a2a9989f ctr=5024994662 fp=0 ram=312/0 disk=222414/0 tcp=0/0/0 conn=0 sleeps=20260 gaps=1 cpu=20260
+GT line=24 fires=26 late=0.3ms up=26.165 date=1798054895.522 boot=a2a9989f ctr=5251887811 fp=0 ram=327/0 disk=232849/0 tcp=0/0/0 conn=0 sleeps=21211 gaps=1 cpu=21211
+GT line=25 fires=27 late=0.0ms up=27.165 date=1798054896.522 boot=a2a9989f ctr=5476798716 fp=0 ram=342/0 disk=243270/0 tcp=0/0/0 conn=0 sleeps=22160 gaps=1 cpu=22159
+GT line=26 fires=28 late=0.0ms up=28.165 date=1798054897.522 boot=a2a9989f ctr=5703258676 fp=0 ram=357/0 disk=253714/0 tcp=0/0/0 conn=0 sleeps=23109 gaps=1 cpu=23109
+GT line=27 fires=29 late=0.0ms up=29.165 date=1798054898.522 boot=a2a9989f ctr=5929948288 fp=0 ram=372/0 disk=264152/0 tcp=0/0/0 conn=0 sleeps=24059 gaps=1 cpu=24060
+GT line=28 fires=30 late=0.8ms up=30.165 date=1798054899.522 boot=a2a9989f ctr=6157616406 fp=0 ram=387/0 disk=274581/0 tcp=0/0/0 conn=0 sleeps=25011 gaps=1 cpu=25012
+GT line=29 fires=31 late=0.0ms up=31.165 date=1798054900.522 boot=a2a9989f ctr=6385525025 fp=0 ram=402/0 disk=285034/0 tcp=0/0/0 conn=0 sleeps=25958 gaps=1 cpu=25958

@@ -1,0 +1,7 @@
+0.653 0.36 small kernel 10: its first program runs, memory 1160592 KiB
+0.689 0.39 KVM is loaded: /dev/kvm avic=Y 
+0.704 0.41 RESULT last count before the crash 637745, first count after it 637746, the next one | OWN pause by the processor's coun
+0.704 0.41 PROCESSORS of the dead kernel that stopped and left their registers: 6 of 6, all
+0.923 0.63 network device eth0 is on
+0.925 0.63 the guest is on the network again
+14.333 14.04 end of the round

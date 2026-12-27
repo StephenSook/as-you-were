@@ -1,0 +1,10 @@
+Read with the raw lines of this round:
+- The monitor and the asker were built from the tree of the commit that facts.txt names, with one difference in
+  virtax/worker/vmm/src/vm/virtio/held.rs, begin: a condition that could not differ from the one after it was still
+  there. That code runs only for a machine that is kept, and this round's machine was not kept.
+- The machine was strict and not kept: nothing of docs/KEPT.md ran in this round.
+- lines-ms.json and the step "the echoes took": answers were slow while the machine stood still about 190 times a
+  second. The cause is not known at the time of this round.
+- The look at vsock ("its program writes to its output") proves nothing by itself: its control shows 0 pages too.
+- The server was a virtual computer on a shared lab under load (server.txt): the times are for comparing steps of
+  one round with each other.

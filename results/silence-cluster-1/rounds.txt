@@ -1,0 +1,12 @@
+stopped: a copy of the diskdsk_3d334f30c5310d16d388
+stopped: machine on worker-2 (server 61), public port at the ingress
+stopped: 1 resets came from the public port
+killed: a copy of the diskdsk_a7c9c66b9045c68a3aff
+killed: machine on worker-2 (server 61), public port at the ingress
+killed: 1 resets came from the public port
+ended: a copy of the diskdsk_50b2e032c6137257718a
+ended: machine on worker-2 (server 61), public port at the ingress
+ended: 1 resets came from the public port
+off: a copy of the diskdsk_1ef7d8dcaa7d5d157f8b
+off: machine on worker-2 (server 61), public port at the ingress
+off: 1 resets came from the public port

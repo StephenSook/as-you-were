@@ -1,0 +1,12 @@
+# Does a reader in another process see a 0 while struct.pack_into writes two numbers over older ones? As in guest.py, kind memory, with nothing else around it. No machine, no crash
+import mmap, os, struct, sys, time
+long = float(sys.argv[1]); shared = mmap.mmap(-1, 4096); struct.pack_into("<QQ", shared, 0, 1, 1); child = os.fork()
+if child == 0:
+    n = 1; end = time.time() + long
+    while time.time() < end:
+        n += 1; struct.pack_into("<QQ", shared, 0, n, 1)
+    os._exit(0)
+last = zero = back = reads = 0; end = time.time() + long - 0.5
+while time.time() < end:
+    a, b = struct.unpack_from("<QQ", shared); reads += 1; zero += a == 0 or b == 0; back += a < last and a != 0; last = max(last, a)
+os.waitpid(child, 0); print(sys.version.split()[0], "reads", reads, "saw a 0:", zero, "saw another smaller number:", back)

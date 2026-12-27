@@ -1,0 +1,46 @@
+"""Counts the rounds of loop.rs.txt from their raw lines: python3 -I count.py.txt > counts.txt, in this folder."""
+import json
+import re
+from pathlib import Path
+
+RIGHT = "02:00:0a:40:00:01"  # 02:00 and the gateway, 10.64.0.1
+BASE, REPAIRED = "9f075e0ac7ffd765628d4a9860c14946d06af507", "1a0dab94c3f0d1fb84e310abf9d0380bf5f437d1"
+
+
+def rounds(name):
+    """The lines of the rounds. Each number from 1 on has to be there once, else a round is missing."""
+    lines = [line for line in Path(name).read_text().splitlines() if re.match(r"\d+ ", line)]
+    assert [int(line.split()[0]) for line in lines] == list(range(1, len(lines) + 1)) and lines, name
+    return lines
+
+
+def own(*names):
+    """How many times the worker's device was made in these files, and the wrong addresses that it had in the end."""
+    ends = [line.split()[2] for name in names for line in rounds(name)]
+    assert all(re.fullmatch("(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", end) for end in ends)
+    return len(ends), [end for end in ends if end != RIGHT]
+
+
+def fact(name, value, n, unit, commit):
+    run = "python3 -I count.py.txt in results/net/device-address"
+    print("FACT", json.dumps(dict(id=name, value=value, unit=unit, n=n, worst=None, commit=commit, run=run)))
+
+
+for name in ("second/before-1.txt", "second/before-2.txt", "ordinary/before.txt", "second/without-udevd.txt",
+             "second/after.txt", "ordinary/after.txt"):
+    made, wrong = own(name)
+    print(f"{name}: made {made} times, {len(wrong)} wrong, addresses that were wrong: {', '.join(sorted(set(wrong))) or 'none'}")
+taps = names = made = 0
+for name in ("second/names-1.txt", "second/names-2.txt"):
+    for line in rounds(name):
+        _, _, tap, _, _, device, said, address, _ = line.split()
+        assert device.startswith("vxn-") and (said == "right") is (address == RIGHT), line
+        made, taps, names = made + 1, taps + (tap == "WRONG"), names + (said == "WRONG")
+both = made
+print(f"names-1 and names-2: made {both} times, {taps} wrong taps, {names} wrong devices for names")
+
+made, wrong = own("second/before-1.txt", "second/before-2.txt", "ordinary/before.txt")
+fact("device-address-before", len(wrong), made, "times that the worker's device had an address of udev in the end, set after it was made", BASE)
+made, wrong = own("second/after.txt", "ordinary/after.txt")
+fact("device-address-after", len(wrong), made, "times that the worker's device had another address in the end, set as it was made", REPAIRED)
+fact("device-address-names", names, both, "times that the device for names of a connected network had an address of udev in the end", REPAIRED)

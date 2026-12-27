@@ -1,0 +1,10 @@
+machine=mch_de0741f1209c3910173a from=image
+machine=mch_9d013d793e32f83e1adc from=image
+machine=mch_df2b4bd4534881d35982 from=image
+machine=mch_665fb5e7065ce05f2188 from=image
+machine=mch_f91c4240668bf8b9256d from=pnt_9b8d8086071e52dae124
+machine=mch_1afa0a38f1f59626532c from=pnt_9b8d8086071e52dae124
+machine=mch_5ca301d7a2edb417288f from=pnt_c2e306ad36b0cd3550c6
+machine=mch_4d0e19770954c320d710 from=pnt_c2e306ad36b0cd3550c6
+machine=mch_7165c5ada9f6c63a51dc from=pnt_d5836da007402ce39b7a
+machine=mch_c5f241b5f78bc68694d6 from=pnt_d5836da007402ce39b7a

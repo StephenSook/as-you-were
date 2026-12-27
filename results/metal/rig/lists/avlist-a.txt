@@ -1,0 +1,3 @@
+AVIC=1 IPI=1 KIT=own RUN=16 one av1 server-a 2 sysrq
+AVIC=1 IPI=1 KIT=own RUN=16 one av2 server-a 2 'irqpanic 2'
+AVIC=1 IPI=1 KIT=own RUN=16 one av3 server-a 2 oops

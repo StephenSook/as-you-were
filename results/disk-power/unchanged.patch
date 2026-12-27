@@ -1,0 +1,20 @@
+--- a/virtax/worker/storage/tests/server/durability.rs
++++ b/virtax/worker/storage/tests/server/durability.rs
+@@ -453,7 +453,7 @@
+         link: directory.path().join("link.sock"),
+     };
+     if let Some(crashed) = crashed {
+-        fs::write(virtax_storage::raised_file(&sockets.link), crashed).unwrap();
++        unreachable!("virtax alone knows no crash before it: {crashed}");
+     }
+     let config = Config::load(&config).unwrap();
+     let (stop, module) = (CancellationToken::new(), FakeModule::default());
+@@ -799,7 +799,7 @@
+     let own = tempfile::tempdir().unwrap();
+     let root = std::env::var_os("ROUND_ROOT").map_or(own.path().to_owned(), PathBuf::from);
+     let kept = std::env::var_os("VIRTAX_KEEP_STORAGE").map(PathBuf::from);
+-    let kept = kept.map(|root| virtax_storage::kept_disk(&root, NAME).join("inflight"));
++    let kept = kept.map(|root| root.join("inflight"));
+     let mut crashed = crashed(&root).filter(|_| kept.is_some());
+     let mut server = None;
+     let mut worker: Option<AtWork> = None;

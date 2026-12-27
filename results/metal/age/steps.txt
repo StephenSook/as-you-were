@@ -1,0 +1,14 @@
+  1052 ms the worker is told of 4 machines
+  1367 ms the server's own drives are there
+  1382 ms the storage server is started
+  1976 ms the network is there
+  1978 ms machine mch_df83cf2971b25490b9d0 goes on
+  1978 ms machine mch_2f32e2f08c41d7717aa7 goes on
+  1988 ms machine mch_991f605236e48b9c16c1 goes on
+  1989 ms machine mch_fff77277d5e2ed9e3e67 goes on
+  1989 ms 11 processors run
+ID                        NAME     KIND  PHASE    CPUS  MEMORY   WORKER
+mch_2f32e2f08c41d7717aa7  store-1  oci   running  1     512 MiB  worker-0
+mch_991f605236e48b9c16c1  store-2  oci   running  2     512 MiB  worker-0
+mch_fff77277d5e2ed9e3e67  memory   oci   running  2     1.5 GiB  worker-0
+mch_df83cf2971b25490b9d0  talk     oci   running  1     512 MiB  worker-0

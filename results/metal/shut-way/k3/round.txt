@@ -1,0 +1,7 @@
+a trial, not one of the rounds that are counted
+the order to crash: 2026-12-24T06:20:44Z
+As You Were: commit 00354d0e3, installed from its package, on virtax 0.1.19; server-a, Ubuntu 24.04, Linux 7.0.0-56-generic
+machine: 1, with 2 processors. It answers each question and says nothing by itself
+callers: 30 connections from another server of the same place. Each asks again 40 ms after an answer
+changed for this round: nothing
+panic=[   67.504446] Kernel panic - not syncing: sysrq triggered crash

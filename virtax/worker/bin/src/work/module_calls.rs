@@ -19,25 +19,6 @@ use crate::names::{MemoryLayerName, RegionName};
 /// machine's memory, and its size.
 pub(super) type Placed = (RegionName, u64, u64);
 
-/// The runs of the machine's memory written in `regions` since the host
-/// module was last asked, each placed in the machine's memory.
-pub(super) async fn written(
-    memory: &Arc<dyn Memory>,
-    regions: Vec<Placed>,
-) -> anyhow::Result<Vec<straight::Run>> {
-    let memory = Arc::clone(memory);
-    blocking(move || {
-        let mut runs = Vec::new();
-        for (region, at, size) in &regions {
-            for (from, len) in memory.written(region, *size)? {
-                runs.push(straight::Run { at: at + from, len });
-            }
-        }
-        anyhow::Ok(runs)
-    })
-    .await
-}
-
 /// The runs each of `layers` holds of its own, each layer given with where
 /// its region starts in the machine's memory.
 pub(super) async fn holding(
@@ -142,8 +123,10 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::Duration;
 
+    use super::super::written::{Target, Written};
     use super::*;
     use crate::memory::{Made, Outcome, Received};
+    use crate::names::MachineId;
 
     const CALL: Duration = Duration::from_millis(300);
 
@@ -270,7 +253,15 @@ mod tests {
 
         let (runs, ticked) = ticks_while({
             let memory = Arc::clone(&memory);
-            async move { written(&memory, regions()).await }
+            async move {
+                let (written, id) = (Written::default(), MachineId::from("mch_a"));
+                written
+                    .begin(&memory, &id, Target::Move, Vec::new())
+                    .await?;
+                written
+                    .written_for(&memory, &id, Target::Move, regions())
+                    .await
+            }
         })
         .await;
         let runs = runs.expect("the pages written");

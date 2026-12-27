@@ -1,0 +1,4 @@
+{"server": 1, "panic_seen_ns": 66784633889885, "reset_ns": 66785638086845, "planted": "sysrq", "asked_ns": "66784369295526", "console_from": "2544642", "boot_before": "25432b48-7102-439c-9356-0cd0e8456ea0", "panic": "[   29.443993] Kernel panic - not syncing: sysrq triggered crash", "reason": "guest-reset"}
+{"server": 2, "panic_seen_ns": 66784639722204, "reset_ns": 66785650736465, "planted": "sysrq", "asked_ns": "66784376237552", "console_from": "2561890", "boot_before": "5a03b390-997f-4cd7-86e7-33cd67c867c6", "panic": "[   27.773770] Kernel panic - not syncing: sysrq triggered crash", "reason": "guest-reset"}
+{"server": 3, "panic_seen_ns": 66784648049456, "reset_ns": 66785642460651, "planted": "sysrq", "asked_ns": "66784384741375", "console_from": "2579904", "boot_before": "83304210-048b-4048-bca5-bd92e8ab0a62", "panic": "[   26.695888] Kernel panic - not syncing: sysrq triggered crash", "reason": "guest-reset"}
+{"panic_window_ns": 278753930}

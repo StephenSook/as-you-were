@@ -1,0 +1,95 @@
+ -5 f8c2f1f38cc044c8b50505418ebf459e Thu 2026-12-24 08:44:57 UTC Thu 2026-12-24 08:46:53 UTC
+ -4 9d4156d7aad744539c68941b141a7302 Thu 2026-12-24 08:47:03 UTC Thu 2026-12-24 08:47:56 UTC
+ -3 17839798bfab4b0f89d94d79aa651eb3 Thu 2026-12-24 08:48:02 UTC Thu 2026-12-24 08:50:06 UTC
+ -2 f8e2edaa11a44522988b9a5d0df3d76c Thu 2026-12-24 08:50:18 UTC Thu 2026-12-24 08:50:49 UTC
+ -1 53e58a04fa5b4652bb03a847d8533d5c Thu 2026-12-24 08:51:04 UTC Thu 2026-12-24 08:51:43 UTC
+  0 3215f786a006470bbefe60749a28819c Thu 2026-12-24 08:51:54 UTC Thu 2026-12-24 08:53:01 UTC
+=== b58872ea58eb4e78a523d591d5353b95
+2026-12-24T08:42:38.963986+00:00 ayw93-2 kernel: Command line: BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro memmap=1024M$0x100000000 memmap=1024M!0x140000000 crashkernel=1824M panic=10 kho=off console=tty1 console=ttyS0 nousershstk
+2026-12-24T08:42:39.656542+00:00 ayw93-2 kernel: virtax_host: machines' pages come from the kept region, 1024 MiB at 0x100000000, 976 MiB of them for pages
+2026-12-24T08:44:04.505542+00:00 ayw93-2 virtax-worker[845]: 2026-12-24T08:44:04.505504Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T08:44:04.508371+00:00 ayw93-2 virtax-worker[845]: 2026-12-24T08:44:04.505966Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T08:44:04.872902+00:00 ayw93-2 virtax-worker[1091]: 2026-12-24T08:44:04.870731Z  INFO virtax.machine{otel.name="virtax.machine.stop" virtax.machine.id=mch_9eb4019e0f8b40a319f4 virtax.raft.position=940}: virtax_worker::work: a region is given up id=mch_9eb4019e0f8b40a319f4 region=region-2 outcome=Done
+=== f8c2f1f38cc044c8b50505418ebf459e
+2026-12-24T08:44:57.920906+00:00 ayw93-2 kernel: Command line: elfcorehdr=0x20f000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=e3e9744b08a88f14@0x101000000 raise.boot=b58872ea-58eb-4e78-a523-d591d5353b95
+2026-12-24T08:44:57.984986+00:00 ayw93-2 kernel: virtax_host: machines' pages come from the kept region, 1024 MiB at 0x100000000, 976 MiB of them for pages
+2026-12-24T08:44:57.984991+00:00 ayw93-2 kernel: virtax_host: found 2 regions, 2 layers and 61157 pages of the kernel that crashed again in 11911 us; 0 regions are refused, 0 pages were in no layer any more
+2026-12-24T08:45:31.650368+00:00 ayw93-2 virtax-worker[771]: 2026-12-24T08:45:31.649106Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T08:45:31.650368+00:00 ayw93-2 virtax-worker[771]: 2026-12-24T08:45:31.649573Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T08:45:31.836338+00:00 ayw93-2 virtax-worker[1003]: 2026-12-24T08:45:31.835949Z  INFO virtax.machine{otel.name="virtax.machine.stop" virtax.machine.id=mch_9eb4019e0f8b40a319f4 virtax.raft.position=969}: virtax_worker::work: a region is given up id=mch_9eb4019e0f8b40a319f4 region=region-3 outcome=Done
+2026-12-24T08:46:33.962465+00:00 ayw93-2 virtax-worker[771]: 2026-12-24T08:46:33.961635Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T08:46:33.962465+00:00 ayw93-2 virtax-worker[771]: 2026-12-24T08:46:33.961955Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T08:46:34.261502+00:00 ayw93-2 virtax-worker[1003]: 2026-12-24T08:46:34.261391Z  INFO virtax.machine{otel.name="virtax.machine.stop" virtax.machine.id=mch_6d205398b1bedebeaa7a virtax.raft.position=981}: virtax_worker::work: a region is given up id=mch_6d205398b1bedebeaa7a region=region-1 outcome=Done
+=== 9d4156d7aad744539c68941b141a7302
+2026-12-24T08:47:03.582842+00:00 ayw93-2 kernel: Command line: BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro memmap=1024M$0x100000000 memmap=1024M!0x140000000 crashkernel=1824M panic=10 kho=off console=tty1 console=ttyS0 nousershstk
+2026-12-24T08:47:04.273192+00:00 ayw93-2 kernel: virtax_host: machines' pages come from the kept region, 1024 MiB at 0x100000000, 976 MiB of them for pages
+2026-12-24T08:47:38.136347+00:00 ayw93-2 virtax-worker[1172]: 2026-12-24T08:47:38.136292Z  INFO virtax.machine{otel.name="virtax.machine.start" virtax.machine.id=mch_e64546da3c6ea7a00af7 virtax.raft.position=999}: virtax_worker::link: ordering the storage server order=Warm(VolumeName("dsk_cd6609c819fc7a7099b3"))
+2026-12-24T08:47:38.537138+00:00 ayw93-2 virtax-worker[1172]: 2026-12-24T08:47:38.533855Z  INFO virtax.machine{otel.name="virtax.machine.start" virtax.machine.id=mch_e64546da3c6ea7a00af7 virtax.raft.position=999}: virtax_network::network: the tap carries its net tap=virtax-xdf35f58 index=7 scope=Cluster address=10.64.0.2 made=true made_us=40917 netlink_us=26793 attach_us=9640
+2026-12-24T08:47:48.434459+00:00 ayw93-2 virtax-worker[1172]: 2026-12-24T08:47:48.434406Z  INFO virtax.machine{otel.name="virtax.machine.start" virtax.machine.id=mch_e64546da3c6ea7a00af7 virtax.raft.position=999}: virtax_worker::work: the machine runs id=mch_e64546da3c6ea7a00af7
+2026-12-24T08:47:48.443844+00:00 ayw93-2 virtax-worker[1172]: 2026-12-24T08:47:48.443811Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=mch_e64546da3c6ea7a00af7 virtax.raft.position=1000}: virtax_worker::work::alter: the volume is served at its size id=mch_e64546da3c6ea7a00af7 volume=dsk_cd6609c819fc7a7099b3 size=10737418240
+2026-12-24T08:47:48.444059+00:00 ayw93-2 virtax-worker[1172]: 2026-12-24T08:47:48.444035Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=mch_e64546da3c6ea7a00af7 virtax.raft.position=1000}: virtax_worker::link: ordering the storage server order=Grow { volume: VolumeName("dsk_cd6609c819fc7a7099b3"), size: 10737418240 }
+2026-12-24T08:47:53.929110+00:00 ayw93-2 virtax-worker[1172]: 2026-12-24T08:47:53.928504Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_e64546da3c6ea7a00af7 began="mch_e64546da3c6ea7a00af7" tries=1 took_ms=5493
+=== 17839798bfab4b0f89d94d79aa651eb3
+2026-12-24T08:48:02.272967+00:00 ayw93-2 kernel: Command line: elfcorehdr=0x219000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=0b4b245a29fcb545@0x101000000 raise.boot=9d4156d7-aad7-4453-9c68-941b141a7302
+2026-12-24T08:48:02.299769+00:00 ayw93-2 kernel: virtax_host: machines' pages come from the kept region, 1024 MiB at 0x100000000, 976 MiB of them for pages
+2026-12-24T08:48:02.299774+00:00 ayw93-2 kernel: virtax_host: found 1 regions, 1 layers and 24460 pages of the kernel that crashed again in 31777 us; 0 regions are refused, 0 pages were in no layer any more
+2026-12-24T08:48:20.392039+00:00 ayw93-2 virtax-worker[1023]: 2026-12-24T08:48:20.391873Z  INFO virtax_worker::work: found a machine running id=mch_e64546da3c6ea7a00af7 phase=running socket=/run/virtax/vmm/raised-mch_e64546da3c6ea7a00af7.sock
+2026-12-24T08:48:20.668442+00:00 ayw93-2 virtax-worker[1023]: 2026-12-24T08:48:20.668383Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=mch_e64546da3c6ea7a00af7 virtax.raft.position=1003}: virtax_worker::work::alter: the volume is served at its size id=mch_e64546da3c6ea7a00af7 volume=dsk_cd6609c819fc7a7099b3 size=10737418240
+2026-12-24T08:48:20.668442+00:00 ayw93-2 virtax-worker[1023]: 2026-12-24T08:48:20.668411Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=mch_e64546da3c6ea7a00af7 virtax.raft.position=1003}: virtax_worker::link: ordering the storage server order=Grow { volume: VolumeName("dsk_cd6609c819fc7a7099b3"), size: 10737418240 }
+2026-12-24T08:48:20.757894+00:00 ayw93-2 virtax-worker[1023]: 2026-12-24T08:48:20.755308Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_e64546da3c6ea7a00af7 began="mch_e64546da3c6ea7a00af7" tries=1 took_ms=86
+2026-12-24T08:48:21.834184+00:00 ayw93-2 virtax-worker[696]: 2026-12-24T08:48:21.834184Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T08:48:21.835477+00:00 ayw93-2 virtax-worker[696]: 2026-12-24T08:48:21.834361Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+=== f8e2edaa11a44522988b9a5d0df3d76c
+2026-12-24T08:50:18.293033+00:00 ayw93-2 kernel: Command line: BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro memmap=1024M$0x100000000 memmap=1024M!0x140000000 crashkernel=1824M panic=10 kho=off console=tty1 console=ttyS0 nousershstk
+2026-12-24T08:50:19.612449+00:00 ayw93-2 kernel: virtax_host: machines' pages come from the kept region, 1024 MiB at 0x100000000, 976 MiB of them for pages
+2026-12-24T08:50:34.886124+00:00 ayw93-2 virtax-worker[1001]: 2026-12-24T08:50:34.885575Z  WARN virtax_worker::work: a region held here is not among those the host module listed: it is taken up as recorded and marked unsure, so that its next move sends the whole of it id=mch_e64546da3c6ea7a00af7 region=region-1
+2026-12-24T08:50:35.379536+00:00 ayw93-2 virtax-worker[1001]: 2026-12-24T08:50:35.378963Z ERROR virtax_worker::work::raised: it ran when this server's Linux ended and did not come back: no reason was written down. It is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks id=mch_e64546da3c6ea7a00af7
+2026-12-24T08:50:38.472171+00:00 ayw93-2 virtax-worker[1001]: 2026-12-24T08:50:38.471035Z  INFO virtax.machine{otel.name="virtax.machine.start" virtax.machine.id=mch_067a41a404ad054747bd virtax.raft.position=1011}: virtax_worker::link: ordering the storage server order=Warm(VolumeName("dsk_87d2dec2af973583c5e2"))
+2026-12-24T08:50:38.957247+00:00 ayw93-2 virtax-worker[1001]: 2026-12-24T08:50:38.948814Z  INFO virtax.machine{otel.name="virtax.machine.start" virtax.machine.id=mch_067a41a404ad054747bd virtax.raft.position=1011}: virtax_network::network: the tap carries its net tap=virtax-xf7d980b index=7 scope=Cluster address=10.64.0.3 made=true made_us=38129 netlink_us=4148 attach_us=4663
+2026-12-24T08:50:46.176172+00:00 ayw93-2 virtax-worker[1001]: 2026-12-24T08:50:46.176045Z  INFO virtax.machine{otel.name="virtax.machine.start" virtax.machine.id=mch_067a41a404ad054747bd virtax.raft.position=1011}: virtax_worker::work: the machine runs id=mch_067a41a404ad054747bd
+2026-12-24T08:50:46.181950+00:00 ayw93-2 virtax-worker[1001]: 2026-12-24T08:50:46.180180Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=mch_067a41a404ad054747bd virtax.raft.position=1012}: virtax_worker::work::alter: the volume is served at its size id=mch_067a41a404ad054747bd volume=dsk_87d2dec2af973583c5e2 size=10737418240
+2026-12-24T08:50:46.181950+00:00 ayw93-2 virtax-worker[1001]: 2026-12-24T08:50:46.180201Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=mch_067a41a404ad054747bd virtax.raft.position=1012}: virtax_worker::link: ordering the storage server order=Grow { volume: VolumeName("dsk_87d2dec2af973583c5e2"), size: 10737418240 }
+=== 53e58a04fa5b4652bb03a847d8533d5c
+2026-12-24T08:51:04.380206+00:00 ayw93-2 kernel: Command line: elfcorehdr=0x1c8000000 memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=f5e2e9a6acf4bb5f@0x101000000 raise.boot=f8e2edaa-11a4-4522-988b-9a5d0df3d76c
+2026-12-24T08:51:04.411831+00:00 ayw93-2 kernel: virtax_host: machines' pages come from the kept region, 1024 MiB at 0x100000000, 976 MiB of them for pages
+2026-12-24T08:51:04.411836+00:00 ayw93-2 kernel: virtax_host: found 1 regions, 1 layers and 27331 pages of the kernel that crashed again in 13456 us; 0 regions are refused, 0 pages were in no layer any more
+2026-12-24T08:51:13.727733+00:00 ayw93-2 virtax-worker[858]: 2026-12-24T08:51:13.724441Z  WARN virtax_worker::work: a region held here has an own layer its record did not name, as a hold cut after its freeze leaves it: it is taken up as the host module has it, the own recorded right under it id=mch_e64546da3c6ea7a00af7 region=region-1 recorded=mch_e64546da3c6ea7a00af7.18f4244ba0307898 own=mch_067a41a404ad054747bd.18f42475a3939801 unsure=true
+2026-12-24T08:51:13.925133+00:00 ayw93-2 virtax-worker[858]: 2026-12-24T08:51:13.923525Z  INFO virtax_worker::work: found a machine running id=mch_067a41a404ad054747bd phase=running socket=/run/virtax/vmm/raised-mch_067a41a404ad054747bd.sock
+2026-12-24T08:51:14.123699+00:00 ayw93-2 virtax-worker[858]: 2026-12-24T08:51:14.123212Z ERROR virtax_worker::work::raised: a vmm here has it, and this worker does not take it back: its memory region region-1 is machine mch_e64546da3c6ea7a00af7's in this worker's record. It is left as it is, and nothing is done for it but a stop id=mch_067a41a404ad054747bd
+2026-12-24T08:51:14.123699+00:00 ayw93-2 virtax-worker[858]: 2026-12-24T08:51:14.123265Z ERROR virtax_worker::work::raised: it ran when this server's Linux ended and did not come back: no reason was written down. It is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks id=mch_e64546da3c6ea7a00af7
+2026-12-24T08:51:21.293752+00:00 ayw93-2 virtax-worker[858]: 2026-12-24T08:51:21.293424Z  INFO virtax.machine{otel.name="virtax.machine.stop" virtax.machine.id=mch_067a41a404ad054747bd virtax.raft.position=1029}: virtax_worker::work: init is asked to shut the machine down id=mch_067a41a404ad054747bd grace_ms=10000
+2026-12-24T08:51:31.560665+00:00 ayw93-2 virtax-worker[858]: 2026-12-24T08:51:31.560629Z  INFO virtax.machine{otel.name="virtax.machine.stop" virtax.machine.id=mch_067a41a404ad054747bd virtax.raft.position=1029}: virtax_worker::work: init shut the machine down id=mch_067a41a404ad054747bd took_ms=10267
+2026-12-24T08:51:31.570046+00:00 ayw93-2 virtax-worker[720]: 2026-12-24T08:51:31.569616Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T08:51:31.570390+00:00 ayw93-2 virtax-worker[720]: 2026-12-24T08:51:31.570370Z  INFO virtax_storage::vhost::mapped: the machine's memory is let go regions=1
+2026-12-24T08:51:31.643869+00:00 ayw93-2 virtax-worker[858]: 2026-12-24T08:51:31.642601Z  INFO virtax.machine{otel.name="virtax.machine.stop" virtax.machine.id=mch_067a41a404ad054747bd virtax.raft.position=1029}: virtax_worker::vmm: a vmm is ended pid=131 socket=/run/virtax/vmm/raised-mch_067a41a404ad054747bd.sock
+2026-12-24T08:51:31.644413+00:00 ayw93-2 virtax-worker[858]: 2026-12-24T08:51:31.644302Z  INFO virtax.machine{otel.name="virtax.machine.stop" virtax.machine.id=mch_067a41a404ad054747bd virtax.raft.position=1029}: virtax_worker::work: a region is given up id=mch_067a41a404ad054747bd region=region-1 outcome=Done
+2026-12-24T08:51:31.682293+00:00 ayw93-2 virtax-worker[858]: 2026-12-24T08:51:31.679477Z  INFO virtax.machine{otel.name="virtax.machine.stop" virtax.machine.id=mch_067a41a404ad054747bd virtax.raft.position=1029}: virtax_network::network: the tap is gone tap=virtax-xf7d980b
+2026-12-24T08:51:31.768923+00:00 ayw93-2 virtax-worker[858]: 2026-12-24T08:51:31.768720Z  INFO virtax.machine{otel.name="virtax.machine.stop" virtax.machine.id=mch_067a41a404ad054747bd virtax.raft.position=1029}: virtax_worker::link: ordering the storage server order=Drop { volume: VolumeName("dsk_87d2dec2af973583c5e2"), removed: false }
+2026-12-24T08:51:33.683016+00:00 ayw93-2 virtax-worker[858]: 2026-12-24T08:51:33.681492Z  WARN virtax_worker::work::raised: a machine that did not come back was stopped: what it had in its memory is given up, and it may be started from its disks id=mch_067a41a404ad054747bd why="no reason was written down"
+2026-12-24T08:51:33.685683+00:00 ayw93-2 virtax-worker[858]: 2026-12-24T08:51:33.683979Z  INFO virtax_worker::work: the machine is no longer on this worker id=mch_067a41a404ad054747bd
+=== 3215f786a006470bbefe60749a28819c
+2026-12-24T08:51:54.314566+00:00 ayw93-2 kernel: Command line: BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro memmap=1024M$0x100000000 memmap=1024M!0x140000000 crashkernel=1824M panic=10 kho=off console=tty1 console=ttyS0 nousershstk
+2026-12-24T08:51:55.419594+00:00 ayw93-2 kernel: virtax_host: machines' pages come from the kept region, 1024 MiB at 0x100000000, 976 MiB of them for pages
+2026-12-24T08:52:10.304642+00:00 ayw93-2 virtax-worker[1132]: 2026-12-24T08:52:10.303714Z ERROR virtax_worker::work::raised: it ran when this server's Linux ended and did not come back: no reason was written down. It is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks id=mch_e64546da3c6ea7a00af7
+total 68
+drwx------ 17 root root 4096 Dec 24 08:52 .
+drwx------  7 root root 4096 Dec 24 07:56 ..
+drwxr-xr-x  2 root root 4096 Dec 24 08:52 .assets
+drwxr-xr-x  2 root root 4096 Dec 24 08:51 mch_067a41a404ad054747bd
+drwxr-xr-x  2 root root 4096 Dec 24 08:28 mch_4be8740061dfb30e0cd9
+drwxr-xr-x  2 root root 4096 Dec 24 08:42 mch_5cadd807a5d012de53d2
+drwxr-xr-x  2 root root 4096 Dec 24 08:22 mch_5f38480186f8856e2009
+drwxr-xr-x  2 root root 4096 Dec 24 08:46 mch_6d205398b1bedebeaa7a
+drwxr-xr-x  2 root root 4096 Dec 24 08:52 mch_71308f6fd7f17985c1e7
+drwxr-xr-x  2 root root 4096 Dec 24 08:23 mch_9b438eee5fd7d1075490
+drwxr-xr-x  2 root root 4096 Dec 24 08:45 mch_9eb4019e0f8b40a319f4
+drwxr-xr-x  2 root root 4096 Dec 24 08:37 mch_a42d5b8578a66549ff1c
+drwxr-xr-x  2 root root 4096 Dec 24 08:31 mch_ccb423922062151a3d6f
+drwxr-xr-x  2 root root 4096 Dec 24 08:42 mch_e2955984e0214b234462
+drwxr-xr-x  2 root root 4096 Dec 24 08:50 mch_e64546da3c6ea7a00af7
+drwxr-xr-x  2 root root 4096 Dec 24 08:38 mch_edf872032b77da556c61
+drwxr-xr-x  2 root root 4096 Dec 24 08:52 mch_f7002e05722a15c000b5
+ID                        NAME   KIND  PHASE    CPUS  MEMORY   WORKER
+mch_e64546da3c6ea7a00af7         oci   running  1     512 MiB  worker-0
+mch_f7002e05722a15c000b5         oci   running  2     512 MiB  worker-0
+mch_71308f6fd7f17985c1e7  round  oci   running  2     512 MiB  worker-0

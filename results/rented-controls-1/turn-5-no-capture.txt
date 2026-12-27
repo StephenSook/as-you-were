@@ -1,0 +1,26 @@
+2026-12-24T14:29:54Z turn to no-capture, release 35828c8be
+2026-12-24T14:29:55Z $ sha256sum /usr/lib/raise/raise-state && chmod a-x /usr/lib/raise/raise-state && ls -l /usr/lib/raise/raise-state && sha256sum /usr/lib/raise/raise-state
+c61752e97bfe79a7e2c5800955246ca5018d0574c6335e2f2ff212a23932c46a  /usr/lib/raise/raise-state
+-rw-r--r-- 1 root root 656584 Dec 24 14:25 /usr/lib/raise/raise-state
+c61752e97bfe79a7e2c5800955246ca5018d0574c6335e2f2ff212a23932c46a  /usr/lib/raise/raise-state
+2026-12-24T14:29:56Z exit 0
+2026-12-24T14:29:56Z $ python3 -I /root/ayw/rig/tests/metal/watchdog.py restart 900
+runs, 898 s left
+2026-12-24T14:29:59Z exit 0
+2026-12-24T14:29:59Z systemctl reboot
+2026-12-24T14:31:12Z back after 72 s
+2026-12-24T14:31:12Z $ python3 -I /root/ayw/rig/tests/metal/watchdog.py off
+off
+2026-12-24T14:31:13Z exit 0
+2026-12-24T14:31:26Z $ raise status; cat /sys/kernel/kexec_crash_loaded
+protected against a crash of this server's Linux: no
+protected against the loss of the whole server: no
+NOT PROTECTED: after a crash no machine could go on: /usr/lib/raise/arm.sh: line 38: /usr/lib/raise/raise-state: Permission denied
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-24T14:30:54Z, in the usual way
+since then it was 21.0 s without a second Linux
+comebacks written down in /keep: 0; the last crash 2026-12-24T14:27:21Z: nothing went on: no machine goes on: mch_fddd37f104164f6af2d6: the machine is not protected: block boot: its storage server keeps no table of its requests in flight beside what is kept of the machine (/next ended: exit status: 1)
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+1
+2026-12-24T14:31:27Z exit 0
+2026-12-24T14:31:27Z turned

@@ -107,8 +107,7 @@ for tool in "$@"; do
       codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
       echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/$codename/ llvm-toolchain-$codename-$major main" |
         sudo tee "/etc/apt/sources.list.d/llvm-$major.list" > /dev/null
-      sudo apt-get update -qq
-      sudo apt-get install -y -qq --no-install-recommends "clang-$major" "lld-$major" "llvm-$major" > /dev/null
+      packages "clang-$major" "lld-$major" "llvm-$major"
       "clang-$major" --version | head -n 1
       ;;
     *) echo "no tool called $tool"; exit 1 ;;

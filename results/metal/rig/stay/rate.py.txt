@@ -1,0 +1,14 @@
+# usage: rate.py <address:port> <seconds> <connections>   each connection asks again as soon as it has its answer. Prints answers a second and how long they took
+import socket, sys, threading, time
+host, port = sys.argv[1].split(":"); long, many = float(sys.argv[2]), int(sys.argv[3]); took = []; bad = []
+def one():
+    c = socket.create_connection((host, int(port)), timeout=5); c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1); n = 0; mine = []
+    gate.wait(); end = time.monotonic() + long
+    while time.monotonic() < end:
+        n += 1; t = time.monotonic(); c.sendall(n.to_bytes(8, "little")); b = b""
+        while len(b) < 16: b += c.recv(16 - len(b))
+        mine.append(time.monotonic() - t)
+        if int.from_bytes(b[:8], "little") != n: bad.append(n)
+    took.extend(mine)
+gate = threading.Barrier(many); t = [threading.Thread(target=one) for _ in range(many)]; [x.start() for x in t]; [x.join() for x in t]
+took.sort(); n = len(took); print(f"{many} connections {round(n / long)} answers a second, half under {took[n // 2] * 1e6:.0f} us, 99 of 100 under {took[n * 99 // 100] * 1e6:.0f} us, longest {took[-1] * 1e3:.2f} ms, wrong {len(bad)}")

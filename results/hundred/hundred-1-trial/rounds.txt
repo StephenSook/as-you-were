@@ -1,0 +1,2 @@
+  1 A  no crash, a trial, moved after 10.8 s with 343 and 443 ms, protected after 26.9 s, lines to 671 and 347, up 37 s, load 0.7
+  2 B  no crash, a trial, moved after 6.5 s with 175 and 261 ms, protected after 23.3 s, lines to 1,233 and 636, up 67 s, load 1.0

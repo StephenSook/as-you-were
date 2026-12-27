@@ -1,0 +1,7 @@
+ok   the machine answers over TCP and UDP while the gate is opened again and again  {"tcp": "1", "udp": ["warm"], "monitor_found": true}
+ok   with the gate closed no echo leaves, and the gate says that frames wait  {"askers_left": "0", "echoes_before_any_opening": 0, "frames_waiting_in_the_ring": 5, "lanes": [{"owner": 1, "net": "eth0", "queue": 0, "next": 14, "waiting_to": 19, "open_to": 14, "lost": 0}]}
+ok   opened a few places further, exactly that many echoes leave, in order, and no more  {"opened": 3, "echoes": ["u0000", "u0001", "u0002"], "next_before": 14, "next_after": 17, "waiting_behind": 2}
+ok   opened again and again, the other echoes follow in order  {"echoes": 20}
+ok   an answer over TCP waits for the gate and comes when it opens  {"before_opening": null, "after_opening": "2"}
+ok   a hundred echoes wait eight seconds and then leave, all and in order  {"echoes_while_closed": 0, "frames_waiting_in_the_ring": 20, "echoes_after": 100, "lost_at_the_tap": 0}
+ok   the first connection goes on after the long closing  {"kernel_lines_with_timed_out": "2"}

@@ -1,0 +1,13 @@
+{"case": "stopped", "what": "a line on the connection while all is well", "saw": "an answer", "after_ms": 1, "virtax_says_then": "running"}
+{"case": "stopped", "what": "a line on the old connection, 0.5 s after", "pid_found": true, "saw": "silence", "after_ms": 8007, "virtax_says_then": "running"}
+{"case": "stopped", "what": "a new connection", "saw": "silence", "after_ms": 8007, "virtax_says_then": "running"}
+{"case": "stopped", "what": "a second line on the old connection", "saw": "silence", "after_ms": 8001, "virtax_says_then": "running"}
+{"case": "stopped", "what": "a line on the old connection after the monitor goes on", "saw": "an answer", "after_ms": 0, "virtax_says_then": "running"}
+{"case": "killed", "what": "a line on the connection while all is well", "saw": "an answer", "after_ms": 2, "virtax_says_then": "running"}
+{"case": "killed", "what": "a line on the old connection, 0.5 s after", "pid_found": true, "saw": "silence", "after_ms": 8007, "virtax_says_then": "stopped"}
+{"case": "killed", "what": "a new connection", "saw": "silence", "after_ms": 8004, "virtax_says_then": "stopped"}
+{"case": "killed", "what": "a second line on the old connection", "saw": "silence", "after_ms": 8008, "virtax_says_then": "stopped"}
+{"case": "ended", "what": "a line on the connection while all is well", "saw": "an answer", "after_ms": 2, "virtax_says_then": "running"}
+{"case": "ended", "what": "a line on the old connection, 0.5 s after", "pid_found": true, "saw": "silence", "after_ms": 8007, "virtax_says_then": "stopped"}
+{"case": "ended", "what": "a new connection", "saw": "silence", "after_ms": 8007, "virtax_says_then": "stopped"}
+{"case": "ended", "what": "a second line on the old connection", "saw": "silence", "after_ms": 8007, "virtax_says_then": "stopped"}

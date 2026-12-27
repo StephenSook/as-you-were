@@ -1,0 +1,66 @@
+ROUND dm1 in place, mode=one server=server-b cpus=2 kind=sysrq control=none watchdog=10 drive=none load=none quiet=0 mark=1 dummy=0 gov=asis omit=none avic=0 avic_small_kernel=0 ipi=1 gx2= rx= post_notifiers=0 stock_switches=0 board_watchdog=900 fed_in_small_kernel=0 old_hook=0 halt_poll=200000 load_after=60 bus_master_off=0 watch=look watch_before_driver=6 clock_rate_given=0 chain=1 kinds=none utc=2026-12-23T21:19:53Z
+server-b: efi_pstore: module loaded: 0 | backend: (null)
+server-b: efi_pstore: START firmware part in us: 40757657 | Startup finished in 40.757s (firmware) + 7.542s (loader) + 7.340s (kernel) + 9.886s (userspace) = 1min 5.527s 
+server-b: AVIC wanted=0, parameter now N, kernel lines since the last load: kvm_amd: Virtual VMLOAD VMSAVE supported;kvm_amd: Virtual GIF supported;kvm_amd: Virtual NMI enabled;kvm_amd: PMU virtualization is disabled;
+server-b: MODULES of mine loaded: khsave=1 kdie=0, kprobes in the kernel: 5
+server-b: PREP kernel=7.0.0-56-generic boot=281a582f up=976.41 crash_kernel_loaded=0 post_notifiers=N panic=25 huge=HugePages_Free: 300 fence_ms=0 watchdog=10s hardlockup_panic=1 printk=4 no_auto_verbose=N avic=N card=rocep1s0f0 dev=enp1s0f0np0 synced=yes
+server-b: OWN memory at physical address 0x400000000, 274 MiB, number of this run 0x9a8514365d8228cf
+server-b: GT line=3 fires=3 late=0.0ms up=3.139 date=1798060804.992 boot=6e6d8350 ctr=7196766049 fp=0 ram=65/0 disk=37735/0 tcp=0/0/0 conn=0 sleeps=2836 gaps=0 cpu=2771,2839 ping=42758,42757 ask=16214
+server-b: log partition nvme1n1p1 marked: MINLOG-FREE-SPACE!
+server-b: sizes: kernel 17095048 bytes, file system 11852453 bytes | speed control amd-pstate-epp  12 powersave, now MHz: 5370 5409 5410 5411 5411 5411 5407 5409 5408 5410 5394 5406 
+server-b: start line of the second kernel: no clock rate given
+server-b: second kernel loaded: 1, reserved 1342177280 bytes, number of this run known: yes, post_notifiers N, saving module 1
+server-b: board watchdog 900 s
+server-b: 281a582f
+server-b: GT line=6 fires=6 late=0.0ms up=6.139 date=1798060807.992 boot=6e6d8350 ctr=15805913555 fp=0 ram=114/0 disk=70785/0 tcp=0/0/0 conn=0 sleeps=5684 gaps=0 cpu=5578,5687 ping=88514,88513 ask=32950
+server-a serves the load: 1
+server-b: dying: sysrq at 21:20:10
+server-b: waits 2375 ms
+[21:20:08] death at 21:20:13 by each server's own clock
+[21:20:20] server-b: its ordinary system does not answer
+[21:22:42] server-b is back in its ordinary system to give the log: boot 281a582f -> 7ccca4f6
+--- server-b
+STEPS seconds after the last tick of the dying kernel | clock of the second kernel | what
+0.675 0.36 the second kernel's first program runs
+0.710 0.39 KVM is loaded: /dev/kvm avic=N
+0.722 0.40 RESULT last count before the crash 161832, first count after it 161833, the next one | OWN pause by the processor's coun
+0.722 0.40 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+1.366 1.05 the lists of this kernel are written: 416 lines
+2.370 2.05 BM-END 7 devices without a driver, bus master was on in 4, is on in 4
+2.525 2.21 watch: WATCH look: 1398598 pages of the devices, 0 left out (only readable, or not old memory, or tables of the IOMMU) WATCH no room for the copy 
+2.526 2.21 load on card and drives begins
+11.316 11.00 card without its driver, bus master on: WATCH no room for the copy
+11.317 11.00 BM-END 7 devices without a driver, bus master was on in 4, is on in 0
+22.360 22.04 card without its driver, bus master off: WATCH no room for the copy
+22.614 22.30 network device eth0 is on
+22.617 22.30 the guest is on the network again
+62.527 62.21 load ends: DRIVES under load for 60.0 s: read 4241 MB/s from both, errors 0 | written and read back 756 MB/s, errors 0, WRONG DATA 0
+62.527 62.21 card: 
+62.528 62.21 lines of the IOMMU about faults: 0
+62.529 62.21 WATCH no room for the copy
+62.529 62.21 BM-END 6 devices without a driver, bus master was on in 0, is on in 0
+77.388 77.07 end of the round
+      1 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+SEAL from the crash path: "closed in the crash path, no panic notifier has run" | cpu 5 nmi=0 | saved 2 of 2 vCPUs, missing mask 0
+SEAL time of the panic by this server's clock 1798060813.276374
+SAVE of guest processor 0: 1.005 ms before the seal was closed
+SAVE of guest processor 1: 1.005 ms before the seal was closed
+SAVE panic path entered 0.009 ms before the seal was closed, this program runs 709.283 ms after it
+SPEED of the panicking processor 5 at the seal: 5417 MHz (APERF 542143, MPERF 389298 in 100.1 us), speed request 0x800014a6 | old kernel left for good 0.419 ms after the seal
+CHECK number of this run right, seal checksum right, state checksum right, vCPU tables right, all vCPUs yes
+OWN guest of 256 MiB, 2 vCPUs, memory disk 16 MiB, still at its old place, nothing is copied
+SETTLE clock: from the guest's kvmclock page: 11.637119 s (version 8, flags 0x1, page is 11.360 s old)
+SETTLE clock: flags 0xe, guest clock moved forward 0.719 s for the time that was lost
+OWN number of the next run 0x154eb8ed5f127dd5
+RESULT last count before the crash 161832, first count after it 161833, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 718.734 ms, to the first count 721.277 ms
+DUMP 4096 bytes of the guest's own disk
+COUNT last 1318742, values 1318742, again 0, wrong 0 (first wrong: got 0, want 0)
+[  991.213805] sysrq: Trigger a crash
+[  991.213819] Kernel panic - not syncing: sysrq triggered crash
+GT line=88 fires=88 late=0.0ms up=88.139 date=1798060889.992 boot=6e6d8350 ctr=253133743357 fp=0 ram=1374/0 disk=1004217/0 tcp=0/0/0 conn=0 sleeps=81965 gaps=1 cpu=81581,82876 ping=1320180,1320180 ask=490412
+errors:
+insmod: can't insert '/m/hkdf.ko': File exists
+insmod: can't insert '/m/nvme-auth.ko': File exists
+insmod: can't insert '/m/nvme-keyring.ko': File exists
+insmod: can't insert '/m/nvme-core.ko': File exists
+insmod: can't insert '/m/nvme.ko': File exists

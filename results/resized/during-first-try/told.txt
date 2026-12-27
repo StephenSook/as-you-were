@@ -1,0 +1,28 @@
+08:19:16 +2.59 machine-1 mch_c89f806261848c55ce1c --cpus 1 --memory 256M --most-cpus 4 --most-memory 768M
+08:19:18 +5.32 machine-2 mch_cc9314dc14a4b392e1ed --cpus 1 --memory 192M
+08:20:19 +65.84 machine-2 NOT after 60 s: 32 MiB are full of the pattern
+08:20:20 +67.17 raise status 1-at-first: protected against a crash of this server's Linux: yes | protected against the loss of the whole server: no | this server keeps machines: 2 now | Linux 7.0.0-56-generic started 2026-12-26T08:19:04Z, in the usual way | since then it was 7.6 s without a second Linux
+08:21:20 +127.38 machine-1 NOT after 60 s: 64 MiB are full of the pattern
+08:21:23 +130.46 machine-1 check 1 is over, after 0.0 s
+08:21:24 +130.93 machine-1 before the crash: 1 processors, 256 MiB
+08:21:24 +130.97 machine-2 check 1 is over, after 0.0 s
+08:21:24 +131.18 machine-2 before the crash: 1 processors, 192 MiB
+08:21:25 +132.21 raise status 2-before: protected against a crash of this server's Linux: yes | protected against the loss of the whole server: no | this server keeps machines: 2 now | Linux 7.0.0-56-generic started 2026-12-26T08:19:04Z, in the usual way | since then it was 7.6 s without a second Linux
+08:21:26 +132.63 the order for the new size, and 100 ms later the crash
+08:21:32 +139.08 machine-1 check 2 is over, after 0.1 s
+08:21:32 +139.53 machine-1 after the crash: 3 processors, 640 MiB
+08:21:33 +139.63 machine-2 check 2 is over, after 0.0 s
+08:21:33 +139.85 machine-2 after the crash: 1 processors, 192 MiB
+08:21:34 +140.67 machine-1 it has its new size, after 0.6 s
+08:21:34 +140.88 machine-1 later: 3 processors, 640 MiB
+08:21:34 +141.13 raise status 3-after: protected against a crash of this server's Linux: no | protected against the loss of the whole server: no | NOT PROTECTED: this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits | NOT PROTECTED: the machine mch_c89f806261848c55ce1c: nothing writes its processors down as the host's kernel ends: it takes 0 of 4 processors, and not processor 0: the host module is not ready for it | NOT PROTECTED: the machine mch_cc9314dc14a4b392e1ed: nothing writes its processors down as the host's kernel ends: it takes 0 of 1 processors, and not processor 0: the host module is not ready for it
+08:21:35 +141.55 the second Linux runs 3 processors
+08:21:35 +141.77 order --cpus 4 --memory 768M answer error: no worker has room for the machine
+08:21:35 +142.01 order --cpus 3 --memory 768M answer The machine mch_c89f806261848c55ce1c has 3 processors and 768 MiB of memory.
+08:21:35 +142.29 machine-1 it is larger once more, after 0.3 s
+08:22:35 +202.45 machine-1 NOT after 60 s: 96 MiB are full of the pattern
+08:22:36 +203.45 machine-1 3 processors, 768 MiB
+08:22:36 +203.50 machine-1 check 3 is over, after 0.0 s
+08:22:37 +203.83 order --cpus 2 --memory 512M answer The machine mch_c89f806261848c55ce1c has 2 processors and 512 MiB of memory.
+08:22:37 +204.09 machine-1 it is smaller, after 0.3 s
+08:22:37 +204.36 machine-1 2 processors, 512 MiB

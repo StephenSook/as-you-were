@@ -59,10 +59,13 @@ pub enum Answer {
 /// machine not on its way to this worker (brought back, stopped, or placed
 /// anew).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-struct Promise {
+pub struct Promise {
     #[serde(default)]
     at: u64,
 }
+
+/// The promises as their file has them.
+pub type Promised = BTreeMap<MachineId, Promise>;
 
 #[derive(Debug, Default)]
 pub struct RunsHere {
@@ -71,7 +74,7 @@ pub struct RunsHere {
     /// or may have: kept while the machine is still on its way here, so that
     /// no promise is made over what the guest wrote.
     ended: BTreeMap<MachineId, Guest>,
-    promised: BTreeMap<MachineId, Promise>,
+    promised: Promised,
     /// The machines this worker is opening the disks of, from the moment it
     /// orders them taken over until they are open here or every one is given
     /// up again: nothing is said or promised of their guests meanwhile, since
@@ -139,10 +142,15 @@ impl RunsHere {
 /// Keeps the promises at `path` from now on, and takes those kept there before
 /// (as a worker started again finds them).
 pub fn kept_at(runs: &Runs, path: PathBuf) {
-    let found: BTreeMap<MachineId, Promise> = std::fs::read(&path)
+    let found = std::fs::read(&path)
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default();
+    keeps_to(runs, path, found);
+}
+
+/// The same with the promises `found` there already.
+pub fn keeps_to(runs: &Runs, path: PathBuf, found: Promised) {
     let mut here = lock(runs);
     for (id, promise) in found {
         tracing::info!(%id, "this worker said it does not run the machine, before it started again: it keeps to that");

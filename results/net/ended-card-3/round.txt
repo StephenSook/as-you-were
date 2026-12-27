@@ -1,0 +1,1 @@
+server 192.168.93.12, machines mch_69bd23b1d5ff83284ca3 mch_486b805ae13c76ac5f50, port 32329 is in the list, and PLANTED: port 30192 is too, but the network is ended when /sys/class/net/enp0s1 is there, and asked for once more

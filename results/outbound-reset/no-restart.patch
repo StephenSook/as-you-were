@@ -1,0 +1,15 @@
+--- a/tests/rounds/away.py
++++ b/tests/rounds/away.py
+@@ -360,9 +360,9 @@
+         self.stage("away")
+         self.journals("away")
+         before, asked = self.linux(), now()
+-        subprocess.run(reach(self.source, "systemctl reboot"), capture_output=True, timeout=60)
+-        self.note("restart", asked=asked)
+-        self.another_linux(before, a["worker"])
++        subprocess.run(reach(self.source, "true"), capture_output=True, timeout=60)
++        self.note("restart", asked=asked, none=True)
++        time.sleep(8)
+         if not self.plain:
+             on(self.source, "for _ in $(seq 240); do /root/raise/programs/raise loaded > /dev/null && exit 0; sleep 1; done; exit 1", 300)
+         self.note("ready")

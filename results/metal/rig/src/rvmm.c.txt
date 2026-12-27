@@ -1,0 +1,466 @@
+// rvmm: small VMM for the test "the host dies, another server reads the guest out of the dead memory and goes on". From kvmm.c.
+// boot: starts a guest here and lets one reader connect.  standby <ip>: connects to a running one, waits for its seal, takes the guest over.
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <linux/if.h>
+#include <linux/if_tun.h>
+#include <linux/kvm.h>
+#include <poll.h>
+#include <pthread.h>
+#include <sched.h>
+#include <signal.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/eventfd.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+#include <x86intrin.h>
+#include <arpa/inet.h>
+#include <sys/socket.h>
+#include <asm/bootparam.h>
+#include "gs.h"
+typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64; typedef int64_t s64;
+#define die(...) do { fprintf(stderr, "KVMM: FAIL " __VA_ARGS__); fprintf(stderr, " (errno %d %s)\n", errno, strerror(errno)); exit(1); } while (0)
+#define LL(x) ((unsigned long long)(x))
+static u64 now(int c) { struct timespec t; clock_gettime(c, &t); return t.tv_sec * 1000000000ull + t.tv_nsec; }
+
+struct vq { u32 num, ready; u64 desc, avail, used; u16 last, pad[3]; };
+struct vdev { u32 kind; int irq; u64 base; u32 dfsel, gfsel, qsel, status, isr, pad; struct vq q[2]; u64 cap; u8 mac[8]; };
+struct devstate { u64 magic; struct vdev d[3]; int nd; u8 ier, lcr, mcr, scr, dll, dlm, thri, pad; char disk[64], tap[16]; u64 nblk, ntx, nrx; };	// in the region: survives the panic
+static struct devstate *S; static struct gctl *C; static u8 *R, *mem; static u64 memsz = 256ull << 20;
+static int dfd[3], evfd[3]; static pthread_mutex_t dmu[3], smu;
+static int regfd, kvmfd, vmfd, ncpu = 1, cpu0 = 2; static u64 tsc_khz; static FILE *con;
+static const char *kernel, *initrd, *cmdline = "", *disk, *tap, *omit = ""; static int opt_dsync = 1, port_add, nomod, beatcpu = -1; static u64 rdisk; static struct gcnt *N; static struct gbeat *B;
+// --phys: the guest lives in a piece of this server's own memory that Linux leaves alone (memmap=nn$ss). It is still there for the kernel that a panic starts
+static u64 opt_phys, opt_number, own_tsc, own_khz; static int is_own, opt_again; static const char *opt_dump; static int opt_mac = 0x10; static int opt_pit, opt_nopvipi;
+static void *physmap(u64 a, u64 n) { int f = open("/dev/mem", O_RDWR); if (f < 0) die("/dev/mem"); void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_SHARED, f, a); if (p == MAP_FAILED) die("physical memory at %#llx, %llu MiB", LL(a), LL(n >> 20)); close(f); return p; }
+static void *anon(u64 n, int huge) { void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | (huge ? MAP_HUGETLB | MAP_POPULATE : MAP_NORESERVE), -1, 0); if (p == MAP_FAILED) die("memory: %llu MiB of %s pages", LL(n >> 20), huge ? "huge" : "small"); return p; }
+struct vcpu { int fd, id; struct kvm_run *run; pthread_t th; };
+static struct vcpu cp[GS_MAXCPU]; static atomic_int pausing, paused, ended; static struct gvcpu ora[GS_MAXCPU];
+static void pin(int c);
+#include "wire.h"
+#include "take.h"
+static int om(const char *w) { const char *p = strstr(omit, w); return p != NULL; }
+
+static int sync_ms; static u64 *ubm;	// pages that this monitor itself writes (KVM does not see them)
+static void mark(u64 a, u64 n) { if (ubm) for (u64 p = a >> 12; p <= (a + (n ? n : 1) - 1) >> 12; p++) __atomic_or_fetch(&ubm[p >> 6], 1ull << (p & 63), __ATOMIC_SEQ_CST); }
+static void *gp(u64 a, u64 n) { mark(a, n); if (a + n > memsz || a + n < a) die("guest address %llx+%llx", LL(a), LL(n)); return mem + a; }
+// the first events of the devices after a comeback, with their time: who woke the guest's disk again?
+static struct { u64 t; char k; int n; } evl[64]; static int evn; static u64 ev0;
+static void ev(char k, int n) { if (!ev0) return; int i = __atomic_fetch_add(&evn, 1, __ATOMIC_RELAXED); if (i < 64) { evl[i].n = n; evl[i].k = k; evl[i].t = __rdtsc(); } }
+static void irq_pulse(int irq) { ev('i', irq); struct kvm_irq_level l = { .irq = irq, .level = 1 }; if (ioctl(vmfd, KVM_IRQ_LINE, &l) < 0) die("irq line"); l.level = 0; ioctl(vmfd, KVM_IRQ_LINE, &l); }
+
+#define HOLD_MAX (32ull << 20)
+// hold_on: from the first save on. Before it no one can take over, and that save knows all that has left
+static int opt_stopclock;	// the guest's own clock does not see the time that was lost
+static struct { u8 *b; u64 n, frames; } hold[2]; static int hcur; static volatile int hold_on; static struct gcnt *NP; static atomic_int ck_go, ck_in, ck_got, ck_out;	// held output; stop and go of the vCPUs for a save
+static void hold_put(int dev, const void *p, u32 len) { u8 *b = hold[hcur].b + hold[hcur].n; if (hold[hcur].n + len + 16 > HOLD_MAX) die("too much held output"); ((u32 *)b)[0] = len; ((u32 *)b)[1] = dev; memcpy(b + 8, p, len); hold[hcur].n += 8 + ((len + 7) & ~7u); hold[hcur].frames++; }
+// ---------- virtio-mmio ----------
+struct vdesc { u64 addr; u32 len; u16 flags, next; };
+static int vq_pop(struct vq *q, u16 *head) { u16 *avail = gp(q->avail, 4 + 2 * q->num); u16 idx = __atomic_load_n(&avail[1], __ATOMIC_ACQUIRE); if (q->last == idx) return 0; *head = avail[2 + q->last % q->num]; q->last++; return 1; }
+static void vq_push(struct vq *q, u16 head, u32 len) { u8 *used = gp(q->used, 4 + 8 * q->num); u16 *uidx = (u16 *)(used + 2); u32 *e = (u32 *)(used + 4 + 8 * (*uidx % q->num)); e[0] = head; e[1] = len; __atomic_store_n(uidx, (u16)(*uidx + 1), __ATOMIC_RELEASE); }
+static void vdev_irq(struct vdev *d, struct vq *q) { __atomic_thread_fence(__ATOMIC_SEQ_CST); u16 *avail = gp(q->avail, 4); if (avail[0] & 1) return; __atomic_or_fetch(&d->isr, 1, __ATOMIC_SEQ_CST); irq_pulse(d->irq); }
+static void blk_run(int n) {
+    struct vdev *d = &S->d[n]; struct vq *q = &d->q[0]; u16 head;
+    while (q->ready && vq_pop(q, &head)) {
+        struct vdesc *t = gp(q->desc, 16 * q->num); u16 i = head; u32 wrote = 0; u8 st = 0;
+        struct { u32 type, rsv; u64 sector; } *h = gp(t[i].addr, 16); u64 off = h->sector * 512; u32 type = h->type;
+        while (t[i].flags & 1) {
+            i = t[i].next; void *p = gp(t[i].addr, t[i].len);
+            if (!(t[i].flags & 1)) { if (type == 4 && !rdisk && fdatasync(dfd[n])) st = 1; *(u8 *)p = st; wrote++; break; }
+            if (rdisk && type < 2) { if (off + t[i].len > rdisk) st = 1; else if (type) { mark(memsz + off, t[i].len); memcpy(mem + memsz + off, p, t[i].len); } else { memcpy(p, mem + memsz + off, t[i].len); wrote += t[i].len; } off += t[i].len; }
+            else if (type == 0) { if (pread(dfd[n], p, t[i].len, off) != (ssize_t)t[i].len) st = 1; wrote += t[i].len; off += t[i].len; }
+            else if (type == 1) { if (pwrite(dfd[n], p, t[i].len, off) != (ssize_t)t[i].len) st = 1; off += t[i].len; }
+            else if (type == 8) { memset(p, 0, t[i].len); memcpy(p, "gsdisk", 6); wrote += t[i].len; }
+            else st = 2;
+        }
+        // the data is on the disk (O_DSYNC) before the guest can see the request as done; the index store is one 16-bit write
+        vq_push(q, head, wrote); S->nblk++; vdev_irq(d, q);
+    }
+}
+static void tx_run(int n) {
+    struct vdev *d = &S->d[n]; struct vq *q = &d->q[1]; u16 head; int k = 0; u8 buf[65600];
+    while (q->ready && vq_pop(q, &head)) {
+        struct vdesc *t = gp(q->desc, 16 * q->num); u16 i = head; u32 len = 0;
+        for (;;) { if (len + t[i].len > sizeof buf) die("tx too long"); memcpy(buf + len, gp(t[i].addr, t[i].len), t[i].len); len += t[i].len; if (!(t[i].flags & 1)) break; i = t[i].next; }
+        if (len > 12 && hold_on) hold_put(n, buf + 12, len - 12); else if (len > 12 && write(dfd[n], buf + 12, len - 12) < 0) {} S->ntx++; vq_push(q, head, 0); k++;
+    }
+    if (k) vdev_irq(d, q);
+}
+static int rx_run(int n) {
+    struct vdev *d = &S->d[n]; u8 buf[2048]; int k = 0; pthread_mutex_lock(&dmu[n]); struct vq *q = &d->q[0];
+    for (;;) {
+        if (!q->ready || !(d->status & 4)) { if (read(dfd[n], buf, sizeof buf) > 0) { k++; continue; } k = 0; break; }
+        u16 *avail = gp(q->avail, 4); if (q->last == __atomic_load_n(&avail[1], __ATOMIC_ACQUIRE)) break;
+        ssize_t len = read(dfd[n], buf + 12, sizeof buf - 12); if (len <= 0) break;
+        memset(buf, 0, 12); buf[10] = 1; len += 12; u16 head; vq_pop(q, &head);
+        struct vdesc *t = gp(q->desc, 16 * q->num); u16 i = head; u32 done = 0;
+        for (;;) { u32 c = t[i].len < len - done ? t[i].len : len - done; memcpy(gp(t[i].addr, c), buf + done, c); done += c; if (done == len || !(t[i].flags & 1)) break; i = t[i].next; }
+        vq_push(q, head, done); k++; S->nrx++;
+    }
+    pthread_mutex_unlock(&dmu[n]); if (k && q->ready) vdev_irq(d, q); return k;
+}
+static void *blk_main(void *a) { int n = (long)a; u64 x; for (;;) { if (read(evfd[n], &x, 8) != 8) continue; pthread_mutex_lock(&dmu[n]); blk_run(n); pthread_mutex_unlock(&dmu[n]); } return NULL; }
+static void *net_main(void *a) { int n = (long)a; for (;;) { struct pollfd p = { .fd = dfd[n], .events = POLLIN }; poll(&p, 1, 1000); if (!rx_run(n) && (p.revents & POLLIN)) usleep(500); } return NULL; }
+static void kick(int n) { u64 one = 1; if (write(evfd[n], &one, 8) != 8) die("eventfd"); }
+static void mmio(u64 a, u8 *p, u32 len, int w) {
+    int n = -1; for (int i = 0; i < S->nd; i++) if (a >= S->d[i].base && a < S->d[i].base + 0x1000) n = i;
+    if (n < 0) { if (!w) memset(p, 0xff, len); return; }
+    struct vdev *d = &S->d[n]; u32 o = a - d->base, x = 0; if (w) memcpy(&x, p, len > 4 ? 4 : len);
+    int nq = d->kind == 1 ? 2 : 1; struct vq *q = d->qsel < (u32)nq ? &d->q[d->qsel] : NULL;
+    if (!w) {
+        if (o >= 0x100) { u8 cfg[64] = {0}; if (d->kind == 2) memcpy(cfg, &d->cap, 8); else { memcpy(cfg, d->mac, 6); cfg[6] = 1; } if (o - 0x100 + len <= 64) memcpy(p, cfg + o - 0x100, len); else memset(p, 0, len); return; }
+        u64 f = (1ull << 32) | (d->kind == 2 ? (1ull << 9) : (1ull << 5));
+        switch (o) {
+        case 0: x = 0x74726976; break; case 4: x = 2; break; case 8: x = d->kind; break; case 0xc: x = 0x4646; break;
+        case 0x10: x = d->dfsel ? (d->dfsel == 1 ? f >> 32 : 0) : (u32)f; break;
+        case 0x34: x = q ? 256 : 0; break; case 0x44: x = q ? q->ready : 0; break;
+        case 0x60: x = __atomic_load_n(&d->isr, __ATOMIC_SEQ_CST); break; case 0x70: x = d->status; break;
+        }
+        memcpy(p, &x, len > 4 ? 4 : len); return;
+    }
+    switch (o) {
+    case 0x14: d->dfsel = x; break; case 0x24: d->gfsel = x; break; case 0x20: break; case 0x30: d->qsel = x; break;
+    case 0x38: if (q) q->num = x; break;
+    case 0x44: if (q) { pthread_mutex_lock(&dmu[n]); q->ready = x; pthread_mutex_unlock(&dmu[n]); } break;
+    case 0x50: ev('n', n); if (d->kind == 2) kick(n); else if (x == 1) { pthread_mutex_lock(&dmu[n]); tx_run(n); pthread_mutex_unlock(&dmu[n]); } break;
+    case 0x64: __atomic_and_fetch(&d->isr, ~x, __ATOMIC_SEQ_CST); break;
+    case 0x70: d->status = x; if (!x) { memset(d->q, 0, sizeof d->q); d->isr = 0; } break;
+#define HALF(off, field) case off: if (q) q->field = (q->field & ~0xffffffffull) | x; break; case off + 4: if (q) q->field = (q->field & 0xffffffffull) | ((u64)x << 32); break;
+    HALF(0x80, desc) HALF(0x90, avail) HALF(0xa0, used)
+    }
+}
+static void vm_end(const char *why) { if (!atomic_exchange(&ended, 1)) printf("KVMM: guest ended: %s\n", why); }
+static void count(u32 x) {	// each value must be the one before plus 1; the same again is an instruction that was done again after the takeover
+    if (T.t_seal && !T.t_cnt) { T.t_cnt = now(CLOCK_MONOTONIC); T.first = x; }
+    if (N->n && x == N->last) N->dup++; else if (N->n && x != N->last + 1) { if (!N->bad++) { N->bad_got = x; N->bad_want = N->last + 1; } }
+    N->last = x; N->real = now(CLOCK_REALTIME); __atomic_store_n(&N->n, N->n + 1, __ATOMIC_RELEASE); if (NP && !hold_on) *NP = *N;
+}
+static void port(u16 p, u8 *data, int sz, int w) {
+    if (p == 0x510) { if (w) count(*(u32 *)data); return; }
+    if (p >= 0x3f8 && p < 0x400) {
+        pthread_mutex_lock(&smu); int r = p - 0x3f8, fire = 0, dlab = S->lcr & 0x80; u8 x = w ? *data : 0;
+        if (w) switch (r) {
+            case 0: if (dlab) S->dll = x; else { putc(x, con); R[OFF_CON + N->con_head++ % CON_SZ] = x; if (x == '\n') fflush(con); if (S->ier & 2) { S->thri = 1; fire = 1; } } break;
+            case 1: if (dlab) S->dlm = x; else { if ((x & 2) && !(S->ier & 2)) { S->thri = 1; fire = 1; } S->ier = x; } break;
+            case 3: S->lcr = x; break; case 4: S->mcr = x; break; case 7: S->scr = x; break;
+        } else { switch (r) {
+            case 0: x = dlab ? S->dll : 0; break; case 1: x = dlab ? S->dlm : S->ier; break;
+            case 2: if (S->thri) { x = 2; S->thri = 0; } else x = 1; break;
+            case 3: x = S->lcr; break; case 4: x = S->mcr; break; case 5: x = 0x60; break; case 6: x = 0xb0; break; case 7: x = S->scr; break;
+            } *data = x; }
+        pthread_mutex_unlock(&smu); if (fire) irq_pulse(4); return;
+    }
+    if (w) { if (p == 0x64 && *data == 0xfe) vm_end("reset"); return; }
+    memset(data, 0xff, sz); if (p == 0x71) memset(data, 0, sz); if (p == 0x61) memset(data, 0x20, sz);
+}
+
+// ---------- state through the normal KVM calls ----------
+static u64 rd_off(int fd) { u64 o = 0; struct kvm_device_attr a = { .group = KVM_VCPU_TSC_CTRL, .attr = KVM_VCPU_TSC_OFFSET, .addr = (u64)&o }; if (ioctl(fd, KVM_GET_DEVICE_ATTR, &a) < 0) die("get tsc offset"); return o; }
+static const u32 msrs[] = { 0xc0000102, 0xc0000084, 0xc0000082, 0xc0000083, 0xc0000103, 0xc0000081, 0x174, 0x175, 0x176, 0x277, 0x1a0, 0x3b, 0x48, 0x1d9, 0x4b564d01, 0x4b564d03, 0x4b564d04, 0x4b564d05 };
+struct mbuf { struct kvm_msrs h; struct kvm_msr_entry e[64]; };
+static u64 rd_msr(int fd, u32 i, int *ok) { struct mbuf m = { .h.nmsrs = 1 }; m.e[0].index = i; int r = ioctl(fd, KVM_GET_MSRS, &m); if (ok) *ok = r == 1; return r == 1 ? m.e[0].data : 0; }
+static int wr_msr(int fd, u32 i, u64 v) { struct mbuf m = { .h.nmsrs = 1 }; m.e[0].index = i; m.e[0].data = v; return ioctl(fd, KVM_SET_MSRS, &m) == 1; }
+static void gather(struct gvcpu *o, int fd) {
+    memset(o, 0, sizeof *o); o->magic = GS_MAGIC; o->src = 1; o->hook_ok = 1; static __thread struct kvm_xsave xs;
+#define G(c, p) if (ioctl(fd, c, p) < 0) die(#c)
+    G(KVM_GET_MP_STATE, &o->mp); G(KVM_GET_REGS, &o->regs); G(KVM_GET_SREGS, &o->sregs); G(KVM_GET_DEBUGREGS, &o->dbg); G(KVM_GET_XCRS, &o->xcrs); G(KVM_GET_VCPU_EVENTS, &o->ev); G(KVM_GET_LAPIC, &o->lapic); G(KVM_GET_XSAVE, &xs); memcpy(o->xsave, &xs, 4096);
+    o->tsc_offset = rd_off(fd); o->tsc_deadline = rd_msr(fd, 0x6e0, NULL);
+    for (u32 i = 0; i < sizeof msrs / 4; i++) { int ok; u64 v = rd_msr(fd, msrs[i], &ok); if (ok) { o->msr[o->nmsr].index = msrs[i]; o->msr[o->nmsr++].data = v; } }
+}
+static void gather_glob(struct gglob *g) {
+    memset(g, 0, sizeof *g); g->src = 1; g->ncpu = ncpu; g->memsz = memsz; g->tsc_khz = tsc_khz;
+    for (int i = 0; i < 3; i++) { g->chip[i].chip_id = i; if (ioctl(vmfd, KVM_GET_IRQCHIP, &g->chip[i]) < 0) die("get irqchip"); }
+    struct kvm_clock_data c = {0}; if (ioctl(vmfd, KVM_GET_CLOCK, &c) < 0) die("get clock"); g->clock = c.clock; g->clock_ok = 1; g->host_tsc = c.flags & KVM_CLOCK_HOST_TSC ? c.host_tsc : __rdtsc(); g->realtime = c.flags & KVM_CLOCK_REALTIME ? c.realtime : now(CLOCK_REALTIME);
+    if (!save_ms) printf("KVMM: clock flags %#x\n", c.flags); g->magic = GS_MAGIC;
+}
+// field by field: what decode() read from KVM's memory against what the KVM calls say about the same stopped vCPU
+static int differ(const char *n, const void *a, const void *b, size_t len) { const u8 *x = a, *y = b; int k = 0; for (size_t i = 0; i < len; i++) if (x[i] != y[i]) { if (k++ < 6) printf("ORACLE   %s: byte %#zx calls %02x memory %02x\n", n, i, x[i], y[i]); } return k; }
+static void compare(int id, struct gvcpu *a, struct gvcpu *b) {
+    int bad = 0; if (!a->ev.interrupt.injected) a->ev.interrupt.nr = a->ev.interrupt.soft = 0;	// old numbers without a pending event mean nothing
+    if (!a->ev.exception.injected && !a->ev.exception.pending) memset(&a->ev.exception, 0, sizeof a->ev.exception);
+#define D(f) bad += differ(#f, &a->f, &b->f, sizeof a->f)
+    D(regs); D(sregs); D(dbg.db); D(dbg.dr6); D(dbg.dr7); D(xcrs.xcrs[0].value); D(mp); D(tsc_offset); D(tsc_deadline); D(ev.interrupt); D(ev.nmi); D(ev.exception);
+    struct kvm_lapic_state l = a->lapic, m = b->lapic; memset(l.regs + 0x390, 0, 4); memset(m.regs + 0x390, 0, 4); bad += differ("lapic", &l, &m, sizeof l);
+    bad += differ("xsave legacy+header+avx", a->xsave, b->xsave, 24); bad += differ("xsave st+xmm", a->xsave + 32, b->xsave + 32, 384); bad += differ("xsave header", a->xsave + 512, b->xsave + 512, 8);
+    if (b->xsave[512] & 4) bad += differ("xsave ymm", a->xsave + 576, b->xsave + 576, 256);
+    int nm = 0; for (u32 i = 0; i < b->nmsr; i++) for (u32 j = 0; j < a->nmsr; j++) if (a->msr[j].index == b->msr[i].index) { nm++; if (a->msr[j].data != b->msr[i].data) { bad++; printf("ORACLE   msr %#x: calls %#llx memory %#llx\n", b->msr[i].index, LL(a->msr[j].data), LL(b->msr[i].data)); } }
+    printf("ORACLE cpu%d: %d differences; %d msrs compared; mp=%d rip dirty=%d deadline %s hook_ok=%llu\n", id, bad, nm, a->mp.mp_state, (int)(b->regs_dirty >> 16 & 1), a->tsc_deadline ? "set" : "none", LL(b->hook_ok));
+}
+static void list_uncovered(int fd) {
+    struct { u32 n; u32 i[600]; } l = { 600 }; if (ioctl(kvmfd, KVM_GET_MSR_INDEX_LIST, &l) < 0) { perror("msr list"); return; } int n = 0;
+    printf("ORACLE msrs that are not zero and that I do not carry:"); for (u32 k = 0; k < l.n; k++) { int known = 0, ok; for (u32 j = 0; j < sizeof msrs / 4; j++) known |= msrs[j] == l.i[k]; if (known) continue; u64 v = rd_msr(fd, l.i[k], &ok); if (ok && v) { printf(" %#x=%#llx", l.i[k], LL(v)); n++; } } printf(" (%d)\n", n);
+}
+
+// ---------- vcpu ----------
+static __thread struct kvm_run *myrun; static atomic_int snap, snapped;
+static void onkick(int s) { (void)s; if (myrun) myrun->immediate_exit = 1; }
+static void pin(int c) { cpu_set_t s; CPU_ZERO(&s); CPU_SET(c, &s); if (sched_setaffinity(0, sizeof s, &s)) perror("KVMM: pin"); }
+static int is_own; static int om(const char *w);
+// The guest did not run between its stop and now. KVM's page for "stolen time" is the normal way to say so: the scheduler of a Linux guest then does not charge the pause to the task that happened to run.
+// Without it a guest with one processor served its short timers at 1 to 5 % of their speed for about 2 s after each comeback (measured, rounds pn1, pn3, fc4). Control: --omit steal
+static void tell_stolen(int id) {
+    struct gvcpu *v = (void *)(R + OFF_CPU(id)); struct hslot *h = (void *)(R + OFF_HOOK(id)); u64 m = 0, ns; for (u32 i = 0; i < v->nmsr; i++) if (v->msr[i].index == 0x4b564d03) m = v->msr[i].data;
+    if (!(m & 1)) { printf("STOLEN cpu%d: the guest does not use the page\n", id); return; } if (om("steal")) { printf("STOLEN cpu%d: LEFT OUT (control)\n", id); return; }
+    volatile u64 *st = gp(m & ~63ull, 64); ns = (u64)((unsigned __int128)(__rdtsc() - h->tsc) * 1000000 / tsc_khz); u64 was = st[0]; st[0] = was + ns; printf("STOLEN cpu%d: %.3f ms told to the guest, before %.3f ms\n", id, ns / 1e6, was / 1e6);
+}
+static void did(struct vcpu *c, u64 port, u64 val) { struct gout *m = (void *)(R + OFF_OUT(c->id)); m->port = port; m->val = val; __atomic_store_n(&m->tsc, __rdtsc(), __ATOMIC_RELEASE); }	// one store makes the note count
+// Order of note and work. The note comes first: "this output with this value" becomes true with one store. The work after it can be done from the note by the next monitor, when the device's own
+// state says that it is not there yet. The other order (--omit note) leaves a gap: work done, note not yet written, and the guest's instruction is done a second time.
+static void window(u64 port) { u64 *left = (u64 *)(R + OFF_OUT(0)) + 7; if (port != 0x510 || !*left || --*left) return; int f = open("/dev/khsave", O_RDWR); if (f < 0 || write(f, "nowpanic", 8) != 8) printf("WINDOW the stop did not come: %s\n", strerror(errno)); if (f >= 0) close(f); }
+static void *vcpu_main(void *arg) {
+    struct vcpu *c = arg; myrun = c->run; pin(cpu0 + c->id); struct gs_reg r = { .fd = c->fd, .id = c->id, .ncpu = ncpu, .memsz = memsz }; if (!nomod && ioctl(regfd, GS_REGISTER, &r) < 0) die("register");
+    if (is_own) tell_stolen(c->id);
+    if (c->id == 0) { C->t_first_run = now(CLOCK_REALTIME); T.t_run = now(CLOCK_MONOTONIC); }
+    int gen = 0; while (!ended) {
+        c->run->immediate_exit = 0; __atomic_thread_fence(__ATOMIC_SEQ_CST);
+        if (snap && !(snapped >> c->id & 1)) {	// control: keep an older state, then run on
+            c->run->immediate_exit = 1; ioctl(c->fd, KVM_RUN, 0); if (ioctl(regfd, GS_CAPTURE, c->id) < 0) printf("SNAP cpu%d: %s\n", c->id, strerror(errno)); atomic_fetch_or(&snapped, 1 << c->id); while (snap) usleep(50); continue;
+        }
+        if (atomic_load(&ck_go) != gen) {	// a save: all stop first, only then is anything read, so that no message between two vCPUs is lost
+            c->run->immediate_exit = 1; ioctl(c->fd, KVM_RUN, 0); atomic_fetch_add(&ck_in, 1); while (atomic_load(&ck_in) < ncpu) _mm_pause(); gather(&ora[c->id], c->fd); gen = atomic_load(&ck_go); atomic_fetch_add(&ck_got, 1); while (atomic_load(&ck_out) != gen) _mm_pause(); continue;
+        }
+        if (atomic_load(&pausing)) {
+            c->run->immediate_exit = 1; ioctl(c->fd, KVM_RUN, 0); atomic_fetch_add(&ck_in, 1); while (atomic_load(&ck_in) < ncpu) _mm_pause();	// finish the instruction whose I/O was just handled
+            gather(&ora[c->id], c->fd); if (nomod) {} else if (ioctl(regfd, GS_CAPTURE, c->id) < 0) printf("ORACLE cpu%d: capture not possible (%s)\n", c->id, strerror(errno)); else compare(c->id, &ora[c->id], (void *)(R + OFF_CPU(c->id)));
+            if (c->id == 0 && !nomod) list_uncovered(c->fd);
+            atomic_fetch_add(&paused, 1); for (;;) pause();
+        }
+        int e = ioctl(c->fd, KVM_RUN, 0);
+        if (e < 0) { if (errno == EINTR || errno == EAGAIN) continue; die("KVM_RUN cpu%d", c->id); }
+        switch (c->run->exit_reason) {
+        case KVM_EXIT_IO: { u8 *d = (u8 *)c->run + c->run->io.data_offset; int out = c->run->io.direction, first = out && !om("note"); u32 v = *(u32 *)d; if (first) { did(c, c->run->io.port, v); window(c->run->io.port); } for (u32 i = 0; i < c->run->io.count; i++, d += c->run->io.size) port(c->run->io.port, d, c->run->io.size, c->run->io.direction); if (out && !first) { window(c->run->io.port); did(c, c->run->io.port, v); } break; }
+        case KVM_EXIT_MMIO: mmio(c->run->mmio.phys_addr, c->run->mmio.data, c->run->mmio.len, c->run->mmio.is_write); if (c->run->mmio.is_write) did(c, c->run->mmio.phys_addr, *(u32 *)c->run->mmio.data); break;
+        case KVM_EXIT_SHUTDOWN: vm_end("triple fault"); break;
+        case KVM_EXIT_FAIL_ENTRY: vm_end("fail entry"); printf("KVMM: hardware reason %#llx\n", LL(c->run->fail_entry.hardware_entry_failure_reason)); break;
+        case KVM_EXIT_INTERNAL_ERROR: vm_end("internal error"); break;
+        default: printf("KVMM: exit %u\n", c->run->exit_reason);
+        }
+    }
+    return NULL;
+}
+// ---------- boot ----------
+static u8 csum(u8 *p, int n) { u8 s = 0; while (n--) s += *p++; return -s; }
+static void mptable(void) {
+    u8 *b = mem + 0x9fc00, *t = b + 16, *p = t + 44; memset(b, 0, 1024); int n = 0;
+    for (int i = 0; i < ncpu; i++, p += 20, n++) { p[0] = 0; p[1] = i; p[2] = 0x14; p[3] = 1 | (i == 0 ? 2 : 0); *(u32 *)(p + 4) = 0x600; *(u32 *)(p + 8) = 0x201; }
+    p[0] = 1; p[1] = 0; memcpy(p + 2, "ISA   ", 6); p += 8; n++; p[0] = 2; p[1] = ncpu; p[2] = 0x11; p[3] = 1; *(u32 *)(p + 4) = 0xfec00000; p += 8; n++;
+    for (int i = 0; i < 16; i++, p += 8, n++) { p[0] = 3; p[1] = 0; p[4] = 0; p[5] = i; p[6] = ncpu; p[7] = i; }
+    p[0] = 4; p[1] = 3; p[6] = 0; p[7] = 0; p += 8; n++; p[0] = 4; p[1] = 1; p[6] = 0xff; p[7] = 1; p += 8; n++;
+    memcpy(t, "PCMP", 4); *(u16 *)(t + 4) = p - t; t[6] = 4; memcpy(t + 8, "KVMM    000000000000", 20); *(u16 *)(t + 34) = n; *(u32 *)(t + 36) = 0xfee00000; t[7] = 0; t[7] = csum(t, p - t);
+    memcpy(b, "_MP_", 4); *(u32 *)(b + 4) = 0x9fc10; b[8] = 1; b[9] = 4; b[10] = 0; b[10] = csum(b, 16);
+}
+static void *slurp(const char *f, size_t *n) { int fd = open(f, O_RDONLY); if (fd < 0) die("open %s", f); struct stat s; fstat(fd, &s); *n = s.st_size; void *p = mmap(NULL, *n, PROT_READ, MAP_PRIVATE, fd, 0); if (p == MAP_FAILED) die("map %s", f); close(fd); return p; }
+static void load(void) {
+    size_t n; u8 *k = slurp(kernel, &n); struct setup_header *h = (void *)(k + 0x1f1); if (h->header != 0x53726448) die("not a bzImage");
+    int ss = h->setup_sects ? h->setup_sects : 4; size_t so = (ss + 1) * 512; u64 load = 0x1000000; memcpy(gp(load, n - so), k + so, n - so);
+    struct boot_params *bp = gp(0x10000, 4096); memcpy(&bp->hdr, h, sizeof bp->hdr); bp->hdr.type_of_loader = 0xff; bp->hdr.code32_start = load; bp->hdr.loadflags |= 1;
+    char *cl = gp(0x20000, 2048); int o = snprintf(cl, 2048, "%s", cmdline); for (int i = 0; i < S->nd; i++) o += snprintf(cl + o, 2048 - o, " virtio_mmio.device=4K@0x%llx:%d", LL(S->d[i].base), S->d[i].irq); bp->hdr.cmd_line_ptr = 0x20000;
+    size_t m; void *r = slurp(initrd, &m); u64 at = (memsz - m) & ~0xfffull; if (at < load + h->init_size) die("no room for initrd"); memcpy(gp(at, m), r, m); bp->hdr.ramdisk_image = at; bp->hdr.ramdisk_size = m; munmap(r, m);
+    bp->e820_table[0] = (struct boot_e820_entry){ 0, 0x9fc00, 1 }; bp->e820_table[1] = (struct boot_e820_entry){ 0x100000, memsz - 0x100000, 1 }; bp->e820_entries = 2; munmap(k, n); mptable();
+    u64 *pml4 = gp(0x9000, 4096), *pdpt = gp(0xa000, 4096), *pd = gp(0xb000, 4 * 4096); pml4[0] = 0xa003; for (int i = 0; i < 4; i++) pdpt[i] = (0xb000 + i * 4096) | 3; for (u64 i = 0; i < 2048; i++) pd[i] = (i << 21) | 0x83;
+    u64 *gdt = gp(0x500, 64); gdt[2] = 0x00af9b000000ffffull; gdt[3] = 0x00cf93000000ffffull;
+    struct kvm_sregs s; int fd = cp[0].fd; ioctl(fd, KVM_GET_SREGS, &s); struct kvm_segment cs = { .limit = 0xffffffff, .selector = 0x10, .type = 11, .present = 1, .s = 1, .l = 1, .g = 1 }, ds = { .limit = 0xffffffff, .selector = 0x18, .type = 3, .present = 1, .s = 1, .db = 1, .g = 1 };
+    s.cs = cs; s.ds = s.es = s.fs = s.gs = s.ss = ds; s.gdt.base = 0x500; s.gdt.limit = 31; s.idt.base = 0; s.idt.limit = 0; s.cr3 = 0x9000; s.cr4 |= 0x20; s.cr0 |= 0x80000001; s.efer |= 0x500; if (ioctl(fd, KVM_SET_SREGS, &s) < 0) die("sregs");
+    struct kvm_regs q = { .rip = load + 0x200, .rsi = 0x10000, .rflags = 2, .rsp = 0x8ff0 }; if (ioctl(fd, KVM_SET_REGS, &q) < 0) die("regs");
+}
+static void set_cpuid(int fd, int id, int fresh) {
+    struct kvm_cpuid2 *kept = (void *)(R + OFF_CPUID(id)); if (!fresh) { if (!kept->nent || kept->nent > 256) die("no cpuid table"); if (ioctl(fd, KVM_SET_CPUID2, kept) < 0) die("set cpuid"); return; }
+    struct { struct kvm_cpuid2 h; struct kvm_cpuid_entry2 e[256]; } *q = calloc(1, sizeof *q); q->h.nent = 250; if (ioctl(kvmfd, KVM_GET_SUPPORTED_CPUID, q) < 0) die("cpuid"); int n = ncpu;
+    for (u32 i = 0; i < q->h.nent; i++) { struct kvm_cpuid_entry2 *e = &q->e[i];
+        if (e->function == 1) { e->ebx = (e->ebx & 0xffff) | (n << 16) | (id << 24); e->ecx |= (1u << 24) | (1u << 31); e->ecx &= ~(1u << 5); if (n > 1) e->edx |= 1 << 28; else e->edx &= ~(1 << 28); }
+        if (e->function == 0xb || e->function == 0x1f) { e->edx = id; if (e->index == 0) { e->eax = 0; e->ebx = 1; } else if (e->index == 1) { e->eax = 2; e->ebx = n; } }
+        if (e->function == 4) e->eax = (e->eax & 0x3fff) | ((n - 1) << 26);
+        if (e->function == 0xa) e->eax = e->ebx = e->ecx = e->edx = 0;	// no PMU in the guest
+        // the save covers x87, SSE and AVX only: the guest must not see more
+        if (e->function == 7 && e->index == 0) { e->ebx &= ~(1u << 16 | 1u << 17 | 1u << 21 | 1u << 26 | 1u << 27 | 1u << 28 | 1u << 30 | 1u << 31); e->ecx &= ~(1u << 1 | 1u << 3 | 1u << 4 | 1u << 6 | 1u << 7 | 1u << 11 | 1u << 12 | 1u << 14); e->edx &= ~(1u << 2 | 1u << 3 | 1u << 8 | 1u << 20 | 1u << 22 | 1u << 23 | 1u << 24 | 1u << 25); }
+        if (e->function == 7 && e->index == 1) e->eax &= ~(1u << 5);
+        if (e->function == 0xd && e->index == 0) { e->eax &= 7; e->edx = 0; e->ebx = e->ecx = 832; }
+        if (e->function == 0xd && e->index == 1) { e->eax &= ~(1u << 3); e->ecx = e->edx = 0; }
+        if (e->function == 0xd && e->index > 2) e->eax = e->ebx = e->ecx = e->edx = 0;
+        // AMD: one thread per core, n cores, no nested virtualization, no PMU
+        if (e->function == 0x80000001) e->ecx &= ~(1u << 2 | 1u << 23 | 1u << 24 | 1u << 28);
+        if (e->function == 0x80000008) e->ecx = n - 1;
+        if (e->function == 0x8000001e) { e->eax = id; e->ebx = id; e->ecx = 0; }
+        if (e->function == 0x8000000a || e->function == 0x80000022 || e->function == 0x80000026) e->eax = e->ebx = e->ecx = e->edx = 0;
+        if (e->function == 0x40000001) e->eax &= ~((1u << 4) | (1u << 6) | (1u << 10) | (1u << 14) | (opt_nopvipi ? 1u << 11 : 0));	// no async page faults, no paravirtual EOI
+    }
+    if (ioctl(fd, KVM_SET_CPUID2, q) < 0) die("set cpuid"); if (q->h.nent > 256) die("cpuid table"); memcpy(kept, q, 8 + 40 * q->h.nent); free(q);
+}
+static int pretap = -1;
+static int open_tap(const char *name) { int f = open("/dev/net/tun", O_RDWR | O_NONBLOCK); struct ifreq r = {0}; snprintf(r.ifr_name, IFNAMSIZ, "%s", name); r.ifr_flags = IFF_TAP | IFF_NO_PI; if (f < 0 || ioctl(f, TUNSETIFF, &r) < 0) die("tap %s", name); return f; }
+static void announce(int n) {	// tell the switch in front that the guest now lives here: one RARP frame in the guest's name, as other monitors do after a move
+    u8 b[2048]; while (read(dfd[n], b, sizeof b) > 0) ; memset(b, 0, 60); memset(b, 0xff, 6); memcpy(b + 6, S->d[n].mac, 6); u8 h[10] = { 0x80, 0x35, 0, 1, 8, 0, 6, 4, 0, 3 }; memcpy(b + 12, h, 10); memcpy(b + 22, S->d[n].mac, 6); memcpy(b + 32, S->d[n].mac, 6); if (write(dfd[n], b, 60) != 60) perror("announce");
+}
+static void open_devs(int fresh) {
+    if (fresh) { memset(S, 0, sizeof *S); S->magic = GS_MAGIC; snprintf(S->disk, 64, "%s", disk ? disk : ""); snprintf(S->tap, 16, "%s", tap ? tap : ""); 
+        if (disk || rdisk) { struct vdev *d = &S->d[S->nd]; d->kind = 2; d->base = 0xd0000000 + 0x1000 * S->nd; d->irq = 5 + S->nd; S->nd++; }
+        if (tap) { struct vdev *d = &S->d[S->nd]; d->kind = 1; d->base = 0xd0000000 + 0x1000 * S->nd; d->irq = 5 + S->nd; u8 m[6] = { 2, 0xff, 0, 0, 0, opt_mac }; memcpy(d->mac, m, 6); S->nd++; } }
+    for (int i = 0; i < S->nd; i++) { pthread_mutex_init(&dmu[i], NULL); evfd[i] = eventfd(0, 0);
+        if (S->d[i].kind == 2 && rdisk) { if (fresh) S->d[i].cap = rdisk / 512; }
+        else if (S->d[i].kind == 2) { dfd[i] = open(S->disk, O_RDWR | (opt_dsync ? O_DSYNC : 0)); if (dfd[i] < 0) die("disk %s", S->disk); if (fresh) S->d[i].cap = lseek(dfd[i], 0, SEEK_END) / 512; }
+        else if (fresh) dfd[i] = open_tap(S->tap); else { dfd[i] = pretap >= 0 ? pretap : open_tap(S->tap); announce(i); } }
+}
+static void make_vm(int fresh) {
+    kvmfd = open("/dev/kvm", O_RDWR); if (kvmfd < 0) die("/dev/kvm"); vmfd = ioctl(kvmfd, KVM_CREATE_VM, 0); if (vmfd < 0) die("create vm"); if (ioctl(vmfd, KVM_SET_TSS_ADDR, 0xfffbd000) < 0) die("tss"); u64 id = 0xfffbc000; ioctl(vmfd, KVM_SET_IDENTITY_MAP_ADDR, &id);
+    if (ioctl(vmfd, KVM_CREATE_IRQCHIP, 0) < 0) die("irqchip");
+    if (opt_pit && fresh) { struct kvm_pit_config pc = { 0 }; struct kvm_reinject_control rc = { 0 }; if (ioctl(vmfd, KVM_CREATE_PIT2, &pc) < 0 || ioctl(vmfd, KVM_REINJECT_CONTROL, &rc) < 0) die("pit"); printf("PIT made: only for the start of a guest that measures its processor's timer\n"); }	// without reinjection, else KVM keeps AVIC off
+    struct kvm_userspace_memory_region m = { .slot = 0, .flags = sync_ms || save_ms ? KVM_MEM_LOG_DIRTY_PAGES : 0, .memory_size = memsz, .userspace_addr = (u64)mem }; if (ioctl(vmfd, KVM_SET_USER_MEMORY_REGION, &m) < 0) die("memslot");
+    int rs = ioctl(kvmfd, KVM_GET_VCPU_MMAP_SIZE, 0);
+    for (int i = 0; i < ncpu; i++) { struct vcpu *c = &cp[i]; c->id = i; c->fd = ioctl(vmfd, KVM_CREATE_VCPU, i); if (c->fd < 0) die("vcpu"); c->run = mmap(NULL, rs, PROT_READ | PROT_WRITE, MAP_SHARED, c->fd, 0); tsc_khz = ioctl(c->fd, KVM_GET_TSC_KHZ, 0); set_cpuid(c->fd, i, fresh);
+        if (fresh) { wr_msr(c->fd, 0x1a0, 1); struct kvm_lapic_state l; ioctl(c->fd, KVM_GET_LAPIC, &l); *(u32 *)(l.regs + 0x350) = 0x700; *(u32 *)(l.regs + 0x360) = 0x400; ioctl(c->fd, KVM_SET_LAPIC, &l); } }
+}
+// ---------- a planned stop, without the module: the same seal, made here from KVM's own calls (test on a machine without AMD or without a card) ----------
+static u64 *klog;
+static void give_list(void) {	// one more list for the reader. The devices stand still while their list is taken
+    struct gsync *y = (void *)(R + OFF_SYNC); struct kvm_dirty_log d = { .slot = 0, .dirty_bitmap = klog }; if (ioctl(vmfd, KVM_GET_DIRTY_LOG, &d) < 0) die("dirty log"); for (int i = 0; i < S->nd; i++) pthread_mutex_lock(&dmu[i]);
+    u64 *o = (u64 *)(R + OFF_BM((y->epoch + 1) % 4)); for (u64 i = 0; i < y->len / 8; i++) { o[i] = klog[i] | ubm[i]; y->given += __builtin_popcountll(o[i]); } __atomic_store_n(&y->epoch, y->epoch + 1, __ATOMIC_SEQ_CST); for (u64 i = 0; i < y->len / 8; i++) ubm[i] = 0; for (int i = 0; i < S->nd; i++) pthread_mutex_unlock(&dmu[i]);
+}
+static void *sync_give(void *a) { (void)a; struct gsync *y = (void *)(R + OFF_SYNC); for (;;) { usleep(sync_ms * 1000); if (*(volatile u64 *)(R + OFF_ACK) == y->epoch + 1) give_list(); } return NULL; }
+static void sync_on(void) { struct gsync *y = (void *)(R + OFF_SYNC); y->on_ms = sync_ms; y->len = ((memsz + rdisk) >> 12) / 8; if (y->len > BM_MAX) die("guest too large for the lists"); klog = calloc(1, BM_MAX); *(u64 *)(R + OFF_ACK) = 0; memset(R + OFF_BM(0), 0, BM_N * BM_MAX); ubm = (u64 *)(R + OFF_BM(4)); }
+#include "save.h"
+static void soft_seal(void) {
+    struct gseal *s = (void *)(R + OFF_SEAL); struct gglob *g = (void *)(R + OFF_GLOB); memset(s, 0, sizeof *s); s->nonce = *(volatile u64 *)(R + OFF_NONCE); s->ncpu = ncpu; s->from = 2; s->saves = ncpu; s->t_boom = C->t_boom; s->t_stop = g->realtime; s->tsc_stop = g->host_tsc; s->tsc_enter = __rdtsc(); strcpy(s->why, "asked for by a signal");
+    if (sync_ms) { struct gsync *y = (void *)(R + OFF_SYNC); struct kvm_dirty_log d = { .slot = 0, .dirty_bitmap = klog }; if (ioctl(vmfd, KVM_GET_DIRTY_LOG, &d) < 0) die("dirty log"); memcpy(R + OFF_BM(5), klog, y->len); s->bm_len = y->len; s->bm_csum = gs_bm_sum(R, y->len); }
+    s->state_csum = gs_state_sum(R, ncpu); s->tsc_seal = __rdtsc(); s->csum = gs_seal_sum(s); s->magic = GS_MAGIC; __atomic_store_n(&s->done, GS_DONE ^ s->csum, __ATOMIC_RELEASE);
+}
+static void *beat_main(void *a) { (void)a; if (beatcpu >= 0) pin(beatcpu); for (;;) { B->real = now(CLOCK_REALTIME); __atomic_store_n(&B->n, B->n + 1, __ATOMIC_RELEASE); if (beatcpu < 0) usleep(100); } return NULL; }
+// ---------- resume ----------
+static int hibit(const u8 *l, int base) { for (int i = 7; i >= 0; i--) { u32 x = *(u32 *)(l + base + 16 * i); if (x) return i * 32 + 31 - __builtin_clz(x); } return -1; }
+static int bits(const u8 *l, int base) { int n = 0; for (int i = 0; i < 8; i++) n += __builtin_popcount(*(u32 *)(l + base + 16 * i)); return n; }
+#include "avic_fix.h"
+// the rate that KVM tells the guest for its paravirtual clock, read in the page that the guest reads. Printed as the dead kernel left it, and then at each change
+static u64 pv_m; static u32 pv_mul; static int pv_sh;
+static void clock_say(const char *w, double at) { struct { u32 ver, pad; u64 ts, sys; u32 mul; int8_t shift; u8 fl; } p; memcpy(&p, gp(pv_m & ~1ull, 32), 32); if ((p.ver & 1) || !p.mul || (p.mul == pv_mul && p.shift == pv_sh)) return;
+    pv_mul = p.mul; pv_sh = p.shift; double ns = p.mul / 4294967296.0 * (p.shift >= 0 ? (double)(1u << p.shift) : 1.0 / (1u << -p.shift)); printf("KVMCLOCK %s, %.3f s: the guest is told %.3f kHz (multiplier %u, shift %d, flags %#x)\n", w, at, 1e6 / ns, p.mul, p.shift, p.fl); fflush(stdout); }
+static void *clock_watch(void *a) { (void)a; u64 t0 = now(CLOCK_MONOTONIC); for (;;) { clock_say("here", (now(CLOCK_MONOTONIC) - t0) / 1e9); usleep(100000); } return NULL; }
+static void settle_and_restore(void) {
+    struct gglob *g = (void *)(R + OFF_GLOB); struct gvcpu *c0 = (void *)(R + OFF_CPU(0));
+    if (g->tsc_khz != tsc_khz) { printf("SETTLE tsc: there %llu kHz, here %llu kHz\n", LL(g->tsc_khz), LL(tsc_khz)); for (int i = 0; i < ncpu; i++) if (ioctl(cp[i].fd, KVM_SET_TSC_KHZ, g->tsc_khz) < 0) die("tsc khz"); tsc_khz = g->tsc_khz; }
+    if (g->src == 2) {	// the guest's own clock page says what its clock was at the moment of the stop
+        u64 m = 0; for (u32 i = 0; i < c0->nmsr; i++) if (c0->msr[i].index == 0x4b564d01) m = c0->msr[i].data;
+        if (m & 1) { if (is_own) { pv_m = m; clock_say("as the dead kernel left it", 0); } struct { u32 ver, pad; u64 ts, sys; u32 mul; int8_t shift; u8 fl; } *p = gp(m & ~1ull, 32); u64 d = g->host_tsc + c0->tsc_offset - p->ts; d = p->shift >= 0 ? d << p->shift : d >> -p->shift; g->clock = p->sys + (u64)(((unsigned __int128)d * p->mul) >> 32); g->clock_ok = 1; printf("SETTLE clock: from the guest's kvmclock page: %.6f s (version %u, flags %#x, page is %.3f s old)\n", g->clock / 1e9, p->ver, p->fl, d * (double)p->mul / 4294967296.0 / 1e9); } }
+    if (avic_fix(g)) { printf("REFUSED: the guest is not started\n"); fflush(stdout); exit(4); }
+    for (int i = 0; i < ncpu; i++) { struct gvcpu *c = (void *)(R + OFF_CPU(i)); struct hslot *h = (void *)(R + OFF_HOOK(i)); int fd = cp[i].fd; u8 *l = (u8 *)c->lapic.regs; int eoi = 0;
+        int gbit = -1, isr0 = hibit(l, 0x100); if (c->src == 2 && (c->pv_eoi_msr & 1)) {	// paravirtual EOI: KVM's flag, the guest's bit, and where KVM was between the two
+            u8 *w = gp(c->pv_eoi_msr & ~3ull, 4); int flag = c->apic_attention >> 1 & 1, in = c->eoi_off >= 0x5c && c->eoi_val < 2 && !om("eoiwin"), done = 0; gbit = *w & 1;
+            if (in && c->eoi_val == 0) { int over = !c->eoi_ret && c->eoi_off >= 0xbd; if ((c->eoi_off < 0x6e || c->eoi_off >= 0xb5) && !over) { eoi = 4; done = 1; } }	// KVM has read "done" and has not (or not surely) taken the vector out of service
+            else if (in) eoi = 5;	// KVM took the offer back: the guest has not done it
+            else if (flag) { eoi = gbit ? 1 : 2; done = !gbit; }
+            else if (gbit && !om("eoiwin")) eoi = 3;	// the offer is in guest memory, KVM's flag was not set yet
+            if (!om("pveoi")) { if (gbit && (flag || !om("eoiwin"))) *w &= ~1; if (done && isr0 >= 0) *(u32 *)(l + 0x100 + 16 * (isr0 / 32)) &= ~(1u << (isr0 % 32)); } }
+        // KVM takes an interrupt out of "waiting" into "in service" and only then marks it for injection. A stop between the two loses it: no one delivers it, so no one ends it, and all device interrupts of this processor wait for good.
+        // A guest that keeps interrupts off until it has ended an interrupt (Linux does) can only have one in service with interrupts ON in exactly this case. Put it back to "waiting": KVM delivers it again.
+        if (c->src == 2) printf("SETTLE cpu%d: AVIC %s | last exit %#llx info1=%#llx info2=%#llx | host was at %.63s\n", i, c->raw_intctl >> 31 & 1 ? c->raw_intctl >> 30 & 1 ? "ON (x2AVIC)" : "ON (AVIC, memory mode)" : "off", LL(c->raw_exit), LL(c->raw_info1), LL(c->raw_info2), c->host_ip ? (char *)c->host_at : "its own panic, or not known");
+        if (c->src == 2 && c->ack_open) {	// the exact way: IRR and ISR as they were before KVM began to take the interrupt. No assumption about the guest: it has not run since
+            int df = 0; for (int k = 0; k < 8; k++) { u32 *S_ = (u32 *)(l + 0x100 + 16 * k), *I_ = (u32 *)(l + 0x200 + 16 * k); df |= *S_ != c->ack_isr[k] || (c->ack_irr[k] & ~*I_); }
+            printf("SETTLE cpu%d: the stop came while KVM took an interrupt: in service top %d, before %d, waiting before %d | %s\n", i, isr0, ({ int t = -1; for (int k = 0; k < 256; k++) if (c->ack_isr[k / 32] >> (k % 32) & 1) t = k; t; }), ({ int t = -1; for (int k = 0; k < 256; k++) if (c->ack_irr[k / 32] >> (k % 32) & 1) t = k; t; }), !df ? "nothing was taken yet" : om("ackcopy") ? "COPY NOT USED (control)" : "put back from the copy");
+            if (df && !om("ackcopy")) { for (int k = 0; k < 8; k++) { *(u32 *)(l + 0x100 + 16 * k) = c->ack_isr[k]; *(u32 *)(l + 0x200 + 16 * k) |= c->ack_irr[k]; } isr0 = hibit(l, 0x100); } }
+        int lost = c->src == 2 && !c->mode && isr0 >= 32 && !c->ev.interrupt.injected && (c->regs.rflags & 0x200);
+        if (lost) { printf("SETTLE cpu%d: by the rule for Linux guests: interrupt %d was taken and not yet marked for injection: %s\n", i, isr0, om("ackwin") ? "LEFT AS IT IS (control)" : !om("ackcopy") ? "ALARM, the copy did not see it, nothing done" : "put back to waiting"); if (!om("ackwin") && om("ackcopy")) { *(u32 *)(l + 0x100 + 16 * (isr0 / 32)) &= ~(1u << (isr0 % 32)); *(u32 *)(l + 0x200 + 16 * (isr0 / 32)) |= 1u << (isr0 % 32); } }
+        s64 dl = c->tsc_deadline ? (s64)(c->tsc_deadline - (g->host_tsc + c->tsc_offset)) : 0;
+        printf("SETTLE cpu%d: src=%llu %s mp=%u rip=%#llx flags=%#llx dirty(rip=%d rsp=%d) nmi=%llu cur=%llu fpu(in_use=%llu live=%llu) kgs_live=%llu | event src=%llu %s | arch=%#llx entry=%#llx idt=%#llx exit=%#llx | shadow=%u IRR=%d(top %d) ISR=%d(top %d) pv_eoi=%s | deadline %s%.3f ms pending=%llu unhalted=%llu req=%#llx\n", i, LL(c->src), c->mode ? "IN_GUEST" : "outside", c->mp.mp_state, LL(c->regs.rip), LL(c->regs.rflags), (int)(c->regs_dirty >> 16 & 1), (int)(c->regs_dirty >> 4 & 1), LL(h->in_nmi), LL(h->vcpu_is_current), LL(h->fpu_in_use), LL(h->fpu_live), LL(h->kgs_live),
+            LL(c->evsrc), c->ev.interrupt.injected ? "INTERRUPT IN FLIGHT" : c->ev.exception.injected ? "EXCEPTION IN FLIGHT" : c->ev.nmi.injected ? "NMI IN FLIGHT" : "none", LL(c->raw_arch_int), LL(c->raw_entry), LL(c->raw_idt), LL(c->raw_exit), c->ev.interrupt.shadow, bits(l, 0x200), hibit(l, 0x200), bits(l, 0x100), hibit(l, 0x100), ((const char *[]){ "not pending", "pending, guest had not done it", "pending, GUEST HAD DONE IT", "WINDOW A, offer written and flag not set", "WINDOW C, guest had done it and flag clear", "WINDOW B, offer taken back" })[eoi], c->tsc_deadline ? "in " : "none ", dl / (double)tsc_khz, LL(c->timer_pending), LL(c->pv_unhalted), LL(c->requests));
+        printf("SETTLE cpu%d: NMI in the register window: %s (vmx_vmexit+%#llx, %llu registers were old in memory), cr2 old: %llu\n", i, c->win ? "YES" : "no", LL(c->win_off), LL(c->win_stale), LL(c->cr2_stale));
+        if (c->src == 2) printf("SETTLE cpu%d: eoi: guest bit %d, KVM flag %d, top vector in service at the stop %d, host was at apic_sync_pv_eoi_from_guest+%#llx (return address %llu), val %llu\n", i, gbit, (int)(c->apic_attention >> 1 & 1), isr0, LL(c->eoi_off), LL(c->eoi_ret), LL(c->eoi_val));
+        if (om("lazyrip")) { c->regs.rip = h->f[F_RIP]; c->regs.rsp = h->f[F_RSP]; }
+        if (om("event")) { memset(&c->ev.interrupt, 0, sizeof c->ev.interrupt); memset(&c->ev.exception, 0, sizeof c->ev.exception); c->ev.nmi.injected = 0; }
+#define P(cmd, p) if (ioctl(fd, cmd, p) < 0) die("cpu%d " #cmd, i)
+        P(KVM_SET_SREGS, &c->sregs); P(KVM_SET_XCRS, &c->xcrs); static struct kvm_xsave xs; memcpy(&xs, c->xsave, 4096); if (!om("fpu")) P(KVM_SET_XSAVE, &xs);
+        // An output instruction is done by the monitor first, and only then KVM moves the guest past it. A stop between the two would do it again: the same number twice (round av12, crash 5).
+        // Two witnesses say "done": the monitor's mark is newer than the last exit (any port), or its own count holds this very number. The raw control block tells the next address.
+        { u64 *vb = (u64 *)(R + OFF_VMCB(i)); struct gout *m = (void *)(R + OFF_OUT(i)); u64 i1 = vb[0x78 / 8]; if (is_own && !c->mode && vb[0x70 / 8] == 0x7b && !(i1 & 5) && c->regs.rip != vb[0x80 / 8]) { int bynum = (u16)(i1 >> 16) == 0x510 && N->n && (u32)c->regs.rax == (u32)N->last, done = (c->out_done && !om("outmark")) || (bynum && !om("outnum"));
+            printf("OUTPUT cpu%d: stands at %#llx on an output of %#x to port %#x | done by the monitor's mark: %s (its last work: port %#llx, value %#llx), by its count: %s | %s\n", i, LL(c->regs.rip), (u32)c->regs.rax, (u16)(i1 >> 16), c->out_done ? "yes" : "no", LL(m->port), LL(m->val), (u16)(i1 >> 16) == 0x510 ? bynum ? "yes" : "no" : "this port is not counted", !done ? "the guest does it again" : om("openio") ? "LEFT OUT (control)" : "it is not done again"); if (c->out_done && m->port == 0x510 && N->n && (u32)N->last != (u32)m->val) { printf("NOTE cpu%d: the note says value %#llx, the device's own state still says %#llx: the work was not done | %s\n", i, LL(m->val), LL(N->last), om("apply") ? "LEFT OUT (control)" : "done now from the note"); if (!om("apply")) count(m->val); }
+            if (done && !om("openio")) { c->regs.rip = vb[0x80 / 8]; c->ev.interrupt.shadow = 0; } } }
+        P(KVM_SET_REGS, &c->regs); P(KVM_SET_DEBUGREGS, &c->dbg);
+        for (u32 k = 0; k < c->nmsr; k++) { if (om("kgs") && c->msr[k].index == 0xc0000102) continue; if (!wr_msr(fd, c->msr[k].index, c->msr[k].data) && c->msr[k].data) printf("KVMM: cpu%d msr %#x = %#llx refused\n", i, c->msr[k].index, LL(c->msr[k].data)); }
+        if (!om("lapic")) P(KVM_SET_LAPIC, &c->lapic); if (!om("mpstate") || i) P(KVM_SET_MP_STATE, &c->mp); }
+    for (int i = 0; i < 3; i++) if (!om("ioapic") && ioctl(vmfd, KVM_SET_IRQCHIP, &g->chip[i]) < 0) die("set irqchip %d", i);
+    // Documentation/virt/kvm/devices/vcpu.rst, "The following algorithm describes the process of migrating VCPU state"
+    struct kvm_clock_data k = { .clock = g->clock, .realtime = g->realtime, .flags = opt_stopclock ? 0 : KVM_CLOCK_REALTIME }; if (is_own) { k.flags = 0; k.realtime = 0; k.clock = g->clock + (u64)((unsigned __int128)(__rdtsc() - g->host_tsc) * 1000000 / g->tsc_khz); }	/* same server: its counter ran on through the crash, so the lost time is known exactly */ if (!om("clock") && ioctl(vmfd, KVM_SET_CLOCK, &k) < 0) die("set clock"); memset(&k, 0, sizeof k); if (ioctl(vmfd, KVM_GET_CLOCK, &k) < 0) die("get clock"); u64 ht = k.flags & KVM_CLOCK_HOST_TSC ? k.host_tsc : __rdtsc();
+    printf("SETTLE clock: flags %#x, guest clock moved forward %.3f s for the time that was lost\n", k.flags, (s64)(k.clock - g->clock) / 1e9);
+    for (int i = 0; i < ncpu; i++) { struct gvcpu *c = (void *)(R + OFF_CPU(i)); int fd = cp[i].fd; u64 o = c->tsc_offset + (u64)((__int128)(s64)(k.clock - g->clock) * (s64)tsc_khz / 1000000) + g->host_tsc - ht; if (is_own) o = c->tsc_offset; struct kvm_device_attr a = { .group = KVM_VCPU_TSC_CTRL, .attr = KVM_VCPU_TSC_OFFSET, .addr = (u64)&o }; if (!om("tscoff") && ioctl(fd, KVM_SET_DEVICE_ATTR, &a) < 0) die("set tsc offset");
+        if (c->tsc_deadline && !om("deadline") && !wr_msr(fd, 0x6e0, c->tsc_deadline)) die("deadline"); P(KVM_SET_VCPU_EVENTS, &c->ev); if (ioctl(fd, KVM_KVMCLOCK_CTRL, 0) < 0) printf("KVMM: cpu%d kvmclock ctrl: %s\n", i, strerror(errno)); }
+    // devices: the used index in guest RAM says what the guest has been told; everything after it is done again
+    for (int i = 0; i < S->nd; i++) { struct vdev *d = &S->d[i]; for (int j = 0; j < (d->kind == 1 ? 2 : 1); j++) { struct vq *q = &d->q[j]; if (!q->ready) continue; u16 av = ((u16 *)gp(q->avail, 4))[1], us = ((u16 *)gp(q->used, 4))[1]; printf("SETTLE %s queue %d: avail %u, taken by the device %u, told to the guest %u: %s %u, of them half done %u; isr=%u\n", d->kind == 2 ? "blk" : "net", j, av, q->last, us, d->kind == 1 && j == 0 ? "free buffers" : "in flight", (u16)(av - us), (u16)(q->last - us), d->isr); if (!om("requeue")) q->last = us; } }
+}
+static void devices_go(int resumed) {
+    pthread_t t; for (long i = 0; i < S->nd; i++) pthread_create(&t, NULL, S->d[i].kind == 2 ? blk_main : net_main, (void *)i);
+    if (resumed && is_own) for (int i = 0; i < ncpu; i++) { struct gvcpu *c = (void *)(R + OFF_CPU(i)); if (!c->mmio_open) continue;	// the guest is past this write, so no one would do it any more
+        printf("DEVICE-WRITE cpu%d: %#llx to %#llx, %llu bytes, was on its way to the monitor | done by its mark: %s | %s\n", i, LL(c->mmio_data), LL(c->mmio_gpa), LL(c->mmio_len), c->out_done ? "yes" : "no", c->out_done ? "nothing to do" : om("openmmio") ? "LEFT OUT (control)" : "done now"); if (!c->out_done && !om("openmmio")) mmio(c->mmio_gpa, (u8 *)&c->mmio_data, c->mmio_len, 1); }
+    if (!resumed || om("kick")) return;
+    for (int i = 0; i < S->nd; i++) { if (S->d[i].kind == 2) kick(i); else { pthread_mutex_lock(&dmu[i]); tx_run(i); pthread_mutex_unlock(&dmu[i]); } if ((S->d[i].status & 4) && !om("raise")) { __atomic_or_fetch(&S->d[i].isr, 1, __ATOMIC_SEQ_CST); irq_pulse(S->d[i].irq); } }	// an interrupt may have been lost on the way: one extra is harmless
+    if ((S->ier & 2) && !om("raise")) { S->thri = 1; irq_pulse(4); }
+}
+static int own_check(void) {	// after the crash, on the same server: is there a guest in the kept memory, and is its state whole and from this crash?
+    struct gseal s = *(struct gseal *)(R + OFF_SEAL); s.why[sizeof s.why - 1] = 0; struct gctl *c = (void *)(R + OFF_CTL); S = (void *)(R + OFF_DEV); u64 number = *(volatile u64 *)(R + OFF_NONCE);
+    if (S->magic != GS_MAGIC) { printf("REFUSED: there is no guest in the kept memory at %#llx\n", LL(opt_phys)); return 4; }
+    if (s.magic != GS_MAGIC || !s.done) { printf("REFUSED: a guest is there, but no saved state of its processors (number there %#llx, expected %#llx)\n", LL(number), LL(opt_number)); return 4; }
+    { int sf = open("state.bin", O_CREAT | O_TRUNC | O_WRONLY, 0644); if (sf >= 0) { if (write(sf, R, 0xA4000) != 0xA4000) printf("state.bin is not whole\n"); close(sf); } }	// the record as the dying kernel left it, before anything is repaired: registers, interrupt controller pages, control blocks, exit codes
+    printf("SEAL from %s: \"%s\" | cpu %llu nmi=%llu | saved %llu of %llu vCPUs, missing mask %#llx\n", s.from == 1 ? "a panic notifier" : s.from == 3 ? "the crash path" : "a planned stop", s.why, LL(s.cpu), LL(s.in_nmi), LL(s.saves), LL(s.ncpu), LL(s.missing));
+    int fresh = opt_number && s.nonce == opt_number, sum = s.done == (GS_DONE ^ s.csum) && gs_seal_sum(&s) == s.csum, state = sum && s.ncpu >= 1 && s.ncpu <= GS_MAXCPU && gs_state_sum(R, s.ncpu) == s.state_csum, hook = state; for (u32 i = 0; state && i < s.ncpu; i++) { struct gvcpu *v = (void *)(R + OFF_CPU(i)); hook &= v->magic == GS_MAGIC && v->hook_ok; }
+    printf("SEAL time of the panic by this server's clock %.6f\n", s.t_stop / 1e9);
+    for (u32 i = 0; i < s.ncpu && i < GS_MAXCPU; i++) printf("SAVE of guest processor %u: %.3f ms before the seal was closed\n", i, (double)(s64)(s.tsc_seal - ((struct hslot *)(R + OFF_HOOK(i)))->tsc) / c->tsc_khz); printf("SAVE panic path entered %.3f ms before the seal was closed, this program runs %.3f ms after it\n", (double)(s64)(s.tsc_seal - s.tsc_enter) / c->tsc_khz, (double)(s64)(__rdtsc() - s.tsc_seal) / c->tsc_khz);
+    { struct gmark *k = (void *)(R + OFF_MARK); if (k->magic == GS_MAGIC && k->mperf) printf("SPEED of the panicking processor %llu at the seal: %.0f MHz (APERF %llu, MPERF %llu in %.1f us), speed request %#llx | old kernel left for good %.3f ms after the seal\n", LL(k->cpu), (double)k->aperf / k->tsc * c->tsc_khz / 1000, LL(k->aperf), LL(k->mperf), (double)k->tsc / c->tsc_khz * 1000, LL(k->cppc), k->tsc_last ? (double)(k->tsc_last - s.tsc_seal) / c->tsc_khz : -1.0); }
+    printf("CHECK number of this run %s, seal checksum %s, state checksum %s, vCPU tables %s, all vCPUs %s\n", fresh ? "right" : "OLD", sum ? "right" : "WRONG", state ? "right" : "WRONG", hook ? "right" : "WRONG", s.missing ? "NO" : "yes");
+    if (!fresh || !sum || !state || !hook || s.missing || c->ncpu != s.ncpu) { printf("REFUSED: the guest is not started\n"); return 4; }
+    ncpu = c->ncpu; memsz = c->memsz; for (int i = 0; i < S->nd; i++) if (S->d[i].kind == 2) rdisk = S->d[i].cap * 512; printf("OWN guest of %llu MiB, %d vCPUs, memory disk %llu MiB, still at its old place, nothing is copied\n", LL(memsz >> 20), ncpu, LL(rdisk >> 20)); return 0;
+}
+int main(int ac, char **av) {
+    setvbuf(stdout, NULL, _IOLBF, 0); if (ac < 2) return 2; const char *mode = av[1], *cf = NULL, *ip = NULL; con = stdout; int i = 2, standby = !strcmp(mode, "standby"); is_own = !strcmp(mode, "own"); if (standby) ip = av[i++]; else if (!is_own && strcmp(mode, "boot")) die("mode %s", mode);
+    for (; i < ac; i++) { char *a = av[i];
+#define ARG(n) (!strcmp(a, n) && i + 1 < ac)
+        if (ARG("--kernel")) kernel = av[++i]; else if (ARG("--initrd")) initrd = av[++i]; else if (ARG("--cmdline")) cmdline = av[++i]; else if (ARG("--mem")) memsz = strtoull(av[++i], 0, 0) << 20; else if (ARG("--cpus")) ncpu = atoi(av[++i]);
+        else if (ARG("--rdisk")) rdisk = strtoull(av[++i], 0, 0) << 20; else if (ARG("--tap")) tap = av[++i]; else if (ARG("--con")) cf = av[++i]; else if (ARG("--omit")) omit = av[++i]; else if (ARG("--dev")) X.dev = av[++i]; else if (ARG("--gid")) X.gidx = atoi(av[++i]); else if (ARG("--cpu0")) cpu0 = atoi(av[++i]); else if (ARG("--beatcpu")) beatcpu = atoi(av[++i]);
+        else if (ARG("--phys")) { opt_phys = strtoull(av[++i], 0, 0); X.pvm = 1; } else if (ARG("--number")) opt_number = strtoull(av[++i], 0, 0); else if (!strcmp(a, "--again")) opt_again = 1; else if (!strcmp(a, "--pit")) opt_pit = 1; else if (!strcmp(a, "--nopvipi")) opt_nopvipi = 1; else if (ARG("--dump")) opt_dump = av[++i]; else if (ARG("--mac")) opt_mac = strtoul(av[++i], 0, 0);
+        else if (ARG("--save")) save_ms = atoi(av[++i]); else if (ARG("--silent")) opt_silent = atoi(av[++i]); else if (!strcmp(a, "--mirror")) opt_mirror = 1; else if (!strcmp(a, "--stopclock")) opt_stopclock = 1; else if (!strcmp(a, "--noahead")) opt_noahead = 1; else if (ARG("--spares")) opt_spares = av[++i]; else if (ARG("--from")) { opt_from = av[++i]; opt_noahead = 1; } else if (ARG("--nth")) opt_nth = atoi(av[++i]); else if (ARG("--sync")) sync_ms = atoi(av[++i]); else if (ARG("--fence")) opt_fence = atoi(av[++i]); else if (ARG("--port")) port_add = atoi(av[++i]); else if (!strcmp(a, "--pvm")) X.pvm = 1; else if (!strcmp(a, "--nomod")) nomod = 1; else if (!strcmp(a, "--flip")) opt_flip = 1; else if (!strcmp(a, "--force")) opt_force = 1; else if (!strcmp(a, "--lazy")) opt_lazy = 1; else if (!strcmp(a, "--dead")) opt_dead = 1; else die("argument %s", a); }
+    if (cf) { int fd = open(cf, O_WRONLY | O_CREAT | O_APPEND, 0644); if (fd < 0) die("console"); con = fdopen(fd, "a"); }
+    struct sigaction sa = { .sa_handler = onkick }; sigaction(SIGUSR1, &sa, NULL); sigset_t ss; sigemptyset(&ss); sigaddset(&ss, SIGUSR2); sigaddset(&ss, SIGTERM); sigaddset(&ss, SIGHUP); sigaddset(&ss, SIGWINCH); sigaddset(&ss, SIGURG); pthread_sigmask(SIG_BLOCK, &ss, NULL);
+    int sock = -1; if (standby) { if (opt_from) { x_file(opt_from, opt_nth); X.oh = xs.h; } else x_join(ip, &X.oh, &sock); memsz = X.oh.memsz; rdisk = X.oh.rdisk; ncpu = X.oh.ncpu; X.rpid = X.oh.pid; save_ms = X.oh.save; }
+    if (is_own) { if (!opt_phys) die("own needs --phys"); if (!opt_again) nomod = 1; R = physmap(opt_phys, GS_HDR); int r = own_check(); if (r) return r; munmap(R, GS_HDR); }
+    if (opt_phys) { if (save_ms || sync_ms) die("--phys goes with the sealed form only"); R = physmap(opt_phys, GS_HDR + memsz + rdisk); mem = R + GS_HDR; if (!is_own) memset(R, 0, GS_HDR); } else { R = anon(GS_HDR, 1); mem = anon(memsz + rdisk, !opt_lazy || !standby); } C = (void *)(R + OFF_CTL); S = (void *)(R + OFF_DEV); N = (void *)(R + OFF_CNT); B = (void *)(R + OFF_BEAT); struct gglob *g = (void *)(R + OFF_GLOB); if (opt_lazy && standby) madvise(mem, memsz + rdisk, MADV_NOHUGEPAGE);
+    if (save_ms) { sv_meta = (SV_CHK + ((memsz + rdisk) >> 9) + 0x1fffff) & ~0x1fffffull; sv_slot = sv_meta + memsz + rdisk; sv = anon(2 * sv_slot, 1); if (!nomod) die("saves work without the module only"); }
+    if (!nomod) { regfd = open("/dev/khsave", O_RDWR); if (regfd < 0) die("/dev/khsave"); if (opt_phys ? ioctl(regfd, GS_ATTACH_PHYS, opt_phys) < 0 : ioctl(regfd, GS_ATTACH, R) < 0) die("attach"); }
+    if (opt_phys && !is_own) { u64 k = rnd64(); *(volatile u64 *)(R + OFF_NONCE) = k; printf("OWN memory at physical address %#llx, %llu MiB, number of this run %#llx\n", LL(opt_phys), LL((GS_HDR + memsz + rdisk) >> 20), LL(k)); }
+    x_open(); X.mh = x_reg(R, GS_HDR, 1); if (save_ms) X.mv = x_reg(sv, 2 * sv_slot, 1); if (!(standby && opt_lazy)) X.mm = x_reg(mem, memsz + rdisk, 1);
+    if (is_own) { make_vm(0); open_devs(0); T.t_alive = T.t_seal = now(CLOCK_MONOTONIC); own_tsc = g->host_tsc; own_khz = g->tsc_khz; T.first = 0; settle_and_restore(); memset(R + OFF_SYNC, 0, sizeof(struct gsync)); memset(R + OFF_SEAL, 0, 0x1000); { u64 k = rnd64(); *(u64 *)(R + OFF_NONCE) = k; printf("OWN number of the next run %#llx\n", LL(k)); fflush(stdout); } C->t_boom = C->saves = C->probe_hits = 0; for (int k = 0; k < ncpu; k++) memset(R + OFF_HOOK(k), 0, 64); }
+    else if (!standby) { open_devs(1); make_vm(1); load(); if (sync_ms) sync_on(); if (save_ms) save_on(); }
+    else {
+        stage = anon(10 << 20, 1); X.ms = x_reg(stage, 10 << 20, 0); if (opt_from) x_revive(); else x_join2(sock); if (opt_spares) x_spares(ip, opt_spares, 4); if (x_bulk(1, R, X.mh, 0, 0, GS_FHDR, 1 << 17, 8)) die("first read"); if (S->magic != GS_MAGIC) die("no guest there"); sync_ms = opt_lazy ? 0 : ((struct gsync *)(R + OFF_SYNC))->on_ms; make_vm(0); if (save_ms) { u64 z = (((memsz + rdisk) >> 9) + 0x1fffff) & ~0x1fffffull; want_ = anon(z, 1); X.mc = x_reg(want_, z, 0); mine = calloc(1, (memsz + rdisk) >> 9); bmu = calloc(1, ((memsz + rdisk) >> 15) + 64); } if (sync_ms) { blen = ((memsz + rdisk) >> 12) / 8; phash_ = malloc((memsz + rdisk) >> 9); memset(phash_, 0, (memsz + rdisk) >> 9); bmu = calloc(1, BM_MAX); pthread_create(&sync_th, NULL, sync_take, NULL); } if (opt_lazy) uffd_open(); for (int k = 0; k < S->nd; k++) if (S->d[k].kind == 1) pretap = open_tap(tap ? tap : S->tap);
+        printf("TAKE ready: guest of %llu MiB, %d vCPUs, disk %llu MiB, VM built here, waiting for the seal\n", LL(memsz >> 20), ncpu, LL(rdisk >> 20)); fflush(stdout);
+        int r = save_ms ? take_saved() : wait_and_take(); if (r) return r; if (save_ms && opt_mirror && m_on()) { printf("TAKE the card does not answer (mirror)\n"); return 3; } if (save_ms && !M.on) { u64 *u = (u64 *)(stage + 0x7800); *u = 1; if (x_go(0, 1, u, X.ms, 0, OFF_USED, 8)) { printf("TAKE the card does not answer (used)\n"); return 3; } } u32 last = N->last; u64 n0 = N->n; open_devs(0); settle_and_restore(); T.t_vm = now(CLOCK_MONOTONIC); (void)last; (void)n0; T.first = 0;
+        if (sync_ms) sync_on(); else memset(R + OFF_SYNC, 0, sizeof(struct gsync));
+        memset(R + OFF_SEAL, 0, 0x1000); *(u64 *)(R + OFF_NONCE) = 0; C->t_boom = C->saves = C->probe_hits = 0; for (int k = 0; k < ncpu; k++) memset(R + OFF_HOOK(k), 0, 64); if (save_ms) save_on(); if (M.on) hold_on = 1;
+    }
+    struct gcnt was = *N; pthread_mutex_init(&smu, NULL); if (is_own) ev0 = __rdtsc(); devices_go(standby || is_own); for (int k = 0; k < ncpu; k++) pthread_create(&cp[k].th, NULL, vcpu_main, &cp[k]); pthread_t t; if (M.on) pthread_create(&t, NULL, save_main, NULL);
+    if (standby) { if (opt_lazy) pthread_create(&t, NULL, stream_main, NULL); u64 w0 = now(CLOCK_MONOTONIC); while (!T.t_cnt && now(CLOCK_MONOTONIC) - w0 < 10000000000ull && !ended) usleep(100);
+        if (!T.t_cnt) printf("RESULT the guest does not count any more: last count there %llu, none here in 10 s\n", LL(was.last));
+        else printf("RESULT last count there %llu, first count here %llu, %s | from the last count seen there to the first count here %.3f ms\n", LL(was.last), LL(T.first), T.first == was.last + 1 ? "the next one" : T.first == was.last ? "the same one again (an output instruction that was not finished)" : "WRONG", (T.t_cnt - T.t_alive) / 1e6);
+        printf("TIMES last sign of life -> seal seen %.3f ms, -> header here and checked %.3f, -> memory here %.3f, -> state set %.3f, -> first run %.3f, -> first count %.3f ms | %llu bytes read, %llu polls\n", (T.t_seal - T.t_alive) / 1e6, (T.t_hdr - T.t_alive) / 1e6, (T.t_mem - T.t_alive) / 1e6, (T.t_vm - T.t_alive) / 1e6, (T.t_run - T.t_alive) / 1e6, (T.t_cnt - T.t_alive) / 1e6, LL(X.bytes), LL(T.polls)); fflush(stdout);
+        if (opt_lazy) while (!lazy_done) usleep(1000);
+        u8 *ring = stage + (9 << 20) + 65536; if (!x_bulk(M.on ? 0 : 1, ring, X.ms, 0, OFF_CON, CON_SZ, 1 << 17, 4)) { printf("THERE last lines of the guest's console on the dead server:\n"); u64 e = was.con_head, b = e > 700 ? e - 700 : 0; while (b < e && b && ring[b % CON_SZ] != '\n') b++; for (; b < e; b++) if (ring[b % CON_SZ] != '\r') putchar(ring[b % CON_SZ]); printf("\nTHERE end\n"); fflush(stdout); }
+        if (blen) verify_dead();
+        if (opt_mirror) opt_dead = 0; if (opt_dead) pthread_create(&t, NULL, dead_watch, NULL); if (opt_lazy) { while (!lazy_done) usleep(1000); X.mm = x_reg(mem, memsz + rdisk, 1); } if (opt_dead) pthread_join(t, NULL); }
+    if (is_own) { u64 w0 = now(CLOCK_MONOTONIC); while (!T.t_cnt && now(CLOCK_MONOTONIC) - w0 < 10000000000ull && !ended) usleep(100);
+        if (!T.t_cnt) printf("RESULT the guest does not count any more: last count before %llu, none in 10 s\n", LL(was.last)); else { u64 m1 = now(CLOCK_MONOTONIC), t1 = __rdtsc(); double f = own_khz / 1e6; printf("RESULT last count before the crash %llu, first count after it %llu, %s | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run %.3f ms, to the first count %.3f ms\n", LL(was.last), LL(T.first), T.first == was.last + 1 ? "the next one" : T.first == was.last ? "the same one again (an output instruction that was not finished)" : "WRONG", ((s64)(t1 - own_tsc) - (s64)((m1 - T.t_run) * f)) / (double)own_khz, ((s64)(t1 - own_tsc) - (s64)((m1 - T.t_cnt) * f)) / (double)own_khz); } fflush(stdout); }
+    if (save_ms && !opt_mirror) pthread_create(&t, NULL, save_main, NULL); if (sync_ms) pthread_create(&t, NULL, sync_give, NULL); pthread_create(&t, NULL, beat_main, NULL); if (!opt_phys) pthread_create(&t, NULL, x_listen, NULL);
+    if (is_own) { printf("EVENTS of the devices after the comeback, us after the start (i = interrupt line raised, n = the guest rings for device):"); usleep(20000); for (int i = 0; i < 64 && i < evn; i++) printf(" %c%d@%.0f", evl[i].k, evl[i].n, (double)(evl[i].t - ev0) * 1000 / tsc_khz); printf("\n"); }
+    if (pv_m) pthread_create(&t, NULL, clock_watch, NULL);
+    printf("RVMM running, tsc %llu kHz, a reader may connect\n", LL(tsc_khz));
+    for (u64 k = 0;; k++) { struct timespec w = { 0, 200000000 }; int sg = sigtimedwait(&ss, NULL, &w); if (ended) return 1; if (k % 25 == 0 || sg == SIGURG) printf("SOFAR last %llu, values %llu, again %llu, wrong %llu\n", LL(N->last), LL(N->n), LL(N->dup), LL(N->bad)); if (sg == SIGTERM) { fflush(con); if (opt_dump && rdisk) { u8 *d = mem + memsz + (4 << 20); u64 *q = (u64 *)d, n = q[0] == 0x5041495220464c45ull && q[2] < 400000 ? 4096 + q[2] * 32 : 4096; int o = open(opt_dump, O_WRONLY | O_CREAT | O_TRUNC, 0644); if (o < 0 || full_io(o, d, n, 1)) perror("dump"); else printf("DUMP %llu bytes of the guest's own disk\n", LL(n)); close(o); char fn[300]; snprintf(fn, 300, "%s.console", opt_dump); FILE *cf2 = fopen(fn, "w"); u64 e = N->con_head, b = e > CON_SZ ? e - CON_SZ : 0; for (; cf2 && b < e; b++) if (R[OFF_CON + b % CON_SZ] != '\r') fputc(R[OFF_CON + b % CON_SZ], cf2); if (cf2) fclose(cf2); } printf("COUNT last %llu, values %llu, again %llu, wrong %llu (first wrong: got %llu, want %llu)\nRVMM told to stop\n", LL(N->last), LL(N->n), LL(N->dup), LL(N->bad), LL(N->bad_got), LL(N->bad_want)); return 0; }
+        if (sg == SIGWINCH && save_ms) { sv_half = 1; continue; }
+        if (sg == SIGWINCH) { u64 a = find_pattern_page(); if (a) { mem[a + 1003] ^= 0x10; printf("WILD one bit changed behind the guest's back at %#llx\n", LL(a + 1003)); } else printf("WILD no page found\n"); fflush(stdout); }
+        if (sg == SIGHUP && !nomod) { snapped = 0; snap = 1; for (int n = 0; n < 5000 && __builtin_popcount(snapped) < ncpu; n++) { for (int q = 0; q < ncpu; q++) pthread_kill(cp[q].th, SIGUSR1); usleep(1000); } int ok = __builtin_popcount(snapped) == ncpu; if (ok) { ioctl(regfd, GS_DECODE_LIVE, 0); ioctl(regfd, GS_OLD, 0); } snap = 0; printf("SNAP older state %s\n", ok ? "kept" : "NOT kept"); fflush(stdout); }
+        if (sg == SIGUSR2) { C->t_boom = now(CLOCK_REALTIME); ck_in = 0; pausing = 1; for (int n = 0; n < 5000 && paused < ncpu; n++) { for (int k = 0; k < ncpu; k++) pthread_kill(cp[k].th, SIGUSR1); usleep(1000); } if (paused < ncpu) die("vcpus do not stop");
+            for (int k = 0; k < S->nd; k++) pthread_mutex_lock(&dmu[k]);
+            struct gglob a; gather_glob(&a);
+            if (!nomod) { ioctl(regfd, GS_DECODE_LIVE, 0); int bad = differ("pic master", &a.chip[0], &g->chip[0], 8 + sizeof(struct kvm_pic_state)) + differ("pic slave", &a.chip[1], &g->chip[1], 8 + sizeof(struct kvm_pic_state)) + differ("ioapic", &a.chip[2], &g->chip[2], 8 + sizeof(struct kvm_ioapic_state)); printf("ORACLE irqchips: %d differences\n", bad); }
+            for (int k = 0; k < ncpu; k++) memcpy(R + OFF_CPU(k), &ora[k], sizeof ora[k]); *g = a; soft_seal(); fflush(con); printf("PLANNED seal written, this side stays still\n"); fflush(stdout); for (;;) pause(); } }
+}

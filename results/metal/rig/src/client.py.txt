@@ -1,0 +1,40 @@
+# TCP client: one connection to the guest, a numbered message each 5 ms, each echo is checked. usage: client.py <guest ip> <seconds> <log>
+import socket, struct, sys, threading, time
+M = (1 << 64) - 1
+def mix(x):
+    x &= M; x ^= x >> 33; x = x * 0xff51afd7ed558ccd & M; x ^= x >> 33; x = x * 0xc4ceb9fe1a85ec53 & M; return x ^ x >> 33
+out = open(sys.argv[3], 'w', buffering=1); ck = open(sys.argv[3] + '.clock', 'w', buffering=1); T = time.monotonic; s = None; t0 = T()
+while T() - t0 < 60:
+    try: s = socket.create_connection((sys.argv[1], 7000), 1); break
+    except OSError: time.sleep(0.1)
+if not s: print('CLIENT no connection', file=out); sys.exit(1)
+s.settimeout(None); s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1); print('CLIENT connected', file=out)
+tx_at = {}; clk = 0
+got = bad = sent = 0; last = T(); err = ''; gaps = []
+def rx():
+    global got, bad, last, err, clk
+    want = 1; b = b''
+    while True:
+        try: d = s.recv(65536)
+        except OSError as e: err = 'rx ' + repr(e); return
+        if not d: err = err or 'closed'; return
+        n = T()
+        if n - last > 0.06: gaps.append(n - last); print('CLIENT silence of %.1f ms, then echo %d (sent so far %d)' % (1000 * (n - last), want, sent), file=out)
+        last = n; b += d
+        while len(b) >= 64:
+            m = struct.unpack('<8Q', b[:64]); b = b[64:]
+            if m[0] != want or any(m[i] != mix(m[0] * 8 + i) for i in range(2, 8)): bad += 1
+            want = m[0] + 1; got += 1; t = tx_at.pop(m[0], None)
+            if t and m[1]:  # the guest's date against the date of this server, at the middle of the way there and back
+                r = time.time_ns(); clk += 1
+                if clk % 20 == 0: print('CLOCK %.6f guest_minus_here_ms %.4f round_trip_ms %.4f' % (r / 1e9, (m[1] - (t + r) / 2) / 1e6, (r - t) / 1e6), file=ck)
+threading.Thread(target=rx, daemon=True).start(); end = T() + float(sys.argv[2])
+while T() < end and not err:
+    sent += 1; tx_at[sent] = time.time_ns()
+    try: s.sendall(struct.pack('<8Q', sent, 0, *[mix(sent * 8 + i) for i in range(2, 8)]))
+    except OSError as e: err = 'tx ' + repr(e); break
+    time.sleep(0.005)
+z = T() + 5
+while got < sent and T() < z and not err: time.sleep(0.01)
+i = s.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 104)
+print('CLIENT END sent=%d back=%d wrong=%d error=%s silences_ms=%s retransmits_total=%d' % (sent, got, bad, err or 'none', ','.join('%.1f' % (1000 * g) for g in gaps) or 'none', struct.unpack_from('<I', i, 100)[0]), file=out)

@@ -1,0 +1,6 @@
+# seconds of the second Linux: what changed since the note before. type 1: a random address, 3: one that was set
+   1.61  the server has for the ingress node 02:76:78:69:6e:67
+   1.68  the server has for the ingress node nothing
+  10.94  the server has for the ingress node 02:76:78:69:6e:67
+# and what the kernel told of vx-ing itself (ip monitor)
+  1.649  vx-ing is told of, with 5a:ff:8d:16:f3:c3

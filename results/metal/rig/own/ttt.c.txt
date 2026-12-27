@@ -1,0 +1,39 @@
+// does the time counter (TSC) of this server run on through a crash without a step? It is read against the counter of the other, living server.
+//   ttt serve <own ip>                 answers each question with its own counter, its raw clock and its date
+//   ttt pairs <cpu> <ms>              compares the counters of all processors with the one of this processor
+//   ttt ask <own ip> <ip> <s> <cpu>    asks for <s> seconds, about 1000 times a second, and prints the quickest answer of each 0.1 s:
+//                                      T <own counter at the question> <own counter at the answer> <counter there> <raw clock there, ns> <date there, ns>
+#define _GNU_SOURCE
+#include <arpa/inet.h>
+#include <sched.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <time.h>
+#include <unistd.h>
+#include <x86intrin.h>
+#define PORT 7490
+struct q { uint32_t magic, seq; uint64_t own, tsc, raw, real; };
+static uint64_t tsc(void) { unsigned a; _mm_lfence(); uint64_t t = __rdtscp(&a); _mm_lfence(); return t; }
+static uint64_t ns(int c) { struct timespec t; clock_gettime(c, &t); return t.tv_sec * 1000000000ull + t.tv_nsec; }
+// do the counters of all processors agree? One processor and each other one pass a value to and fro: both ways together give the difference and its limit
+#include <pthread.h>
+static volatile uint64_t box[64] __attribute__((aligned(64))); static volatile int fin; static int other; static uint64_t there;
+static void pin(int c) { cpu_set_t s; CPU_ZERO(&s); CPU_SET(c, &s); sched_setaffinity(0, sizeof s, &s); }
+static void *mate(void *a) { pin(other); uint64_t best = -1ull; while (!fin) { uint64_t v = box[0]; if (!v) continue; uint64_t t = tsc(); if (fin) break; if ((int64_t)(t - v) < (int64_t)best || best == -1ull) best = t - v; box[0] = 0; __sync_synchronize(); box[16] = tsc(); while (box[16] && !fin) ; } there = best; return 0; }
+static int pairs(int ref, int ms) { int n = sysconf(_SC_NPROCESSORS_CONF), bad = 0; pin(ref); for (int c = 0; c < n; c++) { if (c == ref) continue; char p[80]; snprintf(p, sizeof p, "/sys/devices/system/cpu/cpu%d/online", c); FILE *f = fopen(p, "r"); int on = 1; if (f) { if (fscanf(f, "%d", &on) != 1) on = 1; fclose(f); } if (!on) continue;
+        other = c; fin = 0; box[0] = box[16] = 0; pthread_t t; pthread_create(&t, 0, mate, 0); int64_t back = INT64_MAX; long k = 0; uint64_t end = ns(CLOCK_MONOTONIC) + ms * 1000000ull; while (ns(CLOCK_MONOTONIC) < end) { box[0] = tsc(); uint64_t v; long spin = 0; while (!(v = box[16]) && ++spin < 100000000) ; if (!v) break; int64_t d = tsc() - v; if (d < back) back = d; box[16] = 0; k++; } fin = 1; pthread_join(t, 0);
+        int64_t to = there; printf("PAIR processor %d against %d: quickest way there %lld ticks, back %lld ticks, %ld rounds | difference %+.1f ticks, limit +-%.1f ticks%s\n", c, ref, (long long)to, (long long)back, k, (to - back) / 2.0, (to + back) / 2.0, to < 0 || back < 0 ? " | THE COUNTER GOES BACK" : ""); bad += to < 0 || back < 0; } printf("PAIRS-END %d with a counter that goes back\n", bad); return bad; }
+int main(int ac, char **av) {
+    if (ac < 3) return 2; if (!strcmp(av[1], "pairs")) return pairs(atoi(av[2]), ac > 3 ? atoi(av[3]) : 20); int s = socket(AF_INET, SOCK_DGRAM, 0), serve = !strcmp(av[1], "serve"); struct sockaddr_in me = { AF_INET, htons(serve ? PORT : 0), { inet_addr(av[2]) } }, to; struct q q;
+    if (bind(s, (void *)&me, sizeof me)) { perror("bind"); return 1; }
+    if (serve) for (;;) { socklen_t l = sizeof to; if (recvfrom(s, &q, sizeof q, 0, (void *)&to, &l) != sizeof q || q.magic != 0x74747431) continue; q.tsc = tsc(); q.raw = ns(CLOCK_MONOTONIC_RAW); q.real = ns(CLOCK_REALTIME); sendto(s, &q, sizeof q, 0, (void *)&to, l); }
+    if (ac < 6) return 2; cpu_set_t c; CPU_ZERO(&c); CPU_SET(atoi(av[5]), &c); int pinned = !sched_setaffinity(0, sizeof c, &c); to = (struct sockaddr_in){ AF_INET, htons(PORT), { inet_addr(av[3]) } }; struct timeval tv = { 0, 20000 }; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    setvbuf(stdout, 0, _IOLBF, 0); printf("ASK on processor %d, pinned %d\n", sched_getcpu(), pinned); uint64_t end = ns(CLOCK_MONOTONIC) + atoi(av[4]) * 1000000000ull; uint32_t seq = 0; unsigned got = 0, lost = 0;
+    while (ns(CLOCK_MONOTONIC) < end) { uint64_t stop = ns(CLOCK_MONOTONIC) + 100000000ull, bt = -1ull, b1 = 0; struct q b; while (ns(CLOCK_MONOTONIC) < stop) { struct q o = { 0x74747431, ++seq }; o.own = tsc(); if (sendto(s, &o, sizeof o, 0, (void *)&to, sizeof to) != sizeof o) { usleep(5000); continue; } int ok = 0; while (recv(s, &q, sizeof q, 0) == sizeof q) if (q.seq == seq) { ok = 1; break; }
+            uint64_t t = tsc(); if (!ok) { lost++; continue; } got++; if (t - q.own < bt) { bt = t - q.own; b1 = t; b = q; } usleep(900); }
+        if (b1) printf("T %llu %llu %llu %llu %llu\n", (unsigned long long)b.own, (unsigned long long)b1, (unsigned long long)b.tsc, (unsigned long long)b.raw, (unsigned long long)b.real); }
+    printf("END answers %u lost %u\n", got, lost); fflush(stdout); fsync(1); return 0; }

@@ -1,0 +1,5 @@
+planted=sysrq
+asked_ns=104305439564286
+console_from=13862969
+boot_before=ad138d4a-8cf1-4216-a1f8-ddc22d6a1e67
+panic=[   19.450410] Kernel panic - not syncing: sysrq triggered crash

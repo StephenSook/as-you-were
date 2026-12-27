@@ -1,0 +1,17 @@
+
+running 1 test
+WARNED message=this Linux was started by a crash: disks are served from what was kept, until a worker opens the link crashed=ad54d80e-0f65-448a-8257-305c87d39180 now="4b6888d8-5c93-45b6-9441-422f6842fce0" ours=true
+DID server
+FORGOTTEN open=0
+DID forget-open
+DID attach-again
+SETTLE open=32 unanswered=0 twice=0
+CHECK blocks=1012 lost=0
+DID settle
+LIFE ended
+WARNED message=cannot remove a volume's socket path=/tmp/.tmpqIPpYe/vhost/a97b0931730e83fbf9284ff00a4c5f7a.sock error=No such file or directory (os error 2)
+test durability::disk_round ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 60 filtered out; finished in 0.70s
+
+[    1.889739] reboot: Power down

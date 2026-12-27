@@ -1,0 +1,18 @@
+Trials with the release of what.txt on the same server, 24 December 2026, before the first order of this series. None of them counts.
+
+n   13:50  Not played, no crash ordered. A program of the installation read the rest of our script, so the login ended after virtax was
+           installed. A fault of our script.
+n2  13:54  Not played, no crash ordered. The release was put over an older build of ours, 00354d0e3. Its installer ended with 1, because
+           "raise status" said for about a minute that nobody looks whether a second Linux waits. That was not so: the older build had
+           never written the file that the new one reads. A fault of ours that only an update from such a build can meet.
+n3  13:59  Not played, no crash ordered. The older virtax had been put back, and the release was installed over it once more. This time
+           the installer ended with 1 for the right reasons, and the server's own timer loaded the second Linux 25 s later. Our script
+           had taken the 1 for an end.
+n4  14:02  Played: installed over the older virtax, and the server crashed 2.5 s after "raise status" said yes. The machine went on, and
+           all 103 files of virtax and As You Were had their full length. The programs of As You Were itself were 9 minutes old by
+           then, from n2, so this trial shows virtax's files right after they were written, and not those of As You Were.
+first-1  14:06  One round as in order.txt, with the seed 579558012, to see that release, judges, clone and console work together. The
+           judges said what they should: live PASS, panic PASS, restart FAIL (it is there to be seen).
+
+The order: we had planned the judged trial before the installation with a crash at once. It was played after it, because only the real
+installation over another build writes files. The three rounds and their seeds in order.txt are unchanged.

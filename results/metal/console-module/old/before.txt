@@ -1,0 +1,8 @@
+0
+md0 : active raid1 nvme0n1p2[0] nvme1n1p2[2]
+      937162055 blocks super 1.2 [2/2] [UU]
+runs, 297 s left
+wire                   12288  0
+E8971281C7C29304D025D1E
+[   50.030544] wire: module verification failed: signature and/or required key missing - tainting kernel
+[   50.048406] printk: console [wire0] enabled

@@ -1,0 +1,52 @@
+vx 0.1.19+ayw.8348f9ecafb0, built from 8348f9ecafb02b53d173bc008bdd50d264b02185.
+net remove: card 0000:00:04.0, e1000e, command 0507
+NOT PROTECTED: card 0000:00:04.0 (8086:10d3) was there when the second Linux was loaded, and is not any more
+NOT PROTECTED: the second Linux has 1824 MiB, and with 5 machines it needs 1856 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 4 for a region of 1 GiB + 160 for 5 machines + 256 to spare: call install.sh with --machines 5 and restart this server. Until then it is loaded as it is, and after a crash some of these machines may end because it runs out of memory
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.
+Job for raise-watch.service failed because the control process exited with error code.
+See "systemctl status raise-watch.service" and "journalctl -xeu raise-watch.service" for details.

@@ -1,0 +1,3 @@
+FACT {"id": "three-disks-went-on", "value": 3, "unit": "rounds", "n": 3, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "three-disks"}
+FACT {"id": "three-disks-lines-kept", "value": 81987, "unit": "lines", "n": 81987, "worst": null, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "three-disks"}
+FACT {"id": "three-disks-open-line-s", "value": 1.668, "unit": "seconds", "n": 9, "worst": 2.917, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "three-disks"}

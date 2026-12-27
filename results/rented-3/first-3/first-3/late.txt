@@ -1,0 +1,15 @@
+the copying began 1.005 ms after the order to stop, 3892679 kHz
+processor 0: stopped 1000.027 us before the copying, had none of a machine's
+processor 1: stopped 1000.147 us before the copying, had none of a machine's
+processor 2: stopped 999.957 us before the copying, had a machine's, number 5
+processor 3: stopped 1000.007 us before the copying, had none of a machine's
+processor 4: stopped 999.967 us before the copying, had none of a machine's
+processor 5: stopped 999.997 us before the copying, had none of a machine's
+processor 6: stopped 1000.007 us before the copying, had none of a machine's
+processor 7: ran the crash path, stopped 1004.375 us before the copying, had none of a machine's
+processor 8: stopped 999.947 us before the copying, had none of a machine's
+processor 9: stopped 1000.007 us before the copying, had none of a machine's
+processor 10: stopped 999.967 us before the copying, had none of a machine's
+processor 11: stopped 999.997 us before the copying, had none of a machine's
+12 of 12 processors read, the last one beside 7 stopped 999.947 us before the copying
+exit 0

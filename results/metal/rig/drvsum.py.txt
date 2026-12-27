@@ -1,0 +1,29 @@
+# the server's own drives in the second kernel: seconds after the dying kernel's last tick, one line per round, from the raw files. usage: python drvsum.py <folder with the rounds>
+import os, re, sys
+D = sys.argv[1]; K = [('begin', 'start of loading'), ('driver loaded', 'driver loaded'), ('device visible', 'both drives visible'), ('RAID1 runs', 'RAID1 runs'), ('mounted read-only', 'mounted read-only'), ('first 4 KiB read', 'first 4 KiB read'), ('mounted for writing', 'mounted for writing'), ('first 4 KiB write', 'first 4 KiB write, synced')]; rows = []; bad = []
+for n in sorted((x for x in os.listdir(D) if x.startswith('drv')), key=lambda x: int(x[3:])):
+    for h in ('server-a', 'server-b'):
+        p = os.path.join(D, n, h); f = os.path.join(p, 'k2', 'drive'); rt = open(os.path.join(D, n, 'round.txt'), errors='replace').read() if os.path.exists(os.path.join(D, n, 'round.txt')) else ''
+        if 'server=' + h not in rt: continue
+        if not os.path.exists(f): bad.append((n, h, 'NO DRIVE LOG')); continue
+        L = [l.rstrip().split(' ', 1) for l in open(f)]; t = {}
+        for s, w in L:
+            for a, b in K:
+                if w.startswith(a): t[b] = float(s)
+        v = open(os.path.join(p, 'k2', 'v.log'), errors='replace').read(); txt = '\n'.join(w for s, w in L); st = open(os.path.join(p, 'k2', 'steps')).read(); go = re.search(r'(?m)^([\d.]+) [\d.]+ RESULT', st); C = re.search(r'COUNT last (\d+), values (\d+), again (\d+), wrong (\d+)', v); R = re.search(r'before the crash (\d+), first count after it (\d+).*?to the first count ([\d.]+) ms', v); why = []
+        if 'FAIL' in txt: why.append(re.search('FAIL.*', txt)[0])
+        if len(t) != len(K): why.append('steps missing: ' + ', '.join(b for a, b in K if b not in t))
+        if 'words that differ from before the crash: 0' not in txt: why.append('file from before the crash is not right')
+        cb = os.path.join(p, 'checked-later.txt'); rt += open(cb).read() if os.path.exists(cb) else ''
+        if 'the 4 KiB written by the second kernel: all right' not in rt: why.append('written 4 KiB not proven after the restart')
+        if not R or int(R[2]) != int(R[1]) + 1 or not C or C[3] != '0' or C[4] != '0': why.append('guest not right')
+        if R and C and int(C[1]) - int(R[2]) < 50000: why.append('guest watched too short after the crash: %d counts' % (int(C[1]) - int(R[2])))
+        G = lambda r: (re.search(r, txt) or [None, '?'])[1]; x = dict(n=n, h=h, mode=re.search(r'drive=(\w+)', rt)[1], load=re.search(r'load=(\w+)', rt)[1], t=t, go=float(go[1]) if go else None, pause=float(R[3]) if R else None, rep=G(r'journal replayed, took ([\d.]+)'), fs=G(r'first 4 KiB write with fsync: ok, took ([\d.]+)'), more=G(r'fsync: (middle .*)'), good=G(r'write, (\d of \d) drives'), why=why); rows.append(x); why and bad.append((n, h, '; '.join(why)))
+print('round | server | driver is loaded | ' + ' | '.join(b for a, b in K) + ' | guest counts again | journal replay ms | that first write ms | drives good | verdict')
+for x in rows: print(' | '.join([x['n'], x['h'], ('before the guest' if x['mode'] == 'first' else 'after the guest') + (', heavy file load at the crash' if x['load'] != 'none' else '')] + ['%.3f' % x['t'][b] if b in x['t'] else '-' for a, b in K] + ['%.3f' % x['go'] if x['go'] else '-', x['rep'], x['fs'], x['good'], 'PASS' if not x['why'] else 'FAIL: ' + '; '.join(x['why'])]))
+md = lambda v: sorted(v)[len(v) // 2] if len(v) % 2 else sum(sorted(v)[len(v) // 2 - 1:len(v) // 2 + 1]) / 2
+for mode, name in (('after', 'driver after the guest'), ('first', 'driver before the guest')):
+    S = [x for x in rows if x['mode'] == mode]
+    if S: print('\n%s, %d rounds, seconds after the last tick: smallest / middle / largest' % (name, len(S))); [print('  %-28s %.3f / %.3f / %.3f' % (b, min(v), md(v), max(v))) for b in [b for a, b in K] for v in [[x['t'][b] for x in S if b in x['t']]] if v]; v = [x['go'] for x in S if x['go']]; v and print('  %-28s %.3f / %.3f / %.3f' % ('guest counts again', min(v), md(v), max(v))); v = [x['t']['first 4 KiB write, synced'] - x['t']['start of loading'] for x in S if len(x['t']) == len(K)]; v and print('  %-28s %.3f / %.3f / %.3f' % ('start of loading to synced write', min(v), md(v), max(v)))
+print('\n1000 more synced writes of 4 KiB to one place, per round:'); [print('  %s %s' % (x['n'], x['more'])) for x in rows]
+print('\nrounds %d, passed %d%s' % (len(rows), sum(not x['why'] for x in rows), ''.join('\nNOT PASSED %s %s: %s' % b for b in bad)))

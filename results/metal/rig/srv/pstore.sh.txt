@@ -1,0 +1,17 @@
+# the panic log in the board's flash (efi_pstore).  usage: pstore.sh count | off
+D=/var/lib/systemd/pstore
+case $1 in
+count)
+  echo "backend: $(cat /sys/module/pstore/parameters/backend 2>/dev/null) | module loaded: $(lsmod | grep -c '^efi_pstore') | records waiting now: $(ls /sys/fs/pstore 2>/dev/null | wc -l)"
+  echo "folders kept by systemd (one per stored log): $(find $D -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l) | files in all: $(find $D -type f 2>/dev/null | wc -l) | oldest: $(find $D -mindepth 1 -printf '%TY-%Tm-%Td %TH:%TM\n' 2>/dev/null | sort | head -1) | newest: $(find $D -mindepth 1 -printf '%TY-%Tm-%Td %TH:%TM\n' 2>/dev/null | sort | tail -1)"
+  echo "first lines of the kept logs, counted:"; find $D -type f -name '*.txt' -o -type f -name 'dmesg*' 2>/dev/null | while read -r f; do head -1 "$f"; done | sed -E 's/[0-9]+ ?//g' | sort | uniq -c
+  journalctl --no-pager -q -u systemd-pstore 2>/dev/null | grep -c 'PStore dmesg' | sed 's/^/moved records in the journal: /'
+  echo "variables in the firmware: $(ls /sys/firmware/efi/efivars | wc -l), of these panic logs: $(ls /sys/firmware/efi/efivars | grep -c '^dump-type')"
+  echo "variable store in bytes (size, used, free): $(df -B1 /sys/firmware/efi/efivars | tail -1 | awk '{print $2, $3, $4}') | sum of the variables' own bytes: $(cat /sys/firmware/efi/efivars/* 2>/dev/null | wc -c)"
+  echo "errors: $(journalctl -k -b -q --no-pager | grep -iE 'efivar|efi_pstore|efi: .*(error|fail)|variable store' | grep -v Registered | cut -c1-160 | head -5)"
+  bash $0 start ;;
+start) # how long this start took in the firmware. Usual on these servers: about 41 s
+  echo "START firmware part in us: $(($(systemctl show -p FirmwareTimestampMonotonic --value) - $(systemctl show -p LoaderTimestampMonotonic --value))) | $(systemd-analyze time 2>/dev/null | head -1)" ;;
+off)
+  echo 'install efi_pstore /bin/true' > /etc/modprobe.d/lab-no-efi-pstore.conf; modprobe -r efi_pstore; echo "module loaded: $(lsmod | grep -c '^efi_pstore') | backend: $(cat /sys/module/pstore/parameters/backend 2>/dev/null)" ;;
+esac

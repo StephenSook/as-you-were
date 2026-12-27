@@ -1,0 +1,18 @@
+"""thin.py <all rows of a caller> <out> <crash, seconds since 1970> <seconds>   for the folder in the repository: every row that is neither "still" nor "slow", and of these the ones
+from so many seconds before the crash on, the one after each row that is not good, and one in ten of the older "still" ones. A last row says how many there were, and that none of the rows left out was bad."""
+import hashlib, json, sys
+src, out, crash, span = sys.argv[1], sys.argv[2], float(sys.argv[3]), float(sys.argv[4])
+data = open(src, "rb").read(); rows = [json.loads(l) for l in data.decode().splitlines() if l.strip()]; by, kept, last, odd, slow = {}, [], {}, set(), 0
+for r in rows:
+    key = (r["name"], r["c"])
+    if r["what"] == "still":
+        by[key] = by.get(key, 0) + 1
+        before = last.get(key); last[key] = r
+        assert not r["wrong"] and (not before or all(before[k] <= r[k] for k in ("beat", "mono", "day", "done", "age"))), r
+        if r["at"] < crash - span and by[key] % 10 and key not in odd: continue
+        odd.discard(key)
+    elif r["what"] == "slow" and r["at"] < crash - span: slow += 1; continue
+    elif r["what"] not in ("open", "slow", "end"): odd.add(key)
+    kept.append(r)
+kept.append(dict(what="of all", rows=len(rows), still=sum(by.values()), slow_left_out=slow, kept=len(kept), sha256=hashlib.sha256(data).hexdigest()))
+open(out, "w", encoding="utf-8", newline="\n").write("".join(json.dumps(r) + "\n" for r in kept)); print(kept[-1])

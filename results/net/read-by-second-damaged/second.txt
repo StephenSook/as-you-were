@@ -1,0 +1,5 @@
+cards eth0 eth1
+{"counted":{"broken":4,"not_a_machines":340,"other_kinds":1,"over":0,"put":1797,"refused":0,"why":"row 0: 0x4142434445464748 is no address of the dead kernel"},"nat":"/root/known.json","us":60100}
+0
+{"opened":{"broken":4,"not_a_machines":2134,"other_kinds":0,"over":0,"put":4,"refused":0,"why":"row 0: 0x4142434445464748 is no address of the dead kernel"},"put":"/root/known.json","steps_us":[["silent",18403],["cards named",45336],["host and namespace",254469],["connections of machines to the outside",38264],["taps, programs and tables",2331153],["cards up",11630],["heard again",2544],["worker: opened",2233495],["worker: taps",27366],["worker: routes, and closed",11444],["worker: tables",4653],["ingress: opened",2327381],["ingress: taps",0],["ingress: routes, and closed",1828],["ingress: tables",78]],"taps":2,"us":2702021}
+exit 0

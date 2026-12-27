@@ -1,0 +1,169 @@
+{"boot":"d113caf0-5598-47f2-b2b1-fb38c4c5e610","utc":1798122714,"why":"nothing in kept memory says what the machines' processors were doing (/next ended: exit status: 1)"}
+cat: /run/raise/steps.txt: No such file or directory
+4.513s raise-arm.service
+4.454s cloud-init-local.service
+2.458s systemd-modules-load.service
+1.524s ufw.service
+1.180s systemd-networkd-wait-online.service
+1.036s raise-keep.service
+ 257ms multipathd.service
+ 218ms dev-md0.device
+ 202ms cloud-init.service
+ 172ms cloud-config.service
+ 140ms cloud-final.service
+ 129ms snapd.seeded.service
+ 121ms lvm2-monitor.service
+ 106ms virtax-storage.service
+ 104ms snapd.service
+  95ms apport.service
+  83ms virtax-single-node.service
+  66ms user@0.service
+  64ms rsyslog.service
+  61ms udisks2.service
+  56ms snapd.apparmor.service
+  54ms systemd-remount-fs.service
+  53ms systemd-resolved.service
+  49ms polkit.service
+  45ms boot-efi.mount
+  44ms dev-pmem0.device
+  41ms systemd-tmpfiles-setup-dev-early.service
+  41ms dev-hugepages.mount
+  40ms dev-mqueue.mount
+  40ms systemd-tmpfiles-setup-dev.service
+== /keep/raise/net.json
+{"boot":"7e53e758-4ebf-4d35-8f89-562af3cacdef","number":19,"cards":[{"name":"enp1s0f0np0","hardware":"(hardware address)","mtu":1500,"addresses":["(address)/23 brd +"],"routes":["default via (address) dev enp1s0f0np0 proto static","169.254.0.0/16 via (address) dev enp1s0f0np0 proto static","169.254.1.1 via (address) dev enp1s0f0np0 proto static"]}],"alone":{"up":["--card","enp1s0f0np0","--address","(address)","--worker-at","10.255.255.249","--ingress-at","10.255.255.250","--control-at","10.255.255.251","--prefix","29","--public-ports","30000-32767"],"namespace":"vx-ingress","hardware":"5a:ff:8d:16:f3:c3","ports":{"name":"VIRTAX_SINGLE_NODE_PORTS","id":2,"key":4,"value":1,"most":131072,"entries":[]}},"worker":{"addresses":"10.64.0.0/10","gateway":"10.64.0.1","this":"10.255.255.249","underlay":"10.255.255.249","mtu":1450,"name_servers":["10.64.0.1"],"outside":{"card":"enp1s0f0np0","ports":{"start":32768,"end":65535}},"edges":[],"answered_from":[],"tables":[{"name":"VIRTAX_NETS","id":53,"key":4,"value":24,"most":262144,"entries":[]},{"name":"VIRTAX_EGRESS","id":55,"key":4,"value":516,"most":262144,"entries":[]},{"name":"VIRTAX_HOSTS","id":54,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff901000000","0afffffa 0afffffa03000000"]},{"name":"VIRTAX_UNDER","id":61,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff901000000","0afffffa 0afffffa03000000"]},{"name":"VIRTAX_SERVICES","id":42,"key":4,"value":1,"most":256,"entries":["0a400001 01"]},{"name":"VIRTAX_NODES","id":38,"key":4,"value":1,"most":4096,"entries":["0a400001 02","0afffff9 03","0afffffa 01","0afffffb 03","0affffff 02","7f000001 02","d88097a0 02","d88097ff 02"]}],"flows":[{"name":"VIRTAX_FLOWS","id":45,"key":16,"value":4,"most":262144},{"name":"VIRTAX_ANSWERS","id":65,"key":16,"value":8,"most":262144},{"name":"VIRTAX_OPENED","id":43,"key":16,"value":8,"most":262144},{"name":"VIRTAX_LEFT","id":59,"key":16,"value":16,"most":65536}]},"ingress":{"addresses":"10.64.0.0/10","gateway":"10.64.0.1","this":"10.255.255.250","underlay":"10.255.255.250","mtu":1450,"name_servers":[],"outside":null,"edges":["vx-ing0"],"answered_from":[],"tables":[{"name":"VIRTAX_NETS","id":4,"key":4,"value":24,"most":262144,"entries":[]},{"name":"VIRTAX_EGRESS","id":21,"key":4,"value":516,"most":262144,"entries":[]},{"name":"VIRTAX_HOSTS","id":36,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff902000000","0afffffa 0afffffa01000000"]},{"name":"VIRTAX_UNDER","id":34,"key":4,"value":8,"most":4096,"entries":["0afffff9 0afffff902000000","0afffffa 0afffffa01000000"]},{"name":"VIRTAX_SERVICES","id":6,"key":4,"value":1,"most":256,"entries":["0a400001 01"]},{"name":"VIRTAX_NODES","id":8,"key":4,"value":1,"most":4096,"entries":["0a400001 02","0afffff9 01","0afffffa 03","0affffff 02","7f000001 02","d88097a0 02"]},{"name":"VIRTAX_PUBLIC","id":72,"key":8,"value":136,"most":65536,"entries":[]},{"name":"VIRTAX_FROM_WORKER","id":75,"key":8,"value":1,"most":65536,"entries":[]},{"name":"VIRTAX_SEGMENTS","id":73,"key":8,"value":2,"most":65536,"entries":[]}],"flows":[{"name":"VIRTAX_ENTERED","id":71,"key":16,"value":8,"most":262144},{"name":"VIRTAX_FLOWS","id":9,"key":16,"value":4,"most":262144}]},"taps":[],"tapped":{"name":"VIRTAX_TAPS","id":39,"key":4,"value":4,"most":16384,"entries":[]},"settings":[["core/default_qdisc","fq"],["ipv4/ip_forward","1"],["ipv4/conf/all/accept_local","0"],["ipv4/conf/all/accept_redirects","0"],["ipv4/conf/all/accept_source_route","0"],["ipv4/conf/all/arp_accept","0"],["ipv4/conf/all/arp_announce","0"],["ipv4/conf/all/arp_evict_nocarrier","1"],["ipv4/conf/all/arp_filter","1"],["ipv4/conf/all/arp_ignore","0"],["ipv4/conf/all/arp_notify","0"],["ipv4/conf/all/bc_forwarding","0"],["ipv4/conf/all/bootp_relay","0"],["ipv4/conf/all/disable_policy","0"],["ipv4/conf/all/disable_xfrm","0"],["ipv4/conf/all/drop_gratuitous_arp","0"],["ipv4/conf/all/drop_unicast_in_l2_multicast","0"],["ipv4/conf/all/force_igmp_version","0"],["ipv4/conf/all/forwarding","1"],["ipv4/conf/all/igmpv2_unsolicited_report_interval","10000"],["ipv4/conf/all/igmpv3_unsolicited_report_interval","1000"],["ipv4/conf/all/ignore_routes_with_linkdown","0"],["ipv4/conf/all/log_martians","0"],["ipv4/conf/all/medium_id","0"],["ipv4/conf/all/promote_secondaries","0"],["ipv4/conf/all/proxy_arp","0"],["ipv4/conf/all/proxy_arp_pvlan","0"],["ipv4/conf/all/route_localnet","0"],["ipv4/conf/all/rp_filter","2"],["ipv4/conf/all/secure_redirects","1"],["ipv4/conf/all/send_redirects","1"],["ipv4/conf/all/shared_media","1"],["ipv4/conf/all/src_valid_mark","0"],["ipv4/conf/all/tag","0"],["ipv4/conf/default/accept_local","0"],["ipv4/conf/default/accept_redirects","0"],["ipv4/conf/default/accept_source_route","1"],["ipv4/conf/default/arp_accept","0"],["ipv4/conf/default/arp_announce","0"],["ipv4/conf/default/arp_evict_nocarrier","1"],["ipv4/conf/default/arp_filter","0"],["ipv4/conf/default/arp_ignore","0"],["ipv4/conf/default/arp_notify","0"],["ipv4/conf/default/bc_forwarding","0"],["ipv4/conf/default/bootp_relay","0"],["ipv4/conf/default/disable_policy","0"],["ipv4/conf/default/disable_xfrm","0"],["ipv4/conf/default/drop_gratuitous_arp","0"],["ipv4/conf/default/drop_unicast_in_l2_multicast","0"],["ipv4/conf/default/force_igmp_version","0"],["ipv4/conf/default/forwarding","1"],["ipv4/conf/default/igmpv2_unsolicited_report_interval","10000"],["ipv4/conf/default/igmpv3_unsolicited_report_interval","1000"],["ipv4/conf/default/ignore_routes_with_linkdown","0"],["ipv4/conf/default/log_martians","0"],["ipv4/conf/default/medium_id","0"],["ipv4/conf/default/promote_secondaries","0"],["ipv4/conf/default/proxy_arp","0"],["ipv4/conf/default/proxy_arp_pvlan","0"],["ipv4/conf/default/route_localnet","0"],["ipv4/conf/default/rp_filter","2"],["ipv4/conf/default/secure_redirects","1"],["ipv4/conf/default/send_redirects","1"],["ipv4/conf/default/shared_media","1"],["ipv4/conf/default/src_valid_mark","0"],["ipv4/conf/default/tag","0"],["ipv4/conf/lo/accept_local","0"],["ipv4/conf/lo/ac
+== /keep/raise/net.lock
+
+== /run/raise/server.json
+{"at_ms":35052,"boot":"7e53e758-4ebf-4d35-8f89-562af3cacdef","lacks":["after a crash no machine could go on: /usr/lib/raise/arm.sh: line 38: /usr/lib/raise/raise-state: Permission denied"]}
+== /run/raise/tried
+NOT PROTECTED: after a crash no machine could go on: /usr/lib/raise/arm.sh: line 38: /usr/lib/raise/raise-state: Permission denied
+
+== /run/raise/without.json
+{"ms":16838,"since":null}
+== /run/raise/load.json
+{
+  "keeps": "machines",
+  "kernel": {
+    "path": "/boot/vmlinuz-7.0.0-56-generic",
+    "sha256": "6519d9d01a2995ae4ebd99cd553ae567d9e1eda9ed7a41869d6bca32cd4389ca",
+    "bytes": 17095048
+  },
+  "initramfs": {
+    "path": "/usr/lib/raise/second-7.0.0-56-generic.img",
+    "sha256": "01819d8ec4aa112e3ea8e632e5e9193687f5a84d5187668fdf8d24a6b218f086",
+    "bytes": 68417548
+  },
+  "image_sha256": "5a237244ac1ad670aae39f683e6da8d269eca15363c0e288a28e3722ec389849",
+  "line": "memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3892668 setcpuid=tsc_known_freq raise.still=86bf79967d0da0d5@0x101e00000 raise.boot=7e53e758-4ebf-4d35-8f89-562af3cacdef",
+  "ranges": [
+    {
+      "at": 32363249664,
+      "bytes": 4096,
+      "sha256": null
+    },
+    {
+      "at": 35383128064,
+      "bytes": 16384,
+      "sha256": "b03db8b453c3e4dac5b9d4d2038ea65b0419491b932b009b2950377e57109a8b"
+    },
+    {
+      "at": 35383119872,
+      "bytes": 5328,
+      "sha256": "3def87252329e2a9faef18486eb9ea2f96460d442e51b3135f497548d368c43f"
+    },
+    {
+      "at": 35309748224,
+      "bytes": 17074568,
+      "sha256": "84a79100fe03fb13d01acb3e200c49ade36a0b0068abf5c30f0fc6f926c85ee1"
+    },
+    {
+      "at": 35241328640,
+      "bytes": 68417548,
+      "sha256": "01819d8ec4aa112e3ea8e632e5e9193687f5a84d5187668fdf8d24a6b218f086"
+    }
+  ],
+  "kvm": [
+    "kvm.allow_unsafe_mappings=N",
+    "kvm.eager_page_split=Y",
+    "kvm.enable_pmu=Y",
+    "kvm.enable_virt_at_load=Y",
+    "kvm.enable_vmware_backdoor=N",
+    "kvm.flush_on_reuse=N",
+    "kvm.force_emulation_prefix=0",
+    "kvm.halt_poll_ns=200000",
+    "kvm.halt_poll_ns_grow=2",
+    "kvm.halt_poll_ns_grow_start=10000",
+    "kvm.halt_poll_ns_shrink=2",
+    "kvm.ignore_msrs=N",
+    "kvm.lapic_timer_advance=Y",
+    "kvm.min_timer_period_us=200",
+    "kvm.mitigate_smt_rsb=N",
+    "kvm.mmio_caching=Y",
+    "kvm.nx_huge_pages=N",
+    "kvm.nx_huge_pages_recovery_period_ms=0",
+    "kvm.nx_huge_pages_recovery_ratio=60",
+    "kvm.pi_inject_timer=0",
+    "kvm.report_ignored_msrs=Y",
+    "kvm.tdp_mmu=Y",
+    "kvm.tsc_tolerance_ppm=250",
+    "kvm.vector_hashing=Y",
+    "kvm_amd.avic=N",
+    "kvm_amd.ciphertext_hiding_asids=0",
+    "kvm_amd.dump_invalid_vmcb=N",
+    "kvm_amd.enable_device_posted_irqs=N",
+    "kvm_amd.enable_ipiv=N",
+    "kvm_amd.enable_mediated_pmu=N",
+    "kvm_amd.force_avic=N",
+    "kvm_amd.intercept_smi=Y",
+    "kvm_amd.lbrv=1",
+    "kvm_amd.nested=1",
+    "kvm_amd.npt=Y",
+    "kvm_amd.nrips=1",
+    "kvm_amd.pause_filter_count=3000",
+    "kvm_amd.pause_filter_count_grow=2",
+    "kvm_amd.pause_filter_count_max=65535",
+    "kvm_amd.pause_filter_count_shrink=0",
+    "kvm_amd.pause_filter_thresh=128",
+    "kvm_amd.sev=N",
+    "kvm_amd.sev_es=N",
+    "kvm_amd.sev_snp=N",
+    "kvm_amd.tsc_scaling=1",
+    "kvm_amd.vgif=1",
+    "kvm_amd.vls=1",
+    "kvm_amd.vnmi=Y"
+  ],
+  "module": [
+    "virtax_host.keep_at=4294967296",
+    "virtax_host.keep_size=8589934592",
+    "virtax_host.keep_room=16777216"
+  ],
+  "switches": [],
+  "cards": [
+    "0000:01:00.0 8086:159b ice held",
+    "0000:01:00.1 8086:159b ice held",
+    "0000:02:00.0 144d:a80a nvme held",
+    "0000:03:00.0 144d:a80a nvme held",
+    "0000:06:00.0 1b21:0622 ahci held",
+    "0000:07:00.0 1002:13c0 amdgpu free",
+    "0000:07:00.2 1022:1649 ccp held",
+    "0000:07:00.3 1022:15b6 xhci_hcd held",
+    "0000:07:00.4 1022:15b7 xhci_hcd held"
+  ],
+  "reach": [
+    "card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it"
+  ],
+  "watchdogs": [],
+  "network": true,
+  "boot": "7e53e758-4ebf-4d35-8f89-562af3cacdef"
+}
+== /run/raise/making
+16 it is loaded
+
+== /run/raise/arm.lock
+
+== /run/raise/unready/state
+after a crash no machine could go on: /usr/lib/raise/arm.sh: line 38: /usr/lib/raise/raise-state: Permission denied
+
+== /run/raise/install.lock
+

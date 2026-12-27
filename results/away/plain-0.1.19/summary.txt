@@ -1,0 +1,41 @@
+away-plain-0.1.19: 3 rounds in which a machine was moved away and home again
+
+plain-1 began at 2026-12-25 17:55:04 UTC, tests of commit 585e95ed95c907d7aad97ae37b09659582aa6bac
+seed 1: the machine was 22.7 s old, then 30 s until the order to move, and 18.5 s on the other server before the restart
+PASS plain-1
+  the connection that the machine opened itself went on after the restart of the first server
+  as it runs: 2262 lines, and 2254 of 2254 that were confirmed outside
+  after a start from the disk alone: 2470 lines, and 2258 of 2258 that were confirmed outside
+  from the order to move away until it was home 172 of 172 new connections had their answer
+  the longest silences on the connection: away 144.1 ms, restart 24.7 ms, home 148.2 ms
+  at the end vx machine get has nothing at Waiting for
+
+plain-2 began at 2026-12-25 17:57:52 UTC, tests of commit 585e95ed95c907d7aad97ae37b09659582aa6bac
+seed 2: the machine was 39.1 s old, then 0 s until the order to move, and 19.5 s on the other server before the restart
+PASS plain-2
+  the connection that the machine opened itself went on after the restart of the first server
+  as it runs: 2020 lines, and 2009 of 2009 that were confirmed outside
+  after a start from the disk alone: 2228 lines, and 2014 of 2014 that were confirmed outside
+  from the order to move away until it was home 175 of 175 new connections had their answer
+  the longest silences on the connection: away 174.6 ms, restart 21.9 ms, home 87.9 ms
+  at the end vx machine get has nothing at Waiting for
+
+plain-3 began at 2026-12-25 18:00:28 UTC, tests of commit 585e95ed95c907d7aad97ae37b09659582aa6bac
+seed 3: the machine was 24.8 s old, then 60 s until the order to move, and 15.4 s on the other server before the restart
+PASS plain-3
+  the connection that the machine opened itself went on after the restart of the first server
+  as it runs: 2813 lines, and 2801 of 2801 that were confirmed outside
+  after a start from the disk alone: 3018 lines, and 2806 of 2806 that were confirmed outside
+  from the order to move away until it was home 159 of 159 new connections had their answer
+  the longest silences on the connection: away 182.9 ms, restart 22.4 ms, home 151.8 ms
+  at the end vx machine get has nothing at Waiting for
+
+FACT {"id": "away-plain-0.1.19-went-on", "value": 3, "unit": "rounds", "n": 3, "worst": null, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-plain-0.1.19"}
+FACT {"id": "away-plain-0.1.19-away-silent-ms", "value": 174.6, "unit": "ms", "n": 3, "worst": 182.9, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-plain-0.1.19"}
+FACT {"id": "away-plain-0.1.19-restart-silent-ms", "value": 22.4, "unit": "ms", "n": 3, "worst": 24.7, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-plain-0.1.19"}
+FACT {"id": "away-plain-0.1.19-home-silent-ms", "value": 148.2, "unit": "ms", "n": 3, "worst": 151.8, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-plain-0.1.19"}
+FACT {"id": "away-plain-0.1.19-away-took-s", "value": 1.64, "unit": "seconds", "n": 3, "worst": 2.11, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-plain-0.1.19"}
+FACT {"id": "away-plain-0.1.19-home-took-s", "value": 1.92, "unit": "seconds", "n": 3, "worst": 1.93, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-plain-0.1.19"}
+FACT {"id": "away-plain-0.1.19-ready-s", "value": 7.9, "unit": "seconds", "n": 3, "worst": 8.6, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-plain-0.1.19"}
+FACT {"id": "away-plain-0.1.19-own-went-on", "value": 3, "unit": "rounds", "n": 3, "worst": null, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-plain-0.1.19"}
+FACT {"id": "away-plain-0.1.19-new-answered", "value": 506, "unit": "connections", "n": 506, "worst": null, "commit": "585e95ed95c907d7aad97ae37b09659582aa6bac", "run": "away-plain-0.1.19"}

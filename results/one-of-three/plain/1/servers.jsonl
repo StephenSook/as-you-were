@@ -1,0 +1,3 @@
+{"crash":false,"dirty_expire_cs":3000,"dirty_writeback_cs":500,"line":"BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro console=tty1 console=ttyS0 nousershstk","second_linux":false,"server":1,"uptime_s":68.02}
+{"crash":true,"dirty_expire_cs":3000,"dirty_writeback_cs":500,"line":"BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro console=tty1 console=ttyS0 nousershstk","second_linux":false,"server":2,"uptime_s":67.19}
+{"crash":false,"dirty_expire_cs":3000,"dirty_writeback_cs":500,"line":"BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro console=tty1 console=ttyS0 nousershstk","second_linux":false,"server":3,"uptime_s":69.59}

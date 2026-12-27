@@ -1,0 +1,9 @@
+   581 ms the worker is told of 3 machines
+   582 ms this program's place among those that are ended when memory runs out: -999
+   667 ms the server's own drives are there
+   681 ms the storage server is started
+   684 ms machine mch_18d1bea8f9ba69a62b00 does NOT go on: devices cannot be read: it is not a record of this vmm's
+  1091 ms the network is there
+  1093 ms machine mch_b042445bd037284d1e52 goes on
+  1099 ms machine mch_a11adaefcf141eee7fa0 goes on
+  1099 ms 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
