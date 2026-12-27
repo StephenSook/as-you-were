@@ -5,6 +5,7 @@ import argparse
 from contextlib import ExitStack, contextmanager
 import json
 from pathlib import Path
+import re
 import shutil
 import tarfile
 import threading
@@ -261,3 +262,21 @@ def test_both_judges_say_the_same_of_each_recorded_machine(recorded, replay):
         verdict = replay(recorded / f"{trial['round']}-{trial['case']}")[0]
         lost = trial["case"] == "panic" and trial["round"] in {*said["not_on"]} - {*said["stopped_later"]}
         assert verdict == ("FAIL" if lost else "PASS")
+
+
+def test_the_page_says_what_was_counted():
+    """Its numbers are those of count.txt, which is made again above: how many went on, the pauses, and the memory of dozens-2."""
+    page, text = ((RECORDED / name).read_text(encoding="utf-8") for name in ("README.md", "count.txt"))
+    facts = {fact.pop("id"): fact for fact in (json.loads(line[5:]) for line in text.splitlines() if line.startswith("FACT "))}
+    rows = {name: row for row in page.splitlines() for name in re.findall(r"^\| \[`(dozens-[\w-]+)`\]", row)}
+    assert set(rows) == {name.removesuffix("-went-on") for name in facts if name.endswith("-went-on")}
+    for name, row in rows.items():
+        went_on, pause = facts[f"{name}-went-on"], facts.get(f"{name}-pause-ms")
+        assert f"| {went_on['value']} of {went_on['n']} <!--" in row
+        if pause:
+            assert f"| {facts[f'{name}-shortest-pause-ms']['value']:,}, {pause['value']:,} and {pause['worst']:,} ms <!--" in row
+    shortest, longest, stopped = facts["dozens-2-shortest-pause-ms"]["value"], facts["dozens-2-pause-ms"]["worst"], facts["dozens-1-stopped-later"]
+    assert f"Each was silent for {shortest:,} to {longest:,} ms." in page
+    assert f"In the first round {stopped['value']} of {stopped['n']} stopped again" in page
+    memory = re.findall(r"^memory, \w+: (.*) available, (.*) of the kept region in use, QEMU has (.*)$", text.split("== dozens-2:")[1].split("== ")[0], re.M)
+    assert len(memory) == 4 and re.findall(r"^\| [^|]+ \| ([\d,]+ of [\d,]+ MiB) \| ([\d,]+ of [\d,]+ MiB) \| ([\d,]+ MiB) \|$", page, re.M) == memory

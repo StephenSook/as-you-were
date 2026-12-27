@@ -6,7 +6,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | --- | ---: |
 | [A real server](#a-real-server) | 10 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 17 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 121 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 122 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -97,6 +97,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`disk-refused-kept`](disk-refused-kept/) | The disk server ran in QEMU on an EPYC 4345P. | [1-refused-kept/1](disk-refused-kept/1-refused-kept/1)<br>[meta](disk-refused-kept/meta) | `Hardware name: QEMU`<br>`EPYC 4345P` |
 | [`disk-replugged`](disk-replugged/) | One shared computer hosted the virtual workers and disk pool. | [README.md](disk-replugged/README.md) | `one shared computer` |
 | [`disk-short-count`](disk-short-count/) | QEMU hosted the short log test on an EPYC 4345P. | [README.md](disk-short-count/README.md) | `QEMU 8.2.2` |
+| [`dozens`](dozens/) | One virtual server held 32 machines. | [README.md](dozens/README.md) | `The server is a virtual one` |
 | [`elsewhere`](elsewhere/) | A machine was given away from a crashed virtual server. | [README.md](elsewhere/README.md) | `Real servers: these are virtual ones` |
 | [`exchange-gap`](exchange-gap/) | QEMU ran the kernel exchange on an EPYC 4345P. | [README.md](exchange-gap/README.md) | `QEMU 8.2.2` |
 | [`first-crash`](first-crash/) | The test tracked QEMU memory across virtual crashes. | [README.md](first-crash/README.md) | `QEMU` |

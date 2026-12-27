@@ -156,11 +156,12 @@ def count(folder):
             yield f"== {name}: {'our build ' + ran['build'] if takeover else 'virtax alone, ' + judge.Round(path(root, rounds(root)[1][0])).meta['virtax'].split(',')[0]}"
             yield f"{said['verdict']} {' '.join(said['reasons'])}: {said['went_on']} of {said['machines']} machines went on"
             yield from lines(said)
-            pauses = {}
+            pauses, stopped = {}, 0
             for number, pause, last in each(root, said):
                 back = last > 1000  # An answer that late comes from no Linux that was told to crash.
                 how = "went on" if str(number) in said["silent_ms"] else "came back and stopped later" if back else "did not come back"
                 pauses[number] = pause
+                stopped += how == "came back and stopped later"
                 yield f"machine {number:2}: {how}" + (f", longest pause {pause:,} ms, last answer on the old connections {last:,} ms after the order"
                                                      if back else "")
             for row in map(json.loads, (root / "memory.jsonl").read_text().splitlines()):
@@ -173,6 +174,7 @@ def count(folder):
             if takeover:
                 yield "FACT " + json.dumps(dict(fact, id=f"{name}-pause-ms", value=middle(pauses.values()), unit="ms", n=len(pauses),
                                                 worst=max(pauses.values())))
+                yield "FACT " + json.dumps(dict(fact, id=f"{name}-stopped-later", value=stopped, unit="machines", n=len(pauses)))
                 yield "FACT " + json.dumps(dict(fact, id=f"{name}-shortest-pause-ms", value=min(pauses.values()), unit="ms", n=len(pauses)))
 
 
