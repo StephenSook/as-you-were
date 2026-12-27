@@ -28,12 +28,13 @@ running() { on "vx machine list --json | jq '[.machines[] | select(.phase == \"r
 small=', but the kept region is too small for all machines'
 
 on 'raise loaded' > /dev/null || { echo "no second Linux waits on server $n"; exit 2; }
-times=$(on "vx node get worker-0 --json | jq -c .overcommit")
+# jq writes a number as virtax wrote it, so 1.0, and a sum in its own way, so 1: only the sum can be compared with 1 and 2.
+times=$(on "vx node get worker-0 --json | jq -c '.overcommit + 0'")
 if [ "$times" != 2 ]; then
   check 'virtax promises the region once' 1 "$times"
   on "sed -i '/^\[own\]\$/a overcommit = 2.0' /etc/virtax/worker.toml && systemctl restart virtax-worker"
   for _ in $(seq 60); do
-    times=$(on "vx node get worker-0 --json | jq -c .overcommit")
+    times=$(on "vx node get worker-0 --json | jq -c '.overcommit + 0'")
     [ "$times" != 2 ] || break
     sleep 1
   done

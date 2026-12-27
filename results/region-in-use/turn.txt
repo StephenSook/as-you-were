@@ -1,0 +1,178 @@
+memory free at the start: 47 GB
+23:39:23 begins with cacfb9306c714b772f950b788e181e38ff7dd055
+23:40:30 virtax as published: {"memoryTotal":5920,"memoryInUse":797,"memoryReclaimable":451,"memoryGiven":0,"overcommit":0} MiB, region left 
+23:41:24 our build of virtax, no region yet: {"memoryTotal":5920,"memoryInUse":797,"memoryReclaimable":451,"memoryGiven":0,"overcommit":0} MiB, region left 
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+23:41:40 with the region: {"memoryTotal":976,"memoryInUse":0,"memoryReclaimable":0,"memoryGiven":0,"overcommit":0} MiB, region left 976
+│ Waiting for the disk dsk_9167901a3b6517baabce…
+23:41:43 a machine of 512 MiB started after 2 s, turned away 0 times before
+23:42:09 one machine, which has written 350 MiB: {"memoryTotal":976,"memoryInUse":451,"memoryReclaimable":0,"memoryGiven":512,"overcommit":0} MiB, region left 524
+│ Waiting for the disk dsk_c312bfdea35790d1669c…
+23:42:12 a machine of 320 MiB started after 2 s, turned away 0 times before
+23:42:39 two machines, nearly full: {"memoryTotal":976,"memoryInUse":730,"memoryReclaimable":0,"memoryGiven":832,"overcommit":0} MiB, region left 245
+│ Waiting for the disk dsk_614386015d62a37ac219…
+23:43:13 a machine of 320 MiB got no place for 30 s: {"failure":"exhausted","reason":"no worker has room for the machine"}
+│ Stopping machine mch_f82a6e7d99bcd3a2f4a5
+│ Waiting for: not protected: nothing is written of it while it runs
+23:43:13 the small one is gone: {"memoryTotal":976,"memoryInUse":730,"memoryReclaimable":0,"memoryGiven":512,"overcommit":0} MiB, region left 524
+│ Waiting for the disk dsk_53e5433c3450e84da47a…
+23:43:32 a machine of 320 MiB started after 18 s, turned away 4 times before
+23:43:44 two machines again: {"memoryTotal":976,"memoryInUse":554,"memoryReclaimable":0,"memoryGiven":832,"overcommit":0} MiB, region left 431
+machines that were turned away, one line each:
+23:42:41 320 MiB turned away: virtax has 245 MiB free by use and 144 by what was given, the region 245
+23:42:45 320 MiB turned away: virtax has 245 MiB free by use and 144 by what was given, the region 245
+23:42:49 320 MiB turned away: virtax has 245 MiB free by use and 144 by what was given, the region 245
+23:42:53 320 MiB turned away: virtax has 245 MiB free by use and 144 by what was given, the region 245
+23:42:57 320 MiB turned away: virtax has 245 MiB free by use and 144 by what was given, the region 245
+23:43:01 320 MiB turned away: virtax has 245 MiB free by use and 144 by what was given, the region 245
+23:43:05 320 MiB turned away: virtax has 245 MiB free by use and 144 by what was given, the region 245
+23:43:09 320 MiB turned away: virtax has 245 MiB free by use and 144 by what was given, the region 245
+23:43:13 320 MiB turned away: virtax has 245 MiB free by use and 144 by what was given, the region 245
+23:43:15 320 MiB turned away: virtax has 245 MiB free by use and 464 by what was given, the region 524, AND IT WOULD FIT
+23:43:19 320 MiB turned away: virtax has 245 MiB free by use and 464 by what was given, the region 524, AND IT WOULD FIT
+23:43:23 320 MiB turned away: virtax has 245 MiB free by use and 464 by what was given, the region 524, AND IT WOULD FIT
+23:43:27 320 MiB turned away: virtax has 245 MiB free by use and 464 by what was given, the region 524, AND IT WOULD FIT
+of them would have fit: 4
+23:43:45 AS IT HAS TO BE
+23:43:46 crash repair-crash-1 begins, tests cacfb9306c714b772f950b788e181e38ff7dd055, cacfb9306c714b772f950b788e181e38ff7dd055, 39 GiB of memory
+FAIL  virtax promises the region once: wanted 1, got 1.0
+FAIL  and twice when that is written: wanted 2, got 2.0
+ok    without a machine there is room
+│ Waiting for the disk dsk_d8d7d5538460b36cae1d…
+│ Creating machine mch_62c98e74a4ec2bb98055
+ok    one machine fits
+│ Waiting for the disk dsk_1bc055f06ec7685f4307…
+│ Creating machine mch_d0e68fbad07c22c9f53c
+ok    two are more than there is, and the first line says so
+      TOO SMALL: the machines here may still take 1319 MiB of the kept region, and 758 MiB are left. When it is full, a machine that needs one more page stands still until there is room again, with a crash or without one. Stop a machine, or give the region more: install.sh --region
+ok    the second line has both numbers
+ok    and they are those that the module gives
+ok    the second Linux waits all the same
+ok    and no strict machine is kept from starting by it
+      both write 640 MiB now and keep them
+ok    the region is full
+ok    a machine stands still, and both are shown as running
+      2 of 2 did not answer
+ok    the second Linux still waits
+PLANTED: a panic
+ok    it went on in a second Linux with both machines
+│ Stopping machine mch_d0e68fbad07c22c9f53c
+│ Waiting for: not protected: whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)
+│ Waiting for: not protected: nothing is written of it while it runs; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)
+ok    when the other is stopped it goes on, in the same start
+│ Stopping machine mch_62c98e74a4ec2bb98055
+│ Waiting for: not protected: whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)
+ok    and without them there is room again
+short: 2 wrong
+23:46:39 crash repair-crash-1 ended with 1
+23:46:39 room repair-room-1 begins, tests cacfb9306c714b772f950b788e181e38ff7dd055, cacfb9306c714b772f950b788e181e38ff7dd055, 38 GiB of memory
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+{"at":"23:47:53","what":"no machine","machines":0,"linux_mib":2182,"linux_free_mib":1054,"kernel_kib":90064,"region_left_mib":8018,"may_take_mib":0,"vx":{"memoryTotal":8018,"memoryInUse":0,"memoryGiven":0},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_678659c0fb29f1e7c807…
+{"at":"23:47:57","what":"made","machines":1,"linux_mib":2182,"linux_free_mib":1070,"kernel_kib":105536,"region_left_mib":7906,"may_take_mib":400,"vx":{"memoryTotal":8018,"memoryInUse":0,"memoryGiven":512},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_45f0121e43b3a6fe155a…
+{"at":"23:47:59","what":"made","machines":2,"linux_mib":2182,"linux_free_mib":1024,"kernel_kib":119212,"region_left_mib":7810,"may_take_mib":816,"vx":{"memoryTotal":8018,"memoryInUse":0,"memoryGiven":1024},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_e4cc92fd27ec4446d2f2…
+{"at":"23:48:02","what":"made","machines":3,"linux_mib":2182,"linux_free_mib":995,"kernel_kib":132288,"region_left_mib":7715,"may_take_mib":1233,"vx":{"memoryTotal":8018,"memoryInUse":0,"memoryGiven":1536},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_671bc03aa2aff2f0e70d…
+{"at":"23:48:05","what":"made","machines":4,"linux_mib":2182,"linux_free_mib":1005,"kernel_kib":145132,"region_left_mib":7620,"may_take_mib":1650,"vx":{"memoryTotal":8018,"memoryInUse":0,"memoryGiven":2048},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_120adf1b08c54db9d78a…
+{"at":"23:48:08","what":"made","machines":5,"linux_mib":2182,"linux_free_mib":992,"kernel_kib":155412,"region_left_mib":7524,"may_take_mib":2066,"vx":{"memoryTotal":8018,"memoryInUse":302,"memoryGiven":2560},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_0eb4ba591d55f99e3b08…
+{"at":"23:48:11","what":"made","machines":6,"linux_mib":2182,"linux_free_mib":982,"kernel_kib":165748,"region_left_mib":7429,"may_take_mib":2483,"vx":{"memoryTotal":8018,"memoryInUse":302,"memoryGiven":3072},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_fe9f3bfb6228167bd19b…
+{"at":"23:48:14","what":"made","machines":7,"linux_mib":2182,"linux_free_mib":964,"kernel_kib":175232,"region_left_mib":7333,"may_take_mib":2899,"vx":{"memoryTotal":8018,"memoryInUse":302,"memoryGiven":3584},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_3904a401e14f0e5b1c10…
+{"at":"23:48:17","what":"made","machines":8,"linux_mib":2182,"linux_free_mib":967,"kernel_kib":185056,"region_left_mib":7237,"may_take_mib":3315,"vx":{"memoryTotal":8018,"memoryInUse":780,"memoryGiven":4096},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_9feb8c0990c3bf7a2125…
+{"at":"23:48:21","what":"made","machines":9,"linux_mib":2182,"linux_free_mib":935,"kernel_kib":194032,"region_left_mib":7142,"may_take_mib":3732,"vx":{"memoryTotal":8018,"memoryInUse":780,"memoryGiven":4608},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_b0b6d481d9fe7c0afce8…
+{"at":"23:48:24","what":"made","machines":10,"linux_mib":2182,"linux_free_mib":928,"kernel_kib":203140,"region_left_mib":7047,"may_take_mib":4149,"vx":{"memoryTotal":8018,"memoryInUse":780,"memoryGiven":5120},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_369cab525360e2e69f52…
+{"at":"23:48:28","what":"made","machines":11,"linux_mib":2182,"linux_free_mib":908,"kernel_kib":211864,"region_left_mib":6951,"may_take_mib":4565,"vx":{"memoryTotal":8018,"memoryInUse":912,"memoryGiven":5632},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_23f2350cefae22fbd790…
+{"at":"23:48:31","what":"made","machines":12,"linux_mib":2182,"linux_free_mib":896,"kernel_kib":220860,"region_left_mib":6856,"may_take_mib":4982,"vx":{"memoryTotal":8018,"memoryInUse":912,"memoryGiven":6144},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_09372d15fa2f7cb8acf0…
+{"at":"23:48:34","what":"made","machines":13,"linux_mib":2182,"linux_free_mib":877,"kernel_kib":229716,"region_left_mib":6760,"may_take_mib":5398,"vx":{"memoryTotal":8018,"memoryInUse":912,"memoryGiven":6656},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_bd0d9d22f5baddc5cd59…
+{"at":"23:48:37","what":"made","machines":14,"linux_mib":2182,"linux_free_mib":858,"kernel_kib":239012,"region_left_mib":6665,"may_take_mib":5815,"vx":{"memoryTotal":8018,"memoryInUse":1202,"memoryGiven":7168},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_08e39d10f3cc394dbac9…
+{"at":"23:48:40","what":"made","machines":15,"linux_mib":2182,"linux_free_mib":840,"kernel_kib":248240,"region_left_mib":6569,"may_take_mib":6231,"vx":{"memoryTotal":8018,"memoryInUse":1202,"memoryGiven":7680},"overcommit":1.0,"more":null}
+│ Waiting for the disk dsk_02d3b88fc05cde9b4c20…
+{"at":"23:49:43","what":"no room for one more, without the setting","machines":15,"linux_mib":2182,"linux_free_mib":830,"kernel_kib":246044,"region_left_mib":6585,"may_take_mib":6247,"vx":{"memoryTotal":8018,"memoryInUse":1432,"memoryGiven":7680},"overcommit":1.0,"more":"{\"failure\":\"exhausted\",\"reason\":\"no worker has room for the machine\"}\n"}
+{"at":"23:49:47","what":"before the machines write","machines":15,"linux_mib":2182,"linux_free_mib":804,"kernel_kib":245744,"region_left_mib":6580,"may_take_mib":6242,"vx":{"memoryTotal":8018,"memoryInUse":1432,"memoryGiven":7680},"overcommit":1.0,"more":null}
+{"at":"23:50:37","what":"each machine has written its memory","machines":15,"linux_mib":2182,"linux_free_mib":736,"kernel_kib":284100,"region_left_mib":615,"may_take_mib":277,"vx":{"memoryTotal":8018,"memoryInUse":7326,"memoryGiven":7680},"overcommit":1.0,"more":null}
+PASS  every machine answers with its memory written
+PASS  a second Linux still waits
+PLANTED: a panic, 23:50:41
+{"at":"23:51:05","what":"after the crash","machines":15,"linux_mib":4745,"linux_free_mib":3322,"kernel_kib":266680,"region_left_mib":601,"may_take_mib":263,"vx":{"memoryTotal":8018,"memoryInUse":7415,"memoryGiven":7680},"overcommit":1.0,"more":null}
+PASS  every machine went on over the crash
+│ Waiting for the disk dsk_72265d74d4bd5fc5a403…
+{"at":"23:52:12","what":"after the crash, one more: no room","machines":15,"linux_mib":4745,"linux_free_mib":3317,"kernel_kib":267320,"region_left_mib":593,"may_take_mib":255,"vx":{"memoryTotal":8018,"memoryInUse":7415,"memoryGiven":7680},"overcommit":1.0,"more":"{\"failure\":\"exhausted\",\"reason\":\"no worker has room for the machine\"}\n"}
+│ Stopping machine mch_0ccb932fc23b8f710039
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nowhere are 2736 MiB free in one piece or two for the next second Linux
+│ Stopping machine mch_e63266fda7049738d868
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nowhere are 2736 MiB free in one piece or two for the next second Linux
+│ Stopping machine mch_75024743451d68db2e29
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nowhere are 2736 MiB free in one piece or two for the next second Linux
+│ Stopping machine mch_f70f31ef3a1b4e6d32cf
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nowhere are 2736 MiB free in one piece or two for the next second Linux
+│ Stopping machine mch_7e8d393c1e3e9dcc674e
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nowhere are 2736 MiB free in one piece or two for the next second Linux
+│ Stopping machine mch_f023d7c42710c53608d5
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nowhere are 2736 MiB free in one piece or two for the next second Linux
+│ Stopping machine mch_77f0a8d228654e9eb26e
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nowhere are 2736 MiB free in one piece or two for the next second Linux
+│ Stopping machine mch_033be284a99ecac2cb88
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nowhere are 2736 MiB free in one piece or two for the next second Linux
+│ Stopping machine mch_4f6b0e495a63c0a1f702
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nowhere are 2736 MiB free in one piece or two for the next second Linux
+│ Stopping machine mch_d66deb15f4c354bd2315
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nowhere are 2736 MiB free in one piece or two for the next second Linux
+│ Stopping machine mch_8800833cc550b774d09a
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nowhere are 2736 MiB free in one piece or two for the next second Linux
+│ Stopping machine mch_907665777a9ac563f122
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nowhere are 2736 MiB free in one piece or two for the next second Linux
+│ Stopping machine mch_ec5f0e324cded2c4c03a
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nowhere are 2736 MiB free in one piece or two for the next second Linux
+│ Stopping machine mch_6b314f2a00ba561489e4
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nowhere are 2736 MiB free in one piece or two for the next second Linux
+│ Stopping machine mch_16c08ffff3640097af37
+│ Waiting for: a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nowhere are 2736 MiB free in one piece or two for the next second Linux
+│ Waiting for the disk dsk_d1343bf87c7cace13ab9…
+{"at":"23:52:45","what":"after the restart, a machine: made","machines":0,"linux_mib":2182,"linux_free_mib":1070,"kernel_kib":101644,"region_left_mib":7906,"may_take_mib":400,"vx":{"memoryTotal":8018,"memoryInUse":0,"memoryGiven":512},"overcommit":1.0,"more":null}
+room: 3 of 3
+23:52:46 room repair-room-1 ended with 0
+23:52:46 short repair-short-1 begins, tests cacfb9306c714b772f950b788e181e38ff7dd055, cacfb9306c714b772f950b788e181e38ff7dd055, 38 GiB of memory
+FAIL  virtax promises the region once: wanted 1, got 1.0
+FAIL  and twice when that is written: wanted 2, got 2.0
+ok    without a machine there is room
+│ Waiting for the disk dsk_d7ce38d1eb492bc5dd1b…
+│ Creating machine mch_6b3446afad6eb591ab9f
+ok    one machine fits
+│ Waiting for the disk dsk_7643c718229ee24fd1c6…
+│ Creating machine mch_3d5e2bab4d7931f20a22
+ok    two are more than there is, and the first line says so
+      TOO SMALL: the machines here may still take 1319 MiB of the kept region, and 758 MiB are left. When it is full, a machine that needs one more page stands still until there is room again, with a crash or without one. Stop a machine, or give the region more: install.sh --region
+ok    the second line has both numbers
+ok    and they are those that the module gives
+ok    the second Linux waits all the same
+ok    and no strict machine is kept from starting by it
+      both write 640 MiB now and keep them
+ok    the region is full
+ok    a machine stands still, and both are shown as running
+      2 of 2 did not answer
+ok    the second Linux still waits
+│ Stopping machine mch_3d5e2bab4d7931f20a22
+│ Waiting for: not protected: nothing is written of it while it runs
+ok    when the other is stopped it goes on, in the same start
+│ Stopping machine mch_6b3446afad6eb591ab9f
+ok    and without them there is room again
+short: 2 wrong
+23:54:59 short repair-short-1 ended with 1
+OVER, bad=1
+ENDED with 1 23:54:59
