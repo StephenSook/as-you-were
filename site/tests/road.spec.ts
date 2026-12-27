@@ -156,7 +156,7 @@ for (const id of ['three', 'one'])
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
       await still(page)
       await expect(page.locator('.close p')).toHaveText([
-        id === 'one' ? `This machine went on ${data.went_on.value} of ${data.of.value} times.` : `${data.went_on.value} of ${data.of.value} machines went on, in ${data.rounds.value} run${data.rounds.value === 1 ? '' : 's'}.`,
+        id === 'one' ? `${data.went_on.value} of ${data.of.value} watched machines went on.` : `${data.went_on.value} of ${data.of.value} machines went on, in ${data.rounds.value} run${data.rounds.value === 1 ? '' : 's'}.`,
         `virtax v0.1.19 alone: ${data.plain.went_on.value} of ${data.plain.of.value}.`,
         'Each mark is one answer. See the proof, or count a hundred crashes.',
       ])

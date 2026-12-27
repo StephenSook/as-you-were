@@ -109,10 +109,10 @@ test('for three servers it says that a fourth one stays up', () => {
   expect(label(run({ storage, sample: true }))).toBe('Made-up sample of 3 servers. Not a run.')
 })
 
-test('the button says that it plays a recording in real time, and on the made-up sample it does not', () => {
+test('the button says that it plays a recording at its real speed, and on the made-up sample it does not', () => {
   const said = (parts: Partial<Run>): string => pressHtml(run(parts)).replace(/<[^>]*>/g, '')
-  expect(said({})).toBe('Crash all three Recorded, in real time')
-  expect(said({ servers: 1 })).toBe('Crash it Recorded, in real time')
+  expect(said({})).toBe('Crash all three Recorded, at real speed')
+  expect(said({ servers: 1 })).toBe('Crash it Recorded, at real speed')
   expect(said({ sample: true })).toBe('Crash all three')
 })
 
@@ -148,8 +148,8 @@ test('the result is a count over all rounds, says how many rounds that were, and
   expect(outcome({ machine: { n: 1, of: 8 }, ...good, went_on: counted(8), of: counted(8), rounds: counted(1) })).toBe('8 of 8 machines went on, in 1 run.')
   const single = { servers: 1, machine: one, went_on: counted(5), of: counted(5), rounds: counted(5) }
   expect(outcome({ ...single, on_server: null })).toBe('It went on 5 of 5 times.')
-  // Where several machines were on the server, one was judged.
-  expect(outcome({ ...single, on_server: { value: 3, text: '', file: '', line: 1 } })).toBe('This machine went on 5 of 5 times.')
+  // Where several machines were on the server, one was judged. Each crash had its own.
+  expect(outcome({ ...single, on_server: { value: 3, text: '', file: '', line: 1 } })).toBe('5 of 5 watched machines went on.')
   // One that was lost is not hidden by the words.
   expect(outcome({ machine: { n: 1, of: 8 }, ...good, went_on: counted(23) })).toBe('23 of 24 machines went on, in 3 runs.')
   expect(alone({ version: 'vx 0.1.19', ...lost })).toBe('virtax v0.1.19 alone: 0 of 24.')

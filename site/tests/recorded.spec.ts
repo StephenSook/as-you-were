@@ -60,7 +60,7 @@ for (const id of ids)
       await expect(intro).toHaveText(`The number: answers of ${id === 'three' ? 'one virtual machine' : `one of its ${id === 'real' ? 'three' : data.on_server!.value} machines`}, counted by a caller. When ${id === 'three' ? "a server's" : 'its'} Linux panics, a second Linux in the same server takes over. ${id === 'three' ? 'Its' : 'The'} machines keep their memory.`)
       const button = page.locator('.crash')
       // What it plays stands on the button, before the press and until the end.
-      const small = 'Recorded, in real time'
+      const small = 'Recorded, at real speed'
       await expect(button).toHaveText(`Crash ${id === 'three' ? 'all three' : 'it'} ${small}`)
       const fits = () => button.evaluate((el) => {
         const words = document.createRange()
@@ -88,7 +88,7 @@ for (const id of ids)
       expect(counts[next]!.t - counts[next - 1]!.t).toBeGreaterThanOrEqual(data.pause_ms - 300)
       expect(counts.map(({ n }) => n)).toEqual(counts.map(({ n }) => n).sort((a, b) => a - b))
       for (const words of [page.locator('h1'), result]) await expect(words).not.toContainText(/\d\s*(ms|s|seconds?|minutes?)\b/)
-      await expect(result).toContainText(`${data.went_on.value} of ${data.of.value} ${id === 'three' ? `machines went on, in ${data.rounds.value} runs.` : 'times.'}`)
+      await expect(result).toContainText(`${data.went_on.value} of ${data.of.value} ${id === 'three' ? `machines went on, in ${data.rounds.value} runs.` : 'watched machines went on.'}`)
       await expect(result).toContainText(`virtax v0.1.19 alone: ${data.plain.went_on.value} of ${data.plain.of.value}.`)
 
       // The result, the servers over it, the line under it and the way down keep clear of one another. All in one frame: the screen shakes when a server falls.

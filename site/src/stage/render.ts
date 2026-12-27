@@ -41,7 +41,7 @@ export function press(servers: number): string {
 
 // The button, and on it what it plays. The words of the crash give way to those of the answer, and this line stays.
 export const pressHtml = ({ servers, sample }: Pick<Run, 'servers' | 'sample'>): string =>
-  `<button class="crash" type="button" disabled>${burst}<span class="press">${press(servers)}</span>${sample ? '' : ' <small>Recorded, in real time</small>'}</button>`
+  `<button class="crash" type="button" disabled>${burst}<span class="press">${press(servers)}</span>${sample ? '' : ' <small>Recorded, at real speed</small>'}</button>`
 
 // The server on which a machine ran again after the crash.
 const homeOf = ({ events }: Pick<Run, 'events'>, machine: number): number | undefined =>
@@ -84,7 +84,9 @@ export const whose = (run: Run): string => `${which(run).replace('f', 'F')}: ${c
 export function outcome(run: Pick<Run, 'servers' | 'machine' | 'on_server' | 'went_on' | 'of' | 'rounds'>): string {
   const { machine, went_on, of, rounds } = run
   const all = `${shown(went_on.value)} of ${shown(of.value)}`
-  return machine.of === 1 ? `${onServer(run) > 1 ? 'This machine' : 'It'} went on ${all} times.` : `${all} machines went on, in ${shown(rounds.value)} run${rounds.value === 1 ? '' : 's'}.`
+  // Each crash had machines of its own, and one of them was watched.
+  if (machine.of === 1) return onServer(run) > 1 ? `${all} watched machines went on.` : `It went on ${all} times.`
+  return `${all} machines went on, in ${shown(rounds.value)} run${rounds.value === 1 ? '' : 's'}.`
 }
 export const alone = ({ version, went_on, of }: Pick<Control, 'version' | 'went_on' | 'of'>): string =>
   `virtax ${version.replace('vx ', 'v')} alone: ${shown(went_on.value)} of ${shown(of.value)}.`
