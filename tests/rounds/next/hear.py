@@ -14,6 +14,19 @@ import threading
 import time
 
 GAP = 0.2
+# In seconds. A machine that has just been made runs before its program listens.
+BEGINS = 30
+
+
+def connect(address, port):
+    end = time.monotonic() + BEGINS
+    while True:
+        try:
+            return socket.create_connection((address, port), 10)
+        except ConnectionRefusedError:
+            if time.monotonic() > end:
+                raise
+            time.sleep(0.1)
 
 
 def main():
@@ -49,7 +62,7 @@ def main():
 
     peers, threads = {}, []
     for kind in ("tell", "ask"):
-        peers[kind] = socket.create_connection((address, port), 10)
+        peers[kind] = connect(address, port)
         peers[kind].settimeout(None)
         peers[kind].sendall(f"{kind}\n".encode())
         threads.append(threading.Thread(target=listen, args=(kind, peers[kind]), daemon=True))

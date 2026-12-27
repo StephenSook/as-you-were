@@ -80,6 +80,27 @@ def test_a_caller_ends_whenever_it_is_told_to(tmp_path, program, connections):
     assert '"asked"' in name.read_text()
 
 
+def test_a_listener_waits_for_a_machine_whose_program_only_begins(tmp_path):
+    name = tmp_path / "heard.jsonl"
+    with socket.create_server(("127.0.0.1", 0)) as free:
+        port = free.getsockname()[1]
+    caller = subprocess.Popen([sys.executable, "-I", OFTEN.with_name("hear.py"), "127.0.0.1", str(port), name])
+    try:
+        time.sleep(1.5)
+        assert caller.poll() is None, "it ended before the program of the machine listened"
+        with socket.create_server(("127.0.0.1", port)) as server:
+            server.settimeout(10)
+            peers = [server.accept()[0] for _ in range(2)]
+            time.sleep(0.5)
+            caller.send_signal(signal.SIGTERM)
+            assert caller.wait(15) == 0
+            for peer in peers:
+                peer.close()
+    finally:
+        caller.kill()
+    assert '"asked"' in name.read_text()
+
+
 def test_the_far_end_ends_whenever_it_is_told_to(tmp_path):
     name = tmp_path / "far.jsonl"
     with socket.create_server(("127.0.0.1", 0)) as free:

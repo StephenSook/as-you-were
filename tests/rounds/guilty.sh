@@ -50,13 +50,13 @@ make_machine other-1 < "$here/next/talk.py" > "$out/other-1"
 make_machine other-2 < "$here/next/talk.py" > "$out/other-2"
 address=$(server show "$n" | sed -n 's/^address=//p')
 hears=()
+# ignored: they may have ended already.
+trap 'kill "${hears[@]}" 2> /dev/null || true' EXIT
 for name in asks other-1 other-2; do
   read -r machine port < "$out/$name"
   [[ $machine =~ ^[a-zA-Z0-9_-]+$ && $port =~ ^[0-9]+$ ]] || { echo "no machine $name: $machine $port" >&2; exit 2; }
   python3 -I "$here/next/hear.py" "$address" "$port" "$out/heard-$name.jsonl" & hears+=($!)
 done
-# ignored: they may have ended already.
-trap 'kill "${hears[@]}" 2> /dev/null || true' EXIT
 sleep 5
 say 'from here on the server dies when it is asked'
 date +%s > "$out/begun"
