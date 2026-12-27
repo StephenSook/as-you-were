@@ -1,0 +1,18 @@
+The computer outside, when the row began:
+ 18:27:15 up 4 days, 16:06, 23 users,  load average: 3.04, 3.43, 2.72
+18:27:15 a new server of 8960 MiB
+What our installer said of the memory, before any crash:
+ok    memory        wants 4 GiB for the kept areas, 2080 MiB for the second Linux and 2 GiB for this one; has 8 GiB
+note  next crash    a first crash is protected. After it this server may have no room for the next second Linux until it is restarted: 424 MiB are left beside the kept areas and the places of two second Linuxes, and from 1280 MiB on there should always be room. raise status says after a crash how it is
+ok    kernel line   areas of others on it: none
+note  its place     about 1 of 100 starts will have no room for the second Linux beside this one. raise status says so then, and one more start is the way out
+ok    second Linux  2080 MiB (at least 2080 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 12 for a region of 3 GiB + 384 for 12 machines + 256 to spare)
+At the next start 3 GiB at 0x100000000 and 1 GiB at 0x1c0000000 are kept, and 2080 MiB are set aside for the second Linux.
+The programs of raise on the server, before the first crash, SHA-256:
+805c436539d8e6de19c45174bbc0e752978816b8e2b4ceeb46e0b794a93218a0  /usr/lib/raise/raise
+fdb3ab8e8cc2fd187edc6a5e1c4fadbb7bb13bedae9e84da3263d538356a27ad  /usr/lib/raise/raise-first
+bf40dd09c719bf4864b3ad8b7219d6d02b2d0a739156fee50ec62c4d86775b94  /usr/lib/raise/raise-net
+b8a2ba85755ed49b04043fb763acf7109db75460145f0f74b8e5c93ef142fa14  /usr/lib/raise/raise-next
+fe435d66bcddd34858f2acd7825d29c486dad0577eddf8feab8b2b33ae48f850  /usr/lib/raise/raise-state
+The end of the test:
+18:32:44 ended with 1, faults 0

@@ -1,0 +1,208 @@
+                                                   [   73.454146] sysrq: Trigger a crash
+[   73.454267] Kernel panic - not syncing: sysrq triggered crash
+[   73.455436] CPU: 3 UID: 0 PID: 4149 Comm: sh Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   73.456956] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[   73.457610] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[   73.458894] Call Trace:
+[   73.459192]  <TASK>
+[   73.459489]  dump_stack_lvl+0x27/0xa0
+[   73.459955]  dump_stack+0x10/0x20
+[   73.460375]  vpanic+0x38c/0x450
+[   73.460728]  panic+0x5f/0x60
+[   73.461056]  sysrq_handle_crash+0x1a/0x20
+[   73.461502]  __handle_sysrq+0xe5/0x260
+[   73.461935]  write_sysrq_trigger+0x62/0x90
+[   73.462384]  proc_reg_write+0x69/0xa0
+[   73.462783]  vfs_write+0x10d/0x480
+[   73.463163]  ksys_write+0x71/0xf0
+[   73.463531]  __x64_sys_write+0x19/0x30
+[   73.463963]  x64_sys_call+0x259/0x26e0
+[   73.464470]  do_syscall_64+0xd9/0x5a0
+[   73.464961]  ? lruvec_stat_mod_folio+0x8b/0xf0
+[   73.465613]  ? set_ptes.isra.0+0x3b/0x90
+[   73.466123]  ? _raw_spin_unlock+0xe/0x40
+[   73.466579]  ? do_anonymous_page+0x106/0x480
+[   73.467052]  ? __pte_offset_map+0x1c/0x140
+[   73.467506]  ? handle_pte_fault+0x1df/0x200
+[   73.467961]  ? __handle_mm_fault+0x56a/0x760
+[   73.468431]  ? count_memcg_events+0x101/0x1d0
+[   73.468909]  ? handle_mm_fault+0x260/0x3a0
+[   73.469355]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0x100
+[   73.469979]  ? irqentry_exit+0x9d/0x640
+[   73.470398]  ? exc_page_fault+0x92/0x1c0
+[   73.470823]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   73.471387] RIP: 0033:0x73483e51c484
+[   73.471780] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d c5 eb 0e 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   73.473708] RSP: 002b:00007ffe08fc89b8 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   73.474506] RAX: ffffffffffffffda RBX: 0000000000000002 RCX: 000073483e51c484
+[   73.475258] RDX: 0000000000000002 RSI: 00005681044e8700 RDI: 0000000000000001
+[   73.476016] RBP: 00007ffe08fc8b00 R08: 000073483e603b20 R09: 0000000000000000
+[   73.476764] R10: 0000000000000001 R11: 0000000000000202 R12: 00005681044e8700
+[   73.477518] R13: 0000000000000001 R14: 0000000000000002 R15: 0000000000000000
+[   73.478275]  </TASK>
+[    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+[    0.005431] Kernel command line: elfcorehdr=0x22c000000 memmap=3072M$0x100000000 memmap=1024M!0x1c0000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=31175406546fdb47@0x101400000 raise.boot=065346b0-a648-4e79-bab4-68474dbe2495
+raise-first: all 4 processors of the dead Linux stopped, 906 ms ago; processor 3 had crashed
+raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+raise-first: 32 MiB of the kept disk are free for what is written now
+raise-first: virtax's module found 1 regions and 1 layers of the dead Linux again, with 214106112 bytes
+raise-next:   1025 ms the worker is told of 1 machines
+raise-next:   1026 ms this program's place among those that are ended when memory runs out: -999
+raise-next:   1204 ms the server's own drives are there
+raise-next:   1237 ms the storage server is started
+raise-next:   2996 ms the network is there
+raise-next:   3026 ms machine mch_22f014125720e5fe7b66 runs, and waits for its disks: boot
+raise-next:   3034 ms machine mch_22f014125720e5fe7b66 goes on
+raise-next:   3036 ms of this crash no machine is known to be the cause
+raise-next:   3036 ms 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+raise-next:   3038 ms what the dead Linux died of is kept
+raise-next:   3870 ms card 0000:00:1f.2 (8086:2922) offers no reset: it has its driver now, ahci
+raise-next:   3871 ms card 0000:00:1f.3 (8086:2930) has no driver here and never had the bus in the dead Linux: nothing to forget
+raise-next:   3874 ms this Linux has 4356 MiB and 3 processors, before it had 1924 MiB; the dead one had 2841 more
+raise-next:   3876 ms 0 pieces with 0 bytes stay away because they are in use
+raise-next:   3877 ms 127 MiB at 0x0 stay away: this Linux woke in a part of it
+raise-next:   3879 ms 48 MiB at 0x50000000 stay away: this Linux woke in a part of it
+raise-next:   3880 ms 15 MiB at 0x78000000 stay away: this Linux woke in a part of it
+raise-next:   3882 ms 64 MiB at 0x228000000 stay away: this Linux woke in a part of it
+raise-next:   3883 ms 96 MiB at 0x280000000 stay away: this Linux woke in a part of it
+raise-next:   3885 ms 723 ms: looked
+raise-next:   3886 ms 723 ms: marked
+raise-next:   3887 ms 826 ms: memory
+raise-next:   3888 ms NOT PROTECTED: nowhere are 2080 MiB free in one piece or two for the next second Linux
+raise-first: it went on in a second Linux with 1 of 1 machines
+raise-first: the server's own system starts beside the machines
+[    3.753900] systemd-journald[304]: Received client request to flush runtime journal.
+[    3.772767] systemd-journald[304]: File /var/log/journal/a7aed043a7ae413cacf20c6b2ced374a/system.journal corrupted or uncleanly shut down, renaming and replacing.
+[    4.153006] input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input4
+[    4.154400] lpc_ich 0000:00:1f.0: I/O space for GPIO uninitialized
+[    4.165375] i801_smbus 0000:00:1f.3: SMBus using PCI interrupt
+[    4.168389] EXT4-fs (vda16): mounted filesystem 57ca1e72-7b1f-4185-ac6f-14411cb96695 r/w with ordered data mode. Quota mode: none.
+[    4.169450] i2c i2c-0: Memory type 0x07 not supported yet, not instantiating SPD
+[    4.187801] input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input3
+[    4.217968] audit: type=1400 audit(1798396126.417:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=471 comm="apparmor_parser"
+[    4.218097] audit: type=1400 audit(1798396126.417:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=473 comm="apparmor_parser"
+[    4.219996] audit: type=1400 audit(1798396126.418:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=472 comm="apparmor_parser"
+[    4.220250] audit: type=1400 audit(1798396126.418:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=475 comm="apparmor_parser"
+[    4.221137] audit: type=1400 audit(1798396126.420:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="balena-etcher" pid=477 comm="apparmor_parser"
+[    4.227575] audit: type=1400 audit(1798396126.427:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="brave" pid=484 comm="apparmor_parser"
+[    4.228163] audit: type=1400 audit(1798396126.427:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="buildah" pid=485 comm="apparmor_parser"
+[    4.233357] audit: type=1400 audit(1798396126.431:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="cam" pid=486 comm="apparmor_parser"
+[    4.233485] audit: type=1400 audit(1798396126.432:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ch-checkns" pid=488 comm="apparmor_parser"
+[    4.233645] audit: type=1400 audit(1798396126.433:11): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ch-run" pid=489 comm="apparmor_parser"
+[    4.234192] audit: type=1400 audit(1798396126.433:12): apparmor="STATUS" operation="profile_load" profile="unconfined" name="chrome" pid=490 comm="apparmor_parser"
+[    4.234332] audit: type=1400 audit(1798396126.433:13): apparmor="STATUS" operation="profile_load" profile="unconfined" name="vscode" pid=491 comm="apparmor_parser"
+[    4.234460] audit: type=1400 audit(1798396126.434:14): apparmor="STATUS" operation="profile_load" profile="unconfined" name="crun" pid=492 comm="apparmor_parser"
+[    4.244152] audit: type=1400 audit(1798396126.436:15): apparmor="STATUS" operation="profile_load" profile="unconfined" name="devhelp" pid=493 comm="apparmor_parser"
+[    4.244325] audit: type=1400 audit(1798396126.443:16): apparmor="STATUS" operation="profile_load" profile="unconfined" name="epiphany" pid=496 comm="apparmor_parser"
+[    4.247591] audit: type=1400 audit(1798396126.444:17): apparmor="STATUS" operation="profile_load" profile="unconfined" name="element-desktop" pid=495 comm="apparmor_parser"
+[    4.249747] audit: type=1400 audit(1798396126.448:18): apparmor="STATUS" operation="profile_load" profile="unconfined" name="evolution" pid=497 comm="apparmor_parser"
+[    4.251575] audit: type=1400 audit(1798396126.450:19): apparmor="STATUS" operation="profile_load" profile="unconfined" name="flatpak" pid=500 comm="apparmor_parser"
+[    4.251703] audit: type=1400 audit(1798396126.450:20): apparmor="STATUS" operation="profile_load" profile="unconfined" name="firefox" pid=499 comm="apparmor_parser"
+[    4.252156] audit: type=1400 audit(1798396126.452:21): apparmor="STATUS" operation="profile_load" profile="unconfined" name="foliate" pid=502 comm="apparmor_parser"
+[    4.253086] audit: type=1400 audit(1798396126.452:22): apparmor="STATUS" operation="profile_load" profile="unconfined" name="github-desktop" pid=505 comm="apparmor_parser"
+[    4.253369] audit: type=1400 audit(1798396126.452:23): apparmor="STATUS" operation="profile_load" profile="unconfined" name="geary" pid=503 comm="apparmor_parser"
+[    4.259063] audit: type=1400 audit(1798396126.457:24): apparmor="STATUS" operation="profile_load" profile="unconfined" name="kchmviewer" pid=509 comm="apparmor_parser"
+[    4.259341] audit: type=1400 audit(1798396126.457:25): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ipa_verify" pid=508 comm="apparmor_parser"
+[    4.259978] audit: type=1400 audit(1798396126.459:26): apparmor="STATUS" operation="profile_load" profile="unconfined" name="goldendict" pid=507 comm="apparmor_parser"
+[    4.261342] audit: type=1400 audit(1798396126.461:27): apparmor="STATUS" operation="profile_load" profile="unconfined" name="keybase" pid=511 comm="apparmor_parser"
+[    4.261637] audit: type=1400 audit(1798396126.461:28): apparmor="STATUS" operation="profile_load" profile="unconfined" name="libcamerify" pid=513 comm="apparmor_parser"
+[    4.262240] audit: type=1400 audit(1798396126.461:29): apparmor="STATUS" operation="profile_load" profile="unconfined" name="linux-sandbox" pid=514 comm="apparmor_parser"
+[    4.262823] audit: type=1400 audit(1798396126.463:30): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lc-compliance" pid=512 comm="apparmor_parser"
+[    4.264147] audit: type=1400 audit(1798396126.463:31): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-attach" pid=517 comm="apparmor_parser"
+[    4.266330] audit: type=1400 audit(1798396126.466:32): apparmor="STATUS" operation="profile_load" profile="unconfined" name="loupe" pid=515 comm="apparmor_parser"
+[    4.266950] audit: type=1400 audit(1798396126.466:33): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-create" pid=518 comm="apparmor_parser"
+[    4.268665] audit: type=1400 audit(1798396126.468:34): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lsb_release" pid=516 comm="apparmor_parser"
+[    4.269921] audit: type=1400 audit(1798396126.469:35): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-destroy" pid=519 comm="apparmor_parser"
+[    4.271932] audit: type=1400 audit(1798396126.471:36): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-execute" pid=520 comm="apparmor_parser"
+[    4.273178] audit: type=1400 audit(1798396126.472:37): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-unshare" pid=522 comm="apparmor_parser"
+[    4.275329] audit: type=1400 audit(1798396126.474:38): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-usernsexec" pid=523 comm="apparmor_parser"
+[    4.277285] audit: type=1400 audit(1798396126.476:39): apparmor="STATUS" operation="profile_load" profile="unconfined" name="lxc-stop" pid=521 comm="apparmor_parser"
+[    4.285017] audit: type=1400 audit(1798396126.483:40): apparmor="STATUS" operation="profile_load" profile="unconfined" name="msedge" pid=525 comm="apparmor_parser"
+[    4.289884] audit: type=1400 audit(1798396126.487:41): apparmor="STATUS" operation="profile_load" profile="unconfined" name="nautilus" pid=529 comm="apparmor_parser"
+[    4.291522] audit: type=1400 audit(1798396126.490:42): apparmor="STATUS" operation="profile_load" profile="unconfined" name="notepadqq" pid=531 comm="apparmor_parser"
+[    4.292632] audit: type=1400 audit(1798396126.492:43): apparmor="STATUS" operation="profile_load" profile="unconfined" name="mmdebstrap" pid=524 comm="apparmor_parser"
+[    4.294342] audit: type=1400 audit(1798396126.493:44): apparmor="STATUS" operation="profile_load" profile="unconfined" name=(name) pid=534 comm="apparmor_parser"
+[    4.297334] audit: type=1400 audit(1798396126.496:45): apparmor="STATUS" operation="profile_load" profile="unconfined" name="opera" pid=537 comm="apparmor_parser"
+[    4.298755] audit: type=1400 audit(1798396126.498:46): apparmor="STATUS" operation="profile_load" profile="unconfined" name="nvidia_modprobe" pid=533 comm="apparmor_parser"
+[    4.299017] audit: type=1400 audit(1798396126.498:47): apparmor="STATUS" operation="profile_load" profile="unconfined" name="nvidia_modprobe//kmod" pid=533 comm="apparmor_parser"
+[    4.300130] audit: type=1400 audit(1798396126.499:48): apparmor="STATUS" operation="profile_load" profile="unconfined" name="opam" pid=536 comm="apparmor_parser"
+[    4.300763] audit: type=1400 audit(1798396126.500:49): apparmor="STATUS" operation="profile_load" profile="unconfined" name="pageedit" pid=538 comm="apparmor_parser"
+[    4.301436] audit: type=1400 audit(1798396126.501:50): apparmor="STATUS" operation="profile_load" profile="unconfined" name="plasmashell" pid=539 comm="apparmor_parser"
+[    4.301676] audit: type=1400 audit(1798396126.501:51): apparmor="STATUS" operation="profile_load" profile="unconfined" name="plasmashell//QtWebEngineProcess" pid=539 comm="apparmor_parser"
+[    4.305382] audit: type=1400 audit(1798396126.503:52): apparmor="STATUS" operation="profile_load" profile="unconfined" name="podman" pid=540 comm="apparmor_parser"
+[    4.307082] audit: type=1400 audit(1798396126.505:53): apparmor="STATUS" operation="profile_load" profile="unconfined" name="qcam" pid=543 comm="apparmor_parser"
+[    4.307669] audit: type=1400 audit(1798396126.507:54): apparmor="STATUS" operation="profile_load" profile="unconfined" name="privacybrowser" pid=542 comm="apparmor_parser"
+[    4.309651] audit: type=1400 audit(1798396126.509:55): apparmor="STATUS" operation="profile_load" profile="unconfined" name="qutebrowser" pid=546 comm="apparmor_parser"
+[    4.310678] audit: type=1400 audit(1798396126.510:56): apparmor="STATUS" operation="profile_load" profile="unconfined" name="qmapshack" pid=545 comm="apparmor_parser"
+[    4.311566] audit: type=1400 audit(1798396126.511:57): apparmor="STATUS" operation="profile_load" profile="unconfined" name="rpm" pid=548 comm="apparmor_parser"
+[    4.312159] audit: type=1400 audit(1798396126.511:58): apparmor="STATUS" operation="profile_load" profile="unconfined" name="rootlesskit" pid=547 comm="apparmor_parser"
+[    4.312953] audit: type=1400 audit(1798396126.512:59): apparmor="STATUS" operation="profile_load" profile="unconfined" name="polypane" pid=541 comm="apparmor_parser"
+[    4.313683] audit: type=1400 audit(1798396126.513:60): apparmor="STATUS" operation="profile_load" profile="unconfined" name="rssguard" pid=549 comm="apparmor_parser"
+[    4.313936] audit: type=1400 audit(1798396126.513:61): apparmor="STATUS" operation="profile_load" profile="unconfined" name="runc" pid=550 comm="apparmor_parser"
+[    4.314989] audit: type=1400 audit(1798396126.514:62): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-adduser" pid=553 comm="apparmor_parser"
+[    4.315251] audit: type=1400 audit(1798396126.514:63): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-abort" pid=552 comm="apparmor_parser"
+[    4.316020] audit: type=1400 audit(1798396126.516:64): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild" pid=551 comm="apparmor_parser"
+[    4.319038] audit: type=1400 audit(1798396126.517:65): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-apt" pid=554 comm="apparmor_parser"
+[    4.319295] audit: type=1400 audit(1798396126.518:66): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-clean" pid=557 comm="apparmor_parser"
+[    4.322334] audit: type=1400 audit(1798396126.521:67): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-createchroot" pid=558 comm="apparmor_parser"
+[    4.323879] audit: type=1400 audit(1798396126.522:68): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-distupgrade" pid=562 comm="apparmor_parser"
+[    4.325960] audit: type=1400 audit(1798396126.525:69): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-destroychroot" pid=561 comm="apparmor_parser"
+[    4.326577] audit: type=1400 audit(1798396126.526:70): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-hold" pid=563 comm="apparmor_parser"
+[    4.338464] audit: type=1400 audit(1798396126.536:71): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-unhold" pid=566 comm="apparmor_parser"
+[    4.338713] audit: type=1400 audit(1798396126.537:72): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-update" pid=569 comm="apparmor_parser"
+[    4.340666] audit: type=1400 audit(1798396126.540:73): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-shell" pid=565 comm="apparmor_parser"
+[    4.345622] audit: type=1400 audit(1798396126.541:74): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-upgrade" pid=570 comm="apparmor_parser"
+[    4.345847] audit: type=1400 audit(1798396126.544:75): apparmor="STATUS" operation="profile_load" profile="unconfined" name="signal-desktop" pid=572 comm="apparmor_parser"
+[    4.348283] audit: type=1400 audit(1798396126.547:76): apparmor="STATUS" operation="profile_load" profile="unconfined" name="sbuild-checkpackages" pid=556 comm="apparmor_parser"
+[    4.349399] audit: type=1400 audit(1798396126.549:77): apparmor="STATUS" operation="profile_load" profile="unconfined" name="slack" pid=574 comm="apparmor_parser"
+[    4.350650] audit: type=1400 audit(1798396126.550:78): apparmor="STATUS" operation="profile_load" profile="unconfined" name="slirp4netns" pid=575 comm="apparmor_parser"
+[    4.351316] audit: type=1400 audit(1798396126.550:79): apparmor="STATUS" operation="profile_load" profile="unconfined" name="steam" pid=576 comm="apparmor_parser"
+[    4.353024] audit: type=1400 audit(1798396126.552:80): apparmor="STATUS" operation="profile_load" profile="unconfined" name="stress-ng" pid=577 comm="apparmor_parser"
+[    4.354435] audit: type=1400 audit(1798396126.554:81): apparmor="STATUS" operation="profile_load" profile="unconfined" name="scide" pid=571 comm="apparmor_parser"
+[    4.363294] audit: type=1400 audit(1798396126.562:82): apparmor="STATUS" operation="profile_load" profile="unconfined" name="thunderbird" pid=581 comm="apparmor_parser"
+[    4.363470] audit: type=1400 audit(1798396126.562:83): apparmor="STATUS" operation="profile_load" profile="unconfined" name="surfshark" pid=578 comm="apparmor_parser"
+[    4.363720] audit: type=1400 audit(1798396126.562:84): apparmor="STATUS" operation="profile_load" profile="unconfined" name="systemd-coredump" pid=580 comm="apparmor_parser"
+[    4.370280] audit: type=1400 audit(1798396126.569:85): apparmor="STATUS" operation="profile_load" profile="unconfined" name="toybox" pid=583 comm="apparmor_parser"
+[    4.370870] audit: type=1400 audit(1798396126.570:86): apparmor="STATUS" operation="profile_load" profile="unconfined" name="trinity" pid=585 comm="apparmor_parser"
+[    4.373115] audit: type=1400 audit(1798396126.572:87): apparmor="STATUS" operation="profile_load" profile="unconfined" name="tuxedo-control-center" pid=587 comm="apparmor_parser"
+[    4.378414] audit: type=1400 audit(1798396126.578:88): apparmor="STATUS" operation="profile_load" profile="unconfined" name="tup" pid=586 comm="apparmor_parser"
+[    4.402563] audit: type=1400 audit(1798396126.601:89): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_apt_news" pid=588 comm="apparmor_parser"
+[    4.412335] audit: type=1400 audit(1798396126.611:90): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache" pid=589 comm="apparmor_parser"
+[    4.412494] audit: type=1400 audit(1798396126.611:91): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//apt_methods" pid=589 comm="apparmor_parser"
+[    4.412640] audit: type=1400 audit(1798396126.611:92): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//apt_methods_gpgv" pid=589 comm="apparmor_parser"
+[    4.412788] audit: type=1400 audit(1798396126.611:93): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//cloud_id" pid=589 comm="apparmor_parser"
+[    4.412952] audit: type=1400 audit(1798396126.611:94): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//dpkg" pid=589 comm="apparmor_parser"
+[    4.413101] audit: type=1400 audit(1798396126.611:95): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//ps" pid=589 comm="apparmor_parser"
+[    4.413256] audit: type=1400 audit(1798396126.611:96): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//ubuntu_distro_info" pid=589 comm="apparmor_parser"
+[    4.413437] audit: type=1400 audit(1798396126.611:97): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache_systemctl" pid=589 comm="apparmor_parser"
+[    4.413585] audit: type=1400 audit(1798396126.611:98): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache_systemd_detect_virt" pid=589 comm="apparmor_parser"
+[    4.413742] audit: type=1400 audit(1798396126.613:99): apparmor="STATUS" operation="profile_load" profile="unconfined" name="unix-chkpwd" pid=591 comm="apparmor_parser"
+[    4.423391] audit: type=1400 audit(1798396126.613:100): apparmor="STATUS" operation="profile_load" profile="unconfined" name="unprivileged_userns" pid=592 comm="apparmor_parser"
+[    4.423660] audit: type=1400 audit(1798396126.616:101): apparmor="STATUS" operation="profile_load" profile="unconfined" name="userbindmount" pid=593 comm="apparmor_parser"
+[    4.423891] audit: type=1400 audit(1798396126.620:102): apparmor="STATUS" operation="profile_load" profile="unconfined" name="/usr/bin/man" pid=594 comm="apparmor_parser"
+[    4.424149] audit: type=1400 audit(1798396126.620:103): apparmor="STATUS" operation="profile_load" profile="unconfined" name="man_filter" pid=594 comm="apparmor_parser"
+[    4.425197] audit: type=1400 audit(1798396126.620:104): apparmor="STATUS" operation="profile_load" profile="unconfined" name="man_groff" pid=594 comm="apparmor_parser"
+[    4.425487] audit: type=1400 audit(1798396126.620:105): apparmor="STATUS" operation="profile_load" profile="unconfined" name="tcpdump" pid=595 comm="apparmor_parser"
+[    4.425754] audit: type=1400 audit(1798396126.625:106): apparmor="STATUS" operation="profile_load" profile="unconfined" name="uwsgi-core" pid=597 comm="apparmor_parser"
+[    4.434333] audit: type=1400 audit(1798396126.631:107): apparmor="STATUS" operation="profile_load" profile="unconfined" name="vdens" pid=599 comm="apparmor_parser"
+[    4.435522] audit: type=1400 audit(1798396126.634:108): apparmor="STATUS" operation="profile_load" profile="unconfined" name="rsyslogd" pid=596 comm="apparmor_parser"
+[    4.437719] audit: type=1400 audit(1798396126.636:109): apparmor="STATUS" operation="profile_load" profile="unconfined" name="vivaldi-bin" pid=601 comm="apparmor_parser"
+[    4.441732] audit: type=1400 audit(1798396126.641:110): apparmor="STATUS" operation="profile_load" profile="unconfined" name="vpnns" pid=602 comm="apparmor_parser"
+[    4.443664] audit: type=1400 audit(1798396126.643:111): apparmor="STATUS" operation="profile_load" profile="unconfined" name="wike" pid=603 comm="apparmor_parser"
+[    4.448155] audit: type=1400 audit(1798396126.648:112): apparmor="STATUS" operation="profile_load" profile="unconfined" name="wpcom" pid=604 comm="apparmor_parser"
+[    4.456688] audit: type=1400 audit(1798396126.656:113): apparmor="STATUS" operation="profile_load" profile="unconfined" name="virtiofsd" pid=600 comm="apparmor_parser"
+[    4.459338] audit: type=1400 audit(1798396126.659:114): apparmor="STATUS" operation="profile_load" profile="unconfined" name="transmission-cli" pid=584 comm="apparmor_parser"
+[    4.459465] audit: type=1400 audit(1798396126.659:115): apparmor="STATUS" operation="profile_load" profile="unconfined" name="transmission-daemon" pid=584 comm="apparmor_parser"
+[    4.459588] audit: type=1400 audit(1798396126.659:116): apparmor="STATUS" operation="profile_load" profile="unconfined" name="transmission-gtk" pid=584 comm="apparmor_parser"
+[    4.459711] audit: type=1400 audit(1798396126.659:117): apparmor="STATUS" operation="profile_load" profile="unconfined" name="transmission-qt" pid=584 comm="apparmor_parser"
+[    4.511536] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    4.511844] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    4.512023] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[    4.565279] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    4.566915] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    4.686751] audit: type=1400 audit(1798396126.866:118): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=691 comm="apparmor_parser"
+[    4.726501] NET: Registered PF_QIPCRTR protocol family
+
+Ubuntu 24.04.5 LTS ayw99-4 ttyS0
+
+ayw99-4 login: 

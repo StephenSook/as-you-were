@@ -1,0 +1,19 @@
+The connection that asks: 2,028 lines, the last with the count 2028, and 6,111 packets. The machine sent 151,085 bytes, and 0 packets of it a second time.
+  1 silences at a panic, from 3,473 to 3,473 ms, the middle 3,473. The longest other one: 228 ms, and 0 of them were over 600 ms. By the packets the longest was 3,473 ms.
+The connection that listens: 1,038 lines, the last with the count 1038, and 2,082 packets. The machine sent 76,248 bytes, and 0 packets of it a second time.
+  1 silences at a panic, from 3,492 to 3,492 ms, the middle 3,492. The longest other one: 230 ms, and 0 of them were over 600 ms. By the packets the longest was 3,492 ms.
+The machine's file has 2 start, 2,028 lines for the one and 1,038 for the other.
+The machine was up for 1 s at the first line and for 111 s at the last, and looked at its memory 22 times.
+The servers panicked 2 times: A 2.
+LOST: the machine
+  the machine's file has not one start, that of the lines that came, 1 times: 2
+LOST: the connection that asks
+  the caller got no line for its number, 1 times: number 2029: ConnectionResetError: [Errno 104] Connection reset by peer
+  a packet broke the connection off, 1 times: packet 6111, from the machine
+  no line came after a crash, 1 times: panic 2, of server A
+LOST: the connection that listens
+  it did not end in order, 1 times: no word of the machine that it stopped
+  the caller got no line for its number, 1 times: number 1039: ConnectionError: no line came until the end
+  a packet ended the connection, 1 times: packet 2082, from the caller
+  no line came after a crash, 1 times: panic 2, of server A
+LOST
