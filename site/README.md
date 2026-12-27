@@ -183,7 +183,7 @@ A link can open the replay at such a moment, with or without `?run=<id>` before 
 
 Without scripts the bars are a picture, and `#silence` and `#answer` lead to the same two places of the list under the first screen. Only the first run is there then, because `?run=<id>` needs scripts.
 
-On a screen that is a little lower than the stage the first scroll brings up its foot, and only then the page tips. When the page scrolls by itself, any scroll of the reader stops it.
+On a screen a little shorter than the stage, the first scroll shows the lower edge of the stage, and only then the page tips. When the page scrolls by itself, any scroll of the reader stops it. If the page then rests half tipped, it moves on after a short rest, until it is fully tipped or flat again.
 Without scripts, with reduced motion, or on a screen lower than 560 px nothing tips. The run is then a plain list under the first screen.
 
 ## Fonts and tools
