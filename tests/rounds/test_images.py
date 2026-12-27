@@ -258,3 +258,12 @@ def test_no_port_of_an_image_is_open_to_others(make, callers, address, let, well
             make(rig, owner)
     asked, = [args for kind, args in rig.asked if kind == "port"]
     assert [asked[at + 1] for at, word in enumerate(asked) if word == "--from"] == callers
+
+
+@pytest.mark.parametrize("make", MAKERS.values(), ids=MAKERS)
+def test_nothing_is_made_when_nobody_can_say_who_may_come(make):
+    rig = Asked([HERE], "8.8.8.8", [HERE])
+    rig.callers = lambda: (_ for _ in ()).throw(ValueError("listener address"))
+    with pytest.raises(ValueError, match="listener address"):
+        make(rig, argparse.Namespace(run="r"))
+    assert not rig.asked

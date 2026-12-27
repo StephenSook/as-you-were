@@ -75,11 +75,11 @@ def invoke(args, script=None, timeout=30):
     return result.stdout.strip()
 
 
-def let_in(rig, owner, machine, port):
+def let_in(rig, owner, machine, port, callers):
     """A public port that leads to this one of the machine, for whoever asks here and for nobody else. A port of virtax that is made
     without --from is open to every address, whatever the server's firewall says. No program of these rounds keeps others out by
-    itself, so on a real server only the computer that asks may reach them (Rig.callers)."""
-    callers = rig.callers()
+    itself, so on a real server only the computer that asks may reach them. `callers` is what Rig.callers says, asked before
+    anything is made: when it cannot say who that is, no machine is there that nobody guards."""
     allocation = rig.make(owner, "port", "allocate", "ports", "tcp", "--to", f"{machine}:eth0:{port}",
                           *(word for block in callers for word in ("--from", block)))
     # virtax says itself who is let in. Without callers it is everybody, and then the address has to be a private one.
@@ -89,13 +89,14 @@ def let_in(rig, owner, machine, port):
 
 
 def service(rig, owner, name, port, *flags, command=()):
+    callers = rig.callers()
     disk = rig.make(owner, "disk", "from-image", IMAGES[name])["id"]
     rig.vx("disk", "wait", disk, timeout=300)
     net = rig.make(owner, "network", "create")["id"]
     machine = rig.make(owner, "machine", "create", disk, "--name", owner.run + "-" + name,
                        "--cpus", "1", "--memory", "512M", "--net", "eth0=" + net, "--wait",
                        *flags, command=command)["id"]
-    return machine, let_in(rig, owner, machine, port)
+    return machine, let_in(rig, owner, machine, port, callers)
 
 
 class Databases:

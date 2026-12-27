@@ -125,13 +125,14 @@ class Service:
         self.over, self.busy, self.lost, self.wire = threading.Event(), None, False, None
 
     def create(self, rig, owner):
+        callers = rig.callers()
         disk = rig.make(owner, "disk", "from-image", self.image)["id"]
         rig.vx("disk", "wait", disk, timeout=300)
         net = rig.make(owner, "network", "create")["id"]
         self.machine = rig.make(owner, "machine", "create", disk, "--name", f"{owner.run}-{self.name}", "--cpus", "1", "--memory",
                                 self.memory, "--net", "eth0=" + net, "--wait", *self.flags,
                                 command=("--", *self.command) if self.command else ())["id"]
-        address, port = let_in(rig, owner, self.machine, self.port)
+        address, port = let_in(rig, owner, self.machine, self.port, callers)
         self.target = address, int(port)
 
     def open(self, wire):
