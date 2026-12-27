@@ -1,8 +1,8 @@
 # A server crashes under a machine with three disks
 
-Before this test every machine that we crashed had one disk. Here one has three: a first disk that it starts from, a second one that
+Before this test every machine that I crashed had one disk. Here one has three: a first disk that it starts from, a second one that
 it was made with, and a third one that virtax attached while it ran. Seven writers in it write line after line on the three disks,
-and each line is flushed before its number is said to a caller outside. Then Linux on the server panics, and our second Linux runs
+and each line is flushed before its number is said to a caller outside. Then Linux on the server panics, and my second Linux runs
 the machine on.
 
 **All 3 rounds passed.** None of the seven connections was opened again, and no number is missing on any of them. Every line that was
@@ -46,15 +46,15 @@ has 96 MiB, its writer waits 0.1 s after each line ([`disks_guest.py`](../../tes
 Machine B stood beside it on the same server, with one disk. The silences are those that the outside caller of every other round
 heard, and [`judge.py`](../../tests/rounds/judge.py) judged A and B as it does there.
 
-Round 1 waited longer than the two after it: its open lines took 2.7 to 2.9 s, and theirs 1.6 to 1.7 s. We don't know why.
+Round 1 waited longer than the two after it: its open lines took 2.7 to 2.9 s, and theirs 1.6 to 1.7 s. I don't know why.
 
-Round 2 had a small load of ours beside it: from 07:03:00 to 07:03:52 a program read the files of round 1 on one processor of the same
-computer, and the panic came at 07:03:20. That was our slip.
+Round 2 had a small load of mine beside it: from 07:03:00 to 07:03:52 a program read the files of round 1 on one processor of the same
+computer, and the panic came at 07:03:20. That was my slip.
 
 ## What came before the rounds
 
 [`control`](control) is virtax 0.1.19 alone: one crash with the same programs, at 05:28 UTC, before the plan was public. Both machines
-and all seven connections were lost, as they had to be. Before it there was one crash with an earlier build of ours, at 05:14 UTC. It
+and all seven connections were lost, as they had to be. Before it there was one crash with an earlier build of mine, at 05:14 UTC. It
 passed. The plan names both, and they are in no number.
 
 ## What this does not show

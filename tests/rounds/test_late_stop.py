@@ -90,7 +90,7 @@ def test_no_processor_of_a_real_server_was_late():
             ages = re.findall(r"all 12 processors of the dead Linux stopped, (\d+) ms ago", console)
             assert len(set(ages)) == 1, folder
             waited.append(int(ages[0]))
-    assert f"In the {len(waited)} kept crashes of our rented real servers it is {min(waited)} to {max(waited)} ms" in " ".join(PAGE.split())
+    assert f"In the {len(waited)} kept crashes of the rented real servers it is {min(waited)} to {max(waited)} ms" in " ".join(PAGE.split())
 
 
 def losses(console, far):
