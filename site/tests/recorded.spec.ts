@@ -184,8 +184,8 @@ test('the line at the foot keeps clear of the button, of the result, of the way 
 })
 
 // The band of the sample takes height from the servers, so the lowest screens are looked at here, on the page that people see.
-test('a phone on its side has the button on its first screen, clear of the servers and of the words under it', async ({ page }) => {
-  for (const path of ['/', '/?run=real', '/?run=one'])
+for (const path of ['/', '/?run=real', '/?run=one'])
+  test(`${path}: a phone on its side has the button on its first screen, clear of the servers and of the words under it`, async ({ page }) => {
     for (const [width, height] of [[932, 430], [844, 390], [740, 412], [667, 375]] as const) {
       await page.setViewportSize({ width, height })
       await page.goto(path)
@@ -205,7 +205,7 @@ test('a phone on its side has the button on its first screen, clear of the serve
       await page.locator('.crash').click()
       await expect(page.locator('.intro')).toBeHidden()
     }
-})
+  })
 
 test('the words of the panic stay on their server on the lowest screens too', async ({ page }) => {
   test.slow()
