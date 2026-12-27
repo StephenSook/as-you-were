@@ -611,7 +611,7 @@ def main():
         p.error("--looks is about our second Linux")
     os.umask(0o077)
     args.folder.mkdir(parents=True)
-    with ExitStack() as stack:
+    with died.searched_after(args.folder), ExitStack() as stack:
         found = run(args, stack)
     print(words(found))
     return 0 if as_it_should_be(found) else 1

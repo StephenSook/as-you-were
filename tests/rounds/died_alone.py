@@ -98,13 +98,14 @@ def main():
     died.HIT = Rig(60)
     root, good = Path(os.environ["ALONE"]), True
     root.mkdir(parents=True)
-    for way in WAYS:
-        (root / way).mkdir()
-        found = one(root / way, way)
-        good = as_expected(found) and good
-        print(json.dumps(found), "as expected" if as_expected(found) else "NOT as expected", flush=True)
-        if found["login_s"] is None:
-            break
+    with died.searched_after(root):
+        for way in WAYS:
+            (root / way).mkdir()
+            found = one(root / way, way)
+            good = as_expected(found) and good
+            print(json.dumps(found), "as expected" if as_expected(found) else "NOT as expected", flush=True)
+            if found["login_s"] is None:
+                break
     return 0 if good else 1
 
 
