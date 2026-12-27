@@ -9,6 +9,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 
 import pytest
 
@@ -267,3 +268,21 @@ def test_nothing_is_made_when_nobody_can_say_who_may_come(make):
     with pytest.raises(ValueError, match="listener address"):
         make(rig, argparse.Namespace(run="r"))
     assert not rig.asked
+
+
+RECORDED = Path(__file__).resolve().parents[2] / "results/images"
+RUNS = sorted(path.name.removesuffix(".tar.xz") for path in RECORDED.glob("*.tar.xz"))
+
+
+def test_the_recorded_images_are_counted_again():
+    if RUNS:
+        assert "\n".join(images_judge.count(RECORDED)) + "\n" == (RECORDED / "count.txt").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("name", RUNS)
+def test_both_judges_say_the_same_of_the_witness_beside_the_images(name, tmp_path, replay):
+    with tarfile.open(RECORDED / f"{name}.tar.xz") as packed:
+        packed.extractall(tmp_path, filter="data")
+    said = images_judge.report(tmp_path / name)
+    assert replay(tmp_path / name / "1-live")[0] == "PASS" and replay(tmp_path / name / "1-panic")[0] == said["witness"]
+    assert images_judge.expected(tmp_path / name, said)

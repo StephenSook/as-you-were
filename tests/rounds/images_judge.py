@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Did each of six stock images go on after a crash of its server? Read from what images.py wrote down.
 
-  images_judge.py <folder>...        the folder of a run
+  images_judge.py <folder>...             the folder of a run
+  images_judge.py --count <folder>        each image of all runs that lie packed in this folder. The result is its count.txt, with a
+                                          FACT line for each number that a text may name
 
 Each image has a verdict of its own. PASS needs all of this:
 - The outside witness beside it says of the same crash that its machine went on, or that it did not: then the crash was one.
@@ -14,6 +16,8 @@ FAIL names what is wrong, and INCOMPLETE what is missing."""
 import json
 from pathlib import Path
 import sys
+import tarfile
+import tempfile
 
 if __package__:
     from . import judge
@@ -155,7 +159,28 @@ def lines(said):
         yield " ".join(["  " + name, row["verdict"], *row["reasons"], silent]).rstrip()
 
 
+def count(folder):
+    """The lines of count.txt."""
+    for packed in sorted(Path(folder).glob("*.tar.xz")):
+        name = packed.name.removesuffix(".tar.xz")
+        with tempfile.TemporaryDirectory() as there, tarfile.open(packed) as files:
+            files.extractall(there, filter="data")
+            run, said = Run(Path(there) / name), report(Path(there) / name)
+            meta, = rows(run.path(run.trials[-1]) / "meta.json")
+            ran, version = meta["provenance"], meta["virtax"].split(",")[0]
+        yield f"== {name}: {'our build ' + ran['build'] if run.takeover else 'virtax alone, ' + version}"
+        yield from lines(said)
+        went_on = [row["silent_ms"] for row in said["images"].values() if row["verdict"] == "PASS"]
+        fact = dict(worst=None, commit=ran["build"] or ran["commit"], run=name)
+        yield "FACT " + json.dumps(dict(fact, id=f"{name}-went-on", value=len(went_on), unit="images", n=len(said["images"])))
+        if went_on:
+            yield "FACT " + json.dumps(dict(fact, id=f"{name}-longest-pause-ms", value=max(went_on), unit="ms", n=len(went_on)))
+
+
 def main():
+    if sys.argv[1:2] == ["--count"] and len(sys.argv) == 3:
+        print(*count(sys.argv[2]), sep="\n")
+        return 0
     good = True
     for root in sys.argv[1:]:
         said = report(root)

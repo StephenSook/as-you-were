@@ -6,6 +6,7 @@ from contextlib import ExitStack
 import json
 from pathlib import Path
 import shutil
+import tarfile
 import threading
 
 import pytest
@@ -214,3 +215,26 @@ def test_a_small_machine_is_asked_for(monkeypatch):
     small = dozens.Small(1, 128)
     small.make(None, "machine", "create", "d", "--cpus", str(small.cpus), "--memory", "512M", "--net", "512M")
     assert asked == [("machine", ("create", "d", "--cpus", "1", "--memory", "128M", "--net", "512M"))]
+
+
+RECORDED = Path(__file__).resolve().parents[2] / "results/dozens"
+
+
+@pytest.fixture(scope="module", params=sorted(path.name.removesuffix(".tar.xz") for path in RECORDED.glob("*.tar.xz")))
+def recorded(request, tmp_path_factory):
+    to = tmp_path_factory.mktemp("recorded")
+    with tarfile.open(RECORDED / f"{request.param}.tar.xz") as packed:
+        packed.extractall(to, filter="data")
+    return to / request.param
+
+
+def test_the_recorded_machines_are_counted_again():
+    assert "\n".join(dozens_judge.count(RECORDED)) + "\n" == (RECORDED / "count.txt").read_text(encoding="utf-8")
+
+
+def test_both_judges_say_the_same_of_each_recorded_machine(recorded, replay):
+    said = dozens_judge.report(recorded)
+    for trial in json.loads((recorded / "cases.json").read_text()):
+        verdict = replay(recorded / f"{trial['round']}-{trial['case']}")[0]
+        lost = trial["case"] == "panic" and trial["round"] in {*said["not_on"]} - {*said["stopped_later"]}
+        assert verdict == ("FAIL" if lost else "PASS")

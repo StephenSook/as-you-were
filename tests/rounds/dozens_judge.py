@@ -2,7 +2,9 @@
 """How many of dozens of machines on one server went on after its crash, and how long was each of them silent? Read from what
 dozens.py wrote down.
 
-  dozens_judge.py <folder>...        the folder of a run
+  dozens_judge.py <folder>...             the folder of a run
+  dozens_judge.py --count <folder>        what became of each machine of all runs that lie packed in this folder. The result is its
+                                          count.txt, with a FACT line for each number that a text may name
 
 Each machine is judged by itself, by the judge of every other round. PASS: every one of them went on after the same crash, and
 each is another machine. FAIL: at least one did not, and `not_on` names the rounds of those. INCOMPLETE: of at least one the
@@ -13,6 +15,8 @@ is not there then as the same machine is in `not_on` and in `stopped_later`. The
 import json
 from pathlib import Path
 import sys
+import tarfile
+import tempfile
 
 if __package__:
     from . import judge
@@ -130,7 +134,52 @@ def lines(said):
         yield "  unclear: the machines of the rounds " + ", ".join(map(str, said["unclear"]))
 
 
+def each(root, said):
+    """Of each machine: its longest pause between two answers in ms, which began at the crash, and how long after the order to crash the
+    last answer on its old connections came."""
+    for trial in rounds(root)[1]:
+        r = judge.Round(path(root, trial))
+        times = [row["t_ms"] for row in map(json.loads, (path(root, trial) / "guest.jsonl").read_text().splitlines())]
+        asked = r.steps["panic"]["asked_ms"]
+        yield trial["round"], max(then - before for before, then in zip(times, times[1:])), times[-1] - asked
+
+
+def count(folder):
+    """The lines of count.txt."""
+    for packed in sorted(Path(folder).glob("*.tar.xz")):
+        name = packed.name.removesuffix(".tar.xz")
+        with tempfile.TemporaryDirectory() as there, tarfile.open(packed) as files:
+            files.extractall(there, filter="data")
+            root = Path(there) / name
+            said, takeover = report(root), rounds(root)[1][0]["takeover"]
+            ran = judge.Round(path(root, rounds(root)[1][0])).meta["provenance"]
+            yield f"== {name}: {'our build ' + ran['build'] if takeover else 'virtax alone, ' + judge.Round(path(root, rounds(root)[1][0])).meta['virtax'].split(',')[0]}"
+            yield f"{said['verdict']} {' '.join(said['reasons'])}: {said['went_on']} of {said['machines']} machines went on"
+            yield from lines(said)
+            pauses = {}
+            for number, pause, last in each(root, said):
+                back = last > 1000  # An answer that late comes from no Linux that was told to crash.
+                how = "went on" if str(number) in said["silent_ms"] else "came back and stopped later" if back else "did not come back"
+                pauses[number] = pause
+                yield f"machine {number:2}: {how}" + (f", longest pause {pause:,} ms, last answer on the old connections {last:,} ms after the order"
+                                                     if back else "")
+            for row in map(json.loads, (root / "memory.jsonl").read_text().splitlines()):
+                kept = row["region"]
+                yield (f"memory, {row['when']}: {row['server']['MemAvailable'] >> 10:,} of {row['server']['MemTotal'] >> 10:,} MiB available, "
+                       + (f"{kept['pages'] - kept['free'] >> 20:,} of {kept['pages'] >> 20:,} MiB of the kept region in use, " if kept.get("keeps")
+                          else "") + f"QEMU has {row['qemu_kib'] >> 10:,} MiB")
+            fact = dict(worst=None, commit=ran["build"] or ran["commit"], run=name)
+            yield "FACT " + json.dumps(dict(id=f"{name}-went-on", value=said["went_on"], unit="machines", n=said["machines"], **fact))
+            if takeover:
+                yield "FACT " + json.dumps(dict(fact, id=f"{name}-pause-ms", value=middle(pauses.values()), unit="ms", n=len(pauses),
+                                                worst=max(pauses.values())))
+                yield "FACT " + json.dumps(dict(fact, id=f"{name}-shortest-pause-ms", value=min(pauses.values()), unit="ms", n=len(pauses)))
+
+
 def main():
+    if sys.argv[1:2] == ["--count"] and len(sys.argv) == 3:
+        print(*count(sys.argv[2]), sep="\n")
+        return 0
     good = True
     for root in sys.argv[1:]:
         said = report(root)
