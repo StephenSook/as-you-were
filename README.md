@@ -2,6 +2,8 @@
 
 I made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.**
 
+[The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
+
 **100 of 100.** With the release, that server's Linux then panicked [100 more times](results/rented-4/README.md), under four loads: idle, network traffic, disk writes, and six more machines. Before each panic I restarted the server and made new machines. The judged machine went on every time, and all 75,860 writes that it had confirmed were still on its disk. <!-- fact: rented-4-went-on-after-100, rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1 -->
 For crashes like these on this server, the lower bound of the true share is 96.3% ([how it is reckoned](results/rented-4/README.md)). The caller heard nothing for 1,842 to 3,535 ms. [The plan](results/rented-4/before.md) was public before the first of them. <!-- fact: rented-4-least-after-100, rented-4-silent-after-100 -->
 
