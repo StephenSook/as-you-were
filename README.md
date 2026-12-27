@@ -22,6 +22,13 @@ On virtual servers a small [Kubernetes](results/k3s/README.md) saw no change of 
 
 [How it works and what was hard](#how-it-works) | [Changes to virtax](#built-on-virtax) | [Seven faults we found in it](#faults-we-found-in-virtax) | [More tests](#more-tests) | [How we tested](#how-it-was-tested) | [Cost](#on-a-day-without-a-crash) | [Limits](#limits) | [Try it](#try-it)
 
+| If you have | Look at |
+| --- | --- |
+| a minute | The lines at the top, and [the crashes of the rented server under load](results/rented-4/README.md) <!-- not a result: a reading time and a link --> |
+| five minutes | [How it works](#how-it-works), with [its diagram](docs/pictures/how.svg) <!-- not a result: a reading time and links --> |
+| a quarter of an hour | [How we tested](#how-it-was-tested) and [what it cannot do](docs/LIMITS.md) <!-- not a result: a reading time and links --> |
+| no server | `python3 tests/second-count/count.py --table` counts crashes of the rented server again from their packets, with Python 3.12 <!-- not a result: a command --> |
+
 ## On a real server
 
 | After the panic | [virtax v0.1.19 alone](results/rented-controls-2/README.md) | [As You Were, build 59704e324c85](results/rented-2/README.md) |
