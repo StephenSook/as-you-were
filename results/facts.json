@@ -5360,6 +5360,1116 @@
     "value": 1,
     "worst": 1
   },
+  "planted-faults-ours-hardware-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-hardware",
+    "source_line": "results/planted-faults/ours/summary.txt:179",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "planted-faults-ours-hardware-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-hardware",
+    "source_line": "results/planted-faults/ours/summary.txt:184",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 0.4,
+    "worst": 0.4
+  },
+  "planted-faults-ours-hardware-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-hardware",
+    "source_line": "results/planted-faults/ours/summary.txt:182",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-ours-hardware-login-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-hardware",
+    "source_line": "results/planted-faults/ours/summary.txt:185",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 11.2,
+    "worst": 12.0
+  },
+  "planted-faults-ours-hardware-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-hardware",
+    "source_line": "results/planted-faults/ours/summary.txt:181",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-ours-hardware-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-hardware",
+    "source_line": "results/planted-faults/ours/summary.txt:183",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 6.3,
+    "worst": 7.6
+  },
+  "planted-faults-ours-hardware-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-hardware",
+    "source_line": "results/planted-faults/ours/summary.txt:180",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": 4
+  },
+  "planted-faults-ours-hardware-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-hardware",
+    "source_line": "results/planted-faults/ours/summary.txt:186",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 12.1,
+    "worst": 13.3
+  },
+  "planted-faults-ours-interrupt-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-interrupt",
+    "source_line": "results/planted-faults/ours/summary.txt:187",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "planted-faults-ours-interrupt-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-interrupt",
+    "source_line": "results/planted-faults/ours/summary.txt:192",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.4
+  },
+  "planted-faults-ours-interrupt-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-interrupt",
+    "source_line": "results/planted-faults/ours/summary.txt:190",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-ours-interrupt-login-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-interrupt",
+    "source_line": "results/planted-faults/ours/summary.txt:193",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 10.9,
+    "worst": 13.8
+  },
+  "planted-faults-ours-interrupt-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-interrupt",
+    "source_line": "results/planted-faults/ours/summary.txt:189",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-ours-interrupt-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-interrupt",
+    "source_line": "results/planted-faults/ours/summary.txt:191",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 5.7,
+    "worst": 7.3
+  },
+  "planted-faults-ours-interrupt-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-interrupt",
+    "source_line": "results/planted-faults/ours/summary.txt:188",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": 4
+  },
+  "planted-faults-ours-interrupt-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-interrupt",
+    "source_line": "results/planted-faults/ours/summary.txt:194",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 11.7,
+    "worst": 14.3
+  },
+  "planted-faults-ours-memory-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-memory",
+    "source_line": "results/planted-faults/ours/summary.txt:195",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "planted-faults-ours-memory-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-memory",
+    "source_line": "results/planted-faults/ours/summary.txt:200",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "planted-faults-ours-memory-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-memory",
+    "source_line": "results/planted-faults/ours/summary.txt:198",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-ours-memory-login-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-memory",
+    "source_line": "results/planted-faults/ours/summary.txt:201",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 14.4,
+    "worst": 14.9
+  },
+  "planted-faults-ours-memory-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-memory",
+    "source_line": "results/planted-faults/ours/summary.txt:197",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-ours-memory-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-memory",
+    "source_line": "results/planted-faults/ours/summary.txt:199",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 4.9,
+    "worst": 5.1
+  },
+  "planted-faults-ours-memory-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-memory",
+    "source_line": "results/planted-faults/ours/summary.txt:196",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": 4
+  },
+  "planted-faults-ours-memory-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-memory",
+    "source_line": "results/planted-faults/ours/summary.txt:202",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 15.4,
+    "worst": 15.7
+  },
+  "planted-faults-ours-program-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-program",
+    "source_line": "results/planted-faults/ours/summary.txt:203",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "planted-faults-ours-program-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-program",
+    "source_line": "results/planted-faults/ours/summary.txt:208",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "planted-faults-ours-program-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-program",
+    "source_line": "results/planted-faults/ours/summary.txt:206",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-ours-program-login-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-program",
+    "source_line": "results/planted-faults/ours/summary.txt:209",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 7.8,
+    "worst": 8.0
+  },
+  "planted-faults-ours-program-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-program",
+    "source_line": "results/planted-faults/ours/summary.txt:205",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-ours-program-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-program",
+    "source_line": "results/planted-faults/ours/summary.txt:207",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 4.6,
+    "worst": 5.1
+  },
+  "planted-faults-ours-program-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-program",
+    "source_line": "results/planted-faults/ours/summary.txt:204",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": 4
+  },
+  "planted-faults-ours-program-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-program",
+    "source_line": "results/planted-faults/ours/summary.txt:210",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 9.0,
+    "worst": 9.1
+  },
+  "planted-faults-ours-receive-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-receive",
+    "source_line": "results/planted-faults/ours/summary.txt:211",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "planted-faults-ours-receive-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-receive",
+    "source_line": "results/planted-faults/ours/summary.txt:216",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "planted-faults-ours-receive-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-receive",
+    "source_line": "results/planted-faults/ours/summary.txt:214",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-ours-receive-login-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-receive",
+    "source_line": "results/planted-faults/ours/summary.txt:217",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 11.6,
+    "worst": 12.6
+  },
+  "planted-faults-ours-receive-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-receive",
+    "source_line": "results/planted-faults/ours/summary.txt:213",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-ours-receive-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-receive",
+    "source_line": "results/planted-faults/ours/summary.txt:215",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 7.4,
+    "worst": 9.2
+  },
+  "planted-faults-ours-receive-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-receive",
+    "source_line": "results/planted-faults/ours/summary.txt:212",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": 4
+  },
+  "planted-faults-ours-receive-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-receive",
+    "source_line": "results/planted-faults/ours/summary.txt:218",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 12.4,
+    "worst": 13.0
+  },
+  "planted-faults-ours-stack-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-stack",
+    "source_line": "results/planted-faults/ours/summary.txt:219",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "planted-faults-ours-stack-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-stack",
+    "source_line": "results/planted-faults/ours/summary.txt:224",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "planted-faults-ours-stack-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-stack",
+    "source_line": "results/planted-faults/ours/summary.txt:222",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-ours-stack-login-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-stack",
+    "source_line": "results/planted-faults/ours/summary.txt:225",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 8.6,
+    "worst": 10.4
+  },
+  "planted-faults-ours-stack-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-stack",
+    "source_line": "results/planted-faults/ours/summary.txt:221",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-ours-stack-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-stack",
+    "source_line": "results/planted-faults/ours/summary.txt:223",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 4.4,
+    "worst": 5.1
+  },
+  "planted-faults-ours-stack-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-stack",
+    "source_line": "results/planted-faults/ours/summary.txt:220",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": 4
+  },
+  "planted-faults-ours-stack-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-stack",
+    "source_line": "results/planted-faults/ours/summary.txt:226",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 9.3,
+    "worst": 10.8
+  },
+  "planted-faults-ours-triple-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-triple",
+    "source_line": "results/planted-faults/ours/summary.txt:227",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "planted-faults-ours-triple-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-triple",
+    "source_line": "results/planted-faults/ours/summary.txt:232",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "planted-faults-ours-triple-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-triple",
+    "source_line": "results/planted-faults/ours/summary.txt:230",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-ours-triple-login-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-triple",
+    "source_line": "results/planted-faults/ours/summary.txt:233",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 7.5,
+    "worst": 7.6
+  },
+  "planted-faults-ours-triple-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-triple",
+    "source_line": "results/planted-faults/ours/summary.txt:229",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-ours-triple-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-triple",
+    "source_line": "results/planted-faults/ours/summary.txt:231",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 14.2,
+    "worst": 15.2
+  },
+  "planted-faults-ours-triple-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-ours-triple",
+    "source_line": "results/planted-faults/ours/summary.txt:228",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "planted-faults-ours-triple-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-ours-triple",
+    "source_line": "results/planted-faults/ours/summary.txt:234",
+    "source_sha256": "8109c43c509266c49f1b5beb0ec477fc75899f4e08ad31089917975d5a8aebfa",
+    "unit": "seconds",
+    "value": 7.8,
+    "worst": 7.9
+  },
+  "planted-faults-plain-hardware-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-hardware",
+    "source_line": "results/planted-faults/plain/summary.txt:179",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "planted-faults-plain-hardware-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-hardware",
+    "source_line": "results/planted-faults/plain/summary.txt:184",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "planted-faults-plain-hardware-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-hardware",
+    "source_line": "results/planted-faults/plain/summary.txt:182",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-plain-hardware-login-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-hardware",
+    "source_line": "results/planted-faults/plain/summary.txt:185",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 17.9,
+    "worst": 18.1
+  },
+  "planted-faults-plain-hardware-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-hardware",
+    "source_line": "results/planted-faults/plain/summary.txt:181",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-plain-hardware-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-hardware",
+    "source_line": "results/planted-faults/plain/summary.txt:183",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 24.9,
+    "worst": 26.0
+  },
+  "planted-faults-plain-hardware-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-hardware",
+    "source_line": "results/planted-faults/plain/summary.txt:180",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "planted-faults-plain-hardware-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-hardware",
+    "source_line": "results/planted-faults/plain/summary.txt:186",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 18.1,
+    "worst": 18.3
+  },
+  "planted-faults-plain-interrupt-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-interrupt",
+    "source_line": "results/planted-faults/plain/summary.txt:187",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "planted-faults-plain-interrupt-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-interrupt",
+    "source_line": "results/planted-faults/plain/summary.txt:192",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "planted-faults-plain-interrupt-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-interrupt",
+    "source_line": "results/planted-faults/plain/summary.txt:190",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-plain-interrupt-login-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-interrupt",
+    "source_line": "results/planted-faults/plain/summary.txt:193",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 17.4,
+    "worst": 17.5
+  },
+  "planted-faults-plain-interrupt-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-interrupt",
+    "source_line": "results/planted-faults/plain/summary.txt:189",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-plain-interrupt-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-interrupt",
+    "source_line": "results/planted-faults/plain/summary.txt:191",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 23.4,
+    "worst": 23.8
+  },
+  "planted-faults-plain-interrupt-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-interrupt",
+    "source_line": "results/planted-faults/plain/summary.txt:188",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "planted-faults-plain-interrupt-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-interrupt",
+    "source_line": "results/planted-faults/plain/summary.txt:194",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 17.6,
+    "worst": 17.7
+  },
+  "planted-faults-plain-memory-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-memory",
+    "source_line": "results/planted-faults/plain/summary.txt:195",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "planted-faults-plain-memory-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-memory",
+    "source_line": "results/planted-faults/plain/summary.txt:200",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "planted-faults-plain-memory-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-memory",
+    "source_line": "results/planted-faults/plain/summary.txt:198",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-plain-memory-login-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-memory",
+    "source_line": "results/planted-faults/plain/summary.txt:201",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 30.7,
+    "worst": 31.1
+  },
+  "planted-faults-plain-memory-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-memory",
+    "source_line": "results/planted-faults/plain/summary.txt:197",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-plain-memory-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-memory",
+    "source_line": "results/planted-faults/plain/summary.txt:199",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 24.2,
+    "worst": 24.5
+  },
+  "planted-faults-plain-memory-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-memory",
+    "source_line": "results/planted-faults/plain/summary.txt:196",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "planted-faults-plain-memory-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-memory",
+    "source_line": "results/planted-faults/plain/summary.txt:202",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 30.9,
+    "worst": 31.3
+  },
+  "planted-faults-plain-program-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-program",
+    "source_line": "results/planted-faults/plain/summary.txt:203",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "planted-faults-plain-program-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-program",
+    "source_line": "results/planted-faults/plain/summary.txt:208",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "planted-faults-plain-program-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-program",
+    "source_line": "results/planted-faults/plain/summary.txt:206",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-plain-program-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-program",
+    "source_line": "results/planted-faults/plain/summary.txt:205",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-plain-program-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-program",
+    "source_line": "results/planted-faults/plain/summary.txt:207",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "planted-faults-plain-program-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-program",
+    "source_line": "results/planted-faults/plain/summary.txt:204",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 8,
+    "worst": 4
+  },
+  "planted-faults-plain-program-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-program",
+    "source_line": "results/planted-faults/plain/summary.txt:209",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 1.0,
+    "worst": 1.0
+  },
+  "planted-faults-plain-receive-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-receive",
+    "source_line": "results/planted-faults/plain/summary.txt:210",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "planted-faults-plain-receive-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-receive",
+    "source_line": "results/planted-faults/plain/summary.txt:215",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.4
+  },
+  "planted-faults-plain-receive-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-receive",
+    "source_line": "results/planted-faults/plain/summary.txt:213",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-plain-receive-login-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-receive",
+    "source_line": "results/planted-faults/plain/summary.txt:216",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 17.6,
+    "worst": 17.7
+  },
+  "planted-faults-plain-receive-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-receive",
+    "source_line": "results/planted-faults/plain/summary.txt:212",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-plain-receive-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-receive",
+    "source_line": "results/planted-faults/plain/summary.txt:214",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 23.3,
+    "worst": 23.8
+  },
+  "planted-faults-plain-receive-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-receive",
+    "source_line": "results/planted-faults/plain/summary.txt:211",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "planted-faults-plain-receive-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-receive",
+    "source_line": "results/planted-faults/plain/summary.txt:217",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 17.8,
+    "worst": 17.9
+  },
+  "planted-faults-plain-stack-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-stack",
+    "source_line": "results/planted-faults/plain/summary.txt:218",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "planted-faults-plain-stack-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-stack",
+    "source_line": "results/planted-faults/plain/summary.txt:223",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "planted-faults-plain-stack-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-stack",
+    "source_line": "results/planted-faults/plain/summary.txt:221",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-plain-stack-login-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-stack",
+    "source_line": "results/planted-faults/plain/summary.txt:224",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 17.5,
+    "worst": 17.9
+  },
+  "planted-faults-plain-stack-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-stack",
+    "source_line": "results/planted-faults/plain/summary.txt:220",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-plain-stack-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-stack",
+    "source_line": "results/planted-faults/plain/summary.txt:222",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 23.3,
+    "worst": 24.3
+  },
+  "planted-faults-plain-stack-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-stack",
+    "source_line": "results/planted-faults/plain/summary.txt:219",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "planted-faults-plain-stack-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-stack",
+    "source_line": "results/planted-faults/plain/summary.txt:225",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 17.7,
+    "worst": 18.1
+  },
+  "planted-faults-plain-triple-as-promised": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-triple",
+    "source_line": "results/planted-faults/plain/summary.txt:226",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "runs",
+    "value": 2,
+    "worst": null
+  },
+  "planted-faults-plain-triple-beside-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-triple",
+    "source_line": "results/planted-faults/plain/summary.txt:231",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "planted-faults-plain-triple-beside-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-triple",
+    "source_line": "results/planted-faults/plain/summary.txt:229",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-plain-triple-login-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-triple",
+    "source_line": "results/planted-faults/plain/summary.txt:232",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 7.8,
+    "worst": 8.1
+  },
+  "planted-faults-plain-triple-marker-kept": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-triple",
+    "source_line": "results/planted-faults/plain/summary.txt:228",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "planted-faults-plain-triple-silent-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-triple",
+    "source_line": "results/planted-faults/plain/summary.txt:230",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 13.8,
+    "worst": 14.1
+  },
+  "planted-faults-plain-triple-went-on": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 8,
+    "run": "planted-faults-plain-triple",
+    "source_line": "results/planted-faults/plain/summary.txt:227",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "planted-faults-plain-triple-worker-s": {
+    "commit": "d8582526e55a6739a9d99a6e27ece55ccebb4778",
+    "n": 2,
+    "run": "planted-faults-plain-triple",
+    "source_line": "results/planted-faults/plain/summary.txt:233",
+    "source_sha256": "66cda1163a16bbb2b74efa1cb99bf91ceaeb4657d5b5688f2af947adbb6b53d8",
+    "unit": "seconds",
+    "value": 8.0,
+    "worst": 8.3
+  },
   "power-cuts-blocks-confirmed": {
     "commit": "9527884d4f0429f0981932650b341990cb52d675",
     "n": 60,

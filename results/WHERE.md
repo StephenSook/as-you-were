@@ -131,6 +131,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`plain-2`](plain-2/) | The console identifies a QEMU PC on an EPYC 4345P. | [console-1.txt](plain-2/console-1.txt) | `Hardware name: QEMU` |
 | [`plain-3`](plain-3/) | The console identifies a QEMU PC on an EPYC 4345P. | [console-1.txt](plain-3/console-1.txt) | `Hardware name: QEMU` |
 | [`plain-calm`](plain-calm/) | The index places this EPYC control on one virtual server. | [meta.json](plain-calm/meta.json)<br>[results/README.md](README.md) | `EPYC 4345P`<br>`on one virtual server` |
+| [`planted-faults`](planted-faults/) | The faults were planted in one server of a virtual cluster. | [README.md](planted-faults/README.md) | `Three virtual servers` |
 | [`processors`](processors/) | The processor tests used virtual servers on an EPYC 4345P. | [README.md](processors/README.md) | `virtual test servers` |
 | [`psql-pair`](psql-pair/) | Postgres ran on a virtual server and its client ran outside. | [README.md](psql-pair/README.md) | `Each server was a virtual one` |
 | [`region-in-use`](region-in-use/) | QEMU ran four turns on an EPYC 4345P: four plays, a cluster with a plain server, the installer, and a crash with two machines. | [README.md](region-in-use/README.md) | `QEMU 8.2.2` |

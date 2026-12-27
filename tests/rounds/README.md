@@ -724,6 +724,10 @@ transaction. After a comeback virtax then stops the machine of Postgres in the u
   about a recovery.
 - `psql.txt`: the session of psql as text, from BEGIN to COMMIT, made from `clients.jsonl`.
 - `trial.json`: the case, its seed and the search for keys. `verdict.json`: what the judge said.
+- An answer counts for "afterwards" only when its question was asked after each of the three clients had the answer for which it
+  waited through the crash. A Linux that was told to crash still answers for some milliseconds. The judge asks for that since
+  27 December 2026. In copies of the three counted rounds with our build it refuses each of 23 answers that are put 20 ms after the
+  order, and before it refused one of them. The rounds themselves pass as before. <!-- not a result: tests/rounds/test_stock.py, test_an_answer_of_the_dying_linux_in_a_counted_round_is_refused -->
 - `region.json`: read on the server before the order to crash: how much the kept region has for pages (`pages`), how much
   of it was free, and the memory of each machine there, in bytes. On virtax alone nothing is kept (`keeps`).
 

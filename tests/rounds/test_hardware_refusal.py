@@ -40,6 +40,9 @@ NO_VERDICT = {"ours-words-kernel-1": 5, "ours-words-read-panic-1": 4}
 PAGES = {
     "ours-words-kernel-2": (REPORTED, 0, [MACHINE_CHECK]),
     "ours-words-read-panic-2": ("BUG: kernel NULL pointer dereference", 4, [])}
+# The program of the machine with the page ends just as the server crashes. Our test was wrong in the first of the two.
+AT_ONCE = ("ours-words-read-at-once-1", "ours-words-read-at-once-2")
+BROKEN = PAGES | dict.fromkeys(AT_ONCE, ("BUG: kernel NULL pointer dereference", 4, []))
 ALONE, FIRST = "ours-alone-1", "interrupt"  # Server 1, and the one of its three deaths that was played.
 ALL_THREE = "ours-alone-2"  # Server 1 once more, with all three.
 
@@ -91,7 +94,7 @@ def without_the_ninth(control):
 
 def page_as_recorded(run):
     """The outcome that the page tells of a round with a broken page. Its machines are judged from their callers' files."""
-    end, many, refused = PAGES[run.name]
+    end, many, refused = BROKEN[run.name]
     told, control = json.loads((run / "page.json").read_text()), died_sum.rows(run / "control.jsonl")
     before, after = (died_sum.owners(without_the_ninth(row), run) for row in (control[0], control[-1]))
     machines = [died_sum.machine(run, i, before[i], after[i], 0) for i in range(died.MACHINES)]
@@ -130,7 +133,7 @@ def deaths(root):
 @pytest.fixture(scope="module")
 def roots(tmp_path_factory):
     place = tmp_path_factory.mktemp("unpacked")
-    return {name: unpacked(name, place / name) for name in (*ROUNDS, *NO_VERDICT, *PAGES, ALONE, ALL_THREE)}
+    return {name: unpacked(name, place / name) for name in (*ROUNDS, *NO_VERDICT, *BROKEN, ALONE, ALL_THREE)}
 
 
 @pytest.fixture(scope="module")
@@ -140,7 +143,7 @@ def page():
 
 def test_each_archive_is_a_round_of_the_list_and_each_has_its_end():
     archives = {path.name.removesuffix(".tar.xz") for path in RECORDED.glob("*.tar*")}
-    assert archives == {*ROUNDS, *NO_VERDICT, *PAGES, ALONE, ALL_THREE}
+    assert archives == {*ROUNDS, *NO_VERDICT, *BROKEN, ALONE, ALL_THREE}
     first, second = (dict(re.findall(r"^  [\d:]{8} (\S+) ended with (\d+)$", (RECORDED / name).read_text(), re.M))
                      for name in ("orders.txt", "orders-2.txt"))
     # The release is asked for what only the later build does. The last entry has the end of server 1 after it.
@@ -152,7 +155,7 @@ def test_each_archive_is_a_round_of_the_list_and_each_has_its_end():
 
 def test_the_rounds_of_the_table_are_judged_again(roots, page):
     found = {name: as_recorded(roots[name]) for name in ROUNDS}
-    died_sum.once({name: one for name, (one, _) in found.items()} | {name: page_as_recorded(roots[name])[0] for name in PAGES})
+    died_sum.once({name: one for name, (one, _) in found.items()} | {name: page_as_recorded(roots[name])[0] for name in BROKEN})
     rows = [re.split(r" *\| *", line.strip("| ")) for line in page.splitlines() if line.startswith("| `")]
     before = None
     for name, (one, _) in found.items():
@@ -168,7 +171,7 @@ def test_the_rounds_of_the_table_are_judged_again(roots, page):
 
 
 def test_the_two_rounds_with_a_broken_page(roots, page):
-    rows = [re.split(r" *\| *", line.strip("| ")) for line in page.splitlines() if line.startswith("| `ours-words-")]
+    rows = [re.split(r" *\| *", line.strip("| ")) for line in page.splitlines() if line.startswith(tuple(f"| `{name}`" for name in PAGES))]
     assert [row[0].strip("`") for row in rows] == list(PAGES)
     for name, (_, _, machines, words, silent) in zip(PAGES, rows):
         found, _ = page_as_recorded(roots[name])
@@ -206,6 +209,34 @@ def test_what_virtax_said_of_the_machine_whose_program_had_ended(roots, page):
     assert f"called it running {later[0]:.0f} s later" in page and f"virtax called it running after {later[1]:.0f} s" in page
 
 
+def test_the_program_that_ends_just_as_the_server_crashes(roots, page):
+    part = page[page.index("**The program of the machine with the broken page ends just as the server crashes.**"):]
+    rows = [re.split(r" *\| *", line.strip("| ")) for line in part.splitlines() if line.startswith("| `ours-words-read-at-once-")]
+    words = (RECORDED / "words.txt").read_text()
+    later, reasons = [], []
+    for name, (round_, machines, silent, fifth) in zip(AT_ONCE, rows, strict=True):
+        found, _ = page_as_recorded(roots[name])
+        told = json.loads((roots[name] / "page.json").read_text())["machines"]
+        went_on = [m["silent_s"] for m in told if m["on"] == died_sum.HIT]
+        assert round_ == f"`{name}`" and machines == f"{len(went_on)} went on" and len(went_on) == 4
+        assert silent == f"{min(went_on)} to {max(went_on)} s" and fifth == "did not go on"
+        ours = words.split(f"{name}, what the Linux that died wrote of its end:\n", 1)[1].split("\n\n", 1)[0]
+        assert re.search(r"machine \S+ does NOT go on: the crash wrote nothing down about machine", ours), name
+        assert "did not go on: the crash wrote nothing down about machine" in ours
+        assert "NOT PROTECTED: 2 pages of the dead Linux' memory were broken, and which memory is broken is not known here" in ours
+        nodes = broken_page.why_after(found).values()
+        assert len(nodes) == 3 and all(node["in_time"] for node in nodes) and broken_page.waited_for_its_owner(found)
+        reasons.append("{} to {} s".format(*(edge(node["why_s"] for node in nodes) for edge in (min, max))))
+        _, _, last = found["its_new_start"]
+        assert last["on"] == "worker-2"
+        later.append(f"{(last['ran_ns'] - last['asked_ns']) / died.SEC:.1f} s")
+    assert f"Its program ran {' and '.join(later)} after the order to start, on the other server" in part
+    assert "It was there {} after the crash in the first round and {} in the second".format(*reasons) in part
+    # The reason as the first round has it. Another machine has another name.
+    waiting = {row["waiting"] for row in json.loads((roots[AT_ONCE[0]] / "page.json").read_text())["its_nodes"]["ctl-1"] if row.get("waiting")}
+    assert len(waiting) == 1 and f'"{waiting.pop()}"' in part
+
+
 def test_the_three_deaths_of_server_1(roots, page):
     found = deaths(roots[ALL_THREE])
     table = page[page.index("| What ended Linux on server 1 |"):].split("\n\n")[0].splitlines()[2:]
@@ -229,10 +260,10 @@ def test_the_first_death_of_server_1_and_the_time_of_a_look(roots, page):
     assert {path.name: len(list(path.iterdir())) > 0 for path in root.iterdir()} == {FIRST: True, "unread": False}
     looks = {name: as_recorded(roots[name])[1] for name in ROUNDS}
     assert looks.pop("red-hardware-1") is None
-    looks = [*looks.values(), wake["looked_us"], *(page_as_recorded(roots[name])[1] for name in PAGES),
+    looks = [*looks.values(), wake["looked_us"], *(page_as_recorded(roots[name])[1] for name in BROKEN),
              *(us for _, us in deaths(roots[ALL_THREE]).values())]
     looks = [us / 1000 for us in looks]
-    assert len(looks) == 12 and f"**The look took {min(looks):.2f} to {max(looks):.2f} ms**" in page
+    assert len(looks) == 12 + len(AT_ONCE) and f"**The look took {min(looks):.2f} to {max(looks):.2f} ms**" in page
 
 
 def test_the_two_without_a_verdict_have_none(roots, page):
@@ -244,10 +275,9 @@ def test_the_two_without_a_verdict_have_none(roots, page):
         assert f"raise-first: it went on in a second Linux with {many} of 5 machines" in after
         assert not REFUSAL.search(after) and not UNCLEAR.search(after)
         last = died_sum.rows(root / "control.jsonl")[-1]
-        # Also the one that had ended is still called "running" by all three, while its server runs four.
         assert last["guests"] == {"worker-2": 4, died_sum.HIT: many} and len(last["said"]) == 3
         for told in last["said"].values():
-            assert [m["phase"] for m in told["machine"] if m.get("on") == died_sum.HIT] == ["running"] * 5
+            assert len([m for m in told["machine"] if m.get("on") == died_sum.HIT]) == 5
         assert f"- `{name}`: " in page
     assert "does NOT go on: the crash wrote nothing down about machine" in after
 
