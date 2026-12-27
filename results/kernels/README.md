@@ -74,9 +74,9 @@ What was installed is the finished build `6db2bdf1b09a`, by its own installer, w
 - The kernel module: at the commit that added this page, `git diff --stat 6db2bdf1b09a HEAD -- virtax/worker/kernel` prints nothing.
 - The reader: `raise-state`, built again from that commit, has the SHA-256 of the one that was crashed, `0ae820b507b90c2457d7692db81963a0bab5eb45e77b8c780810f0f3bde0679f`. The one inside `raise-next` was that of `6db2bdf1b09a`. What it does with a record (`raise/state/src`: `record.rs`, `state.rs`, `msrs.rs`, `names.rs`, `xsave.rs`) is the same code there and in that commit, but for one more test. In `raise/`, `cargo build --release --locked -p raise-state --bins` makes it, in `target/x86_64-unknown-linux-musl/release/`. We compared it on the computer that had built the first one. <!-- not a result: a checksum -->
 
-**The reader has changed since, for 6.17.0-42.** So the one of this tree is not the very one that was crashed on this build. On both builds of 7.0 it says the same as before, byte for byte, in all that we compared ([what our reader had to learn](#what-our-reader-had-to-learn)). It was not in a crash on this build yet.
+**The reader has changed since, for 6.17.0-42.** So the one of this tree is not the very one that was crashed on this build. On both builds of 7.0 it says the same as before, byte for byte, in all that we compared ([what our reader had to learn](#what-our-reader-had-to-learn)). It is in the release that was crashed on this build later, [see below](#the-release-0c6fcfa0f832-on-both-kernels).
 
-**What it does not speak for.** The other programs have changed since that build: the one that brings the machines back, the one that keeps the network, the first program of the second Linux, and virtax's worker and monitor. So has `preflight.sh`. They were not crashed on `7.0.0-44-generic`. That takes a crash with a usual Linux and one with the machine that holds odd registers, with the release that is made of this tree. [Their plan](PLAN-JOINED.md) was written before that release was built, and its SHA-256 is `bdab64aeb66171cccc9f37f2eab1bfee2dd6588fe9a64285b0320a69908ffe63`. Until they were played we do not say that the release protects machines on two builds of the kernel.
+**What it does not speak for.** The other programs had changed since that build: the one that brings the machines back, the one that keeps the network, the first program of the second Linux, and virtax's worker and monitor. So has `preflight.sh`. They were not in these crashes. That took a crash with a usual Linux and one with the machine that holds odd registers, with the release that was made next. [Their plan](PLAN-JOINED.md) was written before that release was built, and its SHA-256 is `bdab64aeb66171cccc9f37f2eab1bfee2dd6588fe9a64285b0320a69908ffe63`. [Both came out as it wants](#the-release-0c6fcfa0f832-on-both-kernels).
 
 The tests were those of `3ab04ec26798`, a commit that is kept in our private repository and is not in this one. `meta.json` has the sum of each script that they used. `run.py` made the machine with `vx`, talked to it, and crashed the server's Linux. In each of the three runs it also played a round without a crash, and one in which the machine is started again. The judges have to say PASS to the first and FAIL to the second, and they did. [`again.txt`](again.txt) is what both judges say of these crashes from the raw files: `python3 tests/rounds/again.py results/kernels`.
 
@@ -184,7 +184,7 @@ Then three crashes as before:
 | [`repaired-617-2`](repaired-617-2/judged/) | 1758240315 | PASS | yes | 1,009 ms <!-- fact: kernels-silence-repaired-617-2 --> |
 | [`repaired-617-3`](repaired-617-3/judged/) | 51172292 | PASS | yes | 1,154 ms <!-- fact: kernels-silence-repaired-617-3 --> |
 
-**The release that is made of this tree was not crashed on this kernel yet.** [What it has to show](PLAN-JOINED-6.17.md) was written before it was built, and the SHA-256 of that plan is `dac3e70120abf865c72563c304d654da721b2fc3d73f7a69a9bf5e14a17bfb03`. It is a crash with a usual Linux, by the first five points of the plan for `7.0.0-44`, and one with the machine that holds an odd value in 75 registers.
+**The next release was crashed on this kernel too**, [see below](#the-release-0c6fcfa0f832-on-both-kernels). [What it had to show](PLAN-JOINED-6.17.md) was written before it was built, and the SHA-256 of that plan is `dac3e70120abf865c72563c304d654da721b2fc3d73f7a69a9bf5e14a17bfb03`. It is a crash with a usual Linux, by the first five points of the plan for `7.0.0-44`, and one with the machine that holds an odd value in 75 registers.
 
 ### With the second program
 
@@ -222,6 +222,25 @@ The series was interrupted twice, and not by a wrong round. After `control-617` 
 
 The tests were those of `5bbd5e8cdafc`, for `control-617` those of `408a4359f532`, for all that came after the second interruption those of `e3ee651fca6a`, and for the rounds with the repaired reader in every program and their control those of `ba6bb05131a7`. These commits are kept in our private repository. In these rounds `raise`, `raise-first`, `raise-state` and the test's own program that brings the machine back were built from the commit that is named, so with the repaired reader, and for the control without the repair for PKRU. virtax's module, its monitor and its storage server were those of `6db2bdf1b09a`. `where.txt` of each series has the SHA-256 of each. Their files are packed [here](tests.tar.xz), with [the SHA-256 of each](tests.sha256).
 
+## The release 0c6fcfa0f832 on both kernels
+
+Our programs changed after the crashes above. So the next release, made of commit `0c6fcfa0f832`, was crashed on both kernels as it is handed out: installed by its own installer, with no file of it changed. [The plan for 7.0.0-44](PLAN-JOINED.md) and [the one for 6.17.0-42](PLAN-JOINED-6.17.md) were written before that release was built.
+
+| Round | Kernel | Machine | How it ended | Silent for |
+|---|---|---|---|---:|
+| [`joined-44-1`](joined-44-1/judged/) | `7.0.0-44-generic` | a usual Linux, with `run.py` | PASS from both judges, with its two controls | 3,921 ms <!-- fact: kernels-silence-joined-44-1 --> |
+| [`installed-odd-44-joined`](installed-odd-44-joined.tar.xz) | `7.0.0-44-generic` | the machine that holds an odd value in 80 registers | 1 RIGHT | not measured |
+| [`joined-617-1`](joined-617-1/judged/) | `6.17.0-42-generic` | a usual Linux, with `run.py` | PASS from both judges, with its two controls | 3,598 ms <!-- fact: kernels-silence-joined-617-1 --> |
+| [`installed-odd-617-joined`](installed-odd-617-joined.tar.xz) | `6.17.0-42-generic` | the machine that holds an odd value in 75 registers | 1 RIGHT | not measured |
+
+The machine went on in both crashes with `run.py`. <!-- fact: kernels-went-on-qemu-0c6fcfa0-0c6fcfa0 --> The two other rounds are there because a usual Linux does not show it when the reader inside a release takes a register from the wrong place. **So this release, with its archive installed, was crashed on two builds of the kernel, `7.0.0-44-generic` and `6.17.0-42-generic`, and its machine went on whole each time.** That is one crash with a usual Linux and one with odd registers on each, and no rate. <!-- not a result: how many rounds the table above has -->
+
+**On `7.0.0-56-generic` its archive was not crashed yet.** The code of this commit, built anew, was crashed there 12 times. No machine of virtax was on that server, small programs stood in the machines' place. <!-- not a result: rounds that were played before this release was handed on, their files are not in this repository -->
+
+The silences stand there as they were measured. Each of the two was the first crash of its virtual server since that one's QEMU was started.
+
+[`joined.txt`](joined.txt) has the commit and the sum of the release, written before each server was started, and what the installer and `raise status` said. Each round's `meta.json` names every program with its SHA-256, and they are those of the list in the release. The tests were those of the same commit, which is in this repository.
+
 ## What these rounds cannot show
 
 - All servers were virtual ones on one computer with an AMD EPYC 4345P. No real server ran another build than `7.0.0-56-generic`.
@@ -231,6 +250,6 @@ The tests were those of `5bbd5e8cdafc`, for `control-617` those of `408a4359f532
 
 ## Ask the judges again
 
-`python3 tests/rounds/again.py results/kernels --check` asks both judges about the nine crashes with everything installed and compares what they say with [`again.txt`](again.txt).
+`python3 tests/rounds/again.py results/kernels --check` asks both judges about the eleven crashes with everything installed and compares what they say with [`again.txt`](again.txt).
 
 `python3 -I tests/rounds/cpu/count.py <folder of a round>` judges a round of the second program from its raw files. `tests/rounds/test_registers.py` unpacks all of them, does that, and holds this page and the plans against what comes out. `tests/rounds/test_kernels.py` asks both judges about the two trials again.

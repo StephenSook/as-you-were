@@ -93,7 +93,8 @@ def test_no_crash_with_the_old_reader_is_said_to_show_the_repaired_one():
     ran = {name: said["programs"]["/usr/lib/raise/raise-next"] for name, said in ran.items() if said["kernel"].startswith("6.17.")}
     old, new = ({name for name, one in ran.items() if (one == OLD_NEXT) is so} for so in (True, False))
     assert old == {"installed-617-1", "installed-617-2", "installed-617-3"}
-    assert new == {"repaired-617-1", "repaired-617-2", "repaired-617-3"}
+    assert new == {"repaired-617-1", "repaired-617-2", "repaired-617-3", "joined-617-1"}
+    new.remove("joined-617-1")
     of = section("6.17.0-42-generic")
     began = of.index("### With everything installed, the repaired reader brought the machine back")
     part = of[began:of.index("\n### ", began + 4)]
@@ -102,6 +103,32 @@ def test_no_crash_with_the_old_reader_is_said_to_show_the_repaired_one():
     part = of[began:of.index("\n### ", began + 4)]
     assert "**They do not show the repaired reader.**" in part
     assert all(f"[`{name}`]" in part and f"[`{name}`]" not in of.replace(part, "") for name in old)
+
+
+JOINED = "0c6fcfa0f832384c4eae844b706a80969fa05be1"
+
+
+@pytest.mark.parametrize("short,kernel", [("44", "7.0.0-44-generic"), ("617", "6.17.0-42-generic")])
+def test_the_joined_release_ran_as_it_is_handed_out(short, kernel):
+    """Points 1 to 3 of PLAN-JOINED.md: the installer's word, raise status, and each program by the list of the release."""
+    said = (RECORDED / "joined.txt").read_text(encoding="utf-8").split("== joined-")
+    said, = [part for part in said if part.startswith(f"{short}-1\n")]
+    assert f"release {JOINED}\n" in said and f"tests {JOINED}\n" in said
+    assert re.search(rf"^ok +kernel +{re.escape(kernel)} \(machines are kept on: 7\.0\.0-56-generic, 7\.0\.0-44-generic, "
+                     r"6\.17\.0-42-generic\)$", said, re.M)
+    assert "protected against a crash of this server's Linux: yes\n" in said and f"\nLinux {kernel} started " in said
+    name = f"installed-odd-{short}-joined"
+    with tarfile.open(RECORDED / f"{name}.tar.xz") as packed:
+        where = packed.extractfile(f"{name}/where.txt").read().decode()
+    assert where.startswith(f"{kernel}\n")
+    release = {program: digest for digest, program in re.findall(r"^([0-9a-f]{64})  (\S+)$", where, re.M)}
+    ours = ("raise", "raise-first", "raise-next", "raise-state", "virtax-vmm", "virtax-worker")
+    rounds = sorted(RECORDED.glob(f"joined-{short}-1/judged/*/meta.json"))
+    assert len(rounds) == 3
+    for path in rounds:
+        ran = record.rows(path)[0]["provenance"]
+        assert (ran["kernel"], ran["build"], ran["commit"], ran["clean"]) == (kernel, JOINED, JOINED, True)
+        assert {one: ran["programs"][f"/root/raise/programs/{one}"] for one in ours} == {one: release[one] for one in ours}
 
 
 def test_the_try_before_it_never_came_to_a_crash(trial):
