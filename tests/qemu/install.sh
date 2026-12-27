@@ -98,6 +98,9 @@ restart
 check 'the dump tool has its own second Linux loaded' '1 1' \
   "$(on 'cat /sys/kernel/kexec_crash_loaded; grep -c crashkernel= /proc/cmdline' | xargs)"
 usual=$(whole)
+# What the kernel does on its own errors before us: a removal gives that back at once, not only at the next start.
+owners() { on 'cd /proc/sys/kernel; grep . panic panic_on_oops hardlockup_panic | sort' | xargs; }
+owned=$(owners)
 echo '== needs'
 out=$(on "sudo bash tree/raise/install/preflight.sh $sizes")
 echo "$out"
@@ -1118,6 +1121,14 @@ restart
 check 'the start after these has the kept disk again' "/keep ext4 $disk 0" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep; find /run/virtax/storage/unprotected /run/raise/refused 2> /dev/null | wc -l' | xargs)"
 check 'and a second Linux waits' '0 1' "$(armed)"
 
+echo '== a crash in the second after a step'
+# A crash takes what is not on the drive yet. Planted as one would have left it after the step of an earlier installer that
+# wrote the kernel's own answers to its errors beside our file: the copy for the way back is empty, our file is whole.
+on 'sudo sh -c ": > /var/lib/raise/panics"'
+out=$(install "$sizes"); rc=$?
+check 'a further installation writes the copy again, from what it noted before it changed anything' "0 $owned" \
+  "$rc $(on 'sed "s/ = /:/; s/^kernel\.//" /var/lib/raise/panics | sort' | xargs)"
+
 echo '== the way back'
 on 'mkdir /var/lib/raise/theirs; mount -t tmpfs none /var/lib/raise/theirs; echo theirs > /var/lib/raise/theirs/file; raise status | head -n 1 > was'
 before=$(units) files=$(state)
@@ -1141,6 +1152,7 @@ on 'rm /keep/worker/m-1.json && systemctl start virtax-worker; echo {} > /var/li
 out=$(remove); rc=$?
 echo "$out"
 check 'removal, which gives /boot its drive first and names what it cannot take away yet' '0 1 1 1' "$rc $(grep -c '^/boot had no drive .* has it again$' <<< "$out") $(grep -c 'Restart this server now' <<< "$out") $(grep -c 'rmdir /keep$' <<< "$out")"
+check '  and the kernel answers its own errors as before us, before the next start too' "$owned" "$(owners)"
 restart
 check 'only the empty folder is left' 'yes gone' "$(on 'rmdir /keep && echo yes; [ -e /var/lib/virtax/raised/last.json ] || echo gone' | xargs)"
 check 'the server is alive' yes "$(alive)"
