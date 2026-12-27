@@ -42,6 +42,7 @@ FILES = {
         "switched.txt system.txt restart.txt old.txt monitors.txt modes.txt last.json measured.txt"
     ),
     "rounds/signal/judge.py": "asked.jsonl question.txt console.txt where.txt",
+    "rounds/uefi/count.py": "look.txt trace.txt",
     "hundred/count.py": "asks.txt listens.txt asks.pcap listens.pcap numbers.txt console-1.txt panics.txt",
     "k3s-count/count.py": (
         "order.json settings.json old.json kube.jsonl clients.jsonl "

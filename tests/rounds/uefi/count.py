@@ -106,5 +106,8 @@ def row(folder):
 
 
 if __name__ == "__main__":
+    # Without a folder there is nothing to count, and that is no answer.
+    if len(sys.argv) < 2:
+        sys.exit("count.py <folder of a round>...: the restarts of each round, as a row of its page")
     for name in sys.argv[1:]:
         print(f"| {row(Path(name))} |")
