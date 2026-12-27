@@ -5111,6 +5111,8 @@ mod reused;
 
 #[path = "engine/elsewhere.rs"]
 mod elsewhere;
+#[path = "engine/followed.rs"]
+mod followed;
 #[path = "engine/kept.rs"]
 mod kept;
 #[path = "engine/pool_reads.rs"]

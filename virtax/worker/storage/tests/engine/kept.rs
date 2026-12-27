@@ -2250,9 +2250,14 @@ fn a_disk_with_a_layer_made_whole_elsewhere_is_opened_by_an_order_alone() {
 
 /// The storage server closes the newest part of a disk's log, the cluster never
 /// hears of it, and the machine writes on. The storage server ends then, and
-/// the one of boot `now` opens the disk. Answers what it reads where the
-/// machine wrote after that. What was written before is there in each case.
-fn what_was_written_after_an_unheard_freeze(now: &str, crashed: Option<&str>) -> Vec<u8> {
+/// the one of boot `now` opens the disk, from what was kept or, once the worker
+/// is `back`, as the worker says. Answers what it reads where the machine wrote
+/// after that. What was written before is there in each case.
+fn what_was_written_after_an_unheard_freeze(
+    now: &str,
+    crashed: Option<&str>,
+    back: bool,
+) -> Vec<u8> {
     let place = Place::small();
     let volume = VolumeName::from("v");
     opened_by(&place, Some(HERE));
@@ -2268,6 +2273,9 @@ fn what_was_written_after_an_unheard_freeze(now: &str, crashed: Option<&str>) ->
     first.ends();
 
     let next = Server::boots(&place, now, crashed);
+    if back {
+        next.keep.worker_is_back().expect("told");
+    }
     let disk = next.engine.warm(&volume).expect("the disk is served");
     let mut read = vec![0; 2 * 4096];
     disk.read(0, &mut read).expect("a read");
@@ -2279,28 +2287,71 @@ fn what_was_written_after_an_unheard_freeze(now: &str, crashed: Option<&str>) ->
 
 #[test]
 fn a_write_after_a_freeze_that_the_cluster_did_not_hear_of_is_there_after_a_crash_of_linux() {
-    let read = what_was_written_after_an_unheard_freeze("b", Some("a"));
+    let read = what_was_written_after_an_unheard_freeze("b", Some("a"), false);
     assert_eq!(read, pattern(2, 4096));
 }
 
-/// A gap that is known and open: docs/LIMITS.md, "A third one is there too".
-/// This fails once it is closed: then that line goes too.
 #[test]
-fn known_gap_a_write_after_a_freeze_that_the_cluster_did_not_hear_of_is_gone_when_the_storage_server_alone_starts_again()
+fn a_write_after_a_freeze_that_the_cluster_did_not_hear_of_is_there_when_the_storage_server_alone_starts_again()
  {
-    let read = what_was_written_after_an_unheard_freeze("a", None);
-    assert_eq!(read, [0; 4096]);
+    let read = what_was_written_after_an_unheard_freeze("a", None, false);
+    assert_eq!(read, pattern(2, 4096));
+}
+
+/// One file that says which layer follows another cannot be read. It can be of any
+/// disk. What was kept names each disk's layers, so none stays closed for it.
+#[test]
+fn after_a_crash_a_link_that_cannot_be_read_keeps_no_disk_closed() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    disk.write(0, &pattern(1, 4096)).expect("a write");
+    drop(disk);
+    first.ends();
+    let other = place.dir.path().join(HERE).join("layers").join("w-1");
+    std::fs::create_dir_all(&other).expect("a folder");
+    std::os::unix::fs::symlink("follows", other.join("follows")).expect("a link to itself");
+
+    let next = Server::boots(&place, "b", Some("a"));
+    let disk = next.engine.warm(&volume).expect("the disk is served");
+    let mut read = vec![0; 4096];
+    disk.read(0, &mut read).expect("a read");
+    assert_eq!(read, pattern(1, 4096));
+    drop(disk);
+    next.ends();
+}
+
+/// What was kept for a crash is put aside then.
+#[test]
+fn a_write_after_a_freeze_that_the_cluster_did_not_hear_of_is_there_after_a_usual_restart() {
+    let read = what_was_written_after_an_unheard_freeze("c", None, false);
+    assert_eq!(read, pattern(2, 4096));
+}
+
+/// Linux crashed, and nothing opened the disk from what was kept before the
+/// worker was back.
+#[test]
+fn a_write_after_a_freeze_that_the_cluster_did_not_hear_of_is_there_when_a_comeback_did_not_open_the_disk()
+ {
+    let read = what_was_written_after_an_unheard_freeze("b", Some("a"), true);
+    assert_eq!(read, pattern(2, 4096));
 }
 
 /// A gap that is known and open: docs/LIMITS.md, "a disk can be refused with a
 /// reason that is not true". A live move had brought the disk here before a
 /// freeze that the cluster did not hear of. The storage server alone starts
 /// again, or Linux crashed and the disk was not opened before the worker was
-/// back. The refusal is wrong, but without it the write after the freeze would
-/// be gone and nothing would say so.
+/// back. The refusal is wrong. An opening that is ordered after it has the write.
 #[test]
 fn known_gap_a_disk_that_a_move_brought_here_is_called_anothers_after_an_unheard_freeze() {
-    for (now, crashed) in [("a", None), ("b", Some("a"))] {
+    for (now, crashed, stopped) in [
+        ("a", None, false),
+        ("a", None, true),
+        ("b", Some("a"), false),
+        ("b", Some("a"), true),
+    ] {
         let place = Place::small();
         let volume = VolumeName::from("v");
         opened_by(&place, Some(HERE));
@@ -2330,6 +2381,18 @@ fn known_gap_a_disk_that_a_move_brought_here_is_called_anothers_after_an_unheard
         let why = opened.expect_err("true: with the write, false: without it");
         assert!(why.to_string().contains("another server had it"), "{why}");
         assert!(next.engine.agree_or_old(&volume).expect("a word"));
+        // Its machine is stopped and started, or the worker orders it again.
+        if stopped {
+            next.engine.drop_volume(&volume).expect("let go");
+            opened_by(&place, None);
+        }
+        let forgotten = next.engine.forget_old(&volume, Duration::from_secs(30));
+        forgotten.expect("forgotten");
+        let disk = next.engine.warm(&volume).expect("opened by an order");
+        let mut read = vec![0; 4096];
+        disk.read(4096, &mut read).expect("a read");
+        assert_eq!(read, pattern(2, 4096));
+        drop(disk);
         next.ends();
     }
 }
