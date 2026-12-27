@@ -129,7 +129,7 @@ The virtual machine started once. Both TCP connections stayed open through 100 c
 
 A pair of bars shows the time between two lines at one crash, in milliseconds. On the left the caller asks for each line. On the right it only listens. Both waits were longest at crash 2. The caller waited 2.937 s on the left and 3.057 s on the right. <!-- fact: hundred-asks-silent-s, hundred-listens-silent-s -->
 
-The [strip](hundred-strip.svg) shows the same pairs without the table of times. On a narrow screen see the [full picture](hundred-narrow.svg) or the [strip](hundred-strip-narrow.svg).
+The [strip](hundred-strip.svg) shows the same pairs without the table of times, on the fixed scale of [hundred-real](#hundred-real), so that the two hundreds can be compared by eye. On a narrow screen see the [full picture](hundred-narrow.svg) or the [strip](hundred-strip-narrow.svg).
 
 The bars leave out the controls, the trial and the waits during moves and restarts. The times say how long the caller went without a line. They give no limit for the next crash.
 

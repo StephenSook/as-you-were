@@ -29,424 +29,424 @@ text{fill:var(--ink);font-family:"Instrument Sans",sans-serif;font-weight:600;fo
 <path d="M110 338H1160" stroke="var(--sub)"/>
 <text x="104" y="343" text-anchor="end" font-size="16" class="axis">0</text>
 <path d="M110 288.75H1160" stroke="var(--grid)"/>
-<text x="104" y="293.75" text-anchor="end" font-size="16" class="axis">800</text>
+<text x="104" y="293.75" text-anchor="end" font-size="16" class="axis">1,000</text>
 <path d="M110 239.5H1160" stroke="var(--grid)"/>
-<text x="104" y="244.5" text-anchor="end" font-size="16" class="axis">1,600</text>
+<text x="104" y="244.5" text-anchor="end" font-size="16" class="axis">2,000</text>
 <path d="M110 190.25H1160" stroke="var(--grid)"/>
-<text x="104" y="195.25" text-anchor="end" font-size="16" class="axis">2,400</text>
+<text x="104" y="195.25" text-anchor="end" font-size="16" class="axis">3,000</text>
 <path d="M110 141H1160" stroke="var(--grid)"/>
-<text x="104" y="146" text-anchor="end" font-size="16" class="axis">3,200</text>
+<text x="104" y="146" text-anchor="end" font-size="16" class="axis">4,000</text>
 <text x="104" y="366" text-anchor="end" font-size="17" class="round">Crash</text>
 <g data-round="1"><title>Crash 1, asks 1,718 ms, listens 1,588 ms</title>
 <text x="115.25" y="366" text-anchor="middle" font-size="16" class="round">1</text>
-<rect x="111.575" y="232.236" width="3.15" height="105.764" fill="var(--a)"/>
-<rect x="115.775" y="240.239" width="3.15" height="97.7613" fill="var(--ink)"/>
+<rect x="111.575" y="253.388" width="3.15" height="84.6115" fill="var(--a)"/>
+<rect x="115.775" y="259.791" width="3.15" height="78.209" fill="var(--ink)"/>
 </g>
 <g data-round="2"><title>Crash 2, asks 2,937 ms, listens 3,057 ms</title>
-<rect x="122.075" y="157.191" width="3.15" height="180.809" fill="var(--a)"/>
-<rect x="126.275" y="149.803" width="3.15" height="188.197" fill="var(--ink)"/>
+<rect x="122.075" y="193.353" width="3.15" height="144.647" fill="var(--a)"/>
+<rect x="126.275" y="187.443" width="3.15" height="150.557" fill="var(--ink)"/>
 </g>
 <g data-round="3"><title>Crash 3, asks 1,766 ms, listens 1,679 ms</title>
-<rect x="132.575" y="229.281" width="3.15" height="108.719" fill="var(--a)"/>
-<rect x="136.775" y="234.637" width="3.15" height="103.363" fill="var(--ink)"/>
+<rect x="132.575" y="251.024" width="3.15" height="86.9755" fill="var(--a)"/>
+<rect x="136.775" y="255.309" width="3.15" height="82.6907" fill="var(--ink)"/>
 </g>
 <g data-round="4"><title>Crash 4, asks 2,046 ms, listens 1,586 ms</title>
-<rect x="143.075" y="212.043" width="3.15" height="125.957" fill="var(--a)"/>
-<rect x="147.275" y="240.362" width="3.15" height="97.6381" fill="var(--ink)"/>
+<rect x="143.075" y="237.234" width="3.15" height="100.766" fill="var(--a)"/>
+<rect x="147.275" y="259.889" width="3.15" height="78.1105" fill="var(--ink)"/>
 </g>
 <g data-round="5"><title>Crash 5, asks 1,702 ms, listens 1,476 ms</title>
-<rect x="153.575" y="233.221" width="3.15" height="104.779" fill="var(--a)"/>
-<rect x="157.775" y="247.134" width="3.15" height="90.8662" fill="var(--ink)"/>
+<rect x="153.575" y="254.177" width="3.15" height="83.8235" fill="var(--a)"/>
+<rect x="157.775" y="265.307" width="3.15" height="72.693" fill="var(--ink)"/>
 </g>
 <g data-round="6"><title>Crash 6, asks 1,624 ms, listens 1,624 ms</title>
-<rect x="164.075" y="238.022" width="3.15" height="99.9775" fill="var(--a)"/>
-<rect x="168.275" y="238.022" width="3.15" height="99.9775" fill="var(--ink)"/>
+<rect x="164.075" y="258.018" width="3.15" height="79.982" fill="var(--a)"/>
+<rect x="168.275" y="258.018" width="3.15" height="79.982" fill="var(--ink)"/>
 </g>
 <g data-round="7"><title>Crash 7, asks 1,765 ms, listens 1,754 ms</title>
-<rect x="174.575" y="229.342" width="3.15" height="108.658" fill="var(--a)"/>
-<rect x="178.775" y="230.019" width="3.15" height="107.981" fill="var(--ink)"/>
+<rect x="174.575" y="251.074" width="3.15" height="86.9262" fill="var(--a)"/>
+<rect x="178.775" y="251.615" width="3.15" height="86.3845" fill="var(--ink)"/>
 </g>
 <g data-round="8"><title>Crash 8, asks 1,553 ms, listens 1,550 ms</title>
-<rect x="185.075" y="242.393" width="3.15" height="95.6066" fill="var(--a)"/>
-<rect x="189.275" y="242.578" width="3.15" height="95.4219" fill="var(--ink)"/>
+<rect x="185.075" y="261.515" width="3.15" height="76.4852" fill="var(--a)"/>
+<rect x="189.275" y="261.663" width="3.15" height="76.3375" fill="var(--ink)"/>
 </g>
 <g data-round="9"><title>Crash 9, asks 1,716 ms, listens 1,713 ms</title>
-<rect x="195.575" y="232.359" width="3.15" height="105.641" fill="var(--a)"/>
-<rect x="199.775" y="232.543" width="3.15" height="105.457" fill="var(--ink)"/>
+<rect x="195.575" y="253.487" width="3.15" height="84.513" fill="var(--a)"/>
+<rect x="199.775" y="253.635" width="3.15" height="84.3653" fill="var(--ink)"/>
 </g>
 <g data-round="10"><title>Crash 10, asks 1,741 ms, listens 1,522 ms</title>
 <text x="209.75" y="366" text-anchor="middle" font-size="16" class="round">10</text>
-<rect x="206.075" y="230.82" width="3.15" height="107.18" fill="var(--a)"/>
-<rect x="210.275" y="244.302" width="3.15" height="93.6981" fill="var(--ink)"/>
+<rect x="206.075" y="252.256" width="3.15" height="85.7442" fill="var(--a)"/>
+<rect x="210.275" y="263.041" width="3.15" height="74.9585" fill="var(--ink)"/>
 </g>
 <g data-round="11"><title>Crash 11, asks 1,439 ms, listens 1,507 ms</title>
-<rect x="216.575" y="249.412" width="3.15" height="88.5884" fill="var(--a)"/>
-<rect x="220.775" y="245.225" width="3.15" height="92.7747" fill="var(--ink)"/>
+<rect x="216.575" y="267.129" width="3.15" height="70.8708" fill="var(--a)"/>
+<rect x="220.775" y="263.78" width="3.15" height="74.2198" fill="var(--ink)"/>
 </g>
 <g data-round="12"><title>Crash 12, asks 1,746 ms, listens 1,477 ms</title>
-<rect x="227.075" y="230.512" width="3.15" height="107.488" fill="var(--a)"/>
-<rect x="231.275" y="247.072" width="3.15" height="90.9278" fill="var(--ink)"/>
+<rect x="227.075" y="252.01" width="3.15" height="85.9905" fill="var(--a)"/>
+<rect x="231.275" y="265.258" width="3.15" height="72.7422" fill="var(--ink)"/>
 </g>
 <g data-round="13"><title>Crash 13, asks 1,778 ms, listens 1,559 ms</title>
-<rect x="237.575" y="228.542" width="3.15" height="109.458" fill="var(--a)"/>
-<rect x="241.775" y="242.024" width="3.15" height="95.9759" fill="var(--ink)"/>
+<rect x="237.575" y="250.433" width="3.15" height="87.5665" fill="var(--a)"/>
+<rect x="241.775" y="261.219" width="3.15" height="76.7807" fill="var(--ink)"/>
 </g>
 <g data-round="14"><title>Crash 14, asks 1,503 ms, listens 1,531 ms</title>
-<rect x="248.075" y="245.472" width="3.15" height="92.5284" fill="var(--a)"/>
-<rect x="252.275" y="243.748" width="3.15" height="94.2522" fill="var(--ink)"/>
+<rect x="248.075" y="263.977" width="3.15" height="74.0228" fill="var(--a)"/>
+<rect x="252.275" y="262.598" width="3.15" height="75.4018" fill="var(--ink)"/>
 </g>
 <g data-round="15"><title>Crash 15, asks 1,524 ms, listens 1,533 ms</title>
-<rect x="258.575" y="244.179" width="3.15" height="93.8213" fill="var(--a)"/>
-<rect x="262.775" y="243.625" width="3.15" height="94.3753" fill="var(--ink)"/>
+<rect x="258.575" y="262.943" width="3.15" height="75.057" fill="var(--a)"/>
+<rect x="262.775" y="262.5" width="3.15" height="75.5002" fill="var(--ink)"/>
 </g>
 <g data-round="16"><title>Crash 16, asks 1,747 ms, listens 1,493 ms</title>
-<rect x="269.075" y="230.45" width="3.15" height="107.55" fill="var(--a)"/>
-<rect x="273.275" y="246.087" width="3.15" height="91.9128" fill="var(--ink)"/>
+<rect x="269.075" y="251.96" width="3.15" height="86.0397" fill="var(--a)"/>
+<rect x="273.275" y="264.47" width="3.15" height="73.5302" fill="var(--ink)"/>
 </g>
 <g data-round="17"><title>Crash 17, asks 1,776 ms, listens 1,452 ms</title>
-<rect x="279.575" y="228.665" width="3.15" height="109.335" fill="var(--a)"/>
-<rect x="283.775" y="248.611" width="3.15" height="89.3888" fill="var(--ink)"/>
+<rect x="279.575" y="250.532" width="3.15" height="87.468" fill="var(--a)"/>
+<rect x="283.775" y="266.489" width="3.15" height="71.511" fill="var(--ink)"/>
 </g>
 <g data-round="18"><title>Crash 18, asks 1,710 ms, listens 1,518 ms</title>
-<rect x="290.075" y="232.728" width="3.15" height="105.272" fill="var(--a)"/>
-<rect x="294.275" y="244.548" width="3.15" height="93.4519" fill="var(--ink)"/>
+<rect x="290.075" y="253.782" width="3.15" height="84.2175" fill="var(--a)"/>
+<rect x="294.275" y="263.238" width="3.15" height="74.7615" fill="var(--ink)"/>
 </g>
 <g data-round="19"><title>Crash 19, asks 1,525 ms, listens 1,572 ms</title>
-<rect x="300.575" y="244.117" width="3.15" height="93.8828" fill="var(--a)"/>
-<rect x="304.775" y="241.224" width="3.15" height="96.7763" fill="var(--ink)"/>
+<rect x="300.575" y="262.894" width="3.15" height="75.1063" fill="var(--a)"/>
+<rect x="304.775" y="260.579" width="3.15" height="77.421" fill="var(--ink)"/>
 </g>
 <g data-round="20"><title>Crash 20, asks 1,837 ms, listens 1,810 ms</title>
 <text x="314.75" y="366" text-anchor="middle" font-size="16" class="round">20</text>
-<rect x="311.075" y="224.91" width="3.15" height="113.09" fill="var(--a)"/>
-<rect x="315.275" y="226.572" width="3.15" height="111.428" fill="var(--ink)"/>
+<rect x="311.075" y="247.528" width="3.15" height="90.4723" fill="var(--a)"/>
+<rect x="315.275" y="248.858" width="3.15" height="89.1425" fill="var(--ink)"/>
 </g>
 <g data-round="21"><title>Crash 21, asks 1,759 ms, listens 1,654 ms</title>
-<rect x="321.575" y="229.712" width="3.15" height="108.288" fill="var(--a)"/>
-<rect x="325.775" y="236.176" width="3.15" height="101.824" fill="var(--ink)"/>
+<rect x="321.575" y="251.369" width="3.15" height="86.6308" fill="var(--a)"/>
+<rect x="325.775" y="256.541" width="3.15" height="81.4595" fill="var(--ink)"/>
 </g>
 <g data-round="22"><title>Crash 22, asks 1,524 ms, listens 1,529 ms</title>
-<rect x="332.075" y="244.179" width="3.15" height="93.8213" fill="var(--a)"/>
-<rect x="336.275" y="243.871" width="3.15" height="94.1291" fill="var(--ink)"/>
+<rect x="332.075" y="262.943" width="3.15" height="75.057" fill="var(--a)"/>
+<rect x="336.275" y="262.697" width="3.15" height="75.3033" fill="var(--ink)"/>
 </g>
 <g data-round="23"><title>Crash 23, asks 1,756 ms, listens 1,712 ms</title>
-<rect x="342.575" y="229.896" width="3.15" height="108.104" fill="var(--a)"/>
-<rect x="346.775" y="232.605" width="3.15" height="105.395" fill="var(--ink)"/>
+<rect x="342.575" y="251.517" width="3.15" height="86.483" fill="var(--a)"/>
+<rect x="346.775" y="253.684" width="3.15" height="84.316" fill="var(--ink)"/>
 </g>
 <g data-round="24"><title>Crash 24, asks 1,793 ms, listens 1,741 ms</title>
-<rect x="353.075" y="227.618" width="3.15" height="110.382" fill="var(--a)"/>
-<rect x="357.275" y="230.82" width="3.15" height="107.18" fill="var(--ink)"/>
+<rect x="353.075" y="249.695" width="3.15" height="88.3053" fill="var(--a)"/>
+<rect x="357.275" y="252.256" width="3.15" height="85.7442" fill="var(--ink)"/>
 </g>
 <g data-round="25"><title>Crash 25, asks 1,720 ms, listens 1,643 ms</title>
-<rect x="363.575" y="232.113" width="3.15" height="105.888" fill="var(--a)"/>
-<rect x="367.775" y="236.853" width="3.15" height="101.147" fill="var(--ink)"/>
+<rect x="363.575" y="253.29" width="3.15" height="84.71" fill="var(--a)"/>
+<rect x="367.775" y="257.082" width="3.15" height="80.9177" fill="var(--ink)"/>
 </g>
 <g data-round="26"><title>Crash 26, asks 1,753 ms, listens 1,573 ms</title>
-<rect x="374.075" y="230.081" width="3.15" height="107.919" fill="var(--a)"/>
-<rect x="378.275" y="241.162" width="3.15" height="96.8378" fill="var(--ink)"/>
+<rect x="374.075" y="251.665" width="3.15" height="86.3353" fill="var(--a)"/>
+<rect x="378.275" y="260.53" width="3.15" height="77.4702" fill="var(--ink)"/>
 </g>
 <g data-round="27"><title>Crash 27, asks 1,751 ms, listens 1,641 ms</title>
-<rect x="384.575" y="230.204" width="3.15" height="107.796" fill="var(--a)"/>
-<rect x="388.775" y="236.976" width="3.15" height="101.024" fill="var(--ink)"/>
+<rect x="384.575" y="251.763" width="3.15" height="86.2368" fill="var(--a)"/>
+<rect x="388.775" y="257.181" width="3.15" height="80.8192" fill="var(--ink)"/>
 </g>
 <g data-round="28"><title>Crash 28, asks 1,966 ms, listens 1,968 ms</title>
-<rect x="395.075" y="216.968" width="3.15" height="121.032" fill="var(--a)"/>
-<rect x="399.275" y="216.845" width="3.15" height="121.155" fill="var(--ink)"/>
+<rect x="395.075" y="241.174" width="3.15" height="96.8255" fill="var(--a)"/>
+<rect x="399.275" y="241.076" width="3.15" height="96.924" fill="var(--ink)"/>
 </g>
 <g data-round="29"><title>Crash 29, asks 1,737 ms, listens 1,621 ms</title>
-<rect x="405.575" y="231.066" width="3.15" height="106.934" fill="var(--a)"/>
-<rect x="409.775" y="238.207" width="3.15" height="99.7928" fill="var(--ink)"/>
+<rect x="405.575" y="252.453" width="3.15" height="85.5473" fill="var(--a)"/>
+<rect x="409.775" y="258.166" width="3.15" height="79.8342" fill="var(--ink)"/>
 </g>
 <g data-round="30"><title>Crash 30, asks 1,600 ms, listens 1,614 ms</title>
 <text x="419.75" y="366" text-anchor="middle" font-size="16" class="round">30</text>
-<rect x="416.075" y="239.5" width="3.15" height="98.5" fill="var(--a)"/>
-<rect x="420.275" y="238.638" width="3.15" height="99.3619" fill="var(--ink)"/>
+<rect x="416.075" y="259.2" width="3.15" height="78.8" fill="var(--a)"/>
+<rect x="420.275" y="258.51" width="3.15" height="79.4895" fill="var(--ink)"/>
 </g>
 <g data-round="31"><title>Crash 31, asks 1,740 ms, listens 1,521 ms</title>
-<rect x="426.575" y="230.881" width="3.15" height="107.119" fill="var(--a)"/>
-<rect x="430.775" y="244.363" width="3.15" height="93.6366" fill="var(--ink)"/>
+<rect x="426.575" y="252.305" width="3.15" height="85.695" fill="var(--a)"/>
+<rect x="430.775" y="263.091" width="3.15" height="74.9093" fill="var(--ink)"/>
 </g>
 <g data-round="32"><title>Crash 32, asks 1,749 ms, listens 1,671 ms</title>
-<rect x="437.075" y="230.327" width="3.15" height="107.673" fill="var(--a)"/>
-<rect x="441.275" y="235.129" width="3.15" height="102.871" fill="var(--ink)"/>
+<rect x="437.075" y="251.862" width="3.15" height="86.1382" fill="var(--a)"/>
+<rect x="441.275" y="255.703" width="3.15" height="82.2968" fill="var(--ink)"/>
 </g>
 <g data-round="33"><title>Crash 33, asks 1,788 ms, listens 1,766 ms</title>
-<rect x="447.575" y="227.926" width="3.15" height="110.074" fill="var(--a)"/>
-<rect x="451.775" y="229.281" width="3.15" height="108.719" fill="var(--ink)"/>
+<rect x="447.575" y="249.941" width="3.15" height="88.059" fill="var(--a)"/>
+<rect x="451.775" y="251.024" width="3.15" height="86.9755" fill="var(--ink)"/>
 </g>
 <g data-round="34"><title>Crash 34, asks 1,793 ms, listens 1,872 ms</title>
-<rect x="458.075" y="227.618" width="3.15" height="110.382" fill="var(--a)"/>
-<rect x="462.275" y="222.755" width="3.15" height="115.245" fill="var(--ink)"/>
+<rect x="458.075" y="249.695" width="3.15" height="88.3053" fill="var(--a)"/>
+<rect x="462.275" y="245.804" width="3.15" height="92.196" fill="var(--ink)"/>
 </g>
 <g data-round="35"><title>Crash 35, asks 1,788 ms, listens 1,788 ms</title>
-<rect x="468.575" y="227.926" width="3.15" height="110.074" fill="var(--a)"/>
-<rect x="472.775" y="227.926" width="3.15" height="110.074" fill="var(--ink)"/>
+<rect x="468.575" y="249.941" width="3.15" height="88.059" fill="var(--a)"/>
+<rect x="472.775" y="249.941" width="3.15" height="88.059" fill="var(--ink)"/>
 </g>
 <g data-round="36"><title>Crash 36, asks 1,737 ms, listens 1,653 ms</title>
-<rect x="479.075" y="231.066" width="3.15" height="106.934" fill="var(--a)"/>
-<rect x="483.275" y="236.237" width="3.15" height="101.763" fill="var(--ink)"/>
+<rect x="479.075" y="252.453" width="3.15" height="85.5473" fill="var(--a)"/>
+<rect x="483.275" y="256.59" width="3.15" height="81.4103" fill="var(--ink)"/>
 </g>
 <g data-round="37"><title>Crash 37, asks 1,764 ms, listens 1,775 ms</title>
-<rect x="489.575" y="229.404" width="3.15" height="108.596" fill="var(--a)"/>
-<rect x="493.775" y="228.727" width="3.15" height="109.273" fill="var(--ink)"/>
+<rect x="489.575" y="251.123" width="3.15" height="86.877" fill="var(--a)"/>
+<rect x="493.775" y="250.581" width="3.15" height="87.4188" fill="var(--ink)"/>
 </g>
 <g data-round="38"><title>Crash 38, asks 1,744 ms, listens 1,752 ms</title>
-<rect x="500.075" y="230.635" width="3.15" height="107.365" fill="var(--a)"/>
-<rect x="504.275" y="230.142" width="3.15" height="107.858" fill="var(--ink)"/>
+<rect x="500.075" y="252.108" width="3.15" height="85.892" fill="var(--a)"/>
+<rect x="504.275" y="251.714" width="3.15" height="86.286" fill="var(--ink)"/>
 </g>
 <g data-round="39"><title>Crash 39, asks 1,754 ms, listens 1,815 ms</title>
-<rect x="510.575" y="230.019" width="3.15" height="107.981" fill="var(--a)"/>
-<rect x="514.775" y="226.264" width="3.15" height="111.736" fill="var(--ink)"/>
+<rect x="510.575" y="251.615" width="3.15" height="86.3845" fill="var(--a)"/>
+<rect x="514.775" y="248.611" width="3.15" height="89.3888" fill="var(--ink)"/>
 </g>
 <g data-round="40"><title>Crash 40, asks 1,760 ms, listens 1,665 ms</title>
 <text x="524.75" y="366" text-anchor="middle" font-size="16" class="round">40</text>
-<rect x="521.075" y="229.65" width="3.15" height="108.35" fill="var(--a)"/>
-<rect x="525.275" y="235.498" width="3.15" height="102.502" fill="var(--ink)"/>
+<rect x="521.075" y="251.32" width="3.15" height="86.68" fill="var(--a)"/>
+<rect x="525.275" y="255.999" width="3.15" height="82.0012" fill="var(--ink)"/>
 </g>
 <g data-round="41"><title>Crash 41, asks 1,651 ms, listens 1,713 ms</title>
-<rect x="531.575" y="236.36" width="3.15" height="101.64" fill="var(--a)"/>
-<rect x="535.775" y="232.543" width="3.15" height="105.457" fill="var(--ink)"/>
+<rect x="531.575" y="256.688" width="3.15" height="81.3118" fill="var(--a)"/>
+<rect x="535.775" y="253.635" width="3.15" height="84.3653" fill="var(--ink)"/>
 </g>
 <g data-round="42"><title>Crash 42, asks 1,707 ms, listens 1,531 ms</title>
-<rect x="542.075" y="232.913" width="3.15" height="105.087" fill="var(--a)"/>
-<rect x="546.275" y="243.748" width="3.15" height="94.2522" fill="var(--ink)"/>
+<rect x="542.075" y="253.93" width="3.15" height="84.0697" fill="var(--a)"/>
+<rect x="546.275" y="262.598" width="3.15" height="75.4018" fill="var(--ink)"/>
 </g>
 <g data-round="43"><title>Crash 43, asks 1,741 ms, listens 1,535 ms</title>
-<rect x="552.575" y="230.82" width="3.15" height="107.18" fill="var(--a)"/>
-<rect x="556.775" y="243.502" width="3.15" height="94.4984" fill="var(--ink)"/>
+<rect x="552.575" y="252.256" width="3.15" height="85.7442" fill="var(--a)"/>
+<rect x="556.775" y="262.401" width="3.15" height="75.5987" fill="var(--ink)"/>
 </g>
 <g data-round="44"><title>Crash 44, asks 1,755 ms, listens 1,539 ms</title>
-<rect x="563.075" y="229.958" width="3.15" height="108.042" fill="var(--a)"/>
-<rect x="567.275" y="243.255" width="3.15" height="94.7447" fill="var(--ink)"/>
+<rect x="563.075" y="251.566" width="3.15" height="86.4338" fill="var(--a)"/>
+<rect x="567.275" y="262.204" width="3.15" height="75.7957" fill="var(--ink)"/>
 </g>
 <g data-round="45"><title>Crash 45, asks 1,566 ms, listens 1,566 ms</title>
-<rect x="573.575" y="241.593" width="3.15" height="96.4069" fill="var(--a)"/>
-<rect x="577.775" y="241.593" width="3.15" height="96.4069" fill="var(--ink)"/>
+<rect x="573.575" y="260.875" width="3.15" height="77.1255" fill="var(--a)"/>
+<rect x="577.775" y="260.875" width="3.15" height="77.1255" fill="var(--ink)"/>
 </g>
 <g data-round="46"><title>Crash 46, asks 1,773 ms, listens 1,762 ms</title>
-<rect x="584.075" y="228.85" width="3.15" height="109.15" fill="var(--a)"/>
-<rect x="588.275" y="229.527" width="3.15" height="108.473" fill="var(--ink)"/>
+<rect x="584.075" y="250.68" width="3.15" height="87.3203" fill="var(--a)"/>
+<rect x="588.275" y="251.221" width="3.15" height="86.7785" fill="var(--ink)"/>
 </g>
 <g data-round="47"><title>Crash 47, asks 1,650 ms, listens 1,687 ms</title>
-<rect x="594.575" y="236.422" width="3.15" height="101.578" fill="var(--a)"/>
-<rect x="598.775" y="234.144" width="3.15" height="103.856" fill="var(--ink)"/>
+<rect x="594.575" y="256.738" width="3.15" height="81.2625" fill="var(--a)"/>
+<rect x="598.775" y="254.915" width="3.15" height="83.0847" fill="var(--ink)"/>
 </g>
 <g data-round="48"><title>Crash 48, asks 1,815 ms, listens 1,854 ms</title>
-<rect x="605.075" y="226.264" width="3.15" height="111.736" fill="var(--a)"/>
-<rect x="609.275" y="223.863" width="3.15" height="114.137" fill="var(--ink)"/>
+<rect x="605.075" y="248.611" width="3.15" height="89.3888" fill="var(--a)"/>
+<rect x="609.275" y="246.69" width="3.15" height="91.3095" fill="var(--ink)"/>
 </g>
 <g data-round="49"><title>Crash 49, asks 1,750 ms, listens 1,593 ms</title>
-<rect x="615.575" y="230.266" width="3.15" height="107.734" fill="var(--a)"/>
-<rect x="619.775" y="239.931" width="3.15" height="98.0691" fill="var(--ink)"/>
+<rect x="615.575" y="251.812" width="3.15" height="86.1875" fill="var(--a)"/>
+<rect x="619.775" y="259.545" width="3.15" height="78.4553" fill="var(--ink)"/>
 </g>
 <g data-round="50"><title>Crash 50, asks 1,732 ms, listens 1,518 ms</title>
 <text x="629.75" y="366" text-anchor="middle" font-size="16" class="round">50</text>
-<rect x="626.075" y="231.374" width="3.15" height="106.626" fill="var(--a)"/>
-<rect x="630.275" y="244.548" width="3.15" height="93.4519" fill="var(--ink)"/>
+<rect x="626.075" y="252.699" width="3.15" height="85.301" fill="var(--a)"/>
+<rect x="630.275" y="263.238" width="3.15" height="74.7615" fill="var(--ink)"/>
 </g>
 <g data-round="51"><title>Crash 51, asks 1,720 ms, listens 1,459 ms</title>
-<rect x="636.575" y="232.113" width="3.15" height="105.888" fill="var(--a)"/>
-<rect x="640.775" y="248.18" width="3.15" height="89.8197" fill="var(--ink)"/>
+<rect x="636.575" y="253.29" width="3.15" height="84.71" fill="var(--a)"/>
+<rect x="640.775" y="266.144" width="3.15" height="71.8558" fill="var(--ink)"/>
 </g>
 <g data-round="52"><title>Crash 52, asks 1,707 ms, listens 1,515 ms</title>
-<rect x="647.075" y="232.913" width="3.15" height="105.087" fill="var(--a)"/>
-<rect x="651.275" y="244.733" width="3.15" height="93.2672" fill="var(--ink)"/>
+<rect x="647.075" y="253.93" width="3.15" height="84.0697" fill="var(--a)"/>
+<rect x="651.275" y="263.386" width="3.15" height="74.6137" fill="var(--ink)"/>
 </g>
 <g data-round="53"><title>Crash 53, asks 1,748 ms, listens 1,732 ms</title>
-<rect x="657.575" y="230.389" width="3.15" height="107.611" fill="var(--a)"/>
-<rect x="661.775" y="231.374" width="3.15" height="106.626" fill="var(--ink)"/>
+<rect x="657.575" y="251.911" width="3.15" height="86.089" fill="var(--a)"/>
+<rect x="661.775" y="252.699" width="3.15" height="85.301" fill="var(--ink)"/>
 </g>
 <g data-round="54"><title>Crash 54, asks 1,752 ms, listens 1,524 ms</title>
-<rect x="668.075" y="230.142" width="3.15" height="107.858" fill="var(--a)"/>
-<rect x="672.275" y="244.179" width="3.15" height="93.8213" fill="var(--ink)"/>
+<rect x="668.075" y="251.714" width="3.15" height="86.286" fill="var(--a)"/>
+<rect x="672.275" y="262.943" width="3.15" height="75.057" fill="var(--ink)"/>
 </g>
 <g data-round="55"><title>Crash 55, asks 1,765 ms, listens 1,702 ms</title>
-<rect x="678.575" y="229.342" width="3.15" height="108.658" fill="var(--a)"/>
-<rect x="682.775" y="233.221" width="3.15" height="104.779" fill="var(--ink)"/>
+<rect x="678.575" y="251.074" width="3.15" height="86.9262" fill="var(--a)"/>
+<rect x="682.775" y="254.177" width="3.15" height="83.8235" fill="var(--ink)"/>
 </g>
 <g data-round="56"><title>Crash 56, asks 1,766 ms, listens 1,674 ms</title>
-<rect x="689.075" y="229.281" width="3.15" height="108.719" fill="var(--a)"/>
-<rect x="693.275" y="234.944" width="3.15" height="103.056" fill="var(--ink)"/>
+<rect x="689.075" y="251.024" width="3.15" height="86.9755" fill="var(--a)"/>
+<rect x="693.275" y="255.555" width="3.15" height="82.4445" fill="var(--ink)"/>
 </g>
 <g data-round="57"><title>Crash 57, asks 1,772 ms, listens 1,749 ms</title>
-<rect x="699.575" y="228.911" width="3.15" height="109.089" fill="var(--a)"/>
-<rect x="703.775" y="230.327" width="3.15" height="107.673" fill="var(--ink)"/>
+<rect x="699.575" y="250.729" width="3.15" height="87.271" fill="var(--a)"/>
+<rect x="703.775" y="251.862" width="3.15" height="86.1382" fill="var(--ink)"/>
 </g>
 <g data-round="58"><title>Crash 58, asks 1,775 ms, listens 1,763 ms</title>
-<rect x="710.075" y="228.727" width="3.15" height="109.273" fill="var(--a)"/>
-<rect x="714.275" y="229.465" width="3.15" height="108.535" fill="var(--ink)"/>
+<rect x="710.075" y="250.581" width="3.15" height="87.4188" fill="var(--a)"/>
+<rect x="714.275" y="251.172" width="3.15" height="86.8277" fill="var(--ink)"/>
 </g>
 <g data-round="59"><title>Crash 59, asks 1,758 ms, listens 1,498 ms</title>
-<rect x="720.575" y="229.773" width="3.15" height="108.227" fill="var(--a)"/>
-<rect x="724.775" y="245.779" width="3.15" height="92.2206" fill="var(--ink)"/>
+<rect x="720.575" y="251.418" width="3.15" height="86.5815" fill="var(--a)"/>
+<rect x="724.775" y="264.224" width="3.15" height="73.7765" fill="var(--ink)"/>
 </g>
 <g data-round="60"><title>Crash 60, asks 1,719 ms, listens 1,533 ms</title>
 <text x="734.75" y="366" text-anchor="middle" font-size="16" class="round">60</text>
-<rect x="731.075" y="232.174" width="3.15" height="105.826" fill="var(--a)"/>
-<rect x="735.275" y="243.625" width="3.15" height="94.3753" fill="var(--ink)"/>
+<rect x="731.075" y="253.339" width="3.15" height="84.6607" fill="var(--a)"/>
+<rect x="735.275" y="262.5" width="3.15" height="75.5002" fill="var(--ink)"/>
 </g>
 <g data-round="61"><title>Crash 61, asks 1,512 ms, listens 1,563 ms</title>
-<rect x="741.575" y="244.918" width="3.15" height="93.0825" fill="var(--a)"/>
-<rect x="745.775" y="241.778" width="3.15" height="96.2222" fill="var(--ink)"/>
+<rect x="741.575" y="263.534" width="3.15" height="74.466" fill="var(--a)"/>
+<rect x="745.775" y="261.022" width="3.15" height="76.9778" fill="var(--ink)"/>
 </g>
 <g data-round="62"><title>Crash 62, asks 1,766 ms, listens 1,756 ms</title>
-<rect x="752.075" y="229.281" width="3.15" height="108.719" fill="var(--a)"/>
-<rect x="756.275" y="229.896" width="3.15" height="108.104" fill="var(--ink)"/>
+<rect x="752.075" y="251.024" width="3.15" height="86.9755" fill="var(--a)"/>
+<rect x="756.275" y="251.517" width="3.15" height="86.483" fill="var(--ink)"/>
 </g>
 <g data-round="63"><title>Crash 63, asks 1,512 ms, listens 1,578 ms</title>
-<rect x="762.575" y="244.918" width="3.15" height="93.0825" fill="var(--a)"/>
-<rect x="766.775" y="240.854" width="3.15" height="97.1456" fill="var(--ink)"/>
+<rect x="762.575" y="263.534" width="3.15" height="74.466" fill="var(--a)"/>
+<rect x="766.775" y="260.284" width="3.15" height="77.7165" fill="var(--ink)"/>
 </g>
 <g data-round="64"><title>Crash 64, asks 1,470 ms, listens 1,535 ms</title>
-<rect x="773.075" y="247.503" width="3.15" height="90.4969" fill="var(--a)"/>
-<rect x="777.275" y="243.502" width="3.15" height="94.4984" fill="var(--ink)"/>
+<rect x="773.075" y="265.603" width="3.15" height="72.3975" fill="var(--a)"/>
+<rect x="777.275" y="262.401" width="3.15" height="75.5987" fill="var(--ink)"/>
 </g>
 <g data-round="65"><title>Crash 65, asks 1,701 ms, listens 1,571 ms</title>
-<rect x="783.575" y="233.282" width="3.15" height="104.718" fill="var(--a)"/>
-<rect x="787.775" y="241.285" width="3.15" height="96.7147" fill="var(--ink)"/>
+<rect x="783.575" y="254.226" width="3.15" height="83.7742" fill="var(--a)"/>
+<rect x="787.775" y="260.628" width="3.15" height="77.3718" fill="var(--ink)"/>
 </g>
 <g data-round="66"><title>Crash 66, asks 1,731 ms, listens 1,517 ms</title>
-<rect x="794.075" y="231.435" width="3.15" height="106.565" fill="var(--a)"/>
-<rect x="798.275" y="244.61" width="3.15" height="93.3903" fill="var(--ink)"/>
+<rect x="794.075" y="252.748" width="3.15" height="85.2518" fill="var(--a)"/>
+<rect x="798.275" y="263.288" width="3.15" height="74.7122" fill="var(--ink)"/>
 </g>
 <g data-round="67"><title>Crash 67, asks 1,758 ms, listens 1,610 ms</title>
-<rect x="804.575" y="229.773" width="3.15" height="108.227" fill="var(--a)"/>
-<rect x="808.775" y="238.884" width="3.15" height="99.1156" fill="var(--ink)"/>
+<rect x="804.575" y="251.418" width="3.15" height="86.5815" fill="var(--a)"/>
+<rect x="808.775" y="258.707" width="3.15" height="79.2925" fill="var(--ink)"/>
 </g>
 <g data-round="68"><title>Crash 68, asks 1,732 ms, listens 1,511 ms</title>
-<rect x="815.075" y="231.374" width="3.15" height="106.626" fill="var(--a)"/>
-<rect x="819.275" y="244.979" width="3.15" height="93.0209" fill="var(--ink)"/>
+<rect x="815.075" y="252.699" width="3.15" height="85.301" fill="var(--a)"/>
+<rect x="819.275" y="263.583" width="3.15" height="74.4167" fill="var(--ink)"/>
 </g>
 <g data-round="69"><title>Crash 69, asks 1,754 ms, listens 1,783 ms</title>
-<rect x="825.575" y="230.019" width="3.15" height="107.981" fill="var(--a)"/>
-<rect x="829.775" y="228.234" width="3.15" height="109.766" fill="var(--ink)"/>
+<rect x="825.575" y="251.615" width="3.15" height="86.3845" fill="var(--a)"/>
+<rect x="829.775" y="250.187" width="3.15" height="87.8127" fill="var(--ink)"/>
 </g>
 <g data-round="70"><title>Crash 70, asks 1,719 ms, listens 1,543 ms</title>
 <text x="839.75" y="366" text-anchor="middle" font-size="16" class="round">70</text>
-<rect x="836.075" y="232.174" width="3.15" height="105.826" fill="var(--a)"/>
-<rect x="840.275" y="243.009" width="3.15" height="94.9909" fill="var(--ink)"/>
+<rect x="836.075" y="253.339" width="3.15" height="84.6607" fill="var(--a)"/>
+<rect x="840.275" y="262.007" width="3.15" height="75.9928" fill="var(--ink)"/>
 </g>
 <g data-round="71"><title>Crash 71, asks 1,767 ms, listens 1,650 ms</title>
-<rect x="846.575" y="229.219" width="3.15" height="108.781" fill="var(--a)"/>
-<rect x="850.775" y="236.422" width="3.15" height="101.578" fill="var(--ink)"/>
+<rect x="846.575" y="250.975" width="3.15" height="87.0247" fill="var(--a)"/>
+<rect x="850.775" y="256.738" width="3.15" height="81.2625" fill="var(--ink)"/>
 </g>
 <g data-round="72"><title>Crash 72, asks 1,759 ms, listens 1,547 ms</title>
-<rect x="857.075" y="229.712" width="3.15" height="108.288" fill="var(--a)"/>
-<rect x="861.275" y="242.763" width="3.15" height="95.2372" fill="var(--ink)"/>
+<rect x="857.075" y="251.369" width="3.15" height="86.6308" fill="var(--a)"/>
+<rect x="861.275" y="261.81" width="3.15" height="76.1898" fill="var(--ink)"/>
 </g>
 <g data-round="73"><title>Crash 73, asks 1,727 ms, listens 1,632 ms</title>
-<rect x="867.575" y="231.682" width="3.15" height="106.318" fill="var(--a)"/>
-<rect x="871.775" y="237.53" width="3.15" height="100.47" fill="var(--ink)"/>
+<rect x="867.575" y="252.945" width="3.15" height="85.0547" fill="var(--a)"/>
+<rect x="871.775" y="257.624" width="3.15" height="80.376" fill="var(--ink)"/>
 </g>
 <g data-round="74"><title>Crash 74, asks 1,759 ms, listens 1,697 ms</title>
-<rect x="878.075" y="229.712" width="3.15" height="108.288" fill="var(--a)"/>
-<rect x="882.275" y="233.528" width="3.15" height="104.472" fill="var(--ink)"/>
+<rect x="878.075" y="251.369" width="3.15" height="86.6308" fill="var(--a)"/>
+<rect x="882.275" y="254.423" width="3.15" height="83.5773" fill="var(--ink)"/>
 </g>
 <g data-round="75"><title>Crash 75, asks 1,764 ms, listens 1,618 ms</title>
-<rect x="888.575" y="229.404" width="3.15" height="108.596" fill="var(--a)"/>
-<rect x="892.775" y="238.392" width="3.15" height="99.6081" fill="var(--ink)"/>
+<rect x="888.575" y="251.123" width="3.15" height="86.877" fill="var(--a)"/>
+<rect x="892.775" y="258.313" width="3.15" height="79.6865" fill="var(--ink)"/>
 </g>
 <g data-round="76"><title>Crash 76, asks 1,726 ms, listens 1,552 ms</title>
-<rect x="899.075" y="231.743" width="3.15" height="106.257" fill="var(--a)"/>
-<rect x="903.275" y="242.455" width="3.15" height="95.545" fill="var(--ink)"/>
+<rect x="899.075" y="252.995" width="3.15" height="85.0055" fill="var(--a)"/>
+<rect x="903.275" y="261.564" width="3.15" height="76.436" fill="var(--ink)"/>
 </g>
 <g data-round="77"><title>Crash 77, asks 1,772 ms, listens 1,690 ms</title>
-<rect x="909.575" y="228.911" width="3.15" height="109.089" fill="var(--a)"/>
-<rect x="913.775" y="233.959" width="3.15" height="104.041" fill="var(--ink)"/>
+<rect x="909.575" y="250.729" width="3.15" height="87.271" fill="var(--a)"/>
+<rect x="913.775" y="254.767" width="3.15" height="83.2325" fill="var(--ink)"/>
 </g>
 <g data-round="78"><title>Crash 78, asks 1,841 ms, listens 1,866 ms</title>
-<rect x="920.075" y="224.663" width="3.15" height="113.337" fill="var(--a)"/>
-<rect x="924.275" y="223.124" width="3.15" height="114.876" fill="var(--ink)"/>
+<rect x="920.075" y="247.331" width="3.15" height="90.6693" fill="var(--a)"/>
+<rect x="924.275" y="246.1" width="3.15" height="91.9005" fill="var(--ink)"/>
 </g>
 <g data-round="79"><title>Crash 79, asks 1,761 ms, listens 1,764 ms</title>
-<rect x="930.575" y="229.588" width="3.15" height="108.412" fill="var(--a)"/>
-<rect x="934.775" y="229.404" width="3.15" height="108.596" fill="var(--ink)"/>
+<rect x="930.575" y="251.271" width="3.15" height="86.7292" fill="var(--a)"/>
+<rect x="934.775" y="251.123" width="3.15" height="86.877" fill="var(--ink)"/>
 </g>
 <g data-round="80"><title>Crash 80, asks 1,778 ms, listens 1,686 ms</title>
 <text x="944.75" y="366" text-anchor="middle" font-size="16" class="round">80</text>
-<rect x="941.075" y="228.542" width="3.15" height="109.458" fill="var(--a)"/>
-<rect x="945.275" y="234.206" width="3.15" height="103.794" fill="var(--ink)"/>
+<rect x="941.075" y="250.433" width="3.15" height="87.5665" fill="var(--a)"/>
+<rect x="945.275" y="254.964" width="3.15" height="83.0355" fill="var(--ink)"/>
 </g>
 <g data-round="81"><title>Crash 81, asks 1,710 ms, listens 1,571 ms</title>
-<rect x="951.575" y="232.728" width="3.15" height="105.272" fill="var(--a)"/>
-<rect x="955.775" y="241.285" width="3.15" height="96.7147" fill="var(--ink)"/>
+<rect x="951.575" y="253.782" width="3.15" height="84.2175" fill="var(--a)"/>
+<rect x="955.775" y="260.628" width="3.15" height="77.3718" fill="var(--ink)"/>
 </g>
 <g data-round="82"><title>Crash 82, asks 1,782 ms, listens 1,723 ms</title>
-<rect x="962.075" y="228.296" width="3.15" height="109.704" fill="var(--a)"/>
-<rect x="966.275" y="231.928" width="3.15" height="106.072" fill="var(--ink)"/>
+<rect x="962.075" y="250.237" width="3.15" height="87.7635" fill="var(--a)"/>
+<rect x="966.275" y="253.142" width="3.15" height="84.8577" fill="var(--ink)"/>
 </g>
 <g data-round="83"><title>Crash 83, asks 1,709 ms, listens 1,449 ms</title>
-<rect x="972.575" y="232.79" width="3.15" height="105.21" fill="var(--a)"/>
-<rect x="976.775" y="248.796" width="3.15" height="89.2041" fill="var(--ink)"/>
+<rect x="972.575" y="253.832" width="3.15" height="84.1683" fill="var(--a)"/>
+<rect x="976.775" y="266.637" width="3.15" height="71.3632" fill="var(--ink)"/>
 </g>
 <g data-round="84"><title>Crash 84, asks 1,817 ms, listens 1,828 ms</title>
-<rect x="983.075" y="226.141" width="3.15" height="111.859" fill="var(--a)"/>
-<rect x="987.275" y="225.464" width="3.15" height="112.536" fill="var(--ink)"/>
+<rect x="983.075" y="248.513" width="3.15" height="89.4873" fill="var(--a)"/>
+<rect x="987.275" y="247.971" width="3.15" height="90.029" fill="var(--ink)"/>
 </g>
 <g data-round="85"><title>Crash 85, asks 1,726 ms, listens 1,667 ms</title>
-<rect x="993.575" y="231.743" width="3.15" height="106.257" fill="var(--a)"/>
-<rect x="997.775" y="235.375" width="3.15" height="102.625" fill="var(--ink)"/>
+<rect x="993.575" y="252.995" width="3.15" height="85.0055" fill="var(--a)"/>
+<rect x="997.775" y="255.9" width="3.15" height="82.0998" fill="var(--ink)"/>
 </g>
 <g data-round="86"><title>Crash 86, asks 1,750 ms, listens 1,720 ms</title>
-<rect x="1004.07" y="230.266" width="3.15" height="107.734" fill="var(--a)"/>
-<rect x="1008.27" y="232.113" width="3.15" height="105.888" fill="var(--ink)"/>
+<rect x="1004.07" y="251.812" width="3.15" height="86.1875" fill="var(--a)"/>
+<rect x="1008.27" y="253.29" width="3.15" height="84.71" fill="var(--ink)"/>
 </g>
 <g data-round="87"><title>Crash 87, asks 1,754 ms, listens 1,672 ms</title>
-<rect x="1014.57" y="230.019" width="3.15" height="107.981" fill="var(--a)"/>
-<rect x="1018.77" y="235.067" width="3.15" height="102.933" fill="var(--ink)"/>
+<rect x="1014.57" y="251.615" width="3.15" height="86.3845" fill="var(--a)"/>
+<rect x="1018.77" y="255.654" width="3.15" height="82.346" fill="var(--ink)"/>
 </g>
 <g data-round="88"><title>Crash 88, asks 1,702 ms, listens 1,536 ms</title>
-<rect x="1025.08" y="233.221" width="3.15" height="104.779" fill="var(--a)"/>
-<rect x="1029.27" y="243.44" width="3.15" height="94.56" fill="var(--ink)"/>
+<rect x="1025.08" y="254.177" width="3.15" height="83.8235" fill="var(--a)"/>
+<rect x="1029.27" y="262.352" width="3.15" height="75.648" fill="var(--ink)"/>
 </g>
 <g data-round="89"><title>Crash 89, asks 1,736 ms, listens 1,688 ms</title>
-<rect x="1035.58" y="231.127" width="3.15" height="106.873" fill="var(--a)"/>
-<rect x="1039.77" y="234.082" width="3.15" height="103.918" fill="var(--ink)"/>
+<rect x="1035.58" y="252.502" width="3.15" height="85.498" fill="var(--a)"/>
+<rect x="1039.77" y="254.866" width="3.15" height="83.134" fill="var(--ink)"/>
 </g>
 <g data-round="90"><title>Crash 90, asks 1,756 ms, listens 1,545 ms</title>
 <text x="1049.75" y="366" text-anchor="middle" font-size="16" class="round">90</text>
-<rect x="1046.08" y="229.896" width="3.15" height="108.104" fill="var(--a)"/>
-<rect x="1050.27" y="242.886" width="3.15" height="95.1141" fill="var(--ink)"/>
+<rect x="1046.08" y="251.517" width="3.15" height="86.483" fill="var(--a)"/>
+<rect x="1050.27" y="261.909" width="3.15" height="76.0913" fill="var(--ink)"/>
 </g>
 <g data-round="91"><title>Crash 91, asks 1,778 ms, listens 1,764 ms</title>
-<rect x="1056.58" y="228.542" width="3.15" height="109.458" fill="var(--a)"/>
-<rect x="1060.77" y="229.404" width="3.15" height="108.596" fill="var(--ink)"/>
+<rect x="1056.58" y="250.433" width="3.15" height="87.5665" fill="var(--a)"/>
+<rect x="1060.77" y="251.123" width="3.15" height="86.877" fill="var(--ink)"/>
 </g>
 <g data-round="92"><title>Crash 92, asks 1,785 ms, listens 1,765 ms</title>
-<rect x="1067.08" y="228.111" width="3.15" height="109.889" fill="var(--a)"/>
-<rect x="1071.27" y="229.342" width="3.15" height="108.658" fill="var(--ink)"/>
+<rect x="1067.08" y="250.089" width="3.15" height="87.9112" fill="var(--a)"/>
+<rect x="1071.27" y="251.074" width="3.15" height="86.9262" fill="var(--ink)"/>
 </g>
 <g data-round="93"><title>Crash 93, asks 1,742 ms, listens 1,714 ms</title>
-<rect x="1077.58" y="230.758" width="3.15" height="107.242" fill="var(--a)"/>
-<rect x="1081.77" y="232.482" width="3.15" height="105.518" fill="var(--ink)"/>
+<rect x="1077.58" y="252.207" width="3.15" height="85.7935" fill="var(--a)"/>
+<rect x="1081.77" y="253.585" width="3.15" height="84.4145" fill="var(--ink)"/>
 </g>
 <g data-round="94"><title>Crash 94, asks 1,754 ms, listens 1,502 ms</title>
-<rect x="1088.08" y="230.019" width="3.15" height="107.981" fill="var(--a)"/>
-<rect x="1092.27" y="245.533" width="3.15" height="92.4669" fill="var(--ink)"/>
+<rect x="1088.08" y="251.615" width="3.15" height="86.3845" fill="var(--a)"/>
+<rect x="1092.27" y="264.026" width="3.15" height="73.9735" fill="var(--ink)"/>
 </g>
 <g data-round="95"><title>Crash 95, asks 1,763 ms, listens 1,730 ms</title>
-<rect x="1098.58" y="229.465" width="3.15" height="108.535" fill="var(--a)"/>
-<rect x="1102.77" y="231.497" width="3.15" height="106.503" fill="var(--ink)"/>
+<rect x="1098.58" y="251.172" width="3.15" height="86.8277" fill="var(--a)"/>
+<rect x="1102.77" y="252.798" width="3.15" height="85.2025" fill="var(--ink)"/>
 </g>
 <g data-round="96"><title>Crash 96, asks 1,710 ms, listens 1,534 ms</title>
-<rect x="1109.08" y="232.728" width="3.15" height="105.272" fill="var(--a)"/>
-<rect x="1113.27" y="243.563" width="3.15" height="94.4369" fill="var(--ink)"/>
+<rect x="1109.08" y="253.782" width="3.15" height="84.2175" fill="var(--a)"/>
+<rect x="1113.27" y="262.451" width="3.15" height="75.5495" fill="var(--ink)"/>
 </g>
 <g data-round="97"><title>Crash 97, asks 1,746 ms, listens 1,688 ms</title>
-<rect x="1119.58" y="230.512" width="3.15" height="107.488" fill="var(--a)"/>
-<rect x="1123.77" y="234.082" width="3.15" height="103.918" fill="var(--ink)"/>
+<rect x="1119.58" y="252.01" width="3.15" height="85.9905" fill="var(--a)"/>
+<rect x="1123.77" y="254.866" width="3.15" height="83.134" fill="var(--ink)"/>
 </g>
 <g data-round="98"><title>Crash 98, asks 1,785 ms, listens 1,721 ms</title>
-<rect x="1130.08" y="228.111" width="3.15" height="109.889" fill="var(--a)"/>
-<rect x="1134.27" y="232.051" width="3.15" height="105.949" fill="var(--ink)"/>
+<rect x="1130.08" y="250.089" width="3.15" height="87.9112" fill="var(--a)"/>
+<rect x="1134.27" y="253.241" width="3.15" height="84.7592" fill="var(--ink)"/>
 </g>
 <g data-round="99"><title>Crash 99, asks 1,835 ms, listens 1,845 ms</title>
-<rect x="1140.58" y="225.033" width="3.15" height="112.967" fill="var(--a)"/>
-<rect x="1144.77" y="224.417" width="3.15" height="113.583" fill="var(--ink)"/>
+<rect x="1140.58" y="247.626" width="3.15" height="90.3738" fill="var(--a)"/>
+<rect x="1144.77" y="247.134" width="3.15" height="90.8662" fill="var(--ink)"/>
 </g>
 <g data-round="100"><title>Crash 100, asks 1,739 ms, listens 1,552 ms</title>
 <text x="1160" y="366" text-anchor="end" font-size="16" class="round">100</text>
-<rect x="1151.08" y="230.943" width="3.15" height="107.057" fill="var(--a)"/>
-<rect x="1155.27" y="242.455" width="3.15" height="95.545" fill="var(--ink)"/>
+<rect x="1151.08" y="252.354" width="3.15" height="85.6458" fill="var(--a)"/>
+<rect x="1155.27" y="261.564" width="3.15" height="76.436" fill="var(--ink)"/>
 </g>
 <path d="M40 382H1160" stroke="var(--grid)"/>
 <text x="40" y="408" text-anchor="start" font-size="18" class="note">Two virtual servers on one computer took turns crashing. A planned move followed each crash.</text>

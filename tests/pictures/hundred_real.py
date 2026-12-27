@@ -20,8 +20,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SERIES = ROOT / "results/rented-4"
 FACTS = ROOT / "results/facts.json"
-# The height of the charts is fixed, from nothing to 4 seconds. No silence of a series can stretch or shrink it.
-TOP, STEP = 4000, 1000
 # The loads in the order of the table in results/rented-4/README.md, in the words of the front page.
 LOADS = {"idle": "idle", "net": "network traffic", "disk": "disk writes", "eight": "six more machines"}
 NAMES = ("hundred-real.svg", "hundred-real-narrow.svg")
@@ -37,6 +35,8 @@ def local(path, name=None):
 hundred = local(HERE / "hundred.py")
 draw = hundred.draw
 need = draw.need
+# The height of the charts is fixed, and the same as that of the strip of the virtual servers. No silence of a series can stretch or shrink it.
+TOP, STEP = hundred.TOP, hundred.STEP
 
 
 @dataclass
@@ -142,7 +142,7 @@ def picture(series, narrow):
     y += 19 if narrow else 0
     text(margin if narrow else right, y, spread, 13 if narrow else 20, "round", "start" if narrow else "end")
 
-    height, gap, across = (128, 16, 2) if narrow else (200, 34, 4)
+    height, gap, across = (115, 16, 2) if narrow else (197, 34, 4)  # as high as the strip of hundred.py
     room = (right - left - (across - 1) * gap) / across
     y += 22 if narrow else 30
     loads = list(LOADS.items())
