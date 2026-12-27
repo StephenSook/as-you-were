@@ -428,6 +428,22 @@ pub fn written_down() -> Result<(usize, usize), String> {
     Ok((kept, written.lines().count()))
 }
 
+/// Why a crash would write down none of the machines that are kept here. The whole look and the quiet one of raise-watch both
+/// ask this: what only one of them knows, the other calls right for up to a day.
+pub fn unwritten() -> Option<String> {
+    none_of(written_down())
+}
+
+fn none_of(kept_and_written: Result<(usize, usize), String>) -> Option<String> {
+    match kept_and_written {
+        Ok((kept, 0)) if kept > 0 => {
+            Some(format!("{kept} machines run, and nothing would write their processors down in a crash"))
+        }
+        Ok(_) => None,
+        Err(reason) => Some(reason),
+    }
+}
+
 fn up(machines: &Path, down: &Path) -> io::Result<usize> {
     #[derive(Deserialize)]
     struct Down {
@@ -673,6 +689,16 @@ mod tests {
         fs::write(down.join("stays-down.json"), "{\"machine\":\"stays-down\",\"why\":\"so\"}").expect("a file");
         assert_eq!(up(&machines, &down).ok(), Some(2));
         fs::remove_dir_all(folder).expect("removed");
+    }
+
+    #[test]
+    fn only_a_crash_that_writes_down_no_machine_at_all_is_a_reason() {
+        // One that has just begun can be missing for a moment, so some of them are no reason.
+        for fine in [(0, 0), (1, 1), (3, 2), (0, 1)] {
+            assert_eq!(none_of(Ok(fine)), None, "{fine:?}");
+        }
+        assert!(none_of(Ok((2, 0))).is_some_and(|why| why.starts_with("2 machines run, and nothing would write")));
+        assert_eq!(none_of(Err("no list".into())).as_deref(), Some("no list"));
     }
 
     #[test]

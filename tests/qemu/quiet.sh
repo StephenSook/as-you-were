@@ -286,13 +286,18 @@ check 'raise status says it of the last one' 1 "$(raise status | grep -cxF "whol
 
 echo '== what comes and goes with each machine'
 systemctl kill --signal STOP virtax-worker
-mkdir /keep/machines/planted
+plant 'a machine runs, and a crash would write none down' '1 machines run, and nothing would write' \
+  'mkdir /keep/machines/planted && touch /keep/machines/planted/order' 'rm -r /keep/machines/planted'
+# One that stays down: its folder is there, and a crash has nothing to write down of it.
+mkdir -p /keep/machines/planted /keep/worker
+echo '{"why": "planted"}' > /keep/worker/planted.json
 touch /keep/machines/planted/order
 look
 check 'one more machine is no reason to look at everything' '0 0' "$ended"
 rm -r /keep/machines/planted
 look
 check 'and one less neither' '0 0' "$ended"
+rm /keep/worker/planted.json
 systemctl kill --signal CONT virtax-worker
 
 echo '== what changes by itself'

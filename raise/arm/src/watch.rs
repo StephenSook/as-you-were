@@ -496,7 +496,7 @@ fn marks(held: Option<&kernel::Held>, drives: &Result<String, Vec<String>>) -> M
     at_once.extend(server::no_room());
     at_once.extend(server::worn());
     if keeps == Keeps::Machines {
-        at_once.extend(server::untold());
+        at_once.extend(server::untold().or_else(server::unwritten));
     }
     let drives = drives.as_ref().err().map_or_else(String::new, |reasons| reasons.join("\n"));
     let mut marks: Marks = [(AT_ONCE.to_owned(), at_once.join("\n")), (DRIVES.to_owned(), drives)].into();

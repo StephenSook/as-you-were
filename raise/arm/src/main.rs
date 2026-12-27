@@ -480,15 +480,8 @@ fn reasons() -> (Vec<String>, Option<load::Record>) {
             // Only the module knows whether it was told. A reason that arm.sh wrote down about that says the same.
             let said = fs::read_to_string(UNREADY[0]).is_ok_and(|text| !text.trim().is_empty());
             let untold = if said { None } else { server::untold() };
-            match server::written_down() {
-                _ if keeps != Keeps::Machines => {}
-                _ if untold.is_some() => reasons.extend(untold),
-                Ok((kept, 0)) if kept > 0 => {
-                    reasons
-                        .push(format!("{kept} machines run, and nothing would write their processors down in a crash"));
-                }
-                Ok(_) => {}
-                Err(reason) => reasons.push(reason),
+            if keeps == Keeps::Machines {
+                reasons.extend(untold.or_else(server::unwritten));
             }
             reasons.extend(server::unwatched());
         }
