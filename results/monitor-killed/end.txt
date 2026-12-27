@@ -1,0 +1,321 @@
+          ID: mch_a0db162ea1db6917bda1
+        Name: dead
+        Kind: oci
+Architecture: x86-64
+       Phase: running
+      Worker: worker-0
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_ef0a2128b0d992e0b08c
+     Command: python -I -c import time; time.sleep(100000)
+     Workdir: /
+   Variables: LANG=C.UTF-8
+              PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              PYTHON_SHA256=b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c
+              PYTHON_VERSION=3.12.16
+
+total 16
+drwx------ 4 root root 4096 Dec 27 03:29 .
+drwx------ 7 root root 4096 Dec 27 03:28 ..
+drwxr-xr-x 2 root root 4096 Dec 27 03:29 .assets
+drwxr-xr-x 2 root root 4096 Dec 27 03:29 mch_a0db162ea1db6917bda1
+-- Boot 7c411e48164a4a8e8640bb0758d26721 --
+Dec 27 03:28:20.918630 ayw94-6 systemd[1]: Starting virtax-worker.service - Virtax worker node...
+Dec 27 03:28:21.469955 ayw94-6 systemd[1]: Started virtax-worker.service - Virtax worker node.
+Dec 27 03:28:21.498865 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.498829Z  INFO fjall::db: Recovering database at /var/lib/virtax/worker/state.rows
+Dec 27 03:28:21.507915 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.507832Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/0
+Dec 27 03:28:21.509633 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.509567Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/0/v81
+Dec 27 03:28:21.511616 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.511453Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/33
+Dec 27 03:28:21.511616 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.511532Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/33/v0
+Dec 27 03:28:21.513579 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.513483Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/6
+Dec 27 03:28:21.513808 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.513711Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/6/v0
+Dec 27 03:28:21.515530 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.515282Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/41
+Dec 27 03:28:21.515530 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.515367Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/41/v0
+Dec 27 03:28:21.515997 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.515986Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/27
+Dec 27 03:28:21.516916 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.516849Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/27/v0
+Dec 27 03:28:21.518339 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.518328Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/11
+Dec 27 03:28:21.518506 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.518495Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/11/v0
+Dec 27 03:28:21.519055 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.519028Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/8
+Dec 27 03:28:21.519174 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.519102Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/8/v0
+Dec 27 03:28:21.521121 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.521108Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/23
+Dec 27 03:28:21.521474 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.521279Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/23/v0
+Dec 27 03:28:21.521869 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.521859Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/20
+Dec 27 03:28:21.522032 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.522019Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/20/v0
+Dec 27 03:28:21.524094 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.524082Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/50
+Dec 27 03:28:21.524244 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.524232Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/50/v0
+Dec 27 03:28:21.526140 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.525822Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/9
+Dec 27 03:28:21.526140 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.525927Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/9/v0
+Dec 27 03:28:21.530508 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.530478Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/14
+Dec 27 03:28:21.530640 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.530601Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/14/v0
+Dec 27 03:28:21.531419 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.531346Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/22
+Dec 27 03:28:21.531486 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.531447Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/22/v0
+Dec 27 03:28:21.532376 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.532286Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/46
+Dec 27 03:28:21.532462 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.532377Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/46/v0
+Dec 27 03:28:21.535403 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.534888Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/17
+Dec 27 03:28:21.535403 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.535134Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/17/v0
+Dec 27 03:28:21.538782 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.538636Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/35
+Dec 27 03:28:21.538782 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.538754Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/35/v0
+Dec 27 03:28:21.540460 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.540423Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/3
+Dec 27 03:28:21.540808 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.540765Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/3/v0
+Dec 27 03:28:21.542457 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.542422Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/31
+Dec 27 03:28:21.542833 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.542791Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/31/v0
+Dec 27 03:28:21.543995 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.543959Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/28
+Dec 27 03:28:21.544449 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.544395Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/28/v0
+Dec 27 03:28:21.546518 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.546476Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/29
+Dec 27 03:28:21.547436 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.547386Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/29/v0
+Dec 27 03:28:21.548825 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.548781Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/32
+Dec 27 03:28:21.549061 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.548977Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/32/v0
+Dec 27 03:28:21.552414 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.550441Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/49
+Dec 27 03:28:21.552414 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.550745Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/49/v0
+Dec 27 03:28:21.552414 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.551272Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/4
+Dec 27 03:28:21.552414 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.551514Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/4/v0
+Dec 27 03:28:21.552414 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.551984Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/18
+Dec 27 03:28:21.552414 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.552073Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/18/v0
+Dec 27 03:28:21.552869 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.552442Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/21
+Dec 27 03:28:21.552869 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.552531Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/21/v0
+Dec 27 03:28:21.554376 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.554095Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/52
+Dec 27 03:28:21.554376 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.554213Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/52/v0
+Dec 27 03:28:21.554797 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.554770Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/16
+Dec 27 03:28:21.554875 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.554868Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/16/v0
+Dec 27 03:28:21.555374 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.555249Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/15
+Dec 27 03:28:21.555374 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.555359Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/15/v0
+Dec 27 03:28:21.557743 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.557697Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/12
+Dec 27 03:28:21.557904 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.557840Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/12/v0
+Dec 27 03:28:21.558235 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.558205Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/38
+Dec 27 03:28:21.558408 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.558350Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/38/v0
+Dec 27 03:28:21.561612 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.561456Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/34
+Dec 27 03:28:21.561612 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.561546Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/34/v0
+Dec 27 03:28:21.562640 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.562627Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/7
+Dec 27 03:28:21.562982 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.562941Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/7/v0
+Dec 27 03:28:21.563470 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.563436Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/10
+Dec 27 03:28:21.567124 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.567106Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/10/v0
+Dec 27 03:28:21.569387 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.569344Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/43
+Dec 27 03:28:21.569513 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.569459Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/43/v0
+Dec 27 03:28:21.569891 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.569880Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/45
+Dec 27 03:28:21.570058 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.570016Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/45/v0
+Dec 27 03:28:21.571532 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.571495Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/1
+Dec 27 03:28:21.571671 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.571594Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/1/v0
+Dec 27 03:28:21.574198 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.574146Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/36
+Dec 27 03:28:21.577707 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.577494Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/36/v0
+Dec 27 03:28:21.582083 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.581986Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/13
+Dec 27 03:28:21.582396 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.582322Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/13/v0
+Dec 27 03:28:21.587047 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.586960Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/47
+Dec 27 03:28:21.588767 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.587263Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/47/v0
+Dec 27 03:28:21.606570 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.606482Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/39
+Dec 27 03:28:21.607421 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.607247Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/39/v0
+Dec 27 03:28:21.609095 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.608162Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/24
+Dec 27 03:28:21.609095 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.608289Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/24/v0
+Dec 27 03:28:21.609095 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.608824Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/30
+Dec 27 03:28:21.609095 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.608933Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/30/v0
+Dec 27 03:28:21.611552 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.611538Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/54
+Dec 27 03:28:21.611880 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.611867Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/54/v0
+Dec 27 03:28:21.613875 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.613718Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/37
+Dec 27 03:28:21.614223 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.614196Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/37/v0
+Dec 27 03:28:21.614862 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.614836Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/42
+Dec 27 03:28:21.615179 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.615116Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/42/v0
+Dec 27 03:28:21.616037 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.615951Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/26
+Dec 27 03:28:21.617262 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.617187Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/26/v0
+Dec 27 03:28:21.620040 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.618408Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/53
+Dec 27 03:28:21.620040 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.618515Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/53/v0
+Dec 27 03:28:21.620040 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.619637Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/48
+Dec 27 03:28:21.620040 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.619938Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/48/v0
+Dec 27 03:28:21.621531 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.621510Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/40
+Dec 27 03:28:21.622328 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.622306Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/40/v0
+Dec 27 03:28:21.624544 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.624519Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/19
+Dec 27 03:28:21.625329 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.625137Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/19/v0
+Dec 27 03:28:21.630366 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.630190Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/51
+Dec 27 03:28:21.630938 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.630594Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/51/v0
+Dec 27 03:28:21.632370 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.632304Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/2
+Dec 27 03:28:21.634186 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.634107Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/2/v0
+Dec 27 03:28:21.635233 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.635168Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/44
+Dec 27 03:28:21.635544 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.635336Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/44/v0
+Dec 27 03:28:21.638260 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.638128Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/5
+Dec 27 03:28:21.638523 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.638469Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/5/v0
+Dec 27 03:28:21.639417 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.639374Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/25
+Dec 27 03:28:21.639588 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.639539Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/25/v0
+Dec 27 03:28:21.658626 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.658450Z  INFO fjall::db: Recovering database at /var/lib/virtax/worker/log
+Dec 27 03:28:21.659524 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.659452Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/log/keyspaces/0
+Dec 27 03:28:21.659754 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.659682Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/log/keyspaces/0/v3
+Dec 27 03:28:21.660459 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.660414Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/log/keyspaces/1
+Dec 27 03:28:21.660614 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.660509Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/log/keyspaces/1/v0
+Dec 27 03:28:21.661004 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.660963Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/log/keyspaces/2
+Dec 27 03:28:21.661123 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.661055Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/log/keyspaces/2/v0
+Dec 27 03:28:21.662088 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.662015Z  INFO fjall::db: Recovering database at /var/lib/virtax/worker/state.rows
+Dec 27 03:28:21.663002 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.662981Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/0
+Dec 27 03:28:21.663162 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.663148Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/0/v81
+Dec 27 03:28:21.663434 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.663420Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/33
+Dec 27 03:28:21.663553 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.663544Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/33/v0
+Dec 27 03:28:21.663753 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.663725Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/6
+Dec 27 03:28:21.664000 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.663814Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/6/v0
+Dec 27 03:28:21.665752 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664212Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/41
+Dec 27 03:28:21.665752 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664224Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/41/v0
+Dec 27 03:28:21.665752 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664272Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/27
+Dec 27 03:28:21.665752 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664276Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/27/v0
+Dec 27 03:28:21.665752 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664320Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/11
+Dec 27 03:28:21.665752 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664323Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/11/v0
+Dec 27 03:28:21.665752 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664389Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/8
+Dec 27 03:28:21.665752 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664400Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/8/v0
+Dec 27 03:28:21.665752 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664472Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/23
+Dec 27 03:28:21.665752 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664487Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/23/v0
+Dec 27 03:28:21.665752 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664569Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/20
+Dec 27 03:28:21.665752 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664577Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/20/v0
+Dec 27 03:28:21.666277 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664726Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/50
+Dec 27 03:28:21.666277 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664760Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/50/v0
+Dec 27 03:28:21.666277 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664882Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/9
+Dec 27 03:28:21.666277 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.664895Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/9/v0
+Dec 27 03:28:21.666277 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.665077Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/14
+Dec 27 03:28:21.666277 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.665099Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/14/v0
+Dec 27 03:28:21.666277 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.665193Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/22
+Dec 27 03:28:21.666277 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.665202Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/22/v0
+Dec 27 03:28:21.666277 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.665248Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/46
+Dec 27 03:28:21.666277 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.665252Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/46/v0
+Dec 27 03:28:21.666277 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.665346Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/17
+Dec 27 03:28:21.666277 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.665395Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/17/v0
+Dec 27 03:28:21.666858 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.665550Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/35
+Dec 27 03:28:21.666858 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.665567Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/35/v0
+Dec 27 03:28:21.666858 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.665648Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/3
+Dec 27 03:28:21.666858 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.665656Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/3/v0
+Dec 27 03:28:21.669754 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.667501Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/31
+Dec 27 03:28:21.669754 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.667548Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/31/v0
+Dec 27 03:28:21.669754 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.667634Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/28
+Dec 27 03:28:21.669754 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.667641Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/28/v0
+Dec 27 03:28:21.669754 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.667714Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/29
+Dec 27 03:28:21.669754 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.667722Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/29/v0
+Dec 27 03:28:21.669754 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.667804Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/32
+Dec 27 03:28:21.669754 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.667811Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/32/v0
+Dec 27 03:28:21.669754 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.667855Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/49
+Dec 27 03:28:21.669754 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.667859Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/49/v0
+Dec 27 03:28:21.669754 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.667901Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/4
+Dec 27 03:28:21.669754 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.667904Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/4/v0
+Dec 27 03:28:21.670198 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.667945Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/18
+Dec 27 03:28:21.670198 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.667949Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/18/v0
+Dec 27 03:28:21.670198 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668023Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/21
+Dec 27 03:28:21.670198 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668030Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/21/v0
+Dec 27 03:28:21.670198 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668074Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/52
+Dec 27 03:28:21.670198 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668077Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/52/v0
+Dec 27 03:28:21.670198 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668119Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/16
+Dec 27 03:28:21.670198 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668123Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/16/v0
+Dec 27 03:28:21.670198 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668194Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/15
+Dec 27 03:28:21.670198 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668208Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/15/v0
+Dec 27 03:28:21.670198 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668287Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/12
+Dec 27 03:28:21.670198 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668302Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/12/v0
+Dec 27 03:28:21.670825 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668391Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/38
+Dec 27 03:28:21.670825 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668408Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/38/v0
+Dec 27 03:28:21.670825 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668489Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/34
+Dec 27 03:28:21.670825 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668504Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/34/v0
+Dec 27 03:28:21.670825 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668646Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/7
+Dec 27 03:28:21.670825 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668659Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/7/v0
+Dec 27 03:28:21.670825 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668759Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/10
+Dec 27 03:28:21.670825 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668863Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/10/v0
+Dec 27 03:28:21.670825 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.668990Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/43
+Dec 27 03:28:21.670825 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669003Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/43/v0
+Dec 27 03:28:21.670825 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669102Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/45
+Dec 27 03:28:21.670825 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669113Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/45/v0
+Dec 27 03:28:21.671343 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669173Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/1
+Dec 27 03:28:21.671343 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669177Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/1/v0
+Dec 27 03:28:21.671343 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669221Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/36
+Dec 27 03:28:21.671343 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669224Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/36/v0
+Dec 27 03:28:21.671343 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669263Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/13
+Dec 27 03:28:21.671343 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669266Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/13/v0
+Dec 27 03:28:21.671343 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669337Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/47
+Dec 27 03:28:21.671343 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669345Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/47/v0
+Dec 27 03:28:21.671343 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669434Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/39
+Dec 27 03:28:21.671343 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669442Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/39/v0
+Dec 27 03:28:21.671343 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669522Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/24
+Dec 27 03:28:21.671343 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669530Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/24/v0
+Dec 27 03:28:21.671828 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669573Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/30
+Dec 27 03:28:21.671828 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669576Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/30/v0
+Dec 27 03:28:21.671828 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669685Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/54
+Dec 27 03:28:21.671828 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.669704Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/54/v0
+Dec 27 03:28:21.672143 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.672126Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/37
+Dec 27 03:28:21.672213 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.672202Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/37/v0
+Dec 27 03:28:21.672396 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.672382Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/42
+Dec 27 03:28:21.672464 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.672454Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/42/v0
+Dec 27 03:28:21.672628 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.672614Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/26
+Dec 27 03:28:21.672717 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.672704Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/26/v0
+Dec 27 03:28:21.673025 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.673010Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/53
+Dec 27 03:28:21.673103 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.673090Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/53/v0
+Dec 27 03:28:21.673418 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.673404Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/48
+Dec 27 03:28:21.673509 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.673496Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/48/v0
+Dec 27 03:28:21.673747 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.673723Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/40
+Dec 27 03:28:21.674819 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.673806Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/40/v0
+Dec 27 03:28:21.674819 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.673948Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/19
+Dec 27 03:28:21.674819 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.673962Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/19/v0
+Dec 27 03:28:21.674819 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.674085Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/51
+Dec 27 03:28:21.674819 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.674098Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/51/v0
+Dec 27 03:28:21.674819 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.674241Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/2
+Dec 27 03:28:21.674819 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.674255Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/2/v0
+Dec 27 03:28:21.674819 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.674544Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/44
+Dec 27 03:28:21.674819 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.674560Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/44/v0
+Dec 27 03:28:21.674819 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.674689Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/5
+Dec 27 03:28:21.674819 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.674702Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/5/v0
+Dec 27 03:28:21.675384 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.675370Z  INFO lsm_tree::tree: Recovering LSM-tree at /var/lib/virtax/worker/state.rows/keyspaces/25
+Dec 27 03:28:21.675536 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.675523Z  INFO lsm_tree::version::recovery: Recovering current manifest at /var/lib/virtax/worker/state.rows/keyspaces/25/v0
+Dec 27 03:28:21.677652 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.677548Z  INFO openraft::storage::helper: get_initial_state: vote: <T2-N9669587733122114783:Q>, last_purged_log_id: None, last_applied: T2-N9669587733122114783.29, committed: T2-N9669587733122114783.29, last_log_id: T2-N9669587733122114783.29
+Dec 27 03:28:21.678034 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.678012Z  INFO openraft::storage::helper: load membership from log: [30..30)
+Dec 27 03:28:21.678204 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.678169Z  INFO openraft::storage::helper: load key log ids from (None,T2-N9669587733122114783.29]
+Dec 27 03:28:21.794789 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.794318Z  INFO openraft::engine::engine_impl: startup begin: state: RaftState { vote: Leased { data: Vote { leader_id: LeaderId { term: 2, node_id: 9669587733122114783 }, committed: true }, last_update: Some(TokioInstant(Instant { tv_sec: 9, tv_nsec: 517790323 })), lease: 0ns, lease_enabled: true }, log_ids: LogIdList { purged: None, key_log_ids: [LogId { leader_id: LeaderId { term: 0, node_id: 9669587733122114783 }, index: 0 }, LogId { leader_id: LeaderId { term: 1, node_id: 9669587733122114783 }, index: 25 }, LogId { leader_id: LeaderId { term: 2, node_id: 9669587733122114783 }, index: 29 }] }, membership_state: MembershipState { committed: StoredMembership { log_id: Some(LogId { leader_id: LeaderId { term: 1, node_id: 9669587733122114783 }, index: 15 }), membership: Membership { configs: [{9669587733122114783}], nodes: {2634955175724837434: BasicNode { addr: "10.255.255.249" }, 4174688403441507469: BasicNode { addr: "10.255.255.250" }, 9669587733122114783: BasicNode { addr: "10.255.255.251" }} } }, effective: StoredMembership { log_id: Some(LogId { leader_id: LeaderId { term: 1, node_id: 9669587733122114783 }, index: 15 }), membership: Membership { configs: [{9669587733122114783}], nodes: {2634955175724837434: BasicNode { addr: "10.255.255.249" }, 4174688403441507469: BasicNode { addr: "10.255.255.250" }, 9669587733122114783: BasicNode { addr: "10.255.255.251" }} } } }, snapshot_meta: SnapshotMeta { last_log_id: Some(LogId { leader_id: LeaderId { term: 2, node_id: 9669587733122114783 }, index: 29 }), last_membership: StoredMembership { log_id: Some(LogId { leader_id: LeaderId { term: 1, node_id: 9669587733122114783 }, index: 15 }), membership: Membership { configs: [{9669587733122114783}], nodes: {2634955175724837434: BasicNode { addr: "10.255.255.249" }, 4174688403441507469: BasicNode { addr: "10.255.255.250" }, 9669587733122114783: BasicNode { addr: "10.255.255.251" }} } } }, last_leader_contact: None, last_inflight_id: 0, server_state: Learner, io_state: IOState { building_snapshot: false, log_progress: IOProgress { accepted: Some(Log(LogIOId { committed_vote: CommittedVote { leader_id: LeaderId { term: 2, node_id: 9669587733122114783 } }, log_id: None })), submitted: Some(Log(LogIOId { committed_vote: CommittedVote { leader_id: LeaderId { term: 2, node_id: 9669587733122114783 } }, log_id: None })), flushed: Some(Log(LogIOId { committed_vote: CommittedVote { leader_id: LeaderId { term: 2, node_id: 9669587733122114783 } }, log_id: None })), id: "2634955175724837434", name: "LogIO" }, apply_progress: IOProgress { accepted: Some(LogId { leader_id: LeaderId { term: 2, node_id: 9669587733122114783 }, index: 29 }), submitted: Some(LogId { leader_id: LeaderId { term: 2, node_id: 9669587733122114783 }, index: 29 }), flushed: Some(LogId { leader_id: LeaderId { term: 2, node_id: 9669587733122114783 }, index: 29 }), id: "2634955175724837434", name: "Apply" }, snapshot: IOProgress { accepted: Some(LogId { leader_id: LeaderId { term: 2, node_id: 9669587733122114783 }, index: 29 }), submitted: Some(LogId { leader_id: LeaderId { term: 2, node_id: 9669587733122114783 }, index: 29 }), flushed: Some(LogId { leader_id: LeaderId { term: 2, node_id: 9669587733122114783 }, index: 29 }), id: "2634955175724837434", name: "Snapshot" }, cluster_committed: MonotonicIncrease { value: None }, purged: IOProgress { accepted: None, submitted: None, flushed: None, id: "2634955175724837434", name: "Purge" } }, purge_upto: None, progress_id_gen: SharedIdGenerator { next_id: 1 } }, is_leader: false, is_campaigner: false
+Dec 27 03:28:21.794789 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.794528Z  INFO openraft::engine::engine_impl: startup done, id=2634955175724837434, target_state: Learner
+Dec 27 03:28:21.798933 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.797619Z  INFO virtax_network::network: made device="virtax-net-tun" index=5
+Dec 27 03:28:21.798933 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:21.797900Z  INFO virtax_network::network: made device="virtax-net0" index=6
+Dec 27 03:28:23.055476 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.055425Z  INFO virtax_network::network: the host's own addresses are kept from the machines before any program is attached addresses=9 ranges=0
+Dec 27 03:28:23.073889 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.073850Z  INFO virtax_network::network: the network is open pins=/sys/fs/bpf/virtax-net tunnel=5 device=6
+Dec 27 03:28:23.074124 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.074083Z  INFO virtax_worker: what this host's processors can show a machine is read from its KVM once, now: a KVM loaded again with other parameters is seen only when this worker is started again here=leaf 0x0.0 Eax 0x10, leaf 0x0.0 Ebx 0x68747541, leaf 0x0.0 Ecx 0x444d4163, leaf 0x0.0 Edx 0x69746e65, leaf 0x1.0 Eax 0xb40f40, leaf 0x1.0 Ebx 0x1040800, leaf 0x1.0 Ecx 0xf7f83203, leaf 0x1.0 Edx 0x78bfbff, leaf 0x6.0 Eax 0x4, leaf 0x7.0 Eax 0x1, leaf 0x7.0 Ebx 0xf1bf07ab, leaf 0x7.0 Ecx 0x18405f4e, leaf 0x7.0 Edx 0xbc000110, leaf 0x7.1 Eax 0x30, leaf 0xb.0 Edx 0x1, leaf 0xd.0 Eax 0x2e7, leaf 0xd.0 Ebx 0x988, leaf 0xd.0 Ecx 0x988, leaf 0xd.1 Eax 0xf, leaf 0xd.1 Ebx 0x988, leaf 0xd.2 Eax 0x100, leaf 0xd.2 Ebx 0x240, leaf 0xd.5 Eax 0x40, leaf 0xd.5 Ebx 0x340, leaf 0xd.6 Eax 0x200, leaf 0xd.6 Ebx 0x380, leaf 0xd.7 Eax 0x400, leaf 0xd.7 Ebx 0x580, leaf 0xd.9 Eax 0x8, leaf 0xd.9 Ebx 0x980, leaf 0x40000000.0 Eax 0x40000001, leaf 0x40000000.0 Ebx 0x4b4d564b, leaf 0x40000000.0 Ecx 0x564b4d56, leaf 0x40000000.0 Edx 0x4d, leaf 0x40000001.0 Eax 0x1007efb, leaf 0x80000000.0 Eax 0x80000022, leaf 0x80000000.0 Ebx 0x68747541, leaf 0x80000000.0 Ecx 0x444d4163, leaf 0x80000000.0 Edx 0x69746e65, leaf 0x80000001.0 Eax 0xb40f40, leaf 0x80000001.0 Ecx 0x8003f7, leaf 0x80000001.0 Edx 0x2fd3fbff, leaf 0x80000005.0 Eax 0x1ff01ff, leaf 0x80000005.0 Ebx 0x1ff01ff, leaf 0x80000005.0 Ecx 0x40020140, leaf 0x80000005.0 Edx 0x40020140, leaf 0x80000006.0 Ebx 0x42004200, leaf 0x80000006.0 Ecx 0x2008140, leaf 0x80000006.0 Edx 0x808140, leaf 0x80000007.0 Edx 0x100, leaf 0x80000008.0 Eax 0x303030, leaf 0x80000008.0 Ebx 0x5302d205, leaf 0x80000008.0 Ecx 0x2003, leaf 0x8000000a.0 Eax 0x1, leaf 0x8000000a.0 Ebx 0x8, leaf 0x8000000a.0 Edx 0x1201947b, leaf 0x8000001d.0 Eax 0x121, leaf 0x8000001d.0 Ebx 0x40003f, leaf 0x8000001d.0 Ecx 0x1ff, leaf 0x8000001d.0 Edx 0x1, leaf 0x8000001d.1 Eax 0x122, leaf 0x8000001d.1 Ebx 0x40003f, leaf 0x8000001d.1 Ecx 0x1ff, leaf 0x8000001d.1 Edx 0x1, leaf 0x8000001d.2 Eax 0x43, leaf 0x8000001d.2 Ebx 0x3c0003f, leaf 0x8000001d.2 Ecx 0x1ff, leaf 0x8000001d.3 Eax 0xc163, leaf 0x8000001d.3 Ebx 0x3c0003f, leaf 0x8000001d.3 Ecx 0x3fff, leaf 0x8000001d.3 Edx 0x6, leaf 0x80000021.0 Eax 0x58000345
+Dec 27 03:28:23.074254 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.074137Z  INFO virtax_worker: the MSRs this host's KVM takes are read once, now: a machine moving here whose state carries another is refused before it is held still msrs=96
+Dec 27 03:28:23.074596 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.074569Z  INFO virtax_program: listening at=10.255.255.249:7402
+Dec 27 03:28:23.074913 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.074890Z  INFO virtax_program: listening at=10.255.255.249:7403
+Dec 27 03:28:23.075450 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.075415Z  INFO virtax_images::disk: pool volume opened pool=local size=8589934592 took_ms=0
+Dec 27 03:28:23.078276 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.077681Z  INFO virtax_worker::link: talking with the storage server again=false at=/run/virtax/storage/link.sock
+Dec 27 03:28:23.078276 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.077810Z  INFO virtax_worker::link: the storage server is still deleting these: held, granted to no one, until each is told deleted segments=[]
+Dec 27 03:28:23.078276 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.077849Z  INFO virtax_worker::link: told the pool volumes' sizes sizes=TellSizes { pools: [PoolSize { pool: "local", size: 8589934592, deletes_given_back: false }], keeps_logs: true, store: "f6dc0f5255b8684a2debd6e2248d67ac", fresh: false, answers_known_store: true, keeps_pins: true, lets_go: true }
+Dec 27 03:28:23.078276 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.077983Z  INFO virtax_worker::link: told the layers kept locally layers=0
+Dec 27 03:28:23.078983 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.078637Z  INFO virtax_worker::work::runs: this worker knows which guests it holds: it answers whether it runs a machine from now on
+Dec 27 03:28:23.078983 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.078929Z  INFO virtax_worker::pinned: pin orders wait for a current view conversation=1 store="f6dc0f5255b8684a2debd6e2248d67ac"
+Dec 27 03:28:23.081162 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.081143Z  INFO virtax_worker::dns: answering names for the machines at=10.64.0.1:53 device="any" upstream=[1.1.1.1:53, 8.8.8.8:53]
+Dec 27 03:28:23.102150 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.102098Z  INFO virtax_worker::work: a spare vmm is started socket=/run/virtax/vmm/vmm.18f4fe9d5ea43aaa.sock
+Dec 27 03:28:23.126752 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.126702Z  INFO virtax_worker::work: a spare vmm is started socket=/run/virtax/vmm/vmm.18f4fe9d6007e855.sock
+Dec 27 03:28:23.285475 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:23.285388Z  INFO openraft::engine::handler::vote_handler: vote is changing from <T2-N9669587733122114783:Q> to <T3-N9669587733122114783:Q>
+Dec 27 03:28:24.038331 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:24.038304Z  INFO virtax_cluster::raft::log: this node keeps the cluster's changes in its log compact from this entry on, as rules 3 have it from=30
+Dec 27 03:28:24.052600 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:24.052514Z  INFO virtax_network::network: an apply took long, and held the network's lock as long: its maps, its routes and addresses, its nft, its connected networks' maps and devices for names took_us=10138 maps_us=1515 netlink_us=78 nft_us=2279 connected_us=6265
+Dec 27 03:28:24.053090 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:24.053056Z  INFO virtax_worker::pinned: pin orders go: the view is current conversation=1 store="f6dc0f5255b8684a2debd6e2248d67ac" pinned=0
+Dec 27 03:28:31.170963 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:31.170940Z  INFO virtax.machine{otel.name="virtax.machine.start" virtax.machine.id=mch_a0db162ea1db6917bda1 virtax.raft.position=36}: virtax_worker::link: ordering the storage server order=Warm(VolumeName("dsk_ef0a2128b0d992e0b08c"))
+Dec 27 03:28:31.171459 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:31.171356Z  INFO virtax_worker::link: answered a volume question=1 volume=dsk_ef0a2128b0d992e0b08c layers=2 segments=2
+Dec 27 03:28:31.223845 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:31.223818Z  INFO virtax_worker::link: told warm volume="dsk_ef0a2128b0d992e0b08c" live="lyr_7d2800d8cf36b41f6526"
+Dec 27 03:28:31.813682 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:31.813640Z  INFO virtax.machine{otel.name="virtax.machine.start" virtax.machine.id=mch_a0db162ea1db6917bda1 virtax.raft.position=36}: virtax_worker::work: the machine runs id=mch_a0db162ea1db6917bda1
+Dec 27 03:28:31.818439 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:31.817657Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=mch_a0db162ea1db6917bda1 virtax.raft.position=36}: virtax_worker::work::alter: the volume is served at its size id=mch_a0db162ea1db6917bda1 volume=dsk_ef0a2128b0d992e0b08c size=10737418240
+Dec 27 03:28:31.818439 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:31.817683Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=mch_a0db162ea1db6917bda1 virtax.raft.position=36}: virtax_worker::link: ordering the storage server order=Grow { volume: VolumeName("dsk_ef0a2128b0d992e0b08c"), size: 10737418240 }
+Dec 27 03:28:31.838429 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:31.838351Z  INFO virtax_worker::work: a spare vmm is started socket=/run/virtax/vmm/vmm.18f4fe9f67511939.sock
+Dec 27 03:28:33.540758 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:33.540281Z  INFO virtax_worker::link: granted a segment question=39 layer=disk layer lyr_7d2800d8cf36b41f6526 on=local at=134217728
+Dec 27 03:28:33.627292 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:33.627234Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_a0db162ea1db6917bda1 began="mch_a0db162ea1db6917bda1" tries=1 took_ms=1813
+Dec 27 03:28:34.901345 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:34.901305Z  INFO virtax_program: a watched socket's option is set option="TCP_DELACK_MAX_US" end=Taken asked=2000 took=Some(2000)
+Dec 27 03:28:34.901345 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:34.901334Z  INFO virtax_program: a watched socket's option is set option="SO_KEEPALIVE" end=Taken asked=1 took=Some(1)
+Dec 27 03:28:34.901345 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:34.901343Z  INFO virtax_program: a watched socket's option is set option="TCP_KEEPIDLE" end=Taken asked=60 took=Some(60)
+Dec 27 03:28:34.901345 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:34.901346Z  INFO virtax_program: a watched socket's option is set option="TCP_KEEPINTVL" end=Taken asked=10 took=Some(10)
+Dec 27 03:28:34.901345 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:34.901349Z  INFO virtax_program: a watched socket's option is set option="TCP_KEEPCNT" end=Taken asked=6 took=Some(6)
+Dec 27 03:28:34.901345 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:34.901353Z  INFO virtax_program: a watched socket's receive buffer, as its listener gave it option="SO_RCVBUF" end=Taken wanted=67108864 took=Some(67108864)
+Dec 27 03:28:36.825275 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:36.825232Z  INFO virtax_worker::vmm: a vmm ended ended=Ok(ExitStatus(unix_wait_status(9)))
+Dec 27 03:28:38.681869 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.681833Z  WARN virtax_worker::work::protection: not protected as far as is known: its vmm does not say: Connection refused (os error 111) id=mch_a0db162ea1db6917bda1
+Dec 27 03:28:38.682229 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.682010Z  WARN virtax_worker::work: the machine's vmm is gone: nothing listens on its socket (the vmm refused to say what it holds: Connection refused (os error 111)) id=mch_a0db162ea1db6917bda1
+Dec 27 03:28:38.682460 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.682439Z  WARN virtax_worker::vmm: nothing listens on /run/virtax/vmm/vmm.18f4fe9d6007e855.sock
+Dec 27 03:28:38.684346 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.684315Z  INFO virtax_worker::work: a region is given up id=mch_a0db162ea1db6917bda1 region=region-1 outcome=Done
+Dec 27 03:28:38.689444 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.689409Z  INFO virtax_worker::link: ordering the storage server order=Drop { volume: VolumeName("dsk_ef0a2128b0d992e0b08c"), removed: false }
+Dec 27 03:28:38.690240 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.690220Z  INFO virtax_worker::link: answered a volume question=125 volume=dsk_ef0a2128b0d992e0b08c layers=2 segments=3
+Dec 27 03:28:38.691190 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.691170Z  INFO virtax_worker::link: answered a volume question=126 volume=dsk_ef0a2128b0d992e0b08c layers=2 segments=3
+Dec 27 03:28:38.757201 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.757173Z  INFO virtax_worker::link: answered a volume question=129 volume=dsk_ef0a2128b0d992e0b08c layers=3 segments=3
+Dec 27 03:28:38.767028 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.766891Z  INFO virtax_worker::link: granted a segment question=128 layer=disk layer lyr_7d2800d8cf36b41f6526 on=local at=201326592
+Dec 27 03:28:38.775027 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.774999Z  INFO virtax_worker::link: answered a volume question=130 volume=dsk_ef0a2128b0d992e0b08c layers=3 segments=4
+Dec 27 03:28:38.781445 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.781419Z  INFO virtax_worker::link: answered a volume question=131 volume=dsk_ef0a2128b0d992e0b08c layers=3 segments=4
+Dec 27 03:28:38.782119 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.782100Z  INFO virtax_worker::link: told dropped volume="dsk_ef0a2128b0d992e0b08c"
+Dec 27 03:28:38.788805 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.788760Z  INFO virtax_worker::work: the machine is no longer on this worker id=mch_a0db162ea1db6917bda1
+Dec 27 03:28:38.800949 ayw94-6 virtax-worker[1243]: 2026-12-27T03:28:38.800910Z  INFO virtax_worker::work::clearing: what was kept of the machine, which is over, was taken away id=mch_a0db162ea1db6917bda1
+Dec 27 03:29:26.071939 ayw94-6 virtax-worker[1243]: 2026-12-27T03:29:26.071901Z  INFO virtax_worker::link: ordering the storage server order=Local
+Dec 27 03:29:26.072672 ayw94-6 virtax-worker[1243]: 2026-12-27T03:29:26.072653Z  INFO virtax_worker::link: told the layers kept locally layers=0
+Dec 27 03:29:37.434919 ayw94-6 virtax-worker[1243]: 2026-12-27T03:29:37.434850Z  INFO virtax.machine{otel.name="virtax.machine.start" virtax.machine.id=mch_a0db162ea1db6917bda1 virtax.raft.position=50}: virtax_worker::link: ordering the storage server order=Warm(VolumeName("dsk_ef0a2128b0d992e0b08c"))
+Dec 27 03:29:37.435214 ayw94-6 virtax-worker[1243]: 2026-12-27T03:29:37.435165Z  INFO virtax_worker::link: answered a volume question=132 volume=dsk_ef0a2128b0d992e0b08c layers=3 segments=4
+Dec 27 03:29:37.489657 ayw94-6 virtax-worker[1243]: 2026-12-27T03:29:37.489620Z  INFO virtax_worker::link: told warm volume="dsk_ef0a2128b0d992e0b08c" live="dsk_ef0a2128b0d992e0b08c.18f4fea1013da8cc"
+Dec 27 03:29:37.965639 ayw94-6 virtax-worker[1243]: 2026-12-27T03:29:37.965593Z  INFO virtax.machine{otel.name="virtax.machine.start" virtax.machine.id=mch_a0db162ea1db6917bda1 virtax.raft.position=50}: virtax_worker::work: the machine runs id=mch_a0db162ea1db6917bda1
+Dec 27 03:29:37.974589 ayw94-6 virtax-worker[1243]: 2026-12-27T03:29:37.974519Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=mch_a0db162ea1db6917bda1 virtax.raft.position=50}: virtax_worker::work::alter: the volume is served at its size id=mch_a0db162ea1db6917bda1 volume=dsk_ef0a2128b0d992e0b08c size=10737418240
+Dec 27 03:29:37.974589 ayw94-6 virtax-worker[1243]: 2026-12-27T03:29:37.974538Z  INFO virtax.machine.alter{otel.name="virtax.machine.alter" virtax.machine.id=mch_a0db162ea1db6917bda1 virtax.raft.position=50}: virtax_worker::link: ordering the storage server order=Grow { volume: VolumeName("dsk_ef0a2128b0d992e0b08c"), size: 10737418240 }
+Dec 27 03:29:37.992852 ayw94-6 virtax-worker[1243]: 2026-12-27T03:29:37.992803Z  INFO virtax_worker::work: a spare vmm is started socket=/run/virtax/vmm/vmm.18f4feaece4467cb.sock
+Dec 27 03:29:39.805837 ayw94-6 virtax-worker[1243]: 2026-12-27T03:29:39.805765Z  INFO virtax_worker::link: granted a segment question=170 layer=disk layer dsk_ef0a2128b0d992e0b08c.18f4fea1013da8cc on=local at=268435456
+Dec 27 03:29:39.917688 ayw94-6 virtax-worker[1243]: 2026-12-27T03:29:39.917497Z  INFO virtax_worker::inside: init began what the machine runs machine=mch_a0db162ea1db6917bda1 began="mch_a0db162ea1db6917bda1" tries=1 took_ms=1946

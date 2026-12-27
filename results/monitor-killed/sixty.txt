@@ -1,0 +1,54 @@
+at 03:28:36 holder: 
+{"phase":"running","wanted":"running","worker":null,"waiting":null}
+at 03:28:38 holder: 
+{"phase":"running","wanted":"running","worker":null,"waiting":null}
+at 03:28:40 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:28:42 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:28:45 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:28:47 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:28:49 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:28:51 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:28:53 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:28:56 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:28:58 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:00 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:02 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:05 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:07 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:09 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:11 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:14 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:16 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:18 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:20 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:23 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:25 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:27 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:29 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:32 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
+at 03:29:34 holder: 
+{"phase":"stopped","wanted":"stopped","worker":null,"waiting":null}
