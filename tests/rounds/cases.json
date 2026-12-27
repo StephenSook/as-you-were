@@ -74,8 +74,9 @@
     {"name": "after_rearm", "owner": "A9", "state": "shown",
      "how": "Two servers crashed in turn under one machine. Before each round the server had been restarted and called itself protected again.",
      "by": [{"file": "results/hundred/hundred-1/rounds.txt", "lines": "^ *\\d+ [AB]  panic .* protected after ", "count": 100}]},
-    {"name": "commit_reply", "owner": "B6", "state": "open",
-     "left": "Not tried with a crash that the answer to COMMIT itself sets off. Played was a COMMIT that was sent after the order to crash, once on a real server (results/rented-commit-1)."},
+    {"name": "commit_reply", "owner": "B6", "state": "shown",
+     "how": "On virtual servers the answer to COMMIT of a Postgres in a machine crashed Linux itself: the packet with the answer set off the order. In 20 of 20 rounds the same connection had its row afterwards, and the row was on the drive alone.",
+     "by": [{"file": "results/commit/summary.txt", "lines": "^  (crash|connection|open one|drive): yes in 20 of 20, expected yes$", "count": 4}]},
     {"name": "random_panic", "owner": "T5", "state": "built"}
   ]
 }

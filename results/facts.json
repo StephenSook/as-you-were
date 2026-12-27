@@ -1779,6 +1779,136 @@
     "value": 0,
     "worst": 0
   },
+  "commit-ours-as-expected": {
+    "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c",
+    "n": 20,
+    "run": "python3 tests/commit/commit_judge.py results/commit/ours",
+    "source_line": "results/commit/summary.txt:120",
+    "source_sha256": "64346460088b64710aed759cc1b50fdf783e38436bca6eda744d4004c1051cd9",
+    "unit": "rounds of our build that ended as the plan says",
+    "value": 20,
+    "worst": null
+  },
+  "commit-ours-back-s": {
+    "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c",
+    "n": 20,
+    "run": "python3 tests/commit/commit_judge.py results/commit/ours",
+    "source_line": "results/commit/summary.txt:126",
+    "source_sha256": "64346460088b64710aed759cc1b50fdf783e38436bca6eda744d4004c1051cd9",
+    "unit": "seconds from the order to crash until the same connection had its row, the longest",
+    "value": 2.02,
+    "worst": null
+  },
+  "commit-ours-connection": {
+    "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c",
+    "n": 20,
+    "run": "python3 tests/commit/commit_judge.py results/commit/ours",
+    "source_line": "results/commit/summary.txt:122",
+    "source_sha256": "64346460088b64710aed759cc1b50fdf783e38436bca6eda744d4004c1051cd9",
+    "unit": "rounds of our build in which this answer was yes: connection",
+    "value": 20,
+    "worst": null
+  },
+  "commit-ours-crash": {
+    "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c",
+    "n": 20,
+    "run": "python3 tests/commit/commit_judge.py results/commit/ours",
+    "source_line": "results/commit/summary.txt:121",
+    "source_sha256": "64346460088b64710aed759cc1b50fdf783e38436bca6eda744d4004c1051cd9",
+    "unit": "rounds of our build in which this answer was yes: crash",
+    "value": 20,
+    "worst": null
+  },
+  "commit-ours-drive": {
+    "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c",
+    "n": 20,
+    "run": "python3 tests/commit/commit_judge.py results/commit/ours",
+    "source_line": "results/commit/summary.txt:124",
+    "source_sha256": "64346460088b64710aed759cc1b50fdf783e38436bca6eda744d4004c1051cd9",
+    "unit": "rounds of our build in which this answer was yes: drive",
+    "value": 20,
+    "worst": null
+  },
+  "commit-ours-open-one": {
+    "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c",
+    "n": 20,
+    "run": "python3 tests/commit/commit_judge.py results/commit/ours",
+    "source_line": "results/commit/summary.txt:123",
+    "source_sha256": "64346460088b64710aed759cc1b50fdf783e38436bca6eda744d4004c1051cd9",
+    "unit": "rounds of our build in which this answer was yes: open one",
+    "value": 20,
+    "worst": null
+  },
+  "commit-ours-order-ms": {
+    "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c",
+    "n": 20,
+    "run": "python3 tests/commit/commit_judge.py results/commit/ours",
+    "source_line": "results/commit/summary.txt:125",
+    "source_sha256": "64346460088b64710aed759cc1b50fdf783e38436bca6eda744d4004c1051cd9",
+    "unit": "ms from the answer to COMMIT on the wire to the order to crash, the longest",
+    "value": 0.7,
+    "worst": null
+  },
+  "commit-plain-as-expected": {
+    "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c",
+    "n": 5,
+    "run": "python3 tests/commit/commit_judge.py results/commit/plain",
+    "source_line": "results/commit/summary.txt:127",
+    "source_sha256": "64346460088b64710aed759cc1b50fdf783e38436bca6eda744d4004c1051cd9",
+    "unit": "rounds of virtax alone that ended as the plan says",
+    "value": 5,
+    "worst": null
+  },
+  "commit-plain-connection": {
+    "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c",
+    "n": 5,
+    "run": "python3 tests/commit/commit_judge.py results/commit/plain",
+    "source_line": "results/commit/summary.txt:129",
+    "source_sha256": "64346460088b64710aed759cc1b50fdf783e38436bca6eda744d4004c1051cd9",
+    "unit": "rounds of virtax alone in which this answer was yes: connection",
+    "value": 0,
+    "worst": null
+  },
+  "commit-plain-crash": {
+    "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c",
+    "n": 5,
+    "run": "python3 tests/commit/commit_judge.py results/commit/plain",
+    "source_line": "results/commit/summary.txt:128",
+    "source_sha256": "64346460088b64710aed759cc1b50fdf783e38436bca6eda744d4004c1051cd9",
+    "unit": "rounds of virtax alone in which this answer was yes: crash",
+    "value": 5,
+    "worst": null
+  },
+  "commit-plain-drive": {
+    "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c",
+    "n": 5,
+    "run": "python3 tests/commit/commit_judge.py results/commit/plain",
+    "source_line": "results/commit/summary.txt:131",
+    "source_sha256": "64346460088b64710aed759cc1b50fdf783e38436bca6eda744d4004c1051cd9",
+    "unit": "rounds of virtax alone in which this answer was yes: drive",
+    "value": 0,
+    "worst": null
+  },
+  "commit-plain-open-one": {
+    "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c",
+    "n": 5,
+    "run": "python3 tests/commit/commit_judge.py results/commit/plain",
+    "source_line": "results/commit/summary.txt:130",
+    "source_sha256": "64346460088b64710aed759cc1b50fdf783e38436bca6eda744d4004c1051cd9",
+    "unit": "rounds of virtax alone in which this answer was yes: open one",
+    "value": 0,
+    "worst": null
+  },
+  "commit-plain-order-ms": {
+    "commit": "c4c0724cf3c884e9cd46feb1394dc81cc8a1625c",
+    "n": 5,
+    "run": "python3 tests/commit/commit_judge.py results/commit/plain",
+    "source_line": "results/commit/summary.txt:132",
+    "source_sha256": "64346460088b64710aed759cc1b50fdf783e38436bca6eda744d4004c1051cd9",
+    "unit": "ms from the answer to COMMIT on the wire to the order to crash, the longest",
+    "value": 0.5,
+    "worst": null
+  },
   "control-plain": {
     "cases": {
       "live": {

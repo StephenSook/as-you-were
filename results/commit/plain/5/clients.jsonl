@@ -1,0 +1,22 @@
+{"asked":"does a second Linux wait?","client":"the server","said":["kernel.panic=10"],"sent_ns":360427512408261,"t_ns":360427696568576,"what":"protected"}
+{"asked":"cat /proc/sys/kernel/random/boot_id","client":"the server","said":"01025ef8-dadf-458f-b364-82cefb6e1924","sent_ns":360427701556397,"t_ns":360427882059544,"what":"boot"}
+{"asked":"SELECT pg_postmaster_start_time()","client":"a new one","said":["2026-12-27 06:28:07.125157+00"],"sent_ns":360427928183961,"t_ns":360427932025516,"what":"started"}
+{"asked":"SELECT coalesce(string_agg(n || ' ' || word, ',' ORDER BY n), 'none') FROM confirmed","client":"a new one","said":["none"],"sent_ns":360427932122559,"t_ns":360427948042099,"what":"rows before"}
+{"asked":"BEGIN;","client":"two","said":["BEGIN"],"sent_ns":360427948379463,"t_ns":360427964801429,"what":"begin"}
+{"asked":"INSERT INTO opened VALUES (5, '4c944a2f3d417c42');","client":"two","said":["INSERT 0 1"],"sent_ns":360427964913059,"t_ns":360427967129507,"what":"row"}
+{"asked":"SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();","client":"two","said":["36|733|2026-12-27 06:28:07.125157+00|2026-12-27 06:28:08.33776+00"],"sent_ns":360427967186494,"t_ns":360427969171137,"what":"who before"}
+{"asked":"BEGIN;","client":"one","said":["BEGIN"],"sent_ns":360427969222383,"t_ns":360427969406309,"what":"begin"}
+{"asked":"INSERT INTO confirmed VALUES (5, '522ef471aff9f055');","client":"one","said":["INSERT 0 1"],"sent_ns":360427969449961,"t_ns":360427971711685,"what":"row"}
+{"asked":"SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();","client":"one","said":["37|734|2026-12-27 06:28:07.125157+00|2026-12-27 06:28:08.340784+00"],"sent_ns":360427971753694,"t_ns":360427972198450,"what":"who before"}
+{"asked":"COMMIT;","client":"one","said":["COMMIT"],"sent_ns":360428449160034,"t_ns":360428450301812,"what":"commit"}
+{"asked":"SELECT n || ' ' || word FROM confirmed WHERE n = 5;","client":"one","ended":"ConnectionError","sent_ns":360439546088165,"t_ns":360442878289843,"what":"row after"}
+{"asked":"SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();","client":"two","ended":"ConnectionError","sent_ns":360442878480652,"t_ns":360442878956156,"what":"who after"}
+{"asked":"SELECT coalesce(string_agg(n || ' ' || word, ',' ORDER BY n), 'none') FROM confirmed","client":"a new one","ended":"RuntimeError","sent_ns":360447600663093,"t_ns":360447609069633,"what":"confirmed"}
+{"asked":"SELECT coalesce(string_agg(n || ' ' || word, ',' ORDER BY n), 'none') FROM opened","client":"a new one","ended":"RuntimeError","sent_ns":360447609263958,"t_ns":360447612846857,"what":"opened"}
+{"asked":"cat /proc/sys/kernel/random/boot_id","client":"the server","said":"cc5e3b09-cc41-4a00-bb81-47e3e60a14aa","sent_ns":360447612977463,"t_ns":360447884561628,"what":"boot after"}
+{"asked":"is this a second Linux?","client":"the server","said":null,"sent_ns":360447884718172,"t_ns":360448065906578,"what":"second"}
+{"asked":"SELECT coalesce(string_agg(n || ' ' || word, ',' ORDER BY n), 'none') FROM confirmed","client":"the drive","ended":"RuntimeError","sent_ns":360458757001578,"t_ns":360458766013807,"what":"confirmed"}
+{"asked":"SELECT coalesce(string_agg(n || ' ' || word, ',' ORDER BY n), 'none') FROM opened","client":"the drive","ended":"RuntimeError","sent_ns":360458766217580,"t_ns":360458770693538,"what":"opened"}
+{"asked":"SELECT pg_postmaster_start_time()","client":"the drive","said":["2026-12-27 06:28:38.258972+00"],"sent_ns":360458770831598,"t_ns":360458777043691,"what":"started"}
+{"asked":"cat /proc/sys/kernel/random/boot_id","client":"the drive","said":"fee93bd5-b3f9-4454-a58e-dd471da63dd7","sent_ns":360458777138750,"t_ns":360458972322006,"what":"boot"}
+{"asked":"is this a second Linux?","client":"the drive","said":null,"sent_ns":360458972504039,"t_ns":360459157567823,"what":"second"}
