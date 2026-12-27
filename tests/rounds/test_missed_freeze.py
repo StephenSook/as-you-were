@@ -63,6 +63,18 @@ def test_the_lines_of_the_new_part_are_missing():
     assert any("says nothing" in note for note in notes)
 
 
+def test_a_round_with_a_move_before_it_needs_that_move():
+    files = whole()
+    files["meta"]["moved"] = True
+    for moves in ([], [dict(name="away", code=0)], [dict(name="to the first server", code=1)]):
+        with pytest.raises(elsewhere.Incomplete, match="no live move"):
+            missed_freeze.judge(dict(files, moves=moves))
+    moved = dict(name="to the first server", code=0)
+    said = f"1031.0 virtax-worker[8]: {missed_freeze.ANOTHERS}: what was written here"
+    faults, notes, _ = missed_freeze.judge(dict(files, moves=[moved], **{"storage-after": said}))
+    assert faults == [] and "the storage server says that another server had the disk" in notes
+
+
 def test_zeros_in_the_file_are_a_damaged_disk():
     files = whole()
     files["lines-started"] = "".join(line(n) + "\n" for n in range(1, 12)) + "\0" * 4096
@@ -142,6 +154,7 @@ def test_the_word_comes_with_the_line_of_this_machine_alone():
 def test_the_line_is_the_one_that_the_worker_writes():
     source = Path(__file__).resolve().parents[2] / "virtax/worker"
     assert aim.SWITCHES.decode() in (source / "bin/src/work.rs").read_text()
+    assert missed_freeze.ANOTHERS in (source / "storage/src/keep.rs").read_text()
     engine = (source / "storage/src/engine/engine.rs").read_text()
     assert missed_freeze.CLOSED in engine
     assert missed_freeze.GOES_ON in engine

@@ -12,8 +12,9 @@ stand, one of these comes to the server that has the machine:
   restart   it is restarted as usual, and the machine starts from its disk
   stopped   the same, and the machine is stopped by order while its server is away
 
-  missed_freeze.py run <folder> --then <one of them> --from <server> --to <server> --seed <n> [--desk <server>]
-        One round, with its raw output in the new folder. A server is a number of tests/qemu/server.sh.
+  missed_freeze.py run <folder> --then <one of them> [--moved] --from <server> --to <server> --seed <n> [--desk <server>]
+        One round, with its raw output in the new folder. A server is a number of tests/qemu/server.sh. With `--moved` the machine is
+        made on the other server, and an ordinary live move brings it to the first one before all this.
   missed_freeze.py check <folder>...
         What the raw output shows, counted again from the files.
 
@@ -53,6 +54,7 @@ AGE, WRITES, LEFT_ALONE = (5, 15), 5, 20  # In seconds.
 FEW = 20  # So many lines have to be confirmed in the new part.
 SETTING = 'move_way = "pool" # missed_freeze.py'
 CLOSED, GOES_ON = "a volume's live layer is frozen", "the disk goes on in the layer the freeze made"
+ANOTHERS = "another server had the disk since it was open here"
 FILES = "meta.json", "steps.jsonl", "aim.jsonl", "old.jsonl", "new.jsonl", "closed.txt"
 LATER = "stages.jsonl", "moves.jsonl", "operator.jsonl", "reads.json", "started.json", "lines-running.txt", "lines-started.txt", "storage-after.txt"
 STORAGE = "journalctl -a -o short-unix --no-hostname --no-pager -u virtax-storage"
@@ -61,7 +63,7 @@ STORAGE = "journalctl -a -o short-unix --no-hostname --no-pager -u virtax-storag
 class Round(move_crash.Round):
     def __init__(self, folder, args):
         super().__init__(folder, args)
-        self.then, self.held = args.then, False
+        self.then, self.moved, self.held = args.then, args.moved, False
         self.age = round(random.Random(args.seed).uniform(*AGE), 1)
 
     def setting(self, on_):
@@ -114,13 +116,15 @@ class Round(move_crash.Round):
     def run(self):
         self.begun = int(time.time())
         a, b = part(self.source, "facts"), part(self.target, "facts")
-        self.meta = dict(utc=time.strftime("%FT%TZ", time.gmtime()), a=a, b=b, then=self.then, seed=self.seed, age=self.age, tree=tree(),
-                         leader=self.vx("node", "list")["leader"], load_before=os.getloadavg())
+        self.meta = dict(utc=time.strftime("%FT%TZ", time.gmtime()), a=a, b=b, then=self.then, moved=self.moved, seed=self.seed,
+                         age=self.age, tree=tree(), leader=self.vx("node", "list")["leader"], load_before=os.getloadavg())
         if {a["second"], b["second"]} != {"1"}:
             raise Incomplete("both servers need a second Linux of ours that waits")
         self.setting(True)
-        self.make(a["worker"])
+        self.make((b if self.moved else a)["worker"])
         self.meta["machine"] = self.machine
+        if self.moved:
+            self.move(a["worker"], "to the first server")
         self.watched["a"] = move_crash.Watch(self.source, self.machine, self.folder / "watch-a.jsonl")
         self.watched["a"].start()
         time.sleep(self.age)
@@ -272,6 +276,10 @@ def judge(files):
     if "storage-after" in files:
         notes.append("the storage server says that the cluster did not hear of it" if GOES_ON in files["storage-after"]
                      else "the storage server says nothing of a part that the cluster did not hear of")
+        if ANOTHERS in files["storage-after"]:
+            notes.append("the storage server says that another server had the disk")
+    if meta.get("moved") and not any(row["name"] == "to the first server" and row["code"] == 0 for row in files["moves"]):
+        raise Incomplete("no live move had brought the machine")
     if meta["then"] in ("storage", "linux") and (ends := [row for row in files["old"] if "error" in row]):
         faults.append(("connection_ended", ends[0]["error"]))
     if "stopped" in files:
@@ -342,6 +350,7 @@ def main():
     r = does.add_parser("run")
     r.add_argument("folder", type=Path)
     r.add_argument("--then", choices=THENS, required=True)
+    r.add_argument("--moved", action="store_true")
     r.add_argument("--from", dest="source", required=True)
     r.add_argument("--to", required=True)
     r.add_argument("--seed", type=int, required=True)

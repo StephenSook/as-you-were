@@ -14,7 +14,7 @@
 #                                            on one server and was moved to another. Then the first one crashes (away_crash.py)
 #   three.sh move-crash <new folder> <our release> --step <step> [--alone] --from <server> --to <server> --seed <n>
 #                                            both servers, or only the first one, crash in a step of a live move (move_crash.py)
-#   three.sh missed-freeze <new folder> <our release> --then <what> --from <server> --to <server> --seed <n>
+#   three.sh missed-freeze <new folder> <our release> --then <what> [--moved] --from <server> --to <server> --seed <n>
 #                                            a storage server closes the newest part of a disk, the cluster never hears of it, and
 #                                            then that storage server ends in one of four ways (missed_freeze.py)
 #   three.sh protected <new folder> <our release> [--cases]   does `vx node get` ever say that a server is protected when it is
