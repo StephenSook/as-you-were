@@ -25,6 +25,7 @@ Which of these ran on a real server and which on virtual ones stands in [`WHERE.
 | [`again`](again/) | One virtual server with one machine crashes ten times in a row and is not restarted in between, with 7a78a00db, a build after the release: the machine went on with the same two connections in 10 of 10 crashes, and the server was protected again after each | counted |
 | [`machine-check`](machine-check/) | The processor of a virtual server reports an error that ends Linux, two rounds: the machines went on both times, and they should not, because their state can be damaged then | not counted |
 | [`hardware-refusal`](hardware-refusal/) | The same error, and other ends, with a build after the release that looks at what ended Linux: nothing went on after an error of the hardware (four rounds, and once on a server that keeps only connections), and the machines went on after the other ends (four rounds). One round with the release beside them, and two rounds without a verdict | not counted |
+| [`monitor-killed`](monitor-killed/) | Only the monitor of a running machine is killed while the server's Linux runs: the machine ended and stayed stopped, as with virtax alone, and `vx machine start` started it from its disk | not counted |
 | [`release-gates`](release-gates/) | What was played on the release before it was used | not counted |
 
 Its `virtax/` is that of the build in the next table byte for byte, and its `raise/` has further checks.

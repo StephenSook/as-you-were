@@ -1,0 +1,2 @@
+│ Starting machine mch_a0db162ea1db6917bda1
+The machine mch_a0db162ea1db6917bda1 is running.

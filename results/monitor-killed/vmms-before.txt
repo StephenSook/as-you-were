@@ -1,0 +1,6 @@
+   1243      14 /usr/local/bin/virtax-worker --config /etc/virtax/worker.toml --pools /etc/virtax/storage.toml --link /run/virtax/storage/link.sock --blocks /run/virtax/storage/blocks.sock --vmm /usr/local/bin/virtax-vmm --vmms /run/virtax/vmm --held /var/lib/virtax/worker/held.json --kernel /usr/share/virtax/guest/bzImage --firmware /usr/share/virtax/guest/firmware.fd --assets /usr/share/virtax/guest/assets --library 8b4636822e37dbbd0ff59cd01f2a9f135a3d05388b56bee28564c25e62f701af --taps virtax-x --network --outside enp0s1 --public-ports 30000-32767 --single-node-pins /sys/fs/bpf/virtax-single-node
+   1592      12 /usr/local/bin/virtax-vmm --orders /run/virtax/vmm/vmm.18f4fe9d5ea43aaa.sock --storage /run/virtax/storage/blocks.sock
+   1597      12 /usr/local/bin/virtax-vmm --orders /run/virtax/vmm/vmm.18f4fe9d6007e855.sock --storage /run/virtax/storage/blocks.sock
+   2755       3 /usr/local/bin/virtax-vmm --orders /run/virtax/vmm/vmm.18f4fe9f67511939.sock --storage /run/virtax/storage/blocks.sock
+   3039       0 bash -c ps -eo pid,etimes,args | grep '[v]irtax-vmm'; echo holder: $(for p in $(pgrep -x virtax-vmm); do ls -l /proc/$p/fd 2> /dev/null | grep -q '/keep/machines/mch_a0db162ea1db6917bda1' && echo $p; done)
+holder: 1597

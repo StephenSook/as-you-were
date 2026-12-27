@@ -1,0 +1,2 @@
+│ Creating machine mch_a0db162ea1db6917bda1
+mch_a0db162ea1db6917bda1
