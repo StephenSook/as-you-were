@@ -2,8 +2,8 @@
 
 Four rows on 27 December 2026, between 18:27 and 19:07 UTC, each on a virtual server that was made anew for it. **No real server is among them, and nothing here says that a real one is protected again after a crash.**
 
-**The same release was tried on a real server on the same day. The machines went on after each of three crashes, but the server was not protected again after any of them.** It named two devices of its
-processor, and it needs its restart there until that is repaired. Until then its own Linux had 2,958 MiB of memory and ran on 11 of its 12 processors, and that restart stops the machines on it, unless they are moved first.
+**The same release was tried on a real server on the same day. The machines went on after each of ten crashes, but the server was not protected again after any of them.** It named two devices of its
+processor, and it needs its restart there until that is repaired. Until then its own Linux had only 2,958 MiB of memory, and after at least five of the ten crashes one of its 12 processors was missing. That restart stops the machines on it, unless they are moved first.
 
 All rows here were played with one build. By our own notes it is the release whose `release.txt` has the SHA-256
 51b690172b039c68a2e70d94c053f49c5ae3d11e620b2f5af283a8d9bda14ebf, made from the commit 0c6fcfa0f832. That release is not public yet.

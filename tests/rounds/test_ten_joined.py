@@ -69,7 +69,7 @@ def test_every_sentence_about_being_protected_again_is_about_virtual_servers():
     sentences = [one for one in re.split(r"(?<=[.:|]) ", SAID) if "protected again" in one and "protected again after, s" not in one]
     others = [one for one in sentences if not re.search(r"virtual|a real one is", one)]
     assert len(sentences) >= 9 and len(others) == 1, others
-    assert re.search(r"The machines went on after each of \w+ crashes, but the server was not protected again after any of them\.", others[0])
+    assert re.search(r"The machines went on after each of ten crashes, but the server was not protected again after any of them\.", others[0])
     assert SAID.index("tried on a real server") < SAID.index("| Row |")
     assert "**No real server is among them, and nothing here says that a real one is protected again after a crash.**" in SAID
 
