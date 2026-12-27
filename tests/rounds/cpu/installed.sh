@@ -40,7 +40,12 @@ bring
 
 # virtax starts each machine with one kernel file of its own. This one lies over it until the next start of the server, and
 # no file of the release is changed. A machine that is brought back starts no kernel.
-bash "$here/odd/build.sh" "$work/odd" -DAGAIN=1
+# Where KVM does not list the last branches as part of a machine, nothing gives them back (raise/state/src/msrs.rs), and it leaves
+# them alone.
+lists=$(on '/usr/lib/raise/raise-state places' | sed -n 's/^msrs \(.*\)/ \1 /p')
+[ -n "$lists" ] || { echo 'the reader does not say what KVM lists' >&2; exit 2; }
+listed=(); [[ $lists == *' 1d9 '* ]] || listed=(-DLISTED=1)
+bash "$here/odd/build.sh" "$work/odd" -DAGAIN=1 "${listed[@]}"
 on 'cat > /root/odd && mount --bind /root/odd /usr/share/virtax/guest/bzImage' < "$work/odd"
 # It has no program of virtax's in it that could say that it is up, so nobody waits for that.
 # shellcheck disable=SC2016 # the server's shell reads this
