@@ -492,8 +492,8 @@ def crashes_elsewhere(root):
     return carried, lost, *asked
 
 
-def silences_picture(r, p, root):
-    """Each connection of the counted crashes as one line, as long as its silence, with its ending."""
+def silence_groups(r, p, root):
+    """The connections of the counted crashes, by the kind of crash: its words, those with virtax alone, and ours."""
     real = [[r.series / name for name in r.crashes], [p.series / name for name in p.crashes]]
     for places in EARLIER:
         need(not {r.series.name, p.series.name} & set(places), f"the crashes of {' and '.join(places)} would be drawn twice")
@@ -512,6 +512,22 @@ def silences_picture(r, p, root):
     alone, ours = ([one for group in groups for one in group[side]] for side in (1, 2))
     need(all(one.lived and one.build for one in ours) and not any(one.lived or one.build for one in alone),
          "a machine of ours did not go on, or one of virtax alone did: the picture has to be told anew")
+    return groups
+
+
+def film(r, p, root):
+    """Which of these lines the film shows: those with the build of the series, and beside them virtax alone in the kinds of crash that this build was put to."""
+    groups = silence_groups(r, p, root)
+    mine = [sum(one.build == r.build for one in ours) for _, _, ours in groups]
+    beside = sum(len(alone) for (_, alone, _), some in zip(groups, mine) if some)
+    every = [sum(len(group[side]) for group in groups) for side in (2, 1)]
+    return (f"The film shows those of one build, {r.build}: {n(sum(mine))} of these {n(every[0])}, and {n(beside)} of the {n(every[1])} with virtax alone. {SUMMED}")
+
+
+def silences_picture(r, p, root):
+    """Each connection of the counted crashes as one line, as long as its silence, with its ending."""
+    groups = silence_groups(r, p, root)
+    alone, ours = ([one for group in groups for one in group[side]] for side in (1, 2))
     need({one.virtax for one in alone + ours} == {r.virtax} and all(one.cpu.startswith("AMD ") for one in alone + ours),
          "the crashes are not all with one release of virtax and on processors by AMD")
     builds = [sorted({one.build for one in side}) for side in (groups[0][2], [one for group in groups[1:] for one in group[2]])]
@@ -909,13 +925,13 @@ SUMMED = "<!-- not a result: counted from the raw files -->"
 READ = "<!-- not a result: two sessions, read from their recordings -->"
 
 
-def readme_parts(r, alts):
+def readme_parts(r, alts, shown):
     """What stands in the three places of the front page, from top to bottom. A narrow screen gets the narrow drawing."""
-    def place(name, mark):
+    def place(name, mark, *below):
         image = f'<img alt="{escape(alts[name], {QUOTE: "&quot;"})}" src="docs/pictures/{name}.svg"> {mark}'
         source = f'<source media="(max-width: 640px)" srcset="docs/pictures/{name}-narrow.svg">'
-        return "\n".join([MARKS[0], "", "<picture>", source, image, "</picture>", "", MARKS[1]])
-    return [place("contrast", f"<!-- fact: {r.fact} -->"), place("commit", READ), place("silences", SUMMED)]
+        return "\n".join([MARKS[0], "", "<picture>", source, image, "</picture>", "", *(line for words in below for line in (words, "")), MARKS[1]])
+    return [place("contrast", f"<!-- fact: {r.fact} -->"), place("commit", READ), place("silences", SUMMED, shown)]
 
 
 def put(readme, parts):
@@ -1104,7 +1120,7 @@ def make(series, name=None, plain=None, pngs=True, root=ROOT):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as room:
             out |= {f"{name}.png": png(picture, program, Path(room)) for name, (picture, *_) in drawn.items()}
     out["README.md"] = page(r, p, alts, crashes_elsewhere(root)).encode()
-    return out, readme_parts(r, alts)
+    return out, readme_parts(r, alts, film(r, p, root))
 
 
 def main(args=None):
