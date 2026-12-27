@@ -233,13 +233,20 @@ Our programs changed after the crashes above. So the next release, made of commi
 | [`joined-617-1`](joined-617-1/judged/) | `6.17.0-42-generic` | a usual Linux, with `run.py` | PASS from both judges, with its two controls | 3,598 ms <!-- fact: kernels-silence-joined-617-1 --> |
 | [`installed-odd-617-joined`](installed-odd-617-joined.tar.xz) | `6.17.0-42-generic` | the machine that holds an odd value in 75 registers | 1 RIGHT | not measured |
 
-The machine went on in both crashes with `run.py`. <!-- fact: kernels-went-on-qemu-0c6fcfa0-0c6fcfa0 --> The two other rounds are there because a usual Linux does not show it when the reader inside a release takes a register from the wrong place. **So this release, with its archive installed, was crashed on two builds of the kernel, `7.0.0-44-generic` and `6.17.0-42-generic`, and its machine went on whole each time.** That is one crash with a usual Linux and one with odd registers on each, and no rate. <!-- not a result: how many rounds the table above has -->
+The machine went on in both of these crashes with `run.py`, and in the one on `7.0.0-56-generic` below. <!-- fact: kernels-went-on-qemu-0c6fcfa0-0c6fcfa0 --> The two other rounds are there because a usual Linux does not show it when the reader inside a release takes a register from the wrong place. **So this release, with its archive installed, was crashed on two builds of the kernel, `7.0.0-44-generic` and `6.17.0-42-generic`, and its machine went on whole each time.** That is one crash with a usual Linux and one with odd registers on each, and no rate. <!-- not a result: how many rounds the table above has -->
 
-**On `7.0.0-56-generic` its archive was not crashed yet.** The code of this commit, built anew, was crashed there 12 times. No machine of virtax was on that server, small programs stood in the machines' place. <!-- not a result: rounds that were played before this release was handed on, their files are not in this repository -->
+**The same on `7.0.0-56-generic`.** Before the release was handed on, the code of its commit, built anew, was crashed there 12 times. No machine of virtax was on that server, small programs stood in the machines' place. <!-- not a result: rounds that were played before this release was handed on, their files are not in this repository --> So its archive was crashed there too. [The plan](PLAN-JOINED-56.md) was written after the four rounds above and before these two, and its SHA-256 is `03ad58e2a4a257fb5a28aee8b2807cd714c6590af189b6adae937fb38da1969d`.
 
-The silences stand there as they were measured. Each of the two was the first crash of its virtual server since that one's QEMU was started.
+| Round | Kernel | Machine | How it ended | Silent for |
+|---|---|---|---|---:|
+| [`joined-56-1`](joined-56-1/judged/) | `7.0.0-56-generic` | a usual Linux, with `run.py` | PASS from both judges, with its two controls | 6,747 ms <!-- fact: kernels-silence-joined-56-1 --> |
+| [`installed-odd-56-joined`](installed-odd-56-joined.tar.xz) | `7.0.0-56-generic` | the machine that holds an odd value in 80 registers | 1 RIGHT | not measured |
 
-[`joined.txt`](joined.txt) has the commit and the sum of the release, written before each server was started, and what the installer and `raise status` said. Each round's `meta.json` names every program with its SHA-256, and they are those of the list in the release. The tests were those of the same commit, which is in this repository.
+That is one crash with a usual Linux and one with odd registers there too, and no rate. **With them this release, as it is handed out, was crashed on all three builds of the kernel in its table, and its machine went on whole each time.** <!-- fact: kernels-went-on-qemu-0c6fcfa0-0c6fcfa0 -->
+
+The silences stand there as they were measured. Each of the three was the first crash of its virtual server since that one's QEMU was started. [Another page](../again/first-crash/README.md) has what we know of such crashes.
+
+[`joined.txt`](joined.txt) and [`joined-56.txt`](joined-56.txt) have the commit and the sum of the release, written before each server was started, and what the installer and `raise status` said. Each round's `meta.json` names every program with its SHA-256, and they are those of the list in the release. The tests were those of the same commit, which is in this repository.
 
 ## What these rounds cannot show
 
@@ -250,6 +257,6 @@ The silences stand there as they were measured. Each of the two was the first cr
 
 ## Ask the judges again
 
-`python3 tests/rounds/again.py results/kernels --check` asks both judges about the eleven crashes with everything installed and compares what they say with [`again.txt`](again.txt).
+`python3 tests/rounds/again.py results/kernels --check` asks both judges about the twelve crashes with everything installed and compares what they say with [`again.txt`](again.txt).
 
 `python3 -I tests/rounds/cpu/count.py <folder of a round>` judges a round of the second program from its raw files. `tests/rounds/test_registers.py` unpacks all of them, does that, and holds this page and the plans against what comes out. `tests/rounds/test_kernels.py` asks both judges about the two trials again.

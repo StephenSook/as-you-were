@@ -60,6 +60,7 @@ PLANNED = {
     # PLAN-JOINED.md and PLAN-JOINED-6.17.md: the next release, as it is handed out.
     ("kernels", "installed-odd-44-joined"): (0, 1, ["1-odd-installed"]),
     ("kernels", "installed-odd-617-joined"): (0, 1, ["1-odd-installed"]),
+    ("kernels", "installed-odd-56-joined"): (0, 1, ["1-odd-installed"]),
 }
 # Each round of a series that said nothing is played once more, in the same order: in which series, and from which seed on.
 PLAYED_AGAIN = {

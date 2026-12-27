@@ -108,10 +108,10 @@ def test_no_crash_with_the_old_reader_is_said_to_show_the_repaired_one():
 JOINED = "0c6fcfa0f832384c4eae844b706a80969fa05be1"
 
 
-@pytest.mark.parametrize("short,kernel", [("44", "7.0.0-44-generic"), ("617", "6.17.0-42-generic")])
+@pytest.mark.parametrize("short,kernel", [("44", "7.0.0-44-generic"), ("617", "6.17.0-42-generic"), ("56", "7.0.0-56-generic")])
 def test_the_joined_release_ran_as_it_is_handed_out(short, kernel):
     """Points 1 to 3 of PLAN-JOINED.md: the installer's word, raise status, and each program by the list of the release."""
-    said = (RECORDED / "joined.txt").read_text(encoding="utf-8").split("== joined-")
+    said = "".join((RECORDED / name).read_text(encoding="utf-8") for name in ("joined.txt", "joined-56.txt")).split("== joined-")
     said, = [part for part in said if part.startswith(f"{short}-1\n")]
     assert f"release {JOINED}\n" in said and f"tests {JOINED}\n" in said
     assert re.search(rf"^ok +kernel +{re.escape(kernel)} \(machines are kept on: 7\.0\.0-56-generic, 7\.0\.0-44-generic, "
