@@ -134,7 +134,7 @@ def of_judged(x):
 def before(rig, x):
     """A build whose crashes came before those in the table. Its crashes are not left out, whatever came of them."""
     new = f"; seconds until it answers a new connection: {span(x['new'], '')}" if x["new"] else ""
-    return (f"With our build {x['build']}, which came before and is not counted above: the machine went on after {x['went_on']} of {x['crashes']} "
+    return (f"With my build {x['build']}, which came before and is not counted above: the machine went on after {x['went_on']} of {x['crashes']} "
             f"crashes of {KINDS[rig]}; longest silence on the open connection, in seconds: {span(x['silent'], '') or 'no end counted'}{new}.")
 
 
@@ -150,7 +150,7 @@ def sessions(root, release):
 
 
 def of_sessions(x):
-    return (f"With our build {x['build']} the open sessions of psql, redis-cli and curl went on after {written(x['ours'])} crashes, and with virtax alone "
+    return (f"With my build {x['build']} the open sessions of psql, redis-cli and curl went on after {written(x['ours'])} crashes, and with virtax alone "
             f"after {written(x['alone'])}. <!-- fact: {x['alone']['id']}, {x['ours']['id']} -->")
 
 
