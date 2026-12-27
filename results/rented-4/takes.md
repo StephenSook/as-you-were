@@ -7,7 +7,8 @@ while a screen is recorded: on the left what server-a says on its console, on th
 - Four at most: one to practise, p-1, and then t-1, t-2 and t-3. No fifth, for no reason.
 - One machine with Postgres on server-a, made anew for each take, and nothing else.
 - Each is ordered after `raise status` had said yes, as in the hundred.
-- The film uses the first of t-1, t-2 and t-3 whose recording is fit: the panic is in the picture, no picture is lost in the part that is shown, both clocks fit.
+- The film uses the first of t-1, t-2 and t-3 whose recording is fit: the panic is in the picture, neither the picture nor a clock has a gap of more than 0.25 s,
+  both clocks fit, and nothing else disturbed the take. Single pictures that the recorder lost are counted and told.
   How the machine did is never a reason to leave a take out.
 - When the machine does not go on in one of them, nothing more is ordered, no take is used, and it is told here.
 - Each of them is listed in `takes.txt`, with its time, what came out, and whether its recording was fit.
