@@ -87,6 +87,11 @@ const PATIENCE: Duration = Duration::from_secs(30);
 /// all its other work beside that. A network that comes late still has its connections, while one that was ended has none.
 const NETWORK_PATIENCE: Duration = Duration::from_secs(20);
 const TAP_PATIENCE: Duration = Duration::from_millis(200);
+/// How long the list of this start may take to be written. The kernel walks over all rows of virtax's tables for it.
+const TAKE_PATIENCE: Duration = Duration::from_secs(5);
+/// The steps' word for it, and the beginning of the one when it was not written.
+const TAKEN: &str = "this start's list of the network is written";
+const NOT_TAKEN: &str = "this start's list of the network is not written";
 /// How long this program waits for what only a kernel that is stuck does not do at once.
 const AT_ONCE: Duration = Duration::from_secs(1);
 
@@ -454,12 +459,39 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Arc
     let restarts = refused.len() == kept.len() && !(kept.len() == 1 && down.is_some());
     // One that ran again and was ended is not among the refused: to start the server again would bring nothing back.
     let left = unanswered(&refused, &taps, &files.handed_out);
-    if back && !left.is_empty() && !restarts {
-        let done = program.and_then(|program| end(&program, &left));
-        steps.done(&done.map_or_else(|why| why, |()| format!("the connections over {} are ended", left.join(", "))));
-    }
+    let program = program.as_ref().map_err(String::clone);
+    let lines = after_machines(
+        back && !restarts,
+        &left,
+        |left| program.clone().and_then(|program| end(program, left)),
+        || program.clone().and_then(take),
+    );
+    lines.iter().for_each(|line| steps.done(line));
     later(rest, steps);
     if restarts { Err(none(&refused, storage)) } else { Ok(()) }
+}
+
+/// What comes once the machines are back and the server does not start again (`goes_on`): the connections of those that
+/// did not go on are ended, and then this start's list of the network is written. Each answer is a line of the steps.
+/// After the machines, so that none waits for it; and after the end, so that the list has none of those connections.
+fn after_machines(
+    goes_on: bool,
+    left: &[String],
+    end: impl FnOnce(&[String]) -> Result<(), String>,
+    take: impl FnOnce() -> Result<(), String>,
+) -> Vec<String> {
+    let mut lines = Vec::new();
+    if !goes_on {
+        return lines;
+    }
+    if !left.is_empty() {
+        let ended =
+            end(left).map_or_else(|why| why, |()| format!("the connections over {} are ended", left.join(", ")));
+        lines.push(ended);
+    }
+    // One that is not written leaves the list of the start that crashed as it is, and the next Linux refuses that one.
+    lines.push(take().map_or_else(|why| format!("{NOT_TAKEN}: {why}"), |()| TAKEN.to_owned()));
+    lines
 }
 
 /// The taps of the machines that do not go on. Their connections came back with the network, and nobody would answer in
@@ -529,6 +561,13 @@ fn named(taps: &[String]) -> Vec<&str> {
 /// Takes the connections of machines away that did not go on after all, so that their far ends do not wait for ever.
 fn end(program: &File, taps: &[String]) -> Result<(), String> {
     net(&opened(program), "end", named(taps)).and_then(|program| wait(program, patience(taps.len())))
+}
+
+/// Writes this start's list of the network from the tables that the network's program has just made. Until virtax's
+/// network is open again `raise-net follow` writes none, and the next Linux refuses the list of a start that crashed: so a
+/// crash in that time would lose every connection.
+fn take(program: &File) -> Result<(), String> {
+    net(&opened(program), "take", Vec::new()).and_then(|program| wait(program, TAKE_PATIENCE))
 }
 
 fn net(program: &Path, word: &str, taps: Vec<&str>) -> Result<Child, String> {
@@ -674,6 +713,35 @@ mod tests {
         assert_eq!(told("mch_1", &Err("it is gone".into())), "machine mch_1 does NOT go on: it is gone");
         assert_eq!(NETWORK, "the network is there");
         assert!(nothing_kept(false).contains("there is no list of the network"));
+    }
+
+    #[test]
+    fn this_starts_list_is_written_once_the_machines_are_back() {
+        let asked = std::cell::RefCell::new(Vec::new());
+        let lines = |left: &[&str], goes_on: bool, taken: Result<(), String>| {
+            asked.borrow_mut().clear();
+            let left: Vec<String> = left.iter().map(|tap| (*tap).to_owned()).collect();
+            let end = |taps: &[String]| {
+                asked.borrow_mut().push(format!("end {}", taps.join(" ")));
+                Ok(())
+            };
+            let take = || {
+                asked.borrow_mut().push("take".to_owned());
+                taken
+            };
+            let lines = after_machines(goes_on, &left, end, take);
+            (lines, asked.borrow().clone())
+        };
+        let words = |words: &[&str]| -> Vec<String> { words.iter().map(|word| (*word).to_owned()).collect() };
+        // After the connections of a machine that did not go on are ended: nothing in the list leads to it then.
+        let ended = "the connections over tap-gone are ended";
+        assert_eq!(lines(&["tap-gone"], true, Ok(())), (words(&[ended, TAKEN]), words(&["end tap-gone", "take"])));
+        assert_eq!(lines(&[], true, Ok(())), (words(&[TAKEN]), words(&["take"])));
+        // One that is not written is a line, and nothing else: the list of the start that crashed stays as it was.
+        let why = "/bin/raise-net failed, exit status: 1: a machine here is in a connected network";
+        assert_eq!(lines(&[], true, Err(why.to_owned())), (vec![format!("{NOT_TAKEN}: {why}")], words(&["take"])));
+        // A server that starts again, or one whose network did not come back, writes none.
+        assert_eq!(lines(&["tap-gone"], false, Ok(())), (Vec::new(), Vec::new()));
     }
 
     #[test]
