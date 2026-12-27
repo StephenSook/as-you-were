@@ -1,8 +1,8 @@
 // A long series of one crash under several loads: how often the machine went on, how long each caller waited, and what that can show.
 import { escape, linesOf } from '../data/link.ts'
 import { buildIn } from '../data/release.ts'
-import type { Counted, Loads, Said, Tally } from '../data/run.ts'
-import { buildOf, crashOf, shown, words } from '../stage/render.ts'
+import type { Counted, Loads, Long, Said } from '../data/run.ts'
+import { buildOf, crashOf, loadsOf, shown } from '../stage/render.ts'
 
 // The drawing begins at 0 and ends here, whatever the waits are. The build refuses a longer one.
 export const SCALE_MS = 4000
@@ -10,9 +10,6 @@ export const SCALE_MS = 4000
 const W = 880
 const H = 360
 const plot = { left: 84, right: W - 4, top: 24, bottom: H - 56 }
-
-// "four loads"
-export const loadsOf = ({ each }: Loads): string => `${words[each.length] ?? each.length} load${each.length === 1 ? '' : 's'}`
 
 // One bar for each crash, in a group for each load.
 export function waitsSvg(id: string, { each, shortest, longest }: Loads): string {
@@ -42,7 +39,7 @@ ${groups.join('\n')}
 </svg>`
 }
 
-export function loadsHtml(one: Tally & { loads: Loads }, repo: string, release: string): string {
+export function loadsHtml(one: Long, repo: string, release: string): string {
   const { id, loads, folder, kept, rounds, went_on, of } = one
   const link = (to: Counted, text = shown(to.value)): string => `<a href="${linesOf(repo, to)}">${text}</a>`
   const quote = (to: Said): string => `<a href="${linesOf(repo, to)}">${escape(to.text)}</a>`

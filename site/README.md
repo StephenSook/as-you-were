@@ -14,7 +14,7 @@ Node 22.18 or newer, and Python 3 as `python3`.
 | `npm run build` | reads the rounds that `rounds.json` names, writes `public/data/` and `public/hundred/`, builds `dist/`. Stops when one of them is missing or cannot be trusted |
 | `npm run publish-check` | stops when `dist/` holds sample data, the address of a computer, or another recording than the one that `count/` counts. Run it before every publish, after `npm run build`: the tests leave the sample in `dist/` |
 | `npm run build:sample` | the same build from the made-up rounds in `tests/rounds/sample/`. The page then says "Sample data. Not a run." in large letters |
-| `npm test` | all tests, the pages in Chromium. The page tests build three pages first: `dist/` from the sample, on which most tests run, `dist-recorded/` from the recorded rounds, which `recorded.spec.ts`, `moving.spec.ts` and `kubernetes.spec.ts` look at, and `dist-folder/`, the same for a folder of the host, which `folder.spec.ts` and `ways.spec.ts` look at. `npm test -- tokens` runs one group |
+| `npm test` | all tests, the pages in Chromium. The page tests build three pages first: `dist/` from the sample, on which most tests run, `dist-recorded/` from the recorded rounds, which `recorded.spec.ts`, `corner.spec.ts`, `moving.spec.ts` and `kubernetes.spec.ts` look at, and `dist-folder/`, the same for a folder of the host, which `folder.spec.ts` and `ways.spec.ts` look at. `npm test -- tokens` runs one group |
 | `BROWSERS=all npm test` | the pages in Firefox and WebKit too. Install them with `npx playwright install firefox webkit`. On Windows WebKit has to run on a Linux, `playwright.config.ts` says how |
 | `npm run tokens` | writes `src/styles/tokens.css` again after a change in `tokens/tokens.json` |
 
@@ -36,9 +36,9 @@ Then `tests/ci/served.py` asks the public address for each file that was built a
 | `one-of-three` | none, it is only in the table on `/evidence/` | one of three servers |
 | `public` | none, it is only in the table on `/evidence/` | one virtual server in each job on GitHub's public computers |
 | `real-later`, `one-of-three-later` | none, they are only in the table on `/evidence/` | one real server, and one of three, each with a later build |
-| `real-hundred` | none, it is on `/evidence/` with a part of its own, and in the table there | one real server a hundred times, under four loads |
+| `real-hundred` | none, `/evidence/` begins with it, and it is in the table there | one real server a hundred times, under four loads |
 | `three-earlier` | none, it is only in the table on `/evidence/` | three virtual servers, with the build before that of `three` |
-| `session` | none, it is the first thing on `/evidence/` | one virtual server, under an open transaction of `psql` |
+| `session` | none, it is on `/evidence/`, after the hundred | one virtual server, under an open transaction of `psql` |
 | `kubernetes` | none, it is on `/evidence/` with the picture of `docs/pictures/` | one virtual server, under a small Kubernetes |
 
 Each entry has the folder of a round with my change (`ours`) and the folder of one with virtax alone (`plain`), as paths in `results/`.
@@ -55,6 +55,8 @@ The sample has a list of its own, `tests/rounds/rounds.json`, with the same ids.
 
 The second button of the first screen opens the first run of a real server, and there the same button leads back. It has no count: the newest one, in the table on `/evidence/`, is of another build than that run. Which run is one of a real server is in its files (`"rig": "metal"`).
 Without scripts the button leads to that run on `/evidence/`.
+
+Across from the name stands the count of the entry with `"loads": true`, and it leads to its part of `/evidence/`, which begins with it. A screen without that room has it in two lines under the stage.
 
 The page also says that no custom kernel is needed: beside the first button on a wide screen, and in one line under the stage on the others. On which builds of the kernel machines are protected is no text of the page. The build reads them in `raise/state/src/kernels.rs`, and `/evidence/#limits` leads to the line of each one, beside the memory that is set aside, Secure Boot and AVIC.
 

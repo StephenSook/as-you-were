@@ -157,11 +157,13 @@ test('the long series has a part of its own: each load with its count, and a bar
     }
 })
 
-test('the page begins with what is proved, and leads to the counts, the limits and the changes', async ({ page }) => {
+test('the page begins with what is proved, and leads to the counts, the limits and the changes', async ({ page, run }) => {
   await page.goto('/evidence/')
-  await expect(page.locator('h1')).toHaveText('An open Postgres transaction committed after the panic.')
+  const { went_on, of } = run('real-hundred')
+  await expect(page.locator('h1')).toHaveText(`${shown(went_on.value)} of ${shown(of.value)} crashes of a real server: the machine went on.`)
+  await expect(page.locator('main section').first()).toHaveAttribute('id', 'real-hundred')
   const ways = page.locator('header nav a')
-  await expect(ways).toHaveText(['Counts', 'Limits', 'Changes', 'A hundred crashes'])
+  await expect(ways).toHaveText(['Counts', 'Limits', 'Changes', 'Count it yourself'])
   for (const name of ['Counts', 'Limits', 'Changes']) {
     const way = ways.filter({ hasText: name })
     await way.click()
@@ -178,10 +180,10 @@ test('the page begins with what is proved, and leads to the counts, the limits a
   for (const said of first) expect(own).toContain(`- **${said}**`)
 })
 
-test('the open transaction is the first thing on the page: line for line as in its file, and the same moment on the same height', async ({ page, run }) => {
+test('the open transaction is the next thing on the page: line for line as in its file, and the same moment on the same height', async ({ page, run }) => {
   const talk = run('session') as unknown as Session
   await page.goto('/evidence/')
-  await expect(page.locator('main section').first()).toHaveAttribute('id', 'session')
+  await expect(page.locator('main section').nth(1)).toHaveAttribute('id', 'session')
   const sides = page.locator('#session .talk')
   await expect(sides).toHaveCount(2)
   await expect(sides.locator('figcaption')).toHaveText([/^With my change/, /^virtax v0\.1\.19 alone/])

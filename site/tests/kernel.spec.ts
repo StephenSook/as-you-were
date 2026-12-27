@@ -67,11 +67,11 @@ test('the others have one line of it under the stage, over the one on Kubernetes
     const at = `${width} x ${height}`
     await down(page)
     await expect.soft(said, at).toBeInViewport({ ratio: 0.99, timeout: 10_000 })
-    const [own, kubernetes] = await boxes(page, ['.notes .kernel a', '.notes .watched a'])
+    const [own, hundred] = await boxes(page, ['.notes .kernel a', '.notes .hundred a'])
     expect.soft(own!.bottom - own!.top, `one line, ${at}`).toBeLessThan(30)
     expect.soft(own!.left, at).toBeGreaterThanOrEqual(8)
     expect.soft(own!.right, at).toBeLessThanOrEqual(width - 8)
-    expect.soft(own!.bottom, at).toBeLessThanOrEqual(kubernetes!.top + 1)
+    expect.soft(own!.bottom, at).toBeLessThanOrEqual(hundred!.top + 1)
   }
   await still(page)
   await page.locator('.notes .kernel a').click()

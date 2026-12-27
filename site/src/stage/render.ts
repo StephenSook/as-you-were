@@ -3,7 +3,7 @@
 import { escape } from '../data/link.ts'
 import { type Kernel, kernelLimit } from '../data/kernels.ts'
 import { buildIn } from '../data/release.ts'
-import type { Control, Run, RunEvent, Step, Watched } from '../data/run.ts'
+import type { Control, Loads, Long, Run, RunEvent, Step } from '../data/run.ts'
 import { panicOf } from '../data/window.ts'
 
 export const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
@@ -241,13 +241,22 @@ export function otherHtml(runs: Run[]): string {
   return `<p class="other">${way('to-real', `evidence/#${real.id}`, real, 'A crash of the', 'real server')}${way('to-first', './', first, ...back)}</p>`
 }
 
-const often = ({ unchanged, of }: Pick<Watched, 'unchanged' | 'of'>): string => `${shown(unchanged.value)} of ${shown(of.value)} crash${of.value === 1 ? '' : 'es'}`
+// "four loads"
+export const loadsOf = ({ each }: Loads): string => `${words[each.length] ?? each.length} load${each.length === 1 ? '' : 's'}`
 
-// What a small Kubernetes saw, beside the headline of a wide screen. The others have it in two lines under the stage.
-export const alsoHtml = (watched: Watched): string =>
-  `<p class="also"><a href="evidence/#${watched.id}" data-tally="${watched.id}"><span>Kubernetes on virtual servers:</span> <span>no change of a node or a pod</span> <span>in ${often(watched)}.</span> <span>virtax alone: ${often(watched.plain)}</span></a></p>`
-export const watchedHtml = (watched: Watched): string =>
-  `<p class="watched"><a href="evidence/#${watched.id}" data-tally="${watched.id}"><span>Kubernetes on virtual servers: no change of a node or a pod</span> <span>in ${often(watched)}. virtax alone: ${often(watched.plain)}</span></a></p>`
+// "100 of 100 crashes of a real server: the machine went on"
+export const wentOn = ({ went_on, of, real }: Pick<Long, 'went_on' | 'of' | 'real'>): [string, string, string] =>
+  [`${shown(went_on.value)} of ${shown(of.value)} crash${of.value === 1 ? '' : 'es'}`, `of a ${real ? 'real' : 'virtual'} server:`, 'the machine went on']
+
+// The count of the long series, beside the headline of a wide screen. The others have it in two lines under the stage.
+export function alsoHtml(long: Long): string {
+  const [often, where, what] = wentOn(long)
+  return `<p class="also"><a href="evidence/#${long.id}" data-tally="${long.id}"><span>${often}</span> <span>${where}</span> <span>${what},</span> <span>under ${loadsOf(long.loads)}</span></a></p>`
+}
+export function hundredHtml(long: Long): string {
+  const [often, where, what] = wentOn(long)
+  return `<p class="hundred"><a href="evidence/#${long.id}" data-tally="${long.id}"><span>${often} ${where}</span> <span>${what}, under ${loadsOf(long.loads)}</span></a></p>`
+}
 
 // It is said beside the bars at every moment, and on the road at the steps.
 export const replay = ({ sample }: Pick<Run, 'sample'>): string => (sample ? 'A replay of a made-up sample, not a run.' : 'A replay of a recorded run, not a live machine.')
@@ -298,7 +307,7 @@ export const kernelNote = '<p class="kernel"><a href="evidence/#limits">No custo
 
 export function stageHtml(run: Run, repo: string, has: { proof: boolean; kernel: string; other: string; also: string }): string {
   // A phone has no room for the second way here. The end of the road has it too.
-  const proof = has.proof ? ' <a href="evidence/">See the proof</a><span class="spare">, or <a href="count/">count a hundred crashes</a></span>' : ''
+  const proof = has.proof ? ' <a href="evidence/">See the proof</a><span class="spare">, or <a href="count/">count the lines yourself</a></span>' : ''
   const { first, last, before, after } = span(run)
   // The number fills its beam at one height, whatever its length: the style sheet picks the width of the digits.
   const digits = String(last).length

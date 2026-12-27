@@ -1,10 +1,10 @@
 // The words of the first screen that depend on what kind of run it shows.
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import type { Counted, Run, Watched } from '../src/data/run.ts'
+import type { Counted, Long, Run } from '../src/data/run.ts'
 import { plainHtml } from '../src/evidence/page.ts'
 import { kernelsIn } from '../src/data/kernels.ts'
-import { alone, alsoHtml, crashOf, headline, intro, kernelHtml, kernelNote, label, labelHtml, otherHtml, outcome, pressHtml, says, waits, watchedHtml, whose, wordOf } from '../src/stage/render.ts'
+import { alone, alsoHtml, crashOf, headline, hundredHtml, intro, kernelHtml, kernelNote, label, labelHtml, otherHtml, outcome, pressHtml, says, waits, whose, wordOf } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
   date_utc: '2026-12-20', servers: 3, real: false, cpu: 'AMD EPYC Processor', machine: { n: 1, of: 8 }, sample: false, samples: [] as Run['samples'], version: 'vx 0.1.19+ayw.0123456789ab',
@@ -28,12 +28,13 @@ test('the second button says what the run is that it opens, and has no count, fo
   expect([[], [first], [first, first], [real, first]].map((runs) => otherHtml(runs))).toEqual(['', '', '', ''])
 })
 
-test('across from the name stands what a Kubernetes saw, and on a small screen the same in two lines', () => {
-  const watched = { id: 'k', unchanged: counted(4), went_on: counted(3), of: counted(5), plain: { version: 'vx 0.1.19', unchanged: counted(1), went_on: counted(0), of: counted(6) } } as Watched
-  for (const [html, rows] of [[alsoHtml(watched), 4], [watchedHtml(watched), 2]] as const) {
-    expect(html).toContain('<a href="evidence/#k" data-tally="k">')
+test('across from the name stands the count of the long series, and on a small screen the same in two lines', () => {
+  const long = { id: 'l', real: true, went_on: counted(4), of: counted(5), loads: { each: [{}, {}, {}] } } as Long
+  for (const [html, rows] of [[alsoHtml(long), 4], [hundredHtml(long), 2]] as const) {
+    expect(html).toContain('<a href="evidence/#l" data-tally="l">')
     expect(html.match(/<span>/g)).toHaveLength(rows)
-    expect(html.replace(/<[^>]*>/g, '')).toBe('Kubernetes on virtual servers: no change of a node or a pod in 4 of 5 crashes. virtax alone: 1 of 6 crashes')
+    // One that was lost is not hidden by the words.
+    expect(html.replace(/<[^>]*>/g, '')).toBe('4 of 5 crashes of a real server: the machine went on, under three loads')
   }
 })
 

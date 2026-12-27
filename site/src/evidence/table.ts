@@ -1,8 +1,7 @@
 // What was counted over all rounds. Each number in it is a link to the line that holds it.
 import { lineOf, linesOf } from '../data/link.ts'
 import type { Counted, Tally } from '../data/run.ts'
-import { buildOf, crashOf, plainOf, shown } from '../stage/render.ts'
-import { loadsOf } from './loads.ts'
+import { buildOf, crashOf, loadsOf, plainOf, shown } from '../stage/render.ts'
 
 const link = (href: string, text: string): string => `<a href="${href}">${text}</a>`
 

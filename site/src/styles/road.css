@@ -166,7 +166,7 @@
 /* Without scripts nobody presses the button, and the result stands there from the start. Then the words on the kernel are here. */
 @media (min-width: 1100px) {
   .js .notes,
-  .notes .watched {
+  .notes .hundred {
     display: none;
   }
 }

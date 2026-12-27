@@ -288,7 +288,7 @@ test('the table has a pair of rows for each series, and the one of three has no 
     'Three virtual servers crash together, with my change',
     'One virtual server crashes on a public computer of GitHub, with my change', 'The same on virtax v0.1.21 alone',
   ])
-  await expect(page.locator('main section[id] h2')).toHaveText(['A transaction, open while the server panics', '100 crashes of one real server', 'A small Kubernetes in the machines', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
+  await expect(page.locator('main section[id] h2')).toHaveText(['100 crashes of one real server', 'A transaction, open while the server panics', 'A small Kubernetes in the machines', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
 })
 
 test('the proof says whose the longest wait on the real server was, and what the caller of virtax alone met there', async ({ page, run }) => {
@@ -310,10 +310,11 @@ test('the proof says whose the longest wait on the real server was, and what the
   await expect(page.locator('main .anew')).toHaveText(`There virtax alone lost the caller's connection, and a new one had an answer after ${anew!.least.text} to ${anew!.most.text}.`)
 })
 
-test('the hundred crashes of the real server stand under the transaction, and can be read on every screen down to 320 px', async ({ page, run }) => {
+test('the hundred crashes of the real server open the proof, and can be read on every screen down to 320 px', async ({ page, run }) => {
   const { loads, version } = run('real-hundred') as unknown as Tally
   await page.goto('/evidence/')
-  await expect(page.locator('main > section').nth(1)).toHaveAttribute('id', 'real-hundred')
+  await expect(page.locator('h1')).toHaveText('100 of 100 crashes of a real server: the machine went on.')
+  await expect(page.locator('main > section').first()).toHaveAttribute('id', 'real-hundred')
   const part = page.locator('#real-hundred')
   await expect(part.locator('p').first()).toHaveText(`I crashed its Linux under four loads. The machine went on after 100 of 100 crashes. This was the release, build ${buildIn({ version })}.`)
   await expect(part.locator('td')).toHaveText(['25 of 25', '25 of 25', '25 of 25', '25 of 25'])

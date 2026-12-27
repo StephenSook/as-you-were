@@ -150,6 +150,8 @@ export type Series = Run | Tally | Session | Watched
 export const isSession = (one: Series): one is Session => 'lines' in one
 export const isWatched = (one: Series): one is Watched => 'unchanged' in one
 export const isRun = (one: Series): one is Run => 'samples' in one
+export type Long = Tally & { loads: Loads }
+export const isLong = (one: Series): one is Long => 'loads' in one
 // The series of which the pages have a row in the table.
 export const isCounted = (one: Series): one is Run | Tally => !isSession(one) && !isWatched(one)
 

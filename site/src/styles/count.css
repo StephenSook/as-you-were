@@ -45,7 +45,7 @@ html:has(.recount), .paper:has(.recount) {
 
 .recount h1 {
   margin: 0;
-  font-size: clamp(48px, 8.5vw, 106px);
+  font-size: clamp(44px, 6.4vw, 80px);
   word-spacing: .045em;
 }
 
@@ -53,7 +53,7 @@ html:has(.recount), .paper:has(.recount) {
 .recount .lead { max-width: none; text-wrap: balance; }
 .setup { margin-top: var(--s-12); }
 .recount:has(#board:not([hidden])) header { margin-block: var(--s-16) var(--s-24); }
-.recount:has(#board:not([hidden])) h1 { font-size: clamp(46px, 6vw, 76px); }
+.recount:has(#board:not([hidden])) h1 { font-size: clamp(40px, 4.6vw, 58px); }
 .recount:has(#board:not([hidden])) .wires { width: 17%; }
 
 #action, .pick, .choices, .pick label {
@@ -220,7 +220,7 @@ html:has(.recount), .paper:has(.recount) {
 @media (max-width: 680px) {
   .recount { padding-top: var(--s-12); }
   .recount header { flex-direction: column; align-items: start; margin-block: var(--s-24); }
-  .recount h1 { font-size: 13vw; }
+  .recount h1 { font-size: 10.5vw; }
   .wires { width: 50%; margin: var(--s-24) auto 0; }
   .recount:has(#board:not([hidden])) .wires { display: none; }
   .setup, #hint { font-size: 16px; line-height: 1.45; }
