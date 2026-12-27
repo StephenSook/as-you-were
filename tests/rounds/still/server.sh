@@ -216,7 +216,7 @@ PY
     # `raise grow` with a crash in the middle, or after all of it
     again
     # Nothing of the dead Linux is looked at in these: their maps are of another start.
-    LOOK=kept bash server.sh image raise-first look.how 'real /dev/vda1'
+    LOOK=kept bash server.sh image raise-first look.how 'older real /dev/vda1'
     said() { # What the server says of itself, again and again, on the console: that one outlives the crash.
       while :; do
         if ./raise loaded > /dev/null 2>&1; then echo 'still: protected: yes'; else echo 'still: protected: no'; fi > /dev/kmsg
