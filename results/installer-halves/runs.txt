@@ -1,0 +1,14 @@
+#### red 07:18:32
+7ebfe7feb Trial: the installer's test of a crash between two halves, with the installer from before
+begins 07:19:16
+ends 07:40:02: 1, 424 ok, 5 FAIL, checks in the file: 329
+install: 354 ok, 5 failed
+down 07:40:02, 1121 GB free
+#### red: 1 07:40:02
+#### green 07:40:02
+7c24ff97f Merge 20 rounds in which the answer to COMMIT crashes the server
+begins 07:40:43
+ends 08:01:44: 0, 429 ok, 0 FAIL, checks in the file: 329
+install: 359 ok, 0 failed
+down 08:01:44, 1116 GB free
+#### green: 0 08:01:44
