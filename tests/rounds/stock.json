@@ -38,9 +38,9 @@
      "FAIL": ["postgres_did_not_start_again", "postgres_had_to_recover", "rows_lost_by_a_clean_stop"],
      "INCOMPLETE": ["missing_started_again"]},
     {"point": 9, "check": "met",
-     "shown": "Each of the three had to wait for an answer after the order to crash.",
+     "shown": "Each of the three had to wait for an answer after the order to crash. All that was asked afterwards was asked when each had that answer: a Linux that was told to crash still answers for some ms. This second sentence was added on 27 December 2026, after the rounds that count, and changed the verdict of none.",
      "FAIL": [],
-     "INCOMPLETE": ["no_question_met_the_crash", "missing_met"]}
+     "INCOMPLETE": ["no_question_met_the_crash", "asked_before_the_comeback", "missing_met"]}
   ],
   "planted": [
     {"case": "live", "done": "Nothing happens to the server.", "expected": "PASS", "reason": "no_crash"},
