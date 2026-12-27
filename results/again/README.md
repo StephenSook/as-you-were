@@ -104,7 +104,9 @@ in a row, and one without a machine. <!-- not a result: that page says what they
 In that one round the server hung when it was restarted afterwards. That hang was not traced. The rounds that we played because of it,
 and the word that ended such failures on virtual servers, stand in [`restart`](restart). <!-- not a result: that page counts them -->
 
-Why the second Linux takes longer after some crashes was asked with three controls, in [`first-crash`](first-crash).
+Three more pages have rounds that are no part of the series: why the second Linux takes longer after some crashes
+([`first-crash`](first-crash)), a second crash in the middle of `raise grow` ([`steps`](steps)), and one machine that crashes its server
+again and again ([`guilty`](guilty)).
 
 ## What this does not show
 

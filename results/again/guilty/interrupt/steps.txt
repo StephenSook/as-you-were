@@ -1,0 +1,29 @@
+   653 ms the worker is told of 3 machines
+   654 ms this program's place among those that are ended when memory runs out: -999
+   719 ms the server's own drives are there
+   744 ms the storage server is started
+  1259 ms the network is there
+  1285 ms machine mch_1185f0058c69243027b8 goes on
+  1285 ms machine mch_0d0bda553d11a541ac69 goes on
+  1287 ms machine mch_d7bfb39be2a3ccea4f6e goes on
+  1294 ms of this crash no machine is known to be the cause
+  1295 ms 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+  1299 ms what the dead Linux died of is kept
+  3042 ms card 0000:00:1f.2 (8086:2922) offers no reset: it has its driver now, ahci
+  3042 ms card 0000:00:1f.3 (8086:2930) has no driver here and never had the bus in the dead Linux: nothing to forget
+  3043 ms loaded: Linux 7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, 5 cards that can write
+  3044 ms line: memmap=2048M$0x100000000 memmap=1024M!0x180000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=002b7de1df53e909@0x101200000 raise.boot=3eef6536-4ca9-4f23-bbef-660aa0b86da2
+  3044 ms note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+  3045 ms note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+  3046 ms this Linux has 3681 MiB and 3 processors, before it had 2145 MiB; the dead one had 3897 more
+  3046 ms 0 pieces with 0 bytes stay away because they are in use
+  3047 ms 127 MiB at 0x0 stay away since an earlier crash: this Linux woke in a part of it
+  3048 ms 15 MiB at 0x78000000 stay away since an earlier crash: this Linux woke in a part of it
+  3048 ms 112 MiB at 0x78000000 stay away since an earlier crash: Reserved is in it
+  3049 ms 687 ms: looked
+  3050 ms 687 ms: marked
+  3050 ms 789 ms: place
+  3051 ms 789 ms: enough
+  3052 ms 1446 ms: loaded
+  3052 ms 1491 ms: memory
+  3053 ms 1739 ms: checked
