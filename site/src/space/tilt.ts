@@ -270,7 +270,8 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
     frame = requestAnimationFrame(tick)
   }
 
-  // A drive to a place of the scroll. A hand on the wheel, the screen or a key ends it.
+  // A drive to a place of the scroll. A hand on the wheel, the screen or a key ends it, and so does each scroll that is not its own:
+  // no event tells of a hand on the scroll bar.
   let drive = 0
   const halt = (): void => {
     cancelAnimationFrame(drive)
@@ -280,9 +281,13 @@ function rise(run: Run, scene: Scene, read?: number): { measure(): void; leave()
     halt()
     const start = window.scrollY
     const zero = performance.now()
+    // Where the last step left the page. Before the first one the browser itself may bring the link of the keyboard into view.
+    let left: number | undefined
     const step = (now: number): void => {
+      if (left !== undefined && Math.abs(window.scrollY - left) > 1) return halt()
       const t = clamp((now - zero) / ms)
       window.scrollTo(0, start + (y - start) * (1 - (1 - t) ** 3))
+      left = window.scrollY
       drive = t < 1 ? requestAnimationFrame(step) : 0
     }
     drive = requestAnimationFrame(step)
