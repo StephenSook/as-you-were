@@ -107,4 +107,4 @@ else: os.pwrite(msr, struct.pack(\"<Q\", 0x4400), 0x830); print(\"sent to 0, run
   on '/usr/lib/raise/raise status' 2>&1 | head -2
   on "vx machine stop $machine --force --wait; vx machine remove $machine --disks all" > /dev/null 2>&1 || say "round $round: the machine could not be taken away"
 done
-say "back from $good of $rounds restarts. How, says: python3 $here/count.py $out"
+say "back from $good of $rounds restarts. How, says: python3 tests/rounds/uefi/count.py <this folder>"
