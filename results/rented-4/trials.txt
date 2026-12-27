@@ -85,4 +85,12 @@ All four crashes of the practice are whole. The order goes to the judges on serv
 that the seed of the round draws, and the crash is held for the time that order.txt names. So the panic itself was let through 19, 31, 21 and
 24 s after `raise status` had been asked (hold.txt has the moment).
 
+THE HUNDRED, from 26 December 21:24 UTC on. A round that is not named here was begun at its first start.
+
+h-068 disk  One start was not begun. Nothing was crashed by it, and it is no round:
+           27 December, 06:44:56  `raise status` was asked at 06:44:44 and said no: the network has changed since the last list. It is the false
+                     alarm that p-3 had under the same load. In the minute before it a program of As You Were wrote that list 218 times, and by
+                     its journal virtax put its public ports into its tables 351 times.
+           Second start: WHOLE. `raise status` was asked at 06:51:38 and said yes.
+
 Each start that was not begun is listed here with its time and its reason, for the practice and for the hundred.
