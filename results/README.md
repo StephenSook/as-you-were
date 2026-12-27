@@ -68,6 +68,7 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`full-kept-disk`](full-kept-disk/) | A crash while the kept disk is full | dffc49451 | not counted |
 | [`full-region`](full-region/) | Two machines on kept memory that is too small for both | ae4422a79 | not counted |
 | [`kept-disk-refused`](kept-disk-refused/) | A server whose kept disk is damaged when it starts | 35828c8be2ca | not counted |
+| [`machines-refused`](machines-refused/) | Machines refused after a crash on another processor for want of processors, and one that may grow refused by our module, with what the worker does then | cacfb9306 | not counted |
 | [`card-taken-away`](card-taken-away/) | A card is taken away from the running Linux, and then it crashes: before and after a repair | e38305cdf and a later one | not counted |
 | [`processors`](processors/) | A crash while a processor of the machine is at one of 17 chosen places in KVM | ac8be1ee6 and older | counted |
 | [`crash-1`](crash-1/) | A quiet machine with one processor, on virtax's monitor and storage server without its worker: 5 of 5 | tree d07d88864c83 | counted |

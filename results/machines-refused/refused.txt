@@ -1,0 +1,192 @@
+04:27:09 the run ended with 0
+["worker-2","alive",2988,0,0]
+["worker-3","alive",2988,0,0]
+MemTotal: 2202700 kB MemAvailable: 1295448 kB
+│ Waiting for the disk dsk_529a8bf4391c9bd502e3…
+│ Waiting for the disk dsk_5bb275c3003a0db83f75…
+["worker-2",2988,706,768]
+["worker-3",2988,118,896]
+region left in MiB: worker-2 2281, worker-3 2885; the most of the new machine: 2560
+│ Waiting for the disk dsk_46d030aaaf45a379a540…
+["04:27:54","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392113152 free"]
+["04:28:04","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392113152 free"]
+["04:28:14","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392113152 free"]
+["04:28:25","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392113152 free"]
+["04:28:35","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:28:45","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:28:55","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:29:06","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:29:16","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:29:26","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:29:36","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:29:46","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:29:56","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:30:07","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:30:17","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:30:27","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:30:37","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:30:48","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:30:58","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:31:08","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:31:18","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:31:29","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:31:39","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:31:49","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+["04:31:59","could grow, no server named","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+│ Waiting for the disk dsk_7b7194a9adcb068cc550…
+["04:32:25","the same without room to grow","worker-3","running","running",null]
+stopped and started as it is
+│ Stopping machine mch_5824aae0f9a8de8ad634
+The machine mch_5824aae0f9a8de8ad634 is stopped.
+Starting machine mch_5824aae0f9a8de8ad634
+["04:32:40","started again","worker-2","stopped","running","the machine's memory is 2684354560 bytes and the kept region has 2392104960 free"]
+│ Waiting for the disk dsk_fd6f7b43898ab9a90d81…
+["04:32:56","could grow, worker-3 named","worker-3","running","running",null]
+[2m2026-12-27T04:27:54.191440Z[0m [32m INFO[0m [1mvirtax.machine[0m[1m{[0m[3motel.name[0m[2m=[0m"virtax.machine.start" [3mvirtax.machine.id[0m[2m=[0mmch_5824aae0f9a8de8ad634 [3mvirtax.raft.position[0m[2m=[0m329[1m}[0m[2m:[0m [2mvirtax_worker::link[0m[2m:[0m ordering the s
+[2m2026-12-27T04:27:54.277164Z[0m [31mERROR[0m [2mvirtax_worker::work[0m[2m:[0m the machine's memory is 2684354560 bytes and the kept region has 2392113152 free [3mid[0m[2m=[0mmch_5824aae0f9a8de8ad634
+[2m2026-12-27T04:27:54.277670Z[0m [32m INFO[0m [2mvirtax_worker::work[0m[2m:[0m the machine's work failed; it is tried again later [3mid[0m[2m=[0mmch_5824aae0f9a8de8ad634 [3mtries[0m[2m=[0m1 [3mwait_s[0m[2m=[0m5
+[2m2026-12-27T04:27:59.278962Z[0m [32m INFO[0m [1mvirtax.machine[0m[1m{[0m[3motel.name[0m[2m=[0m"virtax.machine.start" [3mvirtax.machine.id[0m[2m=[0mmch_5824aae0f9a8de8ad634 [3mvirtax.raft.position[0m[2m=[0m331[1m}[0m[2m:[0m [2mvirtax_worker::link[0m[2m:[0m ordering the s
+[2m2026-12-27T04:27:59.328023Z[0m [31mERROR[0m [2mvirtax_worker::work[0m[2m:[0m the machine's memory is 2684354560 bytes and the kept region has 2392113152 free [3mid[0m[2m=[0mmch_5824aae0f9a8de8ad634
+[2m2026-12-27T04:27:59.328163Z[0m [32m INFO[0m [2mvirtax_worker::work[0m[2m:[0m the machine's work failed; it is tried again later [3mid[0m[2m=[0mmch_5824aae0f9a8de8ad634 [3mtries[0m[2m=[0m2 [3mwait_s[0m[2m=[0m30
+[2m2026-12-27T04:28:29.329910Z[0m [32m INFO[0m [1mvirtax.machine[0m[1m{[0m[3motel.name[0m[2m=[0m"virtax.machine.start" [3mvirtax.machine.id[0m[2m=[0mmch_5824aae0f9a8de8ad634 [3mvirtax.raft.position[0m[2m=[0m334[1m}[0m[2m:[0m [2mvirtax_worker::link[0m[2m:[0m ordering the s
+[2m2026-12-27T04:28:29.370498Z[0m [31mERROR[0m [2mvirtax_worker::work[0m[2m:[0m the machine's memory is 2684354560 bytes and the kept region has 2392104960 free [3mid[0m[2m=[0mmch_5824aae0f9a8de8ad634
+[2m2026-12-27T04:28:29.370840Z[0m [32m INFO[0m [2mvirtax_worker::work[0m[2m:[0m the machine's work failed; it is tried again later [3mid[0m[2m=[0mmch_5824aae0f9a8de8ad634 [3mtries[0m[2m=[0m3 [3mwait_s[0m[2m=[0m120
+[2m2026-12-27T04:30:29.371727Z[0m [32m INFO[0m [1mvirtax.machine[0m[1m{[0m[3motel.name[0m[2m=[0m"virtax.machine.start" [3mvirtax.machine.id[0m[2m=[0mmch_5824aae0f9a8de8ad634 [3mvirtax.raft.position[0m[2m=[0m340[1m}[0m[2m:[0m [2mvirtax_worker::link[0m[2m:[0m ordering the s
+[2m2026-12-27T04:30:29.410082Z[0m [31mERROR[0m [2mvirtax_worker::work[0m[2m:[0m the machine's memory is 2684354560 bytes and the kept region has 2392104960 free [3mid[0m[2m=[0mmch_5824aae0f9a8de8ad634
+[2m2026-12-27T04:30:29.410198Z[0m [33m WARN[0m [2mvirtax_worker::work[0m[2m:[0m the machine is left as it is after failing this many times in a row, until what is wanted of it changes [3mid[0m[2m=[0mmch_5824aae0f9a8de8ad634 [3mtries[0m[2m=[0m4
+[2m2026-12-27T04:32:25.426455Z[0m [32m INFO[0m [2mvirtax_worker::work[0m[2m:[0m the machine is no longer on this worker [3mid[0m[2m=[0mmch_5824aae0f9a8de8ad634
+[2m2026-12-27T04:32:25.451080Z[0m [32m INFO[0m [1mvirtax.machine[0m[1m{[0m[3motel.name[0m[2m=[0m"virtax.machine.start" [3mvirtax.machine.id[0m[2m=[0mmch_5824aae0f9a8de8ad634 [3mvirtax.raft.position[0m[2m=[0m355[1m}[0m[2m:[0m [2mvirtax_worker::link[0m[2m:[0m ordering the s
+[2m2026-12-27T04:32:25.638926Z[0m [31mERROR[0m [2mvirtax_worker::work[0m[2m:[0m the machine's memory is 2684354560 bytes and the kept region has 2392104960 free [3mid[0m[2m=[0mmch_5824aae0f9a8de8ad634
+[2m2026-12-27T04:32:25.643369Z[0m [32m INFO[0m [2mvirtax_worker::work[0m[2m:[0m the machine's work failed; it is tried again later [3mid[0m[2m=[0mmch_5824aae0f9a8de8ad634 [3mtries[0m[2m=[0m1 [3mwait_s[0m[2m=[0m5
+[2m2026-12-27T04:32:30.646243Z[0m [32m INFO[0m [1mvirtax.machine[0m[1m{[0m[3motel.name[0m[2m=[0m"virtax.machine.start" [3mvirtax.machine.id[0m[2m=[0mmch_5824aae0f9a8de8ad634 [3mvirtax.raft.position[0m[2m=[0m357[1m}[0m[2m:[0m [2mvirtax_worker::link[0m[2m:[0m ordering the s
+[2m2026-12-27T04:32:30.720991Z[0m [31mERROR[0m [2mvirtax_worker::work[0m[2m:[0m the machine's memory is 2684354560 bytes and the kept region has 2392104960 free [3mid[0m[2m=[0mmch_5824aae0f9a8de8ad634
+[2m2026-12-27T04:32:30.721462Z[0m [32m INFO[0m [2mvirtax_worker::work[0m[2m:[0m the machine's work failed; it is tried again later [3mid[0m[2m=[0mmch_5824aae0f9a8de8ad634 [3mtries[0m[2m=[0m2 [3mwait_s[0m[2m=[0m30
+│ Stopping machine mch_5824aae0f9a8de8ad634
+│ Stopping machine mch_740e9cc34a446451f65b
+│ Stopping machine mch_ed34d8066c44dedd13dc
+│ Waiting for: not protected: nothing is written of it while it runs
+│ Stopping machine mch_9b66b292a92099fd9ca4
+│ Waiting for: not protected: nothing is written of it while it runs
+│ Stopping machine mch_c8be52ed2bfaf600015a
+04:33:01 refused: over
+base dsk_a5156f3846f3900837ec net net_6beb5de35b2a8addf9a5
+│ Waiting for the disk dsk_cd0ccfc2539c771446ff…
+machine 1: 0 mch_858e7d8f7e1a8971060e
+["worker-2","alive",2988,0,0]
+["worker-3","alive",2988,0,512]
+MemTotal: 2202700 kB MemAvailable: 1248152 kB
+│ Waiting for the disk dsk_c499287d2f6d7577fed0…
+machine 2: 0 mch_12b5955b2fb813d6a0aa
+["worker-2","alive",2988,0,0]
+["worker-3","alive",2988,191,1024]
+MemTotal: 2202700 kB MemAvailable: 1257816 kB
+│ Waiting for the disk dsk_9eecd914b2929ae0f331…
+machine 3: 0 mch_5a146e0039c04862604d
+["worker-2","alive",2988,0,0]
+["worker-3","alive",2988,254,1536]
+MemTotal: 2202700 kB MemAvailable: 1251192 kB
+│ Waiting for the disk dsk_737cbf20e9e6606c2970…
+machine 4: 0 mch_ee0e4aee2d43967bfdc6
+["worker-2","alive",2988,0,0]
+["worker-3","alive",2988,254,2048]
+MemTotal: 2202700 kB MemAvailable: 1217988 kB
+│ Waiting for the disk dsk_0b3f56ad18a7804fdbc2…
+machine 5: 0 mch_887ed6425126162df7c7
+["worker-2","alive",2988,0,0]
+["worker-3","alive",2988,477,2560]
+MemTotal: 2202700 kB MemAvailable: 1200144 kB
+│ Waiting for the disk dsk_2e90a3bb3930dd684727…
+machine 6: 5 null
+["worker-2","alive",2988,0,0]
+["worker-3","alive",2988,477,2560]
+MemTotal: 2202700 kB MemAvailable: 1187432 kB
+│ Waiting for the disk dsk_a34233fd650ced2aa52b…
+machine 7: 5 null
+["worker-2","alive",2988,0,0]
+["worker-3","alive",2988,477,2560]
+MemTotal: 2202700 kB MemAvailable: 1200476 kB
+│ Waiting for the disk dsk_bd6b942008f54d213439…
+machine 8: 5 null
+["worker-2","alive",2988,0,0]
+["worker-3","alive",2988,477,2560]
+MemTotal: 2202700 kB MemAvailable: 1199892 kB
+ID                        NAME    KIND  PHASE    CPUS  MEMORY   WORKER
+mch_858e7d8f7e1a8971060e  room-1  oci   running  1     512 MiB  worker-3
+mch_12b5955b2fb813d6a0aa  room-2  oci   running  1     512 MiB  worker-3
+mch_5a146e0039c04862604d  room-3  oci   running  1     512 MiB  worker-3
+mch_ee0e4aee2d43967bfdc6  room-4  oci   running  1     512 MiB  worker-3
+mch_887ed6425126162df7c7  room-5  oci   running  1     512 MiB  worker-3
+      --memory <MEMORY>
+          how much memory it has, such as 2G; 1G unless given
+      --most-memory <MOST_MEMORY>
+          how much memory it can be grown to while it runs; as much as it starts with, unless given
+          ID: mch_858e7d8f7e1a8971060e
+        Name: room-1
+        Kind: oci
+Architecture: x86-64
+       Phase: running
+      Worker: worker-3
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_cd0ccfc2539c771446ff
+              eth0  net  net_6beb5de35b2a8addf9a5  10.64.0.2  out: everything
+     Command: sleep 600
+     Workdir: /
+          ID: mch_12b5955b2fb813d6a0aa
+        Name: room-2
+        Kind: oci
+Architecture: x86-64
+       Phase: running
+      Worker: worker-3
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_c499287d2f6d7577fed0
+              eth0  net  net_6beb5de35b2a8addf9a5  10.64.0.3  out: everything
+     Command: sleep 600
+     Workdir: /
+          ID: mch_5a146e0039c04862604d
+        Name: room-3
+        Kind: oci
+Architecture: x86-64
+       Phase: running
+      Worker: worker-3
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_9eecd914b2929ae0f331
+              eth0  net  net_6beb5de35b2a8addf9a5  10.64.0.4  out: everything
+     Command: sleep 600
+     Workdir: /
+          ID: mch_ee0e4aee2d43967bfdc6
+        Name: room-4
+        Kind: oci
+Architecture: x86-64
+       Phase: running
+      Worker: worker-3
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_737cbf20e9e6606c2970
+              eth0  net  net_6beb5de35b2a8addf9a5  10.64.0.5  out: everything
+     Command: sleep 600
+     Workdir: /
+          ID: mch_887ed6425126162df7c7
+        Name: room-5
+        Kind: oci
+Architecture: x86-64
+       Phase: running
+      Worker: worker-3
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_0b3f56ad18a7804fdbc2
+              eth0  net  net_6beb5de35b2a8addf9a5  10.64.0.6  out: everything
+     Command: sleep 600
+     Workdir: /
+│ Stopping machine mch_858e7d8f7e1a8971060e
+│ Stopping machine mch_12b5955b2fb813d6a0aa
+│ Waiting for: not protected: nothing is written of it while it runs
+│ Stopping machine mch_5a146e0039c04862604d
+│ Waiting for: not protected: nothing is written of it while it runs
+│ Stopping machine mch_ee0e4aee2d43967bfdc6
+│ Waiting for: not protected: nothing is written of it while it runs
+│ Stopping machine mch_887ed6425126162df7c7
+machines left: 0
+04:35:05 over
