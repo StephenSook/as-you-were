@@ -1,0 +1,62 @@
+CRASH AFTER CRASH FOR 24 HOURS, ON ONE VIRTUAL SERVER, WITH MOMENTS THAT A PUBLIC BEACON PICKS
+Written 2026-12-27T21:08:01Z, before any crash of it. Not changed after it was public.
+
+WHAT IT ASKS
+  How long does one machine, with two connections to it, go on when its server's Linux crashes again and again for 24 hours, with no
+  restart in between, and is this virtual server protected again each time? Our longest row without a restart has ten crashes so far.
+  A real server is not asked here.
+
+THE BUILD, THE PROGRAMS, "HELD" AND "WHOLE"
+  As in third-ten-plan.txt beside this text, SHA-256 1c67f934aac2ea6c52398862a375faaf78732341e58c363aa4f86bde9826b97d
+
+THE SERVER
+  One new virtual server of 8,448 MiB with 1 GiB set aside for the memory of machines, 4 processors, BIOS. One machine with 512 MiB, two
+  connections. It is not restarted, not helped and not looked into by hand while the row runs.
+  It has only two processors of the computer under it, one core with two threads, and other work runs there as well. So we expect longer
+  times than in the rows of ten, and they are no measure of speed.
+
+THE COMMAND
+  chain.sh run <server> <row> --beacon <folder of beacon.py serve> --hours 24 --crashes 100000
+
+WHO PICKS THE MOMENTS
+  The public beacon, by the rule of the third ten, with the same longest wait of 600 s for an answer. A wait counts as part of the 24
+  hours, and the longest one is told.
+
+WHEN IT ENDS
+  - 24 hours after the machine ran and both connections were open: no round is named later than that. So the last crash can come up to
+    44 s after it, and up to about ten minutes more when the beacon is slow. The number of crashes is not planned. We guess 1,000 to
+    2,000.
+  - At the first fault, whatever it is and whoever's it is. A shortage of the computer under it is no excuse. Then nothing begins again
+    by itself, and there is no second row in its place.
+
+WHAT IS A FAULT
+  Whatever breaks "held": a line that is missing or comes twice, a connection that ends, a wrong page, another start of the machine or
+  of its program. Also a panic that the callers do not notice, no next line within 180 s for the connection that asks and 60 s more for
+  the one that listens, 240 s without being protected, 600 s without the beacon, and each other step that has a time in the program.
+  A server that is protected and not whole does not end the row. How often that was so stands in the first line of the page.
+  We set no other limits here, so none can be crossed.
+
+WHAT WE EXPECT
+  We do not know whether it lasts for 24 hours. What we think could end it, written down before:
+  - something that grows a little with each crash: the notes of crashes on the kept disk, memory that stays away, the time of a step
+  - a fault that comes once in some hundred crashes, which ten in a row most likely do not show
+  - the computer under it: a virtual processor that gets no time for one second right after a panic does not stop in time. Then the
+    machine is lost, perhaps without a fault of our build. That ends the row like any other fault, and the page gives what the console
+    says of it.
+
+THE START IS PUBLIC
+  - Before the virtual server is made, a line with the time goes into starts.txt beside this text, and that is public before it. The
+    first server that is made is the one that is used.
+  - The line gets its end in the same file within 6 hours after the row ended, and on the page. That holds also when it ended before the
+    first crash or a person stopped it. It counts as the row then.
+  - One second start is allowed in one case only: when no server could be made ready at all, so that chain.sh was never started.
+    Our start script, which is not public, writes NOT RUN or NOT STARTED then. A row that says NOT BEGUN is no such case: it counts as
+    ended. The second start has a public line of its own with the reason.
+  - It begins after the third ten, also when these ended with a fault or were not played. If they end with a fault, it begins only when
+    the page of the ten has named that fault. We choose the hour.
+  - If it has not begun by 12:00 UTC on 31 December 2026, it is not played by this text, and the page says so.
+
+HOW IT IS SHOWN
+  One line at the top, whatever it says: how many crashes, how many hours, in how many the server was whole, and why it ended. If it ends
+  in the first hour, that line stands in the same place and size. Then the longest silence, the times by the hour, all draws, and the
+  counts of three programs.

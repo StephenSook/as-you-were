@@ -1,0 +1,5 @@
+EACH START OF THE ROWS IN THIS FOLDER, PUBLIC BEFORE THE VIRTUAL SERVERS ARE MADE, AND THE END OF EACH
+All times are UTC. A start without an end here is one that still runs, or whose end is not written down yet: that takes 6 hours at most.
+
+number  what                        asked for its turn    begun     ended     how it ended
+none yet
