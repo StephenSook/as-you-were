@@ -1,0 +1,40 @@
+THE SECOND PLAN: THREE CRASHES IN A ROW, A CONTROL, AND TEN IN A ROW ON THE JOINED RELEASE.
+Written 2026-12-27T18:36:24Z, after the first try and before any crash of this one. Not changed afterwards. From here on it takes the place of
+ten-plan.txt, SHA-256 30741988a42a2bb224ac1b3ff81a9df5d079a7d9da7a210b90e84d271493d730. Only the server of the three is another one.
+
+WHAT CAME OF THE FIRST PLAN
+  The three were begun on 27 December 2026 at 18:26 UTC, and they are RED: 0 of 3. After the first crash, at 18:28:42 UTC, the machine and both of its
+  connections went on, by both counts. But the server did not get ready for the next crash within 240 s. It said why: "NOT PROTECTED: nowhere are
+  2080 MiB free in one piece or two for the next second Linux". So it was not crashed again, and the control and the ten were not begun, as that
+  plan says. The row stays red and is shown with its files.
+  THE REASON  The server was too small for what it kept: 8960 MiB, 3 GiB of them kept for machines and 1 GiB for the kept disk. With that the second Linux
+  needs 2080 MiB. After the crash the largest free piece above 4 GiB had 736 MiB and the largest one below had 1327: 2063 together. The next second Linux
+  can have one piece on each side of 4 GiB, so no search could have found a place for it. This is calculated from that server's own list of memory.
+  THE WARNING BEFORE IT  Our installer had said it in that very round, before the first crash: "a first crash is protected. After it this server may have
+  no room for the next second Linux until it is restarted: 424 MiB are left beside the kept areas and the places of two second Linuxes, and from
+  1280 MiB on there should always be room." We had chosen the size without holding it against that rule. That was our mistake.
+  No program was changed because of it. The release is the same.
+
+THE BUILD  0c6fcfa0f832384c4eae844b706a80969fa05be1, unpacked from its release files; SHA-256 of release.txt
+  51b690172b039c68a2e70d94c053f49c5ae3d11e620b2f5af283a8d9bda14ebf. The programs that play and judge are of the same commit. No program is changed in between.
+
+1. THE THREE (seed 33): 10240 MiB, 3 GiB kept for machines, 4 processors, BIOS. One machine with 512 MiB, two connections, no restart in between.
+   By the installer's rule about 1700 MiB are left there, and 1280 are enough.
+   By the seed: pauses 63, 65, 71 s; processors 1, 1, 2 of four.
+   EXPECTED  held 3 of 3 and whole 3 of 3; 352 or 480 MiB away after the first crash and 256 after each later one; 3 of 4 processors from the first crash on.
+   The control and the ten begin only when three-ok-2.py says ALL AS EXPECTED: the test ended with 0, no fault on a console, held by both counts, whole after
+   3 of 3, silent at most 3500, 2500, 2500 ms, protected again within 11, 8, 8 s, at most 481, 257, 257 MiB away, 3 or 4 processors, and no note of the
+   installer on the next crash. Less or faster is no reason to stop. Otherwise they are NOT played, and we look at the three first.
+2. THE CONTROL: as in the first plan. Two crashes, before the second one the next second Linux is taken out. It has to lose the machine and both connections at the
+   second crash. If it does not come like that, the ten do not begin.
+3. THE TEN: as in the first plan, with its seed 32, which was not played. One row, no restart in between, on a virtual server of 8448 MiB with 1 GiB kept, 4 processors,
+   BIOS: the size of the public ten of 7a78a00dbe (results/again/ten). About 2470 MiB are left there by the installer's rule. One machine with 512 MiB, two connections.
+     crash, pause, number of four:
+     1 47 s 1   2 49 s 2   3 67 s 1   4 60 s 0   5 68 s 0   6 48 s 2   7 61 s 2   8 71 s 0   9 61 s 3   10 56 s 0
+   EXPECTED  held 10 of 10 and whole 10 of 10; 352 or 480 MiB away after the first crash, 256 after each later one, each piece named; 3 of 4 processors from
+   crash 1 on. Crash 1, the first of a new virtual server: silent at most 3.5 s, protected again within 11 s. All others: silent at most 2.3 s, protected again
+   within 8 s. A time above these limits is no fault by the rule, and is told.
+WHEN  All of it in one turn on 27 December 2026. It begins by 22:30 UTC, and the ten begin only when they can be over by 23:30. Otherwise it does not begin on that day.
+WHAT COUNTS as held and as whole, and what stops a row: word for word as in results/again/orders.txt. The first fault ends it. A row that ends early is told as
+  that, with the crash at which it ended. Nothing is begun again by itself. If the computer under it ran short of memory or of room, or its guard ended one of these
+  programs, that row says nothing, is named, and we decide on another one. There is no third plan without a new public text before it.
