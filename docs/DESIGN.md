@@ -113,14 +113,14 @@ Each machine has its own task. A failed task reports its reason while other mach
 Yes. After copying KVM state, the processor handling the panic scans once for saved host registers. If a save linked to a virtual processor began after copying started, recovery refuses that machine. A save after the scan has no link. If that processor still held the machine's registers, their mark `LOADED` is set and recovery refuses the machine too ([played once](../results/late-stop/README.md#a-processor-that-stops-later-still)). Without the mark Linux had saved them to memory, but for [one rare case](LIMITS.md), and the stop order comes before anything else that the processor would do. That part we read in the code and did not play.
 
 - **Code** [`virtax/worker/kernel/c/crash.c::virtax_crash_all`](../virtax/worker/kernel/c/crash.c#L631) and [`raise/state/src/state.rs::find`](../raise/state/src/state.rs#L281)
-- **Test** [`raise/state/src/state.rs::a_processor_that_stopped_only_during_the_copying_is_named`](../raise/state/src/state.rs#L1471) checks the linked case.
+- **Test** [`raise/state/src/state.rs::a_processor_that_stopped_only_during_the_copying_is_named`](../raise/state/src/state.rs#L1521) checks the linked case.
 
 ### What if a timer fired but KVM had yet to deliver the interrupt?
 
 Recovery puts the interrupt back in the local APIC's pending set for an unmasked timer with a valid vector. A deadline timer can fire again by itself. Recovery also checks whether the machine already ended an interrupt.
 
-- **Code** [`raise/state/src/state.rs::timer`](../raise/state/src/state.rs#L830), [`raise/state/src/state.rs::taken`](../raise/state/src/state.rs#L777) and [`raise/state/src/state.rs::ended`](../raise/state/src/state.rs#L801)
-- **Test** [`raise/state/src/state.rs::a_timer_that_had_fired_is_an_interrupt_that_waits`](../raise/state/src/state.rs#L1220) and [`raise/state/src/state.rs::an_interrupt_that_the_guest_ended_is_not_in_service`](../raise/state/src/state.rs#L1230)
+- **Code** [`raise/state/src/state.rs::timer`](../raise/state/src/state.rs#L836), [`raise/state/src/state.rs::taken`](../raise/state/src/state.rs#L783) and [`raise/state/src/state.rs::ended`](../raise/state/src/state.rs#L807)
+- **Test** [`raise/state/src/state.rs::a_timer_that_had_fired_is_an_interrupt_that_waits`](../raise/state/src/state.rs#L1230) and [`raise/state/src/state.rs::an_interrupt_that_the_guest_ended_is_not_in_service`](../raise/state/src/state.rs#L1240)
 
 ### Can the drive finish a write before the machine sees the answer?
 
@@ -227,7 +227,7 @@ Recovery relies on these assumptions without checking them.
 - KVM identifies a memory-mapped write before advancing the instruction pointer.
 - The fault that caused the panic spares the second Linux.
 
-[`raise/state/src/kernels.rs::check`](../raise/state/src/kernels.rs#L27) checks the kernel and KVM build IDs. [`virtax/worker/kernel/c/crash.c::virtax_crash_refuses`](../virtax/worker/kernel/c/crash.c#L979) requires `kvm_amd` and rejects encrypted machines and active AVIC.
+[`raise/state/src/kernels.rs::check`](../raise/state/src/kernels.rs#L34) checks the kernel and KVM build IDs. [`virtax/worker/kernel/c/crash.c::virtax_crash_refuses`](../virtax/worker/kernel/c/crash.c#L979) requires `kvm_amd` and rejects encrypted machines and active AVIC.
 
 ## Why not virtax's saved points
 
