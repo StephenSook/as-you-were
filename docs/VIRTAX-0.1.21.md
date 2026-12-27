@@ -38,6 +38,8 @@ Three of our own tests expect something else than on the main branch, because th
 - A closed layer in which nothing was written is taken out of the disk. On the main branch it is told as whole.
 - A server that keeps no disks does not open a disk while it cannot list the files of its log. It leaves them as they are and opens the disk as soon as it can.
 
+One of virtax's own tests is red now and then, with this tree and with v0.1.21 as it was published: `a_whole_copy_an_older_build_left_keeps_what_a_checkpoint_made_safe` in `worker/storage/tests/engine/power_loss.rs`. On our test server it was red in 2 of 800 turns with this tree and in 5 of 800 with the unchanged release. While we kept the drive busy on purpose, it was red in 118 of 400 turns with each. GitHub showed it in 3 of 4 plays with this tree. The counts are in `results/older-copy-test`. We did not change it. <!-- not a result: counted from the files of results/older-copy-test -->
+
 ## What we carried
 
 Our change touches 267 files of v0.1.19 and 270 of v0.1.21. In 235 of them the lines that we add and take away are the same on both. We fitted 31, and one has the repaired test helper. Of the three more, one is a file that virtax split off, and two hold tests that we moved. Of the 270 files, 105 are new. Paths below start in `virtax/`. <!-- not a result: counted with git diff -U0 -->
