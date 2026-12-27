@@ -49,9 +49,36 @@
   fill: var(--soft);
 }
 
-/* What has not happened yet is not there. Without scripts it all has. */
+/* What has not happened yet is pale, so that the difference can be seen before the press too. Without scripts it all has. */
 .js .lane svg {
-  clip-path: inset(0 calc(100% - var(--t, 0%)) 0 0);
+  mask-image: linear-gradient(90deg, #000 var(--t, 0%), rgb(0 0 0 / 0.4) 0);
+}
+
+/* What the two colours of the bars are. */
+.key {
+  position: absolute;
+  top: 5px;
+  right: var(--s-16);
+  display: flex;
+  gap: var(--s-12);
+}
+
+.key span::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--teal) 50%, var(--soft) 0);
+}
+
+.key span + span::before {
+  width: 2px;
+  height: 11px;
+  border-radius: 0;
+  background: var(--coral);
+  vertical-align: -1px;
 }
 
 /* The moment of the crash, on both of them. */
@@ -190,6 +217,20 @@ html:not(.js) .tape input,
     line-height: 15px;
   }
 
+  /* The line needs nearly all of the row. */
+  .tape .replay {
+    text-align: left;
+  }
+
+  .key {
+    top: 4px;
+    right: var(--s-12);
+  }
+
+  .key span:first-child {
+    display: none;
+  }
+
   .tape input {
     left: calc(var(--s-12) + var(--who) - var(--grip) / 2);
     right: calc(var(--s-12) - var(--grip) / 2);
@@ -229,5 +270,16 @@ html:not(.js) .tape input,
   .moment button span {
     position: absolute;
     clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 345px) {
+  .key {
+    display: none;
+  }
+
+  .moment {
+    column-gap: 2px;
+    padding-inline: var(--s-8) var(--s-4);
   }
 }

@@ -267,6 +267,7 @@ function tapeHtml(run: Run): string {
   const said = `Answers around the crash. With my change they come again after ${shown(run.pause_ms)} ms. With virtax alone no other one comes in this time.`
   return `<div class="tape">
 <p class="replay">${replay(run)}</p>
+<p class="key" aria-hidden="true"><span>answers</span> <span>crash</span></p>
 <div class="sides" role="img" aria-label="${said}" style="--at:${((panicOf(run) - lead) / (to - lead)).toFixed(5)}"><span>My change</span>${bar(run, run.silences)}<span>virtax alone</span>${bar(run.plain, [])}<i></i></div>
 <input type="range" min="${lead}" max="${to}" step="1" value="${to}" aria-label="Moment of the run" disabled>
 </div>`

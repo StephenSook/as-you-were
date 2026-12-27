@@ -45,7 +45,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const)
     expect(links[1]).toContain(`/blob/${data.plain.kept}/${data.plain.folder}/${data.plain.answers}#L`)
     // Let go: the address leads to this moment now.
     await page.mouse.up()
-    expect(new URL(page.url()).hash).toBe(`#at=${t}`)
+    await expect.poll(() => new URL(page.url()).hash).toBe(`#at=${t}`)
 
     // On to the answer that ends it, and back to before the crash: there the server stands again.
     const next = await placeOf(page, to + 20)
@@ -113,7 +113,7 @@ test('the keys move the slider, and it says where it is', async ({ page, run }) 
   await expect(slider(page)).toHaveValue(String(start + 200))
   await expect(page.locator('.moment')).toBeVisible()
   await expect(slider(page)).toHaveAttribute('aria-valuetext', await here(page).innerText())
-  expect(new URL(page.url()).hash).toBe(`#at=${start + 200}`)
+  await expect.poll(() => new URL(page.url()).hash).toBe(`#at=${start + 200}`)
   await page.keyboard.press('Home')
   await expect(here(page)).toHaveText(/^Answer \d/)
   await page.keyboard.press('End')
@@ -166,7 +166,7 @@ test('the bars keep clear of the servers and of all words, on every screen, befo
           return {
             page: innerWidth,
             tape: box(tape),
-            inside: [...tape.querySelectorAll('.replay, .sides span, .lane')].map((el) => ({ what: el.className || el.textContent, ...(el.matches('.lane') ? box(el) : words(el)) })),
+            inside: [...tape.querySelectorAll('.replay, .key span, .sides span, .lane')].filter(seen).map((el) => ({ what: el.className || el.textContent, ...(el.matches('.lane') ? box(el) : words(el)) })),
             others: [
               ...['.intro', '.label', '.other a', '.kernel'].map((what) => [what, document.querySelector(`.stage ${what}`)] as const).filter(([, el]) => seen(el)).map(([what, el]) => ({ what, ...words(el!) })),
               ...['.crash', '.after', '.moment', '.down'].map((what) => [what, document.querySelector(`.stage ${what}`)] as const).filter(([, el]) => seen(el)).map(([what, el]) => ({ what, ...box(el!) })),

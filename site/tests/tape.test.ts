@@ -29,7 +29,7 @@ test('at each moment both sides are told, with the crashes at one place', () => 
   expect([200, 201, 899, 900].map((t) => here(run, t))).toEqual(['Answer 2', 'No answer for 1 of 700 ms', 'No answer for 699 of 700 ms', 'Answer 3'])
   // 1,000 ms later on its own clock. After its last answer no other one comes.
   expect([150, 200, 201, 1000].map((t) => there(run, t))).toEqual([
-    'virtax v0.1.19 alone: answer 11', 'virtax v0.1.19 alone: answer 12', 'virtax v0.1.19 alone: no answer for 1 ms', 'virtax v0.1.19 alone: no answer for 800 ms',
+    'virtax alone: answer 11', 'virtax alone: answer 12', 'virtax alone: connection ended at answer 12', 'virtax alone: connection ended at answer 12',
   ])
 })
 
