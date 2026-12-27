@@ -78,10 +78,13 @@ test('a recorded run says when it was, on what, and that the crash was on purpos
   // A build from before the release is not shown without saying so.
   expect(label(run({ earlier: true }))).toMatch(/ Shown: first counted run of an earlier build, 0123456789ab, machine 1\.$/)
   // The plan of the round on virtax alone says that only the build is another one there, so the caller is the same.
-  const plain = { same: { text: 'on the server only the build is another one' } } as Run['plain']
+  const plain = { cpu: run({}).cpu, same: { text: 'on the server only the build is another one' } } as Run['plain']
   expect(label(run({ servers: 1, real: true, machine: one, caller, plain }))).toContain(' The caller, another server in the same data centre, measured both: my change and virtax alone. ')
   const phone = labelHtml(run({ servers: 1, real: true, machine: one, caller, plain }), 'https://github.com/one/two').replace(/<span class="(spare|far)">[^<]*<\/span>/g, '').replace(/<[^>]*>/g, '')
   expect(phone).toBe('Recorded 20 December, 1 real server. The caller, another server, measured both. Shown: the first counted run of build 0123456789ab.')
+  // Where virtax alone ran on another computer, the first screen says so, and when.
+  const elsewhere = { cpu: 'AMD EPYC 2', date_utc: '2026-12-19T23:00:00Z' } as Run['plain']
+  expect(label(run({ plain: elsewhere }))).toContain(' I crashed them on purpose. virtax alone ran on 19 December, on another computer. Shown: ')
   // A processor that does not say its maker is not given one.
   expect(label(run({ cpu: 'QEMU Virtual CPU' }))).toContain('3 virtual servers. ')
 })

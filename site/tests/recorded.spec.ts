@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import type { Session, Tally, Watched } from '../src/data/run.ts'
 import { buildIn, releaseIn } from '../src/data/release.ts'
-import { span } from '../src/stage/render.ts'
+import { dayOf, span } from '../src/stage/render.ts'
 import { aroundPause, emptiest, expect, named, openAt, recorded, rest, said, shown, sources, still, test } from './serve.ts'
 import { numbersIn, unknown } from './numbers.ts'
 import { panicStays } from './panic.ts'
@@ -37,7 +37,7 @@ for (const id of ids)
       await page.goto(`/?run=${id}`)
       await expect(page.locator(`.stage[data-run="${id}"] .crash`)).toBeEnabled()
       const label = page.locator('.label')
-      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD\\. I crashed (it|them) on purpose\\. ${id === 'three' ? 'A fourth, with the shared storage, stays up\\. ' : id === 'real' ? 'The caller, another server in the same data centre, measured both: my change and virtax alone\\. ' : ''}Shown: ${id === 'three' ? '' : 'the '}first counted run of an earlier build, ${buildIn(data)}${id === 'three' ? ', machine 1, on Server 2' : ''}\\.$`))
+      await expect(label).toHaveText(new RegExp(`^Recorded run, \\d+ December 2026, ${data.servers} ${data.real ? 'real' : 'virtual'} servers? on AMD\\. I crashed (it|them) on purpose\\. ${id === 'three' ? `A fourth, with the shared storage, stays up\\. virtax alone ran on ${dayOf(data.plain)}, on another computer\\. ` : id === 'real' ? 'The caller, another server in the same data centre, measured both: my change and virtax alone\\. ' : ''}Shown: ${id === 'three' ? '' : 'the '}first counted run of an earlier build, ${buildIn(data)}${id === 'three' ? ', machine 1, on Server 2' : ''}\\.$`))
       // On a phone the line has less room. What stays up is never left out, and nothing is for one server.
       const seen = await label.innerText()
       expect(/ A fourth,? .*stays up\./.test(seen)).toBe(id === 'three')
@@ -47,6 +47,8 @@ for (const id of ids)
       expect(seen.includes('The caller, another server')).toBe(id === 'real')
       expect(seen.includes(' measured both')).toBe(id === 'real')
       expect(seen.includes(' on purpose')).toBe(id === 'one' || size.width > 640)
+      // A phone has no room for where virtax alone ran. The page of proof says it.
+      expect(seen.includes(' another computer')).toBe(id === 'three' && size.width > 640)
       const { before, after } = aroundPause(data)
       const beam = page.locator('.count')
       await expect(beam).toHaveText(shown(span(data).standing))
@@ -325,12 +327,13 @@ test('the caller waited twice, and the road and the chart say how long each time
 test('where virtax alone ran on another computer, the proof names both processors', async ({ page, run }) => {
   await page.goto('/evidence/')
   let apart = 0
+  await expect(page.locator('#three > p').first()).toContainText(` virtax alone ran on ${dayOf(run('three').plain)}, on another computer. `)
   for (const id of ['three', 'real', 'one']) {
     const { cpu, plain } = run(id)
-    const said = page.locator(`#${id} > p`, { hasText: 'another computer' })
+    const said = page.locator(`#${id} > p`, { hasText: 'The processor of' })
     if (cpu === plain.cpu) await expect(said).toHaveCount(0)
     else {
-      await expect(said).toHaveText(`virtax alone ran on another computer. Its processor was an ${plain.cpu}, and the one of my run an ${cpu}.`)
+      await expect(said).toHaveText(`The processor of the computer with virtax alone was an ${plain.cpu}, and the one of my run an ${cpu}.`)
       apart += 1
     }
   }

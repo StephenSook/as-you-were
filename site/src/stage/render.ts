@@ -96,17 +96,22 @@ export const fourth = 'A fourth, with the shared storage, stays up.'
 export const near = ({ text }: NonNullable<Run['caller']>, both: boolean): string =>
   both ? `The caller, another server ${text}, measured both: my change and virtax alone.` : `The caller was another server ${text}.`
 
+export const dayOf = ({ date_utc }: Pick<Control, 'date_utc'>, year?: 'numeric'): string =>
+  new Date(date_utc).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year, timeZone: 'UTC' })
+// Both sides are the same crash, and need not have been on the same computer.
+export const apart = ({ cpu, plain }: Pick<Run, 'cpu' | 'plain'>): boolean => cpu !== plain.cpu
+
 export function label(run: Run, shows = rule(run)): string {
   // The band above can be cut off a picture. This line then still says what the numbers are.
   if (run.sample) return `Made-up sample of ${run.servers} server${run.servers === 1 ? '' : 's'}. Not a run.`
-  const date = new Date(run.date_utc).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   const kind = run.real ? 'real' : 'virtual'
   const maker = /AMD|Intel/.exec(run.cpu)?.[0]
   const planted = run.events.some((e) => e.step === 'panic') && run.events.every((e) => e.step !== 'panic' || e.kind === 'planted crash')
   return [
-    `Recorded run, ${date}, ${run.servers} ${kind} server${run.servers === 1 ? '' : 's'}${maker ? ` on ${maker}` : ''}.`,
+    `Recorded run, ${dayOf(run, 'numeric')}, ${run.servers} ${kind} server${run.servers === 1 ? '' : 's'}${maker ? ` on ${maker}` : ''}.`,
     planted ? `I crashed ${run.servers === 1 ? 'it' : 'them'} on purpose.` : '',
     run.storage ? fourth : '',
+    run.plain && apart(run) ? `virtax alone ran on ${dayOf(run.plain)}, on another computer.` : '',
     run.caller ? near(run.caller, !!run.plain?.same) : '',
     shows,
   ].filter(Boolean).join(' ')
@@ -119,6 +124,7 @@ export const labelHtml = (run: Run, repo: string, shows?: string): string => {
   if (!run.storage && !run.caller) return text
   return [/ run,/, / \d{4}(?=,)/, /(?: on \w+)?\. I crashed \w+ on purpose/, /, with the shared storage,/].reduce((all, words) => all.replace(words, '<span class="spare">$&</span>'), text)
     .replace(/machine \d+,/, '<span class="whole">$&</span>')
+    .replace(/ virtax alone ran on [^.]+\./, '<span class="far">$&</span>')
     .replace(/(?<=another server)( in [^,.]+)(, measured both)(: [^.]+)/, '<span class="far">$1</span>$2<span class="far">$3</span>')
 }
 

@@ -3,7 +3,7 @@ import { type Kernel, kernelLimit } from '../data/kernels.ts'
 import { escape, lineOf, linesOf } from '../data/link.ts'
 import { buildIn, releaseIn } from '../data/release.ts'
 import { isRun, type Run, type Said, type Session, type Tally, type Watched } from '../data/run.ts'
-import { buildOf, crashOf, fourth, label, near, shown } from '../stage/render.ts'
+import { apart, buildOf, crashOf, fourth, label, near, shown } from '../stage/render.ts'
 import { kubernetesHtml } from './kubernetes.ts'
 import { movingHtml, type Pictures } from './moving.ts'
 import { roundHtml } from './round.ts'
@@ -139,9 +139,8 @@ function again(run: Run, { series, limits }: Evidence): string {
     : `The table has no run of this crash with the release, ${build}.`}</p>\n`
 }
 
-// Both sides are the same crash, and need not have been on the same computer.
-const computers = ({ cpu, plain }: Run): string => (cpu === plain.cpu ? ''
-  : `<p>virtax alone ran on another computer. Its processor was an ${escape(plain.cpu)}, and the one of my run an ${escape(cpu)}.</p>\n`)
+const computers = ({ cpu, plain }: Run): string => (!apart({ cpu, plain }) ? ''
+  : `<p>The processor of the computer with virtax alone was an ${escape(plain.cpu)}, and the one of my run an ${escape(cpu)}.</p>\n`)
 
 function crash(run: Run, e: Evidence): string {
   const { repo } = e
