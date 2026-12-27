@@ -151,6 +151,7 @@ def play_once(folder, servers, **kind):
     save(root / "faults.json", dict.fromkeys("1234", 0))
     save(root / "times.json", dict(asked_ns=int(crash.asked), leader_ns=seen + 4 * SEC, servers=[
         dict(server=n, login_ns=seen + 5 * SEC, unit_ns=seen + 6 * SEC) for n in servers], health=[]))
+    save(root / "key-scan.json", dict(key_scan="checked"))
     return root
 
 
