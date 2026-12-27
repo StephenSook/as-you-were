@@ -35,7 +35,8 @@ ${cells.map((cell, i) => `<td role="cell" class="${/>\d/.test(cell) ? 'num' : 'n
     const { id, plain, longest, jobs, loads } = one
     return [
       row(id, `${crashOf(one)}${jobs ? ' on a public computer of GitHub' : ''}${loads ? ` under ${loadsOf(loads)}` : ''}, with my change`, one, longest ? link(linesOf(repo, longest), longest.text) : 'not measured'),
-      ...(plain ? [row(id, `The same on ${plainOf(plain)}`, plain, link(lineOf(repo, plain, plain.again.file, plain.again.line), 'started again'))] : []),
+      // On virtax alone a long series was not played under its loads. The crash beside it has a row of its own.
+      ...(plain && !loads ? [row(id, `The same on ${plainOf(plain)}`, plain, link(lineOf(repo, plain, plain.again.file, plain.again.line), 'started again'))] : []),
     ]
   }
   // The rounds are not all of one build, and nobody may take one for another. So the name of the build stands over its rows.

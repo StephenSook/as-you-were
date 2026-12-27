@@ -6,7 +6,7 @@ import { expect, recorded, still, test } from './serve.ts'
 test.use({ built: recorded })
 test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other one')
 
-const paths = ['/', '/?run=real', '/?run=one', '/evidence/', '/count/', '/no-such-page']
+const paths = ['/', '/?run=three', '/?run=real', '/?run=one', '/evidence/', '/count/', '/no-such-page']
 
 // Every address that the page asks, and every cookie that an answer wants to set.
 function hear(page: Page): { asked: string[]; cookies: string[] } {
@@ -76,6 +76,6 @@ test('when the script of the page cannot be loaded, the page says so, and all th
 test('when only the run that the link names is missing, the page names it and shows its own', async ({ page }) => {
   await page.route('**/data/real.json', (route) => route.fulfill({ status: 404, body: 'not found' }))
   await page.goto('/?run=real')
-  await expect(page.locator('[role="alert"]')).toHaveText('The run "real" could not be loaded. This is the run "three".')
-  await expect(page.locator('.stage[data-run="three"] .crash')).toBeEnabled()
+  await expect(page.locator('[role="alert"]')).toHaveText('The run "real" could not be loaded. This is the run "real-hundred".')
+  await expect(page.locator('.stage[data-run="real-hundred"] .crash')).toBeEnabled()
 })

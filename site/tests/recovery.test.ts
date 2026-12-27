@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Run } from '../src/data/run.ts'
+import { recoveryIn } from '../scripts/recovery.ts'
+import { readComeback } from '../scripts/rounds.ts'
 import { stateAt } from '../src/stage/state.ts'
 
 const site = join(import.meta.dirname, '..')
@@ -31,6 +33,15 @@ test('each real crash uses its own column, even under another run id', () => {
     const run = JSON.parse(readFileSync(join(out, `${name}.json`), 'utf8')) as Run
     expect(run.plain).not.toHaveProperty('recovery')
     expect(run.recovery?.map((part) => part.step)).toEqual(steps)
+    // Two programs read the steps of the server, and they find the same ones. Without the caller's pings the first part and the last one
+    // are only known to lie in what is left, and the table has them there.
+    const hole = run.silences.find(([a, b]) => b - a === run.pause_ms)!
+    const own = recoveryIn(readComeback(join(site, '../results', series, name)), hole)
+    expect(own.slice(1, -1).map(({ step, min_ms, max_ms }) => ({ step, min_ms, max_ms }))).toEqual(run.recovery!.slice(1, -1).map(({ step, min_ms, max_ms }) => ({ step, min_ms, max_ms })))
+    for (const i of [0, steps.length - 1]) {
+      expect(own[i]!.min_ms).toBeLessThanOrEqual(run.recovery![i]!.min_ms)
+      expect(own[i]!.max_ms).toBeGreaterThanOrEqual(run.recovery![i]!.max_ms)
+    }
     const column = written[0]!.indexOf(name)
     expect(column).toBeGreaterThan(0)
     const said = run.recovery!.map(({ min_ms, max_ms }) => `${min_ms === max_ms ? min_ms : `${min_ms} to ${max_ms}`} ms`)

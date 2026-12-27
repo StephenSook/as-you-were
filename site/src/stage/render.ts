@@ -228,17 +228,17 @@ const about = '<p class="about"><span>a change to virtax<span class="spare">,</s
 const burst = '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--coral)" d="m16 0 3 8 8-3-3 8 8 3-8 3 3 8-8-3-3 8-3-8-8 3 3-8-8-3 8-3-3-8 8 3z"/></svg>'
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M4.5 12.5l7.5 7.5 7.5-7.5" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>'
 
-// The second button: to the first crash of a real server, and from there back to the first run. Both ways are in the page, and
-// the style sheet shows the one that leads away from what is there. Without scripts the page has no other run to play, but the
-// proof shows it. It says what that run is, and no count: the newest one is of another build than the run that opens.
+// The second button: from the real server to the first crash of virtual ones, and from those to the real one. Both ways are in the
+// page, and the style sheet shows the one that leads away from what is there. Without scripts the page has no other run to play than
+// the first, but the proof shows it. It says what that run is, and no count: that one comes at the end of the run.
 export function otherHtml(runs: Run[]): string {
-  const [first, real] = [runs[0], runs.find((run) => run.real)]
-  if (!first || !real || first.real) return ''
+  const [real, virtual] = [runs.find((run) => run.real), runs.find((run) => !run.real)]
+  if (!real || !virtual) return ''
   // Three rows beside the first button, and one under it.
-  const way = (kind: string, href: string, { id, sample }: Run, crash: string, servers: string): string =>
-    `<a class="${kind}" href="${href}" data-film="${id}"><span>${crash}</span> <span>${servers}${sample ? '' : ','}</span>${sample ? '' : ' <span>recorded</span>'}</a>`
-  const back = [`A crash of ${words[first.servers] ?? first.servers}`, `virtual server${first.servers === 1 ? '' : 's'}`] as const
-  return `<p class="other">${way('to-real', `evidence/#${real.id}`, real, 'A crash of the', 'real server')}${way('to-first', './', first, ...back)}</p>`
+  const way = (kind: string, { id, sample }: Run, crash: string, servers: string): string =>
+    `<a class="${kind}" href="${id === runs[0]!.id ? './' : `evidence/#${id}`}" data-film="${id}"><span>${crash}</span> <span>${servers}${sample ? '' : ','}</span>${sample ? '' : ' <span>recorded</span>'}</a>`
+  const many = [`A crash of ${words[virtual.servers] ?? virtual.servers}`, `virtual server${virtual.servers === 1 ? '' : 's'}`] as const
+  return `<p class="other">${way('to-real', real, 'A crash of the', 'real server')}${way('to-virtual', virtual, ...many)}</p>`
 }
 
 // "four loads"
@@ -333,7 +333,7 @@ ${Array.from({ length: run.servers }, (_, i) => server(run, i + 1, digits)).join
 <div class="act">
 ${pressHtml(run)}
 <div class="moment"><p><span class="here"></span> <span class="there"></span></p> <button type="button"><span>Play on</span></button></div>
-<p class="after">${outcome(run)} <span class="alone">${alone(run.plain)}${proof}</span></p>
+<p class="after${outcome(run).length > 36 ? ' long' : ''}">${outcome(run)} <span class="alone">${alone(run.plain)}${proof}</span></p>
 ${has.kernel}
 ${has.other}
 </div>

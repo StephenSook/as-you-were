@@ -7,8 +7,8 @@ import { basename, dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { buildIn, releaseIn } from '../src/data/release.ts'
 import { type Control, type Counted, isCounted, isRun, type Loads, type Run, type Said, type Series, type Side, type Tally, type Watched } from '../src/data/run.ts'
-import { type JobRound, type Raw, Refused, readJobs, readPart, readRound, readTalk, SILENT_MS } from './rounds.ts'
-import { recoveryOf } from './recovery.ts'
+import { type Comeback, type JobRound, type Raw, Refused, readComeback, readJobs, readPart, readRound, readTalk, SILENT_MS } from './rounds.ts'
+import { recoveryIn, recoveryOf } from './recovery.ts'
 import { SCALE_MS } from '../src/evidence/loads.ts'
 
 type Fact = { value: number; n: number; worst: number | null; unit: string; commit: string; source_line: string; sample?: boolean }
@@ -16,7 +16,7 @@ type Kept = (path: string) => string | null
 // One entry of rounds.json. With `table` the series is in the table only, with `text` it is the text of an open session. With
 // `jobs` it was played on public computers, and need not have anything beside it. With `like` it is the crash of another entry once
 // more, with another build, and with `loads` it was played under more than one load.
-type Named = { ours: string } & ({ plain: string; table?: boolean; text?: boolean; jobs?: false } | { jobs: true; plain?: string; table?: undefined; text?: undefined } | { like: string; loads?: boolean } | { plain: string; watched: true })
+type Named = { ours: string } & ({ plain: string; table?: boolean; text?: boolean; jobs?: false; loads?: boolean } | { jobs: true; plain?: string; table?: undefined; text?: undefined } | { like: string; loads?: boolean } | { plain: string; watched: true })
 
 // The results: a folder on this computer, and the path at which the repository has it.
 class Results {
@@ -43,9 +43,12 @@ class Results {
 
   // A series whose large files are packed has a program of its own for them, raw.py. That holds each file against its list and writes the
   // series as it was into a new folder, and the rounds are read there. Every link leads to a file that git has as it is.
-  round(name: string): Raw {
+  round = (name: string): Raw => readRound(this.whole(name))
+  comeback = (name: string): Comeback => readComeback(this.whole(name))
+
+  private whole(name: string): string {
     const series = dirname(name)
-    if (series === '.' || !existsSync(join(this.root, series, 'raw.py'))) return readRound(join(this.root, name))
+    if (series === '.' || !existsSync(join(this.root, series, 'raw.py'))) return join(this.root, name)
     let at = this.unpacked.get(series)
     if (!at) {
       at = join(mkdtempSync(join(tmpdir(), 'unpacked-')), basename(series))
@@ -53,7 +56,18 @@ class Results {
       const made = spawnSync('python3', ['-I', join(this.root, series, 'raw.py'), 'unpack', join(this.root, series), at], { encoding: 'utf8' })
       if (made.status !== 0) throw new Refused(`raw.py cannot unpack it: ${String(made.stderr || made.error?.message).trim().split('\n').at(-1)}`)
     }
-    return readRound(join(at, basename(name)))
+    return join(at, basename(name))
+  }
+
+  // The answers of a round are what its film is made of, and each of them is a link. When they are packed, the folder `open` of the series
+  // has to have them as they are in the archive.
+  open(name: string, answers: string): Pick<Run, 'open'> {
+    if (existsSync(join(this.root, name, answers))) return {}
+    const [folder, file] = [`${dirname(name)}/open/${basename(name)}`, basename(answers)]
+    const lies = join(this.root, folder, file)
+    if (!existsSync(lies)) throw new Refused(`${answers} is packed, and ${folder} does not have it, so no link can lead to its lines`)
+    if (!readFileSync(lies).equals(readFileSync(join(this.whole(name), answers)))) throw new Refused(`${folder}/${file} is not the one in the archive of ${name}`)
+    return { open: this.at(folder) }
   }
 
   // What was unpacked for this build goes with it.
@@ -318,8 +332,8 @@ function common(raw: Raw, sample: boolean) {
   return { version, cpu, date_utc, servers, real, machine, on_server, events, samples, sample_lines: answers.map(({ line }) => line), answers: raw.answers, times: raw.times, console: raw.console, sample }
 }
 
-function toRun(id: string, name: string, results: Results, sample: boolean, plain: Control): Run {
-  const raw = readRound(join(results.root, name))
+function toRun(id: string, name: string, results: Results, sample: boolean, plain: Control, underLoads: boolean): Run {
+  const raw = results.round(name)
   const run = common(raw, sample)
   const { samples } = run
   const { judged } = raw
@@ -353,12 +367,16 @@ function toRun(id: string, name: string, results: Results, sample: boolean, plai
   if (run.real !== plain.real) throw new Refused(`it is a ${run.real ? 'real' : 'virtual'} server, and the one of virtax alone a ${plain.real ? 'real' : 'virtual'} one`)
   let recovery: Run['recovery']
   if (run.real && !sample) {
-    const file = `${dirname(name)}/two-seconds.txt`
-    recovery = recoveryOf(results.lines(file), name, raw.commit, silences.find(([a, b]) => b - a === pause_ms)!)
-    results.at(file)
+    const [file, hole] = [`${dirname(name)}/two-seconds.txt`, silences.find(([a, b]) => b - a === pause_ms)!]
+    // A long series has no table of it. There the round itself says what its server wrote down.
+    if (underLoads) recovery = recoveryIn(results.comeback(name), hole)
+    else {
+      recovery = recoveryOf(results.lines(file), name, raw.commit, hole)
+      results.at(file)
+    }
   }
   const earlier = !sample && !buildIn(run).startsWith(results.release())
-  return { id, earlier, storage: run.servers > 1 ? results.storage() : null, caller: run.real ? results.caller(name) : null, ...results.at(name), ...run, pause_ms, silences, then_ms, recovery, ...counts, longest, third: other ? placed(results, other) : null, plain }
+  return { id, earlier, storage: run.servers > 1 ? results.storage() : null, caller: run.real ? results.caller(name) : null, ...results.at(name), ...run, ...results.open(name, raw.answers), pause_ms, silences, then_ms, recovery, ...counts, ...(underLoads ? overLoads(results, name, waits, counts.of.value) : {}), longest, third: other ? placed(results, other) : null, plain }
 }
 
 function toControl(name: string, results: Results, sample: boolean): Control {
@@ -637,7 +655,7 @@ function main(args: string[]): number {
         continue
       }
       const control = toControl(name = plain, results, sample)
-      runs.push(toRun(id, name = ours, results, sample, control))
+      runs.push(toRun(id, name = ours, results, sample, control, entry.loads === true))
     }
   } catch (fault) {
     if (!(fault instanceof Refused)) throw fault

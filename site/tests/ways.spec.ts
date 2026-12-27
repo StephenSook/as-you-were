@@ -19,7 +19,7 @@ async function open(page: Page, path: string, played: boolean): Promise<void> {
   await expect(page.locator('.stage[data-played] .after')).toBeVisible({ timeout: 15_000 })
 }
 
-for (const path of ['./', './?run=real'])
+for (const path of ['./', './?run=three'])
   test(`${path}: each link and each button of it does what it says, on a wide screen and on a phone`, async ({ page, baseURL }) => {
     test.setTimeout(240_000)
     const own = baseURL!
@@ -96,14 +96,14 @@ for (const path of ['./', './?run=real'])
           continue
         }
         fresh = false
-        // The link of the real server has the name of its run only when the scripts are there, so the address is the one that came.
+        // The link of the other servers has the name of their run only when the scripts are there, so the address is the one that came.
         await page.waitForLoadState()
         await expect(page.locator('h1'), at).toBeVisible()
         const came = new URL(page.url())
         expect(came.href.startsWith(own), `${at} leads to ${came.href}`).toBe(true)
         if (came.hash) await expect(page.locator(came.hash), at).toHaveCount(1)
         if (came.pathname === new URL(own).pathname) {
-          await expect(page.locator(`.stage[data-run="${came.searchParams.get('run') ?? 'three'}"] .crash`), at).toBeEnabled({ timeout: 10_000 })
+          await expect(page.locator(`.stage[data-run="${came.searchParams.get('run') ?? 'real-hundred'}"] .crash`), at).toBeEnabled({ timeout: 10_000 })
           await expect(page.locator('.notice'), at).toHaveCount(0)
         }
         expect(await page.locator('body').innerText(), at).not.toMatch(/could not be loaded|does not exist/)

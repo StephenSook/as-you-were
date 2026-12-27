@@ -41,6 +41,8 @@ type Round = {
   samples: [number, number][]
   sample_lines: number[]
   answers: string
+  // When that file is packed in its folder: another folder of the repository, which has it as it was, and the commit that holds that one.
+  open?: { folder: string; kept: string }
   // How that file has its times: in ms from the first question on, as they are here, or in ns.
   times: 'ms' | 'ns'
   // What the console of the machine's own server says from the panic on.
@@ -96,6 +98,8 @@ export type Run = Round & {
   longest: { ms: number; text: string; holds: string; round?: string } & Omit<Counted, 'value' | 'unit'>
   // What that second caller waited in this round.
   third: Run['longest'] | null
+  // When it is the first round of a long series.
+  loads?: Loads
   plain: Control
 }
 
@@ -150,7 +154,8 @@ export type Series = Run | Tally | Session | Watched
 export const isSession = (one: Series): one is Session => 'lines' in one
 export const isWatched = (one: Series): one is Watched => 'unchanged' in one
 export const isRun = (one: Series): one is Run => 'samples' in one
-export type Long = Tally & { loads: Loads }
+// Such a series can have a film too, of its first round.
+export type Long = (Run | Tally) & { loads: Loads }
 export const isLong = (one: Series): one is Long => 'loads' in one
 // The series of which the pages have a row in the table.
 export const isCounted = (one: Series): one is Run | Tally => !isSession(one) && !isWatched(one)
