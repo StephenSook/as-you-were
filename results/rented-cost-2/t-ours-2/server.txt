@@ -1,0 +1,20 @@
+7.0.0-56-generic
+BOOT_IMAGE=/boot/vmlinuz-7.0.0-56-generic root=UUID=(id) ro memmap=8192M$0x100000000 memmap=2048M!0x300000000 crashkernel=2880M panic=10 kho=off provider consoleblank=0 mpt3sas.max_queue_depth=1000 ds=provider console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0
+lrwxrwxrwx 1 root root 0 Dec 27 21:32 /proc/1663/exe -> /usr/local/bin/virtax-worker
+N
+Y
+1
+always [madvise] never
+powersave
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-27T21:31:54Z, in the usual way
+since then it was 16.7 s without a second Linux
+whole looks of raise-watch since then: 1, the last one because it was the first time since the start
+comebacks written down: 125; the last crash 2026-12-27T21:15:13Z: it went on in a second Linux with 1 of 1 machines. It died of: Kernel panic - not syncing: sysrq triggered crash
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+ 21:32:17 up 0 min,  1 user,  load average: 0.75, 0.19, 0.06
+
