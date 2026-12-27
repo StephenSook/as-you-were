@@ -2,6 +2,8 @@
 
 I made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.**
 
+[The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
+
 **100 of 100.** With the release, that server's Linux then panicked [100 more times](results/rented-4/README.md), under four loads: idle, network traffic, disk writes, and six more machines. Before each panic I restarted the server and made new machines. The judged machine went on every time, and all 75,860 writes that it had confirmed were still on its disk. <!-- fact: rented-4-went-on-after-100, rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1 -->
 For crashes like these on this server, the lower bound of the true share is 96.3% ([how it is reckoned](results/rented-4/README.md)). The caller heard nothing for 1,842 to 3,535 ms. [The plan](results/rented-4/before.md) was public before the first of them. <!-- fact: rented-4-least-after-100, rented-4-silent-after-100 -->
 
@@ -79,7 +81,17 @@ After a recovery the server is not protected again until it restarts. To keep th
 
 ## How it works
 
-**No spare server, no copy.** The machine's memory stays where it is, in a part of the server's memory that the server's own Linux leaves alone. There is no second copy of it, and no other server has to stand by to run the machine. A live move needs the Linux under the machine to work still, and here it has crashed. A copy kept up to date on a second server would survive that, but it needs that server. Here the same machine goes on from the memory it had.
+**No spare server, no copy.** The machine's memory stays where it is, in a part of the server's memory that the server's own Linux leaves alone. There is no second copy of it, and no other server has to stand by to run the machine. A live move needs the Linux under the machine to work still, and here it has crashed. [Remus](https://www.usenix.org/conference/nsdi-08/remus-high-availability-asynchronous-virtual-machine-replication) (2008) keeps a copy up to date on a second server, and that survives even the loss of the first one. But it holds back what a machine sends until the copy has caught up, so every answer waits, also on a day without a crash. Here the same machine goes on from the memory it had. So it needs the same server, with its power on.
+
+**Three ways to go on.** virtax can also save a machine at one instant, a point, and start a new machine from the last one on another server.
+
+| After the panic | The machine's memory | Its open connection | What it did since the last point |
+| --- | --- | --- | --- |
+| [virtax alone](results/rented-controls-2/README.md) | Gone. It went on in 0 of 3 crashes and started again from its disk <!-- fact: rented-controls-2-went-on-metal-plain-59704e32 --> | Lost | No point was made. Of the writes confirmed in the last seconds, 0 of 1,044 were on its disk <!-- fact: rented-controls-2-confirmed-before-on-disk-metal-plain-59704e32 --> |
+| [The last point](results/points/README.md), one made every 10 s <!-- not a result: a setting of the test --> | As it was at the point, in a new machine, in 3 of 3 rounds <!-- fact: points-again-10s-list-went-on --> | Reset. It went on in 0 of 3 rounds <!-- fact: points-again-10s-list-connection-went-on --> | Gone: up to 505 answers that callers had, and up to 174 synced lines <!-- fact: points-again-10s-list-answers-gone, points-again-10s-list-writes-gone --> |
+| [My build](results/points/README.md), without points | As it was at the panic, in 2 of 2 rounds and 1 of 1 <!-- fact: points-rounds-ours-went-on, points-again-ours-went-on --> | Went on in 2 of 2 rounds and 1 of 1 <!-- fact: points-rounds-ours-connection-went-on, points-again-ours-connection-went-on --> | Nothing gone: 0 answers and 0 lines <!-- fact: points-rounds-ours-answers-gone, points-rounds-ours-writes-gone, points-again-ours-answers-gone, points-again-ours-writes-gone --> |
+
+The first row is from the rented server, with v0.1.19 of virtax. The other two are from virtual servers, the points with v0.1.21. In those rounds the synced lines that the new machine lacked were all still on the first machine's disk. A point also helps when the whole server is lost, and my build does not. <!-- not a result: where each row is from -->
 
 **Processors.** KVM's copy of a register can be stale. So each processor saves its live registers while the kernel is failing, and one of them jumps into the second Linux with `kexec`. If any processor does not report that it stopped, no machine is brought back. Every panic in my tests was ordered on purpose, so I cannot say how often a real one leaves such a processor.
 
@@ -221,7 +233,7 @@ Waiting for the drive may explain the slower writes. I [didn't measure that wait
 - I ordered the panics on **one real server**, a freshly started AMD EPYC 4245P with one to nine small, single-disk machines. The other crash tests used virtual servers. There, a machine with three disks [went through 3 of 3 crashes](results/three-disks/README.md). I don't know how long the silence is with dozens of machines on one server. <!-- fact: three-disks-went-on -->
 - **AMD only** with Ubuntu 24.04 kernel `7.0.0-56-generic`. On other kernels `raise status` reports no protection.
 - **AVIC, encrypted machines (SEV), Secure Boot and crash dump tools** must be off. virtax's installer enables AVIC.
-- **I based this on virtax v0.1.19.** Four releases came after it. The last, [v0.1.23](https://github.com/boxd-sh/virtax/releases/tag/v0.1.23) of 27 December, closes the eight reports made since v0.1.22, by its makers' count. My tree has only those repairs that [my limits](docs/LIMITS.md#the-whole-list) name. <!-- not a result: dates of releases, and the makers' own count -->
+- **I based this on virtax v0.1.19.** Five releases came after it. The last, [v0.1.24](https://github.com/boxd-sh/virtax/releases/tag/v0.1.24) of 27 December, closes eight of the reports made against v0.1.23 and repairs four others in part, by its makers' count. My tree has only those repairs that [my limits](docs/LIMITS.md#the-whole-list) name. <!-- not a result: dates of releases, and the makers' own count -->
 - For **`virtio-pci` and `uhci_hcd`** (old USB controllers), I trust that the second Linux's reset stopped the card.
 
 [Full limits](docs/LIMITS.md) include [when `raise status` wrongly says yes](docs/LIMITS.md#where-raise-status-says-yes-and-should-say-no).

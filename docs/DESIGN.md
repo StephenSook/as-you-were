@@ -212,7 +212,9 @@ virtax takes a saved point while a machine is paused. Suppose the machine confir
 
 The idea is older than this project. [Otherworld](https://doi.org/10.1145/1755913.1755933) (2010) restarted the kernel after a crash and restored its programs. [ReHype](https://doi.org/10.1145/1952682.1952692) (2011) booted a new hypervisor and kept the state of the running machines. <!-- not a result: the years of two papers -->
 Otherworld did not yet restore open sockets, so a program with a connection needed a recovery procedure of its own. ReHype restarted Xen alone and kept the virtual machines that hold the drivers. When one of those had crashed too, it did not bring it back.
-I brought it to virtax on Linux and KVM. Its module, monitor, storage server, network and worker each hold a part of a running machine, and each of them has to hand its part on.
+[Remus](https://www.usenix.org/conference/nsdi-08/remus-high-availability-asynchronous-virtual-machine-replication) (2008) goes another way. In "Remus: High Availability via Asynchronous Virtual Machine Replication" Brendan Cully and others keep a copy of the machine on a second server and bring it up to date many times a second. What the machine sends is held back until the copy has caught up with it. So the machine goes on even when its whole server is lost. But it takes a second server, and every answer waits for the copy, also on a day without a crash. <!-- not a result: what a paper says, and its year -->
+My build keeps no copy, so no answer waits for one. It still costs something on such a day: memory is set aside, and synced writes take longer ([the cost](../README.md#on-a-day-without-a-crash)). And it needs the same server to come back: when that server loses its power, its machines start again from their disks.
+I brought the idea to virtax on Linux and KVM. Its module, monitor, storage server, network and worker each hold a part of a running machine, and each of them has to hand its part on.
 
 ## How it is built
 

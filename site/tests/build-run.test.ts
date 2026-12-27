@@ -695,6 +695,12 @@ const elsewhere: Record<string, string> = {
   'rented-commit-1-went-on': 'one crash for one COMMIT, and no series',
   'three-disks-went-on': 'a machine with three disks, and no round of it is on the page',
   'away-ours-59704e324-went-on': 'the machine was moved after the crash',
+  'points-again-10s-list-went-on': 'beside virtax\'s saved points, and the page has no round with them',
+  'points-again-10s-list-connection-went-on': 'beside virtax\'s saved points, and the page has no round with them',
+  'points-rounds-ours-went-on': 'beside virtax\'s saved points, and the page has no round with them',
+  'points-rounds-ours-connection-went-on': 'beside virtax\'s saved points, and the page has no round with them',
+  'points-again-ours-went-on': 'beside virtax\'s saved points, and the page has no round with them',
+  'points-again-ours-connection-went-on': 'beside virtax\'s saved points, and the page has no round with them',
 }
 type Facts = Record<string, { value: number; n: number; unit: string; source_line: string }>
 // A sentence can say it in words when all of them went on: "after our three crashes", "after each of the 3 crashes", "in one Postgres test",
