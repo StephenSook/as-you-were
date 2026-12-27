@@ -30,10 +30,12 @@ def pytest_configure(config):
         config.option.basetemp = config.played = tempfile.mkdtemp(prefix="ayw-rounds-", dir=MEMORY)
 
 
-def put_away(played, failed, kept="/var/tmp"):
+def put_away(played, failed, kept=None):
     """The files of a run go, and those of one that failed go to the disk: they show why. In memory they would stay
-    until somebody starts this computer again. An empty disk of a test stays empty there and takes no room."""
+    until somebody starts this computer again. An empty disk of a test stays empty there and takes no room.
+    AYW_KEPT_DIR names the folder for them, so that a computer can keep them off a drive that is nearly full."""
     if failed:
+        kept = kept or os.environ.get("AYW_KEPT_DIR", "/var/tmp")
         kept = tempfile.mkdtemp(prefix="ayw-rounds-", dir=kept)
         if subprocess.run(["cp", "-a", "--sparse=always", played, kept]).returncode:
             shutil.rmtree(kept, ignore_errors=True)
