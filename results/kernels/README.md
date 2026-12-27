@@ -10,7 +10,7 @@ But after a crash we read what the dead kernel's KVM knew of each machine, and t
 |---|---|---|---|---|
 | `7.0.0-56-generic` | builds and loads | yes | all the others of this repository | yes |
 | `7.0.0-44-generic` | builds and loads | yes, all 266 places and numbers | 3 of 3 with everything installed, and 10 of 10 with a second program: the machine went on <!-- fact: kernels-went-on-qemu-6db2bdf1-3ab04ec2, counted-kernel-44 --> | yes, since this page |
-| `6.17.0-42-generic` | builds and loads | yes, all 266 places and numbers | 3 of 3 with everything installed, and 10 of 10 with a second program: the machine went on <!-- fact: kernels-went-on-qemu-6db2bdf1-e3ee651f, counted-kernel-617 --> | yes, with three repairs, but for one that uses the last branches |
+| `6.17.0-42-generic` | builds and loads | yes, all 266 places and numbers | 10 of 10 with a second program that has our repaired reader: the machine went on. 3 of 3 with everything installed, but there **the old reader** brought it back, [see below](#with-everything-installed-the-old-reader-brought-the-machine-back) <!-- fact: kernels-went-on-qemu-6db2bdf1-e3ee651f, counted-kernel-617 --> | yes, with three repairs, but for one that uses the last branches |
 | 6.8 | not tried: virtax's own module asks for 6.17 or a later one (`dkms/dkms.conf`), and its installer refuses an older one | | none | no |
 
 `7.0.0-44` and `6.17.0-42` are the two builds on which virtax tests its own module (`virtax/worker/kernel/try/in-stock-vm`).
@@ -60,12 +60,19 @@ The plan asked for 14 crashes on this build: 11 rounds with a small program of o
 
 A trial came before them, as the plan says: also PASS, silent for 3,347 ms, and in no number. <!-- not a result: the trial, its files are in trial-installed.tar.xz --> It was the first crash of its server, and [such a crash took longer elsewhere too](../first-crash/README.md). An earlier try of the trial never came to its crash: it was started without a network of its own, which `run.py` asks for. [`orders.jsonl`](orders.jsonl) has the orders of the three that count, and the trial's order is in its pack.
 
-What was installed is the finished build `6db2bdf1b09a`, by its own installer, with two files of a later tree in it. One is `raise-state`, the program that reads the state of the machines and holds the table of kernels: it had the row of this build. The other is `preflight.sh`, the installer's check. All other programs were those of `6db2bdf1b09a` byte for byte. Each round's `meta.json` has the SHA-256 of every program, and that of `raise-state` begins with `0ae820b507b9`. <!-- not a result: names of builds and a checksum -->
+What was installed is the finished build `6db2bdf1b09a`, by its own installer, with two files of a later commit in it:
+
+| File | From | SHA-256 |
+|---|---|---|
+| `raise-state`: holds the table of kernels, and tells virtax's module where everything is | `3ab04ec26798` | `0ae820b507b90c2457d7692db81963a0bab5eb45e77b8c780810f0f3bde0679f` |
+| `raise/install/preflight.sh`: the installer's check | `3ab04ec26798` | `6b500858018b643e2e31f605edd58cd490387ef4bbd6bdd9e7f01faeca9a4222` |
+| `raise-next`: brings the machines back, with the same reader inside | the build `6db2bdf1b09a` | `2effa47e10679eea5b606e9a298578329343c2e435dbd8c2436b5e66928e7969` |
+| all other programs, virtax's too | the build `6db2bdf1b09a` | in each round's `meta.json` |
 
 **Why this speaks for the tree of this page.** The two parts that touch KVM are the ones that ran there:
 
 - The kernel module: at the commit that added this page, `git diff --stat 6db2bdf1b09a HEAD -- virtax/worker/kernel` prints nothing.
-- The reader: `raise-state`, built again from that commit, has the SHA-256 of the one that was crashed, `0ae820b507b90c2457d7692db81963a0bab5eb45e77b8c780810f0f3bde0679f`. In `raise/`, `cargo build --release --locked -p raise-state --bins` makes it, in `target/x86_64-unknown-linux-musl/release/`. We compared it on the computer that had built the first one. <!-- not a result: a checksum -->
+- The reader: `raise-state`, built again from that commit, has the SHA-256 of the one that was crashed, `0ae820b507b90c2457d7692db81963a0bab5eb45e77b8c780810f0f3bde0679f`. The one inside `raise-next` was that of `6db2bdf1b09a`. What it does with a record (`raise/state/src`: `record.rs`, `state.rs`, `msrs.rs`, `names.rs`, `xsave.rs`) is the same code there and in that commit, but for one more test. In `raise/`, `cargo build --release --locked -p raise-state --bins` makes it, in `target/x86_64-unknown-linux-musl/release/`. We compared it on the computer that had built the first one. <!-- not a result: a checksum -->
 
 **The reader has changed since, for 6.17.0-42.** So the one of this tree is not the very one that was crashed on this build. On both builds of 7.0 it says the same as before, byte for byte, in all that we compared ([what our reader had to learn](#what-our-reader-had-to-learn)). It was not in a crash on this build yet.
 
@@ -111,7 +118,7 @@ A number counts the rounds that are RIGHT, of all that were played. [The page of
 
 ## 6.17.0-42-generic
 
-[The plan](PLAN-6.17.md) was written before the first crash on this build. It was corrected twice, both times before any crash on it, and says why. Its SHA-256 is `d978f72646734ceb6c29f4fbcb22b13c83266595c8cf9089b16c7f323f2fae50`. [How it goes on](PLAN-6.17-REST.md) was written after five judged crashes and before the others, and its SHA-256 is `91f25b1a348ce7bafe4a3e8901f64fc7f67596c6b3cd732820f9305e9a8fc309`. Together they asked for 15 crashes that count: 12 rounds with the small program of our tests, and 3 with everything installed. All 15 came out as they had to. Two trials and a control came with them. <!-- not a result: what the plan asked for, and the parts of it are below -->
+[The plan](PLAN-6.17.md) was written before the first crash on this build. It was corrected twice, both times before any crash on it, and says why. Its SHA-256 is `d978f72646734ceb6c29f4fbcb22b13c83266595c8cf9089b16c7f323f2fae50`. [How it goes on](PLAN-6.17-REST.md) was written after five judged crashes and before the others, and its SHA-256 is `91f25b1a348ce7bafe4a3e8901f64fc7f67596c6b3cd732820f9305e9a8fc309`. Together they asked for 15 crashes that count: 12 rounds with the small program of our tests, and 3 with everything installed. All 15 came out as they had to. Two trials and a control came with them. What the 3 do not show we saw only later: [the program that brought the machine back had the old reader](#with-everything-installed-the-old-reader-brought-the-machine-back). <!-- not a result: what the plan asked for, and the parts of it are below -->
 
 ### What our reader had to learn
 
@@ -125,7 +132,18 @@ On the two builds of 7.0 the reader says what it said before. We asked the old a
 
 The release `de53afe1b208` has none of this and refuses the build before it installs anything: `FAIL  kernel        6.17.0-42-generic (wanted: 7.0.0-*-generic of Ubuntu)`.
 
-### With everything installed
+### With everything installed, the old reader brought the machine back
+
+Our reader is a library. It is compiled into `raise-state`, into `raise`, and into `raise-next`, the program that brings the machines back in the second Linux. In these crashes only `raise-state` had the three repairs:
+
+| File | From | SHA-256 |
+|---|---|---|
+| `raise-state`, with the repairs | `5bbd5e8cdafc` | `fe435d66bcddd34858f2acd7825d29c486dad0577eddf8feab8b2b33ae48f850` |
+| `raise/install/preflight.sh` | `5bbd5e8cdafc` | `740a1d17502e63eca9c24ab8f22ff444dccf3a442743cacaa8e5236e11f2e7b0` |
+| `raise-next`, **without the repairs** | the build `6db2bdf1b09a` | `2effa47e10679eea5b606e9a298578329343c2e435dbd8c2436b5e66928e7969` |
+| all other programs, `raise` and virtax's too | the build `6db2bdf1b09a` | in each round's `meta.json` |
+
+So each machine got its PKRU from the wrong place there, and no judge could see it. The machine is a usual Linux, and it most likely had the same value as the server's programs. We saw this only after the crashes. What they show is that virtax's module, the image, the start of the second Linux and the way back work on this kernel. **They do not show the repaired reader.** The rounds with the second program do, see below: the program that brings the machine back there was built from `5bbd5e8cdafc`.
 
 | Crash | Seed | Both judges | Went on | Silent for |
 |---|---:|---|---|---:|
@@ -133,7 +151,11 @@ The release `de53afe1b208` has none of this and refuses the build before it inst
 | [`installed-617-2`](installed-617-2/judged/) | 720732322 | PASS | yes | 1,332 ms <!-- fact: kernels-silence-installed-617-2 --> |
 | [`installed-617-3`](installed-617-3/judged/) | 1639556988 | PASS | yes | 1,025 ms <!-- fact: kernels-silence-installed-617-3 --> |
 
-A trial came before them, as the plan says: also PASS, silent for 1,718 ms, and in no number. <!-- not a result: the trial, its files are in trial-installed-617.tar.xz --> What was installed is the finished build `6db2bdf1b09a` with the same two files of a later tree as on `7.0.0-44`, `raise-state` and `preflight.sh`, this time with the three repairs and the row of this build. The SHA-256 of that `raise-state` begins with `fe435d66bcdd`. <!-- not a result: names of builds and a checksum --> `raise-state`, built again from the tree of this page, has the same SHA-256, `fe435d66bcddd34858f2acd7825d29c486dad0577eddf8feab8b2b33ae48f850`. The other programs have changed since that build and were not crashed on this kernel.
+A trial came before them, as the plan says: also PASS, silent for 1,718 ms, and in no number. <!-- not a result: the trial, its files are in trial-installed-617.tar.xz -->
+
+**What is played next.** The same with the repaired reader in every program that has one, and before it a machine that holds an odd value in 75 registers, once under each of the two releases. [Its plan](PLAN-6.17-INSTALLED.md) was written before any of these rounds, and its SHA-256 is `ed4cf6873a7d6cd3cc3a91519415a261975120ccf6c982094633e293c127b917`. None of them has been played yet.
+
+`raise-state`, built again from the tree of this page, has the SHA-256 of the one above, `fe435d66bcdd...`. <!-- not a result: a checksum --> In a release that is made of this tree every program has the repaired reader.
 
 ### With the second program
 
@@ -169,7 +191,7 @@ The series was interrupted twice, and not by a wrong round. After `control-617` 
 | Held, and named in no control | none |
 | RIGHT, but never with the last branches compared | none |
 
-The tests were those of `5bbd5e8cdafc`, for `control-617` those of `408a4359f532`, and for all that came after the second interruption those of `e3ee651fca6a`. These commits are kept in our private repository. Their files are packed [here](tests.tar.xz), with [the SHA-256 of each](tests.sha256).
+The tests were those of `5bbd5e8cdafc`, for `control-617` those of `408a4359f532`, and for all that came after the second interruption those of `e3ee651fca6a`. These commits are kept in our private repository. In these rounds `raise`, `raise-first`, `raise-state` and the test's own program that brings the machine back were built from the commit that is named, so with the repaired reader, and for the control without the repair for PKRU. virtax's module, its monitor and its storage server were those of `6db2bdf1b09a`. `where.txt` of each series has the SHA-256 of each. Their files are packed [here](tests.tar.xz), with [the SHA-256 of each](tests.sha256).
 
 ## What these rounds cannot show
 

@@ -68,6 +68,37 @@ def test_the_page_says_of_the_trial_what_its_files_say(trial):
     assert not re.search(r"trial", (RECORDED / "again.txt").read_text(encoding="utf-8"))
 
 
+OLD_NEXT = "2effa47e10679eea5b606e9a298578329343c2e435dbd8c2436b5e66928e7969"
+
+
+def section(kernel):
+    text = PAGE.read_text(encoding="utf-8")
+    return text[text.index(f"\n## {kernel}\n"):].partition("\n## ")[2].partition("\n## ")[0]
+
+
+@pytest.mark.parametrize("runs,kernel", [("installed-44", "7.0.0-44-generic"), ("installed-617", "6.17.0-42-generic")])
+def test_the_page_names_the_programs_that_ran(runs, kernel):
+    """Our reader is compiled into the program that brings the machines back too. So the page has the sum of that one as well."""
+    for path in RECORDED.glob(f"{runs}-*/judged/*/meta.json"):
+        ran = record.rows(path)[0]["provenance"]["programs"]
+        for name in ("raise-state", "raise-next"):
+            assert ran[f"/usr/lib/raise/{name}"] == ran[f"/root/raise/programs/{name}"]
+            assert re.search(rf"^\| `{name}`[^\n]*`{ran[f'/usr/lib/raise/{name}']}`", section(kernel), re.M), (path, name)
+
+
+def test_no_crash_with_the_old_reader_is_said_to_show_the_repaired_one():
+    """On 6.17 the reader of 6db2bdf1b takes one register from the wrong place, and a usual Linux does not show it."""
+    old = {path.parents[2].name for path in RECORDED.glob("*/judged/*-panic/meta.json")
+           if (said := record.rows(path)[0]["provenance"])["kernel"].startswith("6.17.")
+           and said["programs"]["/usr/lib/raise/raise-next"] == OLD_NEXT}
+    assert old == {"installed-617-1", "installed-617-2", "installed-617-3"}
+    of = section("6.17.0-42-generic")
+    began = of.index("### With everything installed, the old reader brought the machine back")
+    part = of[began:of.index("\n### ", began + 4)]
+    assert "**They do not show the repaired reader.**" in part
+    assert all(f"[`{name}`]" in part and f"[`{name}`]" not in of.replace(part, "") for name in old)
+
+
 def test_the_try_before_it_never_came_to_a_crash(trial):
     kernel, _, folder = trial
     if kernel != "7.0.0-44-generic":
