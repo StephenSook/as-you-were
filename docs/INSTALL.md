@@ -99,10 +99,11 @@ An installed virtual server was restarted too. After 0 of 20 starts it was witho
 
 After each start it takes some seconds until the second Linux waits. On that server it was 5544 ms in the middle and 8118 ms at most, from the start of virtax's worker. <!-- fact: restarts-alone --> A crash in that time ends every machine.
 
-After a crash the next second Linux needs a place in what the dead Linux leaves, and not all of that comes back ([limits](LIMITS.md#the-whole-list)). So a small server can be protected at its start and not again after its first crash, until it is restarted. The installer says so before, with the note `next crash`, and `raise status` says it after each crash. Two crashes in a row were played on virtual servers with SeaBIOS, a kept region of 2 GiB, a kept disk of 1 GiB and 1,952 MiB for the second Linux, once at each size ([the plays](../results/again/size/README.md)): <!-- not a result: one play of each, on their own page -->
+After a crash the next second Linux needs a place in what the dead Linux leaves, and not all of that comes back ([limits](LIMITS.md#the-whole-list)). So a small server can be protected at its start and not again after its first crash, until it is restarted. The installer says so before, with the note `next crash`, and `raise status` says it after each crash. Two crashes in a row were played on virtual servers with SeaBIOS and a kept disk of 1 GiB, once at each size. Where 2 GiB were kept for machines, the second Linux needed 1,952 MiB ([the plays](../results/again/size/README.md)): <!-- not a result: one play of each, on their own page -->
 
-- With 8,960 and 8,448 MiB the server was protected again after each crash. <!-- not a result: one play of each, on their own page -->
-- With 7,680 MiB it was protected again after each crash with this build. With an earlier build it was not, until its restart. <!-- not a result: one play of each, on their own page -->
+- With 8,960 and 8,448 MiB, of which 2 GiB were kept for machines, the server was protected again after each crash. <!-- not a result: one play of each, on their own page -->
+- With 8,960 MiB, of which 3 GiB were kept for machines, it was not protected again in the 240 s that the test waited after the first crash. The second Linux needs 2,080 MiB there, and after the crash the memory had 2,063 MiB at most free in one piece or two, by our sum of its own list. Before that crash the installer had said that this can happen: "After it this server may have no room for the next second Linux until it is restarted". The machine and both connections went on through the crash. <!-- not a result: one play with this build, whose files are not public yet -->
+- With 7,680 MiB, of which 2 GiB were kept for machines, it was protected again after each crash with this build. With an earlier build it was not, until its restart. <!-- not a result: one play of each, on their own page -->
 
 ## After a crash
 
