@@ -86,10 +86,12 @@ def test_a_round_that_shows_nothing_makes_no_table(tmp_path):
     assert run.returncode == 1 and "changed since the round" in run.stderr and not run.stdout
 
 
-def test_our_arm_is_empty_until_there_is_a_round_of_it(tmp_path):
+def test_before_our_build_is_published_the_table_has_one_half_and_one_line_says_why(tmp_path):
     root = copy(tmp_path)
+    assert not (root / "tests/qemu/release.txt").exists()
     said = arms(root, "show", root / "results/plain-1").stdout.splitlines()
-    assert len(said) == 8 and all(line.endswith("| not in this release yet |") for line in said[2:])
+    assert len(said) == 10 and all(line.count("|") == 3 for line in said[:8]) and "with virtax v0.1.18 alone |" in said[0], said
+    assert said[8:] == ["", "As You Were is not in this table: our build is not published yet."], said
 
 
 OURS = ROOT / "tests/rounds/recorded/ours-365fe78ab"
@@ -113,7 +115,7 @@ def test_what_was_not_run_is_not_said_to_be_missing_in_the_release(tmp_path):
     root = copy(tmp_path)
     (root / "tests/qemu/release.txt").touch()
     said = arms(root, "show", root / "results/plain-1").stdout
-    assert said.count("| not run here ") == 6 and "release yet" not in said
+    assert "| with As You Were " in said and said.count("| not run here ") == 6 and "published" not in said
 
 
 def test_a_round_of_ours_without_any_answer_is_in_the_table_too(tmp_path):
