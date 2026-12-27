@@ -6,11 +6,12 @@ import re
 import shutil
 import struct
 import sys
+import zlib
 from pathlib import Path
 
 import pytest
 
-from test_hundred_picture import measure
+from test_hundred_picture import luminance, measure
 
 HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
@@ -410,9 +411,65 @@ def contrast(one, other):
 
 @pytest.mark.parametrize("name, lines", [("contrast", 2), ("answers", 1)])
 def test_the_line_of_the_panic_is_seen(name, lines):
-    found = re.findall(r'stroke="(#\w{6})" stroke-width="5" stroke-dasharray', (PICTURES / f"{name}.svg").read_text(encoding="utf-8"))
-    assert len(found) == lines and all(contrast(colour, ground) >= 3 for colour in found for ground in (draw.FROST, draw.SILENCE))
+    picture = (PICTURES / f"{name}.svg").read_text(encoding="utf-8")
+    assert picture.count('stroke="var(--panic)" stroke-width="5" stroke-dasharray') == lines
+    for look in colours(picture):
+        assert all(contrast(look["panic"], look[ground]) >= 3 for ground in ("paper", "silence"))
     assert contrast(draw.CORAL, draw.FROST) < 3
+
+
+CHARTS = ("contrast", "contrast-narrow", "silences", "silences-narrow", "answers", "moving", "moving-narrow")
+
+
+def colours(picture):
+    """The named colours of a chart as the file has them, in light and in dark."""
+    light, dark = re.search(r"\n:root\{([^}]+)\}\n@media \(prefers-color-scheme:dark\)\{:root\{([^}]+)\}\}\n", picture).groups()
+    return [dict(re.findall(r"--(\w+):(#\w{6});", look)) for look in (light, dark)]
+
+
+@pytest.mark.parametrize("name", CHARTS)
+def test_a_chart_has_a_light_and_a_dark_look(name):
+    picture = (PICTURES / f"{name}.svg").read_text(encoding="utf-8")
+    light, dark = colours(picture)
+    assert list(light) == list(dark) == list(draw.LOOKS)
+    assert (light["paper"], light["ink"]) == (dark["ink"], dark["paper"]) == (draw.FROST, draw.INK)
+    assert set(re.findall(r"var\(--(\w+)\)", picture)) <= set(light)
+    # One colour is the same in both, that of a connection that goes on. Any other one would be lost on one of the two grounds.
+    drawing = re.sub(r"<style>.*?</style>", "", picture, flags=re.S)
+    assert set(re.findall(r"#[0-9A-Fa-f]{6}\b", drawing)) == {draw.TEAL}
+    # All words have the colour of the ink, but for the two large ones of the moving picture that say that a connection is lost.
+    assert re.findall(r'class="(\w+)" style="fill:([^"]+)"[^>]*>([^<]+)<', drawing) == [("say", "var(--panic)", words) for words in ("Connection", "lost") if name.startswith("moving")]
+    for look in (light, dark):
+        # What the silence covers has to be read there too.
+        assert min(contrast(look["ink"], look[ground]) for ground in ("paper", "silence")) >= 7
+        assert min(contrast(look[line], look["paper"]) for line in ("axis", "panic")) >= 3
+        assert contrast(look["silence"], look["paper"]) > 1.15 and contrast(look["grid"], look["paper"]) > 1.15
+
+
+def test_the_words_of_a_chart_can_be_read_in_both_looks(tmp_path):
+    """Measured by a browser: the colour that each text has there, on the ground that it stands on."""
+    # The moving picture has windows inside it, which this page does not know. Its one other colour of words is in the test above.
+    names = [name for name in CHARTS if not name.startswith("moving")]
+    reports = measure([(PICTURES / f"{name}.svg").read_bytes() for name in names], tmp_path)
+    assert len(reports) == 2 * len(names)
+    for name, (dark, paper, boxes) in zip(names * 2, reports):
+        assert boxes and (luminance(paper) < 0.5) == dark, name
+        for words, *_, colour in boxes:
+            low, high = sorted((luminance(paper), luminance(colour)))
+            assert (high + 0.05) / (low + 0.05) >= 4.5, (name, dark, words)
+
+
+@pytest.mark.parametrize("name", ["contrast", "silences", "answers"])
+def test_the_picture_for_posts_is_the_light_one(name):
+    """Whatever the setting of the computer that made it."""
+    data = (PICTURES / f"{name}.png").read_bytes()
+    packed, at = b"", 8
+    while at < len(data):
+        size, kind = struct.unpack_from(">I4s", data, at)
+        packed += data[at + 8:at + 8 + size] if kind == b"IDAT" else b""
+        at += 12 + size
+    # The corner is in no filter's way: nothing stands before it.
+    assert zlib.decompress(packed)[1:4].hex().upper() == draw.FROST[1:]
 
 
 def test_the_drawing_of_a_comeback_ends_with_its_code(tmp_path):

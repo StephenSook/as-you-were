@@ -88,6 +88,18 @@ test('who asked for less movement gets the still one, and no button', async ({ p
   expect(asked.filter((url) => url.includes('/moving'))).toEqual([])
 })
 
+test('it has the light look of its page where the system is dark too', { tag: '@picture' }, async ({ page }) => {
+  const looks: Buffer[] = []
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await open(page)
+    looks.push(await picture(page).screenshot())
+  }
+  expect(looks[0]!.equals(looks[1]!)).toBe(true)
+  // The same file by itself does have both.
+  expect(inRepo('moving.svg')).toContain('@media (prefers-color-scheme:dark)')
+})
+
 test('without scripts nothing could stop it, so only the charts are there', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false })
   const page = await context.newPage()

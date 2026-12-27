@@ -362,6 +362,8 @@
   max-width: none;
   height: auto;
   margin-left: -4.3%;
+  /* The picture has a dark look too. This page has none, so it asks for the light one. Safari does not listen, and takes that of the system. */
+  color-scheme: light;
 }
 
 /* This one is dark up to its edge. */
