@@ -44,8 +44,34 @@ In these rounds a small program stands where the machines would go on.
 - `journal.txt` says what the journal of the computer under the servers holds in the window of each gate: no program was killed for want of memory, no drive was full, neither ssh nor the journal stopped, and Ubuntu upgraded nothing. Its last line shows that the same patterns do find such lines at other times on that computer. <!-- not a result: what journal.txt counts -->
 - One word was taken out of the consoles in `still`, the name of an application in Ubuntu's own list of AppArmor profiles, because our check of what goes into this repository refuses it. The hash of a key that Ubuntu's kernel makes for itself is replaced by `still.sh` as in every round. Both files `SHA256SUMS` are of the files as they are here.
 
+## The release after this one
+
+The next release, of commit 592c7376d606, changed one file in `virtax/`, and that file is a test: `virtax/worker/storage/tests/engine/kept.rs`. Still, five of virtax's six programs in that release are not byte for byte the ones of this release. `next-release/bindiff.py` shows where they differ. <!-- not a result: what the folder holds -->
+
+`release.sh` puts the tree of `virtax/` into a git repository of its own and commits it there with a fixed name and time, because virtax's scripts ask git for their files. virtax builds the id of that commit into its programs, and Go writes it into the worker as `vcs.revision`. A new tree gives a new id. `bindiff.py` computes the id from the id of the tree, finds it in the programs, and puts each byte that differs into one of seven places: the 40 letters of that id, its first 12, the 40 letters of our own commit (`VIRTAX_COMMIT` of `release.sh`), their first 12 (`VIRTAX_RELEASE`), the 8 bytes of a `movabs` instruction that the compiler made of a piece of one of these ids, and the two build ids that the linkers write. A byte in no such place makes the check fail. <!-- not a result: how the check works -->
+
+| Program | Bytes that differ | Where they are |
+|---|---|---|
+| `virtax-worker` | 168 | the build id 20, Go's build id 58, the commit of `virtax/` 78 in two places and 12 in a third |
+| `virtax-vmm` | 32 | the build id 20, the commit of `virtax/` 12 |
+| `virtax-control` | 99 | the build id 20, the commit of `virtax/` 12, our commit 39 and 12, two `movabs` 16 |
+| `virtax-ingress` | 32 | the build id 20, the commit of `virtax/` 12 |
+| `virtax-install` | 0 | |
+| `vx` | 87 | the build id 20, our commit 39 and 12, two `movabs` 16 |
+
+<!-- not a result: counted in next-release/bindiff.txt -->
+Where 40 letters stand, 39 differ, because both pairs of ids have the same letter in the 16th place. Each pair of programs has the same length, and the ids stand in the same places in both. `next-release/selftest.txt` is the same check with one byte flipped in the middle of the second `virtax-vmm`: it finds that byte in no place and fails, so the check can fail. To check it again, with the programs of the two archives in `old` and `new`: <!-- not a result: what the files say -->
+
+```
+python3 -I results/release-gates-0c6fcfa0f8/next-release/bindiff.py \
+  0c6fcfa0f832384c4eae844b706a80969fa05be1 592c7376d606797c97b037ce492cca5baa9936fc \
+  602ee0bd33a17d0123b0cee9e635ac06d9eef5e5 de90dd701891ac41cfb1fd255b9afea95cfa77c6 \
+  old/virtax-worker new/virtax-worker old/virtax-vmm new/virtax-vmm
+```
+
 ## What this does not show
 
 - Whether somebody else gets the same bytes. Both builds were made by root on one computer.
 - Machines of virtax that go on after a crash of their server. No test in this folder has one, and those rounds are in other folders.
 - A real server. The cards, the IOMMU and the firmware are QEMU's.
+- That the two build ids follow from the rest of each file. The linkers make them so, and nobody computed them again here.

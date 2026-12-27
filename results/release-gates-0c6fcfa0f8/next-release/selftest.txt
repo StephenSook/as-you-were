@@ -1,0 +1,10 @@
+inner commit of virtax tree 602ee0bd33a1: 15da036a1c4e3499f2834841fad1989dd17448ea
+inner commit of virtax tree de90dd701891: 061b3618bd5218e96b1d2b3ec96ad977c7d8e263
+== virtax-vmm: 9635320 and 9635320 bytes
+   id40: 15da036a1c4e.. at 0 places, 061b3618bd52.. at 0 places, the same places: True
+   id12: 15da036a1c4e.. at 1 places, 061b3618bd52.. at 1 places, the same places: True
+   our40: 0c6fcfa0f832.. at 0 places, 592c7376d606.. at 0 places, the same places: True
+   our12: 0c6fcfa0f832.. at 0 places, 592c7376d606.. at 0 places, the same places: True
+   OTHER at 0x4982fc: b'A^A_]\xc3I\x89\xc7\xf0I\xffM\x00u\x10L\x89\xefL\x89\xe6\xe8\xd1\xfe\x07\x00\xeb\x03I\x89\xc7\xf0I\xff\x0eu\x0bL\x89\xf7H\x89\xde\xe8\xbb\xfe\x07'
+   differing bytes 33: OTHER 1, gnu 20, id12 12
+RESULT NOT ONLY THE IDS

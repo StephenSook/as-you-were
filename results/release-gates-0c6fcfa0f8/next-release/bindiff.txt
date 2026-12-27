@@ -1,0 +1,39 @@
+inner commit of virtax tree 602ee0bd33a1: 15da036a1c4e3499f2834841fad1989dd17448ea
+inner commit of virtax tree de90dd701891: 061b3618bd5218e96b1d2b3ec96ad977c7d8e263
+== virtax-worker: 67219944 and 67219944 bytes
+   id40: 15da036a1c4e.. at 2 places, 061b3618bd52.. at 2 places, the same places: True
+   id12: 15da036a1c4e.. at 3 places, 061b3618bd52.. at 3 places, the same places: True
+   our40: 0c6fcfa0f832.. at 0 places, 592c7376d606.. at 0 places, the same places: True
+   our12: 0c6fcfa0f832.. at 0 places, 592c7376d606.. at 0 places, the same places: True
+   differing bytes 168: gnu 20, go 58, id12 12, id40 78
+== virtax-vmm: 9635320 and 9635320 bytes
+   id40: 15da036a1c4e.. at 0 places, 061b3618bd52.. at 0 places, the same places: True
+   id12: 15da036a1c4e.. at 1 places, 061b3618bd52.. at 1 places, the same places: True
+   our40: 0c6fcfa0f832.. at 0 places, 592c7376d606.. at 0 places, the same places: True
+   our12: 0c6fcfa0f832.. at 0 places, 592c7376d606.. at 0 places, the same places: True
+   differing bytes 32: gnu 20, id12 12
+== virtax-control: 35949128 and 35949128 bytes
+   id40: 15da036a1c4e.. at 0 places, 061b3618bd52.. at 0 places, the same places: True
+   id12: 15da036a1c4e.. at 1 places, 061b3618bd52.. at 1 places, the same places: True
+   our40: 0c6fcfa0f832.. at 1 places, 592c7376d606.. at 1 places, the same places: True
+   our12: 0c6fcfa0f832.. at 2 places, 592c7376d606.. at 2 places, the same places: True
+   differing bytes 99: gnu 20, id12 12, imm 16, our12 12, our40 39
+== virtax-ingress: 36850760 and 36850760 bytes
+   id40: 15da036a1c4e.. at 0 places, 061b3618bd52.. at 0 places, the same places: True
+   id12: 15da036a1c4e.. at 1 places, 061b3618bd52.. at 1 places, the same places: True
+   our40: 0c6fcfa0f832.. at 0 places, 592c7376d606.. at 0 places, the same places: True
+   our12: 0c6fcfa0f832.. at 0 places, 592c7376d606.. at 0 places, the same places: True
+   differing bytes 32: gnu 20, id12 12
+== virtax-install: 10127472 and 10127472 bytes
+   id40: 15da036a1c4e.. at 0 places, 061b3618bd52.. at 0 places, the same places: True
+   id12: 15da036a1c4e.. at 0 places, 061b3618bd52.. at 0 places, the same places: True
+   our40: 0c6fcfa0f832.. at 0 places, 592c7376d606.. at 0 places, the same places: True
+   our12: 0c6fcfa0f832.. at 0 places, 592c7376d606.. at 0 places, the same places: True
+   differing bytes 0: 
+== vx: 13995976 and 13995976 bytes
+   id40: 15da036a1c4e.. at 0 places, 061b3618bd52.. at 0 places, the same places: True
+   id12: 15da036a1c4e.. at 0 places, 061b3618bd52.. at 0 places, the same places: True
+   our40: 0c6fcfa0f832.. at 1 places, 592c7376d606.. at 1 places, the same places: True
+   our12: 0c6fcfa0f832.. at 2 places, 592c7376d606.. at 2 places, the same places: True
+   differing bytes 87: gnu 20, imm 16, our12 12, our40 39
+RESULT every differing byte lies in the ids
