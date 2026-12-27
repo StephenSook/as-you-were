@@ -586,7 +586,7 @@ def luminance(rgb):
 
 
 def measure(pictures, tmp_path):
-    """Use real font metrics, including the condensed heading. Keep the browser profile local."""
+    """Use real font metrics, including the condensed heading."""
     try:
         chrome = hundred.draw.browser()
     except hundred.draw.Refused as exc:
@@ -617,10 +617,8 @@ def measure(pictures, tmp_path):
     page.write_text("<!doctype html><body>" + "".join(p.decode() for p in pictures) + script, encoding="utf-8")
     report = tmp_path / "measured.html"
     with report.open("wb") as out:
-        subprocess.run([chrome, "--headless", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
-                        "--disable-background-networking", "--disable-component-update", "--disable-gpu",
-                        "--user-data-dir=" + str(tmp_path / "profile"), "--virtual-time-budget=5000",
-                        "--dump-dom", page.as_uri()], stdout=out, stderr=subprocess.DEVNULL, timeout=30, check=True)
+        hundred.draw.browse(chrome, "--virtual-time-budget=5000", "--dump-dom", page.as_uri(),
+                            stdout=out, stderr=subprocess.DEVNULL, timeout=30)
     found = re.search(r"<pre>(.+)</pre>", report.read_text(encoding="utf-8"))
     assert found, "the browser did not return the measured boxes"
     return json.loads(html.unescape(found[1]))
