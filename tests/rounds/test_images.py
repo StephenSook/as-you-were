@@ -5,6 +5,7 @@ import argparse
 from contextlib import ExitStack
 import json
 from pathlib import Path
+import re
 import shutil
 import signal
 import subprocess
@@ -286,3 +287,22 @@ def test_both_judges_say_the_same_of_the_witness_beside_the_images(name, tmp_pat
     said = images_judge.report(tmp_path / name)
     assert replay(tmp_path / name / "1-live")[0] == "PASS" and replay(tmp_path / name / "1-panic")[0] == said["witness"]
     assert images_judge.expected(tmp_path / name, said)
+
+
+def test_the_page_says_what_was_counted():
+    """Each image has its row, with the wait that count.txt gives, and the page names the digests that ran."""
+    if not RUNS:
+        return
+    page, text = ((RECORDED / name).read_text(encoding="utf-8") for name in ("README.md", "count.txt"))
+    ours, control = (dict(re.findall(r"^  (\w+) (.*)$", text.split(f"== {name}:")[1].split("== ")[0], re.M)) for name in ("images-1", "images-plain-1"))
+    titles = dict(zip(("nginx", "mysql", "memcached", "vault", "node", "java"), re.findall(r"^\| (?!Image )([^|]+?) \| .* \| went on \| ([\d,]+) ms \|", page, re.M)))
+    assert set(ours) == set(control) == set(titles) and all(line.startswith("FAIL ") for line in control.values())
+    for name, (title, wait) in titles.items():
+        assert ours[name] == f"PASS went_on silent for {wait} ms" and name in title.lower().replace(".js", ""), name
+    longest = max((wait for _, wait in titles.values()), key=lambda wait: int(wait.replace(",", "")))
+    assert f"The longest wait of a client was {longest} ms." in page
+    for name in RUNS:
+        with tarfile.open(RECORDED / f"{name}.tar.xz") as packed:
+            ran = json.loads(packed.extractfile(f"{name}/images.json").read())
+        assert ran == {name: image for name, (_, image) in images.IMAGES.items()}
+        assert all(image.split("@sha256:")[1] in (RECORDED / "PLAN-IMAGES.md").read_text(encoding="utf-8") for image in ran.values())

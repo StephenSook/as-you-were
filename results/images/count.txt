@@ -1,0 +1,19 @@
+== images-1: our build 0c6fcfa0f832384c4eae844b706a80969fa05be1
+witness PASS
+  java PASS went_on silent for 3,939 ms
+  memcached PASS went_on silent for 3,764 ms
+  mysql PASS went_on silent for 3,907 ms
+  nginx PASS went_on silent for 3,844 ms
+  node PASS went_on silent for 3,884 ms
+  vault PASS went_on silent for 3,899 ms
+FACT {"worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "images-1", "id": "images-1-went-on", "value": 6, "unit": "images", "n": 6}
+FACT {"worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "images-1", "id": "images-1-longest-pause-ms", "value": 3939, "unit": "ms", "n": 6}
+== images-plain-1: virtax alone, vx 0.1.19
+witness FAIL
+  java FAIL connection_ended another_connection
+  memcached FAIL connection_ended another_connection
+  mysql FAIL connection_ended another_connection
+  nginx FAIL connection_ended another_connection
+  node FAIL connection_ended another_connection
+  vault FAIL connection_ended another_connection
+FACT {"worst": null, "commit": "a0309e05387cfb125a49a1eb7f311a0b5ef0de70", "run": "images-plain-1", "id": "images-plain-1-went-on", "value": 0, "unit": "images", "n": 6}

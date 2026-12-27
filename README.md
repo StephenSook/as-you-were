@@ -170,6 +170,8 @@ With our build 35828c8be2ca the open sessions of psql, redis-cli and curl went o
 
 <!-- end of what arms.py made -->
 
+[Six other stock images](results/images/README.md) went through one crash each with our build `0c6fcfa0f832`: nginx, MySQL, memcached, Vault, Node.js and Java. All six kept their client's connection, and those that keep something in memory still had it. With virtax alone every connection was gone. Node.js and Java ran a few lines of ours. <!-- fact: images-1-went-on, images-plain-1-went-on -->
+
 [How the two tests differ](docs/NUMBERS.md#what-the-table-of-virtual-servers-leaves-out)
 
 </details>
