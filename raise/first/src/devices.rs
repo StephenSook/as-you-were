@@ -48,6 +48,13 @@ pub fn stops(driver: &str) -> bool {
     RESETS.contains(&(driver, true))
 }
 
+/// Drivers that keep their card also when it did not let go of what the dead Linux had given it, and what they write into
+/// the kernel's log when it did. The security processor of AMD (drivers/crypto/ccp) has a ring in memory that it reaches by
+/// its address there, past the bus and past the IOMMU (tee-dev.c, tee_alloc_ring). Its driver has a ring that is still in
+/// use ended and makes a new one (tee_init_ring). When that fails the card stays with the driver all the same (sp-dev.c,
+/// sp_init).
+const SAYS: [(&str, &str); 1] = [("ccp", "tee enabled")];
+
 /// The last word of a line of the list.
 const HELD: &str = "held";
 const FREE: &str = "free";
@@ -352,10 +359,40 @@ pub fn without_driver(pci: &Path) -> Quiet {
     done
 }
 
+/// What `forget` needs of the kernel.
+#[derive(Clone, Copy)]
+pub struct Kernel<'a> {
+    /// Has it load the driver for a card of this kind. That does nothing when the driver is there already.
+    pub load: &'a dyn Fn(&str) -> Result<(), String>,
+    /// Has it look for a driver for the card at this address, among those that are there.
+    pub offer: &'a dyn Fn(&str) -> Result<(), String>,
+    /// Its log, a record each.
+    pub log: &'a dyn Fn() -> Result<Vec<String>, String>,
+}
+
+/// Why it is not known that a card with this driver let go of the dead Linux' memory, for a driver that `SAYS` it.
+fn unsaid(card: &Card, driver: &str, kernel: Kernel) -> Option<String> {
+    let (_, words) = SAYS.iter().find(|(name, _)| *name == driver)?;
+    let line = format!("{driver} {}: {words}", card.at);
+    let own = |record: &String| {
+        // "priority,number,microseconds,flags;text", and what a program writes there has a priority of 8 or more.
+        let (head, text) = record.split_once(';')?;
+        let priority: u32 = head.split(',').next()?.parse().ok()?;
+        (priority < 8 && text.lines().next() == Some(line.as_str())).then_some(())
+    };
+    let why = match (kernel.log)() {
+        Ok(log) if log.iter().any(|record| own(record).is_some()) => return None,
+        Ok(_) => String::new(),
+        Err(error) => format!(": {error}"),
+    };
+    let Card { at, id, .. } = card;
+    Some(format!("card {at} ({id}) has its driver, {driver}, and the kernel's log does not say of it \"{words}\"{why}"))
+}
+
 /// The same, and every card forgets what the dead Linux had asked of it: the driver that comes later may give it the bus
 /// back before it resets it, and by then that memory belongs to somebody else. `list` is what the loader saw: a card that
 /// is not on it, and not on the bus either, was asked for nothing.
-pub fn forget(pci: &Path, list: &str, load: impl Fn(&str) -> Result<(), String>) -> Quiet {
+pub fn forget(pci: &Path, list: &str, kernel: Kernel) -> Quiet {
     // What had the bus until now is not to be seen any more after that.
     let on_bus = writers(pci);
     let mut done = without_driver(pci);
@@ -370,8 +407,13 @@ pub fn forget(pci: &Path, list: &str, load: impl Fn(&str) -> Result<(), String>)
         list.lines().any(|line| line.starts_with(&format!("{} {} ", card.at, card.id)))
             || on_bus.iter().any(|one| one.at == card.at)
     };
-    for card in cards.iter().filter(|card| card.driver.is_none()) {
+    for card in &cards {
         let name = format!("card {} ({})", card.at, card.id);
+        if let Some(driver) = &card.driver {
+            // It may have failed before this was asked, for example when this runs for the second time.
+            done.reasons.extend(had_orders(card).then(|| unsaid(card, driver, kernel)).flatten());
+            continue;
+        }
         if !had_orders(card) {
             done.said
                 .push(format!("{name} has no driver here and never had the bus in the dead Linux: nothing to forget"));
@@ -408,11 +450,18 @@ pub fn forget(pci: &Path, list: &str, load: impl Fn(&str) -> Result<(), String>)
         }
         // Its driver resets it before it uses it, and now everything that it could still write to is the dead Linux'.
         let kind = fs::read_to_string(card.folder.join("modalias")).map_err(|error| error.to_string());
-        let loaded = kind.and_then(|kind| load(kind.trim()));
+        let mut given = kind.and_then(|kind| (kernel.load)(kind.trim()));
+        if driver(&card.folder).is_none() {
+            // The first program has loaded some while none could have a card (main.rs, same_processor).
+            given = given.and_then(|()| (kernel.offer)(&card.at));
+        }
         if let Some(driver) = driver(&card.folder) {
-            done.said.push(format!("{name} offers no reset: it has its driver now, {driver}"));
+            match unsaid(card, &driver, kernel) {
+                None => done.said.push(format!("{name} offers no reset: it has its driver now, {driver}")),
+                Some(why) => done.reasons.push(why),
+            }
         } else {
-            let why = loaded.err().map(|error| format!(": {error}")).unwrap_or_default();
+            let why = given.err().map(|error| format!(": {error}")).unwrap_or_default();
             done.reasons
                 .push(format!("{name} had the bus in the dead Linux, has no driver here and offers no reset{why}"));
         }
@@ -754,7 +803,11 @@ mod tests {
         assert_eq!(without_driver(&bus.0.join("none")).reasons.len(), 1);
     }
 
-    const NONE: fn(&str) -> Result<(), String> = |kind| panic!("nothing needs a driver for {kind}");
+    const NONE: Kernel = Kernel {
+        load: &|kind| panic!("nothing needs a driver for {kind}"),
+        offer: &|at| panic!("nothing asks for a driver for {at}"),
+        log: &|| panic!("nothing asks the kernel's log"),
+    };
 
     #[test]
     fn a_card_is_off_the_bus_then_reset_then_looked_at_again() {
@@ -820,11 +873,22 @@ mod tests {
         let disk = bus.card("0000:00:1f.2", "0x010601", None, 3);
         fs::write(disk.join("modalias"), "pci:v00008086d0000159B\n").expect("modalias");
         let list = "0000:00:1f.2 8086:159b ahci held\n";
-        let why = |load: fn(&str) -> Result<(), String>| forget(&bus.0, list, load).reasons;
+        let offered = std::cell::Cell::new(0);
+        let offer = |at: &str| {
+            assert_eq!(at, "0000:00:1f.2");
+            offered.set(offered.get() + 1);
+            Ok(())
+        };
+        let why = |load: fn(&str) -> Result<(), String>| {
+            forget(&bus.0, list, Kernel { load: &load, offer: &offer, ..NONE }).reasons
+        };
         let words =
             "card 0000:00:1f.2 (8086:159b) had the bus in the dead Linux, has no driver here and offers no reset";
         assert_eq!(why(|_| Ok(())), [words]);
         assert_eq!(why(|_| Err("no such module".into())), [format!("{words}: no such module")]);
+        assert_eq!(offered.get(), 1, "a card is offered only when its driver could be loaded");
+        let refused = Kernel { load: &|_| Ok(()), offer: &|_| Err("drivers_probe: no".into()), ..NONE };
+        assert_eq!(forget(&bus.0, list, refused).reasons, [format!("{words}: drivers_probe: no")]);
         let driver = |kind: &str| {
             assert_eq!(kind, "pci:v00008086d0000159B");
             let from = bus.0.with_file_name("drivers/ahci/module");
@@ -832,9 +896,78 @@ mod tests {
             fs::write(from.join("initstate"), "live\n").expect("a module");
             symlink(from.parent().expect("a driver"), disk.join("driver")).map_err(|error| error.to_string())
         };
-        let done = forget(&bus.0, list, driver);
+        let done = forget(&bus.0, list, Kernel { load: &driver, ..NONE });
         assert_eq!(done.reasons, [""; 0]);
         assert_eq!(done.said, ["card 0000:00:1f.2 (8086:159b) offers no reset: it has its driver now, ahci"]);
+    }
+
+    /// A card without a reset, with the driver's folder as it is when the module is there and has no card.
+    fn waiting(bus: &Bus, at: &str, driver: &str) -> (PathBuf, PathBuf) {
+        let card = bus.card(at, "0x108000", None, 3);
+        fs::write(card.join("modalias"), "pci:v00001022d00001649\n").expect("modalias");
+        let from = bus.0.with_file_name("drivers").join(driver);
+        fs::create_dir_all(from.join("module")).expect("a driver");
+        fs::write(from.join("module/initstate"), "live\n").expect("a module");
+        (card.join("driver"), from)
+    }
+
+    /// The first program loads KVM while no driver may have a card, and KVM for AMD brings the driver of the security
+    /// processor along. Loading it again then does nothing: the kernel has to be asked to look for a driver once more.
+    #[test]
+    fn a_driver_that_was_loaded_while_none_could_have_a_card_is_offered_its_card() {
+        let bus = Bus::new();
+        let (link, from) = waiting(&bus, "0000:00:1f.2", "ahci");
+        let list = "0000:00:1f.2 8086:159b ahci held\n";
+        let offer = |at: &str| {
+            assert_eq!(at, "0000:00:1f.2");
+            symlink(&from, &link).map_err(|error| error.to_string())
+        };
+        let done = forget(&bus.0, list, Kernel { load: &|_| Ok(()), offer: &offer, ..NONE });
+        assert_eq!(done.reasons, [""; 0]);
+        assert_eq!(done.said, ["card 0000:00:1f.2 (8086:159b) offers no reset: it has its driver now, ahci"]);
+    }
+
+    /// The driver of the security processor keeps its card also when that did not let go of the dead Linux' ring. Then only
+    /// the kernel's log says that it did.
+    #[test]
+    fn a_driver_that_keeps_its_card_after_a_failure_proves_nothing() {
+        let good = "5,812,1234567,-;ccp 0000:07:00.2: tee enabled\n SUBSYSTEM=pci\n DEVICE=+pci:0000:07:00.2\n";
+        let busy = "6,811,1234560,-;ccp 0000:07:00.2: tee: ring init command failed with busy status, retrying\n";
+        let why = "card 0000:07:00.2 (8086:159b) has its driver, ccp, and the kernel's log does not say of it \"tee enabled\"";
+        let cases: [(&[&str], bool); 7] = [
+            (&[good], true),
+            (&[busy, good], true),
+            (&[], false),
+            (&[busy, "5,813,1234568,-;ccp 0000:07:00.2: tee initialization failed\n"], false),
+            // Another card, a line that only names it, and one that a program wrote.
+            (&["5,812,1234567,-;ccp 0000:08:00.2: tee enabled\n"], false),
+            (&["5,812,1234567,-;somebody says: ccp 0000:07:00.2: tee enabled\n"], false),
+            (&["13,812,1234567,-;ccp 0000:07:00.2: tee enabled\n"], false),
+        ];
+        for (records, fine) in cases {
+            let bus = Bus::new();
+            let (link, from) = waiting(&bus, "0000:07:00.2", "ccp");
+            let list = "0000:07:00.2 8086:159b ccp held\n";
+            let log = || Ok(records.iter().map(|record| (*record).to_owned()).collect());
+            let offer = |_: &str| symlink(&from, &link).map_err(|error| error.to_string());
+            let kernel = Kernel { load: &|_| Ok(()), offer: &offer, log: &log };
+            // The second time the card has its driver from the start, and that proves no more than before.
+            for time in ["the first time", "once more"] {
+                let done = forget(&bus.0, list, kernel);
+                let want: &[&str] = if fine { &[] } else { &[why] };
+                assert_eq!(done.reasons, want, "{records:?}, {time}");
+                assert_eq!(done.said.len(), usize::from(fine && time == "the first time"), "{:?}", done.said);
+            }
+            let unread = forget(&bus.0, list, Kernel { log: &|| Err("/dev/kmsg: no".into()), ..kernel });
+            assert_eq!(unread.reasons, [format!("{why}: /dev/kmsg: no")]);
+        }
+    }
+
+    #[test]
+    fn a_card_that_was_asked_for_nothing_needs_no_word_of_its_driver() {
+        let bus = Bus::new();
+        bus.card("0000:07:00.2", "0x108000", Some("ccp"), 3);
+        assert_eq!(forget(&bus.0, "", NONE).reasons, [""; 0]);
     }
 
     /// The graphics of a processor share their place on the bus with other parts of it. The kernel offers a reset for them,

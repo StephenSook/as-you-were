@@ -13,8 +13,9 @@ use std::process::Command;
 use std::time::Instant;
 
 use raise_dead::{Dead, Vmcore, beginning, give_away, words};
+use raise_first::devices::{self, Kernel};
 use raise_first::grow::{self, Block, Door, Known, Online, Plan, Span, Use};
-use raise_first::{devices, holders, iommu};
+use raise_first::{holders, iommu, named};
 use serde::{Deserialize, Serialize};
 
 use crate::kernel::{Memory, Types, address, build};
@@ -31,6 +32,8 @@ const CPUINFO: &str = "/proc/cpuinfo";
 const PROCESSORS: &str = "/sys/devices/system/cpu";
 /// By its full name: this runs before the server's own system has set a path.
 const MODPROBE: &str = "/usr/sbin/modprobe";
+/// Whoever writes the address of a card there has the kernel look for a driver for it.
+const PROBE: &str = "/sys/bus/pci/drivers_probe";
 /// Why it did not end well, for `raise loaded`. It stays until something else is loaded.
 pub const WRONG: &str = "/run/raise/unready/grow";
 /// There from the first byte on until all is done. Each block is a moment in which nothing would start the second
@@ -127,7 +130,8 @@ fn kilobytes(name: &str) -> Result<u64, String> {
 /// What may be taken. Everything that is read of the dead Linux is read here, and nothing of it afterwards.
 fn look(spare: &[Span]) -> Result<(Plan, u64), Vec<String>> {
     let list = fs::read_to_string(devices::CARDS).map_err(|error| vec![format!("{}: {error}", devices::CARDS)])?;
-    let cards = devices::forget(Path::new(devices::PCI), &list, driver);
+    let kernel = Kernel { load: &driver, offer: &offer, log: &named::log };
+    let cards = devices::forget(Path::new(devices::PCI), &list, kernel);
     for card in &cards.said {
         say(card);
     }
@@ -182,6 +186,11 @@ fn look(spare: &[Span]) -> Result<(Plan, u64), Vec<String>> {
 fn driver(kind: &str) -> Result<(), String> {
     let done = Command::new(MODPROBE).args(["--", kind]).output().map_err(|error| format!("{MODPROBE}: {error}"))?;
     if done.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&done.stderr).trim().replace('\n', " ")) }
+}
+
+/// Has the kernel offer the card at this address to the drivers that are there. It answers when the driver is done.
+fn offer(at: &str) -> Result<(), String> {
+    fs::write(PROBE, at).map_err(|error| format!("{PROBE}: {error}"))
 }
 
 /// Why its processors, or the firmware behind them, may still use the dead Linux' memory.
