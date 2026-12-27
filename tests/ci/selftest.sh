@@ -1219,13 +1219,18 @@ keys_group() {
   mkdir -p "$work/clean/sub" "$work/text" "$work/packed" "$work/empty"
   printf 'b3BlbnNzaC1rZXktdjEAAAAABG5vbmU\nabc==\n' > "$work/clean/console.txt"
   printf 'nothing\n' > "$work/clean/sub/journal"
-  want 0 'no line of the key is in 2 files' 'keys: marks and short ends of a key are not the key' run clean
+  want 0 'files: 2, links: 0' 'keys: marks and short ends of a key are not the key' run clean
   printf 'x %s y\n' "$body" > "$work/text/console-1.txt"
   want 1 'console-1.txt' 'keys: a line of the key in a log' run text
   printf '\0\0%s\0' "$body" | gzip > "$work/packed/journal.gz"
   want 1 'journal.gz' 'keys: a line of the key in a compressed file' run packed
-  want 1 '2: keys: ' 'keys: an empty folder is not a clean one' code "$key" "$work/empty"
-  want 1 '2: keys: the key file holds no line' 'keys: a key file that holds nothing' code "$work/short-key" "$work/clean"
+  mkdir "$work/deeper" "$work/closed"
+  tar -C "$work" -cJf "$work/deeper/raw.tar.xz" packed
+  want 1 'in raw.tar.xz' 'keys: a line of the key in a packed folder with a packed file' run deeper
+  printf 'PK\3\4 and more\n' > "$work/closed/one.zip"
+  want 1 '2: key files: 1' 'keys: a file that cannot be opened is not a clean one' code "$key" "$work/closed"
+  want 1 '2: key files: 1' 'keys: an empty folder is not a clean one' code "$key" "$work/empty"
+  want 1 'NOT SEARCHED: each key file has to have a line' 'keys: a key file that holds nothing' code "$work/short-key" "$work/clean"
 }
 
 trees_group() {
@@ -1960,7 +1965,7 @@ case $group in
     controls_group
     ;;
   keys)
-    planned=5
+    planned=7
     keys_group
     ;;
   faults)

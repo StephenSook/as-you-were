@@ -8,6 +8,7 @@ import lzma
 import os
 from pathlib import Path
 import secrets
+import socket
 import subprocess
 import sys
 import tarfile
@@ -16,6 +17,7 @@ import zipfile
 import pytest
 
 import look_for_keys as look
+import run
 
 PROGRAM = Path(look.__file__)
 
@@ -202,15 +204,67 @@ def test_the_whole_stream_of_a_tar_is_searched_whatever_its_heads_say(keys, fold
     assert look.main(folder, *keys) == 1
 
 
-def test_a_zip_is_not_opened_and_that_is_told(keys, folder, capsys):
-    """No program of ours leaves one in a folder of results."""
+def zstd(data):
+    return subprocess.run(["zstd", "-qc"], input=data, capture_output=True, check=True).stdout
+
+
+def zipped(data):
     file = io.BytesIO()
     with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as packed:
-        packed.writestr("log.txt", "nothing\n")
-    (folder / "deep/one.bin").write_bytes(file.getvalue())
-    assert look.main(folder, *keys) == 2
+        packed.writestr("log.txt", data)
+    return file.getvalue()
+
+
+@pytest.mark.parametrize("made, words", [
+    (lambda data: data, "FOUND"), (gzip.compress, "FOUND"), (lzma.compress, "FOUND"), (bz2.compress, "FOUND"),
+    (lambda data: tar(data, "w:xz"), "FOUND"), (lambda data: gzip.compress(gzip.compress(data)), "FOUND"),
+    (lambda data: tar(gzip.compress(data)), "FOUND"), (lambda data: gzip.compress(tar(gzip.compress(data))), "FOUND"),
+    (lambda data: gzip.compress(b"nothing\n") + lzma.compress(data), "FOUND"),
+    (lambda data: gzip.compress(b"nothing\n") + b"\1" + gzip.compress(data), "unchecked"),
+    (lambda data: gzip.compress(data)[:-30], "FOUND"), (lambda data: gzip.compress(bytes(9999) + data)[:40], "unchecked"),
+    (zstd, "unchecked or FOUND"), (zipped, "unchecked"),  # zstd can leave a line as it is.
+    (lambda data: lzma.compress(data, lzma.FORMAT_ALONE), "unchecked")],
+    ids=["a text", "gzip", "xz", "bzip2", "tar.xz", "gzip in gzip", "gzip in tar", "gzip in tar.gz", "xz after gzip", "gzip after one more byte",
+         "a gzip that is cut off behind it", "a gzip that is cut off before it", "zstd", "zip", "the older form of xz"])
+def test_no_round_is_called_checked_with_a_key_in_a_packed_file(keys, folder, made, words):
+    """key_scan() is what every program asks that plays rounds."""
+    assert run.key_scan(keys, folder) == "checked"
+    (folder / "deep/one.bin").write_bytes(made(b"sshd: " + one_line(keys[0]) + b" end\n" + b"and much more\n" * 99))
+    assert run.key_scan(keys, folder) in words.split(" or ")
+
+
+def test_a_key_in_a_file_that_is_no_text_is_searched_for_by_its_lines_too(folder, tmp_path):
+    """The keys that only a server has come in one file. One that is no text must not hide the lines of the others."""
+    line = secrets.token_hex(20).encode()
+    (tmp_path / "own").write_bytes(b"\0\xff a strange key\n" + line + b"\n")
+    assert run.key_scan([tmp_path / "own"], folder) == "checked"
+    (folder / "log.txt").write_bytes(b"sshd: " + line + b" end\n")
+    assert run.key_scan([tmp_path / "own"], folder) == "FOUND"
+
+
+def test_a_file_without_a_content_is_no_hindrance(keys, folder):
+    os.mkfifo(folder / "fifo")
+    with socket.socket(socket.AF_UNIX) as one:
+        one.bind(f"/proc/self/fd/{os.open(folder, os.O_PATH)}/socket")  # The whole path can be too long for one.
+    assert run.key_scan(keys, folder) == "checked"
+
+
+def test_the_names_of_the_files_come_only_when_asked_for(keys, folder, capsys):
+    line = one_line(keys[4])
+    (folder / "deep/leak.txt").write_bytes(line)
+    (folder / line.decode()).write_text("")
+    assert look.main(folder, *keys) == 1 and "leak.txt" not in capsys.readouterr().out
+    assert look.main(folder, *keys, names=True) == 1
     said = capsys.readouterr().out
-    assert "not opened or not read to the end: 1\n" in said and "NOT SEARCHED IN FULL" in said
+    assert "  in deep/leak.txt\n" in said and "  in a file whose name holds a key\n" in said and line.decode() not in said
+
+
+def test_whatever_stops_the_search_is_no_good_end(keys, folder, monkeypatch, capsys):
+    monkeypatch.setattr(look, "planted", lambda lines: 1 / 0)
+    monkeypatch.setattr(sys, "argv", ["look_for_keys.py", str(folder), *map(str, keys)])
+    with pytest.raises(SystemExit) as end:
+        look.program()
+    assert end.value.code == 2 and capsys.readouterr().out.endswith("NOT SEARCHED: ZeroDivisionError\n")
 
 
 def test_it_never_says_a_key_or_writes_a_file(keys, folder):
