@@ -2145,7 +2145,7 @@
     "n": 10,
     "run": "the commands in results/kernels/README.md",
     "source_line": "results/kernels/PLAN-6.17-INSTALLED.md:1",
-    "source_sha256": "bdad8fa86830210fb25f7c2147d94d857ac668e35c0c9d46d1e984d40eb6cbb5",
+    "source_sha256": "f196fe4b76eb3ad1c36230529c9fcc7e65d09b9c9e1184636d515e23bec801d6",
     "unit": "of the rounds: a machine went on whole on Linux 7.0.0-44-generic",
     "value": 10,
     "worst": 10
@@ -2155,7 +2155,7 @@
     "n": 10,
     "run": "the commands in results/kernels/README.md",
     "source_line": "results/kernels/PLAN-6.17-INSTALLED.md:1",
-    "source_sha256": "bdad8fa86830210fb25f7c2147d94d857ac668e35c0c9d46d1e984d40eb6cbb5",
+    "source_sha256": "f196fe4b76eb3ad1c36230529c9fcc7e65d09b9c9e1184636d515e23bec801d6",
     "unit": "%",
     "value": 26,
     "worst": 26
@@ -2165,7 +2165,7 @@
     "n": 11,
     "run": "the commands in results/kernels/README.md",
     "source_line": "results/kernels/PLAN-6.17-INSTALLED.md:1",
-    "source_sha256": "bdad8fa86830210fb25f7c2147d94d857ac668e35c0c9d46d1e984d40eb6cbb5",
+    "source_sha256": "f196fe4b76eb3ad1c36230529c9fcc7e65d09b9c9e1184636d515e23bec801d6",
     "unit": "of the rounds: a machine went on whole on Linux 6.17.0-42-generic",
     "value": 10,
     "worst": 10
@@ -2539,6 +2539,106 @@
     "unit": "microseconds",
     "value": 88.0,
     "worst": 25649.7
+  },
+  "dozens-1-pause-ms": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 32,
+    "run": "dozens-1",
+    "source_line": "results/dozens/count.txt:44",
+    "source_sha256": "78df7748fd11d5a7ed28b251f3963cffdc540139aa0f9d1417c3227a7d7517f4",
+    "unit": "ms",
+    "value": 7905,
+    "worst": 9429
+  },
+  "dozens-1-shortest-pause-ms": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 32,
+    "run": "dozens-1",
+    "source_line": "results/dozens/count.txt:46",
+    "source_sha256": "78df7748fd11d5a7ed28b251f3963cffdc540139aa0f9d1417c3227a7d7517f4",
+    "unit": "ms",
+    "value": 6743,
+    "worst": null
+  },
+  "dozens-1-stopped-later": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 32,
+    "run": "dozens-1",
+    "source_line": "results/dozens/count.txt:45",
+    "source_sha256": "78df7748fd11d5a7ed28b251f3963cffdc540139aa0f9d1417c3227a7d7517f4",
+    "unit": "machines",
+    "value": 13,
+    "worst": null
+  },
+  "dozens-1-went-on": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 32,
+    "run": "dozens-1",
+    "source_line": "results/dozens/count.txt:43",
+    "source_sha256": "78df7748fd11d5a7ed28b251f3963cffdc540139aa0f9d1417c3227a7d7517f4",
+    "unit": "machines",
+    "value": 19,
+    "worst": null
+  },
+  "dozens-2-pause-ms": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 32,
+    "run": "dozens-2",
+    "source_line": "results/dozens/count.txt:88",
+    "source_sha256": "78df7748fd11d5a7ed28b251f3963cffdc540139aa0f9d1417c3227a7d7517f4",
+    "unit": "ms",
+    "value": 6899,
+    "worst": 7412
+  },
+  "dozens-2-room-mib": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 32,
+    "run": "dozens-2",
+    "source_line": "results/dozens/count.txt:90",
+    "source_sha256": "78df7748fd11d5a7ed28b251f3963cffdc540139aa0f9d1417c3227a7d7517f4",
+    "unit": "MiB",
+    "value": 320,
+    "worst": 320
+  },
+  "dozens-2-shortest-pause-ms": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 32,
+    "run": "dozens-2",
+    "source_line": "results/dozens/count.txt:91",
+    "source_sha256": "78df7748fd11d5a7ed28b251f3963cffdc540139aa0f9d1417c3227a7d7517f4",
+    "unit": "ms",
+    "value": 5648,
+    "worst": null
+  },
+  "dozens-2-stopped-later": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 32,
+    "run": "dozens-2",
+    "source_line": "results/dozens/count.txt:89",
+    "source_sha256": "78df7748fd11d5a7ed28b251f3963cffdc540139aa0f9d1417c3227a7d7517f4",
+    "unit": "machines",
+    "value": 0,
+    "worst": null
+  },
+  "dozens-2-went-on": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 32,
+    "run": "dozens-2",
+    "source_line": "results/dozens/count.txt:87",
+    "source_sha256": "78df7748fd11d5a7ed28b251f3963cffdc540139aa0f9d1417c3227a7d7517f4",
+    "unit": "machines",
+    "value": 32,
+    "worst": null
+  },
+  "dozens-plain-2-went-on": {
+    "commit": "7cbf68130d6b0c40485b85b77265333af257d89b",
+    "n": 32,
+    "run": "dozens-plain-2",
+    "source_line": "results/dozens/count.txt:131",
+    "source_sha256": "78df7748fd11d5a7ed28b251f3963cffdc540139aa0f9d1417c3227a7d7517f4",
+    "unit": "machines",
+    "value": 0,
+    "worst": null
   },
   "elsewhere-ours-00354d0e3-alive-no-start": {
     "commit": "93add78e3",
@@ -3810,6 +3910,36 @@
     "value": 0,
     "worst": 0
   },
+  "images-1-longest-pause-ms": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 6,
+    "run": "images-1",
+    "source_line": "results/images/count.txt:10",
+    "source_sha256": "275110fdcf708a757ad70a86a58b644c0bab8b03ea4a98a97e407a03fcb3d9a6",
+    "unit": "ms",
+    "value": 3939,
+    "worst": null
+  },
+  "images-1-went-on": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 6,
+    "run": "images-1",
+    "source_line": "results/images/count.txt:9",
+    "source_sha256": "275110fdcf708a757ad70a86a58b644c0bab8b03ea4a98a97e407a03fcb3d9a6",
+    "unit": "images",
+    "value": 6,
+    "worst": null
+  },
+  "images-plain-1-went-on": {
+    "commit": "a0309e05387cfb125a49a1eb7f311a0b5ef0de70",
+    "n": 6,
+    "run": "images-plain-1",
+    "source_line": "results/images/count.txt:19",
+    "source_sha256": "275110fdcf708a757ad70a86a58b644c0bab8b03ea4a98a97e407a03fcb3d9a6",
+    "unit": "images",
+    "value": 0,
+    "worst": null
+  },
   "import-files": {
     "commit": "a006df66d44a2b73fbdb4314fc333fed5eef8790",
     "n": 2478,
@@ -3890,12 +4020,22 @@
     "value": 0,
     "worst": null
   },
+  "kernels-confirmed-before-on-disk-qemu-0c6fcfa0-0c6fcfa0": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 153,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:47",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
+    "unit": "writes",
+    "value": 153,
+    "worst": null
+  },
   "kernels-confirmed-before-on-disk-qemu-6db2bdf1-3ab04ec2": {
     "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
     "n": 89,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:35",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:49",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "writes",
     "value": 89,
     "worst": null
@@ -3904,8 +4044,8 @@
     "commit": "ba6bb05131a7052e2ce592ccbd0145a26818a180",
     "n": 99,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:37",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:51",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "writes",
     "value": 99,
     "worst": null
@@ -3914,8 +4054,8 @@
     "commit": "e3ee651fca6a6d6ca923b15f79c73e69763b8b6a",
     "n": 94,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:39",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:53",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "writes",
     "value": 94,
     "worst": null
@@ -3924,18 +4064,48 @@
     "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:16",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:19",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms, the longest wait for work after the comeback",
     "value": 179,
+    "worst": null
+  },
+  "kernels-later-joined-44-1": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:32",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
+    "unit": "ms, the longest wait for work after the comeback",
+    "value": 108,
+    "worst": null
+  },
+  "kernels-later-joined-56-1": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:35",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
+    "unit": "ms, the longest wait for work after the comeback",
+    "value": 93,
+    "worst": null
+  },
+  "kernels-later-joined-617-1": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:38",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
+    "unit": "ms, the longest wait for work after the comeback",
+    "value": 208,
     "worst": null
   },
   "kernels-new-installed-44-1": {
     "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:17",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:20",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms from the order to crash to an answer on a new connection",
     "value": 1906,
     "worst": null
@@ -3944,8 +4114,8 @@
     "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:19",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:22",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms from the order to crash to an answer on a new connection",
     "value": 1945,
     "worst": null
@@ -3954,8 +4124,8 @@
     "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:21",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:24",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms from the order to crash to an answer on a new connection",
     "value": 1981,
     "worst": null
@@ -3964,8 +4134,8 @@
     "commit": "e3ee651fca6a6d6ca923b15f79c73e69763b8b6a",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:23",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:26",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms from the order to crash to an answer on a new connection",
     "value": 1736,
     "worst": null
@@ -3974,8 +4144,8 @@
     "commit": "e3ee651fca6a6d6ca923b15f79c73e69763b8b6a",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:25",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:28",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms from the order to crash to an answer on a new connection",
     "value": 1609,
     "worst": null
@@ -3984,18 +4154,48 @@
     "commit": "e3ee651fca6a6d6ca923b15f79c73e69763b8b6a",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:27",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:30",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms from the order to crash to an answer on a new connection",
     "value": 1314,
+    "worst": null
+  },
+  "kernels-new-joined-44-1": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:33",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 4224,
+    "worst": null
+  },
+  "kernels-new-joined-56-1": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:36",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 3770,
+    "worst": null
+  },
+  "kernels-new-joined-617-1": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:39",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
+    "unit": "ms from the order to crash to an answer on a new connection",
+    "value": 3981,
     "worst": null
   },
   "kernels-new-repaired-617-1": {
     "commit": "ba6bb05131a7052e2ce592ccbd0145a26818a180",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:29",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:41",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms from the order to crash to an answer on a new connection",
     "value": 1834,
     "worst": null
@@ -4004,8 +4204,8 @@
     "commit": "ba6bb05131a7052e2ce592ccbd0145a26818a180",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:31",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:43",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms from the order to crash to an answer on a new connection",
     "value": 1247,
     "worst": null
@@ -4014,8 +4214,8 @@
     "commit": "ba6bb05131a7052e2ce592ccbd0145a26818a180",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:33",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:45",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms from the order to crash to an answer on a new connection",
     "value": 1465,
     "worst": null
@@ -4024,8 +4224,8 @@
     "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:15",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:18",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms without an answer",
     "value": 1666,
     "worst": null
@@ -4034,8 +4234,8 @@
     "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:18",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:21",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms without an answer",
     "value": 1656,
     "worst": null
@@ -4044,8 +4244,8 @@
     "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:20",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:23",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms without an answer",
     "value": 1769,
     "worst": null
@@ -4054,8 +4254,8 @@
     "commit": "e3ee651fca6a6d6ca923b15f79c73e69763b8b6a",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:22",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:25",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms without an answer",
     "value": 1488,
     "worst": null
@@ -4064,8 +4264,8 @@
     "commit": "e3ee651fca6a6d6ca923b15f79c73e69763b8b6a",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:24",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:27",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms without an answer",
     "value": 1332,
     "worst": null
@@ -4074,18 +4274,48 @@
     "commit": "e3ee651fca6a6d6ca923b15f79c73e69763b8b6a",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:26",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:29",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms without an answer",
     "value": 1025,
+    "worst": null
+  },
+  "kernels-silence-joined-44-1": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:31",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
+    "unit": "ms without an answer",
+    "value": 3921,
+    "worst": null
+  },
+  "kernels-silence-joined-56-1": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:34",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
+    "unit": "ms without an answer",
+    "value": 6747,
+    "worst": null
+  },
+  "kernels-silence-joined-617-1": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:37",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
+    "unit": "ms without an answer",
+    "value": 3598,
     "worst": null
   },
   "kernels-silence-repaired-617-1": {
     "commit": "ba6bb05131a7052e2ce592ccbd0145a26818a180",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:28",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:40",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms without an answer",
     "value": 1612,
     "worst": null
@@ -4094,8 +4324,8 @@
     "commit": "ba6bb05131a7052e2ce592ccbd0145a26818a180",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:30",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:42",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms without an answer",
     "value": 1009,
     "worst": null
@@ -4104,18 +4334,28 @@
     "commit": "ba6bb05131a7052e2ce592ccbd0145a26818a180",
     "n": 1,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:32",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:44",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "ms without an answer",
     "value": 1154,
+    "worst": null
+  },
+  "kernels-went-on-qemu-0c6fcfa0-0c6fcfa0": {
+    "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1",
+    "n": 3,
+    "run": "python3 tests/rounds/again.py results/kernels",
+    "source_line": "results/kernels/again.txt:46",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
+    "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.0c6fcfa0f832)",
+    "value": 3,
     "worst": null
   },
   "kernels-went-on-qemu-6db2bdf1-3ab04ec2": {
     "commit": "3ab04ec267988c36ddfaa60be8684bf34df61fef",
     "n": 3,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:34",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:48",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.6db2bdf1b09a)",
     "value": 3,
     "worst": null
@@ -4124,8 +4364,8 @@
     "commit": "ba6bb05131a7052e2ce592ccbd0145a26818a180",
     "n": 3,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:36",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:50",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.6db2bdf1b09a)",
     "value": 3,
     "worst": null
@@ -4134,8 +4374,8 @@
     "commit": "e3ee651fca6a6d6ca923b15f79c73e69763b8b6a",
     "n": 3,
     "run": "python3 tests/rounds/again.py results/kernels",
-    "source_line": "results/kernels/again.txt:38",
-    "source_sha256": "836d73402c0251ccb4c09c7eede146e25013eb57e833467f6053d5f46ed46528",
+    "source_line": "results/kernels/again.txt:52",
+    "source_sha256": "89e419e10bbe96a1afcc54d0b7e19d3697476b19caa8b17f18d3c54244b605d5",
     "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.6db2bdf1b09a)",
     "value": 3,
     "worst": null

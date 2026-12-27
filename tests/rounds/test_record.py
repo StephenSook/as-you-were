@@ -21,8 +21,10 @@ import test_below
 import test_broken_pages
 import test_cluster_sum
 import test_died_sum
+import test_dozens
 import test_elsewhere_sum
 import test_hardware_refusal
+import test_images
 import test_kernels
 import test_late_stop
 import test_machine_check
@@ -301,7 +303,8 @@ def test_every_archive_is_of_a_series_that_is_judged_again():
              *(test_planted_faults.RECORDED / name for name in test_planted_faults.SERIES),
              test_started_sum.RECORDED, test_late_stop.KEPT, test_machine_check.RECORDED, test_hardware_refusal.RECORDED,
              test_broken_pages.RECORDED,
-             test_move_crash.RECORDED, test_move_crash.HELD, test_node_line.RECORDED, test_kernels.RECORDED,
+             test_move_crash.RECORDED, test_move_crash.HELD, test_node_line.RECORDED, test_kernels.RECORDED, test_dozens.RECORDED,
+             test_images.RECORDED,
              test_registers.PAGES["registers"], results / "stock", results / "k3s"}
     assert packed and not packed - known
 

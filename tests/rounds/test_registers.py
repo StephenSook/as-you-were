@@ -57,6 +57,10 @@ PLANNED = {
     # PLAN-6.17-INSTALLED.md: under a release whose program that brings the machine back has the old reader, and the repaired one.
     ("kernels", "installed-odd-617-control"): (0, 1, ["1-odd-installed"]),
     ("kernels", "installed-odd-617"): (0, 1, ["1-odd-installed"]),
+    # PLAN-JOINED.md and PLAN-JOINED-6.17.md: the next release, as it is handed out.
+    ("kernels", "installed-odd-44-joined"): (0, 1, ["1-odd-installed"]),
+    ("kernels", "installed-odd-617-joined"): (0, 1, ["1-odd-installed"]),
+    ("kernels", "installed-odd-56-joined"): (0, 1, ["1-odd-installed"]),
 }
 # Each round of a series that said nothing is played once more, in the same order: in which series, and from which seed on.
 PLAYED_AGAIN = {
@@ -79,9 +83,10 @@ SERVERS = {
                                                    "installed"]),
     "QEMU 11.0.3, 7.0.0-56-generic": ("registers", ["shadow-trial", "shadow-stacks"]),
     "QEMU 11.1.4, 7.0.0-56-generic": ("registers", ["shadow-trial-2", "shadow-stacks-2", "shadow-replays-2", "shadow-nmi"]),
-    "QEMU 8.2.2, 7.0.0-44-generic": ("kernels", ["trial-44", "places-44", "replays-44"]),
+    "QEMU 8.2.2, 7.0.0-44-generic": ("kernels", ["trial-44", "places-44", "replays-44", "installed-odd-44-joined"]),
     "QEMU 8.2.2, 6.17.0-42-generic": ("kernels", ["trial-617", "places-617", "places-617-rest", "replays-617",
-                                                   "installed-odd-617-control", "installed-odd-617"]),
+                                                   "installed-odd-617-control", "installed-odd-617",
+                                                   "installed-odd-617-joined"]),
 }
 
 

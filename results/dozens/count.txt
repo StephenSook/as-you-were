@@ -1,0 +1,131 @@
+== dozens-1: our build 0c6fcfa0f832384c4eae844b706a80969fa05be1
+FAIL not_every_machine_went_on: 19 of 32 machines went on
+  silent for 7,225 ms at the shortest, 7,891 in the middle, 9,429 at the longest
+  not on: the machines of the rounds 3, 4, 6, 9, 12, 13, 14, 17, 18, 24, 25, 31, 32
+machine  1: went on, longest pause 7,992 ms, last answer on the old connections 39,264 ms after the order
+machine  2: went on, longest pause 8,332 ms, last answer on the old connections 37,276 ms after the order
+machine  3: came back and stopped later, longest pause 7,850 ms, last answer on the old connections 28,858 ms after the order
+machine  4: came back and stopped later, longest pause 8,056 ms, last answer on the old connections 28,825 ms after the order
+machine  5: went on, longest pause 7,891 ms, last answer on the old connections 32,547 ms after the order
+machine  6: came back and stopped later, longest pause 7,934 ms, last answer on the old connections 28,901 ms after the order
+machine  7: went on, longest pause 8,033 ms, last answer on the old connections 38,165 ms after the order
+machine  8: went on, longest pause 7,775 ms, last answer on the old connections 38,704 ms after the order
+machine  9: came back and stopped later, longest pause 7,650 ms, last answer on the old connections 28,099 ms after the order
+machine 10: went on, longest pause 9,429 ms, last answer on the old connections 38,762 ms after the order
+machine 11: went on, longest pause 7,245 ms, last answer on the old connections 37,238 ms after the order
+machine 12: came back and stopped later, longest pause 8,680 ms, last answer on the old connections 28,939 ms after the order
+machine 13: came back and stopped later, longest pause 7,780 ms, last answer on the old connections 28,902 ms after the order
+machine 14: came back and stopped later, longest pause 7,954 ms, last answer on the old connections 28,834 ms after the order
+machine 15: went on, longest pause 7,565 ms, last answer on the old connections 32,743 ms after the order
+machine 16: went on, longest pause 7,225 ms, last answer on the old connections 37,955 ms after the order
+machine 17: came back and stopped later, longest pause 8,902 ms, last answer on the old connections 27,746 ms after the order
+machine 18: came back and stopped later, longest pause 7,741 ms, last answer on the old connections 26,884 ms after the order
+machine 19: went on, longest pause 7,811 ms, last answer on the old connections 39,703 ms after the order
+machine 20: went on, longest pause 7,835 ms, last answer on the old connections 36,459 ms after the order
+machine 21: went on, longest pause 7,690 ms, last answer on the old connections 39,566 ms after the order
+machine 22: went on, longest pause 7,633 ms, last answer on the old connections 37,000 ms after the order
+machine 23: went on, longest pause 7,938 ms, last answer on the old connections 38,774 ms after the order
+machine 24: came back and stopped later, longest pause 6,743 ms, last answer on the old connections 27,239 ms after the order
+machine 25: came back and stopped later, longest pause 7,549 ms, last answer on the old connections 28,925 ms after the order
+machine 26: went on, longest pause 8,134 ms, last answer on the old connections 39,200 ms after the order
+machine 27: went on, longest pause 8,650 ms, last answer on the old connections 36,778 ms after the order
+machine 28: went on, longest pause 7,774 ms, last answer on the old connections 39,307 ms after the order
+machine 29: went on, longest pause 7,973 ms, last answer on the old connections 38,046 ms after the order
+machine 30: went on, longest pause 7,905 ms, last answer on the old connections 32,249 ms after the order
+machine 31: came back and stopped later, longest pause 9,043 ms, last answer on the old connections 27,761 ms after the order
+machine 32: came back and stopped later, longest pause 8,609 ms, last answer on the old connections 28,855 ms after the order
+memory, empty: 2,016 of 3,186 MiB available, 0 of 8,018 MiB of the kept region in use, QEMU has 3,993 MiB
+memory, before: 1,387 of 3,186 MiB available, 3,735 of 8,018 MiB of the kept region in use, QEMU has 8,131 MiB
+memory, after: 1,055 of 2,948 MiB available, 3,783 of 8,018 MiB of the kept region in use, QEMU has 10,848 MiB
+memory, later: 1,063 of 2,948 MiB available, 3,783 of 8,018 MiB of the kept region in use, QEMU has 10,848 MiB
+new places in the pool after the crash: 30 of 64 MiB each, for 19 of 32 disks with 1 to 3 for each, within 1.4 s, and 30 of them within 10 s
+  13 disks were given none, and they are those of the 13 machines that stopped later
+FACT {"id": "dozens-1-went-on", "value": 19, "unit": "machines", "n": 32, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-1"}
+FACT {"worst": 9429, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-1", "id": "dozens-1-pause-ms", "value": 7905, "unit": "ms", "n": 32}
+FACT {"worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-1", "id": "dozens-1-stopped-later", "value": 13, "unit": "machines", "n": 32}
+FACT {"worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-1", "id": "dozens-1-shortest-pause-ms", "value": 6743, "unit": "ms", "n": 32}
+== dozens-2: our build 0c6fcfa0f832384c4eae844b706a80969fa05be1
+PASS every_machine_went_on: 32 of 32 machines went on
+  silent for 5,648 ms at the shortest, 6,899 in the middle, 7,412 at the longest
+machine  1: went on, longest pause 6,832 ms, last answer on the old connections 43,290 ms after the order
+machine  2: went on, longest pause 6,901 ms, last answer on the old connections 40,708 ms after the order
+machine  3: went on, longest pause 6,946 ms, last answer on the old connections 40,451 ms after the order
+machine  4: went on, longest pause 6,666 ms, last answer on the old connections 44,660 ms after the order
+machine  5: went on, longest pause 7,149 ms, last answer on the old connections 44,138 ms after the order
+machine  6: went on, longest pause 6,682 ms, last answer on the old connections 41,727 ms after the order
+machine  7: went on, longest pause 6,528 ms, last answer on the old connections 44,603 ms after the order
+machine  8: went on, longest pause 7,058 ms, last answer on the old connections 39,781 ms after the order
+machine  9: went on, longest pause 6,829 ms, last answer on the old connections 42,708 ms after the order
+machine 10: went on, longest pause 6,871 ms, last answer on the old connections 44,313 ms after the order
+machine 11: went on, longest pause 6,899 ms, last answer on the old connections 40,395 ms after the order
+machine 12: went on, longest pause 6,575 ms, last answer on the old connections 40,125 ms after the order
+machine 13: went on, longest pause 6,978 ms, last answer on the old connections 43,004 ms after the order
+machine 14: went on, longest pause 6,751 ms, last answer on the old connections 42,184 ms after the order
+machine 15: went on, longest pause 6,775 ms, last answer on the old connections 42,270 ms after the order
+machine 16: went on, longest pause 6,584 ms, last answer on the old connections 43,076 ms after the order
+machine 17: went on, longest pause 6,924 ms, last answer on the old connections 40,109 ms after the order
+machine 18: went on, longest pause 6,543 ms, last answer on the old connections 44,228 ms after the order
+machine 19: went on, longest pause 7,284 ms, last answer on the old connections 43,806 ms after the order
+machine 20: went on, longest pause 6,908 ms, last answer on the old connections 43,219 ms after the order
+machine 21: went on, longest pause 5,681 ms, last answer on the old connections 40,770 ms after the order
+machine 22: went on, longest pause 7,412 ms, last answer on the old connections 45,252 ms after the order
+machine 23: went on, longest pause 6,608 ms, last answer on the old connections 41,734 ms after the order
+machine 24: went on, longest pause 6,708 ms, last answer on the old connections 40,158 ms after the order
+machine 25: went on, longest pause 7,385 ms, last answer on the old connections 43,844 ms after the order
+machine 26: went on, longest pause 7,010 ms, last answer on the old connections 40,442 ms after the order
+machine 27: went on, longest pause 7,171 ms, last answer on the old connections 43,632 ms after the order
+machine 28: went on, longest pause 7,277 ms, last answer on the old connections 40,642 ms after the order
+machine 29: went on, longest pause 6,772 ms, last answer on the old connections 41,009 ms after the order
+machine 30: went on, longest pause 6,958 ms, last answer on the old connections 39,782 ms after the order
+machine 31: went on, longest pause 5,648 ms, last answer on the old connections 42,506 ms after the order
+machine 32: went on, longest pause 6,985 ms, last answer on the old connections 42,193 ms after the order
+memory, empty: 2,004 of 3,186 MiB available, 0 of 8,018 MiB of the kept region in use, QEMU has 4,149 MiB
+memory, before: 1,360 of 3,186 MiB available, 3,722 of 8,018 MiB of the kept region in use, QEMU has 8,401 MiB
+memory, after: 991 of 2,949 MiB available, 3,761 of 8,018 MiB of the kept region in use, QEMU has 11,040 MiB
+memory, later: 1,008 of 2,949 MiB available, 3,761 of 8,018 MiB of the kept region in use, QEMU has 11,040 MiB
+new places in the pool after the crash: 160 of 64 MiB each, for 32 of 32 disks with 5 to 5 for each, within 192.2 s, and 128 of them within 10 s
+FACT {"id": "dozens-2-went-on", "value": 32, "unit": "machines", "n": 32, "worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-2"}
+FACT {"worst": 7412, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-2", "id": "dozens-2-pause-ms", "value": 6899, "unit": "ms", "n": 32}
+FACT {"worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-2", "id": "dozens-2-stopped-later", "value": 0, "unit": "machines", "n": 32}
+FACT {"worst": 320, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-2", "id": "dozens-2-room-mib", "value": 320, "unit": "MiB", "n": 32}
+FACT {"worst": null, "commit": "0c6fcfa0f832384c4eae844b706a80969fa05be1", "run": "dozens-2", "id": "dozens-2-shortest-pause-ms", "value": 5648, "unit": "ms", "n": 32}
+== dozens-plain-2: virtax alone, vx 0.1.19
+FAIL not_every_machine_went_on: 0 of 32 machines went on
+  not on: the machines of the rounds 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
+machine  1: did not come back
+machine  2: did not come back
+machine  3: did not come back
+machine  4: did not come back
+machine  5: did not come back
+machine  6: did not come back
+machine  7: did not come back
+machine  8: did not come back
+machine  9: did not come back
+machine 10: did not come back
+machine 11: did not come back
+machine 12: did not come back
+machine 13: did not come back
+machine 14: did not come back
+machine 15: did not come back
+machine 16: did not come back
+machine 17: did not come back
+machine 18: did not come back
+machine 19: did not come back
+machine 20: did not come back
+machine 21: did not come back
+machine 22: did not come back
+machine 23: did not come back
+machine 24: did not come back
+machine 25: did not come back
+machine 26: did not come back
+machine 27: did not come back
+machine 28: did not come back
+machine 29: did not come back
+machine 30: did not come back
+machine 31: did not come back
+machine 32: did not come back
+memory, empty: 14,056 of 15,232 MiB available, QEMU has 1,795 MiB
+memory, before: 9,748 of 15,232 MiB available, QEMU has 6,537 MiB
+memory, after: 9,527 of 15,232 MiB available, QEMU has 6,910 MiB
+memory, later: 9,855 of 15,232 MiB available, QEMU has 6,936 MiB
+FACT {"id": "dozens-plain-2-went-on", "value": 0, "unit": "machines", "n": 32, "worst": null, "commit": "7cbf68130d6b0c40485b85b77265333af257d89b", "run": "dozens-plain-2"}

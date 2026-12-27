@@ -6,7 +6,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | --- | ---: |
 | [A real server](#a-real-server) | 10 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 17 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 122 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 124 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -97,6 +97,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`disk-refused-kept`](disk-refused-kept/) | The disk server ran in QEMU on an EPYC 4345P. | [1-refused-kept/1](disk-refused-kept/1-refused-kept/1)<br>[meta](disk-refused-kept/meta) | `Hardware name: QEMU`<br>`EPYC 4345P` |
 | [`disk-replugged`](disk-replugged/) | One shared computer hosted the virtual workers and disk pool. | [README.md](disk-replugged/README.md) | `one shared computer` |
 | [`disk-short-count`](disk-short-count/) | QEMU hosted the short log test on an EPYC 4345P. | [README.md](disk-short-count/README.md) | `QEMU 8.2.2` |
+| [`dozens`](dozens/) | One virtual server held 32 machines. | [README.md](dozens/README.md) | `The server is a virtual one` |
 | [`elsewhere`](elsewhere/) | A machine was given away from a crashed virtual server. | [README.md](elsewhere/README.md) | `Real servers: these are virtual ones` |
 | [`exchange-gap`](exchange-gap/) | QEMU ran the kernel exchange on an EPYC 4345P. | [README.md](exchange-gap/README.md) | `QEMU 8.2.2` |
 | [`first-crash`](first-crash/) | The test tracked QEMU memory across virtual crashes. | [README.md](first-crash/README.md) | `QEMU` |
@@ -108,6 +109,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`hooks`](hooks/) | QEMU hosted the kernel hooks on an EPYC 4345P. | [README.md](hooks/README.md) | `QEMU 8.2.2` |
 | [`hundred`](hundred/) | The two virtual servers shared one computer. | [README.md](hundred/README.md) | `two virtual servers` |
 | [`idle`](idle/) | QEMU ran the idle servers on an EPYC 4345P. | [README.md](idle/README.md) | `QEMU 8.2.2` |
+| [`images`](images/) | One virtual server held the six images. | [README.md](images/README.md) | `on a virtual server` |
 | [`k3s`](k3s/) | The Kubernetes round ran in QEMU on an EPYC 4345P. | [meta.json](k3s/1-ours/1-live/meta.json) | `"rig":"qemu"` |
 | [`kept-disk-refused`](kept-disk-refused/) | QEMU hosted the damaged disk on an EPYC 4345P. | [README.md](kept-disk-refused/README.md) | `QEMU 8.2.2` |
 | [`kernels`](kernels/) | QEMU ran the server with the other kernel on an EPYC 4345P. | [meta.json](kernels/installed-44-1/judged/1-panic/meta.json) | `"rig":"qemu"` |

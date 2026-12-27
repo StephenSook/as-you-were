@@ -77,3 +77,12 @@ WRONG      installed-odd-617-control: registers: 1 changed in turn 350: PKRU
 installed-odd-617
 RIGHT      installed-odd-617: all of it went on
 1-odd-installed: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+installed-odd-44-joined
+RIGHT      installed-odd-44-joined: all of it went on
+1-odd-installed: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+installed-odd-617-joined
+RIGHT      installed-odd-617-joined: all of it went on
+1-odd-installed: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
+installed-odd-56-joined
+RIGHT      installed-odd-56-joined: all of it went on
+1-odd-installed: 1 rounds, 1 as it has to be, 0 INVALID, 0 INCOMPLETE
