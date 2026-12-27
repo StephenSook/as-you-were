@@ -2,14 +2,20 @@
 
 We made a rented virtax server's own Linux panic, the one under all its machines. **The virtual machine on it kept its memory, and a caller on another server got its next answer on the same TCP connection.**
 
-virtax's page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." With our changes a second Linux waits in memory of its own on that server and takes over, and the machine is not started again.
-
-An open [Postgres transaction](results/rented-commit-1/README.md) committed after such a panic. On virtual servers a small [Kubernetes](results/k3s/README.md) saw no change of a node or a pod in 3 of 3 crashes, and with virtax alone in 0 of 3. <!-- fact: rented-commit-1-went-on, k3s-kubernetes-saw-nothing-ours, k3s-kubernetes-saw-nothing-plain -->
-
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/moving-narrow.svg">
-<img alt="Two host Linux panics, aligned. With virtax v0.1.19 alone, the caller gets answer 672, waits 68,465 ms and later sees a TCP reset. With As You Were, 1,931 ms pass between answers 636 and 637 on the same TCP connection. The VM keeps running." src="docs/pictures/moving.svg"> <!-- not a result: read from the raw files of the two rounds by tests/pictures/moving.py -->
+<img alt="Two panics of a real server's Linux, seen by a caller on another server. With virtax v0.1.19 alone the connection is lost: answer 672 is the last, the caller waits 68,465 ms, and a TCP reset comes later. With As You Were, build 59704e324c85, answer 637 comes 1,931 ms after answer 636, on the same TCP connection. The VM keeps running." src="docs/pictures/moving.svg"> <!-- not a result: read from the raw files of the two rounds by tests/pictures/moving.py -->
 </picture>
+
+The caller's clock, on the other server, measured both silences. Raw files: [virtax alone](results/rented-controls-2/README.md) | [As You Were](results/rented-2/README.md)
+
+**What a panic costs today.** It ends all machines on that server. virtax starts them again from their disks, so what was only in memory is gone, such as an open transaction or a half-finished job, and their callers' connections break. With our changes, in one Postgres test, an open [transaction](results/rented-commit-1/README.md) committed after such a panic. <!-- fact: rented-commit-1-went-on -->
+
+virtax's page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." With our changes a second Linux waits in memory of its own on that server and takes over, and the machine is not started again. A live move can't help here: the Linux that would send the machine has crashed.
+
+**No custom kernel.** The server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file in `/boot`. Our kernel code is in [virtax's own module](virtax/worker/kernel). The installer sets memory aside for the machines and for the second Linux, which takes a restart. So far machines are protected on [one kernel build](#limits) only. <!-- not a result: what the installer does, and a limit -->
+
+On virtual servers a small [Kubernetes](results/k3s/README.md) saw no change of a node or a pod in 3 of 3 crashes, and with virtax alone in 0 of 3. <!-- fact: k3s-kubernetes-saw-nothing-ours, k3s-kubernetes-saw-nothing-plain -->
 
 [How it works and what was hard](#how-it-works) | [Changes to virtax](#built-on-virtax) | [Seven faults we found in it](#faults-we-found-in-virtax) | [More tests](#more-tests) | [How we tested](#how-it-was-tested) | [Cost](#on-a-day-without-a-crash) | [Limits](#limits) | [Try it](#try-it)
 
@@ -63,9 +69,9 @@ After a recovery the server makes itself ready for the next crash, without a res
 
 ## How it works
 
-**No spare server, no copy.** The machine's memory stays where it is, in a part of the server's memory that the server's own Linux leaves alone. There is no second copy of it, and no other server has to stand by to run the machine.
+**No spare server, no copy.** The machine's memory stays where it is, in a part of the server's memory that the server's own Linux leaves alone. There is no second copy of it, and no other server has to stand by to run the machine. A live move needs the Linux under the machine to work still, and here it has crashed. A copy kept up to date on a second server would survive that, but it needs that server. Here the same machine goes on from the memory it had.
 
-**Processors.** KVM's copy of a register can be stale. So each processor saves its live registers while the kernel is failing, and one of them jumps into the second Linux with `kexec`. If any processor does not report that it stopped, no machine is brought back.
+**Processors.** KVM's copy of a register can be stale. So each processor saves its live registers while the kernel is failing, and one of them jumps into the second Linux with `kexec`. If any processor does not report that it stopped, no machine is brought back. Every panic in our tests was ordered on purpose, so we cannot say how often a real one leaves such a processor.
 
 **Disk.** A drive can finish a write just before the panic, while the machine still waits for the answer. We keep the list of open requests. The storage server can repeat the write and publish one answer.
 
@@ -86,7 +92,7 @@ We use virtax's guest kernel and first program unchanged. We use `vx` to create,
 | Worker | [Takes back running machines](virtax/worker/bin/src/work/raised.rs) without starting them again. |
 | [`vx`](virtax/cli/src/machine.rs) | Asks the cluster before [`machine back --silent`](#limits). |
 
-Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in our tree. We changed 31 and removed none. Count them in a clone with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
+Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in our tree. We changed 31 and removed none. After you have [cloned the repository](#try-it), count them with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
 
 [Each call and what breaks without it](docs/VIRTAX-CALLS.md). Of [six proposed hooks](docs/HOOKS.md), we built [two as separate patches](docs/hooks) and [tried them](results/two-hooks/README.md) on virtax v0.1.19.
 

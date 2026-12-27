@@ -6,7 +6,6 @@ import io
 import json
 import os
 import re
-import subprocess
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -144,11 +143,8 @@ def measure(folder):
     });
     </script>"""
     page.write_text("<!doctype html><body>" + b"".join(pictures()).decode() + script, encoding="utf-8")
-    run = subprocess.run([picture.draw.browser(), "--headless", "--no-first-run", "--no-default-browser-check",
-                          "--disable-extensions", "--disable-background-networking", "--disable-component-update",
-                          "--disable-gpu", f"--user-data-dir={folder / 'profile'}", "--virtual-time-budget=5000",
-                          "--dump-dom", page.as_uri()], capture_output=True, check=True, timeout=30,
-                         env=dict(os.environ, TEMP=str(folder), TMP=str(folder), TMPDIR=str(folder)))
+    run = picture.draw.browse(picture.draw.browser(), "--virtual-time-budget=5000", "--dump-dom", page.as_uri(),
+                              capture_output=True, timeout=30)
     report = re.search(r"<pre>(.+)</pre>", run.stdout.decode())
     if not report:
         raise AssertionError("the browser did not return the measured boxes")

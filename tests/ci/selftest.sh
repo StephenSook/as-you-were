@@ -1509,6 +1509,41 @@ suite_group() {
   printf 'planted-new\t--lib\tgone\n' >> "$repo/tests/ci/alone.txt"
   want 1 'is not the name of one test' 'suite: a name in the list of tests that run alone' bash "$suite" part net "$repo"
 
+  # A test that does not end. When somebody ends the part, its log has to name where it stood.
+  stood() { # stood: the log of the part rest-3, ended as soon as its test has begun
+    local of
+    rm -f "$work/begun"
+    BEGUN="$work/begun" timeout 300 bash "$suite" part rest-3 "$repo" > "$work/stood" 2>&1 &
+    of=$!
+    for _ in $(seq 1 1200); do
+      [ ! -e "$work/begun" ] || break
+      sleep 0.25
+    done
+    kill "$of"
+    wait "$of" || true
+    cat "$work/stood"
+    # Where the end of the part did not reach the test, it ends when this file is gone.
+    rm "$work/begun"
+  }
+  suite_base stands
+  printf '#[test]\nfn stands() {\n    let begun = std::env::var("BEGUN").unwrap();\n    std::fs::write(&begun, "").unwrap();\n    while std::path::Path::new(&begun).exists() {\n        std::thread::sleep(std::time::Duration::from_millis(50));\n    }\n}\n' \
+    >> "$repo/virtax/newplace/src/lib.rs"
+  want 0 'run-one: planted_new-' 'suite: the log names the test program that does not end' stood
+  printf 'planted-new\t--lib\tstands\n' >> "$repo/tests/ci/alone.txt"
+  want 0 's: runs alone: planted-new stands' 'suite: and the test, when it runs alone' stood
+
+  # What a part does before its first test, with stand-ins for all that loads or needs root.
+  suite_base before
+  mkdir -p "$work/bin-before" "$repo/virtax/worker/ebpf" "$repo/virtax/worker/images"
+  printf '#!/bin/sh\necho "$*" >> "%s"\n' "$work/sudo-asked" > "$work/bin-before/sudo"
+  printf '#!/bin/sh\nexit 0\n' | tee "$work/bin-before/rustup" "$work/bin-before/go" "$repo/tests/ci/tools.sh" > "$repo/tests/ci/headers.sh"
+  chmod +x "$work"/bin-before/*
+  printf '// changed\n' >> "$repo/virtax/newplace/src/lib.rs"
+  want 0 "s: installs Ubuntu's packages" 'suite: the log names what is done before the first test' \
+    env AYW_PREPARE=1 "PATH=$work/bin-before:$PATH" bash "$repo/tests/ci/suite.sh" part rest-3 "$repo"
+  want 0 'timeout -k 10 60 apt-get install -y -qq --no-install-recommends erofs-utils bpftrace strace' \
+    'suite: and what it installs has a time limit' cat "$work/sudo-asked"
+
   suite_base flushed
   printf '#[test]\nfn kept() { assert!(std::process::Command::new("python3").args(["-c", include_str!("kept.py")]).status().unwrap().success()); }\n' \
     >> "$repo/virtax/newplace/src/lib.rs"
@@ -1610,6 +1645,8 @@ suite_group() {
     env AYW_ROOT_TESTS=1 AYW_SUDO='env PLANT=1' bash "$suite" part rest-3 "$repo"
   want 0 '1 listed ignored tests not run' 'suite: without root it is counted as not run' \
     bash "$suite" part rest-3 "$repo"
+  want 1 's: runs as root: planted-new quiet' 'suite: and as root it is named before it runs' \
+    env AYW_ROOT_TESTS=1 AYW_SUDO='env PLANT=1' bash "$suite" part rest-3 "$repo"
 
   suite_base tools
   mkdir -p "$repo/virtax/fabric/src"
@@ -1856,6 +1893,28 @@ PY
     env AYW_STALL_SECONDS=2 timeout 60 "${any[@]}" "http://127.0.0.1:$port/file" "file://$d/right"
   want 0 - 'tools: and that place was really asked' test -s "$work/port.asked"
   kill "$server"
+
+  # An apt-get that loads without an end the first so many times, and one that installs without an end.
+  mkdir -p "$work/bin-apt"
+  printf '#!/bin/sh\nexec "$@"\n' > "$work/bin-apt/sudo"
+  cat > "$work/bin-apt/apt-get" <<'SH'
+#!/bin/sh
+echo "$*" >> "$ASKED"
+case "$*" in
+  update*) [ "$(grep -c '^update' "$ASKED")" -gt "$STALLS" ] || exec sleep 100 ;;
+  *--download-only*) ;;
+  *) [ -z "${STUCK:-}" ] || exec sleep 100 ;;
+esac
+SH
+  chmod +x "$work/bin-apt/sudo" "$work/bin-apt/apt-get"
+  # shellcheck disable=SC2016 # the inner shell expands these
+  local apt=(env "PATH=$work/bin-apt:$PATH" "ASKED=$work/apt" AYW_APT_SECONDS=2 timeout 60 bash -c '. "$1"; packages strace' - "$here/fetch.sh")
+  want 0 'try 1 of 3' 'tools: an apt-get that loads without an end is ended and asked again' env STALLS=1 "${apt[@]}"
+  want 0 - 'tools: and what it loaded then is installed' \
+    test "$(tail -n 1 "$work/apt")" = 'install -y -qq --no-install-recommends strace'
+  rm "$work/apt"
+  want 1 'try 3 of 3' 'tools: after three tries without an end it gives up' env STALLS=3 "${apt[@]}"
+  want 1 'did not install strace' 'tools: one that installs without an end is ended too' env STALLS=0 STUCK=1 "${apt[@]}"
 }
 
 case $group in
@@ -1881,7 +1940,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=87
+    planned=92
     suite_group
     ;;
   workflow)
@@ -1917,7 +1976,7 @@ case $group in
     green_group
     ;;
   tools)
-    planned=6
+    planned=10
     tools_group
     ;;
   headers)

@@ -238,6 +238,7 @@ virtax takes a saved point while a machine is paused. Suppose the machine confir
 ## Earlier work
 
 The idea is older than this project. [Otherworld](https://doi.org/10.1145/1755913.1755933) (2010) restarted the kernel after a crash and restored its programs. [ReHype](https://doi.org/10.1145/1952682.1952692) (2011) booted a new hypervisor and kept the state of the running machines. <!-- not a result: the years of two papers -->
+Otherworld did not yet restore open sockets, so a program with a connection needed a recovery procedure of its own. ReHype restarted Xen alone and kept the virtual machines that hold the drivers. When one of those had crashed too, it did not bring it back.
 We brought it to virtax on Linux and KVM. Its module, monitor, storage server, network and worker each hold a part of a running machine, and each of them has to hand its part on.
 
 ## How it is built

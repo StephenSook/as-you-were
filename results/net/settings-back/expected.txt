@@ -1,0 +1,12 @@
+Written 2026-12-26 21:48 UTC, before the play alone-1. Not counted.
+The servers 61 (A) and 62 (B) have the release de53afe1b208, installed from its own files. Each crashes twice in the play.
+asks.py looks at them every 10 s. Values are retrans_time_ms / mcast_solicit / unres_qlen_bytes / unres_qlen of each network card.
+On B, before its first crash, a file in /etc/sysctl.d gives the first card mcast_solicit = 5, and it is applied. A stays as it is.
+
+Expected, in each Linux that came back after a crash (second=1), once raise-net.service is active:
+  A: every card 1000 / 3 / 212992 / 101, and note=none (no /run/raise/net-asked.json).
+  B: the first card has mcast_solicit 3 and not 5, although the file is still there; everything else as on A.
+  B, after its second comeback: sysctl --system gives that card 5 again.
+Before the first crash B has 5 on that card. A look that comes before raise-net.service is active may show 50 / 100 / 1048576 / 501.
+If B has 5 after a comeback, then the reading that an owner's value is lost is wrong.
+If a card keeps 50 / 100 / 1048576 with raise-net.service active, then the release does not put the settings back.

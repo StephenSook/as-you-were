@@ -11,8 +11,8 @@ from draw import FROST, INK, PANIC, SILENCE, TEAL, box, n, need, text
 ROOT = Path(__file__).resolve().parents[2]
 PANIC_MS = 2500
 STOP = 11000
-LOOP = STOP + 3000
-ROW = 160
+LOOP = STOP + 5000
+ROW = 40
 
 
 class Continued(draw.Round):
@@ -29,7 +29,7 @@ class Continued(draw.Round):
         version = re.match(r"vx (\d[\d.]*)\+ayw\.([0-9a-f]{12}), built from ([0-9a-f]{40})", self.meta["virtax"])
         need(version and version[3] == self.meta["provenance"]["build"] and version[3].startswith(version[2]),
              "unknown build of As You Were")
-        self.virtax = version[1]
+        self.virtax, self.build = version[1], version[2]
 
 
 def recordings(results):
@@ -50,6 +50,7 @@ def recordings(results):
         need(all(gap > 0 for gap in run.gaps), f"{run.name}: answers must have distinct times")
         need([q["count"] for q in run.asked] == list(range(1, len(run.answers) + 1 + (run is plain))),
              f"{run.name}: caller and answers disagree")
+    need(plain.day == ours.day, "the rounds are from two days")
     need(plain.said["observed"] == "guest_restarted" and ours.said["observed"] == "crash_survived",
          "the outcome changed")
     return plain, ours
@@ -68,10 +69,11 @@ def visible(run):
 
 def description(plain, ours):
     before, after = ours.answers[ours.at:ours.at + 2]
-    return (f"Two host Linux panics, aligned. With virtax v{plain.virtax} alone, the caller gets "
-            f"answer {n(len(plain.answers))}, waits {n(plain.gap)} ms and later sees a TCP reset. "
-            f"With As You Were, {n(ours.gap)} ms pass between answers {n(before['count'])} and "
-            f"{n(after['count'])} on the same TCP connection. The VM keeps running.")
+    return (f"Two panics of a real server's Linux, seen by a caller on another server. With virtax "
+            f"v{plain.virtax} alone the connection is lost: answer {n(len(plain.answers))} is the last, the caller waits "
+            f"{n(plain.gap)} ms, and a TCP reset comes later. With As You Were, build {ours.build}, answer "
+            f"{n(after['count'])} comes {n(ours.gap)} ms after answer {n(before['count'])}, on the same TCP connection. "
+            "The VM keeps running.")
 
 
 def animation(name, frames, prop="opacity", easing="step-end"):
@@ -85,11 +87,13 @@ def group(name, body, shown=False):
     return f'<g id="{name}" opacity="{int(shown)}">{body}</g>'
 
 
-def counter(side, x, top, width, changes):
+def counter(side, right, low, changes):
+    """The number of the last answer, small, in the corner of the chart that no curve reaches."""
     # The window is one row high. Step to the next whole row at receipt time.
     labels = "".join(f'<text y="{i * ROW}">{n(count)}</text>' for i, (_, count) in enumerate(changes))
-    strip = (f'<svg x="{x}" y="{top}" width="{width}" height="{ROW}" overflow="hidden">'
-             f'<g transform="translate(0 120)" class="count"><g id="{side}">{labels}</g></g></svg>')
+    strip = (text(right - 72, low, "now", "note", text_anchor="end") +
+             f'<svg x="{right - 64}" y="{low - 29}" width="64" height="{ROW}" overflow="hidden">'
+             f'<g transform="translate(0 29)" class="note"><g id="{side}">{labels}</g></g></svg>')
     frames = [(time, f"translateY({-i * ROW}px)") for i, (time, _) in enumerate(changes)]
     return strip, animation(side, frames, "transform")
 
@@ -122,10 +126,12 @@ def plot(run, x, top, width, start, resume):
             if time == start or (time == resume and resume < STOP):
                 name = side + ("Stop" if time == start else "Start")
                 dot = f'<circle cx="{x+u:.2f}" cy="{top+v:.2f}" r="10" fill="{TEAL}" stroke="{INK}" stroke-width="5"/>'
+                # The two answers around the silence are the numbers to remember.
+                look = "note halo" if side == "plain" else "pair halo"
                 if time == start:
-                    dot += text(x + u - 22, top + v - 22, n(row["count"]), "note halo", text_anchor="end")
+                    dot += text(x + u - 20, top + v - 22, n(row["count"]), look, text_anchor="end")
                 else:
-                    dot += text(x + u + 16, top + v + 46, n(row["count"]), "note halo")
+                    dot += text(x + u + 16, top + v + 54, n(row["count"]), look)
                 dots.append(group(name, dot, True))
                 events.append(animation(name, [(0, 0), (time, 1)]))
     parts.append(f'<path d="{path}" stroke="{INK}" stroke-width="6" fill="none"/>')
@@ -145,16 +151,30 @@ def picture(plain, ours, narrow):
     width, margin, gutter = (720, 32, 36) if narrow else (1600, 64, 80)
     column = (width - 2 * margin - gutter) // 2
     right = width - margin - column
-    top = 334 if narrow else 274
-    title = "Host Linux panics. One VM goes on."
-    if narrow:
-        parts = [text(margin, 86, "Host Linux panics.", "head less"),
-                 text(margin, 161, "One VM goes on.", "head less")]
-    else:
-        parts = [text(margin, 114, title, "head")]
-    parts.append(text(margin, top - 102, "Real server. Answers counted by a caller.", "lead"))
-    parts.extend([text(margin, top, f"virtax v{plain.virtax} alone", "name"),
-                  text(right, top, "with As You Were", "name")])
+    seconds = ours.gap / 1000
+    heading = (["Host Linux panics.", "The same connection", "answers again after", f"{seconds:.2f} s of silence."] if narrow else
+               ["Host Linux panics. The same connection", f"answers again after {seconds:.2f} s of silence."])
+    line, large = (75, 60) if narrow else (92, 92)
+    y = 86 if narrow else 114
+    parts = []
+    for words in heading:
+        parts.append(text(margin, y, words, "head less" if narrow else "head"))
+        y += line
+    y += -14 if narrow else -34
+    for words in (["Real server. Answers counted by a caller", "on another server."] if narrow else
+                  ["Real server. Answers counted by a caller on another server."]):
+        parts.append(text(margin, y, words, "lead"))
+        y += 40
+    names = y + (42 if narrow else 58)
+    parts.extend([text(margin, names, f"virtax v{plain.virtax} alone", "name"),
+                  text(right, names, "with As You Were", "name")])
+
+    def say(x, *words, fill=None):
+        return "".join(text(x, names + 28 + large * (i + 1) - large // 5, word, "say", fill) for i, word in enumerate(words))
+
+    kept = ["Same", "connection,", f"after {seconds:.3f} s"] if narrow else ["Same connection,", f"after {seconds:.3f} s"]
+    top = names + 28 + large * len(kept) + 62
+    status = top + 230 + 58
     lost = clock(plain, plain.answers[-1])
     before, after = ours.answers[ours.at:ours.at + 2]
     pause, resume = clock(ours, before), clock(ours, after)
@@ -165,36 +185,39 @@ def picture(plain, ours, narrow):
               animation("quiet", [(0, 0), (pause, 1), (resume, 0)]),
               animation("waiting", [(0, 0), (lost, 1), (STOP, 0)]),
               animation("kept", [(0, 0), (resume, 1)])]
-    live, ending, marks, dots = [], [], [], []
-    status = top + 526
+    live, marks, dots = [], [], []
     for run, side, x, start, end in ((plain, "left", margin, lost, STOP), (ours, "right", right, pause, resume)):
-        changes = visible(run)
-        strip, steps = counter(side, x, top + 10, column, changes)
+        strip, steps = counter(side, x + column, top + 216, visible(run))
         live.append(strip)
         styles.append(steps)
-        ending.append(text(x, top + 130, n(changes[-1][1]), "count"))
-        chart, line, points, motion = plot(run, x, top + 218, column, start, end)
+        chart, mark, points, motion = plot(run, x, top, column, start, end)
         parts.append(chart)
-        marks.append(line)
+        marks.append(mark)
         dots.extend(points)
         styles.extend(motion)
         styles.append(animation(side + "Up", [(0, 1), (start, 0)]))
-        parts.append(group(side + "Up", text(x, status, "Receiving answers", "state")))
+        parts.append(group(side + "Up", say(x, "Connected")))
     parts.extend([group("panic", "".join(marks), True), *dots, group("live", "".join(live)),
-                  group("waiting", text(margin, status, "No answer", "state")),
-                  group("quiet", text(right, status, "No answer", "state"))])
-    ending += [text(margin, status, "TCP reset later", "state"),
-               text(margin, status + 42, f"Part of the {n(plain.gap)} ms", "note"),
-               text(margin, status + 78, "wait skipped", "note")]
-    parts.append(group("outcome", "".join(ending), True))
-    parts.append(group("kept", text(right, status, "Same TCP connection", "state") +
-                       text(right, status + 42, "Answers resumed", "note") +
-                       text(right, status + 78, f"after {n(ours.gap)} ms", "note"), True))
-    css = (".count{font-size:124px;font-weight:700}.state{font-size:36px;font-weight:700}\n"
-           + (".name{font-size:38px}.state{font-size:28px}.count{font-size:106px}\n" if narrow else "")
-           + "@media (prefers-reduced-motion: no-preference){\n" + "".join(styles) + "}\n")
-    svg = draw.svg(FROST, INK, title, description(plain, ours), parts, ("Anybody", "Instrument Sans"),
-                   (width, top + 670))
+                  group("waiting", say(margin, "No answer")), group("quiet", say(right, "No answer"))])
+    parts.append(group("outcome", say(margin, "Connection", "lost", fill=PANIC) +
+                       text(margin, status, f"{n(len(plain.answers))}, then a TCP reset", "state") +
+                       text(margin, status + 40, f"Part of the {n(plain.gap)} ms", "note") +
+                       text(margin, status + 76, "wait skipped", "note"), True))
+    parts.append(group("kept", say(right, *kept) +
+                       text(right, status, f"{n(before['count'])}, then {n(after['count'])}", "state") +
+                       text(right, status + 40, "on the same TCP", "note") +
+                       text(right, status + 76, "connection", "note"), True))
+    foot = status + 76 + 62
+    for words in ([f"Both panics on one server, {ours.day}.", f"As You Were is build {ours.build}."] if narrow else
+                  [f"Both panics on one server, {ours.day}. As You Were is build {ours.build}."]):
+        parts.append(text(margin, foot, words, "note"))
+        foot += 36
+    css = (f'.say{{font:800 {large}px "Anybody","Arial Narrow",sans-serif;font-stretch:72%}}\n'
+           f".state{{font-size:{28 if narrow else 36}px;font-weight:700}}.pair{{font-size:40px;font-weight:700}}\n"
+           + ".name{font-size:38px}\n" * narrow
+           + "@media screen and (prefers-reduced-motion: no-preference){\n" + "".join(styles) + "}\n")
+    svg = draw.svg(FROST, INK, " ".join(heading), description(plain, ours), parts, ("Anybody", "Instrument Sans"),
+                   (width, foot))
     return svg.replace("pictures/draw.py", "pictures/moving.py").replace("</style>", css + "</style>").encode("utf-8")
 
 

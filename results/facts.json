@@ -1995,7 +1995,7 @@
     "n": 10,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "bde27994bb16e94edc2ca9957ab1a8d125d18acfb98f4a02b1dd685d0a98a1a3",
+    "source_sha256": "40b14b365d3f0af5aa27c88bdc4a841ca6b97d1cbacba2f0cdbef417f9593c52",
     "unit": "of the rounds: a machine with one processor went on after a panic in an interrupt",
     "value": 10,
     "worst": 10
@@ -2005,7 +2005,7 @@
     "n": 10,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "bde27994bb16e94edc2ca9957ab1a8d125d18acfb98f4a02b1dd685d0a98a1a3",
+    "source_sha256": "40b14b365d3f0af5aa27c88bdc4a841ca6b97d1cbacba2f0cdbef417f9593c52",
     "unit": "%",
     "value": 26,
     "worst": 26
@@ -2055,7 +2055,7 @@
     "n": 30,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "bde27994bb16e94edc2ca9957ab1a8d125d18acfb98f4a02b1dd685d0a98a1a3",
+    "source_sha256": "40b14b365d3f0af5aa27c88bdc4a841ca6b97d1cbacba2f0cdbef417f9593c52",
     "unit": "of the rounds: a machine with one processor went on, crashed at one of 15 places in KVM",
     "value": 30,
     "worst": 30
@@ -2065,7 +2065,7 @@
     "n": 30,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "bde27994bb16e94edc2ca9957ab1a8d125d18acfb98f4a02b1dd685d0a98a1a3",
+    "source_sha256": "40b14b365d3f0af5aa27c88bdc4a841ca6b97d1cbacba2f0cdbef417f9593c52",
     "unit": "%",
     "value": 9.5,
     "worst": 78
@@ -2075,7 +2075,7 @@
     "n": 30,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "bde27994bb16e94edc2ca9957ab1a8d125d18acfb98f4a02b1dd685d0a98a1a3",
+    "source_sha256": "40b14b365d3f0af5aa27c88bdc4a841ca6b97d1cbacba2f0cdbef417f9593c52",
     "unit": "of the rounds: a machine with two processors went on, crashed at one of 15 places in KVM",
     "value": 29,
     "worst": 29
@@ -2165,7 +2165,7 @@
     "n": 10,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "701970aa30ab94a0764b8cda585f09adf08f85c1eb489dc23e41dc3cfdeb891b",
+    "source_sha256": "b6c594bac62fa003efbb0c61697cf2e4a1fae1391ceda256614197845314d2ad",
     "unit": "of the rounds: a machine with two processors went on, crashed while KVM took the timer's interrupt",
     "value": 10,
     "worst": 10
@@ -2175,7 +2175,7 @@
     "n": 10,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "701970aa30ab94a0764b8cda585f09adf08f85c1eb489dc23e41dc3cfdeb891b",
+    "source_sha256": "b6c594bac62fa003efbb0c61697cf2e4a1fae1391ceda256614197845314d2ad",
     "unit": "%",
     "value": 26,
     "worst": 26
@@ -2669,6 +2669,106 @@
     "unit": "ms without a second Linux while raise arm loads another one, middle",
     "value": 213,
     "worst": 389
+  },
+  "first-crash-hundred-goes-ms": {
+    "commit": "56b716047fa7d9220ab708bf66078172541d99a5",
+    "n": 1,
+    "run": "python3 tests/rounds/first_crash.py facts",
+    "source_line": "results/first-crash/facts.txt:7",
+    "source_sha256": "8a38abf6051d4dc8a37c508d2e0ff305ff68b6c978620cc2ea13cd1390fe97bb",
+    "unit": "ms by the second Linux's own count until the machine went on, in the first crash of a QEMU",
+    "value": 2256,
+    "worst": null
+  },
+  "first-crash-hundred-later-goes-ms": {
+    "commit": "56b716047fa7d9220ab708bf66078172541d99a5",
+    "n": 99,
+    "run": "python3 tests/rounds/first_crash.py facts",
+    "source_line": "results/first-crash/facts.txt:8",
+    "source_sha256": "8a38abf6051d4dc8a37c508d2e0ff305ff68b6c978620cc2ea13cd1390fe97bb",
+    "unit": "ms by the second Linux's own count until the machine went on, in the later crashes",
+    "value": 1320,
+    "worst": 1497
+  },
+  "first-crash-hundred-later-s": {
+    "commit": "56b716047fa7d9220ab708bf66078172541d99a5",
+    "n": 99,
+    "run": "python3 tests/rounds/first_crash.py facts",
+    "source_line": "results/first-crash/facts.txt:2",
+    "source_sha256": "8a38abf6051d4dc8a37c508d2e0ff305ff68b6c978620cc2ea13cd1390fe97bb",
+    "unit": "seconds without an answer in the later crashes, at the caller that waited longer",
+    "value": 1.75,
+    "worst": 2.046
+  },
+  "first-crash-hundred-s": {
+    "commit": "56b716047fa7d9220ab708bf66078172541d99a5",
+    "n": 1,
+    "run": "python3 tests/rounds/first_crash.py facts",
+    "source_line": "results/first-crash/facts.txt:1",
+    "source_sha256": "8a38abf6051d4dc8a37c508d2e0ff305ff68b6c978620cc2ea13cd1390fe97bb",
+    "unit": "seconds without an answer in the first crash of a QEMU, worst: at the other caller",
+    "value": 2.937,
+    "worst": 3.057
+  },
+  "first-crash-longest": {
+    "commit": "56b716047 in one series and de53afe1b in two",
+    "n": 3,
+    "run": "python3 tests/rounds/first_crash.py facts",
+    "source_line": "results/first-crash/facts.txt:9",
+    "source_sha256": "8a38abf6051d4dc8a37c508d2e0ff305ff68b6c978620cc2ea13cd1390fe97bb",
+    "unit": "of the series in which the first crash of a QEMU took longer than each later one",
+    "value": 3,
+    "worst": null
+  },
+  "first-crash-real-ms": {
+    "commit": "59704e324 in three crashes and de53afe1b in three",
+    "n": 6,
+    "run": "python3 tests/rounds/first_crash.py facts",
+    "source_line": "results/first-crash/facts.txt:10",
+    "source_sha256": "8a38abf6051d4dc8a37c508d2e0ff305ff68b6c978620cc2ea13cd1390fe97bb",
+    "unit": "ms from the stop of a real server's processors until its machine went on, the shortest, worst: the longest",
+    "value": 1837,
+    "worst": 1861
+  },
+  "first-crash-three-disks-later-s": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 2,
+    "run": "python3 tests/rounds/first_crash.py facts",
+    "source_line": "results/first-crash/facts.txt:4",
+    "source_sha256": "8a38abf6051d4dc8a37c508d2e0ff305ff68b6c978620cc2ea13cd1390fe97bb",
+    "unit": "seconds without an answer in the later crashes, at the caller that waited longer",
+    "value": 1.8105,
+    "worst": 1.848
+  },
+  "first-crash-three-disks-s": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/first_crash.py facts",
+    "source_line": "results/first-crash/facts.txt:3",
+    "source_sha256": "8a38abf6051d4dc8a37c508d2e0ff305ff68b6c978620cc2ea13cd1390fe97bb",
+    "unit": "seconds without an answer in the first crash of a QEMU, worst: at the other caller",
+    "value": 2.938,
+    "worst": 2.974
+  },
+  "first-crash-uncounted-later-s": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 2,
+    "run": "python3 tests/rounds/first_crash.py facts",
+    "source_line": "results/first-crash/facts.txt:6",
+    "source_sha256": "8a38abf6051d4dc8a37c508d2e0ff305ff68b6c978620cc2ea13cd1390fe97bb",
+    "unit": "seconds without an answer in the later crashes, at the caller that waited longer",
+    "value": 1.729,
+    "worst": 1.78
+  },
+  "first-crash-uncounted-s": {
+    "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939",
+    "n": 1,
+    "run": "python3 tests/rounds/first_crash.py facts",
+    "source_line": "results/first-crash/facts.txt:5",
+    "source_sha256": "8a38abf6051d4dc8a37c508d2e0ff305ff68b6c978620cc2ea13cd1390fe97bb",
+    "unit": "seconds without an answer in the first crash of a QEMU, worst: at the other caller",
+    "value": 1.981,
+    "worst": null
   },
   "first-touch-before-before-the-crash": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",

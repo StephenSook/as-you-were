@@ -33,7 +33,9 @@ begins with the crash here, and every kernel key is replaced by `(hash)`.
 
 | Folder | What was planted | Before | After | Gone | New | Verdict |
 |---|---|---|---|---|---|---|
-| `network-small` | nothing | 2,704 | 2,704 | 0 | 0 | PASS |
+| `network-small` | nothing; a program older than the release | 2,704 | 2,704 | 0 | 0 | PASS |
+| `network-small-built` | nothing; `raise-net` built from the release's commit, de53afe1b | 2,692 | 2,694 | 8 | 10 | FAIL |
+| `network-small-release` | nothing; `raise-net` out of the release's own files | 2,692 | 2,694 | 8 | 10 | not as before either, see below |
 | `network-small-one-missing` | one machine's entry is left out | 2,698 | 2,696 | 3 | 1 | FAIL, as it has to |
 | `network-small-other-card` | a card is looked for by another hardware address than it has | 2,698 | 946 | 2,018 | 266 | FAIL, as it has to: `cards named: no card has the hardware address of enp0s1` |
 | `network-small-other-start` | the list is of another start of the server | 2,704 | 941 | 2,024 | 261 | FAIL, as it has to: `the right list: ...` |
@@ -42,6 +44,36 @@ A round without a planted fault ran twice before `network-small` with 1 GiB. The
 `lo` was not put back, and the list of objects did not know that one more number depends on the size of the memory. Both were
 mended, and the second one passed. Before those, one round with 2 GiB failed, because in the small image nothing makes
 `/dev/stdin`, and one because the kernel's settings for networks were missing.
+
+The program of `network-small` was built on 23 December, before the release: the round ran at 22:12 UTC, and no file of it
+names a commit. What it says has the words of commit 1d7f3734f, which was made seven minutes later. Since commit e798d1dbd of
+24 December `raise-net put` sets three settings of each card to other values for a while, so that the router's hardware
+address is there sooner. On 26 December the round was played again with the program of the release. `network-small-built`
+(21:40 UTC) has one that was built from the release's commit (SHA-256 3cf0e8ea47c9...), and `network-small-release` (21:52 UTC)
+the file that lies in the release (399c8f9f9b1c...). Both on one virtual server with virtax v0.1.19 as its makers install it,
+uncounted. The same 18 lines differ in both (`different.txt`):
+
+- Four settings on each of two cards, once with the value of before and once with the new one: `retrans_time_ms` 50 and not
+  1000, `mcast_solicit` 100 and not 3, `unres_qlen_bytes` 1048576 and not 212992. The fourth, `unres_qlen`, is the kernel's
+  other way to say the third.
+- Two empty folders `doors` in /sys/fs/bpf. The network code of our worker makes them. That server had virtax's own worker,
+  which has none.
+
+By the rule of this table that is a FAIL, and `network-small-built` was judged so. `network-small-release` was judged by a newer
+script that was given these 18 lines before the round: it found nothing beside them and none of them missing.
+
+These rounds end before the server's own system runs. When it does, the first thing that `raise-net follow` does is to set the
+three settings back. `settings-back` shows that with the release, on two virtual servers of a cluster on 26 December, uncounted.
+Every 10 s a program read the settings of both cards of each server. `expected.txt` was written before the crashes,
+`looks.jsonl` is what it read:
+
+- The first server, 7 s after its crash at 22:15:16 UTC: 50, 100 and 1048576 on both cards, and `raise-net follow` did not run
+  yet. At the next look, 18 s after the crash, it ran, and both cards had 1000, 3 and 212992 again. It crashed once more at
+  22:20:17, and the look 5 s later found them so as well.
+- On the second server a file in /etc/sysctl.d gave one card `mcast_solicit` 5 before the crash. After it that card had 3,
+  with the file still there: `raise-net` gives back what the new Linux began with, and not what the owner had set. After the
+  server's next ordinary restart it was 5 again. What was planned behind a second crash of this server, to read the file again
+  with `sysctl --system`, was not reached.
 
 `tables` is not a round: `maps.json` is what `bpftool -j -f map show` prints on a running server with virtax v0.1.18 as its
 makers install it, without the names of the programs that hold a table, and `tables.txt` adds up what the kernel says each

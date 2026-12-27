@@ -1,5 +1,7 @@
-"""Read the clocks and the visible numbers back from the two finished images."""
+"""Read the clocks, the words and the visible numbers back from the two finished images."""
+import html
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -9,6 +11,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import draw
 
 ROOT = Path(__file__).resolve().parents[2]
 PROGRAM = ROOT / "tests/pictures/moving.py"
@@ -16,6 +19,11 @@ IMAGES = ROOT / "docs/pictures"
 LEFT = Path("rented-controls-2/d-makers-1/judged/1-panic")
 RIGHT = Path("rented-2/b-1/judged/1-panic")
 SVG = "{http://www.w3.org/2000/svg}"
+MOTION = "@media screen and (prefers-reduced-motion: no-preference){"
+try:
+    BROWSER = draw.browser()
+except draw.Refused:
+    BROWSER = None
 
 
 def rows(file):
@@ -54,7 +62,7 @@ class MovingPicture(unittest.TestCase):
         key, duration, easing = re.search(
             rf"#{name}\s*\{{animation:([\w-]+) (\d+)ms (\S+) infinite\}}", css
         ).groups()
-        self.assertEqual(int(duration), 14000)
+        self.assertEqual(int(duration), 16000)
         self.assertEqual(easing, timing)
         body = css.split(f"@keyframes {key}{{")[1].split("}}")[0] + "}"
         frames = re.findall(r"([\d.]+)%\{([^}]+)\}", body)
@@ -85,13 +93,14 @@ class MovingPicture(unittest.TestCase):
                     seen.append((time, labels[-offset]))
                 self.assertGreater(len(seen), 400)
                 self.assertEqual(seen, expected)
-                index = 0 if side == "left" else 1
-                self.assertEqual(element(tree, "outcome")[index].text, f"{seen[-1][1]:,}")
                 self.assertEqual(len(labels), len(seen))
                 if side == "right":
                     times = {n: t for t, n in seen}
                     gap, before, after = max((b - a, m, n) for (a, m), (b, n) in zip(log, log[1:]))
                     self.assertEqual((gap, before, after), (1931, 636, 637))
+                    self.assertEqual(words(element(tree, "kept")), f"Same connection, after {gap / 1000:.3f} s "
+                                     f"{before}, then {after} on the same TCP connection")
+                    self.assertIn(f"answers again after {gap / 1000:.2f} s of silence.", tree.findtext(SVG + "title"))
                     self.assertAlmostEqual(times[after] - times[before], gap, delta=1)
                     for marker, number in (("oursStop", before), ("oursStart", after)):
                         self.assertEqual(words(element(tree, marker)), str(number))
@@ -106,7 +115,8 @@ class MovingPicture(unittest.TestCase):
                     events = rows(ROOT / "results" / LEFT / "events.jsonl")
                     stopped, = [e["t_ms"] for e in events if e["step"] == "traffic_stopped"]
                     wait = stopped - rows(ROOT / "results" / LEFT / "guest.jsonl")[-1]["t_ms"]
-                    self.assertIn(f"{wait:,} ms", words(element(tree, "outcome")))
+                    self.assertEqual(words(element(tree, "outcome")), f"Connection lost {number}, then a TCP reset "
+                                     f"Part of the {wait:,} ms wait skipped")
 
     def test_trace_and_reveal_follow_the_recording(self):
         for tree in (self.wide, self.phone):
@@ -128,7 +138,7 @@ class MovingPicture(unittest.TestCase):
                 self.assertEqual(cover.get("transform"), f"translate({width})")
                 sweep = self.clock(tree, name, "transform", "linear")
                 self.assertEqual(sweep, [(0, f"translateX({width / 12:.4f}px)"),
-                                         (11000, f"translateX({width}px)"), (14000, f"translateX({width}px)")])
+                                         (11000, f"translateX({width}px)"), (16000, f"translateX({width}px)")])
 
     def test_same_words_and_last_frame_without_motion(self):
         self.assertEqual(words(self.wide), words(self.phone))
@@ -136,7 +146,7 @@ class MovingPicture(unittest.TestCase):
         self.assertLess(int(self.phone.get("width")), int(self.wide.get("width")))
         for tree in (self.wide, self.phone):
             css = tree.findtext(SVG + "style")
-            base, motion = css.split("@media (prefers-reduced-motion: no-preference){")
+            base, motion = css.split(MOTION)
             self.assertNotIn("animation:", base)
             self.assertTrue(motion.strip().endswith("}"))
             self.assertEqual(element(tree, "live").get("opacity"), "0")
@@ -147,10 +157,46 @@ class MovingPicture(unittest.TestCase):
                 self.assertEqual(element(tree, name).get("opacity"), "0")
                 self.assertEqual(self.clock(tree, name)[-1][1], "0")
             ending = " ".join(words(element(tree, name)) for name in ("outcome", "kept", "oursStop", "oursStart"))
-            for term in ("672", "68,465 ms", "reset", "skipped", "636", "637", "1,931 ms", "Same TCP"):
+            for term in ("Connection lost", "672", "68,465 ms", "reset", "skipped",
+                         "Same connection, after 1.931 s", "636", "637", "same TCP connection"):
                 self.assertIn(term, ending)
-            self.assertIn("virtax v0.1.19 alone", words(tree))
-            self.assertIn("As You Were", words(tree))
+            still = " ".join(t.text for t in tree if t.tag == SVG + "text")
+            self.assertEqual(still, tree.findtext(SVG + "title") + " Real server. Answers counted by a caller on another "
+                             "server. virtax v0.1.19 alone with As You Were Both panics on one server, 25 December 2026. "
+                             "As You Were is build 59704e324c85.")
+
+    @unittest.skipUnless(BROWSER or os.environ.get("CI"), "no browser is here to measure with")
+    def test_what_stands_at_each_moment_fits_and_is_large_enough(self):
+        moments = {None: ("Connection lost", "Same connection, after 1.931 s"), 1000: ("Connected", "Connected"),
+                   3500: ("No answer", "No answer"), 7000: ("No answer", "Same connection, after 1.931 s"),
+                   15000: ("Connection lost", "Same connection, after 1.931 s")}
+        with tempfile.TemporaryDirectory(dir=ROOT) as folder:
+            reports = [measure(Path(folder) / name, name, list(moments)) for name in ("moving.svg", "moving-narrow.svg")]
+        self.assertEqual([len(report) for report in reports], [len(moments)] * 2)
+        for (moment, width, height, boxes), wanted in zip(sum(reports, []), [*moments.values()] * 2, strict=True):
+            narrow = width == 720
+            seen = {side: " ".join(b[0] for b in boxes if b[5] == "say" and (b[1] >= width / 2) == side) for side in (False, True)}
+            self.assertEqual((seen[False], seen[True]), wanted, (moment, width))
+            sizes = {}
+            for i, (label, left, top, right, bottom, look, size) in enumerate(boxes):
+                sizes.setdefault(label, []).append(size)
+                self.assertTrue(0 <= left < right <= width and 0 <= top < bottom <= height, (moment, width, boxes[i]))
+                self.assertGreaterEqual(size, 28, (moment, width, label))
+                # What the caller's connection did is the largest thing under the heading.
+                if look == "say":
+                    self.assertGreaterEqual(size, 60 if narrow else 92, label)
+                elif not look.startswith("head"):
+                    self.assertLessEqual(size, 44, label)
+                for other, x, y, x2, y2, *_ in boxes[:i]:
+                    # The boxes of two lines of one text may touch where no letter stands.
+                    self.assertTrue(right <= x or x2 <= left or bottom <= y + size / 5 or y2 <= top + size / 5,
+                                    (moment, width, label, other))
+            if moment != 1000:
+                self.assertEqual((max(sizes["636"]), max(sizes["672"])), (40, 28))
+            if wanted[1].startswith("Same"):
+                self.assertEqual(max(sizes["637"]), 40)
+            running = [b for b in boxes if b[0] == "now"]
+            self.assertEqual(len(running), 0 if moment in (None, 15000) else 2, (moment, width))
 
     def test_self_contained(self):
         for tree in (self.wide, self.phone):
@@ -174,9 +220,55 @@ class MovingPicture(unittest.TestCase):
             self.assertIn(f'alt="{alt}"', (ROOT / page).read_text(encoding="utf-8"), page)
 
 
+def measure(folder, name, moments):
+    """The text that can be seen in one picture at each moment, None without motion, with the fonts inside it.
+
+    Each picture has a page of its own: the sizes of the other one would hold there too."""
+    folder.mkdir()
+    page = folder / "test.html"
+    script = """
+    <script>
+    document.fonts.ready.then(() => {
+      const reports = [];
+      for (const moment of MOMENTS) {
+        for (const sheet of document.styleSheets)
+          for (const rule of sheet.cssRules)
+            if (rule instanceof CSSMediaRule) rule.media.mediaText = moment === null ? "not all" : "all";
+        for (const one of document.getAnimations()) { one.pause(); one.currentTime = moment; }
+        const svg = document.querySelector("svg"), page = svg.getBoundingClientRect(), boxes = [];
+        for (const t of svg.querySelectorAll("text")) {
+          const b = t.getBoundingClientRect();
+          let shown = true;
+          for (let up = t; up !== svg; up = up.parentNode) {
+            if (getComputedStyle(up).opacity === "0") shown = false;
+            // A row of the running number outside its window. The browser gives the box of all rows for it, so read where it stands.
+            const from = page.top + +up.getAttribute("y"), middle = b.top + b.height / 2;
+            if (up.tagName === "svg" && (middle < from || middle > from + +up.getAttribute("height"))) shown = false;
+          }
+          const look = t.getAttribute("class") || t.parentNode.parentNode.getAttribute("class");
+          if (shown) boxes.push([t.textContent, b.left - page.left, b.top - page.top, b.right - page.left,
+                                 b.bottom - page.top, look, parseFloat(getComputedStyle(t).fontSize)]);
+        }
+        reports.push([moment, page.width, page.height, boxes]);
+      }
+      const result = document.createElement("pre");
+      result.textContent = JSON.stringify(reports);
+      document.body.replaceChildren(result);
+    });
+    </script>""".replace("MOMENTS", json.dumps(moments))
+    page.write_text("<!doctype html><style>svg{display:block}</style><body>" +
+                    (IMAGES / name).read_text(encoding="utf-8") + script, encoding="utf-8")
+    run = draw.browse(draw.browser(), "--window-size=1700,1200", "--virtual-time-budget=5000", "--dump-dom", page.as_uri(),
+                      capture_output=True, timeout=60)
+    report = re.search(r"<pre>(.+)</pre>", run.stdout.decode())
+    if not report:
+        raise AssertionError("the browser did not return the measured boxes")
+    return json.loads(html.unescape(report[1]))
+
+
 class DamagedRecordings(unittest.TestCase):
     def test_reject_changed_files_before_writing(self):
-        for fault in ("extra", "missing", "early", "late", "swapped", "survived"):
+        for fault in ("extra", "missing", "early", "late", "swapped", "survived", "day"):
             with self.subTest(fault=fault), tempfile.TemporaryDirectory(dir=ROOT) as tmp:
                 copy = Path(tmp)
                 target = copy / "pictures"
@@ -202,6 +294,10 @@ class DamagedRecordings(unittest.TestCase):
                             data.append(dict(data[-1], count=len(data) + 1, t_ms=data[-1]["t_ms"] + 1))
                         else:
                             data.pop(635)
+                    elif fault == "day":
+                        file = copy / RIGHT / "meta.json"
+                        data = [json.loads(file.read_text(encoding="utf-8"))]
+                        data[0]["provenance"]["date_utc"] = "2026-12-24" + data[0]["provenance"]["date_utc"][10:]
                     elif fault == "survived":
                         file = copy / LEFT.parent / "rounds.jsonl"
                         data = rows(file)
