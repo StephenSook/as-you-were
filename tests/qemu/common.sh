@@ -32,10 +32,14 @@ own_folder() { # own_folder <path>: makes it if it is not there; stops when anyb
 
 whole() { if [[ $1 = /* ]]; then echo "$1"; else echo "$PWD/$1"; fi; } # a path from the root on: programs here change folder
 
-whole_line() { # whole_line <words>: the first line of the input that has them, and only when it is written to its end
+# What our second Linux says of the one before it that ended by an interrupt from outside (raise/first/src/hardware.rs).
+by_nmi='raise-first: what ended the dead Linux is not known: it ended for an NMI'
+planted_end() { # planted_end <sysrq|nmi|memory:...>: the first line of the input, written to its end, that shows how a Linux ended
+  # From inside such an interrupt Linux 6.17 writes nothing on a serial console. It keeps the words of its panic for later, and
+  # the second Linux begins before that.
   local line
   while IFS= read -r line; do
-    if [[ $line = *"$1"* ]]; then
+    if [[ $line = *'Kernel panic'* || ($1 = nmi && $line = *"$by_nmi"*) ]]; then
       printf '%s\n' "$line"
       return
     fi
