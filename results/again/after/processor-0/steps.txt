@@ -1,0 +1,29 @@
+   554 ms the worker is told of 1 machines
+   555 ms this program's place among those that are ended when memory runs out: -999
+   616 ms the server's own drives are there
+   630 ms the storage server is started
+  1000 ms the network is there
+  1017 ms machine mch_b6dc39d639753c824a37 goes on
+  1018 ms of this crash no machine is known to be the cause
+  1018 ms 4 processors run
+  1019 ms what the dead Linux died of is kept
+  4349 ms card 0000:00:1f.2 (8086:2922) offers no reset: it has its driver now, ahci
+  4350 ms card 0000:00:1f.3 (8086:2930) has no driver here and never had the bus in the dead Linux: nothing to forget
+  4352 ms loaded: Linux 7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, 5 cards that can write
+  4353 ms line: memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=c372d69a2ab77c7b@0x101000000 raise.boot=eeafca9e-b233-49f3-9b8a-b5a08fb7a7ab
+  4359 ms note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+  4361 ms note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+  4362 ms this Linux has 3971 MiB and 4 processors, before it had 1923 MiB; the dead one had 4377 more
+  4364 ms 0 pieces with 0 bytes stay away because they are in use
+  4365 ms 127 MiB at 0x0 stay away: this Linux woke in a part of it
+  4366 ms 112 MiB at 0x68000000 stay away: this Linux woke in a part of it
+  4368 ms 15 MiB at 0x78000000 stay away: this Linux woke in a part of it
+  4369 ms 32 MiB at 0x1a8000000 stay away: this Linux woke in a part of it
+  4370 ms 64 MiB at 0x218000000 stay away: this Linux woke in a part of it
+  4371 ms 657 ms: looked
+  4372 ms 657 ms: marked
+  4373 ms 807 ms: place
+  4373 ms 807 ms: enough
+  4374 ms 2967 ms: loaded
+  4375 ms 3046 ms: memory
+  4376 ms 3326 ms: checked

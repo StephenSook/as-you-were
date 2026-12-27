@@ -1,0 +1,6 @@
+[    4.658114] systemd[1]: Started raise-watch.timer - Whether a second Linux waits for a crash of this one, each minute.
+[    6.629702] virtax-worker[1081]: 2026-12-27T08:05:50.955109Z  WARN virtax_worker::work::protection: not protected: whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2) id=mch_b6dc39d639753c824a37
+[   20.752824] raise[1450]: virtax is asked where this KVM keeps a machine
+[   20.765865] raise[1450]: virtax has not made all of its network yet
+[   20.789078] raise[1450]: its image is made
+[   21.464711] raise[1450]: the second Linux that is loaded is as it would be made now
