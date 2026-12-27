@@ -9,7 +9,8 @@
 #   site.sh parts                              names the parts
 #   site.sh shares [root]                      each test file, and the part that runs it
 #   site.sh step <seconds> <name> <command...> runs one command as a step with a limit, for selftest.sh
-# AYW_PREPARE=1 installs the browser's system packages too (it uses sudo).
+# AYW_PREPARE=1 installs the browser's system packages too (it uses sudo). GitHub's computers have them. All that this added there were
+#              fonts for other alphabets, and when the mirror of the packages was slow it took four minutes, without a word.
 # AYW_ALOUD    the number of an open file that is told of each step too. selftest.sh keeps back what this prints, and there a step
 #              that never ends would say nothing.
 set -euo pipefail
@@ -17,14 +18,14 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 stop() { echo "$1"; exit 1; }
 # Playwright can share out tests by their number alone. A few of these take a hundred times as long as the others, so two parts of four
 # took 6 to 8 minutes, and one of them once met the end of its job. So a part is a list of files, by the time that all tests of a file
-# take together on GitHub, in seconds, as measured on 27 December 2026. The last part has each file that is not named here (about 310),
+# take together on GitHub, in seconds, as measured on 27 December 2026. The last part has each file that is not named here (306),
 # so a new one needs no word. `whole` counts whether a test is left out.
 shares=(
-  'corner kernel'            # 277 + 50
-  'ways folder'              # 270 + 21
-  'recorded moving recovery' # 252 + 12 + 13
-  'zoom road'                # 139 + 135
-  'stage tilt tape'          # 117 + 104 + 65
+  'corner kernel'               # 279 + 52
+  'ways folder moving recovery' # 264 + 23 + 15 + 15
+  'recorded'                    # 362
+  'zoom road'                   # 142 + 142
+  'stage tilt tape'             # 125 + 106 + 70
 )
 of=$((${#shares[@]} + 1))
 parts=() only=() share=()
@@ -78,6 +79,8 @@ trap 'exit 130' INT TERM HUP
 step() { # step <seconds> <what it is> <command...>
   local most=$1 what=$2 from=$SECONDS rc=0
   shift 2
+  # Whatever came before, the job of GitHub is not to end first: it would not say in which step.
+  [ "$most" -le $((last - SECONDS)) ] || most=$((last > SECONDS ? last - SECONDS : 0))
   say "$what: begins, at most $most s"
   # In a group of its own, so that it can be ended with all that it started.
   set -m
@@ -104,7 +107,8 @@ step() { # step <seconds> <what it is> <command...>
 }
 
 root=$here/../..
-most=2400 # s for the tests, when all of them run here
+# In seconds: for the tests, when all of them run here, and until the end of the last step. A job of GitHub has 600, and needs up to 30 before this.
+most=2400 last=4000
 case ${1:-} in
   parts) printf '%s\n' "${parts[@]}"; exit 0 ;;
   whole)
@@ -121,7 +125,7 @@ case ${1:-} in
     exit 0
     ;;
   step) shift; step "$@" || stop "site: $2 did not end well"; exit 0 ;;
-  only) read -r -a only <<< "$2"; root=${3:-$root} most=240 ;;
+  only) read -r -a only <<< "$2"; root=${3:-$root} most=240 last=550 ;;
   part)
     case " ${parts[*]} " in *" ${2:-} "*) ;; *) stop "site: no part called ${2:-}" ;; esac
     if [[ $2 != tests-* ]]; then
@@ -131,7 +135,7 @@ case ${1:-} in
     fi
     its=$(files_of "${2#tests-}") || stop "$its"
     mapfile -t share < <(sed 's/\./\\./g; s/$/$/' <<< "$its")
-    most=420
+    most=420 last=550
     ;;
   *) root=${1:-$root} ;;
 esac
@@ -145,9 +149,6 @@ fi
 cd site
 [ -f package-lock.json ] || stop 'site: no package-lock.json'
 step 120 'the pinned tools' npm ci --no-audit --no-fund || stop 'site: the tools cannot be installed'
-prepare=()
-[ "${AYW_PREPARE:-}" != 1 ] || prepare=(--with-deps)
-step 180 'the browser' npx --no-install playwright install "${prepare[@]}" chromium || stop 'site: the browser cannot be installed'
 step 60 'the types' npx --no-install tsc --noEmit || stop 'site: the types do not check'
 
 log=$(mktemp)
@@ -159,6 +160,11 @@ every=$(list)
 listed=$(list "${only[@]}" "${share[@]}")
 all=$(sed -n 's/^Total: \([0-9]*\) tests\{0,1\} in .*/\1/p' "$log")
 [ "$listed" -gt 0 ] || stop 'site: there is no test'
+
+# Only now, so that a fault which is found before needs no download.
+prepare=()
+[ "${AYW_PREPARE:-}" != 1 ] || prepare=(--with-deps)
+step 180 'the browser' npx --no-install playwright install "${prepare[@]}" chromium || stop 'site: the browser cannot be installed'
 
 # shellcheck disable=SC2016 # the inner shell reads them
 step "$most" 'the tests' bash -o pipefail -c 'npm test -- "$@" 2>&1 | tee "$0"' "$log" "${only[@]}" "${share[@]}" || {

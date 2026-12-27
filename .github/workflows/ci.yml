@@ -203,8 +203,6 @@ jobs:
       fail-fast: false
       matrix:
         part: [tests-1, tests-2, tests-3, tests-4, tests-5, tests-6, number, types, skipped, none]
-    env:
-      AYW_PREPARE: 1
     outputs:
       tests-1: ${{ steps.part.outputs.tests-1 }}
       tests-2: ${{ steps.part.outputs.tests-2 }}
@@ -219,7 +217,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          # The page links to the commit of each file, so its build reads the whole history. These two faults end before that.
+          fetch-depth: ${{ (matrix.part == 'types' || matrix.part == 'none') && '1' || '0' }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
