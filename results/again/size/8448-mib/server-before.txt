@@ -1,0 +1,43 @@
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-27T00:28:54Z, in the usual way
+since then it was 7.8 s without a second Linux
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+               total        used        free      shared  buff/cache   available
+Mem:            3218        1166        1813           1         458        2052
+Swap:              0           0           0
+4
+00000000-00000fff : Reserved
+00001000-0009fbff : System RAM
+0009fc00-0009ffff : Reserved
+000a0000-000bffff : PCI Bus 0000:00
+000c0000-000c0dff : Video ROM
+000f0000-000fffff : Reserved
+00100000-7ffd9fff : System RAM
+7ffda000-7fffffff : Reserved
+80000000-afffffff : PCI Bus 0000:00
+b0000000-bfffffff : PCI ECAM 0000 [bus 00-ff]
+c0000000-febfffff : PCI Bus 0000:00
+fec00000-fec003ff : IOAPIC 0
+fed00000-fed003ff : HPET 0
+fed1c000-fed1ffff : Reserved
+feffc000-feffffff : Reserved
+fffc0000-17fffffff : Reserved
+180000000-1bfffffff : Persistent Memory (legacy)
+1c0000000-28fffffff : System RAM
+fd00000000-ffffffffff : Reserved
+380000000000-3807ffffffff : PCI Bus 0000:00
+8b465a5d031bc52ac0b6357c0a7becb23e676a1daa5d1efd6b189ee0ede368b9  /usr/lib/raise/raise
+f2f93b395221577ccbd7d6d7ee631dabc6c6bb4abb7d746a409219c00e43d3e9  /usr/lib/raise/raise-first
+1d9f5493991365231bbe466f1f27070121bea9c01d7c409a2ed478be0249972c  /usr/lib/raise/raise-net
+e28e9b25b032998f84a67d799f157653e5a01011a45674bd63847c8eb067ea6a  /usr/lib/raise/raise-next
+734b6aaebed855bb772dff5468d61e89899ebd7e8f931b88afd9ffb22259ae87  /usr/lib/raise/raise-state
+836b10f7b2c201f034a55184abcfec02a4871fa3143dd83cc2eba8e0c59c2a59  /usr/local/bin/virtax-console
+9f5fbbc7a83b5c9c49a0bb4a8bf8d08b471a0c325cac80dfe7dd9be820b517d1  /usr/local/bin/virtax-control
+9d9b18cbf7d79f75ff4402790317d0b3a0194d7c76818a3caedc90fb109fa3b9  /usr/local/bin/virtax-ingress
+3ee996bb280d3b48f5d9d7fe42c201f4f16a18588a1ab5ea67f3fb38e6ed99f9  /usr/local/bin/virtax-vmm
+557dbb8900ec379251db65827fd14d114b9cfe64384b3ac14d48b43866212ab0  /usr/local/bin/virtax-worker
+2b039d7ca8ed55dd1eaf5710ad079682fe885fce77699843b9725977e1fb53a3  /usr/local/bin/vx
