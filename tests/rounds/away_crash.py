@@ -113,8 +113,7 @@ class Round(away.Round):
         self.machine = self.vx("machine", "create", disk, "--name", name, "--cpus", "2", "--memory", "512M", "--net", f"eth0={net}",
                                "--on", worker, "--", "python", "-I", "-c", (HERE / "away_crash_guest.py").read_text(), here, str(PORT))["id"]
         self.made.append(("machine", "remove", self.machine))
-        port = self.vx("port", "allocate", "ports", "tcp", "--to", f"{self.machine}:eth0:8080")
-        self.made.append(("port", "release", port["id"]))
+        port = self.port_to(self.machine)
         self.port = (port["address"], port["port"])
         self.until("the machine runs", lambda: self.on_worker(worker), 120)
         self.until("the machine answers", self.ask, 90)

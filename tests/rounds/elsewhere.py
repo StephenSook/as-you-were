@@ -450,6 +450,20 @@ class Round:
         (self.folder / name).write_text(on(self.desk, f"vx machine exec {self.machine} --no-terminal -- cat /lines", 60))
         return asked
 
+    def port_to(self, machine):
+        """A public port that leads to this machine, for the callers of this round and for no one else. The programs whose rounds
+        stand on this one ask for theirs here too."""
+        port = self.vx("port", "allocate", "ports", "tcp", "--to", f"{machine}:eth0:8080",
+                       *(word for block in self.callers for word in ("--from", block)))
+        self.made.append(("port", "release", port["id"]))
+        # virtax says itself who is let in. Without callers it is everybody, and then the address has to be a private one.
+        if (port.get("from") or []) != self.callers or not self.callers and ipaddress.ip_address(port["address"]).is_global:
+            # At once, and not at the end: a round of loop.py that is lost leaves all that it made where it is.
+            self.vx("port", "release", port["id"])
+            self.made.pop()
+            raise ValueError("the port is open to others")
+        return port
+
     def make(self, worker):
         source = on(self.desk, "cat python.disk").strip()
         name = f"elsewhere-{secrets.token_hex(4)}"
@@ -461,11 +475,7 @@ class Round:
         self.machine = self.vx("machine", "create", disk, "--name", name, "--cpus", "2", "--memory", "512M", "--net", f"eth0={net}",
                                "--on", worker, "--", "python", "-I", "-c", (HERE / "elsewhere_guest.py").read_text())["id"]
         self.made.append(("machine", "remove", self.machine))
-        port = self.vx("port", "allocate", "ports", "tcp", "--to", f"{self.machine}:eth0:8080",
-                       *(word for block in self.callers for word in ("--from", block)))
-        self.made.append(("port", "release", port["id"]))
-        if self.callers and port.get("from") != self.callers:
-            raise ValueError("the port is open to others")
+        port = self.port_to(self.machine)
         self.until("the machine runs", lambda: self.on_worker(worker), 120)
         self.caller = Caller(port["address"], port["port"], self.folder / "caller.jsonl")
         self.caller.start()

@@ -30,6 +30,7 @@ PROGRAMS = {  # and its words for two virtual servers
     "loop.py": (loop, ["--servers", "61", "62"]),
 }
 EACH = pytest.mark.parametrize("name", PROGRAMS)
+OWN, OPEN = "192.168.88.71", "8.8.8.8"  # The address of a virtual server, and one that everybody can reach.
 
 
 class Reached(Exception):
@@ -47,6 +48,31 @@ def begun(name, monkeypatch, folder, *more, rig=None):
     return asked.pop()
 
 
+def ported(name, monkeypatch, folder, address, let=(), callers=(), stays=False):
+    """A round up to its port. virtax answers at once: this address, and who is let in. Gives the round, all that it asked of
+    `vx port`, and how it ended. With `stays` virtax does not take the port back."""
+    program, _ = PROGRAMS[name]
+    one, port = getattr(program, "Loop" if program is loop else "Round")(folder, begun(name, monkeypatch, folder)), []
+    one.callers = list(callers)
+
+    def vx(*said, **_):
+        if said[:2] == ("machine", "get"):  # The first that is asked when there is a port.
+            raise Reached
+        if said[0] == "port":
+            port.append(said)
+            if stays and said[1] == "release":
+                raise RuntimeError("vx on a server: exit 1")
+        return dict(id=f"{said[0]}-1", ready=True, address=address, port=10000, **{"from": list(let)})
+
+    one.vx = vx
+    monkeypatch.setattr(program, "on", lambda *_: "192.0.2.9 40000 192.0.2.1 22")
+    for listens in ("Far", "Outside"):
+        monkeypatch.setattr(program, listens, lambda *_: SimpleNamespace(start=lambda: None), raising=False)
+    with pytest.raises((Reached, ValueError, RuntimeError)) as ended:
+        one.neighbour("a", "worker-2") if program is move_crash else one.make("worker-2")
+    return one, port, ended
+
+
 @EACH
 @pytest.mark.parametrize("more, desk", [([], "63"), (["--desk", "64"], "64")])
 def test_a_round_begins_on_virtual_servers(name, more, desk, monkeypatch, tmp_path):
@@ -61,6 +87,40 @@ def test_no_round_where_vx_would_ask_a_real_server(name, rig, more, monkeypatch,
     with pytest.raises(SystemExit) as refused:
         begun(name, monkeypatch, tmp_path, *more, rig=rig)
     assert refused.value.code == 2
+
+
+@EACH
+def test_a_port_at_a_private_address_is_used(name, monkeypatch, tmp_path):
+    one, port, ended = ported(name, monkeypatch, tmp_path, OWN)
+    assert ended.type is Reached and port == [("port", "allocate", "ports", "tcp", "--to", "machine-1:eth0:8080")]
+    assert one.made[-1] == ("port", "release", "port-1")  # What ends a round gives back what is in this list.
+
+
+@EACH
+def test_virtax_is_told_who_the_callers_are(name, monkeypatch, tmp_path):
+    let = ["192.0.2.7/32", "2001:db8::7/128"]
+    _, (port,), ended = ported(name, monkeypatch, tmp_path, OPEN, let, let)
+    assert ended.type is Reached and port[port.index("--to") + 2:] == ("--from", let[0], "--from", let[1])
+
+
+@EACH
+@pytest.mark.parametrize("address, let, callers", [
+    (OPEN, [], []),
+    (OWN, ["0.0.0.0/0"], []),
+    (OPEN, [], ["192.0.2.7/32"]),
+    (OPEN, ["192.0.2.7/32", "0.0.0.0/0"], ["192.0.2.7/32"]),
+])
+def test_a_port_that_is_open_to_others_is_given_back_at_once(name, address, let, callers, monkeypatch, tmp_path):
+    """At once, because loop.py leaves all that it made where it is when a round is lost."""
+    one, port, ended = ported(name, monkeypatch, tmp_path, address, let, callers)
+    assert ended.type is ValueError and "open to others" in str(ended.value)
+    assert port[1:] == [("port", "release", "port-1")] and port[1] not in one.made
+
+
+@EACH
+def test_a_port_that_virtax_does_not_take_back_stays_in_the_list(name, monkeypatch, tmp_path):
+    one, port, ended = ported(name, monkeypatch, tmp_path, OPEN, stays=True)
+    assert ended.type is RuntimeError and one.made[-1] == port[-1] == ("port", "release", "port-1")
 
 
 @pytest.mark.parametrize("blocks, open_to_all", [

@@ -218,8 +218,7 @@ class Round(away.Round):
         machine = self.vx("machine", "create", disk, "--name", called, "--cpus", "1", "--memory", "512M", "--net", f"eth0={net}", "--on", worker,
                           "--", "python", "-I", "-c", (HERE / "elsewhere_guest.py").read_text())["id"]
         self.made.append(("machine", "remove", machine))
-        port = self.vx("port", "allocate", "ports", "tcp", "--to", f"{machine}:eth0:8080")
-        self.made.append(("port", "release", port["id"]))
+        port = self.port_to(machine)
         self.until("it runs", lambda: self.vx("machine", "get", machine).get("phase") == "running", 120)
 
         def opened():
