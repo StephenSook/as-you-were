@@ -6,7 +6,8 @@
 //   odd=<seed>   on the kernel line: where the values of each turn come from
 //   odd-calls    while it holds them it calls the monitor again and again, and otherwise it never leaves by itself
 //   odd-listed   it leaves the last branches alone and never asks for them, as if this processor did not have them: for a KVM
-//                that does not list them as part of a machine, which Linux 6.17 is, and from which nothing gives them back
+//                that does not list them as part of a machine, which Linux 6.17 is, and from which nothing gives them back.
+//                Built with LISTED it does so without the word: virtax's worker starts a machine with a line of its own
 //
 // On its console, besides the names of what it holds and of what this processor does not have:
 //   odd: turn=<n> right=<turns> wrong=<registers>       now and then, and after each turn with something to say
@@ -278,7 +279,10 @@ static u64 choose(const struct model *model) {
   }
 }
 
-static int listed;
+#ifndef LISTED
+#define LISTED 0
+#endif
+static int listed = LISTED;
 
 static void look_for_models(void) {
   for (struct model *model = models; model < models + MODELS; model++) {

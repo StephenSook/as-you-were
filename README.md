@@ -206,7 +206,7 @@ Waiting for the drive may explain the slower writes. We [didn't measure that wai
 **Where we tested**
 
 - We ordered the panics on **one real server**, a freshly started AMD EPYC 4245P with one, three or eight small, single-disk machines. The other crash tests used virtual servers. There, a machine with three disks [went through 3 of 3 crashes](results/three-disks/README.md). We don't know how long the silence is with dozens of machines on one server. <!-- fact: three-disks-went-on -->
-- **AMD only**, with Ubuntu 24.04's own kernel `7.0.0-56-generic`. It also takes `7.0.0-44-generic` and `6.17.0-42-generic`, which we crashed with [an earlier build of ours and two later files](results/kernels/README.md), and not yet with this one. On other kernels `raise status` reports no protection.
+- **AMD only**, with Ubuntu 24.04's own kernel `7.0.0-56-generic`. It also takes `7.0.0-44-generic` and `6.17.0-42-generic`, which we crashed with [our build 6db2bdf1b with a later `raise-state` and `preflight.sh` in it](results/kernels/README.md), and not yet with this one. On other kernels `raise status` reports no protection.
 - **AVIC, encrypted machines (SEV), Secure Boot and crash dump tools** must be off. virtax's installer enables AVIC.
 - **We based this on virtax v0.1.19.** Four releases came after it. The last, [v0.1.23](https://github.com/boxd-sh/virtax/releases/tag/v0.1.23) of 27 December, closes the eight reports made since v0.1.22, by its makers' count. Our tree has only those repairs that [our limits](docs/LIMITS.md#the-whole-list) name. <!-- not a result: dates of releases, and the makers' own count -->
 - For **`virtio-pci` and `uhci_hcd`** (old USB controllers), we trust that the second Linux's reset stopped the card.

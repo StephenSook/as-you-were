@@ -2144,8 +2144,8 @@
     "commit": "the trees that results/kernels names",
     "n": 10,
     "run": "the commands in results/kernels/README.md",
-    "source_line": "results/kernels/PLAN-6.17-REST.md:1",
-    "source_sha256": "deaa758c49345bafeac033d5cd24d16ecb3044c03b8d247362c72490f76caaad",
+    "source_line": "results/kernels/PLAN-6.17-INSTALLED.md:1",
+    "source_sha256": "b1133c09f1d578112c77490930e6897499df5e4d5c59b333fac3811f8e0ec8c7",
     "unit": "of the rounds: a machine went on whole on Linux 7.0.0-44-generic",
     "value": 10,
     "worst": 10
@@ -2154,8 +2154,8 @@
     "commit": "the trees that results/kernels names",
     "n": 10,
     "run": "the commands in results/kernels/README.md",
-    "source_line": "results/kernels/PLAN-6.17-REST.md:1",
-    "source_sha256": "deaa758c49345bafeac033d5cd24d16ecb3044c03b8d247362c72490f76caaad",
+    "source_line": "results/kernels/PLAN-6.17-INSTALLED.md:1",
+    "source_sha256": "b1133c09f1d578112c77490930e6897499df5e4d5c59b333fac3811f8e0ec8c7",
     "unit": "%",
     "value": 26,
     "worst": 26
@@ -2164,8 +2164,8 @@
     "commit": "the trees that results/kernels names",
     "n": 10,
     "run": "the commands in results/kernels/README.md",
-    "source_line": "results/kernels/PLAN-6.17-REST.md:1",
-    "source_sha256": "deaa758c49345bafeac033d5cd24d16ecb3044c03b8d247362c72490f76caaad",
+    "source_line": "results/kernels/PLAN-6.17-INSTALLED.md:1",
+    "source_sha256": "b1133c09f1d578112c77490930e6897499df5e4d5c59b333fac3811f8e0ec8c7",
     "unit": "of the rounds: a machine went on whole on Linux 6.17.0-42-generic",
     "value": 10,
     "worst": 10
@@ -2174,8 +2174,8 @@
     "commit": "the trees that results/kernels names",
     "n": 10,
     "run": "the commands in results/kernels/README.md",
-    "source_line": "results/kernels/PLAN-6.17-REST.md:1",
-    "source_sha256": "deaa758c49345bafeac033d5cd24d16ecb3044c03b8d247362c72490f76caaad",
+    "source_line": "results/kernels/PLAN-6.17-INSTALLED.md:1",
+    "source_sha256": "b1133c09f1d578112c77490930e6897499df5e4d5c59b333fac3811f8e0ec8c7",
     "unit": "%",
     "value": 26,
     "worst": 26
