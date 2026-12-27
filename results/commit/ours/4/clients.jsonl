@@ -1,0 +1,24 @@
+{"asked":"does a second Linux wait?","client":"the server","said":["starts without room for the second Linux: 0"],"sent_ns":359886893392706,"t_ns":359888080283212,"what":"protected"}
+{"asked":"cat /proc/sys/kernel/random/boot_id","client":"the server","said":"dfd5fdf5-93ce-4480-b39e-0c6184f18f59","sent_ns":359888085313122,"t_ns":359888266352217,"what":"boot"}
+{"asked":"SELECT pg_postmaster_start_time()","client":"a new one","said":["2026-12-27 06:19:06.129465+00"],"sent_ns":359888276410073,"t_ns":359888280960080,"what":"started"}
+{"asked":"SELECT coalesce(string_agg(n || ' ' || word, ',' ORDER BY n), 'none') FROM confirmed","client":"a new one","said":["1 504ec22b570c14eb","2 3ebc83c2eab19650","3 c65094740610d1bf"],"sent_ns":359888281098991,"t_ns":359888285186128,"what":"rows before"}
+{"asked":"BEGIN;","client":"two","said":["BEGIN"],"sent_ns":359888285474270,"t_ns":359888290596283,"what":"begin"}
+{"asked":"INSERT INTO opened VALUES (4, '8874190f96601105');","client":"two","said":["INSERT 0 1"],"sent_ns":359888290706410,"t_ns":359888297416189,"what":"row"}
+{"asked":"SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();","client":"two","said":["36|739|2026-12-27 06:19:06.129465+00|2026-12-27 06:19:08.749223+00"],"sent_ns":359888297516217,"t_ns":359888303341944,"what":"who before"}
+{"asked":"BEGIN;","client":"one","said":["BEGIN"],"sent_ns":359888303442433,"t_ns":359888305583139,"what":"begin"}
+{"asked":"INSERT INTO confirmed VALUES (4, '3f827ba748350967');","client":"one","said":["INSERT 0 1"],"sent_ns":359888305673519,"t_ns":359888307072360,"what":"row"}
+{"asked":"SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();","client":"one","said":["37|740|2026-12-27 06:19:06.129465+00|2026-12-27 06:19:08.753769+00"],"sent_ns":359888307161798,"t_ns":359888307879909,"what":"who before"}
+{"asked":"COMMIT;","client":"one","said":["COMMIT"],"sent_ns":359891404316006,"t_ns":359891406976801,"what":"commit"}
+{"asked":"SELECT n || ' ' || word FROM confirmed WHERE n = 4;","client":"one","said":["4 3f827ba748350967"],"sent_ns":359891926593387,"t_ns":359892805876638,"what":"row after"}
+{"asked":"SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();","client":"one","said":["37|741|2026-12-27 06:19:06.129465+00|2026-12-27 06:19:13.255559+00"],"sent_ns":359892806065723,"t_ns":359892810802913,"what":"who after"}
+{"asked":"SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();","client":"two","said":["36|739|2026-12-27 06:19:06.129465+00|2026-12-27 06:19:13.261124+00"],"sent_ns":359892810956802,"t_ns":359892815363800,"what":"who after"}
+{"asked":"COMMIT;","client":"two","said":["COMMIT"],"sent_ns":359892815507651,"t_ns":359892835465627,"what":"commit"}
+{"asked":"SELECT coalesce(string_agg(n || ' ' || word, ',' ORDER BY n), 'none') FROM confirmed","client":"a new one","said":["1 504ec22b570c14eb","2 3ebc83c2eab19650","3 c65094740610d1bf","4 3f827ba748350967"],"sent_ns":359892901056545,"t_ns":359892944593176,"what":"confirmed"}
+{"asked":"SELECT coalesce(string_agg(n || ' ' || word, ',' ORDER BY n), 'none') FROM opened","client":"a new one","said":["4 8874190f96601105"],"sent_ns":359892944759929,"t_ns":359892950046933,"what":"opened"}
+{"asked":"cat /proc/sys/kernel/random/boot_id","client":"the server","said":"e00370bb-24a2-485a-a36f-a87052113cd3","sent_ns":359892950121713,"t_ns":359894593391603,"what":"boot after"}
+{"asked":"is this a second Linux?","client":"the server","said":{"boot":"e00370bb-24a2-485a-a36f-a87052113cd3","build":"#56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2","release":"7.0.0-56-generic","up_ms":3040},"sent_ns":359894593538951,"t_ns":359894778637410,"what":"second"}
+{"asked":"SELECT coalesce(string_agg(n || ' ' || word, ',' ORDER BY n), 'none') FROM confirmed","client":"the drive","said":["1 504ec22b570c14eb","2 3ebc83c2eab19650","3 c65094740610d1bf","4 3f827ba748350967"],"sent_ns":359907326210095,"t_ns":359907365759467,"what":"confirmed"}
+{"asked":"SELECT coalesce(string_agg(n || ' ' || word, ',' ORDER BY n), 'none') FROM opened","client":"the drive","said":["none"],"sent_ns":359907365961256,"t_ns":359907372393784,"what":"opened"}
+{"asked":"SELECT pg_postmaster_start_time()","client":"the drive","said":["2026-12-27 06:19:27.289511+00"],"sent_ns":359907372622635,"t_ns":359907377330779,"what":"started"}
+{"asked":"cat /proc/sys/kernel/random/boot_id","client":"the drive","said":"abeef2d0-d14e-400a-8d6f-c96b22eb07cb","sent_ns":359907377503043,"t_ns":359907568282056,"what":"boot"}
+{"asked":"is this a second Linux?","client":"the drive","said":null,"sent_ns":359907568499165,"t_ns":359907755159101,"what":"second"}

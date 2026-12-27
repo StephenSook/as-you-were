@@ -72,7 +72,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`cluster-plain-young`](cluster-plain-young/) | The index puts the young machines on three virtual servers. | [summary.txt](cluster-plain-young/summary.txt)<br>[results/README.md](README.md) | `came back by reset`<br>`Three virtual servers` |
 | [`cluster-plain-young-written`](cluster-plain-young-written/) | The index puts the early writes on three virtual servers. | [summary.txt](cluster-plain-young-written/summary.txt)<br>[results/README.md](README.md) | `came back by reset`<br>`Three virtual servers` |
 | [`cold-starts`](cold-starts/) | QEMU started the server on an EPYC 4345P. | [README.md](cold-starts/README.md) | `QEMU 8.2.2` |
-| [`commit`](commit/) | The plan puts both series on virtual servers of one computer. | [PLAN.md](commit/PLAN.md) | `Both run on virtual servers on one computer` |
+| [`commit`](commit/) | Both series ran on virtual servers of one computer. | [PLAN.md](commit/PLAN.md) | `Both run on virtual servers on one computer` |
 | [`crash-1`](crash-1/) | Linux reports a QEMU PC on an EPYC 4345P. | [console.txt](crash-1/1-quiet-1/console.txt) | `Hardware name: QEMU` |
 | [`crash-busy-1`](crash-busy-1/) | Linux reports a QEMU PC on an EPYC 4345P. | [console.txt](crash-busy-1/2-busy-1/console.txt) | `Hardware name: QEMU` |
 | [`crash-card-1`](crash-card-1/) | Linux reports a QEMU PC on an EPYC 4345P. | [console.txt](crash-card-1/1-busy-kvmclock-1/console.txt) | `Hardware name: QEMU` |
