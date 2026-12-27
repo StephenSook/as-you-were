@@ -230,12 +230,18 @@ fn day(now: u64, drawn: u64) -> u64 {
 /// `alone` is a second Linux that has no place yet for the next one. There nothing can be loaded, and nothing is looked at
 /// but what is known of crashes. One that has a place is a server as any other, and its first look finds all marks new.
 pub fn watch(alone: bool) -> ExitCode {
+    server::look_begins();
+    let (code, came_to_its_end) = looks(alone);
+    if came_to_its_end {
+        server::look_ends();
+    }
+    code
+}
+
+/// The same, and whether it came to its end: the look at everything can be ended by somebody, or not begin.
+fn looks(alone: bool) -> (ExitCode, bool) {
     let usual = Share::now();
     Share::LAST.set();
-    // First: with this look somebody looks again, and what comes later can take minutes.
-    if let Err(error) = fs::write(server::WATCHED, format!("{}\n", gap::now())) {
-        println!("{}: {error}", server::WATCHED);
-    }
     let boot = load::boot().unwrap_or_default();
     let last = Looked::read(&boot);
     let held = last.as_ref().and_then(|last| last.held).or_else(|| (!alone).then(kernel::Held::find)?.ok());
@@ -252,7 +258,7 @@ pub fn watch(alone: bool) -> ExitCode {
     let because = match next.as_mut() {
         None => "it was the first time since the start".into(),
         Some(next) => match quiet(next, &marks, &made, alone) {
-            Ok(done) => return done,
+            Ok(done) => return (done, true),
             Err(because) => because,
         },
     };
@@ -264,7 +270,7 @@ pub fn watch(alone: bool) -> ExitCode {
     }
     // An answer from before this is none of this look, also when it is one that a quiet look gave a moment ago.
     let began = gap::now();
-    let done = Command::new("bash").args([ARM, "watch"]).status();
+    let done = Command::new("bash").args([ARM, "watch"]).env(server::IN_A_LOOK, "1").status();
     let ended = done.as_ref().ok().and_then(ExitStatus::code);
     // Else it did not come to its end, or somebody else has said something else since.
     if let Some((at_ms, lacks)) = gap::told()
@@ -291,14 +297,15 @@ pub fn watch(alone: bool) -> ExitCode {
             ..next
         });
     }
-    match done {
+    let code = match done {
         Ok(status) if status.success() => ExitCode::SUCCESS,
         Ok(_) => ExitCode::FAILURE,
         Err(error) => {
             println!("{ARM}: {error}");
             ExitCode::FAILURE
         }
-    }
+    };
+    (code, matches!(ended, Some(0 | 1)))
 }
 
 /// How this look ends when a whole one is not needed, or why one is.

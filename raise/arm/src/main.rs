@@ -484,6 +484,7 @@ fn reasons() -> (Vec<String>, Option<load::Record>) {
                 reasons.extend(untold.or_else(server::unwritten));
             }
             reasons.extend(server::unwatched());
+            reasons.extend(server::never_ends());
         }
         Err(reason) => reasons.push(reason),
     }

@@ -654,6 +654,11 @@ on 'umount /usr/lib/raise/raise-next; rm other next listed'
 # Its clock is 1000 seconds ahead there, and nothing else is.
 check 'when nobody has looked for long, that is one too' '1 1' \
   "$(on 'unshare --time --boottime 1000 --fork raise loaded > said; echo $?; grep -c "^NOT PROTECTED: nobody looks any more whether a second Linux waits, not for 1[0-9] minutes: " said' | xargs)"
+# As if systemd had ended every look since the first second.
+# shellcheck disable=SC2016 # it runs over there
+check 'when no look comes to its end, that is one, and the next that does takes it back' '1 1 0 no' \
+  "$(on 'echo 1000 > /run/raise/looking; unshare --time --boottime 1000 --fork raise loaded > said; echo $?; grep -c "^NOT PROTECTED: no look of raise-watch has come to its end for [0-9]* minutes" said
+    raise watch > /dev/null; raise loaded > /dev/null; echo $?; [ -e /run/raise/looking ] && echo yes || echo no' | xargs)"
 on 'printf "sleep 100\\n" > slow; mount --bind slow /usr/lib/raise/kept.sh'
 # shellcheck disable=SC2016 # it runs over there
 check 'a check that hangs is named, and holds up nobody for long' '1 1 yes' \

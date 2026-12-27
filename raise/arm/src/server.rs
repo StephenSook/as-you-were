@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
-use std::io;
+use std::io::{self, Write};
 use std::path::Path;
 use std::process::{Command, ExitStatus, Output};
 use std::thread;
@@ -81,9 +81,13 @@ pub const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
 const TIMER: &str = "/usr/lib/raise/units/raise-watch.timer";
 /// Hangs all our units in at each start, and at each `systemctl daemon-reload`. kept.sh says so when it is gone.
 const GENERATOR: &str = "/usr/lib/systemd/system-generators/raise";
-/// When its last look was over, in milliseconds since this Linux started, and how old that may be.
-pub const WATCHED: &str = "/run/raise/watched";
+/// When its last look began or was over, in milliseconds since this Linux started, and how old that may be.
+const WATCHED: &str = "/run/raise/watched";
 const UNWATCHED: u64 = 10 * 60_000;
+/// When the first look began since the last one that came to its end. It is there only as long as none has.
+const LOOKING: &str = "/run/raise/looking";
+/// Set for what a look starts itself: it is one of those that come to their end, or nobody hears what it says.
+pub const IN_A_LOOK: &str = "RAISE_IN_A_LOOK";
 /// How many seconds another program may take to say whether its part is right. None of them has much to do. One that runs
 /// behind everything else on this server gets more.
 const PATIENCE: u32 = 20;
@@ -151,6 +155,58 @@ fn last_look(root: &Path, now: u64) -> Option<String> {
             "call install.sh once more"
         };
         format!("nobody looks any more whether a second Linux waits, {last}: {way_out}")
+    })
+}
+
+/// A look of raise-watch begins: somebody looks again, and what comes later can take minutes.
+pub fn look_begins() {
+    begins(Path::new("/"), gap::now()).unwrap_or_else(|error| println!("{WATCHED} or {LOOKING}: {error}"));
+}
+
+/// This look has come to its end.
+pub fn look_ends() {
+    ends(Path::new("/"), gap::now()).unwrap_or_else(|error| println!("{WATCHED} or {LOOKING}: {error}"));
+}
+
+/// Why nobody would notice although a look begins each minute: every one is cut off before it can say anything. systemd
+/// ends a look after ten minutes at the latest (raise/install/raise-watch.service), so one that hangs is no other case.
+pub fn never_ends() -> Option<String> {
+    std::env::var_os(IN_A_LOOK).map_or_else(|| none_ends(Path::new("/"), gap::now()), |_| None)
+}
+
+fn begins(root: &Path, now: u64) -> io::Result<()> {
+    let at = |file: &str| root.join(file.trim_start_matches('/'));
+    let text = format!("{now}\n");
+    fs::write(at(WATCHED), &text)?;
+    match File::options().write(true).create_new(true).open(at(LOOKING)) {
+        // One before this did not come to its end.
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+        file => file?.write_all(text.as_bytes()),
+    }
+}
+
+fn ends(root: &Path, now: u64) -> io::Result<()> {
+    let at = |file: &str| root.join(file.trim_start_matches('/'));
+    fs::write(at(WATCHED), format!("{now}\n"))?;
+    match fs::remove_file(at(LOOKING)) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
+fn none_ends(root: &Path, now: u64) -> Option<String> {
+    let since = match fs::read_to_string(root.join(LOOKING.trim_start_matches('/'))) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
+        // Since the start, for all that is known.
+        since => since.ok().and_then(|text| text.trim().parse().ok()).unwrap_or(0),
+    };
+    let ago = now.saturating_sub(since);
+    (ago > UNWATCHED).then(|| {
+        format!(
+            "no look of raise-watch has come to its end for {} minutes, so what the last one found may not be true any \
+             more: systemctl status raise-watch",
+            ago / 60_000
+        )
     })
 }
 
@@ -716,6 +772,31 @@ mod tests {
         assert!(reason.contains("no single free piece of 512 MiB"), "{reason}");
         assert!(too_small("536870912\n", "KEEP_ID=1\n").is_some());
         assert!(too_small("", "SECOND_MIB=512\n").is_some());
+    }
+
+    #[test]
+    fn looks_that_never_come_to_their_end_are_missed_too() {
+        let root = std::env::temp_dir().join(format!("raise-looking-{}", std::process::id()));
+        fs::create_dir_all(root.join("run/raise")).expect("a folder");
+        let missed = |now| none_ends(&root, now);
+        assert_eq!(missed(9 * UNWATCHED), None, "none has begun");
+        // systemd ends each of these, and the next one begins.
+        for at in [1000, 1000 + UNWATCHED / 2, 1000 + UNWATCHED] {
+            begins(&root, at).expect("written");
+            assert_eq!(missed(at), None, "{at}");
+        }
+        let why = missed(1001 + UNWATCHED).expect("none came to its end");
+        assert!(why.contains("no look of raise-watch has come to its end for 10 minutes"), "{why}");
+        // One that does takes that back. After it a pause of the timer is no look that was cut off.
+        ends(&root, 2 * UNWATCHED).expect("written");
+        assert_eq!(missed(9 * UNWATCHED), None);
+        assert_eq!(last_look(&root, 3 * UNWATCHED), None);
+        begins(&root, 9 * UNWATCHED).expect("written");
+        assert_eq!(missed(9 * UNWATCHED + 1), None);
+        // Nobody knows since when.
+        fs::write(root.join("run/raise/looking"), "").expect("written");
+        assert!(missed(9 * UNWATCHED + 1).is_some());
+        fs::remove_dir_all(&root).expect("removed");
     }
 
     #[test]
