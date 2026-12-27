@@ -1,17 +1,18 @@
 # As You Were
 
-When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.18.
+When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This branch still holds an older build, on virtax v0.1.18. The newer one is on the page linked below.
 
-**State on 26 December 2026: it works, and this page is behind.** When the server's Linux panics, a second Linux takes over, and the machine goes on with its memory and its open connections. The release follows in the next days, and the whole page comes to this branch with it. Until then, three things to look at on side branches:
+**State on 27 December 2026: it works, and this page is behind.** When the server's Linux panics, a second Linux takes over, and the machine goes on with its memory and its open connections. The whole page comes to this branch with the release. Until then, look on side branches:
 
 - [The whole page as it stands now](https://github.com/StephenSook/as-you-were/tree/suite/front#readme), with the code of our build, its raw files and its tests. Its commands run in a clone of that branch: `git clone -b suite/front https://github.com/StephenSook/as-you-were.git` <!-- not a result: a link and a command -->
 
+- [100 crashes of a rented server's Linux, under four kinds of load](https://github.com/StephenSook/as-you-were/blob/suite/front/results/rented-4/README.md). The machine went on in 100 of 100, with its connections and every write that it had confirmed. [The plan](https://github.com/StephenSook/as-you-were/blob/suite/front/results/rented-4/before.md) was public before the first crash. <!-- not a result: the page behind the link has the files -->
+- [A Postgres COMMIT whose answer crashed the server's Linux](https://github.com/StephenSook/as-you-were/blob/suite/front/results/commit/README.md), on virtual servers. The same connection still had the row in 20 of 20 rounds, and so did the drive. With virtax alone it was 0 of 5. <!-- not a result: the page behind the link has the files -->
 - [Ten crashes of one virtual server with no restart in between](https://github.com/StephenSook/as-you-were/blob/suite/again-1/results/again/README.md). The machine ran on each time, on the same two connections. <!-- not a result: the page behind the link has the files -->
-- [The plan for 100 crashes of a rented server](https://github.com/StephenSook/as-you-were/blob/wip/many/results/rented-4/before.md), public before the first one. What comes out goes on this page, whatever it is. <!-- not a result: a plan -->
 
 **No custom kernel.** The server keeps its Ubuntu kernel, and the second Linux starts from that same kernel file in `/boot`. Our kernel code is in virtax's own kernel module. The installer sets memory aside for the machines and for the second Linux, which takes a restart, and Secure Boot has to be off. So far machines are protected on one kernel build only, `7.0.0-56-generic` of Ubuntu 24.04. More are being tried. [How it is installed](https://github.com/StephenSook/as-you-were/blob/suite/again-1/docs/INSTALL.md) <!-- not a result: what the installer does, and a limit -->
 
-The table below is older: its right column stays empty until the release.
+The table below belongs to the older build on this branch, so its right column stays empty here. The newer build's results are on the pages linked above.
 
 ## What a crash does
 
