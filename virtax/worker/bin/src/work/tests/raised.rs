@@ -2186,6 +2186,104 @@ async fn a_vmm_started_for_a_machine_is_not_taken_for_a_spare_one() {
     host.end();
 }
 
+/// As long as the file of one machine does not read, nobody can tell in which
+/// vmm that machine is being brought back. One that has nothing yet is not
+/// ended then, and gets no other machine. Once the file reads and does not
+/// name it, it is ended like any that the worker before left.
+#[tokio::test]
+async fn a_vmm_that_a_file_may_name_is_left_alone_while_the_file_does_not_read() {
+    let host = Host::new("unread-file").await;
+    host.lose_the_vmms();
+    let socket = host.directory.path().join("vmm").join("brought-back.sock");
+    host.processes.spawn(&socket).unwrap();
+    soon("the vmm listens", || crate::vmm::listened(&socket)).await;
+    host.write(&host.record());
+    std::fs::write(host.file(), "{").unwrap();
+    let working = host.work(NOW);
+    working.passes(3, &host).await;
+    let is_there = || {
+        let running = host.processes.running.lock().unwrap();
+        running.contains_key(&socket)
+    };
+    assert!(is_there(), "it is ended");
+    let told = ["does not read", "a vmm here waits for a machine"];
+    host.is_told(&told).await;
+    host.create("another-one", "10.64.0.4").await;
+    let its = working.sockets.read().unwrap()[&MachineId::from("another-one")].clone();
+    assert_ne!(its, socket);
+    assert_eq!(host.processes.count(), 2);
+    host.write(&Record {
+        why: Some(String::from("it was not taken back")),
+        ..host.record()
+    });
+    soon("the vmm that no file names is ended", || !is_there()).await;
+    working.end().await;
+    host.end();
+}
+
+/// Once the firmware started this Linux, nobody brings a machine back in it.
+/// So a file that does not read keeps no vmm there: that one is ended, and a
+/// stop frees the machine as if its file did read.
+#[tokio::test]
+async fn after_a_reset_a_file_that_does_not_read_keeps_no_vmm_and_a_stop_frees_its_machine() {
+    let host = Host::new("unread-after-a-reset").await;
+    // An ordinary one is started from its disks at once.
+    host.local.label_strict(&host.machine, true);
+    host.lose_the_vmms();
+    let socket = host.directory.path().join("vmm").join("brought-back.sock");
+    host.processes.spawn(&socket).unwrap();
+    soon("the vmm listens", || crate::vmm::listened(&socket)).await;
+    std::fs::write(host.file(), "{").unwrap();
+    let working = host.work_with(Some(host.records(LATER, true)), &host.local);
+    working.passes(3, &host).await;
+    assert_eq!((host.processes.count(), host.starts()), (0, 1));
+    host.is_told(&["does not read", "stop it"]).await;
+    host.stop().await;
+    soon("the file is gone", || !host.file().exists()).await;
+    host.wants(Phase::Running).await;
+    soon("it is started from its disks", || host.starts() == 2).await;
+    working.end().await;
+    host.end();
+}
+
+/// Neither of these is the one that a file which does not read may name: a vmm
+/// that a worker started, which is ended as ever, and one that the file of
+/// another machine names. That one is left alone for the other machine, and
+/// this one is not told of it.
+#[tokio::test]
+async fn a_file_that_does_not_read_keeps_no_vmm_that_it_cannot_name() {
+    for (name, socket) in [
+        ("a-workers", "vmm.18c1a2b3.sock"),
+        ("anothers", "brought-back.sock"),
+    ] {
+        let host = Host::new(name).await;
+        host.lose_the_vmms();
+        let socket = host.directory.path().join("vmm").join(socket);
+        host.processes.spawn(&socket).unwrap();
+        soon("the vmm listens", || crate::vmm::listened(&socket)).await;
+        host.write(&host.record());
+        std::fs::write(host.file(), "{").unwrap();
+        if name == "anothers" {
+            let of_another = Record {
+                machine: "another-one".into(),
+                socket: Some(socket.clone()),
+                ..host.record()
+            };
+            let file = host.file().with_file_name("another-one.json");
+            std::fs::write(file, serde_json::to_vec(&of_another).unwrap()).unwrap();
+        }
+        let working = host.work(NOW);
+        working.passes(3, &host).await;
+        let count = usize::from(name == "anothers");
+        assert_eq!(host.processes.count(), count, "{name}");
+        host.is_told(&["does not read", "through its firmware"])
+            .await;
+        assert!(!host.told().contains("a vmm here waits"), "{name}");
+        working.end().await;
+        host.end();
+    }
+}
+
 /// A worker ended after it had told a spare vmm which machine it is to keep,
 /// and before it gave it that machine. The next one gives it no other machine,
 /// which would be kept in the place of that one: it ends it. Where no machine

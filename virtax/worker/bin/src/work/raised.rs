@@ -299,6 +299,9 @@ pub(super) struct Raised {
     /// The vmms a machine is being brought back in: they have none yet, or
     /// one that waits for its state.
     pub(super) awaited: BTreeMap<PathBuf, Option<MachineId>>,
+    /// The vmms that a file which reads names: none of them is another
+    /// machine's.
+    named: BTreeSet<PathBuf>,
     /// Those of them whose machine is stopped, since when.
     in_vain: BTreeMap<MachineId, Instant>,
     /// The machines nothing is done for, each with the reason it is told.
@@ -544,14 +547,16 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     }
 
     /// Whether a vmm at `socket` that has no machine yet is one a machine is
-    /// being brought back in. While the files do not read, any may be.
+    /// being brought back in. While one of the files does not read, any may be,
+    /// but for those that a worker started, as their names tell. Once the
+    /// host's firmware started this Linux, nobody brings a machine back in it.
     pub(super) fn brings_back_at(&self, socket: &Path) -> bool {
         self.raised
             .as_ref()
             .is_some_and(|records| match records.all() {
                 Ok(all) => all.values().any(|entry| match entry {
                     Entry::Read(record) => record.socket.as_deref() == Some(socket),
-                    Entry::Unreadable(_) => false,
+                    Entry::Unreadable(_) => !records.reset && !super::is_a_workers(socket),
                 }),
                 Err(_) => true,
             })
@@ -576,6 +581,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             self.forget_had(all);
             self.raised.came.retain(|id| all.contains_key(id));
             self.raised.in_vain.retain(|id, _| all.contains_key(id));
+            let named = all.values().filter_map(|entry| match entry {
+                Entry::Read(record) => record.socket.clone(),
+                Entry::Unreadable(_) => None,
+            });
+            self.raised.named = named.collect();
         }
         let awaited = std::mem::take(&mut self.raised.awaited);
         let mut look_at: BTreeSet<PathBuf> = awaited.into_keys().collect();
@@ -1160,7 +1170,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let found = awaited.find(|(at, of)| match (of, socket) {
             (Some(of), _) => of == id,
             (None, Some(socket)) => *at == socket,
-            (None, None) => matches!(entry, Entry::Unreadable(_)),
+            (None, None) => {
+                matches!(entry, Entry::Unreadable(_)) && !self.raised.named.contains(*at)
+            }
         });
         found.map(|(at, _)| at)
     }
@@ -1215,11 +1227,21 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             Entry::Read(record) => record.socket.as_deref(),
             Entry::Unreadable(_) => None,
         };
-        if self.awaited(entry, id).is_some() {
-            return Some(format!(
-                "it is being brought back: its vmm waits for what the machine was. If that does not come, a stop gives the machine up after {} s",
-                records.waits.as_secs()
-            ));
+        if let Some(at) = self.awaited(entry, id) {
+            let has_it = matches!(self.raised.awaited.get(at), Some(Some(_)));
+            return Some(match entry {
+                Entry::Read(_) => format!(
+                    "it is being brought back: its vmm waits for what the machine was. If that does not come, a stop gives the machine up after {} s",
+                    records.waits.as_secs()
+                ),
+                Entry::Unreadable(why) => format!(
+                    "{why}, and {}. Nothing is done for it, no stop either, until the file reads or this server was restarted through its firmware, not from Linux into Linux",
+                    match has_it {
+                        true => "its vmm waits for what the machine was",
+                        false => "a vmm here waits for a machine, which may be this one",
+                    }
+                ),
+            });
         }
         let may = |at: &&PathBuf| match (socket, entry) {
             (Some(socket), _) => socket == at.as_path(),

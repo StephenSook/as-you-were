@@ -2904,6 +2904,13 @@ fn fresh(of: &str) -> String {
     format!("{of}.{nanos:x}")
 }
 
+/// Whether a worker gave the vmm at `socket` its name, with [`fresh`]. Whoever
+/// brings machines back gives it another one (docs/RAISED.md, `socket`).
+fn is_a_workers(socket: &std::path::Path) -> bool {
+    let name = socket.file_name().and_then(|name| name.to_str());
+    name.is_some_and(|name| name.starts_with("vmm."))
+}
+
 /// The index of the network device named `name` now, if there is one.
 fn device_index(name: &str) -> Option<u32> {
     let name = std::ffi::CString::new(name).ok()?;

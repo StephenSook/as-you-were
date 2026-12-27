@@ -36,6 +36,7 @@ One monitor for each machine, started by whoever starts it the way virtax's work
 virtax-vmm --orders /run/virtax/vmm/<any name>.sock --storage /run/virtax/storage/blocks.sock
 ```
 
+- The name does not begin with `vmm.`: those are the worker's own ([RAISED.md](RAISED.md), `socket`).
 - Both are what the worker gives. A machine that goes on needs no `--assets`: its files lie in its kept directory.
 - As root, in a session of its own (`setsid`), standard input from `/dev/null`, standard output and error into a file, `VIRTAX_LOG=info`. With virtax's worker that file is the socket's name with `.log`. The program goes on when the one that started it ends: it must not be in a systemd unit that kills all of its processes when it stops (`KillMode=process`, as `virtax-worker.service` has it). That unit also gives `LimitNOFILE=1048576` and `LimitMEMLOCK=infinity`.
 - `--orders` is where it listens. The directory is made if it is missing. The worker takes in every `*.sock` it finds in its `--vmms` directory (`/run/virtax/vmm`) when it starts, so a monitor started before it is the worker's from then on, by whatever name.

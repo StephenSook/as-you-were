@@ -24,7 +24,7 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 | `until` | what frees the machine for a start from its disks when it did not come back: `stop`, a person stops it; `reset`, a person stops it and the server has gone through its firmware |
 | `why` | why it was not brought back, in words for a person; `null` while that is not known |
 | `handed_out` | `true` when the machine's state had been handed out for a move before its Linux ended, so that it may have run on another server since. Else the field is left out |
-| `socket` | the socket of the monitor it is brought back in, by its whole path, or `null`. It has to lie in the folder where the worker looks for its monitors, `/run/virtax/vmm`, with a name like `vmm-<any word>.sock`; with `null` the worker ends a monitor there that has no machine yet, or uses it for another one |
+| `socket` | the socket of the monitor it is brought back in, by its whole path, or `null`. It has to lie in the folder where the worker looks for its monitors, `/run/virtax/vmm`, with a name like `vmm-<any word>.sock`, and never one that begins with `vmm.`, as the worker names its own; with `null` the worker ends a monitor there that has no machine yet, or uses it for another one |
 
 ## Who writes it, and when
 
@@ -44,6 +44,7 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 | the machine runs, and something does not fit | leaves it running and does nothing for it but a stop, and with `until` at `reset` not even that before the reset. To whoever asks whether the machine runs here it says that it cannot tell |
 | the machine runs, and the worker before had written down that it is over for good and had not ended it yet | ends it. It stands still until a person stops it. This is so with and without a file |
 | a monitor that waits for the machine's state, or the one at `socket` that has no machine yet | leaves it alone and looks again. When a person has stopped the machine and nothing came for 30 seconds, it ends that monitor, and the machine is free for a start from its disks <!-- not a result: a setting of the worker --> |
+| a file that does not read, and a monitor that has no machine yet and that no other file names | leaves that monitor alone and looks again: it may be the one of this machine. The machine is told so. A monitor whose name begins with `vmm.` is one that a worker started, and after a restart through the firmware no monitor brings a machine back. With those it does what it does with every monitor that no file names: it ends them, or uses them for another machine |
 | a monitor that runs on and whose socket's file is gone | names its process; neither ends it nor starts a second one |
 | a monitor that listens at `socket` only after the worker started | finds it at its next look, 5 seconds later at most <!-- not a result: how often the worker looks --> |
 | a monitor at `socket` that does not say which machine it has | asks it again at each look. Until then nothing is done for the machine and nothing of it is let go, and its `waiting` text names the monitor |
