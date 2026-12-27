@@ -1,11 +1,11 @@
 {
   "real-later": { "ours": "rented-3/e-1", "like": "real" },
-  "three-later": { "ours": "three-59704e324/all", "like": "three" },
+  "three": { "ours": "three-59704e324/all/1", "plain": "cluster-plain-old/1" },
   "one-of-three-later": { "ours": "three-59704e324/one", "like": "one-of-three" },
-  "three": { "ours": "cluster-ours/1", "plain": "cluster-plain-old/1" },
   "real": { "ours": "rented-2/b-1", "plain": "rented-controls-2/d-makers-1" },
   "one": { "ours": "vx/h-1", "plain": "plain-0.1.19-1" },
   "one-of-three": { "ours": "one-of-three/ours/1", "plain": "one-of-three/plain/1", "table": true },
+  "three-earlier": { "ours": "cluster-ours", "like": "three" },
   "public": { "ours": "github-ours", "plain": "github-plain-0.1.21", "jobs": true },
   "session": { "ours": "stock/1-ours", "plain": "stock/1-plain", "text": true },
   "kubernetes": { "ours": "k3s/1-ours", "plain": "k3s/1-plain", "watched": true }

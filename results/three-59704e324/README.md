@@ -26,6 +26,8 @@ In each folder `<n>.tar.xz` holds the files of run `<n>`: everything that the ca
 
 `1.tar.xz` in `all` is all-1 of the list, and `1.tar.xz` in `one` is one-1. The others go by the same rule.
 
+The folder `1` in `all` is all-1 unpacked, so that you can read it here without loading an archive. The website plays this run. It was not chosen for what it shows: it is the one with the lowest number. The check ends with an error if the folder and its archive differ in one byte.
+
 all-1 waited in its place from 19:01:21 to 19:04:41 UTC, because a test program of other work still ran on the other half of the computer. It began when that had ended, so none of the six ran beside it. The load in its line comes in part from that work.
 
 ## What this does not show

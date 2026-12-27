@@ -6,7 +6,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | --- | ---: |
 | [A real server](#a-real-server) | 10 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 17 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 107 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 108 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -111,6 +111,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`left`](left/) | One virtual test server hosted the machines at an unnamed site. | [README.md](left/README.md) | `virtual test server` |
 | [`machine-check`](machine-check/) | QEMU reported the fault to one of three virtual servers. | [README.md](machine-check/README.md) | `QEMU` |
 | [`module`](module/) | The lab ran a virtual server inside a virtual computer. | [asked.txt](module/asked.txt) | `virtual server on a virtual computer` |
+| [`monitor-killed`](monitor-killed/) | QEMU ran one virtual server on an EPYC 4345P. | [README.md](monitor-killed/README.md) | `one virtual server` |
 | [`move-crash`](move-crash/) | One computer hosted four virtual servers during the moves. | [README.md](move-crash/README.md) | `four virtual servers` |
 | [`net`](net/) | The rounds on the network used virtual servers in QEMU. | [README.md](net/README.md) | `on virtual servers with Ubuntu 24.04` |
 | [`new-worker`](new-worker/) | QEMU hosted the restarted worker on an EPYC 4345P. | [meta.json](new-worker/w7-worker-2/judged/1-live/meta.json) | `"rig":"qemu"` |

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { panicStays } from './panic.ts'
 import { contrast } from '../scripts/tokens.ts'
 import { aroundPause, expect, shown, test } from './serve.ts'
 
@@ -34,15 +35,22 @@ test('three servers stand, and after the press the count goes on at the run\'s o
   const { before, after } = aroundPause(data)
   await page.goto('/')
   await expect(page.locator('.server')).toHaveCount(data.servers)
-  await expect(page.locator('.server[data-state="running"] > .bar')).toHaveCount(3)
+  await expect(page.locator('.server[data-state="running"]')).toHaveCount(3)
+  // The light in a server is the memory of its machines, and server 1 has none.
+  await expect(page.locator('.server[data-state="running"] > .bar')).toHaveCount(2)
+  await expect(page.locator('.server[data-server="1"] > .bar')).toHaveCount(0)
+  // Nor does any light of it lie inside that server.
+  expect(await page.locator('.server .first .back').evaluateAll((all) => all.map((el) => getComputedStyle(el).backgroundImage !== 'none'))).toEqual([false, true, true])
   await expect(page.locator('h1')).toHaveText('Crash all three servers. The work goes on.')
   await expect(page.locator('.label')).toHaveText('Made-up sample of 3 servers. Not a run.')
+  // Of a made-up run no button says that it was recorded.
+  await expect(page.locator('.crash')).toHaveText('Crash all three')
 
   await watch(page)
   await page.locator('.crash').click()
   await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
   // The result is what became of the machines, and beside it the same of virtax alone. It is not a time.
-  await expect(page.locator('.after')).toHaveText(`${data.went_on.value} of ${data.of.value} machines went on, in ${data.rounds.value} run${data.rounds.value === 1 ? '' : 's'}. Plain virtax v0.1.19: ${data.plain.went_on.value} of ${data.plain.of.value}. See the proof, or count a hundred crashes`)
+  await expect(page.locator('.after')).toHaveText(`${data.went_on.value} of ${data.of.value} machines went on, in ${data.rounds.value} run${data.rounds.value === 1 ? '' : 's'}. virtax v0.1.19 alone: ${data.plain.went_on.value} of ${data.plain.of.value}. See the proof, or count a hundred crashes`)
   expect(await page.locator('.after a').evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual(['evidence/', 'count/'])
 
   const { click, counts } = await seen(page)
@@ -68,21 +76,22 @@ test('while a server is down its memory bar stays lit and still', async ({ page 
     const bars = [...document.querySelectorAll('.server > .bar')]
     const first = bars.map(place)
     document.querySelector<HTMLElement>('.crash')!.click()
-    const looks: { down: number; opacity: string; moving: number; same: boolean }[] = []
+    const looks: { down: string; opacity: string; moving: number; same: boolean }[] = []
     const until = performance.now() + 3000
     while (performance.now() < until) {
       await new Promise(requestAnimationFrame)
       bars.forEach((bar, i) => {
         if (bar.parentElement!.dataset.state !== 'down') return
-        looks.push({ down: i, opacity: getComputedStyle(bar).opacity, moving: bar.getAnimations().length, same: place(bar) === first[i] })
+        looks.push({ down: bar.parentElement!.dataset.server!, opacity: getComputedStyle(bar).opacity, moving: bar.getAnimations().length, same: place(bar) === first[i] })
       })
     }
     return looks
   })
   await page.clock.runFor(3100)
   const looks = await watched
-  expect(new Set(looks.map((look) => look.down)).size).toBe(3)
-  expect(looks.length).toBeGreaterThan(80)
+  // Server 1 has no machine and so no bar. The floor was 80 looks at three bars, and it is the same for each of the two.
+  expect([...new Set(looks.map((look) => look.down))].sort()).toEqual(['2', '3'])
+  for (const n of ['2', '3']) expect(looks.filter((look) => look.down === n).length, `looks at the bar of server ${n}`).toBeGreaterThan(80 / 3)
   expect(looks.filter((look) => look.opacity !== '1' || look.moving !== 0 || !look.same)).toEqual([])
 })
 
@@ -110,8 +119,8 @@ test('at the crash the light of the page goes into the memory, and it comes out 
       return getComputedStyle(probe).color
     })
   })
-  const bar = (await page.locator('.server[data-server="1"] > .bar').boundingBox())!
-  // The four corners of the screen, and the floor beside the foot of the first memory.
+  const bar = (await page.locator('.server[data-server="2"] > .bar').boundingBox())!
+  // The four corners of the screen, and the floor beside the foot of a memory.
   const corners: [number, number][] = [[3, 90], [1436, 90], [3, 895], [1436, 895]]
   const foot: [number, number] = [bar.x - 60, bar.y + bar.height - 12]
   expect(await floor(page, [...corners, foot])).toEqual([teal, teal, teal, teal, teal])
@@ -128,7 +137,7 @@ test('a run with one server draws one server and never says "all"', async ({ pag
   await page.goto('/?run=one')
   await expect(page.locator('.stage[data-run="one"]')).toBeVisible()
   await expect(page.locator('.server')).toHaveCount(1)
-  await expect(page.locator('h1')).toHaveText('A virtax server crashes, and its machine goes on.')
+  await expect(page.locator('h1')).toHaveText('A virtax server crashes, and its machines go on.')
   await expect(page.locator('.crash')).toHaveText('Crash it')
   await expect(page.locator('.label')).toHaveText('Made-up sample of 1 server. Not a run.')
   // The words of the page. The log lines of the run below may say what they like.
@@ -194,6 +203,32 @@ for (const servers of [1, 3])
     }
   })
 
+test('at the name stands what this is, clear of the name, the headline and the number on every screen', async ({ page }) => {
+  test.slow()
+  for (const path of ['/', '/?run=one', '/?run=real']) {
+    await page.goto(path)
+    await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
+    for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1100, 700], [1024, 768], [768, 1024], [641, 900], [414, 896], [390, 844], [375, 667], [360, 740], [320, 568]] as const) {
+      await page.setViewportSize({ width, height })
+      const at = `${path} at ${width} x ${height}`
+      await expect(page.locator('.about')).toHaveText(width > 640 ? 'a change to virtax, which runs virtual machines' : 'a change to virtax', { useInnerText: true })
+      const [about, ...others] = await page.evaluate(() => ['.about', '.name', 'h1', '.count', '.beam'].map((what) => {
+        // The letters themselves: a line can be as wide as the screen.
+        const words = document.createRange()
+        words.selectNodeContents(document.querySelector(`.stage ${what}`)!)
+        const { left, right, top, bottom } = words.getBoundingClientRect()
+        return { what, left, right, top, bottom }
+      }))
+      expect.soft(about!.left, at).toBeGreaterThanOrEqual(8)
+      expect.soft(about!.right, at).toBeLessThanOrEqual(width - 8)
+      for (const other of others) {
+        const apart = about!.left - other.right >= 12 || other.left - about!.right >= 12 || about!.top >= other.bottom - 1 || about!.bottom <= other.top + 1
+        expect.soft(apart, `${other.what}, ${at}: ${JSON.stringify({ about, other })}`).toBe(true)
+      }
+    }
+  }
+})
+
 // A browser can know where something is and still paint it elsewhere, or not at all. So this looks at the picture: where the
 // layout says that the cracks and the words of the panic are, the picture changes when they are taken away.
 test('the cracks and the words of the panic are in the picture, at their own place', { tag: '@picture' }, async ({ page }) => {
@@ -240,6 +275,22 @@ test('the result can be read when the first server still lies on the ground', as
   }
 })
 
+// It stands where the edge of the light goes by, so it has a ground of its own and goes dark together with its words.
+test('the words of the second button can be read in the light and in the silence', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
+  const grounds: string[] = []
+  for (const light of ['running', 'silent']) {
+    if (light === 'silent') await page.locator('.crash').click()
+    await expect(page.locator(`.world[data-ground="${light}"]`)).toBeAttached()
+    const { ground, ink } = await page.locator('.other a:visible').evaluate((el) => ({ ground: getComputedStyle(el).backgroundColor, ink: getComputedStyle(el).color }))
+    expect(ground).toMatch(/^rgb\(/)
+    expect(contrast(hex(ink), hex(ground)), light).toBeGreaterThanOrEqual(4.5)
+    grounds.push(ground)
+  }
+  expect(new Set(grounds).size).toBe(2)
+})
+
 test('the beam and the number keep clear of the edges of every screen', async ({ page }) => {
   test.slow()
   for (const path of ['/', '/?run=one'])
@@ -261,35 +312,14 @@ test('the beam and the number keep clear of the edges of every screen', async ({
     }
 })
 
-// The words of the panic lie on the side of the fallen server. Its upper part is lit by the memory, and there they cannot be read.
 test('the words of the panic stay on their server and clear of the glow, on every screen', async ({ page }) => {
   test.slow()
-  await page.clock.install({ time: 0 })
-  for (const path of ['/', '/?run=one'])
-    for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 1024], [390, 844], [360, 740]] as const) {
-      await page.setViewportSize({ width, height })
-      await page.clock.resume()
-      await page.goto(path)
-      await page.clock.runFor(5000)
-      // Else it goes on while the test looks, and on a slow computer the panic is over by then.
-      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
-      await page.locator('.crash').click()
-      await page.clock.runFor(900)
-      const place = await page.locator('.panic').first().evaluate((el) => {
-        const face = (el as HTMLElement).offsetParent as HTMLElement
-        const long = new DOMMatrixReadOnly(getComputedStyle(el).transform).d
-        const top = (el as HTMLElement).offsetTop
-        return { top: top / face.offsetHeight, bottom: (top + (el as HTMLElement).offsetHeight * long) / face.offsetHeight, lines: el.textContent!.length }
-      })
-      expect(place.lines).toBeGreaterThan(10)
-      expect.soft(place.top, `${path} at ${width}: top`).toBeGreaterThan(0.2)
-      expect.soft(place.bottom, `${path} at ${width}: bottom`).toBeLessThan(0.97)
-    }
+  await panicStays(page, ['/', '/?run=one'], [[1920, 1080], [1440, 900], [1280, 720], [768, 1024], [390, 844], [360, 740]])
 })
 
 // One server has the whole picture for itself, so the camera stands near it. Standing or fallen it touches no words.
 for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 1024], [390, 844], [360, 740]] as const)
-  test(`one server fills the height between headline and button at ${width} x ${height}`, async ({ page }) => {
+  test(`one server fills the height between headline and bars at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.goto('/?run=one')
     await expect(page.locator('html[data-loader="done"]')).toBeAttached({ timeout: 10_000 })
@@ -298,7 +328,7 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 102
       return { top, bottom, width }
     })
     const line = await box('h1')
-    const button = await box('.crash')
+    const tape = await box('.tape')
     const number = await box('.number')
     const stands = await box('.first .front')
     await page.locator('.crash').click()
@@ -306,10 +336,10 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 102
     // Its two small bounces.
     await page.waitForTimeout(500)
     const fallen = await box('.first .top')
-    const space = button.top - line.bottom
-    const told = JSON.stringify({ line, number, stands, fallen, button })
+    const space = tape.top - line.bottom
+    const told = JSON.stringify({ line, number, stands, fallen, tape })
     expect(number.top - line.bottom, told).toBeGreaterThanOrEqual(6)
-    expect(button.top - fallen.bottom, told).toBeGreaterThanOrEqual(-6)
+    expect(tape.top - fallen.bottom, told).toBeGreaterThanOrEqual(-6)
     expect((fallen.bottom - number.top) / space, told).toBeGreaterThan(0.85)
     expect(stands.width / space, told).toBeGreaterThan(0.33)
   })

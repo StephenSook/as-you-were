@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { buildIn, releaseIn } from '../src/data/release.ts'
 import { type Control, type Counted, isCounted, isRun, type Run, type Said, type Series, type Side, type Tally, type Watched } from '../src/data/run.ts'
 import { type JobRound, type Raw, Refused, readJobs, readPart, readRound, readTalk, SILENT_MS } from './rounds.ts'
 import { recoveryOf } from './recovery.ts'
@@ -80,6 +81,14 @@ class Results {
     return said
   }
 
+  // Which build is the release now. A round only knows its own.
+  release(): string {
+    const file = join(this.docs, 'LIMITS.md')
+    const release = existsSync(file) ? releaseIn(readFileSync(file, 'utf8')) : undefined
+    if (!release) throw new Refused('docs/LIMITS.md does not say which build is the release')
+    return release
+  }
+
   // Nor do they say from where the caller asked. The description of a series on a real server does, and else the page says nothing of it.
   caller(name: string): Said | null {
     const file = `${name.split('/')[0]!}/README.md`
@@ -87,6 +96,12 @@ class Results {
     const said = /caller on another server/.test(own) ? this.saidIn(join(this.root, file), `${this.path}/${file}`, /in the same data centre/) : null
     if (!said) this.notes.push(`${this.path}/${file} does not say where the caller was, so the page does not say it either`)
     return said
+  }
+
+  // The plan of the controls says when nothing but the build is another one. The caller is on the other server, with the same judges.
+  same(name: string): Said | null {
+    const file = `${name.split('/')[0]!}/before.md`
+    return this.saidIn(join(this.root, file), `${this.path}/${file}`, /on the server only the build is another one/)
   }
 
   // Why a round was lost, when the description of the series says that this is not known.
@@ -128,7 +143,7 @@ class Results {
 }
 
 // One silence of a caller as a row of a file has it: in the unit and in the words of that row.
-type Silence = { ms: number; text: string; holds: string; file: string; line: number }
+type Silence = { ms: number; text: string; holds: string; round?: string; file: string; line: number }
 
 const same = (id: string, fact: number[], own: number[]): void => {
   if (fact.join() !== own.join()) throw new Refused(`${id} says ${fact.join(' of ')}, and the rounds themselves say ${own.join(' of ')}`)
@@ -210,8 +225,8 @@ function overSingle(results: Results, name: string, raw: Raw): Overall {
 function besideJudged(results: Results, series: string): Silence[] {
   const file = `${series}/longest-wait.txt`
   const waits = results.lines(file).flatMap((text, i): Silence[] => {
-    const holds = /^\S+ +\d[\d,]* +(\d[\d,]*)$/.exec(text)?.[1]
-    return holds ? [{ ms: Number(holds.replaceAll(',', '')), text: `${holds} ms`, holds, file, line: i + 1 }] : []
+    const [, round, holds] = /^(\S+) +\d[\d,]* +(\d[\d,]*)$/.exec(text) ?? []
+    return holds ? [{ ms: Number(holds.replaceAll(',', '')), text: `${holds} ms`, holds, round, file, line: i + 1 }] : []
   })
   if (results.lines(file).length === 0) return []
   const id = `${series}-longest-wait-third`
@@ -244,9 +259,9 @@ function longestOf(results: Results, silences: Silence[]): Run['longest'] {
   return placed(results, silences.reduce((a, b) => (b.ms > a.ms ? b : a)))
 }
 
-function placed(results: Results, { ms, text, holds, file, line }: Silence): Run['longest'] {
+function placed(results: Results, { ms, text, holds, round, file, line }: Silence): Run['longest'] {
   const { folder: path, kept } = results.at(file)
-  return { ms, text, holds, path, line, to: line, kept }
+  return { ms, text, holds, ...(round ? { round } : {}), path, line, to: line, kept }
 }
 
 const refuseOther = (sample: boolean, is: boolean): void => {
@@ -293,12 +308,16 @@ function toRun(id: string, name: string, results: Results, sample: boolean, plai
     silences.push([t0, t1])
   }
   const pause_ms = Math.max(...silences.map(([from, to]) => to - from))
+  const back = silences.find(([from, to]) => to - from === pause_ms)![1]
+  const more = silences.find(([from]) => from === back)
+  const then_ms = more ? more[1] - more[0] : null
   if (judged.silence_ms !== pause_ms) throw new Refused(`the judges say that the silence was ${String(judged.silence_ms)} ms, and the answers say ${pause_ms} ms`)
   if (judged.confirmed !== samples.at(-1)![1]) throw new Refused(`the judges count ${judged.confirmed} confirmed writes, and the last answer is ${samples.at(-1)![1]}`)
   if (judged.on_disk !== judged.confirmed) throw new Refused(`${String(judged.on_disk)} of ${judged.confirmed} confirmed writes are on the disk`)
 
   const { silences: waits, ...counts } = overall(results, name, raw)
   const longest = longestOf(results, waits)
+  const other = waits.find(({ round }) => round === basename(name))
   // A row in seconds is rounded.
   if (pause_ms > longest.ms + 50) throw new Refused(`the longest silence of all is ${longest.ms} ms, and the one that is shown is ${pause_ms} ms`)
   if (run.real !== plain.real) throw new Refused(`it is a ${run.real ? 'real' : 'virtual'} server, and the one of virtax alone a ${plain.real ? 'real' : 'virtual'} one`)
@@ -308,7 +327,8 @@ function toRun(id: string, name: string, results: Results, sample: boolean, plai
     recovery = recoveryOf(results.lines(file), name, raw.commit, silences.find(([a, b]) => b - a === pause_ms)!)
     results.at(file)
   }
-  return { id, storage: run.servers > 1 ? results.storage() : null, caller: run.real ? results.caller(name) : null, ...results.at(name), ...run, pause_ms, silences, recovery, ...counts, longest, plain }
+  const earlier = !sample && !buildIn(run).startsWith(results.release())
+  return { id, earlier, storage: run.servers > 1 ? results.storage() : null, caller: run.real ? results.caller(name) : null, ...results.at(name), ...run, pause_ms, silences, then_ms, recovery, ...counts, longest, third: other ? placed(results, other) : null, plain }
 }
 
 function toControl(name: string, results: Results, sample: boolean): Control {
@@ -324,7 +344,7 @@ function toControl(name: string, results: Results, sample: boolean): Control {
   const { silences: _, ...counts } = overall(results, name, raw)
   refuseKept(counts)
   const anew = raw.machine.of === 1 && raw.commit !== null ? anewOver(results, name) : null
-  return { role: 'control', ...results.at(name), ...control, ...counts, lost: raw.lost, again: raw.again, anew }
+  return { role: 'control', ...results.at(name), ...control, ...counts, lost: raw.lost, again: raw.again, anew, same: raw.real ? results.same(name) : null }
 }
 
 // One side of a series that only the table shows.
@@ -450,8 +470,7 @@ function toJobsAlone(name: string, results: Results, sample: boolean): NonNullab
 // The same crash as in the series `like`, once more with another build. The page has only its count.
 function toLike(id: string, name: string, like: Run | Tally, results: Results, sample: boolean): Tally {
   const { silences, ...counts } = isRun(like) && like.servers === 1 ? likeSingle(name, like, results, sample) : likeCluster(name, like, results)
-  const shortest = placed(results, silences.reduce((a, b) => (b.ms < a.ms ? b : a)))
-  return { id, like: like.id, ...results.at(name), real: like.real, servers: like.servers, ...('among' in like ? { among: like.among } : {}), sample, ...counts, shortest, longest: longestOf(results, silences), plain: null }
+  return { id, like: like.id, ...results.at(name), real: like.real, servers: like.servers, ...('among' in like ? { among: like.among } : {}), sample, ...counts, longest: longestOf(results, silences), plain: null }
 }
 
 function likeSingle(name: string, like: Run, results: Results, sample: boolean): Overall & Pick<Tally, 'version'> {

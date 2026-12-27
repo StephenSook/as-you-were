@@ -1,5 +1,5 @@
 // The light of the page. It belongs to the memory. While the work runs it fills the floor up to the edges of the screen.
-// In the silence it is a pool around the foot of each memory. It is one circle on the floor that gets smaller or larger.
+// In the silence it is a pool around the foot of each server. It is one circle on the floor that gets smaller or larger.
 // It is painted on one flat sheet, as the camera of the scene sees the floor. Large discs in space cost too many frames.
 
 // Where the camera stands. Lengths in pixels, angles in degrees.

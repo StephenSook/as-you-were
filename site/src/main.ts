@@ -1,6 +1,7 @@
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/stage.css'
+import './styles/tape.css'
 import './styles/room.css'
 import './styles/road.css'
 import './styles/space.css'
@@ -9,6 +10,7 @@ import { loadRun } from './data/run.ts'
 import { enter } from './entrance.ts'
 import { roadHtml } from './road/road.ts'
 import { stageHtml } from './stage/render.ts'
+import { momentOf } from './stage/tape.ts'
 import { space } from './space/tilt.ts'
 import { mount } from './stage/stage.ts'
 
@@ -58,21 +60,33 @@ async function open(): Promise<void> {
     notice(stage, `The run "${built}" could not be loaded, so the button cannot play it.`, { href: './', text: 'Load the page again' })
     return
   }
+  const repo = document.querySelector<HTMLElement>('.road')!.dataset.repo!
   if (run.id !== built) {
     const proof = stage.querySelector('.after a') !== null
-    stage.outerHTML = stageHtml(run, { proof, also: stage.querySelector('.also')?.outerHTML ?? '' })
+    const [kernel, other, also] = ['.kernel', '.other', '.also'].map((part) => stage.querySelector(part)?.outerHTML ?? '') as [string, string, string]
+    stage.outerHTML = stageHtml(run, repo, { proof, kernel, other, also })
     stage = document.querySelector<HTMLElement>('.stage')!
     const road = document.querySelector<HTMLElement>('.road')
-    if (road) road.outerHTML = roadHtml(run, road.dataset.repo!, { proof, watched: road.querySelector('.watched')?.outerHTML ?? '' })
+    if (road) road.outerHTML = roadHtml(run, repo, { proof, notes: road.querySelector('.notes')?.outerHTML ?? '' })
     document.documentElement.toggleAttribute('data-sample', run.sample)
   }
   // With scripts the real server falls here too. The link has the name of its run.
-  const real = stage.querySelector<HTMLAnchorElement>('.also .to-real')
+  const real = stage.querySelector<HTMLAnchorElement>('.other .to-real')
   if (real) real.href = `./?run=${real.dataset.film!}`
-  const scene = mount(stage, run)
+  const scene = mount(stage, run, repo)
   space(run, scene)
   await enter(stage, scene)
   scene.start()
+  // A link to a moment opens the replay there. Without scripts it leads to the words of the road that have its name then.
+  const played = run
+  const linked = (): void => {
+    const moment = momentOf(played, location.hash)
+    if (moment === undefined) return
+    window.scrollTo(0, 0)
+    scene.seek(moment)
+  }
+  addEventListener('hashchange', linked)
+  linked()
 }
 
 void open()

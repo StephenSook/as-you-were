@@ -65,6 +65,8 @@ export type Control = Round & {
   // How long it took from the crash until a new connection had an answer, in the round that was the quickest and in the one that
   // was the slowest. Only where every round says that the old connection was lost, and how long that took.
   anew: { least: Run['longest']; most: Run['longest'] } | null
+  // Where the plan of the series says that this is the crash beside it, on the same server and with the same caller. Null: it does not.
+  same: Said | null
 }
 
 // Durations on the server's clock, with the end of each interval placed on the caller's clock.
@@ -76,6 +78,8 @@ export type Recovery = {
 }
 
 export type Run = Round & {
+  // Of a build of mine from before the one that docs/LIMITS.md calls the release.
+  earlier: boolean
   id: string
   // Three servers share a storage on a fourth one, which does not crash. This is where the repository says so. Null for one server.
   storage: Said | null
@@ -84,9 +88,14 @@ export type Run = Round & {
   pause_ms: number
   // [last answer before, first answer after] for each time in which the caller asked and got no answer.
   silences: [number, number][]
+  // The longest of them, `pause_ms`, ends with an answer. How long the caller waited for the one after that, when that was a silence too.
+  then_ms: number | null
   recovery?: Recovery[]
   // The longest silence of all machines in all rounds, in ms and in the unit of the row that has it, and the words of that row.
-  longest: { ms: number; text: string; holds: string } & Omit<Counted, 'value' | 'unit'>
+  // With the name of a round it is the wait of a second caller, who asked a third machine of the same server.
+  longest: { ms: number; text: string; holds: string; round?: string } & Omit<Counted, 'value' | 'unit'>
+  // What that second caller waited in this round.
+  third: Run['longest'] | null
   plain: Control
 }
 
@@ -95,9 +104,8 @@ type Count = Pick<Round, 'folder' | 'kept' | 'version' | 'servers' | 'real' | 'r
 export type Tally = Count & Pick<Run, 'id'> & {
   // Null: nobody measured it.
   longest: Run['longest'] | null
-  // The series that this one is the same crash as, with another build, and the shortest silence in it.
+  // The series that this one is the same crash as, with another build.
   like?: string
-  shortest?: Run['longest']
   // Null: nothing stands beside this series.
   plain: (Count & Pick<Control, 'role' | 'again'>) | null
   // Rounds that were jobs on public computers: whose computers, what the judge says of each lost one and when its last answer came

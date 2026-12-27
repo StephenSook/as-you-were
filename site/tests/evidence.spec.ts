@@ -50,7 +50,7 @@ test('the table of all rounds has one row for my change and one for virtax alone
         round.writes ? share(round.writes.kept, round.writes.of) : 'not counted',
       ])
       await expect(row).toHaveClass(round === mine ? '' : 'control')
-      if (id === 'one-of-three') await expect(row.locator('th')).toHaveText(round === mine ? 'One of three virtual servers crashes, with my change' : 'The same on plain virtax v0.1.19')
+      if (id === 'one-of-three') await expect(row.locator('th')).toHaveText(round === mine ? 'One of three virtual servers crashes, with my change' : 'The same on virtax v0.1.19 alone')
     }
     // What the judges said of the lost machine. The caller's own file was written before anybody judged.
     const { again } = mine.plain!
@@ -68,7 +68,7 @@ test('the table of all rounds has one row for my change and one for virtax alone
   await expect(page.locator('main section[id]:not(#session, #kubernetes)')).toHaveCount(ids.length)
   // Virtax is built so that such a write can be lost, and its makers say it. The page lets them.
   const said = page.locator('p', { hasText: 'no fault of virtax' })
-  const [theirs, where] = [said.locator('a'), 'https://docs.virtax.dev/concepts/disks']
+  const [theirs, where] = [said.locator('a').first(), 'https://docs.virtax.dev/concepts/disks']
   await expect(theirs).toHaveText("A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk.")
   await expect(theirs).toHaveAttribute('href', where)
   // The report on the cluster says the same with the same sentence.
@@ -106,7 +106,7 @@ test('the jobs on public computers have a pair of rows, and the page says what w
   const mine: Tally = run('public')
   const { lost: [lost], cause, unjudged } = mine.jobs!
   const rows = page.locator('tr[data-tally="public"]')
-  await expect(rows.locator('th')).toHaveText(['One virtual server crashes on a public computer of GitHub, with my change', 'The same on plain virtax v0.1.20'])
+  await expect(rows.locator('th')).toHaveText(['One virtual server crashes on a public computer of GitHub, with my change', 'The same on virtax v0.1.20 alone'])
   await expect(rows.first().locator('td')).toHaveText([shown(mine.rounds.value), `${shown(mine.went_on.value)} of ${shown(mine.of.value)}`, 'not measured', 'not counted'])
   await expect(rows.last().locator('td')).toHaveText([shown(mine.plain!.rounds.value), `0 of ${shown(mine.plain!.of.value)}`, 'started again', 'not counted'])
   expect(mine.went_on.value).toBeLessThan(mine.of.value)
@@ -154,7 +154,7 @@ test('the open transaction is the first thing on the page: line for line as in i
   await expect(page.locator('main section').first()).toHaveAttribute('id', 'session')
   const sides = page.locator('#session .talk')
   await expect(sides).toHaveCount(2)
-  await expect(sides.locator('figcaption')).toHaveText([/^With my change/, /^Plain virtax v0\.1\.19/])
+  await expect(sides.locator('figcaption')).toHaveText([/^With my change/, /^virtax v0\.1\.19 alone/])
   for (const [i, side] of [talk, talk.plain].entries()) {
     const raw = lines(`${side.folder}/${side.file}`)
     const said = await sides.nth(i).locator('li').evaluateAll((all) => all.map((li) => ({ text: li.querySelector('code')?.textContent ?? li.textContent!, href: li.querySelector('a')?.getAttribute('href') })))
@@ -233,7 +233,7 @@ test('virtax alone has its own chart on the same scale, its line ends at the cra
   for (const id of ids) {
     const { plain } = run(id)
     const figure = page.locator(`figure:has([data-control="${id}"])`)
-    await expect(figure.locator('figcaption')).toHaveText('Plain virtax v0.1.19')
+    await expect(figure.locator('figcaption')).toHaveText('virtax v0.1.19 alone')
     await expect(figure.locator('.silence')).toHaveCount(1)
     await expect(figure.locator('.note', { hasText: 'no answer any more' })).toHaveCount(1)
     expect(((await figure.locator('path.count').getAttribute('d')) ?? '').match(/M/g)?.length).toBe(1)
@@ -241,7 +241,7 @@ test('virtax alone has its own chart on the same scale, its line ends at the cra
     const [time, { text, broke }] = [shown(plain.lost.t_ms), plain.lost]
     await expect(figure.locator('.console')).toContainText(broke
       ? `The connection broke at ${time} ms: ${text}. The machine started again: ${plain.again.text}.`
-      : `The connection stayed open, and no answer came on it any more. At ${time} ms the caller stopped waiting, because a new start of the machine had answered on another one: ${text}. The programs that judge the round say: ${plain.again.text}.`)
+      : `No answer came on the connection any more. At ${time} ms the caller stopped waiting, because a new start of the machine had answered on another one: ${text}. The programs that judge the round say: ${plain.again.text}.`)
 
     // Both charts have the same scale, in time and in count, so that they can be compared.
     const span = async (of: string, axis: 't' | 'y') => {
@@ -256,7 +256,7 @@ test('when the judges looked at one machine of several, the page says how many t
   await page.goto('/evidence/')
   const { on_server, folder, kept } = run('one')
   const said = page.locator('#one > p', { hasText: 'programs that judge' })
-  await expect(said).toHaveText(`This server ran ${on_server!.value} machines. The programs that judge a round looked at one of them, and the chart shows that one. Virtax alone had one machine, and another program measured it.`)
+  await expect(said).toHaveText(`This server ran ${on_server!.value} machines. The programs that judge a round looked at one of them, and the chart shows that one. virtax alone had one machine, and another program measured it.`)
   await expect(said.locator('a')).toHaveAttribute('href', new RegExp(`/blob/${kept}/${folder}/${on_server!.file}#L${on_server!.line}$`))
   // The real server had one machine, and the page says where the one was that called it.
   const real = run('real')

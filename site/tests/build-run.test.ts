@@ -92,7 +92,7 @@ test('three servers that crash together become one run on the clock of the machi
   expect(made.status).toBe(0)
   expect(readdirSync(out).sort()).toEqual(['kubernetes.json', 'one-of-three.json', 'one.json', 'public.json', 'real.json', 'session.json', 'three-next.json', 'three.json'])
   const run = load(out, 'three')
-  expect(run).toMatchObject({ id: 'three', servers: 3, real: false, sample: true, machine: { n: 1, of: 2 }, pause_ms: 1200, silences: [[4000, 5200]], folder: 'site/tests/rounds/sample/cluster-ours/1' })
+  expect(run).toMatchObject({ id: 'three', servers: 3, real: false, sample: true, machine: { n: 1, of: 2 }, pause_ms: 1200, silences: [[4000, 5200]], then_ms: null, folder: 'site/tests/rounds/sample/cluster-ours/1' })
   expect(run.events.map((e) => [e.step, e.t_ms, e.server])).toEqual([
     ['panic', 4003, 1], ['panic', 4011, 2], ['panic', 4019, 3],
     ['second_linux', 4612, 1], ['second_linux', 4636, 2], ['second_linux', 4660, 3],
@@ -151,6 +151,8 @@ test('one real server becomes a run of its own, beside virtax alone on the same 
   expect(run.on_server).toMatchObject({ value: 1, text: 'the worker is told of 1 machines', file: 'kept.txt', line: 2 })
   // Where the caller was is in the description of the series, and nowhere in the files of a round.
   expect(run.caller).toMatchObject({ text: 'in the same data centre', path: 'site/tests/rounds/sample/rented/README.md', line: 7 })
+  // No plan says of the sample that the same caller measured virtax alone, so the page does not say it.
+  expect(run.plain.same).toBe(null)
   expect(run.events.map((e) => [e.step, e.t_ms, e.server])).toEqual([['panic', 3004, 1], ['machine_runs', 5100, 1], ['second_linux', 12_600, 1]])
   expect([run.rounds.value, run.went_on.value, run.of.value, run.writes?.kept.value, run.writes?.of.value]).toEqual([2, 2, 2, 2180, 2180])
   expect(run.longest).toMatchObject({ text: '2,300 ms', path: 'site/tests/rounds/sample/rented/r-2/judged/rounds.jsonl' })
@@ -228,7 +230,7 @@ test('the same crash with another build is counted by itself, and only from the 
   expect(next).not.toHaveProperty('samples')
 })
 
-test('the one server crashed once more with another build: the shortest and the longest wait of all its callers', () => {
+test('the one server crashed once more with another build: the longest wait of all its callers', () => {
   const [at, out, list] = [copy(), temp('data'), join(temp('rounds'), 'rounds.json')]
   const named = JSON.parse(readFileSync(samples, 'utf8')) as Named
   const again = (like: string) => writeFileSync(list, JSON.stringify({ 'real-next': { ours: 'rented/r-1', like }, ...named }))
@@ -236,7 +238,8 @@ test('the one server crashed once more with another build: the shortest and the 
   again('real')
   expect(made()).toMatchObject({ status: 0, stderr: '' })
   const next = load(out, 'real-next') as unknown as Tally
-  expect(next).toMatchObject({ like: 'real', servers: 1, real: true, went_on: { value: 2 }, of: { value: 2 }, shortest: { text: '2,100 ms' }, longest: { text: '2,300 ms' }, plain: null })
+  expect(next).toMatchObject({ like: 'real', servers: 1, real: true, went_on: { value: 2 }, of: { value: 2 }, longest: { text: '2,300 ms' }, plain: null })
+  expect(load(out, 'real').third).toBe(null)
   expect(next).not.toHaveProperty('samples')
   // A second caller waited longer. Its machine is not counted, and its wait is in a list of the series.
   writeFileSync(join(at, 'rented/longest-wait.txt'), 'The longest wait, ms\n\nround     the judged machine   the third machine\nr-1                    2,100               3,418\nr-2                    2,300               3,447\n')
@@ -246,8 +249,9 @@ test('the one server crashed once more with another build: the shortest and the 
   })
   third(3447)
   expect(made()).toMatchObject({ status: 0, stderr: '' })
-  for (const id of ['real', 'real-next']) expect(load(out, id)).toMatchObject({ longest: { text: '3,447 ms', holds: '3,447', path: 'results/rented/longest-wait.txt', line: 5 }, went_on: { value: 2 } })
-  expect(load(out, 'real-next')).toMatchObject({ shortest: { text: '2,100 ms' } })
+  for (const id of ['real', 'real-next']) expect(load(out, id)).toMatchObject({ longest: { text: '3,447 ms', holds: '3,447', path: 'results/rented/longest-wait.txt', line: 5, round: 'r-2' }, went_on: { value: 2 } })
+  // The run that is shown is the first round, and its page says what that caller waited in it.
+  expect(load(out, 'real').third).toMatchObject({ text: '3,418 ms', line: 4, round: 'r-1' })
   third(3446)
   expect(made()).toMatchObject({ status: 1, stderr: expect.stringMatching(/rented-longest-wait-third says 3446 of 2, .* 3447 of 2/) })
   third(3447)
@@ -359,6 +363,7 @@ function places(one: Series): Place[] {
       // With one server it was counted how often virtax alone lost the machine: each time.
       .map((each) => (each.holds === '0' && each.to > each.line ? { ...each, holds: 'lost' } : each)),
     { file: path, line, to, holds }, ...(one.plain ? [one.plain] : []).map(({ folder, again }) => ({ file: `${folder}/${again.file}`, line: again.line, to: again.line, holds: again.text })),
+    ...(isRun(one) && one.third ? [{ file: one.third.path, line: one.third.line, to: one.third.to, holds: one.third.holds }] : []),
     ...(isRun(one) ? [one.storage, one.caller] : []).flatMap((said) => (said ? [{ file: said.path, line: said.line, to: said.line, holds: said.text }] : [])),
   ]
 }
@@ -529,14 +534,18 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
   console.log(`refusals checked: ${faults.length}`)
 })
 
-test('without the sentence about the fourth server three servers are refused', () => {
+test('without the sentence about the fourth server three servers are refused, and every run without the name of the release', () => {
   const [docs, out] = [temp('docs'), temp('data')]
   const text = readFileSync(join(site, '..', 'docs', 'CLUSTER-TEST.md'), 'utf8')
   writeFileSync(join(docs, 'CLUSTER-TEST.md'), text)
+  writeFileSync(join(docs, 'LIMITS.md'), 'In these cases the release, commit 0123456789ab, says yes.\n')
   expect(build('--results', copy(), '--rounds', samples, '--docs', docs, '--out', out)).toMatchObject({ status: 0, stderr: '' })
   const before = bytes(out)
   edit(docs, 'CLUSTER-TEST.md', (all) => all.replace(/^.*fourth server.*stays up.*\n/m, ''))
   expect(build('--results', copy(), '--rounds', samples, '--docs', docs, '--out', out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/^refused .*fourth server/) })
+  writeFileSync(join(docs, 'CLUSTER-TEST.md'), text)
+  edit(docs, 'LIMITS.md', (all) => all.replace('the release, ', ''))
+  expect(build('--results', copy(), '--rounds', samples, '--docs', docs, '--out', out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/^refused .*LIMITS\.md does not say which build is the release/) })
   expect(bytes(out)).toEqual(before)
 })
 
@@ -557,7 +566,7 @@ test('two answers in one millisecond, a slow caller and one that rests are taken
   put(join(at, 'cluster-ours/1/1-panic'), talked(count(1200, 4000, 5200, 10_000).filter(({ t }) => t! <= 5200 || t! >= 5900).map((row) => (row.t === 5900 ? { asked: 5202, t: 5900, count: 0 } : row))
     .map((row, i, all) => (row.count === 0 ? { ...row, count: all[i - 1]!.count + 1 } : row))))
   expect(build('--results', at, '--rounds', samples, '--out', out).stderr).toBe('')
-  expect(load(out, 'three')).toMatchObject({ silences: [[4000, 5200], [5200, 5900]], pause_ms: 1200 })
+  expect(load(out, 'three')).toMatchObject({ silences: [[4000, 5200], [5200, 5900]], pause_ms: 1200, then_ms: 700 })
 })
 
 // How often a machine went on stands in the README, in docs/TESTS.md, where its other tests are, and on the page. Each such count of
@@ -629,7 +638,7 @@ test('the README and the page say the same of how often a machine went on', () =
   expect(readme).toContain(said)
   expect(differences(readme.replaceAll(said, '5 of 5'), facts, series, own).join()).toMatch(/README does not say .* beside ours-public-carried-on/)
   expect(differences(readme, facts, series.map((one) => (one === jobs ? { ...jobs, went_on: { ...jobs.went_on, value: 5 }, of: { ...jobs.of, value: 5 } } : one)), own).join()).toMatch(/the page says 5 of 5/)
-  expect(differences(readme, facts, series.filter((one) => one !== three), own).join()).toMatch(/README has cluster-ours-went-on, and the page does not/)
+  expect(differences(readme, facts, series.filter((one) => one !== three), own).join()).toMatch(/README has three-59704e324-all-went-on, and the page does not/)
   expect(readme).toContain('one Postgres test')
   expect(differences(readme.replace('one Postgres test', 'two Postgres tests'), facts, series, own).join()).toMatch(/README does not say 1 of 1 beside rented-commit-1-went-on/)
   expect(readme).toContain('| 3 of 3 crashes <')
@@ -654,8 +663,13 @@ test('the recorded rounds of this repository are taken', () => {
     expect(run.went_on.value + (jobs?.lost.length ?? 0)).toBe(run.of.value)
     if (id === 'public' || rounds[id]!.like) expect(plain?.went_on.value ?? 0).toBe(0)
     else expect(plain!.went_on.value).toBe(0)
+    // Of several machines on one server the judges looked at one. The first page says that all of them went on.
+    if (isRun(run) && run.on_server) {
+      const steps = readFileSync(join(repo, run.folder, run.on_server.file), 'utf8')
+      expect(new Set([...steps.matchAll(/ machine (\w+) goes on$/gm)].map(([, one]) => one)).size, id).toBe(run.on_server.value)
+    }
     for (const { file, line, to, holds } of places(run)) {
-      const kept = [run, plain, run.went_on, run.of, plain?.went_on, plain?.of, run.writes?.kept, plain?.writes?.kept, run.longest, ...(isRun(run) ? [run.storage, run.caller] : []), ...(jobs ? [jobs.place, jobs.unjudged, jobs.cause, ...jobs.lost, ...jobs.unjudged.why] : [])]
+      const kept = [run, plain, run.went_on, run.of, plain?.went_on, plain?.of, run.writes?.kept, plain?.writes?.kept, run.longest, ...(isRun(run) ? [run.storage, run.caller, run.third] : []), ...(jobs ? [jobs.place, jobs.unjudged, jobs.cause, ...jobs.lost, ...jobs.unjudged.why] : [])]
         .find((one) => one && ('path' in one ? one.path === file : file.startsWith(`${one.folder}/`)))!.kept
       const at = `${kept}:${file}`
       if (!held.has(at)) held.set(at, git('show', at).stdout.split('\n'))

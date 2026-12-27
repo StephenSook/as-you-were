@@ -103,6 +103,36 @@ test('on a phone the angle is the smaller one', async ({ page }) => {
   expect(Math.abs((await tipped(page))! - degrees('tilt-phone'))).toBeLessThanOrEqual(1)
 })
 
+// The page stands still behind the scroll, so what lies under the edge of a low screen would never be seen.
+for (const path of ['/', '/?run=real'])
+  for (const [width, height] of [[1366, 600], [1280, 577], [390, 620], [360, 600], [320, 568]] as const)
+    test(`on a low screen of ${width} x ${height} the first scroll brings up the foot of the stage, and it stays, ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto(path)
+      await expect(page.locator('html.space[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
+      // The button is there without any scroll.
+      await expect(page.locator('.crash')).toBeInViewport({ ratio: 1 })
+      const hidden = await page.locator('.stage').evaluate((stage) => (stage as HTMLElement).offsetHeight - innerHeight)
+      expect(hidden).toBeGreaterThan(0)
+      await page.mouse.move(width / 2, height / 2)
+      await page.mouse.wheel(0, hidden)
+      // Longer than the rest after which the page finishes a move that has begun.
+      await page.waitForTimeout(1500)
+      expect(Math.abs((await tipped(page))!)).toBeLessThan(0.01)
+      for (const what of ['.stage .label', '.stage .down']) {
+        await expect(page.locator(what)).toBeInViewport({ ratio: 1 })
+        expect(await page.locator(what).evaluate((el) => {
+          const { x, y, width, height } = el.getBoundingClientRect()
+          return el.contains(document.elementFromPoint(x + width / 2, y + height / 2)) && getComputedStyle(el).opacity === '1'
+        }), what).toBe(true)
+      }
+      // And the arrow leads to the road from there.
+      await page.locator('.down').click()
+      await still(page)
+      expect(Math.abs((await tipped(page))! - degrees(width < 641 ? 'tilt-phone' : 'tilt'))).toBeLessThanOrEqual(1)
+      expect(await page.locator('.world').evaluate((world) => parseFloat(getComputedStyle(world).translate.split(' ')[1] ?? '0'))).toBeCloseTo(0, 0)
+    })
+
 test('one screen of scroll and a rest finish the move', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.crash')).toBeEnabled()

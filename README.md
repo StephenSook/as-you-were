@@ -81,7 +81,7 @@ After a recovery the server is not protected again until it restarts. To keep th
 
 ## Built on virtax
 
-We use virtax's guest kernel and first program unchanged. We use `vx` to create, move and reach the machines. [Our changes](docs/HOOKS.md#what-we-changed-in-it) span 267 virtax files, 103 of them new. <!-- not a result: counted with git diff --numstat -->
+We use virtax's guest kernel and first program unchanged. We use `vx` to create, move and reach the machines. In the release, [our changes](docs/HOOKS.md#what-we-changed-in-it) span 267 virtax files, 103 of them new. <!-- not a result: counted with git diff --numstat against the import -->
 
 | Part we changed | What it does |
 | --- | --- |
@@ -230,5 +230,7 @@ python3 tests/second-count/count.py --table
 ## What is new
 
 A live move needs a working kernel. Going back to a saved point can undo work the machine already confirmed. We keep its memory in place and give it a new monitor.
+
+The idea is older than this project: Otherworld (2010) restarted a crashed kernel and ReHype (2011) a crashed hypervisor, each keeping what ran on it. [Earlier work](docs/DESIGN.md#earlier-work) says what each did and what we added for virtax.
 
 Our work since 23 December 2026 includes everything outside `virtax/` and our changes to the [virtax import](docs/VIRTAX-IMPORT.md). [Licences](LICENSE).

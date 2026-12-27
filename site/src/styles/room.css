@@ -51,7 +51,7 @@
 }
 
 [data-servers='1'] .panic {
-  /* Four lines of it have to find room on the side of the server. */
+  --lines: 4;
   font-size: clamp(11px, min(var(--led) * 1.55, var(--h) * 0.08), 26px);
 }
 
@@ -230,7 +230,8 @@
   height: var(--carry);
 }
 
-/* The memory. It has no transition and no animation: it stays where it is and as bright as it is.
+/* The memory of the machines. A server without one has none. It has no transition and no animation: it stays where it is and as
+   bright as it is.
    It stands on the ground and reaches up to the beam. */
 .bar {
   position: absolute;
@@ -458,7 +459,12 @@
   background-repeat: no-repeat;
 }
 
+/* The memory shines on it, where there is one. */
 .first .back {
+  background: var(--server);
+}
+
+.bar ~ .first .back {
   background: radial-gradient(60% 46% at 50% 0, color-mix(in oklab, var(--teal), transparent 10%), transparent), var(--server);
 }
 
@@ -468,14 +474,17 @@
   color: var(--frost);
   font: var(--type-log) var(--type-mono);
   font-size: clamp(9px, calc(var(--u) * 0.98), 17px);
-  line-height: 1.3;
+  --lines: 5;
+  --row: 1.3;
+  line-height: var(--row);
   text-align: left;
   overflow-wrap: anywhere;
   /* Through the door of a server that still stands one sees its back from inside. The words come when it is nearly down. */
   opacity: calc(var(--flat, 1) * clamp(0, (var(--fall) - 0.6) * 20, 1));
-  /* Drawn long, because it is read from the side, as words on a road are. */
+  /* Drawn long, because it is read from the side, as words on a road are. On a low server so many lines have less room above the
+     lamps, and are drawn less long. The angle is a way to divide one length by another. */
   transform-origin: 0 0;
-  transform: scaleY(1.7);
+  transform: scaleY(clamp(0.7, tan(atan2(var(--h) * 0.7, var(--lines) * var(--row) * 1em)), 1.7));
 }
 
 /* The second Linux. Asleep it is the light plate that the server stands on. It rises out of the ground around the memory:
@@ -581,7 +590,8 @@
   padding-inline: max(8px, var(--u));
   display: grid;
   align-content: center;
-  transform: translateZ(calc(var(--beam-d) / 2 + 0.5px));
+  /* Two pixels before the beam. With half a pixel Firefox paints the beam over the words on a phone. */
+  transform: translateZ(calc(var(--beam-d) / 2 + 2px));
   color: var(--frost);
   font: var(--type-label) var(--type-text);
   font-size: min(15px, var(--pitch) * 0.07);
@@ -720,11 +730,36 @@
   }
 }
 
+/* The narrower a server, the more lines the words of the panic need. */
+@media (max-width: 640px) {
+  .stage:not([data-servers='1']) .panic {
+    --lines: 7;
+  }
+}
+
+@media (min-width: 641px) and (max-height: 760px) and (orientation: landscape) {
+  .panic {
+    --row: 1.1;
+    inset-inline: 4%;
+  }
+
+  .stage:not([data-servers='1']) .panic {
+    --lines: 6;
+  }
+}
+
 @media (max-width: 640px) and (max-height: 740px) {
   .panic {
     inset: 24% 7% auto;
+    --row: 1.15;
     font-size: 9px;
-    line-height: 1.15;
-    transform: scaleY(1.3);
+  }
+}
+
+/* "triggered" is one word here too. */
+@media (max-width: 340px) {
+  .panic {
+    --row: 1.1;
+    inset-inline: 4%;
   }
 }
