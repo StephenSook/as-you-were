@@ -404,7 +404,7 @@ int main(int count, char **words)
 	if (machines) {
 		room();
 		devices();
-		region_look();
+		region_look(older);
 	}
 
 	lists = (const volatile word *)head + WORDS;
