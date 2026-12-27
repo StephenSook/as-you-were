@@ -1,5 +1,6 @@
 EACH START OF THE ROWS IN THIS FOLDER, PUBLIC BEFORE THE VIRTUAL SERVERS ARE MADE, AND THE END OF EACH
-All times are UTC. A start without an end here is one that still runs, or whose end is not written down yet: that takes 6 hours at most.
+All times are UTC. A start can wait for its turn on the computer for some hours after its line was written. One without an end here waits, still runs,
+or its end is not written down yet: that takes 6 hours at most after the row ended.
 
-number  what                        asked for its turn    begun     ended     how it ended
-none yet
+number  what                                line written           begun                  ended                  how it ended
+1       the control and the third ten       2026-12-27T22:43:00Z
