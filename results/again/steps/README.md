@@ -1,7 +1,7 @@
 # A second crash in the middle of `raise grow`
 
 After a crash the server runs on in its second Linux, and [`raise grow`](../../../docs/DESIGN.md) makes it safe against the next one. That takes some
-seconds and has several steps. What if the server crashes again in between? This test crashes it once at each of 15 places.
+seconds and has several steps. What if the server crashes again in between? This test crashes it at each of 15 places.
 
 Played on 27 December 2026 in four rounds, each on a virtual server that was made anew, with the joined build 376e6b61b. That commit is not public yet. **No machine ran on the server.** The rounds are a test
 of the steps, and no counted series. No real server is among them.
@@ -58,6 +58,7 @@ there, with 2 GiB kept, and three of three machines went on. But that crash came
 
 **So we played the six once more in the old layout.** That is 27-0449: 2 GiB kept, and the next Linux at `0x1c0000000` in all six. We had written down before what has to come: six of
 six, and all pages whole. It came. Before that round we changed the test once more (commit 1f3940d09): it now also counts the pages of the region that the server had made at its usual start.
+The program no longer looks at the older addresses. So this shows that the old layout goes right, and not that one of them lay in the new Linux's memory again.
 
 ## What this does not show
 
