@@ -80,7 +80,7 @@ offered() { python3 -I -c 'import json, sys; r = json.load(open("kept.json")); r
 offered '"0000"'
 refused 'another list than now is a reason' 1 'offer something else to machines than when the second Linux was loaded' ./raise loaded
 offered null
-refused 'and so is a record without one' 1 'offer something else to machines than when the second Linux was loaded' ./raise loaded
+refused 'and so is a record without one' 1 'an older raise loaded the second Linux and did not write down what the processor and KVM offered' ./raise loaded
 cp kept.json "$record"
 ./raise loaded > /dev/null
 check 'with the right one all is as before' 0 $?
@@ -110,6 +110,8 @@ echo '== an image that can put the network back, and one that cannot'
 check 'without the program a note says so' 1 "$(./raise loaded | grep -c '^note: the image has no bin/raise-net')"
 mkdir -p with/bin
 echo '#!/bin/sh' > with/bin/raise-net
+# A program that may not run is none, and raise arm says so.
+chmod 755 with/bin/raise-net
 { cat second.img; (cd with && find . -mindepth 1 | cpio -o -H newc --quiet); } > with.img
 ./raise arm --image with.img > said
 check 'with it there is no such note' '0 0' "$? $(grep -c raise-net said)"
@@ -137,6 +139,8 @@ mkdir made
 cp raise raise-first virtax_host.ko /usr/local/bin/virtax-vmm /usr/local/bin/virtax-worker made/
 check 'the list is written' 'made/release: 4 programs and the module' "$(bash tree/raise/install/list.sh made)"
 cp made/release /usr/lib/raise/release
+# With a list, the program from which the next image is made has to be on the drive.
+cp raise-first /usr/lib/raise/raise-first
 good
 check 'with the programs of the list there is no note and no reason' '0 0' "$(./raise loaded > said; echo $?) $(grep -c release said)"
 for name in worker vmm; do
@@ -154,6 +158,8 @@ good
 refused 'an empty program from which the next image would be made' 1 'raise-first on the drive is of another build' ./raise loaded
 refuses 'and nothing is loaded then' 'raise-first on the drive is of another build'
 rm /usr/lib/raise/raise-first
+refuses 'and one that is not there' '/usr/lib/raise/raise-first: No such file or directory'
+cp raise-first /usr/lib/raise/raise-first
 good
 older
 check 'an older worker that runs is named' 1 "$(grep -c '^NOT PROTECTED: the worker, process [0-9]*, is of another build' <<< "$out")"
@@ -168,6 +174,7 @@ sed -i '/virtax-vmm$/d' /usr/lib/raise/release
 refuses 'a list that leaves one out' 'does not have virtax-vmm'
 rm /usr/lib/raise/release
 good
+rm /usr/lib/raise/raise-first
 
 echo '== a load that is no longer ours, although the kernel says that one is there'
 another() { kexec -p -s "/boot/vmlinuz-$release" --initrd="/boot/initrd.img-$release" --reuse-cmdline; }
