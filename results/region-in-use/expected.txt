@@ -1,0 +1,32 @@
+Written at 2026-12-26 22:09:05 UTC, before the turn.
+What repair-turn has to show, written before it. The release is the one of the joined tree that has f70d20c4f in it.
+
+1. there-before-1. virtax as its makers publish it ran there before, then our build, then our installation with a region of 1 GiB.
+   a. A machine of 512 MiB starts. How often it was turned away before is written down; more than about 20 s is red.
+   b. It writes 350 MiB. One of 320 MiB starts beside it and writes 180 MiB. By use less than 320 MiB are free then. If not, part d
+      shows nothing about the room that a machine gives back, and the play says so.
+   c. One more of 320 MiB does not fit. It is refused for 30 s with exit code 5, and the reason is "no worker has room for the machine".
+   d. The small one is stopped and removed. The next one of 320 MiB starts within 10 s or so after that. More than 25 s is red: a
+      worker tells every 10 s, and the first report after the removal has to be enough.
+   e. A machine that would fit by the region and by what was given, and is turned away because of the sixty-fourth, is no red. It is
+      counted ("of them would have fit"). In a and d such lines can come once or twice while the 10 s pass.
+2. repair-room-1 (room.sh, server of 14336 MiB, region of 8 GiB). All its checks are ok. With the setting that INSTALL names 15 machines of 512 MiB get
+   a place, without it 8, as in hand-in-3. What virtax goes by is off from the region by a sixty-fourth (128 MiB) at most, and
+   by what changed in the last 10 s.
+3. repair-short-1 and repair-crash-1 (short.sh, region of 1 GiB). All checks are ok, the second one with a crash of the server while
+   both machines stand still.
+What would be red: any FAIL, any "NOT AS IT HAS TO BE", a machine that does not go on after the crash, two entries about the memory
+for one report of the worker.
+
+Added at 2026-12-26 22:50:54 UTC, before the turn.
+
+CORRECTION, written before the turn, after reading tests/qemu/room.sh of cacfb9306. Point 2 above is wrong for this build: the 15
+and the 8 were those of hand-in-3, with an earlier build that told virtax the whole memory of the server. This one tells it the
+region. So room.sh's verdict is its three checks: every machine answers with its memory written, a second Linux still waits, every
+machine went on over the crash ("room: 3 of 3"). Its rows should show about 15 machines of 512 MiB before any setting, for a region
+of 8 GiB is 8018 MiB to virtax, and virtax promises it once. Fewer is no red if the row says that the server's own Linux could not
+carry more. With 15 room.sh writes no `overcommit`, because its branch for that runs only when two more machines would still fit
+in the region. After the crash one more machine gets no place (15 of 512 MiB and one more are more than 8018 MiB), and after the
+restart, with all machines gone, one does.
+The order of the turn is now there-before, crash, room, short, so that the crash with two machines cannot be cut by the
+38-minute bound.
