@@ -1,17 +1,18 @@
 """Three controls for the time that the second Linux takes (results/again/first-crash): does the page say what the raw files say?"""
 
+import json
 import lzma
 import re
 from pathlib import Path
 
 PAGE = Path(__file__).resolve().parents[2] / "results/again/first-crash"
 TEXT = (PAGE / "README.md").read_text(encoding="utf-8")
-STEP = re.compile(r"^(?:/run/raise/steps\.txt:)? *(\d+) ms (?:the storage server is started|(the network is there))$", re.M)
+STEP = re.compile(r"^(?:/run/raise/steps\.txt:|raise-next:)? *(\d+) ms (?:the storage server is started|(the network is there))$", re.M)
 
 
 def network(text):
     """How long each second Linux took from its storage server to its network, in ms."""
-    found = STEP.findall(text)
+    found = STEP.findall(text.replace("\r", ""))
     assert [bool(name) for _, name in found] == [False, True] * (len(found) // 2)
     return [int(there) - int(started) for (started, _), (there, _) in zip(found[::2], found[1::2])]
 
@@ -47,6 +48,40 @@ def test_the_machine_and_both_connections_held_in_all_three():
 
 def test_the_page_names_the_chains_that_speak_against_a_wider_sentence():
     steps = {name: network(lzma.open(PAGE.parent / name / "second-linux.txt.xz", "rt", errors="replace").read()) for name in ("ten", "shapes/32-gib", "shapes/66-gib-eight")}
-    assert len(steps["ten"]) == 10 and max(steps["ten"]) == steps["ten"][0] == 373 and "373 ms for this step" in TEXT
+    assert len(steps["ten"]) == 10 and steps["ten"][0] == 373 and (min(steps["ten"][1:]), max(steps["ten"][1:])) == (276, 373)
+    assert "373 ms at the first crash and 276 to 373 ms at the later ones" in TEXT
     assert [one > 1000 for one in steps["shapes/32-gib"]] == [True, True, False]
     assert [one > 1000 for one in steps["shapes/66-gib-eight"]] == [True] * 3 + [False] * 5
+    # The load alone does not tell them apart: a fast one came beside more work than a slow one.
+    loads = [json.loads(line)["load"] for line in (PAGE.parent / "shapes/66-gib-eight/rounds.jsonl").read_text().splitlines()]
+    assert max(loads[3:]) > min(loads[:3])
+
+
+def test_the_server_of_each_round_is_the_one_on_the_page():
+    programs = {}
+    for name in rows():
+        said = (PAGE / name / "server.txt").read_text()
+        assert "a new server of 8448 MiB" in said and "At the next start 2 GiB at" in said and re.search(r"\] CPU: 3 ", said), name
+        programs[name] = re.findall(r"^([0-9a-f]{64})  /usr/lib/raise/(\S+)$", said, re.M)
+        assert len(programs[name]) == 5
+    assert programs["joined"] == programs["joined-memory-given"] != programs["release"]
+    loads = [float(re.search(r"load average: ([0-9.]+)", (PAGE / name / "server.txt").read_text())[1]) for name in rows()]
+    assert (min(loads), max(loads)) == (4.64, 7.07) and "4.6 to 7.1 when these three began" in TEXT
+
+
+def test_the_restart_rounds_that_may_speak_for_a_slower_build_are_named():
+    """After a usual start, so without the first crash of a new server and without the crashes of a second Linux."""
+    took = {one.name: network(lzma.open(one / "console.txt.xz", "rt", errors="replace").read()) for one in (PAGE.parent / "restart").iterdir() if one.is_dir()}
+    release = [ms for name, all_of_it in took.items() if name.startswith("release") for ms in all_of_it[1:]]
+    joined = took["grow-off"][1:] + [ms for name in ("two-crashes", "one-by-one", "bios") for ms in took[name][2::2]]
+    assert (len(release), min(release), max(release)) == (5, 549, 645) and "549 to 645 ms in 5 crashes" in TEXT
+    assert (len(joined), min(joined), max(joined)) == (13, 675, 761) and "675 to 761 ms in 13 crashes and 456 ms in one" in TEXT
+    assert took["emergency-with-word"][1:] == [456]
+
+
+def test_the_real_servers_took_what_the_page_says():
+    real = PAGE.parents[1]
+    files = [*real.glob("rented-1/r-*/console.txt"), *real.glob("rented-controls-1/*/console.txt"), real / "metal/age/console.txt",
+             *real.glob("metal/long-stay/*/console.txt"), *real.glob("metal/login-again/s-*/second-linux.txt")]
+    took = [ms for file in files for ms in network(file.read_text(errors="replace"))]
+    assert (len(took), min(took), max(took)) == (9, 565, 594) and "565 to 594 ms, in 9 crashes" in TEXT

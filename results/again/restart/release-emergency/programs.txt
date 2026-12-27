@@ -1,0 +1,6 @@
+The programs of raise on this server, read off it before its first crash. SHA-256:
+ccbf889e3e531005c86fbcdf57a7a7bef185d63814137fa86ca00de00d245508  /usr/lib/raise/raise
+5cd45f2c706518569afcede58c9a7c9aa9301ea53638aa06739149aed9e99bd6  /usr/lib/raise/raise-first
+399c8f9f9b1cb237463aefd57f7835707e6216d989b8e9e289002b0fb2f691cc  /usr/lib/raise/raise-net
+f4f727674499c85eb76faccdbabbdde393aa8503095edd38705b092b1061e662  /usr/lib/raise/raise-next
+9531af6364f64b71c98ce8c7906ae7780ea6f9af810f87f4d7a704d499856456  /usr/lib/raise/raise-state

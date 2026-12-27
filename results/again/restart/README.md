@@ -89,9 +89,11 @@ the word, but more than the word is different: it is the joined build and not th
 - The release is de53afe1b208c09a2c00ff13f55d13dd59431939. It has no `raise grow`.
 - The joined build is 6db2bdf1b09a8c44240aaa62e945622cdd5c8f91, and is no release. "With the word" is the same build with only the
   program `raise` exchanged. Made once more without the word, that program was byte for byte the one of the joined build ([`made.txt`](one-by-one/made.txt)).
-- Which programs a server had was read off it, by their hashes, in all rounds but c, e and m, and they were the ones of the build named. Of m
-  only its console shows that it had the word. The programs of c and e were made from the tree 0cfe5f60545be9838227b515645befe64ef7b708
-  in a folder that was new. That [cannot be told by a hash any more](../iommu/README.md#which-programs-were-played).
+- Which programs of `raise` a server had was read off it before its first crash, in all rounds but c, e and m. The hashes are in `programs.txt` of
+  each folder, and rounds of the same build have the same ones. m was given the program with the word, but its server was not asked: only
+  its console shows that it had the word. c and e were played by another test, which kept no hashes. Their programs had been compiled
+  about an hour before, from the tree 0cfe5f60545be9838227b515645befe64ef7b708 with a change in that test alone. That is our word, and
+  [no hash shows it](../iommu/README.md#which-programs-were-played).
 - We looked for the machine once in each round, after its last crash, and it was the same start as before. c and e have no machine. In b, h, k
   and l the server called itself protected again after both crashes, and in m after its one. In d, f, g, i and j that was not asked.
 - The servers of the joined build had a kept region of 2 GiB. With 1 GiB that build took no machine of 512 MiB on a new server: a

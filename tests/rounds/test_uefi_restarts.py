@@ -193,3 +193,17 @@ def test_the_processor_that_was_taken_down_did_not_run_until_the_next_linux_star
     # The next Linux calls it (SIPI), and only then it runs again, from the start of the page that it is told.
     calls = [float(at) for at in re.findall(r" (\d+\.\d+): kvm:kvm_apic_accept_irq: apicid 3 vec \d+ \(SIPI", trace) if float(at) > crash]
     assert before[0] < calls[0] < after[0] and after[1] == "0x0"
+
+
+def test_the_rounds_of_one_build_had_the_same_programs():
+    builds = {"release": ("release", "release-interrupt", "release-second-crash", "release-emergency"), "joined": ("two-crashes", "grow-off"), "with the word": ("one-by-one", "processor-down", "bios")}
+    had = {}
+    for build, names in builds.items():
+        lists = {tuple(re.findall(r"^([0-9a-f]{64})  /usr/lib/raise/(\S+)$", (PAGE / name / "programs.txt").read_text(), re.M)) for name in names}
+        assert len(lists) == 1 and len(next(iter(lists))) == 5, build
+        had[build] = {name: one for one, name in next(iter(lists))}
+    # Only the program with the word was exchanged.
+    assert {name for name, one in had["joined"].items() if had["with the word"][name] != one} == {"raise"}
+    assert had["with the word"]["raise"] in (PAGE / "one-by-one/made.txt").read_text()
+    without = {"emergency-with-word", "still-twice", "still-once"}
+    assert {one.name for one in PAGE.iterdir() if one.is_dir() and not (one / "programs.txt").exists()} == without

@@ -78,3 +78,17 @@ def test_the_comparisons_say_what_their_files_say():
         for how, name in ("beside", "beside the other loads"), ("alone", "alone"):
             says(f"{when}, {name}", [speed for processors, one, speed in turns(PAGE / "26-2110" / which / "fewer.txt") if (processors, one) == (3, how)])
     assert not rows
+
+
+def test_the_images_of_the_second_linux_are_the_same_where_the_page_says_so():
+    files = {name: PAGE / name / "build.txt" for name in ("26-1120", "26-1310", "26-1647", "26-2110")} | {"UEFI": PAGE.parent / "uefi/row/build.txt"}
+    images = {name: re.search(r"^raise-first\.img: .* sha256 ([0-9a-f]{64})$", file.read_text(), re.M)[1] for name, file in files.items()}
+    assert images["26-1310"] == images["26-1647"] == images["26-2110"] == images["UEFI"] != images["26-1120"]
+
+
+def test_the_trees_on_the_page_are_the_ones_of_the_rounds():
+    for name, tree in {"26-1120": "ac45901c5", "26-1310": "1c9904d56", "26-1647": "ea34179ce", "26-2110": "0cfe5f605"}.items():
+        assert re.search(r"^tree " + tree, (PAGE / name / "where.txt").read_text(), re.M) and f"| {tree} |" in TEXT
+    assert "with changes" in (PAGE / "26-2110/where.txt").read_text()
+    made, anew = re.findall(r"((?:^[0-9a-f]{64}  \S+\n){3})", (PAGE / "26-1647/programs.txt").read_text(), re.M)
+    assert made == anew

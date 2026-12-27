@@ -72,17 +72,30 @@ After the crash 64 % of what three processors got before it. So the missing proc
 
 ## Which programs were played
 
-The hashes of the programs were kept for none of these rounds, and that is a gap. On 27 December a round of the same test, which is
-not here, turned out to have played a mix of two of our source trees, because both had been compiled into one folder. So we looked at the
-four of 26 December again.
+The hashes of the three programs `raise`, `raise-first` and `raise-state` were not kept by these rounds, and that is a gap. On 27 December a
+round of the same test, which is not here, turned out to have played a mix of two of our source trees, because both had been compiled into
+one folder. So we looked again at the four rounds of 26 December here and at [the one with UEFI](../uefi), which the same test played.
 
-- `26-1647`: its three programs still lay in that folder. Made anew from the tree in its `where.txt`, in a folder of its own, they are
-  the same byte for byte ([`programs.txt`](26-1647/programs.txt)).
-- `26-1120`, `26-1310` and `26-2110`: this cannot be told by hashes. It follows from the times: each file in which the tree of such a round
-  differs from the one compiled before it was newer than that build, so it was compiled again, and for `26-2110` the folder was new.
+- What the files show: `build.txt` has the hash of the image of the second Linux, and `raise-first` is in that image. It is the same image
+  in `26-1310`, `26-1647`, `26-2110` and the round with UEFI, and another one in `26-1120`. No file of a round shows which `raise` it had, and
+  `raise` is the program that does `raise grow`.
+- `26-1647`: its three programs still lay in the folder in which they had been compiled for it. Made anew in a folder of its own from the
+  tree in its `where.txt`, they are the same byte for byte ([`programs.txt`](26-1647/programs.txt), written on 27
+  December and so not in `SHA256SUMS`).
+- `26-1120`, `26-1310`, `26-2110` and the round with UEFI: that all their programs were made from one tree is our word. We looked at the times
+  of the files and builds on the computer that compiled them, and these times are not here.
+- `26-2110` says "with changes" behind its tree. The change was in `tests/rounds/still.sh` alone, for the two restart rounds that were
+  played with it just before, and not in a program. That too is our word.
 - The two of 24 December were not looked at again.
 
-Since 27 December the test writes the hashes down, and each source tree has a folder of its own.
+| Rounds | Tree in `where.txt` | A public commit with the same folder `raise/` |
+|---|---|---|
+| `26-1120` | ac45901c5 | 24c403a05 |
+| `26-1310`, with UEFI | 1c9904d56 | 7a78a00db |
+| `26-1647` | ea34179ce | 7a78a00db |
+| `26-2110` | 0cfe5f605 | c59509e1b |
+
+Since 27 December the test writes the hashes of its programs down (`programs.txt`), and we compile each source tree into a folder of its own.
 
 ## What this does not show
 
