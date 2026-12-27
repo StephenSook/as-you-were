@@ -1,0 +1,27 @@
+TEN IN A ROW ON THE JOINED RELEASE, and what has to come before it. Written 2026-12-27T18:17:00Z, before the chain of three has begun. Not changed afterwards.
+Decided on 27 December 2026, about 18:20 UTC.
+
+THE BUILD  0c6fcfa0f832384c4eae844b706a80969fa05be1, unpacked from its release files; SHA-256 of release.txt
+  51b690172b039c68a2e70d94c053f49c5ae3d11e620b2f5af283a8d9bda14ebf. The programs that play and judge are of the same commit. No program is changed in between.
+
+1. THE THREE (seed 31): 8960 MiB, 3 GiB kept. What is expected stands in joined-chain-expected.txt, written at 18:15:38 UTC.
+   By the seed: pauses 45, 48, 49 s; processors 3, 3, 0 of four (with three processors, 3 is processor 0).
+   The ten begin only when three-ok.py says ALL AS EXPECTED: the test ended with 0, no fault on a console, held by both counts, whole after 3 of 3,
+   silent at most 3500, 2500, 2500 ms, protected again within 11, 8, 8 s, at most 353, 257, 257 MiB away, 3 or 4 processors. Less or faster is no
+   reason to stop. Otherwise the ten are NOT played, and we look at the three first.
+2. THE CONTROL: chain.sh control, two crashes, before the second one the next second Linux is taken out. It has to lose the machine and both connections
+   at the second crash. If it does not come like that, the ten do not begin.
+3. THE TEN (seed 32): chain.sh run --crashes 10, one row, no restart in between. Virtual server of 8448 MiB, 1 GiB kept, 4 processors, BIOS: the size of the
+   public ten of 7a78a00dbe (results/again/ten), so that both can be held side by side. One machine with 512 MiB, two connections.
+   By the seed, crash, pause, number of four:
+     1 47 s 1   2 49 s 2   3 67 s 1   4 60 s 0   5 68 s 0   6 48 s 2   7 61 s 2   8 71 s 0   9 61 s 3   10 56 s 0
+WHAT COUNTS as held and as whole, and what stops the row: word for word as in results/again/orders.txt. The first fault ends it. A row that ends early is told as
+  that, with the crash at which it ended. It is not begun again by itself. If the computer under it ran short of memory or of room, or its guard ended one of these
+  programs, that row says nothing, is named, and we decide on another one.
+EXPECTED OF THE TEN
+  - held 10 of 10, whole 10 of 10
+  - away 352 or 480 MiB after the first crash, 256 after each later one, each piece named
+  - 3 of 4 processors from crash 1 on, because its first processor is not the one with which the server had started
+  - crash 1, the first of a new virtual server: silent at most 3.5 s, protected again within 11 s. All others: silent at most 2.3 s, protected again within 8 s
+    (the public ten: 1.8 s at most and 7.8 s at most; the step to the network takes about 0.14 s longer on virtual servers since 522f8a2d0)
+Where I am least sure: the silence. A time above these limits is no fault by the rule, and is told.
