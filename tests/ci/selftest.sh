@@ -930,15 +930,31 @@ site_none() {
 }
 
 site_count() { # what the job says that waits for all parts. It needs no page and no browser
-  local said='{"tests-1": "3 of 10", "tests-2": "3 of 10", "tests-3": "3 of 10", "tests-4": "1 of 10", "number": "found", "types": "found", "skipped": "found", "none": "found"}'
+  local at="$work/site-count" said='{"tests-1": "2 of 10", "tests-2": "2 of 10", "tests-3": "2 of 10", "tests-4": "2 of 10", "tests-5": "1 of 10", "tests-6": "1 of 10", "number": "found", "types": "found", "skipped": "found", "none": "found"}'
   whole() { env RESULT="$1" SAID="$(jq "$2" <<< "$said")" bash "$run" whole; }
-  want 0 '8 parts, 10 of 10 tests' 'site: every part said what it did' whole success .
+  want 0 '10 parts, 10 of 10 tests' 'site: every part said what it did' whole success .
   want 1 "ended with 'failure'" 'site: a part that went red' whole failure .
   want 1 'the part tests-3 did not say' 'site: a part with tests that is missing' whole success 'del(.["tests-3"])'
   want 1 'the part skipped did not say' 'site: a planted fault that is missing' whole success 'del(.skipped)'
-  want 1 'the parts ran 9 tests of 10' 'site: a test that is in no part' whole success '.["tests-1"] = "2 of 10"'
+  want 1 'the parts ran 9 tests of 10' 'site: a test that is in no part' whole success '.["tests-1"] = "1 of 10"'
   want 1 'do not agree' 'site: parts of two lists of tests' whole success '.["tests-2"] = "3 of 11"'
-  want 1 'no part called tests-5' 'site: a part that is not in the list' bash "$run" part tests-5
+  want 1 'no part called tests-7' 'site: a part that is not in the list' bash "$run" part tests-7
+
+  # Which part has which test files. Only their names count here.
+  mkdir -p "$at/site/tests"
+  cp "$here"/../../site/tests/*.ts "$at/site/tests/"
+  same() { diff <(bash "$run" shares "$at" | cut -d' ' -f2 | sort) <(cd "$at/site" && printf '%s\n' tests/*.spec.ts tests/*.test.ts | sort); }
+  want 0 - 'site: each test file is in one part' same
+  touch "$at/site/tests/planted.spec.ts"
+  want 0 'tests-6 tests/planted.spec.ts' 'site: a new test file has a part without a word about it' bash "$run" shares "$at"
+  rm "$at/site/tests/corner.spec.ts"
+  want 1 'names tests/corner.spec.ts, and there is no such file' 'site: a part that names a file that is gone' bash "$run" shares "$at"
+
+  # A step that never ends says so by itself, on the way that is not kept back.
+  # shellcheck disable=SC2016 # the inner shell reads them
+  aloud() { bash -c 'AYW_ALOUD=8 bash "$0" step "$@" 8>&1 > /dev/null 2>&1' "$run" "$@"; }
+  want 1 'planted: NO END after 1 s' 'site: a step that never ends' aloud 1 planted sleep 300
+  want 0 'planted: over after 0 s, exit 0' 'site: a step that ends' aloud 20 planted true
 }
 
 suite_crate() { # suite_crate <folder> <package> <text of lib.rs>
@@ -1940,11 +1956,14 @@ case $group in
       echo 'site: no site/ folder here yet, so there is nothing to plant'
       exit 0
     fi
+    # What is under test is kept back until its end. A step of it that begins or never ends is told at once, by this way.
+    exec 9>&2
+    export AYW_ALOUD=9
     at='' run="$here/site.sh"
     case ${2:-} in
-      '') planned=11; for fault in number types skipped none count; do "site_$fault"; done ;;
+      '') planned=16; for fault in number types skipped none count; do "site_$fault"; done ;;
       number | types | skipped | none) planned=1; "site_$2" ;;
-      count) planned=7; site_count ;;
+      count) planned=12; site_count ;;
       *) echo "the group site has no fault called $2"; exit 1 ;;
     esac
     ;;

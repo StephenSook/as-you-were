@@ -202,7 +202,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tests-1, tests-2, tests-3, tests-4, number, types, skipped, none]
+        part: [tests-1, tests-2, tests-3, tests-4, tests-5, tests-6, number, types, skipped, none]
     env:
       AYW_PREPARE: 1
     outputs:
@@ -210,6 +210,8 @@ jobs:
       tests-2: ${{ steps.part.outputs.tests-2 }}
       tests-3: ${{ steps.part.outputs.tests-3 }}
       tests-4: ${{ steps.part.outputs.tests-4 }}
+      tests-5: ${{ steps.part.outputs.tests-5 }}
+      tests-6: ${{ steps.part.outputs.tests-6 }}
       number: ${{ steps.part.outputs.number }}
       types: ${{ steps.part.outputs.types }}
       skipped: ${{ steps.part.outputs.skipped }}
