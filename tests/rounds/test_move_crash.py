@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """How move_crash.py finds the step in which a crash came, and how it tells one copy of a machine from two."""
+import hashlib
 import itertools
 import json
 from pathlib import Path
@@ -13,6 +14,9 @@ import time
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import away  # noqa: E402
+import away_crash  # noqa: E402
+import elsewhere  # noqa: E402
 import move_crash  # noqa: E402
 import move_crash_aim as aim  # noqa: E402
 
@@ -764,6 +768,49 @@ def test_a_server_that_takes_no_new_machine_is_a_fault():
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="there are no process groups there")
+@pytest.mark.parametrize("recorder", [elsewhere, away, away_crash, move_crash], ids=lambda one: one.__name__)
+def test_no_line_comes_into_a_round_after_its_sums(monkeypatch, tmp_path, recorder):
+    """Seen in a round that broke off: the machine is left as it is then, and what it sent came into a file after the file's sum."""
+    monkeypatch.setattr(away, "FAR", 0)
+    asked, folder = socket.create_server(("127.0.0.1", 0)), tmp_path / "1"
+
+    class Broke:
+        def __init__(self, folder, _):
+            self.far, self.old = away.Far(folder / "far.jsonl"), away.Old(*asked.getsockname(), folder / "old.jsonl")
+
+        def run(self):
+            self.far.start()
+            self.old.start()
+            machine.append(socket.create_connection(("127.0.0.1", self.far.door.getsockname()[1]), 5))
+            machine.append(asked.accept()[0])
+            machine.append(self.old)
+            assert says("1") == "1\n"
+            raise elsewhere.Incomplete("the machine does not move")
+
+        def end(self):
+            self.far.door.close()
+            self.old.over.set()
+
+    def says(word):
+        with machine[0].makefile("rw") as f:
+            f.write(word + "\n")
+            f.flush()
+            return f.readline()
+
+    machine = []
+    monkeypatch.setattr(recorder, "Round", Broke)
+    monkeypatch.setattr(recorder, "check", lambda folder: 2)
+    assert recorder.run(folder, None) == 2
+    # It goes on: it is answered as before, and it lets go of the connection that one of our threads still waits on.
+    assert says("2") == "2\n"
+    machine[1].close()
+    machine[2].join(5)
+    assert machine[2].ended
+    taken = dict(reversed(line.split("  ")) for line in (folder / "SHA256SUMS").read_text().splitlines())
+    assert set(taken) == {"far.jsonl", "old.jsonl", "broke_off.txt"}
+    assert {name: hashlib.sha256((folder / name).read_bytes()).hexdigest() for name in taken} == taken
+
+
 def test_a_login_ends_with_all_that_it_started():
     """server.sh runs ssh below it, and that one went on writing when only server.sh was ended."""
     child = subprocess.Popen(["bash", "-c", "sleep 60 & echo there; wait"], stdout=subprocess.PIPE, text=True, start_new_session=True)

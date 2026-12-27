@@ -123,7 +123,7 @@ class Heard(threading.Thread):
         self.door.bind(("0.0.0.0", DOOR))
 
     def run(self):
-        with open(self.path, "w", buffering=1) as out:
+        with elsewhere.Lines(self.path) as out:
             while True:
                 try:
                     said = self.door.recv(4096)
@@ -146,7 +146,7 @@ class Record(threading.Thread):
 
     def run(self):
         had = before = None
-        with open(self.path, "w", buffering=1) as out:
+        with elsewhere.Lines(self.path) as out:
             while not self.over.is_set():
                 asked = now()
                 try:
@@ -169,7 +169,7 @@ class Watch(threading.Thread):
         self.server, self.machine, self.path, self.over, self.child, self.last = server, machine, path, threading.Event(), None, {}
 
     def run(self):
-        with open(self.path, "w", buffering=1) as out:
+        with elsewhere.Lines(self.path) as out:
             while not self.over.is_set():
                 self.child = subprocess.Popen(reach(self.server, f"python3 -I - part watch {self.machine}"), stdin=subprocess.PIPE,
                                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
@@ -511,8 +511,7 @@ def run(folder, args):
         one.end()
     if broke:
         (folder / "broke_off.txt").write_text(broke + "\n")
-    sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir()))
-    (folder / "SHA256SUMS").write_text(sums)
+    elsewhere.sums(folder)
     return check(folder)
 
 

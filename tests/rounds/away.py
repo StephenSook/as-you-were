@@ -72,7 +72,7 @@ class Old(threading.Thread):
 
     def run(self):
         q = 0
-        with open(self.path, "w", buffering=1) as out:
+        with elsewhere.Lines(self.path) as out:
             try:
                 with socket.create_connection(self.at, 5) as s, s.makefile("rw") as f:
                     s.settimeout(400)
@@ -104,7 +104,7 @@ class New(threading.Thread):
         self.at, self.path, self.over = (host, int(port)), path, threading.Event()
 
     def run(self):
-        with open(self.path, "w", buffering=1) as out:
+        with elsewhere.Lines(self.path) as out:
             while not self.over.is_set():
                 asked = now()
                 try:
@@ -127,7 +127,7 @@ class Far(threading.Thread):
         self.path, self.door, self.lock = path, socket.create_server(("0.0.0.0", FAR)), threading.Lock()
 
     def run(self):
-        with open(self.path, "w", buffering=1) as self.out:
+        with elsewhere.Lines(self.path) as self.out:
             while True:
                 try:
                     accepted = self.door.accept()
@@ -184,7 +184,7 @@ class Memory(threading.Thread):
         self.server, self.path, self.over, self.child = server, path, threading.Event(), None
 
     def run(self):
-        with open(self.path, "w", buffering=1) as out:
+        with elsewhere.Lines(self.path) as out:
             while not self.over.is_set():
                 self.child = subprocess.Popen(reach(self.server, "python3 -I -"), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                               stderr=subprocess.DEVNULL, text=True)
@@ -422,8 +422,7 @@ def run(folder, args):
         one.end()
     if broke:
         (folder / "broke_off.txt").write_text(broke + "\n")
-    sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir()))
-    (folder / "SHA256SUMS").write_text(sums)
+    elsewhere.sums(folder)
     return check(folder)
 
 
