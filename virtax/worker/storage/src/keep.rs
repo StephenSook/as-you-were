@@ -230,12 +230,12 @@ impl Record {
 
     /// What of this disk, served as this record says since a crash, the
     /// cluster `says` is not its own. A place that is not can be granted to
-    /// another disk. It has not heard of the last freeze here, if one `froze`.
+    /// another disk. It may not have heard of the last freeze here, if one
+    /// `froze`: then it can lack the newest layers, and not all of them.
     fn at_odds(&self, says: &Self) -> Option<String> {
         let lacks = |layer: &&LayerName| !says.has(&AnyLayer::Disk((*layer).clone()));
-        if !self.froze
-            && let Some(layer) = self.layers().find(lacks)
-        {
+        let may_lack = self.froze && !self.layers().all(|layer| lacks(&layer));
+        if !may_lack && let Some(layer) = self.layers().find(lacks) {
             return Some(format!(
                 "the cluster does not have layer {layer} of the disk"
             ));
