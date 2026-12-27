@@ -23,9 +23,14 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const)
     await page.mouse.move(x, y)
     await page.mouse.down()
     await page.mouse.move(x, y + high / 3, { steps: 4 })
-    // The arrow drives only about half a window down, so this place is the hand's.
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(high)
-    const pulled = await page.evaluate(() => scrollY)
+    // The arrow drives only about half a window down, so a place below the first window is the hand's. The hand moves in
+    // steps, and the last one of them can come late, so the pull is over when the page stands there.
+    let pulled = -1
+    await expect.poll(async () => {
+      const before = pulled
+      pulled = await page.evaluate(() => scrollY)
+      return pulled === before ? pulled : 0
+    }, { message: 'the page stands where the hand brought it', intervals: [150] }).toBeGreaterThan(high)
     // Longer than a whole drive.
     await page.waitForTimeout(1200)
     expect(Math.abs((await page.evaluate(() => scrollY)) - pulled), 'it stays where the hand holds it').toBeLessThan(3)
