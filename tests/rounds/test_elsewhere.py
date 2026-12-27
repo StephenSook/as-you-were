@@ -390,6 +390,7 @@ def written(folder, files):
         elif kind == "jsonl":
             what = "".join(json.dumps(one) + "\n" for one in what)
         (folder / name).write_text(what)
+    (folder / "key-scan.json").write_text('{"key_scan": "checked"}')
     seal(folder)
     return folder
 

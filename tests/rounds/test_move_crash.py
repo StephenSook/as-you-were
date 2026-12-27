@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """How move_crash.py finds the step in which a crash came, and how it tells one copy of a machine from two."""
+import contextlib
 import hashlib
 import itertools
 import json
@@ -799,6 +800,7 @@ def test_no_line_comes_into_a_round_after_its_sums(monkeypatch, tmp_path, record
             return f.readline()
 
     machine = []
+    monkeypatch.setattr(elsewhere, "searched_after", lambda *_: contextlib.nullcontext())  # test_searched_runs.py is about that.
     monkeypatch.setattr(recorder, "Round", Broke)
     monkeypatch.setattr(recorder, "check", lambda folder: 2)
     assert recorder.run(folder, None) == 2

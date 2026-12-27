@@ -55,16 +55,13 @@ import subprocess
 import sys
 import threading
 import time
-import traceback
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
 from cluster import DESK, GIVEN_UP, MACHINES, SERVERS, Machine, control_plane, gateways, ready, stop_all, through, up_for, wait_for
-from disks import search
-from disks_judge import searched
 from faults import boot
+from key_search import searched_after
 from run import locked_server
-from stock import KEY
 from virtax import Rig, session, startup
 from witness import clock, save
 
@@ -111,32 +108,8 @@ MODULE_DESCRIPTION("One processor stands still");
 """
 
 
-def folder_of(number):
-    return Path(os.environ["AYW_STATE"]).absolute() / f"ayw{os.environ['AYW_NET']}-{number}"
-
-
 def folder_of_the_server():
-    return folder_of(HIT.number)
-
-
-@contextmanager
-def searched_after(root):
-    """When all is taken down, all files of this run are searched for the keys of its servers. key-scan.json has what came out, and only
-    "checked" lets anybody else see the folder. With any other word the program ends with KEY, however the run itself ended."""
-    broke = None
-    with Machine(0).keys(folder_of(DESK)) as keys:
-        try:
-            yield
-        except BaseException as error:
-            broke = error
-            raise
-        finally:
-            search(keys, root)
-            if (said := searched(root)) != "checked":
-                if broke:
-                    traceback.print_exception(broke)
-                print(f"{root}: the search for keys of these servers says {said}. Keep this folder private.", flush=True)
-                raise SystemExit(KEY)
+    return Path(os.environ["AYW_STATE"]).absolute() / f"ayw{os.environ['AYW_NET']}-{HIT.number}"
 
 
 def looked(after, status):

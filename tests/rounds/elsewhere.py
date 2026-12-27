@@ -36,11 +36,13 @@ With `--late` the operator waits until the cluster calls the other server dead. 
 
 It says PASS, or FAIL with the name of each fault, or INCOMPLETE when the round did not get into that situation: then it
 shows nothing, neither good nor bad. When virtax refused to give the machine back, it says what virtax answered, and end.json
-and to.jsonl show where the machine was 30 s later. Exit code: 0, 1 or 2, and 3 when a server died of the computer under it.
+and to.jsonl show where the machine was 30 s later. Exit code: 0, 1 or 2, and 3 when a server died of the computer under it. It
+is 4 when a file may hold a key of a server (key_search.py): then nobody else may see the folder.
 
 What it cannot show: what a caller was told by the machine here between its comeback and its end cannot be called back.
 """
 import argparse
+from contextlib import contextmanager
 import hashlib
 import ipaddress
 import json
@@ -325,14 +327,19 @@ def part(server, *words, seconds=60):
     return json.loads(out) if out.strip() else None
 
 
+# The folders of rounds that are over, and the lock for whoever writes into one or ends it.
+OVER, WRITING = set(), threading.Lock()
+
+
 class Lines:
     """The file of a thread that can outlive its round: it waits for a server that is gone, or hears a machine that was left as it is.
     Once it is shut nothing more comes into it."""
     every = []
 
     def __init__(self, path):
-        self.file, self.lock = open(path, "w", buffering=1), threading.Lock()
-        self.every.append(self)
+        with WRITING:
+            self.file, self.lock = open(os.devnull if Path(path).parent in OVER else path, "w", buffering=1), threading.Lock()
+            self.every.append(self)
 
     def write(self, text):
         with self.lock:
@@ -350,10 +357,17 @@ class Lines:
         self.shut()
 
 
-def sums(folder):
-    """Writes down the sum of each file of a round, once all of them are shut."""
+def shut(folder):
+    """From now on no thread of the round writes into its folder: not into a file that it has open, and not with save()."""
+    with WRITING:
+        OVER.add(Path(folder))
     while Lines.every:
         Lines.every.pop().shut()
+
+
+def sums(folder):
+    """Writes down the sum of each file of a round, once all of them are shut."""
+    shut(folder)
     said = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir()))
     (folder / "SHA256SUMS").write_text(said)
 
@@ -363,7 +377,7 @@ class Listens:
     than this one can be sent there with `code`."""
 
     def __init__(self, server, *words, path=None, code=None):
-        self.heard, self.news, self.out = [], threading.Condition(), open(path, "w", buffering=1) if path else None
+        self.heard, self.news, self.out = [], threading.Condition(), Lines(path) if path else None
         self.child = subprocess.Popen(reach(server, "python3 -I - part " + " ".join(words)), stdin=subprocess.PIPE,
                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
         self.child.stdin.write(code or Path(__file__).read_text())
@@ -400,7 +414,7 @@ class Listens:
         with self.news:  # What the other server still says now is no part of the round.
             out, self.out = self.out, None
         if out:
-            out.close()
+            out.shut()
 
 
 class Caller(threading.Thread):
@@ -454,8 +468,11 @@ class Round:
         return json.loads(on(self.desk, command.replace(" '--' ", " --json -- ", 1) if "--" in words else command + " --json", seconds))
 
     def save(self, name, what):
-        with (self.folder / name).open("a" if name.endswith(".jsonl") else "x") as file:
-            file.write((what if isinstance(what, str) else json.dumps(what)) + "\n")
+        with WRITING:
+            if self.folder in OVER:
+                return  # Whoever comes so late is no part of the round.
+            with (self.folder / name).open("a" if name.endswith(".jsonl") else "x") as file:
+                file.write((what if isinstance(what, str) else json.dumps(what)) + "\n")
 
     def get(self):
         got = self.vx("machine", "get", self.machine)
@@ -693,24 +710,46 @@ class Round:
         return done.stdout.strip() if done.returncode in (0, 3) else f"not read: {done.stderr.strip()}"
 
 
+@contextmanager
+def searched_after(folder, args):
+    """Around a round: when it is over, however it ended, nobody writes into its folder any more, and then its files are searched for the
+    keys of its servers. The program for that is not asked for above, because this file is sent to the servers by itself, too."""
+    sys.path.insert(0, str(HERE))
+    import key_search
+    with key_search.searched_after(folder, **key_search.of(args)):
+        try:
+            yield
+        finally:
+            shut(folder)
+
+
+def for_others(folder):
+    """Ends the look at a folder that nobody else may see."""
+    sys.path.insert(0, str(HERE))
+    import key_search
+    if why := key_search.why_not(folder, "SHA256SUMS"):
+        raise Incomplete(why)
+
+
 def tree():
     return subprocess.run(["bash", str(HERE / "which-tree.sh")], capture_output=True, text=True, check=True).stdout.strip()
 
 
 def run(folder, args):
     folder.mkdir()
-    one, broke = Round(folder, args), None
-    one.meta = {}
-    try:
-        one.run()
-    except Incomplete as error:
-        broke = str(error)
-    except (RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as error:
-        broke = f"{type(error).__name__}: {error}"
-    finally:
-        one.end()
-    if broke:
-        (folder / "broke_off.txt").write_text(broke + "\n")
+    with searched_after(folder, args):
+        one, broke = Round(folder, args), None
+        one.meta = {}
+        try:
+            one.run()
+        except Incomplete as error:
+            broke = str(error)
+        except (RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            broke = f"{type(error).__name__}: {error}"
+        finally:
+            one.end()
+        if broke:
+            (folder / "broke_off.txt").write_text(broke + "\n")
     sums(folder)
     return check(folder)
 
@@ -939,6 +978,7 @@ def look(folder):
             digest, name = line.split("  ")
             if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
                 raise Incomplete(f"{name} was changed")
+        for_others(folder)
         if (folder / "faults.txt").read_text().strip():
             return 3, [], f"INVALID {folder.name}: a server died of the computer under it"
         if (folder / "broke_off.txt").exists():

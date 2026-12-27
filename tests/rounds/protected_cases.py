@@ -18,7 +18,8 @@ never old here. cases.jsonl has a line for each case: when it was ordered and wh
 taken back, what the servers said of it themselves (`state`), and what `vx node get` showed, each time that it was asked.
 
 It says PASS, or FAIL with the name of each fault, or INCOMPLETE when a case did not come about: then it shows nothing, neither good
-nor bad. Exit code: 0, 1 or 2, and 3 when a server died of the computer under it.
+nor bad. Exit code: 0, 1 or 2, and 3 when a server died of the computer under it. It is 4 when a file may hold a key of a server
+(key_search.py): then nobody else may see the folder.
 """
 import argparse
 import hashlib
@@ -342,6 +343,7 @@ def look(folder):
             digest, name = line.split("  ")
             if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
                 raise Incomplete(f"{name} was changed")
+        elsewhere.for_others(folder)
         if (folder / "faults.txt").read_text().strip():
             return 3, [], f"INVALID {folder.name}: a server died of the computer under it", None
         if (folder / "broke_off.txt").exists():

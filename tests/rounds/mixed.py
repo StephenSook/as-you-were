@@ -28,6 +28,7 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from cluster import DESK, SERVERS, WORKERS, prepare
+from key_search import searched_after
 from virtax import Rig
 from witness import save
 
@@ -192,14 +193,15 @@ def main():
     until("the cluster", all_there)
     prepare()
     bad = 0
-    for kind, change in (("ours", None), ("controls", lambda: controls("published")), ("plain", plain_server),
-                         ("back", lambda: controls("ours"))):
-        if change:
-            change()
-        row = ask(kind)
-        save(out / "mixed.jsonl", row)
-        bad += bool(row["wrong"])
-        print(kind, row["machines"], "; ".join(row["wrong"]) or "as it has to be", flush=True)
+    with searched_after(out):
+        for kind, change in (("ours", None), ("controls", lambda: controls("published")), ("plain", plain_server),
+                             ("back", lambda: controls("ours"))):
+            if change:
+                change()
+            row = ask(kind)
+            save(out / "mixed.jsonl", row)
+            bad += bool(row["wrong"])
+            print(kind, row["machines"], "; ".join(row["wrong"]) or "as it has to be", flush=True)
     sys.exit(1 if bad else 0)
 
 

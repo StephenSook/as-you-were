@@ -14,7 +14,6 @@ A run counts and is packed only when its files were searched for the keys of its
 died.py writes). searched-before.txt names the runs that were played before that search was there.
 
 How long nobody answered is counted from one good answer to the next one."""
-from hashlib import sha256
 import json
 from pathlib import Path
 import sys
@@ -25,12 +24,11 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
 import cluster_sum
 from cluster_sum import name_of, plain, runs, spread, with_numbers
 import died
-from disks_judge import SCAN, searched
+from key_search import why_not
 import ordered
 
 SEC, HIT = 10**9, "worker-3"
 MARK = "control.jsonl"  # Every run has it that came as far as machines.
-BEFORE = HERE / "searched-before.txt"
 
 
 def rows(path):
@@ -70,16 +68,11 @@ def machine(root, i, before, after, since):
                 gone_s=(looks[-1]["at_ns"] - ends[-1]) / SEC if looks[-1] is not good[-1] else None)
 
 
-def known_as(root):
-    """A run by what its control nodes said, each with its time: so no two have the same."""
-    return sha256((root / MARK).read_bytes()).hexdigest()
-
-
 def no_key(root):
-    """Refuses a run that was not searched for the keys of its servers, or holds one, however it ended."""
-    said, before = searched(root), {line.split()[0] for line in BEFORE.read_text().splitlines() if line[:1] != "#"}
-    if said != "checked" and ((root / SCAN).exists() or known_as(root) not in before):
-        raise ValueError(f"{root}: the search for keys of its servers says {said}. Keep this folder private")
+    """Refuses a run that was not searched for the keys of its servers, or holds one, however it ended. One from before that search is
+    known by what its control nodes said, each with its time."""
+    if why := why_not(root, MARK):
+        raise ValueError(f"{root}: {why}")
 
 
 def judge(root):

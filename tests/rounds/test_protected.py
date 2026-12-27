@@ -235,6 +235,7 @@ def kept(folder, files):
         said = files[stem]
         text = said if kind == "txt" else json.dumps(said) if kind == "json" else "".join(json.dumps(one) + "\n" for one in said)
         (folder / name).write_text(text)
+    (folder / "key-scan.json").write_text('{"key_scan": "checked"}')
     (folder / "SHA256SUMS").write_text("".join(
         f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir())))
     return folder

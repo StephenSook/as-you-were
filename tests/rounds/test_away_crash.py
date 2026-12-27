@@ -225,7 +225,7 @@ def written(root, files, **more):
     """The files of a round as `run` leaves them, with their sums. The packets are asked for apart: see `folder`."""
     texts = {f"{name}.json": json.dumps(files[name]) for name in ("meta", "crash")}
     texts |= {f"{name}.jsonl": "".join(json.dumps(row) + "\n" for row in files[name]) for name in ("steps", "stages", "old", "far")}
-    for name, text in (texts | {"faults.txt": "\n", "capture.pcap": ""} | more).items():
+    for name, text in (texts | {"faults.txt": "\n", "capture.pcap": "", "key-scan.json": '{"key_scan": "checked"}'} | more).items():
         (root / name).write_text(text)
     sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(root.iterdir()))
     (root / "SHA256SUMS").write_text(sums)

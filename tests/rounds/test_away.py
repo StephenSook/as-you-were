@@ -306,6 +306,7 @@ def written(folder, files):
             had = files[stem]
             (folder / name).write_text(had if kind == "txt" else json.dumps(had) if kind == "json" else "".join(json.dumps(row) + "\n" for row in had))
     (folder / "faults.txt").write_text("")
+    (folder / "key-scan.json").write_text('{"key_scan": "checked"}')
     sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir()))
     (folder / "SHA256SUMS").write_text(sums)
     return folder
@@ -350,6 +351,7 @@ def test_an_answer_of_the_dying_linux_in_a_counted_round_is_refused(tmp_path, na
 
     def said(**files):
         copy = Path(shutil.copytree(root, tmp_path / "copy"))
+        (copy / "key-scan.json").write_text('{"key_scan": "checked"}')
         for stem, rows in files.items():
             (copy / f"{stem}.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
         listed = [line.split("  ")[1] for line in (copy / "SHA256SUMS").read_text().splitlines()]

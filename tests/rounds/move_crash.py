@@ -51,7 +51,9 @@ It says PASS when one copy went on by itself and never two, the one connection f
 machine's memory is wrong and each line that it had confirmed is on its disk. It says FAIL with the name of each fault:
 `goes_on_nowhere` when no copy went on (also when virtax started it again from its disk), `two_copies` when two ran, and
 `ran_before_the_word` when one whose state was given away ran while the cluster still had it on its way, and `old_copy_ran` when
-what was left of a machine that had run elsewhere since was let run. INCOMPLETE is a round without a crash in a move. Exit code: 0, 1 or 2, and 3 when a server died of the computer under it.
+what was left of a machine that had run elsewhere since was let run. INCOMPLETE is a round without a crash in a move. Exit code:
+0, 1 or 2, and 3 when a server died of the computer under it. It is 4 when a file may hold a key of a server (key_search.py):
+then nobody else may see the folder.
 
 Nothing is done for a minute. Then comes what an operator does. A server that runs in its second Linux has no room for another
 machine, so it is restarted, and the one that has the machine only after the machine was moved off it. Then the machine is stopped
@@ -501,16 +503,17 @@ class Round(away.Round):
 
 def run(folder, args):
     folder.mkdir()
-    one, broke = Round(folder, args), None
-    one.meta = {}
-    try:
-        one.run()
-    except BROKE as error:
-        broke = f"{type(error).__name__}: {error}"
-    finally:
-        one.end()
-    if broke:
-        (folder / "broke_off.txt").write_text(broke + "\n")
+    with elsewhere.searched_after(folder, args):
+        one, broke = Round(folder, args), None
+        one.meta = {}
+        try:
+            one.run()
+        except BROKE as error:
+            broke = f"{type(error).__name__}: {error}"
+        finally:
+            one.end()
+        if broke:
+            (folder / "broke_off.txt").write_text(broke + "\n")
     elsewhere.sums(folder)
     return check(folder)
 
@@ -1030,6 +1033,7 @@ def look(folder):
             digest, name = line.split("  ")
             if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
                 raise Incomplete(f"{name} was changed")
+        elsewhere.for_others(folder)
         if (folder / "faults.txt").read_text().strip():
             return 3, [], f"INVALID {folder.name}: a server died of the computer under it", {}
         if (folder / "broke_off.txt").exists():

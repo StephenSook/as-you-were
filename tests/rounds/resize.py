@@ -29,6 +29,10 @@ import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 SERVER = os.environ.get("AYW_SERVER", str(HERE.parent / "qemu" / "server.sh"))
+sys.path.insert(0, str(HERE))
+import elsewhere  # noqa: E402
+import key_search  # noqa: E402
+
 SAME = ("boot", "start", "connection")
 SIZE = ("processors", "memory_kib", "added")
 
@@ -86,6 +90,8 @@ def faults(name, answers, before, after):
 
 
 def judge(folder):
+    if why := key_search.why_not(folder, "console.txt"):
+        return "INCOMPLETE " + why
     kind = "during" if (folder / "order.txt").exists() else "before"
     console = (folder / "console.txt").read_text(encoding="utf-8", errors="replace")
     panics = len(re.findall("Kernel panic - not syncing", console))
@@ -135,12 +141,18 @@ class Round:
     def __init__(self, n, folder, kind):
         self.n, self.folder, self.kind = n, pathlib.Path(folder), kind
         self.folder.mkdir()
-        self.began, self.told = time.monotonic(), open(self.folder / "told.txt", "w", encoding="utf-8")
+        self.began, self.told, self.callers = time.monotonic(), elsewhere.Lines(self.folder / "told.txt"), []
 
     def say(self, *words):
         line = f"{time.strftime('%H:%M:%S', time.gmtime())} +{time.monotonic() - self.began:.2f} {' '.join(map(str, words))}"
         print(line, flush=True)
-        print(line, file=self.told, flush=True)
+        self.told.write(line + "\n")
+
+    def end(self):
+        """Both callers stop, and from then on nobody writes into the folder: it is searched after this."""
+        for caller in self.callers:
+            caller.stop()
+        elsewhere.shut(self.folder)
 
     def on(self, command, stdin="", may_fail=False):
         done = subprocess.run(["bash", SERVER, "ssh", self.n, command], input=stdin, capture_output=True, text=True, errors="replace", timeout=120)
@@ -167,6 +179,7 @@ class Round:
             try:
                 caller = Caller(self, name, machine, socket.create_connection((address, int(port)), timeout=20))
                 caller.start()
+                self.callers.append(caller)
                 return caller
             except OSError:
                 time.sleep(0.2)
@@ -263,14 +276,16 @@ class Caller(threading.Thread):
     def __init__(self, played, name, machine, connection):
         super().__init__(daemon=True)
         self.played, self.name, self.machine, self.connection = played, name, machine, connection
-        self.orders, self.ended = queue.Queue(), None
+        self.orders, self.ended, self.over = queue.Queue(), None, threading.Event()
         connection.settimeout(120)
         connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
 
     def run(self):
         try:
-            with self.connection.makefile("rb") as answers, open(self.played.folder / f"{self.name}.txt", "w", encoding="utf-8", buffering=1) as out:
+            with self.connection.makefile("rb") as answers, elsewhere.Lines(self.played.folder / f"{self.name}.txt") as out:
                 for n in range(1, 1 << 30):
+                    if self.over.is_set():
+                        return
                     try:
                         order, back = self.orders.get_nowait()
                     except queue.Empty:
@@ -286,7 +301,17 @@ class Caller(threading.Thread):
                     time.sleep(0.02)
         except (OSError, ValueError) as error:
             self.ended = repr(error)
-            self.played.say(self.name, "its connection ended:", self.ended)
+            if not self.over.is_set():
+                self.played.say(self.name, "its connection ended:", self.ended)
+
+    def stop(self):
+        self.over.set()
+        try:
+            self.connection.shutdown(socket.SHUT_RDWR)  # It may wait for an answer.
+        except OSError:
+            pass  # It had ended before.
+        self.join(10)
+        self.connection.close()
 
     def ask(self, do, **more):
         back, end = queue.Queue(), time.monotonic() + 130
@@ -325,7 +350,12 @@ class Caller(threading.Thread):
 
 def main(what="", *words):
     if what == "play" and len(words) == 3 and words[2] in ("before", "during"):
-        Round(*words).play()
+        one = Round(*words)
+        with key_search.searched_after(one.folder, words[0], (), SERVER):
+            try:
+                one.play()
+            finally:
+                one.end()
         words = words[1:2]
     elif what != "judge" or len(words) != 1:
         sys.exit(__doc__)

@@ -23,7 +23,8 @@ were asked since. No yes may be of fewer machines than there are, or of an askin
 is a FAIL.
 
 It says PASS, or FAIL with the name of each fault, or INCOMPLETE when the round did not get into that situation: then it shows
-nothing, neither good nor bad. Exit code: 0, 1 or 2, and 3 when a server died of the computer under it.
+nothing, neither good nor bad. Exit code: 0, 1 or 2, and 3 when a server died of the computer under it. It is 4 when a file may
+hold a key of a server (key_search.py): then nobody else may see the folder.
 
 What it cannot show: an answer needs a moment to come here (`took` in answers.jsonl), so a yes from that much before an order can
 pass. `raise status` is asked every two seconds, so after the crash a yes can pass that is up to five seconds from its yes.
@@ -74,7 +75,7 @@ class Session(threading.Thread):
         shell = "script -qfec 'stty cols 100 rows 36; exec env PS1=\"$ \" TERM=xterm-256color bash --norc --noprofile -i' /dev/null"
         self.child = subprocess.Popen(reach(desk, shell), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                       start_new_session=True)
-        self.begun, self.out = time.monotonic(), open(path, "w", buffering=1)
+        self.begun, self.out = time.monotonic(), elsewhere.Lines(path)
         self.out.write(json.dumps(dict(version=2, width=100, height=36, timestamp=int(time.time()), title="vx node get")) + "\n")
         self.start()
 
@@ -98,7 +99,7 @@ class Session(threading.Thread):
             self.child.kill()
             self.child.wait()
         self.join(5)
-        self.out.close()
+        self.out.shut()
 
 
 class Round(elsewhere.Round):
@@ -396,6 +397,7 @@ def look(folder):
             digest, name = line.split("  ")
             if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
                 raise Incomplete(f"{name} was changed")
+        elsewhere.for_others(folder)
         if (folder / "faults.txt").read_text().strip():
             return 3, [], f"INVALID {folder.name}: a server died of the computer under it", None
         if (folder / "broke_off.txt").exists():
@@ -425,15 +427,16 @@ def play(one, check):
     """Plays a round into its new folder, whatever happens in it, and judges it."""
     folder, broke = one.folder, None
     folder.mkdir()
-    one.meta = {}
-    try:
-        one.run()
-    except (Incomplete, RuntimeError, ValueError, LookupError, StopIteration, OSError, subprocess.SubprocessError) as error:
-        broke = str(error) if isinstance(error, Incomplete) else f"{type(error).__name__}: {error}"
-    finally:
-        one.end()
-    if broke:
-        (folder / "broke_off.txt").write_text(broke + "\n")
+    with elsewhere.searched_after(folder, argparse.Namespace(source=one.source, to=one.target, desk=one.desk)):
+        one.meta = {}
+        try:
+            one.run()
+        except (Incomplete, RuntimeError, ValueError, LookupError, StopIteration, OSError, subprocess.SubprocessError) as error:
+            broke = str(error) if isinstance(error, Incomplete) else f"{type(error).__name__}: {error}"
+        finally:
+            one.end()
+        if broke:
+            (folder / "broke_off.txt").write_text(broke + "\n")
     sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(folder.iterdir()))
     (folder / "SHA256SUMS").write_text(sums)
     return check(folder)

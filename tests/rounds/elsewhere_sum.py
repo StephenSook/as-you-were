@@ -27,10 +27,27 @@ sys.path.insert(0, str(HERE))
 import cluster_sum  # noqa: E402
 from cluster_sum import name_of, plain, runs, with_numbers  # noqa: E402
 import elsewhere  # noqa: E402
+from key_search import known_as, why_not  # noqa: E402
 import ordered  # noqa: E402
 
 MARK = "meta.json"
 REFUSED = "virtax did not give the machine back to the first server"
+
+
+def no_key(root):
+    """Refuses a round that was not searched for the keys of its servers, or holds one, however it ended."""
+    if why := why_not(root, "SHA256SUMS"):
+        raise ValueError(f"{root}: {why}")
+
+
+def as_searched(root):
+    """Refuses a round with a file that was not there or was another one when its sums were taken, right after the search."""
+    if not (root / "SHA256SUMS").is_file():
+        raise ValueError(f"{root}: it did not come to its end")
+    sums = dict(reversed(line.split("  ")) for line in (root / "SHA256SUMS").read_text().splitlines())
+    there = {path.name: known_as(path) for path in root.iterdir() if path.is_file() and path.name not in ("SHA256SUMS", "programs.txt")}
+    if later := sorted(name for name in there.keys() | sums.keys() - {"programs.txt"} if there.get(name) != sums.get(name)):
+        raise ValueError(f"{root}: written after its files were searched for keys: {', '.join(later)}")
 
 
 def played(folder):
@@ -43,6 +60,7 @@ def played(folder):
     for series in {folder} | others:
         with runs(series, MARK) as roots:
             for root in roots:
+                no_key(root)
                 at, run = json.loads((root / MARK).read_text())["utc"], order.get(root.name, {})
                 if root.name in seen or "ended" not in run or "why" in run or not run["written"][:19] <= run["began"] <= at[:19] <= run["ended"]:
                     raise ValueError(f"{series / root.name} is no round that {place / 'orders.txt'} has as one of its own")
@@ -96,8 +114,11 @@ def summary(folder):
 
 
 def pack(source, target):
-    target.mkdir(parents=True, exist_ok=True)
     with runs(source, MARK) as found:
+        for run in found:
+            no_key(run)
+            as_searched(run)
+        target.mkdir(parents=True, exist_ok=True)
         for run in found:
             with tarfile.open(target / (run.name + ".tar.xz"), "x:xz") as tar:
                 tar.add(run, run.name, filter=plain)

@@ -20,7 +20,8 @@ With `--plain` it is virtax as its makers publish it, and its server starts agai
 
 It says PASS when the machine has every byte that was sent, on the one connection, and heard the end. It says FAIL with the
 name of each fault, and INCOMPLETE when the round did not get to the crash with such a connection open. Exit code: 0, 1 or 2,
-and 3 when a server died of the computer under it. The packets, as the outside had them, are in capture.pcap.
+and 3 when a server died of the computer under it. It is 4 when a file may hold a key of a server (key_search.py): then nobody
+else may see the folder. The packets, as the outside had them, are in capture.pcap.
 
 Only for the virtual servers of server.sh: the machine's port is open to everybody who can reach them."""
 import argparse
@@ -173,16 +174,17 @@ class Round(away.Round):
 
 def run(folder, args):
     folder.mkdir()
-    one, broke = Round(folder, args), None
-    one.meta = {}
-    try:
-        one.run()
-    except BROKE as error:
-        broke = f"{type(error).__name__}: {error}"
-    finally:
-        one.end()
-    if broke:
-        (folder / "broke_off.txt").write_text(broke + "\n")
+    with elsewhere.searched_after(folder, args):
+        one, broke = Round(folder, args), None
+        one.meta = {}
+        try:
+            one.run()
+        except BROKE as error:
+            broke = f"{type(error).__name__}: {error}"
+        finally:
+            one.end()
+        if broke:
+            (folder / "broke_off.txt").write_text(broke + "\n")
     elsewhere.sums(folder)
     return check(folder)
 
@@ -291,6 +293,7 @@ def look(folder):
             digest, name = line.split("  ")
             if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
                 raise Incomplete(f"{name} was changed")
+        elsewhere.for_others(folder)
         if (folder / "faults.txt").read_text().strip():
             return 3, [], f"INVALID {folder.name}: a server died of the computer under it", {}
         if (folder / "broke_off.txt").exists():

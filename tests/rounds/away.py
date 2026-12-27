@@ -26,8 +26,9 @@ Two faults were added on 27 December 2026, after the rounds that count: `times_g
 `look_out_of_time` when a look at the machine does not lie between its two steps. A server that was told to crash still
 answers for some ms, and in copies of the counted rounds the judge took an answer and a look that were put there.
 Once the order to crash was given (with --plain the order to move) a round counts, whatever ends it. INCOMPLETE is a round
-that ended before, or whose caller had no answer in the second before the crash was ordered. Exit code: 0, 1 or 2, and 3 when
-a server died of the computer under it.
+that ended before, or whose caller had no answer in the second before the crash was ordered. Exit code: 0, 1 or 2, and 3 when a
+server died of the computer under it. It is 4 when a file may hold a key of a server (key_search.py): then nobody else may see
+the folder.
 
 The machine opens a connection to the outside itself as well. That one still leaves by the server on which it was opened, so it
 can end when that server is restarted, with virtax alone as well. It is written down whether it did. Ending earlier is a fault.
@@ -412,16 +413,17 @@ class Round(elsewhere.Round):
 
 def run(folder, args):
     folder.mkdir()
-    one, broke = Round(folder, args), None
-    one.meta = {}
-    try:
-        one.run()
-    except (Incomplete, RuntimeError, ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
-        broke = f"{type(error).__name__}: {error}"
-    finally:
-        one.end()
-    if broke:
-        (folder / "broke_off.txt").write_text(broke + "\n")
+    with elsewhere.searched_after(folder, args):
+        one, broke = Round(folder, args), None
+        one.meta = {}
+        try:
+            one.run()
+        except (Incomplete, RuntimeError, ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
+            broke = f"{type(error).__name__}: {error}"
+        finally:
+            one.end()
+        if broke:
+            (folder / "broke_off.txt").write_text(broke + "\n")
     elsewhere.sums(folder)
     return check(folder)
 
@@ -593,6 +595,7 @@ def look(folder):
             digest, name = line.split("  ")
             if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
                 raise Incomplete(f"{name} was changed")
+        elsewhere.for_others(folder)
         if (folder / "faults.txt").read_text().strip():
             return 3, [], f"INVALID {folder.name}: a server died of the computer under it", {}
         if (folder / "broke_off.txt").exists():

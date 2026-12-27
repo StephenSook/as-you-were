@@ -8,6 +8,7 @@ import pytest
 
 import cluster_sum
 import died_sum
+from key_search import SCAN
 
 RECORDED = Path(__file__).resolve().parents[2] / "results/ways-to-die"
 SERIES = sorted(path.name for path in RECORDED.iterdir() if path.is_dir())
@@ -44,21 +45,6 @@ def test_the_recorded_runs_say_what_their_summary_says(series):
     assert died_sum.summary(RECORDED / series) == (RECORDED / series / "summary.txt").read_text()
 
 
-PLAYED_BEFORE = [folder for name in ("ways-to-die", "planted-faults") for folder in sorted((RECORDED.parent / name).iterdir()) if folder.is_dir()]
-
-
-def test_only_the_recorded_runs_are_taken_without_a_search_for_keys():
-    """They were played before died.py searched its runs. Each is known by what the control nodes said in it, and no other run is."""
-    known = {}
-    for folder in PLAYED_BEFORE:
-        with cluster_sum.runs(folder, died_sum.MARK) as found:
-            for run in found:
-                assert not (run / died_sum.SCAN).exists()
-                known[died_sum.known_as(run)] = f"{folder.parent.name}/{folder.name}/{run.name}"
-    listed = dict(line.split("  ") for line in died_sum.BEFORE.read_text().splitlines() if not line.startswith("#"))
-    assert listed == known and len(known) > 30
-
-
 @pytest.fixture
 def played_now(place):
     """A run as it is played today: its control nodes said something else than those of any recorded one."""
@@ -67,7 +53,7 @@ def played_now(place):
         said = run / died_sum.MARK
         said.write_text(said.read_text().rstrip("\n") + " \n")
         if word:
-            (run / died_sum.SCAN).write_text(word)
+            (run / SCAN).write_text(word)
         return place / "ours"
     return searched
 
@@ -88,7 +74,7 @@ def test_a_run_that_was_not_searched_or_holds_a_key_is_refused(played_now, tmp_p
 
 
 def test_a_key_in_a_recorded_run_is_not_let_through(place):
-    (place / "ours/reset-1" / died_sum.SCAN).write_text('{"key_scan": "FOUND"}')
+    (place / "ours/reset-1" / SCAN).write_text('{"key_scan": "FOUND"}')
     with pytest.raises(ValueError, match="says FOUND"):
         died_sum.summary(place / "ours")
 
