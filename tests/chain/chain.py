@@ -15,6 +15,9 @@
   chain.py control <new folder> --server <n>
         Two crashes, and before the second one the next second Linux is taken out again. So the first has to be held, and with the
         second the start of the machine and both connections have to be lost.
+  chain.py planted <new folder> --server <n>
+        One crash, and a second one has to come by itself before the next second Linux is loaded: second-panic.sh has planted it.
+        So the start of the machine and both connections have to be lost, as in a control.
   chain.py check <folder>
         The loop's own count, once more from the files.
 
@@ -94,7 +97,8 @@ class Row(hundred.Loop):
         processor = drawn % has
         self.args.what = "run"  # The first crash of a control is as any other one.
         if control and number == self.args.rounds:
-            on(self.n, LEAVES_OUT)
+            if not self.args.planted:
+                on(self.n, LEAVES_OUT)
             self.args.what = "control"
         while now() < due:
             self.still()
@@ -170,6 +174,7 @@ def main():
     does.add_parser("plan", parents=[draws])
     does.add_parser("run", parents=[plays, draws]).add_argument("--beacon", type=Path)
     does.add_parser("control", parents=[plays])
+    does.add_parser("planted", parents=[plays])
     does.add_parser("check").add_argument("folder", type=Path)
     args = p.parse_args()
     if args.what == "plan":
@@ -179,8 +184,9 @@ def main():
         found = [hundred.again(args.folder, name) for name in hundred.CONNECTIONS]
         print("\n".join(text for text, _ in found))
         return 0 if all(good for _, good in found) else 1
-    if args.what == "control":
-        args.seed, args.rounds, args.without, args.beacon = 1, 2, "second", None
+    args.planted = args.what == "planted"
+    if args.what in ("control", "planted"):
+        args.what, args.seed, args.rounds, args.without, args.beacon = "control", 1, 1 if args.planted else 2, "second", None
     if args.beacon:
         args.seed = None
     if not (args.server.isdigit() and virtual()):
