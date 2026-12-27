@@ -877,6 +877,16 @@ def browser():
     return found[0]
 
 
+def browse(program, *words, **how):
+    """Runs the browser without a window, with a profile and a temporary folder of its own. Both lie in the system's folder:
+    on Linux Chrome makes a socket in the temporary one, and ends at once when the path of it has over 107 characters."""
+    with tempfile.TemporaryDirectory(prefix="ayw-", ignore_cleanup_errors=True) as own:
+        return subprocess.run([program, "--headless", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+                               "--disable-background-networking", "--disable-component-update", "--disable-gpu",
+                               f"--user-data-dir={Path(own, 'profile')}", *words],
+                              check=True, env=dict(os.environ, TEMP=own, TMP=own, TMPDIR=own), **how)
+
+
 def png(picture, program, room):
     """The picture as a browser shows it, with the hash of its SVG in it, so that a check sees an old one."""
     source, target = room / "picture.svg", room / "picture.png"

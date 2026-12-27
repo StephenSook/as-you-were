@@ -258,11 +258,8 @@ def measure(folder, name, moments):
     </script>""".replace("MOMENTS", json.dumps(moments))
     page.write_text("<!doctype html><style>svg{display:block}</style><body>" +
                     (IMAGES / name).read_text(encoding="utf-8") + script, encoding="utf-8")
-    run = subprocess.run([draw.browser(), "--headless", "--no-first-run", "--no-default-browser-check",
-                          "--disable-extensions", "--disable-background-networking", "--disable-component-update",
-                          "--disable-gpu", "--window-size=1700,1200", f"--user-data-dir={folder / 'profile'}",
-                          "--virtual-time-budget=5000", "--dump-dom", page.as_uri()], capture_output=True, check=True,
-                         timeout=60, env=dict(os.environ, TEMP=str(folder), TMP=str(folder), TMPDIR=str(folder)))
+    run = draw.browse(draw.browser(), "--window-size=1700,1200", "--virtual-time-budget=5000", "--dump-dom", page.as_uri(),
+                      capture_output=True, timeout=60)
     report = re.search(r"<pre>(.+)</pre>", run.stdout.decode())
     if not report:
         raise AssertionError("the browser did not return the measured boxes")
