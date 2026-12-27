@@ -1,0 +1,25 @@
+h-062 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 2
+h-062 live PASS no_crash_continuous silence_ms None resent 0 confirmed 6
+h-062 panic PASS crash_survived silence_ms 2050 resent 8 confirmed 1620
+   raise-first: all 12 processors of the dead Linux stopped, 819 ms ago; processor 10 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 4 regions and 4 layers of the dead Linux again, with 593231872 bytes
+   raise-next:    937 ms the worker is told of 4 machines
+   raise-next:    937 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1274 ms the server's own drives are there
+   raise-next:   1282 ms the storage server is started
+   raise-next:   1864 ms the network is there
+   raise-next:   1874 ms machine mch_e435974abdb80d621979 goes on
+   raise-next:   1875 ms machine mch_4f604a7d91edbc2552ad goes on
+   raise-next:   1875 ms machine mch_92f0de02aa01dd6f0987 goes on
+   raise-next:   1875 ms machine mch_a09cd20cbde349540905 goes on
+   raise-next:   1875 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-first: it went on in a second Linux with 4 of 4 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1904.0 ms, after answer 1378 of 1620
+   second ruler, uncounted: 5062 pings answered, the longest silence 2048 ms, after number 1144 at 1798350890.676
+test: 5 right
+h-062 62-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-062 62-panic {"clocks": "fit", "exchanges": 1620, "room_ms": 4.3, "before_hole": [5977.1, 5981.2], "after_hole": [5974.7, 5987.4], "hole_ms": 1904.0}
+h-062 62-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

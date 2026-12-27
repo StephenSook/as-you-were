@@ -1,0 +1,23 @@
+h-049 live PASS no_crash_continuous silence_ms None resent 0 confirmed 7
+h-049 panic PASS crash_survived silence_ms 2240 resent 0 confirmed 717
+h-049 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 3
+   raise-first: all 12 processors of the dead Linux stopped, 852 ms ago; processor 2 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 2 regions and 2 layers of the dead Linux again, with 289042432 bytes
+   raise-next:    936 ms the worker is told of 2 machines
+   raise-next:    936 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1260 ms the server's own drives are there
+   raise-next:   1267 ms the storage server is started
+   raise-next:   1840 ms the network is there
+   raise-next:   1849 ms machine mch_9b666cc0ec070cff6395 goes on
+   raise-next:   1849 ms machine mch_bf81569919ae86eafa9d goes on
+   raise-next:   1849 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-first: it went on in a second Linux with 2 of 2 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 2245.9 ms, after answer 339 of 717
+   second ruler, uncounted: 5114 pings answered, the longest silence 2062 ms, after number 815 at 1798344673.087
+test: 5 right
+h-049 49-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-049 49-panic {"clocks": "fit", "exchanges": 717, "room_ms": 5.2, "before_hole": [5967.7, 5972.7], "after_hole": [5967.0, 5972.5], "hole_ms": 2245.9}
+h-049 49-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

@@ -1,0 +1,13 @@
+Ten questions of the computer that gives the orders to each of the two servers, before each round.
+p-1
+  server-a: 10 of 10 answered, median 33.0 ms, longest 52 ms: good
+  server-b: 10 of 10 answered, median 33.5 ms, longest 52 ms: good
+p-2
+  server-a: 10 of 10 answered, median 32.0 ms, longest 44 ms: good
+  server-b: 10 of 10 answered, median 33.0 ms, longest 39 ms: good
+p-3
+  server-a: 10 of 10 answered, median 34.0 ms, longest 43 ms: good
+  server-b: 10 of 10 answered, median 34.5 ms, longest 51 ms: good
+p-4
+  server-a: 9 of 10 answered, median 34 ms, longest 36 ms: NOT GOOD ENOUGH
+  server-b: 9 of 10 answered, median 35 ms, longest 47 ms: NOT GOOD ENOUGH

@@ -1,0 +1,24 @@
+h-013 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 3
+h-013 live PASS no_crash_continuous silence_ms None resent 0 confirmed 7
+h-013 panic PASS crash_survived silence_ms 2158 resent 0 confirmed 639
+   raise-first: all 12 processors of the dead Linux stopped, 828 ms ago; processor 5 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 3 regions and 3 layers of the dead Linux again, with 727506944 bytes
+   raise-next:    922 ms the worker is told of 3 machines
+   raise-next:    922 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1273 ms the server's own drives are there
+   raise-next:   1283 ms the storage server is started
+   raise-next:   1850 ms the network is there
+   raise-next:   1860 ms machine mch_9eab9670295241f373ec goes on
+   raise-next:   1860 ms machine mch_3dc0065c581b42c02138 goes on
+   raise-next:   1860 ms machine mch_e2213c84d070de4e7f0f goes on
+   raise-next:   1860 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-first: it went on in a second Linux with 3 of 3 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1952.3 ms, after answer 283 of 639
+   second ruler, uncounted: 5049 pings answered, the longest silence 2128 ms, after number 1000 at 1798326181.957
+test: 5 right
+h-013 13-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-013 13-panic {"clocks": "fit", "exchanges": 639, "room_ms": 5.6, "before_hole": [6274.6, 6279.8], "after_hole": [6274.0, 6279.4], "hole_ms": 1952.3}
+h-013 13-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

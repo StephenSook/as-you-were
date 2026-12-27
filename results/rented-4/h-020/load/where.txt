@@ -1,0 +1,7 @@
+7.0.0-56-generic
+AMD EPYC 4245P 6-Core Processor
+a hypervisor below this server: 0
+b5516117-91ec-47ad-b2da-23c392b2973b
+virtax_host EB0526870AE2BFCDC00DB4D
+d1903ca8926dd20420ed66dff38e3ee90fbcf4b34e7186de7592366473a9e04f  /usr/local/bin/virtax-worker
+76ecc9db9e53ed4e9ea3659aac1217b40a1f83bd5664569c9a34cbef1bb71433  /usr/local/bin/virtax-vmm

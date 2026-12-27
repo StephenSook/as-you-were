@@ -1,0 +1,4 @@
+test: 5 right
+h-020 20-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-020 20-panic {"clocks": "fit", "exchanges": 1561, "room_ms": 4.2, "before_hole": [2727.3, 2731.2], "after_hole": [2725.4, 2734.3], "hole_ms": 2001.5}
+h-020 20-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

@@ -1,0 +1,25 @@
+h-065 live PASS no_crash_continuous silence_ms None resent 0 confirmed 7
+h-065 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 3
+h-065 panic PASS crash_survived silence_ms 2232 resent 0 confirmed 499
+   raise-first: all 12 processors of the dead Linux stopped, 770 ms ago; processor 9 had crashed
+   raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 4 regions and 4 layers of the dead Linux again, with 556093440 bytes
+   raise-next:    885 ms the worker is told of 4 machines
+   raise-next:    885 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1208 ms the server's own drives are there
+   raise-next:   1215 ms the storage server is started
+   raise-next:   1804 ms the network is there
+   raise-next:   1815 ms machine mch_6cb179deffa000782571 goes on
+   raise-next:   1815 ms machine mch_2053d0a0e52a273c1320 goes on
+   raise-next:   1815 ms machine mch_58fd2689b066795c1106 goes on
+   raise-next:   1815 ms machine mch_df7785732f51ad2aa759 goes on
+   raise-next:   1815 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+   raise-first: it went on in a second Linux with 4 of 4 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 1866.3 ms, after answer 338 of 499
+   second ruler, uncounted: 5003 pings answered, the longest silence 2234 ms, after number 989 at 1798352503.615
+test: 5 right
+h-065 65-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-065 65-panic {"clocks": "fit", "exchanges": 499, "room_ms": 4.6, "before_hole": [3042.4, 3046.6], "after_hole": [3041.5, 3047.7], "hole_ms": 1866.3}
+h-065 65-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

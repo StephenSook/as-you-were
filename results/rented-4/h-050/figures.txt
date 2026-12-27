@@ -1,0 +1,28 @@
+h-050 restart FAIL guest_restarted,wrong_word,original_connection_lost,connection_reset,machine_started_again silence_ms None resent 0 confirmed 2
+h-050 panic PASS crash_survived silence_ms 2212 resent 8 confirmed 1421
+h-050 live PASS no_crash_continuous silence_ms None resent 0 confirmed 6
+   raise-first: all 12 processors of the dead Linux stopped, 864 ms ago; processor 0 had crashed
+   raise-first: 32 MiB of the kept disk are free for what is written now
+   raise-first: virtax's module found 8 regions and 8 layers of the dead Linux again, with 1013821440 bytes
+   raise-next:    954 ms the worker is told of 8 machines
+   raise-next:    954 ms this program's place among those that are ended when memory runs out: -999
+   raise-next:   1281 ms the server's own drives are there
+   raise-next:   1293 ms the storage server is started
+   raise-next:   1917 ms the network is there
+   raise-next:   1925 ms machine mch_85d06016b77c04402c65 goes on
+   raise-next:   1925 ms machine mch_259d072ae02e583cd153 goes on
+   raise-next:   1926 ms machine mch_74c135c4d08c16146591 goes on
+   raise-next:   1926 ms machine mch_68a51f2f996d7aa3760a goes on
+   raise-next:   1926 ms machine mch_887a776fffd863d089e3 goes on
+   raise-next:   1926 ms machine mch_298180516874a24f1772 goes on
+   raise-next:   1926 ms machine mch_02c9ba4e847f1ee4dff2 goes on
+   raise-next:   1930 ms machine mch_d0c5c307f6b9fdee9064 goes on
+   raise-next:   1930 ms 12 processors run
+   raise-first: it went on in a second Linux with 8 of 8 machines
+   raise-first: the server's own system starts beside the machines
+   longest step of the machine's own clock between two answers: 2268.0 ms, after answer 1162 of 1421
+   second ruler, uncounted: 11280 pings answered, the longest silence 2195 ms, after number 887 at 1798345006.987
+test: 5 right
+h-050 50-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-050 50-panic {"clocks": "fit", "exchanges": 1421, "room_ms": 4.2, "before_hole": [3093.0, 3097.0], "after_hole": [3090.9, 3101.2], "hole_ms": 2268.0}
+h-050 50-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

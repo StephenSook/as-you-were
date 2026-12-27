@@ -1,0 +1,11 @@
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 0 now
+Linux 7.0.0-56-generic started 2026-12-27T02:26:44Z, in the usual way
+since then it was 19.2 s without a second Linux
+comebacks written down: 45; the last crash 2026-12-27T02:21:51Z: it went on in a second Linux with 8 of 8 machines
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+status 0
+loaded: /boot/vmlinuz-7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, as written down
+note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it
+loaded 0

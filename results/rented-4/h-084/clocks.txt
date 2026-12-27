@@ -1,0 +1,4 @@
+test: 5 right
+h-084 84-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-084 84-panic {"clocks": "fit", "exchanges": 1204, "room_ms": 4.3, "before_hole": [2806.7, 2810.7], "after_hole": [2804.9, 2814.3], "hole_ms": 3534.6}
+h-084 84-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

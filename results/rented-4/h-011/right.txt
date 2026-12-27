@@ -1,0 +1,13 @@
+2026-12-26T22:46:57.298Z
+status 0
+second Linux loaded 1
+protected 7
+7
+1.52 0.56 0.20 4/797 5714
+raise: protected against a crash of this server's Linux: yes
+raise: protected against the loss of the whole server: no
+raise: this server keeps machines: 7 now
+raise: Linux 7.0.0-56-generic started 2026-12-26T22:45:12Z, in the usual way
+raise: since then it was 17.5 s without a second Linux
+raise: comebacks written down: 19; the last crash 2026-12-26T22:42:46Z: it went on in a second Linux with 4 of 4 machines
+raise: note: card 0000:07:00.0 (1002:13c0, amdgpu) goes past the IOMMU: it can write to all memory until the second Linux takes the bus from it

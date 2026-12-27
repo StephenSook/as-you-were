@@ -1,0 +1,2 @@
+WHOLE: each of the machine's 2 processors was still counting when we last looked, 76 s after the crash, and 256 of 256 new connections were answered, which came in on processors 0, 1; it was back 6 s after the crash at the latest
+the same start of the machine before and after

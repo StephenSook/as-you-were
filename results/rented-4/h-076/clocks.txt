@@ -1,0 +1,4 @@
+test: 5 right
+h-076 76-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+h-076 76-panic {"clocks": "fit", "exchanges": 1752, "room_ms": 4.2, "before_hole": [2938.7, 2942.7], "after_hole": [2936.5, 2947.7], "hole_ms": 2043.9}
+h-076 76-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

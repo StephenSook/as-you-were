@@ -1,0 +1,92 @@
+[  155.246282] as-you-were round d2e108303a402d4a8501322bef2cf061
+[  155.545619] as-you-were heard b091b64c46c375effc1cc4a411211a59
+[  162.998698] sysrq: Trigger a crash
+[  162.998715] Kernel panic - not syncing: sysrq triggered crash
+[  163.009032] CPU: 7 UID: 0 PID: 8224 Comm: bash Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  163.023312] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  163.029309] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  163.038413] Call Trace:
+[  163.041189]  <TASK>
+[  163.043575]  dump_stack_lvl+0x27/0xa0
+[  163.047718]  dump_stack+0x10/0x20
+[  163.051467]  vpanic+0x38c/0x450
+[  163.055019]  panic+0x5f/0x60
+[  163.058280]  sysrq_handle_crash+0x1a/0x20
+[  163.062810]  __handle_sysrq+0xe5/0x260
+[  163.067047]  write_sysrq_trigger+0x62/0x90
+[  163.071671]  proc_reg_write+0x69/0xa0
+[  163.075812]  vfs_write+0x10d/0x480
+[  163.079661]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  163.086141]  ksys_write+0x71/0xf0
+[  163.089890]  __x64_sys_write+0x19/0x30
+[  163.094121]  x64_sys_call+0x259/0x26e0
+[  163.098361]  do_syscall_64+0xd9/0x5a0
+[  163.102507]  ? filp_flush+0x8f/0xb0
+[  163.106456]  ? __x64_sys_close+0x3e/0x90
+[  163.110885]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  163.117368]  ? do_syscall_64+0x116/0x5a0
+[  163.121796]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  163.128264]  ? do_syscall_64+0x116/0x5a0
+[  163.132697]  ? f_dupfd+0x55/0x80
+[  163.136347]  ? do_fcntl+0x9a/0x6c0
+[  163.140191]  ? refill_obj_stock+0x13c/0x260
+[  163.144921]  ? set_close_on_exec+0x4c/0x80
+[  163.149536]  ? do_fcntl+0x3eb/0x6c0
+[  163.153481]  ? __x64_sys_fcntl+0x97/0x130
+[  163.158014]  ? __x64_sys_fcntl+0x97/0x130
+[  163.162544]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  163.169025]  ? do_syscall_64+0x116/0x5a0
+[  163.173463]  ? __x64_sys_close+0x3e/0x90
+[  163.177895]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  163.184379]  ? do_syscall_64+0x116/0x5a0
+[  163.188810]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0x100
+[  163.195395]  ? __x64_sys_rt_sigprocmask+0x97/0xe0
+[  163.200707]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  163.207189]  ? do_syscall_64+0x116/0x5a0
+[  163.211618]  ? exc_page_fault+0x92/0x1c0
+[  163.216041]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  163.221746] RIP: 0033:0x7c1ec4f1c484
+[  163.225793] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d c5 eb 0e 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[  163.246901] RSP: 002b:00007fffc3a21248 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[  163.255419] RAX: ffffffffffffffda RBX: 0000000000000002 RCX: 00007c1ec4f1c484
+[  163.263457] RDX: 0000000000000002 RSI: 000062c8498c4a90 RDI: 0000000000000001
+[  163.271494] RBP: 00007fffc3a21270 R08: 00007c1ec5003b20 R09: 0000000000000410
+[  163.279537] R10: 0000000000000001 R11: 0000000000000202 R12: 0000000000000002
+[  163.287575] R13: 000062c8498c4a90 R14: 00007c1ec50045c0 R15: 00007c1ec5001ee0
+[  163.295622]  </TASK>
+�[    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+[    0.007533] Kernel command line: elfcorehdr=0x789000000 memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3892676 setcpuid=tsc_known_freq raise.still=d460571c8e733fe2@0x101e00000 raise.boot=35a83662-111d-4b13-a851-88944fcfbfe7
+raise-first: all 12 processors of the dead Linux stopped, 828 ms ago; processor 7 had crashed
+raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+raise-first: 32 MiB of the kept disk are free for what is written now
+raise-first: virtax's module found 8 regions and 8 layers of the dead Linux again, with 1014087680 bytes
+raise-next:    937 ms the worker is told of 8 machines
+raise-next:    937 ms this program's place among those that are ended when memory runs out: -999
+raise-next:   1266 ms the server's own drives are there
+raise-next:   1282 ms the storage server is started
+raise-next:   1879 ms the network is there
+raise-next:   1889 ms machine mch_dadf1ce0a6c82a3cefbd goes on
+raise-next:   1889 ms machine mch_3b9d500b95ff7d287a9d goes on
+raise-next:   1889 ms machine mch_296245af43329fbf2579 goes on
+raise-next:   1889 ms machine mch_369f7cbf82f5ca6849cc goes on
+raise-next:   1889 ms machine mch_a926f735eb74c803cac3 goes on
+raise-next:   1890 ms machine mch_fa33369ab80ef08fef9d goes on
+raise-next:   1891 ms machine mch_e54166070905fc125f03 goes on
+raise-next:   1893 ms machine mch_263c58a9bdb77c8db4ab goes on
+raise-next:   1893 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+raise-first: it went on in a second Linux with 8 of 8 machines
+raise-first: the server's own system starts beside the machines
+[    3.725592] [drm:amdgpu_bo_init [amdgpu]] *ERROR* Unable to set WC memtype for the aperture base
+[    3.725838] amdgpu 0000:07:00.0: sw_init of IP block <gmc_v10_0> failed -22
+[    3.725848] amdgpu 0000:07:00.0: amdgpu_device_ip_init failed
+[    3.725856] amdgpu 0000:07:00.0: Fatal error during GPU init
+
+Ubuntu 24.04.5 LTS server-a ttyS1
+
+server-a login: [    8.414366] amdgpu 0000:07:00.0: SMU: No response msg_reg: a resp_reg: 0
+[    8.414385] in params:00000002
+[    8.414389] amdgpu 0000:07:00.0: Failed to mode reset!
+[    8.414392] amdgpu 0000:07:00.0: Mode2 reset failed!
+[    8.414397] amdgpu 0000:07:00.0: GPU mode2 reset failed
+[    8.414428] amdgpu 0000:07:00.0: asic reset on amdgpu_device_ip_fini_early failed
+[    8.414502] amdgpu 0000:07:00.0: probe with driver amdgpu failed with error -22

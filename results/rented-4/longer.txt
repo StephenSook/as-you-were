@@ -1,0 +1,105 @@
+h-001: the caller heard nothing for 1900 ms. The machine sent again after 1.88 s. The caller had asked again after -
+h-002: the caller heard nothing for 2066 ms. The machine sent again after 2.07 s. The caller had asked again after 0.21 0.42 0.43 0.83 0.85 1.72
+h-003: the caller heard nothing for 1912 ms. The machine sent again after 1.88 s. The caller had asked again after -
+h-004: the caller heard nothing for 1955 ms. The machine sent again after 1.96 s. The caller had asked again after -
+h-005: the caller heard nothing for 1982 ms. The machine sent again after 1.98 s. The caller had asked again after -
+h-006: the caller heard nothing for 2105 ms. The machine sent again after 2.11 s. The caller had asked again after 0.21 0.43 0.85 1.7
+h-007: the caller heard nothing for 1917 ms. The machine sent again after 1.92 s. The caller had asked again after -
+h-008: the caller heard nothing for 2008 ms. The machine sent again after 1.98 s. The caller had asked again after 0.42 0.86 1.76
+h-009: the caller heard nothing for 2104 ms. The machine sent again after 2.10 s. The caller had asked again after -
+h-010: the caller heard nothing for 2278 ms. The machine sent again after 2.28 s. The caller had asked again after 0.21 0.42 0.83 1.68
+h-011: the caller heard nothing for 2326 ms. The machine sent again after 2.33 s. The caller had asked again after 0.21 0.42 0.84 1.69
+h-012: the caller heard nothing for 1994 ms. The machine sent again after 1.99 s. The caller had asked again after 0.21 0.22 0.43 0.44 0.86 0.87 1.77
+h-013: the caller heard nothing for 2158 ms. The machine sent again after 2.17 s. The caller had asked again after -
+h-014: the caller heard nothing for 2009 ms. The machine sent again after 2.01 s. The caller had asked again after 0.22 0.43 0.86 1.7
+h-015: the caller heard nothing for 1984 ms. The machine sent again after 1.98 s. The caller had asked again after 0.21 0.42 0.83 1.7
+h-016: the caller heard nothing for 3361 ms. The machine sent again after 2.14 s. The caller had asked again after 0.21 0.63 1.47 3.13
+h-017: the caller heard nothing for 2065 ms. The machine sent again after 2.06 s. The caller had asked again after -
+h-018: the caller heard nothing for 1973 ms. The machine sent again after 1.97 s. The caller had asked again after 0.21 0.42 0.83 1.7
+h-019: the caller heard nothing for 1912 ms. The machine sent again after 1.91 s. The caller had asked again after -
+h-020: the caller heard nothing for 2294 ms. The machine sent again after 2.29 s. The caller had asked again after 0.21 0.42 0.43 0.84 0.85 1.7
+h-021: the caller heard nothing for 2168 ms. The machine sent again after 2.16 s. The caller had asked again after 0.41 0.83 1.71
+h-022: the caller heard nothing for 2224 ms. The machine sent again after 2.22 s. The caller had asked again after 0.21 0.22 0.43 0.44 0.85 0.87 1.74
+h-023: the caller heard nothing for 2435 ms. The machine sent again after 2.43 s. The caller had asked again after -
+h-024: the caller heard nothing for 2075 ms. The machine sent again after 2.07 s. The caller had asked again after 0.21 0.22 0.43 0.44 0.85 0.86 1.75
+h-025: the caller heard nothing for 2203 ms. The machine sent again after 2.20 s. The caller had asked again after -
+h-026: the caller heard nothing for 2108 ms. The machine sent again after 2.11 s. The caller had asked again after 0.21 0.42 0.43 0.84 0.85 1.71
+h-027: the caller heard nothing for 2201 ms. The machine sent again after 2.20 s. The caller had asked again after -
+h-028: the caller heard nothing for 1966 ms. The machine sent again after 1.97 s. The caller had asked again after 0.21 0.43 0.85 1.72
+h-029: the caller heard nothing for 1992 ms. The machine sent again after 1.99 s. The caller had asked again after 0.21 0.41 0.83 1.67
+h-030: the caller heard nothing for 2120 ms. The machine sent again after 2.11 s. The caller had asked again after 0.42 0.85 1.71
+h-031: the caller heard nothing for 1976 ms. The machine sent again after 1.98 s. The caller had asked again after -
+h-032: the caller heard nothing for 2158 ms. The machine sent again after 2.16 s. The caller had asked again after 0.21 0.42 0.83 1.7
+h-033: the caller heard nothing for 2335 ms. The machine sent again after 2.33 s. The caller had asked again after -
+h-034: the caller heard nothing for 2037 ms. The machine sent again after 2.04 s. The caller had asked again after 0.21 0.43 0.85 0.86 1.71 1.78
+h-035: the caller heard nothing for 2083 ms. The machine sent again after 2.08 s. The caller had asked again after 0.21 0.22 0.43 0.85 0.86 1.72
+h-036: the caller heard nothing for 2230 ms. The machine sent again after 2.23 s. The caller had asked again after 0.21 0.43 0.85 0.86 1.74
+h-037: the caller heard nothing for 2266 ms. The machine sent again after 2.27 s. The caller had asked again after -
+h-038: the caller heard nothing for 2123 ms. The machine sent again after 2.12 s. The caller had asked again after 0.21 0.42 0.43 0.84 0.85 1.71
+h-039: the caller heard nothing for 2003 ms. The machine sent again after 2.00 s. The caller had asked again after -
+h-040: the caller heard nothing for 3532 ms. The machine sent again after 1.93 s. The caller had asked again after 0.22 0.43 0.87 1.76 3.49
+h-041: the caller heard nothing for 2078 ms. The machine sent again after 2.08 s. The caller had asked again after -
+h-042: the caller heard nothing for 2098 ms. The machine sent again after 2.09 s. The caller had asked again after 0.42 0.85 1.74
+h-043: the caller heard nothing for 2168 ms. The machine sent again after 2.17 s. The caller had asked again after 0.21 0.43 0.85 1.75
+h-044: the caller heard nothing for 3389 ms. The machine sent again after 2.20 s. The caller had asked again after 0.21 0.63 1.49 3.15
+h-045: the caller heard nothing for 1848 ms. The machine sent again after 1.85 s. The caller had asked again after 0.21 0.41 0.42 0.83 0.84 1.69
+h-046: the caller heard nothing for 3458 ms. The machine sent again after 2.33 s. The caller had asked again after 0.22 0.63 0.65 1.5 3.16 3.22
+h-047: the caller heard nothing for 3458 ms. The machine sent again after 2.15 s. The caller had asked again after 0.21 0.43 0.85 1.71 3.44
+h-048: the caller heard nothing for 2219 ms. The machine sent again after 2.22 s. The caller had asked again after 0.21 0.42 0.84 1.69
+h-049: the caller heard nothing for 2240 ms. The machine sent again after 2.24 s. The caller had asked again after -
+h-050: the caller heard nothing for 2212 ms. The machine sent again after 2.21 s. The caller had asked again after 0.21 0.43 0.85 1.71
+h-051: the caller heard nothing for 3491 ms. The machine sent again after 1.96 s. The caller had asked again after 0.21 0.43 0.85 1.75 3.48
+h-052: the caller heard nothing for 2034 ms. The machine sent again after 2.02 s. The caller had asked again after 0.42 0.86 1.73
+h-053: the caller heard nothing for 2182 ms. The machine sent again after 2.18 s. The caller had asked again after -
+h-054: the caller heard nothing for 1842 ms. The machine sent again after 1.84 s. The caller had asked again after 0.21 0.42 0.83 1.72
+h-055: the caller heard nothing for 2167 ms. The machine sent again after 2.17 s. The caller had asked again after -
+h-056: the caller heard nothing for 2078 ms. The machine sent again after 2.08 s. The caller had asked again after -
+h-057: the caller heard nothing for 2098 ms. The machine sent again after 2.10 s. The caller had asked again after -
+h-058: the caller heard nothing for 2173 ms. The machine sent again after 2.16 s. The caller had asked again after 0.42 0.85 1.77
+h-059: the caller heard nothing for 2076 ms. The machine sent again after 2.08 s. The caller had asked again after -
+h-060: the caller heard nothing for 3490 ms. The machine sent again after 2.19 s. The caller had asked again after 0.22 0.43 0.86 1.73 3.46
+h-061: the caller heard nothing for 2265 ms. The machine sent again after 2.27 s. The caller had asked again after -
+h-062: the caller heard nothing for 2050 ms. The machine sent again after 2.05 s. The caller had asked again after 0.21 0.22 0.43 0.44 0.85 0.87 1.72 1.78
+h-063: the caller heard nothing for 2120 ms. The machine sent again after 2.12 s. The caller had asked again after -
+h-064: the caller heard nothing for 2077 ms. The machine sent again after 2.08 s. The caller had asked again after 0.21 0.42 0.43 0.84 0.85 1.71
+h-065: the caller heard nothing for 2232 ms. The machine sent again after 2.23 s. The caller had asked again after -
+h-066: the caller heard nothing for 2094 ms. The machine sent again after 2.09 s. The caller had asked again after 0.22 0.43 0.86 1.74
+h-067: the caller heard nothing for 2175 ms. The machine sent again after 2.18 s. The caller had asked again after -
+h-068: the caller heard nothing for 2255 ms. The machine sent again after 2.25 s. The caller had asked again after 0.21 0.22 0.43 0.44 0.85 0.87 1.72 1.78
+h-069: the caller heard nothing for 2070 ms. The machine sent again after 2.11 s. The caller had asked again after -
+h-070: the caller heard nothing for 2217 ms. The machine sent again after 2.22 s. The caller had asked again after 0.21 0.43 0.85 1.71
+h-071: the caller heard nothing for 1904 ms. The machine sent again after 1.90 s. The caller had asked again after 0.21 0.42 0.84 1.68
+h-072: the caller heard nothing for 2180 ms. The machine sent again after 2.17 s. The caller had asked again after 0.41 0.83 1.67
+h-073: the caller heard nothing for 2140 ms. The machine sent again after 2.14 s. The caller had asked again after -
+h-074: the caller heard nothing for 2031 ms. The machine sent again after 2.03 s. The caller had asked again after 0.22 0.43 0.87 1.77
+h-075: the caller heard nothing for 1929 ms. The machine sent again after 1.93 s. The caller had asked again after -
+h-076: the caller heard nothing for 2019 ms. The machine sent again after 2.00 s. The caller had asked again after 0.42 0.84 1.71
+h-077: the caller heard nothing for 3349 ms. The machine sent again after 2.14 s. The caller had asked again after 0.37 0.79 1.63 3.29
+h-078: the caller heard nothing for 2048 ms. The machine sent again after 2.01 s. The caller had asked again after -
+h-079: the caller heard nothing for 2202 ms. The machine sent again after 2.20 s. The caller had asked again after 0.21 0.42 0.83 1.68
+h-080: the caller heard nothing for 1879 ms. The machine sent again after 1.88 s. The caller had asked again after 0.21 0.42 0.84 1.67
+h-081: the caller heard nothing for 2067 ms. The machine sent again after 2.07 s. The caller had asked again after -
+h-082: the caller heard nothing for 2187 ms. The machine sent again after 2.19 s. The caller had asked again after 0.21 0.43 0.85 1.7
+h-083: the caller heard nothing for 2316 ms. The machine sent again after 2.32 s. The caller had asked again after 0.21 0.22 0.42 0.43 0.83 0.86 1.72
+h-084: the caller heard nothing for 3535 ms. The machine sent again after 2.07 s. The caller had asked again after 0.22 0.43 0.86 0.87 1.71 1.78 3.44 3.51
+h-085: the caller heard nothing for 2266 ms. The machine sent again after 2.27 s. The caller had asked again after -
+h-086: the caller heard nothing for 2176 ms. The machine sent again after 2.18 s. The caller had asked again after 0.21 0.22 0.43 0.44 0.85 0.87 1.72 1.78
+h-087: the caller heard nothing for 2131 ms. The machine sent again after 2.13 s. The caller had asked again after 0.21 0.42 0.83 1.69
+h-088: the caller heard nothing for 2141 ms. The machine sent again after 2.14 s. The caller had asked again after 0.21 0.22 0.43 0.44 0.85 0.87 1.72
+h-089: the caller heard nothing for 2193 ms. The machine sent again after 2.19 s. The caller had asked again after -
+h-090: the caller heard nothing for 3492 ms. The machine sent again after 2.11 s. The caller had asked again after 0.39 0.81 1.7 3.43
+h-091: the caller heard nothing for 2093 ms. The machine sent again after 2.09 s. The caller had asked again after -
+h-092: the caller heard nothing for 1922 ms. The machine sent again after 1.90 s. The caller had asked again after 0.22 0.44 0.87 1.73
+h-093: the caller heard nothing for 2325 ms. The machine sent again after 2.33 s. The caller had asked again after -
+h-094: the caller heard nothing for 2177 ms. The machine sent again after 2.18 s. The caller had asked again after 0.21 0.42 0.43 0.84 0.85 1.72
+h-095: the caller heard nothing for 1927 ms. The machine sent again after 1.93 s. The caller had asked again after -
+h-096: the caller heard nothing for 2388 ms. The machine sent again after 2.39 s. The caller had asked again after -
+h-097: the caller heard nothing for 2068 ms. The machine sent again after 2.07 s. The caller had asked again after 0.21 0.42 0.84 1.69
+h-098: the caller heard nothing for 2038 ms. The machine sent again after 2.04 s. The caller had asked again after 0.22 0.43 0.86 1.7 1.76
+h-099: the caller heard nothing for 2024 ms. The machine sent again after 2.02 s. The caller had asked again after -
+h-100: the caller heard nothing for 2214 ms. The machine sent again after 2.21 s. The caller had asked again after 0.21 0.43 0.85 0.86 1.72
+100 rounds. The machine sent again after 1.84 to 2.43 s, in half of them after 2.11 s or less
+in 10 of them the caller heard nothing for more than 3000 ms
+FACT {"id": "rented-4-again", "value": 2.43, "unit": "s until the machine itself sent again, by the packets at the caller, the longest of the rounds, worst: the shortest", "worst": 1.84, "n": 100, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/longer.py <the unpacked folder>"}
+FACT {"id": "rented-4-again-half", "value": 2.11, "unit": "s until the machine itself sent again, in half of the rounds this long or less", "worst": null, "n": 100, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/longer.py <the unpacked folder>"}
+FACT {"id": "rented-4-over-three", "value": 10, "unit": "rounds in which the caller heard nothing for more than 3 s", "worst": null, "n": 100, "commit": "de53afe1b208c09a2c00ff13f55d13dd59431939", "run": "python3 results/rented-4/longer.py <the unpacked folder>"}

@@ -1,0 +1,75 @@
+[  212.257331] as-you-were round d6177296e7e3ef7a162d95f3ee562a76
+[  212.555607] as-you-were heard a771ab62d543cdb7e5f06d83e55e66c4
+[  217.339652] sysrq: Trigger a crash
+[  217.339669] Kernel panic - not syncing: sysrq triggered crash
+[  217.349998] CPU: 1 UID: 0 PID: 8776 Comm: bash Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[  217.364283] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[  217.370277] Hardware name: Supermicro AS -3015MR-H10TNR/H13SRE-F, BIOS 2.6.V1 04/02/2026
+[  217.379387] Call Trace:
+[  217.382154]  <TASK>
+[  217.384536]  dump_stack_lvl+0x27/0xa0
+[  217.388675]  dump_stack+0x10/0x20
+[  217.392422]  vpanic+0x38c/0x450
+[  217.395972]  panic+0x5f/0x60
+[  217.399237]  sysrq_handle_crash+0x1a/0x20
+[  217.403766]  __handle_sysrq+0xe5/0x260
+[  217.408003]  write_sysrq_trigger+0x62/0x90
+[  217.412629]  proc_reg_write+0x69/0xa0
+[  217.416773]  vfs_write+0x10d/0x480
+[  217.420620]  ksys_write+0x71/0xf0
+[  217.424373]  __x64_sys_write+0x19/0x30
+[  217.428613]  x64_sys_call+0x259/0x26e0
+[  217.432854]  do_syscall_64+0xd9/0x5a0
+[  217.436995]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  217.443478]  ? do_syscall_64+0x116/0x5a0
+[  217.447910]  ? ksys_read+0x71/0xf0
+[  217.451754]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[  217.458232]  ? do_syscall_64+0x116/0x5a0
+[  217.462665]  ? exc_page_fault+0x92/0x1c0
+[  217.467093]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  217.472792] RIP: 0033:0x79b4ca51c484
+[  217.476839] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d c5 eb 0e 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[  217.497939] RSP: 002b:00007ffd358bc088 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[  217.506464] RAX: ffffffffffffffda RBX: 0000000000000002 RCX: 000079b4ca51c484
+[  217.514489] RDX: 0000000000000002 RSI: 00005a7b51107a90 RDI: 0000000000000001
+[  217.522530] RBP: 00007ffd358bc0b0 R08: 000079b4ca603b20 R09: 0000000000000410
+[  217.530566] R10: 0000000000000001 R11: 0000000000000202 R12: 0000000000000002
+[  217.538601] R13: 00005a7b51107a90 R14: 000079b4ca6045c0 R15: 000079b4ca601ee0
+[  217.546633]  </TASK>
+[    0.029669] No irq handler for 0.37
+�[    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+[    0.007487] Kernel command line: elfcorehdr=0x789000000 memmap=8192M$0x100000000 memmap=2048M!0x300000000 console=ttyS1,115200n8 console=ttyS0,115200n8 console=tty0 maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3892699 setcpuid=tsc_known_freq raise.still=3a7ed785c8e8b25e@0x101e00000 raise.boot=91fd4827-7a57-42ef-a7c9-916b792e20cb
+raise-first: all 12 processors of the dead Linux stopped, 832 ms ago; processor 1 had crashed
+raise-first: the processor with APIC id 0 sleeps until the server restarts, and nothing uses it before
+raise-first: 32 MiB of the kept disk are free for what is written now
+raise-first: virtax's module found 9 regions and 9 layers of the dead Linux again, with 1123880960 bytes
+raise-next:    922 ms the worker is told of 9 machines
+raise-next:    923 ms this program's place among those that are ended when memory runs out: -999
+raise-next:   1247 ms the server's own drives are there
+raise-next:   1259 ms the storage server is started
+raise-next:   1908 ms the network is there
+raise-next:   1918 ms machine mch_cace10913b04eae2e657 goes on
+raise-next:   1919 ms machine mch_9f06fdc9d49da4214e0f goes on
+raise-next:   1919 ms machine mch_045a375524471c779b95 goes on
+raise-next:   1919 ms machine mch_169af2f7398132af0612 goes on
+raise-next:   1919 ms machine mch_476c54fec50d1bfbbfd8 goes on
+raise-next:   1919 ms machine mch_fc3aa033407823a271cc goes on
+raise-next:   1921 ms machine mch_9c4b41b2ae80f50e9ee9 goes on
+raise-next:   1921 ms machine mch_f962cf59f63f6bba9f55 goes on
+raise-next:   1922 ms machine mch_bdbb0064f10d7441c760 goes on
+raise-next:   1922 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+raise-first: it went on in a second Linux with 9 of 9 machines
+raise-first: the server's own system starts beside the machines
+[    4.278921] amdgpu 0000:07:00.0: psp reg (0x16080) wait timed out, mask: 8000ffff, read: 80020115 exp: 80000000
+[    4.278946] amdgpu 0000:07:00.0: PSP create ring failed!
+[    4.298991] amdgpu 0000:07:00.0: PSP firmware loading failed
+[    4.299010] amdgpu 0000:07:00.0: hw_init of IP block <psp> failed -22
+[    4.299021] amdgpu 0000:07:00.0: amdgpu_device_ip_init failed
+[    4.299028] amdgpu 0000:07:00.0: Fatal error during GPU init
+[    4.364203] amdgpu 0000:07:00
+** replaying previous printk message **
+[    4.364203] amdgpu 0000:07:00.0: probe with driver amdgpu failed with error -22
+
+Ubuntu 24.04.5 LTS server-a ttyS1
+
+server-a login: 
