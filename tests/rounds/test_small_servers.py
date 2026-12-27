@@ -14,7 +14,8 @@ SIZE = TESTS.parent / "results/again/size"
 PAGE = (SIZE / "README.md").read_text()
 FOLDERS = sorted(one for one in SIZE.iterdir() if one.is_dir())
 # In the order of the page: which build each server had, and whether it was restarted at the end.
-PLAYS = {"8960-mib": ("6db2bdf1b0", True), "8448-mib": ("cacfb9306c, `raise` of 376e6b61b1", False), "7680-mib": ("6db2bdf1b0", True)}
+PLAYS = {"8960-mib": ("6db2bdf1b0", True), "8448-mib": ("cacfb9306c, `raise` of 376e6b61b1", False), "7680-mib": ("6db2bdf1b0", True),
+         "7680-mib-low-part": ("d1fda1e7d5", True)}
 MIB = 1 << 20
 YES = "protected against a crash of this server's Linux: yes"
 
@@ -116,6 +117,27 @@ def test_the_smallest_one_found_no_place_after_its_crash_with_the_build_before()
     assert (folder / "stopped.txt").read_text().startswith("LOST in round 1 at ") and words in (folder / "stopped.txt").read_text()
     assert words in (folder / "server-status-after.txt").read_text()
     assert len((folder / "panics.txt").read_text().splitlines()) == 1 and f'"{words[15:]}"' in PAGE
+
+
+def test_the_newer_build_took_a_low_part_that_ends_inside_a_block():
+    looks = SIZE / "7680-mib-low-part/looks"
+    ends = []
+    for crash in (1, 2):
+        one = json.loads((looks / f"{crash}.json").read_text())
+        start, size = one["grown"]["low"]
+        ends.append((start + size) % one["block"] // MIB)
+    assert ends == [0, 32] and "the low part of 672 MiB ends 32 MiB into a block of 128 MiB" in " ".join(PAGE.split())
+
+
+@pytest.mark.parametrize("name, high", [("7680-mib", "1df000000-22cffffff"), ("7680-mib-low-part", "211000000-25effffff")])
+def test_the_two_servers_of_7680_mib_began_with_another_place(name, high):
+    assert f"  {high} : Crash kernel\n" in (SIZE / name / "server-before.txt").read_text()
+    assert f"0x{high.split('-')[0]} on the {'first' if name == '7680-mib' else 'second'} one" in " ".join(PAGE.split())
+
+
+def test_raise_status_names_a_little_less_than_stays_away():
+    said = (SIZE / "7680-mib-low-part/server-status-after.txt").read_text()
+    assert "222 MiB of its memory stay away" in said and "`raise status` names 222 MiB in its note" in PAGE
 
 
 def test_what_raise_grow_did_is_on_the_page():

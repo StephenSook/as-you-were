@@ -99,6 +99,11 @@ An installed virtual server was restarted too. After 0 of 20 starts it was witho
 
 After each start it takes some seconds until the second Linux waits. On that server it was 5544 ms in the middle and 8118 ms at most, from the start of virtax's worker. <!-- fact: restarts-alone --> A crash in that time ends every machine.
 
+After a crash the next second Linux needs a place in what the dead Linux leaves, and not all of that comes back ([limits](LIMITS.md#the-whole-list)). So a small server can be protected at its start and not again after its first crash, until it is restarted. The installer says so before, with the note `next crash`, and `raise status` says it after each crash. Two crashes in a row were played on virtual servers with SeaBIOS, a kept region of 2 GiB, a kept disk of 1 GiB and 1,952 MiB for the second Linux, once at each size ([the plays](../results/again/size/README.md)): <!-- not a result: one play of each, on their own page -->
+
+- With 8,960 and 8,448 MiB the server was protected again after each crash. <!-- not a result: one play of each, on their own page -->
+- With 7,680 MiB it was protected again after each crash with this build. With an earlier build it was not, until its restart. <!-- not a result: one play of each, on their own page -->
+
 ## After a crash
 
 The machines went on, and the server runs on its second Linux. That one takes the memory of the Linux that died and loads the next second Linux, with no restart. A second crash before that ends the machines. So look at `raise status` on this server. When it says `protected against a crash of this server's Linux: yes`, there is nothing to do. When it still says `no` after some minutes, it names the reason, and the server has to be restarted. That ends the machines too, so where another server of the cluster has room, move them away first. `raise status` runs on the server itself, `vx` where you always call it.

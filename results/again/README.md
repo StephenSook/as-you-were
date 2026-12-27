@@ -107,8 +107,9 @@ and the word that ended such failures on virtual servers, stand in [`restart`](r
 Three more pages have rounds that are no part of the series: why the second Linux takes longer after some crashes
 ([`first-crash`](first-crash)), a second crash in the middle of `raise grow` ([`steps`](steps)), and one machine that crashes its server
 again and again ([`guilty`](guilty)).
-Three small servers with two crashes in a row are in [`size`](size): those with 8,960 and 8,448 MiB were protected again after
-each, and one with 7,680 MiB was not until its restart. <!-- not a result: that page says what they are -->
+Four small servers with two crashes in a row are in [`size`](size): those with 8,960 and 8,448 MiB were protected again after
+each, one with 7,680 MiB was not until its restart, and another one with 7,680 MiB and a newer build was protected again after
+each. <!-- not a result: that page says what they are -->
 
 ## What this does not show
 

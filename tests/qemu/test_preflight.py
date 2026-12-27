@@ -74,7 +74,8 @@ def answer(tmp_path, function, **words):
 
 
 @pytest.mark.parametrize("total, region, keep, second, left", [
-    # Both were played with a crash: the one with 7680 MiB had no room after it, and the one with 8960 had.
+    # Both sizes were played with two crashes (results/again/size). 8960 MiB had room after each. 7680 MiB had none after its first
+    # with an earlier build, and room after each in one play with this one: so the note says "may".
     (7680, 2, 1, 1952, "704 MiB"), (8960, 2, 1, 1952, None),
     (3 * 1024 + 2 * 1952 + 1280, 2, 1, 1952, None), (3 * 1024 + 2 * 1952 + 1279, 2, 1, 1952, "1279 MiB"),
     # Less than nothing is none. And a large second Linux asks for more.
