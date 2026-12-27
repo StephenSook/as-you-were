@@ -10,7 +10,7 @@ But after a crash we read what the dead kernel's KVM knew of each machine, and t
 |---|---|---|---|---|
 | `7.0.0-56-generic` | builds and loads | yes | all the others of this repository | yes |
 | `7.0.0-44-generic` | builds and loads | yes, all 266 places and numbers | 3 of 3 with everything installed, and 10 of 10 with a second program: the machine went on <!-- fact: kernels-went-on-qemu-6db2bdf1-3ab04ec2, counted-kernel-44 --> | yes, since this page |
-| `6.17.0-42-generic` | builds and loads, and virtax itself runs a machine | yes, with a repair, see below | none | **no**, for a reason that was found by reading |
+| `6.17.0-42-generic` | builds and loads, and virtax itself runs a machine | yes, with a repair, see below | none | **no**, for what is said below |
 | 6.8 | not tried: virtax's own module asks for 6.17 or a later one (`dkms/dkms.conf`), and its installer refuses an older one | | none | no |
 
 `7.0.0-44` and `6.17.0-42` are the two builds on which virtax tests its own module (`virtax/worker/kernel/try/in-stock-vm`).
@@ -21,9 +21,13 @@ These are also the builds that Ubuntu 24.04 gives today. By its package lists of
 
 Where a value lies is asked from the kernel that runs, by its own type information. Our code asks for 266 places and numbers. On `7.0.0-44` two of them are others than on `7.0.0-56`, on `6.17.0-42` 110 are, and no name is gone. What each build says is kept here: [7.0.0-56](places-7.0.0-56.txt), [7.0.0-44](places-7.0.0-44.txt), [6.17.0-42](places-6.17.0-42.txt). The files were made from the type information in Ubuntu's packages and not from a running kernel, so their first lines are empty. When a name is gone, that build is refused by itself. What cannot be asked is the moment: from which instruction to which one a value in the processor is the machine's, and from where on it is the server's again.
 
-So each value that our code takes from a processor, or whose meaning has no type information, was read in Ubuntu's own source of the three builds. There are 14 such points. **One of them would be really wrong, and it was held back by the build id.**
+So each value that our code takes from a processor, or whose meaning has no type information, was read in Ubuntu's own source of the three builds. There are 14 such points. **Two of them would be really wrong on 6.17.0-42, and the build id held both back.**
 
-It is PKRU, the rights of protection keys. On 7.0 the machine's PKRU is in the processor from before the entry until KVM has looked why the machine stopped. On 6.17 the server's own is back right after the last instruction of the machine, in the same function. Our reader would take the server's value for the machine's. Most machines have the same value as the server's programs, so it would hardly be noticed. A program that uses protection keys would go on with rights that it had not given.
+The first is PKRU, the rights of protection keys. On 7.0 the machine's PKRU is in the processor from before the entry until KVM has looked why the machine stopped. On 6.17 the server's own is back right after the last instruction of the machine, in the same function. Our reader would take the server's value for the machine's. Most machines have the same value as the server's programs, so it would hardly be noticed. A program that uses protection keys would go on with rights that it had not given.
+
+The second is five registers: DEBUGCTL and the four in which the processor notes its last branches. The KVM of 7.0 lists them as part of a machine's state and takes them back. The KVM of 6.17 does not list them, and for the last four it has no way to take them back. Our reader gives a machine what KVM lists. So a machine with a value in one of them would go on with 0 there, and nothing would say so. That is a limit of that KVM and not of virtax, whose own save asks KVM for the same list.
+
+Reading had found the first of the two and had missed the second. That one was found on 27 December 2026, before any crash on 6.17, when the list of a running 6.17.0-42 was held against that of 7.0: it has 91 registers there, and 96 on both builds of 7.0. <!-- not a result: what KVM_GET_MSR_INDEX_LIST gave in one test server of each kind -->
 
 | Value | 7.0.0-56 | 7.0.0-44 | 6.17.0-42 | Where our code takes it |
 |---|---|---|---|---|
@@ -36,9 +40,9 @@ It is PKRU, the rights of protection keys. On 7.0 the machine's PKRU is in the p
 | STAR, LSTAR, CSTAR, SFMASK, KERNEL_GS_BASE, SYSENTER, FS, GS, TR, LDTR | saved by VMSAVE while interrupts are shut out | the same | the same | the control block |
 | SPEC_CTRL | saved while interrupts are shut out | the same | the same place, the lower 32 bits | KVM's memory or the control block |
 | TSC_AUX | each write of the machine is seen by KVM | the same | the same | KVM's memory |
-| Performance counters | the switch `enable_mediated_pmu` has to be off | the same | there is no such switch | KVM's memory |
+| Performance counters | the switch `enable_mediated_pmu` has to be off | the same | there is no such switch: our reader takes that for a fault and stops | KVM's memory |
 | Shadow stacks | a machine that has them switched on is refused | the same | KVM has none for AMD | KVM's memory |
-| DEBUGCTL and the last branches | the control block | the same | the same | the control block |
+| DEBUGCTL and the last branches | the control block, and KVM lists them and takes them back | the same | the control block too, but **KVM does not list them, and takes the last branches back in no way** | the control block |
 
 The line numbers are those of Ubuntu's source packages of each build. All of this table is read. What was run is in the table above and [in the rounds with an odd value in every register](../registers/README.md).
 
