@@ -9,6 +9,9 @@
         The Linux of the server panics, the second Linux runs the machine on, `raise grow` takes the dead one's memory and loads
         the next second Linux, and then that Linux panics. The next crash comes when the seed says so, and later when the server
         does not call itself protected yet. One that does not within PROTECTED seconds is not crashed, and the row ends there.
+  chain.py run <new folder> --server <n> --beacon <folder> [--crashes <n>]
+        The same, and a public beacon says when each crash comes and on which processor, not a seed (beacon.py). Each draw is
+        in draws.jsonl.
   chain.py control <new folder> --server <n>
         Two crashes, and before the second one the next second Linux is taken out again. So the first has to be held, and with the
         second the start of the machine and both connections have to be lost.
@@ -27,7 +30,8 @@ import sys
 import time
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / "hundred"), str(HERE.parent / "rounds/next"), str(HERE.parent / "rounds")]
+sys.path[:0] = [str(HERE.parent / "hundred"), str(HERE.parent / "rounds/next"), str(HERE.parent / "rounds"), str(HERE)]
+import beacon  # noqa: E402
 import loop as hundred  # noqa: E402
 import whole  # noqa: E402
 from elsewhere import Incomplete, now, on, part, tree, virtual  # noqa: E402
@@ -71,6 +75,15 @@ class Row(hundred.Loop):
         self.linuxes.append(its)
         (self.folder / "looks" / f"{number}.json").write_text(json.dumps(its) + "\n")
         return its, wrong, away
+
+    def moment(self, number, before):
+        """When the next crash is due, and the processor that was drawn for it: by the seed, or by the public beacon."""
+        if self.args.beacon is None:
+            pause, processor = plan(self.args.seed, self.args.rounds)[number - 1]
+            return before + pause * 10**9, processor
+        at, its = beacon.draw(self.args.beacon, number, self.still)
+        self.save("draws.jsonl", its)
+        return now() + round((at - time.time()) * 1e9), its["processor"]
 
     def round(self, number, due, drawn):
         """Plays one crash, and says when it was."""
@@ -136,13 +149,13 @@ class Row(hundred.Loop):
         its, _, _ = self.look(0)
         if " raise.boot=" in its["line"]:
             raise Incomplete("the server has crashed since its last start, and a row begins with the Linux of a start")
-        self.meta.update(utc=time.strftime("%FT%TZ", time.gmtime()), what=self.args.what, seed=self.args.seed, crashes_asked=self.args.rounds, server=self.facts["A"],
+        self.meta.update(utc=time.strftime("%FT%TZ", time.gmtime()), what=self.args.what, seed=self.args.seed, beacon=self.args.beacon and beacon.URL, crashes_asked=self.args.rounds, server=self.facts["A"],
                          tree=tree(), load_before=os.getloadavg(), first=dict(boot=its["boot"], line=its["line"], memory_kb=its["total_kb"], processors=its["processors"]))
         self.make(self.facts["A"]["worker"])
         self.meta.update(machine=self.machine, start=self.caller.own.who, connections=[one.port for one in self.watched])
         before = now()
-        for number, (pause, processor) in enumerate(plan(self.args.seed, self.args.rounds), 1):
-            before = self.round(number, before + pause * 10**9, processor)
+        for number in range(1, self.args.rounds + 1):
+            before = self.round(number, *self.moment(number, before))
 
 
 def main():
@@ -155,7 +168,7 @@ def main():
     plays.add_argument("folder", type=Path)
     plays.add_argument("--server", required=True)
     does.add_parser("plan", parents=[draws])
-    does.add_parser("run", parents=[plays, draws])
+    does.add_parser("run", parents=[plays, draws]).add_argument("--beacon", type=Path)
     does.add_parser("control", parents=[plays])
     does.add_parser("check").add_argument("folder", type=Path)
     args = p.parse_args()
@@ -167,7 +180,9 @@ def main():
         print("\n".join(text for text, _ in found))
         return 0 if all(good for _, good in found) else 1
     if args.what == "control":
-        args.seed, args.rounds, args.without = 1, 2, "second"
+        args.seed, args.rounds, args.without, args.beacon = 1, 2, "second", None
+    if args.beacon:
+        args.seed = None
     if not (args.server.isdigit() and virtual()):
         p.error("only a virtual server of tests/qemu/server.sh: the machine's port is open to everybody who can reach it")
     args.servers, args.desk = [args.server], args.server
