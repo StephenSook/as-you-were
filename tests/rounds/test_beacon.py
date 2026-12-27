@@ -88,6 +88,14 @@ def test_an_answer_for_another_round_is_none(tmp_path):
         drawn(tmp_path, beacon.due(ROUND) - 11.25, number=ROUND + 1)
 
 
+def test_a_beacon_that_stays_away_ends_the_row(tmp_path):
+    """Otherwise whoever holds it back could wait for a better hour."""
+    clock = Clock(beacon.due(ROUND) - 11.25)
+    with pytest.raises(TimeoutError, match="no answer of the beacon for 600 s after round 24000000 was due"):
+        beacon.draw(tmp_path, 7, lambda: None, clock, clock.sleep)
+    assert 600 < clock.at - beacon.due(ROUND) < 601
+
+
 GOOD = dict(crash=1, named=beacon.due(ROUND) - 11.25, due=beacon.due(ROUND), pause=10, processor=2, round=ROUND, signature=SIGNATURE, before=425, missed=0, came=beacon.due(ROUND) + 0.2)
 
 

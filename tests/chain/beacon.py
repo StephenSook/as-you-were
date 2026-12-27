@@ -13,7 +13,7 @@ several parties together, and its answer to a question for a number that is not 
 A row names the first round that is due LEAD seconds later or more, and writes that down before anything else. The value of a
 round is the SHA-256 of its signature, as drand has it. The pause is that value modulo 30, in seconds, and counts from GRACE
 seconds after the round is due. The processor is the value divided by 30, modulo 4. When the beacon does not answer there is no
-crash until it does, and `late_s` of that crash says how long that took."""
+crash until it does, and `late_s` of that crash says how long that took. After WAIT seconds without an answer the row ends."""
 import hashlib
 import json
 import os
@@ -27,6 +27,7 @@ URL = "https://api.drand.sh/v2/beacons/quicknet/rounds/"
 GENESIS, PERIOD = 1692803367, 3  # of quicknet: when round 1 was due, and how often one comes
 LEAD, GRACE = 10, 2  # s from the naming of a round until it is due at the earliest, and from then until a pause begins
 PAUSES, PROCESSORS = 30, 4
+WAIT = 600
 TOO_EARLY = 425
 
 
@@ -94,6 +95,8 @@ def draw(folder, crash, still=lambda: None, clock=time.time, sleep=time.sleep):
     write(folder / f"{crash}.asks", dict(crash=crash, round=number, named=round(at, 3), due=due(number)))
     came = folder / f"{crash}.came"
     while not came.exists():
+        if clock() > due(number) + WAIT:
+            raise TimeoutError(f"no answer of the beacon for {WAIT} s after round {number} was due")
         still()
         sleep(0.05)
     its = json.loads(came.read_text())
