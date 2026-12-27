@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# QEMU for tests/qemu/server.sh, in rounds.sh: the server has UEFI, or not with FIRMWARE=bios. It has a second monitor, for look.py.
+# OVMF is the folder with OVMF_CODE_4M.fd and OVMF_VARS_4M.fd (Ubuntu's package ovmf).
+set -euo pipefail
+ovmf=${OVMF:-/usr/share/OVMF} at='' last=''
+for word in "$@"; do
+  [ "$last" != -pidfile ] || at=$(dirname "$word")
+  last=$word
+done
+more=()
+if [ "${FIRMWARE:-uefi}" = uefi ]; then
+  cp "$ovmf/OVMF_VARS_4M.fd" "$at/vars.fd"
+  more=(-drive "if=pflash,format=raw,readonly=on,file=$ovmf/OVMF_CODE_4M.fd" -drive "if=pflash,format=raw,file=$at/vars.fd")
+fi
+exec qemu-system-x86_64 "$@" "${more[@]}" -qmp "unix:$at/qmp2,server=on,wait=off"

@@ -1,0 +1,16 @@
+21:08:09.706 no monitor: FileNotFoundError(2, 'No such file or directory')
+21:08:11.707 no monitor: FileNotFoundError(2, 'No such file or directory')
+21:08:13.708 a server, the last bytes of its firmware: f7007e1acb4f890e68c77e2fb44e8800de82b596b21ff745baeaa366c55a082d000000000000000000000000565446000f20c0a8017405e92cffffffe911ff90
+21:08:36.353 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+21:08:38.494 a usual start: the console spoke 1 s after the reset, Linux began 2 s after it
+21:09:00.134 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+21:09:02.275 a usual start: the console spoke 1 s after the reset, Linux began 2 s after it
+21:09:22.245 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+21:09:24.391 a usual start: the console spoke 1 s after the reset, Linux began 2 s after it
+21:09:44.218 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+21:09:46.365 a usual start: the console spoke 1 s after the reset, Linux began 2 s after it
+21:10:06.717 event RESET {"guest": true, "reason": "guest-reset"}, 0.000 s ago
+21:10:08.865 a usual start: the console spoke 1 s after the reset, Linux began 2 s after it
+21:10:15.053 event SHUTDOWN {"guest": true, "reason": "guest-shutdown"}, 0.000 s ago
+21:10:15.054 no monitor: EOFError()
+21:10:17.054 over

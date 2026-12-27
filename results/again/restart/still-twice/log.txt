@@ -1,0 +1,36 @@
+ 21:00:20 up 3 days, 18:39, 48 users,  load average: 11.88, 12.67, 12.05
+Mem:              60          28          15           0          17          31
+room on the drive before: 1375 GB
+21:00:20 building
+21:00:21 a new server
+server 3: starting
+server 3: it is up at 192.168.99.13, virtax: virtax-0.1.19
+region: made with 64 pages
+twice-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1300752, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 684 ms after the stop, no reason on its own drive
+region: made with 64 pages
+0x7dd0f000 4096 what the next Linux writes over
+1 areas with 4096 bytes
+again-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 262144, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 887 ms after the stop, into the image of raise grow, memory 1970516 kB, then 3412308 kB, 86.8 % of the first Linux' and 508 MiB less, 3 processors, 524289 pages held back in 4 kinds, in the third Linux memory 2067796 kB, then 3640660 kB, 92.6 % of the first Linux' and 285 MiB less, 3 processors, 524289 pages held back in 4 kinds, with UEFI, no reason on its own drive
+region: made with 64 pages
+twice-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1300752, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 476 ms after the stop, no reason on its own drive
+0x7dd01000 4096 what the next Linux writes over
+1 areas with 4096 bytes
+region: made with 64 pages
+again-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1154847, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 434 ms after the stop, into the image of raise arm, memory 1970516 kB, then 3412308 kB, 86.8 % of the first Linux' and 508 MiB less, 3 processors, 524289 pages held back in 4 kinds, in the third Linux memory 2067800 kB, then 3640664 kB, 92.6 % of the first Linux' and 285 MiB less, 3 processors, 524289 pages held back in 4 kinds, with UEFI, no reason on its own drive
+region: made with 64 pages
+twice-3: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1300752, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 455 ms after the stop, no reason on its own drive
+region: made with 64 pages
+0x7dd1c000 4096 what the next Linux writes over
+1 areas with 4096 bytes
+again-3: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 262144, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 420 ms after the stop, into the image of raise grow, memory 1970516 kB, then 3412308 kB, 86.8 % of the first Linux' and 508 MiB less, 3 processors, 524289 pages held back in 4 kinds, in the third Linux memory 2067800 kB, then 3640664 kB, 92.6 % of the first Linux' and 285 MiB less, 3 processors, 524289 pages held back in 4 kinds, with UEFI, no reason on its own drive
+again-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 262144, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 887 ms after the stop, into the image of raise grow, memory 1970516 kB, then 3412308 kB, 86.8 % of the first Linux' and 508 MiB less, 3 processors, 524289 pages held back in 4 kinds, in the third Linux memory 2067796 kB, then 3640660 kB, 92.6 % of the first Linux' and 285 MiB less, 3 processors, 524289 pages held back in 4 kinds, with UEFI, no reason on its own drive
+again-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1154847, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 434 ms after the stop, into the image of raise arm, memory 1970516 kB, then 3412308 kB, 86.8 % of the first Linux' and 508 MiB less, 3 processors, 524289 pages held back in 4 kinds, in the third Linux memory 2067800 kB, then 3640664 kB, 92.6 % of the first Linux' and 285 MiB less, 3 processors, 524289 pages held back in 4 kinds, with UEFI, no reason on its own drive
+again-3: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 262144, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 420 ms after the stop, into the image of raise grow, memory 1970516 kB, then 3412308 kB, 86.8 % of the first Linux' and 508 MiB less, 3 processors, 524289 pages held back in 4 kinds, in the third Linux memory 2067800 kB, then 3640664 kB, 92.6 % of the first Linux' and 285 MiB less, 3 processors, 524289 pages held back in 4 kinds, with UEFI, no reason on its own drive
+twice-1: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1300752, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 684 ms after the stop, no reason on its own drive
+twice-2: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1300752, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 476 ms after the stop, no reason on its own drive
+twice-3: as it has to be: panics 1, faults 0, went on True, stand-ins for machines 1, pages written by others 0 of 1300752, deaf one counted 0, marks kept 1000, dead 1000, own 1000, times the kept disk was opened: 1, checked 455 ms after the stop, no reason on its own drive
+TOTAL again: 3 as it has to be, 0 wrong, 0 not complete
+TOTAL twice: 3 as it has to be, 0 wrong, 0 not complete
+21:04:55 ended with 0
+room on the drive after: 1366 GB
+21:04:55 down

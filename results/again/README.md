@@ -100,6 +100,13 @@ new build. Both texts are in the history of [`orders.txt`](orders.txt).
 The folder [`uefi`](uefi) is no part of the series. It is one round of another test with a build of the same source, on a server
 with UEFI, and has its own page. So have the trials on servers of another size in [`shapes`](shapes): 32 GiB, 66 GiB with eight crashes
 in a row, and one without a machine. <!-- not a result: that page says what they are -->
+
+In that one round the server hung when it was restarted afterwards. That hang was not traced. The rounds that we played because of it,
+and the word that ended such failures on virtual servers, stand in [`restart`](restart). <!-- not a result: that page counts them -->
+
+Three more pages have rounds that are no part of the series: why the second Linux takes longer after some crashes
+([`first-crash`](first-crash)), a second crash in the middle of `raise grow` ([`steps`](steps)), and one machine that crashes its server
+again and again ([`guilty`](guilty)).
 Three small servers with two crashes in a row are in [`size`](size): those with 8,960 and 8,448 MiB were protected again after
 each, and one with 7,680 MiB was not until its restart. <!-- not a result: that page says what they are -->
 

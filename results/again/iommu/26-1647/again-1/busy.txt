@@ -1,0 +1,71 @@
+since: table of devices: pages 512, changed 1
+entry: 0000:00:04.0, e1000e
+wrote: since: table of devices: 1 pages, the entry of a card that this Linux has a driver for
+since: ring of commands: pages 2, changed 2
+wrote: since: ring of commands: 2 pages, commands of this Linux to its IOMMU
+since: log of events: pages 2, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 2, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 2, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: page tables: pages 1, changed 0
+since: kept region: pages 262144, changed 0
+since: kept keep: pages 262144, changed 16
+wrote: since: kept keep: 4 pages, the lists of the file system of /keep
+wrote: since: kept keep: 1 pages, a file in /keep
+wrote: since: kept keep: 11 pages, the journal of the file system of /keep
+busy: 60 s, drive 4894 MiB, network 332 MiB there and back, 0 pieces wrong
+kernel: 0 lines about a refused access, a drive or a card
+wrote: under load: ring of commands: 2 pages, commands of this Linux to its IOMMU
+held: table of devices: pages 512, changed 0, written over 0, given 0
+held: ring of commands: pages 2, changed 2, written over 0, given 0
+held: log of events: pages 2, changed 0, written over 0, given 0
+held: page tables: pages 31, changed 0, written over 0, given 0
+held: kept region: pages 262144, changed 0, written over 0, given 0
+held: kept keep: pages 262144, changed 0, written over 0, given 0
+how: processors 3, clock tsc, ways to the drive 4, card 0000:00:05.0, its addresses DMA, in use 0 of the bounce buffers
+how: [    0.066374] AMD-Vi: Force device table to maximum size
+how: [    0.070411] AMD-Vi: Using global IVHD EFR:0x0, EFR2:0x0
+how: [    0.070426] AMD-Vi: Re-using command buffer from the previous kernel
+how: [    0.070471] AMD-Vi: [Firmware Bug]: : IOAPIC[0] not in IVRS table
+how: [    0.070474] AMD-Vi: [Firmware Bug]: : No southbridge IOAPIC found
+how: [    0.070475] AMD-Vi: Disabling interrupt remapping
+how: [    0.194727] iommu: Default domain type: Translated
+how: [    0.194730] iommu: DMA domain TLB invalidation policy: lazy mode
+how: [    0.199990] clocksource: Switched to clocksource kvm-clock
+how: [    0.216161] AMD-Vi: Translation is already enabled - trying to reuse translation structures
+how: [    0.217239] AMD-Vi: Reused DEV table from previous kernel.
+how: [    0.224158] AMD-Vi: Re-using event buffer from the previous kernel
+how: [    0.224291] AMD-Vi: Using strict mode due to virtualization
+how: [    0.224563] AMD-Vi: Extended features (0x29d3, 0x0): PreF PPR GT IA GA HE
+how: [    0.224903] PCI-DMA: Using software bounce buffering for IO (SWIOTLB)
+how: [    0.224976] clocksource: Switched to clocksource tsc
+how: one processor makes 514 MiB of random bytes a second and asks 4323967 times
+how: 1 readers of 1024 KiB: 343.5 MiB a second; user 11 %, system 85 %, softirq 4 %
+how: 4 readers of 1024 KiB: 533.0 MiB a second; user 7 %, system 90 %, softirq 3 %
+how: 1 readers of 4 KiB: 7.6 MiB a second; user 13 %, system 82 %, softirq 5 %
+how: 4 readers of 4 KiB: 15.7 MiB a second; user 11 %, system 83 %, softirq 6 %

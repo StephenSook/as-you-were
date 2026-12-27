@@ -52,7 +52,8 @@
 #                   it can be written over without a change in kept memory or in what devices still use (still/grown.py).
 #                   Then it crashes in turn, in rounds with an odd number into the very image that `raise grow` loaded, and
 #                   in the others into one that `raise arm` put there after it. This crash is counted on its own, as
-#                   `again`: as whole, and the line that the third Linux got has each word once. That one grows too
+#                   `again`: as whole, and the line that the third Linux got has each word once. That one grows too.
+#                   With ONCE=1 nothing grows, and after its one crash the server is restarted
 #   monitors        two programs that were started before the server's own system go on beside it: all the time they
 #                   open by name a file and a socket of their own, /dev/kvm, /dev/net/tun and a file in /keep, get no
 #                   signal and stay in the control group that they were put into
@@ -98,6 +99,8 @@
 # With LOAD the drive and the second network card are at full load for so many seconds between `raise grow` and the crash after
 # it, in twice. Each byte has to come back as it was sent, and what nobody may get has to stay as it was. The same load goes
 # over both for as long before the first crash, and after it at least half of that has to get through in a second.
+# FEWER="<turns>" with it measures more, before the first crash and after it, and nothing is judged by that (fewer.txt): the settings of
+# this Linux, and the same load for each turn, as "4+beside 3+beside 3+alone": with so many processors, beside the other loads or alone.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -315,9 +318,11 @@ round() { # round <kind> <number>
   flood=$!
   if [ "$kind" = again ] && [ -n "${LOAD:-}" ]; then
     on "bash /root/still/server.sh busy $LOAD $port" > "$to/busy.txt" 2>&1 || true # ignored: count.py reads how far it came
+    [ -z "${FEWER:-}" ] || on "bash /root/still/server.sh fewer $LOAD $port $FEWER" > "$to/fewer.txt" 2>&1 || true # ignored: nothing is judged by it
   elif [ "$kind" = twice ] && [ -n "${LOAD:-}" ]; then
     sleep 2
     on "bash /root/still/server.sh rate $LOAD $port" > "$to/busy.txt" 2>&1 || true # ignored: and here too
+    [ -z "${FEWER:-}" ] || on "bash /root/still/server.sh fewer $LOAD $port $FEWER" > "$to/fewer.txt" 2>&1 || true # ignored: nothing is judged by it
   else
     sleep 2
   fi
@@ -402,7 +407,7 @@ round() { # round <kind> <number>
     # The tool has loaded its own second Linux since the restart, and raise arm takes nobody else's away. The next crash
     # comes a moment later.
     CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off; kexec -p -u; sync' ;;
-    twice) round again "$number" ;;
+    twice) if [ -n "${ONCE:-}" ]; then restart --force; else round again "$number"; fi ;;
     CONTROL-grow | again | memory) restart --force ;;
   esac
 }
@@ -508,6 +513,8 @@ finish() { # what ran, and the hashes of everything that is kept
   [ -z "$(git -C "$repo" status --porcelain)" ] || tree="$tree with changes"
   { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1; [ -d /sys/firmware/efi ] && echo "firmware: UEFI" || echo "firmware: BIOS"'
     echo "tree $tree, for $keeps, $cpus processors, a kept region of $region GiB, IOMMU: ${IOMMU:-none}"; } > "$out/where.txt"
+  # Two trees that were compiled into one folder gave a mix of both once, and no file said so.
+  (cd "$work" && sha256sum first-* raise*) > "$out/programs.txt"
   server down "$n"
   [ "$keeps" = machines ] || server down "${CONTROL:-$((n + 1))}"
   (cd "$out" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$work/sums"
@@ -541,6 +548,8 @@ second() { # second: the server crashes once and is then in a second Linux, with
 steps() {
   local step how where ends boot from line after planted code=0
   [ $# -ge 2 ] || usage
+  # None of the kinds is played, so the server gets nothing that only one of them needs, such as a dump tool from the internet.
+  kinds=()
   fresh "$1" "$2"
   # The list is not on standard input: a login would read it away.
   while read -r step how where ends <&3; do

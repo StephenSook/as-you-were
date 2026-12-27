@@ -137,7 +137,7 @@ static void others(word seed, int page)
 	       INTO, zeros);
 }
 
-void region_look(void)
+void region_look(int before)
 {
 	static struct listed list[8];
 	static word zeros[2 * PAGES];
@@ -180,7 +180,10 @@ void region_look(void)
 			whole = before;
 		}
 	}
-	if (mine == 1)
+	if (before && !mine)
+		printf("look: %d of %llu regions of kept memory of an older start have all their %d pages as they were\n",
+		       older, regions.total, PAGES);
+	else if (mine == 1)
 		printf("look: the region of kept memory is there again, with %d of %d pages as they were, and %d of %llu older ones\n",
 		       whole, PAGES, older, regions.total - 1);
 	else

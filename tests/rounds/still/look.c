@@ -12,6 +12,9 @@
  * work, or have the server's own system start, with two stand-ins for the
  * monitors of machines beside it.
  * /look.mark is the name of this image, for a round in which there are two.
+ * With the word older the addresses of the dead Linux' marked pages are from a
+ * start before that one. They are its own memory no more, and this Linux may run
+ * there itself, so they are not looked at.
  *
  * Its lines on the console are read by tests/rounds/still.sh.
  */
@@ -350,7 +353,7 @@ int main(int count, char **words)
 	char kind[8];
 	word *mine, beats;
 	char device[64] = "", leave[32] = "";
-	int stay = 0, working = 0, monitors = 0, words_left = 0;
+	int stay = 0, working = 0, monitors = 0, words_left = 0, older = 0;
 	FILE *how = fopen("/look.how", "r");
 	const char *keeps = getenv("RAISE_KEEPS");
 	int machines = !keeps || strcmp(keeps, "connections");
@@ -361,6 +364,8 @@ int main(int count, char **words)
 			monitors = 1;
 		else if (!strcmp(kind, "say"))
 			words_left = 1;
+		else if (!strcmp(kind, "older"))
+			older = 1;
 		else if (!strcmp(kind, "stay")    ? fscanf(how, "%d", &stay) != 1
 		    : !strcmp(kind, "work")  ? fscanf(how, "%d", &working) != 1
 		    : !strcmp(kind, "leave") ? fscanf(how, "%31s", leave) != 1
@@ -399,7 +404,7 @@ int main(int count, char **words)
 	if (machines) {
 		room();
 		devices();
-		region_look();
+		region_look(older);
 	}
 
 	lists = (const volatile word *)head + WORDS;
@@ -412,7 +417,8 @@ int main(int count, char **words)
 	}
 	for (unsigned long number = 0; number < PLANT_PAGES; number++) {
 		kept += whole(marks + WORDS * number, head->seed, number);
-		old += whole(map(lists[number], PAGE), head->seed, PLANT_PAGES + number);
+		if (!older)
+			old += whole(map(lists[number], PAGE), head->seed, PLANT_PAGES + number);
 		for (at = 0; at < WORDS; at++)
 			mine[WORDS * number + at] = plant_word(head->seed, 2 * PLANT_PAGES + number, at);
 	}
