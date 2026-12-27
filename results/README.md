@@ -24,7 +24,7 @@ Which of these ran on a real server and which on virtual ones stands in [`WHERE.
 | [`unlike-halves`](unlike-halves/) | Four crashes of a virtual server whose processor has two halves with unlike caches. After a crash on the other half than the one where the second Linux was loaded no machine went on, with the build 59704e324 and with 56b716047 (one crash each); with the repair the machine went on (one crash). After one on the same half both machines went on | not counted |
 | [`machine-check`](machine-check/) | The processor of a virtual server reports an error that ends Linux, two rounds: the machines went on both times, and they should not, because their state can be damaged then | not counted |
 | [`monitor-killed`](monitor-killed/) | Only the monitor of a running machine is killed while the server's Linux runs: the machine ended and stayed stopped, as with virtax alone, and `vx machine start` started it from its disk | not counted |
-| [`commit`](commit/) | The answer to COMMIT of a Postgres crashes the server. In 20 of 20 rounds the same connection had its row afterwards, and the row was on the drive alone. With virtax v0.1.19 alone 0 of 5 and 0 of 5, as its makers say it | counted |
+| [`commit`](commit/) | The answer to COMMIT of a Postgres crashes the server. In 20 of 20 rounds the same connection had its row afterwards, and in 20 of 20 the row was there when the server started from its drive alone. With virtax v0.1.19 alone 0 of 5 and 0 of 5 | counted |
 | [`release-gates`](release-gates/) | What was played on the release before it was used | not counted |
 
 Its `virtax/` is that of the build in the next table byte for byte, and its `raise/` has further checks.

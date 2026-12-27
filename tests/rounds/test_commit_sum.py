@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """The counted rounds of results/commit, judged again from their files, and what the page and the plan say of them."""
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -50,6 +51,48 @@ def test_the_page_has_the_counted_numbers(text):
         assert re.findall(r"\d+ of \d+", row) == [f"{fact['value']} of {fact['n']}" for fact in four]
     assert f"came at most {facts['commit-ours-order-ms']['value']} ms after" in page
     assert f"its row again {facts['commit-ours-back-s']['value']} s after the order at the longest" in page
+
+
+def packed(path):
+    return gzip.decompress(path.read_bytes()).decode(errors="replace")
+
+
+def test_what_the_page_says_of_the_moment_of_the_crash():
+    page, after, panics = (RECORDED / "README.md").read_text(), {"kept_ns": [], "panic_ns": []}, []
+    rounds = [OURS / str(n) for n in range(1, 21)] + [PLAIN / str(n) for n in range(1, 6)]
+    for folder in rounds:
+        times = json.loads((folder / "times.json").read_text())
+        for name, found in after.items():
+            found.append((times[name] - times["answer_ns"]) / commit_sum.MS)
+        panics += re.findall(r"Kernel panic - .*", packed(folder / "console.txt.gz"))
+    kept, panic = (f"{min(found):.1f} to {max(found):.1f} ms after the answer" for found in after.values())
+    early = [json.loads(path.read_text()) for name in ("early", "early-2") for path in (RECORDED / "before" / name).glob("*/times.json")]
+    window = [(times["kept_ns"] - times["answer_ns"]) / commit_sum.MS for times in early]
+    assert len(window) == 10 and f"this time was {min(window):.1f} to {max(window):.1f} ms, and it brought no row onto the drive" in page
+    assert f"The drive was put aside {kept}." in page and f"The panic stood on the server's console {panic}," in page
+    assert {line.strip() for line in panics} == {"Kernel panic - not syncing: NMI: Not continuing"} and len(panics) == len(rounds)
+
+
+def test_with_virtax_alone_the_whole_table_was_gone_and_it_was_young():
+    ages = []
+    for n in range(1, 6):
+        assert 'ERROR:  relation "confirmed" does not exist' in packed(PLAIN / str(n) / "postgres.txt.gz")
+        lines = [json.loads(line) for line in (PLAIN / str(n) / "clients.jsonl").read_text().splitlines()]
+        begun, = [line["t_ns"] for line in lines if (line["client"], line["what"]) == ("the server", "boot")]  # Then come the tables.
+        ages.append((json.loads((PLAIN / str(n) / "times.json").read_text())["answer_ns"] - begun) / commit_sum.MS / 1000)
+    assert max(ages) < 4 and "were less than 4 s old at the crash" in (RECORDED / "README.md").read_text()
+
+
+def test_the_page_names_each_series_whose_end_code_is_another_today():
+    ends = dict(re.findall(r"^[\d:]{8} (\S+) ended with (\d)$", (RECORDED / "order.txt").read_text(), re.M))
+    assert set(ends) == set(commit_sum.played(RECORDED))
+    others = []
+    for name, end in ends.items():
+        told, found, _ = commit_judge.series(RECORDED / name if name in commit_sum.COUNTED else RECORDED / "before" / name)
+        good = found == [dict(zip(commit_judge.ASKED, commit_judge.EXPECTED[told["kind"]]))] * told["rounds"]
+        others += [name] * (good != (end == "0"))
+    assert others == ["try-ours-2", "early", "try-plain"]
+    assert "For `try-ours-2`, `early` and `try-plain` that code says the opposite of the table." in (RECORDED / "README.md").read_text()
 
 
 def test_it_was_played_as_the_plan_had_fixed_it(plan):
