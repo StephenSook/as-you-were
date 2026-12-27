@@ -458,9 +458,9 @@ mod tests {
         let before = next.join("before.json");
         assert_eq!(ask_often_in(&next, &before, &known, ["one"].into_iter()), Vec::<String>::new());
         let of = next.join("ipv4/neigh/one");
-        // Everybody can read this one, and nobody can write it.
+        // Nobody can write to a folder, root neither.
         fs::remove_file(of.join("mcast_solicit")).expect("removed");
-        symlink("/proc/sys/kernel/ostype", of.join("mcast_solicit")).expect("a link");
+        fs::create_dir(of.join("mcast_solicit")).expect("a folder");
         let refused = ask_as_before_in(&next, &before).expect("the rest is put back");
         assert!(refused.len() == 1 && refused[0].starts_with("ipv4/neigh/one/mcast_solicit=5: "), "{refused:?}");
         // What was put back is the owner's again, also when the owner changes it now.
@@ -468,7 +468,7 @@ mod tests {
         let values = |list: Vec<(String, String)>| list.into_iter().map(|(_, value)| value).collect::<Vec<_>>();
         assert_eq!(values(list(&next, &known, &["one"])), ["1000", "5", "4096"]);
 
-        fs::remove_file(of.join("mcast_solicit")).expect("removed");
+        fs::remove_dir(of.join("mcast_solicit")).expect("removed");
         fs::write(of.join("mcast_solicit"), "100").expect("a setting");
         assert_eq!(ask_as_before_in(&next, &before), Ok(vec![]));
         assert_eq!(asks(&next, "one"), "1000 5 4096");
