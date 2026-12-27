@@ -16,6 +16,7 @@ Which of these ran on a real server and which on virtual ones stands in [`WHERE.
 | Folder | What it shows | Counts |
 | --- | --- | --- |
 | [`rented-3`](rented-3/) | The Linux of the rented real server panics: the machine went on in 3 of 3 crashes. `longest-wait.txt` says how long two callers waited, and `first-3` is one more round that is not counted | counted |
+| [`rented-4`](rented-4/) | The same rented server, 100 real panics of its Linux under four loads: the machine went on in 100 of 100, with its connections and every confirmed write. Four more crashes for the film are beside them and not counted | counted |
 | [`rented-traps-2`](rented-traps-2/) | The same server with eight machines, one crash: 8 of 8 went on and missed no trap | counted |
 | [`three-disks`](three-disks/) | A machine with three disks and seven writers through three crashes, one in each round: 3 of 3 passed, and each confirmed line was on its own disk | counted |
 | [`k3s`](k3s/) | A server crashes under a small Kubernetes in two of its machines. The open sessions of its users went on in 3 of 3 rounds, and Kubernetes saw no change of a node or a pod in 3 of 3. With virtax v0.1.19 alone 0 of 3 and 0 of 3 | counted |

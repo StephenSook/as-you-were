@@ -246,11 +246,18 @@ def of_a_loop(run):
     return COUNTER.name
 
 
+def judged_by_its_raw(results, path):
+    """A folder of results whose large files are packed has its own raw.py. tests/facts.py check has it unpack them and ask
+    the judges again (raw.py again), so the files that lie here unpacked are not all of a round."""
+    return (results / path.relative_to(results).parts[0] / "raw.py").is_file()
+
+
 def of_all(results, checker):
     """Each folder with rows or a verdict that is not set aside, and who says the same of it today. One that no judge takes
     is an error."""
     def having(name):
-        return [p.parent for p in sorted(results.rglob(name)) if "superseded" not in p.relative_to(results).parts]
+        return [p.parent for p in sorted(results.rglob(name))
+                if "superseded" not in p.relative_to(results).parts and not judged_by_its_raw(results, p)]
     judged = {}
     for run in having("rounds.jsonl"):
         judged |= {run: of_a_loop(run)} if (run / "second-count.txt").exists() else of_a_run(run)
@@ -293,6 +300,8 @@ def test_every_archive_is_of_a_series_that_is_judged_again():
              test_below.RECORDED / "after-a-crash", test_below.RECORDED / "at-once", test_processors.RECORDED,
              test_started_sum.RECORDED, test_late_stop.KEPT, test_machine_check.RECORDED, test_move_crash.RECORDED,
              results / "stock", results / "k3s"}
+    # The rounds of a folder with its own raw.py: tests/facts.py check asks their judges again.
+    known |= {folder for folder in packed if judged_by_its_raw(results, folder)}
     assert packed and not packed - known
 
 
