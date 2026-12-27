@@ -71,8 +71,9 @@ for unit in {UNITS}; do echo "$(systemctl show -P ActiveEnterTimestampMonotonic 
 grep -H . /run/raise/steps.txt /run/raise/net.txt 2> /dev/null; true"""
 STATUS = ("/usr/lib/raise/raise status 2>&1; echo $?; cat /proc/sys/kernel/random/boot_id; free -m | sed -n 2p; "
           "df -m --output=avail / /keep | tail -n +2 | xargs")
-# Runs in a server: how many monitors there have this machine. One of virtax's that waits for its first machine is not counted.
-HAVE = "import sys; its = dict(__name__='part', __file__='/part/part.py'); exec(sys.stdin.read(), its); print(len(its['monitors'](sys.argv[1])))"
+# Runs in a server: how many monitors there have this machine, or an error when that cannot be told of each. One of virtax's that waits for
+# its first machine is not counted.
+HAVE = "import sys; its = dict(__name__='part', __file__='/part/part.py'); exec(sys.stdin.read(), its); print(len(its['all_monitors'](sys.argv[1])))"
 # What a control leaves out, and what has to come of it: whether the connection that asks is kept, whether the one that listens is, and
 # what a look at the machine says of its start after that.
 LEAVES_OUT = dict(second="systemctl stop raise-watch.timer; sysctl -qw kernel.panic=2; /usr/lib/raise/raise disarm; grep -qx 0 /sys/kernel/kexec_crash_loaded",

@@ -590,9 +590,11 @@ def works(rows, after):
 
 
 def looks(files, server, after):
-    """The looks at this server after the crash. A look of the Linux that crashed can come in after the word of its crash."""
+    """The looks at this server after the crash. A look of the Linux that crashed can come in after the word of its crash. One that could
+    not tell whose a monitor is did not see whether the machine was there, and is none."""
     crashed = server in files["crash"]["panic_seen_ns"]
-    return [row for row in files.get(f"watch-{server}", []) if row["ns"] > after and not (crashed and row["boot"] == files["meta"][server]["boot"])]
+    return [row for row in files.get(f"watch-{server}", [])
+            if row["ns"] > after and not row.get("unsure") and not (crashed and row["boot"] == files["meta"][server]["boot"])]
 
 
 def ran_first(rows):

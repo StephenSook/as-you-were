@@ -88,6 +88,8 @@ BOTH = 10
 UNWATCHED = 5e9
 FILES = ("meta.json", "tries.jsonl", "crash.json", "back.json", "to.jsonl", "from.jsonl", "said.json", "caller.jsonl",
          "end.json", "reads.json", "lines-running.txt", "lines-started.txt", "kernel.txt", "faults.txt")
+# Where a worker writes down which cards its machines have.
+HELD = Path("/var/lib/virtax/worker/held.json")
 # Where a worker's storage server keeps what is not in the pool yet (tests/qemu/cluster.sh, storage.local).
 STORE = "/var/lib/virtax/storage"
 A_LINE = "[0-9]+ [0-9a-f-]{36} [0-9]+[.][0-9]{3} [0-9a-f]{8}"
@@ -162,13 +164,22 @@ def counter(pid, files, proc=Path("/proc"), sys=Path("/sys")):
         return None, None
 
 
-def monitors(machine, proc=Path("/proc"), sys=Path("/sys")):
-    """The monitors here that have this machine: when each began (in seconds of this Linux), the processor time it used, what the machine
-    itself ran of it, and how many frames its network cards sent."""
+def cards_of(machine, held):
+    """The names of the machine's cards by the worker's own record, or None when that does not read. A worker that has held nothing yet
+    has none."""
     try:
-        cards = set(json.loads(text("/var/lib/virtax/worker/held.json") or "{}").get(machine, {}).get("taps", []))
-    except ValueError:
-        cards = set()
+        return set(json.loads(held.read_text()).get(machine, {}).get("taps", []))
+    except FileNotFoundError:
+        return set()
+    except (OSError, ValueError):
+        return None
+
+
+def monitors(machine, proc=Path("/proc"), sys=Path("/sys"), held=HELD, unsure=None):
+    """The monitors here that have this machine: when each began (in seconds of this Linux), the processor time it used, what the machine
+    itself ran of it, and how many frames its network cards sent. Those of which it is not known whether they have it are put into
+    `unsure`: they do not name it, and the record that says whose their cards are does not read."""
+    cards = cards_of(machine, held)
     found, hertz = [], os.sysconf("SC_CLK_TCK")
     for folder in proc.glob("[0-9]*"):
         try:
@@ -180,7 +191,11 @@ def monitors(machine, proc=Path("/proc"), sys=Path("/sys")):
             ways += " ".join(files.values())
             has = {line.split()[-1] for info in each(folder / "fdinfo", Path.read_text) for line in info.splitlines()
                    if line.startswith("iff:")}
-            if machine not in ways and not cards & has:
+            if machine not in ways and cards is None and has:
+                if unsure is not None:
+                    unsure.append(int(folder.name))
+                continue
+            if machine not in ways and not (cards or set()) & has:
                 continue
             kvm, exits = counter(folder.name, files, proc, sys)
             more = dict(guest=guest(folder.name, proc), exits=exits, kvm=kvm)
@@ -194,14 +209,23 @@ def monitors(machine, proc=Path("/proc"), sys=Path("/sys")):
     return sorted(found, key=lambda one: one["began"])
 
 
+def all_monitors(machine):
+    """The same for one look by itself, which is none when it is not known of each monitor whether it has the machine."""
+    unsure = []
+    found = monitors(machine, unsure=unsure)
+    if unsure:
+        raise SystemExit(f"whether the monitors {unsure} have {machine} is not known: {HELD} does not read")
+    return found
+
+
 class Counts(threading.Thread):
     """Reads every 20 ms what the machines of this server ran, beside the looks, which take much longer. So the count of a monitor that
     has ended is known to its last 20 ms, and so is when its machine ran first: `still` is when it was last seen not to have run yet,
     and `ran` when it was first seen that it had."""
 
-    def __init__(self, machine, proc=Path("/proc"), sys=Path("/sys")):
+    def __init__(self, machine, proc=Path("/proc"), sys=Path("/sys"), record=HELD):
         super().__init__(daemon=True)
-        self.machine, self.proc, self.sys, self.held = machine, proc, sys, threading.Lock()
+        self.machine, self.proc, self.sys, self.held, self.record, self.unsure = machine, proc, sys, threading.Lock(), record, []
         self.folders, self.known = {}, {}
 
     def run(self):
@@ -234,7 +258,8 @@ class Counts(threading.Thread):
         self.read()
         with self.held:
             before = {name for name, one in self.folders.items() if one["here"]}
-        here = monitors(self.machine, self.proc, self.sys)
+        self.unsure = []
+        here = monitors(self.machine, self.proc, self.sys, self.record, self.unsure)
         self.read()
         with self.held:
             old, self.known = self.known, {}
@@ -269,7 +294,7 @@ def watch(machine):
         since = int(said.get("ActiveEnterTimestampMonotonic", 0)) / 1e6 if said.get("ActiveState") == "active" else None
         here, gone, strays = counts.look()
         print(json.dumps(dict(boot=boot, up=time.clock_gettime(time.CLOCK_BOOTTIME), worker=since, monitors=here, gone=gone, strays=strays,
-                              login=login)), flush=True)  # What it knows of monitors that have ended begins at its login.
+                              unsure=counts.unsure, login=login)), flush=True)  # What it knows of monitors that have ended begins at its login.
         time.sleep(0.5)
 
 
@@ -304,7 +329,7 @@ def said(machine):
                 ended=text("/var/lib/virtax/raised/last.json"), own=own)
 
 
-PARTS = dict(facts=facts, monitors=monitors, watch=watch, mute=mute, unmute=unmute, said=said)
+PARTS = dict(facts=facts, monitors=all_monitors, watch=watch, mute=mute, unmute=unmute, said=said)
 
 
 # ---- The round, from outside of the servers.
@@ -806,7 +831,9 @@ def judge(files):
         elif before["code"] == 0:
             fault("not_refused", "vx knows --now, and gave the machine away without it right after the last word of its server")
     crashed, moved = int(files["crash"]["asked_ns"]), files["tries"][-1]["began"]
-    seen, first, reads = files["to"], files["from"], files["reads"]
+    # A look that could not tell whose a monitor is did not see whether the machine was there.
+    seen, first = ([one for one in files[name] if not one.get("unsure")] for name in ("to", "from"))
+    reads = files["reads"]
     # It ran there also when its monitor ended it because its disk was given away.
     ran = re.compile(rf"machine {re.escape(machine)} (goes on|runs, and waits|does NOT go on: it ran again)")
     came = [line for line in told["steps"] if ran.search(line)]
@@ -862,27 +889,35 @@ def judge(files):
     since = began_at + int(re.search(r"(\d+) ms ", came[-1])[1]) * 1e6 if came else crashed
     journal = [line for line in told["journal"] if not alive or (at := re.match(r"\[ *([\d.]+)\]", line))
                and began_at + float(at[1]) * 1e9 > since]
-    if (came or alive and not here) and not any(sentence in line for line in journal for sentence in ENDED):
-        fault("no_reason_told", "the target's worker does not write why the machine ended")
     had = [one["ns"] for one in seen if one["monitors"]]
+    ends = [float(found[1]) for line in journal if any(sentence in line for sentence in (*ENDED, MONITOR_ENDED))
+            and (found := re.match(r"\[ *([\d.]+)\]", line))]
+    until = began_at + ends[0] * 1e9 if ends else None
+    # That no look has a monitor of the machine does not say that it had ended. The journal has to say it, and of a time before the first look,
+    # which took a moment itself.
+    unseen, unknown = "no look at the target shows a monitor of the machine", []
+    if (came or alive and not here) and not any(sentence in line for line in journal for sentence in ENDED):
+        if had:
+            fault("no_reason_told", "the target's worker does not write why the machine ended")
+        else:
+            unknown.append(f"{unseen}, and its worker does not write that it ended it")
+    if not had and ends and until > seen[0]["ns"] + 1e9:
+        unknown.append(f"{unseen}, and by its journal it had one until {(until - seen[0]['ns']) / 1e9:.1f} s after the first look")
     # From then on only the machine on the first server can have answered.
     gone = next((one["ns"] for one in seen if not had or one["ns"] > had[-1]), last) + 1e9
     what = "the loss of its network" if alive else "the crash"
     notes.append(f"the machine was last seen on the target {(had[-1] - crashed) / 1e9:.1f} s after {what}" if had else
-                 "the machine had ended on the target before it could be looked at" if came or alive else
-                 "the target did not bring it back")
+                 "the target did not bring it back" if not came and not alive else
+                 unseen if unknown else "the machine had ended on the target before it could be looked at")
     if kept := [line for line in journal if KEPT in line]:
         notes.append(f"the target's worker leaves it running: {kept[0].strip()[:300]}")
 
     # For how long there were two, by the time from which the target's machine went on.
-    ends = [float(found[1]) for line in journal if any(sentence in line for sentence in (*ENDED, MONITOR_ENDED))
-            and (found := re.match(r"\[ *([\d.]+)\]", line))]
     if had and not ends and (alive or came):
         notes.append(f"virtax gave it to the first server between {(back['asked'] - crashed) / 1e9:.1f} and "
                      f"{(back['answered'] - crashed) / 1e9:.1f} s. So there were two for at least "
                      f"{(had[-1] - back['answered']) / 1e9:.1f} s, until the target was looked at last")
     if ends:
-        until = began_at + ends[0] * 1e9
         notes.append(f"on the target the machine went on {(since - crashed) / 1e9:.1f} s after the order to crash and was ended at "
                      f"{(until - crashed) / 1e9:.1f} s, by the times that server wrote. virtax gave it back to the first one between "
                      f"{(back['asked'] - crashed) / 1e9:.1f} and {(back['answered'] - crashed) / 1e9:.1f} s. So there were two for at most "
@@ -967,7 +1002,9 @@ def judge(files):
                      f"{len(mixed)} of them are on the machine's disk")
     else:
         notes.append(f"which lines the target's machine wrote after {what} could not be read from that server's drive")
-    return faults, notes
+    if unknown and not faults:
+        raise Incomplete("; ".join(unknown))
+    return faults, notes + unknown
 
 
 def look(folder):

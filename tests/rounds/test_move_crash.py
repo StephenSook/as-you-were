@@ -620,6 +620,14 @@ def test_where_the_counts_are_missing_or_stand_still_before_the_crash_the_round_
         move_crash.judge(has)
 
 
+def test_looks_that_could_not_tell_whose_a_monitor_is_are_none():
+    has = counted(*AGREED, b=9)
+    for row in has["watch-a"][30:50]:
+        row["unsure"] = [7]
+    with pytest.raises(move_crash.Incomplete, match="server a was not looked at all the time"):
+        move_crash.judge(has)
+
+
 @pytest.mark.parametrize("which", [["a"], ["a", "b"]])
 def test_looks_that_never_have_the_machine_are_no_recording_from_before_the_counts(which):
     has = counted(*AGREED, b=9)
