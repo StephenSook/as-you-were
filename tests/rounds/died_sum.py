@@ -10,7 +10,11 @@ A list that was written before the runs began has to be there (orders.txt, see o
 list says why it is not. The test was repaired between some of them. So the numbers of one way to die are those of the runs
 with the newest tests of that way, however they ended, and every other run is shown above them.
 
+A run counts and is packed only when its files were searched for the keys of its servers and none is in them (key-scan.json, which
+died.py writes). searched-before.txt names the runs that were played before that search was there.
+
 How long nobody answered is counted from one good answer to the next one."""
+from hashlib import sha256
 import json
 from pathlib import Path
 import sys
@@ -21,10 +25,12 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
 import cluster_sum
 from cluster_sum import name_of, plain, runs, spread, with_numbers
 import died
+from disks_judge import SCAN, searched
 import ordered
 
 SEC, HIT = 10**9, "worker-3"
 MARK = "control.jsonl"  # Every run has it that came as far as machines.
+BEFORE = HERE / "searched-before.txt"
 
 
 def rows(path):
@@ -62,6 +68,18 @@ def machine(root, i, before, after, since):
                 marker=looks[-1]["disk"] == good[0]["disk"], silent_s=max(b - a for a, b in zip(ends, ends[1:]) if b > since) / SEC,
                 looks=len(looks), answered=len(good), boots=starts,
                 gone_s=(looks[-1]["at_ns"] - ends[-1]) / SEC if looks[-1] is not good[-1] else None)
+
+
+def known_as(root):
+    """A run by what its control nodes said, each with its time: so no two have the same."""
+    return sha256((root / MARK).read_bytes()).hexdigest()
+
+
+def no_key(root):
+    """Refuses a run that was not searched for the keys of its servers, or holds one, however it ended."""
+    said, before = searched(root), {line.split()[0] for line in BEFORE.read_text().splitlines() if line[:1] != "#"}
+    if said != "checked" and ((root / SCAN).exists() or known_as(root) not in before):
+        raise ValueError(f"{root}: the search for keys of its servers says {said}. Keep this folder private")
 
 
 def judge(root):
@@ -135,6 +153,8 @@ def summary(folder):
     if order is None:
         raise ValueError(f"{folder}: there is no list that was written before the runs")
     with runs(folder, MARK) as roots:
+        for root in roots:
+            no_key(root)
         done = [root for root in roots if "broke" not in order[root.name][1]]
         if odd := [root.name for root in roots if (root / "way.json").is_file() != (root in done)]:
             raise ValueError(f"{folder}: the list and the files do not agree on whether these broke off: {', '.join(odd)}")
@@ -161,8 +181,10 @@ def summary(folder):
 
 
 def pack(source, target):
-    target.mkdir(parents=True, exist_ok=True)
     with runs(source, MARK) as found:
+        for run in found:
+            no_key(run)
+        target.mkdir(parents=True, exist_ok=True)
         for run in found:
             with tarfile.open(target / (run.name + ".tar.xz"), "x:xz") as tar:
                 tar.add(run, run.name, filter=plain)

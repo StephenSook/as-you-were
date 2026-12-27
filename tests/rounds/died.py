@@ -124,14 +124,14 @@ def searched_after(root):
     """When all is taken down, all files of this run are searched for the keys of its servers. key-scan.json has what came out, and only
     "checked" lets anybody else see the folder. With any other word the program ends with KEY, however the run itself ended."""
     broke = None
-    with Rig(DESK).keys(folder_of(DESK)) as keys:
+    with Machine(0).keys(folder_of(DESK)) as keys:
         try:
             yield
         except BaseException as error:
             broke = error
             raise
         finally:
-            search([*keys, *(folder_of(n) / "ssh_host_ed25519_key" for n in SERVERS)], root)
+            search(keys, root)
             if (said := searched(root)) != "checked":
                 if broke:
                     traceback.print_exception(broke)

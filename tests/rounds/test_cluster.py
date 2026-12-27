@@ -331,6 +331,33 @@ def test_a_machine_that_is_moved_before_the_crash(monkeypatch):
     assert said == [("machine", "move"), *[("machine", "get")] * 3, "it answers"]
 
 
+@pytest.mark.parametrize("kind", ["qemu", "metal"])
+def test_the_keys_of_all_four_servers_are_searched_for(tmp_path, monkeypatch, kind):
+    """Of a server on this computer the key files lie here. Each server says its own ones besides, and the desk what virtax has."""
+    monkeypatch.setenv("AYW_RIG", kind)
+    asked = []
+
+    def call(self, action, *words, timeout=0):
+        if action == "show":
+            return f"login_file={tmp_path}/login-{self.number}\n"
+        asked.append((self.number, *words))
+        return f"what only {self.number} says to {words[0].rpartition('/')[2]}\n"
+    monkeypatch.setattr(cluster.Rig, "call", call)
+    for n in (60, 61, 62, 63):
+        (tmp_path / f"ayw160-{n}").mkdir()
+        (tmp_path / f"ayw160-{n}/ssh_host_ed25519_key").touch()
+    with cluster.Machine(0).keys(tmp_path / "ayw160-63") as keys:
+        *files, own = keys
+        said = own.read_text()
+        assert own.stat().st_mode & 0o77 == 0
+    here = ["key", *(f"ayw160-{n}/ssh_host_ed25519_key" for n in (60, 61, 62, 63))]
+    assert files == [tmp_path / name for name in (here if kind == "qemu" else [f"login-{n}" for n in (60, 61, 62, 63)])]
+    assert not own.exists() and len(said.splitlines()) == len(asked) == 9
+    assert {number for number, _ in asked[:5]} == {"63"} and [name.rpartition("/")[2] for _, name in asked[:5]] == [
+        "api-key", "kek", "node-key", "ca-key.pem", "id_ed25519"]
+    assert asked[5:] == [(str(n), "cat /etc/ssh/ssh_host_*_key") for n in (60, 61, 62, 63)]
+
+
 def test_a_machine_from_a_point_of_another_one(monkeypatch):
     """The one that the point was taken of is stopped before the other one begins, so that each worker has its four."""
     said = []

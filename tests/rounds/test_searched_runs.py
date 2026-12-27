@@ -14,6 +14,8 @@ import page
 from stock import KEY
 
 SERVERS = (60, 61, 62, 63)
+API = "/root/cluster/.virtax-state/api-key"
+ONLY_THERE = (API, *(f"/root/cluster/.virtax-state/{name}" for name in ("kek", "node-key", "ca-key.pem")), "/root/.ssh/id_ed25519")
 PROGRAMS = {"died": (died, "died.py", "reset"), "page": (page, "page.py", "read"), "died_alone": (died_alone, "died_alone.py")}
 NAMES = pytest.mark.parametrize("name", PROGRAMS)
 
@@ -21,7 +23,7 @@ NAMES = pytest.mark.parametrize("name", PROGRAMS)
 @pytest.fixture
 def keys(tmp_path, monkeypatch):
     """The state folder of four servers, as cluster.sh leaves it, and what the fourth one says of virtax' own key."""
-    state, made = tmp_path / "state", {"api": secrets.token_hex(34)}
+    state, made = tmp_path / "state", {name: secrets.token_hex(34) for name in (*ONLY_THERE, *(f"rsa of {n}" for n in SERVERS))}
     for place in ("key", *(f"ayw160-{n}/ssh_host_ed25519_key" for n in SERVERS)):
         path = state / place
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -30,10 +32,11 @@ def keys(tmp_path, monkeypatch):
     monkeypatch.setenv("AYW_STATE", str(state))
     monkeypatch.setenv("AYW_NET", "160")
 
-    def desk(rig, command, timeout=0):
-        assert (rig.number, command) == ("63", "cat /root/cluster/.virtax-state/api-key")
-        return made["api"] + "\n"
-    monkeypatch.setattr(died.Rig, "desk", desk)
+    def call(rig, action, command, timeout=0):
+        name = f"rsa of {rig.number}" if command == "cat /etc/ssh/ssh_host_*_key" else command.removeprefix("cat ")
+        assert action == "ssh" and (name not in ONLY_THERE or rig.number == "63")
+        return made[name] + "\n"
+    monkeypatch.setattr(died.Rig, "call", call)
     return made
 
 
@@ -82,7 +85,7 @@ def test_a_run_without_a_key_ends_as_it_did(keys, ends, name, capsys):
 
 
 @NAMES
-@pytest.mark.parametrize("which", ["api", "key", *(f"ayw160-{n}/ssh_host_ed25519_key" for n in SERVERS)])
+@pytest.mark.parametrize("which", [*ONLY_THERE, "key", *(f"ayw160-{n}/ssh_host_ed25519_key" for n in SERVERS), "rsa of 60", "rsa of 62"])
 def test_a_key_of_each_server_is_found(keys, ends, name, which, tmp_path, capsys):
     with pytest.raises(SystemExit) as end:
         ends(name, keys[which])
@@ -96,7 +99,7 @@ def test_a_key_of_each_server_is_found(keys, ends, name, which, tmp_path, capsys
 def test_a_run_that_breaks_off_is_searched_too(keys, ends, name, error, leak, tmp_path, capsys):
     """What broke it off is told in any case, and a key says more than that."""
     with pytest.raises(SystemExit if leak else type(error)) as end:
-        ends(name, keys["api"] if leak else "nothing", error)
+        ends(name, keys[API] if leak else "nothing", error)
     told = capsys.readouterr()
     assert said(tmp_path / "run") == ("FOUND" if leak else "checked") and ("Keep this folder private" in told.out) == leak
     assert not leak or end.value.code == KEY and type(error).__name__ in told.err
@@ -104,7 +107,7 @@ def test_a_run_that_breaks_off_is_searched_too(keys, ends, name, error, leak, tm
 
 @NAMES
 def test_without_a_search_it_is_no_good_end(keys, ends, name, tmp_path, capsys):
-    (tmp_path / "state/ayw160-61/ssh_host_ed25519_key").unlink()
+    (tmp_path / "state/ayw160-61/ssh_host_ed25519_key").write_text("")
     with pytest.raises(SystemExit) as end:
         ends(name, "nothing")
     assert (end.value.code, said(tmp_path / "run")) == (KEY, "unchecked") and "says unchecked. Keep this folder private." in capsys.readouterr().out
