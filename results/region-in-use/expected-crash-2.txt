@@ -1,0 +1,5 @@
+Written at 2026-12-27 00:05:07 UTC, before the turn.
+What repair-crash-2 has to show: tests/qemu/short.sh <server> crash with the tests of dbd35a675, which compares virtax overcommit as
+a number, and the release of cacfb9306, as in repair-crash-1. Every check is ok, "short: all as it has to be", the two checks that
+fell wrong in repair-crash-1 among them: "virtax promises the region once" and "and twice when that is written". It is a new round
+with its own name, and repair-crash-1 stays as it fell.

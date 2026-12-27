@@ -1,0 +1,30 @@
+memory free at the start: 41 GB
+04:19:58 crash repair-crash-2 begins, tests dbd35a675adceefed1fed2ed27b960a9fc3ee2dd, cacfb9306c714b772f950b788e181e38ff7dd055, 41 GiB of memory
+ok    virtax promises the region once
+ok    and twice when that is written
+ok    without a machine there is room
+│ Waiting for the disk dsk_23ebc83db7f0305e331e…
+│ Creating machine mch_19b2fdf7f99ef6e10efc
+ok    one machine fits
+│ Waiting for the disk dsk_e0af6f5df741ad3968d3…
+│ Creating machine mch_9499111c02754f5f7448
+ok    two are more than there is, and the first line says so
+      TOO SMALL: the machines here may still take 1319 MiB of the kept region, and 758 MiB are left. When it is full, a machine that needs one more page stands still until there is room again, with a crash or without one. Stop a machine, or give the region more: install.sh --region
+ok    the second line has both numbers
+ok    and they are those that the module gives
+ok    the second Linux waits all the same
+ok    and no strict machine is kept from starting by it
+      both write 640 MiB now and keep them
+ok    the region is full
+ok    a machine stands still, and both are shown as running
+      2 of 2 did not answer
+ok    the second Linux still waits
+PLANTED: a panic
+ok    it went on in a second Linux with both machines
+│ Stopping machine mch_9499111c02754f5f7448
+│ Waiting for: it runs, and it waits for this server's view of the cluster to catch up
+ok    when the other is stopped it goes on, in the same start
+│ Stopping machine mch_19b2fdf7f99ef6e10efc
+ok    and without them there is room again
+short: all as it has to be
+04:21:20 crash repair-crash-2 ended with 0
