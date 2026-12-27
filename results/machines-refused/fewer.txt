@@ -1,0 +1,20 @@
+ok    virtax counts all processors
+│ Waiting for the disk dsk_3c579e434b94501ed6d4…
+ok    a machine with as many as the server has is taken
+PLANTED: a panic on processor 3
+ok    it went on in a second Linux with the machine
+ok    that machine has all its processors
+ok    the second Linux runs on one processor less
+ok    and virtax counts as many
+│ Waiting for the disk dsk_08b2c2fb64d7381749f8…
+      {"failure":"exhausted","reason":"no worker has room for the machine"} 
+ok    a new one with as many as there were is refused, for want of room
+│ Waiting for the disk dsk_8bffce4e9f4c2e603a46…
+ok    and one with as many as are left runs
+│ Stopping machine mch_31e0e43442e002d5c9c6
+│ Stopping machine mch_8d8033a3b176793c8085
+Connection to 192.168.183.12 closed by remote host.
+ok    after the restart virtax counts all of them
+│ Waiting for the disk dsk_72c382f39514e0029804…
+ok    and takes the larger machine again
+fewer: all as it has to be

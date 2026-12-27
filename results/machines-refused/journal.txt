@@ -1,0 +1,36 @@
+Dec 27 04:36:22.180585 ayw183-2 raise-first: 1264 ms the worker is told of 1 machines
+Dec 27 04:36:22.180589 ayw183-2 raise-first: 1265 ms this program's place among those that are ended when memory runs out: -999
+Dec 27 04:36:22.180592 ayw183-2 raise-first: 1327 ms the server's own drives are there
+Dec 27 04:36:22.180595 ayw183-2 raise-first: 1385 ms the storage server is started
+Dec 27 04:36:22.180597 ayw183-2 raise-first: 3489 ms the network is there
+Dec 27 04:36:22.180600 ayw183-2 raise-first: 3514 ms machine mch_31e0e43442e002d5c9c6 goes on
+Dec 27 04:36:22.180603 ayw183-2 raise-first: 3515 ms of this crash no machine is known to be the cause
+Dec 27 04:36:22.180606 ayw183-2 raise-first: 3517 ms 3 of 4 processors run: the one that this server started with (APIC id 0) stays out until the next start
+Dec 27 04:36:22.180609 ayw183-2 raise-first: 3519 ms what the dead Linux died of is kept
+Dec 27 04:36:22.180613 ayw183-2 raise-first: 7471 ms card 0000:00:1f.2 (8086:2922) offers no reset: it has its driver now, ahci
+Dec 27 04:36:22.180616 ayw183-2 raise-first: 7472 ms card 0000:00:1f.3 (8086:2930) has no driver here and never had the bus in the dead Linux: nothing to forget
+Dec 27 04:36:22.180619 ayw183-2 raise-first: 7472 ms loaded: Linux 7.0.0-56-generic and /usr/lib/raise/second-7.0.0-56-generic.img, 5 cards that can write
+Dec 27 04:36:22.180622 ayw183-2 raise-first: 7473 ms line: memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0 pci=lastbus=0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled libahci.ignore_sss=1 iommu=soft no_ipi_broadcast=1 reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 initrdmem=0,1 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=4df4856d5f97d14c@0x101000000 raise.boot=3babf6c0-c3c4-44a3-bbe8-094c8496a740
+Dec 27 04:36:22.180625 ayw183-2 raise-first: 7473 ms note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+Dec 27 04:36:22.180628 ayw183-2 raise-first: 7474 ms note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+Dec 27 04:36:22.180630 ayw183-2 raise-first: 7474 ms this Linux has 3716 MiB and 3 processors, before it had 1924 MiB; the dead one had 4377 more
+Dec 27 04:36:22.180633 ayw183-2 raise-first: 7475 ms 0 pieces with 0 bytes stay away because they are in use
+Dec 27 04:36:22.180652 ayw183-2 raise-first: 7475 ms 127 MiB at 0x0 stay away: this Linux woke in a part of it
+Dec 27 04:36:22.180660 ayw183-2 raise-first: 7476 ms 112 MiB at 0x68000000 stay away: this Linux woke in a part of it
+Dec 27 04:36:22.180663 ayw183-2 raise-first: 7477 ms 15 MiB at 0x78000000 stay away: this Linux woke in a part of it
+Dec 27 04:36:22.180666 ayw183-2 raise-first: 7477 ms 80 MiB at 0x218000000 stay away: this Linux woke in a part of it
+Dec 27 04:36:22.180669 ayw183-2 raise-first: 7478 ms 16 MiB at 0x288000000 stay away: this Linux woke in a part of it
+Dec 27 04:36:22.180672 ayw183-2 raise-first: 7478 ms 696 ms: looked
+Dec 27 04:36:22.180675 ayw183-2 raise-first: 7479 ms 696 ms: marked
+Dec 27 04:36:22.180678 ayw183-2 raise-first: 7479 ms 857 ms: place
+Dec 27 04:36:22.180681 ayw183-2 raise-first: 7480 ms 857 ms: enough
+Dec 27 04:36:22.180683 ayw183-2 raise-first: 7481 ms 3653 ms: loaded
+Dec 27 04:36:22.180686 ayw183-2 raise-first: 7481 ms 3703 ms: memory
+Dec 27 04:36:22.180689 ayw183-2 raise-first: 7482 ms 3949 ms: checked
+Dec 27 04:36:22.180692 ayw183-2 raise-first: it went on in a second Linux with 1 of 1 machines
+IDX BOOT ID                          FIRST ENTRY                 LAST ENTRY
+ -4 a72b133506de497c99742b0951c5ab21 Sun 2026-12-27 04:35:11 UTC Sun 2026-12-27 04:35:42 UTC
+ -3 4cff7ef9ea59418aa1218e6f06f48c3d Sun 2026-12-27 04:35:45 UTC Sun 2026-12-27 04:35:51 UTC
+ -2 658ba903a61b4db99c5553aba12224c8 Sun 2026-12-27 04:35:56 UTC Sun 2026-12-27 04:36:05 UTC
+ -1 3babf6c0c3c444a3bbe8094c8496a740 Sun 2026-12-27 04:36:22 UTC Sun 2026-12-27 04:36:55 UTC
+  0 3bdee04e30764218b6657e7fd3edbd65 Sun 2026-12-27 04:37:00 UTC Sun 2026-12-27 04:37:31 UTC
