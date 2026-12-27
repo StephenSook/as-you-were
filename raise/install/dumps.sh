@@ -15,6 +15,8 @@ known=(kdump-tools.service kdump-tools-dump.service kdump.service)
 rule=50-kdump-tools.rules
 # Each link that `off` made.
 made=/var/lib/raise/links
+# The units as they were before the installation (install.sh).
+before=/var/lib/raise/before/units
 
 runs() { # runs <unit>: whether it is there and nobody has switched it off. Without an answer it counts as one that runs
   case $(timeout -k 2 20 systemctl show --property LoadState --value "$1") in masked | not-found) return 1 ;; esac
@@ -64,21 +66,32 @@ check() {
   return "$bad"
 }
 
+# The name of a link on the drive before the link itself: a crash between the two then leaves a name without its link, and
+# `on` passes over that.
+note() { echo "$1" >> "$made" && sync "$made"; }
+was_on() { awk -v unit="$1" '$1 == unit && $2 != "masked" { on = 1 } END { exit !on }' "$before" 2> /dev/null; }
+
 off() {
   local unit link
   mkdir -p "${made%/*}"
   for unit in "${known[@]}"; do
-    # Says so itself when it cannot, for example when the unit's own file lies where the link has to be.
     link=/etc/systemd/system/$unit
-    [ "$(readlink "$link")" != /dev/null ] || continue
-    if systemctl mask --quiet "$unit" 2> /dev/null; then echo "$link" >> "$made"; else echo "$unit cannot be switched off"; fi
+    if [ "$(readlink "$link")" = /dev/null ]; then
+      # Switched off and not named, where it was on before the installation: an earlier call that a crash cut short
+      # between the link and its name.
+      if ! grep -qxF -- "$link" "$made" 2> /dev/null && was_on "$unit"; then note "$link"; fi
+      continue
+    fi
+    note "$link"
+    # Says so itself when it cannot, for example when the unit's own file lies where the link has to be.
+    systemctl mask --quiet "$unit" 2> /dev/null || echo "$unit cannot be switched off"
   done
   if [ "$(readlink "/etc/udev/rules.d/$rule")" != /dev/null ]; then
     if [ -e "/etc/udev/rules.d/$rule" ]; then
       echo "/etc/udev/rules.d/$rule is somebody's own file and stays"
     else
+      note "/etc/udev/rules.d/$rule"
       ln -s /dev/null "/etc/udev/rules.d/$rule"
-      echo "/etc/udev/rules.d/$rule" >> "$made"
       udevadm control --reload
     fi
   fi
