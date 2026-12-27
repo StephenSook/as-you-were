@@ -97,7 +97,7 @@ for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [1024, 768],
   })
 
 test('virtual servers have no breakdown of the silence', async ({ page }) => {
-  for (const path of ['/', '/?run=one']) {
+  for (const path of ['/?run=three', '/?run=one']) {
     await page.goto(path)
     await expect(page.locator('.crash')).toBeEnabled()
     await expect(page.locator('.recovery')).toHaveCount(0)

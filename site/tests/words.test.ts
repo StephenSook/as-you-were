@@ -14,18 +14,22 @@ const run = (parts: Partial<Run>): Run => ({
 const one = { n: 1, of: 1 }
 const counted = (value: number) => ({ value }) as Counted
 
-test('the second button says what the run is that it opens, and has no count, for the newest one is of another build', () => {
+test('the second button says what the run is that it opens, whichever run comes first, and has no count', () => {
   const [first, real] = [run({ id: 'first' } as Partial<Run>), run({ id: 'real', real: true, servers: 1, machine: one } as Partial<Run>)]
   const ways = (...runs: Run[]): string[][] => [...otherHtml(runs).matchAll(/<a class="([^"]*)" href="([^"]*)"[^>]*>(.*?)<\/a>/g)].map(([, kind, href, said]) => [kind!, href!, said!.replace(/<[^>]*>/g, '')])
   expect(ways(first, real)).toEqual([
     ['to-real', 'evidence/#real', 'A crash of the real server, recorded'],
-    ['to-first', './', 'A crash of three virtual servers, recorded'],
+    ['to-virtual', './', 'A crash of three virtual servers, recorded'],
+  ])
+  expect(ways(real, first)).toEqual([
+    ['to-real', './', 'A crash of the real server, recorded'],
+    ['to-virtual', 'evidence/#first', 'A crash of three virtual servers, recorded'],
   ])
   expect(ways({ ...first, servers: 1 }, real)[1]![2]).toBe('A crash of one virtual server, recorded')
   // A made-up run was not recorded.
   expect(ways({ ...first, sample: true }, { ...real, sample: true }).map(([, , said]) => said)).toEqual(['A crash of the real server', 'A crash of three virtual servers'])
-  // Without a second run there is no second button, and also when the page begins with the real one.
-  expect([[], [first], [first, first], [real, first]].map((runs) => otherHtml(runs))).toEqual(['', '', '', ''])
+  // Without a run of the other kind there is no second button.
+  expect([[], [first], [first, first], [real]].map((runs) => otherHtml(runs))).toEqual(['', '', '', ''])
 })
 
 test('across from the name stands the count of the long series, and on a small screen the same in two lines', () => {

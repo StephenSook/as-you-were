@@ -133,7 +133,8 @@ function again(run: Run, { series, limits }: Evidence): string {
   const release = releaseIn(limits)
   if (!run.earlier || !release) return ''
   const released = series.filter((one) => buildIn(one).startsWith(release))
-  const later = released.find((one): one is Tally => !isRun(one) && one.like === run.id)
+  // The long series is this crash too, when it is of as many servers of the same kind.
+  const later = released.find((one) => (isLong(one) ? one.real === run.real && one.servers === run.servers : !isRun(one) && one.like === run.id))
   const build = released[0] ? buildOf(released[0]) : `build ${release}`
   return `<p>This was my ${buildOf(run)}. ${later
     ? `The release, ${build}, did it again in <a href="#${rowOf(later)}">${shown(later.went_on.value)} of ${shown(later.of.value)}</a> crashes.`
@@ -143,12 +144,14 @@ function again(run: Run, { series, limits }: Evidence): string {
 const computers = ({ cpu, plain }: Run): string => (!apart({ cpu, plain }) ? ''
   : `<p>The processor of the computer with virtax alone was an ${escape(plain.cpu)}, and the one of my run an ${escape(cpu)}.</p>\n`)
 
+// A long series has its own part at the top. Here is only the round of it that the first page plays, and the moving picture is of another one.
 function crash(run: Run, e: Evidence): string {
   const { repo } = e
-  return `<section id="${run.id}">
-<h2>${crashOf(run)}</h2>
+  const long = isLong(run)
+  return `<section id="${run.id}${long ? '-round' : ''}">
+<h2>${long ? `The first of the ${shown(run.rounds.value)} crashes` : crashOf(run)}</h2>
 <p>${labelled(run, repo)} <a href="../?run=${run.id}">Play it</a></p>
-${again(run, e)}${run.real && !run.sample ? movingHtml(run, e.moving) : ''}${beside(run, repo)}${computers(run)}${roundHtml(run, run, repo)}
+${again(run, e)}${run.real && !run.sample && !long ? movingHtml(run, e.moving) : ''}${beside(run, repo)}${computers(run)}${roundHtml(run, run, repo)}
 ${roundHtml(run.plain, run, repo)}
 </section>`
 }

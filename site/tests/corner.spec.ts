@@ -16,7 +16,7 @@ const boxes = (page: Page, names: string[]) => page.evaluate((all) => all.map((n
   return { name, left, right, top, bottom }
 }), names)
 
-for (const [path, id] of [['/', 'three'], ['/?run=real', 'real']] as const)
+for (const [path, id] of [['/', 'real-hundred'], ['/?run=three', 'three']] as const)
   test(`${path}: a wide screen has its count beside the headline, and it keeps clear of all else before and after the crash`, async ({ page, run }) => {
     const long = run('real-hundred') as unknown as Long
     const sizes = [[1920, 1080], [1440, 900], [1366, 768], [1280, 720], [1180, 820], [1152, 720], [1100, 900], [1100, 700]] as const
@@ -55,7 +55,7 @@ for (const [path, id] of [['/', 'three'], ['/?run=real', 'real']] as const)
 test('a screen without that room has them in two lines, the first ones under the stage, and the run keeps its place', async ({ page, run }) => {
   test.slow()
   const long = run('real-hundred') as unknown as Long
-  for (const path of ['/', '/?run=real'])
+  for (const path of ['/', '/?run=three'])
     for (const [width, height] of [[1024, 768], [768, 1024], [414, 896], [390, 844], [360, 740], [320, 568]] as const) {
       await page.setViewportSize({ width, height })
       await page.goto(path)

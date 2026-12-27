@@ -1,6 +1,6 @@
 import { basename, dirname } from 'node:path'
 import type { Recovery } from '../src/data/run.ts'
-import { Refused, whole } from './rounds.ts'
+import { type Comeback, Refused, whole } from './rounds.ts'
 
 const order: Recovery['step'][] = ['stop', 'linux', 'told', 'drives', 'storage', 'network', 'goes', 'answer']
 
@@ -55,4 +55,20 @@ export function recoveryOf(lines: string[], name: string, commit: string | null,
     throw fault(`the parts do not add up to the silence of ${pause} ms`)
   }
   return parts
+}
+
+// The same for a series without such a table, from the round alone. The server wrote down how long after the stop of the other processors
+// each step was done, and the judges say how long the caller heard nothing. What is left is before the stop and after the machine went on.
+// Nothing here says how much of it is which, so each of the two is given as anything from none of it to all of it.
+export function recoveryIn({ steps }: Comeback, [from, to]: [number, number]): Recovery[] {
+  const done = [steps.linux, steps.told, steps.drives, steps.storage, steps.network, steps.goes]
+  const left = to - from - steps.goes
+  if (left < 0) throw new Refused(`the machine went on ${steps.goes} ms after the stop, and the caller heard nothing for ${to - from} ms alone`)
+  let end_ms = from + left / 2
+  const between = order.slice(1, -1).map((step, i): Recovery => {
+    const ms = done[i]! - (done[i - 1] ?? 0)
+    end_ms += ms
+    return { step, min_ms: ms, max_ms: ms, end_ms }
+  })
+  return [{ step: 'stop', min_ms: 0, max_ms: left, end_ms: from + left / 2 }, ...between, { step: 'answer', min_ms: 0, max_ms: left, end_ms: to }]
 }

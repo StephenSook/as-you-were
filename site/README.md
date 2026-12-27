@@ -30,13 +30,13 @@ Then `tests/ci/served.py` asks the public address for each file that was built a
 
 | Id | Address | What crashed |
 |---|---|---|
-| `three` | the first page | three virtual servers together |
-| `real` | `?run=real` | one real server |
+| `real-hundred` | the first page, and `/evidence/` begins with it | one real server a hundred times, under four loads. The film is its first round |
+| `three` | `?run=three` | three virtual servers together |
+| `real` | `?run=real` | one real server, with an earlier build |
 | `one` | `?run=one` | one virtual server |
 | `one-of-three` | none, it is only in the table on `/evidence/` | one of three servers |
 | `public` | none, it is only in the table on `/evidence/` | one virtual server in each job on GitHub's public computers |
 | `real-later`, `one-of-three-later` | none, they are only in the table on `/evidence/` | one real server, and one of three, each with a later build |
-| `real-hundred` | none, `/evidence/` begins with it, and it is in the table there | one real server a hundred times, under four loads |
 | `three-earlier` | none, it is only in the table on `/evidence/` | three virtual servers, with the build before that of `three` |
 | `session` | none, it is on `/evidence/`, after the hundred | one virtual server, under an open transaction of `psql` |
 | `kubernetes` | none, it is on `/evidence/` with the picture of `docs/pictures/` | one virtual server, under a small Kubernetes |
@@ -46,15 +46,17 @@ The rule is fixed: the first round of a series, and in it the first machine. The
 An entry with `"table": true` has no film. One with `"text": true` is the text of an open session.
 One with `"jobs": true` was played on public computers. Its `plain` may be missing: then the page says that nothing stands beside it.
 One with `"like": "<id>"` is the crash of that entry once more, with another build. It has only `ours`, and only a row in the table.
-One of these with `"loads": true` was played under several loads. It has a part of its own on `/evidence/`, with a bar for each crash.
+One with `"loads": true` was played under several loads. It has a part of its own on `/evidence/`, with a bar for each crash.
+The first page plays the topmost entry that has a film.
 One with `"watched": true` was watched by a Kubernetes. The page has only its count and its picture, which has to name both rounds.
 
 The rounds need not be of one build. The table on `/evidence/` has the name of the build over its rows, and each chart names its own. The name comes from the version that the server gave (`vx 0.1.19+ayw.<commit>`).
 For another series, change the path here and nothing else. Its numbers must be in `results/facts.json` first.
 The sample has a list of its own, `tests/rounds/rounds.json`, with the same ids. So a change here does not touch the tests on the sample.
 
-The second button of the first screen opens the first run of a real server, and there the same button leads back. It has no count: the newest one, in the table on `/evidence/`, is of another build than that run. Which run is one of a real server is in its files (`"rig": "metal"`).
+The second button of the first screen leads from a real server to the first run of virtual ones, and from those to the first run of a real one. It has no count: that one comes at the end of the run. Which run is one of a real server is in its files (`"rig": "metal"`).
 Without scripts the button leads to that run on `/evidence/`.
+The list of the sample begins with three virtual servers, so that both ways are tested.
 
 Across from the name stands the count of the entry with `"loads": true`, and it leads to its part of `/evidence/`, which begins with it. A screen without that room has it in two lines under the stage.
 
@@ -75,6 +77,8 @@ It stops when the picture does not show the round that `rounds.json` names as `r
 
 For the recorded crash of a real server, `scripts/recovery.ts` reads `two-seconds.txt` from the series folder.
 The round folder names the column. Each row must agree with its `FACT` line from the same build.
+A series with `"loads": true` has no such table. There the build reads the steps that the server wrote into `kept.txt` of the round. It does not know then how the rest of the silence is shared between the time before the stop and the time after the machine went on, so it gives each of the two as a range from 0 on.
+When the answers of the round are packed, `open/<round>/` of the series has to have them as they are in the archive, because each of them is a link to its line. The build compares the two.
 The caller timed the silence between answers. The server timed the steps from the order to stop the other processors.
 The caller cannot see that order. An earlier stop leaves more time for the answer, a later stop less.
 Both pairs of limits must give the caller's exact wait. The replay places the stop halfway between its limits.

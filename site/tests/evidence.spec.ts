@@ -65,7 +65,7 @@ test('the table of all rounds has one row for my change and one for virtax alone
   expect(await page.content()).not.toContain('verdict.json')
   // The reader has to know which machines are counted when some servers stayed up. No film and no chart is there to tell it.
   await expect(page.locator('p', { hasText: 'only its own machines are counted' })).toHaveText('Where one of three virtual servers crashes, only its own machines are counted.')
-  await expect(page.locator('main section[id]:not(#session, #real-hundred, #kubernetes)')).toHaveCount(ids.length)
+  await expect(page.locator('main section[id]:not(#session, #real-hundred, #real-hundred-round, #kubernetes)')).toHaveCount(ids.length)
   // Virtax is built so that such a write can be lost, and its makers say it. The page lets them.
   const said = page.locator('p', { hasText: 'no fault of virtax' })
   const [theirs, where] = [said.locator('a').first(), 'https://docs.virtax.dev/concepts/disks']
@@ -78,7 +78,7 @@ test('the table of all rounds has one row for my change and one for virtax alone
 test('each row of the table stands under the build that it is about, and a row of another build cannot be missed', async ({ page, run }) => {
   await page.goto('/evidence/')
   const builds = new Map<string, string[]>()
-  for (const id of ['real-hundred', 'three-next', ...counted, 'public']) {
+  for (const id of ['three-next', 'three', 'real', 'real-hundred', 'one', 'one-of-three', 'public']) {
     const build = run(id).version.split('+')[1]!.replace('ayw.', '')
     builds.set(build, [...(builds.get(build) ?? []), id])
   }
@@ -139,6 +139,13 @@ test('the long series has a part of its own: each load with its count, and a bar
   await expect(part.locator('table tbody tr')).toHaveText(each.map(({ name, words, went_on, of }) => `${name}: ${words.text}${went_on.value} of ${of.value}`))
   await expect(page.locator('tr[data-tally="real-hundred"] th')).toHaveText('One real server crashes under two loads, with my change')
   await expect(page.locator('tr[data-tally="real-hundred"] td').nth(2)).toHaveText(longest!.text)
+  // virtax alone was not crashed under these loads. It has its row at the short series, and here it stands only beside the round with a film.
+  await expect(page.locator('tr[data-tally="real-hundred"]')).toHaveCount(1)
+  const first = page.locator('#real-hundred-round')
+  await expect(first.locator('h2')).toHaveText(`The first of the ${rounds.value} crashes`)
+  await expect(first.locator('a', { hasText: 'Play it' })).toHaveAttribute('href', '../?run=real-hundred')
+  await expect(first.locator('svg.chart[data-run="real-hundred"]')).toHaveCount(1)
+  await expect(first.locator('svg.chart[data-control="real-hundred"]')).toHaveCount(1)
 
   // The scale is a rule from before the data: from 0 to 4 s, so that no choice of the range makes a wait look short.
   const drawing = part.locator('svg.waits')
@@ -272,9 +279,11 @@ for (const id of ids)
 
 test('virtax alone has its own chart on the same scale, its line ends at the crash, and it says how it ended', async ({ page, run }) => {
   await page.goto('/evidence/')
-  await expect(page.locator('svg.chart[data-run]')).toHaveCount(ids.length)
-  await expect(page.locator('svg.chart[data-control]')).toHaveCount(ids.length)
-  for (const id of ids) {
+  // The long series has its first round here.
+  const all = [...ids, 'real-hundred']
+  await expect(page.locator('svg.chart[data-run]')).toHaveCount(all.length)
+  await expect(page.locator('svg.chart[data-control]')).toHaveCount(all.length)
+  for (const id of all) {
     const { plain } = run(id)
     const figure = page.locator(`figure:has([data-control="${id}"])`)
     await expect(figure.locator('figcaption')).toHaveText('virtax v0.1.19 alone')

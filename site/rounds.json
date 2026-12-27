@@ -1,5 +1,5 @@
 {
-  "real-hundred": { "ours": "rented-4/h-001", "like": "real", "loads": true },
+  "real-hundred": { "ours": "rented-4/h-001", "plain": "rented-controls-2/d-makers-1", "loads": true },
   "real-later": { "ours": "rented-3/e-1", "like": "real" },
   "three": { "ours": "three-59704e324/all/1", "plain": "cluster-plain-old/1" },
   "one-of-three-later": { "ours": "three-59704e324/one", "like": "one-of-three" },
