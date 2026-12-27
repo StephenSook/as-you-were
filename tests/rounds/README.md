@@ -817,6 +817,11 @@ which is outside of every repository. They name what lies on the server and are 
 
     python3 tests/rounds/disks_judge.py results/disks-1
 
+asks the judge again and prints a line for each disk.
+
+The rounds that count are in `results/three-disks`, with their plan. `disks_page.py` makes the tables of their page from the raw
+files, and `test_disks_played.py` judges the rounds again and holds the page against them.
+
 ## Dozens of machines on one server
 
 `dozens.py` makes many small machines on one server (`--machines`, 32), each with one processor and little memory (`--memory`, 128
@@ -828,6 +833,10 @@ those that did not (`not_on`). A machine of which the files do not say it is in 
 that did not go on. The rounds have to tell of one crash and of as many machines and disks as there are rounds. With virtax alone no
 machine may go on.
 
+A minute after its round each machine is asked again on a new connection, and it has to answer as the same machine. One that does
+not is counted as one that did not go on, and is in `stopped_later` too. The first run, `dozens-1`, did not ask that.
+
+- `later.jsonl`: what each machine answered then, and what virtax says that it waits for. `plan.json` says that it is asked.
 - `memory.jsonl`: before there is a machine (`empty`), before the crash, after it, and a minute later: what the server's Linux says
   (`MemTotal`, `MemAvailable`) and what the monitors of the machines take together, in KiB; what our module says of the kept region,
   in bytes; and what the server's QEMU has of the computer under it.
@@ -839,6 +848,9 @@ All callers run on the computer under the server, in one program. So the silence
 processors with its callers.
 
     python3 tests/rounds/dozens_judge.py results/dozens-1
+    python3 tests/rounds/dozens_judge.py --count results/dozens
+
+The second line reads all runs that lie packed in a folder and gives a line for each machine. `count.txt` there is what it says.
 
 ## Six more stock images
 
@@ -857,11 +869,7 @@ connection has to be gone.
 - `images.json`: the images with their digests. `region.json` is the kept region, as in the round of Postgres and Redis.
 
     python3 tests/rounds/images_judge.py results/images-1
-
-asks the judge again and prints a line for each disk.
-
-The rounds that count are in `results/three-disks`, with their plan. `disks_page.py` makes the tables of their page from the raw
-files, and `test_disks_played.py` judges the rounds again and holds the page against them.
+    python3 tests/rounds/images_judge.py --count results/images
 
 ## A crash after an ordinary restart
 
