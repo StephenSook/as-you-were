@@ -70,6 +70,20 @@ After the crash 64 % of what three processors got before it. So the missing proc
 - Beside the other loads the two numbers after the crash are too far apart. They are played once more, and these stay here.
 - Why the load gets less beside the others after a crash is not shown.
 
+## Which programs were played
+
+The hashes of the programs were kept for none of these rounds, and that is a gap. On 27 December a round of the same test, which is
+not here, turned out to have played a mix of two of our source trees, because both had been compiled into one folder. So we looked at the
+four of 26 December again.
+
+- `26-1647`: its three programs still lay in that folder. Made anew from the tree in its `where.txt`, in a folder of its own, they are
+  the same byte for byte ([`programs.txt`](26-1647/programs.txt)).
+- `26-1120`, `26-1310` and `26-2110`: this cannot be told by hashes. It follows from the times: each file in which the tree of such a round
+  differs from the one compiled before it was newer than that build, so it was compiled again, and for `26-2110` the folder was new.
+- The two of 24 December were not looked at again.
+
+Since 27 December the test writes the hashes down, and each source tree has a folder of its own.
+
 ## What this does not show
 
 - What a real IOMMU, a real drive or a real network card does. QEMU plays all three here.

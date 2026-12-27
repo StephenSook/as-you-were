@@ -24,6 +24,9 @@ second Linux it did not fail any more: [that has its own page](../restart). No r
 | `row/SHA256SUMS` | of the files as they are here |
 | `hang.txt` | the state of the first processor while the server hung, and the time of the reset by hand |
 
+The hashes of the programs of this round were not kept. That they were all made from the tree in `row/where.txt` follows from the times
+of its files and of the builds in the same folder, and [cannot be told by a hash](../iommu/README.md#which-programs-were-played).
+
 Taken out of both consoles: one word, the name of an application in Ubuntu's own list of AppArmor profiles, because our check of what
 goes into this repository refuses it. `(name)` stands there now.
 
