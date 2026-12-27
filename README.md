@@ -221,7 +221,7 @@ Waiting for the drive may explain the slower writes. I [didn't measure that wait
 - I ordered the panics on **one real server**, a freshly started AMD EPYC 4245P with one to nine small, single-disk machines. The other crash tests used virtual servers. There, a machine with three disks [went through 3 of 3 crashes](results/three-disks/README.md). I don't know how long the silence is with dozens of machines on one server. <!-- fact: three-disks-went-on -->
 - **AMD only** with Ubuntu 24.04 kernel `7.0.0-56-generic`. On other kernels `raise status` reports no protection.
 - **AVIC, encrypted machines (SEV), Secure Boot and crash dump tools** must be off. virtax's installer enables AVIC.
-- **I based this on virtax v0.1.19.** Four releases came after it. The last, [v0.1.23](https://github.com/boxd-sh/virtax/releases/tag/v0.1.23) of 27 December, closes the eight reports made since v0.1.22, by its makers' count. My tree has only those repairs that [my limits](docs/LIMITS.md#the-whole-list) name. <!-- not a result: dates of releases, and the makers' own count -->
+- **I based this on virtax v0.1.19.** Five releases came after it. The last, [v0.1.24](https://github.com/boxd-sh/virtax/releases/tag/v0.1.24) of 27 December, closes eight of the reports made against v0.1.23 and repairs four others in part, by its makers' count. My tree has only those repairs that [my limits](docs/LIMITS.md#the-whole-list) name. <!-- not a result: dates of releases, and the makers' own count -->
 - For **`virtio-pci` and `uhci_hcd`** (old USB controllers), I trust that the second Linux's reset stopped the card.
 
 [Full limits](docs/LIMITS.md) include [when `raise status` wrongly says yes](docs/LIMITS.md#where-raise-status-says-yes-and-should-say-no).
