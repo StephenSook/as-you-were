@@ -3,7 +3,8 @@
 
 At the end both nodes and all pods have to be the same ones, Ready since the same moment, and no container was started
 again. Each node has to have reported since the crash: else it would be Ready only because Kubernetes still waits for it. In
-between no line of the two requests that stayed open may say otherwise. The open sessions of psql, redis-cli and curl are
+between no line of the two requests that stayed open may say otherwise, and both have to be open at the last look. The first look
+after the crash has to begin after the clients had answers again. The open sessions of psql, redis-cli and curl are
 judged beside it, by stock_judge.py.
 
 k3s_judge.py results/k3s            writes the sessions and the answers of Kubernetes to again.txt
@@ -205,6 +206,15 @@ def begun(ordered, sent, back):
     return start
 
 
+def comeback(folder, ordered):
+    """When the clients of the same round had the answers for which they waited through the crash. A look that began before that can
+    have been answered by the Linux that was about to end."""
+    import stock_judge
+
+    lines = list(rows(folder / "clients.jsonl"))
+    return number(stock_judge.comeback(SimpleNamespace(ordered=lambda: number(ordered), lines=lines)))
+
+
 def incomplete(reason):
     return dict(verdict="INCOMPLETE", reasons=[reason], nodes="-", pods="-", open={}, warnings=None, old=None)
 
@@ -244,8 +254,12 @@ def evidence(folder, ordered):
             out["open"][what], changed = watched
             if changed:
                 seen.append(what[:-1] + "_in_watch")
+            if not out["open"][what]:
+                missing.append("watch_ended")
     if ask("missing_leases", reported, looks) is False:
         seen.append("node_silent")
+    if ordered is not None and (again := ask("missing_comeback", comeback, folder, ordered)) and sent["answered"] <= again:
+        missing.append("asked_before_the_comeback")
     if sent["later"] - back["answered"] < WAIT:
         missing.append("too_soon")
     if seen:
