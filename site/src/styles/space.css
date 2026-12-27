@@ -51,8 +51,8 @@
   transform: translate3d(0, calc(var(--nudge, 0) * 10px), 1px);
 }
 
-/* What has faded cannot be pressed by a click on the road. */
-.away :is(.act, .also, .down) {
+/* What has faded cannot be pressed by a click on the road. On the lowest phone the road begins over the end of the stage. */
+.away .stage {
   pointer-events: none;
 }
 
