@@ -34,6 +34,8 @@ after the first one. It said why: "nowhere are 1952 MiB free in one piece or two
 | `7680-mib-low-part` | 2 | 03:13:46 | 1 of 3 | 1,188 | 1,210 | 5.4 | 3 | 224 | 223 |
 
 "Stays away" is counted from the memory that each Linux had, by address. "Named" is what `raise grow` wrote down with a reason.
+`raise status` names 222 MiB in its note after the second crash of `7680-mib-low-part`, because it leaves out the first MiB of the
+memory.
 
 Before the round on 8,448 MiB we had written down that the server would be protected again after 5 to 8 s each time. After the
 first crash it took 8.9 s. Before the round with the newer build on 7,680 MiB we had written down at most 3.5 s of silence and 11 s
@@ -70,7 +72,12 @@ that look for the place of the next second Linux, `raise/first/src/grow.rs` and 
 two. Commit 376e6b61b1 changes the first of them: where whole blocks are short, the low part may take free pieces beside them.
 d1fda1e7d5 has that change. On the server with 8,448 MiB both places were found in the ways that were there before, so that change
 was not needed there. On the second server with 7,680 MiB the place after its first crash was in whole blocks too. After its second
-crash the low part of 672 MiB ends 32 MiB into a block of 128 MiB, and only that change takes such a piece.
+crash the low part of 672 MiB ends 32 MiB into a block of 128 MiB, and only that change takes such a piece. So only that crash
+tried the change.
+
+The two servers with 7,680 MiB are not the same case twice. At the start the place of the second Linux above 4 GiB began at
+0x1df000000 on the first one, in the middle of the high memory, and at 0x211000000 on the second one. The earlier build would have
+found the place after the first crash of the second server too.
 
 ## Files
 
