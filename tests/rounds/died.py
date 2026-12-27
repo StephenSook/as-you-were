@@ -55,12 +55,16 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
 from cluster import DESK, GIVEN_UP, MACHINES, SERVERS, Machine, control_plane, gateways, ready, stop_all, through, up_for, wait_for
+from disks import search
+from disks_judge import searched
 from faults import boot
 from run import locked_server
+from stock import KEY
 from virtax import Rig, session, startup
 from witness import clock, save
 
@@ -107,8 +111,32 @@ MODULE_DESCRIPTION("One processor stands still");
 """
 
 
+def folder_of(number):
+    return Path(os.environ["AYW_STATE"]).absolute() / f"ayw{os.environ['AYW_NET']}-{number}"
+
+
 def folder_of_the_server():
-    return Path(os.environ["AYW_STATE"]).absolute() / f"ayw{os.environ['AYW_NET']}-{HIT.number}"
+    return folder_of(HIT.number)
+
+
+@contextmanager
+def searched_after(root):
+    """When all is taken down, all files of this run are searched for the keys of its servers. key-scan.json has what came out, and only
+    "checked" lets anybody else see the folder. With any other word the program ends with KEY, however the run itself ended."""
+    broke = None
+    with Rig(DESK).keys(folder_of(DESK)) as keys:
+        try:
+            yield
+        except BaseException as error:
+            broke = error
+            raise
+        finally:
+            search([*keys, *(folder_of(n) / "ssh_host_ed25519_key" for n in SERVERS)], root)
+            if (said := searched(root)) != "checked":
+                if broke:
+                    traceback.print_exception(broke)
+                print(f"{root}: the search for keys of these servers says {said}. Keep this folder private.", flush=True)
+                raise SystemExit(KEY)
 
 
 def looked(after, status):
@@ -486,7 +514,7 @@ def main():
         p.error(f"--looks is about our second Linux after {', '.join(SAYS)}")
     os.umask(0o077)
     args.folder.mkdir(parents=True)
-    with ExitStack() as stack:
+    with searched_after(args.folder), ExitStack() as stack:
         found = run(args, stack)
     print(words(found))
     return 0 if as_promised(found) else 1

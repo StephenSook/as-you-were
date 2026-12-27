@@ -1,4 +1,5 @@
 """When a crash of the server that keeps connections alone counts as expected."""
+from contextlib import nullcontext
 import json
 
 import pytest
@@ -84,6 +85,7 @@ def test_it_is_restarted_after_each_crash_that_it_went_on_from(tmp_path, monkeyp
     monkeypatch.setattr(died, "folder_of_the_server", lambda: tmp_path)
     monkeypatch.setattr(died, "status_of_the_server", lambda root: root.name)
     monkeypatch.setattr(died, "looked", lambda after, way: found(way)["looks"])
+    monkeypatch.setattr(died, "searched_after", nullcontext)  # test_searched_runs.py is about that.
     (tmp_path / "console.txt").touch()
     assert died_alone.main() == 0
     assert server.asked == ["interrupt", "restart", "interrupt", "restart", "hardware"]
