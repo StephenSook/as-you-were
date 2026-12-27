@@ -31,7 +31,7 @@ export function faceOf(svg: string): Face {
 export function movingHtml(run: Run, svg: Pictures): string {
   const at = run.samples.findIndex(([t], i) => i > 0 && t - run.samples[i - 1]![0] === run.pause_ms)
   const [before, after] = [run.samples[at - 1]![1], run.samples[at]![1]]
-  const shows = [`answer ${shown(run.plain.samples.at(-1)![1])},`, `${shown(run.pause_ms)} ms pass between answers ${shown(before)} and ${shown(after)} `]
+  const shows = [`answer ${shown(run.plain.samples.at(-1)![1])} is the last,`, `answer ${shown(after)} comes ${shown(run.pause_ms)} ms after answer ${shown(before)},`]
   const [wide, narrow] = [svg.wide, svg.narrow].map((text) => {
     const face = faceOf(text)
     if (!shows.every((words) => face.alt.includes(words))) throw new Error(`the moving picture does not show the rounds ${run.folder} and ${run.plain.folder}: ${face.alt}`)
