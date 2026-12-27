@@ -1,9 +1,9 @@
 # What a protected worker tells virtax of its region, played on virtual servers
 
-26 December 2026, AMD EPYC 4345P, QEMU 8.2.2, virtual servers with Linux 7.0.0-56-generic of Ubuntu 24.04, installed from the release archive of commit cacfb9306. That commit has the change of the worker that ends with f70d20c4f: the worker writes the memory in use of its region into the cluster's state itself, when the entry there is off by more than a sixty-fourth of the region (at most 1 GiB). Three turns, one after the other: four plays, then a cluster with a plain server beside ours, then the installer. It counts for no number.
+26 and 27 December 2026, AMD EPYC 4345P, QEMU 8.2.2, virtual servers with Linux 7.0.0-56-generic of Ubuntu 24.04, installed from the release archive of commit cacfb9306. That commit has the change of the worker that ends with f70d20c4f: the worker writes the memory in use of its region into the cluster's state itself, when the entry there is off by more than a sixty-fourth of the region (at most 1 GiB). Four turns, one after the other: four plays, then a cluster with a plain server beside ours, then the installer, then the crash with two machines once more, as the first round of a later turn. It counts for no number.
 
-- `turn.txt`, `mixed.txt` and `install-turn.txt` are what the programs of the three turns said, as they said it. `mixed.jsonl` is what the second one wrote down, and `install.txt` is the whole output of the installer's test.
-- `expected.txt`, `expected-mixed.txt` and `expected-install.txt` are what we wrote down before each turn. A correction was added to `expected.txt` before its turn began, and the first text stayed. That first text named the numbers of hand-in-3, a play of ours of 26 December on a virtual server of 14 GiB with the build of de53afe1b, which told virtax the whole memory of the server. Its files are not in this repository.
+- `turn.txt`, `mixed.txt` and `install-turn.txt` are what the programs of the first three turns said, as they said it. `mixed.jsonl` is what the second one wrote down, and `install.txt` is the whole output of the installer's test. `crash-2-turn.txt` is the log of the fourth turn up to the end of its first round, and `crash-2.txt` is what that round's test said.
+- `expected.txt`, `expected-mixed.txt`, `expected-install.txt` and `expected-crash-2.txt` are what we wrote down before each turn or round. A correction was added to `expected.txt` before its turn began, and the first text stayed. That first text named the numbers of hand-in-3, a play of ours of 26 December on a virtual server of 14 GiB with the build of de53afe1b, which told virtax the whole memory of the server. Its files are not in this repository.
 
 ## 1. virtax was there before our installation (there-before-1): as it has to be
 
@@ -59,6 +59,14 @@ The same 2 checks wrong, for the same reason. Every other check ok.
 - Wrong: "what does not go away stays the reason, and so does what is missing" and "and after an hour once more": wanted 1 1 2, got 1 1 3. The test moves raise-first away, switches kernel.panic_on_oops off, and counts the lines NOT PROTECTED that raise-watch writes then. It wanted two: the setting, and that the second Linux' image cannot be made. Since e5907f5a8 raise names a program of ours that is gone from the drive as a reason of its own, so there are three. The fault is in the test and not in the build.
 - dd7c0baa9 repairs the test: it wants the three lines by their words, and no number. That repair was not played in this turn.
 
+## 7. The crash with two machines once more (repair-crash-2): as it has to be
+
+`tests/qemu/short.sh <server> crash` as in 2, with the tests of dbd35a675, which compare the setting as a number, and the same release.
+
+- 15 checks ok and none wrong: "short: all as it has to be".
+- "virtax promises the region once" and "and twice when that is written" are ok now.
+- Both machines went on in a second Linux, and the one that stood still went on when the other was stopped, in the same start.
+
 ## What this does not show
 
-Three turns, on virtual servers of one computer. That the worker proposes only once for one report was not looked at here: the test `virtax/worker/bin/src/real_region_tests.rs` counts that. The crash with two machines with the change of dbd35a675 is a later round, repair-crash-2.
+Four turns, on virtual servers of one computer. That the worker proposes only once for one report was not looked at here: the test `virtax/worker/bin/src/real_region_tests.rs` counts that.
