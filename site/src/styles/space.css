@@ -9,7 +9,8 @@
   --tipped: 0;
   --late: 0;
   position: fixed;
-  inset: 0;
+  /* On a low screen it goes on under the edge, as far as the stage does. */
+  inset: 0 0 calc(-1 * var(--hidden, 0px));
   overflow: hidden;
   /* Not only hidden: a hidden part can still be scrolled to by a link with a # or by the focus, and the whole scene with it. */
   overflow: clip;
@@ -42,7 +43,7 @@
 }
 
 /* What the servers say stands beside the road now, large enough to be read. */
-.tipped :is(.stage > :is(.name, .also, h1, .intro, .act, .label, .down), .word) {
+.tipped :is(.stage > :is(.name, .about, .also, h1, .intro, .tape, .act, .label, .down), .word) {
   opacity: var(--flat);
 }
 
@@ -51,8 +52,8 @@
   transform: translate3d(0, calc(var(--nudge, 0) * 10px), 1px);
 }
 
-/* What has faded cannot be pressed by a click on the road. */
-.away :is(.act, .also, .down) {
+/* What has faded cannot be pressed by a click on the road. On the lowest phone the road begins over the end of the stage. */
+.away .stage {
   pointer-events: none;
 }
 
@@ -132,7 +133,7 @@
 }
 
 .space .road h2,
-.space .watched,
+.space .notes,
 .space .step,
 .space .silence,
 .space .close {
@@ -154,7 +155,7 @@
 
 /* In the middle of the road, and on a phone wider than it. The box is as wide as its words: when it was narrower, Chromium
    sometimes left out the letters beside it. */
-.space .watched {
+.space .notes {
   left: calc(var(--left) + var(--road) / 2);
   width: max-content;
   translate: -50% 0;
@@ -164,7 +165,7 @@
 }
 
 /* The dashes beside the road end before its words. */
-.space .watched a {
+.space .notes a {
   padding-inline: 0.4em;
   background: var(--teal);
 }
@@ -178,6 +179,10 @@
   font-size: calc(var(--road) * 0.072);
   text-align: center;
   white-space: nowrap;
+}
+
+.space .silence .then {
+  font-size: calc(var(--road) * 0.048);
 }
 
 /* Upright on the screen: way.ts says how much each of them must lean on the ground. */
@@ -263,10 +268,11 @@
 
 /* The steps of the run, in front of everything: where the reader is, and how to get to another step. */
 .space .rail {
+  display: block;
   position: absolute;
   z-index: 3;
   right: var(--s-24);
-  top: 50%;
+  top: calc(50% - var(--hidden, 0px) / 2);
   transform: translateY(-50%);
   opacity: var(--late);
   visibility: hidden;
@@ -281,6 +287,15 @@
   flex-direction: column;
   gap: 0;
   margin: 0;
+}
+
+/* Under the steps, in as many rows as they are wide. */
+.space .rail .replay {
+  position: absolute;
+  top: calc(100% + var(--s-12));
+  left: 24px;
+  right: 0;
+  text-wrap: balance;
 }
 
 .space .rail a {
@@ -312,8 +327,11 @@
   line-height: 18px;
 }
 
-.space .rail a:hover .step-name {
-  text-decoration: underline;
+/* A finger does not hover, and what it touched last would stay underlined. */
+@media (hover: hover) {
+  .space .rail a:hover .step-name {
+    text-decoration: underline;
+  }
 }
 
 /* A phone has no room for lanes. The items of a step lie one after the other over the whole road. */
@@ -377,10 +395,18 @@
   }
 
   .space .rail {
-    inset: auto 0 0;
+    inset: auto 0 var(--hidden, 0px);
     padding: 0 var(--s-4) env(safe-area-inset-bottom);
     transform: none;
     background: var(--teal);
+  }
+
+  .space .rail .replay {
+    position: static;
+    padding-top: 6px;
+    font-size: 12px;
+    line-height: 14px;
+    text-align: center;
   }
 
   .space [data-ground='silent'] .rail {

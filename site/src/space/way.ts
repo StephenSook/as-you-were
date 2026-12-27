@@ -9,7 +9,7 @@ import { comeback, span } from '../stage/render.ts'
 export type Way = {
   // For each step: where its statement begins, where its first and its last rule lie, and where its last word ends.
   steps: { el: HTMLElement; top: number; rule: number; last: number; end: number }[]
-  // The line before the heading, the statements, the items, the words in the pause and the closing line, each with its place.
+  // The notes before the heading, the statements, the items, the words in the pause and the closing line, each with its place.
   // It fades when its top comes to the servers, or when another place does.
   parts: { el: HTMLElement; top: number; end: number; fades?: number }[]
   end: number
@@ -61,8 +61,8 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   const heading = road.querySelector<HTMLElement>('h2')!
   heading.style.top = px(start - 60 - heading.offsetHeight * long(heading))
 
-  // A line that is not about this run lies in the free field before the heading, so nothing of the run moves for it.
-  const aside = road.querySelector<HTMLElement>('.watched')
+  // The notes are not about this run. They lie in the free field before the heading, so nothing of the run moves for them.
+  const aside = road.querySelector<HTMLElement>('.notes')
   const parts: Way['parts'] = []
   if (aside && aside.offsetHeight > 0) {
     const middle = ground.half(heading.offsetTop)

@@ -83,6 +83,11 @@
   font-weight: var(--type-headline-weight);
 }
 
+/* A link that leads to a part shows its heading whole. */
+.evidence :is(section, h2)[id] {
+  scroll-margin-top: var(--s-24);
+}
+
 .evidence h3 {
   margin-block: var(--s-32) var(--s-8);
   font: 600 20px/28px var(--type-text);
@@ -107,6 +112,26 @@
 .evidence ul {
   padding-left: var(--s-24);
   list-style: disc;
+}
+
+/* What a server has to have, side by side. */
+.evidence .needs {
+  display: grid;
+  gap: var(--s-12) var(--s-32);
+}
+
+.evidence .needs dt {
+  font-weight: 700;
+}
+
+.evidence .needs dd {
+  margin: 0;
+}
+
+@media (min-width: 641px) {
+  .evidence .needs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .evidence li + li {
@@ -456,6 +481,11 @@
   opacity: 0.55;
 }
 
+/* A later one is told from it by its lighter ground. */
+.chart .silence ~ .silence {
+  opacity: 0.3;
+}
+
 .chart .panic {
   stroke: var(--server);
   stroke-width: 1.5;
@@ -545,6 +575,11 @@
 
   .chart :is(.tick, .note) {
     font-size: 30px;
+  }
+
+  /* There is no room for both lengths. The rows under the chart have the second one. */
+  .chart .silence ~ .silence + .note {
+    display: none;
   }
 
   .chart .value {

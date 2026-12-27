@@ -1,7 +1,7 @@
 // What was counted over all rounds. Each number in it is a link to the line that holds it.
 import { lineOf, linesOf } from '../data/link.ts'
 import type { Counted, Tally } from '../data/run.ts'
-import { buildOf, crashOf, shown } from '../stage/render.ts'
+import { buildOf, crashOf, plainOf, shown } from '../stage/render.ts'
 
 const link = (href: string, text: string): string => `<a href="${href}">${text}</a>`
 
@@ -35,7 +35,7 @@ ${cells.map((cell, i) => `<td role="cell" class="${/>\d/.test(cell) ? 'num' : 'n
     const { id, plain, longest, jobs } = one
     return [
       row(id, `${crashOf(one)}${jobs ? ' on a public computer of GitHub' : ''}, with my change`, one, longest ? link(linesOf(repo, longest), longest.text) : 'not measured'),
-      ...(plain ? [row(id, `The same on plain virtax ${plain.version.replace('vx ', 'v')}`, plain, link(lineOf(repo, plain, plain.again.file, plain.again.line), 'started again'))] : []),
+      ...(plain ? [row(id, `The same on ${plainOf(plain)}`, plain, link(lineOf(repo, plain, plain.again.file, plain.again.line), 'started again'))] : []),
     ]
   }
   // The rounds are not all of one build, and nobody may take one for another. So the name of the build stands over its rows.

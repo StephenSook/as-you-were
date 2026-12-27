@@ -1,7 +1,9 @@
 // The evidence page as HTML text, written by the build.
+import { type Kernel, kernelLimit } from '../data/kernels.ts'
 import { escape, lineOf, linesOf } from '../data/link.ts'
+import { buildIn, releaseIn } from '../data/release.ts'
 import { isRun, type Run, type Said, type Session, type Tally, type Watched } from '../data/run.ts'
-import { buildOf, crashOf, fourth, label, near, shown } from '../stage/render.ts'
+import { apart, buildOf, crashOf, fourth, label, near, shown } from '../stage/render.ts'
 import { kubernetesHtml } from './kubernetes.ts'
 import { movingHtml, type Pictures } from './moving.ts'
 import { roundHtml } from './round.ts'
@@ -69,6 +71,8 @@ export type Evidence = {
   // docs/LIMITS.md as it is in the repository, and where its links to other files lead.
   limits: string
   file: FileLink
+  // The builds of the kernel on which machines are protected, and the lines that say so.
+  kernels: (Kernel & { href: string })[]
   // What a Kubernetes saw, when that is recorded.
   watched: Watched | null
   // The moving picture of the real server, and the one of Kubernetes, both files of each.
@@ -96,7 +100,7 @@ function beside(run: Run, repo: string): string {
   if (!all) return ''
   const link = `<a href="${lineOf(repo, run, all.file, all.line)}">${all.value} machine${all.value === 1 ? '' : 's'}</a>`
   return all.value === 1 ? `<p>This server ran ${link}.</p>
-` : `<p>This server ran ${link}. The programs that judge a round looked at one of them, and the chart shows that one. Virtax alone had one machine, and another program measured it.</p>
+` : `<p>This server ran ${link}. The programs that judge a round looked at one of them, and the chart shows that one. ${run.third ? `In this round the caller of the third machine waited <a href="${linesOf(repo, run.third)}">${run.third.text}</a>. ` : ''}${run.plain.answers === run.answers ? 'The same programs judged one machine of virtax alone.' : 'virtax alone had one machine, and another program measured it.'}</p>
 `
 }
 
@@ -104,7 +108,7 @@ function beside(run: Run, repo: string): string {
 function labelled(run: Run, repo: string): string {
   const said = escape(label(run))
   if (run.storage) return said.replace(fourth, `<a href="${linesOf(repo, run.storage)}">${fourth}</a>`)
-  if (run.caller) return said.replace(near(run.caller), near({ ...run.caller, text: `<a href="${linesOf(repo, run.caller)}">${run.caller.text}</a>` }))
+  if (run.caller) return said.replace(near(run.caller, run.plain.same !== null), near({ ...run.caller, text: `<a href="${linesOf(repo, run.caller)}">${run.caller.text}</a>` }, run.plain.same !== null))
   return said
 }
 
@@ -122,24 +126,28 @@ function jobsHtml({ jobs, of, plain }: Tally, repo: string): string {
   return said.length > 0 ? `<p>On the computers of GitHub: ${said.join(' ')}</p>\n` : ''
 }
 
-// The name that docs/LIMITS.md gives to one build. Any other one that came after a round is only a later one.
-const releaseIn = (limits: string): string => /\bthe release, commit ([0-9a-f]{7,40})\b/.exec(limits)?.[1] ?? 'none'
-
-// The crash of the one server was played again with another build. The reader of this round has to know how that went.
+// The round that is shown is of a build from before the release. Its reader has to know how the same crash went with the release, or
+// that it was not counted.
 function again(run: Run, { series, limits }: Evidence): string {
-  const later = series.find((one): one is Tally => !isRun(one) && one.like === run.id)
-  if (!later || run.servers > 1) return ''
-  const build = buildOf(later)
-  const which = build.startsWith(`build ${releaseIn(limits)}`) ? `The release, ${build},` : `A later one, ${build},`
-  return `<p>This was my ${buildOf(run)}. ${which} did it again in <a href="#${rowOf(later)}">${shown(later.went_on.value)} of ${shown(later.of.value)}</a> crashes.</p>\n`
+  const release = releaseIn(limits)
+  if (!run.earlier || !release) return ''
+  const released = series.filter((one) => buildIn(one).startsWith(release))
+  const later = released.find((one): one is Tally => !isRun(one) && one.like === run.id)
+  const build = released[0] ? buildOf(released[0]) : `build ${release}`
+  return `<p>This was my ${buildOf(run)}. ${later
+    ? `The release, ${build}, did it again in <a href="#${rowOf(later)}">${shown(later.went_on.value)} of ${shown(later.of.value)}</a> crashes.`
+    : `The table has no run of this crash with the release, ${build}.`}</p>\n`
 }
+
+const computers = ({ cpu, plain }: Run): string => (!apart({ cpu, plain }) ? ''
+  : `<p>The processor of the computer with virtax alone was an ${escape(plain.cpu)}, and the one of my run an ${escape(cpu)}.</p>\n`)
 
 function crash(run: Run, e: Evidence): string {
   const { repo } = e
   return `<section id="${run.id}">
 <h2>${crashOf(run)}</h2>
 <p>${labelled(run, repo)} <a href="../?run=${run.id}">Play it</a></p>
-${again(run, e)}${run.real && !run.sample ? movingHtml(run, e.moving) : ''}${beside(run, repo)}${roundHtml(run, run, repo)}
+${again(run, e)}${run.real && !run.sample ? movingHtml(run, e.moving) : ''}${beside(run, repo)}${computers(run)}${roundHtml(run, run, repo)}
 ${roundHtml(run.plain, run, repo)}
 </section>`
 }
@@ -148,11 +156,11 @@ export function evidenceHtml(e: Evidence): string {
   const sample = [...e.series, e.session].some((one) => one?.sample)
   // Some servers stayed up.
   const part = e.series.find((one) => !isRun(one) && one.among !== undefined && one.among !== one.servers)
-  // The wait of the caller whose machine no judge looked at stands in a list of its own.
-  const second = e.series.some((one) => one.longest?.path.endsWith('/longest-wait.txt'))
   // And what the caller of virtax alone met there, from the rounds that stand beside those of mine.
   const alone = e.series.filter(isRun).find((run) => run.real)?.plain.anew
   const wait = (one: Run['longest']): string => `<a href="${linesOf(e.repo, one)}">${one.text}</a>`
+  // The wait of the caller whose machine no judge looked at.
+  const second = e.series.flatMap(({ longest }) => (longest?.round ? [`${wait(longest)} in round ${escape(longest.round)}`] : []))
   const changed = e.changed.length === 0
     ? '<p>No file of virtax is changed yet.</p>'
     : `<p>These files differ from the ones that I took from virtax, or are new.</p>
@@ -179,8 +187,8 @@ ${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}${e.watched ? `\n${ku
 <section>
 <h2 id="counts">What I counted</h2>
 <p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing. ${failed}</p>
-${buildsIn(e.series).size > 1 ? '<p>My rounds are from more than one build. The table has the name of the build over its rows.</p>\n' : ''}${countsHtml(e.series, e.repo, releaseIn(e.limits))}
-${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${second ? '<p>On the real server the longest wait was the one of a second caller. Its machine is not counted.</p>\n' : ''}${alone ? `<p class="anew">There virtax alone lost the caller's connection, and a new one had an answer after ${alone.least.ms === alone.most.ms ? '' : `${wait(alone.least)} to `}${wait(alone.most)}.</p>\n` : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
+${buildsIn(e.series).size > 1 ? '<p>My rounds are from more than one build. The table has the name of the build over its rows.</p>\n' : ''}${countsHtml(e.series, e.repo, releaseIn(e.limits) ?? 'none')}
+${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${second.length > 0 ? `<p>On the real server the longest wait was the one of a second caller, who asked the third machine: ${second.join(', and ')}. That machine is not counted.</p>\n` : ''}${alone ? `<p class="anew">There virtax alone lost the caller's connection, and a new one had an answer after ${alone.least.ms === alone.most.ms ? '' : `${wait(alone.least)} to `}${wait(alone.most)}.</p>\n` : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design} The writes of a round span a few seconds, so a 0 says how short the round was. <a href="${escape(e.file('../results/rented-controls-2/README.md'))}">Older writes survived</a> in a longer test.</p>
 ${e.series.some((one) => one.real) ? '' : '<p>All of this ran on virtual servers. A crash of a real one is not counted here yet.</p>\n'}<p>One machine went through a hundred crashes of its servers. <a href="../count/">Count the lines in your own browser</a></p>
 </section>
 
@@ -188,6 +196,11 @@ ${e.series.filter(isRun).map((run) => crash(run, e)).join('\n\n')}
 
 <section>
 <h2 id="limits">Limits</h2>
+<dl class="needs">
+<div><dt>Kernel</dt><dd>${kernelLimit(e.kernels, ({ release, href }) => `<a href="${escape(href)}">${escape(release)}</a>`)}</dd></div>
+<div><dt>Memory</dt><dd>It is set aside at the start, which takes one restart.</dd></div>
+<div><dt>Secure Boot and AVIC</dt><dd>Both have to be off. virtax's installer switches AVIC on, and ours switches it off.</dd></div>
+</dl>
 <ul>
 ${firstLimits(e.limits).map((said) => `<li>${words(said, e.file)}</li>`).join('\n')}
 </ul>

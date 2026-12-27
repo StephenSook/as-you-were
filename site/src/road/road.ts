@@ -4,7 +4,7 @@
 import { escape, lineOf } from '../data/link.ts'
 import type { Control, Run, RunEvent, Step } from '../data/run.ts'
 import { windowOf } from '../data/window.ts'
-import { alone, outcome, says, seenLate, shown } from '../stage/render.ts'
+import { alone, outcome, replay, says, seenLate, shown } from '../stage/render.ts'
 
 // The short name of a step, for the rail.
 const name: Record<Step, string> = {
@@ -45,11 +45,11 @@ function item(run: Run, repo: string, e: RunEvent, alike: boolean): string {
 </li>`
 }
 
-function step(run: Run, repo: string, events: RunEvent[]): string {
+function step(run: Run, repo: string, events: RunEvent[], place = ''): string {
   const first = events[0]!
   // What is the same for all of them is said once.
   const alike = events.every((e) => e.kind === first.kind)
-  return `<li class="step" data-step="${first.step}">
+  return `<li class="step" data-step="${first.step}">${place}
 <h3>${says(run, first)}${alike ? kind(first) : ''}</h3>
 <ol class="events" style="--lanes:${run.servers}">
 ${events.map((e) => item(run, repo, e, alike)).join('\n')}
@@ -65,23 +65,30 @@ function answers(run: Run, of: Run | Control): string {
   const dash = gaps[Math.floor(gaps.length / 2)]! * 0.5
   const last = rows.findIndex(({ t }, i) => run === of ? t === run.silences[0]![0] : i === rows.length - 1)
   const next = rows[last + 1]
-  const said = `Answers of the machine around the crash. ${shown(rows[last]!.count)} is the last one before it, ${next ? `and ${shown(next.count)} the next one after it` : 'and no other one comes'}.`
+  const said = `Answers of the machine around the crash. ${shown(rows[last]!.count)} is the last one before the silence, ${next ? `and ${shown(next.count)} the next one after it` : 'and no other one comes'}.`
   return `<svg class="dashes" role="img" aria-label="${said}" viewBox="0 0 ${to - from} 1" preserveAspectRatio="none"><path d="${rows.map(({ t }) => `M${t - from} 0h${dash}v1h-${dash}z`).join('')}"/></svg>`
 }
 
-// The steps with the pause between them, where nothing happens but that no answer comes.
+// The steps with the pause between them, where nothing happens but that no answer comes. The caller can have to wait once more after it.
+// #silence and #answer open the replay there (tape.ts), and lead to these two parts when there are no scripts. Only then do the parts
+// have these names: Firefox goes back to a part that the address names when the letters come, also after the page has scrolled away.
+const place = (name: string): string => `<noscript><a id="${name}"></a></noscript>`
+
 function stepsHtml(run: Run, repo: string, all: RunEvent[][]): string {
   const [, end] = run.silences.find(([a, b]) => b - a === run.pause_ms)!
   const after = all.findIndex(([e]) => e!.t_ms >= end)
-  return all.map((events, i) => (i === after ? `<li class="silence"><p>No answer for ${shown(run.pause_ms)} ms.</p></li>\n` : '') + step(run, repo, events)).join('\n')
+  return all.map((events, i) => (i === after ? `<li class="silence">${place('silence')}<p>No answer for ${shown(run.pause_ms)} ms.</p>${run.then_ms ? `<p class="then">The next one took ${shown(run.then_ms)} ms more.</p>` : ''}</li>\n` : '') + step(run, repo, events, i === after ? place('answer') : '')).join('\n')
 }
 
-export function roadHtml(run: Run, repo: string, has: { proof: boolean; watched: string }): string {
+// What a small screen has no room for on the stage. It is not about this run.
+export const notesHtml = (...notes: string[]): string => `<div class="notes">\n${notes.filter(Boolean).join('\n')}\n</div>`
+
+export function roadHtml(run: Run, repo: string, has: { proof: boolean; notes: string }): string {
   const all = steps(run)
   return `<section class="road" id="run" data-repo="${escape(repo)}">
-${has.watched}
+${has.notes}
 <h2>Same run, event by event</h2>
-<nav class="rail" aria-label="Steps of the run"><ol>
+<nav class="rail" aria-label="Steps of the run"><p class="replay">${replay(run)}</p><ol>
 ${all.map(([e]) => `<li><a href="#${id(e!)}"><span class="step-name">${nameOf(run, e!)}</span> <span class="t" data-t="${e!.t_ms}">${shown(e!.t_ms)} ms</span></a></li>`).join('\n')}
 </ol></nav>
 <ol class="steps">

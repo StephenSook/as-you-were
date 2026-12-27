@@ -35,7 +35,8 @@ Then `tests/ci/served.py` asks the public address for each file that was built a
 | `one` | `?run=one` | one virtual server |
 | `one-of-three` | none, it is only in the table on `/evidence/` | one of three servers |
 | `public` | none, it is only in the table on `/evidence/` | one virtual server in each job on GitHub's public computers |
-| `real-later`, `three-later`, `one-of-three-later` | none, they are only in the table on `/evidence/` | one real server, three virtual ones, and one of three, each with a later build |
+| `real-later`, `one-of-three-later` | none, they are only in the table on `/evidence/` | one real server, and one of three, each with a later build |
+| `three-earlier` | none, it is only in the table on `/evidence/` | three virtual servers, with the build before that of `three` |
 | `session` | none, it is the first thing on `/evidence/` | one virtual server, under an open transaction of `psql` |
 | `kubernetes` | none, it is on `/evidence/` with the picture of `docs/pictures/` | one virtual server, under a small Kubernetes |
 
@@ -50,8 +51,10 @@ The rounds need not be of one build. The table on `/evidence/` has the name of t
 For another series, change the path here and nothing else. Its numbers must be in `results/facts.json` first.
 The sample has a list of its own, `tests/rounds/rounds.json`, with the same ids. So a change here does not touch the tests on the sample.
 
-The first screen has a link to the first run of a real server, and there the same place leads back. Its count and its waits are of the latest series of that crash. Which run is one of a real server is in its files (`"rig": "metal"`).
-Without scripts the link leads to that run on `/evidence/`.
+The second button of the first screen opens the first run of a real server, and there the same button leads back. It has no count: the newest one, in the table on `/evidence/`, is of another build than that run. Which run is one of a real server is in its files (`"rig": "metal"`).
+Without scripts the button leads to that run on `/evidence/`.
+
+The page also says that no custom kernel is needed: beside the first button on a wide screen, and in one line under the stage on the others. On which builds of the kernel machines are protected is no text of the page. The build reads them in `raise/state/src/kernels.rs`, and `/evidence/#limits` leads to the line of each one, beside the memory that is set aside, Secure Boot and AVIC.
 
 There the moving picture of `docs/pictures/` stands over the charts of the real server. The build takes its two files as they are and makes a still one of each, for the button that stops it and for who asked for reduced motion.
 It stops when the picture does not show the round that `rounds.json` names as `real`. Then draw it again first (`docs/pictures/README.md`).
@@ -154,8 +157,10 @@ Boxes in space, folded from flat HTML elements by the style sheets. No pictures.
 | `src/stage/state.ts` | what the scene shows at one moment of the run: `stateAt(run, t)`. The same time always gives the same picture |
 | `src/stage/stage.ts` | shows a state, and plays the run by itself when the button is pressed |
 | `src/stage/recovery.ts` | names each step of the silence on the beam and lets the reader go back through the steps |
+| `src/stage/tape.ts` | the slider that moves the run, the links to a moment, and the line of the raw file for each moment |
 | `src/stage/light.ts` | the light on the floor: one circle around the foot of each memory, painted on one flat sheet as the camera sees it |
 | `src/styles/stage.css` | the sizes, the camera, and all that is flat |
+| `src/styles/tape.css` | the bars with their slider, and the box that says what holds at a moment |
 | `src/styles/room.css` | the beam with the count, the memory, and the two systems of a server |
 | `src/entrance.ts` | the entrance, for someone who comes to the site. Any key, press or wheel ends it at once |
 | `src/space/tilt.ts` | tips the page back with the scroll until it is the ground of the servers, then drives along it. The scene stays in the upper part of the screen |
@@ -167,6 +172,18 @@ never made up between two lines. When the scroll rests, a move that has begun go
 
 The road is to the scale of the time, but no stretch of it is without a word for more than a third of a screen. A longer one is made shorter. In the pause, between the crash and the first answer after it, lies the length of the pause.
 
+Two bars stand over the button: the answers of the run with my change, and under them those of virtax alone, with both crashes at one place. A bar ends where the caller waited for an answer. What has not been played yet is pale. The slider over them stops the run at any moment. Then the page says what holds there on both sides, and links to the line of each raw file.
+A link can open the replay at such a moment, with or without `?run=<id>` before it:
+
+| Link | Opens the replay |
+|---|---|
+| `#silence` | in the middle of the longest silence |
+| `#answer` | at the first answer after it |
+| `#at=4500` | at that time of the recording, in ms, as the road shows it |
+
+Without scripts the bars are a picture, and `#silence` and `#answer` lead to the same two places of the list under the first screen. Only the first run is there then, because `?run=<id>` needs scripts.
+
+On a screen a little shorter than the stage, the first scroll shows the lower edge of the stage, and only then the page tips. When the page scrolls by itself, any scroll of the reader stops it. If the page then rests half tipped, it moves on after a short rest, until it is fully tipped or flat again.
 Without scripts, with reduced motion, or on a screen lower than 560 px nothing tips. The run is then a plain list under the first screen.
 
 ## Fonts and tools
