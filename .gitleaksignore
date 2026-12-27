@@ -733,3 +733,14 @@ results/three-59704e324/all/1/looked-up.jsonl:generic-api-key:5
 results/three-59704e324/all/1/looked-up.jsonl:generic-api-key:6
 results/three-59704e324/all/1/looked-up.jsonl:generic-api-key:7
 results/three-59704e324/all/1/looked-up.jsonl:generic-api-key:8
+
+# 27 Dec 2026: the SHA-256 of tests/rounds/apic.sh, a public file, in the meta.json and looked-up.jsonl of rounds on other branches (results/rented-4, three-59704e324, on-0121). Each was listed in its own branch's .gitleaksignore; main's run reads every branch.
+results/on-0121/on-0121-1/judged/1-live/meta.json:generic-api-key:1
+results/on-0121/on-0121-1/judged/1-panic/meta.json:generic-api-key:1
+results/on-0121/on-0121-1/judged/1-restart/meta.json:generic-api-key:1
+results/on-0121/on-0121-2/judged/1-live/meta.json:generic-api-key:1
+results/on-0121/on-0121-2/judged/1-panic/meta.json:generic-api-key:1
+results/on-0121/on-0121-2/judged/1-restart/meta.json:generic-api-key:1
+results/on-0121/on-0121-3/judged/1-live/meta.json:generic-api-key:1
+results/on-0121/on-0121-3/judged/1-panic/meta.json:generic-api-key:1
+results/on-0121/on-0121-3/judged/1-restart/meta.json:generic-api-key:1
