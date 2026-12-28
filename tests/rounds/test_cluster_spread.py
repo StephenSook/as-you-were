@@ -1,6 +1,6 @@
 """results/cluster-spread keeps the tests that judged its runs, in its folder tools. They are those of the commit that judged
 the runs, byte for byte, except where tools/BLOBS.txt says why not."""
-from hashlib import sha1
+from hashlib import sha1, sha256
 import importlib.util
 import json
 from pathlib import Path
@@ -137,3 +137,18 @@ def test_the_list_of_the_page_can_be_read():
     runs = ordered.read(PAGE / "orders.txt")
     assert len(runs) == 33 and {(run["written"], run["tests"]) for run in runs.values()} == {
         ("2026-12-27T18:16:31", "0c6fcfa0f832384c4eae844b706a80969fa05be1")}
+
+
+# The plan as it was published in commit 423bc4c36, before the first run began: its SHA-256, and its length in bytes.
+PLAN = ("c69c83db64f16e2ee0e36442aedcff125982c71242c8bb2f248561d8d7e21907", 8890)
+
+
+def test_the_list_begins_with_the_plan_as_it_was_published():
+    text = (PAGE / "orders.txt").read_bytes()
+    assert len(text) > PLAN[1] and sha256(text[:PLAN[1]]).hexdigest() == PLAN[0]
+
+
+def test_the_list_says_how_each_run_ended():
+    runs = ordered.read(PAGE / "orders.txt")
+    assert all(run["written"][:19] <= run["began"] <= run["ended"] for run in runs.values())
+    assert sorted(name for name, run in runs.items() if run["code"]) == ["plain-3", "run-27"]

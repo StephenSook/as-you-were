@@ -101,3 +101,69 @@ Those called ours are with our build 0c6fcfa0f832. The SHA-256 of its release.tx
 
 What the program that works through the list writes down:
 
+  00:07:37 run-1 begins, load 1.48 1.80 1.84, 42 GiB available, builds that run: 0
+  00:11:01 run-1 ended with 0
+  00:11:01 plain-1 begins, load 2.34 2.35 2.07, 43 GiB available, builds that run: 0
+  00:14:37 plain-1 ended with 0
+  00:14:37 run-2 begins, load 1.29 1.82 1.91, 43 GiB available, builds that run: 0
+  00:18:08 run-2 ended with 0
+  00:18:08 run-3 begins, load 2.00 2.26 2.09, 43 GiB available, builds that run: 0
+  00:21:44 run-3 ended with 0
+  00:21:44 run-4 begins, load 3.39 2.68 2.28, 43 GiB available, builds that run: 0
+  00:25:27 run-4 ended with 0
+  00:25:27 run-5 begins, load 2.28 2.64 2.36, 43 GiB available, builds that run: 0
+  00:29:14 run-5 ended with 0
+  00:29:14 run-6 begins, load 2.85 2.91 2.53, 43 GiB available, builds that run: 0
+  00:32:59 run-6 ended with 0
+  00:32:59 run-7 begins, load 1.98 2.77 2.58, 41 GiB available, builds that run: 0
+  00:36:27 run-7 ended with 0
+  00:36:27 run-8 begins, load 1.41 2.25 2.42, 46 GiB available, builds that run: 0
+  00:40:34 run-8 ended with 0
+  00:40:34 run-9 begins, load 1.45 2.09 2.32, 46 GiB available, builds that run: 0
+  00:43:51 run-9 ended with 0
+  00:43:51 run-10 begins, load 1.90 2.12 2.29, 46 GiB available, builds that run: 0
+  00:47:11 run-10 ended with 0
+  00:47:11 run-11 begins, load 1.39 1.97 2.21, 46 GiB available, builds that run: 0
+  00:50:29 run-11 ended with 0
+  00:50:29 plain-2 begins, load 2.29 2.22 2.26, 46 GiB available, builds that run: 0
+  00:54:00 plain-2 ended with 0
+  00:54:00 run-12 begins, load 1.68 1.84 2.09, 46 GiB available, builds that run: 0
+  00:57:55 run-12 ended with 0
+  00:57:55 run-13 begins, load 2.03 2.12 2.14, 46 GiB available, builds that run: 0
+  01:01:23 run-13 ended with 0
+  01:01:23 run-14 begins, load 1.46 1.91 2.06, 46 GiB available, builds that run: 0
+  01:04:51 run-14 ended with 0
+  01:04:51 run-15 begins, load 1.87 1.98 2.05, 46 GiB available, builds that run: 0
+  01:08:19 run-15 ended with 0
+  01:08:19 run-16 begins, load 2.13 2.47 2.26, 46 GiB available, builds that run: 0
+  01:11:36 run-16 ended with 0
+  01:11:36 run-17 begins, load 2.26 2.40 2.27, 46 GiB available, builds that run: 0
+  01:15:12 run-17 ended with 0
+  01:15:12 run-18 begins, load 4.91 3.50 2.71, 45 GiB available, builds that run: 0
+  01:18:39 run-18 ended with 0
+  01:18:39 run-19 begins, load 3.64 4.04 3.12, 46 GiB available, builds that run: 0
+  01:22:09 run-19 ended with 0
+  01:22:09 run-20 begins, load 1.60 2.94 2.87, 46 GiB available, builds that run: 0
+  01:25:53 run-20 ended with 0
+  01:25:54 run-21 begins, load 1.88 2.57 2.74, 46 GiB available, builds that run: 0
+  01:29:30 run-21 ended with 0
+  01:29:30 plain-3 begins, load 1.76 2.31 2.60, 46 GiB available, builds that run: 0
+  01:33:14 plain-3 ended with 1
+  01:33:14 run-22 begins, load 0.94 1.81 2.35, 46 GiB available, builds that run: 0
+  01:37:01 run-22 ended with 0
+  01:37:01 run-23 begins, load 1.17 1.69 2.19, 46 GiB available, builds that run: 0
+  01:40:45 run-23 ended with 0
+  01:40:45 run-24 begins, load 1.79 1.96 2.19, 46 GiB available, builds that run: 0
+  01:44:33 run-24 ended with 0
+  01:44:33 run-25 begins, load 2.36 2.27 2.26, 46 GiB available, builds that run: 0
+  01:48:14 run-25 ended with 0
+  01:48:14 run-26 begins, load 1.34 2.02 2.17, 46 GiB available, builds that run: 0
+  01:52:28 run-26 ended with 0
+  01:52:28 run-27 begins, load 1.67 2.16 2.21, 46 GiB available, builds that run: 0
+  01:56:04 run-27 ended with 1
+  01:56:05 run-28 begins, load 1.91 2.24 2.23, 46 GiB available, builds that run: 0
+  01:59:29 run-28 ended with 0
+  01:59:29 run-29 begins, load 4.03 3.16 2.59, 45 GiB available, builds that run: 0
+  02:02:46 run-29 ended with 0
+  02:02:46 run-30 begins, load 1.81 2.53 2.46, 46 GiB available, builds that run: 0
+  02:06:25 run-30 ended with 0
