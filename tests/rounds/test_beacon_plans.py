@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "tests/chain"))
 import beacon  # noqa: E402
 
 PAGE = ROOT / "results/again/beacon"
-SUMS = {name: hashlib.sha256((PAGE / name).read_bytes()).hexdigest() for name in ("third-ten-plan.txt", "day-plan.txt", "third-ten-plan-2.txt", "day-plan-2.txt")}
+SUMS = {name: hashlib.sha256((PAGE / name).read_bytes()).hexdigest() for name in ("third-ten-plan.txt", "day-plan.txt", "third-ten-plan-2.txt", "day-plan-2.txt", "day-plan-3.txt")}
 TEXTS = {name: " ".join((PAGE / name).read_text().split()) for name in SUMS}
 
 
@@ -44,7 +44,21 @@ def test_the_second_texts_change_only_the_build_and_what_is_said_about_it():
         assert not ten or re.findall(r"\b\d+(?:\.\d+)?\b(?= s| to|\n? *to)", ten[0][1]) == re.findall(r"\b\d+(?:\.\d+)?\b(?= s| to|\n? *to)", ten[1][1])
 
 
-@pytest.mark.parametrize("ten, day", [("third-ten-plan.txt", "day-plan.txt"), ("third-ten-plan-2.txt", "day-plan-2.txt")])
+def test_the_third_text_keeps_the_rule_the_end_and_the_faults_and_binds_the_program_of_its_first_line():
+    before, after = ({one.splitlines()[0]: one.strip() for one in (PAGE / name).read_text().split("\n\n")} for name in ("day-plan-2.txt", "day-plan-3.txt"))
+    for same in ("THE COMMAND", "WHO PICKS THE MOMENTS", "WHAT IS A FAULT", "WHAT WE EXPECT"):
+        assert before[same] == after[same], same
+    guess = "The number of crashes is not planned. "
+    assert [" ".join(its["WHEN IT ENDS"].split()).split(guess)[0] for its in (before, after)][0] == " ".join(after["WHEN IT ENDS"].split()).split(guess)[0]
+    assert " ".join(before["WHEN IT ENDS"].split()).split("2,000. ")[1] == " ".join(after["WHEN IT ENDS"].split()).split("2,000. ")[1]
+    text = TEXTS["day-plan-3.txt"]
+    assert SUMS["day-plan-2.txt"] in text and SUMS["third-ten-plan-2.txt"] in text and "THIS IS THE LAST TEXT FOR THE 24 HOURS" in text
+    assert "If it has not begun by 12:00 UTC on 31 December 2026, it is not played by this text" in text and "No trial of this row is played with this build." in text
+    assert hashlib.sha256((ROOT / "tests/chain/hours.py").read_bytes()).hexdigest() in text
+    assert "<" not in re.sub(r"<(?:server|row|folder of beacon\.py serve)>", "", text) and "0" * 40 not in text, "a blank that was not filled"
+
+
+@pytest.mark.parametrize("ten, day", [("third-ten-plan.txt", "day-plan.txt"), ("third-ten-plan-2.txt", "day-plan-2.txt"), ("third-ten-plan-2.txt", "day-plan-3.txt")])
 def test_the_rule_in_the_plan_is_the_one_of_the_program(ten, day):
     text = TEXTS[ten]
     least, most = beacon.LEAD + beacon.GRACE, beacon.LEAD + beacon.PERIOD - 1 + beacon.GRACE + beacon.PAUSES - 1
