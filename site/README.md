@@ -141,6 +141,13 @@ A link to a raw file leads to the commit that holds the file as it is now, not t
 
 A round is refused, and nothing is written, when for example: a folder or a file is missing, git does not hold it as it is, a judge did not say PASS (or, for virtax alone, the machine was not lost), somebody helped by hand, a console was not checked or does not show the panic and the Linux after it, a time or the count goes back, an answer is not the one to its question, there is a silence before the crash or at the end, the count after the silence is not the one before it plus 1, a confirmed write is not on the disk, or the facts and the files say different things. `tests/build-run.test.ts` has the whole list, each with a round that has this one fault.
 
+## The page that says how it works
+
+`how/` has the drawing of `docs/pictures/how.svg`, on a phone `how-narrow.svg`, and under it the crash of the first page step by step (`src/how/page.ts`).
+The times are those of the round. Each of them links to the line of `kept.txt` that says when its step was done. `readComeback` in `scripts/rounds.ts` finds the lines while it reads the steps.
+Each step names its functions. The build looks for the words with which a function begins and links to that line at the commit that holds the file. When a function has gone, or its words stand there twice, the build stops: then the step has to be told anew. The steps in `docs/DESIGN.md` name the same code.
+The made-up sample has no steps of a server, so the page of the sample shows the drawing alone.
+
 ## The page that counts
 
 `count/` loads the lines that the caller got on its two connections in [the hundred crashes](../results/hundred/README.md), and the times of the panics. It does so only when the button is pressed.

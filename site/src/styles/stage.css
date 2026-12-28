@@ -294,7 +294,8 @@
 }
 
 @media (max-width: 1099px) {
-  .also {
+  .also,
+  .about .how {
     display: none;
   }
 }
@@ -324,7 +325,7 @@
   }
 
   .about a {
-    margin: -4px -10px;
+    margin: -4px 0 -4px -10px;
   }
 
   /* It leaves the notes beside it a gap that can be seen. */

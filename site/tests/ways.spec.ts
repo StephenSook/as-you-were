@@ -18,7 +18,7 @@ async function open(page: Page, path: string, played: boolean): Promise<void> {
   await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
   if (!played) return
   await page.locator('.crash').click()
-  await expect(page.locator('.stage[data-played] .after')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.stage[data-told] .after')).toBeVisible({ timeout: 15_000 })
 }
 
 for (const path of ['./', './?run=three'])
@@ -49,7 +49,7 @@ for (const path of ['./', './?run=three'])
         seen: el.getClientRects().length > 0,
       })))
       expect(found.length).toBeGreaterThan(15)
-      let fresh = true
+      let [fresh, crashed] = [true, true]
       for (const [i, { what, href, part, seen }] of found.entries()) {
         // The crash itself was pressed when the page was opened.
         if (part === 'crash') continue
@@ -59,7 +59,11 @@ for (const path of ['./', './?run=three'])
         if (!seen) continue
         at = `${what} at ${width}`
         // A way that led to another page has to be gone back first. What the crash brings needs the crash.
-        if (!fresh) await open(page, path, part === 'after' || part === 'again')
+        const needs = part === 'after' || part === 'again'
+        if (!fresh || (needs && !crashed)) {
+          await open(page, path, needs)
+          crashed = needs
+        }
         fresh = true
         const one = page.locator(all).nth(i)
         if (part === 'road') {

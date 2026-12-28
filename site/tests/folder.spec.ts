@@ -58,7 +58,7 @@ test('in a folder of the host the run plays, and its links lead through all page
 test('every link of every page to this host leads into the folder, to a page that is there', async ({ page, baseURL }) => {
   const own = baseURL!
   const ways = new Set<string>()
-  for (const path of ['./', './?run=three', './?run=real', './?run=one', 'evidence/', 'count/', 'no-such-page']) {
+  for (const path of ['./', './?run=three', './?run=real', './?run=one', 'how/', 'evidence/', 'count/', 'no-such-page']) {
     await page.goto(path)
     const all = await page.locator('[href], [src]').evaluateAll((every) => every.flatMap((el) => ['href', 'src'].flatMap((name) => el.hasAttribute(name) ? new URL(el.getAttribute(name)!, el.baseURI).href : [])))
     const here = all.filter((to) => new URL(to).origin === new URL(own).origin)
@@ -71,7 +71,7 @@ test('every link of every page to this host leads into the folder, to a page tha
 
 // A browser that finds no sign in the page asks the host for /favicon.ico. That is outside the folder, and nothing of ours is there.
 test('every page names its own sign for the tab, and it is there', async ({ page, baseURL }) => {
-  for (const path of ['./', 'evidence/', 'count/', 'evidence/no/such/page']) {
+  for (const path of ['./', 'how/', 'evidence/', 'count/', 'evidence/no/such/page']) {
     await page.goto(path)
     const sign = page.locator('head > link[rel="icon"]')
     await expect(sign, path).toHaveCount(1)

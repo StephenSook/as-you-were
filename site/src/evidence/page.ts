@@ -181,6 +181,7 @@ ${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <header>
 <p class="name"><a href="../">${mark}As You Were</a></p>
 <nav aria-label="On this page">
+<a href="../how/">How it works</a>
 <a href="#counts">Counts</a>
 <a href="#limits">Limits</a>
 <a href="#changes">Changes</a>

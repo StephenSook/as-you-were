@@ -13,7 +13,9 @@ type Answer = { t: number; count: number; line: number }
 type Quote = { text: string; file: string; line: number }
 
 // What a real server wrote down of its comeback: in ms after the order to stop its other processors, when each step was done.
-export type Comeback = { steps: Record<'linux' | 'told' | 'drives' | 'storage' | 'network' | 'goes', number> }
+type Timed = 'linux' | 'told' | 'drives' | 'storage' | 'network' | 'goes'
+// How long after the stop of the other processors each step was done, and the line of kept.txt that says so.
+export type Comeback = { steps: Record<Timed, number>; lines: Record<Timed, number> }
 
 // A round before it is a run or a control. All times are on its own clock, in ms.
 export type Raw = {
@@ -90,6 +92,8 @@ const has = (name: string, value: unknown): string => {
   if (typeof value !== 'string' || value === '') throw new Refused(`it does not say its ${name}`)
   return value
 }
+// For a pattern: the text as it is.
+const literally = (text: string): string => text.replace(/[^\w-]/g, '\\$&')
 const number = (name: string, value: unknown): number => {
   if (!whole(value)) throw new Refused(`it has no ${name}`)
   return value
@@ -263,26 +267,29 @@ export function readComeback(dir: string): Comeback {
   const at = new Folder(dir)
   const meta = at.json(`${at.one('judged', /^\d+-panic$/)}/meta.json`)
   const kept = at.lines('kept.txt')
-  const one = (some: string[], words: RegExp): number => {
-    const found = some.flatMap((text) => words.exec(text)?.[1] ?? [])
+  const lines = {} as Comeback['lines']
+  // From the line `after` on, up to `before`.
+  const one = (step: Timed, words: RegExp, after = 0, before = kept.length): number => {
+    const found = kept.slice(after, before).flatMap((text, i) => (words.exec(text) ? [{ ms: words.exec(text)![1]!, line: after + i + 1 }] : []))
     if (found.length !== 1) throw new Refused(`kept.txt has ${found.length} lines like ${String(words)}, not one`)
-    return Number(found[0])
+    lines[step] = found[0]!.line
+    return Number(found[0]!.ms)
   }
   const from = kept.indexOf('== /run/raise/steps.txt')
   const to = kept.findIndex((text, i) => i > from && !/^ *\d+ ms /.test(text))
-  const own = from < 0 ? [] : kept.slice(from + 1, to < 0 ? undefined : to)
-  const machine = has('machine', (meta.after as Row | undefined)?.id)
+  const own = [from + 1, from < 0 ? 0 : to < 0 ? kept.length : to] as const
+  const [boot, machine] = [has('server start', meta.server_boot_before), has('machine', (meta.after as Row | undefined)?.id)].map(literally)
   const steps = {
-    linux: one(kept.filter((text) => text.startsWith(`{"boot":"${has('server start', meta.server_boot_before)}"`)), /"after_ms":(\d+)/),
-    told: one(own, /^ *(\d+) ms the worker is told of \d+ machines?$/),
-    drives: one(own, /^ *(\d+) ms the server's own drives are there$/),
-    storage: one(own, /^ *(\d+) ms the storage server is started$/),
-    network: one(own, /^ *(\d+) ms the network is there$/),
-    goes: one(own.filter((text) => text.endsWith(` machine ${machine} goes on`)), /^ *(\d+) ms /),
+    linux: one('linux', new RegExp(`^\\{"boot":"${boot}".*"after_ms":(\\d+)`)),
+    told: one('told', /^ *(\d+) ms the worker is told of \d+ machines?$/, ...own),
+    drives: one('drives', /^ *(\d+) ms the server's own drives are there$/, ...own),
+    storage: one('storage', /^ *(\d+) ms the storage server is started$/, ...own),
+    network: one('network', /^ *(\d+) ms the network is there$/, ...own),
+    goes: one('goes', new RegExp(`^ *(\\d+) ms .*machine ${machine} goes on$`), ...own),
   }
   const all = Object.values(steps)
   if (all.some((ms, i) => i > 0 && ms < all[i - 1]!)) throw new Refused(`the steps in kept.txt are not in their order: ${all.join(', ')} ms`)
-  return { steps }
+  return { steps, lines }
 }
 
 const seen: readonly Step[] = ['second_linux', 'full_server', 'protected']

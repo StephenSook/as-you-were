@@ -231,9 +231,10 @@ const DEPTH = 7
 
 // The mark is the three memories.
 export const mark = '<svg class="mark" viewBox="0 0 39 26" aria-hidden="true"><path fill="currentColor" d="M0 26 9 0h7L7 26zM11.5 26l9-26h7l-9 26zM23 26 32 0h7l-9 26z"/></svg>'
-// What it is, in small letters at its name, and the way to its code. A phone has room for the first part of the words.
+// What it is, in small letters at its name, and the ways to how it works and to its code. A phone has room for the first part of the
+// words and for the code. There the end of the road leads to the other page.
 const about = (repo: string): string =>
-  `<p class="about"><span>a change to virtax<span class="spare">,</span></span> <span class="spare">which runs virtual machines</span> <a href="${escape(repo)}">Code</a></p>`
+  `<p class="about"><span>a change to virtax<span class="spare">,</span></span> <span class="spare">which runs virtual machines</span> <a class="how" href="how/">How it works</a> <a href="${escape(repo)}">Code</a></p>`
 const burst = '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--coral)" d="m16 0 3 8 8-3-3 8 8 3-8 3 3 8-8-3-3 8-3-8-8 3 3-8-8-3 8-3-3-8 8 3z"/></svg>'
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M4.5 12.5l7.5 7.5 7.5-7.5" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>'
 

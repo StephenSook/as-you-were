@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { keptIn } from './scripts/build-run.ts'
+import { readComeback } from './scripts/rounds.ts'
 import { shareAlt, size } from './scripts/share.ts'
 import { isCounted, isLong, isRun, isSession, isWatched, type Series } from './src/data/run.ts'
 import { type Kernel, kernelsIn } from './src/data/kernels.ts'
@@ -10,6 +11,7 @@ import { escape } from './src/data/link.ts'
 import { kubernetes } from './src/evidence/kubernetes.ts'
 import { drawn, still, stillOf } from './src/evidence/moving.ts'
 import { evidenceHtml } from './src/evidence/page.ts'
+import { type Code, drawing, howHtml } from './src/how/page.ts'
 import { notesHtml, roadHtml } from './src/road/road.ts'
 import { alsoHtml, headline, hundredHtml, kernelHtml, kernelNote, otherHtml, stageHtml } from './src/stage/render.ts'
 
@@ -38,6 +40,14 @@ function kernels(): (Kernel & { href: string })[] {
   return kernelsIn(readFileSync(file, 'utf8')).map((one) => ({ ...one, href: `${inRepository(file, 'the page of proof')}#L${one.line}` }))
 }
 
+// The line of a function, looked for each time. When it has gone, or stands there twice, the build stops: then the page has to be told anew.
+function codeAt({ file, begins }: Code): string {
+  const path = join(root, file)
+  const lines = readFileSync(path, 'utf8').split('\n').flatMap((text, i) => (text.trimStart().startsWith(begins) ? [i + 1] : []))
+  if (lines.length !== 1) throw new Error(`${file} has ${lines.length} lines that begin with "${begins}", and the page that says how it works needs one`)
+  return `${inRepository(path, 'the page that says how it works')}#L${lines[0]}`
+}
+
 // A file that docs/LIMITS.md links to, or a part of it.
 function fromDocs(path: string): string {
   const [, own, part = ''] = /^([^#]*)(#.*)?$/.exec(path)!
@@ -60,7 +70,7 @@ function runPages(): Plugin {
   return {
     name: 'run-pages',
     transformIndexHtml(html) {
-      if (!/<!--(stage|evidence)-->/.test(html)) return html
+      if (!/<!--(stage|evidence|how)-->/.test(html)) return html
       const series = builtSeries()
       const first = series.find(isRun)!
       const page = html.replace('<html lang="en">', series.some((one) => one.sample) ? '<html lang="en" data-sample>' : '<html lang="en">')
@@ -79,6 +89,16 @@ function runPages(): Plugin {
           tryCommand: existsSync(join(root, 'try')) ? `git clone ${repository}.git && cd ${repository.split('/').at(-1)} && ./try` : null,
         }))
       }
+      if (page.includes('<!--how-->')) {
+        return page.replace('<!--how-->', () => howHtml({
+          run: first,
+          repo: repository,
+          lines: first.recovery && !first.sample ? readComeback(join(root, first.folder)).lines : null,
+          alt: /<desc id="alt">([^<]+)</.exec(picture(drawing.wide))![1]!,
+          at: codeAt,
+          page: (path) => inRepository(join(root, path.split('#')[0]!), 'the page that says how it works') + (/#.*/.exec(path)?.[0] ?? ''),
+        }))
+      }
       const proof = existsSync(join(site, 'evidence', 'index.html'))
       const long = proof ? series.find(isLong) : undefined
       const kernel = proof ? kernelHtml(kernels()) : ''
@@ -94,6 +114,7 @@ function runPages(): Plugin {
 const picture = (name: string): string => readFileSync(join(root, 'docs', 'pictures', name), 'utf8')
 const pictureFiles = (): [string, string][] => (['wide', 'narrow'] as const).flatMap((which) => [
   [drawn[which], picture(drawn[which])], [still[which], stillOf(picture(drawn[which]))], [kubernetes[which], picture(kubernetes[which])],
+  [drawing[which], picture(drawing[which])],
 ])
 
 function repositoryPictures(): Plugin {
@@ -172,6 +193,6 @@ export default defineConfig({
   build: {
     target: 'es2023',
     assetsInlineLimit: 0,
-    rollupOptions: { input: [join(site, 'index.html'), join(site, '404.html'), join(site, 'evidence', 'index.html'), join(site, 'count', 'index.html')] },
+    rollupOptions: { input: [join(site, 'index.html'), join(site, '404.html'), join(site, 'evidence', 'index.html'), join(site, 'how', 'index.html'), join(site, 'count', 'index.html')] },
   },
 })

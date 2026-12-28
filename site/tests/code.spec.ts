@@ -8,10 +8,10 @@ test.skip(!!process.env.BASE, 'BASE names one built page, and it is the other on
 
 const { repository } = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { repository: string }
 
-for (const path of ['/', '/?run=three', '/evidence/', '/count/', '/no-such-page'])
+for (const path of ['/', '/?run=three', '/how/', '/evidence/', '/count/', '/no-such-page'])
   test(`${path}: the link "Code" leads to the repository, in the first window of each screen`, async ({ page }) => {
     await page.goto(path)
-    if (path.startsWith('/') && !/evidence|count|no-such/.test(path)) await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
+    if (path.startsWith('/') && !/how|evidence|count|no-such/.test(path)) await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 10_000 })
     const link = page.getByRole('link', { name: 'Code', exact: true })
     await expect(link).toHaveCount(1)
     await expect(link).toHaveAttribute('href', repository)

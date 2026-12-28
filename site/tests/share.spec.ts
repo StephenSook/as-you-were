@@ -16,7 +16,7 @@ const picture = join(site, 'public', 'share.png')
 test('every page names its picture, its title and its sentence for a link in a chat, with whole addresses', async ({ page, baseURL }) => {
   expect(new URL(homepage).pathname, 'the folder in which the host has the site').toBe(folder)
   const titles = new Set<string>()
-  for (const path of ['', 'evidence/', 'count/']) {
+  for (const path of ['', 'how/', 'evidence/', 'count/']) {
     await page.goto(`./${path}`)
     const said = Object.fromEntries(await page.locator('head > meta[property^="og:"], head > meta[name^="twitter:"]').evaluateAll((all) =>
       all.map((meta) => [meta.getAttribute('property') ?? meta.getAttribute('name')!, meta.getAttribute('content')!])))
@@ -32,7 +32,7 @@ test('every page names its picture, its title and its sentence for a link in a c
     const answer = await page.request.get(new URL(said['og:image']!.slice(homepage.length), baseURL!).href)
     expect([answer.status(), answer.headers()['content-type']], path).toEqual([200, 'image/png'])
   }
-  expect(titles.size).toBe(3)
+  expect(titles.size).toBe(4)
 })
 
 test('the picture is one of the stage, of its size, and each word in it is what the page says today', async ({ page, run }) => {
