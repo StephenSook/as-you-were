@@ -97,7 +97,8 @@ test('the files are compared with the hashes in the repository, and each link le
   await counted(page)
   await page.locator('#proof summary').click()
   await expect(page.locator('.hashes code')).toHaveText([known.asks, known.asks, known.listens, known.listens, known.panics, known.panics])
-  const links = await page.locator('main a[href^="https"]').evaluateAll((all) => all.map((a) => a.getAttribute('href')!))
+  // The way to the front of the repository is on every page (code.spec.ts).
+  const links = await page.locator('main a[href^="https"]:not(nav a)').evaluateAll((all) => all.map((a) => a.getAttribute('href')!))
   expect(links.length).toBeGreaterThan(8)
   for (const link of links) {
     const [, kind, path] = /^https:\/\/github\.com\/[^/]+\/[^/]+\/(blob|tree)\/[0-9a-f]{40}\/(.+)$/.exec(link)!

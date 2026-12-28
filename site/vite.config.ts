@@ -112,6 +112,11 @@ function repositoryPictures(): Plugin {
   }
 }
 
+// The pages that are written by hand name the front of the repository in this way.
+function repositoryFront(): Plugin {
+  return { name: 'repository-front', transformIndexHtml: (html) => html.replaceAll('"{repository}"', `"${escape(repository)}"`) }
+}
+
 // Tells the page that counts the hundred crashes how much it loads, and where its links to the repository lead.
 function countPage(): Plugin {
   return {
@@ -131,7 +136,7 @@ function countPage(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [runPages(), repositoryPictures(), countPage()],
+  plugins: [runPages(), repositoryPictures(), repositoryFront(), countPage()],
   build: {
     target: 'es2023',
     assetsInlineLimit: 0,

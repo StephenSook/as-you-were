@@ -182,13 +182,13 @@ test('the page begins with what is proved, and leads to the counts, the limits a
   expect(new Set(room).size).toBe(1)
   await expect(page.locator('main section').first()).toHaveAttribute('id', 'real-hundred')
   const ways = page.locator('header nav a')
-  await expect(ways).toHaveText(['Counts', 'Limits', 'Changes', 'Count a test on virtual servers'])
+  await expect(ways).toHaveText(['Counts', 'Limits', 'Changes', 'Count a test on virtual servers', 'Code'])
   for (const name of ['Counts', 'Limits', 'Changes']) {
     const way = ways.filter({ hasText: name })
     await way.click()
     await expect(page.locator((await way.getAttribute('href'))!)).toBeInViewport()
   }
-  await expect(ways.last()).toHaveAttribute('href', '../count/')
+  await expect(ways.nth(3)).toHaveAttribute('href', '../count/')
 
   // The first limits can be read without opening the list, and each is a sentence of the file.
   const first = await page.locator('section:has(> #limits) > ul > li').allTextContents()

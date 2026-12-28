@@ -37,7 +37,7 @@
 }
 
 /* The name, and across from it the ways to what stands far down. */
-.evidence > header:has(nav) {
+.evidence > :has(> nav) {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;

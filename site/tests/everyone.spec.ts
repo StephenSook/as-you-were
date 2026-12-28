@@ -60,7 +60,8 @@ for (const [width, height] of screens)
       }
       if (at.name === '#run') await rest(page)
     }
-    expect(stops[0]).toBe('crash')
+    // Only the way to the code stands before the button.
+    expect(stops.slice(0, 2)).toEqual(['https://github.com/StephenSook/as-you-were', 'crash'])
     expect(stops.filter((name) => name.includes('/blob/'))).toHaveLength(events)
     expect(stops.filter((name) => name.startsWith('#at-'))).toHaveLength(steps)
     expect(stops).toContain('evidence/')

@@ -251,6 +251,13 @@
   white-space: nowrap;
 }
 
+/* Room for a finger around the word. */
+.about a {
+  display: inline-block;
+  margin: -6px -10px -2px 0;
+  padding: 6px 10px 2px;
+}
+
 /* The count of the long series. Only a wide screen has room for it, across from the name. */
 .also {
   position: absolute;
@@ -314,6 +321,10 @@
 
   .about > span {
     display: block;
+  }
+
+  .about a {
+    margin: -4px -10px;
   }
 
   /* It leaves the notes beside it a gap that can be seen. */
@@ -784,6 +795,11 @@ html:not(.js) .act .kernel,
     margin-top: var(--s-16);
   }
 
+  .about a {
+    margin-right: -8px;
+    padding-right: 8px;
+  }
+
   .stage h1 {
     font-size: min(36px, 9.2vw);
     line-height: 1.02;
@@ -906,12 +922,16 @@ html:not(.js) .act .kernel,
   }
 
   .about {
-    font-size: 14px;
+    font-size: 13px;
     letter-spacing: -0.01em;
   }
 
   .about .spare {
     display: none;
+  }
+
+  .about a {
+    padding-left: 6px;
   }
 
   .other {
@@ -934,6 +954,10 @@ html:not(.js) .act .kernel,
 
   .name {
     font-size: 16px;
+  }
+
+  .about {
+    font-size: 12px;
   }
 
   .mark {
@@ -1003,6 +1027,15 @@ html:not(.js) .act .kernel,
 }
 
 @media (max-width: 340px) {
+  .stage {
+    padding-inline: var(--s-12);
+  }
+
+  .about a {
+    margin-right: -4px;
+    padding-right: 4px;
+  }
+
   .act {
     bottom: 74px;
   }
@@ -1024,10 +1057,6 @@ html:not(.js) .act .kernel,
   .mark {
     height: 12px;
     margin-right: 6px;
-  }
-
-  .about {
-    font-size: 12px;
   }
 
   .label {

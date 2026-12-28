@@ -211,7 +211,7 @@ test('at the name stands what this is, clear of the name, the headline and the n
     for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1100, 700], [1024, 768], [768, 1024], [641, 900], [414, 896], [390, 844], [375, 667], [360, 740], [320, 568]] as const) {
       await page.setViewportSize({ width, height })
       const at = `${path} at ${width} x ${height}`
-      await expect(page.locator('.about')).toHaveText(width > 640 ? 'a change to virtax, which runs virtual machines' : 'a change to virtax', { useInnerText: true })
+      await expect(page.locator('.about')).toHaveText(width > 640 ? 'a change to virtax, which runs virtual machines Code' : 'a change to virtax Code', { useInnerText: true })
       const [about, ...others] = await page.evaluate(() => ['.about', '.name', 'h1', '.count', '.beam'].map((what) => {
         // The letters themselves: a line can be as wide as the screen.
         const words = document.createRange()

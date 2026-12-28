@@ -1,6 +1,7 @@
 // Every link and every button of the first page, pressed one after the other on the recorded page as GitHub Pages has it. A way that
 // leads to a run without a film, to a page that is not there or to a line that no commit holds is a fault.
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, folder, inFolder, still, test } from './serve.ts'
@@ -10,6 +11,7 @@ test.skip(!!process.env.BASE, 'BASE names one built page, and it lies where it l
 
 const root = join(import.meta.dirname, '..', '..')
 const all = 'a[href], button'
+const front = (JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { repository: string }).repository
 
 async function open(page: Page, path: string, played: boolean): Promise<void> {
   await page.goto(path)
@@ -93,6 +95,10 @@ for (const path of ['./', './?run=three'])
           continue
         }
         const to = new URL(href, new URL(path, own))
+        if (!to.href.startsWith(own)) {
+          await expect.poll(() => outside.has(to.href.split('#')[0]!), { message: at }).toBe(true)
+          continue
+        }
         if (to.pathname === new URL(own).pathname && !to.search && to.hash) {
           // A place on this page.
           await expect.poll(() => page.evaluate(() => scrollY), { message: at }).toBeGreaterThan(100)
@@ -148,7 +154,9 @@ for (const path of ['./', './?run=three'])
 
     // The files and the folders outside are those of this repository, at a commit that has them.
     expect(outside.size).toBeGreaterThan(1)
-    for (const url of outside) {
+    // The front of the repository, and else a file or a folder of it.
+    expect([...outside]).toContain(front)
+    for (const url of [...outside].filter((one) => one !== front)) {
       const [, commit, file] = /^https:\/\/github\.com\/[^/]+\/[^/]+\/(?:blob|tree)\/([0-9a-f]{40})\/([^#]+)$/.exec(url) ?? []
       expect(file, url).toBeTruthy()
       expect(spawnSync('git', ['cat-file', '-e', `${commit}:${decodeURIComponent(file!)}`], { cwd: root }).status, url).toBe(0)

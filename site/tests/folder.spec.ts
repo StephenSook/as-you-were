@@ -34,7 +34,7 @@ test('in a folder of the host the run plays, and its links lead through all page
   await page.locator('.close a').first().click()
   await expect(page).toHaveURL(`${own}evidence/`)
   await expect(page.locator('td.num').first()).toBeVisible()
-  await page.locator('header nav a').last().click()
+  await page.locator('header nav').getByRole('link', { name: 'Count a test on virtual servers' }).click()
   await expect(page).toHaveURL(`${own}count/`)
   await page.locator('#run').click()
   await expect(page.locator('#result')).toHaveText(/^No\. /, { timeout: 20_000 })
@@ -87,10 +87,10 @@ for (const path of ['no-such-page', 'evidence/no/such/page', 'count/no-such-page
   test(`the page for ${path}, which is not there, has its style and leads to the first page`, async ({ page, baseURL }) => {
     const answer = await page.goto(`./${path}`)
     expect(answer!.status()).toBe(404)
-    await expect(page.locator('main')).toHaveText('This page does not exist. Go to the first page')
+    await expect(page.locator('main')).toHaveText('This page does not exist. Go to the first page Code')
     // Without its style sheet a page has no ground of its own.
     expect(await page.locator('html').evaluate((html) => getComputedStyle(html).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
-    await page.locator('main a').click()
+    await page.locator('main a').first().click()
     await expect(page).toHaveURL(baseURL!)
     await expect(page.locator('.crash')).toBeEnabled({ timeout: 10_000 })
   })
