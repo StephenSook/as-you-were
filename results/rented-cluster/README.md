@@ -116,3 +116,7 @@ python3 results/rented-cluster/tests-ac50e5d06/tests/rounds/cluster_sum.py --che
 The first ends with 1 and "NOT as planned", as the run did not pass. It prints the lines above, and of the two rounds of
 server 3 that left no record, "missing or truncated meta.json". The second says "summary.txt: as the files of its runs
 say". <!-- not a result: what the two commands print -->
+
+CI does not run this judging again by itself. The command that does, for both folders, is
+`python3 results/rented-cluster/raw.py again results/rented-cluster` and
+`python3 results/rented-cluster-practices/raw.py again results/rented-cluster-practices`; it needs Go.
