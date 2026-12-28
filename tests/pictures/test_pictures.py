@@ -119,6 +119,20 @@ def test_the_front_page_has_them():
         assert re.search(rf'<source media="\(max-width: \d+px\)" srcset="docs/pictures/{name}-narrow\.svg">\n<img alt="[^"]+" src="docs/pictures/{name}\.svg">', readme)
 
 
+def test_no_words_put_the_last_answer_before_the_panic_when_it_came_after_it():
+    # The processor that writes the panic's lines stops the others only afterwards, and until then the machine answers.
+    last = RAW.answers[RAW.at]
+    before = [answer["count"] for answer in RAW.answers if answer["t_ms"] < RAW.panic][-1]
+    assert before < last["count"] and RAW.panic < last["t_ms"], "in this round the last answer came before the panic: tell it so"
+    page = (PICTURES / "README.md").read_text(encoding="utf-8")
+    answers = page.split("\n## answers\n")[1].split("\n## ")[0]
+    assert f"rises to {last['count']}, the server's Linux panics" not in answers
+    assert f"The server's Linux panics, the count still rises to {last['count']}, no answer comes for {draw.n(RAW.gap)} ms" in answers
+    silences = page.split("\n## silences\n")[1].split("\n## ")[0]
+    assert "a line goes from the last answer before the silence to the next one on the same connection" in silences
+    assert "last answer before the crash" not in page
+
+
 def test_what_the_picture_of_all_silences_leaves_out_is_told(tmp_path):
     """The front page has the public crashes and the lost one in the section of this picture, and the picture says it itself."""
     readme = (ROOT / "README.md").read_text(encoding="utf-8")

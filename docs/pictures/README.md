@@ -32,7 +32,7 @@ From `results/psql-pair/plain` and `results/psql-pair/ours` (`psql.cast`, `conso
 
 How long nothing came over each open connection when its server's Linux panicked. With virtax alone 35 lines, 31 of 6,667 to 14,816 ms and 4 of 65,461 to 68,867 ms, each lost. With As You Were 83 lines of 1,253 to 5,554 ms, and each went on. <!-- not a result: counted from the raw files -->
 
-These are the crashes in the tables of the front page for which one program, the witness of [`tests/rounds`](../../tests/rounds/README.md), wrote down every question and answer. With As You Were a line goes from the last answer before the crash to the next one on the same connection. With virtax alone it ends when the caller's connection broke, or when a new connection met a machine that had started again. That moment comes from how the caller asks, so it is not the time that a start takes.
+These are the crashes in the tables of the front page for which one program, the witness of [`tests/rounds`](../../tests/rounds/README.md), wrote down every question and answer. With As You Were a line goes from the last answer before the silence to the next one on the same connection. With virtax alone it ends when the caller's connection broke, or when a new connection met a machine that had started again. That moment comes from how the caller asks, so it is not the time that a start takes.
 
 What is not in it: the three rounds of virtax alone in the left column of the table of virtual servers, because another program with files of another form made them; the six with `psql`, `redis-cli` and `curl`, because no judge wrote down a silence there to hold the raw files against; the hung servers of `results/ways-to-die`, because there the old connection was not asked while the server hung; the four crashes of `results/rented-traps-1` and the one of `results/rented-commit-1`, because there no caller asked all the time; and the six other runs in which three servers with virtax alone crashed ([`docs/CLUSTER-TEST.md`](../CLUSTER-TEST.md)), because the table of the front page does not have them. No machine went on in those six. <!-- not a result: which crashes are not in the picture -->
 
@@ -50,7 +50,7 @@ From `results/vx/h-*`, `results/witness-checks`, `results/cluster-ours/*.tar.xz`
 
 ![answers, told in words below](answers.svg)
 
-A chart of the answers that one machine gave to a caller on another server, counted over one open connection. The count rises to 636, the server's Linux panics, no answer comes for 1,931 ms, and the count goes on with 637 and rises to 1,494. <!-- fact: rented-2-silence-b-1 -->
+A chart of the answers that one machine gave to a caller on another server, counted over one open connection. The server's Linux panics, the count still rises to 636, no answer comes for 1,931 ms, and the count goes on with 637 and rises to 1,494. <!-- fact: rented-2-silence-b-1 -->
 
 The line of the panic stands where the server's console showed it, and the machine still answered for a moment after it. The line of the answers gets flatter along the round, before the crash too. One reason is known: the machine reads back its whole file of numbers before each answer ([`tests/rounds/README.md`](../../tests/rounds/README.md)). This round does not show whether the comeback adds to that.
 

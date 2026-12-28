@@ -168,7 +168,8 @@ const LEAD_MS = 2000
 export function span(run: Run): { lead: number; from: number; to: number; first: number; standing: number; before: number; after: number; last: number } {
   const at = comeback(run)
   const panic = run.events.find((e) => e.step === 'panic')!.t_ms
-  // The press comes before all of it. A panic has the time at which it was asked for, and answers can come after that.
+  // The press comes before all of it. Answers can still come after the panic: the processor that writes its lines stops the others only
+  // afterwards.
   const from = Math.max(run.samples[0]![0], Math.min(run.samples[at - 1]![0], panic - 1))
   const lead = Math.max(run.samples[0]![0], from - LEAD_MS)
   // To the last answer, as the road does, so that both end with the same number.

@@ -122,8 +122,8 @@ test('a run with one server and a run with the caller as a source work the same'
   expect(stateAt(outside, t).servers[0]!.said).toBe('machine_runs')
 })
 
-// A recorded panic has the time at which it was asked for. The last answers come after that.
-test('before the press nothing has fallen, also when answers came after the crash was asked for', () => {
+// A recorded panic has the time at which its line was seen, or that of the order to crash. The last answers can come after both.
+test('before the press nothing has fallen, also when answers came after the panic', () => {
   const pause_ms = 1200
   for (const earlier of [0, 300, 900]) {
     const events = run.events.map((e) => (e.step === 'panic' ? { ...e, t_ms: e.t_ms - earlier } : e))

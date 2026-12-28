@@ -58,3 +58,16 @@ test('a control shows as much time before and after its crash as the run beside 
   expect(svg.match(/class="silence"/g)).toHaveLength(1)
   expect(svg).toContain('no answer any more')
 })
+
+// Of one kind of round nobody wrote down when the line of the panic came. Its files have the time of the order to crash.
+test('a crash of which only the order has a time is not drawn as a panic at that time', () => {
+  const run = made(0, 1162, 3100)
+  const [panic] = run.events
+  const control = { ...run, role: 'control', events: [{ ...panic!, ordered: true }] } as unknown as Control
+  const svg = chartSvg(control, run)
+  expect(svg).toContain('<title>Server 1: order to crash at 1,162 ms</title>')
+  expect(svg.match(/<text class="note word"[^>]*>([^<]*)</)![1]).toBe('order')
+  expect(svg).not.toMatch(/panic(?! *")/)
+  expect(drawn(run)).toContain('<title>Server 1: panic at 1,162 ms</title>')
+  expect(drawn(run).match(/<text class="note word"[^>]*>([^<]*)</)![1]).toBe('panic')
+})

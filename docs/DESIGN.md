@@ -68,7 +68,7 @@ The processor handling the panic writes its own reply and runs the second Linux.
 KVM's copy of the machine's vector and debug registers can be stale. The server processor saves live registers as it stops. If `LOADED` is set, recovery needs the matching processor's vector registers and refuses the machine without them. Otherwise it reads the vectors from KVM's copy.
 
 - **Code** [`virtax/worker/kernel/c/crash.c::virtax_crash_save`](../virtax/worker/kernel/c/crash.c#L433) and [`raise/state/src/xsave.rs::area`](../raise/state/src/xsave.rs#L53)
-- **Test** [`raise/state/examples/against_virtax/main.rs::processor`](../raise/state/examples/against_virtax/main.rs#L236) compares register bytes with virtax's save. A missing live copy blocked recovery in [the late stop test](ONE-WRITE.md#what-this-does-not-prove).
+- **Test** [`raise/state/examples/against_virtax/main.rs::processor`](../raise/state/examples/against_virtax/main.rs#L209) compares register bytes with virtax's save. A missing live copy blocked recovery in [the late stop test](ONE-WRITE.md#what-this-does-not-prove).
 
 ### Is an exit that the monitor was working on done twice?
 

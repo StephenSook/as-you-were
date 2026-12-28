@@ -14,6 +14,8 @@ export type RunEvent = {
   file: string
   line: number
   kind: Kind
+  // The time is that of the order to crash: nobody wrote down when the line of the panic came.
+  ordered?: true
 }
 
 // A number that somebody counted, and the lines in the repository that hold it, at the commit that holds the file.
