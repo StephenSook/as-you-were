@@ -12,5 +12,8 @@ its plan. They count for no number there.
   <!-- fact: rented-cluster-practices-new-answered -->
 
 `<run>.tar.xz` holds the files of each run, `<run>.log` what the test printed and `<run>.txt` its first and last line.
-`summary.txt` is counted from the archives: `python3 tests/rounds/cluster_sum.py --check results/rented-cluster-practices`.
+`summary.txt` is counted from the archives with the programs of the runs, which lie in
+[`../rented-cluster/tests-ac50e5d06/`](../rented-cluster/tests-ac50e5d06/):
+`python3 results/rented-cluster/tests-ac50e5d06/tests/rounds/cluster_sum.py --check results/rented-cluster-practices`.
+The ones in this repository's own `tests/` are of another commit and do not read these runs.
 The files were made clean as in [`rented-cluster`](../rented-cluster/).

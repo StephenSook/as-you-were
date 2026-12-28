@@ -105,4 +105,14 @@ ran.
 
 **The tests.** The run's programs are those of ac50e5d06, a lab commit kept in my private repository. Its 55 test files
 are in [`tests-ac50e5d06/`](tests-ac50e5d06/), and `grep -E '^[0-9a-f]{64}  tests/' ../plan-addendum-5.txt | sha256sum -c`
-run in that folder checks them against the addendum.
+run in that folder checks them against the addendum. The run is judged and counted again with those programs, not with
+the ones in this repository's own `tests/`, which are of another commit and do not read it:
+
+```
+python3 results/rented-cluster/tests-ac50e5d06/tests/rounds/cluster_judge.py results/rented-cluster/real-1
+python3 results/rented-cluster/tests-ac50e5d06/tests/rounds/cluster_sum.py --check results/rented-cluster
+```
+
+The first ends with 1 and "NOT as planned", as the run did not pass. It prints the lines above, and of the two rounds of
+server 3 that left no record, "missing or truncated meta.json". The second says "summary.txt: as the files of its runs
+say". <!-- not a result: what the two commands print -->
