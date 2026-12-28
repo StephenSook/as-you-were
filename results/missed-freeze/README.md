@@ -138,8 +138,5 @@ disk has them.
 ## How to count again
 
 [`rounds.tar.xz`](rounds.tar.xz) has the raw output of all 24 rounds: `moves`, `try-1`, `try-2`, `try-3` and `moved`.
-One word was taken out of the servers' journals and consoles, the name of an application in Ubuntu's own list of AppArmor profiles. The
-`SHA256SUMS` of the 15 rounds that had it were made anew after that.
-
 `python3 tests/rounds/move_crash.py check <folder>...` reads those of `moves` again, and `python3 tests/rounds/missed_freeze.py check
 <folder>...` the others. `tests/rounds/test_missed_freeze.py` holds the tables above against them.
