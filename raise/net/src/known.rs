@@ -726,12 +726,12 @@ fn outside(words: &[String]) -> Result<Option<Outside>, String> {
 }
 
 fn devices() -> Result<Vec<(u32, String)>, String> {
-    devices_in(Path::new(CARDS))
+    numbers_in(Path::new(CARDS))
 }
 
 /// Each network device of this Linux with its number. One whose number cannot be read is an error, so that no machine's
 /// tap leaves the list without a word. Only one that is taken away right now has no number any more, and it is gone.
-fn devices_in(folder: &Path) -> Result<Vec<(u32, String)>, String> {
+fn numbers_in(folder: &Path) -> Result<Vec<(u32, String)>, String> {
     let failed = |error: std::io::Error| format!("{}: {error}", folder.display());
     let mut found = Vec::new();
     for device in fs::read_dir(folder).map_err(failed)? {
@@ -951,12 +951,12 @@ mod tests {
         // One that is taken away right now has lost its number already, and the bonding driver puts a file there.
         device("gone", None);
         fs::write(folder.join("bonding_masters"), "bond0\n").expect("written");
-        let fine = devices_in(&folder);
+        let fine = numbers_in(&folder);
         device("tap2", Some("seven\n"));
-        let unparsed = devices_in(&folder);
+        let unparsed = numbers_in(&folder);
         fs::remove_file(folder.join("tap2/ifindex")).expect("removed");
         fs::create_dir(folder.join("tap2/ifindex")).expect("a folder in its place");
-        let unread = devices_in(&folder);
+        let unread = numbers_in(&folder);
         fs::remove_dir_all(&folder).expect("removed");
         assert_eq!(fine, Ok(vec![(7, "tap1".to_owned())]));
         assert!(unparsed.as_ref().is_err_and(|why| why.contains("tap2/ifindex")), "{unparsed:?}");
