@@ -11,7 +11,7 @@
 import re, sys
 from pathlib import Path
 
-HISTORY = {'history', 'secrets', 'papers'}
+HISTORY = {'history', 'secrets', 'secrets-part', 'secrets-tips', 'papers'}
 folder = Path('.github/workflows')
 others = sorted(p.name for p in folder.iterdir() if p.name != 'ci.yml')
 for other in others:

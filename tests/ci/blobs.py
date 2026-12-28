@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-# blobs.py <empty folder> [revisions, else --all]: run at the root of a repository. The scan of the commits reads lines of text,
+# blobs.py <empty folder> [revisions..., else --all]: run at the root of a repository. The files of every commit behind any of the
+# revisions are looked at: all of these words go to one "git rev-list". The scan of the commits reads lines of text,
 # so it does not see a key in a file that holds NUL bytes: a binary file, or text in UTF-16 or UTF-32.
-# This writes every such file of any commit into the folder, without the NUL bytes, under the id that git
-# gives the file, and prints "<id> <path>" for each. A file that is compressed is not opened.
+# This writes every such file into the folder, without the NUL bytes, under the id that git gives the file, and prints
+# "<id> <path>" for each. Before it stands a line of ours: gitleaks looks at the first bytes, and passes over what begins like a
+# program, a PDF or an archive. A file that is compressed is not opened.
 import subprocess, sys
 from pathlib import Path
 
@@ -34,7 +36,7 @@ for name in blobs:
         sys.exit(f'blobs: {name} could not be read whole')
     read += 1
     if b'\0' in data:
-        (into / name).write_bytes(data.replace(b'\0', b''))
+        (into / name).write_bytes(b'a file without its NUL bytes:\n' + data.replace(b'\0', b''))
         print(name, objects[name])
 reader.stdin.close()
 if reader.wait() or read != len(blobs):
