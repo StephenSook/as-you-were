@@ -1,1 +1,2 @@
 page https://github.com/StephenSook/as-you-were As You Were
+page https://stephensook.github.io/as-you-were/ As You Were
