@@ -95,7 +95,7 @@ Recordings of the two sessions, [with virtax alone](results/psql-pair/plain/psql
 
 </details>
 
-After a recovery the server makes itself ready for the next crash, without a restart. I tried that [on virtual servers](results/again/README.md), not on a real one. The crashes in the table and the Postgres test ran on the build before the release, which misses [a processor that stops too late](results/late-stop/README.md). The release checks for it. [All limits](#limits)
+After a recovery the server makes itself ready for the next crash, without a restart. I tried that [on virtual servers](results/again/README.md), and with a build close to this one [on the rented server](results/rented-7/README.md), where 6 of 6 crashes in a row held. <!-- fact: rented-7-row-held --> The crashes in the table and the Postgres test ran on the build before the release, which misses [a processor that stops too late](results/late-stop/README.md). The release checks for it. [All limits](#limits)
 
 ## How it works
 
@@ -132,11 +132,11 @@ I use virtax's guest kernel and first program unchanged. I use `vx` to create, m
 | Worker | [Takes back running machines](virtax/worker/bin/src/work/raised.rs) without starting them again. |
 | [`vx`](virtax/cli/src/machine.rs) | Asks the cluster before [`machine back --silent`](#limits). |
 
-Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in my tree. I changed 31 and removed none. In the [public CI run of the release](https://github.com/StephenSook/as-you-were/actions/runs/51874273681) the `suite` jobs ran 4,975 of the 5,270 on my build, and none failed. [The other 295](tests/ci/ran.txt) did not run there: virtax itself marks 234 as ignored, most because they need its kernel module or a prepared computer, 58 were not in that build, such as those for arm64, and I left out 3 that need a quiet computer. <!-- not a result: what tests/ci/ran.py read in the logs of that run --> After you have [cloned the repository](#try-it), count virtax's tests with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
+Of virtax's own 5,270 Rust tests, 5,225 stand unchanged in my tree. I changed 45 and removed none. In the [public CI run of the release](https://github.com/StephenSook/as-you-were/actions/runs/51874273681) the `suite` jobs ran 4,975 of the 5,270 on my build, and none failed. [The other 295](tests/ci/ran.txt) did not run there: virtax itself marks 234 as ignored, most because they need its kernel module or a prepared computer, 58 were not in that build, such as those for arm64, and I left out 3 that need a quiet computer. <!-- not a result: what tests/ci/ran.py read in the logs of that run --> After you have [cloned the repository](#try-it), count virtax's tests with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
 
 [Each call and what breaks without it](docs/VIRTAX-CALLS.md). Of [six proposed hooks](docs/HOOKS.md), I built [two as separate patches](docs/hooks) and [tried them](results/two-hooks/README.md) on one virtual server with virtax v0.1.19.
 
-**What virtax would have to take in.** The hooks alone are not enough. What the monitor writes down of each device, and two smaller parts, [cannot become a hook](docs/HOOKS.md#what-cannot-become-a-hook) and would have to go into virtax itself. The second Linux, its installer and `raise` stay outside. My module reads private fields of KVM, so it protects machines only with the one build of `kvm_amd` that it was made for.
+**What virtax would have to take in.** The hooks alone are not enough. What the monitor writes down of each device, and two smaller parts, [cannot become a hook](docs/HOOKS.md#what-cannot-become-a-hook) and would have to go into virtax itself. The second Linux, its installer and `raise` stay outside. My module reads private fields of KVM, so it protects machines only with a build of `kvm_amd` that it was tried with, [three so far](#limits). <!-- not a result: the list in raise/state/src/kernels.rs -->
 
 ## Faults I found in virtax
 
@@ -249,7 +249,7 @@ Waiting for the drive may explain the slower writes. I [didn't measure that wait
 
 - **After a fatal hardware error** nothing goes on, because the processor's state can be damaged then: the server starts again, and its machines from their disks. [I tried it](results/hardware-refusal/README.md) on virtual servers. The release de53afe1b208 still [goes on](results/machine-check/README.md).
 - With `vx machine back --silent` just after a panic, **a machine can run twice** until its server hears from the cluster. My [`vx`](virtax/cli/src/machine.rs) refuses while the cluster calls the server alive, but goes ahead when the cluster does not answer.
-- **After recovery** the server takes the old Linux's memory and loads the next second Linux. Until then `raise status` reports no protection, and a second crash ends the machines. Some servers cannot do this. `raise status` says why, and the restart that they need ends the machines still there. The release de53afe1b208, which ran the 100 crashes, needs that restart after each crash.
+- **After recovery** the server takes the old Linux's memory and loads the next second Linux. Until then `raise status` reports no protection, and a second crash ends the machines. Some servers cannot do this. `raise status` says why, and the restart that they need ends the machines still there. The release de53afe1b208 always needs that restart.
 - **The caller waits.** On the real server it was 3,535 ms at the longest and 1,842 ms at the shortest, over the [100 crashes](results/rented-4/README.md) with the release. A client or a health check with a shorter time limit gives up before. <!-- fact: rented-4-silent-after-100 -->
 - [**Move the machine away**](docs/INSTALL.md#after-a-crash) before restarting and bring it home afterwards. In [3 of 3 virtual runs](results/away/README.md), one machine that wrote little kept its caller's connection throughout. I have not tried it on a real server. <!-- fact: away-ours-59704e324-went-on -->
 - **Hard resets and power cuts** make machines start again from disk, as with virtax alone.
