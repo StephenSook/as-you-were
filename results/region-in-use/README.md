@@ -25,7 +25,7 @@ Why the machines write their memory first: virtax goes by the memory that is in 
 
 ## 3. How many machines a region of 8 GiB takes (repair-room-1): room 3 of 3
 
-`tests/qemu/room.sh` on a virtual server with 14336 MiB, a region of 8 GiB, which virtax counts as 8018 MiB.
+`tests/qemu/room.sh` on a virtual server with 14336 MiB, a region of 8 GiB, which virtax counts as 8018 MiB. After this turn I took one step out of the script: it wrote an `overcommit` by the rule of an earlier build, which this one no longer needs. It ran only when two more machines would have fit, so it did not run here.
 
 - 15 machines of 512 MiB got a place without any setting, and the 16th got none.
 - Each wrote its memory, each answered, and each went on over the crash.
