@@ -3,7 +3,7 @@
 The readings of our code from 25 to 27 December found small faults. Each one is below, with what was decided for the hand-in. The programs of the hand-in are those of commit 16489dd1d8.
 
 - **In** means that the repair is in those programs or their tests now. The last column names the test that holds it.
-- **Out** means that it is not. The programs of the hand-in stay as they are: every gate and every crash after them ran on them, and a change to a program needs all the gates again. So a repair that changes a program waits.
+- **Out** means that it is not. The programs of the hand-in stay as they are: the gates and the crash series after them ran on these programs, and a change to a program needs all the gates again. So a repair that changes a program waits.
 
 | # | What | In or out | Why | Where it is tested |
 |---:|---|---|---|---|
@@ -11,16 +11,16 @@ The readings of our code from 25 to 27 December found small faults. Each one is 
 | 2 | Two parts of virtax's tree had no test: an access is marked before its device has it, and a counter is scaled as KVM does it. | In | Tests only (2731ed5ab). | `virtax/worker/vmm/src/keep/access.rs` `an_access_has_its_number_and_then_its_mark_before_the_device_has_it`; `virtax/worker/vmm/src/vm/arch/x86_64/crashed.rs` `kvm_s_clock_goes_on_only_where_it_is_the_date` |
 | 3 | An older record of the load got a reason that was not true: that the processor had changed. | In | 7685eb08d. | `raise/arm/src/load.rs` `a_processor_that_offers_something_else_is_a_reason` |
 | 4 | `raise status` could say yes where Linux had given up the processors' time counter ("Marking TSC unstable" in its log). | In | The check is there. | `raise/arm/src/server.rs` `time_counters_that_linux_gave_up_are_a_reason` |
-| 5 | `raise-net put` could open the network before the node's own address is the source of the routes. On a server whose address in the cluster is on a VLAN, that would take about 10 s from the silence. | Out | It changes `raise-net put`, and it was not tried. | |
+| 5 | `raise-net put` could open the network before the node's own address is the source of the routes. On a server whose address in the cluster is on a VLAN, that would take about 10 s from the silence. | Out | It changes `raise-net put`, and it was not tried. <!-- not a result: two plays, not counted --> | |
 | 6 | `raise-net take` refuses a server whose way out for machines is a bond or a VLAN. Then there is no second Linux. | Out | It changes `raise-net`. `docs/LIMITS.md` says it. | |
 | 7 | A card with a dot in its own name was said to be no card. | In for a dot (9f5160587). A card that virtax knows by its second name was not looked at again here. | | `raise/net/src/known.rs` `a_node_on_a_device_that_is_not_put_back_waits_for_it` |
 | 8 | "nobody looks any more" came also on a server that had not started once with ours, and its way out could not work when the generator was gone. | In | | `raise/arm/src/server.rs` `a_timer_that_systemd_has_lost_is_missed` |
 | 9 | A check script of ours that is empty ended with 0, and that counted as right. | In: each of the six check scripts that `raise status` runs has to print its word last (b6d5bad3b). Out: other scripts of the release are still trusted by their exit alone, for example `arm.sh same`, and `role.sh`'s answer in `install.sh`. | The rest changes the scripts of the release. Each of them is in the archive whose SHA-256 is in `release.txt`. | `raise/arm/src/server.rs` `a_check_that_is_not_whole_is_a_reason` |
-| 10 | When `raise-net status` still ended with 1 after 120 s, `arm.sh` wrote all its lines as reasons, notes and left-out lines too. | In | | `tests/qemu/test_arm.py` `test_only_the_reasons_of_the_network_are_written_down` |
+| 10 | When `raise-net status` still ended with 1 after 120 s, `arm.sh` wrote all its lines as reasons, notes and left-out lines too. | In | <!-- not a result: a setting of arm.sh --> | `tests/qemu/test_arm.py` `test_only_the_reasons_of_the_network_are_written_down` |
 | 11 | A note promised "some seconds longer than with a card". | In | 038451768. | `raise/net/src/known.rs` `a_node_on_a_device_that_is_not_put_back_waits_for_it` |
 | 12 | `follow::status()` put reasons, notes and left-out lines together without a test of its own that runs everywhere. | In | `told()` takes the three (753b32fa5). | `raise/net/src/follow.rs` `only_a_reason_makes_the_status_a_no` |
 | 13 | When `raise-net put` ends in the middle, its nft table and its mark stay until the next start. | Out | It changes `raise-net`. | |
-| 14 | The silence on a real server could be at most 0.57 s shorter in the network's own step: the loading of its kernel modules takes 493 to 501 ms. | Out | It changes the image of the second Linux, and which module takes how long was not measured. | |
+| 14 | The silence on a real server could be at most 0.57 s shorter in the network's own step: the loading of its kernel modules takes 493 to 501 ms. | Out | It changes the image of the second Linux, and which module takes how long was not measured. <!-- not a result: read in the three rounds of results/rented-2 --> | |
 | 15 | `install.sh` left a file alone when only its mode differed. | In | a7544a76c. | `tests/qemu/test_write.py` `test_a_program_that_lost_its_mode_gets_it_back` |
 | 16 | `raise arm --image` took an image without `init`, or with a folder of that name, and without the list of the release also an empty program. | In | | `raise/arm/src/archive.rs` `a_program_has_content_and_the_right_to_run` and `a_folder_is_no_file_and_an_empty_file_is_one` |
 | 17 | An image that brings its own `raise/kvm` or `raise/host`. | In | | `raise/arm/src/load.rs` `an_image_that_was_made_by_hand_has_to_have_each_program_and_nothing_of_this_server` |
