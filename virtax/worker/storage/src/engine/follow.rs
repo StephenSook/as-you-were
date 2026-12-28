@@ -34,7 +34,7 @@ fn reached(map: &ExtentMap, segment: u64) -> BTreeSet<u32> {
     }
 }
 use super::super::store::{LayerStore, Opening, StoreError};
-use super::Engine;
+use super::{Engine, followed};
 
 /// How far a disk followed ahead of a switch stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -342,6 +342,10 @@ impl Engine {
                 (follower, false, None)
             }
             _ => {
+                // Another worker has it: what a freeze here made of it before
+                // that follows nothing any more, also when this server ends
+                // before it has taken the disk over.
+                followed::forget(&self.shared.layers_root, &live)?;
                 let (replay, log, checkpoint, known) =
                     self.read_from_newest(&live, &segments, &BTreeSet::new())?;
                 let follower = Arc::new(Follower {
