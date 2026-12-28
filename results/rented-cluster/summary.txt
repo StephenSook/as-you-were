@@ -1,0 +1,44 @@
+rented-cluster: 1 run, vx 0.1.19+ayw.16489dd1d84f, built from 16489dd1d84fb7ed09f0051b56c1d65605829d38. Tests at ac50e5d06e117f63561af9fd5366bfe422582fae: 1 FAIL
+No list written before these runs says how many there would be
+
+run real-1, NOT as planned
+machine 1 on worker-2, moved there from worker-3, 98.8 s old: PASS crash_survived; confirmed 350 (184 before the order to crash, 199 until the panic was seen), on its disk 350; marker True; silent for 1.7 s
+machine 2 on worker-2, 101.0 s old: PASS crash_survived; confirmed 253 (134 before the order to crash, 145 until the panic was seen), on its disk 253; marker True; silent for 2.0 s
+machine 3 on None, None s old: INCOMPLETE missing_meta; confirmed 212 (None before the order to crash, 208 until the panic was seen), on its disk None; marker None; started again after ? s
+machine 4 on worker-3, 101.0 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, server_crashed_again; confirmed 155 (142 before the order to crash, 152 until the panic was seen), on its disk 156; marker True; started again after 200.3 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+machine 5 on worker-2, 91.9 s old: PASS crash_survived; confirmed 341 (181 before the order to crash, 196 until the panic was seen), on its disk 341; marker True; silent for 2.0 s
+machine 6 on worker-2, made from a point, 80.5 s old: PASS crash_survived; confirmed 257 (133 before the order to crash, 144 until the panic was seen), on its disk 257; marker True; silent for 1.7 s
+machine 7 on None, None s old: INCOMPLETE missing_meta; confirmed 208 (None before the order to crash, 204 until the panic was seen), on its disk None; marker None; started again after ? s
+machine 8 on worker-3, 89.3 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, server_crashed_again; confirmed 151 (138 before the order to crash, 148 until the panic was seen), on its disk 152; marker True; started again after 200.3 s
+  after 60 s `vx machine get` says: running, waiting for: started again from its disks: this server's Linux ended and the machine was not brought back, 2026-12-28T12:18:44Z
+one more machine on worker-2: it ran 8.1 s after the order, and it answered
+planned: server 1 stays up, and the other two crash at once
+server 2: crashed after 232.9 s, came back by second_linux
+server 3: crashed after 232.7 s, came back by second_linux
+last panic 0.63 s, leader 2.42 s, server 2 login 7.11 s, server 2 virtax 7.67 s, server 3 login 64.68 s, server 3 virtax 65.26 s
+the crash met 7 requests and 1 lines of a guest
+virtax called worker-3 dead after 27.3 s
+leader: ctl-1 before, ctl-1 after
+FAIL: 4 of 8 machines went on; guest_restarted; wrong_word; connection_reset; machine_started_again; server_crashed_again; not shown: other_machines, missing_one_of_each, missing_one_story, missing_every_server
+run real-1, machine 3: its disk could not be read, so its 212 confirmed writes count as not kept
+run real-1, machine 7: its disk could not be read, so its 208 confirmed writes count as not kept
+Something is wrong with this run itself (other_machines, missing_one_of_each, missing_one_story, missing_every_server). So none of its machines counts as one that went on, and all of them stay in every count below
+
+FACT {"id": "rented-cluster-runs", "value": 1, "unit": "runs", "n": 1, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-went-on", "value": 0, "unit": "machines", "n": 8, "worst": 0, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-marker-kept", "value": 0, "unit": "machines", "n": 8, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-disks-read", "value": 0, "unit": "machines", "n": 8, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-confirmed-on-disk", "value": 0, "unit": "writes", "n": 1927, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-confirmed-before-on-disk", "value": 0, "unit": "writes", "n": 1396, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-confirmed-before-order-on-disk", "value": 0, "unit": "writes", "n": 912, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-met-request", "value": 0, "unit": "machines", "n": 8, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-met-guest-line", "value": 0, "unit": "machines", "n": 8, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-new-answered", "value": 1, "unit": "machines", "n": 1, "worst": null, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-new-ready-s", "value": 8.1, "unit": "seconds", "n": 1, "worst": 8.1, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-wrote-s", "value": 11.2, "unit": "seconds", "n": 8, "worst": 11.5, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-last-panic-s", "value": 0.6, "unit": "seconds", "n": 1, "worst": 0.6, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-leader-s", "value": 2.4, "unit": "seconds", "n": 1, "worst": 2.4, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-machine-age-s", "value": 95.3, "unit": "seconds", "n": 6, "worst": 101.0, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-server-up-s", "value": 232.8, "unit": "seconds", "n": 2, "worst": 232.9, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}
+FACT {"id": "rented-cluster-load-before", "value": 1.35, "unit": "load", "n": 1, "worst": 1.35, "commit": "ac50e5d06e117f63561af9fd5366bfe422582fae", "run": "rented-cluster"}

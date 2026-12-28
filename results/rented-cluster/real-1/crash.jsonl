@@ -1,0 +1,3 @@
+{"planted": "sysrq", "asked_ns": "467795610451565", "console_from": "367053", "boot_before": "792fa0e4-6ce4-4147-9568-83dfcd4d5695", "panic": "[  232.925349] Kernel panic - not syncing: sysrq triggered crash", "server": 2, "rig": "metal", "panic_seen_ns": 467796227239444, "back": "second_linux", "back_ns": 467797330968155, "reason": null}
+{"planted": "sysrq", "asked_ns": "467795592323190", "console_from": "369337", "boot_before": "6c259dba-db1e-4e80-80a2-0d29ec640bf9", "panic": "[  232.672483] Kernel panic - not syncing: sysrq triggered crash", "server": 3, "rig": "metal", "panic_seen_ns": 467796210177234, "back": "second_linux", "back_ns": 467797334127196, "reason": null}
+{"panic_window_ns": 634916254}

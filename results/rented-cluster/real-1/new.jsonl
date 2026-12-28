@@ -1,0 +1,2 @@
+{"planned":"worker-2"}
+{"asked_ns":468003737109004,"error":null,"id":"mch_3cb8b11a007939c94eea","on":"worker-2","ready_ns":468011824107902,"room":{"cpus":11,"health":"alive","memoryGiven":2147483648,"memoryInUse":607416320,"memoryTotal":3133145088,"overcommit":1.0,"placement":"included"}}

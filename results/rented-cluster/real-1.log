@@ -1,0 +1,84 @@
+LISTEN 0      128        10.1.96.3:4420 0.0.0.0:*
+off
+off
+active
+active
+vx 0.1.19+ayw.16489dd1d84f, built from 16489dd1d84fb7ed09f0051b56c1d65605829d38.
+control 1 applied net_31fea44e43fac0a5a7a9
+control 2 applied net_31fea44e43fac0a5a7a9
+control 3 applied net_31fea44e43fac0a5a7a9
+NAME       KIND     ARCHITECTURE  ADDRESS      MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-1      control  x86-64        10.1.111.11                                 f4b34be023851dd2  5-9
+ctl-2      control  x86-64        10.1.111.12                                 f4b34be023851dd2  5-9
+ctl-3      control  x86-64        10.1.111.13                                 f4b34be023851dd2  5-9
+ingress-1  ingress  x86-64        10.1.96.3    serving                alive   f4b34be023851dd2  5-9
+worker-2   worker   x86-64        10.1.96.4    serving     included   alive   f4b34be023851dd2  5-9
+worker-3   worker   x86-64        10.1.96.5    serving     included   alive   f4b34be023851dd2  5-9
+eight machines run
+all of them answer, and now servers 2 and 3 crash, and server 1 stays up
+planted crash on server 62, metal
+planted crash on server 62, metal
+planted crash on server 62, metal
+planted crash on server 62, metal
+planted crash on server 61, metal
+planted crash on server 61, metal
+planted crash on server 61, metal
+planted crash on server 61, metal
+OK   helper ssh
+OK   helper NVMe/TCP pool
+OK   leader ctl-1
+OK   server 2 ssh
+OK   server 3 ssh
+OK   server 3 virtax-control.service ctl-3
+OK   server 2 virtax-control.service ctl-2
+OK   server 2 ctl-2 applied proof and sees the leader
+OK   server 3 ctl-3 applied proof and sees the leader
+OK   server 2 virtax-worker.service
+OK   server 3 virtax-worker.service
+OK   server 2 virtax-console.service
+OK   server 3 virtax-console.service
+OK   server 2 virtax-storage.service
+OK   server 3 virtax-storage.service
+OK   server 2 worker-2 alive
+OK   server 3 worker-3 alive
+OK   server 1 ssh
+OK   server 1 virtax-control.service ctl-1
+OK   server 1 ctl-1 applied proof and sees the leader
+OK   server 1 virtax-ingress.service
+OK   server 1 virtax-console.service
+OK   server 1 ingress-1 alive
+runs, 598 s left
+runs, 597 s left
+7-panic broke off: RuntimeError wait failed (1) in counted > run_trial > random_panic > crashed > call > call
+3-panic broke off: RuntimeError wait failed (1) in counted > run_trial > random_panic > crashed > call > call
+the stop is asked for once more later: vx machine stop
+machine 1 on worker-2, moved there from worker-3, 98.8 s old: PASS crash_survived; confirmed 350 (184 before the order to crash, 199 until the panic was seen), on its disk 350; marker True; silent for 1.7 s
+machine 2 on worker-2, 101.0 s old: PASS crash_survived; confirmed 253 (134 before the order to crash, 145 until the panic was seen), on its disk 253; marker True; silent for 2.0 s
+machine 3 on None, None s old: INCOMPLETE missing_meta; confirmed 212 (None before the order to crash, 208 until the panic was seen), on its disk None; marker None; started again after ? s
+machine 4 on worker-3, 101.0 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, server_crashed_again; confirmed 155 (142 before the order to crash, 152 until the panic was seen), on its disk 156; marker True; started again after 200.3 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+machine 5 on worker-2, 91.9 s old: PASS crash_survived; confirmed 341 (181 before the order to crash, 196 until the panic was seen), on its disk 341; marker True; silent for 2.0 s
+machine 6 on worker-2, made from a point, 80.5 s old: PASS crash_survived; confirmed 257 (133 before the order to crash, 144 until the panic was seen), on its disk 257; marker True; silent for 1.7 s
+machine 7 on None, None s old: INCOMPLETE missing_meta; confirmed 208 (None before the order to crash, 204 until the panic was seen), on its disk None; marker None; started again after ? s
+machine 8 on worker-3, 89.3 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, server_crashed_again; confirmed 151 (138 before the order to crash, 148 until the panic was seen), on its disk 152; marker True; started again after 200.3 s
+  after 60 s `vx machine get` says: running, waiting for: started again from its disks: this server's Linux ended and the machine was not brought back, 2026-12-28T12:18:44Z
+one more machine on worker-2: it ran 8.1 s after the order, and it answered
+planned: server 1 stays up, and the other two crash at once
+server 2: crashed after 232.9 s, came back by second_linux
+server 3: crashed after 232.7 s, came back by second_linux
+last panic 0.63 s, leader 2.42 s, server 2 login 7.11 s, server 2 virtax 7.67 s, server 3 login 64.68 s, server 3 virtax 65.26 s
+the crash met 7 requests and 1 lines of a guest
+virtax called worker-3 dead after 27.3 s
+leader: ctl-1 before, ctl-1 after
+FAIL: 4 of 8 machines went on; guest_restarted; wrong_word; connection_reset; machine_started_again; server_crashed_again; not shown: other_machines, missing_one_of_each, missing_one_story, missing_every_server
+12:23:05 after: the round ended with 1
+12:23:07 after: server 1 after the round, usual Linux: ufw allow 22/tcp,ufw allow in on enp8s0,-P INPUT DROP,-P FORWARD DROP
+12:23:09 after: server 2 after the round, second Linux: ufw allow 22/tcp,ufw allow in on enp1s0f1np1,ufw route allow from 10.64.0.0/10,-P INPUT DROP,-P FORWARD DROP
+12:23:11 after: server 3 after the round, usual Linux: ufw allow 22/tcp,ufw allow in on enp1s0f1np1,ufw route allow from 10.64.0.0/10,-P INPUT DROP,-P FORWARD DROP
+12:23:13 after: server 4 after the round, usual Linux: ufw allow 22/tcp,ufw allow in on enp8s0,-P INPUT DROP,-P FORWARD DROP
+worker-2 to worker-3 and back: 20 of 20 small packets, 20 of 20 full ones (1450 bytes), all of 8 MiB in 0.1 s: ok
+worker-3 to worker-2 and back: 20 of 20 small packets, 20 of 20 full ones (1450 bytes), all of 8 MiB in 0.1 s: ok
+a full packet from machine to machine arrives across two servers
+12:23:38 after: across.py after the round, ended with: 0
+12:23:38 after: all as it should be
+the round did not come as written: the servers stay as they are, so that they can be read before anything restarts them

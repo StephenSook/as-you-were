@@ -94,7 +94,8 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 
 | Folder | What it shows | Our build | Counts |
 | --- | --- | --- | --- |
-| [`rented-cluster`](rented-cluster/) | The plan of the crash in which two rented servers of one cluster crash at once while the third stays up, written before the first crash | 16489dd1d84f | counted |
+| [`rented-cluster`](rented-cluster/) | Two rented servers of one cluster crash at once while the third stays up, by a plan written before the first crash. The one counted run did not pass: the second Linux of one server stopped in the driver of its network card, and its four machines were lost; the rest were not played | 16489dd1d84f | counted |
+| [`rented-cluster-practices`](rented-cluster-practices/) | The practice rounds on the same servers before it: one broke off before its crash, and one with the counted run's shape passed | 16489dd1d84f | not counted |
 
 ## The real server, with earlier builds
 
