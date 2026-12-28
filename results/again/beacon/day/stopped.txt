@@ -1,0 +1,1 @@
+LOST in round 1083 at 18:40:47.250 UTC: the machine looks at its memory: not within 60 s (None)

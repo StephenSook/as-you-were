@@ -133,8 +133,8 @@ def test_the_table_of_the_crashes_and_the_one_of_the_loads_are_what_the_files_sa
     lines = [line for line in made.splitlines() if re.match(r"\| \d+ \| \d\d:", line)]
     assert len(lines) == 10 and "\n".join(lines) in text
     loads = [[cell.strip() for cell in line.strip("|").split("|")] for line in text.split("## An observation, no result")[1].split("## The trial")[0].splitlines() if line.startswith("| [")]
-    # Each row of this kind that the branch has, but for the four on larger servers and the two trials of the start script on two processors.
-    there = {file.parent.resolve() for file in PAGE.parent.rglob("own-count.txt") if (file.parent / "meta.json").exists() and "shapes" not in file.parts and not file.parent.name.startswith("trial-day")}
+    # Each row of this kind that the branch has, but for the four on larger servers, and the three on two processors: the trials of the start script and the 24 hours.
+    there = {file.parent.resolve() for file in PAGE.parent.rglob("own-count.txt") if (file.parent / "meta.json").exists() and "shapes" not in file.parts and not file.parent.name.startswith("trial-day") and file.parent.name != "day"}
     assert {(PAGE / re.search(r"\]\((.+?)\)", one[0])[1]).resolve() for one in loads} == there and len(loads) == 10
     for where, build, load, silence, protected in loads:
         folder = PAGE / re.search(r"\]\((.+?)\)", where)[1]
@@ -168,3 +168,31 @@ def test_the_start_has_its_line_and_its_end():
     written, begun, ended = re.findall(r"2026-12-\d\dT\d\d:\d\d:\d\dZ", line)
     assert written < "2026-12-28T04:00:00Z" <= begun < ended < "2026-12-28T08:00:00Z" and "held 10 of 10, whole and protected again 10 of 10, no limit crossed" in line
     assert begun[11:19] < rows(PAGE / "ten")[0]["panic_utc"] < rows(PAGE / "ten")[-1]["panic_utc"] < ended[11:19]
+
+
+def test_the_page_of_the_24_hours_says_how_they_ended_with_the_numbers_of_its_files():
+    day, starts = PAGE / "day", (PAGE / "starts.txt").read_text()
+    page, its, draws = (day / "README.md").read_text(), rows(day), rows(day, "draws.jsonl")
+    text = " ".join(page.split())
+    line = subprocess.run([sys.executable, "-I", ROOT / "tests/chain/hours.py", day], capture_output=True, text=True, check=True).stdout
+    assert line.split("\n\n")[0] in page and next(one for one in line.split("\n\n") if one.startswith("| Hour")) in page
+    assert [one["crash"] for one in its] == list(range(1, len(its) + 1)) and len(draws) == len(its) + 1 == 1083 and not any(one["wrong"] for one in its)
+    assert "**This row was lost.**" in text.split("##")[0] and "The fault came at crash 1,083." in text and "LOST in round 1083" in (day / "stopped.txt").read_text()
+    # Two of the three counts could not be made, and the page says so.
+    assert re.findall(r"^(?:asks|listens): (HELD|LOST)", (day / "own-count.txt").read_text(), re.M) == ["HELD"] * 2 and "The second count could not be made without that file. The third one found no line missing and no wrong page, but it says NOT KNOWN" in text
+    # The plan forbids a look into the server by hand, and there was one.
+    assert "not looked into by hand while the row runs" in TEXTS["day-plan-3.txt"] and "**We broke one rule of the plan.**" in text
+    # A lead is told as a lead.
+    assert "https://github.com/boxd-sh/virtax/issues/2889" in text and "these files do not prove that it is what ended this row, and nothing here clears our build" in text
+    # The one draw of which the service did not say beforehand that it is not there yet.
+    assert [one["crash"] for one in draws if one["before"] != 425] == [156] and "For crash 156" in text and "**One draw is flawed.**" in text
+    # The pauses: the list has them all, and the page those that began when a comeback was over.
+    gaps = [(at, long, int(crash), float(after)) for at, long, crash, after in re.findall(r"^([\d:]{8})\.\d+ +([\d.]+)  crash (\d+), ([+-][\d.]+) s$", (day / "pauses.txt").read_text(), re.M)]
+    between = [f"| {at} | {long} s | {crash:,} | {after:.0f} s |" for at, long, crash, after in gaps if after > 5]
+    assert len(between) == 7 and "\n".join(between) in page and f"has all {len(gaps)} times over 2.5 seconds without a new line" in text and f"here are the {len(between)} pauses" in text
+    # Each crash with a silence over 2.5 s for the one that asks is in the list too.
+    assert {one["crash"] for one in its if one["silent_ms"] > 2500} == {crash for _, _, crash, after in gaps if after < 1.5 and crash <= len(its)}
+    assert f"{sum(crash <= 1001 for _, _, crash, _ in gaps)} in the first 1,001 crashes, and {sum(crash > 1001 for _, _, crash, _ in gaps)} in the 82 since then" in text
+    started = re.findall(r"2026-12-28T(\d\d:\d\d:\d\d)Z", re.search(r"^4 .*$", starts, re.M)[0])
+    assert f"at {started[1]} UTC, and it was over at {started[2]} UTC. The build is 16489dd1d84f" in text and "THE 24 HOURS" in TEXTS["day-plan-3.txt"] and "16489dd1d84f" in TEXTS["day-plan-3.txt"]
+    assert len(re.findall(r"^[0-9a-f]{64} ", (day / "LEFT-OUT.txt").read_text(), re.M)) >= 6

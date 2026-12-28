@@ -99,9 +99,9 @@ This does not show that the load is the cause. We did not set it on purpose, no 
 - A busy computer. The second ten had more beside it, and this row had little.
 - How often it goes wrong. One row is one start of one virtual server. A fault that comes once in a hundred crashes is most likely not seen here.
 
-## 24 hours of crashes: not played yet
+## 24 hours of crashes: lost after 12 hours and 41 minutes
 
-[`day-plan-3.txt`](day-plan-3.txt) is the plan for crash after crash for 24 hours, or until the first fault, with the build 16489dd1d84f. It has not begun. When it begins, `starts.txt` has a line for it first.
+[`day-plan-3.txt`](day-plan-3.txt) is the plan for crash after crash for 24 hours, or until the first fault, with the build 16489dd1d84f. It was played on 28 December 2026 and is start 4 in `starts.txt`. **1,082 crashes were held, and at crash 1,083 the row was lost.** The server came back, and the machine on it still answered, but its program did not go on as it has to. The cause is not proven. [Its page](day/README.md) says how it ended, what we saw before, which lead to the cause we have, which rule of the plan we broke, and which draw is flawed.
 
 **Two trials of the script that starts it came before.** They are starts 2 and 3 in `starts.txt`, on 28 December 2026, 04:40 and 05:08 UTC, with the build of the ten, on the two processors that the 24 hours get. They are no rows of a plan, and their times are no measure of speed.
 
@@ -120,7 +120,7 @@ row. The second trial was started in a way that the update does not touch, and w
 | Plan | SHA-256 | What it is |
 |---|---|---|
 | [`third-ten-plan-2.txt`](third-ten-plan-2.txt) | c43fbd08dbd568657693b09ef4b74a8f32dcef9368a738bc7819ecdee71535a5 | the plan of this row |
-| [`day-plan-3.txt`](day-plan-3.txt) | 76ee74fd42de3a021f7478cac1ae67b4a6d9a3a513df1bf7ec1aa958e39d5afd | the 24 hours, not played yet |
+| [`day-plan-3.txt`](day-plan-3.txt) | 76ee74fd42de3a021f7478cac1ae67b4a6d9a3a513df1bf7ec1aa958e39d5afd | the 24 hours, [lost at crash 1,083, after 1,082 held ones](day/README.md) |
 | [`day-plan-2.txt`](day-plan-2.txt) | 05b15b5290227448caa5426e4210ef11ba235b3c1ca36d91113fffe8a340ae35 | not played: the build that we want to hand in is a later one |
 | [`third-ten-plan.txt`](third-ten-plan.txt) | 1c67f934aac2ea6c52398862a375faaf78732341e58c363aa4f86bde9826b97d | not played |
 | [`day-plan.txt`](day-plan.txt) | 6321dabdc57dd8e86007f8c69c6db8bd6227219c8d1840387365fb662ff29938 | not played |

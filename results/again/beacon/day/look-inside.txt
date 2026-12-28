@@ -1,0 +1,60 @@
+2026-12-28T18:23:39.321Z login into the test server, between crash 1063 and crash 1064, whose wait is 28 s
+the commands: date -u; uptime; cat /proc/loadavg; top -b -n 1 -o %CPU | head -30; ps -eo pid,ppid,etimes,pcpu,rss,nlwp,comm --sort=-pcpu | head -20; free -m; ls /proc | grep -c '^[0-9]'
+Mon Dec 28 18:23:39 UTC 2026
+ 18:23:39 up 0 min,  2 users,  load average: 2.39, 0.60, 0.20
+2.39 0.60 0.20 3/300 2464
+top - 18:23:39 up 0 min,  2 users,  load average: 2.39, 0.60, 0.20
+Tasks: 154 total,   2 running, 152 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 20.5 us, 43.6 sy,  0.0 ni, 15.4 id,  0.0 wa,  0.0 hi,  0.0 si, 20.5 st 
+MiB Mem :   4070.3 total,   1443.9 free,   1331.5 used,   1592.0 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   2738.8 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+    141 root      20   0 1632832 120816 116668 S 118.2   2.9   0:40.92 virtax-+
+   2463 root      20   0    1548   1300   1244 S  72.7   0.0   0:00.20 raise
+    780 root      20   0 3492636  53268  31608 S  27.3   1.3   0:05.56 virtax-+
+     15 root      20   0       0      0      0 I   9.1   0.0   0:00.98 rcu_pre+
+      1 root      20   0   22248  13696   9752 S   0.0   0.3   0:01.17 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.00 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+
+      4 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      5 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      6 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      7 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      8 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      9 root      20   0       0      0      0 I   0.0   0.0   0:00.00 kworker+
+     10 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+     11 root      20   0       0      0      0 I   0.0   0.0   0:00.09 kworker+
+     12 root      20   0       0      0      0 I   0.0   0.0   0:00.15 kworker+
+     13 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+     14 root      20   0       0      0      0 S   0.0   0.0   0:00.01 ksoftir+
+     16 root      20   0       0      0      0 S   0.0   0.0   0:00.00 rcu_exp+
+     17 root      20   0       0      0      0 S   0.0   0.0   0:00.21 rcu_exp+
+     18 root      rt   0       0      0      0 S   0.0   0.0   0:00.06 migrati+
+     19 root      20   0       0      0      0 S   0.0   0.0   0:00.00 kprobe-+
+     20 root     -51   0       0      0      0 S   0.0   0.0   0:00.00 idle_in+
+    PID    PPID ELAPSED %CPU   RSS NLWP COMMAND
+    141       1      30  132 120816  17 virtax-vmm
+   2463    2460       0 80.7  1304    1 raise
+   2471    2459       0 50.0  4352    1 ps
+    780       1      24 23.1 53268   49 virtax-worker
+   2358       1       0 22.8 11584    1 systemd
+   1024       1      22  9.7 88212   32 virtax-worker
+    821       1      23  8.9 72828   14 virtax-ingress
+      1       0      31  3.7 13696    1 systemd
+    786       1      24  3.2 73648   12 virtax-control
+   1044       1      22  3.2 12412    1 raise-net
+   2351     747       0  3.1 10604    1 sshd
+     15       2      31  3.1     0    1 rcu_preempt
+     27       2      31  1.2     0    1 pr/ttyS0
+   2353     747       0  1.1 10592    1 sshd
+    397       2      26  0.7     0    1 kworker/1:3-events
+     17       2      31  0.6     0    1 rcu_exp_gp_kthread_worker
+    335       1      26  0.6 14732    1 systemd-journal
+    245       2      30  0.4     0    1 kworker/u12:4-ext4-rsv-conversion
+    246       2      30  0.4     0    1 kworker/u12:5-events_power_efficient
+               total        used        free      shared  buff/cache   available
+Mem:            4070        1347        1427          78        1592        2722
+Swap:              0           0           0
+155
+2026-12-28T18:23:40.312Z the login ended with 0
