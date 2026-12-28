@@ -1,14 +1,14 @@
 # Ten crashes in a row whose moments a public beacon picked
 
-**10 of 10: the machine and both connections to it went on through ten crashes of its server's Linux in a row, with no restart in between. After each one this virtual server was whole and protected again. No limit of the plan was crossed.** It was played on
-28 December 2026, 04:00 to 04:10 UTC, with the build daaf1fff1e64. It is the third such row, after [the first ten](../README.md) and [the second ten](../ten-joined/README.md).
+**10 of 10: on one virtual server, a machine and both connections to it went on through ten crashes of the server's Linux in a row, with no restart in between. After each one the server was whole and protected again. No limit of the plan was crossed.** It was
+played on 28 December 2026, 04:00 to 04:10 UTC, with the build daaf1fff1e64, which is not public yet. It is the third such row, after [the first ten](../README.md) and [the second ten](../ten-joined/README.md).
 
-No person picked a moment. A public service, drand, gives out a new signed random number every 3 s. The number said when each crash came and on which processor. **No real server is among these rows, and nothing here says that a real one is protected again after
+No person picked the moment of a crash. A public service, drand, gives out a new signed random number every 3 s. The number said when each crash came and on which processor. **No real server is among these rows, and nothing here says that a real one is protected again after
 a crash.**
 
 ## What the plan had said, and what came
 
-[`third-ten-plan-2.txt`](third-ten-plan-2.txt) was public on 27 December 2026 at 22:36:45 UTC, by GitHub's list of activity of this branch. The line for this start in [`starts.txt`](starts.txt) was public at 22:44:24 UTC, before a server was made.
+[`third-ten-plan-2.txt`](third-ten-plan-2.txt) was public on 27 December 2026 at 22:36:45 UTC, by GitHub's list of activity of this branch. The line for this start in [`starts.txt`](starts.txt) was public at 22:44:24 UTC, before the two servers of these rows were made.
 
 | | The plan | It came |
 |---|---|---|
@@ -18,8 +18,14 @@ a crash.**
 | Silent | at most 4.3 s at each crash | at most 1,879 ms, at crash 1 |
 | Protected again within | 13 s at each crash | at most 8.7 s, at crash 1 |
 | Memory away | at most 481 MiB after crash 1, then 257 | 352, then 256 |
+| Processors | 4 until the first crash on another one than the server started with, then 3 of 4 | 3 of 4 from crash 1 on |
+| The longest wait for the beacon | is told | 0.25 s after the number was due, and no question had to be repeated |
+| Draws that fail the check | are named | none: 10 of 10 right, each asked for again after the row |
 
-One control and one row were played by this plan, and there was one start.
+One control and one row were played by this plan, and there was one start. For each of the two the first server that was made is the one that was used. Both got a new disk that starts from the same installed one. We had made that one at 22:38 UTC the evening before, after the plan was public and before the line of this start: a server with this build was
+installed, started once without a crash, and shut down. The rows began at 04:00:00, the first moment that the plan allows, when the computer had little else to do.
+
+These limits are wider than those of the row before. By [the older ones](../ten-joined/ten-plan-3.txt), 3.5 and 11 s at the first crash and 2.3 and 8 s at the later ones, none would have been crossed either.
 
 ## The ten crashes
 
@@ -42,7 +48,7 @@ the machine's memory was wrong. Three programs say that it held: the loop that p
 ## The ten draws
 
 When the server was protected, the program named the first number that was due 10 s later or more, and asked for it at once. Each time the service answered that it was not there yet. When it was there, it gave the pause and the processor
-([`tests/chain/beacon.py`](../../../tests/chain/beacon.py)).
+([`tests/chain/beacon.py`](../../../tests/chain/beacon.py)). The pause begins 2 s after the number is due. With three processors left, a drawn 3 stands for 0.
 
 | crash | number of the round | named at | due at | pause, s | processor drawn | so the crash was due at | the panic came at |
 |---|---|---|---|---|---|---|---|
@@ -65,11 +71,13 @@ That a round was named before it was due is our own word, with the time in `draw
 
 ## An observation, no result: the first crash on a quiet computer
 
-In the rows of the evening before, the first silence was 3.1 to 3.7 s, and we did not know why. In this one row of ten it was 1.9 s, and the computer under the server had little else to do. All rows beside the load of that computer:
+In the rows of the evening before, the first silence was 3.1 to 3.7 s, and we did not know why. In this one row of ten it was 1.9 s, and the computer under the server had little else to do. Ten rows beside the load of that computer, all on servers of 8,448 to 10,240 MiB:
 
 | Row | Build | Load at the first crash | First silence, the longer one, ms | Protected again after, s |
 |---|---|---|---|---|
 | [the first ten](../ten) | 7a78a00dbe | 1.1 | 1,719 | 7.8 |
+| [the trial](../trial) of the first ten | 7a78a00dbe | 0.7 | 1,723 | 8.1 |
+| [the control](../control) of the first ten | 7a78a00dbe | 0.6 | 1,704 | 7.7 |
 | [`ten`](ten) | daaf1fff1e | 1.1 | 1,879 | 8.7 |
 | [`control`](control) | daaf1fff1e | 1.8 | 1,856 | 8.0 |
 | [`three-8960`](../ten-joined/three-8960) | 0c6fcfa0f8 | 2.6 before the row | 3,139 | never, the red row |
@@ -78,7 +86,8 @@ In the rows of the evening before, the first silence was 3.1 to 3.7 s, and we di
 | [the second ten](../ten-joined/ten) | 0c6fcfa0f8 | 5.5 | 3,414 | 11.0 |
 | [`trial`](trial) | see below | 8.7 | 3,661 | 10.5 |
 
-This does not show that the load is the cause. We did not set it on purpose, no plan had asked this question, and the builds are not all the same.
+This does not show that the load is the cause. We did not set it on purpose, no plan had asked this question, and the builds are not all the same. At least one row does not fit: a server of 8,960 MiB with an earlier build, whose files are not public yet, was silent for
+1.3 s at a load of 8.7. The rows on [larger servers](../shapes) are not in the table. [The page on slow first crashes](../first-crash) has more on this, and it does not know the cause either.
 
 ## The trial before
 
@@ -87,6 +96,7 @@ This does not show that the load is the cause. We did not set it on purpose, no 
 ## What this does not show
 
 - A real server. What one did with an earlier build stands on [the page of the second ten](../ten-joined/README.md).
+- A busy computer. The second ten had more beside it, and this row had little.
 - How often it goes wrong. One row is one start of one virtual server. A fault that comes once in a hundred crashes is most likely not seen here.
 
 ## 24 hours of crashes: not played yet
@@ -108,5 +118,5 @@ not want to show rows of a build with a fault that we know. By these texts no ro
 ## The files
 
 They are those of [the first ten](../README.md). Beside them: `draws.jsonl` has the ten draws. `server.txt` has what our installer said before the row, and the hashes of our programs. `third-count.txt.xz` is the word of the third counting program.
-[`programs.txt`](programs.txt) has the SHA-256 of the files that play and judge. Left out are two logs of the server, one packed folder and what virtax says of the machine from `control`: they hold more addresses of our test net than the rest, or print the test's own
+[`programs.txt`](programs.txt) has the SHA-256 of the files that play and judge. Six of them are newer than on this branch and are not public yet. They become public with the release. Left out are two logs of the server, one packed folder and what virtax says of the machine from `control`: they hold more addresses of our test net than the rest, or print the test's own
 program back. `tests/rounds/test_beacon_plans.py` holds this page against the files.

@@ -79,6 +79,9 @@ def test_the_ten_kept_to_every_limit_of_their_plan():
     assert silent.index(max(silent)) == protected.index(max(protected)) == 0
     assert f"at most {max(silent):,} ms, at crash 1" in SAID and f"at most {max(protected) / 1000:.1f} s, at crash 1" in SAID
     assert f"| {ten[0]['away_mib']:.0f}, then {max(one['away_mib'] for one in ten[1:]):.0f} |" in SAID
+    assert {one["processors"] for one in ten} == {3} and "3 of 4 from crash 1 on" in SAID
+    # The older limits, which were narrower.
+    assert silent[0] <= 3500 and protected[0] <= 11000 and max(silent[1:]) <= 2300 and max(protected[1:]) <= 8000
 
 
 def test_three_programs_say_the_same_of_the_ten_the_control_and_the_trial():
@@ -102,13 +105,23 @@ def test_each_draw_is_right_and_each_panic_came_in_its_second(capsys):
                 assert re.search(rf"^\| {draw['crash']} \| {draw['round']} \| .* \| {draw['pause']} \| {draw['processor']} \| {due} \| {re.escape(crash['panic_utc'])}, on {crash['processor']} of {crash['of']} \|$", text, re.M)
 
 
+def test_the_page_tells_the_longest_wait_and_when_each_number_was_named_and_due():
+    draws, text = rows(PAGE / "ten", "draws.jsonl"), (PAGE / "README.md").read_text()
+    assert f"| {max(one['came'] - one['due'] for one in draws):.2f} s after the number was due, and no question had to be repeated |" in SAID
+    for one in draws:
+        named, due = (time.strftime("%T", time.gmtime(one[name])) for name in ("named", "due"))
+        assert one["named"] < one["due"] <= one["came"] and one["before"] == 425 and f"| {one['crash']} | {one['round']} | {named} | {due} |" in text
+
+
 def test_the_table_of_the_crashes_and_the_one_of_the_loads_are_what_the_files_say():
     made = subprocess.run([sys.executable, TABLES, "results/again/beacon/ten"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     text = (PAGE / "README.md").read_text()
     lines = [line for line in made.splitlines() if re.match(r"\| \d+ \| \d\d:", line)]
     assert len(lines) == 10 and "\n".join(lines) in text
     loads = [[cell.strip() for cell in line.strip("|").split("|")] for line in text.split("## An observation, no result")[1].split("## The trial")[0].splitlines() if line.startswith("| [")]
-    assert len(loads) == 8
+    # Each row of this kind that the branch has, but for the four on larger servers.
+    there = {file.parent.resolve() for file in PAGE.parent.rglob("own-count.txt") if (file.parent / "meta.json").exists() and "shapes" not in file.parts}
+    assert {(PAGE / re.search(r"\]\((.+?)\)", one[0])[1]).resolve() for one in loads} == there and len(loads) == 10
     for where, build, load, silence, protected in loads:
         folder = PAGE / re.search(r"\]\((.+?)\)", where)[1]
         if (folder / "rounds.jsonl").exists():
