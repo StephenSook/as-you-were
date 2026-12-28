@@ -19,7 +19,7 @@ env:
 
 jobs:
   # The judges and what they judge with, in parts side by side.
-  witness:
+  witness-part:
     name: witness (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -27,14 +27,38 @@ jobs:
       fail-fast: false
       matrix:
         part: [crash, plain, a-to-d, rest, root]
+    outputs:
+      crash: ${{ steps.part.outputs.crash }}
+      plain: ${{ steps.part.outputs.plain }}
+      a-to-d: ${{ steps.part.outputs.a-to-d }}
+      rest: ${{ steps.part.outputs.rest }}
+      root: ${{ steps.part.outputs.root }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: python3 -m pip install --require-hashes -r requirements.txt
-      - run: bash tests/ci/witness.sh part "$PART"
+      - id: part
+        run: bash tests/ci/witness.sh part "$PART"
         env:
           PART: ${{ matrix.part }}
+
+  # Green only when each of these tests passed in exactly one part.
+  witness:
+    needs: [witness-part]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --require-hashes -r requirements.txt
+      - run: bash tests/ci/selftest.sh witness
+      - run: bash tests/ci/witness.sh whole
+        env:
+          RESULT: ${{ needs.witness-part.result }}
+          SAID: ${{ toJSON(needs.witness-part.outputs) }}
 
   text:
     runs-on: ubuntu-24.04

@@ -5,21 +5,26 @@
 #   site.sh part <name>                        one of the parts that run side by side on GitHub: tests-<n>, or one fault
 #                                              that selftest.sh plants. The part says what it did in $GITHUB_OUTPUT
 #   site.sh whole                              reads what the parts said ($SAID, and $RESULT of them all): each has to
-#                                              be there, and their tests have to be as many as there are
+#                                              be there, and each test has to have passed in exactly one of them (which.py)
 #   site.sh parts                              names the parts
 #   site.sh shares [root]                      each test file, and the part that runs it
+#   site.sh listed [n]                         the names of the tests of the part tests-<n>, or of all tests, without running one.
+#                                              In the list of all, a line has the number that `whole` calls its place
 #   site.sh step <seconds> <name> <command...> runs one command as a step with a limit, for selftest.sh
+# It ends with 124 when a step passed its limit, whatever was printed before that, and with 1 when something else is wrong.
 # AYW_PREPARE=1 installs the browser's system packages too (it uses sudo). GitHub's computers have them. All that this added there were
 #              fonts for other alphabets, and when the mirror of the packages was slow it took four minutes, without a word.
 # AYW_ALOUD    the number of an open file that is told of each step too. selftest.sh keeps back what this prints, and there a step
 #              that never ends would say nothing.
+# AYW_MOST     no step gets more seconds than this. It can only make a limit shorter.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 stop() { echo "$1"; exit 1; }
+fail() { echo "$2"; [ "$1" != 124 ] || exit 124; exit 1; } # fail <how a step ended> <what that means>
 # Playwright can share out tests by their number alone. A few of these take a hundred times as long as the others, so two parts of four
 # took 6 to 8 minutes, and one of them once met the end of its job. So a part is a list of files, by the time that all tests of a file
 # take together on GitHub, in seconds, as measured on 27 December 2026. The last part has each file that is not named here (306),
-# so a new one needs no word. `whole` counts whether a test is left out.
+# so a new one needs no word. `whole` looks whether each test is in one part.
 shares=(
   'corner kernel'               # 279 + 52
   'ways folder moving recovery' # 264 + 23 + 15 + 15
@@ -33,21 +38,17 @@ for n in $(seq "$of"); do parts+=("tests-$n"); done
 parts+=(number types skipped none)
 
 whole() {
-  local part said sum=0 all=''
+  local part said all tests=()
   [ "${RESULT:-}" = success ] || stop "site: the parts together ended with '${RESULT:-nothing}'"
   for part in "${parts[@]}"; do
     said=$(jq -r --arg part "$part" '.[$part] // ""' <<< "${SAID:-}")
     case $part in
-      tests-*)
-        [[ $said =~ ^([0-9]+)\ of\ ([0-9]+)$ ]] || stop "site: the part $part did not say how many tests it ran: '$said'"
-        sum=$((sum + BASH_REMATCH[1]))
-        [ "${all:=${BASH_REMATCH[2]}}" = "${BASH_REMATCH[2]}" ] || stop "site: the parts do not agree how many tests there are"
-        ;;
+      tests-*) tests+=("$part") ;;
       *) [ "$said" = 'found' ] || stop "site: the part $part did not say that its fault was found: '$said'" ;;
     esac
   done
-  [ "$sum" -gt 0 ] && [ "$sum" = "$all" ] || stop "site: the parts ran $sum tests of $all"
-  echo "site: ${#parts[@]} parts, $sum of $all tests, each planted fault found"
+  all=$(python3 "$here/which.py" whole "${SAID:-}" "${tests[@]}" 2>&1) || stop "site: $all"
+  echo "site: ${#parts[@]} parts, $all, each planted fault found"
 }
 
 files_of() { # files_of <n>: the test files of this part, as their paths in site/
@@ -64,8 +65,19 @@ files_of() { # files_of <n>: the test files of this part, as their paths in site
     read -r -a own <<< "${shares[$1 - 1]}"
     for name in "${own[@]}"; do echo "tests/$name.spec.ts"; done
   else
-    for name in "${files[@]}"; do case " ${named[*]} " in *" $name "*) ;; *) echo "$name" ;; esac; done
+    own=()
+    for name in "${files[@]}"; do case " ${named[*]} " in *" $name "*) ;; *) own+=("$name") ;; esac; done
+    [ ${#own[@]} -gt 0 ] || stop "site: the part tests-$1 has no test file"
+    printf '%s\n' "${own[@]}"
   fi
+}
+# narrow <n> sets what makes Playwright take the files of this part, and no other one. It reads each word as a pattern, and only a
+# pattern between two slashes tells big letters from small ones.
+narrow() {
+  local its
+  its=$(files_of "$1") || stop "$its"
+  [ -n "$its" ] || stop "site: the part tests-$1 has no test file"
+  mapfile -t share < <(sed 's/[][\.*^$+?(){}|]/\\&/g; s|^|//|; s|$|$/|' <<< "$its")
 }
 
 # No step may wait for ever without a word. Playwright has no limit for a browser that does not end, and on 27 December 2026 a part of
@@ -73,14 +85,15 @@ files_of() { # files_of <n>: the test files of this part, as their paths in site
 # that passes it is ended here, and what still ran then is named.
 exec 3>&1
 say() { echo "site: $1" >&3; [ -z "${AYW_ALOUD:-}" ] || echo "site: $1" >&"$AYW_ALOUD"; }
-group=''
-trap '[ -z "$group" ] || kill -KILL -- "-$group" 2> /dev/null || true' EXIT
+group='' out=''
+trap '[ -z "$group" ] || kill -KILL -- "-$group" 2> /dev/null || true; [ -z "$out" ] || rm -r "$out"' EXIT
 trap 'exit 130' INT TERM HUP
 step() { # step <seconds> <what it is> <command...>
   local most=$1 what=$2 from=$SECONDS rc=0
   shift 2
   # Whatever came before, the job of GitHub is not to end first: it would not say in which step.
   [ "$most" -le $((last - SECONDS)) ] || most=$((last > SECONDS ? last - SECONDS : 0))
+  [ "$most" -le "${AYW_MOST:-$most}" ] || most=$AYW_MOST
   say "$what: begins, at most $most s"
   # In a group of its own, so that it can be ended with all that it started.
   set -m
@@ -124,7 +137,11 @@ case ${1:-} in
     done
     exit 0
     ;;
-  step) shift; step "$@" || stop "site: $2 did not end well"; exit 0 ;;
+  step) shift; step "$@" || fail $? "site: $2 did not end well"; exit 0 ;;
+  listed)
+    [ -z "${2:-}" ] || narrow "$2"
+    exec 4>&1 >&2 3>&2 # only the names go where the caller reads
+    ;;
   only) read -r -a only <<< "$2"; root=${3:-$root} most=240 last=550 ;;
   part)
     case " ${parts[*]} " in *" ${2:-} "*) ;; *) stop "site: no part called ${2:-}" ;; esac
@@ -133,8 +150,7 @@ case ${1:-} in
       echo "$2=found" >> "${GITHUB_OUTPUT:-/dev/null}"
       exit 0
     fi
-    its=$(files_of "${2#tests-}") || stop "$its"
-    mapfile -t share < <(sed 's/\./\\./g; s/$/$/' <<< "$its")
+    narrow "${2#tests-}"
     most=420 last=550
     ;;
   *) root=${1:-$root} ;;
@@ -148,31 +164,39 @@ fi
 [[ $(node --version) == v22.* ]] || stop "site: Node 22 is needed, this is $(node --version)"
 cd site
 [ -f package-lock.json ] || stop 'site: no package-lock.json'
-step 120 'the pinned tools' npm ci --no-audit --no-fund || stop 'site: the tools cannot be installed'
-step 60 'the types' npx --no-install tsc --noEmit || stop 'site: the types do not check'
+step 120 'the pinned tools' npm ci --no-audit --no-fund || fail $? 'site: the tools cannot be installed'
 
-log=$(mktemp)
-list() { # list [what narrows it]: how many tests that are, without the step that builds the page: it alone proves nothing
-  step 60 'the list of the tests' npx --no-install playwright test --list "$@" > "$log" || { cat "$log"; stop 'site: the tests cannot be listed'; } >&2
-  grep -cE '\.(test|spec)\.ts:[0-9]+' "$log" || true
+out=$(mktemp -d) log=$out/log
+list() { # list <file> [what narrows it]: the names of these tests
+  local to=$1
+  shift
+  step 60 'the list of the tests' npx --no-install playwright test --list --reporter=json "$@" > "$log" || { rc=$?; cat "$log"; fail "$rc" 'site: the tests cannot be listed'; }
+  python3 "$here/which.py" playwright "$log" > "$to" || stop 'site: the tests cannot be listed'
 }
-every=$(list)
-listed=$(list "${only[@]}" "${share[@]}")
-all=$(sed -n 's/^Total: \([0-9]*\) tests\{0,1\} in .*/\1/p' "$log")
-[ "$listed" -gt 0 ] || stop 'site: there is no test'
+if [ "${1:-}" = listed ]; then
+  list "$out/listed" "${share[@]}"
+  cut -f 2- "$out/listed" | grep -vE '^\S+ \S+\.setup\.ts:' | LC_ALL=C sort >&4
+  exit 0
+fi
+step 60 'the types' npx --no-install tsc --noEmit || fail $? 'site: the types do not check'
+list "$out/every"
+list "$out/listed" "${only[@]}" "${share[@]}"
+grep -qE '\.(test|spec)\.ts:' "$out/listed" || stop 'site: there is no test'
 
 # Only now, so that a fault which is found before needs no download.
 prepare=()
 [ "${AYW_PREPARE:-}" != 1 ] || prepare=(--with-deps)
-step 180 'the browser' npx --no-install playwright install "${prepare[@]}" chromium || stop 'site: the browser cannot be installed'
+step 180 'the browser' npx --no-install playwright install "${prepare[@]}" chromium || fail $? 'site: the browser cannot be installed'
 
 # shellcheck disable=SC2016 # the inner shell reads them
-step "$most" 'the tests' bash -o pipefail -c 'npm test -- "$@" 2>&1 | tee "$0"' "$log" "${only[@]}" "${share[@]}" || {
-  [ $? != 124 ] || say "the last test that ended:$(grep -aE '^ +[^ ]+ +[0-9]+ \[' "$log" | tail -1)"
-  stop 'site: tests failed'
+PLAYWRIGHT_JSON_OUTPUT_FILE=$out/result step "$most" 'the tests' bash -o pipefail -c 'npm test -- --reporter=list,json "$@" 2>&1 | tee "$0"' "$log" "${only[@]}" "${share[@]}" || {
+  rc=$?
+  [ "$rc" != 124 ] || say "the last test that ended:$(grep -aE '^ +[^ ]+ +[0-9]+ \[' "$log" | tail -1)"
+  fail "$rc" 'site: tests failed'
 }
-passed=$(sed -n 's/^ *\([0-9]*\) passed.*/\1/p' "$log")
-if grep -qE '^ *[0-9]+ (skipped|flaky|did not run)' "$log"; then stop 'site: a test was skipped, was flaky or did not run'; fi
-[ "$passed" = "$all" ] || stop "site: $passed tests passed of $all listed"
-[ "${#share[@]}" = 0 ] || echo "$2=$listed of $every" >> "${GITHUB_OUTPUT:-/dev/null}"
-echo "site: $listed tests of $every and the build of the page, all passed"
+[ -s "$out/result" ] || stop 'site: the tests ended without a word on which of them ran'
+python3 "$here/which.py" playwright "$out/result" > "$out/ran" || stop 'site: what the tests wrote cannot be read'
+told=$(python3 "$here/which.py" share "$out/every" "$out/listed" "$out/ran" 2>&1) || stop "site: $told"
+[ "${#share[@]}" = 0 ] || echo "$2=$told" >> "${GITHUB_OUTPUT:-/dev/null}"
+count() { grep -cE '\.(test|spec)\.ts:' "$1"; }
+echo "site: $(count "$out/ran") tests of $(count "$out/every") and the build of the page, all passed"
