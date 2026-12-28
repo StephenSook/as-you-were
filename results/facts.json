@@ -2285,7 +2285,7 @@
     "n": 30,
     "run": "the commands in results/registers/README.md",
     "source_line": "results/registers/PLAN-AGAIN.md:1",
-    "source_sha256": "817383a7473406c5d8e727cca1e5d76b479cd6b3d32aae6b92fb93ce5aeb5d88",
+    "source_sha256": "1da4e764a537b31ef88322756a0e3267c2a9a4ef6a7b6f0182d25784ee2f5a07",
     "unit": "of the rounds: each register of the machine held an odd value, and came back with it",
     "value": 22,
     "worst": 22
@@ -2295,7 +2295,7 @@
     "n": 2,
     "run": "the commands in results/registers/README.md",
     "source_line": "results/registers/PLAN-AGAIN.md:1",
-    "source_sha256": "817383a7473406c5d8e727cca1e5d76b479cd6b3d32aae6b92fb93ce5aeb5d88",
+    "source_sha256": "1da4e764a537b31ef88322756a0e3267c2a9a4ef6a7b6f0182d25784ee2f5a07",
     "unit": "of the rounds: each register of the machine held an odd value, and came back with it, those of shadow stacks among them, under QEMU 11.0.3",
     "value": 1,
     "worst": 1
@@ -2305,7 +2305,7 @@
     "n": 11,
     "run": "the commands in results/registers/README.md",
     "source_line": "results/registers/PLAN-AGAIN.md:1",
-    "source_sha256": "817383a7473406c5d8e727cca1e5d76b479cd6b3d32aae6b92fb93ce5aeb5d88",
+    "source_sha256": "1da4e764a537b31ef88322756a0e3267c2a9a4ef6a7b6f0182d25784ee2f5a07",
     "unit": "of the rounds: each register of the machine held an odd value, and came back with it, those of shadow stacks among them, under QEMU 11.1.4",
     "value": 9,
     "worst": 9
