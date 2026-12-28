@@ -81,7 +81,7 @@ After a recovery the server makes itself ready for the next crash, without a res
 
 ## Built on virtax
 
-We use virtax's guest kernel and first program unchanged. We use `vx` to create, move and reach the machines. [Our changes](docs/HOOKS.md#what-we-changed-in-it) span 267 virtax files, 103 of them new. <!-- not a result: counted with git diff --numstat -->
+We use virtax's guest kernel and first program unchanged. We use `vx` to create, move and reach the machines. [Our changes](docs/HOOKS.md#what-we-changed-in-it) span 311 virtax files, 123 of them new. <!-- not a result: counted with git diff --numstat -->
 
 | Part we changed | What it does |
 | --- | --- |
