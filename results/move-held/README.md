@@ -61,6 +61,11 @@ memory was given up when it was stopped. Each of the 740 lines that it had confi
 Without this last step the same round goes wrong: `2-control-corner` was played with a build that lacks it, and the old copy ran.
 226 answers came from it. That build was made for this and is in no release.
 
+virtax without my changes can come to such an old copy in another way, without a crash of the server: only the worker's program ends in
+the middle of a move. The machine runs on the new server and is stopped or hibernated there, and is then to start on the old one again.
+I saw that in virtax's own worker tests with v0.1.24, with their stand-ins and on no server. The tests set the cluster's record so, and
+run no machine on a second server. I [reported it](https://github.com/boxd-sh/virtax/issues/2842) on 28 December 2026.
+
 ## Verdicts that stay as they fell
 
 Four rounds came before those of the table, and they are in the archive too (`earlier`):

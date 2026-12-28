@@ -163,6 +163,8 @@ virtax's engineers confirmed all seven. I've seen them only in tests.
 | [2199](https://github.com/boxd-sh/virtax/issues/2199) | At startup udev can overwrite the worker's network device address and cut off outside replies. | v0.1.22, [#2217](https://github.com/boxd-sh/virtax/pull/2217). [My fix](results/net/README.md#the-hardware-address-of-the-workers-device) |
 | [2370](https://github.com/boxd-sh/virtax/issues/2370) | `vx machine create --wait` can wait forever when the control node it asks first isn't the leader. [Where a command did not come back](results/points/README.md). | [v0.1.23](https://github.com/boxd-sh/virtax/releases/tag/v0.1.23) |
 
+An eighth report is new, [2842](https://github.com/boxd-sh/virtax/issues/2842) of 28 December 2026, and virtax's makers have not answered it yet. When a worker's program ends in the middle of a move, the old copy that it had paused can later run again, on a disk that is newer than the copy. I saw that in virtax's own worker tests alone, with v0.1.24 and with its main branch: each of three tests failed 5 of 5 times. <!-- not a result: tests of virtax itself, as the report has them -->
+
 On servers that keep machines, my worker keeps the disk while the monitor is silent. I also [corrected report 2062](https://github.com/boxd-sh/virtax/issues/2062) because it [claimed too much](results/disk-replugged/README.md), and virtax's makers agree.
 
 ## The final test: the build that I hand in
