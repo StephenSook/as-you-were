@@ -111,7 +111,53 @@ jobs:
       - run: env -u COMMIT bash tests/ci/selftest.sh history
       - run: bash tests/ci/selftest.sh merge
 
+  # The search for keys, in parts side by side. First where the branches stand, so that all parts go by one list.
+  secrets-tips:
+    name: secrets (tips)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tips: ${{ steps.tips.outputs.tips }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.COMMIT }}
+          sparse-checkout: tests/ci
+      - id: tips
+        run: bash tests/ci/secrets.sh tips
+
+  secrets-part:
+    name: secrets (${{ matrix.part }})
+    needs: [secrets-tips]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [part-1, part-2, part-3, part-4]
+    outputs:
+      part-1: ${{ steps.part.outputs.part-1 }}
+      part-2: ${{ steps.part.outputs.part-2 }}
+      part-3: ${{ steps.part.outputs.part-3 }}
+      part-4: ${{ steps.part.outputs.part-4 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ env.COMMIT }}
+      - run: bash tests/ci/tools.sh gitleaks
+      - id: part
+        run: bash tests/ci/secrets.sh part "$PART"
+        env:
+          PART: ${{ matrix.part }}
+          TIPS: ${{ needs.secrets-tips.outputs.tips }}
+
+  # Green only when each commit was read in exactly one part. What came to a branch since is read here.
   secrets:
+    needs: [secrets-tips, secrets-part]
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -121,9 +167,14 @@ jobs:
           fetch-depth: 0
           ref: ${{ env.COMMIT }}
       - run: bash tests/ci/tools.sh gitleaks
-      - run: bash tests/ci/secrets.sh
       - run: bash tests/ci/selftest.sh secrets
       - run: bash tests/ci/hooks.sh
+      # At the end: it looks again where the branches stand after all that it read.
+      - run: bash tests/ci/secrets.sh whole
+        env:
+          TIPS: ${{ needs.secrets-tips.outputs.tips }}
+          RESULT: ${{ needs.secrets-part.result }}
+          SAID: ${{ toJSON(needs.secrets-part.outputs) }}
 
   papers:
     runs-on: ubuntu-24.04
