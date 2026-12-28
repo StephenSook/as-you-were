@@ -105,7 +105,7 @@ In the rounds that passed, the latest answer I recorded was 20.8 s after the cra
 
 ### Results on branches of their own
 
-These are public and not in `results/` yet. Each page has its plan, its controls and its raw files beside it. The first three are with the build `16489dd1d84f`, a lab commit that is not published, and `on-0121` with `036859a4f`.
+These are public and not in `results/` yet. Each page has its plan and its raw files beside it. The first three are with the build `16489dd1d84f`, a lab commit that is not published, and `on-0121` with `036859a4f`.
 
 | What was played | What came out | What to know with it |
 | --- | --- | --- |
