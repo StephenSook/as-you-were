@@ -355,7 +355,8 @@ test('two fast presses give one replay, and the number never goes back', async (
   })
   await page.waitForTimeout(700)
   await page.locator('.crash').click({ force: true })
-  await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
+  // To the end: on a slow computer few numbers have been painted when the result comes.
+  await expect(page.locator('.stage[data-played]')).toBeAttached({ timeout: 15_000 })
 
   const { counts, falls } = await seen(page)
   const numbers = counts.map(([, text]) => digits(text))
