@@ -36,10 +36,10 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   read is not put back: it waits until virtax itself writes it from the state of its cluster. A key that was gone by then
   stays gone, and a machine that had no tap any more gets none. A machine gets its tap only if it had one alone and its
   net pointed at that tap. The one exception is `VIRTAX_NODES`, which only forbids: there one that says so is enough. Of a
-  net, both may have a different position in the cluster's state, and the earlier one is written. Only virtax' worker and
-  ingress programs read it, and only to compare: they write over an entry from the same position on (`replaces` in
-  `virtax/worker/network/src/entries.rs`). So an earlier one keeps nothing from being written, and a later one could. The
-  programs in the kernel that send a packet on read the network, the kind and the place of a net, and never its position.
+  net, both may have a different position in the cluster's state, and the earlier one is written. Only virtax' worker and ingress programs
+  and my `raise-net` read it, and only to compare: virtax' programs write over an entry from the same position on (`replaces` in
+  `virtax/worker/network/src/entries.rs`). So an earlier one keeps nothing from being written, and a later one could. The programs in the
+  kernel that send a packet on read the network, the kind and the place of a net, and never its position.
 - What waits is counted (`keys` in the answer: `same`, `gone`, `different`, `unread`) and named, one line `LEFT OUT` for
   each public port and each machine. A caller of a port that waits hears nothing, neither an answer nor a reset: the rules
   for that are in the nft table `ip raise-net`, on the host and in the ingress node's namespace, and stay until this Linux
@@ -205,8 +205,9 @@ Two kinds of values cannot be copied as they are:
 
 What is in the dead Linux' memory cannot be old. `put` reads there every table that says who gets a packet, and the
 connections. The rest it takes from the list and compares with nothing. Read from the source, not tried: an old value here
-can cost a machine its network, and leads no packet to another machine. Which address belongs to which device is in the
-tables, and they are compared; the name of that device is the one thing here that a wrong machine could come from.
+can cost a machine its network, and I know of none that leads a packet to another machine. Which address belongs to which
+device is in the tables, and they are compared; the name of that device is the one thing here that a wrong machine could
+come from.
 
 | In the list alone | In the dead Linux' memory too? | How old it can be |
 |---|---|---|

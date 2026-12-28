@@ -67,7 +67,7 @@ It writes nothing and names the reason when:
 
 A start with new words for the kernel is tried once. When it does not come up, the start after it is as before the installation. When it hangs, press reset once.
 
-The same holds for every later change of the size of the second Linux: that start is a try too, and the one behind it has the last words that came up. In between the server runs, and `raise status` says what is wrong.
+The same holds for every later change of the size of the second Linux, unless the installer is called with `--console`: that start is a try too, and the one behind it has the last words that came up. In between the server runs, and `raise status` says what is wrong.
 
 A start counts as one that came up when the network is there and ssh runs. Where only the socket of ssh waits, ssh is started to see that it can. If you are logged in and want to keep a start that does not count: `/usr/lib/raise/came-up.sh done`.
 
@@ -78,7 +78,7 @@ Where GRUB cannot write, as with `/boot` on RAID or LVM, it cannot note that a s
 `/keep` is a file system in the kept memory. It is made at the start after the installation, and made anew after a loss of power, because then that memory is empty. 32 MiB of it are set aside for what is written after a crash, in the file `/keep/raise/spare`. <!-- not a result: the size that raise gives the file -->
 
 - **What is somebody else's there is never made anew.** When the server finds a file system or a partition table in this memory that is not from As You Were, it says what it is and how to give it up. It is never made anew by itself, also when it lies over an old one from As You Were.
-- **One from As You Were that is damaged beyond a simple repair** stays too, because it says which machines are not to be started again without a person. All of it is checked at every start. To throw it away: `/usr/lib/raise/keep.sh new`, then restart the server.
+- **One from As You Were that is damaged beyond a simple repair** stays too, because it says which machines are not to be started again without a person. All of it is checked at every usual start. To throw it away: `/usr/lib/raise/keep.sh new`, then restart the server.
 - **An empty one is made anew only where the memory is this server's own.** The line of the running Linux has to have the word of As You Were for that place, and the firmware has to call it usual memory.
 - **In the second Linux nothing is ever made anew,** whoever asks.
 
@@ -93,7 +93,7 @@ This was measured with starts of Linux 7.0.0-56-generic in virtual servers of QE
 - With one piece, 34 of 120 starts had no place. <!-- fact: place-one-none -->
 - With the words of the installer, 0 of 120. <!-- fact: place-placed-none -->
 
-With UEFI it is not chance: once Linux is given `memmap=`, it lay at the same address at every start of a virtual server (`results/place/uefi.txt`). A place that is missing there is missing at every start, and `raise status` says so.
+With UEFI it is not chance: once Linux is given `memmap=`, it lay at the same address at every start of a virtual server (`results/place/uefi.txt`). So I expect that a place that is missing there is missing at every start, but I have not seen one: in these starts it was always there. `raise status` says so when it is missing.
 
 An installed virtual server was restarted too. After 0 of 20 starts it was without a second Linux. <!-- fact: restarts-unprotected --> `results/place` has all starts by size and board, and what they do not show.
 

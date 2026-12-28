@@ -7,7 +7,7 @@ What this project says it does, and how far each sentence is shown. Of the sente
 - SPIKE: not shown yet.
 - CUT: given up.
 
-`python3 tests/claims.py` checks all tables on every change, and each number in a PROVEN sentence against `results/facts.json`, which `python3 tests/facts.py` makes from the result files. The same holds for a measured number in `README.md`, in `docs/` or in the page. Each sentence names the kind of server and how many rounds there were. The headings and the sentences say which build it was.
+`python3 tests/claims.py` checks all tables on every pull request and on every push to `main`, and each measured number in a PROVEN sentence against `results/facts.json`, which `python3 tests/facts.py` makes from the result files. The same holds for a measured number in `README.md`, in `docs/` or in the page. Each sentence names the kind of server and how many rounds there were. The headings and the sentences say which build it was.
 
 ## Shown on a real server, with de53afe1b208, the release
 
@@ -116,6 +116,6 @@ P3 and P4 ran with an earlier build of ours, which grew back in another way. The
 | P4 | It can crash again, again without a restart. Virtual servers: three crashes in a row 7 of 7 times, ten in a row once. | - | - | - | raw files not published | EARLIER |
 | P6 | A neighbour's network card reads a crashed server's memory, also while its second Linux runs without the card's driver. Real servers, 3 of 3. | - | - | - | raw files not published | EARLIER |
 | P7 | With both servers down and one restarted empty, a guest goes on from the other's memory. My own small monitor, 7 of 7. | - | - | - | raw files not published | EARLIER |
-| P8 | A dead server's memory votes, and a shut-out server cannot write late. Real network cards. | - | - | - | raw files not published | EARLIER |
+| P8 | In my trials with real network cards a dead server's memory voted, and a shut-out server could not write late. Real network cards. | - | - | - | raw files not published | EARLIER |
 | P9 | virtax's control log goes on with two of three servers dead. virtax's own code in one program, no real card and no real crash, 18 of 18. | - | - | - | raw files not published | EARLIER |
 | P11 | A crashed server can talk to its neighbours through its old memory before any card driver is loaded. Real servers, 2 rounds. | - | - | - | raw files not published | EARLIER |

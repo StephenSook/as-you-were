@@ -43,7 +43,7 @@ They are virtual servers on one computer, each with two processors. virtax comes
 4. The callers go on asking on the same connections. When the servers are back, a new connection looks at each machine: is it the same start of it, are its confirmed writes on its disk, do its processors, its timers and its console work?
 5. The three control nodes are asked what the cluster is made of, before the crash and at least 40 s after it. <!-- not a result: a setting of the test, GIVEN_UP in tests/rounds/cluster.py -->
 
-Two programs in two languages judge each round from its files alone (`judge.py` and `recheck.go`, see [tests/rounds/README.md](../tests/rounds/README.md)). `cluster_judge.py` decides about the run: was it one crash, within one second, and did it meet a request on every machine? <!-- not a result: what the judge asks for -->
+Two programs in two languages judge each round from its files alone (`judge.py` and `recheck.go`, see [tests/rounds/README.md](../tests/rounds/README.md)). `cluster_judge.py` decides about the run: was it one crash, within one second, and did it meet a request, or a line that the machine had to send, on every machine? <!-- not a result: what the judge asks for -->
 
 ## With my build: what the crash does
 

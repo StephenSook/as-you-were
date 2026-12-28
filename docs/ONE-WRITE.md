@@ -68,7 +68,7 @@ During the panic, [`virtax_crash_all`](../virtax/worker/kernel/c/crash.c) copies
 | KVM is preparing an exit. | KVM can ask again for an unnamed open access. The monitor refuses ambiguous or split writes. | `what_is_unclear_is_refused` |
 | The instruction pointer has passed the write. | The monitor performs a missing write or skips a matching completed one. An unrecorded kick may repeat. | `a_write_the_processor_is_past_is_made_once` checks the decision. For the kick, read in the code, no test. |
 | A read still needs an answer. | The monitor steps the instruction with the saved answer. | `a_processor_inside_kvm_is_told_by_where_it_stands` |
-| A host processor stops late. | A missing reply blocks all machines. If the linked host began saving after copying started, only its machine stops. | `deaf` checks silence. [Round `l-2b`](../results/late-stop/installed/l-2b.txt) caught a linked save. <!-- not a result: round file name --> |
+| A host processor stops late. | A missing reply blocks all machines. If the linked host began saving after copying started, only its machine stops, or none when that machine's thread was outside of `KVM_RUN`. | `deaf` checks silence. [Round `l-2b`](../results/late-stop/installed/l-2b.txt) caught a linked save. <!-- not a result: round file name --> |
 
 ## What this does not prove
 
