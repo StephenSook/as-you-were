@@ -1,6 +1,6 @@
 # The file that keeps a machine from a second start
 
-When a server's Linux ends and a second one brings its machines back, virtax's worker is started again too. It has to take the machines that came back as they are, and it must never start one that did not come back from its disks by itself: its memory would be lost without a word, and a copy of it may still run. For that, whoever brings the machines back writes one file for each machine. The worker reads them at its start and each time it looks at its machines (`virtax/worker/bin/src/work/raised.rs`).
+When a server's Linux ends and a second one brings its machines back, virtax's worker is started again too. It has to take the machines that came back as they are, and, but for the cases that the table below names, it must never start one that did not come back from its disks by itself: its memory would be lost without a word, and a copy of it may still run. For that, whoever brings the machines back writes one file for each machine. The worker reads them at its start and each time it looks at its machines (`virtax/worker/bin/src/work/raised.rs`).
 
 `VIRTAX_RAISED_MACHINES=<folder>` in the worker's environment names the folder, for example `/keep/worker`. Without it the worker does what virtax does. The folder has to be there before the worker starts, also when it is empty: while it does not read, no machine is started on this server.
 
@@ -28,7 +28,7 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 
 ## Who writes it, and when
 
-1. For every machine that was kept, before the first one is restored and before anything can refuse: the file with `why` empty. Written beside its place under another ending than `.json`, synced, renamed, and the folder synced.
+1. For every machine that was kept and had not stayed down since an earlier crash, before the first one is restored and before anything can refuse: the file with `why` empty. Written beside its place under another ending than `.json`, synced, renamed, and the folder synced.
 2. A machine that is refused: the same file with `why`, and with `until` at `stop`. Nothing in this build writes `reset`: it is for a processor of the Linux that ended and did not stop, and then the second Linux goes on with no machine and restarts the server (`raise/first`). The worker obeys `reset` in a file that has it, and takes one that does not read for such a file.
 3. Only the worker takes a file away. It gives the file the ending `.taking` first, reads it once more and then removes it, so a refusal that is written at that moment stays. A `.taking` file that a worker left behind counts as the machine's file again, unless there is a newer one.
 
@@ -61,7 +61,7 @@ So some machines are ended though they were nowhere else: one whose move was und
 
 "The one of the file" means: the mode is one of the two, `boot` is this Linux, `from` is another one, `owner` and `why` are `null`, `socket` is `null` or the one of the monitor that has it, and each memory region that the worker's own record had for the machine is in the host module under its name with the layer it had, and is no other machine's.
 
-In every row but the first four and the last the reason is the machine's `waiting` text, together with what a person can do. The machine stays `running` for the cluster, on this server, with its disks held here. So no other server starts it.
+Where the worker leaves a machine of this server alone or does not start it, the reason is the machine's `waiting` text, together with what a person can do. The machine stays `running` for the cluster, on this server, with its disks held here. So no other server starts it.
 
 A person who stops the machine gives up what it had in its memory. When the cluster has the stop, the worker takes the file away, and with it what is kept of the machine, and a later start is an ordinary one from the disks. With `until` at `reset` the stop waits until the server was restarted through its firmware. A file that does not read counts as `reset`.
 
@@ -76,7 +76,7 @@ A server that lost its power, that restarted through its firmware or whose secon
 
 The label is read when the worker finds that the machine ended. Taking it away later frees nothing; adding it to a machine that was not started yet counts. A machine whose start was under way when the Linux ended counts as one that ran. While a server's Linux goes on, the label changes nothing here.
 
-A worker that was started again knows two things only later: what the cluster agreed meanwhile, and what each monitor here holds. It takes each step that cannot be undone only once it knows both for the machine in question (`virtax/worker/bin/src/work/known.rs`). Such steps are to start, stop, pause, resume, change, move or save a machine, to end a monitor, to let a disk or a memory region go and to take a file away.
+A worker that was started again knows two things only later: what the cluster agreed meanwhile, and what each monitor here holds. But for the two steps named below, it takes each step that cannot be undone only once it knows both for the machine in question (`virtax/worker/bin/src/work/known.rs`). Such steps are to start, stop, pause, resume, change, move or save a machine, to end a monitor, to let a disk or a memory region go and to take a file away.
 
 - The view of the cluster may be older than what the cluster agreed: from before the machine came here, was started or got its label. It counts once the cluster has taken in a first report of this worker. Until then what runs here runs on, and each machine that is to be otherwise says "not known yet: it waits for this server's view of the cluster to catch up". What other servers ask is answered: each request carries the position it was made at, and one from a later position than this view is refused.
 - What this worker has said itself counts only once the cluster has taken it.

@@ -47,13 +47,13 @@ The driver lowers its limit again when the queue had room to spare for a while. 
 
 ## Places
 
-A place counts the frames of one transmit queue since the machine was made. It is a 64-bit number and never goes back; the ring's own index has 16 bits and wraps. The gate knows for each queue: the place of the next frame, the place up to which frames wait, and the place below which frames may leave.
+A place counts the frames of one transmit queue since the machine was made. It is a 64-bit number and never goes back as long as one monitor has the machine; the ring's own index has 16 bits and wraps. The gate knows for each queue: the place of the next frame, the place up to which frames wait, and the place below which frames may leave.
 
 The gate is closed when it is made, and it never opens by itself. Whoever opens it names its owner number and a place. An opening reaches no frame that came to wait after the monitor looked at the ring for it. The queue's thread hears of each frame that comes to wait while it runs, also behind a closed gate: it tells the machine to say so from the index that it has seen, which there is not the one up to which frames have left, and it looks again when a frame came meanwhile. A thread that is stopped around a pause hears nothing; `Look` asks it when it runs. What it costs the machine to say so was looked for and not found: the two builds did not differ by more than one of them differs from itself (`results/strict-kicks-1`, with `notes.txt`).
 
 ## Owner numbers, and what a new owner sends again
 
-A machine has one owner at a time, known by a number that only rises. The gate is made under its owner's number, every frame leaves with that number, and an order to open that names another number opens nothing. So a word of an old owner that arrives late, such as "open to place 3" after a newer owner has the machine, is refused by its number, whatever place it names.
+A machine is to have one owner at a time, known by a number that only rises. No part of this build gives these numbers out yet. The gate is made under its owner's number, every frame leaves with that number, and an order to open that names another number opens nothing. So a word of an old owner that arrives late, such as "open to place 3" after a newer owner has the machine, is refused by its number, whatever place it names.
 
 Each state of the machine holds, for each net (`Held` in `saved.proto`): the owner number under which it was saved, the owner before, and for each transmit queue the place of the next frame, the place up to which frames waited, the place at which this owner began, and the place below which nothing is sent again.
 
@@ -120,9 +120,9 @@ What holds:
 
 - Only the owner's word makes the machine stand still or go on. An old owner's word that arrives late changes nothing. A word under a higher owner number refuses the gate for good, as with `Open`.
 - A machine that goes on after an instant is not told that it was resumed. After `Vmm.Resume` virtax writes a page of the machine and sends it an interrupt, so that it puts its clock right; after an instant there is nothing to put right, because its clock is the host's counter and that went on.
-- Inside the monitor a machine that stands still is paused, so every other order treats it as virtax treats a paused machine. The monitor does not tell its watchers of each instant.
+- Inside the monitor a machine that stands still is paused, so every other order but `Vmm.Resume` treats it as virtax treats a paused machine. The monitor does not tell its watchers of each instant.
 - **Who may let it run: only its owner.** `Vmm.Resume` names no owner, and on a machine that stands still for a save it is refused with that reason. virtax's worker lets a machine go on that it finds paused and did not pause itself; the state of the instant may be agreed elsewhere by then, so that tidy-up must not move the machine. A saver that ends between `Still` and `GoOn` leaves the machine standing until its owner says `GoOn` with the owner number. A machine that an order paused (`Vmm.Pause`) is resumed as before.
-- A state that cannot be taken lets the machine go on at once, and `Still` answers the reason.
+- A state that cannot be taken lets the machine go on at once, and `Still` answers the reason. One that cannot go on either stays paused.
 - One case of that is not clean. When the receive side of a net cannot be stopped (the kernel's vhost refuses), the state is refused as it should be, but the thread of that net's transmit queue is neither stopped nor waited for, and the card has let it go (`quiesce` in `virtax/worker/vmm/src/vm/virtio/net.rs`). It serves its ring on by the gate's rules, and nothing ends it before the monitor does. Not repaired and not played. <!-- not a result: read in the code -->
 
 Tested at the monitor's socket, without a running machine (`virtax/worker/vmm/tests/strict.rs`): whose word is taken, and that a machine that is not strict has no such order.
@@ -148,7 +148,7 @@ What the rounds showed (`results/still-1` and `results/still-2`, each with `note
 
 ## The other ways out of a machine
 
-A strict machine has no way out that the gate does not hold, except two. Its console, a call that runs a program inside it or reaches a service of it, and a file shared with it later are refused by name ("the machine is strict, and ... is a way out of it that its gate does not hold").
+Beside its disks, whose writes the gate does not hold, and the gaps named above, I know of only two ways out of a strict machine that its gate does not hold. Its console, a call that runs a program inside it or reaches a service of it, and a file shared with it later are refused by name ("the machine is strict, and ... is a way out of it that its gate does not hold").
 
 Two calls stay open, because without them virtax cannot start or end the machine at all: `/virtax.init.Init/Begin` and `/virtax.init.Init/Stop`. They are answered by virtax's own first program in the machine, to the worker of the same server. Their answers do leave the machine before any save holds them. What can be read from them is that the machine has begun or has stopped; a machine that goes on from an older save may contradict that for a moment and begin again. The other calls of the worker into a machine (`Told`, `Root/Which`, `Root/Replace`) are refused; virtax starts the machine without them and logs a warning.
 
@@ -158,7 +158,7 @@ Each of the three refusals has a test that was red before it was there and is re
 
 ## A take-over from a save is a step back
 
-A machine that comes back in its own server's memory after a crash of Linux goes on at the instruction where it stood: nothing went back. A machine that a new owner takes over from a save went back, by the time since that save, to a state that no caller outside has seen: every answer that left is in the save, and what the machine did after it left no trace outside. Inside, the step back can be seen: the clock, and random values. **Not built yet:** after such a take-over the machine has to be told that it is a new life of itself, so that it renews what must differ between two lives (virtax has a way for this after a move); until that is built, a take-over from a save is not offered.
+A machine that comes back in its own server's memory after a crash of Linux goes on at the instruction where it stood: nothing went back. A machine that a new owner takes over from a save is to go back, by the time since that save, to a state that no caller outside has seen: every answer that left is in the save, and what the machine did after it left no trace outside. The model shows this (`SafeAnswer`); no save exists in this build. Inside, the step back can be seen: the clock, and random values. **Not built yet:** after such a take-over the machine has to be told that it is a new life of itself, so that it renews what must differ between two lives (virtax has a way for this after a move); until that is built, a take-over from a save is not offered.
 
 ## The way out, and the receiver that is not built yet
 
@@ -178,4 +178,4 @@ Every frame leaves through one call, `Way::send(owner, queue, place, frame)`. To
 
 The receiver takes the wrapper off and writes the frame to a tap of this machine on its own side. That tap has to be set up by virtax's worker there, with virtax's programs on it, so that these see the same frame from the machine's tap as today. Where that tap lies and how frames for the machine come back is open; it belongs to the builder of the receiver.
 
-Until the receiver stands, every report of a strict machine says: one copy, no receiver.
+Until the receiver stands, a strict machine has one copy.
