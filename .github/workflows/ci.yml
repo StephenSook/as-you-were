@@ -404,6 +404,9 @@ jobs:
       - run: git cat-file -e "$(python3 -c 'import json; print(json.load(open("results/facts.json"))["control-plain"]["commit"])')^{commit}"
       # Here alone: it takes two to three minutes, and it needs nothing of the other jobs.
       - run: python3 tests/facts.py check
+      - run: python3 tests/zeros.py --check
+      - run: python3 tests/test_zeros.py
+      - run: python3 tests/test_limits.py
       - run: python3 tests/claims.py
       - run: bash tests/ci/selftest.sh claims
 

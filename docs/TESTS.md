@@ -151,6 +151,65 @@ An uncounted machine on the rented server [answered for ten minutes](../results/
 
 **Five of the module's 56 cases failed when they were first played with the release.** They load the module after a crash and asked whether it leaves the whole crash record as it was. Since 23 December the module takes two places of that record for the next crash when it starts, and what goes on with the machines has copied the record before that. The test now names those two places word by word, and every other word that changed is still an error. I checked it with two faults planted in the module: it named the right word both times. The release itself was not changed. `results/module/crashes-de53afe1b.txt` has the rounds that failed too. <!-- fact: module-crash-cases-release -->
 
+## What must be zero
+
+Each row names a fault to look for. Values above zero include faults on earlier builds. Several rows can describe the same crash.
+
+For lost blocks the tries count confirmed blocks. For a download the value counts missing bytes or resets. The `points` rows give the median loss per round. The `keep-grew` rows give the difference in KiB between the largest and smallest sizes of `/keep`.
+
+<!-- zeros begin -->
+| Fact | Value | Tries | Unit of a try | Results |
+|---|---:|---:|---|---|
+| `age-bad` | 0 | 32 | connections | [metal/age](../results/metal/age/README.md) <!-- fact: age-bad, age-connections --> |
+| `age-long-waits-elsewhere` | 0 | 20 | connections | [metal/age](../results/metal/age/README.md) <!-- fact: age-long-waits-elsewhere --> |
+| `age-not-protected` | 0 | 211 | looks | [metal/age](../results/metal/age/README.md) <!-- fact: age-not-protected, age-looks --> |
+| `age-keep-grew` | 0 | 211 | looks | [metal/age](../results/metal/age/README.md) <!-- fact: age-keep-grew, age-looks --> |
+| `stay-keep-grew` | 0 | 36 | looks | [metal/long-stay](../results/metal/long-stay/README.md) <!-- fact: stay-keep-grew, stay-looks --> |
+| `away-crash-ours-59704e324-missing` | 0 | 3 | downloads | [away-crash](../results/away-crash/README.md) <!-- fact: away-crash-ours-59704e324-missing --> |
+| `away-crash-ours-59704e324-reset` | 0 | 3 | downloads | [away-crash](../results/away-crash/README.md) <!-- fact: away-crash-ours-59704e324-reset --> |
+| `ours-public-lost` | 1 | 22 | judged crashes | [github-ours](../results/github-ours/README.md) <!-- fact: ours-public-lost --> |
+| `one-of-three-ours-called-dead` | 0 | 3 | servers | [one-of-three](../results/one-of-three/README.md) <!-- fact: one-of-three-ours-called-dead --> |
+| `three-59704e324-one-called-dead` | 0 | 3 | servers | [three-59704e324](../results/three-59704e324/README.md) <!-- fact: three-59704e324-one-called-dead --> |
+| `device-address-after` | 0 | 500 | devices | [net](../results/net/README.md) <!-- fact: device-address-after --> |
+| `cold-without` | 0 | 50 | starts | [cold-starts](../results/cold-starts/README.md) <!-- fact: cold-without --> |
+| `place-placed-less` | 0 | 120 | starts | [place](../results/place/README.md) <!-- fact: place-placed-less --> |
+| `place-placed-none` | 0 | 120 | starts | [place](../results/place/README.md) <!-- fact: place-placed-none --> |
+| `restarts-unprotected` | 0 | 20 | starts | [place](../results/place/README.md) <!-- fact: restarts-unprotected --> |
+| `idle-without-shadow-stacks` | 0 | 3 | servers | [idle](../results/idle/README.md) <!-- fact: idle-without-shadow-stacks --> |
+| `module-struct-pages-wrong` | 0 | 7556608 | pages | [module](../results/module/struct-pages.txt#L163) <!-- fact: module-struct-pages-wrong --> |
+| `power-cuts-blocks-lost` | 0 | 58182 | blocks | [disk-power](../results/disk-power/README.md) <!-- fact: power-cuts-blocks-lost, power-cuts-blocks-confirmed --> |
+| `forgets-blocks-lost` | 0 | 308190 | blocks | [disk-forgets](../results/disk-forgets/README.md) <!-- fact: forgets-blocks-lost, forgets-blocks-confirmed --> |
+| `forgets-2-blocks-lost` | 0 | 328119 | blocks | [disk-forgets-2](../results/disk-forgets-2/README.md) <!-- fact: forgets-2-blocks-lost, forgets-2-blocks-confirmed --> |
+| `killed-server-runs-failed` | 0 | 14500 | runs | [disk-server-killed](../results/disk-server-killed/README.md) <!-- fact: killed-server-runs-failed --> |
+| `killed-server-ring-runs-failed` | 0 | 6000 | runs | [disk-server-killed](../results/disk-server-killed/README.md) <!-- fact: killed-server-ring-runs-failed --> |
+| `silent-monitor-repair-let-go` | 0 | 5 | turns | [silent-monitor-2](../results/silent-monitor-2/README.md) <!-- fact: silent-monitor-repair-let-go --> |
+| `points-rounds-ours-answers-gone` | 0.0 | 2 | rounds | [points](../results/points/README.md) <!-- fact: points-rounds-ours-answers-gone --> |
+| `points-rounds-ours-writes-gone` | 0.0 | 2 | rounds | [points](../results/points/README.md) <!-- fact: points-rounds-ours-writes-gone --> |
+| `points-again-ours-answers-gone` | 0 | 1 | rounds | [points](../results/points/README.md) <!-- fact: points-again-ours-answers-gone --> |
+| `points-again-ours-writes-gone` | 0 | 1 | rounds | [points](../results/points/README.md) <!-- fact: points-again-ours-writes-gone --> |
+| `elsewhere-ours-00354d0e3-cut-refused` | 0 | 1 | handovers | [elsewhere](../results/elsewhere/README.md) <!-- fact: elsewhere-ours-00354d0e3-cut-refused --> |
+| `elsewhere-ours-00354d0e3-cut-stayed` | 1 | 1 | handovers | [elsewhere](../results/elsewhere/README.md) <!-- fact: elsewhere-ours-00354d0e3-cut-stayed --> |
+| `elsewhere-ours-00354d0e3-cut-no-start` | 1 | 1 | handovers | [elsewhere](../results/elsewhere/README.md) <!-- fact: elsewhere-ours-00354d0e3-cut-no-start --> |
+| `elsewhere-ours-35828c8be-cut-refused` | 0 | 3 | handovers | [elsewhere](../results/elsewhere/README.md) <!-- fact: elsewhere-ours-35828c8be-cut-refused --> |
+| `elsewhere-ours-35828c8be-cut-stayed` | 0 | 3 | handovers | [elsewhere](../results/elsewhere/README.md) <!-- fact: elsewhere-ours-35828c8be-cut-stayed --> |
+| `elsewhere-ours-35828c8be-cut-no-start` | 0 | 3 | handovers | [elsewhere](../results/elsewhere/README.md) <!-- fact: elsewhere-ours-35828c8be-cut-no-start --> |
+| `still-1-idle-differ` | 0 | 200 | instants | [still-1](../results/still-1/facts.txt#L7) <!-- fact: still-1-idle-differ --> |
+| `still-1-idle-not-whole` | 0 | 200 | instants | [still-1](../results/still-1/facts.txt#L6) <!-- fact: still-1-idle-not-whole --> |
+| `still-1-load-differ` | 0 | 15003 | instants | [still-1](../results/still-1/facts.txt#L14) <!-- fact: still-1-load-differ --> |
+| `still-1-load-not-whole` | 4 | 15007 | instants | [still-1](../results/still-1/facts.txt#L13) <!-- fact: still-1-load-not-whole --> |
+| `still-1-pages-not-told` | 0 | 6 | instants | [still-1](../results/still-1/facts.txt#L19) <!-- fact: still-1-pages-not-told --> |
+| `still-1-pages-while-still` | 0 | 3 | instants | [still-1](../results/still-1/facts.txt#L17) <!-- fact: still-1-pages-while-still --> |
+| `still-2-idle-differ` | 0 | 200 | instants | [still-2](../results/still-2/facts.txt#L7) <!-- fact: still-2-idle-differ --> |
+| `still-2-idle-not-whole` | 0 | 200 | instants | [still-2](../results/still-2/facts.txt#L6) <!-- fact: still-2-idle-not-whole --> |
+| `still-2-load-differ` | 0 | 12063 | instants | [still-2](../results/still-2/facts.txt#L14) <!-- fact: still-2-load-differ --> |
+| `still-2-load-not-whole` | 0 | 12063 | instants | [still-2](../results/still-2/facts.txt#L13) <!-- fact: still-2-load-not-whole --> |
+| `still-2-pages-not-told` | 0 | 6 | instants | [still-2](../results/still-2/facts.txt#L19) <!-- fact: still-2-pages-not-told --> |
+| `still-2-pages-while-still` | 0 | 3 | instants | [still-2](../results/still-2/facts.txt#L17) <!-- fact: still-2-pages-while-still --> |
+| `traps-at-once-before` | 61 | 9456 | turns | [traps-below](../results/traps-below/README.md) <!-- fact: traps-at-once-before --> |
+| `traps-at-once-after` | 5 | 38544 | turns | [traps-below](../results/traps-below/README.md) <!-- fact: traps-at-once-after --> |
+| `traps-loose-after-a-crash` | 5 | 88 | rounds | [traps-below](../results/traps-below/README.md) <!-- fact: traps-loose-after-a-crash --> |
+<!-- zeros end -->
+
 ## Faults I planted
 
 I also spoilt things on purpose, to see whether my own checks notice it: parts of the product, its programs, result files, and what a server tells its Linux. [PLANTED.md](PLANTED.md) has one table of them. It begins with the faults that a check missed. One of these is open in the release: after a hardware error that says that a processor's state is damaged, the machines go on, and they should not.
