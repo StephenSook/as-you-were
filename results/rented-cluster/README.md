@@ -85,5 +85,6 @@ consoles from the crash on. The files were made clean with `tests/metal/clean.py
 that stays private. `packets.pcap` is copied byte for byte: every address in it is one kept free for examples. After
 that, `tests/metal/clean.py check` found no address, key or name.
 
-**The tests.** The run's programs are those of lab commit ac50e5d06, and the 55 files of the tests are named with their
-SHA-256 in [plan-addendum-5.txt](plan-addendum-5.txt). That commit is not yet in this repository.
+**The tests.** The run's programs are those of ac50e5d06, a lab commit kept in my private repository. Its 55 test files
+are in [`tests-ac50e5d06/`](tests-ac50e5d06/), and `grep -E '^[0-9a-f]{64}  tests/' ../plan-addendum-5.txt | sha256sum -c`
+run in that folder checks them against the addendum.
