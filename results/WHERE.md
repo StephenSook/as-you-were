@@ -4,7 +4,7 @@ This page says of each folder here whether its server was a real one or a virtua
 
 | Where | Folders |
 | --- | ---: |
-| [A real server](#a-real-server) | 11 |
+| [A real server](#a-real-server) | 12 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 17 |
 | [Virtual servers on test computers](#virtual-servers-on-test-computers) | 109 |
 | [No server at all](#no-server-at-all) | 12 |
@@ -25,6 +25,7 @@ The last column gives exact text to find in each linked file.
 | [`rented-2`](rented-2/) | The rented server crashed with two more machines on it. | [README.md](rented-2/README.md)<br>[meta.json](rented-2/b-1/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
 | [`rented-3`](rented-3/) | The release ran through crashes of the rented server. | [README.md](rented-3/README.md)<br>[meta.json](rented-3/e-1/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
 | [`rented-4`](rented-4/) | The release ran through 100 crashes of the rented server. | [README.md](rented-4/README.md)<br>[meta.json](rented-4/h-001/judged/1-live/meta.json) | `crashes of the rented server`<br>`"rig":"metal"` |
+| [`rented-cluster`](rented-cluster/) | The plan names two rented servers. | [plan.txt](rented-cluster/plan.txt) | `two rented servers of one cluster` |
 | [`rented-commit-1`](rented-commit-1/) | The rented server's Linux panicked during a database session. | [README.md](rented-commit-1/README.md) | `on the rented server` |
 | [`rented-controls-1`](rented-controls-1/) | The controls crashed the same rented server. | [README.md](rented-controls-1/README.md)<br>[meta.json](rented-controls-1/c-makers/judged/1-live/meta.json) | `same rented server`<br>`"rig":"metal"` |
 | [`rented-controls-2`](rented-controls-2/) | The controls crashed the same rented server. | [README.md](rented-controls-2/README.md)<br>[meta.json](rented-controls-2/d-makers-1/judged/1-live/meta.json) | `same rented server`<br>`"rig":"metal"` |

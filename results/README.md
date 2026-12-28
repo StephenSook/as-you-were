@@ -90,6 +90,12 @@ Its `virtax/` is that of the build in the next table byte for byte, and its `rai
 | [`cluster-plain-young`](cluster-plain-young/) | The same with machines that are only seconds old: 0 of 24 | virtax v0.1.19 alone | control |
 | [`cluster-plain-young-written`](cluster-plain-young-written/) | The same, and Linux writes changed files out early: 0 of 24, but what they wrote at their start is there | virtax v0.1.19 alone | control |
 
+## Two rented servers of one cluster
+
+| Folder | What it shows | Our build | Counts |
+| --- | --- | --- | --- |
+| [`rented-cluster`](rented-cluster/) | The plan of the crash in which two rented servers of one cluster crash at once while the third stays up, written before the first crash | 16489dd1d84f | counted |
+
 ## The real server, with earlier builds
 
 | Folder | What it shows | Our build | Counts |
