@@ -288,4 +288,4 @@ A live move needs a working kernel. Going back to a saved point can undo work th
 
 The idea is older than this project: Otherworld (2010) restarted a crashed kernel and ReHype (2011) a crashed hypervisor, each keeping what ran on it. [Earlier work](docs/DESIGN.md#earlier-work) says what each did and what I added for virtax.
 
-My work since 23 December 2026 includes everything outside `virtax/` and my changes to the [virtax import](docs/VIRTAX-IMPORT.md). [Licences](LICENSE).
+My work since 23 December 2026 includes everything outside `virtax/` except the third-party work named in [How I built it](#how-i-built-it), and my changes to the [virtax import](docs/VIRTAX-IMPORT.md). [Licences](LICENSE).
