@@ -65,6 +65,25 @@ class Theirs(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('gone: virtax/worker/net/src/lib.rs::stays\n', said)
 
+    def test_a_shallow_clone_is_told_what_it_lacks(self):
+        self.commit()
+        with tempfile.TemporaryDirectory() as folder:
+            clone = Path(folder) / 'clone'
+            self.git('clone', '-q', '--depth', '1', self.root.as_uri(), str(clone))
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(theirs.main([], clone), 2)
+            self.assertEqual(out.getvalue(), 'theirs: this needs the full history: git fetch --unshallow\n')
+            subprocess.run(['git', '-C', str(clone), 'fetch', '-q', '--unshallow'], check=True)
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(theirs.main([], clone), 0)
+            self.assertIn('theirs: 2 Rust tests of virtax, 2 unchanged', out.getvalue())
+
+    def test_a_commit_that_is_nowhere_is_named(self):
+        self.commit()
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(theirs.main(['0' * 40], self.root), 2)
+        self.assertEqual(out.getvalue(), f"theirs: there is no commit {'0' * 40} here\n")
+
 
 if __name__ == '__main__':
     unittest.main()
