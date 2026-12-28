@@ -87,3 +87,22 @@ def test_the_bound_stands_nowhere_without_what_it_assumes():
     assert set(places) == {"CLAIMS.md", "docs/TESTS.md", "results/rented-4/README.md"}
     for sentence in sum(places.values(), []):
         assert sentence.startswith("If the 100 rounds are independent and each has the same chance, "), sentence
+
+
+def test_the_table_of_the_real_server_compares_the_same_two_times():
+    """A new connection from the order to crash to its first answer, on both sides. The silence is that of the old one."""
+    page = (ROOT / "README.md").read_text(encoding="utf-8")
+    table = re.sub(r"<!--.*?-->", "", page.split("## On a real server")[1].split("\n\n")[1])
+    cells = {row[1].strip(): [cell.strip() for cell in row[2:4]] for row in (line.split("|") for line in table.splitlines())}
+    old, new = cells["The open connection"], cells["A new connection: from the order to crash to its first answer"]
+    for side, series in enumerate(("rented-controls-2/d-makers", "rented-2/b")):
+        waits, silences = [], []
+        for i in (1, 2, 3):
+            judged = ROOT / f"results/{series}-{i}/judged"
+            said, = (row for row in lines(judged / "rounds.jsonl") if row["case"] == "panic")
+            steps = {e["step"]: e["data"] for e in lines(judged / f"{i}-panic/events.jsonl")}
+            waits.append(steps["new_connection"]["answered_ms"] - steps["panic"]["asked_ms"])
+            assert waits[-1] == said["new_connection_ms"] and ("connection_reset" in said["reasons"]) == (side == 0)
+            silences.append(said["silence_ms"])
+        assert new[side] == f"{min(waits):,} to {max(waits):,} ms"
+    assert old[0] == "Reset" and re.match(r"Kept, and silent for \[{:,}, {:,} and {:,} ms\]\(".format(*silences), old[1])
