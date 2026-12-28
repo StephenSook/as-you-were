@@ -87,9 +87,10 @@ const PATIENCE: Duration = Duration::from_secs(30);
 /// all its other work beside that. A network that comes late still has its connections, while one that was ended has none.
 const NETWORK_PATIENCE: Duration = Duration::from_secs(20);
 const TAP_PATIENCE: Duration = Duration::from_millis(200);
-/// How long the list of this start may still take once the rest is done. The kernel walks over all rows of virtax's tables
-/// for it: 8 ms to 1.1 s in our rounds.
-const TAKE_PATIENCE: Duration = Duration::from_secs(5);
+/// How long the list of this start may still take once the rest is done: so long the server's own system waits for it at
+/// most. The kernel walks over all rows of virtax's tables for it, which took 8 ms to 1.1 s in our rounds, and it runs
+/// beside the rest. One that takes longer is ended, and the list of the start that crashed stays.
+const TAKE_PATIENCE: Duration = Duration::from_secs(2);
 /// The steps' word for it, and the beginning of the one when it was not written.
 const TAKEN: &str = "this start's list of the network is written";
 const NOT_TAKEN: &str = "this start's list of the network is not written";
@@ -473,7 +474,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Arc
         || program.clone().and_then(take),
     );
     lines.iter().for_each(|line| steps.done(line));
-    // The list is written while the rest goes on: the server's own system and virtax wait for none of it.
+    // The list is written while the rest goes on. The server's own system waits for it only if it takes longer than that.
     later(rest, steps);
     taking.into_iter().for_each(|taking| steps.done(&taken(taking)));
     if restarts { Err(none(&refused, storage)) } else { Ok(()) }
@@ -482,7 +483,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Arc
 /// What comes once the machines are back and the server does not start again (`goes_on`): the connections of those that
 /// did not go on are ended, each answer a line of the steps, and then the list of this start is begun (`take`), which is
 /// waited for later. After the machines, so that none waits for it. And only once those connections are ended: else they
-/// would be in the list, and after the next crash their far ends would wait for ever.
+/// could be in the list, and after the next crash their far ends would wait for ever.
 fn after_machines<T>(
     goes_on: bool,
     left: &[String],
@@ -496,7 +497,7 @@ fn after_machines<T>(
     if !left.is_empty() {
         if let Err(why) = end(left) {
             lines.push(why);
-            let still = format!("the connections over {} are still in its tables", left.join(", "));
+            let still = format!("the connections over {} could not be ended", left.join(", "));
             return (lines, Some(Err(still)));
         }
         lines.push(format!("the connections over {} are ended", left.join(", ")));
@@ -760,7 +761,7 @@ mod tests {
         assert_eq!(after(&[], true, Ok(())), (Vec::new(), Some(Ok("begun")), words(&["take"])));
         // Not while those connections are still in the tables: after the next crash their far ends would wait for ever.
         let why = "/bin/raise-net failed, exit status: 1: the pins are locked";
-        let still = "the connections over tap-gone are still in its tables";
+        let still = "the connections over tap-gone could not be ended";
         assert_eq!(
             after(&["tap-gone"], true, Err(why.to_owned())),
             (words(&[why]), Some(Err(still.to_owned())), words(&["end tap-gone"]))
