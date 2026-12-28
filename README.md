@@ -31,6 +31,8 @@ On virtual servers a small [Kubernetes](results/k3s/README.md) saw no change of 
 
 [How it works and what was hard](#how-it-works) | [Changes to virtax](#built-on-virtax) | [Seven faults I found in it](#faults-i-found-in-virtax) | [More tests](#more-tests) | [How I tested](#how-it-was-tested) | [Cost](#on-a-day-without-a-crash) | [Limits](#limits) | [Try it](#try-it)
 
+**Two limits to know first.** After a fatal hardware error the machines go on, and they should not: their state can be damaged. And after `vx machine back --silent` a machine can run twice. [Both, and the others](#limits)
+
 | If you have | Look at |
 | --- | --- |
 | a minute | The lines at the top, and [the 100 crashes of the rented server](results/rented-4/README.md) <!-- not a result: a reading time and a link --> |
@@ -231,12 +233,12 @@ Waiting for the drive may explain the slower writes. I [didn't measure that wait
 
 ## Limits
 
+- **After a fatal hardware error** the machines [go on, and they should not](results/machine-check/README.md): the processor's state can be damaged then. I saw it on a virtual server. With virtax alone I expect them to start again from their disks, but I did not play that.
+- With `vx machine back --silent` just after a panic, **a machine can run twice** until its server hears from the cluster. My [`vx`](virtax/cli/src/machine.rs) refuses while the cluster calls the server alive, but goes ahead when the cluster does not answer.
 - **After recovery** the server runs on the second Linux and `raise status` reports no protection until restart. A second crash or the restart ends the machines still there.
 - **The caller waits.** On the real server it was 3,535 ms at the longest and 1,842 ms at the shortest, over the [100 crashes](results/rented-4/README.md) with the release. A client or a health check with a shorter time limit gives up before. <!-- fact: rented-4-silent-after-100 -->
 - [**Move the machine away**](docs/INSTALL.md#after-a-crash) before restarting and bring it home afterwards. In [3 of 3 virtual runs](results/away/README.md), one machine that wrote little kept its caller's connection throughout. <!-- fact: away-ours-59704e324-went-on -->
-- With `vx machine back --silent` just after a panic, **a machine can run twice** until its server hears from the cluster. My [`vx`](virtax/cli/src/machine.rs) refuses while the cluster calls the server alive, but proceeds without an answer.
 - **Hard resets and power cuts** make machines start again from disk, as with virtax alone.
-- **After a fatal hardware error** the machines [go on, and they should not](results/machine-check/README.md): the processor's state can be damaged then. I saw it on a virtual server.
 - **Connections through virtax's own channel** (`vx run`, `vx ssh`) and `vx host` end.
 
 **Where I tested**
