@@ -524,11 +524,13 @@ kvm_rows() { # kvm_rows <package>
   [ "$found" = 1 ] || stop "suite $part: no test of $package for /dev/kvm was found"
 }
 
-# Each listed test that this run was to run with root or /dev/kvm says ok.
+# Each listed test that this run was to run with root or /dev/kvm says ok. Another program
+# can write into the same line right behind "ok" (tests/ci/test_seen_ok.py), so the line
+# may go on after it, but not with a letter, a digit or "_".
 seen_ok() { # seen_ok <package> <root|kvm>
   local name missing=0
   while read -r name; do
-    grep -qE "^test (.*::)?$name( - should panic)? \.\.\. ok$" "$log" || { echo "did not run: $name"; missing=1; }
+    grep -qE "^test (.*::)?$name( - should panic)? \.\.\. ok([^[:alnum:]_]|$)" "$log" || { echo "did not run: $name"; missing=1; }
   done < <(awk -F '\t' -v p="$1" -v w="$2" '$1 == p && $4 == w { print $3 }' "$list")
   [ "$missing" = 0 ] || stop "suite $part: listed tests of $1 did not run"
 }
