@@ -3,4 +3,4 @@ All times are UTC. A start can wait for its turn on the computer for some hours 
 or its end is not written down yet: that takes 6 hours at most after the row ended.
 
 number  what                                line written           begun                  ended                  how it ended
-1       the control and the third ten       2026-12-27T22:43:00Z
+1       the control and the third ten       2026-12-27T22:43:00Z   2026-12-28T04:00:00Z   2026-12-28T04:09:25Z   The control lost its machine as it has to. The ten: held 10 of 10, whole and protected again 10 of 10, no limit crossed
