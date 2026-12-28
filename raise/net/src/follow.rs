@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{fs, io, thread};
 
-use crate::known::{self, Known, Look};
+use crate::known::{self, Card, Known, Look};
 use crate::left;
 use crate::living;
 use crate::shape::Shape;
@@ -77,8 +77,8 @@ impl Keeper {
     }
 
     /// The same right after `raise-net put` has made the network out of the list in this file. What the new list takes from
-    /// the server's own drive has to be what that list says. Else it would not be the network that was put back, and a
-    /// crash before virtax's network is open again would bring another one.
+    /// the server's own drive, and its cards, have to be what that list says. Else it would not be the network that was put
+    /// back, and a crash before virtax's network is open again would bring another one.
     pub fn take_after_put(&mut self, look: &Look) -> Result<Option<Known>, String> {
         self.take_if(look, as_put)
     }
@@ -86,7 +86,7 @@ impl Keeper {
     fn take_if(
         &mut self,
         look: &Look,
-        fits: impl FnOnce(Option<&Known>, &Known) -> Result<(), String>,
+        fits: impl FnOnce(Result<&Known, &String>, &Known) -> Result<(), String>,
     ) -> Result<Option<Known>, String> {
         let kernel = match self.kernel.take() {
             Some(kernel) if known::stands(&kernel) => kernel,
@@ -94,10 +94,10 @@ impl Keeper {
         };
         self.kernel = Some(kernel.clone());
         // One of an earlier start too: it says what the owner had set before a crash.
-        let last = Known::read(&self.file).ok();
+        let last = Known::read(&self.file);
         let now = Known::of(kernel, look, last.as_ref().map_or(&[], |last| last.settings.as_slice()))?;
         fits(last.as_ref(), &now)?;
-        let Some(new) = next(last, now) else { return Ok(None) };
+        let Some(new) = next(last.ok(), now) else { return Ok(None) };
         new.write(&self.file).map(|()| Some(new))
     }
 }
@@ -110,12 +110,27 @@ fn from_the_drive(known: &Known) -> serde_json::Value {
     serde_json::json!([outside, alone, known.connections])
 }
 
+/// Its cards with their names, addresses and routes, in the order of their names: the kernel may number them otherwise
+/// at another start.
+fn cards(known: &Known) -> serde_json::Value {
+    let mut cards: Vec<&Card> = known.cards.iter().collect();
+    cards.sort_by(|one, other| one.name.cmp(&other.name));
+    serde_json::json!(cards)
+}
+
 const NOT_AS_PUT: &str =
     "virtax's settings on the server's drive are not those of the list that the network was put back from";
+const OTHER_CARDS: &str = "the server has other cards than the list that the network was put back from";
 
-fn as_put(last: Option<&Known>, now: &Known) -> Result<(), String> {
-    let last = last.ok_or("there is no list that the network was put back from")?;
-    if from_the_drive(last) == from_the_drive(now) { Ok(()) } else { Err(NOT_AS_PUT.into()) }
+fn as_put(last: Result<&Known, &String>, now: &Known) -> Result<(), String> {
+    let last = last.map_err(|why| format!("there is no list that the network was put back from: {why}"))?;
+    if from_the_drive(last) != from_the_drive(now) {
+        return Err(NOT_AS_PUT.into());
+    }
+    if cards(last) != cards(now) {
+        return Err(OTHER_CARDS.into());
+    }
+    Ok(())
 }
 
 /// The list to write when there is this now, or none if the last one still says it. There may be no last one, and one of an
@@ -501,27 +516,49 @@ mod tests {
 
     /// Right after a comeback a new list is written only when it has what was put back: else the list before stays.
     #[test]
-    fn a_list_after_put_has_the_settings_that_were_put_back() {
-        let last = a_list(Shape::of(&[], &[]));
-        assert_eq!(as_put(Some(&last), &last), Ok(()));
-        // The network itself may say more or less: that is what a new list is for.
-        let fewer = Known { taps: Vec::new(), ..last.clone() };
-        assert_eq!(as_put(Some(&last), &fewer), Ok(()));
+    fn a_list_after_put_has_the_settings_and_cards_that_were_put_back() {
+        let card = |name: &str, hardware: &str| Card {
+            name: name.to_owned(),
+            hardware: hardware.to_owned(),
+            mtu: 1500,
+            addresses: vec!["192.0.2.7/24 brd +".to_owned()],
+            routes: vec!["default via 192.0.2.1 dev eth0".to_owned()],
+        };
+        let last = Known {
+            cards: vec![card("eth0", "02:00:00:00:00:07"), card("eth1", "02:00:00:00:00:08")],
+            ..a_list(Shape::of(&[], &[]))
+        };
+        let ok = |list: &Known| Ok::<_, &String>(list);
+        assert_eq!(as_put(ok(&last), &last), Ok(()));
+        // The network itself may say more or less: that is what a new list is for. And the kernel may number the cards anew.
+        let fewer = Known { taps: Vec::new(), cards: last.cards.iter().rev().cloned().collect(), ..last.clone() };
+        assert_eq!(as_put(ok(&last), &fewer), Ok(()));
         let refused = Err(NOT_AS_PUT.to_owned());
         let mut outside = last.clone();
         outside.worker.as_mut().expect("a worker").outside = Some(Outside { card: "eth0".to_owned(), ports: None });
-        assert_eq!(as_put(Some(&last), &outside), refused);
-        assert_eq!(as_put(Some(&Known { connections: Some([4096, 1024]), ..outside.clone() }), &outside), refused);
-        let alone = |up: &str| Alone {
+        assert_eq!(as_put(ok(&last), &outside), refused);
+        assert_eq!(as_put(ok(&Known { connections: Some([4096, 1024]), ..outside.clone() }), &outside), refused);
+        let alone = |up: &str, namespace: &str| Alone {
             up: vec![up.to_owned()],
-            namespace: "vx-ingress".to_owned(),
+            namespace: namespace.to_owned(),
             hardware: "02:00:00:00:00:01".to_owned(),
             ports: table("ports", &[]),
         };
-        let before = Known { alone: Some(alone("--a")), ..last.clone() };
-        assert_eq!(as_put(Some(&before), &Known { alone: Some(alone("--b")), ..last.clone() }), refused);
-        assert_eq!(as_put(Some(&before), &before), Ok(()));
-        assert_eq!(as_put(None, &last), Err("there is no list that the network was put back from".to_owned()));
+        let before = Known { alone: Some(alone("--a", "vx-ingress")), ..last.clone() };
+        assert_eq!(as_put(ok(&before), &Known { alone: Some(alone("--b", "vx-ingress")), ..last.clone() }), refused);
+        assert_eq!(as_put(ok(&before), &Known { alone: Some(alone("--a", "other")), ..last.clone() }), refused);
+        assert_eq!(as_put(ok(&before), &before), Ok(()));
+        // A card that the comeback did not put back, or one with another address, is no part of the network it made.
+        let other = Err(OTHER_CARDS.to_owned());
+        let more =
+            Known { cards: [last.cards.clone(), vec![card("eth2", "02:00:00:00:00:09")]].concat(), ..last.clone() };
+        assert_eq!(as_put(ok(&last), &more), other);
+        let mut moved = last.clone();
+        moved.cards[0].addresses = vec!["192.0.2.8/24 brd +".to_owned()];
+        assert_eq!(as_put(ok(&last), &moved), other);
+        let why = "/keep/raise/net.json: expected value at line 1 column 1".to_owned();
+        let none = Err(format!("there is no list that the network was put back from: {why}"));
+        assert_eq!(as_put(Err(&why), &last), none);
     }
 
     /// After a comeback a person asks while the list is written. It has to be seen soon after it is there.
