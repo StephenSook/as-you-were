@@ -42,6 +42,8 @@ The 32 machines have 4 GiB of memory together, and it lies in the kept region.
 
 ## The plans
 
+"The coordinator" in the first plan is the AI agent that coordinated the other agents under my direction ([how I built it](../../README.md#how-i-built-it)).
+
 - [`PLAN-DOZENS.md`](PLAN-DOZENS.md), SHA-256 `1903186168b059f0f6db1156d17563eda7b3ceaa6547f21d3f35c0fca1ee6499`, was written before `dozens-1`. I expected 32 of 32.
 - [`PLAN-DOZENS-2.md`](PLAN-DOZENS-2.md), SHA-256 `d705a101fdc83f837be3400a8f752a65d16dc154e71f32bea35412196fa9b4f1`, was written after it and before `dozens-2`. The pool has 64 GiB there. And each machine is asked once more a minute after its round, because a round can end before a machine stops. `dozens-1` did not ask that.
 

@@ -42,7 +42,7 @@ The outside witness of my other rounds ran beside the six in a machine of its ow
 
 Both were played with the programs of commit `a0309e053`.
 
-[`PLAN-IMAGES.md`](PLAN-IMAGES.md), SHA-256 `573315fc9caacd25ddc2ef3abac266caa00e272615656a2c34792dc55f6a14ae`, was written before the first crash. Before it the six were tried without a crash, on virtax alone. <!-- not a result: a trial without a crash -->
+[`PLAN-IMAGES.md`](PLAN-IMAGES.md), SHA-256 `573315fc9caacd25ddc2ef3abac266caa00e272615656a2c34792dc55f6a14ae`, was written before the first crash. "The coordinator" in it is the AI agent that coordinated the other agents under my direction ([how I built it](../../README.md#how-i-built-it)). Before it the six were tried without a crash, on virtax alone. <!-- not a result: a trial without a crash -->
 
 ## What this does not show
 

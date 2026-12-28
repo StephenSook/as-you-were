@@ -10,7 +10,7 @@ It worked only when the owner of a server had switched it on. No release has it 
 
 - The build was the release de53afe1b with one program exchanged: `raise-net` with [`program.patch`](program.patch) in it, which is my commit 5872af01f. Each round names the SHA-256 of that program in its `facts.txt`.
 - There were two virtual servers on one test computer. One had a machine, and its Linux was made to panic. The other one was the caller, with ten connections to that machine. On five of them both ends speak, ten times a second, and on five only the caller asks. One more stayed silent, and one more went through nginx.
-- Rounds without the program and with it were mixed. The rule for the answer was written down before the first round that counts: [`PLAN.txt`](PLAN.txt) and [`PLAN-2.txt`](PLAN-2.txt). In these plans a "half" is a turn on the test computer, and the "coordinator" hands these turns out and decides what stays in.
+- Rounds without the program and with it were mixed. The rule for the answer was written down before the first round that counts: [`PLAN.txt`](PLAN.txt) and [`PLAN-2.txt`](PLAN-2.txt). In these plans a "half" is a turn on the test computer. The "coordinator" hands these turns out and decides what stays in: it is the AI agent that coordinated the other agents under my direction ([how I built it](../../README.md#how-i-built-it)).
 
 ## The two answers
 
