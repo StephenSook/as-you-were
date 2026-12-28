@@ -11,6 +11,8 @@ Check the first of these crashes in four clicks: [the panic](https://github.com/
 
 **Another test, on virtual servers: 100 crashes in a row.** One machine went through [100 crashes](results/hundred/README.md) of two virtual servers, and virtax moved it to the other server after each. With an earlier build, `56b716047fa7`, it kept one start and the same two connections. On one of them the caller only listened. <!-- fact: hundred-held -->
 
+**Which build.** The 100 crashes of the rented server and the Kubernetes test: the release, `de53afe1b208`. The moving picture, the comparison with virtax alone and the Postgres test on that server: `59704e324c85`, a build from before it. The 100 crashes in a row: `56b716047fa7`, also from before it. [All the others](docs/NUMBERS.md#which-build-each-one-is-from) <!-- fact: rented-4-went-on-after-100, hundred-held -->
+
 <picture>
 <source media="(max-width: 640px)" srcset="docs/pictures/moving-narrow.svg">
 <img alt="Two panics of a real server's Linux, seen by a caller on another server. With virtax v0.1.19 alone the connection is lost: answer 672 is the last, the caller waits 68,465 ms, and a TCP reset comes later. With As You Were, build 59704e324c85, answer 637 comes 1,931 ms after answer 636, on the same TCP connection. The VM keeps running." src="docs/pictures/moving.svg"> <!-- not a result: read from the raw files of the two rounds by tests/pictures/moving.py -->

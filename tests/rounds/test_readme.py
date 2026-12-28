@@ -124,3 +124,14 @@ def test_the_two_commands_that_count_say_which_crashes_they_count():
         builds.setdefault(json.loads(meta.read_text(encoding="utf-8"))["virtax"].split(",")[0], []).append(name)
     assert {build: len(names) for build, names in builds.items()} == {"vx 0.1.19": 3, "vx 0.1.19+ayw.59704e324c85": 5}
     assert "eight rounds from before the release" in told[eight] and "`59704e324c85`" in told[eight]
+
+
+def test_the_line_of_the_builds_names_the_build_of_each_first_number():
+    facts = json.loads((ROOT / "results/facts.json").read_text(encoding="utf-8"))
+    kubernetes = re.search(r"ayw\.(\w{12})\)$", facts["k3s-went-on-ours"]["unit"])[1]
+    of = {name: facts[name]["commit"][:12] for name in ("rented-4-went-on-after-100", "rented-2-went-on-metal-59704e32-59704e32", "hundred-held", "rented-commit-1-went-on")}
+    release, before, row, commit = of.values()
+    line, = (line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("**Which build.** "))
+    assert (f"The 100 crashes of the rented server and the Kubernetes test: the release, `{release}`. The moving picture, the comparison with virtax alone "
+            f"and the Postgres test on that server: `{before}`, a build from before it. The 100 crashes in a row: `{row}`, also from before it.") in line
+    assert (kubernetes, commit) == (release, before)
