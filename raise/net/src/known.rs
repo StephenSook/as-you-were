@@ -729,14 +729,30 @@ fn devices() -> Result<Vec<(u32, String)>, String> {
     devices_in(Path::new(CARDS))
 }
 
-/// Each network device of this Linux with its number.
+/// Each network device of this Linux with its number. One whose number cannot be read is an error, so that no machine's
+/// tap leaves the list without a word. Only one that is taken away right now has no number any more, and it is gone.
 fn devices_in(folder: &Path) -> Result<Vec<(u32, String)>, String> {
+    let failed = |error: std::io::Error| format!("{}: {error}", folder.display());
     let mut found = Vec::new();
-    for device in fs::read_dir(folder).map_err(|error| format!("{}: {error}", folder.display()))?.flatten() {
-        let index = fs::read_to_string(device.path().join("ifindex")).unwrap_or_default();
-        if let Ok(index) = index.trim().parse() {
-            found.push((index, device.file_name().to_string_lossy().into_owned()));
+    for device in fs::read_dir(folder).map_err(failed)? {
+        let device = device.map_err(failed)?;
+        // The bonding driver's file bonding_masters stands among them, and it is no device.
+        if !device.path().is_dir() {
+            continue;
         }
+        let file = device.path().join("ifindex");
+        let text = match fs::read_to_string(&file) {
+            Ok(text) => text,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => {
+                return Err(format!("{}: {error}, so which machine has which tap is not known", file.display()));
+            }
+        };
+        let index = text
+            .trim()
+            .parse()
+            .map_err(|_| format!("{}: {:?} is no number of a device", file.display(), text.trim()))?;
+        found.push((index, device.file_name().to_string_lossy().into_owned()));
     }
     Ok(found)
 }
@@ -932,8 +948,9 @@ mod tests {
             }
         };
         device("tap1", Some("7\n"));
-        // One that is taken away right now has lost its number already.
+        // One that is taken away right now has lost its number already, and the bonding driver puts a file there.
         device("gone", None);
+        fs::write(folder.join("bonding_masters"), "bond0\n").expect("written");
         let fine = devices_in(&folder);
         device("tap2", Some("seven\n"));
         let unparsed = devices_in(&folder);
