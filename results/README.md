@@ -261,7 +261,7 @@ This part is in work: the tests close the gate, and no worker does yet. [`docs/H
 | [`bench-plain`](bench-plain/) | How far two equal sides of my speed test differ, one after the other | v0.1.18 | measured |
 | [`bench-paired`](bench-paired/) | The same with both sides by turns | v0.1.18 | measured |
 
-Both speed tests were played on 23 December 2026 with a `bench.py` that was not committed yet, 3 and 2 minutes after the commit that their `meta.json` names. So the sums of `bench.py` and `test_bench.py` there are not those of that commit. The `bench.py` of `bench-plain` is in `5bfa2afa280d` and that of `bench-paired` in `b9214527da53`, the commit that brought its files. Neither `test_bench.py` is in a commit of this history. <!-- not a result: when two tests were played -->
+Both speed tests were played on 23 December 2026 with a `bench.py` that was not committed yet, 3 and 2 minutes after the commit that their `meta.json` names. So the sums of `bench.py` and `test_bench.py` there are not those of that commit. The `bench.py` of `bench-plain` is in `5bfa2afa280d` and that of `bench-paired` in `b9214527da53`, the commit that brought its files. The `test_bench.py` of both is in no commit of this history. <!-- not a result: when two tests were played -->
 
 ## Set aside
 
