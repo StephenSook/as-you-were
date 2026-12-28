@@ -1,0 +1,36 @@
+The tests that judged the 33 runs of results/cluster-spread, as they were at commit 0c6fcfa0f832384c4eae844b706a80969fa05be1.
+These are all that tests/rounds/cluster_sum.py reads in to judge a run again, and the program that played the runs
+(three.sh), the one that wrote their list (spread.py) and the second judge (recheck.go). Each file keeps its place in the
+folder tests/, so that each one finds the others where it looked for them then.
+
+Each line: the path below tools/, the git blob id of the file at that commit, and the git blob id of the file here.
+The two are the same unless a line below the table says why not. tests/rounds/test_cluster_spread.py fails when a file
+here has another blob id, when a file is here that this list does not name, or when one that it names is not here.
+
+tests/qemu/cluster_crash.py 8098d98a76c5ce7dd177e6728aa39a7e00d5f21f 8098d98a76c5ce7dd177e6728aa39a7e00d5f21f
+tests/qemu/owned.py         9e8f4ee237ee7f444aa086401bf67d6b30e795a8 9e8f4ee237ee7f444aa086401bf67d6b30e795a8
+tests/qemu/session.py       5f89c19ac80214da1b680304c20f83bf917b950f 5f89c19ac80214da1b680304c20f83bf917b950f
+tests/rounds/again.py       6b3b3c259201fe7c2e5c10f50adbae926b738391 6b3b3c259201fe7c2e5c10f50adbae926b738391
+tests/rounds/bars.py        d98e6e86dffe138c87b3675a4aa60f71601933d4 d98e6e86dffe138c87b3675a4aa60f71601933d4
+tests/rounds/cluster.py     d9ace6d736f06a4aa916f5f6822feb639f33c77b d9ace6d736f06a4aa916f5f6822feb639f33c77b
+tests/rounds/cluster_judge.py 3008193aa46bdaa33c658c70a7f4100a2a4d98fa 3008193aa46bdaa33c658c70a7f4100a2a4d98fa
+tests/rounds/cluster_sum.py 19f8703d349472624e8da7b2a842c98e053cd8f5 19f8703d349472624e8da7b2a842c98e053cd8f5
+tests/rounds/disks.py       56235037633549b4bc738a1b331f1385649f6586 56235037633549b4bc738a1b331f1385649f6586
+tests/rounds/disks_guest.py 0780d83dbb1d878ede53d637bd87f9b35d523908 0780d83dbb1d878ede53d637bd87f9b35d523908
+tests/rounds/disks_judge.py a3dba30d7689acc61fe08ee41ad5857849675ad7 a3dba30d7689acc61fe08ee41ad5857849675ad7
+tests/rounds/faults.py      dde50da33da8b516f40db9a671c89b18e0b7b968 dde50da33da8b516f40db9a671c89b18e0b7b968
+tests/rounds/judge.py       c4c8af0f3a64810d80010f2047ce60134a94aaa2 c4c8af0f3a64810d80010f2047ce60134a94aaa2
+tests/rounds/key_search.py  2d42840ea5f7081181538785c7a827693b745d50 2d42840ea5f7081181538785c7a827693b745d50
+tests/rounds/ordered.py     1299866c7866be69fd8e05cf29e434e9dfb23847 1299866c7866be69fd8e05cf29e434e9dfb23847
+tests/rounds/packets.py     a2e9ecd250087dc5875f8d6749bafb4f3dfa1dc2 a2e9ecd250087dc5875f8d6749bafb4f3dfa1dc2
+tests/rounds/ready.py       502a894abf13e8680dcf5ed2b39d23273631c79c 502a894abf13e8680dcf5ed2b39d23273631c79c
+tests/rounds/recheck.go     d16ec910aa2ab604cdcdb5503a6906bba69ab060 d16ec910aa2ab604cdcdb5503a6906bba69ab060
+tests/rounds/record.py      3c44db93b9fa607bea4b4853daa68865a5344b76 3c44db93b9fa607bea4b4853daa68865a5344b76
+tests/rounds/run.py         94858c1a63e662abeb3b140caabf63520ea07148 94858c1a63e662abeb3b140caabf63520ea07148
+tests/rounds/spread.py      2271a42189a22fa4fe5727d90050c568bba439a7 2271a42189a22fa4fe5727d90050c568bba439a7
+tests/rounds/stock.py       0ec7f22ef45a4a6956b4a5578a9c50538b84b1d2 0ec7f22ef45a4a6956b4a5578a9c50538b84b1d2
+tests/rounds/stock_judge.py d31530462fdc355d87a4eb50bf3186a3f5568ddf d31530462fdc355d87a4eb50bf3186a3f5568ddf
+tests/rounds/three.sh       7782d1a5f786a5bc394f99036b6a2dbf8c05f3aa 7782d1a5f786a5bc394f99036b6a2dbf8c05f3aa
+tests/rounds/virtax.py      711d9f5003bd89fd03d6810718524863b8fb6b9b 711d9f5003bd89fd03d6810718524863b8fb6b9b
+tests/rounds/witness.py     a13c7003f2163b0d7f150f32011e5bd7e899e046 a13c7003f2163b0d7f150f32011e5bd7e899e046
+tests/rounds/work.py        f953b568def9cb0c6b70ab4b55df27b6899160d8 f953b568def9cb0c6b70ab4b55df27b6899160d8
