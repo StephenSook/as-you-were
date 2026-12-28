@@ -4,8 +4,8 @@ I made a rented virtax server's own Linux panic, the one under all its machines.
 
 [The website](https://stephensook.github.io/as-you-were/) replays one such crash at real speed, from its recording.
 
-**100 of 100.** With the release, that server's Linux then panicked [100 more times](results/rented-4/README.md), under four loads: idle, network traffic, disk writes, and six more machines. Before each panic I restarted the server and made new machines. The judged machine went on every time, and all 75,860 writes that it had confirmed were still on its disk. <!-- fact: rented-4-went-on-after-100, rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1 -->
-For crashes like these on this server, the lower bound of the true share is 96.3% ([how it is reckoned](results/rented-4/README.md)). The caller heard nothing for 1,842 to 3,535 ms. [The plan](results/rented-4/before.md) was public before the first of them. <!-- fact: rented-4-least-after-100, rented-4-silent-after-100 -->
+**100 of 100.** With the release, commit `de53afe1b208` (not yet published as a package), that server's Linux then panicked [100 more times](results/rented-4/README.md), under four loads: idle, network traffic, disk writes, and six more machines. I ordered each panic. Before each I restarted the server and made new, small machines. The judged machine went on every time, and all 75,860 writes that it had confirmed were still on its disk. <!-- fact: rented-4-went-on-after-100, rented-4-confirmed-before-on-disk-metal-de53afe1-de53afe1 -->
+With 95% confidence <!-- not a result: the level of that interval --> the true share for crashes like these, on this server and with this build, is at least 96.3% ([how it is reckoned](results/rented-4/README.md)). The caller heard nothing for 1,842 to 3,535 ms. [The plan](results/rented-4/before.md) was public before the first of them. <!-- fact: rented-4-least-after-100, rented-4-silent-after-100 -->
 
 A caller who only listens goes on too. In [100 crashes](results/hundred/README.md) of virtual servers, with an earlier build, `56b716047fa7`, one machine kept one start and the same two connections. On one of them the caller only listened. <!-- fact: hundred-held -->
 
@@ -31,6 +31,8 @@ On virtual servers a small [Kubernetes](results/k3s/README.md) saw no change of 
 
 [How it works and what was hard](#how-it-works) | [Changes to virtax](#built-on-virtax) | [Seven faults I found in it](#faults-i-found-in-virtax) | [More tests](#more-tests) | [How I tested](#how-it-was-tested) | [Cost](#on-a-day-without-a-crash) | [Limits](#limits) | [Try it](#try-it)
 
+**Two limits to know first.** After a fatal hardware error the machines go on, and they should not: their state can be damaged. And after `vx machine back --silent` a machine can run twice. [Both, and the others](#limits)
+
 | If you have | Look at |
 | --- | --- |
 | a minute | The lines at the top, and [the 100 crashes of the rented server](results/rented-4/README.md) <!-- not a result: a reading time and a link --> |
@@ -46,9 +48,11 @@ On virtual servers a small [Kubernetes](results/k3s/README.md) saw no change of 
 | Caller's connection | Lost. A new one got an answer after 65 to 68 s <!-- not a result: new_connection_ms of the three controls --> | Kept, and silent for [1,931, 2,029 and 2,019 ms](docs/NUMBERS.md#what-is-in-the-two-seconds-of-silence) <!-- not a result: rented-2-silence-b-1 to b-3 --> |
 | Confirmed writes found on disk | 0 of 1,044 | 920 of 920 <!-- fact: rented-controls-2-confirmed-before-on-disk-metal-plain-59704e32, rented-2-confirmed-before-on-disk-metal-59704e32-59704e32 --> |
 
+The controls with virtax alone ran beside this build, `59704e324c85`, the one before the release. On this server none ran beside the release.
+
 With v0.1.24 of virtax alone, the newest release on 27 December, a machine was lost as well: in [4 of 4 judged rounds](results/github-plain-0.1.24/README.md) on GitHub's virtual servers. <!-- fact: plain-0.1.24-lost --> GitHub shows that run as red because of job 5: there the machine that was started anew fell silent later, and why is not known. <!-- fact: plain-0.1.24-silent-later -->
 
-With [the release](results/rented-3/README.md), `de53afe1b208`, the machine went on in 3 of 3 more crashes of that server. <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1 -->
+With [the release](results/rented-3/README.md), `de53afe1b208`, the machine went on in 3 of 3 more crashes of the rented server. <!-- fact: rented-3-went-on-metal-de53afe1-de53afe1 -->
 Its caller heard nothing for 3,367, 2,036 and 1,860 ms. <!-- fact: rented-3-silence-e-1, rented-3-silence-e-2, rented-3-silence-e-3 -->
 With either build, a second caller on one old connection to another machine heard nothing for 3,401 to 3,450 ms. <!-- fact: rented-3-longest-wait-third, rented-2-longest-wait-third --> [Why these differ](docs/NUMBERS.md#how-long-callers-wait)
 
@@ -90,7 +94,7 @@ After a recovery the server is not protected again until it restarts. To keep th
 
 ## How it works
 
-**No spare server, no copy.** The machine's memory stays where it is, in a part of the server's memory that the server's own Linux leaves alone. There is no second copy of it, and no other server has to stand by to run the machine. A live move needs the Linux under the machine to work still, and here it has crashed. [Remus](https://www.usenix.org/conference/nsdi-08/remus-high-availability-asynchronous-virtual-machine-replication) (2008) keeps a copy up to date on a second server, and that survives even the loss of the first one. But it holds back what a machine sends until the copy has caught up, so every answer waits, also on a day without a crash. Here the same machine goes on from the memory it had. So it needs the same server, with its power on.
+**No spare server for the recovery itself, and no copy.** The machine's memory stays where it is, in a part of the server's memory that the server's own Linux leaves alone. There is no second copy of it, and no other server has to stand by to run the machine. A live move needs the Linux under the machine to work still, and here it has crashed. [Remus](https://www.usenix.org/conference/nsdi-08/remus-high-availability-asynchronous-virtual-machine-replication) (2008) keeps a copy up to date on a second server, and that survives even the loss of the first one. But it holds back what a machine sends until the copy has caught up, so every answer waits, also on a day without a crash. Here the same machine goes on from the memory it had. So it needs the same server, with its power on. To keep the machine through the restart that comes later, you need a [second server](#limits).
 
 **Three ways to go on.** virtax can also save a machine at one instant, a point, and start a new machine from the last one on another server.
 
@@ -125,7 +129,9 @@ I use virtax's guest kernel and first program unchanged. I use `vx` to create, m
 
 Of virtax's own 5,270 Rust tests, 5,239 stand unchanged in my tree. I changed 31 and removed none. In the [public CI run of the release](https://github.com/StephenSook/as-you-were/actions/runs/51874273681) the `suite` jobs ran most of these tests on my build, and none failed. After you have [cloned the repository](#try-it), count them with `python3 tests/ci/theirs.py`. <!-- not a result: what tests/ci/theirs.py prints -->
 
-[Each call and what breaks without it](docs/VIRTAX-CALLS.md). Of [six proposed hooks](docs/HOOKS.md), I built [two as separate patches](docs/hooks) and [tried them](results/two-hooks/README.md) on virtax v0.1.19.
+[Each call and what breaks without it](docs/VIRTAX-CALLS.md). Of [six proposed hooks](docs/HOOKS.md), I built [two as separate patches](docs/hooks) and [tried them](results/two-hooks/README.md) on one virtual server with virtax v0.1.19.
+
+**What virtax would have to take in.** The hooks alone are not enough. What the monitor writes down of each device, and two smaller parts, [cannot become a hook](docs/HOOKS.md#what-cannot-become-a-hook) and would have to go into virtax itself. The second Linux, its installer and `raise` stay outside. My module reads private fields of KVM, so it protects machines only with the one build of `kvm_amd` that it was made for.
 
 ## Faults I found in virtax
 
@@ -212,7 +218,8 @@ With my build 35828c8be2ca the open sessions of psql, redis-cli and curl went on
 
 ## How it was tested
 
-I published the [plan](results/rented-2/before.md) before the first panic and show all six runs, with the same three seeds for both builds. The machine in the table wrote each number to disk and answered a caller on another server. Two judges, one in Python and one in Go, agreed on which machines resumed.
+I published the [plan](results/rented-2/before.md) before the first panic and show all eight runs: three with my build, three with virtax alone and the same three seeds, and two with a part of mine left out. One control was [started twice](results/rented-controls-2/README.md), because my own script stopped its first start before the order to crash. The machine in the table wrote each number to disk and answered a caller on another server. Two judges, one in Python and one in Go, agreed on which machines resumed. Both are programs of mine.
+A [third count](results/rented-4/README.md#a-third-count-and-seven-rounds-that-it-does-not-decide), also mine and written apart from them, says of the 100 crashes that 93 went on, and leaves 7 undecided. <!-- not a result: second-count.txt, a count beside the judges -->
 
 I left out the kept disk once and the processor record once. `raise status` warned me before both panics. The machine resumed in [0 of 2 controls](results/rented-controls-2/README.md). <!-- fact: rented-controls-2-went-on-metal-59704e32-59704e32 -->
 
@@ -223,30 +230,34 @@ I also planted other faults to see whether my checks notice them. [The table](do
 ## On a day without a crash
 
 - **Synced writes** of 4096 bytes took **1.8 times as long** as with virtax alone. Median times were 258 and 228 microseconds against 130 microseconds. <!-- fact: rented-cost-1-write-bytes, rented-cost-1-write-ratio, rented-cost-1-write-before-us, rented-cost-1-write-after-us, rented-cost-1-write-makers-us -->
+- **Slow writes.** With my build, 67 of 36,000 took over a millisecond. With virtax alone, none of 18,000 did. My longest took 43 milliseconds. <!-- fact: rented-cost-1-write-over-1-ms, rented-cost-1-write-longest-ms, rented-cost-1-write-makers-over-1-ms -->
+- **A CPUID exit and return** took **1.06 times as long**. I timed only that kind of exit. <!-- fact: rented-cost-1-exit-ratio -->
 - **Memory.** I reserved 13,120 MiB of 32 GiB at boot, including 10 GiB of kept memory and 2,880 MiB for the second Linux. <!-- not a result: server settings in server.txt -->
 
 Waiting for the drive may explain the slower writes. I [didn't measure that wait separately](results/rented-cost-1/README.md).
 
-[Slow writes, replies and the cost of a CPUID exit](docs/NUMBERS.md#on-a-day-without-a-crash)
+[All of these, and replies](docs/NUMBERS.md#on-a-day-without-a-crash)
 
 ## Limits
 
-- **After recovery** with the release, de53afe1b208, the server runs on the second Linux and `raise status` reports no protection until restart. A second crash or the restart ends the machines still there.
+- **After a fatal hardware error** the machines [go on, and they should not](results/machine-check/README.md): the processor's state can be damaged then. I saw it on a virtual server. With virtax alone I expect them to start again from their disks, but I did not play that.
+- With `vx machine back --silent` just after a panic, **a machine can run twice** until its server hears from the cluster. My [`vx`](virtax/cli/src/machine.rs) refuses while the cluster calls the server alive, but goes ahead when the cluster does not answer.
+- **After recovery** with the release, de53afe1b208, the server runs on the second Linux and `raise status` reports no protection until restart. A second crash or the restart ends the machines still there. Until then the server's own programs have only the memory of the second Linux, and one processor can stay asleep.
 - **The caller waits.** On the real server it was 3,535 ms at the longest and 1,842 ms at the shortest, over the [100 crashes](results/rented-4/README.md) with the release. A client or a health check with a shorter time limit gives up before. <!-- fact: rented-4-silent-after-100 -->
-- [**Move the machine away**](docs/INSTALL.md#after-a-crash) before restarting and bring it home afterwards. In [3 of 3 virtual runs](results/away/README.md), one machine that wrote little kept its caller's connection throughout. <!-- fact: away-ours-59704e324-went-on -->
-- With `vx machine back --silent` just after a panic, **a machine can run twice** until its server hears from the cluster. My [`vx`](virtax/cli/src/machine.rs) refuses while the cluster calls the server alive, but proceeds without an answer.
+- [**Move the machine away**](docs/INSTALL.md#after-a-crash) before restarting and bring it home afterwards. In [3 of 3 virtual runs](results/away/README.md), one machine that wrote little kept its caller's connection throughout. I have not tried it on a real server. <!-- fact: away-ours-59704e324-went-on -->
 - **Hard resets and power cuts** make machines start again from disk, as with virtax alone.
-- **After a fatal hardware error** the machines [go on, and they should not](results/machine-check/README.md): the processor's state can be damaged then. I saw it on a virtual server.
 - **Connections through virtax's own channel** (`vx run`, `vx ssh`) and `vx host` end.
+- **Kept memory can run out.** It can be [promised to more machines than fit](docs/LIMITS.md#how-many-machines-fit-into-the-kept-memory). When it is full, a machine that needs one more page stands still, and is shown as running, until another one gives memory back.
+- **A panic leaves no crash dump.** The second Linux waits in the place that a dump tool would use.
 
 **Where I tested**
 
 - I ordered the panics on **one real server**, a freshly started AMD EPYC 4245P with one to nine small, single-disk machines. The other crash tests used virtual servers. There, a machine with three disks [went through 3 of 3 crashes](results/three-disks/README.md). I don't know how long the silence is with dozens of machines on one server. <!-- fact: three-disks-went-on -->
 - **In a row, with a newer build.** On the same real server my build daaf1fff1e64, which is not published, was ready for the next crash by itself: [6 of 6 crashes in a row](results/rented-7/README.md) with no restart in between held. With that switched off, the machine was lost on the second crash. <!-- fact: rented-7-row-held, rented-7-control-lost -->
 - **What keeping a machine costs by itself,** with my build 592c7376d606, which is not published either: the price of a synced write [is there without it](results/rented-cost-2/README.md), 1.716 times as long as with virtax alone for a machine that is not kept and 1.748 times for one that is. One CPUID exit and return takes 1.043 times as long when the machine is kept. <!-- fact: rented-cost-2-write-sync-stock, rented-cost-2-write-keep-stock, rented-cost-2-exit-keep-sync -->
-- **AMD only** with Ubuntu 24.04 kernel `7.0.0-56-generic`. On other kernels `raise status` reports no protection.
+- **AMD only** with Ubuntu 24.04 kernel `7.0.0-56-generic`. On other kernels `raise status` reports no protection. The installer lets other builds of 7.0.0 through, and `raise status` says no only [after the restart](docs/INSTALL.md#what-stops-the-installer).
 - **AVIC, encrypted machines (SEV), Secure Boot and crash dump tools** must be off. virtax's installer enables AVIC.
-- **I based this on virtax v0.1.19.** Five releases came after it. The last, [v0.1.24](https://github.com/boxd-sh/virtax/releases/tag/v0.1.24) of 27 December, closes eight of the reports made against v0.1.23 and repairs four others in part, by its makers' count. My tree has only those repairs that [my limits](docs/LIMITS.md#the-whole-list) name. <!-- not a result: dates of releases, and the makers' own count -->
+- **I based this on virtax v0.1.19.** Five releases came after it. The last, [v0.1.24](https://github.com/boxd-sh/virtax/releases/tag/v0.1.24) of 27 December, closes eight of the reports made against v0.1.23 and repairs four others in part, by its makers' count. My tree has only those repairs that [my limits](docs/LIMITS.md#faults-of-virtax-v0119-in-this-tree) name, and virtax's repair of report 2057 is not among them. <!-- not a result: dates of releases, and the makers' own count -->
 - For **`virtio-pci` and `uhci_hcd`** (old USB controllers), I trust that the second Linux's reset stopped the card.
 
 [Full limits](docs/LIMITS.md) include [when `raise status` wrongly says yes](docs/LIMITS.md#where-raise-status-says-yes-and-should-say-no).
