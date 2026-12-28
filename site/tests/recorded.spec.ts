@@ -328,7 +328,7 @@ test('the hundred crashes of the real server open the proof, and can be read on 
   await expect(part.locator('p').first()).toHaveText(`I crashed its Linux under four loads. The machine went on after 100 of 100 crashes. This was the release, build ${buildIn({ version })}.`)
   await expect(part.locator('td')).toHaveText(['25 of 25', '25 of 25', '25 of 25', '25 of 25'])
   await expect(part.locator('figcaption')).toContainText('from 1,842 to 3,535 ms. In 10 of them it was more than 3 s.')
-  await expect(part.locator('p').last()).toContainText('at least 96.3%, with 95% confidence.')
+  await expect(part.locator('p').last()).toContainText('If the rounds are independent and each has the same chance, the true share for crashes like these is at least 96.3%, with 95% confidence. My rounds cannot show that they are: it was one server, under four loads.')
   await expect(part.locator('p').last().locator('a').last()).toHaveAttribute('href', /\/tree\/[0-9a-f]{40}\/results\/rented-4$/)
   await expect(part.locator('svg.waits rect')).toHaveCount(100)
   // The release is what was crashed.

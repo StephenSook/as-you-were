@@ -58,6 +58,6 @@ ${waitsSvg(id, loads)}
 ${loads.each.map((load) => `<tr><th scope="row"><b>${load.name}</b>: ${quote(load.words)}</th><td class="num">${share(load.went_on, load.of)}</td></tr>`).join('\n')}
 </tbody>
 </table>
-<p>For crashes like these the true share is at least ${link(loads.least)}%, ${quote(loads.sure)}. That holds for this server, this build and these loads. ${quote(loads.plan)}. <a href="${repo}/tree/${kept}/${folder.split('/').slice(0, -1).join('/')}">All rounds</a></p>
+<p>If the rounds are independent and each has the same chance, the true share for crashes like these is at least ${link(loads.least)}%, ${quote(loads.sure)}. My rounds cannot show that they are: it was one server, under ${loadsOf(loads)}. ${quote(loads.plan)}. <a href="${repo}/tree/${kept}/${folder.split('/').slice(0, -1).join('/')}">All rounds</a></p>
 </section>`
 }

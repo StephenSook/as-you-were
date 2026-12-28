@@ -39,6 +39,7 @@ OURS = ('./', 'python3 ', 'tests/', 'raise/', 'virtax/')  # So begins a command 
 RULES = {
     'raise status': 'needs a server with raise installed',
     CHECK: Type(900),
+    'python3 results/rented-4/count.py': Type(120),
     'python3 tests/second-count/count.py --table': Type(120),
     'vx machine back --silent': 'can start a second copy of a running machine',
     'vx machine create --wait': 'needs a cluster and a machine',

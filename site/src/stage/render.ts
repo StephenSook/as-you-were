@@ -308,7 +308,7 @@ export const kernelNote = '<p class="kernel"><a href="evidence/#limits">No custo
 
 export function stageHtml(run: Run, repo: string, has: { proof: boolean; kernel: string; other: string; also: string }): string {
   // A phone has no room for the second way here. The end of the road has it too.
-  const proof = has.proof ? ' <a href="evidence/">See the proof</a><span class="spare">, or <a href="count/">count the lines yourself</a></span>' : ''
+  const proof = has.proof ? ' <a href="evidence/">See the proof</a><span class="spare">, or <a href="count/">count a test on virtual servers</a></span>' : ''
   const { first, last, before, after } = span(run)
   // The number fills its beam at one height, whatever its length: the style sheet picks the width of the digits.
   const digits = String(last).length

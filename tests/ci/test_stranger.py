@@ -229,11 +229,11 @@ Again, `./try check`.
             return stranger.main([*pages, '--list', *options]), out.getvalue()
 
     def test_the_real_pages(self):
-        count, theirs = 'python3 tests/second-count/count.py --table', 'python3 tests/ci/theirs.py'
+        hundred, count, theirs = 'python3 results/rented-4/count.py', 'python3 tests/second-count/count.py --table', 'python3 tests/ci/theirs.py'
         for options, typed in (((), [
-                ('README.md', stranger.START), ('README.md', theirs), ('README.md', count),
+                ('README.md', stranger.START), ('README.md', theirs), ('README.md', hundred), ('README.md', count),
                 ('docs/NUMBERS.md', './try plain'), ('docs/NUMBERS.md', './try forget'), ('docs/TESTS.md', stranger.CHECK)]), (
-                ('--no-kvm',), [('docs/TESTS.md', stranger.CHECK), ('README.md', theirs), ('README.md', count)])):
+                ('--no-kvm',), [('docs/TESTS.md', stranger.CHECK), ('README.md', theirs), ('README.md', hundred), ('README.md', count)])):
             code, said = self.real(*options)
             self.assertEqual(code, 0, said)
             rows = [row.split('\t') for row in said.splitlines()]

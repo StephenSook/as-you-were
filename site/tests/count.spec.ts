@@ -191,10 +191,12 @@ test('without the script of the page, or without its counter, the page says what
 })
 
 test('the first page and the proof lead to it, and it leads back', async ({ page }) => {
-  // The number that both of them say in words.
+  // The first page plays a crash of a real server, and the page behind this link counts other ones. So each link says of which servers.
+  // The number that both pages say in words.
   const facts = JSON.parse(readFileSync(join(repo, 'results', 'facts.json'), 'utf8')) as Record<string, { value: number; n: number }>
   expect(facts['hundred-held']).toMatchObject({ value: 100, n: 100 })
-  for (const [path, part, words] of [['/', '.after', 'count the lines yourself'], ['/', '.close', 'count the lines yourself'], ['/evidence/', 'section', 'Count the lines in your own browser']] as const) {
+  for (const [path, part, words] of [['/', '.after', 'count a test on virtual servers'], ['/', '.close', 'count a test on virtual servers'],
+    ['/evidence/', 'nav', 'Count a test on virtual servers'], ['/evidence/', 'section', 'Count the lines in your own browser']] as const) {
     await page.goto(path)
     // Both of the first page are out of sight here: one comes with the result, and one is at the end of the road. road.spec.ts goes there.
     const link = page.locator(part).getByRole('link', { name: words, includeHidden: true })

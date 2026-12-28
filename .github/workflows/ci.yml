@@ -1,5 +1,6 @@
 name: ci
 
+# On a push to any other branch or of a tag only the search for keys runs, by secrets.yml.
 on:
   push:
     branches: [main, 'suite/**']
@@ -8,8 +9,9 @@ on:
 permissions:
   contents: read
 
+# main has a group of its own: a run of suite/** at the same commit would end the one that reads every branch for keys.
 concurrency:
-  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/main' && 'main-' || '' }}${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -126,6 +128,8 @@ jobs:
           sparse-checkout: tests/ci
       - id: tips
         run: bash tests/ci/secrets.sh tips
+        env:
+          AFTER: ${{ github.event.after }}
 
   secrets-part:
     name: secrets (${{ matrix.part }})
@@ -172,6 +176,7 @@ jobs:
       # At the end: it looks again where the branches stand after all that it read.
       - run: bash tests/ci/secrets.sh whole
         env:
+          AFTER: ${{ github.event.after }}
           TIPS: ${{ needs.secrets-tips.outputs.tips }}
           RESULT: ${{ needs.secrets-part.result }}
           SAID: ${{ toJSON(needs.secrets-part.outputs) }}
@@ -197,6 +202,7 @@ jobs:
       - run: python3 -B tests/ci/test_one_crash.py
       - run: python3 tests/ci/theirs.py
       - run: python3 -B tests/ci/test_theirs.py
+      - run: python3 -B tests/ci/test_ran.py
       - run: python3 -B tests/ci/test_stranger.py
       - run: python3 -B tests/ci/test_served.py
       - run: python3 -B tests/ci/test_watch.py
