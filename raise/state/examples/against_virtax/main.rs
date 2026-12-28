@@ -4,6 +4,7 @@
 //! against_virtax <rounds> <seed> [--spoil]    with --spoil one byte of each record is changed first: it has to be seen
 
 mod guest;
+mod random;
 mod virtax;
 mod way;
 
@@ -26,6 +27,7 @@ use kvm_bindings::*;
 use kvm_ioctls::{Kvm, VcpuFd, VmFd};
 use raise_state::record::Record;
 use raise_state::{device, saved, state};
+use random::Random;
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -79,35 +81,6 @@ fn main() -> anyhow::Result<()> {
 }
 
 extern "C" fn nothing(_: libc::c_int) {}
-
-struct Random(u64);
-
-impl Random {
-    fn next(&mut self) -> u64 {
-        // SplitMix64.
-        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut mixed = self.0;
-        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        mixed ^ (mixed >> 31)
-    }
-
-    fn below(&mut self, most: u64) -> u64 {
-        self.next() % most
-    }
-
-    fn fill(&mut self, bytes: &mut [u8]) {
-        for chunk in bytes.chunks_mut(8) {
-            let next = self.next().to_le_bytes();
-            chunk.copy_from_slice(&next[..chunk.len()]);
-        }
-    }
-
-    /// An address as a processor takes it: the upper bits are those of the last one it uses.
-    fn address(&mut self) -> u64 {
-        ((self.next() << 16) as i64 >> 16) as u64
-    }
-}
 
 #[derive(Default, Clone, Copy)]
 struct Count {
