@@ -1,0 +1,6 @@
+---- after crash 1, 4.7 s after the panic
+4.03 s after this Linux woke
+[    3.231064]  virtax_host(OE) vhost_net vhost vhost_iotlb tap kvm_amd ccp kvm irqbypass nd_pmem nd_btt [last unloaded: iTCO_wdt]
+---- after crash 1, 362.9 s after the panic
+362.28 s after this Linux woke
+[    3.231064]  virtax_host(OE) vhost_net vhost vhost_iotlb tap kvm_amd ccp kvm irqbypass nd_pmem nd_btt [last unloaded: iTCO_wdt]

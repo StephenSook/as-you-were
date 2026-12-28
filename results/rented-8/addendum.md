@@ -18,3 +18,12 @@ All of this was on 28 December 2026. Times are UTC. No crash had been ordered ye
   - its list, `gate.json`: SHA-256 a3159bd4c127a573d31d74d234ba7c4c1d250602dbdc958e33f31bd71a71cfc1
 - **The programs of the plan** were not changed. The 13 files on the server that asks have the sums in `what.txt`.
 - **The order.** The round 35220492 was due at 13:34:00. `order.py` asked the beacon for it at 13:34:05 and printed `order.txt`: the row has the seed 365542409, the control the seed 881450462.
+
+# What was done after the last crash
+
+Added on 28 December 2026 after the series. Nothing above was changed.
+
+- **The series was over at 14:47:54.** Ten crashes had been ordered, eight in the row and two in the control. The server had started anew by itself after the last one, and its watchdog was stopped.
+- **The console.** Three logins were signed in all: at 13:10:37 for the trials, at 13:34:40 for the row and at 14:37:06 for the control. None ended while a part ran, and none stopped sending, so no other was needed. The signing ended at 14:48:22: the file with my permission was taken away, and the program, asked once more, refused to sign. The recorder on the server that asks was ended too.
+- **The key with which the panics were ordered** was taken off both servers by 14:48:29, and both were read again after that. The list of keys on the server that crashed has no line of this series any more, and the files of the key are gone from the server that asked. The notes of `gate.py` have 601 orders that it let through and two that it refused, which are the two that I tried on purpose.
+- **The firewall.** The three lines for `vx-ing` were taken out of the firewall of the server that crashed. It was read again at 14:48:30 and has no line for that device.
