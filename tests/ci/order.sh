@@ -67,6 +67,8 @@ fi
 
 run() { # run <test>...: they pass, all of them, and none says that it skipped itself. What ran is added to $work/ran, as which.py reads it
   local rc=0
+  # In the words of suite.sh, by which ran.py knows whose tests these are.
+  echo "suite cluster-order: $package order"
   : > "$work/skipped"
   chmod +x "$folder/program"
   (cd virtax/cluster && env "CARGO_MANIFEST_DIR=$PWD" "VIRTAX_CHECK_SKIPPED=$work/skipped" "AYW_TALLY=$work/tally" "AYW_ORDER_DIR=$folder/found" \
@@ -113,7 +115,7 @@ if [ "$job" = part ]; then
       [[ " ${parts[*]} " == *" $part "* ]] || stop "no part called $part"
       export AYW_ORDER_SHARE="${part#seeds-} of $seeds_in"
       run shares::a_share_of_the_seeds
-      echo "suite cluster-order: $(find "$folder/found" -name 'seed-*.txt' | wc -l) of ${#seeds[@]} seeds ran here"
+      echo "suite cluster-order: $(find "$folder/found" -maxdepth 1 -name 'seed-*.txt' | wc -l) of ${#seeds[@]} seeds are written down here"
       ;;
     *) stop "no part called $part" ;;
   esac

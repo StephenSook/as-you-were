@@ -653,7 +653,6 @@ base() { # a repository that stands for ours right after virtax came in
   git -C "$repo" add virtax LICENSE NOTICE REUSE.toml
   git -C "$repo" commit -qm 'Import'
   # shellcheck disable=SC2016 # the backticks are part of the page
-  # shellcheck disable=SC2016 # the backticks are part of the page
   printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
   git -C "$repo" add docs/VIRTAX-IMPORT.md
   git -C "$repo" commit -qm 'Note'
@@ -796,7 +795,6 @@ papers_group() {
   git -C "$repo" add -A virtax
   git -C "$repo" commit -qm 'Planted change'
   # shellcheck disable=SC2016 # the backticks are part of the page
-  # shellcheck disable=SC2016 # the backticks are part of the page
   printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
   want 1 '2478 files, 2 different' 'import: one changed file of virtax' bash "$repo/tests/import.sh"
   # A diff that breaks prints no difference, which is not the same as none.
@@ -880,7 +878,6 @@ rust_base() { # rust_base <name> [plant...]: virtax with two crates, one of whic
   (cd "$repo/raise" && RUSTUP_TOOLCHAIN=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "$v/rust-toolchain.toml") cargo generate-lockfile --offline -q)
   git -C "$repo" add virtax raise
   git -C "$repo" commit -qm 'Import'
-  # shellcheck disable=SC2016 # the backticks are part of the page
   # shellcheck disable=SC2016 # the backticks are part of the page
   printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
 }
@@ -1554,7 +1551,6 @@ suite_base() { # virtax with three crates: one that runs in halves, one with a t
   (cd "$v" && cargo generate-lockfile --offline -q)
   git -C "$repo" add virtax
   git -C "$repo" commit -qm 'Import'
-  # shellcheck disable=SC2016 # the backticks are part of the page
   # shellcheck disable=SC2016 # the backticks are part of the page
   printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
   (cd "$repo" && "$python" tests/ci/ignored.py > tests/ci/virtax-ignored.txt)
@@ -2395,7 +2391,8 @@ suite_group() {
 }
 
 order_group() { # the slowest program of the cluster, shared out between jobs. A small one stands for it, with the same words in it
-  local order="tests/ci/order.sh" file=virtax/cluster/examples/order.rs part n at
+  local order="tests/ci/order.sh" file=virtax/cluster/examples/order.rs part n at changed=1
+  python=$(command -v python3 || command -v python)
   suite_base order-shared
   mkdir -p "$repo/virtax/cluster/src" "$repo/virtax/cluster/examples"
   printf '[package]\nname = "virtax-cluster"\nedition = "2024"\n\n[[example]]\nname = "order"\ntest = true\n' > "$repo/virtax/cluster/Cargo.toml"
@@ -2454,7 +2451,7 @@ EOF
   git -C "$repo" add virtax
   git -C "$repo" commit -qm 'The cluster'
   cp "$repo/$file" "$work/order.rs"
-  one() { env AYW_SUITE_ALL="${changed:-1}" GITHUB_OUTPUT="$work/order-said" bash "$repo/$order" "$@" "$work/$at"; } # one <job> [name of a part]
+  one() { env AYW_SUITE_ALL="$changed" GITHUB_OUTPUT="$work/order-said" bash "$repo/$order" "$@" "$work/$at"; } # one <job> [name of a part]
   last() { # last <how the build ended> <how the parts ended> <filter for jq>
     env BUILT="$1" RESULT="$2" RUN="$(sed -n 's/^run=//p' "$work/order-said")" SAID="$(said_in "$work/order-said" | jq "$3")" \
       bash "$repo/$order" whole "$work/$at"
@@ -2480,7 +2477,7 @@ EOF
   want 1 "the build ended with 'cancelled'" 'order: a build that was cut off' last cancelled skipped .
   want 1 'the part short did not say' 'order: a part that is missing' last success success 'del(.short)'
   want 1 'did not run these seeds' 'order: a seed that no part ran' each mv "$work/$at/found/seed-29.txt" "$work/$at/gone"
-  want 1 'an entry that breaks off' 'order: a seed whose file is cut' each sed -i -e 3d -e 's/^3 entries/2 entries/' "$work/$at/found/seed-29.txt"
+  want 1 'an entry that breaks off' 'order: a seed whose file is cut' each sed -i -e 21d -e 's/^3 entries/2 entries/' "$work/$at/found/seed-29.txt"
   other 's/len(), 3)/len(), 4)/'
   want 1 'test tests::a_short_one ... FAILED' 'order: a test that fails in its part' each
   other 's/, 3600)/, 3601)/'
