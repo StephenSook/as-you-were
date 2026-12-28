@@ -21,7 +21,8 @@ This is build 7a78a00dbe7d4a6004e0444825434afce309d002, and the ten are a result
 of ours in it plays a shorter series of its own before it is handed out, and this page names both.
 
 Two more rows of ten came after this one, each with a later build: [the second](ten-joined/README.md) and
-[the third](beacon/README.md), whose moments a public beacon picked. Both held 10 of 10. In the second, one limit of its plan was crossed.
+[the third](beacon/README.md), whose moments a public beacon picked. Both held 10 of 10. In the second, one limit of its plan was crossed. The
+page of the second also has a row that ended red, and what a real server did.
 
 [`orders.txt`](orders.txt) is the plan: the number, the seed, each crash's time and processor, what counts as held, and what ends
 the series. Its first text was public at 11:32:59 UTC on 26 December 2026 and the changed one at 13:06:56, both before the

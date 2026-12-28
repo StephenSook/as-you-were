@@ -110,8 +110,8 @@ This does not show that the load is the cause. We did not set it on purpose, no 
 | [`trial-day`](trial-day), 20 minutes | 29 | 29 of 29 | 29 of 29 | 3,513 | 12.1 | 31,300 |
 | [`trial-day-2`](trial-day-2), 5 minutes | 8 | 8 of 8 | 8 of 8 | 4,309 | 13.9 | 8,364 |
 
-Between them we changed how the script starts the row. The first trial ran as a service of systemd. The daily update of the computer under it restarted some services in the days before, because it had renewed a library that they use. That could have ended a row of 24 hours. So the second
-trial ran as a scope, which that update does not restart. We have paused the update there as well.
+Between them we changed how the script starts the row. The daily update of the computer under it had restarted some programs in the days before, because it had renewed a library that they use, and the first trial was started in a way that this could have hit too. In 24 hours that would have ended the
+row. The second trial was started in a way that the update does not touch, and we have paused the update there as well. This is our own word: no file here shows it.
 
 [`tests/chain/hours.py`](../../../tests/chain/hours.py) makes the first line and the table by the hour for a row of that length.
 
