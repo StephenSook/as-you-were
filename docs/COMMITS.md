@@ -7,10 +7,10 @@ These ids changed when I prepared this history for publishing, because some word
 | Named in the pages | In this repository | The files |
 |---|---|---|
 | `ba4d4e5d1e77` | `89f584af10aa` | the same but for words in a page |
-| `32a59765facd` | `b54f11b1a225` | the same but for words in 4 pages |
-| `f3307a060957` | `c3ed4926f5f1` | the same but for words in 4 pages |
-| `55d735a523ea` | `c9b1081b491d` | the same but for words in 4 pages |
-| `6aaf9f04fadd` | `12526360b6c2` | the same but for words in 4 pages |
+| `32a59765facd` | `b54f11b1a225` | the same but for words in some pages |
+| `f3307a060957` | `c3ed4926f5f1` | the same but for words in some pages |
+| `55d735a523ea` | `c9b1081b491d` | the same but for words in some pages |
+| `6aaf9f04fadd` | `12526360b6c2` | the same but for words in some pages |
 | `2731ed5ab3e1` | `533945db9a8a` | the same but for words in some pages and in a comment |
 | `70cda7a75d81` | `e2183e970d08` | the same but for words in some pages and in a comment |
 | `2f44562b5d1c` | `4c5417e56128` | the same but for words in some pages and in a comment |
