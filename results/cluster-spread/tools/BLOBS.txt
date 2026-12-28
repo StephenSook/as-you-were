@@ -21,7 +21,7 @@ tests/rounds/disks_judge.py a3dba30d7689acc61fe08ee41ad5857849675ad7 a3dba30d768
 tests/rounds/faults.py      dde50da33da8b516f40db9a671c89b18e0b7b968 dde50da33da8b516f40db9a671c89b18e0b7b968
 tests/rounds/judge.py       c4c8af0f3a64810d80010f2047ce60134a94aaa2 c4c8af0f3a64810d80010f2047ce60134a94aaa2
 tests/rounds/key_search.py  2d42840ea5f7081181538785c7a827693b745d50 2d42840ea5f7081181538785c7a827693b745d50
-tests/rounds/ordered.py     1299866c7866be69fd8e05cf29e434e9dfb23847 1299866c7866be69fd8e05cf29e434e9dfb23847
+tests/rounds/ordered.py     1299866c7866be69fd8e05cf29e434e9dfb23847 08a26771fc14915addfc7b67ffaf6746e11dfe4c
 tests/rounds/packets.py     a2e9ecd250087dc5875f8d6749bafb4f3dfa1dc2 a2e9ecd250087dc5875f8d6749bafb4f3dfa1dc2
 tests/rounds/ready.py       502a894abf13e8680dcf5ed2b39d23273631c79c 502a894abf13e8680dcf5ed2b39d23273631c79c
 tests/rounds/recheck.go     d16ec910aa2ab604cdcdb5503a6906bba69ab060 d16ec910aa2ab604cdcdb5503a6906bba69ab060
@@ -34,3 +34,8 @@ tests/rounds/three.sh       7782d1a5f786a5bc394f99036b6a2dbf8c05f3aa 7782d1a5f78
 tests/rounds/virtax.py      711d9f5003bd89fd03d6810718524863b8fb6b9b 711d9f5003bd89fd03d6810718524863b8fb6b9b
 tests/rounds/witness.py     a13c7003f2163b0d7f150f32011e5bd7e899e046 a13c7003f2163b0d7f150f32011e5bd7e899e046
 tests/rounds/work.py        f953b568def9cb0c6b70ab4b55df27b6899160d8 f953b568def9cb0c6b70ab4b55df27b6899160d8
+
+tests/rounds/ordered.py was changed after the runs: it reads the time of a list also from "written on 27 December 2026 at
+18:16:31", as the plan says it. Before, it read it only from a time with a fraction of a second, and refused this list.
+A list without a time that can be read, and a run that began before its list was written, are refused as before.
+Each run was judged with the files as they were at that commit, when it ended. This change came after all of them.

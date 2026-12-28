@@ -6,6 +6,7 @@ held against that one alone. A series that neither list knows is refused. People
 read here:
 
   written at 04:58:36.518, or a line in which such a time stands: when the list below it was written
+  written on 27 December 2026 at 18:16:31   the same, for a list written on another day than that of its runs
   tests of commit 0123abc           in that line or below it: with which tests the list was played
     <name> ours NEW ...               a run of the list, as tests/rounds/three.sh takes it (ours, plain, ways, page,
                                       elsewhere, away or away-crash)
@@ -35,11 +36,14 @@ def read(path):
     text, runs, written, tests = path.read_text(), {}, None, None
     day = the_day(re.search(r"\b\d+ [A-Z][a-z]+ \d{4}\b", text)[0])
     for line in text.splitlines():
+        on = re.search(rf"\bwritten on (\d+ [A-Za-z]+ \d{{4}}) at ({TIME})\b", line)
         if at := re.search(rf"\b{TIME}\.\d+", line):
             written, tests = f"{day}T{at[0]}", None
+        elif on:
+            written, tests = f"{the_day(on[1])}T{on[2]}", None
         if with_these := re.search(r"\btests of commit ([0-9a-f]{7,40})\b", line, re.IGNORECASE):
             tests = with_these[1]
-        if at:
+        if at or on:
             continue
         if found := re.match(r"  From here on it is (.+)\.$", line):
             if (later := the_day(found[1])) <= day:
