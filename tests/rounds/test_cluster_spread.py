@@ -1,6 +1,8 @@
 """results/cluster-spread keeps the tests that judged its runs, in its folder tools. They are those of the commit that judged
 the runs, byte for byte, except where tools/BLOBS.txt says why not."""
 from hashlib import sha1
+import importlib.util
+import json
 from pathlib import Path
 import re
 import shutil
@@ -67,3 +69,71 @@ def test_a_change_needs_its_reason(copy):
     assert differs(copy) == (27, ["tests/rounds/work.py is not as at the commit, and nothing says why"])
     (copy / "BLOBS.txt").write_text(text + "tests/rounds/work.py was changed after the runs: it was not\n", encoding="utf-8")
     assert differs(copy) == (27, ["tests/rounds/work.py is said to have changed, and has not"])
+
+
+def kept(name):
+    """A module of tools, under a name of its own: the tests beside this file have one of the same name."""
+    spec = importlib.util.spec_from_file_location(f"kept_{name}", TOOLS / "tests/rounds" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+ordered = kept("ordered")
+LIST = """How these runs were ordered. 28 December 2026, times in UTC.
+{line}
+  run-1 ours NEW release --moved --point --spread 1@0,3@2,2@4.8 --new worker-3
+What the program that works through the list writes down:
+  10:00:02 run-1 begins, load 1.48 1.80 1.84
+  10:05:00 run-1 ended with 0
+"""
+
+
+def a_list(folder, line):
+    (folder / "orders.txt").write_text(LIST.format(line=line))
+    return folder / "orders.txt"
+
+
+@pytest.mark.parametrize("line,written", [
+    ("The list was written at 09:59:58.250, with the tests of commit abcdef1.", "2026-12-28T09:59:58.250"),
+    ("The list was written on 27 December 2026 at 18:16:31 UTC. Tests of commit abcdef1.", "2026-12-27T18:16:31")],
+    ids=["at a time with its fraction, on the day at the head", "on a day and at a second of its own"])
+def test_when_a_list_was_written(tmp_path, line, written):
+    """The second way is that of the plan of results/cluster-spread: the day of its runs at its head, and the day and the
+    second of its writing in a line of its own."""
+    assert ordered.read(a_list(tmp_path, line)) == {"run-1": dict(
+        written=written, tests="abcdef1", began="2026-12-28T10:00:02", ended="2026-12-28T10:05:00", code=0)}
+
+
+@pytest.mark.parametrize("line,words", [
+    ("The list was written on 27 December 2026. Tests of commit abcdef1.", "nobody knows when"),
+    ("The list was written at 18:16:31 UTC. Tests of commit abcdef1.", "nobody knows when"),
+    ("The list was written on 27 Decembre 2026 at 18:16:31 UTC. Tests of commit abcdef1.", "does not match format")],
+    ids=["a day without a time", "a second without its day", "a month that does not exist"])
+def test_a_list_without_a_time_that_can_be_read_is_refused(tmp_path, line, words):
+    with pytest.raises(ValueError, match=words):
+        ordered.read(a_list(tmp_path, line))
+
+
+def show(folder, called, made):
+    """A run whose eight machines virtax made at this time."""
+    machines = [dict(name=f"{called}-{i}", phase="running", made=f"2026-12-28T{made}.{i}Z") for i in range(1, 9)]
+    (folder / called).mkdir()
+    (folder / called / "control.jsonl").write_text(json.dumps(dict(when="before", said={"ctl-1": dict(machine=machines)})) + "\n")
+
+
+@pytest.mark.parametrize("written", ["10:00:01", "10:00:03"], ids=["before the run began", "after it began"])
+def test_a_run_that_began_before_its_list_was_written_is_refused(tmp_path, written):
+    a_list(tmp_path, f"The list was written on 28 December 2026 at {written} UTC. Tests of commit abcdef1.")
+    show(tmp_path, "run-1", "10:01:00")
+    if written < "10:00:02":
+        assert ordered.match(tmp_path) == {"run-1": ("run-1", 0)}
+    else:
+        with pytest.raises(ValueError, match="is no run that"):
+            ordered.match(tmp_path)
+
+
+def test_the_list_of_the_page_can_be_read():
+    runs = ordered.read(PAGE / "orders.txt")
+    assert len(runs) == 33 and {(run["written"], run["tests"]) for run in runs.values()} == {
+        ("2026-12-27T18:16:31", "0c6fcfa0f832384c4eae844b706a80969fa05be1")}
