@@ -15,6 +15,8 @@ import pytest
 
 PAGE = Path(__file__).resolve().parents[2] / "results" / "cluster-spread"
 TOOLS = PAGE / "tools"
+# The folders of archives of the page. tests/rounds/test_record.py asks that each one is judged again, and here it is.
+RECORDED = [PAGE / "ours-0c6fcfa0f832", PAGE / "plain-0.1.19"]
 ROW = re.compile(r"(tests/\S+) +([0-9a-f]{40}) ([0-9a-f]{40})")
 WHY = re.compile(r"(tests/\S+) was changed after the runs: \S.*")
 
@@ -165,7 +167,7 @@ def check(*folders):
 
 
 def test_the_page_is_what_its_runs_say():
-    done = check(PAGE / "ours-0c6fcfa0f832", PAGE / "plain-0.1.19")
+    done = check(*RECORDED)
     assert done.returncode == 0, done.stdout + done.stderr
     assert done.stdout.count("as the files of its runs say") == 2
 
