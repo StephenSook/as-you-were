@@ -55,7 +55,8 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   when everything is in the list. Only root can read the list and the file beside it, because it says where things lie in
   the kernel's memory; anybody else who asks gets `NOT PROTECTED` with that reason. That a program follows is told by its
   lock for writing on the file beside the list, and no other lock counts. `raise-net take <file>` writes the list once, for
-  a server where the unit does not run. A line `NOTE: <words>` names a node that is on a bond, a bridge or a VLAN: after a
+  a server where the unit does not run. `raise-net take <file> after-put` does so right after a comeback, and only when
+  the cards and virtax's settings are those of the list in the file. A line `NOTE: <words>` names a node that is on a bond, a bridge or a VLAN: after a
   crash nothing of the network is put back there, and it is back when the server's own system has made that device and virtax
   has opened its network by itself. That was seen with a VLAN; for a bond and a bridge it is read in the code. The line does
   not make `status` end with 1. `raise-net notes <file>` prints these lines alone, and `raise status` shows them.

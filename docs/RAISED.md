@@ -105,7 +105,7 @@ Two steps do not wait. A monitor's own word that it ended its machine for good i
 
 The steps say of a machine that it `goes on` when it runs and each of its disks is attached. One that runs before that has a line of its own, `runs, and waits for its disks`, with their names. When the storage server says that a disk is not this server's any more, the monitor ends the machine again, and its last line is `does NOT go on: it ran again, and was ended`, with the reason. That can still happen after the steps have ended, and then the worker's text about the machine has the reason. The server does not start again for such a machine, because that would bring nothing back. A machine that stood still at the crash `is back, and stands still`: its disks are attached when it is told to run.
 
-After the last machine it still waits for `raise-net end` (as long as for `put`, and then says so) and for the server's other processors, where the kernel itself gives each one up. The server's own system starts after both.
+After the last machine it still waits for `raise-net end` (as long as for `put`, and then says so), for the server's other processors, where the kernel itself gives each one up, and at most 2 s more for this start's list of the network (`raise-net take <file> after-put`, begun once those connections are ended). The server's own system starts after all three. <!-- not a result: the bounds in raise/next/src/main.rs -->
 
 One thing has no limit here: a call into the kernel that does not come back, such as a read from a drive that is there and does not answer. `raise-first` waits for this program, and that has one.
 
