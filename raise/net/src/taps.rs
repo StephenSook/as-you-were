@@ -818,7 +818,8 @@ mod tests {
 
     #[test]
     fn nothing_is_ended_while_virtax_has_the_pins() {
-        let pins = std::env::temp_dir().join(format!("raise-net-pins-{}", std::process::id()));
+        // Not the folder of the test in known.rs that has pins too: the tests of a program run beside each other.
+        let pins = std::env::temp_dir().join(format!("raise-net-held-pins-{}", std::process::id()));
         fs::create_dir(&pins).expect("a new folder");
         let virtax = hold(&pins).expect("it is free");
         assert!(hold(&pins).expect_err("another one has it").contains("virtax itself runs here"));
