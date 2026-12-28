@@ -6,6 +6,7 @@ These scripts check the repository and test whether GitHub reports a failure whe
 | [green.py](green.py) | `text` fails if a step can hide an error without a listed reason. |
 | [controls.sh](controls.sh) | `text` fails if the judge counts too few [recorded controls](../../results/crash-controls-1). |
 | [suite.sh](suite.sh) | A `suite` job turns red if a virtax test program ends without its summary. |
+| [which.py](which.py) | `site` and `witness` fail if one of their tests passed in no part, or in two. |
 | [jump.py](jump.py) | `papers` fails if a link to a function no longer leads to its line. `--write` puts it right. |
 | [theirs.py](theirs.py) | `papers` fails if one of virtax's own Rust tests is gone from our tree. It names those that we changed. |
 | [stranger.py](stranger.py) | `stranger` turns red if a command of the front page, or of the two pages with the other commands, fails as it stands there, if the program's list does not know it, or if the front page has no link to one of the two. |

@@ -19,25 +19,51 @@ env:
 
 jobs:
   # The judges and what they judge with, in parts side by side.
-  witness:
+  witness-part:
     name: witness (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        part: [crash, plain, rest, root]
+        part: [crash, plain, a-to-d, rest, root]
+    outputs:
+      crash: ${{ steps.part.outputs.crash }}
+      plain: ${{ steps.part.outputs.plain }}
+      a-to-d: ${{ steps.part.outputs.a-to-d }}
+      rest: ${{ steps.part.outputs.rest }}
+      root: ${{ steps.part.outputs.root }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
       - run: python3 -m pip install --require-hashes -r requirements.txt
-      - run: bash tests/ci/witness.sh part "$PART"
+      - id: part
+        run: bash tests/ci/witness.sh part "$PART"
         env:
           PART: ${{ matrix.part }}
-      - run: python3 tests/facts.py check
-      - run: git cat-file -e "$(python3 -c 'import json; print(json.load(open("results/facts.json"))["control-plain"]["commit"])')^{commit}"
+
+  # Green only when each of these tests passed in exactly one part.
+  witness:
+    needs: [witness-part]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Once GitHub took more than five minutes to send a whole commit, for the few files that this job reads.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
+      - run: python3 -m pip install --require-hashes -r requirements.txt
+      - run: bash tests/ci/selftest.sh witness
+      - run: bash tests/ci/witness.sh whole
+        env:
+          RESULT: ${{ needs.witness-part.result }}
+          SAID: ${{ toJSON(needs.witness-part.outputs) }}
 
   text:
     runs-on: ubuntu-24.04
@@ -50,6 +76,7 @@ jobs:
       - run: bash tests/ci/text.sh
       - run: bash tests/ci/selftest.sh text
       - run: bash tests/ci/selftest.sh tools
+      - run: bash tests/ci/selftest.sh left
       - run: python3 tests/ci/workflow.py
       - run: bash tests/ci/selftest.sh workflow
       - run: python3 tests/ci/green.py
@@ -173,6 +200,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          # Seven of eight bytes of a commit are results of rounds. No test of a crate reads one.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
       - run: bash tests/ci/suite.sh part ${{ matrix.part }}
 
   virtax-suite:
@@ -190,6 +222,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      # The commit of the plain control has to be in the history. The facts are those of what would be merged, as in the next step.
+      - run: git cat-file -e "$(python3 -c 'import json; print(json.load(open("results/facts.json"))["control-plain"]["commit"])')^{commit}"
+      # Here alone: it takes two to three minutes, and it needs nothing of the other jobs.
       - run: python3 tests/facts.py check
       - run: python3 tests/claims.py
       - run: bash tests/ci/selftest.sh claims
@@ -202,14 +238,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tests-1, tests-2, tests-3, tests-4, number, types, skipped, none]
-    env:
-      AYW_PREPARE: 1
+        part: [tests-1, tests-2, tests-3, tests-4, tests-5, tests-6, number, types, skipped, none]
     outputs:
       tests-1: ${{ steps.part.outputs.tests-1 }}
       tests-2: ${{ steps.part.outputs.tests-2 }}
       tests-3: ${{ steps.part.outputs.tests-3 }}
       tests-4: ${{ steps.part.outputs.tests-4 }}
+      tests-5: ${{ steps.part.outputs.tests-5 }}
+      tests-6: ${{ steps.part.outputs.tests-6 }}
       number: ${{ steps.part.outputs.number }}
       types: ${{ steps.part.outputs.types }}
       skipped: ${{ steps.part.outputs.skipped }}
@@ -217,7 +253,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          # The page links to the commit of each file, so its build reads the whole history. These two faults end before that.
+          fetch-depth: ${{ (matrix.part == 'types' || matrix.part == 'none') && '1' || '0' }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -238,6 +275,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Once GitHub took more than five minutes to send a whole commit, for the few files that this job reads.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
       - run: bash tests/ci/selftest.sh site count
       - run: bash tests/ci/site.sh whole
         env:
@@ -251,6 +293,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
       - run: bash tests/ci/tools.sh zig
       - run: bash tests/ci/zig.sh
       - run: bash tests/ci/selftest.sh zig
@@ -262,7 +308,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
       - run: bash tests/ci/tools.sh zig
       - run: cd virtax && rustup toolchain install && rustup show active-toolchain
       - run: echo "AYW_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"
