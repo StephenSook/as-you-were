@@ -6,7 +6,7 @@ This page says of each folder here whether its server was a real one or a virtua
 | --- | ---: |
 | [A real server](#a-real-server) | 15 |
 | [Virtual servers on GitHub's computers](#virtual-servers-on-githubs-computers) | 18 |
-| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 110 |
+| [Virtual servers on test computers](#virtual-servers-on-test-computers) | 111 |
 | [No server at all](#no-server-at-all) | 12 |
 | [The files do not say](#the-files-do-not-say) | 10 |
 
@@ -142,6 +142,7 @@ Linux ran in QEMU there, and that Linux crashed. The computers under it had an A
 | [`restarted`](restarted/) | One virtual server was started again and then crashed. | [README.md](restarted/README.md) | `one virtual server on a shared computer` |
 | [`run-plain`](run-plain/) | The panic round used QEMU on an EPYC 4345P. | [meta.json](run-plain/meta.json) | `"rig":"qemu"` |
 | [`save-cost-1`](save-cost-1/) | The log lists an EPYC 4345P and separate server and host loads. | [server.txt](save-cost-1/server.txt) | `computer under the server` |
+| [`sentence`](sentence/) | The plan names a virtual server in QEMU on a test computer. | [PLAN.md](sentence/PLAN.md) | `a virtual server in QEMU on a test computer` |
 | [`signal`](signal/) | The test interrupted packet delivery on a virtual server. | [README.md](signal/README.md)<br>[console.txt](signal/s5-1-control-ring/console.txt) | `virtual test server`<br>`QEMU` |
 | [`silence-cluster-1`](silence-cluster-1/) | The notes link the cluster to the QEMU test setup. | [notes.txt](silence-cluster-1/notes.txt)<br>[server.txt](silence-cluster-1/server.txt) | `tests/qemu/cluster.sh`<br>`computer under the servers` |
 | [`silence-cluster-removed-1`](silence-cluster-removed-1/) | One computer hosted the three servers in the address list. | [server.txt](silence-cluster-removed-1/server.txt)<br>[servers.txt](silence-cluster-removed-1/servers.txt) | `computer under the servers`<br>`192.168.160.72` |
