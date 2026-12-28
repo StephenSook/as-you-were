@@ -6,20 +6,20 @@ Some commits got a new id when I published them, because a word in a page or in 
 
 | Named in the pages | In this repository | The files |
 |---|---|---|
-| `ba4d4e5d1e77` | `89f584af10aa` | the same but for words in some pages and comments |
-| `32a59765facd` | `b54f11b1a225` | the same but for words in some pages and comments |
-| `f3307a060957` | `c3ed4926f5f1` | the same but for words in some pages and comments |
-| `55d735a523ea` | `c9b1081b491d` | the same but for words in some pages and comments |
-| `6aaf9f04fadd` | `12526360b6c2` | the same but for words in some pages and comments |
-| `2731ed5ab3e1` | `533945db9a8a` | the same but for words in some pages and comments |
-| `70cda7a75d81` | `e2183e970d08` | the same but for words in some pages and comments |
-| `2f44562b5d1c` | `4c5417e56128` | the same but for words in some pages and comments |
-| `2bbce19b68e5` | `ff41ea60af00` | the same but for words in some pages and comments |
+| `ba4d4e5d1e77` | `89f584af10aa` | the same but for words in a page |
+| `32a59765facd` | `b54f11b1a225` | the same but for words in 4 pages |
+| `f3307a060957` | `c3ed4926f5f1` | the same but for words in 4 pages |
+| `55d735a523ea` | `c9b1081b491d` | the same but for words in 4 pages |
+| `6aaf9f04fadd` | `12526360b6c2` | the same but for words in 4 pages |
+| `2731ed5ab3e1` | `533945db9a8a` | the same but for words in some pages and in a comment |
+| `70cda7a75d81` | `e2183e970d08` | the same but for words in some pages and in a comment |
+| `2f44562b5d1c` | `4c5417e56128` | the same but for words in some pages and in a comment |
+| `2bbce19b68e5` | `ff41ea60af00` | the same but for words in some pages and in a comment |
 | `6db2bdf1b09a` | `14799fbd9607` | same files, tree `5a54cc596bc0` |
 | `d24c16b48b2f` | `5f59dabdce8c` | same files, tree `c6c182c576b7` |
 | `17d1ba615895` | `8b0d71c96723` | same files, tree `7fd8f401029f` |
 | `fdbff6b6cbe1` | `507f9ef25c19` | same files, tree `01f9eb94c944` |
-| `f70d20c4f924` | `0247a9acd42f` | the same but for words in some pages and comments |
+| `f70d20c4f924` | `0247a9acd42f` | the same but for words in some pages and in a comment |
 | `cacfb9306c71` | `5fb1d52fe2ab` | same files, tree `41975c0d7091` |
 | `dd7c0baa9e0d` | `eddd3685cde2` | same files, tree `9fc83b5bbcca` |
 | `376e6b61b1db` | `682171a33465` | same files, tree `2db314272583` |
