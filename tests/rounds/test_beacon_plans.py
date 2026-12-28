@@ -85,7 +85,7 @@ def test_the_ten_kept_to_every_limit_of_their_plan():
 
 
 def test_three_programs_say_the_same_of_the_ten_the_control_and_the_trial():
-    for name, third in (("ten", "HELD through 10"), ("trial", "HELD through 2"), ("control", "LOST panic 2,")):
+    for name, third in (("ten", "HELD through 10"), ("trial", "HELD through 2"), ("control", "LOST panic 2,"), ("trial-day", "HELD through 29"), ("trial-day-2", "HELD through 8")):
         word = "LOST" if name == "control" else "HELD"
         own = (PAGE / name / "own-count.txt").read_text()
         assert re.findall(r"^(?:asks|listens): (HELD|LOST)", own, re.M) == [word] * 2 and (PAGE / name / "second-count.txt").read_text().splitlines()[-1] == word
@@ -96,7 +96,7 @@ def test_three_programs_say_the_same_of_the_ten_the_control_and_the_trial():
 
 def test_each_draw_is_right_and_each_panic_came_in_its_second(capsys):
     text = (PAGE / "README.md").read_text()
-    for name in ("ten", "trial"):
+    for name in ("ten", "trial", "trial-day", "trial-day-2"):
         assert beacon.check(PAGE / name / "draws.jsonl") == 0
         for draw, crash in zip(rows(PAGE / name, "draws.jsonl"), rows(PAGE / name), strict=True):
             due = time.strftime("%T", time.gmtime(draw["due"] + beacon.GRACE + draw["pause"]))
@@ -119,8 +119,8 @@ def test_the_table_of_the_crashes_and_the_one_of_the_loads_are_what_the_files_sa
     lines = [line for line in made.splitlines() if re.match(r"\| \d+ \| \d\d:", line)]
     assert len(lines) == 10 and "\n".join(lines) in text
     loads = [[cell.strip() for cell in line.strip("|").split("|")] for line in text.split("## An observation, no result")[1].split("## The trial")[0].splitlines() if line.startswith("| [")]
-    # Each row of this kind that the branch has, but for the four on larger servers.
-    there = {file.parent.resolve() for file in PAGE.parent.rglob("own-count.txt") if (file.parent / "meta.json").exists() and "shapes" not in file.parts}
+    # Each row of this kind that the branch has, but for the four on larger servers and the two trials of the start script on two processors.
+    there = {file.parent.resolve() for file in PAGE.parent.rglob("own-count.txt") if (file.parent / "meta.json").exists() and "shapes" not in file.parts and not file.parent.name.startswith("trial-day")}
     assert {(PAGE / re.search(r"\]\((.+?)\)", one[0])[1]).resolve() for one in loads} == there and len(loads) == 10
     for where, build, load, silence, protected in loads:
         folder = PAGE / re.search(r"\]\((.+?)\)", where)[1]
@@ -132,6 +132,21 @@ def test_the_table_of_the_crashes_and_the_one_of_the_loads_are_what_the_files_sa
             assert load == f"{before:.1f} before the row" and f"to {silence} ms, the middle" in (folder / "second-count.txt").read_text()
     quiet = [float(load.split()[0]) < 2 for _, _, load, _, _ in loads]
     assert all(int(silence.replace(",", "")) < 2000 if calm else int(silence.replace(",", "")) > 3000 for calm, (_, _, _, silence, _) in zip(quiet, loads))
+
+
+def test_the_trials_of_the_start_script_are_told_with_their_numbers_and_are_no_row():
+    text, starts = (PAGE / "README.md").read_text(), (PAGE / "starts.txt").read_text()
+    for number, name in ((2, "trial-day"), (3, "trial-day-2")):
+        its, cells = rows(PAGE / name), [cell.strip() for cell in re.search(rf"^\| \[`{name}`\].*$", text, re.M)[0].strip("|").split("|")]
+        silent, protected = [max(one["silent_ms"], one["listener_silent_ms"]) for one in its], [one["after_panic_ms"]["protected"] for one in its]
+        lines = sum(int(one.replace(",", "")) for one in re.findall(r"HELD: ([\d,]+) lines", (PAGE / name / "own-count.txt").read_text()))
+        count = f"{len(its)} of {len(its)}"
+        assert cells[1:] == [str(len(its)), count, count, f"{max(silent):,}", f"{max(protected) / 1000:.1f}", f"{lines:,}"] and not any(one["wrong"] for one in its)
+        line = re.search(rf"^{number} .*$", starts, re.M)[0]
+        written, begun, ended = re.findall(r"2026-12-28T\d\d:\d\d:\d\dZ", line)
+        assert written < begun < ended and "no row of a plan" in line and f"held {count}, whole and protected again {count}" in line
+        assert begun[11:19] < its[0]["panic_utc"] < its[-1]["panic_utc"] < ended[11:19]
+    assert "They are no rows of a plan" in SAID
 
 
 def test_the_start_has_its_line_and_its_end():

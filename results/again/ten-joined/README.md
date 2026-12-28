@@ -8,6 +8,8 @@ processor, and it needs its restart there until that is repaired. Until then its
 All rows here were played with one build. By our own notes it is the release whose `release.txt` has the SHA-256
 51b690172b039c68a2e70d94c053f49c5ae3d11e620b2f5af283a8d9bda14ebf, made from the commit 0c6fcfa0f832. That release is not public yet.
 
+[A third row of ten](../beacon/README.md) came on the next day, with a later build and with moments that a public beacon picked.
+
 | Row | The virtual server | Crashes | The machine and both connections | Whole and protected again, on this virtual server | A limit of the plan crossed |
 |---|---|---|---|---|---|
 | [`three-8960`](three-8960) | 8,960 MiB, 3 GiB kept | 1 of 3 planned | went on | **after 0 of 1. RED** | the row ended there |

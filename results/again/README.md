@@ -20,6 +20,9 @@ comes back but for 352 of 6,399 MiB after the first crash and 256 after each lat
 This is build 7a78a00dbe7d4a6004e0444825434afce309d002, and the ten are a result of that build. A later build that has other work
 of ours in it plays a shorter series of its own before it is handed out, and this page names both.
 
+Two more rows of ten came after this one, each with a later build: [the second](ten-joined/README.md) and
+[the third](beacon/README.md), whose moments a public beacon picked. Both held 10 of 10. In the second, one limit of its plan was crossed.
+
 [`orders.txt`](orders.txt) is the plan: the number, the seed, each crash's time and processor, what counts as held, and what ends
 the series. Its first text was public at 11:32:59 UTC on 26 December 2026 and the changed one at 13:06:56, both before the
 control. It says at its end what was changed and why. The first panic of the ten came at 13:29:04 and the last at 13:37:43. All that

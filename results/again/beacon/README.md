@@ -22,7 +22,7 @@ a crash.**
 | The longest wait for the beacon | is told | 0.25 s after the number was due, and no question had to be repeated |
 | Draws that fail the check | are named | none: 10 of 10 right, each asked for again after the row |
 
-One control and one row were played by this plan, and there was one start. For each of the two the first server that was made is the one that was used. Both got a new disk that starts from the same installed one. We had made that one at 22:38 UTC the evening before, after the plan was public and before the line of this start: a server with this build was
+One control and one row were played by this plan, and there was one start of them. For each of the two the first server that was made is the one that was used. Both got a new disk that starts from the same installed one. We had made that one at 22:38 UTC the evening before, after the plan was public and before the line of this start: a server with this build was
 installed, started once without a crash, and shut down. The rows began at 04:00:00, the first moment that the plan allows, when the computer had little else to do.
 
 These limits are wider than those of the row before. By [the older ones](../ten-joined/ten-plan-3.txt), 3.5 and 11 s at the first crash and 2.3 and 8 s at the later ones, none would have been crossed either.
@@ -87,7 +87,7 @@ In the rows of the evening before, the first silence was 3.1 to 3.7 s, and we di
 | [`trial`](trial) | see below | 8.7 | 3,661 | 10.5 |
 
 This does not show that the load is the cause. We did not set it on purpose, no plan had asked this question, and the builds are not all the same. At least one row does not fit: a server of 8,960 MiB with an earlier build, whose files are not public yet, was silent for
-1.3 s at a load of 8.7. The rows on [larger servers](../shapes) are not in the table. [The page on slow first crashes](../first-crash) has more on this, and it does not know the cause either.
+1.3 s at a load of 8.7. The rows on [larger servers](../shapes) are not in the table, and neither are the two trials below, which had only two processors of the computer. [The page on slow first crashes](../first-crash) has more on this, and it does not know the cause either.
 
 ## The trial before
 
@@ -101,7 +101,19 @@ This does not show that the load is the cause. We did not set it on purpose, no 
 
 ## 24 hours of crashes: not played yet
 
-[`day-plan-2.txt`](day-plan-2.txt) is the plan for crash after crash for 24 hours, or until the first fault. It has not begun. When it begins, `starts.txt` has a line for it first.
+[`day-plan-2.txt`](day-plan-2.txt) is the plan for crash after crash for 24 hours, or until the first fault. It has not begun. When it begins, `starts.txt` has a line for it first. When we hand in a later build than the one it names, a third text with that build comes before the start.
+
+**Two trials of the script that starts it came before.** They are starts 2 and 3 in `starts.txt`, on 28 December 2026, 04:40 and 05:08 UTC, with the build of the ten, on the two processors that the 24 hours get. They are no rows of a plan, and their times are no measure of speed.
+
+| Trial | Crashes | Held | Whole and protected again | Longest silence, ms | Protected again after at most, s | Lines, none missing and none twice |
+|---|---|---|---|---|---|---|
+| [`trial-day`](trial-day), 20 minutes | 29 | 29 of 29 | 29 of 29 | 3,513 | 12.1 | 31,300 |
+| [`trial-day-2`](trial-day-2), 5 minutes | 8 | 8 of 8 | 8 of 8 | 4,309 | 13.9 | 8,364 |
+
+Between them we changed how the script starts the row. The first trial ran as a service of systemd. The daily update of the computer under it restarted some services in the days before, because it had renewed a library that they use. That could have ended a row of 24 hours. So the second
+trial ran as a scope, which that update does not restart. We have paused the update there as well.
+
+[`tests/chain/hours.py`](../../../tests/chain/hours.py) makes the first line and the table by the hour for a row of that length.
 
 ## The texts
 
