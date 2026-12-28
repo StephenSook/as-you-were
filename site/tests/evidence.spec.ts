@@ -277,7 +277,7 @@ for (const id of ids)
     expect(((await chart.locator('path.count').getAttribute('d')) ?? '').match(/M/g)?.length).toBe(2)
   })
 
-test('virtax alone has its own chart on the same scale, its line ends at the crash, and it says how it ended', async ({ page, run }) => {
+test('virtax alone has its own chart on the same scale, its line ends with the last answer, and it says how it ended', async ({ page, run }) => {
   await page.goto('/evidence/')
   // The long series has its first round here.
   const all = [...ids, 'real-hundred']
@@ -295,6 +295,10 @@ test('virtax alone has its own chart on the same scale, its line ends at the cra
     await expect(figure.locator('.console')).toContainText(broke
       ? `The connection broke at ${time} ms: ${text}. The machine started again: ${plain.again.text}.`
       : `No answer came on the connection any more. At ${time} ms the caller stopped waiting, because a new start of the machine had answered on another one: ${text}. The programs that judge the round say: ${plain.again.text}.`)
+
+    const order = 'The files of this round have the time of the order to crash, and not that of the panic. The chart shows the order.'
+    await expect(figure.getByText(order)).toHaveCount(plain.times === 'ns' ? 1 : 0)
+    await expect(figure.locator('.note.word')).toHaveText(plain.times === 'ns' ? 'order' : 'panic')
 
     // Both charts have the same scale, in time and in count, so that they can be compared.
     const span = async (of: string, axis: 't' | 'y') => {

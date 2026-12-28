@@ -13,6 +13,8 @@ export function roundHtml(round: Run | Control, beside: Run, repo: string): stri
     return `<tr>${cell(t)}${cell(count)}</tr>`
   }
   const quote = ({ file, line, text }: { file: string; line: number; text: string }): string => at(file, line, text)
+  // The other rounds have the time at which the line of the panic was seen.
+  const order = round.events[0]!.ordered ? '\n<p>The files of this round have the time of the order to crash, and not that of the panic. The chart shows the order.</p>' : ''
   const end = 'role' in round
     ? round.lost.broke
       ? `<p>The connection broke at ${shown(round.lost.t_ms)} ms: ${quote(round.lost)}. The machine started again: ${quote(round.again)}.</p>`
@@ -29,7 +31,7 @@ ${chartSvg(round, beside)}
 <ol>
 ${log.lines.map(({ line, text }) => `<li>${at(log.file, line, text)}</li>`).join('\n')}
 </ol>
-${end}
+${end}${order}
 </div>
 <p class="readout" aria-hidden="true"></p>
 <details>

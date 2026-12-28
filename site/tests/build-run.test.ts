@@ -148,6 +148,9 @@ test('one server that crashes becomes one run, with a round of another form besi
   // The judges have it in ms, and so has the page: rounded it would say less than is true.
   expect(run.longest).toMatchObject({ text: '1,260 ms', holds: '"silence_ms":1260', path: 'site/tests/rounds/sample/vx/h-2/judged/rounds.jsonl' })
   expect(run.plain).toMatchObject({ role: 'control', servers: 1, answers: 'caller.jsonl', lost: { t_ms: 9000 }, again: { text: '"count":1', file: 'after.jsonl' } })
+  // Its files have the time of the order to crash, and those of the others the time at which the line of the panic was seen.
+  expect(run.plain.events).toMatchObject([{ step: 'panic', t_ms: 2900, ordered: true }])
+  for (const other of [run, load(out, 'real'), load(out, 'real').plain, load(out, 'three'), load(out, 'three').plain]) for (const e of other.events) expect(e).not.toHaveProperty('ordered')
   expect([run.plain.went_on.value, run.plain.of.value]).toEqual([0, 2])
   expect(run.plain.console.lines.at(-1)!.text).toBe('[    0.000000] Command line: BOOT_IMAGE=/sample')
 })
