@@ -103,7 +103,8 @@ impl Keeper {
 }
 
 /// What a list takes from the server's own drive and not from the network: virtax's settings of the way out for machines
-/// and of an ingress node of its own, and with a way out the size of the kernel's table of connections.
+/// and of an ingress node of its own. And with a way out the size of the kernel's table of connections, which put sets
+/// from the list before.
 fn from_the_drive(known: &Known) -> serde_json::Value {
     let outside = known.worker.as_ref().map(|worker| &worker.outside);
     let alone = known.alone.as_ref().map(|alone| (&alone.up, &alone.namespace));
@@ -118,8 +119,7 @@ fn cards(known: &Known) -> serde_json::Value {
     serde_json::json!(cards)
 }
 
-const NOT_AS_PUT: &str =
-    "virtax's settings on the server's drive are not those of the list that the network was put back from";
+const NOT_AS_PUT: &str = "virtax's settings are not those of the list that the network was put back from";
 const OTHER_CARDS: &str = "the server has other cards than the list that the network was put back from";
 
 fn as_put(last: Result<&Known, &String>, now: &Known) -> Result<(), String> {

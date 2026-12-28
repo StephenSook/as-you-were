@@ -1,5 +1,5 @@
-//! raise-net take <file> [after-put]: keeps what the network of this virtax server is made of. After put: only when what
-//! it reads of virtax's settings on the server's drive is what the list in the file says.
+//! raise-net take <file> [after-put]: keeps what the network of this virtax server is made of. After put: only when the
+//! cards and virtax's settings are what the list in the file says.
 //! raise-net follow <file>: does so again after each change, for as long as it runs.
 //! raise-net status <file>: says NOT PROTECTED with each thing that is not in the file, and ends with 1 then.
 //! raise-net notes <file>: says what would come back later than the rest. status says that too.

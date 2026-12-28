@@ -88,8 +88,8 @@ const PATIENCE: Duration = Duration::from_secs(30);
 const NETWORK_PATIENCE: Duration = Duration::from_secs(20);
 const TAP_PATIENCE: Duration = Duration::from_millis(200);
 /// How long the list of this start may still take once the rest is done: so long the server's own system waits for it at
-/// most. The kernel walks over all rows of virtax's tables for it, which took 8 ms to 1.1 s in our rounds, and it runs
-/// beside the rest. One that takes longer is ended, and the list of the start that crashed stays.
+/// most. The kernel walks over all rows of virtax's tables for it, which took 8 ms to 1.1 s in the lists of results/, and
+/// it runs beside the rest. One that takes longer is ended, and then mostly the list of the start that crashed stays.
 const TAKE_PATIENCE: Duration = Duration::from_secs(2);
 /// The steps' word for it, and the beginning of the one when it was not written.
 const TAKEN: &str = "this start's list of the network is written";
@@ -582,7 +582,7 @@ fn end(program: &File, taps: &[String]) -> Result<(), String> {
 }
 
 /// Begins to write this start's list of the network from the tables that the network's program has just made, and only
-/// if virtax's settings on the server's drive are those of the list that it made them from. Until virtax's network is open
+/// if the cards and virtax's settings are those of the list that it made them from. Until virtax's network is open
 /// again `raise-net follow` writes none, and the next Linux refuses the list of a start that crashed: so a crash in that
 /// time would lose every connection.
 fn take(program: &File) -> Result<Child, String> {
